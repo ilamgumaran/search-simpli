@@ -1,0 +1,4 @@
+index plain: 7 files, identical=True
+index fn: 9 files, identical=True
+index --update: report identical=True, files identical=True
+seed 20261129: 1558 searchd calls (each by both builds), 931 ABI calls (each on both dylibs), 0 differences

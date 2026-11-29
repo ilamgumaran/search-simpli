@@ -1,0 +1,22 @@
+# text_search_score.py, main (537db1c) vs head (1fa26e7) searchd ReleaseSmall
+$ diff main-run.md head-run.md
+3c3
+< `searchd` sha256 `6a6f754a5f6659d315433d315216056d3676fe5ecbe0e9780347eb3249433b42`.
+---
+> `searchd` sha256 `006a99b1102940a10c1a59aeecf5e47ff579c9e7d402b5585186ff6a30bbb308`.
+$ diff of run.json (keys sorted)
+40416c40416
+<   "searchd_sha256": "6a6f754a5f6659d315433d315216056d3676fe5ecbe0e9780347eb3249433b42"
+---
+>   "searchd_sha256": "006a99b1102940a10c1a59aeecf5e47ff579c9e7d402b5585186ff6a30bbb308"
+
+# ci_j2_native.py differences, main then head
+J2 native against the baseline's searchd cells (recorded 2026-11-12, binary 8b1f65c1d797): 0 rows differ
+::notice title=J2 x86_64 vs baseline::no row differs: every first grade-2 rank (452 over both variants), slice metric and negative equals the macOS arm64 baseline
+J2 native against the baseline's searchd cells (recorded 2026-11-12, binary 8b1f65c1d797): 0 rows differ
+::notice title=J2 x86_64 vs baseline::no row differs: every first grade-2 rank (452 over both variants), slice metric and negative equals the macOS arm64 baseline
+# j2_gate.py head
+    misspelling-short  13   0.923 ->  0.923 (+0.000)   0.962 ->  0.962 (+0.000)   0.972 ->  0.972 (+0.000)   1.000 ->  1.000 (+0.000)
+    misspelling-opening  25   0.120 ->  0.120 (+0.000)   0.219 ->  0.219 (+0.000)   0.278 ->  0.278 (+0.000)   0.340 ->  0.340 (+0.000)
+J2 gate: pass
+# fields that differ between main's and the head's J2 runs: /load/top_sample[0], /load/top_sample[2], /engine/binary/size, /engine/binary/sha256

@@ -1,0 +1,314 @@
+===== main-rs
+import-json 9223372036854775807              old: rc=0 stdout=0B stderr[1]='imported generation 9223372036854775807: documents=1 terms=2 postings=2 vector_dimensions=0' unchanged=False
+                                             new: rc=0 stdout=0B stderr[1]='imported generation 9223372036854775807: documents=1 terms=2 postings=2 vector_dimensions=0' left={'MANIFEST': '9f41e2a9c921', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775807.hybseg': 'c1b1906fe527', 'lexical-9223372036854775807.hyblex': 'd0b340272847'}
+import-json 9223372036854775808              old: rc=0 stdout=0B stderr[1]='imported generation 9223372036854775808: documents=1 terms=2 postings=2 vector_dimensions=0' unchanged=False
+                                             new: rc=0 stdout=0B stderr[1]='imported generation 9223372036854775808: documents=1 terms=2 postings=2 vector_dimensions=0' left={'MANIFEST': 'd2a3b4422056', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775808.hybseg': 'c1b1906fe527', 'lexical-9223372036854775808.hyblex': 'd0b340272847'}
+import-json 18446744073709551615             old: rc=0 stdout=0B stderr[1]='imported generation 18446744073709551615: documents=1 terms=2 postings=2 vector_dimensions=0' unchanged=False
+                                             new: rc=0 stdout=0B stderr[1]='imported generation 18446744073709551615: documents=1 terms=2 postings=2 vector_dimensions=0' left={'MANIFEST': 'bdd3eef61aac', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-18446744073709551615.hybseg': 'c1b1906fe527', 'lexical-18446744073709551615.hyblex': 'd0b340272847'}
+import-json 18446744073709551616             old: rc=1 stdout=0B stderr[1]='error: Overflow' unchanged=True
+                                             new: rc=1 stdout=0B stderr[1]='error: Overflow' left={}
+import-json 100000000000000000000000000000   old: rc=1 stdout=0B stderr[1]='error: Overflow' unchanged=True
+                                             new: rc=1 stdout=0B stderr[1]='error: Overflow' left={}
+import-json 1e19                             old: rc=0 stdout=0B stderr[1]='imported generation 10000000000000000000: documents=1 terms=2 postings=2 vector_dimensions=0' unchanged=False
+                                             new: rc=0 stdout=0B stderr[1]='imported generation 10000000000000000000: documents=1 terms=2 postings=2 vector_dimensions=0' left={'MANIFEST': 'fd2c6759db59', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-10000000000000000000.hybseg': 'c1b1906fe527', 'lexical-10000000000000000000.hyblex': 'd0b340272847'}
+import-json "9223372036854775808"            old: rc=0 stdout=0B stderr[1]='imported generation 9223372036854775808: documents=1 terms=2 postings=2 vector_dimensions=0' unchanged=False
+                                             new: rc=0 stdout=0B stderr[1]='imported generation 9223372036854775808: documents=1 terms=2 postings=2 vector_dimensions=0' left={'MANIFEST': 'd2a3b4422056', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775808.hybseg': 'c1b1906fe527', 'lexical-9223372036854775808.hyblex': 'd0b340272847'}
+import-json 9223372036854775808.0            old: rc=0 stdout=0B stderr[1]='imported generation 9223372036854775808: documents=1 terms=2 postings=2 vector_dimensions=0' unchanged=False
+                                             new: rc=0 stdout=0B stderr[1]='imported generation 9223372036854775808: documents=1 terms=2 postings=2 vector_dimensions=0' left={'MANIFEST': 'd2a3b4422056', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775808.hybseg': 'c1b1906fe527', 'lexical-9223372036854775808.hyblex': 'd0b340272847'}
+import-json -1                               old: rc=1 stdout=0B stderr[1]='error: Overflow' unchanged=True
+                                             new: rc=1 stdout=0B stderr[1]='error: Overflow' left={}
+import-json 2.5                              old: rc=1 stdout=0B stderr[1]='error: InvalidNumber' unchanged=True
+                                             new: rc=1 stdout=0B stderr[1]='error: InvalidNumber' left={}
+import-json 0                                old: rc=1 stdout=0B stderr[1]='error: GenerationZero' unchanged=True
+                                             new: rc=1 stdout=0B stderr[1]='error: GenerationZero' left={}
+index --generation '9223372036854775807'              rc=0 stdout=168B stderr[0]='' out-created=True
+index --generation '9223372036854775808'              rc=0 stdout=168B stderr[0]='' out-created=True
+index --generation '18446744073709551615'             rc=0 stdout=169B stderr[0]='' out-created=True
+index --generation '18446744073709551616'             rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '18446744073709551616' (expected a positive whole number)" out-created=False
+index --generation '0009223372036854775808'           rc=0 stdout=168B stderr[0]='' out-created=True
+index --generation '0009223372036854775807'           rc=0 stdout=168B stderr[0]='' out-created=True
+index --generation '999999999999999999999999999999'   rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999" out-created=False
+index --generation '+5'                               rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '+5' (expected a positive whole number)" out-created=False
+index --generation '-1'                               rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '-1' (expected a positive whole number)" out-created=False
+index --generation '1e19'                             rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '1e19' (expected a positive whole number)" out-created=False
+index --generation ''                                 rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '' (expected a positive whole number)" out-created=False
+index --generation '5 '                               rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '5 ' (expected a positive whole number)" out-created=False
+index --generation '٥'                                rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '٥' (expected a positive whole number)" out-created=False
+index --generation '0'                                rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '0' (expected a positive whole number)" out-created=False
+apply --expect-generation '9223372036854775807'              rc=1 stdout=0B stderr[1]='searchd: SS_ERR_INVALID_ARGUMENT: stale: generation is 1' unchanged=True
+apply --expect-generation '9223372036854775808'              rc=1 stdout=0B stderr[1]='searchd: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer' unchanged=True
+apply --expect-generation '18446744073709551615'             rc=1 stdout=0B stderr[1]='searchd: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer' unchanged=True
+apply --expect-generation '18446744073709551616'             rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '18446744073709551616' (expected a non-negative whole number)" unchanged=True
+apply --expect-generation '0009223372036854775808'           rc=1 stdout=0B stderr[1]='searchd: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer' unchanged=True
+apply --expect-generation '0009223372036854775807'           rc=1 stdout=0B stderr[1]='searchd: SS_ERR_INVALID_ARGUMENT: stale: generation is 1' unchanged=True
+apply --expect-generation '999999999999999999999999999999'   rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999" unchanged=True
+apply --expect-generation '+5'                               rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '+5' (expected a non-negative whole number)" unchanged=True
+apply --expect-generation '-1'                               rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '-1' (expected a non-negative whole number)" unchanged=True
+apply --expect-generation '1e19'                             rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '1e19' (expected a non-negative whole number)" unchanged=True
+apply --expect-generation ''                                 rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '' (expected a non-negative whole number)" unchanged=True
+apply --expect-generation '5 '                               rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '5 ' (expected a non-negative whole number)" unchanged=True
+apply --expect-generation '٥'                                rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '٥' (expected a non-negative whole number)" unchanged=True
+apply --expect-generation '0'                                rc=1 stdout=0B stderr[1]='searchd: SS_ERR_INVALID_ARGUMENT: stale: generation is 1' unchanged=True
+apply new dir --expect-generation 2^63: rc=1 stdout=0B stderr[1]='searchd: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer' created=True
+rpc apply_changes expect_generation 9223372036854775807              {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: stale: generation is 1"}} unchanged=True
+mcp apply_changes expect_generation 9223372036854775807              {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"code\":-32602,\"message\":\"Invalid params: stale: generation is 1\"}"}],"isError":true}} unchanged=True
+rpc apply_changes expect_generation 9223372036854775808              {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation must be a non-negative integer"}} unchanged=True
+mcp apply_changes expect_generation 9223372036854775808              {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"code\":-32602,\"message\":\"Invalid params: expect_generation must be a non-negative integer\"}"}],"isError":true}} unchanged=True
+rpc apply_changes expect_generation 18446744073709551616             {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation must be a non-negative integer"}} unchanged=True
+mcp apply_changes expect_generation 18446744073709551616             {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"code\":-32602,\"message\":\"Invalid params: expect_generation must be a non-negative integer\"}"}],"isError":true}} unchanged=True
+rpc apply_changes expect_generation 100000000000000000000000000000   {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation must be a non-negative integer"}} unchanged=True
+mcp apply_changes expect_generation 100000000000000000000000000000   {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"code\":-32602,\"message\":\"Invalid params: expect_generation must be a non-negative integer\"}"}],"isError":true}} unchanged=True
+rpc apply_changes expect_generation 1e19                             {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation must be a non-negative integer"}} unchanged=True
+mcp apply_changes expect_generation 1e19                             {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"code\":-32602,\"message\":\"Invalid params: expect_generation must be a non-negative integer\"}"}],"isError":true}} unchanged=True
+rpc apply_changes expect_generation -1                               {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation must be a non-negative integer"}} unchanged=True
+mcp apply_changes expect_generation -1                               {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"code\":-32602,\"message\":\"Invalid params: expect_generation must be a non-negative integer\"}"}],"isError":true}} unchanged=True
+index --generation LIMIT: rc=0 stdout=168B stderr[0]='' stdout='indexed docs: analyzer=analyzer-v2 generation=9223372036854775807 files_indexed=1 too_large=0 unreadable=0 budget_exhaus'
+index again (next free): rc=0 stdout=168B stderr[0]='' stdout='indexed docs: analyzer=analyzer-v2 generation=9223372036854775808 files_indexed=1 too_large=0 unreadable=0 budget_exhaus'
+apply (next free): rc=0 stdout=381B stderr[0]='' generation=9223372036854775809
+rpc index_status: generation=9223372036854775809
+apply --expect-generation <its own generation 2^63+1>: rc=1 stdout=0B stderr[1]='searchd: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer'
+find: rc=0 {"request":{"query":"alpha","mode":"words","roots":null,"path_prefix":null,"page_size":20,"cursor":null},"generation":9223372036854775809,"scope":{"roots":["r-l
+files: ['INDEX-STATE.json', 'MANIFEST', 'WRITER.LOCK', 'documents-9223372036854775807.hybseg', 'documents-9223372036854775808.hybseg', 'documents-9223372036854775809.hybseg', 'lexical-9223372036854775807.hyblex', 'lexical-9223372036854775808.hyblex', 'lexical-9223372036854775809.hyblex', 'source-9223372036854775807.hybsrc', 'source-9223372036854775808.hybsrc', 'source-9223372036854775809.hybsrc', 'state-9223372036854775807.hybstate', 'state-9223372036854775808.hybstate', 'state-9223372036854775809.hybstate']
+===== head-rs
+import-json 9223372036854775807              old: rc=0 stdout=0B stderr[1]='imported generation 9223372036854775807: documents=1 terms=2 postings=2 vector_dimensions=0' unchanged=False
+                                             new: rc=0 stdout=0B stderr[1]='imported generation 9223372036854775807: documents=1 terms=2 postings=2 vector_dimensions=0' left={'MANIFEST': '9f41e2a9c921', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775807.hybseg': 'c1b1906fe527', 'lexical-9223372036854775807.hyblex': 'd0b340272847'}
+import-json 9223372036854775808              old: rc=1 stdout=0B stderr[1]="error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number" unchanged=True
+                                             new: rc=1 stdout=0B stderr[1]="error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number" left={}
+import-json 18446744073709551615             old: rc=1 stdout=0B stderr[1]="error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number" unchanged=True
+                                             new: rc=1 stdout=0B stderr[1]="error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number" left={}
+import-json 18446744073709551616             old: rc=1 stdout=0B stderr[1]="error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number" unchanged=True
+                                             new: rc=1 stdout=0B stderr[1]="error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number" left={}
+import-json 100000000000000000000000000000   old: rc=1 stdout=0B stderr[1]="error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number" unchanged=True
+                                             new: rc=1 stdout=0B stderr[1]="error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number" left={}
+import-json 1e19                             old: rc=1 stdout=0B stderr[1]="error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number" unchanged=True
+                                             new: rc=1 stdout=0B stderr[1]="error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number" left={}
+import-json "9223372036854775808"            old: rc=1 stdout=0B stderr[1]="error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number" unchanged=True
+                                             new: rc=1 stdout=0B stderr[1]="error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number" left={}
+import-json 9223372036854775808.0            old: rc=1 stdout=0B stderr[1]="error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number" unchanged=True
+                                             new: rc=1 stdout=0B stderr[1]="error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number" left={}
+import-json -1                               old: rc=1 stdout=0B stderr[1]='error: Overflow' unchanged=True
+                                             new: rc=1 stdout=0B stderr[1]='error: Overflow' left={}
+import-json 2.5                              old: rc=1 stdout=0B stderr[1]='error: InvalidNumber' unchanged=True
+                                             new: rc=1 stdout=0B stderr[1]='error: InvalidNumber' left={}
+import-json 0                                old: rc=1 stdout=0B stderr[1]='error: GenerationZero' unchanged=True
+                                             new: rc=1 stdout=0B stderr[1]='error: GenerationZero' left={}
+index --generation '9223372036854775807'              rc=0 stdout=168B stderr[0]='' out-created=True
+index --generation '9223372036854775808'              rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '9223372036854775808' (above 9223372036854775807, the largest generation number)" out-created=False
+index --generation '18446744073709551615'             rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '18446744073709551615' (above 9223372036854775807, the largest generation number)" out-created=False
+index --generation '18446744073709551616'             rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '18446744073709551616' (above 9223372036854775807, the largest generation number)" out-created=False
+index --generation '0009223372036854775808'           rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '0009223372036854775808' (above 9223372036854775807, the largest generation number)" out-created=False
+index --generation '0009223372036854775807'           rc=0 stdout=168B stderr[0]='' out-created=True
+index --generation '999999999999999999999999999999'   rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999" out-created=False
+index --generation '+5'                               rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '+5' (expected a positive whole number)" out-created=False
+index --generation '-1'                               rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '-1' (expected a positive whole number)" out-created=False
+index --generation '1e19'                             rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '1e19' (expected a positive whole number)" out-created=False
+index --generation ''                                 rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '' (expected a positive whole number)" out-created=False
+index --generation '5 '                               rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '5 ' (expected a positive whole number)" out-created=False
+index --generation '٥'                                rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '٥' (expected a positive whole number)" out-created=False
+index --generation '0'                                rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '0' (expected a positive whole number)" out-created=False
+apply --expect-generation '9223372036854775807'              rc=1 stdout=0B stderr[1]='searchd: SS_ERR_INVALID_ARGUMENT: stale: generation is 1' unchanged=True
+apply --expect-generation '9223372036854775808'              rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '9223372036854775808' (above 9223372036854775807, the largest generation number)" unchanged=True
+apply --expect-generation '18446744073709551615'             rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '18446744073709551615' (above 9223372036854775807, the largest generation number)" unchanged=True
+apply --expect-generation '18446744073709551616'             rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '18446744073709551616' (above 9223372036854775807, the largest generation number)" unchanged=True
+apply --expect-generation '0009223372036854775808'           rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '0009223372036854775808' (above 9223372036854775807, the largest generation number)" unchanged=True
+apply --expect-generation '0009223372036854775807'           rc=1 stdout=0B stderr[1]='searchd: SS_ERR_INVALID_ARGUMENT: stale: generation is 1' unchanged=True
+apply --expect-generation '999999999999999999999999999999'   rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999" unchanged=True
+apply --expect-generation '+5'                               rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '+5' (expected a non-negative whole number)" unchanged=True
+apply --expect-generation '-1'                               rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '-1' (expected a non-negative whole number)" unchanged=True
+apply --expect-generation '1e19'                             rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '1e19' (expected a non-negative whole number)" unchanged=True
+apply --expect-generation ''                                 rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '' (expected a non-negative whole number)" unchanged=True
+apply --expect-generation '5 '                               rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '5 ' (expected a non-negative whole number)" unchanged=True
+apply --expect-generation '٥'                                rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '٥' (expected a non-negative whole number)" unchanged=True
+apply --expect-generation '0'                                rc=1 stdout=0B stderr[1]='searchd: SS_ERR_INVALID_ARGUMENT: stale: generation is 1' unchanged=True
+apply new dir --expect-generation 2^63: rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '9223372036854775808' (above 9223372036854775807, the largest generation number)" created=False
+rpc apply_changes expect_generation 9223372036854775807              {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: stale: generation is 1"}} unchanged=True
+mcp apply_changes expect_generation 9223372036854775807              {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"code\":-32602,\"message\":\"Invalid params: stale: generation is 1\"}"}],"isError":true}} unchanged=True
+rpc apply_changes expect_generation 9223372036854775808              {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation is above 9223372036854775807, the largest generation number"}} unchanged=True
+mcp apply_changes expect_generation 9223372036854775808              {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"code\":-32602,\"message\":\"Invalid params: expect_generation is above 9223372036854775807, the largest generation number\"}"}],"isError":true}} unchanged=True
+rpc apply_changes expect_generation 18446744073709551616             {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation is above 9223372036854775807, the largest generation number"}} unchanged=True
+mcp apply_changes expect_generation 18446744073709551616             {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"code\":-32602,\"message\":\"Invalid params: expect_generation is above 9223372036854775807, the largest generation number\"}"}],"isError":true}} unchanged=True
+rpc apply_changes expect_generation 100000000000000000000000000000   {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation is above 9223372036854775807, the largest generation number"}} unchanged=True
+mcp apply_changes expect_generation 100000000000000000000000000000   {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"code\":-32602,\"message\":\"Invalid params: expect_generation is above 9223372036854775807, the largest generation number\"}"}],"isError":true}} unchanged=True
+rpc apply_changes expect_generation 1e19                             {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation is above 9223372036854775807, the largest generation number"}} unchanged=True
+mcp apply_changes expect_generation 1e19                             {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"code\":-32602,\"message\":\"Invalid params: expect_generation is above 9223372036854775807, the largest generation number\"}"}],"isError":true}} unchanged=True
+rpc apply_changes expect_generation -1                               {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation must be a non-negative integer"}} unchanged=True
+mcp apply_changes expect_generation -1                               {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"code\":-32602,\"message\":\"Invalid params: expect_generation must be a non-negative integer\"}"}],"isError":true}} unchanged=True
+index --generation LIMIT: rc=0 stdout=168B stderr[0]='' stdout='indexed docs: analyzer=analyzer-v2 generation=9223372036854775807 files_indexed=1 too_large=0 unreadable=0 budget_exhaus'
+index again (next free): rc=0 stdout=168B stderr[0]='' stdout='indexed docs: analyzer=analyzer-v2 generation=9223372036854775808 files_indexed=1 too_large=0 unreadable=0 budget_exhaus'
+apply (next free): rc=0 stdout=381B stderr[0]='' generation=9223372036854775809
+rpc index_status: generation=9223372036854775809
+apply --expect-generation <its own generation 2^63+1>: rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '9223372036854775809' (above 9223372036854775807, the largest generation number)"
+find: rc=0 {"request":{"query":"alpha","mode":"words","roots":null,"path_prefix":null,"page_size":20,"cursor":null},"generation":9223372036854775809,"scope":{"roots":["r-l
+files: ['INDEX-STATE.json', 'MANIFEST', 'WRITER.LOCK', 'documents-9223372036854775807.hybseg', 'documents-9223372036854775808.hybseg', 'documents-9223372036854775809.hybseg', 'lexical-9223372036854775807.hyblex', 'lexical-9223372036854775808.hyblex', 'lexical-9223372036854775809.hyblex', 'source-9223372036854775807.hybsrc', 'source-9223372036854775808.hybsrc', 'source-9223372036854775809.hybsrc', 'state-9223372036854775807.hybstate', 'state-9223372036854775808.hybstate', 'state-9223372036854775809.hybstate']
+===== main-dbg
+import-json 9223372036854775807              old: rc=0 stdout=0B stderr[1]='imported generation 9223372036854775807: documents=1 terms=2 postings=2 vector_dimensions=0' unchanged=False
+                                             new: rc=0 stdout=0B stderr[1]='imported generation 9223372036854775807: documents=1 terms=2 postings=2 vector_dimensions=0' left={'MANIFEST': '9f41e2a9c921', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775807.hybseg': 'c1b1906fe527', 'lexical-9223372036854775807.hyblex': 'd0b340272847'}
+import-json 9223372036854775808              old: rc=0 stdout=0B stderr[1]='imported generation 9223372036854775808: documents=1 terms=2 postings=2 vector_dimensions=0' unchanged=False
+                                             new: rc=0 stdout=0B stderr[1]='imported generation 9223372036854775808: documents=1 terms=2 postings=2 vector_dimensions=0' left={'MANIFEST': 'd2a3b4422056', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775808.hybseg': 'c1b1906fe527', 'lexical-9223372036854775808.hyblex': 'd0b340272847'}
+import-json 18446744073709551615             old: rc=0 stdout=0B stderr[1]='imported generation 18446744073709551615: documents=1 terms=2 postings=2 vector_dimensions=0' unchanged=False
+                                             new: rc=0 stdout=0B stderr[1]='imported generation 18446744073709551615: documents=1 terms=2 postings=2 vector_dimensions=0' left={'MANIFEST': 'bdd3eef61aac', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-18446744073709551615.hybseg': 'c1b1906fe527', 'lexical-18446744073709551615.hyblex': 'd0b340272847'}
+import-json 18446744073709551616             old: rc=1 stdout=0B stderr[40]='error: Overflow' unchanged=True
+                                             new: rc=1 stdout=0B stderr[40]='error: Overflow' left={}
+import-json 100000000000000000000000000000   old: rc=1 stdout=0B stderr[40]='error: Overflow' unchanged=True
+                                             new: rc=1 stdout=0B stderr[40]='error: Overflow' left={}
+import-json 1e19                             old: rc=0 stdout=0B stderr[1]='imported generation 10000000000000000000: documents=1 terms=2 postings=2 vector_dimensions=0' unchanged=False
+                                             new: rc=0 stdout=0B stderr[1]='imported generation 10000000000000000000: documents=1 terms=2 postings=2 vector_dimensions=0' left={'MANIFEST': 'fd2c6759db59', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-10000000000000000000.hybseg': 'c1b1906fe527', 'lexical-10000000000000000000.hyblex': 'd0b340272847'}
+import-json "9223372036854775808"            old: rc=0 stdout=0B stderr[1]='imported generation 9223372036854775808: documents=1 terms=2 postings=2 vector_dimensions=0' unchanged=False
+                                             new: rc=0 stdout=0B stderr[1]='imported generation 9223372036854775808: documents=1 terms=2 postings=2 vector_dimensions=0' left={'MANIFEST': 'd2a3b4422056', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775808.hybseg': 'c1b1906fe527', 'lexical-9223372036854775808.hyblex': 'd0b340272847'}
+import-json 9223372036854775808.0            old: rc=0 stdout=0B stderr[1]='imported generation 9223372036854775808: documents=1 terms=2 postings=2 vector_dimensions=0' unchanged=False
+                                             new: rc=0 stdout=0B stderr[1]='imported generation 9223372036854775808: documents=1 terms=2 postings=2 vector_dimensions=0' left={'MANIFEST': 'd2a3b4422056', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775808.hybseg': 'c1b1906fe527', 'lexical-9223372036854775808.hyblex': 'd0b340272847'}
+import-json -1                               old: rc=1 stdout=0B stderr[37]='error: Overflow' unchanged=True
+                                             new: rc=1 stdout=0B stderr[37]='error: Overflow' left={}
+import-json 2.5                              old: rc=1 stdout=0B stderr[28]='error: InvalidNumber' unchanged=True
+                                             new: rc=1 stdout=0B stderr[28]='error: InvalidNumber' left={}
+import-json 0                                old: rc=1 stdout=0B stderr[10]='error: GenerationZero' unchanged=True
+                                             new: rc=1 stdout=0B stderr[10]='error: GenerationZero' left={}
+index --generation '9223372036854775807'              rc=0 stdout=168B stderr[0]='' out-created=True
+index --generation '9223372036854775808'              rc=0 stdout=168B stderr[0]='' out-created=True
+index --generation '18446744073709551615'             rc=0 stdout=169B stderr[0]='' out-created=True
+index --generation '18446744073709551616'             rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '18446744073709551616' (expected a positive whole number)" out-created=False
+index --generation '0009223372036854775808'           rc=0 stdout=168B stderr[0]='' out-created=True
+index --generation '0009223372036854775807'           rc=0 stdout=168B stderr[0]='' out-created=True
+index --generation '999999999999999999999999999999'   rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999" out-created=False
+index --generation '+5'                               rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '+5' (expected a positive whole number)" out-created=False
+index --generation '-1'                               rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '-1' (expected a positive whole number)" out-created=False
+index --generation '1e19'                             rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '1e19' (expected a positive whole number)" out-created=False
+index --generation ''                                 rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '' (expected a positive whole number)" out-created=False
+index --generation '5 '                               rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '5 ' (expected a positive whole number)" out-created=False
+index --generation '٥'                                rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '٥' (expected a positive whole number)" out-created=False
+index --generation '0'                                rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '0' (expected a positive whole number)" out-created=False
+apply --expect-generation '9223372036854775807'              rc=1 stdout=0B stderr[1]='searchd: SS_ERR_INVALID_ARGUMENT: stale: generation is 1' unchanged=True
+apply --expect-generation '9223372036854775808'              rc=-6 stdout=0B stderr[14]='thread 126769188 panic: integer does not fit in destination type' unchanged=True
+apply --expect-generation '18446744073709551615'             rc=-6 stdout=0B stderr[14]='thread 126769196 panic: integer does not fit in destination type' unchanged=True
+apply --expect-generation '18446744073709551616'             rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '18446744073709551616' (expected a non-negative whole number)" unchanged=True
+apply --expect-generation '0009223372036854775808'           rc=-6 stdout=0B stderr[14]='thread 126769207 panic: integer does not fit in destination type' unchanged=True
+apply --expect-generation '0009223372036854775807'           rc=1 stdout=0B stderr[1]='searchd: SS_ERR_INVALID_ARGUMENT: stale: generation is 1' unchanged=True
+apply --expect-generation '999999999999999999999999999999'   rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999" unchanged=True
+apply --expect-generation '+5'                               rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '+5' (expected a non-negative whole number)" unchanged=True
+apply --expect-generation '-1'                               rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '-1' (expected a non-negative whole number)" unchanged=True
+apply --expect-generation '1e19'                             rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '1e19' (expected a non-negative whole number)" unchanged=True
+apply --expect-generation ''                                 rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '' (expected a non-negative whole number)" unchanged=True
+apply --expect-generation '5 '                               rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '5 ' (expected a non-negative whole number)" unchanged=True
+apply --expect-generation '٥'                                rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '٥' (expected a non-negative whole number)" unchanged=True
+apply --expect-generation '0'                                rc=1 stdout=0B stderr[1]='searchd: SS_ERR_INVALID_ARGUMENT: stale: generation is 1' unchanged=True
+apply new dir --expect-generation 2^63: rc=-6 stdout=0B stderr[14]='thread 126769228 panic: integer does not fit in destination type' created=False
+rpc apply_changes expect_generation 9223372036854775807              {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: stale: generation is 1"}} unchanged=True
+mcp apply_changes expect_generation 9223372036854775807              {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"code\":-32602,\"message\":\"Invalid params: stale: generation is 1\"}"}],"isError":true}} unchanged=True
+rpc apply_changes expect_generation 9223372036854775808              {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation must be a non-negative integer"}} unchanged=True
+mcp apply_changes expect_generation 9223372036854775808              {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"code\":-32602,\"message\":\"Invalid params: expect_generation must be a non-negative integer\"}"}],"isError":true}} unchanged=True
+rpc apply_changes expect_generation 18446744073709551616             {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation must be a non-negative integer"}} unchanged=True
+mcp apply_changes expect_generation 18446744073709551616             {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"code\":-32602,\"message\":\"Invalid params: expect_generation must be a non-negative integer\"}"}],"isError":true}} unchanged=True
+rpc apply_changes expect_generation 100000000000000000000000000000   {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation must be a non-negative integer"}} unchanged=True
+mcp apply_changes expect_generation 100000000000000000000000000000   {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"code\":-32602,\"message\":\"Invalid params: expect_generation must be a non-negative integer\"}"}],"isError":true}} unchanged=True
+rpc apply_changes expect_generation 1e19                             {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation must be a non-negative integer"}} unchanged=True
+mcp apply_changes expect_generation 1e19                             {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"code\":-32602,\"message\":\"Invalid params: expect_generation must be a non-negative integer\"}"}],"isError":true}} unchanged=True
+rpc apply_changes expect_generation -1                               {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation must be a non-negative integer"}} unchanged=True
+mcp apply_changes expect_generation -1                               {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"code\":-32602,\"message\":\"Invalid params: expect_generation must be a non-negative integer\"}"}],"isError":true}} unchanged=True
+index --generation LIMIT: rc=0 stdout=168B stderr[0]='' stdout='indexed docs: analyzer=analyzer-v2 generation=9223372036854775807 files_indexed=1 too_large=0 unreadable=0 budget_exhaus'
+index again (next free): rc=0 stdout=168B stderr[0]='' stdout='indexed docs: analyzer=analyzer-v2 generation=9223372036854775808 files_indexed=1 too_large=0 unreadable=0 budget_exhaus'
+apply (next free): rc=0 stdout=381B stderr[0]='' generation=9223372036854775809
+rpc index_status: generation=9223372036854775809
+apply --expect-generation <its own generation 2^63+1>: rc=-6 stdout=0B stderr[14]='thread 126769271 panic: integer does not fit in destination type'
+find: rc=0 {"request":{"query":"alpha","mode":"words","roots":null,"path_prefix":null,"page_size":20,"cursor":null},"generation":9223372036854775809,"scope":{"roots":["r-l
+files: ['INDEX-STATE.json', 'MANIFEST', 'WRITER.LOCK', 'documents-9223372036854775807.hybseg', 'documents-9223372036854775808.hybseg', 'documents-9223372036854775809.hybseg', 'lexical-9223372036854775807.hyblex', 'lexical-9223372036854775808.hyblex', 'lexical-9223372036854775809.hyblex', 'source-9223372036854775807.hybsrc', 'source-9223372036854775808.hybsrc', 'source-9223372036854775809.hybsrc', 'state-9223372036854775807.hybstate', 'state-9223372036854775808.hybstate', 'state-9223372036854775809.hybstate']
+===== head-dbg
+import-json 9223372036854775807              old: rc=0 stdout=0B stderr[1]='imported generation 9223372036854775807: documents=1 terms=2 postings=2 vector_dimensions=0' unchanged=False
+                                             new: rc=0 stdout=0B stderr[1]='imported generation 9223372036854775807: documents=1 terms=2 postings=2 vector_dimensions=0' left={'MANIFEST': '9f41e2a9c921', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775807.hybseg': 'c1b1906fe527', 'lexical-9223372036854775807.hyblex': 'd0b340272847'}
+import-json 9223372036854775808              old: rc=1 stdout=0B stderr[1]="error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number" unchanged=True
+                                             new: rc=1 stdout=0B stderr[1]="error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number" left={}
+import-json 18446744073709551615             old: rc=1 stdout=0B stderr[1]="error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number" unchanged=True
+                                             new: rc=1 stdout=0B stderr[1]="error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number" left={}
+import-json 18446744073709551616             old: rc=1 stdout=0B stderr[1]="error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number" unchanged=True
+                                             new: rc=1 stdout=0B stderr[1]="error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number" left={}
+import-json 100000000000000000000000000000   old: rc=1 stdout=0B stderr[1]="error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number" unchanged=True
+                                             new: rc=1 stdout=0B stderr[1]="error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number" left={}
+import-json 1e19                             old: rc=1 stdout=0B stderr[1]="error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number" unchanged=True
+                                             new: rc=1 stdout=0B stderr[1]="error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number" left={}
+import-json "9223372036854775808"            old: rc=1 stdout=0B stderr[1]="error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number" unchanged=True
+                                             new: rc=1 stdout=0B stderr[1]="error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number" left={}
+import-json 9223372036854775808.0            old: rc=1 stdout=0B stderr[1]="error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number" unchanged=True
+                                             new: rc=1 stdout=0B stderr[1]="error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number" left={}
+import-json -1                               old: rc=1 stdout=0B stderr[46]='error: Overflow' unchanged=True
+                                             new: rc=1 stdout=0B stderr[46]='error: Overflow' left={}
+import-json 2.5                              old: rc=1 stdout=0B stderr[37]='error: InvalidNumber' unchanged=True
+                                             new: rc=1 stdout=0B stderr[37]='error: InvalidNumber' left={}
+import-json 0                                old: rc=1 stdout=0B stderr[13]='error: GenerationZero' unchanged=True
+                                             new: rc=1 stdout=0B stderr[13]='error: GenerationZero' left={}
+index --generation '9223372036854775807'              rc=0 stdout=168B stderr[0]='' out-created=True
+index --generation '9223372036854775808'              rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '9223372036854775808' (above 9223372036854775807, the largest generation number)" out-created=False
+index --generation '18446744073709551615'             rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '18446744073709551615' (above 9223372036854775807, the largest generation number)" out-created=False
+index --generation '18446744073709551616'             rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '18446744073709551616' (above 9223372036854775807, the largest generation number)" out-created=False
+index --generation '0009223372036854775808'           rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '0009223372036854775808' (above 9223372036854775807, the largest generation number)" out-created=False
+index --generation '0009223372036854775807'           rc=0 stdout=168B stderr[0]='' out-created=True
+index --generation '999999999999999999999999999999'   rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999" out-created=False
+index --generation '+5'                               rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '+5' (expected a positive whole number)" out-created=False
+index --generation '-1'                               rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '-1' (expected a positive whole number)" out-created=False
+index --generation '1e19'                             rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '1e19' (expected a positive whole number)" out-created=False
+index --generation ''                                 rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '' (expected a positive whole number)" out-created=False
+index --generation '5 '                               rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '5 ' (expected a positive whole number)" out-created=False
+index --generation '٥'                                rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '٥' (expected a positive whole number)" out-created=False
+index --generation '0'                                rc=2 stdout=0B stderr[1]="searchd: invalid value for --generation: '0' (expected a positive whole number)" out-created=False
+apply --expect-generation '9223372036854775807'              rc=1 stdout=0B stderr[1]='searchd: SS_ERR_INVALID_ARGUMENT: stale: generation is 1' unchanged=True
+apply --expect-generation '9223372036854775808'              rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '9223372036854775808' (above 9223372036854775807, the largest generation number)" unchanged=True
+apply --expect-generation '18446744073709551615'             rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '18446744073709551615' (above 9223372036854775807, the largest generation number)" unchanged=True
+apply --expect-generation '18446744073709551616'             rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '18446744073709551616' (above 9223372036854775807, the largest generation number)" unchanged=True
+apply --expect-generation '0009223372036854775808'           rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '0009223372036854775808' (above 9223372036854775807, the largest generation number)" unchanged=True
+apply --expect-generation '0009223372036854775807'           rc=1 stdout=0B stderr[1]='searchd: SS_ERR_INVALID_ARGUMENT: stale: generation is 1' unchanged=True
+apply --expect-generation '999999999999999999999999999999'   rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999" unchanged=True
+apply --expect-generation '+5'                               rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '+5' (expected a non-negative whole number)" unchanged=True
+apply --expect-generation '-1'                               rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '-1' (expected a non-negative whole number)" unchanged=True
+apply --expect-generation '1e19'                             rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '1e19' (expected a non-negative whole number)" unchanged=True
+apply --expect-generation ''                                 rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '' (expected a non-negative whole number)" unchanged=True
+apply --expect-generation '5 '                               rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '5 ' (expected a non-negative whole number)" unchanged=True
+apply --expect-generation '٥'                                rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '٥' (expected a non-negative whole number)" unchanged=True
+apply --expect-generation '0'                                rc=1 stdout=0B stderr[1]='searchd: SS_ERR_INVALID_ARGUMENT: stale: generation is 1' unchanged=True
+apply new dir --expect-generation 2^63: rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '9223372036854775808' (above 9223372036854775807, the largest generation number)" created=False
+rpc apply_changes expect_generation 9223372036854775807              {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: stale: generation is 1"}} unchanged=True
+mcp apply_changes expect_generation 9223372036854775807              {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"code\":-32602,\"message\":\"Invalid params: stale: generation is 1\"}"}],"isError":true}} unchanged=True
+rpc apply_changes expect_generation 9223372036854775808              {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation is above 9223372036854775807, the largest generation number"}} unchanged=True
+mcp apply_changes expect_generation 9223372036854775808              {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"code\":-32602,\"message\":\"Invalid params: expect_generation is above 9223372036854775807, the largest generation number\"}"}],"isError":true}} unchanged=True
+rpc apply_changes expect_generation 18446744073709551616             {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation is above 9223372036854775807, the largest generation number"}} unchanged=True
+mcp apply_changes expect_generation 18446744073709551616             {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"code\":-32602,\"message\":\"Invalid params: expect_generation is above 9223372036854775807, the largest generation number\"}"}],"isError":true}} unchanged=True
+rpc apply_changes expect_generation 100000000000000000000000000000   {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation is above 9223372036854775807, the largest generation number"}} unchanged=True
+mcp apply_changes expect_generation 100000000000000000000000000000   {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"code\":-32602,\"message\":\"Invalid params: expect_generation is above 9223372036854775807, the largest generation number\"}"}],"isError":true}} unchanged=True
+rpc apply_changes expect_generation 1e19                             {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation is above 9223372036854775807, the largest generation number"}} unchanged=True
+mcp apply_changes expect_generation 1e19                             {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"code\":-32602,\"message\":\"Invalid params: expect_generation is above 9223372036854775807, the largest generation number\"}"}],"isError":true}} unchanged=True
+rpc apply_changes expect_generation -1                               {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation must be a non-negative integer"}} unchanged=True
+mcp apply_changes expect_generation -1                               {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"code\":-32602,\"message\":\"Invalid params: expect_generation must be a non-negative integer\"}"}],"isError":true}} unchanged=True
+index --generation LIMIT: rc=0 stdout=168B stderr[0]='' stdout='indexed docs: analyzer=analyzer-v2 generation=9223372036854775807 files_indexed=1 too_large=0 unreadable=0 budget_exhaus'
+index again (next free): rc=0 stdout=168B stderr[0]='' stdout='indexed docs: analyzer=analyzer-v2 generation=9223372036854775808 files_indexed=1 too_large=0 unreadable=0 budget_exhaus'
+apply (next free): rc=0 stdout=381B stderr[0]='' generation=9223372036854775809
+rpc index_status: generation=9223372036854775809
+apply --expect-generation <its own generation 2^63+1>: rc=2 stdout=0B stderr[1]="searchd: invalid value for --expect-generation: '9223372036854775809' (above 9223372036854775807, the largest generation number)"
+find: rc=0 {"request":{"query":"alpha","mode":"words","roots":null,"path_prefix":null,"page_size":20,"cursor":null},"generation":9223372036854775809,"scope":{"roots":["r-l
+files: ['INDEX-STATE.json', 'MANIFEST', 'WRITER.LOCK', 'documents-9223372036854775807.hybseg', 'documents-9223372036854775808.hybseg', 'documents-9223372036854775809.hybseg', 'lexical-9223372036854775807.hyblex', 'lexical-9223372036854775808.hyblex', 'lexical-9223372036854775809.hyblex', 'source-9223372036854775807.hybsrc', 'source-9223372036854775808.hybsrc', 'source-9223372036854775809.hybsrc', 'state-9223372036854775807.hybstate', 'state-9223372036854775808.hybstate', 'state-9223372036854775809.hybstate']
+===== Python reference
+build_interchange generation=9223372036854775807              generation 9223372036854775807
+build_interchange generation=9223372036854775808              ValueError: generation is above 9223372036854775807, the largest generation number
+build_interchange generation=18446744073709551615             ValueError: generation is above 9223372036854775807, the largest generation number
+build_interchange generation=18446744073709551616             ValueError: generation is above 9223372036854775807, the largest generation number
+build_interchange generation=100000000000000000000000000000   ValueError: generation is above 9223372036854775807, the largest generation number
+build_interchange generation=-1                               ValueError: generation must be a positive integer
+build_interchange generation=0                                ValueError: generation must be a positive integer
+build_interchange generation=2.5                              ValueError: generation must be a positive integer
+build_interchange generation=5.0                              ValueError: generation must be a positive integer
+build_interchange generation=1e+19                            ValueError: generation must be a positive integer
+build_interchange generation=True                             ValueError: generation must be a positive integer
+build_interchange generation=5                                ValueError: generation must be a positive integer
+parse_request expect_generation=9223372036854775807              accepted, expect=9223372036854775807
+parse_request expect_generation=9223372036854775808              invalid_argument: expect_generation is above 9223372036854775807, the largest generation number
+parse_request expect_generation=18446744073709551616             invalid_argument: expect_generation is above 9223372036854775807, the largest generation number
+parse_request expect_generation=100000000000000000000000000000   invalid_argument: expect_generation is above 9223372036854775807, the largest generation number
+parse_request expect_generation=1e+19                            invalid_argument: expect_generation must be a non-negative integer
+parse_request expect_generation=-1                               invalid_argument: expect_generation must be a non-negative integer
+parse_request expect_generation=5.0                              invalid_argument: expect_generation must be a non-negative integer
+parse_request expect_generation=5                                invalid_argument: expect_generation must be a non-negative integer
+parse_request expect_generation=True                             invalid_argument: expect_generation must be a non-negative integer
+parse_request expect_generation=inf                              invalid_argument: expect_generation must be a non-negative integer
+interchange --generation '9223372036854775807'              rc=0 stdout='{   "output": "<scratch>' stderr-last=''
+interchange --generation '9223372036854775808'              rc=1 stdout='' stderr-last='ValueError: generation is above 9223372036854775807, the largest generation number'
+interchange --generation '+5'                               rc=0 stdout='{   "output": "<scratch>' stderr-last=''
+interchange --generation '0005'                             rc=0 stdout='{   "output": "<scratch>' stderr-last=''
+interchange --generation '1e19'                             rc=2 stdout='' stderr-last="-c: error: argument --generation: invalid int value: '1e19'"
+interchange --generation '-1'                               rc=1 stdout='' stderr-last='ValueError: generation must be a positive integer'
+interchange --generation '999999999999999999999999999999'   rc=1 stdout='' stderr-last='ValueError: generation is above 9223372036854775807, the largest generation number'

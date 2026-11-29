@@ -1,0 +1,62 @@
+S6-T25 verifier: suite summaries at head 1fa26e7, in the worktree (lines copied from the logs; full logs in the scratch)
+
+== zig build test --summary all (zig-debug)
+Build Summary: 15/15 steps succeeded; 647/656 tests passed (9 skipped)
++- run test core 302 pass (302 total) 2m MaxRSS:457M
++- run test operations 9 pass (9 total) 258ms MaxRSS:6M
++- run test interfaces 25 pass (25 total) 284ms MaxRSS:10M
++- run test tests 305 pass, 9 skip (314 total) 1m MaxRSS:945M
++- run test 6 pass (6 total) 972ms MaxRSS:5M
+
+== zig build test --summary all (zig-rs)
+Build Summary: 15/15 steps succeeded; 647/656 tests passed (9 skipped)
++- run test core 302 pass (302 total) 16s MaxRSS:35M
++- run test operations 9 pass (9 total) 141ms MaxRSS:3M
++- run test interfaces 25 pass (25 total) 188ms MaxRSS:5M
++- run test tests 305 pass, 9 skip (314 total) 21s MaxRSS:669M
++- run test 6 pass (6 total) 308ms MaxRSS:4M
+
+== zig build test-abi (abi-debug)
+abi_test: 28/28 checks passed
+Build Summary: 8/8 steps succeeded
+
+== zig build test-abi (abi-rs)
+abi_test: 28/28 checks passed
+Build Summary: 8/8 steps succeeded
+
+== python3 -m unittest discover -s tests (Debug searchd)
+Ran 675 tests in 206.019s
+OK
+
+== dart analyze lib test (second run, after packages resolved)
+Analyzing lib, test...
+No issues found!
+
+== dart test
+00:02 +102: All tests passed!
+
+== tool/check_native.sh
+check_native: macos-arm64 memcpy at 0x740 (255 calls against 124): word-wise (8 q-register moves, no byte loop)
+check_native: android-arm64 memcpy at 0x628f4 (552 calls against 177): word-wise (8 q-register moves, no byte loop)
+check_native: ios-arm64 memcpy at 0x587c (248 calls against 116): word-wise (8 q-register moves, no byte loop)
+check_native: ok (macos-arm64, android-arm64, ios-arm64 framework; 4 segments 16 KiB aligned; memcpy word-wise in all three)
+
+== same, SEARCHD_BINARY=<scratch>/bin/head-rs/bin/searchd (ReleaseSmall)
+Ran 675 tests in 101.052s
+OK
+
+== the four checkers after git add -A
+check_no_home_paths: exit 0
+check_layers: exit 0
+check_layers: OK (47 files in layers, 3 module roots, 6 allowed interface imports; 79 files hold 656 tests, each run by a step of `zig build test`; the public core API `api`: 101 names in 24 namespaces)
+check_requirements: exit 0
+Requirements register OK: consistent across register, specification, use-cases, contracts, and capability specs.
+check_test_counts --run: exit 0
+| Step | Build Summary line | Listed (check_layers) | Ran (zig build test) | |
+|---|---|---:|---|---|
+| core | `run test core` | 302 | 302 (302 pass) | ok |
+| operations | `run test operations` | 9 | 9 (9 pass) | ok |
+| interfaces | `run test interfaces` | 25 | 25 (25 pass) | ok |
+| tests | `run test tests` | 314 | 314 (305 pass, 9 skip) | ok |
+| fastmem | `run test` | 6 | 6 (6 pass) | ok |
+check_test_counts: OK (5 steps, 656 tests: every step ran the tests the listing has, and the static checker passes)
