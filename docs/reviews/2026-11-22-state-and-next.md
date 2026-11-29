@@ -7,6 +7,19 @@ is what is proposed. `main` is at `8ffc41c` plus the commit that adds these two
 documents. Written by the orchestrator session; every number is measured and
 linked to the task that measured it.
 
+## Update, 29 Nov 2026
+
+**S6-T24 is merged** (`f5c6715`): pattern search, `scan`, on every interface;
+contracts 2.10.0, the Dart binding 0.12.0, CAP-25. The verifier passed it on the
+third pass, after two reworks on the time and memory bounds; the timing runs
+passed 166 of 166 judged cells. The orchestrator's decisions are listed in the
+merge message and in the task file, for the maintainer's and reviewers' reading.
+
+The maintainer said on 29 Nov to start the next pending task. By the order below
+that is the small faults S1, S2 and S4 (S5 waits on his answer about the header
+text; S3 changes answers and needs a capability note first). A reviewer's
+objection to any step still changes it.
+
 ## Update, 23 Nov 2026
 
 **S6-T23 is merged.** The verifier's Verdict was PASS with findings; rework 1

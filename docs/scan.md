@@ -178,6 +178,9 @@ path, with these outside the budget, each stated here:
   and `name_glob` there: the files the index recorded as pending or skipped, and the files of roots that keep no
   source. That test is one step per byte of the path (3.1 ns a byte measured, ReleaseSmall: 16 ms for 20,000
   names of 255 bytes); the files the scan reads are tested inside the budget instead.
+  Building the list itself sorts the files, so it grows a little faster than their number: the verifier measured
+  11.9 ms at 10,000 files and 147.6 ms at 100,000 (paths of 255 bytes, over `searchd serve`, a 1 ms budget), beside
+  9.1 ms and 97.7 ms for the scope test. A caller that needs a hard bound on a very large index adds this to it.
 - **The read of the one file in hand** (at most `--max-file-bytes`, 10 MiB by default; finding a cursor's line
   in it is part of the read).
 
