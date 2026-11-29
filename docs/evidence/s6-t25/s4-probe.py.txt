@@ -1,0 +1,51 @@
+"""S6-T25 S4 probe: `searchd import-json` and the other entries that take a
+caller's generation number, with numbers at and above int64's maximum, on a
+directory already at generation 1. Usage: python3 -I s4-probe.py BINARY NEW_WORK_FOLDER
+Prints per case: exit, stdout length, stderr's first line (a Debug trace is
+counted, not printed), and the files the directory gained."""
+import os, subprocess, sys
+from pathlib import Path
+
+binary = Path(sys.argv[1]).resolve()
+work = Path(sys.argv[2]).resolve()
+work.mkdir(parents=True)
+os.chdir(work)
+
+def run(*args, stdin=""):
+    return subprocess.run([str(binary), *args], capture_output=True, text=True, input=stdin, timeout=60)
+
+def payload(g):
+    return ('{"format_version":1,"generation":' + g + ',"analyzer_id":"ascii-alnum-v1","embedding_model_id":"none",'
+            '"documents":[{"id":"one","path":"a.md","start_line":1,"end_line":1,"text":"alpha beta","vector":[]}]}')
+
+def show(label, done, before=None, after=None):
+    lines = done.stderr.splitlines()
+    print("$ " + label)
+    print(f"  exit {done.returncode}; stdout {len(done.stdout)} bytes; stderr {len(lines)} lines")
+    if lines:
+        print("  " + lines[0])
+    if before is not None:
+        print("  files added: " + (", ".join(sorted(after - before)) or "none"))
+
+Path("docs").mkdir()
+Path("docs/a.md").write_text("alpha beta\n")
+Path("p1.json").write_text(payload("1"))
+assert run("import-json", "imp", "p1.json").returncode == 0
+for g in ("9223372036854775807", "9223372036854775808", "18446744073709551615", "18446744073709551616", "1e19", '"9223372036854775808"'):
+    target = "max" if g == "9223372036854775807" else "imp"
+    Path("p.json").write_text(payload(g))
+    before = set(os.listdir(target)) if os.path.isdir(target) else set()
+    done = run("import-json", target, "p.json")
+    show(f"searchd import-json {target} <generation {g}>", done, before, set(os.listdir(target)))
+for g in ("9223372036854775807", "9223372036854775808"):
+    out = "by-index-" + g[-1]
+    show(f"searchd index docs --out {out} --generation {g}", run("index", "docs", "--out", out, "--generation", g))
+    print("  folder created: " + str(os.path.isdir(out)))
+for g in ("9223372036854775807", "9223372036854775808"):
+    Path("c.json").write_text('{"changes":[]}')
+    show(f"searchd apply by-index-7 --changes c.json --expect-generation {g}",
+         run("apply", "by-index-7", "--changes", "c.json", "--expect-generation", g))
+req = '{"jsonrpc":"2.0","id":1,"method":"apply_changes","params":{"expect_generation":9223372036854775808,"changes":[]}}\n'
+done = run("serve", "by-index-7", "--allow-write", stdin=req)
+print("$ searchd serve by-index-7 --allow-write <apply_changes expect_generation 9223372036854775808>")
+print("  " + done.stdout.strip())

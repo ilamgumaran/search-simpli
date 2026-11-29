@@ -313,16 +313,23 @@ class CliProcessTests(unittest.TestCase):
         self.assertEqual(entries(out), before)
 
     def test_no_free_generation_lists_all_four_valid_max_traces_without_changing_snapshot(self) -> None:
-        """A real max-generation publish supplies all four canonical traces."""
+        """A real max-generation publish supplies all four canonical traces.
+        Since S6-T25 no writer takes a number above int64's maximum, so the
+        publish is the fixture 537db1c's `index --generation` wrote
+        (tests/fixtures/gen_index_u64_max_537db1c.sh); this checkout refuses it."""
         base = Path(self.scratch.name) / "all-max-traces"
         folder, out = base / "docs", base / "out"
         folder.mkdir(parents=True)
         (folder / "a.md").write_text("alpha beta\n", encoding="utf-8")
-        first = self.run_searchd(
+        refused = self.run_searchd(
             "index", str(folder), "--out", str(out), "--analyzer", "v2",
             "--generation", MAX_GENERATION,
         )
-        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertEqual(refused.returncode, 2, refused.stderr)
+        self.assertFalse(out.exists())
+        shutil.copytree(ROOT / "tests" / "fixtures" / "index-u64-max-537db1c", out)
+        # The empty lock file the publish leaves behind (not kept in the fixture).
+        (out / "WRITER.LOCK").write_bytes(b"")
         for name in MAX_TRACES:
             self.assertTrue((out / name).is_file(), name)
         before = {p.name: p.read_bytes() for p in out.iterdir() if p.is_file()}

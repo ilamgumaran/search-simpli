@@ -1,0 +1,28 @@
+"""S6-T25 S4 probe of the fault itself: ss_import_json through ctypes, on a
+directory at generation 1. Usage: python3 -I s4-abi-probe.py LIBRARY NEW_WORK_FOLDER
+Prints per payload: the returned number, ss_last_error(), the files added."""
+import ctypes, os, sys
+from pathlib import Path
+
+lib = ctypes.CDLL(str(Path(sys.argv[1]).resolve()))
+lib.ss_import_json.restype = ctypes.c_int64
+lib.ss_import_json.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_size_t]
+lib.ss_last_error.restype = ctypes.c_char_p
+work = Path(sys.argv[2]).resolve()
+work.mkdir(parents=True)
+
+def payload(g):
+    return ('{"format_version":1,"generation":' + g + ',"analyzer_id":"ascii-alnum-v1","embedding_model_id":"none",'
+            '"documents":[{"id":"one","path":"a.md","start_line":1,"end_line":1,"text":"alpha beta","vector":[]}]}').encode()
+
+for g in ("9223372036854775808", "18446744073709551615", "9223372036854775807"):
+    d = work / ("at-" + g)
+    first = payload("1")
+    assert lib.ss_import_json(str(d).encode(), first, len(first)) == 1
+    before = set(os.listdir(d))
+    manifest = (d / "MANIFEST").read_bytes()
+    body = payload(g)
+    code = lib.ss_import_json(str(d).encode(), body, len(body))
+    print(f"generation {g}: returned {code}; ss_last_error {lib.ss_last_error().decode()!r}")
+    print("  files added: " + (", ".join(sorted(set(os.listdir(d)) - before)) or "none")
+          + "; MANIFEST " + ("unchanged" if (d / "MANIFEST").read_bytes() == manifest else "replaced"))

@@ -1,0 +1,57 @@
+S6-T25 ruling 6: existing answers, main (537db1c) against the head. Paths: <scratch> is the builder's scratch folder.
+main's macOS dylib sha256 a823dbf36a466a91b75ac2590d7988b741ef89177dcf15249b755234b80581cc; head's 924639fa6cba883057bd077b6733eaaabf1fb0627cdc1600a8c55474a4b1c652
+main's searchd (ReleaseSmall) sha256 6a6f754a5f6659d315433d315216056d3676fe5ecbe0e9780347eb3249433b42; head's 006a99b1102940a10c1a59aeecf5e47ff579c9e7d402b5585186ff6a30bbb308
+
+== scripts/capture_query_outputs.py --filename-fields (ss_query), the same --work (snapshots by main's searchd)
+main: captured 16490 queries, sha256 1a6af632e4439f119d61a6549dc5e917bbd68dcfe721b126b42cd38202922a0a
+head: captured 16490 queries, sha256 1a6af632e4439f119d61a6549dc5e917bbd68dcfe721b126b42cd38202922a0a
+cmp main.jsonl head.jsonl: identical (16490 lines)
+
+== scripts/capture_find_pages.py (ss_find, every page)
+both: captured 829 cases, 1568 pages, 28813 hits, 0 error outputs, 2 capped at 200 pages; file sha256 4928c956fa1fd16cde5632fc2be3085f3e80387909adb809c95026b7474f1cb3
+cmp main.jsonl head.jsonl: identical (1570 lines)
+
+== scripts/text_search_score.py (the judged set), main's searchd against the head's (ReleaseSmall)
+diff of run.json:
+4c4
+<   "searchd_sha256": "6a6f754a5f6659d315433d315216056d3676fe5ecbe0e9780347eb3249433b42",
+---
+>   "searchd_sha256": "006a99b1102940a10c1a59aeecf5e47ff579c9e7d402b5585186ff6a30bbb308",
+diff of run.md:
+3c3
+< `searchd` sha256 `6a6f754a5f6659d315433d315216056d3676fe5ecbe0e9780347eb3249433b42`.
+---
+> `searchd` sha256 `006a99b1102940a10c1a59aeecf5e47ff579c9e7d402b5585186ff6a30bbb308`.
+(only the searchd sha256 line differs)
+
+== J2 through searchd (scripts/ci_j2_native.py run --expect-queries 290, PYTHONHASHSEED=0), main's and the head's ReleaseSmall searchd
+keys other than engine (binary sha256 and size) and load (the machine's load average): ['judgments_sha256', 'runs', 'schema', 'surface', 'top_k'] - equal: True
+engine without binary: equal: True
+ci_j2_native.py differences on the head's run: 0 rows differ from the committed baseline; j2_gate.py: pass
+
+== Usage scenarios (docs/testing/scenarios-engine/run_scenarios.py), each checkout's runner with its own ReleaseSmall searchd
+main: {'PASS': 80, 'FAIL': 12, 'SURPRISE': 21}  head: {'PASS': 82, 'FAIL': 12, 'SURPRISE': 19}  scenarios: 113
+106 scenarios identical in every field
+B01 PASS -> PASS
+  main: exit 0; 00:08 +101: All tests passed!
+  head: exit 0; 00:02 +102: All tests passed!
+S01 PASS -> PASS
+  main: corpus 16.4 MB; index 1.36 s, peak RSS 207 MiB, index 27.5 MB (1.67x corpus); 5-min load 5.28
+  head: corpus 16.4 MB; index 1.30 s, peak RSS 207 MiB, index 27.5 MB (1.67x corpus); 5-min load 5.24
+S02 PASS -> PASS
+  main: median ms: query 34, find 29, filename 17, direct search 1364 (corpus 16 MB, about twice the README's 7 MB); planted note found True
+  head: median ms: query 35, find 32, filename 19, direct search 1345 (corpus 16 MB, about twice the README's 7 MB); planted note found True
+S03 PASS -> PASS
+  main: changed=1 in 254 ms; found ['box01/shelf00/note-00001.md']
+  head: changed=1 in 242 ms; found ['box01/shelf00/note-00001.md']
+X01 SURPRISE -> PASS
+  main: exit 1 'error: FileNotFound' | exit 1 'error: FileNotFound'
+  head: exit 1 "error: FileNotFound: cannot open index 'no-such-index': no such file or folder" | exit 1 "error: FileNotFound: cannot open index 'home': not an index (no MANIFEST in it)"
+X02 SURPRISE -> PASS
+  main: exit 1 'error: FileNotFound' | noread: index exit 1 'error: AccessDenied', search exit 1 'error: AccessDenied'
+  head: exit 1 "error: FileNotFound: cannot open folder 'no-such-folder': no such file or folder" | noread: index exit 1 "error: AccessDenied: cannot open folder 'noread': permission denied", search exit 1 "error: AccessDenied: cannot open folder 'noread': permission denied"
+X04 SURPRISE -> SURPRISE
+  main: prefixes seen: ['error', 'searchd']; e.g. ['error: FileNotFound', 'searchd: SS_ERR_INVALID_ARGUMENT: empty query', "searchd: unknown flag for query: '--bogus' (see searchd --help)", 'error: FilenameIndexUnavailable: rebuild in a separate directory with --filename-index']
+  head: prefixes seen: ['error', 'searchd']; e.g. ["error: FileNotFound: cannot open index 'home': not an index (no MANIFEST in it)", 'searchd: SS_ERR_INVALID_ARGUMENT: empty query', "searchd: unknown flag for query: '--bogus' (see searchd --help)", 'error: FilenameIndexUnavailable: rebuild in a separate directory with --filename-index']
+Q02: SURPRISE -> SURPRISE (identical)
+   exit 0; 3 lines; passage text printed: False; query: how does hybrid search combine results (analyzer=analyzer-v2) | 1. hybrid-search.md:1-7 score=0.016393 | 2. llm-contract.md:1-5 score=0.016129

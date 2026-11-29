@@ -651,6 +651,29 @@ test "S3-T3: a stale expect_generation is refused first, naming the current gene
     try std.testing.expectEqual(@as(u64, 2), fresh.generation);
 }
 
+test "S6-T25 (S4): an expect_generation above int64's maximum is refused naming the limit, nothing written" {
+    var f = try Fixture.init();
+    defer f.deinit();
+    const a = f.arena();
+    _ = try f.applyOk(try joinChanges(a, domain_roots, &.{try add(a, "home", "a.md", "alpha\n", "")}), .{});
+    const before = try f.listing();
+    for ([_][]const u8{ "9223372036854775808", "18446744073709551615", "18446744073709551616" }) |number| {
+        const large = try f.applyFail(try std.fmt.allocPrint(a, "{{\"expect_generation\":{s},\"changes\":[{s}]}}", .{ number, try add(a, "home", "b.md", "beta\n", "") }), .{});
+        try std.testing.expectEqual(source.Code.invalid_argument, large.code);
+        try std.testing.expectEqualStrings("expect_generation is above 9223372036854775807, the largest generation number", large.message);
+        try std.testing.expectEqualStrings(before, try f.listing());
+    }
+    // Every other refusal reads as before.
+    for ([_][]const u8{ "-1", "1.5", "1e19", "\"1\"", "-9223372036854775809" }) |value| {
+        const bad = try f.applyFail(try std.fmt.allocPrint(a, "{{\"expect_generation\":{s},\"changes\":[]}}", .{value}), .{});
+        try std.testing.expectEqualStrings("expect_generation must be a non-negative integer", bad.message);
+    }
+    // The largest is a number like any other: stale here.
+    const largest = try f.applyFail("{\"expect_generation\":9223372036854775807,\"changes\":[]}", .{});
+    try std.testing.expectEqualStrings("stale: generation is 1", largest.message);
+    try std.testing.expectEqualStrings(before, try f.listing());
+}
+
 test "S3-T3: duplicate and conflicting changes apply in array order and are reported" {
     var f = try Fixture.init();
     defer f.deinit();
