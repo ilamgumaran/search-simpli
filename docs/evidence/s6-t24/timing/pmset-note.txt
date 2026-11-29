@@ -1,0 +1,16 @@
+pmset -g log, read at 11:03 EST, 29 Nov 2026, after the five runs: Sleep, Wake and DarkWake events (field 4) between 10:50:00 and 11:05:00 -0500. The runs span 10:54:30 to 11:02:25.
+Events in the window: 0
+The last such event before the window: 2026-11-29 10:16:10 -0500 Wake                	DarkWake to FullWake from Deep Idle [CDNVA] : due to UserActivity Asserti
+No run is discarded; none retaken.
+
+Run windows (run_timing.sh's own lines):
+run 1 start 2026-11-29 10:54:30
+run 1 end 2026-11-29 10:56:05
+run 2 start 2026-11-29 10:56:14
+run 2 end 2026-11-29 10:57:47
+run 3 start 2026-11-29 10:57:47
+run 3 end 2026-11-29 10:59:20
+run 4 start 2026-11-29 10:59:20
+run 4 end 2026-11-29 11:00:52
+run 5 start 2026-11-29 11:00:52
+run 5 end 2026-11-29 11:02:25
