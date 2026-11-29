@@ -76,7 +76,9 @@ pub const usage_text =
         \\                       the next generation instead of failing.
         \\                       --generation N publishes N, which must be
         \\                       above every generation <dir> has a trace
-        \\                       of (else StaleGeneration, exit 1).
+        \\                       of (else StaleGeneration, exit 1) and at
+        \\                       most 9223372036854775807 (a larger number
+        \\                       is a usage error, exit 2).
         \\                       --update runs incremental indexing instead
         \\                       of a full rebuild: per-file content hashes
         \\                       (persisted in <dir>/INDEX-STATE.json) skip
@@ -183,6 +185,10 @@ pub const usage_text =
         \\                       changes (docs/folder-knowledge-
         \\                       implementation.md section 6); prints a
         \\                       summary, or the full report with --json.
+        \\                       --expect-generation N refuses the batch
+        \\                       unless the index is at generation N; N is
+        \\                       at most 9223372036854775807 (a larger
+        \\                       number is a usage error, exit 2).
         \\                       `file` changes are read only with
         \\                       --allow-file-reads. --filename-index on a
         \\                       directory with no index creates it with the
@@ -227,7 +233,9 @@ pub const usage_text =
         \\  import-json <dir> <file> [--keep-generations N]
         \\                       import neutral JSON and publish a snapshot
         \\                       under its generation, which must be above
-        \\                       every generation <dir> has a trace of
+        \\                       every generation <dir> has a trace of and
+        \\                       at most 9223372036854775807 (else
+        \\                       GenerationTooLarge, exit 1, nothing written)
         \\  help, --help, -h     show this message on stdout (exit 0)
         \\
         \\Vector/hybrid RPC requests must provide a query_vector matching the
@@ -1242,11 +1250,43 @@ fn causeOf(err: anyerror, step: PathStep) ?[]const u8 {
     };
 }
 
+/// The path as typed, single-quoted, with everything a terminal could act on
+/// or hide shown as `?` (S6-T25 rework 1, ruling 3): a C0 control or DEL (a
+/// newline would break the one-line promise), a C1 control (U+0080 to
+/// U+009F; U+009B is CSI on some terminals), a bidirectional or invisible
+/// format character (`unsafeCodePoint`), and each byte of a sequence that is
+/// not valid UTF-8 (overlong forms and surrogates included). Anything else,
+/// an apostrophe too, is written as typed: the line is for a person to read.
 fn writePath(writer: *std.Io.Writer, path: []const u8) !void {
     try writer.writeByte('\'');
-    // A control byte would break the one-line promise.
-    for (path) |byte| try writer.writeByte(if (byte < 0x20 or byte == 0x7f) '?' else byte);
+    var i: usize = 0;
+    while (i < path.len) {
+        const byte = path[i];
+        if (byte < 0x80) {
+            try writer.writeByte(if (byte < 0x20 or byte == 0x7f) '?' else byte);
+            i += 1;
+            continue;
+        }
+        const len = std.unicode.utf8ByteSequenceLength(byte) catch 0;
+        const code_point: ?u21 = if (len == 0 or i + len > path.len) null else std.unicode.utf8Decode(path[i..][0..len]) catch null;
+        if (code_point) |cp| {
+            if (unsafeCodePoint(cp)) try writer.writeByte('?') else try writer.writeAll(path[i..][0..len]);
+            i += len;
+        } else {
+            try writer.writeByte('?');
+            i += 1;
+        }
+    }
     try writer.writeByte('\'');
+}
+
+/// C1 controls, and the format characters that reorder or hide text: the
+/// Arabic letter mark, zero-width space to right-to-left mark, the line and
+/// paragraph separators, the bidirectional embeddings and overrides, the
+/// word joiner and invisible operators, the isolates, and the byte-order mark.
+fn unsafeCodePoint(cp: u21) bool {
+    return (cp >= 0x80 and cp <= 0x9f) or cp == 0x061c or (cp >= 0x200b and cp <= 0x200f) or
+        (cp >= 0x2028 and cp <= 0x202e) or (cp >= 0x2060 and cp <= 0x2064) or (cp >= 0x2066 and cp <= 0x2069) or cp == 0xfeff;
 }
 
 /// Write `failure`'s line (ending in a newline) and return true, or write

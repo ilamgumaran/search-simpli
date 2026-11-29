@@ -2,8 +2,11 @@
 # S6-T25: regenerate tests/fixtures/index-u64-max-537db1c/, an index published
 # at generation 18446744073709551615 (u64's maximum) by the engine at commit
 # 537db1c, the last `main` whose `searchd index --generation` took a number
-# above int64's maximum (S6-T25 refuses one, so no writer of this checkout can
-# publish it). The input is one file, `a.md` holding "alpha beta", indexed with
+# above int64's maximum. S6-T25 refuses a caller's number above int64's maximum
+# everywhere, so a caller of this checkout can no longer publish it; the
+# engine's own numbering (highest trace plus one) still can, from a directory
+# at u64's maximum minus one (docs/journey/03-next.md, a row waiting on the
+# maintainer), but this fixture records the caller's publish. The input is one file, `a.md` holding "alpha beta", indexed with
 # `searchd index --analyzer v2 --generation 18446744073709551615`.
 # tests/test_cli_process.py copies it to show NoFreeGeneration naming all four
 # canonical traces at the maximum.

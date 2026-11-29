@@ -737,6 +737,19 @@ them; `docs/tool-protocol.md`, `zig/include/search_simpli.h`):
   `INVALID_ARGUMENT` to `-32602` ("Invalid params: <reason>"), `NOT_FOUND`
   to `-32004` and `CAPACITY` to `-32005`; the CLI prints
   `searchd: SS_ERR_<CODE>: <reason>` on stderr and exits 1.
+- *A path `searchd` could not open, read, walk or write* (since
+  [S6-T25](tasks/S6-T25.md)) is one stderr line, exit 1 as before:
+  `error: <Name>: <action> '<path>'[ into '<path>']: <cause>`, for example
+  `error: FileNotFound: cannot open index 'notes': not an index (no MANIFEST
+  in it)`. The path is the caller's text, in single quotes, with every
+  character a terminal could act on or hide shown as `?`: C0 controls and
+  DEL, C1 controls (U+0080 to U+009F), the bidirectional and invisible format
+  characters (U+061C, U+200B to U+200F, U+2028 to U+202E, U+2060 to U+2064,
+  U+2066 to U+2069, U+FEFF), and each byte that is not part of valid UTF-8.
+  An apostrophe in the path is printed as typed, so the quoted path is for a
+  person to read, not for a program to parse: a program reads the error's
+  name (the word after `error: `) and the exit status. Usage errors (exit 2)
+  and refused requests keep their own lines.
 
 Relation to CAP-16 (directory filename retrieval): `list_files` is a listing
 with a prefix, not a ranked filename search; CAP-16's `search_field` channel

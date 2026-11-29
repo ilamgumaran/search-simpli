@@ -165,6 +165,53 @@ class PathErrorTests(unittest.TestCase):
                     "error: FileNotFound: cannot open index './docs/../missing': no such file or folder")
         self.expect(("roots", "two\nlines"), "error: FileNotFound: cannot open index 'two?lines': no such file or folder")
 
+    def run_bytes(self, *args: bytes) -> subprocess.CompletedProcess:
+        return subprocess.run([os.fsencode(str(self.binary)), *args], cwd=self.work, capture_output=True,
+                              stdin=subprocess.DEVNULL, timeout=60)
+
+    def test_what_a_terminal_could_act_on_or_hide_is_shown_as_a_question_mark(self) -> None:
+        """S6-T25 rework 1 (ruling 3): in the new line only, each class of what is
+        not safe for a terminal is one `?` (a code point) or one `?` per byte (a
+        sequence that is not UTF-8); everything else, an apostrophe and letters
+        of any script, is as typed. Exit code and stdout as before."""
+        cases = [
+            # C0 controls and DEL
+            (b"a\x1b[31mb", b"a?[31mb"), (b"bell\x07", b"bell?"), (b"tab\there", b"tab?here"), (b"del\x7f", b"del?"),
+            # C1 controls (U+0080, U+009B CSI, U+009F)
+            ("c1\u009b31m".encode(), b"c1?31m"), ("c1\u0080\u009f".encode(), b"c1??"),
+            # bidirectional and invisible format characters
+            ("evil‮txt.md".encode(), b"evil?txt.md"), ("؜​‌‍‎‏".encode(), b"??????"),
+            ("  ‪‫‬‭".encode(), b"??????"), ("⁦⁧⁨⁩".encode(), b"????"),
+            ("⁠⁣﻿bom".encode(), b"???bom"),
+            # not UTF-8: stray bytes, a cut sequence, an overlong form, a surrogate
+            (b"\xff\xfe", b"??"), (b"cut\xe0\xae", b"cut??"), (b"over\xc0\xaf", b"over??"), (b"sur\xed\xa0\x80", b"sur???"),
+            # kept as typed
+            ("it's \"here\"".encode(), "it's \"here\"".encode()), ("தமிழ் 日本 é".encode(), "தமிழ் 日本 é".encode()),
+        ]
+        for typed, shown in cases:
+            with self.subTest(typed=typed):
+                done = self.run_bytes(b"query", typed, b"x")
+                self.assertEqual((done.returncode, done.stdout), (1, b""))
+                self.assertEqual(done.stderr, b"error: FileNotFound: cannot open index '" + shown + b"': no such file or folder\n")
+        # The other path lines: a folder, an output folder, a file, the mcp line.
+        bidi, esc, c1, bad = "x‮".encode(), b"x\x1b", "x\u009b".encode(), b"x\xff"
+        for args, line in (
+            ((b"index", bidi, b"--out", b"o"), b"error: FileNotFound: cannot open folder 'x?': no such file or folder\n"),
+            ((b"index", b"docs", b"--out", b"file.txt/" + esc), b"error: NotDir: cannot open or create folder 'file.txt/x?': not a folder\n"),
+            ((b"apply", b"idx", b"--changes", c1), b"error: FileNotFound: cannot read file 'x?': no such file or folder\n"),
+            ((b"import-json", b"i", bad), b"error: FileNotFound: cannot read file 'x?': no such file or folder\n"),
+            ((b"mcp", bidi), b"error: FileNotFound: cannot open index 'x?': no such file or folder\n"),
+            ((b"search", b"deep-" + c1, b"x"), None),
+        ):
+            with self.subTest(args=args):
+                done = self.run_bytes(*args)
+                if line is None:
+                    # main's usage line, unchanged (ruling 3): the path as main prints it.
+                    self.assertEqual(done.returncode, 2)
+                    self.assertEqual(done.stderr, b"searchd: invalid value for search <folder>: 'deep-" + c1 + b"' (no such folder)\n")
+                    continue
+                self.assertEqual((done.returncode, done.stdout, done.stderr), (1, b"", line))
+
     # -- the commands that read a folder: search and scan --folder --------------------
 
     def test_search_and_scan_folder_keep_their_usage_lines_and_name_an_unreadable_folder(self) -> None:
