@@ -1,0 +1,204 @@
+runs [1, 2, 3, 4, 5]; variants ['main', 'main2', 'cl', 'ci', 'head']; 1-, 5- and 15-minute load before each process 2.20-3.56
+
+## prose-10k
+cell                                           main us    d main2       d cl       d ci     d head      d%    T us    h-ctl  verdict  band  answers
+open                                           11670.5      -11.7      -40.3     +173.9      -44.1    -0.4   116.7   -218.0  pass     0/5
+warm both across lengthy seeming 04276           538.8       -1.9       +3.0      +14.3      +27.3    +5.1    10.0    +13.0  FAIL     3/5  1
+warm both bazecha                                 12.2       +0.0       +0.6       +0.1       +0.2    +1.4    10.0     -0.4  pass     0/5  1
+warm both benico                                  13.1       +0.0       +0.7       +0.2       +0.2    +1.9    10.0     -0.4  pass     0/5  1
+warm both drink                                  370.7       -8.5       +8.2       +1.6       -0.5    -0.1    10.0     -8.7  pass     1/5  1
+warm both hashing                                181.8       -1.4       +6.0       +3.0       +0.6    +0.3    10.0     -5.4  pass     0/5  1
+warm both have                                   343.6       -1.3       +3.0       +0.3      -14.7    -4.3    10.0    -17.6  pass     0/5  1
+warm both have drink                             562.8       +7.7      +13.1      +14.2       +8.5    +1.5    10.0     -5.8  pass     1/5  1
+warm both hybrid retrieval                        19.4       -0.0       +1.0       +0.1       +0.1    +0.6    10.0     -0.8  pass     0/5  1
+warm both retrieval hybrid                        19.7       -0.5       +1.1       +0.5       +0.0    +0.2    10.0     -1.1  pass     0/5  1
+warm both system                                 334.4       -2.6      +12.9      +18.8      +24.3    +7.3    10.0     +5.5  pass     3/5  1
+warm both system systems                         374.2       -3.2       -4.7       -0.5       +2.2    +0.6    10.0     +2.8  pass     2/5  1
+warm both systems system                         376.2       -5.0       -0.8       -8.4       +2.2    +0.6    10.0     +3.0  pass     3/5  1
+warm both the                                    506.9       -1.7       +3.0       -6.9      -14.5    -2.9    10.0    -17.5  pass     1/5  1
+warm both the within                             649.6       +1.3       -0.5      +21.6       -8.0    -1.2    10.0    -29.5  pass     0/5  1
+warm both within                                 444.8       -1.9       +6.4       +6.5       -2.1    -0.5    10.0     -8.7  pass     2/5  1
+warm content across lengthy seeming 04276        217.4       -0.2       +1.3       +2.6       -0.5    -0.2    10.0     -3.1  pass     1/5  1
+warm content bazecha                              10.0       -0.2       +0.2       -0.3       -0.3    -2.9    10.0     -0.5  pass     1/5  1
+warm content benico                               11.0       -0.3       +0.3       +0.1       -0.0    -0.4    10.0     -0.4  pass     1/5  1
+warm content drink                                63.9       -0.2       +0.5       +1.0       -0.6    -1.0    10.0     -1.7  pass     1/5  1
+warm content hashing                              27.3       +0.2       +0.4       +0.5       -0.2    -0.9    10.0     -0.7  pass     1/5  1
+warm content have                                178.3       +0.3       -0.9       -1.0       -2.0    -1.1    10.0     -2.3  pass     1/5  1
+warm content have drink                          295.8       +0.7       +0.1       +2.3       +4.9    +1.6    10.0     +2.6  pass     1/5  1
+warm content hybrid retrieval                     16.6       -0.0       +1.0       +0.5       -0.0    -0.2    10.0     -1.1  pass     1/5  1
+warm content retrieval hybrid                     16.4       +0.1       +1.0       +0.1       +0.5    +3.1    10.0     -0.5  pass     1/5  1
+warm content system                               75.0       -0.0       -0.0       +0.2       -0.6    -0.8    10.0     -0.9  pass     1/5  1
+warm content system systems                       90.8       +0.0       +0.4       +1.7       -1.0    -1.1    10.0     -2.7  pass     1/5  1
+warm content systems system                       91.4       -0.0       +0.2       +0.5       -1.0    -1.1    10.0     -1.5  pass     0/5  1
+warm content the                                 261.5       -1.3       -1.4       -0.5       -2.9    -1.1    10.0     -2.4  pass     1/5  1
+warm content the within                          348.7       -1.0       -0.6       +0.8       -0.5    -0.1    10.0     -1.2  pass     1/5  1
+warm content within                               95.8       +0.0       +0.1       +0.2       -1.0    -1.0    10.0     -1.2  pass     1/5  1
+warm filename across lengthy seeming 04276       345.7       -0.7      +14.1       +8.7       +3.6    +1.0    10.0    -10.5  pass     0/5  1
+warm filename bazecha                              3.0       -0.0       -0.0       +0.0       -0.0    -1.4    10.0     -0.0  pass     2/5  1
+warm filename benico                               2.9       -0.0       +0.0       +0.0       +0.0    +0.0    10.0     +0.0  pass     2/5  1
+warm filename drink                              202.3       +0.7       +7.7       +4.9       +1.4    +0.7    10.0     -6.3  pass     0/5  1
+warm filename hashing                              2.9       +0.0       +0.0       +0.1       +0.0    +1.4    10.0     -0.1  pass     2/5  1
+warm filename have                                 2.8       +0.0       +0.0       +0.0       +0.0    +1.5    10.0     -0.0  pass     1/5  1
+warm filename have drink                         205.2       -0.7       +7.9       +4.3       +0.8    +0.4    10.0     -7.1  pass     0/5  1
+warm filename hybrid retrieval                     3.5       +0.0       +0.0       +0.1       +0.0    +1.2    10.0     -0.1  pass     2/5  1
+warm filename retrieval hybrid                     3.5       +0.1       +0.1       +0.1       +0.1    +2.4    10.0     -0.0  pass     1/5  1
+warm filename system                             281.7       -0.8      +12.6       +8.0       +3.2    +1.1    10.0     -9.5  pass     1/5  1
+warm filename system systems                     291.5       -0.2       +8.2       +5.5       +2.6    +0.9    10.0     -5.6  pass     1/5  1
+warm filename systems system                     295.0       -1.0       +5.8       +2.1       -1.2    -0.4    10.0     -7.0  pass     0/5  1
+warm filename the                                  2.8       +0.0       +0.0       +0.0       +0.0    +1.5    10.0     -0.0  pass     0/5  1
+warm filename the within                         318.6       -0.5      +14.2       +9.8       +6.2    +1.9    10.0     -8.0  pass     0/5  1
+warm filename within                             316.4       +0.3      +15.4       +9.0       +5.8    +1.8    10.0     -9.6  pass     0/5  1
+find phrase bottle and orchard                   121.0      -10.8      -11.5      +20.8       -5.1    -4.2    10.0    -25.9  pass     1/5  1
+find phrase partly all rougher                    33.9      -10.9       -4.9       +4.2       -0.3    -0.9    10.0     -4.5  pass     0/5  1
+find phrase you get bowls                        106.9      +11.2       +1.5      +16.2      +11.2   +10.4    10.0     -5.0  pass     1/5  1
+find prefix drin*                                366.8       +0.3      +10.6       +1.0       -1.5    -0.4    10.0    -12.2  pass     0/5  1
+find prefix with*                               7621.4      +20.6     +140.0      +49.2      +23.0    +0.3    76.2   -117.0  pass     0/5  1
+find words across lengthy seeming 04276            2.8       -0.1       -0.0       -0.1       -0.1    -2.9    10.0     -0.0  pass     0/5  1
+find words the                                 13487.6      +50.4     +189.6     +143.3     +384.0    +2.8   134.9   +194.4  FAIL     3/5  1
+find words the within                           2126.3       +2.8      +21.0       +3.7      +27.0    +1.3    21.3     +6.0  pass     2/5  1
+find words within                               1166.0       -4.4      +20.2       -0.2       +0.2    +0.0    11.7    -20.0  pass     1/5  1
+first_query                                     4646.2      -23.8      +67.3       -1.4      +16.7    +0.4    46.5    -50.7  shown    1/5
+first_find                                     32970.8     +217.7    -1258.5    -1450.0     -937.0    -2.8   329.7  -1154.7  shown    1/5
+first_filename                                  2090.0      -11.1       +4.4       -7.1       +9.5    +0.5    20.9     +5.1  shown    1/5
+first_both                                      6651.3      -68.8      -11.4       -1.8       -8.7    -0.1    66.5     -6.9  shown    1/5
+
+## tamil-10k
+cell                                           main us    d main2       d cl       d ci     d head      d%    T us    h-ctl  verdict  band  answers
+open                                            8045.0       -3.6       -1.2      +28.8       -0.5    -0.0    80.4    -29.3  pass     1/5
+warm both bazecha                                  6.0       -0.0       +0.3       +0.0       -0.0    -0.7    10.0     -0.3  pass     0/5  1
+warm both benico                                   5.8       -0.0       +0.3       +0.1       -0.0    -0.7    10.0     -0.3  pass     0/5  1
+warm both doc 00000                              777.4       +3.0       +0.0       +7.9       +6.4    +0.8    10.0     -1.5  pass     3/5  1
+warm both hashing                                  6.6       -0.0       +0.6       +0.2       -0.1    -1.3    10.0     -0.7  pass     0/5  1
+warm both hybrid retrieval                         7.8       -0.0       +0.7       +0.0       +0.1    +1.1    10.0     -0.6  pass     0/5  1
+warm both retrieval hybrid                         7.8       +0.0       +0.7       +0.3       +0.0    +0.5    10.0     -0.7  pass     0/5  1
+warm both system                                   5.8       -0.0       +0.3       +0.1       -0.1    -2.1    10.0     -0.5  pass     0/5  1
+warm both system systems                           8.5       +0.0       +0.4       +0.3       +0.0    +0.0    10.0     -0.4  pass     0/5  1
+warm both systems system                           8.7       +0.0       +0.3       +0.2       -0.0    -0.5    10.0     -0.4  pass     0/5  1
+warm both கீகசை                                  704.5       +0.5       +7.0      -20.8      +11.8    +1.7    10.0     +4.8  pass     1/5  1
+warm both கீகசை றூகுஞங்கள்                       660.3       +0.4       -1.2      -19.7       +7.2    +1.1    10.0     +6.8  pass     4/5  1
+warm both சைகீளையில்                             388.2       +0.3       +0.8       +4.1      +25.9    +6.7    10.0    +21.8  FAIL     4/5  1
+warm both டூகனை                                  710.3       +1.3       +1.1      -12.4      +37.3    +5.3    10.0    +36.0  FAIL     2/5  1
+warm both டூகனை சைகீளையில்                       665.5       +0.5       -1.2      -19.6       +4.2    +0.6    10.0     +3.7  pass     3/5  1
+warm both றூகுஞங்கள்                             382.7       +1.2       +1.2       +3.8      +26.7    +7.0    10.0    +22.8  FAIL     4/5  1
+warm content bazecha                               3.3       -0.0       +0.2       +0.0       +0.0    +0.0    10.0     -0.2  pass     0/5  1
+warm content benico                                3.3       +0.0       +0.2       +0.1       +0.0    +0.0    10.0     -0.2  pass     0/5  1
+warm content doc 00000                           123.5       +1.0       +4.2       -0.2       +4.0    +3.2    10.0     -0.3  pass     3/5  1
+warm content hashing                               4.1       +0.0       +0.3       +0.0       -0.0    -0.0    10.0     -0.3  pass     0/5  1
+warm content hybrid retrieval                      4.9       -0.1       +0.3       +0.0       +0.0    +0.9    10.0     -0.2  pass     0/5  1
+warm content retrieval hybrid                      5.0       -0.1       +0.3       -0.0       -0.2    -3.3    10.0     -0.5  pass     0/5  1
+warm content system                                3.3       +0.0       +0.2       +0.0       +0.0    +1.3    10.0     -0.1  pass     0/5  1
+warm content system systems                        5.7       -0.1       +0.5       +0.2       -0.1    -1.5    10.0     -0.5  pass     0/5  1
+warm content systems system                        5.7       -0.1       +0.2       +0.0       -0.1    -1.4    10.0     -0.3  pass     0/5  1
+warm content கீகசை                               230.0       +4.3       +3.8       +5.5       +1.6    +0.7    10.0     -3.9  pass     0/5  1
+warm content கீகசை றூகுஞங்கள்                    289.5       +0.6       +0.7      +12.7       +6.3    +2.2    10.0     -6.4  pass     0/5  1
+warm content சைகீளையில்                           33.3       +0.1       -0.0       +0.3       +0.6    +1.9    10.0     +0.3  pass     2/5  1
+warm content டூகனை                               227.5       -2.1       +2.0       +6.3       +5.6    +2.5    10.0     -0.7  pass     0/5  1
+warm content டூகனை சைகீளையில்                    303.8       +0.7       +2.9       +7.5       +0.9    +0.3    10.0     -6.5  pass     0/5  1
+warm content றூகுஞங்கள்                           30.8       +1.0       +0.4       +0.0       +0.3    +0.9    10.0     -0.7  pass     0/5  1
+warm filename bazecha                              2.9       +0.0       +0.0       +0.0       +0.0    +1.4    10.0     +0.0  pass     2/5  1
+warm filename benico                               2.9       +0.0       +0.0       +0.0       +0.1    +2.9    10.0     +0.0  pass     3/5  1
+warm filename doc 00000                          685.6       +2.0       +0.6       +2.4      +11.4    +1.7    10.0     +9.0  pass     3/5  1
+warm filename hashing                              2.9       +0.0       +0.1       +0.0       +0.1    +2.8    10.0     -0.0  pass     1/5  1
+warm filename hybrid retrieval                     3.5       -0.0       +0.1       +0.0       +0.0    +1.2    10.0     -0.0  pass     0/5  1
+warm filename retrieval hybrid                     3.5       -0.0       +0.0       +0.1       +0.0    +1.2    10.0     -0.0  pass     1/5  1
+warm filename system                               2.9       +0.0       +0.0       +0.0       +0.0    +1.5    10.0     +0.0  pass     1/5  1
+warm filename system systems                       3.5       -0.0       +0.0       +0.1       +0.0    +1.2    10.0     -0.0  pass     0/5  1
+warm filename systems system                       3.5       -0.0       +0.0       +0.1       +0.1    +2.4    10.0     -0.0  pass     1/5  1
+warm filename கீகசை                                3.2       -0.0       +0.0       +0.0       +0.1    +2.6    10.0     +0.0  pass     2/5  1
+warm filename கீகசை றூகுஞங்கள்                     6.6       +0.0       +0.0       +0.1       +0.1    +1.9    10.0     -0.0  pass     2/5  1
+warm filename சைகீளையில்                           5.1       +0.0       +0.0       +0.0       +0.1    +1.7    10.0     +0.0  pass     2/5  1
+warm filename டூகனை                                3.2       -0.0       +0.0       +0.0       +0.0    +1.3    10.0     +0.0  pass     2/5  1
+warm filename டூகனை சைகீளையில்                     6.8       +0.0       +0.0       +0.1       -0.0    -0.6    10.0     -0.1  pass     1/5  1
+warm filename றூகுஞங்கள்                           4.9       -0.0       +0.0       +0.1       +0.1    +1.7    10.0     +0.0  pass     2/5  1
+find phrase கேடேயி குகடம் கிகசம்                  49.5       +0.4       -1.8       +9.9       +1.5    +3.0    10.0     -8.4  pass     1/5  1
+find phrase டூகனை சேகணம் சூகஞம்                  855.3       -2.7       -7.7       -4.2       -1.9    -0.2    10.0     +0.8  pass     2/5  1
+find phrase நூடைஞத்தின் சாகறம் லேசிதையின்          8.7       -0.0       -0.1       +0.0       -0.0    -0.5    10.0     -0.0  pass     0/5  1
+find prefix சைகீ*                                 65.5       -0.1       +5.4       +0.3       +0.5    +0.7    10.0     -5.0  pass     0/5  1
+find prefix டூகன*                               2867.5      -11.2      +49.6      +13.1       -6.6    -0.2    28.7    -56.2  pass     0/5  1
+find prefix றூகு*                                 61.6       -0.2       +4.6       +0.7       +0.3    +0.5    10.0     -4.3  pass     0/5  1
+find words doc 00000                               2.0       +0.0       -0.0       +0.0       -0.0    -2.1    10.0     -0.1  pass     0/5  1
+find words கீகசை                                2835.4      -11.5      +43.9      +14.3       +8.1    +0.3    28.4    -35.8  pass     1/5  1
+find words கீகசை றூகுஞங்கள்                       49.7       +0.0       -2.2       +3.5       +2.0    +4.1    10.0     -1.5  pass     1/5  1
+find words றூகுஞங்கள்                             33.9       -0.2       +0.4       +0.9       +0.5    +1.5    10.0     -0.4  pass     1/5  1
+first_query                                    12766.2    +1902.5     +118.0      -24.0      -20.6    -0.2   127.7  -1923.2  shown    0/5
+first_find                                      8922.2       -5.9      -78.4      +74.5       +5.0    +0.1    89.2    -69.6  shown    2/5
+first_filename                                  1259.2      -12.1       +6.9       +6.9      +12.6    +1.0    12.6     +5.7  shown    3/5
+first_both                                     13963.5      -39.9      +36.4      -41.8     +182.9    +1.3   139.6   +146.5  shown    4/5
+
+## timing-10k
+cell                                           main us    d main2       d cl       d ci     d head      d%    T us    h-ctl  verdict  band  answers
+open                                            5411.7      -40.4      -30.7       +4.2      +19.6    +0.4    54.1    +15.4  pass     1/5
+warm both badamo                                 109.1       -0.2       +1.8       +1.4       -0.9    -0.8    10.0     -2.7  pass     0/5  1
+warm both bazecha                                110.0       -0.5       +4.0       +1.2       +1.8    +1.7    10.0     -2.1  pass     1/5  1
+warm both belohu                                 109.3       +0.4       +2.5       +0.0       +1.1    +1.0    10.0     -1.4  pass     0/5  1
+warm both benico                                 105.0       -0.5       +2.2       -1.0       -0.2    -0.2    10.0     -2.3  pass     0/5  1
+warm both doc 00000                              338.5       +2.5       +5.5       +5.9       +0.9    +0.3    10.0     -5.0  pass     1/5  1
+warm both from                                   305.7       -0.3       +2.5       -3.2       -2.2    -0.7    10.0     -4.7  pass     0/5  1
+warm both from badamo                            314.5       -0.3       +1.8       +2.0       -4.9    -1.6    10.0     -7.0  pass     0/5  1
+warm both hashing                                190.0      -14.5       +0.9       -0.5       -0.9    -0.5    10.0     -1.8  pass     1/5  1
+warm both hybrid retrieval                       157.2       +0.4       +1.5       +0.5       +0.5    +0.3    10.0     -1.0  pass     1/5  1
+warm both retrieval hybrid                       157.2       +0.6       +1.7       +1.6       +1.0    +0.6    10.0     -0.7  pass     1/5  1
+warm both system                                 214.8       +0.8       -0.2       -0.7       +0.3    +0.1    10.0     -0.5  pass     0/5  1
+warm both system systems                         248.5       +1.0       -3.8       -2.2       -2.6    -1.0    10.0     -3.5  pass     0/5  1
+warm both systems system                         248.6       +0.3       -2.0       -2.7       -1.5    -0.6    10.0     -1.8  pass     0/5  1
+warm both were                                   306.7       -0.5       +0.8       +1.0       -1.3    -0.4    10.0     -2.2  pass     0/5  1
+warm both were belohu                            323.3       +0.0       +0.8       +1.1       -4.1    -1.3    10.0     -5.2  pass     0/5  1
+warm content badamo                               12.7       +0.0       +0.1       +0.0       -0.1    -0.7    10.0     -0.2  pass     0/5  1
+warm content bazecha                              11.7       -0.0       -0.0       +0.0       -0.1    -1.1    10.0     -0.2  pass     0/5  1
+warm content belohu                               12.4       +0.0       +0.0       +0.0       -0.1    -1.0    10.0     -0.2  pass     0/5  1
+warm content benico                               11.8       +0.0       +0.2       +0.1       -0.0    -0.0    10.0     -0.2  pass     0/5  1
+warm content doc 00000                           112.1       -1.0       +2.1       +0.5       -0.0    -0.0    10.0     -2.1  pass     1/5  1
+warm content from                                156.4       -0.9       +0.8       -0.3       +0.4    +0.3    10.0     -0.3  pass     1/5  1
+warm content from badamo                         163.7       -0.6       +0.5       +1.0       -0.3    -0.2    10.0     -1.3  pass     1/5  1
+warm content hashing                              80.4       +0.2       +1.2       +0.1       -0.1    -0.2    10.0     -1.3  pass     0/5  1
+warm content hybrid retrieval                     51.5       +0.1       +0.5       +0.1       +0.9    +1.7    10.0     +0.3  pass     4/5  1
+warm content retrieval hybrid                     51.7       +0.1       +0.5       +0.0       +0.2    +0.4    10.0     -0.3  pass     1/5  1
+warm content system                              100.0       -0.3       +2.6       +0.9       +0.3    +0.3    10.0     -2.3  pass     0/5  1
+warm content system systems                      125.4       -1.1       +1.2       +4.4       -0.9    -0.7    10.0     -5.3  pass     0/5  1
+warm content systems system                      126.2       -1.1       -0.4       +5.5       +0.0    +0.0    10.0     -5.5  pass     0/5  1
+warm content were                                156.7       -0.7       +1.4       +0.0       -0.0    -0.0    10.0     -1.5  pass     0/5  1
+warm content were belohu                         166.4       +0.3       -0.1       -0.9       +0.1    +0.1    10.0     -0.1  pass     2/5  1
+warm filename badamo                               2.8       +0.0       +0.1       -0.0       +0.1    +3.0    10.0     -0.0  pass     1/5  1
+warm filename bazecha                              3.0       -0.1       +0.0       -0.0       +0.0    +0.0    10.0     +0.0  pass     0/5  1
+warm filename belohu                               2.8       -0.0       +0.1       -0.0       +0.0    +1.5    10.0     -0.0  pass     1/5  1
+warm filename benico                               2.9       -0.1       +0.0       -0.0       +0.0    +1.5    10.0     +0.0  pass     0/5  1
+warm filename doc 00000                          246.7       -1.8       +2.4       +3.5       +1.2    +0.5    10.0     -2.3  pass     1/5  1
+warm filename from                                 2.7       +0.0       +0.0       +0.0       +0.0    +0.0    10.0     -0.0  pass     1/5  1
+warm filename from badamo                          3.3       -0.0       +0.1       -0.0       +0.0    +0.0    10.0     -0.1  pass     1/5  1
+warm filename hashing                              2.9       +0.0       +0.0       -0.0       +0.1    +2.9    10.0     +0.0  pass     3/5  1
+warm filename hybrid retrieval                     3.5       -0.0       +0.0       -0.0       +0.0    +1.2    10.0     -0.0  pass     2/5  1
+warm filename retrieval hybrid                     3.5       +0.0       +0.1       -0.0       +0.0    +1.2    10.0     -0.0  pass     1/5  1
+warm filename system                               2.9       -0.0       +0.0       -0.0       +0.1    +2.9    10.0     +0.0  pass     2/5  1
+warm filename system systems                       3.4       -0.0       +0.1       +0.0       +0.0    +1.2    10.0     -0.0  pass     1/5  1
+warm filename systems system                       3.4       +0.0       +0.1       +0.0       +0.0    +1.2    10.0     -0.0  pass     1/5  1
+warm filename were                                 2.7       +0.0       +0.1       +0.0       +0.0    +1.5    10.0     -0.0  pass     1/5  1
+warm filename were belohu                          3.3       -0.0       +0.0       -0.1       +0.0    +1.3    10.0     -0.0  pass     1/5  1
+find phrase bahuki begeno bakucu                   4.3       +0.0       -0.0       -0.0       +0.0    +0.0    10.0     -0.0  pass     0/5  1
+find phrase barigo bejoju becoco                   4.5       +0.0       -0.1       -0.0       -0.0    -0.9    10.0     -0.0  pass     1/5  1
+find phrase with befewho with                     20.8       +0.0       +0.9       +7.7       +5.7   +27.5    10.0     -2.0  pass     1/5  1
+find prefix bada*                                789.0       -2.2      +13.8       -3.3       -9.5    -1.2    10.0    -23.3  pass     0/5  1
+find prefix belo*                                786.1       -0.1      +18.6       -2.2       -7.3    -0.9    10.0    -26.0  pass     0/5  1
+find words badamo                                 22.1       +0.0       -0.1       -0.0       -0.5    -2.1    10.0     -0.5  pass     0/5  1
+find words doc 00000                               2.1       +0.0       -0.0       -0.0       -0.0    -0.0    10.0     -0.0  pass     0/5  1
+find words from                                 2879.3       +8.0      +52.0      +42.7       -2.7    -0.1    28.8    -54.7  pass     0/5  1
+find words from badamo                            37.6       -0.8       -0.6       +5.6       +3.9   +10.4    10.0     -1.7  pass     0/5  1
+first_query                                     4243.6       -1.4      +20.4      +15.0      -53.6    -1.3    42.4    -74.0  shown    2/5
+first_find                                      8852.5      -57.5     +395.8      +32.6     +447.9    +5.1    88.5    +52.1  shown    2/5
+first_filename                                  1244.8       -4.7      +22.3      -11.6      +16.2    +1.3    12.4     -6.0  shown    1/5
+first_both                                      5528.5       +7.0      +47.7      +47.5       -9.0    -0.2    55.3    -56.6  shown    1/5
+
+## totals (judged cells: open, warm queries, finds)
+prose-10k: 55 cells, 53 pass, 2 fail, 4 band excursions
+  largest d(head)/main among find: find phrase you get bowls +11.2 us on 106.9 us (+10.4 %)
+  largest d(head)/main among open: open  -44.1 us on 11670.5 us (-0.4 %)
+  largest d(head)/main among warm: warm both system +24.3 us on 334.4 us (+7.3 %)
+tamil-10k: 56 cells, 53 pass, 3 fail, 8 band excursions
+  largest d(head)/main among find: find words கீகசை றூகுஞங்கள் +2.0 us on 49.7 us (+4.1 %)
+  largest d(head)/main among open: open  -0.5 us on 8045.0 us (-0.0 %)
+  largest d(head)/main among warm: warm both றூகுஞங்கள் +26.7 us on 382.7 us (+7.0 %)
+timing-10k: 55 cells, 55 pass, 0 fail, 2 band excursions
+  largest d(head)/main among find: find phrase with befewho with +5.7 us on 20.8 us (+27.5 %)
+  largest d(head)/main among open: open  +19.6 us on 5411.7 us (+0.4 %)
+  largest d(head)/main among warm: warm filename badamo +0.1 us on 2.8 us (+3.0 %)
+
+expectation (ruling 5): every judged cell passes the rule: NOT met (5 failing)
