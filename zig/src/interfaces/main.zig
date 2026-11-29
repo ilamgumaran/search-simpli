@@ -36,16 +36,22 @@ pub fn main(init: std.process.Init) !void {
         .benchmark => |b| try benchmark.run(init.io, init.gpa, b.documents, b.dimensions, b.queries, b.mode),
         .init_demo => |path| initDemoSnapshot(init.io, path) catch |err| {
             exitIfStaleGeneration(err);
+            try exitIfPathFailure(init.io, err);
             return err;
         },
         .import_json => |i| importSnapshot(init.io, init.gpa, i.snapshot, i.file, i.keep_generations) catch |err| {
             exitIfStaleGeneration(err);
+            exitIfGenerationTooLarge(err);
+            try exitIfPathFailure(init.io, err);
             return err;
         },
-        .serve => |s| if (s.http) |address|
-            try serveHttp(init.io, init.gpa, s, address)
+        .serve => |s| (if (s.http) |address|
+            serveHttp(init.io, init.gpa, s, address)
         else
-            try serveSnapshot(init.io, init.gpa, s),
+            serveSnapshot(init.io, init.gpa, s)) catch |err| {
+            try exitIfPathFailure(init.io, err);
+            return err;
+        },
         // S3-T6: the MCP server; 1 when the index cannot be opened.
         .mcp => |m| {
             const status = try mcp.run(init.io, init.gpa, m);
@@ -61,6 +67,7 @@ pub fn main(init: std.process.Init) !void {
                     std.process.exit(1);
                 }
                 exitIfStaleGeneration(err);
+                try exitIfPathFailure(init.io, err);
                 return err;
             };
             try stdout_writer.flush();
@@ -70,6 +77,7 @@ pub fn main(init: std.process.Init) !void {
             var stdout_writer = std.Io.File.stdout().writerStreaming(init.io, &stdout_buffer);
             cli.runQuery(init.io, init.gpa, q.path, q.text, q.options, &stdout_writer.interface) catch |err| {
                 if (err == error.FilenameIndexUnavailable) { std.debug.print("error: FilenameIndexUnavailable: rebuild in a separate directory with --filename-index\n", .{}); std.process.exit(1); }
+                try exitIfPathFailure(init.io, err);
                 return err;
             };
             try stdout_writer.flush();
@@ -79,6 +87,7 @@ pub fn main(init: std.process.Init) !void {
             var stdout_writer = std.Io.File.stdout().writerStreaming(init.io, &stdout_buffer);
             cli.runEvidence(init.io, init.gpa, q.path, q.text, q.options, &stdout_writer.interface) catch |err| {
                 if (err == error.FilenameIndexUnavailable) { std.debug.print("error: FilenameIndexUnavailable: rebuild in a separate directory with --filename-index\n", .{}); std.process.exit(1); }
+                try exitIfPathFailure(init.io, err);
                 return err;
             };
             try stdout_writer.flush();
@@ -102,7 +111,10 @@ fn runFolderCommand(init: std.process.Init, args: anytype, comptime run: anytype
     var stdout_writer = std.Io.File.stdout().writerStreaming(init.io, &stdout_buffer);
     var stderr_buffer: [1024]u8 = undefined;
     var stderr_writer = std.Io.File.stderr().writerStreaming(init.io, &stderr_buffer);
-    const status = try run(init.io, init.gpa, args, &stdout_writer.interface, &stderr_writer.interface);
+    const status = run(init.io, init.gpa, args, &stdout_writer.interface, &stderr_writer.interface) catch |err| {
+        try exitIfPathFailure(init.io, err);
+        return err;
+    };
     try stdout_writer.flush();
     try stderr_writer.flush();
     if (status != 0) std.process.exit(status);
@@ -114,6 +126,29 @@ fn printHelp(io: std.Io) !void {
     var writer = std.Io.File.stdout().writerStreaming(io, &buffer);
     try writer.interface.writeAll(cli.usage_text);
     try writer.flush();
+}
+
+/// S6-T25 (S1): a failure to open, read, walk or write a path the caller
+/// typed is one line naming it and its cause, and exit 1 (what returning the
+/// error gave), with no error trace; for any other error this returns, and
+/// `main` returns the error as before.
+fn exitIfPathFailure(io: std.Io, err: anyerror) !void {
+    const failure = cli.pathFailureOf(err) orelse return;
+    var buffer: [1024]u8 = undefined;
+    var stderr = std.Io.File.stderr().writerStreaming(io, &buffer);
+    if (!try cli.writePathFailure(&stderr.interface, io, failure)) return;
+    try stderr.flush();
+    std.process.exit(1);
+}
+
+/// S6-T25 (S4): an import's generation above the largest generation number
+/// (`int64_t`'s maximum, the C ABI's type for it) is one line naming the
+/// limit and exit 1, refused before anything is written; for any other
+/// error this returns.
+fn exitIfGenerationTooLarge(err: anyerror) void {
+    if (err != error.GenerationTooLarge) return;
+    std.debug.print("error: GenerationTooLarge: the payload's generation is above {d}, the largest generation number; publish a smaller number\n", .{std.math.maxInt(i64)});
+    std.process.exit(1);
 }
 
 /// S6-T21: a caller's own generation number at or below the directory's
@@ -134,17 +169,20 @@ fn importSnapshot(
     keep_generations: ?usize,
 ) !void {
     const cwd = std.Io.Dir.cwd();
-    var source_file = try cwd.openFile(io, interchange_path, .{});
-    const source_stat = try source_file.stat(io);
+    var source_file = cwd.openFile(io, interchange_path, .{}) catch |err| return cli.failedAt(.read_file, interchange_path, "", err);
+    const source_stat = source_file.stat(io) catch |err| {
+        source_file.close(io);
+        return cli.failedAt(.read_file, interchange_path, "", err);
+    };
     source_file.close(io);
     const source_size = std.math.cast(usize, source_stat.size) orelse return error.IndexTooLarge;
     const source_buffer = try allocator.alloc(u8, source_size);
     defer allocator.free(source_buffer);
-    const source = try cwd.readFile(io, interchange_path, source_buffer);
+    const source = cwd.readFile(io, interchange_path, source_buffer) catch |err| return cli.failedAt(.read_file, interchange_path, "", err);
 
-    var snapshot_dir = try cwd.createDirPathOpen(io, snapshot_path, .{});
+    var snapshot_dir = cwd.createDirPathOpen(io, snapshot_path, .{}) catch |err| return cli.failedAt(.open_out, snapshot_path, "", err);
     defer snapshot_dir.close(io);
-    const report = try importer.importJsonKeeping(snapshot_dir, io, allocator, source, keep_generations);
+    const report = importer.importJsonKeeping(snapshot_dir, io, allocator, source, keep_generations) catch |err| return cli.failedAt(.import_into, snapshot_path, "", err);
     std.debug.print(
         "imported generation {d}: documents={d} terms={d} postings={d} vector_dimensions={d}\n",
         .{ report.generation, report.documents, report.terms, report.postings, report.vector_dimensions },
@@ -192,9 +230,9 @@ fn initDemoSnapshot(io: std.Io, path: []const u8) !void {
     var manifest_storage: [512]u8 = undefined;
     const manifest_encoded = try manifest.encode(metadata, &manifest_storage);
 
-    var dir = try std.Io.Dir.cwd().createDirPathOpen(io, path, .{});
+    var dir = std.Io.Dir.cwd().createDirPathOpen(io, path, .{}) catch |err| return cli.failedAt(.open_out, path, "", err);
     defer dir.close(io);
-    try lifecycle.publishSerialized(dir, io, manifest_encoded, documents_encoded, lexical_encoded);
+    lifecycle.publishSerialized(dir, io, manifest_encoded, documents_encoded, lexical_encoded) catch |err| return cli.failedAt(.publish_into, path, "", err);
     std.debug.print("published demo generation 1 to {s}\n", .{path});
 }
 
@@ -226,7 +264,7 @@ fn serveSnapshot(io: std.Io, allocator: std.mem.Allocator, args: cli.ServeArgs) 
     defer scope_arena.deinit();
     // S4-T6: the served generation owns its arena (`rpc.Generation`); a
     // successful `apply_changes` reloads it (`rpc.Served.handle`).
-    var served = try rpc.Served.open(allocator, io, args.path, try serverOf(io, scope_arena.allocator(), args));
+    var served = rpc.Served.open(allocator, io, args.path, try serverOf(io, scope_arena.allocator(), args)) catch |err| return cli.failedAt(.open_index, args.path, "", err);
     defer served.close();
 
     const request_buffer = try allocator.alloc(u8, 1024 * 1024);
@@ -261,7 +299,7 @@ fn serveHttp(io: std.Io, allocator: std.mem.Allocator, args: cli.ServeArgs, addr
     defer scope_arena.deinit();
     // S4-T6: the served generation owns its arena (`rpc.Generation`); a
     // successful `apply_changes` reloads it (`rpc.Served.handle`).
-    var served = try rpc.Served.open(allocator, io, args.path, try serverOf(io, scope_arena.allocator(), args));
+    var served = rpc.Served.open(allocator, io, args.path, try serverOf(io, scope_arena.allocator(), args)) catch |err| return cli.failedAt(.open_index, args.path, "", err);
     defer served.close();
 
     var loopback = std.Io.net.IpAddress.fromIp6(std.Io.net.Ip6Address.fromIp4(std.Io.net.Ip4Address.loopback(port)));

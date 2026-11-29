@@ -38,6 +38,40 @@ const ImportAnalyzer = enum {
     }
 };
 
+/// S6-T25 (S4): the largest generation number an import publishes,
+/// `std.math.maxInt(i64)`: `ss_import_json` returns the number as an
+/// `int64_t`. A payload's number above it is refused with
+/// `error.GenerationTooLarge`, before anything is written.
+const max_generation: u64 = std.math.maxInt(i64);
+
+/// A payload's `generation` as `std.json` reads a `u64` (the same token
+/// rules: a number, an integral float or a string of one), except that a
+/// whole number above `max_generation` is recorded as `too_large` instead of
+/// being read, or failing with `Overflow` when it is beyond `u64`.
+const PayloadGeneration = struct {
+    value: u64 = 0,
+    too_large: bool = false,
+
+    pub fn jsonParse(allocator: std.mem.Allocator, source: anytype, options: std.json.ParseOptions) std.json.ParseError(@TypeOf(source.*))!PayloadGeneration {
+        const token = try source.nextAllocMax(allocator, .alloc_if_needed, options.max_value_len.?);
+        defer switch (token) {
+            .allocated_number, .allocated_string => |slice| allocator.free(slice),
+            else => {},
+        };
+        const slice = switch (token) {
+            inline .number, .allocated_number, .string, .allocated_string => |slice| slice,
+            else => return error.UnexpectedToken,
+        };
+        const value = std.json.innerParseFromValue(u64, allocator, .{ .number_string = slice }, options) catch |err| switch (err) {
+            // Beyond u64: too large when positive; a negative number fails as before.
+            error.Overflow => if (slice.len > 0 and slice[0] != '-') return .{ .too_large = true } else return err,
+            else => |e| return e,
+        };
+        if (value > max_generation) return .{ .too_large = true };
+        return .{ .value = value };
+    }
+};
+
 const ImportDocument = struct {
     id: []const u8,
     path: []const u8,
@@ -51,7 +85,7 @@ const ImportDocument = struct {
 const ImportPayload = struct {
     format_version: u16,
     filename_policy_id: ?[]const u8 = null,
-    generation: u64,
+    generation: PayloadGeneration,
     analyzer_id: []const u8,
     embedding_model_id: []const u8,
     documents: []const ImportDocument,
@@ -98,7 +132,9 @@ pub fn importJsonKeeping(
         if (payload.filename_policy_id == null or !std.mem.eql(u8, payload.filename_policy_id.?, filename_field.policy_id)) return error.UnsupportedFilenamePolicy;
     } else if (payload.filename_policy_id != null) return error.UnsupportedInterchangeVersion;
     const analyzer = try ImportAnalyzer.parse(payload.analyzer_id);
-    if (payload.generation == 0) return error.GenerationZero;
+    if (payload.generation.too_large) return error.GenerationTooLarge;
+    const generation = payload.generation.value;
+    if (generation == 0) return error.GenerationZero;
     const keep: ?usize = if (keep_override) |k| k else if (payload.keep_generations) |k|
         (std.math.cast(usize, k) orelse return error.InvalidKeepGenerations)
     else
@@ -156,12 +192,12 @@ pub fn importJsonKeeping(
     const lexical_encoded = try lexical_segment.encodeAlloc(allocator, lexical_index);
     defer allocator.free(lexical_encoded);
 
-    const documents_file = try std.fmt.allocPrint(allocator, "documents-{d}.hybseg", .{payload.generation});
+    const documents_file = try std.fmt.allocPrint(allocator, "documents-{d}.hybseg", .{generation});
     defer allocator.free(documents_file);
-    const lexical_file = try std.fmt.allocPrint(allocator, "lexical-{d}.hyblex", .{payload.generation});
+    const lexical_file = try std.fmt.allocPrint(allocator, "lexical-{d}.hyblex", .{generation});
     defer allocator.free(lexical_file);
     var metadata = try manifest.create(
-        payload.generation,
+        generation,
         payload.analyzer_id,
         payload.embedding_model_id,
         documents_file,
@@ -170,9 +206,9 @@ pub fn importJsonKeeping(
         lexical_encoded,
     );
     const filename_data = if (filename_enabled) try filename_field.buildV1(lexical_arena.allocator(), documents, payload.analyzer_id) else filename_field.Built{ .catalog = &.{}, .lexical = &.{} };
-    const catalog_file = try std.fmt.allocPrint(allocator, "filenames-{d}.hybseg", .{payload.generation});
+    const catalog_file = try std.fmt.allocPrint(allocator, "filenames-{d}.hybseg", .{generation});
     defer allocator.free(catalog_file);
-    const filename_lexical_file = try std.fmt.allocPrint(allocator, "filename-lexical-{d}.hyblex", .{payload.generation});
+    const filename_lexical_file = try std.fmt.allocPrint(allocator, "filename-lexical-{d}.hyblex", .{generation});
     defer allocator.free(filename_lexical_file);
     // S4-T2 R4: writers check the filename sections fully before publishing.
     if (filename_enabled) try filename_field.validate(lexical_arena.allocator(), documents, filename_data.catalog, filename_data.lexical, payload.analyzer_id);
@@ -186,7 +222,7 @@ pub fn importJsonKeeping(
     else try lifecycle.publishSerializedKeeping(allocator, dir, io, manifest_encoded, documents_encoded, lexical_encoded, keep);
 
     return .{
-        .generation = payload.generation,
+        .generation = generation,
         .documents = documents.len,
         .terms = lexical_index.terms.len,
         .postings = lexical_index.postings.len,

@@ -13,11 +13,16 @@ INTERCHANGE_VERSION = 1
 ZIG_ANALYZER_ID = "ascii-alnum-v1"
 # contracts/snapshot-interchange.schema.json's `analyzer_id` enum (1.1.0).
 SUPPORTED_ANALYZER_IDS = ("ascii-alnum-v1", "analyzer-v2")
+# S6-T25 (S4): the largest generation number, int64's maximum: `ss_import_json`
+# returns the number as an int64_t and refuses a larger one (GenerationTooLarge).
+MAX_GENERATION = 2**63 - 1
 
 
 def build_interchange(index: dict, *, generation: int = 1, analyzer_id: str = ZIG_ANALYZER_ID) -> dict:
     if isinstance(generation, bool) or not isinstance(generation, int) or generation < 1:
         raise ValueError("generation must be a positive integer")
+    if generation > MAX_GENERATION:
+        raise ValueError(f"generation is above {MAX_GENERATION}, the largest generation number")
     if analyzer_id not in SUPPORTED_ANALYZER_IDS:
         raise ValueError(f"analyzer_id must be one of {', '.join(SUPPORTED_ANALYZER_IDS)}")
     embedding = index.get("embedding")
