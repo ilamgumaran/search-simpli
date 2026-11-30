@@ -1,0 +1,26 @@
+judged folder: 270 files; kind agreement with the generator's labels: 270 of 270 (100.0 %)
+by the generator's kind (agree / files):
+  prose         26 / 26  
+  markdown     160 / 160 
+  table          8 / 8   
+  structured     6 / 6   
+  log           20 / 20  
+  source         9 / 9   
+  list          41 / 41  
+rule that decided (files):
+  K13 list                   41
+  K14 prose                  26
+  K2 JSON                    2
+  K4 HTML                    2
+  K5 XML                     1
+  K6 table (comma)           4
+  K6 table (pipe)            2
+  K6 table (tab)             2
+  K7 log                     20
+  K8 extension               170
+disagreements (0): path | generator | decision list | rule | generator's reason
+files where two kinds each claim more than a third of the counted lines (4; by kinds: list+prose 4):
+  archive/boiler-2025.md (decided markdown): prose 3/5, list 2/5
+  home/house/boiler.md (decided markdown): prose 4/7, list 3/7
+  toolshare/meetings/2026-05-committee.md (decided markdown): list 3/5, prose 2/5
+  toolshare/meetings/2026-09-committee.md (decided markdown): list 3/5, prose 2/5

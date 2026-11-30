@@ -1,0 +1,22 @@
+folder judged: 270 files, 141870 bytes; kinds: list 41, log 20, markdown 160, prose 26, source 9, structured 6, table 8
+index directory idx-judged: 303059 bytes (every file of the one generation)
+field          JSON B/file  stored B/file  (means over the files; stored: the proposed section)
+  root_id             21.0           0.0
+  path                35.7           0.0
+  kind                16.6           1.0
+  bytes               11.8           0.0
+  lines               10.3           0.0
+  scripts             45.0           3.0
+  title               34.7          24.6
+  headings            34.5          19.8
+  terms              107.5           0.0
+  dates               77.2           5.6
+  numbers             34.1           2.0
+  table               14.5           1.1
+  modified_ms         28.0           8.0
+  content_hash        82.0           0.0
+  same_as             12.0           0.0
+  record offset        0.0           4.0
+record as JSON: 566.1 B/file mean, 152853 B in all
+stored section: 18674 B (69.2 B/file) = 6.16 % of the index's 303059 B
+  without headings (1 B/file kept for the count): 13608 B = 4.49 %

@@ -1,0 +1,37 @@
+1. two builds, every file's time moved one day on between them (bytes unchanged)
+  INDEX-STATE.json             same         94 B ->        94 B
+  MANIFEST                     same        773 B ->       773 B
+  documents-N.hybseg           same   28792519 B ->  28792519 B
+  filename-lexical-N.hyblex    same      92952 B ->     92952 B
+  filenames-N.hybseg           same     490036 B ->    490036 B
+  lexical-N.hyblex             same    4357296 B ->   4357296 B
+  source-N.hybsrc              same     539616 B ->    539616 B
+  state-N.hybstate             same     360159 B ->    360159 B
+
+2. one file touched (+60 s, bytes unchanged): group-00/doc-00000.md; `index --update`
+  report: {"generation":2,"analyzer_id":"analyzer-v2","added":0,"changed":0,"removed":0,"unchanged":10000,"budget_exhausted":0,"too_large":0,"unreadable":0,"too_large_paths":[],"unreadable_paths":[],"not_read":{},"documents":19946,"terms":21600,"postings":1019062}
+  generation 1 -> generation 2 (section files by kind):
+  INDEX-STATE.json             DIFFERS         94 B ->        94 B
+  MANIFEST                     DIFFERS        773 B ->       773 B
+  documents-N.hybseg           same   28792519 B ->  28792519 B
+  filename-lexical-N.hyblex    same      92952 B ->     92952 B
+  filenames-N.hybseg           same     490036 B ->    490036 B
+  lexical-N.hyblex             same    4357296 B ->   4357296 B
+  source-N.hybsrc              same     539616 B ->    539616 B
+  state-N.hybstate             DIFFERS     360159 B ->    360159 B
+
+3. the same apply batch (every file changed to its own bytes) with and without `mtime_ms`
+  apply report keys that differ: ['ms'] (`ms` is the apply's own wall time)
+  report (without mtime_ms): {"added": 0, "ambiguous_moves": [], "analyzer_id": "analyzer-v2", "budget_exhausted": 0, "budget_exhausted_paths": [], "bytes_read": 27708457, "changed": 0, "conflicts": [], "documents": 19946, "generation": 2, "moved": 0, "ms": 97, "pending": 0, "postings": 1019062, "rejected": [], "removed": 0, "roots_removed": 0, "terms": 21600, "too_large": 0, "too_large_paths": [], "unchanged": 10000, "unreadable": 0, "unreadable_paths": []}
+  the two results (with mtime_ms -> without):
+  INDEX-STATE.json             same         94 B ->        94 B
+  MANIFEST                     DIFFERS        696 B ->       696 B
+  documents-N.hybseg           same   28792519 B ->  28792519 B
+  filename-lexical-N.hyblex    same      92952 B ->     92952 B
+  filenames-N.hybseg           same     490036 B ->    490036 B
+  lexical-N.hyblex             same    4357296 B ->   4357296 B
+  source-N.hybsrc              same     539616 B ->    539616 B
+  state-N.hybstate             DIFFERS     360159 B ->    360159 B
+
+4. list-files --json on the first index, first entry
+  {"files": [{"chunker": "md-section-v1", "chunks": 3, "mtime_ms": null, "path": "group-00/doc-00000.md", "root_id": "r-legacy", "size": 4538, "status": "indexed"}], "generation": 1, "next_cursor": "1:1", "request": {"cursor": null, "page_size": 1, "path_prefix": null, "root_id": null, "roots": null, "status": null}, "scope": {"labels_applied": true, "roots": ["r-legacy"]}, "total": 10000, "warnings": []}
