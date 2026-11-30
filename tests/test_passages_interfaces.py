@@ -17,6 +17,13 @@ no scope (it runs as the index's owner).
 
 Refusals: `per_file` outside 1..5 and `collapse` other than none or exact,
 with the same words everywhere. The folders and their words are invented.
+
+Rework 1 (rulings R1, R4, R6 to R8): under `filename` `collapse` has no effect; a
+result found by its name or title alone takes no part (two files with different
+names and the same text stay two results); an extra passage equal to one listed
+leaves (FR-45); a file's equal-scored extras come in reading order; the two
+command lines read `--per-file` alike; over HTTP the label scope, the defaults and
+the refusals; `also_in_more` under a scope; the huge-number refusals.
 """
 
 from __future__ import annotations
@@ -63,10 +70,17 @@ FILES = {
     "notes/club-handout.md": "# Club handout\n\n## Oats\n\nMelt the  butter with the golden syrup,\tthen stir in the oats.\n",
     "notes/porridge.md": "# Porridge\n\nOats and milk, stirred slowly over a low heat.\n",
     "notes/muesli.md": "# Muesli\n\nOats, raisins and seeds; no baking.\n",
+    # Rework, ruling R1: two files found by their names alone, with the same text.
+    "walks/kestrel-walk.md": "# Morning\n\nWe left at dawn and came back by the river.\n",
+    "walks/kestrel-route.md": "# Morning\n\nWe left at dawn and came back by the river.\n",
+    "walks/hawk.md": "# Hawk\n\nA kestrel hovered over the field by the river.\n",
+    # Rework, ruling R4 (FR-45): one file that holds the same section twice.
+    "notes/twice.md": ("## Gasket\n\nThe quibble gasket seals the lid.\n\n## Gasket\n\n"
+                       "The quibble gasket seals the lid.\n\n## Spare\n\nA spare quibble gasket for the lid.\n"),
 }
 FIELDS = ("content", "both", "filename")
 SETTINGS = ((1, "none"), (3, "none"), (5, "none"), (1, "exact"), (3, "exact"))
-QUERIES = ("oats flapjack", "oats", "golden syrup")
+QUERIES = ("oats flapjack", "oats", "golden syrup", "kestrel", "quibble gasket")
 TOP_K = 6
 
 # The scope folder: two roots, the staff copy only a label opens.
@@ -81,7 +95,11 @@ SCOPED = [
 LABEL = "tenant:acme"
 PER_FILE_MESSAGE = "per_file must be 1..5"
 COLLAPSE_MESSAGE = "collapse must be none or exact"
-BAD_PER_FILE = (0, 6, -1, 2.5, "2", True)
+# Rework, ruling R8: the huge numbers and the whole numbers written as floats too.
+BAD_PER_FILE = (0, 6, -1, 2.5, "2", True, 1.0, 3.0, 10**30, 2**64, 1e30)
+# Rework, ruling R7: the forms the verifier gave both command lines.
+CLI_PER_FILE_FORMS = ("0", "6", "-1", "1.5", "abc", "", "99999999999999999999", "+3", " 3", "03", "3")
+CLI_ACCEPTED = ("03", "3")
 BAD_COLLAPSE = ("near", "Exact", "", 1, ["exact"])
 
 
@@ -101,8 +119,9 @@ def table():
 
 
 def scope_table():
-    """(name, request) for the scope index: roots and prefixes, every field."""
-    for field in FIELDS:
+    """(name, request) for the scope index: roots and prefixes, `content` and `both`
+    (under `filename` `collapse` has no effect: rework, ruling R1)."""
+    for field in ("content", "both"):
         base = {"query": "flapjack", "top_k": 1, "retrieval_mode": "lexical", "search_field": field, "collapse": "exact"}
         yield f"{field} all", base
         yield f"{field} home", base | {"roots": ["home"]}
@@ -251,12 +270,12 @@ class PassagesInterfaceTests(unittest.TestCase):
         self.assertEqual([r["id"] for r in replies], list(range(len(requests))))
         return [r.get("result", r.get("error")) for r in replies]
 
-    def http(self, index: Path, requests: list[dict]) -> list[dict]:
+    def http(self, index: Path, requests: list[dict], *flags: str) -> list[dict]:
         """`search_knowledge` on `searchd serve --http`, one connection per request."""
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
             port = probe.getsockname()[1]
-        server = subprocess.Popen([str(self.binary), "serve", str(index), "--http", f"127.0.0.1:{port}"],
+        server = subprocess.Popen([str(self.binary), "serve", str(index), *flags, "--http", f"127.0.0.1:{port}"],
                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
         try:
             self.assertTrue(server.stderr.readline().startswith(f"serving http://127.0.0.1:{port}"))
@@ -433,6 +452,9 @@ class PassagesInterfaceTests(unittest.TestCase):
                 self.assertEqual([abi.query("folder", r) for r in stated], [abi.query("folder", plain)] * 2)
                 rpc = self.rpc(self.index, [plain, *stated])
                 self.assertEqual(rpc[1:], [rpc[0]] * 2)
+                http = self.http(self.index, [plain, *stated])
+                self.assertEqual(http[1:], [http[0]] * 2)
+                self.assertEqual(http[0], rpc[0])
                 mcp = self.mcp(self.index, [plain, *stated])
                 self.assertEqual(mcp[1:], [mcp[0]] * 2)
                 ref = [self.reference(self.py_index, r) for r in (plain, *stated)]
@@ -483,9 +505,14 @@ class PassagesInterfaceTests(unittest.TestCase):
             for (name, _), result in zip(rows, self.rpc(self.scoped, [r | extra for _, r in rows], *flags)):
                 with self.subTest(case=name, flags=flags, extra=extra):
                     self.assertEqual(family(result), expected[name])
-        for (name, _), result in zip(rows, self.http(self.scoped, [r for _, r in rows])):
-            with self.subTest(case=name, http=True):
-                self.assertEqual(family(result), self.scope_expected(False)[name])
+        # Over HTTP too (rework, ruling R8): no labels, a request's labels, the
+        # server's --labels.
+        for labelled, flags, extra in ((False, (), {}), (True, (), {"principal_labels": [LABEL]}),
+                                       (True, ("--labels", LABEL), {})):
+            expected = self.scope_expected(labelled)
+            for (name, _), result in zip(rows, self.http(self.scoped, [r | extra for _, r in rows], *flags)):
+                with self.subTest(case=name, http=True, flags=flags, extra=extra):
+                    self.assertEqual(family(result), expected[name])
 
     def test_scope_mcp(self):
         rows = list(scope_table())
@@ -502,7 +529,7 @@ class PassagesInterfaceTests(unittest.TestCase):
 
     def test_scope_python_reference(self):
         # The reference's scope: its access rules (the label) and the path prefix.
-        for field in FIELDS:
+        for field in ("content", "both"):
             request = {"query": "flapjack", "top_k": 1, "retrieval_mode": "lexical", "search_field": field, "collapse": "exact"}
             cases = (
                 (request, ["archive/flapjack-copy.md", "recipes/flapjack.md"]),
@@ -524,10 +551,12 @@ class PassagesInterfaceTests(unittest.TestCase):
         bad += [(base | {"collapse": v}, COLLAPSE_MESSAGE, "InvalidCollapse") for v in BAD_COLLAPSE]
         requests = [r for r, _, _ in bad]
         rpc = self.rpc(self.index, requests)
+        http = self.http(self.index, requests)
         mcp = self.mcp(self.index, requests)
-        for (request, message, code), served, tool in zip(bad, rpc, mcp):
+        for (request, message, code), served, over_http, tool in zip(bad, rpc, http, mcp):
             with self.subTest(request=request):
                 self.assertEqual(abi.query("folder", request), f"ss_query: {message} ({code})")
+                self.assertEqual(over_http, served)
                 self.assertEqual(served["code"], -32602)
                 self.assertEqual(served["data"], message) if "data" in served else self.assertIn(message, served["message"])
                 self.assertIn(message, json.dumps(tool))
@@ -547,6 +576,132 @@ class PassagesInterfaceTests(unittest.TestCase):
                     self.assertEqual(done.returncode, 2)
                     self.assertIn(words, done.stderr)
                     self.assertEqual(done.stdout, "")
+
+
+    # --- rework 1 ----------------------------------------------------------------------
+
+    def test_filename_collapse_has_no_effect(self):
+        # Ruling R1 (a): the same results as without it, on every interface.
+        abi = self.need_abi()
+        for query in QUERIES:
+            plain = {"query": query, "top_k": TOP_K, "retrieval_mode": "lexical", "search_field": "filename"}
+            for setting in ({"collapse": "exact"}, {"collapse": "exact", "per_file": 3}):
+                with self.subTest(query=query, setting=setting):
+                    want = abi.query("folder", plain)
+                    got = abi.query("folder", plain | setting)
+                    self.assertEqual(got["results"], want["results"])
+                    served = self.rpc(self.index, [plain, plain | setting])
+                    self.assertEqual(served[1], served[0])
+                    for value in self.reference(self.py_index, plain | setting):
+                        self.assertEqual(passages(value), passages(want))
+
+    def test_name_only_results_take_no_part(self):
+        # Ruling R1 (b): two files found by their names alone, with the same text,
+        # stay two results, list no copies, and are no other result's copy.
+        abi = self.need_abi()
+        for field in ("both", "content"):
+            request = {"query": "kestrel", "top_k": TOP_K, "retrieval_mode": "lexical", "search_field": field,
+                       "collapse": "exact"}
+            rows = passages(abi.query("folder", request))
+            with self.subTest(field=field):
+                by_path = {r[0]: r for r in rows}
+                for path in ("walks/kestrel-walk.md", "walks/kestrel-route.md"):
+                    self.assertIn(path, by_path)
+                    self.assertEqual(by_path[path][4], [])
+                for row in rows:
+                    self.assertFalse(any(a[1].startswith("walks/kestrel-") for a in row[4]))
+
+    def test_an_extra_equal_to_a_listed_passage_leaves(self):
+        # Ruling R4 (FR-45): the file's two equal sections; the second is named, not listed.
+        abi = self.need_abi()
+        request = {"query": "quibble gasket", "top_k": TOP_K, "retrieval_mode": "lexical", "search_field": "both",
+                   "per_file": 3}
+        plain = [(r[0], r[1], r[3]) for r in passages(abi.query("folder", request))]
+        # The two equal sections tie; the file's best is `main`'s choice (the smaller
+        # chunk id), and the other follows it.
+        first = plain[0][1]
+        other = 5 if first == 1 else 1
+        self.assertIn(first, (1, 5))
+        self.assertEqual(plain[:3], [("notes/twice.md", first, 1), ("notes/twice.md", other, 2), ("notes/twice.md", 9, 3)])
+        exact = passages(abi.query("folder", request | {"collapse": "exact"}))
+        self.assertEqual([(r[0], r[1], r[3]) for r in exact[:2]], [("notes/twice.md", first, 1), ("notes/twice.md", 9, 2)])
+        self.assertEqual(exact[0][4], [("r-legacy", "notes/twice.md", other, other + 3)])
+        for value in self.reference(self.py_index, request | {"collapse": "exact"}):
+            self.assertEqual(passages(value), exact)
+
+    def test_command_lines_read_per_file_alike(self):
+        # Ruling R7: the engine's command line and the reference's accept and refuse
+        # the same forms.
+        import contextlib
+        import io
+
+        from src.search_platform import cli as reference_cli
+
+        reference_index = Path(self.scratch.name) / "reference.json"
+        if not reference_index.exists():
+            from src.search_platform.core import save_index
+            save_index(self.py_index, reference_index)
+        for value in CLI_PER_FILE_FORMS:
+            accepted = value in CLI_ACCEPTED
+            for command, where in (("query", self.index), ("evidence", self.index), ("search", self.folder)):
+                with self.subTest(value=value, command=command):
+                    done = subprocess.run([str(self.binary), command, str(where), "oats", "--per-file", value, "--json"],
+                                          capture_output=True, text=True, timeout=300)
+                    self.assertEqual(done.returncode, 0 if accepted else 2, done.stderr)
+            with self.subTest(value=value, reference=True):
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                    try:
+                        code = reference_cli.main(["query", str(reference_index), "oats", "--per-file", value,
+                                                   "--mode", "lexical"])
+                    except SystemExit as exit_:
+                        code = exit_.code
+                self.assertEqual(code, 0 if accepted else 2, err.getvalue())
+                if not accepted:
+                    self.assertIn("expected a whole number 1-5", err.getvalue())
+
+    def test_also_in_more_under_a_scope(self):
+        # Ruling R8: 24 copies in `home`, 6 in `school`, 3 behind a label: the count
+        # past the 20 listed is of the copies the request may see.
+        scratch = Path(self.scratch.name)
+        index = scratch / "many"
+        if not index.exists():
+            text = "High tide at noon on the quay.\n"
+            files = [("home", f"tides/tide-{i:02d}.md", None) for i in range(25)]
+            files += [("school", f"tide-{i:02d}.md", None) for i in range(6)]
+            files += [("home", f"staff/tide-{i:02d}.md", [LABEL]) for i in range(3)]
+            changes = {"roots": ROOTS, "changes": [
+                {"op": "add", "root_id": root, "path": path, "content_base64": base64.b64encode(text.encode()).decode(),
+                 **({"required_labels": labels} if labels else {})} for root, path, labels in files]}
+            (scratch / "many.json").write_text(json.dumps(changes), encoding="utf-8")
+            self.run_ok(["apply", str(index), "--changes", str(scratch / "many.json"), "--filename-index"])
+        base = {"query": "tide quay", "top_k": 1, "retrieval_mode": "lexical", "collapse": "exact"}
+        cases = (
+            (base, {}, 25 + 6 - 1),
+            (base | {"roots": ["home"]}, {}, 25 - 1),
+            (base | {"roots": ["school"]}, {}, 6 - 1),
+            (base | {"principal_labels": [LABEL]}, {}, 25 + 6 + 3 - 1),
+            (base | {"path_prefix": "home/tides/"}, {}, 25 - 1),
+        )
+        abi = self.need_abi()
+        abi.open("many", index)
+        for field in ("content", "both"):
+            requests = [request | {"search_field": field} for request, _, _ in cases]
+            served = self.rpc(index, requests)
+            over_http = self.http(index, requests)
+            # `mcp` takes no labels in a request; it runs with the server's --labels.
+            tools = [self.mcp(index, [{k: v for k, v in r.items() if k != "principal_labels"}],
+                              *(("--labels", LABEL) if "principal_labels" in r else ()))[0] for r in requests]
+            for (request, _, copies), rpc_value, http_value, mcp_value in zip(cases, served, over_http, tools):
+                request = request | {"search_field": field}
+                with self.subTest(field=field, request=request):
+                    rows = passages(abi.query("many", request))
+                    self.assertEqual(len(rows), 1)
+                    listed = min(copies, 20)
+                    self.assertEqual(len(rows[0][4]), listed)
+                    self.assertEqual(rows[0][5], copies - listed if copies > 20 else None)
+                    for value in (rpc_value, http_value, mcp_value):
+                        self.assertEqual(passages(value), rows)
 
 
 if __name__ == "__main__":

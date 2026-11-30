@@ -52,6 +52,10 @@ pub const Hit = struct {
     /// S6-T27: with `collapse = exact`, the chunks in scope that hold the
     /// same passage (filled by `Engine.queryFieldsTraced`); null otherwise.
     also_in: ?passages.Copies = null,
+    /// S6-T27 rework (ruling R1): set by `arrange` under `both` when the
+    /// cited chunk's text matched the query (a body score); a result found
+    /// by its file name alone takes no part in `collapse`. Not written.
+    text_matched: bool = false,
 };
 
 const Candidate = struct { path: []const u8, body_index: usize, score: f32 = 0, rank: ?usize = null, catalog_index: usize = 0 };
@@ -616,7 +620,8 @@ pub fn queryDecodedTraced(allocator: std.mem.Allocator, body_docs: []const hybri
     const ranked = try rankChannels(allocator, body_docs, decoded, scored, field, options.candidate_k);
     // S6-T27: `per_file` above 1 (under `both`) or `collapse = exact`; with
     // both at their defaults the path below is `main`'s.
-    const hits = if (options.collapse != .none or (field == .both and options.per_file > 1))
+    // Under `filename` neither has an effect (rework, ruling R1).
+    const hits = if (field == .both and (options.collapse != .none or options.per_file > 1))
         try arrange(allocator, body_docs, decoded, scored, ranked, field, query_text, options)
     else if (field == .both and options.title != null)
         try merge(allocator, body_docs, decoded, scored, ranked, options.title.?, query_text, options)
@@ -777,18 +782,25 @@ fn merge(allocator: std.mem.Allocator, body_docs: []const hybrid.Document, decod
 }
 
 /// S6-T27 (CAP-26; docs/tasks/S6-T27-note.md, section 6): the results of a
-/// `both` or `filename` query with `per_file` above 1 or `collapse = exact`.
-/// The files come in the order the default path ranks them (`merge` or
-/// `fuse`, over a candidate depth that starts at `candidate_k`); collapse
-/// runs first, then per file:
+/// `both` query with `per_file` above 1 or `collapse = exact` (under
+/// `filename` neither has an effect: rework, ruling R1). The files come in
+/// the order the default path ranks them (`merge` or `fuse`, over a
+/// candidate depth that starts at `candidate_k`); collapse runs first, then
+/// per file:
 ///
-/// - a file whose result's passage equals a result already listed is left
-///   out, and so are its extra chunks (`collapse = exact`);
-/// - after each listed file come up to `per_file - 1` more of its chunks
-///   (`both` only), in body score order and then by chunk id, each with a body
-///   score at least `passages.extra_floor` of the file's best chunk's; an
-///   extra whose passage equals a listed one is skipped for the next;
+/// - a file whose result's passage matched the query's text and equals a
+///   listed passage that matched it is left out, and so are its extra
+///   chunks (`collapse = exact`); a file found by its name alone (its cited
+///   chunk has no body score) takes no part: it is never left out as a copy
+///   and its passage leaves no other out (ruling R1);
+/// - after each listed file come up to `per_file - 1` more of its chunks,
+///   in body score order and then in reading order (first line, then last
+///   line, then chunk id: ruling R6), each with a body score at least
+///   `passages.extra_floor` of the file's best chunk's; an extra whose
+///   passage equals a listed one is skipped for the next;
 /// - the list stops at `top_k` results.
+///
+/// Each passage is looked up once among the listed ones (`passages.Seen`).
 ///
 /// When fewer than `top_k` are listed and the candidates were cut, the depth
 /// doubles and the walk runs again (`rankChannels` again over the same
@@ -819,17 +831,17 @@ fn arrange(allocator: std.mem.Allocator, body_docs: []const hybrid.Document, dec
     }
 }
 
-fn copyOfListed(body_docs: []const hybrid.Document, listed: []const Hit, chunk: usize) bool {
-    const text = body_docs[chunk].text;
-    for (listed) |hit| if (passages.equalNormalised(body_docs[hit.document_index].text, text)) return true;
-    return false;
-}
-
 const ExtraOrder = struct { docs: []const hybrid.Document, scores: []const f32 };
 
+/// A file's extra chunks: body score, then reading order (first line, then
+/// last line), then chunk id (ruling R6).
 fn extraBefore(order: ExtraOrder, a: u32, b: u32) bool {
     if (order.scores[a] != order.scores[b]) return order.scores[a] > order.scores[b];
-    return std.mem.order(u8, order.docs[a].id, order.docs[b].id) == .lt;
+    const da = order.docs[a];
+    const db = order.docs[b];
+    if (da.start_line != db.start_line) return da.start_line < db.start_line;
+    if (da.end_line != db.end_line) return da.end_line < db.end_line;
+    return std.mem.order(u8, da.id, db.id) == .lt;
 }
 
 /// `arrange`'s walk over one candidate list (see there).
@@ -858,10 +870,18 @@ fn walk(allocator: std.mem.Allocator, body_docs: []const hybrid.Document, decode
         }
     }
     var listed = std.ArrayList(Hit).empty;
+    var seen = passages.Seen{};
+    defer seen.deinit(allocator);
     for (candidates, 0..) |candidate, position| {
         if (listed.items.len >= options.top_k) break;
-        if (collapse and copyOfListed(body_docs, listed.items, candidate.document_index)) continue;
+        const matched = scored.body_scores[candidate.document_index] > 0;
+        if (collapse and matched) {
+            const text = body_docs[candidate.document_index].text;
+            if (seen.find(text) != null) continue;
+            try seen.add(allocator, text, listed.items.len);
+        }
         var hit = candidate;
+        hit.text_matched = matched;
         if (field == .both) {
             if (hit.body_rank) |rank| if (rank > options.candidate_k) {
                 hit.body_rank = null;
@@ -882,7 +902,11 @@ fn walk(allocator: std.mem.Allocator, body_docs: []const hybrid.Document, decode
             if (bi == hit.document_index) continue;
             const score = scored.body_scores[bi];
             if (score < floor) break;
-            if (collapse and copyOfListed(body_docs, listed.items, bi)) continue;
+            if (collapse) {
+                const text = body_docs[bi].text;
+                if (seen.find(text) != null) continue;
+                try seen.add(allocator, text, listed.items.len);
+            }
             try listed.append(allocator, .{
                 .document_index = bi,
                 .body_score = score,
@@ -893,6 +917,7 @@ fn walk(allocator: std.mem.Allocator, body_docs: []const hybrid.Document, decode
                 .fused_score = if (options.title != null) score + (hit.title_score orelse 0) else hit.fused_score,
                 .title_score = hit.title_score,
                 .same_file_rank = same_file_rank,
+                .text_matched = true,
             });
             same_file_rank += 1;
         }

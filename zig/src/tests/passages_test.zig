@@ -185,17 +185,18 @@ const EXPECT_ONE =
     \\
 ;
 /// `per_file = 3` under `both`: each flapjack file's two best other chunks
-/// (a tie on score is ordered by chunk id) follow its first.
+/// (a tie on score is ordered by reading order: first line, then last line;
+/// rework, ruling R6) follow its first.
 const EXPECT_THREE =
     \\school/flapjack.md:1-2 #1
-    \\school/flapjack.md:11-14 #2
-    \\school/flapjack.md:7-10 #3
+    \\school/flapjack.md:7-10 #2
+    \\school/flapjack.md:11-14 #3
     \\home/recipes/flapjack.md:1-2 #1
-    \\home/recipes/flapjack.md:11-14 #2
-    \\home/recipes/flapjack.md:7-10 #3
+    \\home/recipes/flapjack.md:7-10 #2
+    \\home/recipes/flapjack.md:11-14 #3
     \\home/archive/flapjack-copy.md:1-2 #1
-    \\home/archive/flapjack-copy.md:11-14 #2
-    \\home/archive/flapjack-copy.md:7-10 #3
+    \\home/archive/flapjack-copy.md:7-10 #2
+    \\home/archive/flapjack-copy.md:11-14 #3
     \\home/notes/club-handout.md:3-5 #1
     \\
 ;
@@ -212,8 +213,8 @@ const EXPECT_COLLAPSED =
 /// kept file's extras, each with its own copies).
 const EXPECT_BOTH_FIELDS =
     \\school/flapjack.md:1-2 #1 also[home:home/archive/flapjack-copy.md:1,home:home/recipes/flapjack.md:1]
-    \\school/flapjack.md:11-14 #2 also[home:home/archive/flapjack-copy.md:11,home:home/recipes/flapjack.md:11]
-    \\school/flapjack.md:7-10 #3 also[home:home/archive/flapjack-copy.md:7,home:home/recipes/flapjack.md:7]
+    \\school/flapjack.md:7-10 #2 also[home:home/archive/flapjack-copy.md:7,home:home/recipes/flapjack.md:7]
+    \\school/flapjack.md:11-14 #3 also[home:home/archive/flapjack-copy.md:11,home:home/recipes/flapjack.md:11]
     \\home/notes/club-handout.md:3-5 #1 also[home:home/archive/flapjack-copy.md:3,home:home/recipes/flapjack.md:3,school:school/flapjack.md:3]
     \\home/notes/muesli.md:1-3 #1 also[]
     \\home/notes/porridge.md:1-3 #1 also[]
@@ -373,7 +374,8 @@ test "collapse: also_in lists only chunks in scope (roots, labels, path prefix)"
         .{ .extra = ",\"roots\":[\"home\"]", .expected = "home/archive/flapjack-copy.md home/recipes/flapjack.md" },
         .{ .extra = ",\"path_prefix\":\"home/recipes/\"", .expected = "home/recipes/flapjack.md" },
     };
-    for ([_][]const u8{ "both", "content", "filename" }) |field| {
+    // (Under `filename` `collapse` has no effect: the test after next.)
+    for ([_][]const u8{ "both", "content" }) |field| {
         for (cases) |c| {
             const options = try std.fmt.allocPrint(a, "{{\"retrieval_mode\":\"lexical\",\"search_field\":\"{s}\",\"collapse\":\"exact\"{s}}}", .{ field, c.extra });
             defer a.free(options);
@@ -385,6 +387,160 @@ test "collapse: also_in lists only chunks in scope (roots, labels, path prefix)"
             };
         }
     }
+}
+
+// ------------------------------------------------------------ rework, ruling R1: what takes part
+
+test "collapse: no effect under filename (rework, ruling R1)" {
+    var fixture = try Fixture.open(&files);
+    defer fixture.close();
+    const a = std.testing.allocator;
+    for ([_][]const u8{ "flapjack", "oats flapjack", "porridge" }) |text| {
+        const plain = try fixture.raw(text, 6, "{\"retrieval_mode\":\"lexical\",\"search_field\":\"filename\"}");
+        defer a.free(plain);
+        const collapsed = try fixture.raw(text, 6, "{\"retrieval_mode\":\"lexical\",\"search_field\":\"filename\",\"collapse\":\"exact\"}");
+        defer a.free(collapsed);
+        // The same bytes but `ss_query`'s request echo, which names the field.
+        try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, collapsed, ",\"collapse\":\"exact\""));
+        const unechoed = try std.mem.replaceOwned(u8, a, collapsed, ",\"collapse\":\"exact\"", "");
+        defer a.free(unechoed);
+        try std.testing.expectEqualStrings(plain, unechoed);
+        try std.testing.expect(std.mem.indexOf(u8, collapsed, "also_in") == null);
+    }
+}
+
+/// Two files with different names and the same first section, found by
+/// their names alone: no word of the query is in their text.
+const name_only = [_]File{
+    .{ .root = "home", .path = "notes/kestrel-walk.md", .text = "# Morning\n\nWe left at dawn and came back by the river.\n" },
+    .{ .root = "home", .path = "notes/kestrel-route.md", .text = "# Morning\n\nWe left at dawn and came back by the river.\n" },
+    .{ .root = "home", .path = "notes/hawk.md", .text = "# Hawk\n\nA kestrel hovered over the field by the river.\n" },
+    .{ .root = "school", .path = "hawk-copy.md", .text = "# Hawk\n\nA kestrel hovered over the field by the river.\n" },
+};
+
+test "collapse: a result found by its name alone is never collapsed and never a copy (rework, ruling R1)" {
+    var fixture = try Fixture.open(&name_only);
+    defer fixture.close();
+    const a = std.testing.allocator;
+    // Under both: the two name-only files stay two results with no copies;
+    // the hawk passage (its text matched) keeps its copy in the other root.
+    const both = try fixture.lines("kestrel", 10, "{\"retrieval_mode\":\"lexical\",\"search_field\":\"both\",\"collapse\":\"exact\"}");
+    defer a.free(both);
+    const plain = try fixture.lines("kestrel", 10, "{\"retrieval_mode\":\"lexical\",\"search_field\":\"both\"}");
+    defer a.free(plain);
+    std.testing.expect(std.mem.indexOf(u8, both, "home/notes/kestrel-walk.md:1-3 also[]\n") != null and
+        std.mem.indexOf(u8, both, "home/notes/kestrel-route.md:1-3 also[]\n") != null) catch |err| {
+        std.debug.print("{s}\n", .{both});
+        return err;
+    };
+    try std.testing.expect(std.mem.indexOf(u8, both, "also[school:school/hawk-copy.md:1]") != null or
+        std.mem.indexOf(u8, both, "also[home:home/notes/hawk.md:1]") != null);
+    // One result fewer than without collapse: the hawk copy, nothing else.
+    try std.testing.expectEqual(std.mem.count(u8, plain, "\n") - 1, std.mem.count(u8, both, "\n"));
+    // Under content, the same for results found by their title alone.
+    const content = try fixture.lines("kestrel", 10, "{\"retrieval_mode\":\"lexical\",\"collapse\":\"exact\"}");
+    defer a.free(content);
+    const content_plain = try fixture.lines("kestrel", 10, "{\"retrieval_mode\":\"lexical\"}");
+    defer a.free(content_plain);
+    std.testing.expect(std.mem.indexOf(u8, content, "home/notes/kestrel-walk.md:1-3 also[]\n") != null and
+        std.mem.indexOf(u8, content, "home/notes/kestrel-route.md:1-3 also[]\n") != null) catch |err| {
+        std.debug.print("{s}\n", .{content});
+        return err;
+    };
+    try std.testing.expectEqual(std.mem.count(u8, content_plain, "\n") - 1, std.mem.count(u8, content, "\n"));
+}
+
+// ------------------------------------------------------------ rework, ruling R2: hidden chunks are not read
+
+test "collapse: hidden copies change neither the answer nor the work done (rework, ruling R2)" {
+    const a = std.testing.allocator;
+    var arena_state = std.heap.ArenaAllocator.init(a);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const passage = "# Kettle\n\nDescale the kettle with white vinegar, then rinse it twice.\n";
+    const near = "% Kettle\n\nDescale the kettle with white vinegar, then rinse it twice.\n";
+    // Ten visible copies in `home`; then 40 hidden files in `school` (a root
+    // the request leaves out) or behind a label it lacks: none, copies, or
+    // the same text with its first byte changed.
+    const Variant = struct { name: []const u8, text: ?[]const u8, labelled: bool };
+    const variants = [_]Variant{
+        .{ .name = "no hidden files", .text = null, .labelled = false },
+        .{ .name = "hidden copies", .text = passage, .labelled = false },
+        .{ .name = "hidden, first byte differs", .text = near, .labelled = false },
+        .{ .name = "copies behind a label", .text = passage, .labelled = true },
+        .{ .name = "behind a label, first byte differs", .text = near, .labelled = true },
+    };
+    const fields = [_][]const u8{
+        "{\"retrieval_mode\":\"lexical\",\"collapse\":\"exact\",\"roots\":[\"home\"],\"path_prefix\":\"home/pub/\"}",
+        "{\"retrieval_mode\":\"lexical\",\"search_field\":\"both\",\"collapse\":\"exact\",\"roots\":[\"home\"],\"path_prefix\":\"home/pub/\"}",
+        "{\"retrieval_mode\":\"lexical\",\"collapse\":\"exact\",\"roots\":[\"home\"]}",
+        "{\"retrieval_mode\":\"lexical\",\"search_field\":\"both\",\"collapse\":\"exact\",\"roots\":[\"home\"]}",
+    };
+    var answers: [fields.len][]const u8 = undefined;
+    var works: [fields.len]passages.Work = undefined;
+    for (variants, 0..) |v, vi| {
+        var set: std.ArrayList(File) = .empty;
+        for (0..10) |i| try set.append(arena, .{ .root = "home", .path = try std.fmt.allocPrint(arena, "pub/kettle-{d:0>2}.md", .{i}), .text = passage });
+        if (v.text) |text| for (0..40) |i| {
+            try set.append(arena, if (v.labelled)
+                .{ .root = "home", .path = try std.fmt.allocPrint(arena, "staff/kettle-{d:0>2}.md", .{i}), .text = text, .labels = "[\"staff\"]" }
+            else
+                .{ .root = "school", .path = try std.fmt.allocPrint(arena, "kettle-{d:0>2}.md", .{i}), .text = text });
+        };
+        var fixture = try Fixture.open(set.items);
+        defer fixture.close();
+        for (fields, 0..) |options, fi| {
+            // The path prefix leaves the labelled files out by itself; the
+            // requests without it test the label alone.
+            passages.work = .{};
+            const got = try fixture.lines("kettle vinegar", 10, options);
+            defer std.testing.allocator.free(got);
+            const done = passages.work;
+            if (vi == 0) {
+                answers[fi] = try arena.dupe(u8, got);
+                works[fi] = done;
+                // One passage kept, its nine copies listed.
+                try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, got, "\n"));
+                try std.testing.expectEqual(@as(usize, 1 + 9), std.mem.count(u8, got, "pub/kettle-"));
+            } else {
+                std.testing.expectEqualStrings(answers[fi], got) catch |err| {
+                    std.debug.print("{s}: {s}\n", .{ v.name, options });
+                    return err;
+                };
+                std.testing.expectEqualDeep(works[fi], done) catch |err| {
+                    std.debug.print("{s}: {s}\n", .{ v.name, options });
+                    return err;
+                };
+            }
+        }
+    }
+    // The work is counted: ten texts in scope, read once each for a key.
+    try std.testing.expect(works[0].texts_read >= 10 and works[0].texts_hashed >= 10);
+}
+
+// ------------------------------------------------------------ rework, ruling R4: FR-45, an extra equal to a listed passage
+
+/// One file that holds the same section twice, then a different one.
+const twice = [_]File{
+    .{ .root = "home", .path = "notes/twice.md", .text = "## Gasket\n\nThe quibble gasket seals the lid.\n\n## Gasket\n\nThe quibble gasket seals the lid.\n\n## Spare\n\nA spare quibble gasket for the lid.\n" },
+};
+
+test "collapse and per_file: an extra passage equal to one already listed is left out and named (FR-45; rework, ruling R4)" {
+    // The two equal sections tie; the file's best is `main`'s choice (the
+    // smaller chunk id), here the second; its equal extra leaves.
+    var fixture = try Fixture.open(&twice);
+    defer fixture.close();
+    try fixture.expectLines("quibble gasket", 10, "{\"retrieval_mode\":\"lexical\",\"search_field\":\"both\",\"per_file\":3}",
+        \\home/notes/twice.md:5-8 #1
+        \\home/notes/twice.md:1-4 #2
+        \\home/notes/twice.md:9-11 #3
+        \\
+    );
+    try fixture.expectLines("quibble gasket", 10, "{\"retrieval_mode\":\"lexical\",\"search_field\":\"both\",\"per_file\":3,\"collapse\":\"exact\"}",
+        \\home/notes/twice.md:5-8 #1 also[home:home/notes/twice.md:1]
+        \\home/notes/twice.md:9-11 #2 also[]
+        \\
+    );
 }
 
 test "collapse: at most 20 in also_in, the rest counted in also_in_more" {

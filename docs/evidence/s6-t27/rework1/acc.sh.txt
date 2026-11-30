@@ -1,0 +1,29 @@
+#!/bin/bash
+# S6-T27 rework 1, ruling R9 and R11: the scorer's runs and the raw outputs on the new head.
+S=<scratch>
+H=$S/head-rw1/bin/searchd
+R=$HOME/workspace/repos/search-simpli-wt/S6-T27
+A=$S/rw1/acc
+mkdir -p $A
+cd $R || exit 1
+score() { # name top_k per_file collapse
+  python3 -I scripts/text_search_score.py --searchd $H --scratch $A/score-$1 --out-json $A/score-$1.json \
+    --out-md $A/score-$1.md --top-k $2 --per-file $3 --collapse $4 > /dev/null 2> $A/err-$1.txt
+  echo "score $1 exit $?"
+}
+score default-k10 10 1 none
+score pf3-k10 10 3 none
+score exact-k10 10 1 exact
+score both-k10 10 3 exact
+score default-k15 15 1 none
+score pf3-k15 15 3 none
+score default-k20 20 1 none
+score pf3-k20 20 3 none
+raw() { # name extra
+  python3 -I $S/tools/judged_raw.py --repo $R --searchd $H --scratch $A/raw-$1 --out $A/raw-$1.json --extra "$2" \
+    > /dev/null 2> $A/err-raw-$1.txt
+  echo "raw $1 exit $?"
+}
+raw none ""
+raw exact "--collapse exact"
+raw both "--per-file 3 --collapse exact"

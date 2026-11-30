@@ -11,6 +11,7 @@
 //! The comparison streams both texts and allocates nothing.
 
 const std = @import("std");
+const builtin = @import("builtin");
 const hybrid = @import("hybrid.zig");
 const manifest = @import("manifest.zig");
 const scope = @import("scope.zig");
@@ -128,27 +129,172 @@ fn copyBefore(order: CopyOrder, a: Copy, b: Copy) bool {
     return std.mem.order(u8, da.id, db.id) == .lt;
 }
 
-/// The copies of each kept chunk `chunks[j]` (indexes into `documents`):
+/// S6-T27 rework (ruling R3): the work the comparisons did, counted in test
+/// builds only (`passages_test.zig` reads it; nothing else does).
+pub const Work = struct {
+    /// Texts whose first bytes were read (`frontOf`).
+    texts_read: usize = 0,
+    /// Texts streamed whole for a hash.
+    texts_hashed: usize = 0,
+    /// `equalNormalised` calls that confirmed a hash match (or refuted one).
+    compared: usize = 0,
+};
+pub var work: Work = .{};
+
+/// How many normalised bytes from each end make a passage's key, and how
+/// many from its start are looked at first.
+const end_len = 15;
+const short_len = 7;
+
+/// A passage's first `len` normalised bytes, and how many there were in the
+/// top byte. The first `short_len` are read first: most texts that are no
+/// copy differ there.
+fn frontOf(text: []const u8, comptime len: u7) u128 {
+    if (builtin.is_test and len == short_len) work.texts_read += 1;
+    var stream = Normalised.init(text);
+    var key: u128 = 0;
+    var n: u7 = 0;
+    while (n < len) : (n += 1) {
+        const byte = stream.next() orelse break;
+        key |= @as(u128, byte) << (8 * n);
+    }
+    return key | @as(u128, n) << 120;
+}
+
+/// The last `end_len` normalised bytes, read backwards (the trailing run is
+/// removed; a run inside, never the leading one, is one space), and how
+/// many: texts that open alike (a shared heading) rarely close alike too.
+fn backOf(text: []const u8) u128 {
+    var last = text.len;
+    while (last > 0 and isSpace(text[last - 1])) last -= 1;
+    var first: usize = 0;
+    while (first < last and isSpace(text[first])) first += 1;
+    var at = last;
+    var key: u128 = 0;
+    var n: u7 = 0;
+    while (n < end_len and at > first) : (n += 1) {
+        var byte: u8 = undefined;
+        if (isSpace(text[at - 1])) {
+            while (at > first and isSpace(text[at - 1])) at -= 1;
+            byte = ' ';
+        } else {
+            at -= 1;
+            byte = text[at];
+        }
+        key |= @as(u128, byte) << (8 * n);
+    }
+    return key | @as(u128, n) << 120;
+}
+
+/// A hash of the whole normalised text (Wyhash over the stream).
+fn hashOf(text: []const u8) u64 {
+    if (builtin.is_test) work.texts_hashed += 1;
+    var hasher = std.hash.Wyhash.init(0);
+    var buffer: [256]u8 = undefined;
+    var n: usize = 0;
+    var stream = Normalised.init(text);
+    while (stream.next()) |byte| {
+        buffer[n] = byte;
+        n += 1;
+        if (n == buffer.len) {
+            hasher.update(&buffer);
+            n = 0;
+        }
+    }
+    hasher.update(buffer[0..n]);
+    return hasher.final();
+}
+
+/// S6-T27 rework (ruling R3): a request's kept passages, each found in one
+/// step whatever their number. A text is looked up by its first
+/// `short_len` normalised bytes (`frontOf`), then by its first and last
+/// `end_len` (`backOf`); only when a kept passage shares them is the text
+/// streamed whole for its hash,
+/// and only a kept passage with the same hash is compared byte for byte
+/// (`equalNormalised`).
+/// So each candidate is read at most twice and compared only against an
+/// equal-hash passage, never against every kept result in turn. Nothing is
+/// stored per chunk in the index; the set lives for one request.
+pub const Seen = struct {
+    shorts: std.AutoHashMapUnmanaged(u128, void) = .empty,
+    ends: std.AutoHashMapUnmanaged([2]u128, void) = .empty,
+    heads: std.AutoHashMapUnmanaged(u64, u32) = .empty,
+    entries: std.ArrayList(Entry) = .empty,
+
+    const Entry = struct { text: []const u8, owner: usize, next: u32 };
+    const none = std.math.maxInt(u32);
+
+    pub fn deinit(seen: *Seen, allocator: std.mem.Allocator) void {
+        seen.shorts.deinit(allocator);
+        seen.ends.deinit(allocator);
+        seen.heads.deinit(allocator);
+        seen.entries.deinit(allocator);
+    }
+
+    /// The owner of a kept passage equal to `text` under the whitespace
+    /// rule, or null.
+    pub fn find(seen: *const Seen, text: []const u8) ?usize {
+        if (seen.entries.items.len == 0) return null;
+        if (!seen.shorts.contains(frontOf(text, short_len))) return null;
+        if (!seen.ends.contains(.{ frontOf(text, end_len), backOf(text) })) return null;
+        var at = seen.heads.get(hashOf(text)) orelse return null;
+        while (at != none) : (at = seen.entries.items[at].next) {
+            const entry = seen.entries.items[at];
+            if (builtin.is_test) work.compared += 1;
+            if (equalNormalised(entry.text, text)) return entry.owner;
+        }
+        return null;
+    }
+
+    /// Keep `text`, owned by `owner` (a caller's index).
+    pub fn add(seen: *Seen, allocator: std.mem.Allocator, text: []const u8, owner: usize) !void {
+        try seen.shorts.put(allocator, frontOf(text, short_len), {});
+        try seen.ends.put(allocator, .{ frontOf(text, end_len), backOf(text) }, {});
+        const slot = try seen.heads.getOrPut(allocator, hashOf(text));
+        const index: u32 = @intCast(seen.entries.items.len);
+        try seen.entries.append(allocator, .{ .text = text, .owner = owner, .next = if (slot.found_existing) slot.value_ptr.* else none });
+        slot.value_ptr.* = index;
+    }
+};
+
+/// The copies of each kept chunk `chunks[j]` (indexes into `documents`) that
+/// takes part (`takes_part[j]`; S6-T27 rework, ruling R1: a result whose
+/// text matched the query, or with a query vector one the vector ranked):
 /// every other chunk in the request's scope (`hybrid.inScope`: its roots,
 /// labels and path prefix, the test that admits a candidate) whose passage
-/// equals it. A chunk out of scope is never compared, listed or counted
-/// (ruling 4). One pass over the documents; the lists are owned by
-/// `allocator`.
+/// equals it. A kept result is never another's copy, and a chunk that takes
+/// no part has no copies (an empty list).
+///
+/// Scope is tested first (ruling R2): the text of a chunk out of scope is
+/// never read, compared, listed or counted. Each chunk in scope is then
+/// looked up once among the kept passages (`Seen`), so the cost is one pass
+/// over the chunks in scope, not `chunks.len` passes. Copies of a passage
+/// that matched the query's text are chunks whose text matched it too: the
+/// whitespace rule changes no word, so a copy has the same words. The lists
+/// are owned by `allocator`.
 pub fn findCopies(
     allocator: std.mem.Allocator,
     documents: []const hybrid.Document,
     roots: []const manifest.RootEntry,
     options: hybrid.SearchOptions,
     chunks: []const usize,
+    takes_part: []const bool,
 ) ![]Copies {
+    std.debug.assert(chunks.len == takes_part.len);
     const lists = try allocator.alloc(std.ArrayList(Copy), chunks.len);
     for (lists) |*list| list.* = .empty;
-    for (documents, 0..) |document, i| {
-        for (chunks, lists) |chunk, *list| {
-            if (i == chunk) continue;
-            if (!equalNormalised(document.text, documents[chunk].text)) continue;
+    var seen = Seen{};
+    defer seen.deinit(allocator);
+    for (chunks, takes_part, 0..) |chunk, part, j| if (part) try seen.add(allocator, documents[chunk].text, j);
+    if (seen.entries.items.len != 0) {
+        for (documents, 0..) |document, i| {
             if (!hybrid.inScope(document, i, options)) continue;
-            try list.append(allocator, .{ .document_index = @intCast(i), .root_id = rootIdOf(roots, document.path) });
+            const j = seen.find(document.text) orelse continue;
+            const kept = for (chunks) |chunk| {
+                if (chunk == i) break true;
+            } else false;
+            if (kept) continue;
+            try lists[j].append(allocator, .{ .document_index = @intCast(i), .root_id = rootIdOf(roots, document.path) });
         }
     }
     const out = try allocator.alloc(Copies, chunks.len);
@@ -160,18 +306,32 @@ pub fn findCopies(
     return out;
 }
 
+/// Whether a `content` result takes part in `collapse` (ruling R1): its text
+/// matched the query (a body score beside any title part), or, with a query
+/// vector, the vector channel ranked it. A result found by its file's title
+/// alone takes no part: it is never left out as a copy, is never another's
+/// copy, and lists none.
+pub fn takesPart(result: hybrid.Result, with_vector: bool) bool {
+    if (result.lexical_score > (result.title_score orelse 0)) return true;
+    return with_vector and result.semantic_rank != null;
+}
+
 /// The content query's collapse walk: `ranked` in rank order into `output`,
-/// leaving out a result whose passage equals one already kept; stops when
-/// `output` is full. Returns how many were kept.
-pub fn collapseInto(documents: []const hybrid.Document, ranked: []const hybrid.Result, output: []hybrid.Result) usize {
+/// leaving out a result that takes part (`takesPart`) whose passage equals
+/// one already kept that takes part; stops when `output` is full. Each
+/// result is looked up once among the kept passages (`Seen`). Returns how
+/// many were kept.
+pub fn collapseInto(allocator: std.mem.Allocator, documents: []const hybrid.Document, ranked: []const hybrid.Result, output: []hybrid.Result, with_vector: bool) !usize {
+    var seen = Seen{};
+    defer seen.deinit(allocator);
     var kept: usize = 0;
     for (ranked) |result| {
         if (kept == output.len) break;
-        const text = documents[result.document_index].text;
-        const copy = for (output[0..kept]) |held| {
-            if (equalNormalised(documents[held.document_index].text, text)) break true;
-        } else false;
-        if (copy) continue;
+        if (takesPart(result, with_vector)) {
+            const text = documents[result.document_index].text;
+            if (seen.find(text) != null) continue;
+            try seen.add(allocator, text, kept);
+        }
         output[kept] = result;
         kept += 1;
     }
@@ -206,7 +366,7 @@ test "copies: only in scope, ordered, capped at 20" {
         d.* = .{ .id = try std.fmt.allocPrint(arena, "c{d}", .{i}), .text = if (i == 7) "other" else "same  words\n", .path = path, .start_line = 1, .end_line = 2 };
     }
     docs[3].required_labels = "staff";
-    const copies = try findCopies(arena, &docs, &.{}, .{}, &.{0});
+    const copies = try findCopies(arena, &docs, &.{}, .{}, &.{0}, &.{true});
     // 30 chunks; itself, the different one and the labelled one are not copies.
     try std.testing.expectEqual(@as(usize, 20), copies[0].list.len);
     try std.testing.expectEqual(@as(usize, 7), copies[0].more);
@@ -215,10 +375,37 @@ test "copies: only in scope, ordered, capped at 20" {
         try std.testing.expectEqualStrings("r-legacy", later.root_id);
     }
     for (copies[0].list) |c| try std.testing.expect(c.document_index != 3 and c.document_index != 7 and c.document_index != 0);
-    const labelled = try findCopies(arena, &docs, &.{}, .{ .principal_labels = &.{"staff"} }, &.{0});
+    const labelled = try findCopies(arena, &docs, &.{}, .{ .principal_labels = &.{"staff"} }, &.{0}, &.{true});
     try std.testing.expectEqual(@as(usize, 8), labelled[0].more);
-    const prefixed = try findCopies(arena, &docs, &.{}, .{ .path_prefix = "notes/a/" }, &.{0});
+    const prefixed = try findCopies(arena, &docs, &.{}, .{ .path_prefix = "notes/a/" }, &.{0}, &.{true});
     // 15 under the prefix, less the labelled one and the different one.
     try std.testing.expectEqual(@as(usize, 13), prefixed[0].list.len);
     try std.testing.expectEqual(@as(usize, 0), prefixed[0].more);
+}
+
+test "a passage's ends are its normalised text's, so copies share them" {
+    const a = std.testing.allocator;
+    var prng = std.Random.DefaultPrng.init(0x5627);
+    const random = prng.random();
+    const alphabet = "ab \t\n\r";
+    var buffer: [40]u8 = undefined;
+    for (0..20000) |_| {
+        const len = random.uintLessThan(usize, buffer.len);
+        for (buffer[0..len]) |*byte| byte.* = alphabet[random.uintLessThan(usize, alphabet.len)];
+        const text = buffer[0..len];
+        const flat = try normalise(a, text);
+        defer a.free(flat);
+        const head = @min(flat.len, end_len);
+        var front: u128 = @as(u128, head) << 120;
+        var back: u128 = @as(u128, head) << 120;
+        for (0..head) |i| {
+            front |= @as(u128, flat[i]) << @intCast(8 * i);
+            back |= @as(u128, flat[flat.len - 1 - i]) << @intCast(8 * i);
+        }
+        try std.testing.expectEqual(front, frontOf(text, end_len));
+        var short: u128 = @as(u128, @min(flat.len, short_len)) << 120;
+        for (0..@min(flat.len, short_len)) |i| short |= @as(u128, flat[i]) << @intCast(8 * i);
+        try std.testing.expectEqual(short, frontOf(text, short_len));
+        try std.testing.expectEqual(back, backOf(text));
+    }
 }

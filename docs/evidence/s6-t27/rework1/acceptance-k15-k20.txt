@@ -1,0 +1,36 @@
+== k15 pf3 against default k15
+run passages: {'per_file': 3, 'collapse': 'none'}
+direct/both/query: complete 128 -> 139
+   kinds that changed: two-passages 0->8, about 7->8, current-copy 6->8
+   lost: none
+   gained: about-08(about) cur-04(current-copy) cur-08(current-copy) span-01(two-passages) span-04(two-passages) span-05(two-passages) span-06(two-passages) span-08(two-passages) span-09(two-passages) span-10(two-passages) span-11(two-passages)
+direct/both/typed: complete 111 -> 124
+   kinds that changed: misspelt 9->12, two-passages 0->7, about 4->5, synonym 3->4, current-copy 6->7
+   lost: none
+   gained: about-08(about) cur-08(current-copy) span-01(two-passages) span-04(two-passages) span-05(two-passages) span-06(two-passages) span-08(two-passages) span-10(two-passages) span-11(two-passages) spell-03(misspelt) spell-07(misspelt) spell-09(misspelt) syn-04(synonym)
+direct/content/query: complete 140 -> 140
+   kinds that changed: none
+   lost: none
+   gained: none
+direct/content/typed: complete 123 -> 123
+   kinds that changed: none
+   lost: none
+   gained: none
+== k20 pf3 against default k20
+run passages: {'per_file': 3, 'collapse': 'none'}
+direct/both/query: complete 128 -> 139
+   kinds that changed: two-passages 0->8, about 7->8, current-copy 6->8
+   lost: none
+   gained: about-08(about) cur-04(current-copy) cur-08(current-copy) span-01(two-passages) span-04(two-passages) span-05(two-passages) span-06(two-passages) span-08(two-passages) span-09(two-passages) span-10(two-passages) span-11(two-passages)
+direct/both/typed: complete 116 -> 128
+   kinds that changed: misspelt 9->12, two-passages 0->7, about 4->5, table 9->8, current-copy 6->8
+   lost: syn-06(synonym) table-06(table)
+   gained: about-08(about) cur-04(current-copy) cur-08(current-copy) span-01(two-passages) span-04(two-passages) span-05(two-passages) span-06(two-passages) span-08(two-passages) span-10(two-passages) span-11(two-passages) spell-03(misspelt) spell-07(misspelt) spell-09(misspelt) syn-04(synonym)
+direct/content/query: complete 141 -> 141
+   kinds that changed: none
+   lost: none
+   gained: none
+direct/content/typed: complete 128 -> 128
+   kinds that changed: none
+   lost: none
+   gained: none

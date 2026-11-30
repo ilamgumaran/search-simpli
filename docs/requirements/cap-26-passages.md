@@ -1,6 +1,6 @@
 # CAP-26 — More than one passage per file, and exact copies collapse
 
-Status: Implemented on `task/S6-T27` (S6-T27 Part 2), awaiting timing, verification and merge · filed by the
+Status: Implemented on `task/S6-T27` (S6-T27 Part 2; verified PASS with findings, Rework 1 done), awaiting timing, a second pass and merge · filed by the
 orchestrator on 30 Nov 2026 from the implementation specification's H5, items 1 and 3; recorded for the
 maintainer's review · measured in the [note](../tasks/S6-T27-note.md), built by [S6-T27](../tasks/S6-T27.md).
 Not Validated
@@ -32,8 +32,8 @@ CFT.
 
 | ID | Requirement (testable) | New / changes | Traces to |
 |---|---|---|---|
-| FR-43 | `per_file` (an integer 1 to 5, default 1; a JSON null is the default) on `ss_query`'s options, the RPC and MCP `search_knowledge` request, the command line (`--per-file N` on `query`, `evidence`, `search`), Dart (`perFile`) and the Python reference. Under `both`, above 1, a file gives up to that many chunks: after its first result, its next chunks in body score order (then chunk id), each with a body score at least half the file's best chunk's; each result then carries `same_file_rank` (1 for the file's first). `top_k` counts results. Under `content` and `filename` a value above 1 is accepted and changes nothing. A value outside 1 to 5, or not an integer, is refused as an invalid argument: "per_file must be 1..5". A value other than 1 is echoed in the request echo. | new | UC-006, UC-002 |
-| FR-44 | `collapse` (`none`, the default, or `exact`; a JSON null is the default) on the same interfaces (`--collapse none\|exact`, Dart `Collapse`). `exact`: results are walked in rank order and a result whose passage equals one already kept under the whitespace rule (each run of tab, LF, VT, FF, CR and space becomes one space; leading and trailing runs removed; nothing else) is left out. Every result then carries `also_in`: the other chunks in the request's scope (roots, labels, path prefix: the test that admits a candidate) with the same passage, as `{root_id, path, start_line, end_line}`, ordered by root id, path (bytes), first line, last line, at most 20, and `also_in_more` (the rest) when there were more; `[]` when none. A chunk outside the scope is never listed or counted. With one channel (lexical mode, or no query vector) the engine fetches again with the depth doubled until `top_k` distinct passages are kept or the matches run out; with a query vector it stays within `candidate_k`. Any other value (`near` included) is refused: "collapse must be none or exact". `exact` is echoed. | new | UC-006, UC-007, UC-002 |
+| FR-43 | `per_file` (an integer 1 to 5, default 1; a JSON null is the default) on `ss_query`'s options, the RPC and MCP `search_knowledge` request, the command line (`--per-file N` on `query`, `evidence`, `search`), Dart (`perFile`) and the Python reference. Under `both`, above 1, a file gives up to that many chunks: after its first result, its next chunks in body score order (a tie in reading order: first line, then last line, then chunk id), each with a body score at least half the file's best chunk's; each result then carries `same_file_rank` (1 for the file's first). `top_k` counts results. Under `content` and `filename` a value above 1 is accepted and changes nothing. A value outside 1 to 5, or not an integer, is refused as an invalid argument: "per_file must be 1..5". A value other than 1 is echoed in `ss_query`'s request echo (the C ABI and Dart's `SearchRequestEcho`; `search_knowledge` on RPC, HTTP and MCP and the command line's `--json` have no request echo). | new | UC-006, UC-002 |
+| FR-44 | `collapse` (`none`, the default, or `exact`; a JSON null is the default) on the same interfaces (`--collapse none\|exact`, Dart `Collapse`). `exact`: results are walked in rank order and a result whose passage equals one already kept under the whitespace rule (each run of tab, LF, VT, FF, CR and space becomes one space; leading and trailing runs removed; nothing else) is left out. Every result then carries `also_in`: the other chunks in the request's scope (roots, labels, path prefix: the test that admits a candidate) with the same passage, as `{root_id, path, start_line, end_line}`, ordered by root id, path (bytes), first line, last line, at most 20, and `also_in_more` (the rest) when there were more; `[]` when none. A chunk outside the scope is never listed or counted. With one channel (lexical mode, or no query vector) the engine fetches again with the depth doubled until `top_k` distinct passages are kept or the matches run out; with a query vector it stays within `candidate_k`. Any other value (`near` included) is refused: "collapse must be none or exact". `exact` is echoed in `ss_query`'s request echo only. **What takes part (Rework 1, ruling R1):** `collapse` is about passages that matched the query's text. Under `filename` it is accepted and has no effect (no result changes, no `also_in`). Under `both` and `content`, a result found by its file name or title alone (no match in its text) is never collapsed into another result and never listed in `also_in`, and its own `also_in` is `[]`: two files with different names that open with the same section stay two results. So a copy is always a chunk whose text matched the query, in the request's scope (equal passages hold the same words). With a query vector a result the vector channel ranked takes part too. **How copies are found (rulings R2, R3):** a chunk's scope is tested before its text is read; each chunk in scope is then looked up once among the kept passages (its first normalised bytes, then both ends, then a hash of its normalised text, then a byte comparison on a hash match), never once per kept result. | new | UC-006, UC-007, UC-002 |
 | FR-45 | With both fields set, collapse runs first, then per file: a kept file's extra chunks follow it, and an extra chunk equal to a result already listed is left out (it is in that result's `also_in`). | new | UC-006 |
 
 ## 4. Non-functional impact
@@ -41,9 +41,9 @@ CFT.
 | ID | Requirement / impact | Target or constraint |
 |---|---|---|
 | NFR-21 | With neither field sent, or both at their defaults, every answer on every interface is byte for byte `main`'s, and no index byte changes. The cost of a field at its default is judged by the timing rule of 2026-11-17; the cost of a set field is measured and stated, not bounded. | S6-T27 Report: the three 10k corpora (index folders `cmp`-identical; `query`, `evidence`, `serve`, `mcp`, `search` outputs identical), the judged set (724 raw outputs identical; the scorer's output differs in the binary's digest only), the usage scenarios, J2 (engine and reference), `capture_query_outputs.py --filename-fields` and `capture_find_pages.py` (identical). |
-| Latency (set field) | `per_file` adds up to 0.1 ms a query under `both` on the 10k corpora. `collapse = exact` compares every chunk in the index with each kept result (no precomputed key: none may be added to the index under NFR-21), about 1.3 to 2.4 ms a query on the 10k corpora that return results; its worst case, 10,000 files of one passage, is 53 ms under `both`. | S6-T27 Report, "Costs". |
-| NFR-05 / INV-03 | `also_in` crosses no wall: a copy is listed only when the candidate test admits it. | Tests on every interface with a scope or a principal (`tests/test_passages_interfaces.py`, `zig/src/tests/passages_test.zig`, Dart `test/passages_test.dart`). |
-| NFR-03 / INV-08 | Deterministic: `also_in` is fully ordered; the extra chunks are ordered by body score, then chunk id. | Same tests. |
+| Latency (set field) | `per_file` adds up to 0.1 ms a query under `both` on the 10k corpora. `collapse = exact` visits every chunk once: it tests the chunk's scope, then looks it up among the kept passages by its first bytes, both ends and, only when those match, a hash and a byte comparison (no key is stored: none may be added to the index under NFR-21; Rework 1, ruling R3). About 0.8 to 1.0 ms a query on the 10k corpora that return results (sizing runs, not timing evidence). The worst case measured is a folder whose every chunk is one passage: 10,000 copies cost about 18 to 23 ms under `content` (each copy is read twice, hashed and compared) and about 60 to 64 ms under `both`, most of it `main`'s merge rounds as the fetch deepens (not changed here). 10,000 chunks of 1.5 KB that differ only at their end cost about 1 ms (`top_k` 10) and 2 to 6 ms (`top_k` 100). | S6-T27 Report, "Costs" and "Report (Rework 1)". |
+| NFR-05 / INV-03 | `also_in` crosses no wall: a copy is listed only when the candidate test admits it, and a chunk's scope is tested before its text is read, so hidden copies change neither the answer nor the work done (texts read, hashed and compared, counted in a test). `collapse`'s cost still grows with the number of chunks, whose scope it tests ([authorization.md](../authorization.md)). | Tests on every interface with a scope or a principal (`tests/test_passages_interfaces.py`, `zig/src/tests/passages_test.zig`, Dart `test/passages_test.dart`). |
+| NFR-03 / INV-08 | Deterministic: `also_in` is fully ordered; the extra chunks are ordered by body score, then reading order (first line, last line), then chunk id, in the engine and the reference alike. | Same tests. |
 | NFR-01 / INV-06 | No dependency added. | Zig and Python standard libraries. |
 
 ## 5. Contracts touched (CON)
@@ -104,8 +104,13 @@ scorer `scripts/text_search_score.py`):
   found crowded. Measured (crowded questions, index surface): `both`/query 99 → 88, `both`/typed 93 → 92,
   `content`/query 81 → 82, `content`/typed 77 → 79. **Not met under `both`**: when copies leave, the lists run out
   of other matching files, so the first ten holds fewer results.
+- Both set (`per_file = 3` and `collapse = exact`), crowded `both` lists: distinct files in the first ten 99 → 75
+  (query words) and 93 → 80 (typed).
+- Re-measured after Rework 1 (rulings R1 and R6, 30 Nov 2026): every number above is unchanged. At `top_k` 15 and
+  20 (the verifier's measurement, repeated): `per_file = 3` gives `both`/typed 124 and 128 complete against the
+  defaults' 111 and 116, `both`/query 139 and 139 against 128 and 128; at 20 it loses syn-06 and table-06 typed.
 - Security / isolation: `also_in` in scope only, tested on every interface with a scope or a principal.
-- Performance: NFR-21; the timing orders are `scripts/prototypes/s6t27/part2/orders.txt`.
+- Performance: NFR-21; the timing orders are `scripts/prototypes/s6t27/part2/orders.txt` (Rework 1's builds).
 
 ## 10. Evidence plan (step 8)
 
@@ -120,8 +125,11 @@ scorer `scripts/text_search_score.py`):
 
 - Decision: with a query vector, fetch past `candidate_k` (reordering the fused list) or keep within it (built).
   Owner: the maintainer. Evidence: the Report's hybrid test (2 copies in depth 2 give 1 result).
-- Decision: whether `collapse` should cost less on large folders (a per-chunk key built at index time is an index
-  change; one built on first use is memory). Owner: the maintainer. Evidence: the Report's costs.
+- Decision (Rework 1, ruling R3, settled): `collapse` looks each chunk up once among the kept passages, with no
+  key stored in the index. Its cost still grows with the number of chunks; whether a per-chunk key should remove
+  that is the maintainer's. Evidence: the Report's Rework 1 costs.
+- Kept as built, documented (ruling R10): with a query vector the fetch stays within `candidate_k`; the engine and
+  the reference break `content` ties differently (on `main` already), which decides the kept copy of a tie.
 - Decision: new defaults (`per_file` above 1, `collapse = exact`) are a later task. Owner: the maintainer.
 - Decision: `collapse = near` (H5-Q3). Owner: the maintainer. Evidence: the note's section 5.
 

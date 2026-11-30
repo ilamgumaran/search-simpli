@@ -22,8 +22,12 @@ request and the answer are byte for byte the ones before.
   by root, path and lines; only copies in the request's scope) and
   `alsoInMore` when there were more. The engine keeps fetching until `topK`
   distinct passages are found or the matches run out (lexical mode, or no
-  query vector); with a query vector, within `candidateK`.
-- With both set, collapse comes first, then per file.
+  query vector); with a query vector, within `candidateK`. Only passages
+  whose text matched the query take part: under `filename` it has no effect,
+  and a result found by its file name or title alone is never collapsed and
+  never listed in `alsoIn` (its own is empty).
+- With both set, collapse comes first, then per file; a file's extra passages
+  that tie on body score come in reading order.
 - `SearchRequestEcho` gains `perFile` and `collapse`, set only when the
   request sent a value other than the default.
 - `lib/src/bindings_generated.dart` was regenerated (`dart run ffigen`); it

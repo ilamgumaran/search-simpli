@@ -1,0 +1,15 @@
+Natives, Rework 1 (tool/build_native.sh, SS_ANDROID_NDK set; restamped), 30 Nov 2026:
+  macos-arm64/libsearch_simpli.dylib: 1137848 B sha256 778afa32c190e47b...
+  android-arm64/libsearch_simpli.so: 1097128 B sha256 8ea2bc6052867861...
+  ios-arm64/search_simpli.framework/search_simpli: 1119040 B sha256 9f7bfc94f723d13c...
+  macos-arm64 __text (size -m): 682196 B (main 653912 B)
+  native/SOURCE-SHA256: b363281b361b16a35bb63c83e6651348aef41b0aabf26f650940c533c9eca979 (Part 2: 4576c467c8ca5283ff9bdb660d03cd87be3b9550e04fc8e7f2e880a5050adc53)
+Controls for the timing orders (each a fresh git archive of fc8058c, own caches, make_control.py):
+  l320: 1116824 B sha256 9b43ad85f9e8059e... __text 682156 B
+  i324: 1117272 B sha256 3488df25c69ea953... __text 682124 B
+  i326: 1117272 B sha256 6af6d95b1a7532e9... __text 682292 B
+  used: cl = l320, ci = i326 (i324 is under the head's delta)
+searchd ReleaseSmall (head): 1318712 B
+bench.py answers, Rework 1's builds:
+  identical between main and main2, head, cl, ci on timing-10k (55 answers), prose-10k (55), tamil-10k (56)
+  tool/check_native.sh (Rework 1 natives): check_native: ok (macos-arm64, android-arm64, ios-arm64 framework; 4 segments 16 KiB aligned; memcpy word-wise in all three)

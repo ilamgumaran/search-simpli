@@ -141,7 +141,10 @@ enum SearchField {
 /// `collapse` (contract 2.11.0, CAP-26 FR-44): `none` keeps every result;
 /// `exact` keeps the best-ranked of results whose passages are equal after
 /// the whitespace rule (each run of tab, line feed, vertical tab, form feed,
-/// carriage return and space is one space; the ends are trimmed).
+/// carriage return and space is one space; the ends are trimmed). Only
+/// passages whose text matched the query take part: no effect under
+/// `filename`, and a result found by its file name or title alone is never
+/// collapsed nor listed in another's `alsoIn`.
 enum Collapse {
   none,
   exact;

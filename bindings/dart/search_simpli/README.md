@@ -136,8 +136,10 @@ wrote — see the [root README](../../../README.md) and
   `collapse: Collapse.exact`: results whose passages are equal once runs of
   whitespace are one space collapse into the best-ranked one, whose `alsoIn`
   (`AlsoInEntry`: `rootId`, `path`, `startLine`, `endLine`; at most 20, in
-  scope only) and `alsoInMore` name the copies. Unset, the answer is the one
-  before. [CAP-26](../../../docs/requirements/cap-26-passages.md).
+  scope only) and `alsoInMore` name the copies; only passages whose text
+  matched the query take part (no effect under `SearchField.filename`; a
+  result found by its name or title alone is never collapsed). Unset, the
+  answer is the one before. [CAP-26](../../../docs/requirements/cap-26-passages.md).
 - `engine.close()` — frees the native handle. Safe to call once; a second
   call throws `StateError`. Not safe to race with any other call on the
   same `SearchSimpli` instance (matches `ss_close`'s contract).

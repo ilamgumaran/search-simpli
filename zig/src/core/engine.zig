@@ -190,11 +190,16 @@ pub const Engine = struct {
             if (groups) |*g| titled_options.fuzzy_groups = g;
             break :both try filename_field.queryDecodedTraced(allocator, engine.documents, engine.lexical_index, decoded, engine.analyzer_id, query_text, field, titled_options, trace);
         } else try filename_field.queryDecodedTraced(allocator, engine.documents, engine.lexical_index, decoded, engine.analyzer_id, query_text, field, titled_options, trace);
-        // S6-T27: each kept result's copies in scope.
-        if (options.collapse == .exact) {
+        // S6-T27: each kept result's copies in scope; under `filename`
+        // `collapse` has no effect (rework, ruling R1).
+        if (options.collapse == .exact and field == .both) {
             const chunks = try allocator.alloc(usize, hits.len);
-            for (hits, chunks) |hit, *chunk| chunk.* = hit.document_index;
-            const copies = try passages.findCopies(allocator, engine.documents, engine.roots, options, chunks);
+            const takes_part = try allocator.alloc(bool, hits.len);
+            for (hits, chunks, takes_part) |hit, *chunk, *part| {
+                chunk.* = hit.document_index;
+                part.* = hit.text_matched;
+            }
+            const copies = try passages.findCopies(allocator, engine.documents, engine.roots, options, chunks, takes_part);
             for (hits, copies) |*hit, c| hit.also_in = c;
         }
         return hits;
@@ -203,7 +208,8 @@ pub const Engine = struct {
     /// S6-T27 (CAP-26): a `content` query with `collapse = exact`. The
     /// ranking is `queryTraced`'s, at a depth that starts at the request's
     /// `candidate_k`; the results are walked in rank order and a result whose
-    /// passage equals one already kept is left out (`passages.collapseInto`).
+    /// passage equals one already kept is left out (`passages.collapseInto`;
+    /// a result found by its title alone takes no part, ruling R1).
     /// When one channel ranks (`lexical` mode, or no query vector), and
     /// fewer than `top_k` are kept and the ranking was cut, the depth
     /// doubles and the query runs again (a deeper depth keeps the order of
@@ -231,6 +237,9 @@ pub const Engine = struct {
         // One channel ranks (lexical mode, or hybrid with no query vector):
         // a deeper depth keeps the order of the first results.
         const one_channel = options.retrieval_mode == .lexical or query_vector.len == 0;
+        // With a query vector a kept result may be the vector's alone; it
+        // takes part (`passages.takesPart`).
+        const with_vector = !one_channel;
         var round_trace = trace;
         var kept: usize = 0;
         while (true) {
@@ -240,15 +249,20 @@ pub const Engine = struct {
             defer allocator.free(buffer);
             const ranked = try engine.queryRanked(allocator, query_text, query_vector, buffer, inner, round_trace);
             round_trace = null;
-            kept = passages.collapseInto(engine.documents, ranked, result_output[0..want]);
+            kept = try passages.collapseInto(allocator, engine.documents, ranked, result_output[0..want], with_vector);
             if (kept >= want or !one_channel or ranked.len < inner.top_k or depth >= count) break;
             depth = @min(2 * depth, count);
         }
         const results = result_output[0..kept];
         const chunks = try allocator.alloc(usize, kept);
         defer allocator.free(chunks);
-        for (results, chunks) |r, *chunk| chunk.* = r.document_index;
-        const copies = try passages.findCopies(allocator, engine.documents, engine.roots, options, chunks);
+        const takes_part = try allocator.alloc(bool, kept);
+        defer allocator.free(takes_part);
+        for (results, chunks, takes_part) |r, *chunk, *part| {
+            chunk.* = r.document_index;
+            part.* = passages.takesPart(r, with_vector);
+        }
+        const copies = try passages.findCopies(allocator, engine.documents, engine.roots, options, chunks, takes_part);
         for (results, copies) |*r, c| r.also_in = c;
         return results;
     }

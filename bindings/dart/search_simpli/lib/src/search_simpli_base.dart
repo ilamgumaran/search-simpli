@@ -196,7 +196,9 @@ class SearchSimpli {
   ///                       best-ranked of results whose passages are equal
   ///                       after the whitespace rule; it lists the copies in
   ///                       scope in [SearchResultItem.alsoIn]. Null sends
-  ///                       nothing (none). Applied before [perFile].
+  ///                       nothing (none). Applied before [perFile]. No
+  ///                       effect under filename; a result found by its
+  ///                       name or title alone takes no part.
   ///
   /// The result's `warnings` and `request` (contract 1.2.0) are always set.
   SearchKnowledgeResult query(

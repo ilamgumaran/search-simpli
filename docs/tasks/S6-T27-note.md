@@ -33,8 +33,8 @@ scratch path written `<scratch>`). "From the code" marks what was read, not run.
 
 So `per_file` can only mean something under `both`. Under `content` a file already gives as many
 chunks as rank, and under `filename` a file has one name: **a `per_file` above 1 is accepted
-there and has no effect** (no result changes and no field is added), as ruling 2 allows; the
-documents say so.
+there and has no effect** (no result changes; only `ss_query`'s `request` echo names the value), as
+ruling 2 allows; the documents say so. (Corrected in Rework 1, ruling R5: this said "no field is added".)
 
 ## 2. Where a result list is built and cut to `top_k`, and what a deeper fetch costs
 

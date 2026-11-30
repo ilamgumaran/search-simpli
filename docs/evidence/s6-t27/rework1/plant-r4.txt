@@ -1,0 +1,42 @@
+S6-T27 Rework 1, ruling R4: the verifier's fault planted once in a scratch copy (git archive of the head's zig/ and
+contracts/ only, so the fixture-reading tests fail for want of fixtures): the extras' copy check removed in
+filename_field.walk. Among passages_test's tests only the new FR-45 test fails. Excerpt of zig build test:
+
+error: 'passages_test.test.collapse and per_file: an extra passage equal to one already listed is left out and named (FR-45; rework, ruling R4)' failed:
+       S6-T20 ss_index_folder, lock held, no number left: ss_index_folder: WriterBusy
+       S6-T21 ss_import_json numbered 1 over 2: -1 "ss_import_json: StaleGeneration: generation 1 is not above 2, the highest generation in this directory (traces: MANIFEST, documents-2.hybseg, lexical-2.hyblex); publish a higher number"
+
+       ====== expected this output: =========
+       home/notes/twice.md:5-8 #1 also[home:home/notes/twice.md:1]
+       home/notes/twice.md:9-11 #2 also[]
+       ␃
+
+       ======== instead found this: =========
+       home/notes/twice.md:5-8 #1 also[]
+       home/notes/twice.md:1-4 #2 also[]
+       home/notes/twice.md:9-11 #3 also[]
+       ␃
+
+       ======================================
+       First difference occurs on line 1:
+       expected:
+       home/notes/twice.md:5-8 #1 also[home:home/notes/twice.md:1]
+                                       ^ ('\x68')
+       found:
+       home/notes/twice.md:5-8 #1 also[]
+                                       ^ ('\x5d')
+       query quibble gasket, options {"retrieval_mode":"lexical","search_field":"both","per_file":3,"collapse":"exact"}
+       ~/development/zig/zig-aarch64-macos-0.16.0/lib/std/testing.zig:682:9: 0x10259bba7 in expectEqualStrings (tests)
+               return error.TestExpectedEqual;
+               ^
+       <scratch>/plant-r4/zig/src/tests/passages_test.zig:161:13: 0x1026816ab in expectLines (tests)
+                   return err;
+                   ^
+       <scratch>/plant-r4/zig/src/tests/passages_test.zig:539:5: 0x102a6959f in test.collapse and per_file: an extra passage equal to one already listed is left out and named (FR-45; rework, ruling R4) (tests)
+           try fixture.expectLines("quibble gasket", 10, "{\"retrieval_mode\":\"lexical\",\"search_field\":\"both\",\"per_file\":3,\"collapse\":\"exact\"}",
+           ^
+failed command: ./.zig-cache/o/e1b329920168070da0fcb99c9ed4bb28/tests --cache-dir=./.zig-cache --seed=0xb9c20c75 --listen=-
+
+error: 'passages_test.test.collapse and per_file: an extra passage equal to one already listed is left out and named (FR-45; rework, ruling R4)' failed:
+
+Build Summary: 12/15 steps succeeded (2 failed); 571/670 tests passed (9 skipped, 90 failed)

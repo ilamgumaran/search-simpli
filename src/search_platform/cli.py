@@ -15,6 +15,19 @@ from .providers import (
 from .access import load_access_rules, normalize_labels
 
 
+def _per_file(value: str) -> int:
+    """S6-T27 rework (ruling R7): `--per-file` as the engine's command line reads it
+    (`cli.zig`, `parseDigits`): ASCII digits only (so `+3`, ` 3` and `3.0` are
+    refused; `03` is 3), then 1 to 5."""
+    message = f"invalid value for --per-file: {value!r} (expected a whole number 1-5)"
+    if not value or not all("0" <= ch <= "9" for ch in value):
+        raise argparse.ArgumentTypeError(message)
+    number = int(value)
+    if not 1 <= number <= 5:
+        raise argparse.ArgumentTypeError(message)
+    return number
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Index local knowledge and retrieve cited evidence.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -50,7 +63,7 @@ def _parser() -> argparse.ArgumentParser:
         command.add_argument("--model-cache", type=Path, default=Path(".search/models"))
         command.add_argument("--principal-label", action="append", default=[])
         # S6-T27 (contract 2.11.0).
-        command.add_argument("--per-file", type=int, default=1, choices=range(1, 6), metavar="N")
+        command.add_argument("--per-file", type=_per_file, default=1, metavar="N")
         command.add_argument("--collapse", choices=("none", "exact"), default="none")
     return parser
 

@@ -1616,16 +1616,20 @@ def _root_id_of(path: str, root_ids: tuple[str, ...]) -> str:
     return TITLE_LEGACY_ROOT_ID
 
 
-def _add_also_in(results: list[dict], chunks: list[dict], root_ids: tuple[str, ...]) -> None:
+def _add_also_in(results: list[dict], chunks: list[dict], root_ids: tuple[str, ...],
+                 takes_part: list[bool]) -> None:
     """Each kept result's copies: every other chunk in scope (`chunks`: the request's
     labels and path prefix) whose passage equals it, ordered by root id, path (bytes),
-    first line, last line and chunk id; at most 20, and `also_in_more` past them."""
+    first line, last line and chunk id; at most 20, and `also_in_more` past them.
+    S6-T27 rework (ruling R1): a result that takes no part (found by its name or title
+    alone) lists none, and a kept result is never another's copy."""
     keys: dict[str, list[dict]] = defaultdict(list)
+    kept_ids = {result["chunk_id"] for result in results}
     for chunk in chunks:
-        keys[normalise_passage(chunk["text"])].append(chunk)
-    for result in results:
-        copies = [chunk for chunk in keys.get(normalise_passage(result["content"]), [])
-                  if chunk["id"] != result["chunk_id"]]
+        if chunk["id"] not in kept_ids:
+            keys[normalise_passage(chunk["text"])].append(chunk)
+    for result, part in zip(results, takes_part):
+        copies = keys.get(normalise_passage(result["content"]), []) if part else []
         entries = sorted(
             ({"root_id": _root_id_of(c["path"], root_ids), "path": c["path"], "start_line": c["start_line"],
               "end_line": c["end_line"], "_id": c["id"]} for c in copies),
@@ -1701,13 +1705,12 @@ def _search_filename_fields(
 
     records_by_path = {record["path"]: record for record in filename_records}
     results = []
-    # S6-T27: with `per_file` or `collapse` set the files are walked past `top_k`
-    # (and, under `filename`, past `candidate_k`: the engine fetches deeper).
-    arranged = collapse != "none" or (search_field == "both" and per_file > 1)
+    # S6-T27: with `per_file` or `collapse` set under `both` the files are walked past
+    # `top_k`; under `filename` neither has an effect (rework, ruling R1).
+    arranged = search_field == "both" and (collapse != "none" or per_file > 1)
     cut = None if arranged else top_k
     if search_field == "filename":
-        if not arranged:
-            filename_ranks = {path: rank for path, rank in filename_ranks.items() if rank <= candidate_k}
+        filename_ranks = {path: rank for path, rank in filename_ranks.items() if rank <= candidate_k}
         final_scores = {path: filename_scores[path] for path in filename_ranks}
         ordered = sorted(final_scores.items(), key=lambda item: (-item[1], item[0].encode("utf-8")))[:cut]
     else:
@@ -1786,26 +1789,32 @@ def _search_filename_fields(
                                  {"rank": body_ranks.get(path), "score": body_scores.get(path)}))
         return results
     # S6-T27: collapse first, then per file; the list stops at `top_k`.
-    extras_on = search_field == "both" and per_file > 1
+    # A file found by its name alone (its cited chunk has no body score) takes no
+    # part in `collapse` (rework, ruling R1).
+    extras_on = per_file > 1
     listed: set[str] = set()
+    takes_part: list[bool] = []
     for path, final_score in ordered:
         if len(results) >= top_k:
             break
         chunk = best_by_path.get(path, anchors[path])
+        matched = raw.get(chunk["id"], 0.0) > 0.0
         key = normalise_passage(chunk["text"])
-        if collapse == "exact" and key in listed:
+        if collapse == "exact" and matched and key in listed:
             continue
         result = build(path, final_score, chunk, {"rank": body_ranks.get(path), "score": body_scores.get(path)})
         if extras_on:
             result["same_file_rank"] = 1
         results.append(result)
-        listed.add(key)
+        takes_part.append(matched)
+        if matched:
+            listed.add(key)
         if not extras_on or body_scores.get(path, 0.0) <= 0.0:
             continue
         floor = EXTRA_FLOOR * body_scores[path]
         part = title.get(path, 0.0)
         extras = sorted((c for c in by_path[path] if raw.get(c["id"], 0.0) > 0.0 and c is not chunk),
-                        key=lambda c: (-raw[c["id"]], c["id"].encode("utf-8")))
+                        key=lambda c: (-raw[c["id"]], c["start_line"], c["end_line"], c["id"].encode("utf-8")))
         same_file_rank = 2
         for extra in extras:
             if same_file_rank > per_file or len(results) >= top_k:
@@ -1819,10 +1828,11 @@ def _search_filename_fields(
             result = build(path, score + (part if part > 0.0 else 0.0), extra, {"rank": None, "score": score})
             result["same_file_rank"] = same_file_rank
             results.append(result)
+            takes_part.append(True)
             listed.add(extra_key)
             same_file_rank += 1
     if collapse == "exact":
-        _add_also_in(results, chunks, title_root_ids)
+        _add_also_in(results, chunks, title_root_ids, takes_part)
     return results
 
 
@@ -1898,6 +1908,7 @@ def search(
     # the path prefix narrows the candidates only, as in the engine. `filename` and
     # `both` keep their own prefix-scoped statistics (`_search_filename_fields`).
     lexical_scores = _bm25_scores(chunks, query_terms, groups, statistics=visible) if retrieval_mode != "vector" else {}
+    body_matched = {identifier for identifier, score in lexical_scores.items() if score > 0.0}
     received: dict[str, float] = {}
     if retrieval_mode != "vector":
         # S5-T2: the title part joins the lexical channel before it is ranked or cut.
@@ -1913,7 +1924,8 @@ def search(
     # S6-T27: `collapse` with one channel (lexical mode, or no vector scores)
     # fetches past `candidate_k` until `top_k` distinct passages; with two
     # channels it stays within `candidate_k`.
-    deep = collapse == "exact" and (retrieval_mode == "lexical" or not vector_ranks)
+    deep_channel_one = retrieval_mode == "lexical" or not vector_ranks
+    deep = collapse == "exact" and deep_channel_one
     lexical_ranks = {identifier: rank for identifier, rank in lexical_ranks.items() if deep or rank <= candidate_k}
     vector_ranks = {identifier: rank for identifier, rank in vector_ranks.items() if rank <= candidate_k}
 
@@ -1927,15 +1939,25 @@ def search(
     by_id = {chunk["id"]: chunk for chunk in chunks}
     results = []
     ordered = sorted(fused.items(), key=lambda item: (-item[1], item[0]))
+    # S6-T27 rework (ruling R1): a result takes part in `collapse` when its text
+    # matched the query or, with vector scores, the vector channel ranked it; a
+    # result found by its title alone takes no part.
+    with_vector = not deep_channel_one if collapse == "exact" else False
+
+    def takes_part(identifier: str) -> bool:
+        return identifier in body_matched or (with_vector and identifier in vector_ranks)
+
     if collapse == "exact":
         kept, listed = [], set()
         for identifier, fused_score in ordered:
             if len(kept) >= top_k:
                 break
-            key = normalise_passage(by_id[identifier]["text"])
-            if key not in listed:
-                kept.append((identifier, fused_score))
+            if takes_part(identifier):
+                key = normalise_passage(by_id[identifier]["text"])
+                if key in listed:
+                    continue
                 listed.add(key)
+            kept.append((identifier, fused_score))
         ordered = kept
     for identifier, fused_score in ordered[:top_k]:
         chunk = by_id[identifier]
@@ -1966,7 +1988,7 @@ def search(
             # Contract 2.3.0: only the chunk that received its file's title part.
             results[-1]["ranking"]["title"] = {"score": received[identifier]}
     if collapse == "exact":
-        _add_also_in(results, chunks, root_ids)
+        _add_also_in(results, chunks, root_ids, [takes_part(result["chunk_id"]) for result in results])
     return results
 
 

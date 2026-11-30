@@ -38,16 +38,28 @@
 #           653,912 B
 #   main2 = fc8058c built again in another archive copy with its own caches: byte-identical to main
 #   head  = this branch's native/macos-arm64/libsearch_simpli.dylib as committed with this file
-#           (tool/build_native.sh): 1,120,552 B, sha256 ae319d8adc722df1..., __text 676,264 B (+22,352 B)
+#           (tool/build_native.sh), Rework 1: 1,137,848 B, sha256 778afa32c190e47b..., __text 682,196 B (+28,284 B)
 #   Controls: main + one never-run function (scripts/prototypes/s6t20/make_control.py, unchanged), called under a
 #   branch never true at run time, each in its own archive of fc8058c with its own caches:
-#   cl = place l, 253 blocks + 0 steps: snapshot_open.loadEngine, after the MANIFEST read (every open)
-#        1,116,824 B, sha256 d5c71be86d4aad52..., __text 676,244 B (+22,332 B)
-#   ci = place i, 259 blocks + 0 steps: indexer.walkAndApply (the writer's path; never on an open, a query or a find)
-#        1,117,224 B, sha256 bec6a242ea47332a..., __text 676,600 B (+22,688 B)
-#   The head's delta is +22,352 B; the controls bracket it (+22,332 and +22,688 B). Sized before any timed run from
-#   S6-T24 rework 2's per-block sizes (l: 662 blocks gave +58,432 B; i: 677 gave +58,544 B), each built once in a
-#   fresh archive of fc8058c.
+#   cl = place l, 320 blocks + 0 steps: snapshot_open.loadEngine, after the MANIFEST read (every open)
+#        1,116,824 B, sha256 9b43ad85f9e8059e..., __text 682,156 B (+28,244 B)
+#   ci = place i, 326 blocks + 0 steps: indexer.walkAndApply (the writer's path; never on an open, a query or a find)
+#        1,117,272 B, sha256 6af6d95b1a7532e9..., __text 682,292 B (+28,380 B)
+#   The head's delta is +28,284 B; the controls bracket it (+28,244 and +28,380 B). Sized before any timed run from
+#   Part 2's per-block sizes (l: 253 blocks gave +22,332 B; i: 259 gave +22,688 B), each built in a fresh archive of
+#   fc8058c with its own caches (one more i build, 324 blocks, gave +28,212 B, under the head's, and was not used).
+#
+# Rework 1 (30 Nov 2026, after the Verdict; docs/tasks/S6-T27.md, rulings R1 to R13). These orders replace Part 2's,
+# which no run used (the head was 1,120,552 B, __text +22,352 B; controls l 253 blocks +22,332 B and i 259 blocks
+# +22,688 B). The library changed only on the paths a set field takes: core/passages.zig (findCopies tests scope
+# before it reads a chunk's text and looks each chunk up once among the kept passages, `Seen`: its first bytes, both
+# ends, a hash, a byte comparison; collapseInto the same; takesPart), core/engine.zig (queryCollapsed and the `both`
+# copies pass a takes-part flag; no copies under `filename`), core/filename_field.zig (`arrange` only under `both`;
+# the walk keys passages through `Seen`, a name-only result takes no part, extras tie by reading order; Hit gains
+# a `text_matched` flag, false by default, never written, so a `both`/`filename` hit row may be larger on every such
+# query, as Part 2's `also_in` made it), and the header's comments. With neither field set, the path is otherwise
+# Part 2's: every timed call takes it. The Builds, Controls and answers above are Rework 1's; the cells, the
+# rule, the gate and the orders below are unchanged. No timed run has been taken.
 #
 # Control set (fixed now): main2, cl, ci.
 # Cells, per corpus (timing-10k, prose-10k, tamil-10k, 10,000 files each, from scripts/gen_timing_corpus.py,
@@ -66,7 +78,8 @@
 # Indexes: main's and the head's searchd (ReleaseSmall, --filename-index) each indexed the three corpora; the two
 # sets are cmp-identical, file by file. Each build opens its own copy: head a copy of the head's, the others copies
 # of main's. Answers (bench.py answers, every query under the three fields and every find; 55, 55 and 56):
-# identical between main and every other build (main2, head, cl, ci) on the three corpora.
+# identical between main and every other build (main2, head, cl, ci) on the three corpora (Rework 1's builds,
+# checked again 30 Nov 2026).
 #
 # Each run, from the worktree, only when the orchestrator says the machine is awake:
 #   bash scripts/prototypes/s6t14/run_timing.sh R scripts/prototypes/s6t27/part2/orders.txt \

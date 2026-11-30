@@ -213,7 +213,8 @@ class SearchSimpliBindings {
   /// "per_file"          integer 1-5, default 1 (since
   /// 2.11.0): under "both", up to this
   /// many chunks of one file, in score
-  /// order, each at least half the body
+  /// order (a tie in reading order),
+  /// each at least half the body
   /// score of the file's best chunk; they
   /// follow the file's first result and
   /// carry "same_file_rank". top_k counts
@@ -232,7 +233,12 @@ class SearchSimpliBindings {
   /// distinct chunks or the matches run
   /// out; with a query vector it stays
   /// within candidate_k. Applied before
-  /// per_file.
+  /// per_file. Only chunks whose text
+  /// matched the query take part: no
+  /// effect under "filename"; a result
+  /// found by its file name or title
+  /// alone is never collapsed nor listed
+  /// (its "also_in" is []).
   /// A JSON null for either is the default.
   ///
   /// Returns a heap-allocated, null-terminated JSON object on success — the
@@ -316,7 +322,7 @@ class SearchSimpliBindings {
   /// with the same text, at most 20, as {"root_id", "path",
   /// "start_line", "end_line"}, ordered by root_id, path,
   /// start_line, end_line. A chunk out of scope is neither
-  /// listed nor counted.
+  /// read, listed nor counted. Absent under "filename".
   /// "also_in_more"  how many more there were, only when above 0.
   /// "profile"   only when options "profile" is true: {"tokenize_us",
   /// "score_us", "rank_us", "serialize_us", "matched_chunks"}.
