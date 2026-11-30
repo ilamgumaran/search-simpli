@@ -1,0 +1,18 @@
+abi-per-file (zig/src/interfaces/abi.zig): test_passages_interfaces exit 1; 37 failing subtests in 7 tests: test_c_abi_pinned_rows, test_command_line, test_command_line_text_names_the_copies_and_the_rank, test_mcp, test_python_reference, test_serve_http, test_serve_stdio; Ran 13 tests in 2.522s | FAILED (failures=37)
+  restored zig/src/interfaces/abi.zig: True
+core-scope (zig/src/core/passages.zig): test_passages_interfaces exit 1; 90 failing subtests in 4 tests: test_python_reference, test_scope_c_abi, test_scope_mcp, test_scope_serve; Ran 13 tests in 2.714s | FAILED (failures=90)
+  zig build test: exit 1; passages_test lines naming a failure: 3
+    error: 'passages_test.test.collapse: copies by the whitespace rule fold into the best-ranked; also_in lists them in order' failed:
+    error: 'passages_test.test.collapse: also_in lists only chunks in scope (roots, labels, path prefix)' failed:
+    error: 'passages_test.test.collapse first, then per_file: a copy file leaves, the kept file's extras carry their copies' failed:
+  restored zig/src/core/passages.zig: True
+core-order (zig/src/core/filename_field.zig): test_passages_interfaces exit 0; 0 failing subtests in 0 tests: none; Ran 13 tests in 2.788s | OK
+  zig build test: exit 0; passages_test lines naming a failure: 0
+  restored zig/src/core/filename_field.zig: True
+writer-order (zig/src/ops/filename_response.zig): test_passages_interfaces exit 1; 23 failing subtests in 3 tests: test_c_abi_pinned_rows, test_command_line_text_names_the_copies_and_the_rank, test_python_reference; Ran 13 tests in 3.174s | FAILED (failures=23)
+  zig build test: exit 1; passages_test lines naming a failure: 3
+    error: 'passages_test.test.collapse: copies by the whitespace rule fold into the best-ranked; also_in lists them in order' failed:
+    error: 'passages_test.test.collapse: at most 20 in also_in, the rest counted in also_in_more' failed:
+    error: 'passages_test.test.collapse first, then per_file: a copy file leaves, the kept file's extras carry their copies' failed:
+  restored zig/src/ops/filename_response.zig: True
+restored tree, shipped library: exit 0; OK

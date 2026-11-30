@@ -1,0 +1,8 @@
+NUL probe: five one-line files: a = b = 'kettle descale\x00 vinegar'; c without the NUL; d two NULs;
+e the NUL moved after the space. serve, lexical, collapse exact, query 'kettle vinegar':
+engine (serve): a.txt also_in [b.txt]; c.txt []; d.txt []; e.txt []
+reference (context_envelope); content ties ordered by chunk id, so b is kept (decision 5):
+d.txt 'kettle descale\x00\x00 vinegar' []
+b.txt 'kettle descale\x00 vinegar' ['a.txt']
+e.txt 'kettle descale \x00vinegar' []
+c.txt 'kettle descale vinegar' []

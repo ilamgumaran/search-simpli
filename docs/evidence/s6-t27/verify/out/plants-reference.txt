@@ -1,0 +1,16 @@
+S6-T27 verifier: two plants in the Python reference (src/search_platform/core.py of the scratch git archive),
+each applied alone by a short Python edit, the test run with SEARCHD_BINARY = the head's ReleaseSmall searchd and the
+shipped library, then the file restored from core.py.orig (cmp: identical).
+
+P0 unplanted: python3 -m unittest tests.test_passages_interfaces -> Ran 13 tests, OK
+
+P4 reference: `_add_also_in` writes `also_in` in reverse
+  (result["also_in"] = [... for e in list(reversed(entries))[:MAX_ALSO_IN]])
+  FAILED (failures=8), all in test_python_reference:
+    golden syrup both 1 exact; golden syrup both 3 exact; oats both 1 exact; oats both 3 exact;
+    oats flapjack both 1 exact; oats flapjack both 3 exact; oats flapjack filename 1 exact; oats flapjack filename 3 exact
+
+P4b reference: `_add_also_in(results, index["chunks"], ...)` at both call sites (every chunk, labels and prefix ignored)
+  FAILED (failures=9):
+    test_python_reference: prefix both; prefix content; prefix filename
+    test_scope_python_reference: both, content and filename, each with and without path_prefix "recipes/"

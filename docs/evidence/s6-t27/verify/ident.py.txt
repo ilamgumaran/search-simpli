@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+"""S6-T27 verifier, ruling 5: with neither field sent, or both sent at their
+defaults (per_file 1, collapse "none"), or both sent as JSON null, every
+interface gives main's bytes.
+
+    ident.py NAME MAIN_SEARCHD HEAD_SEARCHD MAIN_DYLIB HEAD_DYLIB FOLDER INDEX QUERIES.json [SEARCH_N]
+
+INDEX is main's index of FOLDER (`--filename-index`). QUERIES.json is a list
+of query strings (the verifier's own pick, `pick_queries.py`). For every query
+and field (content, filename, both):
+
+- command line: `query` and `evidence`, each with and without --json; main
+  with no flag, the head with no flag and the head with `--per-file 1
+  --collapse none`: stdout, stderr and exit code equal;
+- `search` on FOLDER (no index) for the first SEARCH_N queries, the same three
+  ways, text and --json;
+- `serve` (stdio), `serve --http` and `mcp`: one session per build; each
+  request sent plain to main and, to the head, plain, with the two fields at
+  their defaults, as null, and each field alone at its default; every reply
+  line equal to main's plain reply (MCP `initialize` aside: serverInfo.version);
+  requests are lexical and, under content, also the default (hybrid) mode, a
+  path prefix and candidate_k = top_k;
+- `ss_query` through each dylib (one process each), the same option variants.
+
+Prints one line per group and the first differences.
+"""
+import json
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+name, main_bin, head_bin, main_lib, head_lib, folder, index, qfile = sys.argv[1:9]
+search_n = int(sys.argv[9]) if len(sys.argv) > 9 else 3
+queries = json.loads(Path(qfile).read_text())
+FIELDS = ("content", "filename", "both")
+HERE = Path(__file__).resolve().parent
+diffs_total = 0
+
+
+def run(binary, args, stdin=None):
+    done = subprocess.run([binary, *args], input=stdin, capture_output=True, timeout=1800)
+    return done.returncode, done.stdout, done.stderr
+
+
+def report(group, count, diffs, examples):
+    global diffs_total
+    diffs_total += diffs
+    print(f"{name} {group}: {count} compared, {diffs} differ")
+    for e in examples[:3]:
+        print("   DIFF", e)
+    sys.stdout.flush()
+
+
+# --- command line ---------------------------------------------------------
+count = diffs = 0
+examples = []
+for q in queries:
+    for field in FIELDS:
+        for form in (["query", "--json"], ["query"], ["evidence", "--json"], ["evidence"]):
+            args = [form[0], index, q, *form[1:], "--search-field", field, "--top-k", "10"]
+            a = run(main_bin, args)
+            for extra in ([], ["--per-file", "1", "--collapse", "none"]):
+                b = run(head_bin, args + extra)
+                count += 1
+                if a != b:
+                    diffs += 1
+                    examples.append(args + extra)
+report("command line query/evidence", count, diffs, examples)
+
+count = diffs = 0
+examples = []
+for q in queries[:search_n]:
+    for field in FIELDS:
+        for form in (["--json"], [], ["--evidence", "--json"]):
+            args = ["search", folder, q, *form, "--search-field", field, "--top-k", "10"]
+            a = run(main_bin, args)
+            for extra in ([], ["--per-file", "1", "--collapse", "none"]):
+                b = run(head_bin, args + extra)
+                count += 1
+                if a != b:
+                    diffs += 1
+                    examples.append(args + extra)
+report("command line search", count, diffs, examples)
+
+# --- the request table -----------------------------------------------------
+VARIANTS = (
+    {},
+    {"per_file": 1, "collapse": "none"},
+    {"per_file": None, "collapse": None},
+    {"per_file": 1},
+    {"collapse": "none"},
+    {"per_file": None},
+    {"collapse": None},
+)
+bases = []
+for q in queries:
+    for field in FIELDS:
+        bases.append({"query": q, "top_k": 10, "retrieval_mode": "lexical", "search_field": field})
+    bases.append({"query": q, "top_k": 10})  # content, the default mode
+    bases.append({"query": q, "top_k": 5, "candidate_k": 5, "retrieval_mode": "lexical"})
+    bases.append({"query": q, "top_k": 10, "retrieval_mode": "lexical", "search_field": "both", "path_prefix": "a"})
+
+
+def rpc_lines(requests):
+    return "".join(json.dumps({"jsonrpc": "2.0", "id": i, "method": "search_knowledge", "params": r}) + "\n"
+                   for i, r in enumerate(requests)).encode()
+
+
+main_requests = bases
+head_requests = [b | v for b in bases for v in VARIANTS]
+
+
+def compare(group, main_out, head_out):
+    count = diffs = 0
+    examples = []
+    for i, base in enumerate(bases):
+        for j, v in enumerate(VARIANTS):
+            count += 1
+            if head_out[i * len(VARIANTS) + j] != main_out[i]:
+                diffs += 1
+                examples.append((base, v))
+    report(group, count, diffs, examples)
+
+
+def strip_id(line):
+    value = json.loads(line)
+    value.pop("id", None)
+    return json.dumps(value, sort_keys=False)
+
+
+# serve, stdio: the ids differ between the two sessions, so each reply is compared without its id.
+code_a, out_a, err_a = run(main_bin, ["serve", index], rpc_lines(main_requests))
+code_b, out_b, err_b = run(head_bin, ["serve", index], rpc_lines(head_requests))
+assert code_a == code_b == 0, (err_a, err_b)
+compare("serve stdio", [strip_id(x) for x in out_a.splitlines()], [strip_id(x) for x in out_b.splitlines()])
+
+
+def http_session(binary, requests):
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    server = subprocess.Popen([binary, "serve", index, "--http", f"127.0.0.1:{port}"], stdin=subprocess.DEVNULL,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    try:
+        assert server.stderr.readline().startswith(b"serving http://")
+        out = []
+        for r in requests:
+            body = json.dumps({"jsonrpc": "2.0", "id": 7, "method": "search_knowledge", "params": r}).encode()
+            with urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}/", data=body), timeout=300) as reply:
+                out.append((reply.status, reply.headers.get("Content-Type"), reply.read()))
+        return out
+    finally:
+        server.kill()
+        server.wait()
+        server.stderr.close()
+
+
+compare("serve --http", http_session(main_bin, main_requests), http_session(head_bin, head_requests))
+
+
+def mcp_session(binary, requests):
+    msgs = [{"jsonrpc": "2.0", "id": "init", "method": "initialize",
+             "params": {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "verify", "version": "0"}}},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            {"jsonrpc": "2.0", "id": "list", "method": "tools/list"}]
+    msgs += [{"jsonrpc": "2.0", "id": 0, "method": "tools/call", "params": {"name": "search_knowledge", "arguments": r}}
+             for r in requests]
+    code, out, err = run(binary, ["mcp", index], ("".join(json.dumps(m) + "\n" for m in msgs)).encode())
+    assert code == 0, err
+    return out.splitlines()
+
+
+ma, mb = mcp_session(main_bin, main_requests), mcp_session(head_bin, head_requests)
+init_same = ma[0].replace(b"2.10.0", b"2.11.0") == mb[0]
+list_same = ma[1] == mb[1]
+print(f"{name} mcp initialize: {'equal but serverInfo.version' if init_same else 'DIFFERENT'}; "
+      f"tools/list: {'equal' if list_same else 'DIFFERENT (expected: the schema gains the two fields)'}")
+compare("mcp tools/call", ma[2:], mb[2:])
+
+# ss_query through each library, in its own process.
+abi_main = HERE / "abi_run.py.txt"
+reqs_path = Path(index).parent / f"abi-{name}-main.json"
+reqs_path.write_text(json.dumps(main_requests))
+heads_path = Path(index).parent / f"abi-{name}-head.json"
+heads_path.write_text(json.dumps(head_requests))
+oa = json.loads(subprocess.run([sys.executable, "-I", str(abi_main), main_lib, index, str(reqs_path)],
+                               capture_output=True, check=True, timeout=1800).stdout)
+ob = json.loads(subprocess.run([sys.executable, "-I", str(abi_main), head_lib, index, str(heads_path)],
+                               capture_output=True, check=True, timeout=1800).stdout)
+# ss_version differs by design; the reports carry none.
+compare("ss_query", oa, ob)
+print(f"{name} total differing: {diffs_total}")

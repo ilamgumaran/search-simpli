@@ -1,0 +1,8 @@
+judged command line query/evidence: 8688 compared, 0 differ
+judged command line search: 108 compared, 0 differ
+judged serve stdio: 15204 compared, 0 differ
+judged serve --http: 15204 compared, 0 differ
+judged mcp initialize: equal but serverInfo.version; tools/list: DIFFERENT (expected: the schema gains the two fields)
+judged mcp tools/call: 15204 compared, 0 differ
+judged ss_query: 15204 compared, 0 differ
+judged total differing: 0

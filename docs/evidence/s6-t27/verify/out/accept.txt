@@ -1,0 +1,112 @@
+direct_equals_index: {'main-k10': {'both/typed': {'identical': 181, 'of': 181}, 'both/query': {'identical': 181, 'of': 181}, 'content/typed': {'identical': 181, 'of': 181}, 'content/query': {'identical': 181, 'of': 181}}, 'head-k10': {'both/typed': {'identical': 181, 'of': 181}, 'both/query': {'identical': 181, 'of': 181}, 'content/typed': {'identical': 181, 'of': 181}, 'content/query': {'identical': 181, 'of': 181}}, 'head-pf3-k10': {'both/typed': {'identical': 181, 'of': 181}, 'both/query': {'identical': 181, 'of': 181}, 'content/typed': {'identical': 181, 'of': 181}, 'content/query': {'identical': 181, 'of': 181}}, 'head-exact-k10': {'both/typed': {'identical': 181, 'of': 181}, 'both/query': {'identical': 181, 'of': 181}, 'content/typed': {'identical': 181, 'of': 181}, 'content/query': {'identical': 181, 'of': 181}}, 'head-both-k10': {'both/typed': {'identical': 181, 'of': 181}, 'both/query': {'identical': 181, 'of': 181}, 'content/typed': {'identical': 181, 'of': 181}, 'content/query': {'identical': 181, 'of': 181}}, 'head-pf3-k15': {'both/typed': {'identical': 181, 'of': 181}, 'both/query': {'identical': 181, 'of': 181}, 'content/typed': {'identical': 181, 'of': 181}, 'content/query': {'identical': 181, 'of': 181}}, 'head-pf3-k20': {'both/typed': {'identical': 181, 'of': 181}, 'both/query': {'identical': 181, 'of': 181}, 'content/typed': {'identical': 181, 'of': 181}, 'content/query': {'identical': 181, 'of': 181}}, 'head-k15': {'both/typed': {'identical': 181, 'of': 181}, 'both/query': {'identical': 181, 'of': 181}, 'content/typed': {'identical': 181, 'of': 181}, 'content/query': {'identical': 181, 'of': 181}}, 'head-k20': {'both/typed': {'identical': 181, 'of': 181}, 'both/query': {'identical': 181, 'of': 181}, 'content/typed': {'identical': 181, 'of': 181}, 'content/query': {'identical': 181, 'of': 181}}}
+main-k10: both/typed 109 (two-passages 0); both/query 127 (two-passages 0); content/typed 120 (two-passages 7); content/query 137 (two-passages 9)
+head-k10: both/typed 109 (two-passages 0); both/query 127 (two-passages 0); content/typed 120 (two-passages 7); content/query 137 (two-passages 9)
+head-pf3-k10: both/typed 119 (two-passages 7); both/query 136 (two-passages 8); content/typed 120 (two-passages 7); content/query 137 (two-passages 9)
+head-exact-k10: both/typed 109 (two-passages 0); both/query 127 (two-passages 0); content/typed 120 (two-passages 7); content/query 138 (two-passages 9)
+head-both-k10: both/typed 119 (two-passages 7); both/query 135 (two-passages 8); content/typed 120 (two-passages 7); content/query 138 (two-passages 9)
+head-pf3-k15: both/typed 124 (two-passages 7); both/query 139 (two-passages 8); content/typed 123 (two-passages 7); content/query 140 (two-passages 9)
+head-pf3-k20: both/typed 128 (two-passages 7); both/query 139 (two-passages 8); content/typed 128 (two-passages 7); content/query 141 (two-passages 10)
+head-k15: both/typed 111 (two-passages 0); both/query 128 (two-passages 0); content/typed 123 (two-passages 7); content/query 140 (two-passages 9)
+head-k20: both/typed 116 (two-passages 0); both/query 128 (two-passages 0); content/typed 128 (two-passages 7); content/query 141 (two-passages 10)
+head-pf3-k10 vs head-k10 both/typed: lost cur-05 name-06 syn-03; gained about-08 cur-08 span-01 span-04 span-05 span-06 span-08 span-10 span-11 spell-03 spell-07 spell-09 syn-04
+head-pf3-k10 vs head-k10 both/query: lost number-12 syn-03; gained about-08 cur-04 cur-08 span-01 span-04 span-05 span-06 span-08 span-09 span-10 span-11
+head-pf3-k10 vs head-k10 content/typed: lost none; gained none
+head-pf3-k10 vs head-k10 content/query: lost none; gained none
+head-exact-k10 vs head-k10 both/typed: lost none; gained none
+head-exact-k10 vs head-k10 both/query: lost none; gained none
+head-exact-k10 vs head-k10 content/typed: lost none; gained none
+head-exact-k10 vs head-k10 content/query: lost none; gained syn-03
+head-both-k10 vs head-k10 both/typed: lost cur-05 name-06 syn-03; gained about-08 cur-08 span-01 span-04 span-05 span-06 span-08 span-10 span-11 spell-03 spell-07 spell-09 syn-04
+head-both-k10 vs head-k10 both/query: lost number-12 syn-03; gained about-08 cur-08 span-01 span-04 span-05 span-06 span-08 span-09 span-10 span-11
+head-both-k10 vs head-k10 content/typed: lost none; gained none
+head-both-k10 vs head-k10 content/query: lost none; gained syn-03
+head-pf3-k15 vs head-k15 both/typed: lost none; gained about-08 cur-08 span-01 span-04 span-05 span-06 span-08 span-10 span-11 spell-03 spell-07 spell-09 syn-04
+head-pf3-k15 vs head-k15 both/query: lost none; gained about-08 cur-04 cur-08 span-01 span-04 span-05 span-06 span-08 span-09 span-10 span-11
+head-pf3-k15 vs head-k15 content/typed: lost none; gained none
+head-pf3-k15 vs head-k15 content/query: lost none; gained none
+head-pf3-k20 vs head-k20 both/typed: lost syn-06 table-06; gained about-08 cur-04 cur-08 span-01 span-04 span-05 span-06 span-08 span-10 span-11 spell-03 spell-07 spell-09 syn-04
+head-pf3-k20 vs head-k20 both/query: lost none; gained about-08 cur-04 cur-08 span-01 span-04 span-05 span-06 span-08 span-09 span-10 span-11
+head-pf3-k20 vs head-k20 content/typed: lost none; gained none
+head-pf3-k20 vs head-k20 content/query: lost none; gained none
+head-pf3-k15 vs head-k10 both/typed: lost none; gained about-08 content-01 cur-08 name-09 span-01 span-04 span-05 span-06 span-08 span-10 span-11 spell-03 spell-07 spell-09 syn-04
+head-pf3-k15 vs head-k10 both/query: lost none; gained about-08 cur-04 cur-05 cur-08 span-01 span-04 span-05 span-06 span-08 span-09 span-10 span-11
+head-pf3-k15 vs head-k10 content/typed: lost none; gained content-01 name-09 spell-07
+head-pf3-k15 vs head-k10 content/query: lost none; gained cur-04 cur-05 syn-03
+head-pf3-k20 vs head-k10 both/typed: lost none; gained about-08 content-01 content-02 content-03 cur-04 cur-08 name-09 span-01 span-04 span-05 span-06 span-08 span-10 span-11 spell-03 spell-07 spell-09 syn-04 table-08
+head-pf3-k20 vs head-k10 both/query: lost none; gained about-08 cur-04 cur-05 cur-08 span-01 span-04 span-05 span-06 span-08 span-09 span-10 span-11
+head-pf3-k20 vs head-k10 content/typed: lost none; gained content-01 content-02 content-03 name-09 spell-07 syn-04 syn-06 table-08
+head-pf3-k20 vs head-k10 content/query: lost none; gained cur-04 cur-05 span-03 syn-03
+head-k10 vs main-k10 both/typed: lost none; gained none
+head-k10 vs main-k10 both/query: lost none; gained none
+head-k10 vs main-k10 content/typed: lost none; gained none
+head-k10 vs main-k10 content/query: lost none; gained none
+watch head-k10 both/query: number-12=complete syn-03=complete
+watch head-k10 both/typed: cur-05=complete name-06=complete syn-03=complete span-02=no span-03=no span-07=no span-09=no
+two-passages head-k10 both/typed: 0 of 11; incomplete span-01 span-02 span-03 span-04 span-05 span-06 span-07 span-08 span-09 span-10 span-11
+two-passages head-k10 both/query: 0 of 11; incomplete span-01 span-02 span-03 span-04 span-05 span-06 span-07 span-08 span-09 span-10 span-11
+watch head-pf3-k10 both/query: number-12=no syn-03=no
+watch head-pf3-k10 both/typed: cur-05=no name-06=no syn-03=no span-02=no span-03=no span-07=no span-09=no
+two-passages head-pf3-k10 both/typed: 7 of 11; incomplete span-02 span-03 span-07 span-09
+two-passages head-pf3-k10 both/query: 8 of 11; incomplete span-02 span-03 span-07
+watch head-k15 both/query: number-12=complete syn-03=complete
+watch head-k15 both/typed: cur-05=complete name-06=complete syn-03=complete span-02=no span-03=no span-07=no span-09=no
+two-passages head-k15 both/typed: 0 of 11; incomplete span-01 span-02 span-03 span-04 span-05 span-06 span-07 span-08 span-09 span-10 span-11
+two-passages head-k15 both/query: 0 of 11; incomplete span-01 span-02 span-03 span-04 span-05 span-06 span-07 span-08 span-09 span-10 span-11
+watch head-pf3-k15 both/query: number-12=complete syn-03=complete
+watch head-pf3-k15 both/typed: cur-05=complete name-06=complete syn-03=complete span-02=no span-03=no span-07=no span-09=no
+two-passages head-pf3-k15 both/typed: 7 of 11; incomplete span-02 span-03 span-07 span-09
+two-passages head-pf3-k15 both/query: 8 of 11; incomplete span-02 span-03 span-07
+watch head-k20 both/query: number-12=complete syn-03=complete
+watch head-k20 both/typed: cur-05=complete name-06=complete syn-03=complete span-02=no span-03=no span-07=no span-09=no
+two-passages head-k20 both/typed: 0 of 11; incomplete span-01 span-02 span-03 span-04 span-05 span-06 span-07 span-08 span-09 span-10 span-11
+two-passages head-k20 both/query: 0 of 11; incomplete span-01 span-02 span-03 span-04 span-05 span-06 span-07 span-08 span-09 span-10 span-11
+watch head-pf3-k20 both/query: number-12=complete syn-03=complete
+watch head-pf3-k20 both/typed: cur-05=complete name-06=complete syn-03=complete span-02=no span-03=no span-07=no span-09=no
+two-passages head-pf3-k20 both/typed: 7 of 11; incomplete span-02 span-03 span-07 span-09
+two-passages head-pf3-k20 both/query: 8 of 11; incomplete span-02 span-03 span-07
+crowded both/typed: 10 lists, 10 places: word-02(1) form-10(1) spell-04(1) phrase-05(1) phrase-09(1) span-02(1) name-01(1) name-05(1) about-10(1) syn-08(1)
+  exact: distinct files on the crowded lists 93 -> 92 (rose 0, same 9, fell 1); shorter lists: spell-04 3->2
+    ran out? spell-04: every matched file 3, distinct passages 2, collapsed list 2, equal to the first occurrences: True
+  both: distinct files on the crowded lists 93 -> 80 (rose 0, same 5, fell 5); shorter lists:
+  complete pf3 both/typed: 109 -> cited 119, cited or named 119; lost cited name-06 syn-03 cur-05; lost named name-06 syn-03 cur-05
+  complete exact both/typed: 109 -> cited 109, cited or named 109; lost cited none; lost named none
+  complete both both/typed: 109 -> cited 119, cited or named 119; lost cited name-06 syn-03 cur-05; lost named name-06 syn-03 cur-05
+crowded both/query: 12 lists, 22 places: word-02(1) spell-04(1) phrase-05(1) phrase-09(1) span-01(2) span-02(1) about-10(1) syn-03(1) table-03(1) cur-02(4) cur-04(1) where-10(7)
+  exact: distinct files on the crowded lists 99 -> 88 (rose 0, same 7, fell 5); shorter lists: word-02 5->4 spell-04 3->2 about-10 3->2 table-03 8->7 where-10 10->3
+    ran out? word-02: every matched file 5, distinct passages 4, collapsed list 4, equal to the first occurrences: True
+    ran out? spell-04: every matched file 3, distinct passages 2, collapsed list 2, equal to the first occurrences: True
+    ran out? about-10: every matched file 3, distinct passages 2, collapsed list 2, equal to the first occurrences: True
+    ran out? table-03: every matched file 8, distinct passages 7, collapsed list 7, equal to the first occurrences: True
+    ran out? where-10: every matched file 12, distinct passages 3, collapsed list 3, equal to the first occurrences: True
+  both: distinct files on the crowded lists 99 -> 75 (rose 0, same 1, fell 11); shorter lists: word-02 5->4 table-03 8->7 where-10 10->5
+  complete pf3 both/query: 127 -> cited 136, cited or named 136; lost cited number-12 syn-03; lost named number-12 syn-03
+  complete exact both/query: 127 -> cited 127, cited or named 127; lost cited none; lost named none
+  complete both both/query: 127 -> cited 135, cited or named 135; lost cited number-12 syn-03; lost named number-12 syn-03
+crowded content/typed: 9 lists, 14 places: word-02(2) form-10(1) spell-04(4) phrase-09(1) span-02(1) name-01(1) name-05(1) about-10(2) syn-08(1)
+  exact: distinct files on the crowded lists 77 -> 79 (rose 3, same 5, fell 1); shorter lists: spell-04 9->5
+  both: distinct files on the crowded lists 77 -> 79 (rose 3, same 5, fell 1); shorter lists: spell-04 9->5
+  complete pf3 content/typed: 120 -> cited 120, cited or named 120; lost cited none; lost named none
+  complete exact content/typed: 120 -> cited 120, cited or named 120; lost cited none; lost named none
+  complete both content/typed: 120 -> cited 120, cited or named 120; lost cited none; lost named none
+crowded content/query: 12 lists, 18 places: word-02(3) spell-04(2) phrase-09(1) span-02(3) span-08(1) pair-01(1) name-01(1) about-10(2) syn-03(1) table-03(1) cur-02(1) cur-04(1)
+  exact: distinct files on the crowded lists 81 -> 82 (rose 4, same 4, fell 4); shorter lists: word-02 9->6 spell-04 5->3 span-08 9->8 about-10 5->3 table-03 8->7
+  both: distinct files on the crowded lists 81 -> 82 (rose 4, same 4, fell 4); shorter lists: word-02 9->6 spell-04 5->3 span-08 9->8 about-10 5->3 table-03 8->7
+  complete pf3 content/query: 137 -> cited 137, cited or named 137; lost cited none; lost named none
+  complete exact content/query: 137 -> cited 138, cited or named 138; lost cited none; lost named none
+  complete both content/query: 137 -> cited 138, cited or named 138; lost cited none; lost named none
+span-02 typed 'How long does the sourdough prove and how hot is the oven?'; answer file home/recipes/sourdough.md; parts lines 10-10; lines 14-14
+  both per_file 5: #6 7-11 same_file_rank 1 body share 100%; #7 3-6 same_file_rank 2 body share 91%; #8 1-2 same_file_rank 3 body share 85%
+  content: #4 7-11 body share 100%; #13 3-6 body share 93%; #17 1-2 body share 88%
+  part lines [10, 14]
+span-03 typed 'Who is on the Tool Share committee and when does it meet?'; answer file toolshare/docs/committee.md; parts lines 5-5; lines 9-9
+  both per_file 5: #1 7-10 same_file_rank 1 body share 100%
+  content: #1 7-10 body share 100%; #87 1-2 body share 45%
+  part lines [5, 9]
+span-07 typed 'How long can a tool be borrowed and what happens if it comes back late?'; answer file toolshare/docs/lending-rules.md; parts lines 5-5; lines 13-13
+  both per_file 5: #2 3-6 same_file_rank 1 body share 100%
+  content: #2 3-6 body share 100%; #8 11-13 body share 36%; #86 7-10 body share 14%
+  part lines [5, 13]
+span-09 typed 'பொங்கலுக்கு என்ன பொருட்கள் வேண்டும், எப்படிச் செய்வது?'; answer file paati/pongal-samayal.md; parts lines 5-5; lines 10-10
+  both per_file 5: #2 3-7 same_file_rank 1 body share 100%
+  content: #2 3-7 body share 100%
+  part lines [5, 10]

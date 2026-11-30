@@ -1,0 +1,9 @@
+core-order plant (FR-45: an extra equal to a listed result is no longer left out), serve, both, per_file 3, collapse exact, 'quibble gasket', the twice.md fixture:
+  head:
+    twice/twice.md 1 4 same_file_rank 1 also_in [('twice/twice.md', 5)]
+    twice/twice.md 9 11 same_file_rank 2 also_in []
+  planted:
+    twice/twice.md 1 4 same_file_rank 1 also_in [('twice/twice.md', 5)]
+    twice/twice.md 5 8 same_file_rank 2 also_in [('twice/twice.md', 1)]
+    twice/twice.md 9 11 same_file_rank 3 also_in []
+restored zig/src/core/filename_field.zig

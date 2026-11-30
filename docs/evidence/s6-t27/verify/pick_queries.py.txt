@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""S6-T27 verifier: pick a corpus's queries (seeded, from its own text).
+
+    pick_queries.py FOLDER OUT.json [SEED]
+
+Six single words from random files, four pairs and two triples of words that
+stand together in one file, one word from a folder or file name, and one word
+in no file. Prints the list.
+"""
+import json
+import random
+import re
+import sys
+from pathlib import Path
+
+folder, out = Path(sys.argv[1]), Path(sys.argv[2])
+rng = random.Random(int(sys.argv[3]) if len(sys.argv) > 3 else 2727)
+files = sorted(p for p in folder.rglob("*") if p.is_file())
+WORD = re.compile(r"[^\s.,;:!?\"'()\[\]#*`/_-]{3,}")  # runs of non-space, non-punctuation (keeps Tamil vowel signs)
+
+
+def words_of(path):
+    return WORD.findall(path.read_text(encoding="utf-8", errors="replace"))
+
+
+queries = []
+for _ in range(6):
+    words = words_of(rng.choice(files))
+    queries.append(rng.choice(words))
+for size in (2, 2, 2, 2, 3, 3):
+    words = words_of(rng.choice(files))
+    start = rng.randrange(0, max(1, len(words) - size))
+    queries.append(" ".join(words[start:start + size]))
+name_words = WORD.findall(str(rng.choice(files).relative_to(folder)))
+queries.append(rng.choice(name_words))
+queries.append("zyqvoxtrallum")
+out.write_text(json.dumps(queries, ensure_ascii=False))
+print(json.dumps(queries, ensure_ascii=False))

@@ -1,0 +1,615 @@
+#!/usr/bin/env python3
+"""S6-T27 verifier, rulings 2, 3, 4 and 6: what the two fields do, on every
+interface, over invented folders built here.
+
+    behave.py HEAD_TREE HEAD_SEARCHD HEAD_DYLIB SCRATCH OUT.json
+
+HEAD_TREE is a `git archive` of the head (its Python reference is imported
+from there). Every check prints "ok" or "FAIL" with what was seen; OUT.json
+keeps the raw answers. The parts:
+
+- scope: an index of three roots (home, school, attic) and a label (staff)
+  holding 40 byte-identical copies of one passage, and a twin index whose
+  out-of-scope copies are changed in one word (not copies, the same scores);
+  nine scopes through ss_query, serve (request scope, --labels, --roots),
+  serve --http (the same), mcp (--roots, --labels, a request prefix) and the
+  reference (access rule, labels, prefix): also_in and also_in_more against
+  the folder's own count, and the twin's bytes against this index's.
+- per_file: the 50 % floor at exactly 50 % and just under; the order and
+  same_file_rank; no effect under content and filename.
+- collapse: the whitespace rule (CRLF, tabs, VT and FF, U+00A0, case, NFD,
+  an empty and a whitespace-only file), the order of also_in (bytes), a
+  passage twice in one file, a file name search over files whose first
+  section is the same, and a deleted copy after `index --update`.
+- fetch: 30 copies and 6 other passages, top_k 4 and candidate_k 4, under
+  each field and mode, and with a query vector (an index from the
+  reference's hash vectors through the interchange).
+- refusals: bad values on every interface, and the words.
+"""
+import base64
+import json
+import os
+import socket
+import subprocess
+import sys
+import unicodedata
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+tree, binary, dylib, scratch, out_json = sys.argv[1:6]
+scratch = Path(scratch)
+sys.path.insert(0, tree)
+from src.search_platform.core import build_index, context_envelope, embed_query  # noqa: E402
+from src.search_platform.tool_server import KnowledgeTools  # noqa: E402
+from src.search_platform.interchange import build_interchange, save_interchange  # noqa: E402
+
+HERE = Path(__file__).resolve().parent
+RAW = {}
+FAILS = []
+
+
+def check(name, ok, seen=""):
+    print(("ok   " if ok else "FAIL ") + name + (f": {seen}" if seen and not ok else ""))
+    if not ok:
+        FAILS.append(name)
+    sys.stdout.flush()
+
+
+def note(name, seen):
+    print(f"note {name}: {seen}")
+    sys.stdout.flush()
+
+
+def run(args, stdin=None):
+    return subprocess.run([binary, *args], input=stdin, capture_output=True, timeout=1800)
+
+
+def run_ok(args):
+    done = run(args)
+    assert done.returncode == 0, (args, done.stdout, done.stderr)
+    return done
+
+
+def write_folder(folder, files):
+    for rel, text in files.items():
+        p = folder / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(text.encode("utf-8") if isinstance(text, str) else text)
+
+
+def rpc(index, requests, *flags):
+    lines = "".join(json.dumps({"jsonrpc": "2.0", "id": i, "method": "search_knowledge", "params": r}) + "\n"
+                    for i, r in enumerate(requests))
+    done = run(["serve", str(index), *flags], lines.encode())
+    assert done.returncode == 0, done.stderr
+    replies = [json.loads(x) for x in done.stdout.splitlines()]
+    return [r.get("result", r.get("error")) for r in replies]
+
+
+def http(index, requests, *flags):
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    server = subprocess.Popen([binary, "serve", str(index), "--http", f"127.0.0.1:{port}", *flags],
+                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    try:
+        assert server.stderr.readline().startswith(b"serving http://")
+        out = []
+        for r in requests:
+            body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "search_knowledge", "params": r}).encode()
+            try:
+                with urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}/", data=body), timeout=300) as reply:
+                    value = json.loads(reply.read())
+            except urllib.error.HTTPError as e:
+                value = json.loads(e.read())
+            out.append(value.get("result", value.get("error")))
+        return out
+    finally:
+        server.kill()
+        server.wait()
+        server.stderr.close()
+
+
+def mcp(index, requests, *flags):
+    msgs = [{"jsonrpc": "2.0", "id": "init", "method": "initialize",
+             "params": {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "verify", "version": "0"}}},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"}]
+    msgs += [{"jsonrpc": "2.0", "id": i, "method": "tools/call", "params": {"name": "search_knowledge", "arguments": r}}
+             for i, r in enumerate(requests)]
+    done = run(["mcp", str(index), *flags], ("".join(json.dumps(m) + "\n" for m in msgs)).encode())
+    assert done.returncode == 0, done.stderr
+    replies = {r.get("id"): r for r in (json.loads(x) for x in done.stdout.splitlines())}
+    out = []
+    for i in range(len(requests)):
+        reply = replies[i]
+        if "error" in reply:
+            out.append(reply["error"])
+        elif reply["result"].get("isError"):
+            out.append({"isError": reply["result"]["content"][0]["text"]})
+        else:
+            out.append(reply["result"]["structuredContent"])
+    return out
+
+
+def abi(index, requests):
+    path = scratch / "abi-requests.json"
+    path.write_text(json.dumps(requests))
+    done = subprocess.run([sys.executable, "-I", str(HERE / "abi_run.py.txt"), dylib, str(index), str(path)],
+                          capture_output=True, timeout=1800)
+    assert done.returncode == 0, done.stderr
+    return [x if x.startswith("ERROR: ") else json.loads(x) for x in json.loads(done.stdout)]
+
+
+def ref(index, request, tools_labels=None):
+    keys = ("top_k", "candidate_k", "retrieval_mode", "search_field", "per_file", "collapse", "path_prefix",
+            "principal_labels")
+    try:
+        return context_envelope(index, request["query"], **{k: request[k] for k in keys if k in request})
+    except ValueError as e:
+        return {"error": str(e)}
+
+
+def rows(value):
+    """(path, start, end, same_file_rank, also_in, also_in_more) of a reply."""
+    if not isinstance(value, dict) or ("results" not in value and "evidence" not in value):
+        return value
+    items = value["results"] if "results" in value else value["evidence"]
+    outl = []
+    for r in items:
+        where = r.get("citation", r)
+        also = None if "also_in" not in r else [(a["root_id"], a["path"], a["start_line"], a["end_line"]) for a in r["also_in"]]
+        outl.append((where["path"], where["start_line"], where["end_line"], r.get("same_file_rank"), also,
+                     r.get("also_in_more")))
+    return outl
+
+
+def b64(text):
+    return base64.b64encode(text.encode("utf-8")).decode()
+
+
+# =========================================================================== scope
+T = "Flapjack bake: melt the butter with the golden syrup, then stir in the oats and press into the tray.\n"
+T2 = T.replace("butter", "buttex")  # the same words for the query, one other word changed: not a copy
+assert len(T2) == len(T)
+ROOTS = [{"root_id": r, "label": r.title(), "kind": "host"} for r in ("home", "school", "attic")]
+SCOPED = [("home", "recipes/flapjack.md", T, None)]
+SCOPED += [("home", f"copies/flapjack-c{i:02d}.md", T, None) for i in range(1, 25)]
+SCOPED += [("home", f"private/flapjack-p{i:02d}.md", T, ["staff"]) for i in range(1, 9)]
+SCOPED += [("school", f"flapjack-s{i:02d}.md", T, None) for i in range(1, 7)]
+SCOPED += [("attic", "old/flapjack.md", T, None)]
+SCOPED += [("home", "notes/porridge.md", "Porridge: oats and milk with a spoon of golden syrup.\n", None),
+           ("home", "notes/muesli.md", "Muesli: oats, raisins and seeds; no syrup.\n", None)]
+
+
+def build_scoped(name, hidden_text):
+    changes = []
+    for root, path, text, labels in SCOPED:
+        hidden = root in ("school", "attic") or labels
+        body = hidden_text if (hidden and text == T) else text
+        change = {"op": "add", "root_id": root, "path": path, "content_base64": b64(body)}
+        if labels:
+            change["required_labels"] = labels
+        changes.append(change)
+    cf = scratch / f"{name}-changes.json"
+    cf.write_text(json.dumps({"roots": ROOTS, "changes": changes}))
+    index = scratch / name
+    run_ok(["apply", str(index), "--changes", str(cf), "--filename-index"])
+    return index
+
+
+IDX_S = build_scoped("scoped", T)
+IDX_S2 = build_scoped("scoped-twin", T2)
+
+
+def visible(roots=None, labels=(), prefix=None):
+    """The copies of T a scope admits, as (root_id, full path)."""
+    outv = []
+    for root, path, text, lab in SCOPED:
+        if text != T:
+            continue
+        if roots is not None and root not in roots:
+            continue
+        if lab and not set(lab) <= set(labels):
+            continue
+        full = f"{root}/{path}"
+        if prefix is not None and not full.startswith(prefix):
+            continue
+        outv.append((root, full))
+    return outv
+
+
+SCOPES = {
+    "all": dict(),
+    "roots-home": dict(roots=["home"]),
+    "roots-home-staff": dict(roots=["home"], principal_labels=["staff"]),
+    "staff": dict(principal_labels=["staff"]),
+    "roots-school": dict(roots=["school"]),
+    "prefix-copies": dict(path_prefix="home/copies/"),
+    "prefix-private": dict(path_prefix="home/private/"),
+    "prefix-private-staff": dict(path_prefix="home/private/", principal_labels=["staff"]),
+    "roots-attic": dict(roots=["attic"]),
+}
+
+
+def expect_family(scope):
+    v = visible(scope.get("roots"), scope.get("principal_labels", ()), scope.get("path_prefix"))
+    return v
+
+
+def judge_family(label, value, scope):
+    """The first result is one copy in scope; also_in is every other in-scope copy, ordered, capped, counted."""
+    v = expect_family(scope)
+    r = rows(value)
+    if not v:
+        ok = isinstance(r, list) and all(x[0] not in {p for _, p in visible(None, ("staff",), None)} for x in r)
+        check(f"{label}: no copy in scope, none returned", ok, r)
+        return
+    if not isinstance(r, list) or not r:
+        check(f"{label}: a result", False, r)
+        return
+    first = r[0]
+    paths = {p for _, p in v}
+    ok_first = first[0] in paths
+    others = sorted(((root, p, 1, 1) for root, p in v if p != first[0]),
+                    key=lambda e: (e[0].encode(), e[1].encode()))
+    want_more = max(0, len(others) - 20)
+    ok = ok_first and first[4] == others[:20] and first[5] == (want_more or None)
+    # Nothing outside the scope anywhere in the reply.
+    every = [x[0] for x in r] + [a[1] for x in r for a in (x[4] or [])]
+    outside = [p for p in every if p.startswith(("home/copies", "home/private", "school/", "attic/", "home/recipes"))
+               and p not in paths]
+    check(f"{label}: also_in = the {len(others)} other copies in scope ({min(20, len(others))} listed, more "
+          f"{want_more or None}); nothing outside", ok and not outside,
+          f"first {first[0]} also_in {len(first[4] or [])} more {first[5]} outside {outside[:3]}")
+
+
+def scope_request(field, scope, query="flapjack golden syrup"):
+    return {"query": query, "top_k": 3, "retrieval_mode": "lexical", "search_field": field, "collapse": "exact"} | scope
+
+
+print("== scope")
+for field in ("content", "both", "filename"):
+    reqs = {name: scope_request(field, s) for name, s in SCOPES.items()}
+    names = list(reqs)
+    a = abi(IDX_S, [reqs[n] for n in names])
+    a2 = abi(IDX_S2, [reqs[n] for n in names])
+    s = rpc(IDX_S, [reqs[n] for n in names])
+    s2 = rpc(IDX_S2, [reqs[n] for n in names])
+    h = http(IDX_S, [reqs[n] for n in names])
+    for n, x, y, z in zip(names, a, s, h):
+        RAW[f"scope/{field}/{n}/abi"] = x
+        judge_family(f"scope {field} {n} ss_query", x, SCOPES[n])
+        judge_family(f"scope {field} {n} serve", y, SCOPES[n])
+        judge_family(f"scope {field} {n} http", z, SCOPES[n])
+    # The twin: where the changed copies are out of scope, every byte is the same.
+    for n, x, x2, y, y2 in zip(names, a, a2, s, s2):
+        # The twin changes the school, attic and staff copies: out of scope only for these two.
+        hidden_out = n in ("roots-home", "prefix-copies")
+        if hidden_out:
+            check(f"scope {field} {n}: twin index (out-of-scope copies changed) gives the same bytes, ss_query and serve",
+                  x == x2 and y == y2)
+    # Server flags: --labels staff (the request may not state labels), --roots home.
+    plain = [scope_request(field, {})]
+    judge_family(f"scope {field} serve --labels staff", rpc(IDX_S, plain, "--labels", "staff")[0], {"principal_labels": ["staff"]})
+    judge_family(f"scope {field} serve --roots home", rpc(IDX_S, plain, "--roots", "home")[0], {"roots": ["home"]})
+    judge_family(f"scope {field} serve --roots home --labels staff",
+                 rpc(IDX_S, plain, "--roots", "home", "--labels", "staff")[0], {"roots": ["home"], "principal_labels": ["staff"]})
+    judge_family(f"scope {field} http --roots home --labels staff",
+                 http(IDX_S, plain, "--roots", "home", "--labels", "staff")[0], {"roots": ["home"], "principal_labels": ["staff"]})
+    judge_family(f"scope {field} http --roots school", http(IDX_S, plain, "--roots", "school")[0], {"roots": ["school"]})
+    twin = rpc(IDX_S2, plain, "--roots", "home")[0] == rpc(IDX_S, plain, "--roots", "home")[0]
+    check(f"scope {field} serve --roots home: twin index gives the same reply", twin)
+    for flags, scope in (((), {}), (("--roots", "home"), {"roots": ["home"]}), (("--labels", "staff"), {"principal_labels": ["staff"]}),
+                         (("--roots", "home", "--labels", "staff"), {"roots": ["home"], "principal_labels": ["staff"]}),
+                         (("--roots", "school"), {"roots": ["school"]})):
+        m = mcp(IDX_S, plain + [scope_request(field, {"path_prefix": "home/copies/"})], *flags)
+        judge_family(f"scope {field} mcp {' '.join(flags) or '(no flag)'}", m[0], scope)
+        judge_family(f"scope {field} mcp {' '.join(flags) or '(no flag)'} + prefix home/copies/", m[1],
+                     scope | {"path_prefix": "home/copies/"})
+    m1 = mcp(IDX_S, plain, "--roots", "home")[0]
+    m2 = mcp(IDX_S2, plain, "--roots", "home")[0]
+    check(f"scope {field} mcp --roots home: twin index gives the same reply", m1 == m2)
+    # A request that tries to widen a server's labels or roots is refused (old behaviour), with no count in it.
+    wide = rpc(IDX_S, [scope_request(field, {"principal_labels": ["staff"]})], "--labels", "other")[0]
+    note(f"scope {field} serve --labels other + request labels staff", json.dumps(wide)[:160])
+    wide_roots = mcp(IDX_S, [scope_request(field, {"roots": ["school"]})], "--roots", "home")[0]
+    note(f"scope {field} mcp --roots home + request roots school", json.dumps(wide_roots)[:200])
+
+# The reference: one folder, the label by an access rule (no roots: paths as the index's).
+ref_folder = scratch / "ref-scope"
+write_folder(ref_folder, {f"{root}/{path}": text for root, path, text, _ in SCOPED})
+ref_index = build_index(ref_folder, filename_index=True, access_rules=[{"path_prefix": "home/private/", "required_labels": ["staff"]}])
+for field in ("content", "both", "filename"):
+    for n in ("all", "staff", "prefix-copies", "prefix-private", "prefix-private-staff"):
+        req = scope_request(field, {k: v for k, v in SCOPES[n].items()})
+        r = rows(ref(ref_index, req))
+        v = expect_family(SCOPES[n])
+        if not v:
+            check(f"scope reference {field} {n}: none returned", r == [] or all("flapjack" not in x[0] for x in r), r)
+            continue
+        others = sorted(p for _, p in v if p != r[0][0])
+        got = [a[1] for a in r[0][4]]
+        want_more = max(0, len(others) - 20) or None
+        check(f"scope reference {field} {n}: also_in = the other {len(others)} copies in scope",
+              got == sorted(others, key=str.encode)[:20] and r[0][5] == want_more, (r[0][0], len(got), r[0][5]))
+
+# =========================================================================== per_file
+print("== per_file")
+FILLER = {f"filler/f{i}.md": f"## Filler {i}\n\nquintar wex yob tam\n" for i in range(2)}
+PF = {
+    # A: both words (2x); B: one word, same length (x): exactly 50 %.
+    "floor/eqnote.md": "## Alpha\n\nzorbel quintar mib nob\n\n## Beta\n\nzorbel lup dap fen\n",
+    # B one word longer: just under 50 %.
+    "floor/undernote.md": "## Alpha\n\nzorbel quintar mib nob\n\n## Beta\n\nzorbel lup dap fen gim\n",
+    # Four sections, scores falling, all above the floor; two equal ones (tie by chunk id).
+    "order/fournote.md": ("## One\n\nvelkin velkin velkin marrow\n\n## Two\n\nvelkin velkin marrow tup\n\n"
+                          "## Three\n\nvelkin velkin marrow tup\n\n## Four\n\nvelkin marrow tup lop\n"),
+    "order/other.md": "## Other\n\nvelkin marrow tup lop sar\n",
+}
+PF.update(FILLER)
+pf_folder = scratch / "perfile"
+write_folder(pf_folder, PF)
+IDX_P = scratch / "perfile-idx"
+run_ok(["index", str(pf_folder), "--out", str(IDX_P), "--filename-index"])
+pf_ref = build_index(pf_folder, filename_index=True)
+
+
+def pf_req(query, field="both", **kw):
+    return {"query": query, "top_k": 10, "retrieval_mode": "lexical", "search_field": field} | kw
+
+
+reqs = [pf_req("zorbel quintar", per_file=2), pf_req("zorbel quintar", per_file=5), pf_req("velkin marrow", per_file=3),
+        pf_req("velkin marrow", per_file=5), pf_req("velkin marrow", per_file=5, top_k=3)]
+a = abi(IDX_P, reqs)
+s = rpc(IDX_P, reqs)
+for i, req in enumerate(reqs):
+    RAW[f"per_file/{i}"] = a[i]
+    check(f"per_file serve = ss_query, request {i}", rows(s[i]) == rows(a[i]), (rows(s[i]), rows(a[i])))
+    rr = rows(ref(pf_ref, req))
+    check(f"per_file reference = ss_query, request {i}", rr == rows(a[i]), (rr, rows(a[i])))
+r0 = rows(a[0])
+eq = [x for x in r0 if x[0] == "floor/eqnote.md"]
+un = [x for x in r0 if x[0] == "floor/undernote.md"]
+check("per_file floor: exactly 50 % is kept (eqnote's Beta follows with same_file_rank 2)",
+      [x[3] for x in eq] == [1, 2] and r0.index(eq[1]) == r0.index(eq[0]) + 1, eq)
+check("per_file floor: just under 50 % is not (undernote gives one result)", [x[3] for x in un] == [1], un)
+lex = {}
+for item in a[0]["results"]:
+    lex[(item["citation"]["path"], item["citation"]["start_line"])] = item["ranking"]["lexical"]["score"]
+note("per_file floor scores (ranking.lexical.score)", lex)
+r2 = rows(a[2])
+four = [x for x in r2 if x[0] == "order/fournote.md"]
+ids = {(i["citation"]["start_line"]): (i["chunk_id"], i["ranking"]["lexical"]["score"]) for i in a[3]["results"]
+       if i["citation"]["path"] == "order/fournote.md"}
+extras = [x[1] for x in four][1:]
+by_rule = sorted((s_ for s_ in ids if s_ != four[0][1]), key=lambda s_: (-ids[s_][1], ids[s_][0]))[:2]
+check("per_file 3: the file's first result, then two more by body score then chunk id, ranks 1..3",
+      [x[3] for x in four] == [1, 2, 3] and extras == by_rule, (four, ids))
+note("per_file tie: Two (lines 5-8) and Three (9-12) tie; the order is by chunk id", {s_: ids[s_][0] for s_ in ids})
+r3 = rows(a[3])
+four5 = [x for x in r3 if x[0] == "order/fournote.md"]
+check("per_file 5: all four sections (ties Two and Three by chunk id), ranks 1..4", [x[3] for x in four5] == [1, 2, 3, 4], four5)
+check("per_file 5, top_k 3: top_k counts results", len(rows(a[4])) == 3, rows(a[4]))
+note("per_file 5 extras' ranking", [(i["citation"]["start_line"], i.get("same_file_rank"), i["ranking"]["lexical"], i["score"])
+                                    for i in a[3]["results"] if i["citation"]["path"] == "order/fournote.md"])
+for field in ("content", "filename"):
+    for mode in ("lexical",):
+        base = pf_req("velkin marrow", field)
+        three = base | {"per_file": 3}
+        x, y = abi(IDX_P, [base, three])
+        same = x["results"] == y["results"]
+        check(f"per_file 3 under {field}: results unchanged (ss_query)", same)
+        sx, sy = rpc(IDX_P, [base, three])
+        check(f"per_file 3 under {field}: serve reply unchanged", sx == sy, (json.dumps(sx)[:200], json.dumps(sy)[:200]))
+        note(f"per_file 3 under {field}: ss_query echo", y.get("request"))
+        cx = run_ok(["query", str(IDX_P), "velkin marrow", "--json", "--search-field", field]).stdout
+        cy = run_ok(["query", str(IDX_P), "velkin marrow", "--json", "--search-field", field, "--per-file", "3"]).stdout
+        check(f"per_file 3 under {field}: command line --json unchanged", cx == cy)
+
+# =========================================================================== collapse
+print("== collapse")
+K = "Kettle descale\nvinegar and water\nrinse twice\n"
+CF = {
+    "w/a-plain.txt": K,
+    "w/b-crlf.txt": K.replace("\n", "\r\n"),
+    "w/c-tabs.txt": "Kettle\tdescale\n\nvinegar  and   water\nrinse twice   \n",
+    "w/d-vtff.txt": "Kettle\x0bdescale\x0cvinegar and water\nrinse twice\n",
+    "w/e-nbsp.txt": "Kettle descale\nvinegar and water\nrinse twice\n",
+    "w/f-case.txt": K.lower(),
+    "w/g-lead.txt": "\n\n   " + K + "\n\n",
+    "order/Zeta/k.txt": K,
+    "order/alpha/k.txt": K,
+    "order/zz/k.txt": K,
+    "order/émile/k.txt": K,
+    "cafe/nfc.txt": unicodedata.normalize("NFC", "Café crème kettle descale vinegar\n"),
+    "cafe/nfd.txt": unicodedata.normalize("NFD", "Café crème kettle descale vinegar\n"),
+    "twice/twice.md": "## Step\n\nquibble the gasket firmly\n\n## Step\n\nquibble the gasket firmly\n\n## Other\n\nquibble nothing\n",
+    "drafts/draft-one.md": "",
+    "drafts/draft-two.md": "   \n\n",
+    "drafts/draft-three.txt": "\t\n",
+    "minutes/minutes-jan.md": "# Committee\n\nApologies: none received.\n\n## Items\n\nThe hedge trimmer is back.\n",
+    "minutes/minutes-feb.md": "# Committee\n\nApologies: none received.\n\n## Items\n\nThe ladder needs a new foot.\n",
+    "minutes/minutes-mar.md": "# Committee\n\nApologies: none received.\n\n## Items\n\nNew members welcomed.\n",
+}
+c_folder = scratch / "collapse"
+write_folder(c_folder, CF)
+IDX_C = scratch / "collapse-idx"
+done = run_ok(["index", str(c_folder), "--out", str(IDX_C), "--filename-index"])
+listed = run_ok(["list-files", str(IDX_C), "--json"]).stdout.decode()
+note("collapse folder: files the index lists", sorted(f["path"] for f in json.loads(listed).get("files", [])) if listed.startswith("{") else listed[:300])
+c_ref = build_index(c_folder, filename_index=True)
+
+
+def c_req(query, field="content", **kw):
+    return {"query": query, "top_k": 10, "retrieval_mode": "lexical", "search_field": field, "collapse": "exact"} | kw
+
+
+kreqs = [c_req("kettle descale vinegar", f) for f in ("content", "both")]
+for (req, x, y, h, m) in zip(kreqs, abi(IDX_C, kreqs), rpc(IDX_C, kreqs), http(IDX_C, kreqs), mcp(IDX_C, kreqs)):
+    field = req["search_field"]
+    RAW[f"collapse/kettle/{field}"] = x
+    r = rows(x)
+    group = [g for g in r if g[0] == "w/a-plain.txt" or any(a[1] == "w/a-plain.txt" for a in g[4])]
+    family = sorted([group[0][0]] + [a[1] for a in group[0][4]], key=str.encode) if group else []
+    want = sorted(["w/a-plain.txt", "w/b-crlf.txt", "w/c-tabs.txt", "w/d-vtff.txt", "w/g-lead.txt",
+                   "order/Zeta/k.txt", "order/alpha/k.txt", "order/zz/k.txt", "order/émile/k.txt"], key=str.encode)
+    check(f"collapse {field}: CRLF, tabs and runs, VT and FF, leading and trailing runs are copies", family == want, family)
+    paths = [x_[0] for x_ in r]
+    check(f"collapse {field}: U+00A0 and a case change are not copies (kept as results)",
+          "w/e-nbsp.txt" in paths and "w/f-case.txt" in paths, paths)
+    also = [a[1] for a in group[0][4]] if group else []
+    check(f"collapse {field}: also_in in byte order of path", also == sorted(also, key=str.encode), also)
+    check(f"collapse {field}: serve, http, mcp = ss_query", rows(y) == r and rows(h) == r and rows(m) == r)
+    rr = rows(ref(c_ref, req))
+    rgroup = [g for g in rr if g[0] == "w/a-plain.txt" or any(a[1] == "w/a-plain.txt" for a in g[4])]
+    rfam = sorted([rgroup[0][0]] + [a[1] for a in rgroup[0][4]], key=str.encode) if rgroup else []
+    check(f"collapse {field}: the reference folds the same family", rfam == want, rfam)
+    note(f"collapse {field}: the kettle family's kept copy: engine {group[0][0] if group else None}, reference {rgroup[0][0] if rgroup else None}", "")
+# NFC / NFD: the stored text.
+x = abi(IDX_C, [c_req("cafe kettle")])[0]
+r = rows(x)
+note("collapse NFC/NFD copies (stored text is NFC?)", [(y_[0], [a[1] for a in (y_[4] or [])]) for y_ in r])
+nfd_text = [i["content"] for i in x["results"] if i["citation"]["path"] == "cafe/nfd.txt"]
+nfc_listed = any(a[1] == "cafe/nfd.txt" for y_ in r for a in (y_[4] or [])) or any(a[1] == "cafe/nfc.txt" for y_ in r for a in (y_[4] or []))
+note("collapse NFD file's content as returned", [t.encode("utf-8")[:12].hex() for t in nfd_text])
+rr = rows(ref(c_ref, c_req("cafe kettle")))
+note("collapse NFC/NFD in the reference", [(y_[0], [a[1] for a in (y_[4] or [])]) for y_ in rr])
+# A passage twice in one file.
+x = abi(IDX_C, [c_req("quibble gasket")])[0]
+r = rows(x)
+check("collapse: a passage twice in one file: the other section is in also_in (same path, its lines)",
+      len(r) >= 1 and r[0][0] == "twice/twice.md" and [(a[1], a[2]) for a in r[0][4]] in (
+          [("twice/twice.md", 5)], [("twice/twice.md", 1)]) and len([y_ for y_ in r if y_[0] == "twice/twice.md"]) == 2, r)
+xb = abi(IDX_C, [c_req("quibble gasket", "both", per_file=3)])[0]
+note("collapse + per_file 3 under both, a passage twice in one file", rows(xb))
+check("collapse + per_file: the equal extra is left out and named in also_in",
+      [y_[1] for y_ in rows(xb) if y_[0] == "twice/twice.md"].count(1) <= 1 and
+      len([y_ for y_ in rows(xb) if y_[0] == "twice/twice.md"]) == 2, rows(xb))
+# Empty and whitespace-only files, file names.
+for field in ("filename", "both"):
+    q = c_req("draft", field)
+    x = abi(IDX_C, [q, q | {"collapse": "none"}])
+    note(f"collapse {field} 'draft' (empty and whitespace-only files): exact", rows(x[0]))
+    note(f"collapse {field} 'draft': none", rows(x[1]))
+    q = c_req("minutes", field)
+    x = abi(IDX_C, [q, q | {"collapse": "none"}])
+    note(f"collapse {field} 'minutes' (three files, the same first section): exact", rows(x[0]))
+    note(f"collapse {field} 'minutes': none", rows(x[1]))
+# A deleted copy after index --update.
+(c_folder / "order" / "zz" / "k.txt").unlink()
+run_ok(["index", str(c_folder), "--out", str(IDX_C), "--update", "--filename-index"])
+x = abi(IDX_C, [c_req("kettle descale vinegar")])[0]
+r = rows(x)
+fam = [r[0][0]] + [a[1] for a in r[0][4]]
+check("collapse after index --update: the deleted copy is neither listed nor counted", "order/zz/k.txt" not in fam and r[0][5] is None, fam)
+
+# =========================================================================== fetch
+print("== fetch")
+G = {f"pumpkin/pumpkin-copy-{i:02d}.md": "Pumpkin soup: pumpkin soup pumpkin soup, roast the pumpkin first.\n" for i in range(30)}
+G.update({f"pumpkin/pumpkin-other-{i}.md": f"Pumpkin soup with ginger, version {i}, and a spoon of cream number {i}.\n" for i in range(6)})
+g_folder = scratch / "fetch"
+write_folder(g_folder, G)
+IDX_G = scratch / "fetch-idx"
+run_ok(["index", str(g_folder), "--out", str(IDX_G), "--filename-index"])
+g_ref = build_index(g_folder, filename_index=True)
+for field, mode in (("content", "lexical"), ("content", "hybrid"), ("both", "lexical"), ("filename", "lexical")):
+    req = {"query": "pumpkin soup", "top_k": 4, "candidate_k": 4, "retrieval_mode": mode, "search_field": field,
+           "collapse": "exact"}
+    if field == "filename":
+        req["query"] = "pumpkin"
+    x = abi(IDX_G, [req])[0]
+    r = rows(x)
+    distinct = len({p[0] for p in r})
+    copies_listed = len(r[0][4]) + (r[0][5] or 0) if r else 0
+    check(f"fetch {field} {mode}, top_k 4, candidate_k 4: 4 distinct results, the 29 copies named",
+          len(r) == 4 and copies_listed == 29, (len(r), copies_listed))
+    y = rpc(IDX_G, [req])[0]
+    check(f"fetch {field} {mode}: serve = ss_query", rows(y) == r)
+    rr = rows(ref(g_ref, req))
+    check(f"fetch {field} {mode}: the reference gives 4 results", isinstance(rr, list) and len(rr) == 4, rr)
+# With a query vector: the reference's hash vectors through the interchange.
+gv = build_index(g_folder, vector_mode="hash")
+payload = scratch / "fetch-vec.json"
+save_interchange(build_interchange(gv), payload)
+IDX_V = scratch / "fetch-vec-idx"
+imp = run(["import-json", str(IDX_V), str(payload)])
+note("import-json", (imp.returncode, imp.stderr.decode()[:200]))
+if imp.returncode == 0:
+    vec = embed_query(gv, "pumpkin soup")
+    vec = vec["vector"] if isinstance(vec, dict) else vec
+    for ck in (4, 8, 40):
+        req = {"query": "pumpkin soup", "top_k": 4, "candidate_k": ck, "retrieval_mode": "hybrid", "collapse": "exact",
+               "_vector": vec}
+        x = abi(IDX_V, [req])[0]
+        y = rpc(IDX_V, [{k: v for k, v in req.items() if k != "_vector"} | {"query_vector": vec}])[0]
+        r = rows(x)
+        rr = rows(context_envelope(gv, "pumpkin soup", top_k=4, candidate_k=ck, retrieval_mode="hybrid", collapse="exact"))
+        nocol = rows(abi(IDX_V, [{k: v for k, v in req.items() if k != "collapse"}])[0])
+        note(f"fetch hybrid with a query vector, top_k 4, candidate_k {ck}",
+             f"ss_query {len(r) if isinstance(r, list) else r} results, serve {len(rows(y)) if isinstance(rows(y), list) else rows(y)}, "
+             f"reference {len(rr)}; without collapse {len(nocol) if isinstance(nocol, list) else nocol}")
+        RAW[f"fetch/vector/{ck}"] = x
+
+# =========================================================================== refusals
+print("== refusals")
+BAD_PER_FILE = [0, 6, -1, 1.5, 1.0, 3.0, "3", True, False, 10**30, 2**64, 1e30, [], {}]
+BAD_COLLAPSE = ["near", "Exact", "EXACT", "", " exact", "exact ", 1, True, [], {}, ["exact"]]
+base = {"query": "kettle", "top_k": 3, "retrieval_mode": "lexical", "search_field": "both"}
+cases = [("per_file", v, "per_file must be 1..5") for v in BAD_PER_FILE] + \
+        [("collapse", v, "collapse must be none or exact") for v in BAD_COLLAPSE]
+requests = [base | {k: v} for k, v, _ in cases]
+A = abi(IDX_C, requests)
+R = rpc(IDX_C, requests)
+H = http(IDX_C, requests)
+M = mcp(IDX_C, requests)
+for (k, v, words), a_, r_, h_, m_, req in zip(cases, A, R, H, M, requests):
+    ref_env = ref(c_ref, req)
+    tools = KnowledgeTools(c_ref).handle({"jsonrpc": "2.0", "id": 1, "method": "search_knowledge", "params": req})
+    ok = (isinstance(a_, str) and words in a_ and isinstance(r_, dict) and r_.get("code") == -32602
+          and words in json.dumps(r_) and h_ == r_ and words in json.dumps(m_)
+          and ref_env.get("error") == words and "error" in tools and words in json.dumps(tools["error"]))
+    check(f"refused {k}={json.dumps(v)} on ss_query, serve, http, mcp, reference, tool server", ok,
+          (a_ if isinstance(a_, str) else "answered", json.dumps(r_)[:120], json.dumps(m_)[:120], ref_env.get("error"),
+           json.dumps(tools.get("error"))[:80]))
+note("refusal words: ss_query", A[0])
+note("refusal words: serve", json.dumps(R[0]))
+note("refusal words: mcp", json.dumps(M[0])[:300])
+note("refusal words: ss_query collapse", A[len(BAD_PER_FILE)])
+# Accepted: null and the bounds.
+ok_reqs = [base | {"per_file": v} for v in (1, 5, None)] + [base | {"collapse": v} for v in ("none", "exact", None)]
+A = abi(IDX_C, ok_reqs)
+check("accepted: per_file 1, 5, null; collapse none, exact, null (ss_query)", all(isinstance(x, dict) for x in A))
+# The command line.
+for flag, value in (("--per-file", "0"), ("--per-file", "6"), ("--per-file", "-1"), ("--per-file", "1.5"), ("--per-file", "abc"),
+                    ("--per-file", ""), ("--per-file", "99999999999999999999"), ("--per-file", "+3"), ("--per-file", "03"),
+                    ("--collapse", "near"), ("--collapse", "Exact"), ("--collapse", "")):
+    for cmd, where in (("query", IDX_C), ("evidence", IDX_C), ("search", c_folder)):
+        d = run([cmd, str(where), "kettle", flag, value, "--json"])
+        line = d.stderr.decode().splitlines()[0] if d.stderr else ""
+        note(f"command line {cmd} {flag} {value!r}", f"exit {d.returncode}; {line[:140]}")
+    import contextlib
+    import io
+    from src.search_platform import cli as ref_cli
+    err = io.StringIO()
+    code = None
+    with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+        try:
+            code = ref_cli.main(["query", str(scratch / "ref-none.json"), "kettle", flag, value])
+        except SystemExit as e:
+            code = e.code
+        except FileNotFoundError:
+            code = "accepted (it went on to open the index)"
+    note(f"reference cli {flag} {value!r}", f"exit {code}; {err.getvalue().strip().splitlines()[-1][:140] if err.getvalue().strip() else ''}")
+# Both a bad per_file and a bad collapse, and a bad per_file with another bad field: which error wins, per interface.
+mixed = [base | {"per_file": 0, "collapse": "near"}, base | {"per_file": 0, "top_k": 0}, base | {"collapse": "near", "search_field": "bogus"}]
+A = abi(IDX_C, mixed)
+R = rpc(IDX_C, mixed)
+for req, a_, r_ in zip(mixed, A, R):
+    note(f"two bad fields {json.dumps({k: req[k] for k in req if k not in base or req[k] != base[k]})}",
+         f"ss_query {a_ if isinstance(a_, str) else 'answered'} | serve {json.dumps(r_)[:150]} | reference {ref(c_ref, req).get('error')}")
+
+Path(out_json).write_text(json.dumps(RAW, ensure_ascii=False, default=str)[:2_000_000])
+print(f"checks failed: {len(FAILS)}")
+for f in FAILS:
+    print("  " + f)

@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""S6-T27 verifier: run requests through `ss_query` of one library.
+
+    abi_run.py DYLIB INDEX REQUESTS.json [LABELLED]
+
+Each request is a `search_knowledge`-shaped dict; `query` and `top_k` go to
+the arguments and the rest to the options JSON (so a missing key is not sent,
+and a None is sent as null). Prints a JSON list: each report as text, or
+"ERROR: " and `ss_last_error()`.
+"""
+import ctypes
+import json
+import sys
+
+lib = ctypes.CDLL(sys.argv[1])
+lib.ss_open.argtypes = [ctypes.c_char_p]
+lib.ss_open.restype = ctypes.c_void_p
+lib.ss_query.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p, ctypes.c_size_t, ctypes.c_size_t,
+                         ctypes.c_char_p]
+lib.ss_query.restype = ctypes.c_void_p
+lib.ss_free.argtypes = [ctypes.c_void_p]
+lib.ss_close.argtypes = [ctypes.c_void_p]
+lib.ss_last_error.restype = ctypes.c_char_p
+handle = lib.ss_open(sys.argv[2].encode())
+assert handle, lib.ss_last_error()
+out = []
+for request in json.load(open(sys.argv[3])):
+    options = {k: v for k, v in request.items() if k not in ("query", "top_k")}
+    vector = request.get("_vector")
+    options.pop("_vector", None)
+    vec = None
+    n = 0
+    if vector:
+        vec = (ctypes.c_float * len(vector))(*vector)
+        n = len(vector)
+    raw = lib.ss_query(handle, request["query"].encode(), vec, n, request.get("top_k", 10),
+                       json.dumps(options).encode() if options else None)
+    if not raw:
+        out.append("ERROR: " + lib.ss_last_error().decode())
+        continue
+    out.append(ctypes.string_at(raw).decode("utf-8"))
+    lib.ss_free(raw)
+lib.ss_close(handle)
+print(json.dumps(out))

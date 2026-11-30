@@ -1,0 +1,6 @@
+ 6:37  up 78 days, 10:39, 4 users, load averages: 5.97 4.33 3.74
+searchd query lastbyte --top-k 100 --collapse none: exit 0, 100 results, wall 0.05s (one run, sizing only, plant builds running alongside)
+searchd query lastbyte --top-k 100 --collapse exact: exit 0, 100 results, wall 3.39s (one run, sizing only, plant builds running alongside)
+searchd query lastbyte --top-k 1000 --collapse none: exit 0, 1000 results, wall 0.04s (one run, sizing only, plant builds running alongside)
+searchd query lastbyte --top-k 1000 --collapse exact: exit 0, 1000 results, wall 352.31s (one run, sizing only, plant builds running alongside)
+ 6:43  up 78 days, 10:45, 4 users, load averages: 5.51 4.40 3.79

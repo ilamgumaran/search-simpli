@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""S6-T27 verifier, ruling 9: looking for a worse case than the builder's, and
+the size of the compare-before-scope gap. SIZING RUNS, NOT TIMING EVIDENCE
+(rule of 2026-11-17): one build, one run, no controls, other work on the
+machine; read the numbers as orders of magnitude only.
+
+    worse.py HEAD_DYLIB HEAD_SEARCHD SCRATCH OUT.json [PARTS]
+
+PARTS (default ABCD): which of the parts below to run.
+
+One process, `ss_query` through ctypes (bench.py's loader shape); per setting
+2 warm-ups and 9 calls, the median and the largest, and the process footprint.
+
+A. lastbyte: 10,000 files, one chunk each of about 1,500 bytes, the same text
+   but for the last five bytes (so every passage is distinct and every compare
+   runs to the end). top_k 10 and 100 (the largest an RPC or ss_query takes),
+   content / filename / both; default, collapse exact, and collapse exact with
+   per_file 5.
+B. roots: 200 roots of 50 files each, every file the same note (10,000
+   copies); collapse exact with roots [one root], and with all 200 roots
+   stated.
+C. the gap: one visible root `pub` of 10 files of note T (about 1,500 bytes)
+   and a hidden root `hid` of 9,990 files (apply takes 10,000 changes at most) that are (C1) copies of T, or
+   (C2) T with its first byte changed. A request scoped to `pub` with collapse
+   exact: the answers must be byte-identical; the time is what differs.
+D. labels, the same as C with the hidden files behind a label the caller lacks.
+"""
+import base64
+import ctypes
+import json
+import statistics
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+dylib, searchd, scratch, out_path = sys.argv[1], sys.argv[2], Path(sys.argv[3]), sys.argv[4]
+PARTS = sys.argv[5] if len(sys.argv) > 5 else "ABCD"
+lib = ctypes.CDLL(dylib)
+lib.ss_open.argtypes = [ctypes.c_char_p]
+lib.ss_open.restype = ctypes.c_void_p
+lib.ss_close.argtypes = [ctypes.c_void_p]
+lib.ss_query.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p, ctypes.c_size_t, ctypes.c_size_t,
+                         ctypes.c_char_p]
+lib.ss_query.restype = ctypes.c_void_p
+lib.ss_free.argtypes = [ctypes.c_void_p]
+lib.ss_last_error.restype = ctypes.c_char_p
+
+
+class Rusage(ctypes.Structure):
+    _fields_ = [("uuid", ctypes.c_uint8 * 16)] + [(n, ctypes.c_uint64) for n in (
+        "user", "system", "pkg_idle", "interrupt", "pageins", "wired", "resident", "footprint", "start", "exit")]
+
+
+def footprint_mb():
+    info = Rusage()
+    ctypes.CDLL(None).proc_pid_rusage(__import__("os").getpid(), 0, ctypes.byref(info))
+    return info.footprint / 1e6
+
+
+def call(handle, query, top_k, options):
+    raw = lib.ss_query(handle, query.encode(), None, 0, top_k, json.dumps(options).encode())
+    if not raw:
+        return "ERROR: " + lib.ss_last_error().decode()
+    text = ctypes.string_at(raw).decode()
+    lib.ss_free(raw)
+    return text
+
+
+def measure(handle, query, top_k, options, calls=9):
+    answer = call(handle, query, top_k, options)
+    for _ in range(2):
+        call(handle, query, top_k, options)
+    samples = []
+    for _ in range(calls):
+        start = time.perf_counter()
+        call(handle, query, top_k, options)
+        samples.append((time.perf_counter() - start) * 1000.0)
+    return answer, statistics.median(samples), max(samples)
+
+
+def b64(text):
+    return base64.b64encode(text.encode()).decode()
+
+
+BODY = ("# Kettle\n\n" + " ".join(f"descale the kettle with vinegar and water, step {i} of the routine;"
+                                   for i in range(22)))[:1480]
+rows = []
+
+
+def record(name, answer, p50, worst, **extra):
+    row = {"case": name, "p50_ms": round(p50, 3), "max_ms": round(worst, 3), "footprint_mb": round(footprint_mb(), 1)}
+    if answer.startswith("ERROR"):
+        row["error"] = answer
+    else:
+        a = json.loads(answer)
+        row["results"] = len(a["results"])
+        if a["results"]:
+            row["also_in"] = len(a["results"][0].get("also_in", []))
+            row["also_in_more"] = a["results"][0].get("also_in_more", 0)
+    row.update(extra)
+    rows.append(row)
+    print(json.dumps(row))
+
+
+# --- A ------------------------------------------------------------------------
+folder, index = scratch / "lastbyte", scratch / "idx-lastbyte"
+if not folder.exists():
+    folder.mkdir(parents=True)
+    for i in range(10000):
+        (folder / f"note-{i:05d}.md").write_text(BODY + f" {i:05d}\n")
+    subprocess.run([searchd, "index", str(folder), "--out", str(index), "--filename-index"], check=True,
+                   capture_output=True)
+h = lib.ss_open(str(index).encode()) if "A" in PARTS else None
+for top_k in ((10, 100) if "A" in PARTS else ()):
+    for field in ("content", "filename", "both"):
+        query = "note" if field == "filename" else "kettle vinegar"
+        for label, extra in (("default", {}), ("collapse exact", {"collapse": "exact"}),
+                             ("exact + per_file 5", {"collapse": "exact", "per_file": 5})):
+            opts = {"retrieval_mode": "lexical", "search_field": field, "candidate_k": max(100, top_k), **extra}
+            answer, p50, worst = measure(h, query, top_k, opts)
+            record(f"A lastbyte top_k {top_k} {field} {label}", answer, p50, worst)
+if h:
+    lib.ss_close(h)
+
+
+# --- B, C, D: indexes built with apply ------------------------------------------
+def build(name, roots, changes):
+    index = scratch / f"idx-{name}"
+    if not index.exists():
+        cf = scratch / f"{name}-changes.json"
+        cf.write_text(json.dumps({"roots": roots, "changes": changes}))
+        done = subprocess.run([searchd, "apply", str(index), "--changes", str(cf), "--filename-index"],
+                              capture_output=True, timeout=1800)
+        assert done.returncode == 0, done.stderr
+    return index
+
+
+NOTE = "# Oats\n\nMelt the butter with the golden syrup, then stir in the oats and bake.\n"
+roots = [{"root_id": f"r{k:03d}", "label": f"R{k:03d}", "kind": "host"} for k in range(200)]
+changes = [{"op": "add", "root_id": f"r{k:03d}", "path": f"n{i:02d}.md", "content_base64": b64(NOTE)}
+           for k in range(200) for i in range(50)]
+h = lib.ss_open(str(build("roots200", roots, changes)).encode()) if "B" in PARTS else None
+for label, scope in () if not h else (("no scope", {}), ("roots [r000]", {"roots": ["r000"]}),
+                     ("roots all 200 stated", {"roots": [r["root_id"] for r in roots]})):
+    for field in ("content", "both"):
+        opts = {"retrieval_mode": "lexical", "search_field": field, "collapse": "exact", **scope}
+        answer, p50, worst = measure(h, "oats butter", 10, opts)
+        record(f"B roots200 {field} {label}", answer, p50, worst)
+if h:
+    lib.ss_close(h)
+
+T = BODY + "\n"
+T2 = "X" + T[1:]
+two = [{"root_id": "pub", "label": "Pub", "kind": "host"}, {"root_id": "hid", "label": "Hid", "kind": "host"}]
+answers = {}
+for variant, hidden in (("C1 hidden copies", T), ("C2 hidden first byte differs", T2)) if "C" in PARTS else ():
+    ch = [{"op": "add", "root_id": "pub", "path": f"p{i:02d}.md", "content_base64": b64(T)} for i in range(10)]
+    ch += [{"op": "add", "root_id": "hid", "path": f"h{i:05d}.md", "content_base64": b64(hidden)} for i in range(9990)]
+    h = lib.ss_open(str(build(variant.split()[0], two, ch)).encode())
+    assert h, lib.ss_last_error()
+    for field in ("content", "both"):
+        for label, extra in (("roots [pub] default", {"roots": ["pub"]}),
+                             ("roots [pub] collapse exact", {"roots": ["pub"], "collapse": "exact"})):
+            opts = {"retrieval_mode": "lexical", "search_field": field, **extra}
+            answer, p50, worst = measure(h, "kettle vinegar", 10, opts, calls=21)
+            answers.setdefault(f"{field} {label}", []).append(answer)
+            record(f"{variant} {field} {label}", answer, p50, worst)
+    lib.ss_close(h)
+for variant, hidden in (("D1 labelled copies", T), ("D2 labelled first byte differs", T2)) if "D" in PARTS else ():
+    ch = [{"op": "add", "root_id": "pub", "path": f"p{i:02d}.md", "content_base64": b64(T)} for i in range(10)]
+    ch += [{"op": "add", "root_id": "pub", "path": f"staff/h{i:05d}.md", "content_base64": b64(hidden),
+            "required_labels": ["staff"]} for i in range(9990)]
+    h = lib.ss_open(str(build(variant.split()[0], two, ch)).encode())
+    assert h, lib.ss_last_error()
+    for field in ("content", "both"):
+        opts = {"retrieval_mode": "lexical", "search_field": field, "collapse": "exact"}
+        answer, p50, worst = measure(h, "kettle vinegar", 10, opts, calls=21)
+        answers.setdefault(f"labels {field}", []).append(answer)
+        record(f"{variant} {field} no labels, collapse exact", answer, p50, worst)
+    lib.ss_close(h)
+for key, pair in answers.items():
+    same = len(pair) == 2 and pair[0] == pair[1]
+    print(f"answers equal across the two hidden variants, {key}: {same}")
+    rows.append({"answers_equal": key, "equal": same})
+Path(out_path).write_text(json.dumps(rows, indent=1))
