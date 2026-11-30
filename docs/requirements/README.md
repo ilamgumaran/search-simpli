@@ -111,6 +111,7 @@ require breaking one of these must be resolved as a conflict, not merged.
 | CAP-23 | [The command line keeps two generations by default](cap-23-cli-generation-retention.md) | UC-001, UC-006, UC-002 | FR-32, FR-33, NFR-17 | Proposed (S6-T11, 03-next D2-5; pending maintainer approval and answers to its open questions Q1–Q6) |
 | CAP-24 | [Which files are text: a walk reads a file when its bytes are text](cap-24-which-files-are-text.md) | UC-001, UC-007, UC-006, UC-002 | FR-34, FR-35, FR-36, NFR-18 | Implemented (S6-T23 Part 2: [task](../tasks/S6-T23.md), on `task/S6-T23`, awaiting verification and merge; accepted under the maintainer's direction of 22 Nov 2026, text first, plan step H2; recorded for his review; not Validated) |
 | CAP-25 | [Pattern search: `scan`, exact strings and a small pattern language, line by line](cap-25-pattern-search.md) | UC-001, UC-002, UC-004, UC-007 | FR-37, FR-38, FR-39, FR-40, FR-41, NFR-19, NFR-20 | Implemented (S6-T24 Part 2: [task](../tasks/S6-T24.md), [ADR 0006](../decisions/0006-pattern-search.md), on `task/S6-T24`, awaiting timing, verification and merge; accepted under the maintainer's direction of 22 and 23 Nov 2026, plan step H3; recorded for his review; not Validated) |
+| CAP-26 | [More than one passage per file, and exact copies collapse](cap-26-passages.md) | UC-006, UC-007, UC-002 | FR-43, FR-44, FR-45, NFR-21 | Implemented (S6-T27 Part 2: [task](../tasks/S6-T27.md), [note](../tasks/S6-T27-note.md), on `task/S6-T27`, awaiting timing, verification and merge; filed under the maintainer's direction of 22 Nov 2026, text first, plan step H5 items 1 and 3; recorded for his review; not Validated) |
 
 New capabilities append here as `CAP-17`, `CAP-18`, … via the process, each with
 a filled spec (see the three above as worked examples).
@@ -183,6 +184,9 @@ index adds status and traceability. No requirement exists *only* here.
 | FR-40 | Paging by `next_cursor`: stale across a publish as `find`; refused for another request; a folder cursor sees adds and removes, not edits; counts sum over pages | CAP-25 | Implemented (S6-T24 Part 2 on `task/S6-T24`; awaiting timing, verification and merge) |
 | FR-41 | A time budget (2 s default, up to 30 s): `stopped: "time"` with a cursor strictly ahead; a line that alone outlasts it is refused with `capacity`; no cancel | CAP-25 | Implemented (S6-T24 Part 2 on `task/S6-T24`; awaiting timing, verification and merge) |
 | FR-42 | A query's warnings on every interface that runs one: `search_knowledge` on RPC, HTTP and MCP, the command line (`--json`: the field; without it, one stderr line each, stdout unchanged), the Python reference's term warnings; `ss_query`'s codes, fields and order | CAP-22 | Implemented (S6-T26 on `task/S6-T26`; verified PASS with findings, rework 1 done; awaiting a second pass and merge) |
+| FR-43 | `per_file` (1–5, default 1) on every interface: under `both` a file gives up to that many chunks after its first result, each at least half its best chunk's body score, with `same_file_rank`; no effect under `content` and `filename`; outside 1–5 refused | CAP-26 | Implemented (S6-T27 Part 2 on `task/S6-T27`; awaiting timing, verification and merge) |
+| FR-44 | `collapse` (`none` default, `exact`) on every interface: passages equal under the whitespace rule collapse into the best-ranked, which lists its copies in scope in `also_in` (at most 20, ordered) and `also_in_more`; fetch past `candidate_k` with one channel; `near` refused | CAP-26 | Implemented (S6-T27 Part 2 on `task/S6-T27`; awaiting timing, verification and merge) |
+| FR-45 | With both fields set, collapse first, then per file | CAP-26 | Implemented (S6-T27 Part 2 on `task/S6-T27`; awaiting timing, verification and merge) |
 
 ## Non-functional requirements (NFR)
 
@@ -214,6 +218,7 @@ until promoted.
 | NFR-18 | The sniff costs no extra open for a known-text name and one read of at most 8,192 bytes for any other; the 10k corpora's answers byte-identical and index folders differing only in `MANIFEST` | CAP-24 | Implemented (S6-T23 Part 2 on `task/S6-T23`; awaiting verification and merge) |
 | NFR-19 | `scan` matching linear in the line (Pike VM, program ≤ 8,192 instructions, repeats ≤ 255), no allocation per line, one file in memory at a time | CAP-25 | Implemented (S6-T24 Part 2 on `task/S6-T24`; awaiting timing, verification and merge) |
 | NFR-20 | Existing answers (ranked, `find`, evidence) byte-identical on the three 10k corpora and the judged set; the 181 judged questions untouched; no index format change | CAP-25 | Implemented (S6-T24 Part 2 on `task/S6-T24`; awaiting timing, verification and merge) |
+| NFR-21 | With neither field, or both at their defaults, every answer on every interface byte-identical to the one before and no index byte changed; a set field's cost measured and stated | CAP-26 | Implemented (S6-T27 Part 2 on `task/S6-T27`; awaiting timing, verification and merge) |
 
 ## Contracts (CON)
 

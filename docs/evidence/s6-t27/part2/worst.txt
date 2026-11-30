@@ -1,0 +1,36 @@
+copies-1000-1      content  default         p50     0.031 ms max     0.034 ms; 10 results, also_in 0 +0; footprint 15.0 MB
+copies-1000-1      content  collapse exact  p50     0.982 ms max     1.048 ms; 1 results, also_in 20 +979; footprint 15.4 MB
+copies-1000-1      content  both set        p50     0.983 ms max     1.052 ms; 1 results, also_in 20 +979; footprint 15.4 MB
+copies-1000-1      filename default         p50     0.095 ms max     0.097 ms; 10 results, also_in 0 +0; footprint 15.5 MB
+copies-1000-1      filename collapse exact  p50     1.942 ms max     2.311 ms; 1 results, also_in 20 +979; footprint 15.8 MB
+copies-1000-1      filename both set        p50     2.024 ms max     2.329 ms; 1 results, also_in 20 +979; footprint 15.8 MB
+copies-1000-1      both     default         p50     0.102 ms max     0.104 ms; 10 results, also_in 0 +0; footprint 15.9 MB
+copies-1000-1      both     collapse exact  p50     2.439 ms max     2.517 ms; 1 results, also_in 20 +979; footprint 15.9 MB
+copies-1000-1      both     both set        p50     2.205 ms max     2.546 ms; 1 results, also_in 20 +979; footprint 16.3 MB
+copies-10000-1     content  default         p50     0.166 ms max     0.169 ms; 10 results, also_in 0 +0; footprint 21.1 MB
+copies-10000-1     content  collapse exact  p50    10.503 ms max    10.635 ms; 1 results, also_in 20 +9979; footprint 24.3 MB
+copies-10000-1     content  both set        p50    10.318 ms max    10.589 ms; 1 results, also_in 20 +9979; footprint 24.3 MB
+copies-10000-1     filename default         p50     0.177 ms max     0.193 ms; 10 results, also_in 0 +0; footprint 25.1 MB
+copies-10000-1     filename collapse exact  p50    23.556 ms max    25.791 ms; 1 results, also_in 20 +9979; footprint 27.2 MB
+copies-10000-1     filename both set        p50    25.668 ms max    25.797 ms; 1 results, also_in 20 +9979; footprint 27.2 MB
+copies-10000-1     both     default         p50     0.220 ms max     0.243 ms; 10 results, also_in 0 +0; footprint 27.2 MB
+copies-10000-1     both     collapse exact  p50    52.981 ms max    53.348 ms; 1 results, also_in 20 +9979; footprint 29.3 MB
+copies-10000-1     both     both set        p50    53.263 ms max    53.609 ms; 1 results, also_in 20 +9979; footprint 33.7 MB
+copies-10000-10    content  default         p50     0.181 ms max     0.191 ms; 10 results, also_in 0 +0; footprint 35.4 MB
+copies-10000-10    content  collapse exact  p50    19.803 ms max    20.103 ms; 10 results, also_in 20 +979; footprint 35.5 MB
+copies-10000-10    content  both set        p50    19.743 ms max    20.181 ms; 10 results, also_in 20 +979; footprint 35.6 MB
+copies-10000-10    filename default         p50     0.188 ms max     0.207 ms; 10 results, also_in 0 +0; footprint 36.2 MB
+copies-10000-10    filename collapse exact  p50    19.626 ms max    19.992 ms; 10 results, also_in 20 +979; footprint 36.5 MB
+copies-10000-10    filename both set        p50    19.679 ms max    19.913 ms; 10 results, also_in 20 +979; footprint 36.5 MB
+copies-10000-10    both     default         p50     0.225 ms max     0.253 ms; 10 results, also_in 0 +0; footprint 36.5 MB
+copies-10000-10    both     collapse exact  p50    19.682 ms max    20.174 ms; 10 results, also_in 20 +979; footprint 36.6 MB
+copies-10000-10    both     both set        p50    19.724 ms max    20.805 ms; 10 results, also_in 20 +979; footprint 36.6 MB
+copies-10000-100   content  default         p50     0.174 ms max     0.178 ms; 10 results, also_in 0 +0; footprint 36.6 MB
+copies-10000-100   content  collapse exact  p50    19.614 ms max    19.906 ms; 10 results, also_in 20 +79; footprint 36.6 MB
+copies-10000-100   content  both set        p50    19.368 ms max    19.660 ms; 10 results, also_in 20 +79; footprint 36.6 MB
+copies-10000-100   filename default         p50     0.181 ms max     0.182 ms; 10 results, also_in 0 +0; footprint 36.6 MB
+copies-10000-100   filename collapse exact  p50    19.332 ms max    19.786 ms; 10 results, also_in 20 +79; footprint 36.6 MB
+copies-10000-100   filename both set        p50    19.293 ms max    19.663 ms; 10 results, also_in 20 +79; footprint 36.6 MB
+copies-10000-100   both     default         p50     0.229 ms max     0.256 ms; 10 results, also_in 0 +0; footprint 36.6 MB
+copies-10000-100   both     collapse exact  p50    19.335 ms max    19.859 ms; 10 results, also_in 20 +79; footprint 36.6 MB
+copies-10000-100   both     both set        p50    19.421 ms max    19.907 ms; 10 results, also_in 20 +79; footprint 36.6 MB

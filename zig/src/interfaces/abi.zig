@@ -191,7 +191,30 @@ const QueryOptions = struct {
     roots: ?[]const []const u8 = null,
     /// S2-T4: add `profile{...}` timings to the report.
     profile: bool = false,
+    /// S6-T27 (contract 2.11.0): up to this many chunks per file under
+    /// `both`, an integer 1 to 5 (default 1).
+    per_file: ?std.json.Value = null,
+    /// S6-T27 (contract 2.11.0): `"none"` (default) or `"exact"`.
+    collapse: ?std.json.Value = null,
 };
+
+const Passages = struct { per_file: u8, collapse: @import("core").api.passages.Collapse };
+
+/// S6-T27: `per_file` and `collapse` from the options, or the refusal.
+fn parsePassages(options: QueryOptions) error{ InvalidPerFile, InvalidCollapse }!Passages {
+    const passages = @import("core").api.passages;
+    const per_file: u8 = if (options.per_file) |value| switch (value) {
+        .integer => |number| if (number >= passages.min_per_file and number <= passages.max_per_file) @intCast(number) else return error.InvalidPerFile,
+        .null => passages.default_per_file,
+        else => return error.InvalidPerFile,
+    } else passages.default_per_file;
+    const collapse: passages.Collapse = if (options.collapse) |value| switch (value) {
+        .string => |text| ops.parseCollapse(text) orelse return error.InvalidCollapse,
+        .null => .none,
+        else => return error.InvalidCollapse,
+    } else .none;
+    return .{ .per_file = per_file, .collapse = collapse };
+}
 
 /// Run one query and return the same `result` JSON object a `search_knowledge`
 /// JSON-RPC response would carry (`tool`, `query`, `index`, `retrieval`,
@@ -207,7 +230,12 @@ const QueryOptions = struct {
 /// `NULL`/empty for defaults, or a JSON object with any of `retrieval_mode`
 /// (`"lexical"`/`"vector"`/`"hybrid"`, default `"hybrid"`), `candidate_k`
 /// (default 100, must be >= `top_k` and <= 10000), `path_prefix`, and
-/// `principal_labels` (array of strings).
+/// `principal_labels` (array of strings); since contract 2.11.0 (S6-T27,
+/// CAP-26) `per_file` (1-5, default 1; under `search_field` `both` only)
+/// and `collapse` (`"none"`, the default, or `"exact"`), a JSON null being
+/// the default; any other value fails with `InvalidPerFile` or
+/// `InvalidCollapse` and the RPC's words. With both at their defaults the
+/// report is byte for byte 2.10.0's.
 ///
 /// Caller frees the result with `ss_free`. `NULL` on failure
 /// (`ss_last_error()`).
@@ -238,6 +266,15 @@ pub export fn ss_query(
     return queryImpl(h, text, vector, top_k, options_text) catch |err| {
         if (err == error.VectorNormNotFinite) {
             setLastError("ss_query: invalid query vector: a component is not finite or the L2 norm overflows float32 (VectorNormNotFinite)", .{});
+            return null;
+        }
+        // S6-T27: the RPC's words, with the error's name (SS_ERR_INVALID_ARGUMENT).
+        if (err == error.InvalidPerFile) {
+            setLastError("ss_query: " ++ ops.per_file_message ++ " (InvalidPerFile)", .{});
+            return null;
+        }
+        if (err == error.InvalidCollapse) {
+            setLastError("ss_query: " ++ ops.collapse_message ++ " (InvalidCollapse)", .{});
             return null;
         }
         setLastError("ss_query: {s}", .{@errorName(err)});
@@ -271,10 +308,11 @@ fn queryImpl(
     if (candidate_k < top_k or candidate_k > 10_000) return error.InvalidCandidateDepth;
 
     const field = std.meta.stringToEnum(@import("core").api.filename_field.Field, options.search_field) orelse return error.InvalidSearchField;
+    const chosen = try parsePassages(options);
     if (field != .content) {
         if (options.profile) return error.FilenameProfileUnavailable;
         if (mode != .lexical or options.retrieval_mode == null) return error.FilenameSearchRequiresLexical;
-        var query_options = hybrid.SearchOptions{ .top_k = top_k, .candidate_k = candidate_k, .retrieval_mode = .lexical, .path_prefix = options.path_prefix, .principal_labels = options.principal_labels };
+        var query_options = hybrid.SearchOptions{ .top_k = top_k, .candidate_k = candidate_k, .retrieval_mode = .lexical, .path_prefix = options.path_prefix, .principal_labels = options.principal_labels, .per_file = chosen.per_file, .collapse = chosen.collapse };
         if (h.service().folder) |folder| query_options.visible_roots = folder.mask(try folder.allowedRoots(arena.allocator(), .{ .roots = options.roots, .principal_labels = options.principal_labels }));
         // S6-T5: the warnings `content` gives, decided for the field
         // (`Engine.queryFieldsTraced`); a vector is never used here.
@@ -290,6 +328,8 @@ fn queryImpl(
             .candidate_k = candidate_k,
             .path_prefix = options.path_prefix,
             .vector_ignored = if (query_vector.len != 0) .lexical_mode else null,
+            .per_file = chosen.per_file,
+            .collapse = chosen.collapse,
         });
         return (try output.toOwnedSliceSentinel(0)).ptr;
     }
@@ -336,6 +376,8 @@ fn queryImpl(
         .retrieval_mode = mode,
         .path_prefix = options.path_prefix,
         .principal_labels = options.principal_labels,
+        .per_file = chosen.per_file,
+        .collapse = chosen.collapse,
     };
     // Contract 2.0.0: `roots` goes through the scope (roots before
     // candidates, visible-scope statistics); without it the call is the v1
@@ -356,6 +398,8 @@ fn queryImpl(
         .candidate_k = candidate_k,
         .path_prefix = options.path_prefix,
         .vector_ignored = vector_ignored,
+        .per_file = chosen.per_file,
+        .collapse = chosen.collapse,
     });
     const owned = try out.toOwnedSliceSentinel(0);
     return owned.ptr;
@@ -1161,7 +1205,7 @@ test "ss_open reads a published demo snapshot and ss_query/ss_status/ss_evidence
     try std.testing.expectEqualStrings("guides/hybrid.md", evidence_items[0].object.get("citation").?.object.get("path").?.string);
     try std.testing.expectEqual(false, evidence_items[1].object.get("found").?.bool);
 
-    try std.testing.expectEqualStrings("2.10.0", std.mem.span(ss_version()));
+    try std.testing.expectEqualStrings("2.11.0", std.mem.span(ss_version()));
 }
 
 test "ss_import_json publishes a queryable snapshot and reports negative codes on failure" {

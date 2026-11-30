@@ -2,6 +2,7 @@ const engine_module = @import("core").api.engine;
 const filename_field = @import("core").api.filename_field;
 const scope = @import("core").api.scope;
 const hybrid = @import("core").api.hybrid;
+const passages = @import("core").api.passages;
 const report = @import("report.zig");
 const std = @import("std");
 
@@ -181,6 +182,7 @@ fn writeEvidenceInternal(
             try json.write(.{ .score = hit.title_score });
         }
         try json.endObject();
+        try writePassageFields(&json, engine.documents, hit.same_file_rank, hit.also_in);
         try json.endObject();
     }
     try json.endArray();
@@ -208,17 +210,87 @@ fn writeEvidenceInternal(
         try json.endArray();
         if (tail_kind == .report) {
             try json.objectField("request");
-            try json.write(.{
-                .analyzer_id = engine.analyzer_id,
-                .retrieval_mode = "lexical",
-                .top_k = options.top_k,
-                .candidate_k = options.candidate_k,
-                .path_prefix = options.path_prefix,
-                .search_field = @tagName(field),
-            });
+            if (!(options.per_file != passages.default_per_file or options.collapse != .none)) {
+                try json.write(.{
+                    .analyzer_id = engine.analyzer_id,
+                    .retrieval_mode = "lexical",
+                    .top_k = options.top_k,
+                    .candidate_k = options.candidate_k,
+                    .path_prefix = options.path_prefix,
+                    .search_field = @tagName(field),
+                });
+            } else {
+                try json.beginObject();
+                try json.objectField("analyzer_id");
+                try json.write(engine.analyzer_id);
+                try json.objectField("retrieval_mode");
+                try json.write("lexical");
+                try json.objectField("top_k");
+                try json.write(options.top_k);
+                try json.objectField("candidate_k");
+                try json.write(options.candidate_k);
+                try json.objectField("path_prefix");
+                try json.write(options.path_prefix);
+                try json.objectField("search_field");
+                try json.write(@tagName(field));
+                try writeRequestFields(&json, options.per_file, options.collapse);
+                try json.endObject();
+            }
         }
     }
     try json.endObject();
+}
+
+/// S6-T27 (CAP-26): a result's `same_file_rank` (with `per_file` above 1
+/// under `both`), `also_in` and `also_in_more` (with `collapse = exact`; the
+/// count only when there were more than `also_in` lists), written last in
+/// the result object; nothing with both fields at their defaults. Shared
+/// with `search_knowledge`'s `content` writer (`ops.zig`).
+pub fn writePassageFields(json: *std.json.Stringify, documents: []const hybrid.Document, same_file_rank: ?u8, also_in: ?passages.Copies) !void {
+    if (same_file_rank) |rank| {
+        try json.objectField("same_file_rank");
+        try json.write(rank);
+    }
+    const copies = also_in orelse return;
+    try json.objectField("also_in");
+    try json.beginArray();
+    for (copies.list) |copy| {
+        const document = documents[copy.document_index];
+        try json.write(.{ .root_id = copy.root_id, .path = document.path, .start_line = document.start_line, .end_line = document.end_line });
+    }
+    try json.endArray();
+    if (copies.more > 0) {
+        try json.objectField("also_in_more");
+        try json.write(copies.more);
+    }
+}
+
+/// S6-T27: `per_file` and `collapse` in `ss_query`'s `request` echo, each
+/// only when set away from its default.
+pub fn writeRequestFields(json: *std.json.Stringify, per_file: u8, collapse: passages.Collapse) !void {
+    if (per_file != passages.default_per_file) {
+        try json.objectField("per_file");
+        try json.write(per_file);
+    }
+    if (collapse != .none) {
+        try json.objectField("collapse");
+        try json.write(@tagName(collapse));
+    }
+}
+
+/// S6-T27: the human form's lines for the same fields.
+pub fn writeHumanPassageFields(output: *std.Io.Writer, documents: []const hybrid.Document, same_file_rank: ?u8, also_in: ?passages.Copies) !void {
+    if (same_file_rank) |rank| try output.print("     same file: {d}\n", .{rank});
+    const copies = also_in orelse return;
+    if (copies.list.len == 0) return;
+    try output.writeAll("     also in: ");
+    for (copies.list, 0..) |copy, i| {
+        const document = documents[copy.document_index];
+        if (i != 0) try output.writeAll(", ");
+        try output.print("{s}:{d}-{d}", .{ document.path, document.start_line, document.end_line });
+    }
+    if (copies.more > 0) try output.print(" (and {d} more)", .{copies.more});
+    try output.writeByte('\n');
 }
 
 const LineCitation = struct { start_line: u32, end_line: u32 };
@@ -297,6 +369,7 @@ fn writeHuman(
         try output.print("{d}. {s}\n", .{ i + 1, document.path });
         try writeHumanSection(output, allocator, engine.analyzer_id, query_terms, "File name", basename(document.path), filenameStem(document.path), document.path, null);
         try writeHumanSection(output, allocator, engine.analyzer_id, query_terms, "Content", document.text, document.text, document.path, .{ .start_line = document.start_line, .end_line = document.end_line });
+        try writeHumanPassageFields(output, engine.documents, hit.same_file_rank, hit.also_in);
     }
 }
 

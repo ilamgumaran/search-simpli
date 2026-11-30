@@ -4,6 +4,7 @@
     text_search_score.py --searchd PATH --scratch DIR --out-json RUN.json --out-md RUN.md
                          [--judgments fixtures/text-search/judgments.json] [--top-k 10]
                          [--fields both,content] [--engine-label TEXT]
+                         [--per-file N] [--collapse none|exact]
 
 DIR must not exist or must be empty; the scorer writes the generated folder to
 DIR/corpus (`scripts/gen_text_search_corpus.py`, checked against the
@@ -18,6 +19,11 @@ table are typed / query.
   (no index; [direct search](../docs/direct-search.md)).
 - `index`: `searchd index DIR/corpus --out DIR/index --filename-index` once, then
   `searchd evidence DIR/index QUERY --search-field F --top-k K`.
+
+S6-T27: `--per-file N` and `--collapse exact` are passed to both surfaces as
+`searchd`'s own flags (contract 2.11.0) and recorded in the result as
+`passages`; at their defaults (1 and none) nothing is passed or recorded, so
+the run is the one before S6-T27.
 
 The text is sent as one argument. What is scored, per question, from the
 evidence envelope's results in order:
@@ -311,7 +317,7 @@ def sha256_file(path: Path) -> str:
 
 
 def score(binary: Path, judgments_path: Path, scratch: Path, top_k: int, fields: list[str],
-          engine_label: str | None, questions_filter=None) -> dict:
+          engine_label: str | None, questions_filter=None, per_file: int = 1, collapse: str = "none") -> dict:
     data = json.loads(judgments_path.read_text(encoding="utf-8"))
     problems = validate_judgments(data)
     if problems:
@@ -341,6 +347,10 @@ def score(binary: Path, judgments_path: Path, scratch: Path, top_k: int, fields:
                 for q in questions:
                     text = text_of(q, form)
                     rest = ["--search-field", field, "--top-k", str(top_k)]
+                    if per_file != 1:
+                        rest += ["--per-file", str(per_file)]
+                    if collapse != "none":
+                        rest += ["--collapse", collapse]
                     if surface == "direct":
                         out = run(binary, ["search", str(folder), text, "--evidence", *rest], scratch)
                     else:
@@ -353,9 +363,11 @@ def score(binary: Path, judgments_path: Path, scratch: Path, top_k: int, fields:
     agreement = {f"{field}/{form}": sum(1 for q in questions
                                         if raw[(field, form, "direct", q["id"])] == raw[(field, form, "index", q["id"])])
                  for field in fields for form in FORMS}
+    passages = {} if per_file == 1 and collapse == "none" else {"passages": {"per_file": per_file, "collapse": collapse}}
     return {
         "schema": SCHEMA,
         "engine": {"searchd_sha256": sha256_file(binary), "label": engine_label},
+        **passages,
         "judgments": {"path": str(judgments_path.resolve().relative_to(ROOT)) if judgments_path.resolve().is_relative_to(ROOT) else judgments_path.name,
                       "sha256": sha256_file(judgments_path), "questions": len(questions)},
         "corpus": {"files": len(corpus), "bytes": sum(len(v) for v in corpus.values()), "corpus_sha256": digest,
@@ -433,6 +445,9 @@ def markdown(result: dict, kinds: list[str]) -> str:
              f"and left {len(result['corpus']['files_not_read'])} unread.",
              f"Top {result['top_k']} results per question. Every cell is typed / query: the question sent as typed, "
              "then the query words.", ""]
+    if "passages" in result:
+        lines[-1:-1] = [f"`--per-file {result['passages']['per_file']}` and `--collapse {result['passages']['collapse']}` "
+                        "on every request (S6-T27)."]
     for field in result["fields"]:
         lines += [f"## `--search-field {field}`, direct search", ""]
         lines += tables(result["configs"][f"direct/{field}/typed"]["summary"],
@@ -461,12 +476,15 @@ def main(argv=None) -> int:
     parser.add_argument("--top-k", type=int, default=10)
     parser.add_argument("--fields", default="both,content")
     parser.add_argument("--engine-label", default=None)
+    parser.add_argument("--per-file", type=int, default=1, choices=range(1, 6), metavar="N")
+    parser.add_argument("--collapse", choices=("none", "exact"), default="none")
     args = parser.parse_args(argv)
     fields = [f for f in args.fields.split(",") if f]
     if not fields or any(f not in ("content", "filename", "both") for f in fields):
         parser.error("--fields takes content, filename and both, comma-separated")
     kinds = list(json.loads(args.judgments.read_text(encoding="utf-8"))["kinds"])
-    result = score(args.searchd, args.judgments, args.scratch, args.top_k, fields, args.engine_label)
+    result = score(args.searchd, args.judgments, args.scratch, args.top_k, fields, args.engine_label,
+                   per_file=args.per_file, collapse=args.collapse)
     args.out_json.write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     args.out_md.write_text(markdown(result, kinds) + "\n", encoding="utf-8")
     for form in FORMS:

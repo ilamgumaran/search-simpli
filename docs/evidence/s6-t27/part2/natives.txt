@@ -1,0 +1,9 @@
+Natives, main (fc8058c, committed) and head (tool/build_native.sh, SS_ANDROID_NDK set; restamped):
+  macos-arm64/libsearch_simpli.dylib: main 1100488 B sha256 a823dbf36a466a91..., head 1120552 B sha256 ae319d8adc722df1...
+  android-arm64/libsearch_simpli.so: main 1062904 B sha256 8375c8d2d46ee924..., head 1090072 B sha256 933c110ac4e48440...
+  ios-arm64/search_simpli.framework/search_simpli: main 1080904 B sha256 98df691c73e9a717..., head 1118720 B sha256 192b116b97e65568...
+  macos-arm64 __text (size -m): main 653912 B, head 676264 B
+  native/SOURCE-SHA256: main b55f93c35b5671065556df5d597f4549d4818ce08aa63294c09ada3bbb0a9cd0, head 4576c467c8ca5283ff9bdb660d03cd87be3b9550e04fc8e7f2e880a5050adc53
+  tool/check_native.sh: check_native: ok (macos-arm64, android-arm64, ios-arm64 framework; 4 segments 16 KiB aligned; memcpy word-wise in all three)
+Controls for the timing orders (scripts/prototypes/s6t27/part2/orders.txt): see that file.
+searchd ReleaseSmall: main 1280200 B, head 1317864 B

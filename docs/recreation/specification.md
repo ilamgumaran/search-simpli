@@ -296,3 +296,12 @@ Status `Diagnostic · implemented` means built and verified on the invented fami
 | FR-42 | Every interface that runs a query gives `ss_query`'s `warnings` for the same request (same codes, fields, wording, order; `[]` when none): last in `search_knowledge`'s result on RPC, HTTP and MCP and in the command line's `--json` outputs; without `--json`, one `warning:` line each on stderr and stdout unchanged; the Python reference gives the term warnings | [CAP-22](../requirements/cap-22-field-warnings.md) | Proposed |
 | NFR-19 | Matching linear in the line (Pike VM; program ≤ 8,192 instructions; repeats ≤ 255); no allocation per line; one file in memory at a time | [CAP-25](../requirements/cap-25-pattern-search.md) | Proposed |
 | NFR-20 | Ranked, `find` and evidence answers byte-identical on the three 10k corpora and the judged set; the 181 judged questions untouched | [CAP-25](../requirements/cap-25-pattern-search.md) | Proposed |
+
+### CAP-26 — more than one passage per file, and exact copies collapse (S6-T27, filed under the maintainer's direction of 22 Nov 2026)
+
+| ID | Short text | Capability spec | Status |
+|---|---|---|---|
+| FR-43 | `per_file` (1–5, default 1) on every interface: under `both` a file gives up to that many chunks after its first result, each at least half its best chunk's body score, with `same_file_rank`; no effect under `content` and `filename`; outside 1–5 refused | [CAP-26](../requirements/cap-26-passages.md) | Proposed |
+| FR-44 | `collapse` (`none` default, `exact`) on every interface: passages equal under the whitespace rule collapse into the best-ranked, with `also_in` (copies in scope, at most 20, ordered) and `also_in_more`; fetch past `candidate_k` with one channel, within it with a query vector; `near` refused | [CAP-26](../requirements/cap-26-passages.md) | Proposed |
+| FR-45 | With both fields set, collapse first, then per file | [CAP-26](../requirements/cap-26-passages.md) | Proposed |
+| NFR-21 | With neither field, or both at their defaults, every answer on every interface byte-identical to the one before; a set field's cost measured and stated | [CAP-26](../requirements/cap-26-passages.md) | Proposed |

@@ -25,7 +25,7 @@ class SearchSimpliBindings {
       : _lookup = lookup;
 
   /// The engine contract/build version (contracts/CONTRACTS_VERSION), e.g.
-  /// "2.10.0". The returned pointer is static storage owned by the library:
+  /// "2.11.0". The returned pointer is static storage owned by the library:
   /// never pass it to ss_free(). Cannot fail.
   ffi.Pointer<ffi.Char> ss_version() {
     return _ss_version();
@@ -210,6 +210,30 @@ class SearchSimpliBindings {
   /// damaged one fails it, ss_last_error
   /// naming the check, while content
   /// queries keep working)
+  /// "per_file"          integer 1-5, default 1 (since
+  /// 2.11.0): under "both", up to this
+  /// many chunks of one file, in score
+  /// order, each at least half the body
+  /// score of the file's best chunk; they
+  /// follow the file's first result and
+  /// carry "same_file_rank". top_k counts
+  /// results. Accepted with no effect
+  /// under "content" and "filename".
+  /// "collapse"          "none" (default) | "exact" (since
+  /// 2.11.0): results whose chunk texts
+  /// are equal after each run of tab, LF,
+  /// VT, FF, CR and space becomes one
+  /// space and the ends are trimmed keep
+  /// only the best-ranked, which lists the
+  /// others in scope in "also_in". With
+  /// one ranking channel (lexical, or no
+  /// query vector) the engine fetches
+  /// past candidate_k until top_k
+  /// distinct chunks or the matches run
+  /// out; with a query vector it stays
+  /// within candidate_k. Applied before
+  /// per_file.
+  /// A JSON null for either is the default.
   ///
   /// Returns a heap-allocated, null-terminated JSON object on success — the
   /// caller must free it with ss_free() — with fields `tool`, `query`, `index`,
@@ -219,7 +243,10 @@ class SearchSimpliBindings {
   /// (docs/zig-rpc-service.md), in the same order and byte for byte, except
   /// that the service (and `searchd mcp`) add, since S3-T6, `root_id` and
   /// `section_path` to each item and `truncated` and `pending_files` after
-  /// `answer_policy`; ss_query()'s output is unchanged.
+  /// `answer_policy`; ss_query()'s output is unchanged. Since S6-T26 the
+  /// service's and `searchd mcp`'s result also ends with `warnings`, the array
+  /// described below, the same as ss_query() gives for the same request (not
+  /// `request` or `profile`).
   ///
   /// Since contract 1.2.0 the object ends with three more fields (additive;
   /// removing them gives the 1.1.0 output exactly):
@@ -277,7 +304,20 @@ class SearchSimpliBindings {
   /// vector_ignored, then candidate_depth_cut.
   /// "request"   {"analyzer_id", "retrieval_mode", "top_k", "candidate_k",
   /// "path_prefix"}: what the engine used, defaults filled in
-  /// (path_prefix is null when none).
+  /// (path_prefix is null when none). Since 2.11.0 it ends with
+  /// "per_file" when above 1 and "collapse" when "exact".
+  ///
+  /// Since contract 2.11.0 a result may end with (each absent otherwise):
+  ///
+  /// "same_file_rank"  with per_file above 1 under "both": 1 for a file's
+  /// first result, 2.. for the chunks that follow it.
+  /// "also_in"   with collapse "exact", on every result: the other chunks in
+  /// the request's scope (roots, principal_labels, path_prefix)
+  /// with the same text, at most 20, as {"root_id", "path",
+  /// "start_line", "end_line"}, ordered by root_id, path,
+  /// start_line, end_line. A chunk out of scope is neither
+  /// listed nor counted.
+  /// "also_in_more"  how many more there were, only when above 0.
   /// "profile"   only when options "profile" is true: {"tokenize_us",
   /// "score_us", "rank_us", "serialize_us", "matched_chunks"}.
   /// Microseconds on a monotonic clock; matched_chunks is the
@@ -288,8 +328,10 @@ class SearchSimpliBindings {
   /// read.
   ///
   /// Returns NULL on failure — query_text that is not valid UTF-8, invalid top_k/candidate_k, a wrong-sized or
-  /// invalid (non-finite or norm-overflowing) query_vector, malformed options_json, or an unknown
-  /// retrieval_mode — see ss_last_error(). `handle` must not be NULL.
+  /// invalid (non-finite or norm-overflowing) query_vector, malformed options_json, an unknown
+  /// retrieval_mode, or (2.11.0) a per_file outside 1-5 ("ss_query: per_file must be 1..5
+  /// (InvalidPerFile)") or a collapse other than "none" or "exact" ("ss_query: collapse must be
+  /// none or exact (InvalidCollapse)") — see ss_last_error(). `handle` must not be NULL.
   ffi.Pointer<ffi.Char> ss_query(
     ffi.Pointer<ss_handle> handle,
     ffi.Pointer<ffi.Char> query_text,

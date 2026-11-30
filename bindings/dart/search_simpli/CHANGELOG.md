@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.13.0 (S6-T27; contract 2.11.0; minor: two optional query fields)
+
+`SearchSimpli.query` gains `perFile` and `collapse`
+([CAP-26](../../../docs/requirements/cap-26-passages.md) FR-43 to FR-45). The
+package accepts exactly contract 2.11.0, so it is a minor version. With
+neither argument, or with `perFile: 1` and `collapse: Collapse.none`, the
+request and the answer are byte for byte the ones before.
+
+- **`perFile`** (1 to 5, default 1): under `SearchField.both`, a file gives up
+  to that many passages, each with a body score at least half its best
+  passage's, directly after the file's first result; each carries
+  `SearchResultItem.sameFileRank` (1 for the first). `topK` counts results.
+  Accepted under `content` and `filename`, where it changes nothing. Outside
+  1 to 5 it is refused (`SearchSimpliException`, "per_file must be 1..5").
+- **`collapse`** (`Collapse.none`, the default, or `Collapse.exact`): results
+  whose passages are equal once each run of tab, line feed, vertical tab, form
+  feed, carriage return and space is one space (ends trimmed) collapse into
+  the best-ranked one. Every result then carries `alsoIn` (a list of
+  `AlsoInEntry`: `rootId`, `path`, `startLine`, `endLine`; at most 20, ordered
+  by root, path and lines; only copies in the request's scope) and
+  `alsoInMore` when there were more. The engine keeps fetching until `topK`
+  distinct passages are found or the matches run out (lexical mode, or no
+  query vector); with a query vector, within `candidateK`.
+- With both set, collapse comes first, then per file.
+- `SearchRequestEcho` gains `perFile` and `collapse`, set only when the
+  request sent a value other than the default.
+- `lib/src/bindings_generated.dart` was regenerated (`dart run ffigen`); it
+  also picks up S6-T26's header comment sentence.
+
 ## Contract 2.10.0, unchanged (S6-T26): a query's warnings on every interface
 
 No new package version: the library, its bytes and what this package reads

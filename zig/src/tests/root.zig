@@ -78,6 +78,7 @@ pub const field_warnings_test = @import("interfaces").field_warnings_test;
 // S6-T19: tests moved here from beside ops/filename_response.zig and interfaces/abi.zig.
 pub const filename_response_test = @import("filename_response_test.zig");
 pub const abi_index_folder_test = @import("abi_index_folder_test.zig");
+pub const passages_test = @import("passages_test.zig");
 
 pub const Bm25Parameters = scoring.Bm25Parameters;
 pub const bm25Contribution = scoring.bm25Contribution;
@@ -187,5 +188,6 @@ test "load every engine module test suite" {
     _ = direct_search_test;
     _ = filename_response_test;
     _ = abi_index_folder_test;
+    _ = passages_test;
     _ = scan_service_test;
 }

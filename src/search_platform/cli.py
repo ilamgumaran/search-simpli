@@ -49,6 +49,9 @@ def _parser() -> argparse.ArgumentParser:
         command.add_argument("--search-field", choices=("content", "filename", "both"), default="content")
         command.add_argument("--model-cache", type=Path, default=Path(".search/models"))
         command.add_argument("--principal-label", action="append", default=[])
+        # S6-T27 (contract 2.11.0).
+        command.add_argument("--per-file", type=int, default=1, choices=range(1, 6), metavar="N")
+        command.add_argument("--collapse", choices=("none", "exact"), default="none")
     return parser
 
 
@@ -106,6 +109,8 @@ def main(argv: list[str] | None = None) -> int:
             embedding_provider=provider,
             principal_labels=principal_labels,
             search_field=args.search_field,
+            per_file=args.per_file,
+            collapse=args.collapse,
         )
         print(json.dumps(payload, indent=2, ensure_ascii=False))
         return 0
@@ -120,6 +125,8 @@ def main(argv: list[str] | None = None) -> int:
         embedding_provider=provider,
         principal_labels=principal_labels,
         search_field=args.search_field,
+        per_file=args.per_file,
+        collapse=args.collapse,
     )
     if not results:
         print("No evidence found.")

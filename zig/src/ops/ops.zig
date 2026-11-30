@@ -34,6 +34,7 @@
 //! after the result is written out.
 const filename_field = @import("core").api.filename_field;
 const filename_response = @import("filename_response.zig");
+const passages = @import("core").api.passages;
 const std = @import("std");
 const apply = @import("core").api.apply;
 const engine_module = @import("core").api.engine;
@@ -889,9 +890,16 @@ pub const OperationError = error{ OperationFailed, OutOfMemory };
 /// `search_knowledge`: `{query, top_k? (1-100, 5), candidate_k? (top_k..10000,
 /// 100), path_prefix?, retrieval_mode? (lexical|vector|hybrid, hybrid),
 /// query_vector? (required for vector and hybrid when the index has
-/// vectors), roots?, principal_labels? (trusted callers only)}`. A request
+/// vectors), roots?, principal_labels? (trusted callers only), search_field?,
+/// per_file? (1-5, 1), collapse? (none|exact, none)}`. A request
 /// (or caller) that names roots runs through the scope; otherwise the v1
 /// path, whose labels already filter it (S3-T4).
+///
+/// S6-T27 (contract 2.11.0, CAP-26): `per_file` above 1 under `both` gives
+/// a file's next chunks after its first result with `same_file_rank`;
+/// `collapse` `exact` keeps the best-ranked of copies and gives each result
+/// `also_in` (copies in the request's scope) and, when more than 20,
+/// `also_in_more`. Unset or at their defaults, the result is unchanged.
 ///
 /// S6-T26: the result ends with `ss_query`'s `warnings` for the same request
 /// (the same trace and writer, `report.writeField`; `[]` when there is none),
@@ -910,6 +918,8 @@ pub fn searchKnowledge(allocator: std.mem.Allocator, service: service_module.Ser
         .retrieval_mode = parsed.mode,
         .path_prefix = parsed.path_prefix,
         .principal_labels = parsed.scope.principal_labels,
+        .per_file = parsed.per_file,
+        .collapse = parsed.collapse,
     };
     // The clock is read only when `profile` is set, which it never is here.
     var trace = hybrid.Trace{ .allocator = allocator, .io = std.Io.failing };
@@ -979,10 +989,24 @@ const ParsedSearch = struct {
     mode: hybrid.RetrievalMode,
     query_vector: []const f32,
     scope: scope.Request,
+    per_file: u8 = passages.default_per_file,
+    collapse: passages.Collapse = .none,
 };
 
+/// S6-T27 (CAP-26): `per_file`, an integer 1 to 5 (default 1). Shared with
+/// `ss_query` (`abi.zig`) through its message.
+pub const per_file_message = "per_file must be 1..5";
+/// S6-T27: `collapse`, `none` (default) or `exact`; `near` and anything
+/// else are refused with this message.
+pub const collapse_message = "collapse must be none or exact";
+
+/// S6-T27: `collapse`'s two accepted values, else null.
+pub fn parseCollapse(value: []const u8) ?passages.Collapse {
+    return std.meta.stringToEnum(passages.Collapse, value);
+}
+
 fn parseSearch(reader: *Reader, service: service_module.Service, caller: Caller, workspaces: Workspaces) Error!ParsedSearch {
-    try reader.only(&.{ "query", "query_vector", "top_k", "candidate_k", "path_prefix", "retrieval_mode", "principal_labels", "roots", "search_field" });
+    try reader.only(&.{ "query", "query_vector", "top_k", "candidate_k", "path_prefix", "retrieval_mode", "principal_labels", "roots", "search_field", "per_file", "collapse" });
     const field = std.meta.stringToEnum(filename_field.Field, (try reader.optionalString("search_field")) orelse "content") orelse return reader.fail("search_field must be content, filename or both", .{});
     if (field != .content and !std.mem.eql(u8, (try reader.optionalString("retrieval_mode")) orelse "", "lexical")) return reader.fail("filename search requires explicit lexical retrieval_mode", .{});
     const query = try reader.requiredString("query");
@@ -999,8 +1023,20 @@ fn parseSearch(reader: *Reader, service: service_module.Service, caller: Caller,
     const request_scope = try reader.scopeOf(caller);
     const query_vector = queryVector(reader.object.get("query_vector"), service.engine.vector_dimensions, mode, workspaces.query_vector) orelse
         return reader.fail("query_vector must hold {d} finite numbers for {s} retrieval", .{ service.engine.vector_dimensions, @tagName(mode) });
+    const per_file: u8 = if (reader.object.get("per_file")) |value| switch (value) {
+        .integer => |number| if (number >= passages.min_per_file and number <= passages.max_per_file) @intCast(number) else return reader.fail(per_file_message, .{}),
+        // As `collapse` and the other optional fields: null is absent.
+        .null => passages.default_per_file,
+        else => return reader.fail(per_file_message, .{}),
+    } else passages.default_per_file;
+    // Any value but the two names (and null, absent) gets the same words.
+    const collapse: passages.Collapse = if (reader.object.get("collapse")) |value| switch (value) {
+        .null => .none,
+        .string => |text| parseCollapse(text) orelse return reader.fail(collapse_message, .{}),
+        else => return reader.fail(collapse_message, .{}),
+    } else .none;
     return .{
-        .field = field, .query = query, .top_k = top_k, .candidate_k = candidate_k, .path_prefix = path_prefix, .mode = mode, .query_vector = query_vector, .scope = request_scope };
+        .field = field, .query = query, .top_k = top_k, .candidate_k = candidate_k, .path_prefix = path_prefix, .mode = mode, .query_vector = query_vector, .scope = request_scope, .per_file = per_file, .collapse = collapse };
 }
 
 /// The three `retrieval_mode` strings (shared with `ss_query` through `rpc.parseMode`).
@@ -1174,6 +1210,9 @@ pub fn writeSearchResultTail(
             try json.objectField("section_path");
             try writeSectionPath(json, documents[index].section_path);
         }
+        // S6-T27: `per_file` has no effect under `content`; `also_in` with
+        // `collapse = exact`.
+        try filename_response.writePassageFields(json, service.engine.documents, null, item.also_in);
         try json.endObject();
     }
     try json.endArray();

@@ -184,6 +184,12 @@
  * request field, error code or index format version changes. A folder
  * scan with nothing prepared is on the command line only (searchd scan
  * --folder). */
+/* Contract 2.11.0 (S6-T27) adds two ss_query() options, "per_file" and
+ * "collapse", and the result fields they give: "same_file_rank",
+ * "also_in" and "also_in_more" (docs/requirements/cap-26-passages.md).
+ * Additive: with neither option set, or set to its default, the report
+ * is byte for byte what 2.10.0 gave; no function, error code or index
+ * format version changes. */
 #ifndef SEARCH_SIMPLI_H
 #define SEARCH_SIMPLI_H
 
@@ -212,7 +218,7 @@ typedef struct ss_handle ss_handle;
 
 /*
  * The engine contract/build version (contracts/CONTRACTS_VERSION), e.g.
- * "2.10.0". The returned pointer is static storage owned by the library:
+ * "2.11.0". The returned pointer is static storage owned by the library:
  * never pass it to ss_free(). Cannot fail.
  */
 const char *ss_version(void);
@@ -355,6 +361,30 @@ char *ss_status(ss_handle *handle);
  *                                       damaged one fails it, ss_last_error
  *                                       naming the check, while content
  *                                       queries keep working)
+ *                   "per_file"          integer 1-5, default 1 (since
+ *                                       2.11.0): under "both", up to this
+ *                                       many chunks of one file, in score
+ *                                       order, each at least half the body
+ *                                       score of the file's best chunk; they
+ *                                       follow the file's first result and
+ *                                       carry "same_file_rank". top_k counts
+ *                                       results. Accepted with no effect
+ *                                       under "content" and "filename".
+ *                   "collapse"          "none" (default) | "exact" (since
+ *                                       2.11.0): results whose chunk texts
+ *                                       are equal after each run of tab, LF,
+ *                                       VT, FF, CR and space becomes one
+ *                                       space and the ends are trimmed keep
+ *                                       only the best-ranked, which lists the
+ *                                       others in scope in "also_in". With
+ *                                       one ranking channel (lexical, or no
+ *                                       query vector) the engine fetches
+ *                                       past candidate_k until top_k
+ *                                       distinct chunks or the matches run
+ *                                       out; with a query vector it stays
+ *                                       within candidate_k. Applied before
+ *                                       per_file.
+ *                 A JSON null for either is the default.
  *
  * Returns a heap-allocated, null-terminated JSON object on success — the
  * caller must free it with ss_free() — with fields `tool`, `query`, `index`,
@@ -425,7 +455,20 @@ char *ss_status(ss_handle *handle);
  *               vector_ignored, then candidate_depth_cut.
  *   "request"   {"analyzer_id", "retrieval_mode", "top_k", "candidate_k",
  *               "path_prefix"}: what the engine used, defaults filled in
- *               (path_prefix is null when none).
+ *               (path_prefix is null when none). Since 2.11.0 it ends with
+ *               "per_file" when above 1 and "collapse" when "exact".
+ *
+ * Since contract 2.11.0 a result may end with (each absent otherwise):
+ *
+ *   "same_file_rank"  with per_file above 1 under "both": 1 for a file's
+ *               first result, 2.. for the chunks that follow it.
+ *   "also_in"   with collapse "exact", on every result: the other chunks in
+ *               the request's scope (roots, principal_labels, path_prefix)
+ *               with the same text, at most 20, as {"root_id", "path",
+ *               "start_line", "end_line"}, ordered by root_id, path,
+ *               start_line, end_line. A chunk out of scope is neither
+ *               listed nor counted.
+ *   "also_in_more"  how many more there were, only when above 0.
  *   "profile"   only when options "profile" is true: {"tokenize_us",
  *               "score_us", "rank_us", "serialize_us", "matched_chunks"}.
  *               Microseconds on a monotonic clock; matched_chunks is the
@@ -436,8 +479,10 @@ char *ss_status(ss_handle *handle);
  *               read.
  *
  * Returns NULL on failure — query_text that is not valid UTF-8, invalid top_k/candidate_k, a wrong-sized or
- * invalid (non-finite or norm-overflowing) query_vector, malformed options_json, or an unknown
- * retrieval_mode — see ss_last_error(). `handle` must not be NULL.
+ * invalid (non-finite or norm-overflowing) query_vector, malformed options_json, an unknown
+ * retrieval_mode, or (2.11.0) a per_file outside 1-5 ("ss_query: per_file must be 1..5
+ * (InvalidPerFile)") or a collapse other than "none" or "exact" ("ss_query: collapse must be
+ * none or exact (InvalidCollapse)") — see ss_last_error(). `handle` must not be NULL.
  */
 char *ss_query(
     ss_handle *handle,

@@ -1,0 +1,58 @@
+=== pf3-none
+run passages: {'per_file': 3, 'collapse': 'none'}
+direct/both/query: complete 127 -> 136
+   kinds that changed: number 12->11, two-passages 0->8, about 7->8, synonym 3->2, current-copy 5->7
+   lost: number-12(number) syn-03(synonym)
+   gained: about-08(about) cur-04(current-copy) cur-08(current-copy) span-01(two-passages) span-04(two-passages) span-05(two-passages) span-06(two-passages) span-08(two-passages) span-09(two-passages) span-10(two-passages) span-11(two-passages)
+direct/both/typed: complete 109 -> 119
+   kinds that changed: misspelt 9->12, two-passages 0->7, filename 10->9, about 4->5
+   lost: cur-05(current-copy) name-06(filename) syn-03(synonym)
+   gained: about-08(about) cur-08(current-copy) span-01(two-passages) span-04(two-passages) span-05(two-passages) span-06(two-passages) span-08(two-passages) span-10(two-passages) span-11(two-passages) spell-03(misspelt) spell-07(misspelt) spell-09(misspelt) syn-04(synonym)
+direct/content/query: complete 137 -> 137
+   kinds that changed: none
+   lost: none
+   gained: none
+direct/content/typed: complete 120 -> 120
+   kinds that changed: none
+   lost: none
+   gained: none
+=== pf1-exact
+run passages: {'per_file': 1, 'collapse': 'exact'}
+direct/both/query: complete 127 -> 127
+   kinds that changed: none
+   lost: none
+   gained: none
+direct/both/typed: complete 109 -> 109
+   kinds that changed: none
+   lost: none
+   gained: none
+direct/content/query: complete 137 -> 138
+   kinds that changed: synonym 2->3
+   lost: none
+   gained: syn-03(synonym)
+direct/content/typed: complete 120 -> 120
+   kinds that changed: none
+   lost: none
+   gained: none
+both/query (raw, index surface): crowded questions 12: distinct files in the first ten 99 -> 88 (rose 0, same 7, fell 5); complete 127 -> cited 127, cited or named in also_in 127; lost (cited) none; lost (named) none
+both/typed (raw, index surface): crowded questions 10: distinct files in the first ten 93 -> 92 (rose 0, same 9, fell 1); complete 109 -> cited 109, cited or named in also_in 109; lost (cited) none; lost (named) none
+content/query (raw, index surface): crowded questions 12: distinct files in the first ten 81 -> 82 (rose 4, same 4, fell 4); complete 137 -> cited 138, cited or named in also_in 138; lost (cited) none; lost (named) none
+content/typed (raw, index surface): crowded questions 9: distinct files in the first ten 77 -> 79 (rose 3, same 5, fell 1); complete 120 -> cited 120, cited or named in also_in 120; lost (cited) none; lost (named) none
+=== pf3-exact
+run passages: {'per_file': 3, 'collapse': 'exact'}
+direct/both/query: complete 127 -> 135
+   kinds that changed: number 12->11, two-passages 0->8, about 7->8, synonym 3->2, current-copy 5->6
+   lost: number-12(number) syn-03(synonym)
+   gained: about-08(about) cur-08(current-copy) span-01(two-passages) span-04(two-passages) span-05(two-passages) span-06(two-passages) span-08(two-passages) span-09(two-passages) span-10(two-passages) span-11(two-passages)
+direct/both/typed: complete 109 -> 119
+   kinds that changed: misspelt 9->12, two-passages 0->7, filename 10->9, about 4->5
+   lost: cur-05(current-copy) name-06(filename) syn-03(synonym)
+   gained: about-08(about) cur-08(current-copy) span-01(two-passages) span-04(two-passages) span-05(two-passages) span-06(two-passages) span-08(two-passages) span-10(two-passages) span-11(two-passages) spell-03(misspelt) spell-07(misspelt) spell-09(misspelt) syn-04(synonym)
+direct/content/query: complete 137 -> 138
+   kinds that changed: synonym 2->3
+   lost: none
+   gained: syn-03(synonym)
+direct/content/typed: complete 120 -> 120
+   kinds that changed: none
+   lost: none
+   gained: none

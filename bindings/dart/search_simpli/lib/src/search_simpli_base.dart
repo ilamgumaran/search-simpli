@@ -184,6 +184,19 @@ class SearchSimpli {
   ///   [searchField]       Defaults to content. Filename or both requires an
   ///                       explicit lexical [mode]; profiling those modes is
   ///                       currently unsupported by the native contract.
+  ///   [perFile]           Contract 2.11.0: 1-5, default 1 (null sends
+  ///                       nothing). Under both, up to this many passages
+  ///                       of one file, each at least half the body score
+  ///                       of the file's best, following the file's first
+  ///                       result with [SearchResultItem.sameFileRank];
+  ///                       [topK] counts results. No effect under content
+  ///                       and filename. Outside 1-5 the native call
+  ///                       refuses it and this throws.
+  ///   [collapse]          Contract 2.11.0: [Collapse.exact] keeps the
+  ///                       best-ranked of results whose passages are equal
+  ///                       after the whitespace rule; it lists the copies in
+  ///                       scope in [SearchResultItem.alsoIn]. Null sends
+  ///                       nothing (none). Applied before [perFile].
   ///
   /// The result's `warnings` and `request` (contract 1.2.0) are always set.
   SearchKnowledgeResult query(
@@ -197,6 +210,8 @@ class SearchSimpli {
     bool profile = false,
     SearchField? searchField,
     List<String>? roots,
+    int? perFile,
+    Collapse? collapse,
   }) {
     _checkOpen();
 
@@ -215,6 +230,8 @@ class SearchSimpli {
       if (profile) 'profile': true,
       if (searchField != null) 'search_field': searchField.toJson(),
       if (roots != null) 'roots': roots,
+      if (perFile != null) 'per_file': perFile,
+      if (collapse != null) 'collapse': collapse.toJson(),
     };
     final optionsJson = options.isEmpty ? null : jsonEncode(options);
 

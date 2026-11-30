@@ -157,3 +157,26 @@ optional boolean (null/absent preserves the current channel). See
 [task/evidence](tasks/recovery-filename-integration.md). Scoped RPC/MCP writers
 are byte-fed and cannot change root/label policy or grant filesystem reads;
 unscoped --allow-write is an index-administration grant.
+
+## Contract 2.11.0: `per_file` and `collapse` (S6-T27)
+
+`search_knowledge` accepts two optional fields ([CAP-26](requirements/cap-26-passages.md)); a JSON null is
+the default, and with neither field, or both at their defaults, the result is byte for byte the one before.
+
+- `per_file` (integer 1–5, default 1). Under `search_field: "both"` a file gives up to that many results: after
+  its first, its next chunks in body score order, each with a body score at least half its best chunk's, each
+  result carrying `same_file_rank` (1 for the file's first). `top_k` counts results. Under `content` and
+  `filename` a value above 1 is accepted and changes nothing. Outside 1–5: `-32602` "Invalid params: per_file
+  must be 1..5".
+- `collapse` (`"none"` default, or `"exact"`). Results whose passages are equal once each run of tab, line feed,
+  vertical tab, form feed, carriage return and space is one space (ends trimmed; nothing else changes) collapse
+  into the best-ranked one. Every result then carries `also_in` (`[{root_id, path, start_line, end_line}]`, at
+  most 20, ordered by root id, path, first line, last line; only chunks in the request's roots, labels and path
+  prefix) and `also_in_more` when there were more. With one channel (lexical, or no query vector) the server
+  fetches again until `top_k` distinct passages are kept or the matches run out; with a query vector it stays
+  within `candidate_k`. Any other value, `"near"` included: `-32602` "Invalid params: collapse must be none or
+  exact".
+- With both: collapse first, then per file. A value other than the default is echoed in `request`.
+
+MCP's `search_knowledge` tool takes the same fields; the command line's `--per-file N` and
+`--collapse none|exact` (on `query`, `evidence` and `search`) send them.

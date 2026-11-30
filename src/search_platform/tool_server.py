@@ -54,7 +54,8 @@ class KnowledgeTools:
 
     def call(self, method: str, params: dict) -> dict:
         if method == "search_knowledge":
-            self._reject_unknown(params, {"query", "top_k", "candidate_k", "path_prefix", "retrieval_mode", "search_field"})
+            self._reject_unknown(params, {"query", "top_k", "candidate_k", "path_prefix", "retrieval_mode", "search_field",
+                                          "per_file", "collapse"})
             query = self._required_string(params, "query")
             top_k = params.get("top_k", 5)
             if isinstance(top_k, bool) or not isinstance(top_k, int) or not 1 <= top_k <= 100:
@@ -83,6 +84,18 @@ class KnowledgeTools:
                 raise ToolFailure(-32602, "Invalid params", "search_field must be content, filename, or both")
             if search_field != "content" and params.get("retrieval_mode") != "lexical":
                 raise ToolFailure(-32602, "Invalid params", "filename and both search fields require explicit retrieval_mode='lexical'")
+            # S6-T27 (contract 2.11.0): the engine's words for a refused value.
+            # null is absent, as for the engine's optional fields.
+            per_file = params.get("per_file", 1)
+            if per_file is None:
+                per_file = 1
+            if isinstance(per_file, bool) or not isinstance(per_file, int) or not 1 <= per_file <= 5:
+                raise ToolFailure(-32602, "Invalid params", "per_file must be 1..5")
+            collapse = params.get("collapse", "none")
+            if collapse is None:
+                collapse = "none"
+            if collapse not in ("none", "exact"):
+                raise ToolFailure(-32602, "Invalid params", "collapse must be none or exact")
             return context_envelope(
                 self.index,
                 query,
@@ -93,6 +106,8 @@ class KnowledgeTools:
                 embedding_provider=self.embedding_provider,
                 principal_labels=self.principal_labels,
                 search_field=search_field,
+                per_file=per_file,
+                collapse=collapse,
             )
 
         if method == "read_chunk":

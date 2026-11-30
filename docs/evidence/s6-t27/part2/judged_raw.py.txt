@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""S6-T27 note: run the judged set through `searchd evidence` (the scorer's index
+surface) and keep every raw output, for the crowding and two-passages analyses.
+
+    judged_raw.py --repo REPO --searchd BIN --scratch NEWDIR --out RAW.json [--extra ARGS]
+
+`--extra` is appended to every evidence call (for example "--per-file 3").
+"""
+import argparse
+import json
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--repo", type=Path, required=True)
+    ap.add_argument("--searchd", type=Path, required=True)
+    ap.add_argument("--scratch", type=Path, required=True)
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--extra", default="")
+    ap.add_argument("--fields", default="both,content")
+    ap.add_argument("--top-k", type=int, default=10)
+    args = ap.parse_args()
+    sys.path.insert(0, str(args.repo / "scripts"))
+    import gen_text_search_corpus as corpus_mod
+    data = json.loads((args.repo / "fixtures/text-search/judgments.json").read_text())
+    args.scratch.mkdir(parents=True)
+    folder, index = args.scratch / "corpus", args.scratch / "index"
+    corpus_mod.write_corpus(folder)
+    subprocess.run([str(args.searchd), "index", str(folder), "--out", str(index), "--filename-index"],
+                   check=True, capture_output=True)
+    extra = shlex.split(args.extra)
+    raw = {}
+    for field in args.fields.split(","):
+        for form in ("typed", "query"):
+            for q in data["questions"]:
+                text = q["question"] if form == "typed" else q["query"]
+                done = subprocess.run([str(args.searchd), "evidence", str(index), text, "--search-field", field,
+                                       "--top-k", str(args.top_k), *extra], capture_output=True, check=True)
+                raw[f"{field}/{form}/{q['id']}"] = done.stdout.decode("utf-8")
+    args.out.write_text(json.dumps(raw, ensure_ascii=False, sort_keys=True), encoding="utf-8")
+    print(len(raw), "outputs")
+
+
+if __name__ == "__main__":
+    main()

@@ -138,6 +138,64 @@ enum SearchField {
   static SearchField fromJson(String value) => SearchField.values.byName(value);
 }
 
+/// `collapse` (contract 2.11.0, CAP-26 FR-44): `none` keeps every result;
+/// `exact` keeps the best-ranked of results whose passages are equal after
+/// the whitespace rule (each run of tab, line feed, vertical tab, form feed,
+/// carriage return and space is one space; the ends are trimmed).
+enum Collapse {
+  none,
+  exact;
+
+  String toJson() => name;
+
+  static Collapse fromJson(String value) => Collapse.values.byName(value);
+}
+
+/// One entry of [SearchResultItem.alsoIn] (contract 2.11.0): another passage
+/// in the request's scope that is a copy of the result's.
+class AlsoInEntry {
+  final String rootId;
+  final String path;
+  final int startLine;
+  final int endLine;
+
+  const AlsoInEntry({
+    required this.rootId,
+    required this.path,
+    required this.startLine,
+    required this.endLine,
+  });
+
+  factory AlsoInEntry.fromJson(Map<String, Object?> json) => AlsoInEntry(
+    rootId: json['root_id']! as String,
+    path: json['path']! as String,
+    startLine: json['start_line']! as int,
+    endLine: json['end_line']! as int,
+  );
+
+  Map<String, Object?> toJson() => {
+    'root_id': rootId,
+    'path': path,
+    'start_line': startLine,
+    'end_line': endLine,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AlsoInEntry &&
+          other.rootId == rootId &&
+          other.path == path &&
+          other.startLine == startLine &&
+          other.endLine == endLine);
+
+  @override
+  int get hashCode => Object.hash(rootId, path, startLine, endLine);
+
+  @override
+  String toString() => 'AlsoInEntry($rootId:$path:$startLine-$endLine)';
+}
+
 /// `search_knowledge`'s `authorization` object.
 class SearchAuthorization {
   final String semantics;
@@ -435,6 +493,18 @@ class SearchResultItem {
   final String? basename;
   final MatchSections? matchSections;
 
+  /// Contract 2.11.0: with `perFile` above 1 under `both`, this passage's
+  /// place among its file's results (1 for the file's first). Null otherwise.
+  final int? sameFileRank;
+
+  /// Contract 2.11.0: with `collapse: Collapse.exact`, the copies of this
+  /// passage in the request's scope, at most 20, ordered by root id, path,
+  /// first line, last line. Null when collapse was not asked for.
+  final List<AlsoInEntry>? alsoIn;
+
+  /// Contract 2.11.0: how many copies [alsoIn] left out; null when none.
+  final int? alsoInMore;
+
   const SearchResultItem({
     required this.chunkId,
     required this.citation,
@@ -444,6 +514,9 @@ class SearchResultItem {
     this.matchedIn,
     this.basename,
     this.matchSections,
+    this.sameFileRank,
+    this.alsoIn,
+    this.alsoInMore,
   });
 
   factory SearchResultItem.fromJson(Map<String, Object?> json) =>
@@ -462,6 +535,11 @@ class SearchResultItem {
             : MatchSections.fromJson(
                 json['match_sections']! as Map<String, Object?>,
               ),
+        sameFileRank: json['same_file_rank'] as int?,
+        alsoIn: (json['also_in'] as List<Object?>?)
+            ?.map((e) => AlsoInEntry.fromJson(e! as Map<String, Object?>))
+            .toList(),
+        alsoInMore: json['also_in_more'] as int?,
       );
 
   Map<String, Object?> toJson() => {
@@ -473,6 +551,9 @@ class SearchResultItem {
     if (matchedIn != null) 'matched_in': matchedIn,
     if (basename != null) 'basename': basename,
     if (matchSections != null) 'match_sections': matchSections!.toJson(),
+    if (sameFileRank != null) 'same_file_rank': sameFileRank,
+    if (alsoIn != null) 'also_in': alsoIn!.map((e) => e.toJson()).toList(),
+    if (alsoInMore != null) 'also_in_more': alsoInMore,
   };
 
   /// `ranking.title.score` (contract 2.3.0): the weighted title part inside
@@ -646,6 +727,14 @@ class SearchRequestEcho {
   final String? pathPrefix;
   final SearchField? searchField;
 
+  /// Contract 2.11.0: `per_file`, present only when the request set it
+  /// above 1.
+  final int? perFile;
+
+  /// Contract 2.11.0: `collapse`, present only when the request set it to
+  /// `exact`.
+  final Collapse? collapse;
+
   const SearchRequestEcho({
     required this.analyzerId,
     required this.retrievalMode,
@@ -653,6 +742,8 @@ class SearchRequestEcho {
     required this.candidateK,
     this.pathPrefix,
     this.searchField,
+    this.perFile,
+    this.collapse,
   });
 
   factory SearchRequestEcho.fromJson(Map<String, Object?> json) =>
@@ -667,6 +758,10 @@ class SearchRequestEcho {
         searchField: json['search_field'] == null
             ? null
             : SearchField.fromJson(json['search_field']! as String),
+        perFile: json['per_file'] as int?,
+        collapse: json['collapse'] == null
+            ? null
+            : Collapse.fromJson(json['collapse']! as String),
       );
 
   Map<String, Object?> toJson() => {
@@ -676,6 +771,8 @@ class SearchRequestEcho {
     'candidate_k': candidateK,
     'path_prefix': pathPrefix,
     if (searchField != null) 'search_field': searchField!.toJson(),
+    if (perFile != null) 'per_file': perFile,
+    if (collapse != null) 'collapse': collapse!.toJson(),
   };
 }
 

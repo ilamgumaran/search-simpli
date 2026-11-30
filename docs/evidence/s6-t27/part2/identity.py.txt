@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""S6-T27 ruling 5: with neither field sent, main's and the head's `searchd`
+give the same bytes, on the three 10k corpora.
+
+    identity.py MAIN_SEARCHD HEAD_SEARCHD SCRATCH
+
+For each corpus (SCRATCH/corpora/<c>-10k, main's index SCRATCH/corpora/idx-main-<c>-10k,
+queries SCRATCH/ident/q-<c>.json from bench.py queries):
+- the head indexes the corpus (--filename-index) into a new folder; every file
+  but WRITER.LOCK is compared with main's index (cmp);
+- over main's index, every query under content, filename and both (top_k 10):
+  `query` and `evidence`, each with and without --json: stdout, stderr and the
+  exit code, main against head;
+- `serve` (stdio) and `mcp`: one batch per corpus of every query and field
+  (search_knowledge, lexical), stdout main against head;
+- `search` on the folder (no index), the first three queries, each field, text
+  and --json.
+Prints one line per comparison group and the differences, if any.
+"""
+import filecmp
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+main_bin, head_bin, scratch = sys.argv[1], sys.argv[2], Path(sys.argv[3])
+tag = sys.argv[4] if len(sys.argv) > 4 else "head"
+FIELDS = ("content", "filename", "both")
+
+
+def run(binary, args, stdin=None):
+    done = subprocess.run([binary, *args], input=stdin, capture_output=True, timeout=900)
+    return done.returncode, done.stdout, done.stderr
+
+
+total_diff = 0
+for corpus in ("timing", "prose", "tamil"):
+    folder = scratch / "corpora" / f"{corpus}-10k"
+    main_idx = scratch / "corpora" / f"idx-main-{corpus}-10k"
+    head_idx = scratch / "ident" / f"idx-{tag}-{corpus}-10k"
+    queries = json.loads((scratch / "ident" / f"q-{corpus}.json").read_text())["queries"]
+    if not head_idx.exists():
+        code, _, err = run(head_bin, ["index", str(folder), "--out", str(head_idx), "--filename-index"])
+        assert code == 0, err
+    names = sorted(p.name for p in main_idx.iterdir() if p.name != "WRITER.LOCK")
+    head_names = sorted(p.name for p in head_idx.iterdir() if p.name != "WRITER.LOCK")
+    same_files = names == head_names and all(filecmp.cmp(main_idx / n, head_idx / n, shallow=False) for n in names)
+    print(f"{corpus}-10k index: {len(names)} files, head's {'identical' if same_files else 'DIFFERENT'}")
+    total_diff += not same_files
+
+    diffs = 0
+    count = 0
+    for q in queries:
+        for field in FIELDS:
+            for form in (["query", "--json"], ["query"], ["evidence", "--json"], ["evidence"]):
+                args = [form[0], str(main_idx), q, *form[1:], "--search-field", field, "--top-k", "10"]
+                a, b = run(main_bin, args), run(head_bin, args)
+                count += 1
+                if a != b:
+                    diffs += 1
+                    if diffs <= 3:
+                        print("  DIFF", args)
+    print(f"{corpus}-10k query/evidence: {count} runs, {diffs} differ")
+    total_diff += diffs
+
+    reqs = [{"query": q, "top_k": 10, "retrieval_mode": "lexical", "search_field": f} for q in queries for f in FIELDS]
+    lines = "\n".join(json.dumps({"jsonrpc": "2.0", "id": i, "method": "search_knowledge", "params": r})
+                      for i, r in enumerate(reqs)) + "\n"
+    a, b = run(main_bin, ["serve", str(main_idx)], lines.encode()), run(head_bin, ["serve", str(main_idx)], lines.encode())
+    print(f"{corpus}-10k serve: {len(reqs)} requests, {'identical' if a == b else 'DIFFERENT'}")
+    total_diff += a != b
+    msgs = [{"jsonrpc": "2.0", "id": "init", "method": "initialize",
+             "params": {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "s6-t27", "version": "0"}}},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"}]
+    msgs += [{"jsonrpc": "2.0", "id": i, "method": "tools/call", "params": {"name": "search_knowledge", "arguments": r}}
+             for i, r in enumerate(reqs)]
+    mcp_in = ("\n".join(json.dumps(m) for m in msgs) + "\n").encode()
+    a, b = run(main_bin, ["mcp", str(main_idx)], mcp_in), run(head_bin, ["mcp", str(main_idx)], mcp_in)
+    # initialize's serverInfo.version names the contract version, which moves (2.10.0 -> 2.11.0).
+    a_lines, b_lines = a[1].splitlines(), b[1].splitlines()
+    same = a[0] == b[0] and a[2] == b[2] and len(a_lines) == len(b_lines) and all(
+        x == y or (b'"id":"init"' in x and x.replace(b"2.10.0", b"2.11.0") == y) for x, y in zip(a_lines, b_lines))
+    print(f"{corpus}-10k mcp: {len(reqs)} calls, {'identical but serverInfo.version' if same else 'DIFFERENT'}")
+    total_diff += not same
+
+    diffs = count = 0
+    for q in queries[:3]:
+        for field in FIELDS:
+            for form in (["--json"], []):
+                args = ["search", str(folder), q, *form, "--search-field", field, "--top-k", "10"]
+                a, b = run(main_bin, args), run(head_bin, args)
+                count += 1
+                if a != b:
+                    diffs += 1
+                    print("  DIFF", args)
+    print(f"{corpus}-10k search: {count} runs, {diffs} differ")
+    total_diff += diffs
+print(f"total groups or runs differing: {total_diff}")

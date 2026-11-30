@@ -282,6 +282,52 @@
             },
             "additionalProperties": false,
             "description": "Two source-specific views in filename/both results. matched and matched_terms describe analyzed terms actually in each displayed source, independently of which candidate channel contributed to ranking."
+          },
+          "same_file_rank": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "description": "Since 2.11.0 (CAP-26 FR-43): with per_file above 1 under both, the passage's place among its file's results (1 for the file's first). Absent otherwise."
+          },
+          "also_in": {
+            "type": "array",
+            "maxItems": 20,
+            "description": "Since 2.11.0 (CAP-26 FR-44, FR-45): with collapse exact, the other passages in the request's scope that are copies of this one (the whitespace rule), at most 20, ordered by root_id, then path (bytes), then start_line, then end_line. A passage outside the scope (roots, labels, path prefix) is never listed or counted. Present, possibly empty, on every result when collapse is exact; absent otherwise.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "root_id": {
+                  "type": "string",
+                  "description": "The copy's root id, as a result's `root_id` names its root."
+                },
+                "path": {
+                  "type": "string",
+                  "description": "The copy's record path, as `citation.path` (`root_id/path` for a host root)."
+                },
+                "start_line": {
+                  "type": "integer",
+                  "description": "The copy's first line, 1-based.",
+                  "minimum": 1
+                },
+                "end_line": {
+                  "type": "integer",
+                  "description": "The copy's last line, 1-based, inclusive.",
+                  "minimum": 1
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "root_id",
+                "path",
+                "start_line",
+                "end_line"
+              ]
+            }
+          },
+          "also_in_more": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Since 2.11.0 (CAP-26 FR-44): how many copies in scope also_in left out; present only when there were more than 20."
           }
         }
       }
@@ -392,6 +438,16 @@
             "string",
             "null"
           ]
+        },
+        "per_file": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 5,
+          "description": "Since 2.11.0: present only when the request set per_file above 1."
+        },
+        "collapse": {
+          "const": "exact",
+          "description": "Since 2.11.0: present only when the request set collapse to exact."
         }
       },
       "additionalProperties": false

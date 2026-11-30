@@ -70,8 +70,8 @@ A type's fields and methods come with the type: `api.engine.Engine` is the whole
 
 ## The names, by purpose
 
-102 names in 24 namespaces, as `python3 scripts/check_layers.py` counts them in its last
-line ("the public core API `api`: 102 names in 24 namespaces"): every core name operations
+108 names in 25 namespaces, as `python3 scripts/check_layers.py` counts them in its last
+line ("the public core API `api`: 108 names in 25 namespaces"): every core name operations
 and interfaces used at `10f3d40` (the measurement,
 [`docs/evidence/s6-t16/measure.txt`](evidence/s6-t16/measure.txt)), less
 `title_field.derive` and with `engine.queryOneShot` in its place (S6-T18), less
@@ -81,8 +81,10 @@ and interfaces used at `10f3d40` (the measurement,
 print the line of a caller's number refused as stale), with S6-T24's 15 for `scan`
 (`pattern.Mode`, `pattern.Case` and 13 in `scan`), with `engine.queryOneShotTraced`
 added (S6-T26: `searchd query` and `evidence` under `content` fill the trace
-`ss_query`'s warnings are written from), and nothing else. Every one of
-the 102 is used by a declaration of `ops/` or `interfaces/` that is not a test
+`ss_query`'s warnings are written from), with S6-T27's six (`engine.queryOneShotCollapsed`, for
+`searchd query` and `evidence` with `--collapse exact` under `content`, and the namespace
+`passages`: `Collapse`, `Copies` and `per_file`'s three bounds), and nothing else. Every one of
+the 108 is used by a declaration of `ops/` or `interfaces/` that is not a test
 ([`docs/evidence/s6-t19/measure.txt`](evidence/s6-t19/measure.txt) and
 [`after.txt`](evidence/s6-t19/after.txt)). Their doc comments in `core.zig` say what each does, what it allocates and what it
 returns.
@@ -92,9 +94,10 @@ returns.
 | Open a generation | `snapshot_open` | `open`, `openDetached`, `openScoped`, `openScopedWith`, `openScopedDetached`, `close`, `Sections` | 7 |
 | | `engine` | `Engine`, `Evidence` | 2 |
 | Search | `hybrid` | `Document`, `Result`, `RetrievalMode`, `RootMask`, `SearchOptions`, `Trace`, `search`, `isAuthorized`, `matchesPath`, `no_source_doc` | 10 |
-| | `engine` | `queryOneShot`, `queryOneShotTraced` | 2 |
+| | `engine` | `queryOneShot`, `queryOneShotTraced`, `queryOneShotCollapsed` | 3 |
 | | `scoring` | `isValidVector` | 1 |
 | | `filename_field` | `Field`, `Hit`, `tokenize` | 3 |
+| | `passages` (S6-T27) | `Collapse`, `Copies`, `min_per_file`, `max_per_file`, `default_per_file` | 5 |
 | | `scope` | `Request`, `Folder`, `View`, `visibleCollection`, `documentFrequency`, `holdsAll`, `recordPath`, `relativePath`, `rootOfPath`, `isLegacy`, `legacy_root_id` | 11 |
 | Find | `find` | `Request`, `Mode`, `Outcome`, `find`, `writeFields`, `default_page_size`, `max_page_size`, `stale_cursor_message` | 8 |
 | Scan (S6-T24) | `scan` | `Request`, `Outcome`, `Candidate`, `NotScanned`, `default_page_size`, `default_max_hits_per_file`, `default_time_budget_ms`, `indexSource`, `folderSource`, `run`, `inScope`, `IoClock`, `writeJson` | 13 |
@@ -115,10 +118,11 @@ returns.
 | The formats' identities | `fold` | `policy_id` | 1 |
 | | `fuzzy` | `policy_id` | 1 |
 
-By purpose: open 9, search 27, find 8, scan 15, read a span 10, apply 5, build an index 11, write a
+By purpose: open 9, search 33, find 8, scan 15, read a span 10, apply 5, build an index 11, write a
 generation by hand 11, benchmark 4, the formats' identities 2 (a third,
 `title_field.policy_id`, sits with its file under build an index). The `engine` namespace
-appears twice: `Engine` and `Evidence` open a generation, `queryOneShot` and `queryOneShotTraced` search it.
+appears twice: `Engine` and `Evidence` open a generation, `queryOneShot`, `queryOneShotTraced` and
+`queryOneShotCollapsed` search it.
 
 Until S6-T19, `analyzer_v2.analyzer_id` and `manifest.decode` were used only in one test
 block each, of `ops/filename_response.zig` and `interfaces/abi.zig`, and were public

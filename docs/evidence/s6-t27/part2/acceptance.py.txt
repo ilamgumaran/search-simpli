@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""S6-T27 ruling 8: the acceptance numbers, from the scorer's runs and the raw
+evidence outputs.
+
+    acceptance.py --base SCORE.json --run SCORE.json [--base-raw RAW.json --run-raw RAW.json]
+                  [--judgments fixtures/text-search/judgments.json]
+
+Per field and form (the `direct` surface, which equals `index`): complete per
+kind in the base and the run, and every question whose complete answer was
+lost or gained. With the raw outputs (judged_raw.py, the index surface): on the
+questions whose base first ten hold copies (byte-identical passages after the
+whitespace rule), the distinct files in the first ten, base and run; and the
+complete answers counted a second way, a part also held when one of a result's
+`also_in` entries holds it (the copy is named, not cited).
+"""
+import argparse
+import json
+import re
+from pathlib import Path
+
+WS = re.compile(r"[\t\n\x0b\x0c\r ]+")
+
+
+def norm(text):
+    return WS.sub(" ", text).strip("\t\n\x0b\x0c\r ")
+
+
+def rows_of(env):
+    if "results" in env:
+        return [dict(r["citation"], content=r["content"], also_in=r.get("also_in", [])) for r in env["results"]]
+    return [dict(path=r["path"], start_line=r["start_line"], end_line=r["end_line"], content=r["content"],
+                 also_in=r.get("also_in", [])) for r in env["evidence"]]
+
+
+def holds(p, rng):
+    return p["path"] == rng["path"] and p["start_line"] <= rng["start_line"] and rng["end_line"] <= p["end_line"]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--base", type=Path, required=True)
+    ap.add_argument("--run", type=Path, required=True)
+    ap.add_argument("--base-raw", type=Path)
+    ap.add_argument("--run-raw", type=Path)
+    ap.add_argument("--judgments", type=Path, default=Path("fixtures/text-search/judgments.json"))
+    args = ap.parse_args()
+    base, run = json.loads(args.base.read_text()), json.loads(args.run.read_text())
+    print(f"run passages: {run.get('passages')}")
+    for cfg in sorted(base["configs"]):
+        if not cfg.startswith("direct/"):
+            continue
+        b = {q["id"]: q for q in base["configs"][cfg]["questions"]}
+        r = {q["id"]: q for q in run["configs"][cfg]["questions"]}
+        bs, rs = base["configs"][cfg]["summary"], run["configs"][cfg]["summary"]
+        kinds = [k for k in bs["per_kind"] if "complete" in bs["per_kind"][k]]
+        print(f"{cfg}: complete {bs['total']['complete']['hits']} -> {rs['total']['complete']['hits']}")
+        changed = [f"{k} {bs['per_kind'][k]['complete']['hits']}->{rs['per_kind'][k]['complete']['hits']}"
+                   for k in kinds if bs['per_kind'][k]['complete']['hits'] != rs['per_kind'][k]['complete']['hits']]
+        print("   kinds that changed:", ", ".join(changed) or "none")
+        lost = sorted(i for i in b if b[i].get("complete") and not r[i].get("complete"))
+        gained = sorted(i for i in b if not b[i].get("complete") and r[i].get("complete"))
+        print("   lost:", " ".join(f"{i}({b[i]['kind']})" for i in lost) or "none")
+        print("   gained:", " ".join(f"{i}({b[i]['kind']})" for i in gained) or "none")
+    if not (args.base_raw and args.run_raw):
+        return
+    questions = {q["id"]: q for q in json.loads(args.judgments.read_text())["questions"]}
+    braw, rraw = json.loads(args.base_raw.read_text()), json.loads(args.run_raw.read_text())
+    per = {}
+    for key, out in sorted(braw.items()):
+        field, form, qid = key.split("/", 2)
+        bl, rl = rows_of(json.loads(out)), rows_of(json.loads(rraw[key]))
+        keys = [norm(p["content"]) for p in bl]
+        crowded = len(set(keys)) < len(keys)
+        q = questions[qid]
+        parts = q.get("parts") or []
+
+        def complete(rows, with_copies):
+            if not parts:
+                return None
+            held = []
+            for part in parts:
+                ok = any(holds(p, rng) for p in rows for rng in part["ranges"])
+                if not ok and with_copies:
+                    ok = any(holds(dict(a), rng) for p in rows for a in p["also_in"] for rng in part["ranges"])
+                held.append(ok)
+            return all(held)
+
+        c = per.setdefault(f"{field}/{form}", {"crowded": 0, "files_base": 0, "files_run": 0, "rose": 0, "same": 0,
+                                               "fell": 0, "complete_base": 0, "complete_cited": 0,
+                                               "complete_named": 0, "lost_cited": [], "lost_named": []})
+        cb, cr, cn = complete(bl, False), complete(rl, False), complete(rl, True)
+        if cb:
+            c["complete_base"] += 1
+            if not cr:
+                c["lost_cited"].append(qid)
+            if not cn:
+                c["lost_named"].append(qid)
+        c["complete_cited"] += bool(cr)
+        c["complete_named"] += bool(cn)
+        if crowded:
+            fb, fr = len({p["path"] for p in bl}), len({p["path"] for p in rl})
+            c["crowded"] += 1
+            c["files_base"] += fb
+            c["files_run"] += fr
+            c["rose" if fr > fb else "same" if fr == fb else "fell"] += 1
+    for cfg, c in per.items():
+        print(f"{cfg} (raw, index surface): crowded questions {c['crowded']}: distinct files in the first ten "
+              f"{c['files_base']} -> {c['files_run']} (rose {c['rose']}, same {c['same']}, fell {c['fell']}); "
+              f"complete {c['complete_base']} -> cited {c['complete_cited']}, cited or named in also_in "
+              f"{c['complete_named']}; lost (cited) {' '.join(c['lost_cited']) or 'none'}; "
+              f"lost (named) {' '.join(c['lost_named']) or 'none'}")
+
+
+if __name__ == "__main__":
+    main()

@@ -6,6 +6,7 @@ const hybrid = @import("hybrid.zig");
 const lexical_build = @import("lexical_build.zig");
 const lexical_segment = @import("lexical_segment.zig");
 const manifest = @import("manifest.zig");
+const passages = @import("passages.zig");
 const postings = @import("postings.zig");
 const publication = @import("publication.zig");
 const scope = @import("scope.zig");
@@ -27,6 +28,9 @@ pub const Evidence = struct {
     /// S5-T2: the title part inside `lexical_score`, or null when this
     /// chunk received none (`hybrid.Result.title_score`).
     title_score: ?f32 = null,
+    /// S6-T27: with `collapse = exact`, the chunks in scope that hold the
+    /// same passage (`hybrid.Result.also_in`); null otherwise.
+    also_in: ?passages.Copies = null,
 };
 
 /// S4-T9: the alignment of the open's one block (`snapshot_open.OpenBlock`):
@@ -168,7 +172,7 @@ pub const Engine = struct {
             };
             const results = try engine.queryTraced(allocator, query_text, &.{}, try allocator.alloc(hybrid.Result, @min(options.top_k, engine.documents.len)), titled_options, trace);
             const hits = try allocator.alloc(filename_field.Hit, results.len);
-            for (results, hits) |r, *h| h.* = .{ .document_index = r.document_index, .body_score = r.lexical_score, .body_rank = r.lexical_rank, .fused_score = r.fused_score, .title_score = r.title_score };
+            for (results, hits) |r, *h| h.* = .{ .document_index = r.document_index, .body_score = r.lexical_score, .body_rank = r.lexical_rank, .fused_score = r.fused_score, .title_score = r.title_score, .also_in = r.also_in };
             return hits;
         }
         if (!engine.filename_index_enabled) return error.FilenameIndexUnavailable;
@@ -180,13 +184,73 @@ pub const Engine = struct {
         };
         // S5-T3: one scan per triggering term, shared by the body scoring
         // and the title part; the filename channel is never expanded.
-        if (field == .both) {
+        const hits = if (field == .both) both: {
             const groups = try engine.bothGroups(allocator, query_text, titled_options, trace);
             defer if (groups) |g| g.deinit(allocator);
             if (groups) |*g| titled_options.fuzzy_groups = g;
-            return filename_field.queryDecodedTraced(allocator, engine.documents, engine.lexical_index, decoded, engine.analyzer_id, query_text, field, titled_options, trace);
+            break :both try filename_field.queryDecodedTraced(allocator, engine.documents, engine.lexical_index, decoded, engine.analyzer_id, query_text, field, titled_options, trace);
+        } else try filename_field.queryDecodedTraced(allocator, engine.documents, engine.lexical_index, decoded, engine.analyzer_id, query_text, field, titled_options, trace);
+        // S6-T27: each kept result's copies in scope.
+        if (options.collapse == .exact) {
+            const chunks = try allocator.alloc(usize, hits.len);
+            for (hits, chunks) |hit, *chunk| chunk.* = hit.document_index;
+            const copies = try passages.findCopies(allocator, engine.documents, engine.roots, options, chunks);
+            for (hits, copies) |*hit, c| hit.also_in = c;
         }
-        return filename_field.queryDecodedTraced(allocator, engine.documents, engine.lexical_index, decoded, engine.analyzer_id, query_text, field, titled_options, trace);
+        return hits;
+    }
+
+    /// S6-T27 (CAP-26): a `content` query with `collapse = exact`. The
+    /// ranking is `queryTraced`'s, at a depth that starts at the request's
+    /// `candidate_k`; the results are walked in rank order and a result whose
+    /// passage equals one already kept is left out (`passages.collapseInto`).
+    /// When one channel ranks (`lexical` mode, or no query vector), and
+    /// fewer than `top_k` are kept and the ranking was cut, the depth
+    /// doubles and the query runs again (a deeper depth keeps the order of
+    /// the first results: one channel, a bounded top under a strict total
+    /// order), until `top_k` are kept or the matched chunks run out; `trace`
+    /// is filled by the first run only. With two channels (`hybrid` with a
+    /// query vector) a deeper depth would reorder the fusion, so the walk
+    /// stays within the request's `candidate_k` per channel and may keep
+    /// fewer than `top_k`. Each kept result carries its copies in scope
+    /// (`passages.findCopies`), owned by `allocator`.
+    fn queryCollapsed(
+        engine: Engine,
+        allocator: std.mem.Allocator,
+        query_text: []const u8,
+        query_vector: []const f32,
+        result_output: []hybrid.Result,
+        options: hybrid.SearchOptions,
+        trace: ?*hybrid.Trace,
+    ) ![]hybrid.Result {
+        const count = engine.documents.len;
+        const want = @min(options.top_k, result_output.len);
+        var inner = options;
+        inner.collapse = .none;
+        var depth = @min(@max(options.candidate_k, options.top_k), count);
+        // One channel ranks (lexical mode, or hybrid with no query vector):
+        // a deeper depth keeps the order of the first results.
+        const one_channel = options.retrieval_mode == .lexical or query_vector.len == 0;
+        var round_trace = trace;
+        var kept: usize = 0;
+        while (true) {
+            inner.candidate_k = @max(depth, 1);
+            inner.top_k = @max(if (one_channel) depth else @min(2 * depth, count), 1);
+            const buffer = try allocator.alloc(hybrid.Result, inner.top_k);
+            defer allocator.free(buffer);
+            const ranked = try engine.queryRanked(allocator, query_text, query_vector, buffer, inner, round_trace);
+            round_trace = null;
+            kept = passages.collapseInto(engine.documents, ranked, result_output[0..want]);
+            if (kept >= want or !one_channel or ranked.len < inner.top_k or depth >= count) break;
+            depth = @min(2 * depth, count);
+        }
+        const results = result_output[0..kept];
+        const chunks = try allocator.alloc(usize, kept);
+        defer allocator.free(chunks);
+        for (results, chunks) |r, *chunk| chunk.* = r.document_index;
+        const copies = try passages.findCopies(allocator, engine.documents, engine.roots, options, chunks);
+        for (results, copies) |*r, c| r.also_in = c;
+        return results;
     }
 
     pub fn query(
@@ -247,6 +311,23 @@ pub const Engine = struct {
         // S2-T11: the last door. Every entry point validates first (so it can
         // say so in its own words); this is the one that cannot be forgotten.
         try Engine.validateQueryText(query_text);
+        // S6-T27: `collapse = exact` walks a deeper ranking; `per_file` has
+        // no effect under `content` (a file already gives every chunk that
+        // ranks).
+        if (options.collapse == .exact) return engine.queryCollapsed(allocator, query_text, query_vector, result_output, options, trace);
+        return engine.queryRanked(allocator, query_text, query_vector, result_output, options, trace);
+    }
+
+    /// `queryTraced`'s ranking, after its checks.
+    fn queryRanked(
+        engine: Engine,
+        allocator: std.mem.Allocator,
+        query_text: []const u8,
+        query_vector: []const f32,
+        result_output: []hybrid.Result,
+        options: hybrid.SearchOptions,
+        trace: ?*hybrid.Trace,
+    ) ![]hybrid.Result {
         const lookup = options.retrieval_mode != .vector;
         if (trace) |t| {
             t.scope_documents = engine.documents;
@@ -473,6 +554,7 @@ pub const Engine = struct {
             .lexical_rank = result.lexical_rank,
             .semantic_rank = result.semantic_rank,
             .title_score = result.title_score,
+            .also_in = result.also_in,
         };
     }
 };
@@ -516,6 +598,20 @@ pub fn queryOneShotTraced(engine: Engine, allocator: std.mem.Allocator, query_te
         break :title &derived.field;
     };
     const options = hybrid.SearchOptions{ .top_k = top_k, .candidate_k = @max(top_k, engine.documents.len), .retrieval_mode = .lexical, .title = title };
+    return engine.queryTraced(allocator, query_text, &.{}, result_output, options, trace);
+}
+
+/// S6-T27: `queryOneShotTraced` with `collapse` (`Engine.queryCollapsed`;
+/// every chunk is already a candidate, so the walk runs once). With
+/// `collapse = .none` it is exactly `queryOneShotTraced`.
+pub fn queryOneShotCollapsed(engine: Engine, allocator: std.mem.Allocator, query_text: []const u8, top_k: usize, collapse: passages.Collapse, trace: ?*hybrid.Trace) ![]hybrid.Result {
+    const result_output = try allocator.alloc(hybrid.Result, engine.documents.len);
+    var derived: title_field.Derived = undefined;
+    const title: *const title_field.Field = if (engine.folder) |folder| try folder.titleField() else title: {
+        derived = try title_field.derive(allocator, allocator, engine.documents, engine.roots);
+        break :title &derived.field;
+    };
+    const options = hybrid.SearchOptions{ .top_k = top_k, .candidate_k = @max(top_k, engine.documents.len), .retrieval_mode = .lexical, .title = title, .collapse = collapse };
     return engine.queryTraced(allocator, query_text, &.{}, result_output, options, trace);
 }
 

@@ -12,8 +12,12 @@ FR-26, NFR-15). Code: `zig/src/interfaces/cli.zig` (`runSearchFolder`, `buildAnd
 ```sh
 searchd search <folder> "<query>" [--top-k N] [--json] [--evidence]
                [--search-field content|filename|both]
+               [--per-file N] [--collapse none|exact]
                [--max-file-bytes N] [--max-total-bytes N]
 ```
+
+`--per-file` and `--collapse` (contract 2.11.0, [CAP-26](requirements/cap-26-passages.md)) are
+`query`'s: off by default, and the same over a folder as over an index of it.
 
 One command answers a query over a folder. There is no index directory: the
 folder is walked and read by `index`'s rules (since contract 2.9.0 every file

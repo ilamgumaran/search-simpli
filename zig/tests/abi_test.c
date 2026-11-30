@@ -18,6 +18,7 @@
  * ss_list_files, ss_roots), each with its error paths; the v1 goldens are
  * kept as byte prefixes and the 2.0.0 additions checked after them.
  * Contract 2.10.0 (S6-T24): one more, ss_scan, with its error paths.
+ * Contract 2.11.0 (S6-T27): ss_query's per_file and collapse, set and refused.
  */
 
 #ifndef _POSIX_C_SOURCE
@@ -173,7 +174,7 @@ int main(void) {
         return 1;
     }
 
-    expect_streq("ss_version", "2.10.0", ss_version());
+    expect_streq("ss_version", "2.11.0", ss_version());
 
     long long generation = ss_import_json(dir, demo_interchange_json, strlen(demo_interchange_json));
     expect_true("ss_import_json publishes generation 1", generation == 1, "unexpected generation/error code");
@@ -291,6 +292,27 @@ int main(void) {
         }
     }
     expect_true("ss_query rejects query_text that is not valid UTF-8", invalid_rejected, "expected NULL and the UTF-8 message");
+
+    /* ---- Contract 2.11.0: per_file and collapse (S6-T27) ---------------- */
+    {
+        char *collapsed = ss_query(handle, "hybrid ranking", NULL, 0, 2, "{\"retrieval_mode\":\"lexical\",\"collapse\":\"exact\"}");
+        expect_true("ss_query with collapse exact gives each result also_in and echoes collapse",
+                    collapsed != NULL && strstr(collapsed, "\"also_in\":[") != NULL && strstr(collapsed, "\"collapse\":\"exact\"}") != NULL,
+                    collapsed ? collapsed : ss_last_error());
+        ss_free(collapsed);
+        char *stated = ss_query(handle, "hybrid ranking", NULL, 0, 2, "{\"retrieval_mode\":\"lexical\",\"per_file\":1,\"collapse\":\"none\"}");
+        char *unset = ss_query(handle, "hybrid ranking", NULL, 0, 2, "{\"retrieval_mode\":\"lexical\"}");
+        expect_true("ss_query with per_file 1 and collapse none gives the bytes of neither",
+                    stated != NULL && unset != NULL && strcmp(stated, unset) == 0, "the reports differ");
+        ss_free(stated);
+        ss_free(unset);
+        char *near = ss_query(handle, "hybrid ranking", NULL, 0, 2, "{\"collapse\":\"near\"}");
+        expect_true("ss_query refuses collapse near, naming the accepted values",
+                    near == NULL && strcmp(ss_last_error(), "ss_query: collapse must be none or exact (InvalidCollapse)") == 0, ss_last_error());
+        char *six = ss_query(handle, "hybrid ranking", NULL, 0, 2, "{\"per_file\":6}");
+        expect_true("ss_query refuses per_file 6",
+                    six == NULL && strcmp(ss_last_error(), "ss_query: per_file must be 1..5 (InvalidPerFile)") == 0, ss_last_error());
+    }
 
     /* ---- Contract 2.0.0: the six new functions (S3-T4) ------------------ */
     char why[1024];

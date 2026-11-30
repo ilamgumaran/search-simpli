@@ -1,0 +1,133 @@
+# CAP-26 — More than one passage per file, and exact copies collapse
+
+Status: Implemented on `task/S6-T27` (S6-T27 Part 2), awaiting timing, verification and merge · filed by the
+orchestrator on 30 Nov 2026 from the implementation specification's H5, items 1 and 3; recorded for the
+maintainer's review · measured in the [note](../tasks/S6-T27-note.md), built by [S6-T27](../tasks/S6-T27.md).
+Not Validated
+
+**Numbering.** On `main` at `fc8058c` and on every remote branch (`hold/S6-T25-S4` included) the highest ids are
+CAP-25, FR-42, NFR-20 and CFT-37. This record takes **CAP-26**, **FR-43** to **FR-45** and **NFR-21**. It adds no
+CFT.
+
+## 1. Proposal
+
+- **Problem.** Under the `both` field a file gives one result, its best chunk, so a question whose answer is two
+  passages of one file was answered completely 0 times of 11 on the judged set. And copies of one passage (repeated
+  logs, duplicated notes) take places in the first ten that other files would have had.
+- **Who it serves:** a human user (an answer in two places of one note; one entry for a note kept in three
+  folders); an agent user (fewer repeated passages in its evidence budget, and where the copies are); a
+  contributor (one rule for "the same passage", the same in the Python reference).
+- **HIO tie:** organic. The person's own notes, as they keep them, copies included.
+- **One-line success notion:** a caller who asks gets a file's next passages after its first, or one entry per
+  passage with its copies named, and a caller who does not ask gets exactly what it got before.
+
+## 2. Motivating use case(s)
+
+- Primary: [`UC-006`](../use-cases/uc-006-directory-filename-search.md), the `both` field's file-and-passage
+  search.
+- Also: [`UC-007`](../use-cases/uc-007-family-folders-on-a-phone.md) (copies across a family's folders, through
+  `ss_query` and Dart); [`UC-002`](../use-cases/uc-002-codebase-agent.md) (an agent's evidence budget).
+
+## 3. Functional requirements (new)
+
+| ID | Requirement (testable) | New / changes | Traces to |
+|---|---|---|---|
+| FR-43 | `per_file` (an integer 1 to 5, default 1; a JSON null is the default) on `ss_query`'s options, the RPC and MCP `search_knowledge` request, the command line (`--per-file N` on `query`, `evidence`, `search`), Dart (`perFile`) and the Python reference. Under `both`, above 1, a file gives up to that many chunks: after its first result, its next chunks in body score order (then chunk id), each with a body score at least half the file's best chunk's; each result then carries `same_file_rank` (1 for the file's first). `top_k` counts results. Under `content` and `filename` a value above 1 is accepted and changes nothing. A value outside 1 to 5, or not an integer, is refused as an invalid argument: "per_file must be 1..5". A value other than 1 is echoed in the request echo. | new | UC-006, UC-002 |
+| FR-44 | `collapse` (`none`, the default, or `exact`; a JSON null is the default) on the same interfaces (`--collapse none\|exact`, Dart `Collapse`). `exact`: results are walked in rank order and a result whose passage equals one already kept under the whitespace rule (each run of tab, LF, VT, FF, CR and space becomes one space; leading and trailing runs removed; nothing else) is left out. Every result then carries `also_in`: the other chunks in the request's scope (roots, labels, path prefix: the test that admits a candidate) with the same passage, as `{root_id, path, start_line, end_line}`, ordered by root id, path (bytes), first line, last line, at most 20, and `also_in_more` (the rest) when there were more; `[]` when none. A chunk outside the scope is never listed or counted. With one channel (lexical mode, or no query vector) the engine fetches again with the depth doubled until `top_k` distinct passages are kept or the matches run out; with a query vector it stays within `candidate_k`. Any other value (`near` included) is refused: "collapse must be none or exact". `exact` is echoed. | new | UC-006, UC-007, UC-002 |
+| FR-45 | With both fields set, collapse runs first, then per file: a kept file's extra chunks follow it, and an extra chunk equal to a result already listed is left out (it is in that result's `also_in`). | new | UC-006 |
+
+## 4. Non-functional impact
+
+| ID | Requirement / impact | Target or constraint |
+|---|---|---|
+| NFR-21 | With neither field sent, or both at their defaults, every answer on every interface is byte for byte `main`'s, and no index byte changes. The cost of a field at its default is judged by the timing rule of 2026-11-17; the cost of a set field is measured and stated, not bounded. | S6-T27 Report: the three 10k corpora (index folders `cmp`-identical; `query`, `evidence`, `serve`, `mcp`, `search` outputs identical), the judged set (724 raw outputs identical; the scorer's output differs in the binary's digest only), the usage scenarios, J2 (engine and reference), `capture_query_outputs.py --filename-fields` and `capture_find_pages.py` (identical). |
+| Latency (set field) | `per_file` adds up to 0.1 ms a query under `both` on the 10k corpora. `collapse = exact` compares every chunk in the index with each kept result (no precomputed key: none may be added to the index under NFR-21), about 1.3 to 2.4 ms a query on the 10k corpora that return results; its worst case, 10,000 files of one passage, is 53 ms under `both`. | S6-T27 Report, "Costs". |
+| NFR-05 / INV-03 | `also_in` crosses no wall: a copy is listed only when the candidate test admits it. | Tests on every interface with a scope or a principal (`tests/test_passages_interfaces.py`, `zig/src/tests/passages_test.zig`, Dart `test/passages_test.dart`). |
+| NFR-03 / INV-08 | Deterministic: `also_in` is fully ordered; the extra chunks are ordered by body score, then chunk id. | Same tests. |
+| NFR-01 / INV-06 | No dependency added. | Zig and Python standard libraries. |
+
+## 5. Contracts touched (CON)
+
+- `contracts/tools/search_knowledge.request.schema.json` and `contracts/tool-request.schema.json`: `per_file`,
+  `collapse` (optional, nullable). `contracts/tools/search_knowledge.result.schema.json` and
+  `contracts/search-tool.schema.json` (CON-01): in each result `same_file_rank`, `also_in`, `also_in_more`
+  (optional); CON-01's request echo `per_file` and `collapse`.
+- C header: a "Contract 2.11.0" paragraph, `ss_query`'s options and result comments; no declaration changes.
+- Backward compatibility: contracts 2.10.0 → **2.11.0** and Dart 0.12.0 → **0.13.0**, minor steps (additive
+  optional fields; `CONTRIBUTING.md`). A caller that sends neither field gets the same bytes; the new result fields
+  are written last in each result, so no existing key moves. No index format change and no rebuild.
+
+## 6. Invariant compliance (INV)
+
+- INV-01 retrieval≠generation: complies; passages are cited, not merged or rewritten.
+- INV-02 stable identity and citation: complies; every kept result keeps its chunk id and citation, and each copy
+  is cited by root, path and lines.
+- INV-03 pre-rank authorization: complies; copies are found among the chunks the candidate test admits.
+- INV-06 dependency-free base: complies.
+- INV-07 versioned formats: complies; nothing stored.
+- INV-08 deterministic ordering: complies (§4). The engine and the Python reference break `content` ties
+  differently (document index against chunk id) on `main` already; with `collapse`, a tie between copies decides
+  which copy is kept, so on those requests the two keep different copies of the same family (S6-T27 Report).
+- INV-09 complexity earned by measurement: the note's measurements (crowding, the two-passages kind) motivate
+  both fields; their effect is measured in the Report.
+- INV-11: N/A.
+
+## 7. Register updates (fill when consolidating — step 4)
+
+- Capability catalog row (CAP-26): added.
+- FR/NFR index rows added: FR-43, FR-44, FR-45, NFR-21.
+- Contracts rows added: none (CON-01, CON-02 change additively).
+
+## 8. Conflict check (step 5 — required)
+
+No conflicts found against the current register as of `fc8058c`. One tension within the task's ruling 3 is a
+decision, not a register conflict: with a query vector the fetch stays within `candidate_k` (a deeper fetch would
+reorder the fused list), so copies can fill the depth and fewer than `top_k` come back (§11).
+
+## 8b. Dependencies
+
+- CAP-16 (`both` and `filename`, the file-name channel), CAP-19 (roots, labels, scope), CAP-22 (the request echo).
+- No acceptance criterion depends on an unbuilt capability. `collapse = near` is not built (H5-Q3; the note's
+  section 5 holds its measurement).
+
+## 9. Acceptance gate (step 6 — decidable before building)
+
+The task's ruling 8, on the judged set (`fixtures/text-search/judgments.json`, 181 questions, `top_k` 10, the
+scorer `scripts/text_search_score.py`):
+
+- `per_file = 3`: the two-passages kind answered completely rises from 0 of 11 to at least 8, and no other kind
+  loses a complete answer. Measured: `both`/query 0 → 8, `both`/typed 0 → 7 (span-02, 03, 07, 09 not complete);
+  lost: `both`/query number-12 and syn-03, `both`/typed cur-05, name-06 and syn-03 (total complete 127 → 136 and
+  109 → 119). **Not met in full**: reported, not tuned.
+- `collapse = exact`: no complete answer lost (none lost, counting a part as held when cited or named in
+  `also_in`; `content`/query gains syn-03), and the distinct files in the first ten rise on the questions the note
+  found crowded. Measured (crowded questions, index surface): `both`/query 99 → 88, `both`/typed 93 → 92,
+  `content`/query 81 → 82, `content`/typed 77 → 79. **Not met under `both`**: when copies leave, the lists run out
+  of other matching files, so the first ten holds fewer results.
+- Security / isolation: `also_in` in scope only, tested on every interface with a scope or a principal.
+- Performance: NFR-21; the timing orders are `scripts/prototypes/s6t27/part2/orders.txt`.
+
+## 10. Evidence plan (step 8)
+
+- Tests: `zig/src/core/passages.zig` (the whitespace rule, copies in scope, ordered, capped),
+  `zig/src/tests/passages_test.zig`, `zig/tests/abi_test.c`, `tests/test_passages_interfaces.py` (one table of
+  requests over the C interface, `serve`, HTTP, MCP, the command line and the reference),
+  `bindings/dart/search_simpli/test/passages_test.dart`.
+- `PROJECT-STATE.md` and `docs/journey/03-next.md` updated.
+- Status advances to Verified with the verifier's pass and the timing runs; to Validated with use on real folders.
+
+## 11. Open decisions
+
+- Decision: with a query vector, fetch past `candidate_k` (reordering the fused list) or keep within it (built).
+  Owner: the maintainer. Evidence: the Report's hybrid test (2 copies in depth 2 give 1 result).
+- Decision: whether `collapse` should cost less on large folders (a per-chunk key built at index time is an index
+  change; one built on first use is memory). Owner: the maintainer. Evidence: the Report's costs.
+- Decision: new defaults (`per_file` above 1, `collapse = exact`) are a later task. Owner: the maintainer.
+- Decision: `collapse = near` (H5-Q3). Owner: the maintainer. Evidence: the note's section 5.
+
+## 12. Maintainer approval (step 6b — required before build)
+
+- Approver: pending (the orchestrator filed the task under the maintainer's direction of 22 Nov 2026, text first).
+- Date: —
+- Commit: —
+- Status: Pending approval

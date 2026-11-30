@@ -233,21 +233,24 @@ current) rather than by a passage threshold, and take `exact` as the only collap
   `{root_id, path, start_line, end_line}`, ordered by `root_id` then `path` (bytes), then
   `start_line`, then `end_line`, at most 20; `also_in_more` counts the rest and is present only
   when there were more. `also_in` is `[]` on a result with no copy. Copies are found by one pass
-  over the chunks: a chunk is compared only when its token count equals the result's (the lexical
-  index's document length; a copy by the whitespace rule has the same tokens), then by its
-  normalised bytes. A chunk out of scope is never compared, listed or counted (ruling 4).
+  over the chunks (`passages.findCopies`): each chunk's text is compared with each kept result's
+  under the whitespace rule, streaming both and stopping at the first byte that differs, and a
+  chunk that is equal is then tested against the request's scope. (Part 1 planned a token-count
+  prefilter before the compare; the build does without it, and Part 2's Report measures what the
+  pass costs.) A chunk out of scope is never listed or counted (ruling 4).
   `near`, or any other value, is refused as an invalid argument: "collapse must be none or exact".
-- **Fetching** (ruling 3). In `lexical` mode (every `both` and `filename` request, and `content`
-  with `retrieval_mode` lexical) the engine takes candidates in rank order until `top_k` distinct
-  passages are kept; when the request's depth runs out first it fetches again with the depth
-  doubled, which keeps the order (section 2), until `top_k` are kept or the matched chunks (under
-  `content`) or files (`both`, `filename`) run out. **The bound** is every chunk or file the query
-  matched in scope, reached in at most ⌈log₂(matched ÷ candidate_k)⌉ + 1 rounds under `content`
-  and `filename`; under `both` the rounds reuse the scores (section 2). In `hybrid` and `vector`
-  mode a deeper fetch would reorder the results, so **the fetch there stays within the request's
-  `candidate_k` per channel**: when the copies fill it, fewer than `top_k` come back, and raising
-  `candidate_k` gives more. This is the one place ruling 3's "never fewer than exist" holds only
-  within the request's depth; it is a decision for the maintainer.
+- **Fetching** (ruling 3). With one channel (every `both` and `filename` request, which are
+  lexical; `content` in `lexical` mode; and `content` in `hybrid` mode with no query vector, where
+  the lexical channel is the only one) the engine takes candidates in rank order until `top_k`
+  distinct passages are kept; when the request's depth runs out first it fetches again with the
+  depth doubled, which keeps the order (section 2), until `top_k` are kept or the matched chunks
+  (under `content`) or files (`both`, `filename`) run out. **The bound** is every chunk or file the
+  query matched in scope, reached in at most ⌈log₂(matched ÷ candidate_k)⌉ + 1 rounds under
+  `content` and `filename`; under `both` the rounds reuse the scores (section 2). With a query
+  vector (`hybrid` or `vector` mode) a deeper fetch would reorder the results, so **the fetch there
+  stays within the request's `candidate_k` per channel**: when the copies fill it, fewer than
+  `top_k` come back, and raising `candidate_k` gives more. This is the one place ruling 3's "never
+  fewer than exist" holds only within the request's depth; it is a decision for the maintainer.
 - **Both fields** (ruling 6): **collapse first, then per file.** Collapse decides which files are
   represented, so a copy file that adds nothing gives nothing; then each kept file's extra chunks
   follow it, each also skipped when its passage equals a result already listed (it is then in that
@@ -278,8 +281,9 @@ FR-43 and NFR-21.
 > - **FR-44** `collapse` (`none` default, `exact`): results whose passages are equal after the
 >   whitespace rule collapse into the best-ranked one, which carries `also_in` (at most 20, ordered
 >   by root, path, lines) and `also_in_more`; only chunks in the request's scope are compared,
->   listed or counted; the engine keeps fetching in lexical mode until `top_k` distinct passages or
->   the matches run out, and within `candidate_k` in hybrid and vector mode; `near` is refused.
+>   listed or counted; with one channel (lexical, or no query vector) the engine keeps fetching
+>   until `top_k` distinct passages or the matches run out, and with a query vector within
+>   `candidate_k`; `near` is refused.
 > - **FR-45** with both fields, collapse runs first, then per file; an extra chunk equal to a listed
 >   passage is left out.
 > - **NFR-21** with neither field, or both at their defaults, every answer on every interface is

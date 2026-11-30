@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""S6-T27 ruling 9: the added time per query of each field set, on one library,
+one index, one process (ctypes, bench.py's loader and its p50 method).
+
+    cost.py REPO LIB INDEX QUERIES.json OUT.json
+
+Per query of the set and per search_field (content, filename, both), four
+settings, top_k 10, lexical: default (neither field), per_file 3, collapse
+exact, both. Each (query, field) is measured in two passes, the settings in one
+order and then reversed; each pass is 10 warm-ups and 100 timed calls, p50. A
+setting's time is the mean of its two p50s, its added time that minus the
+default's. Not timing evidence under the rule of 2026-11-17 (one build, one
+run, no controls): a size of the cost, nothing more.
+"""
+import json
+import os
+import statistics
+import sys
+import time
+from pathlib import Path
+
+repo, lib_path, index, queries_path, out_path = sys.argv[1:6]
+sys.path.insert(0, str(Path(repo) / "scripts/prototypes/s6t9"))
+import bench  # noqa: E402
+
+SETTINGS = {"default": {}, "per_file 3": {"per_file": 3}, "collapse exact": {"collapse": "exact"},
+            "both set": {"per_file": 3, "collapse": "exact"}}
+lib = bench.load(lib_path)
+handle = lib.ss_open(index.encode())
+assert handle, lib.ss_last_error()
+queries = json.loads(Path(queries_path).read_text())["queries"]
+load_before = os.getloadavg()
+
+
+def p50(text, options):
+    def once():
+        bench.call_query(lib, handle, text, options)
+    for _ in range(10):
+        once()
+    samples = []
+    for _ in range(100):
+        start = time.perf_counter()
+        once()
+        samples.append((time.perf_counter() - start) * 1000.0)
+    return statistics.median(samples)
+
+
+rows = []
+for q in queries:
+    for field in ("content", "filename", "both"):
+        opts = {name: json.dumps({"retrieval_mode": "lexical", "search_field": field, **extra}).encode()
+                for name, extra in SETTINGS.items()}
+        times = {name: [] for name in SETTINGS}
+        for order in (list(SETTINGS), list(reversed(SETTINGS))):
+            for name in order:
+                times[name].append(p50(q.encode(), opts[name]))
+        mean = {name: sum(v) / 2 for name, v in times.items()}
+        rows.append({"query": q, "field": field, "ms": mean,
+                     "added": {name: mean[name] - mean["default"] for name in SETTINGS if name != "default"}})
+lib.ss_close(handle)
+summary = {}
+for field in ("content", "filename", "both"):
+    for name in SETTINGS:
+        if name == "default":
+            continue
+        added = [r["added"][name] for r in rows if r["field"] == field]
+        base = [r["ms"]["default"] for r in rows if r["field"] == field]
+        summary[f"{field}/{name}"] = {"median_added_ms": statistics.median(added), "max_added_ms": max(added),
+                                      "median_default_ms": statistics.median(base)}
+        print(f"{Path(index).name:28} {field:8} {name:15} default p50 median {statistics.median(base):.3f} ms; "
+              f"added median {statistics.median(added):+.3f} ms, max {max(added):+.3f} ms")
+Path(out_path).write_text(json.dumps({"load_before": load_before, "load_after": os.getloadavg(), "rows": rows,
+                                      "summary": summary}, indent=1))

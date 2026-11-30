@@ -129,6 +129,7 @@ FILES = {
     "core/lifecycle.zig": ("core", "the writer lock, generation retention and pruning"),
     "core/manifest.zig": ("core", "the generation manifest"),
     "core/nfc.zig": ("core", "Unicode normalization form C"),
+    "core/passages.zig": ("core", "`per_file` and `collapse`: the whitespace rule and a result's copies"),
     "core/pattern.zig": ("core", "`scan`'s matcher: the pattern subset, the Pike VM, the literal paths, case folding"),
     "core/postings.zig": ("core", "the inverted index, positions and sparse BM25 scoring"),
     "core/publication.zig": ("core", "atomic publication and recovery"),

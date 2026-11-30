@@ -114,6 +114,11 @@ pub const api = struct {
         /// caller gives (an arena); with `trace == null` it is exactly
         /// `queryOneShot`. Errors: `queryOneShot`'s.
         pub const queryOneShotTraced = internal.engine.queryOneShotTraced;
+        /// `queryOneShotTraced` with `collapse` (S6-T27, CAP-26): results whose
+        /// passages are copies collapse into the best-ranked, which carries its
+        /// copies in scope (`hybrid.Result.also_in`, owned by `allocator`).
+        /// Errors: `queryOneShot`'s.
+        pub const queryOneShotCollapsed = internal.engine.queryOneShotCollapsed;
     };
 
     // ------------------------------------------------------------------- search
@@ -172,6 +177,23 @@ pub const api = struct {
         /// and the `f32` sum of their squares finite (an all-zero vector is valid).
         /// Allocates nothing; no errors.
         pub const isValidVector = internal.scoring.isValidVector;
+    };
+
+    /// More than one passage per file and exact copies collapse (S6-T27,
+    /// CAP-26; `passages.zig`).
+    pub const passages = struct {
+        /// `collapse`: `none` (the default) or `exact`.
+        pub const Collapse = internal.passages.Collapse;
+        /// A kept result's copies (at most 20, ordered by root id, path and
+        /// lines; each a chunk's index and its root id) and how many more
+        /// there were. Its slice is owned by the query's allocator.
+        pub const Copies = internal.passages.Copies;
+        /// `per_file`'s lowest value, 1.
+        pub const min_per_file = internal.passages.min_per_file;
+        /// `per_file`'s highest value, 5.
+        pub const max_per_file = internal.passages.max_per_file;
+        /// `per_file`'s default, 1: one result a file, as before 2.11.0.
+        pub const default_per_file = internal.passages.default_per_file;
     };
 
     /// The file-name channel of a search (`filename_field.zig`).
@@ -613,6 +635,7 @@ pub const manifest_inplace_test = @import("manifest_inplace_test.zig");
 pub const manifest_read_test = @import("manifest_read_test.zig");
 pub const nfc = @import("nfc.zig");
 pub const nfc_timing_test = @import("nfc_timing_test.zig");
+pub const passages = @import("passages.zig");
 pub const pattern = @import("pattern.zig");
 pub const postings = @import("postings.zig");
 pub const publication = @import("publication.zig");
@@ -674,6 +697,7 @@ comptime {
         _ = manifest_read_test;
         _ = nfc;
         _ = nfc_timing_test;
+        _ = passages;
         _ = pattern;
         _ = postings;
         _ = publication;

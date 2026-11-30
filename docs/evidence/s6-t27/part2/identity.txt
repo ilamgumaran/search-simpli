@@ -1,0 +1,16 @@
+timing-10k index: 8 files, head's identical
+timing-10k query/evidence: 180 runs, 0 differ
+timing-10k serve: 45 requests, identical
+timing-10k mcp: 45 calls, identical but serverInfo.version
+timing-10k search: 18 runs, 0 differ
+prose-10k index: 8 files, head's identical
+prose-10k query/evidence: 180 runs, 0 differ
+prose-10k serve: 45 requests, identical
+prose-10k mcp: 45 calls, identical but serverInfo.version
+prose-10k search: 18 runs, 0 differ
+tamil-10k index: 8 files, head's identical
+tamil-10k query/evidence: 180 runs, 0 differ
+tamil-10k serve: 45 requests, identical
+tamil-10k mcp: 45 calls, identical but serverInfo.version
+tamil-10k search: 18 runs, 0 differ
+total groups or runs differing: 0
