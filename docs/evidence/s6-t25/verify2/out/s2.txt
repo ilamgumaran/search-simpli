@@ -1,0 +1,66 @@
+$ searchd query idx beta --top-k 2
+query: beta (analyzer=analyzer-v2)
+1. beta-notes.txt:1-1 score=0.016393
+2. a.md:4-5 score=0.016129
+[exit 0; stdout and stderr against main's: same]
+
+$ searchd query idx beta --top-k 2 --json
+{"query":"beta","analyzer_id":"analyzer-v2","results":[{"chunk_id":"6e0dcb66cec19efbe0c1","path":"beta-notes.txt","start_line":1,"end_line":1,"score":0.016393441706895828},{"chunk_id":"dd453ec31c21615ca545","path":"a.md","start_line":4,"end_line":5,"score":0.016129031777381897}]}
+[exit 0; stdout and stderr against main's: same]
+
+$ searchd query idxf beta --top-k 2
+query: beta (analyzer=analyzer-v2)
+1. beta-notes.txt:1-1 score=0.016393
+2. a.md:4-5 score=0.016129
+[exit 0; stdout and stderr against main's: same]
+
+$ searchd query idxf beta --top-k 2 --json
+{"query":"beta","analyzer_id":"analyzer-v2","results":[{"chunk_id":"6e0dcb66cec19efbe0c1","path":"beta-notes.txt","start_line":1,"end_line":1,"score":0.016393441706895828},{"chunk_id":"dd453ec31c21615ca545","path":"a.md","start_line":4,"end_line":5,"score":0.016129031777381897}]}
+[exit 0; stdout and stderr against main's: same]
+
+$ searchd query idxf beta --search-field both --top-k 2
+query: beta (analyzer=analyzer-v2)
+1. beta-notes.txt
+   File name: MATCH
+     matched terms: beta
+     citation: beta-notes.txt (filename)
+     text: beta-notes.txt
+   Content: MATCH
+     matched terms: beta
+     citation: beta-notes.txt:1-1
+     text: beta in text
+2. a.md
+   File name: no match
+     matched terms: (none)
+     citation: a.md (filename)
+     text: a.md
+   Content: MATCH
+     matched terms: beta
+     citation: a.md:4-5
+     text: ## Two
+beta delta
+
+[exit 0; stdout and stderr against main's: same]
+
+$ searchd query idxf beta --search-field both --top-k 2 --json
+{"tool":"search_knowledge","query":"beta","index":{"version":2,"generation":1,"analyzer_id":"analyzer-v2","embedding_model_id":"none"},"retrieval":{"mode":"lexical","vector_dimensions":0,"authorization":{"semantics":"all-required-labels-v1","principal_label_count":0},"search_field":"both","candidate_k":100,"filename_policy_id":"filename-field-v1","title_policy_id":"title-field-v1","fuzzy_policy_id":"fuzzy-v1","fold_policy_id":"fold-groups-v3"},"results":[{"chunk_id":"6e0dcb66cec19efbe0c1","root_id":"r-legacy","section_path":[],"citation":{"path":"beta-notes.txt","start_line":1,"end_line":1},"content":"beta in text","score":1.6641509532928467,"matched_in":["content","filename"],"basename":"beta-notes.txt","match_sections":{"filename":{"label":"File name","matched":true,"matched_terms":["beta"],"text":"beta-notes.txt","citation":{"path":"beta-notes.txt","field":"filename"}},"content":{"label":"Content","matched":true,"matched_terms":["beta"],"text":"beta in text","citation":{"path":"beta-notes.txt","field":"content","start_line":1,"end_line":1}}},"ranking":{"lexical":{"rank":2,"score":0.13922709226608276},"filename":{"rank":1,"score":0.6099694967269897},"vector":{"rank":null,"score":null,"mode":"none"},"title":{"score":1.5249238014221191}}},{"chunk_id":"dd453ec31c21615ca545","root_id":"r-legacy","section_path":["Alpha","Two"],"citation":{"path":"a.md","start_line":4,"end_line":5},"content":"## Two\nbeta delta","score":0.13922709226608276,"matched_in":["content"],"basename":"a.md","match_sections":{"filename":{"label":"File name","matched":false,"matched_terms":[],"text":"a.md","citation":{"path":"a.md","field":"filename"}},"content":{"label":"Content","matched":true,"matched_terms":["beta"],"text":"## Two\nbeta delta","citation":{"path":"a.md","field":"content","start_line":4,"end_line":5}}},"ranking":{"lexical":{"rank":1,"score":0.13922709226608276},"filename":{"rank":null,"score":0},"vector":{"rank":null,"score":null,"mode":"none"},"title":{"score":null}}}],"truncated":false,"pending_files":0,"answer_policy":{"ground_in_results":true,"cite_path_and_lines":true,"say_when_evidence_is_insufficient":true,"filename_matches_are_navigation":true}}
+[exit 0; stdout and stderr against main's: same]
+
+$ searchd query idxf beta --search-field filename --top-k 2
+query: beta (analyzer=analyzer-v2)
+1. beta-notes.txt
+   File name: MATCH
+     matched terms: beta
+     citation: beta-notes.txt (filename)
+     text: beta-notes.txt
+   Content: MATCH
+     matched terms: beta
+     citation: beta-notes.txt:1-1
+     text: beta in text
+
+[exit 0; stdout and stderr against main's: same]
+
+$ searchd query idxf beta --search-field filename --top-k 2 --json
+{"tool":"search_knowledge","query":"beta","index":{"version":2,"generation":1,"analyzer_id":"analyzer-v2","embedding_model_id":"none"},"retrieval":{"mode":"lexical","vector_dimensions":0,"authorization":{"semantics":"all-required-labels-v1","principal_label_count":0},"search_field":"filename","candidate_k":100,"filename_policy_id":"filename-field-v1"},"results":[{"chunk_id":"6e0dcb66cec19efbe0c1","root_id":"r-legacy","section_path":[],"citation":{"path":"beta-notes.txt","start_line":1,"end_line":1},"content":"beta in text","score":0.6099694967269897,"matched_in":["filename"],"basename":"beta-notes.txt","match_sections":{"filename":{"label":"File name","matched":true,"matched_terms":["beta"],"text":"beta-notes.txt","citation":{"path":"beta-notes.txt","field":"filename"}},"content":{"label":"Content","matched":true,"matched_terms":["beta"],"text":"beta in text","citation":{"path":"beta-notes.txt","field":"content","start_line":1,"end_line":1}}},"ranking":{"lexical":{"rank":null,"score":0},"filename":{"rank":1,"score":0.6099694967269897},"vector":{"rank":null,"score":null,"mode":"none"}}}],"truncated":false,"pending_files":0,"answer_policy":{"ground_in_results":true,"cite_path_and_lines":true,"say_when_evidence_is_insufficient":true,"filename_matches_are_navigation":true}}
+[exit 0; stdout and stderr against main's: same]
+

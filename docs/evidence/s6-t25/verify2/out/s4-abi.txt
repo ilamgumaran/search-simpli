@@ -1,0 +1,356 @@
+===== main-rs
+gen 9223372036854775807                            new: {"rc": 9223372036854775807, "error": ""} left={'MANIFEST': '9f41e2a9c921', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775807.hybseg': 'c1b1906fe527', 'lexical-9223372036854775807.hyblex': 'd0b340272847'}
+                                                   old: {"rc": 9223372036854775807, "error": ""} files-unchanged=False status-generation=9223372036854775807
+gen 9223372036854775808                            new: {"rc": -9223372036854775808, "error": ""} left={'MANIFEST': 'd2a3b4422056', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775808.hybseg': 'c1b1906fe527', 'lexical-9223372036854775808.hyblex': 'd0b340272847'}
+                                                   old: {"rc": -9223372036854775808, "error": ""} files-unchanged=False
+gen 18446744073709551615                           new: {"rc": -1, "error": ""} left={'MANIFEST': 'bdd3eef61aac', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-18446744073709551615.hybseg': 'c1b1906fe527', 'lexical-18446744073709551615.hyblex': 'd0b340272847'}
+                                                   old: {"rc": -1, "error": ""} files-unchanged=False
+gen 18446744073709551616                           new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen 99999999999999999999999999999999999999         new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen 10000000000000000000000000000000000000000000   new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen 1e19                                           new: {"rc": -8446744073709551616, "error": ""} left={'MANIFEST': 'fd2c6759db59', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-10000000000000000000.hybseg': 'c1b1906fe527', 'lexical-10000000000000000000.hyblex': 'd0b340272847'}
+                                                   old: {"rc": -8446744073709551616, "error": ""} files-unchanged=False
+gen 1E19                                           new: {"rc": -8446744073709551616, "error": ""} left={'MANIFEST': 'fd2c6759db59', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-10000000000000000000.hybseg': 'c1b1906fe527', 'lexical-10000000000000000000.hyblex': 'd0b340272847'}
+                                                   old: {"rc": -8446744073709551616, "error": ""} files-unchanged=False
+gen 1.0e19                                         new: {"rc": -8446744073709551616, "error": ""} left={'MANIFEST': 'fd2c6759db59', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-10000000000000000000.hybseg': 'c1b1906fe527', 'lexical-10000000000000000000.hyblex': 'd0b340272847'}
+                                                   old: {"rc": -8446744073709551616, "error": ""} files-unchanged=False
+gen 9.3e18                                         new: {"rc": -9146744073709551616, "error": ""} left={'MANIFEST': 'caab903ea00f', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9300000000000000000.hybseg': 'c1b1906fe527', 'lexical-9300000000000000000.hyblex': 'd0b340272847'}
+                                                   old: {"rc": -9146744073709551616, "error": ""} files-unchanged=False
+gen 9223372036854775807.0                          new: {"rc": 9223372036854775807, "error": ""} left={'MANIFEST': '9f41e2a9c921', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775807.hybseg': 'c1b1906fe527', 'lexical-9223372036854775807.hyblex': 'd0b340272847'}
+                                                   old: {"rc": 9223372036854775807, "error": ""} files-unchanged=False status-generation=9223372036854775807
+gen 9223372036854775808.0                          new: {"rc": -9223372036854775808, "error": ""} left={'MANIFEST': 'd2a3b4422056', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775808.hybseg': 'c1b1906fe527', 'lexical-9223372036854775808.hyblex': 'd0b340272847'}
+                                                   old: {"rc": -9223372036854775808, "error": ""} files-unchanged=False
+gen 9223372036854775807.5                          new: {"rc": -7, "error": "ss_import_json: InvalidNumber"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: InvalidNumber"} files-unchanged=True
+gen 1e400                                          new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen -1                                             new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen -0                                             new: {"rc": -3, "error": "ss_import_json: GenerationZero"} left={}
+                                                   old: {"rc": -3, "error": "ss_import_json: GenerationZero"} files-unchanged=True
+gen -9223372036854775809                           new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen -18446744073709551617                          new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen -1e19                                          new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen 2.5                                            new: {"rc": -7, "error": "ss_import_json: InvalidNumber"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: InvalidNumber"} files-unchanged=True
+gen 5.0                                            new: {"rc": 5, "error": ""} left={'MANIFEST': 'b849357427eb', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-5.hybseg': 'c1b1906fe527', 'lexical-5.hyblex': 'd0b340272847'}
+                                                   old: {"rc": 5, "error": ""} files-unchanged=False status-generation=5
+gen 0                                              new: {"rc": -3, "error": "ss_import_json: GenerationZero"} left={}
+                                                   old: {"rc": -3, "error": "ss_import_json: GenerationZero"} files-unchanged=True
+gen "9223372036854775808"                          new: {"rc": -9223372036854775808, "error": ""} left={'MANIFEST': 'd2a3b4422056', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775808.hybseg': 'c1b1906fe527', 'lexical-9223372036854775808.hyblex': 'd0b340272847'}
+                                                   old: {"rc": -9223372036854775808, "error": ""} files-unchanged=False
+gen "+9223372036854775808"                         new: {"rc": -9223372036854775808, "error": ""} left={'MANIFEST': 'd2a3b4422056', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775808.hybseg': 'c1b1906fe527', 'lexical-9223372036854775808.hyblex': 'd0b340272847'}
+                                                   old: {"rc": -9223372036854775808, "error": ""} files-unchanged=False
+gen "09223372036854775808"                         new: {"rc": -9223372036854775808, "error": ""} left={'MANIFEST': 'd2a3b4422056', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775808.hybseg': 'c1b1906fe527', 'lexical-9223372036854775808.hyblex': 'd0b340272847'}
+                                                   old: {"rc": -9223372036854775808, "error": ""} files-unchanged=False
+gen "+5"                                           new: {"rc": 5, "error": ""} left={'MANIFEST': 'b849357427eb', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-5.hybseg': 'c1b1906fe527', 'lexical-5.hyblex': 'd0b340272847'}
+                                                   old: {"rc": 5, "error": ""} files-unchanged=False status-generation=5
+gen "0005"                                         new: {"rc": 5, "error": ""} left={'MANIFEST': 'b849357427eb', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-5.hybseg': 'c1b1906fe527', 'lexical-5.hyblex': 'd0b340272847'}
+                                                   old: {"rc": 5, "error": ""} files-unchanged=False status-generation=5
+gen " 5"                                           new: {"rc": -7, "error": "ss_import_json: InvalidCharacter"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: InvalidCharacter"} files-unchanged=True
+gen "abc"                                          new: {"rc": -7, "error": "ss_import_json: InvalidCharacter"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: InvalidCharacter"} files-unchanged=True
+gen "5"                                            new: {"rc": 5, "error": ""} left={'MANIFEST': 'b849357427eb', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-5.hybseg': 'c1b1906fe527', 'lexical-5.hyblex': 'd0b340272847'}
+                                                   old: {"rc": 5, "error": ""} files-unchanged=False status-generation=5
+gen "1e19"                                         new: {"rc": -8446744073709551616, "error": ""} left={'MANIFEST': 'fd2c6759db59', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-10000000000000000000.hybseg': 'c1b1906fe527', 'lexical-10000000000000000000.hyblex': 'd0b340272847'}
+                                                   old: {"rc": -8446744073709551616, "error": ""} files-unchanged=False
+gen "-1"                                           new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen true                                           new: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} files-unchanged=True
+gen null                                           new: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} files-unchanged=True
+gen []                                             new: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} files-unchanged=True
+gen {}                                             new: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} files-unchanged=True
+apply expect_generation 9223372036854775807              {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: stale: generation is 1"} files-unchanged=True
+apply expect_generation 9223372036854775808              {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation 18446744073709551616             {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation 100000000000000000000000000000   {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation 1e19                             {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation -1                               {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation -9223372036854775809             {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation 5.0                              {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation "5"                              {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation true                             {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation 1e400                            {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+import at the largest: {"rc": 9223372036854775807, "error": ""}
+ss_index_folder on it: generation=9223372036854775808 error='' files=['INDEX-STATE.json', 'MANIFEST', 'WRITER.LOCK', 'documents-9223372036854775807.hybseg', 'documents-9223372036854775808.hybseg', 'lexical-9223372036854775807.hyblex', 'lexical-9223372036854775808.hyblex', 'source-9223372036854775808.hybsrc', 'state-9223372036854775808.hybstate']
+ss_status after: {"status": "{\"ready\":true,\"generation\":9223372036854775808,\"analyzer_id\":\"analyzer-v2\",\"embedding_model_id\":\"none\",\"vector_dimensions\":0,\"documents\":1,\"terms\":2,\"postings\":2,\"files\":1,\"pending\":0,\"truncated\":false,\"roots\":[{\"root_id\":\"r-legacy\",\"label\":\"folder\",\"
+ss_apply_changes on it: generation=9223372036854775809 error=''
+ss_import_json 2^63 after that: {"rc": -1, "error": "ss_import_json: StaleGeneration: generation 9223372036854775808 is not above 9223372036854775809, the highest generation in this directory (traces: MANIFEST, INDEX-STATE.json, documents-9223372036854775809.hybseg, lexical-9223372036854775809.hyblex, state-9223372036854775809.hybstate); publish a higher number"}
+===== split-rs
+gen 9223372036854775807                            new: {"rc": 9223372036854775807, "error": ""} left={'MANIFEST': '9f41e2a9c921', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775807.hybseg': 'c1b1906fe527', 'lexical-9223372036854775807.hyblex': 'd0b340272847'}
+                                                   old: {"rc": 9223372036854775807, "error": ""} files-unchanged=False status-generation=9223372036854775807
+gen 9223372036854775808                            new: {"rc": -9223372036854775808, "error": ""} left={'MANIFEST': 'd2a3b4422056', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775808.hybseg': 'c1b1906fe527', 'lexical-9223372036854775808.hyblex': 'd0b340272847'}
+                                                   old: {"rc": -9223372036854775808, "error": ""} files-unchanged=False
+gen 18446744073709551615                           new: {"rc": -1, "error": ""} left={'MANIFEST': 'bdd3eef61aac', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-18446744073709551615.hybseg': 'c1b1906fe527', 'lexical-18446744073709551615.hyblex': 'd0b340272847'}
+                                                   old: {"rc": -1, "error": ""} files-unchanged=False
+gen 18446744073709551616                           new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen 99999999999999999999999999999999999999         new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen 10000000000000000000000000000000000000000000   new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen 1e19                                           new: {"rc": -8446744073709551616, "error": ""} left={'MANIFEST': 'fd2c6759db59', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-10000000000000000000.hybseg': 'c1b1906fe527', 'lexical-10000000000000000000.hyblex': 'd0b340272847'}
+                                                   old: {"rc": -8446744073709551616, "error": ""} files-unchanged=False
+gen 1E19                                           new: {"rc": -8446744073709551616, "error": ""} left={'MANIFEST': 'fd2c6759db59', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-10000000000000000000.hybseg': 'c1b1906fe527', 'lexical-10000000000000000000.hyblex': 'd0b340272847'}
+                                                   old: {"rc": -8446744073709551616, "error": ""} files-unchanged=False
+gen 1.0e19                                         new: {"rc": -8446744073709551616, "error": ""} left={'MANIFEST': 'fd2c6759db59', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-10000000000000000000.hybseg': 'c1b1906fe527', 'lexical-10000000000000000000.hyblex': 'd0b340272847'}
+                                                   old: {"rc": -8446744073709551616, "error": ""} files-unchanged=False
+gen 9.3e18                                         new: {"rc": -9146744073709551616, "error": ""} left={'MANIFEST': 'caab903ea00f', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9300000000000000000.hybseg': 'c1b1906fe527', 'lexical-9300000000000000000.hyblex': 'd0b340272847'}
+                                                   old: {"rc": -9146744073709551616, "error": ""} files-unchanged=False
+gen 9223372036854775807.0                          new: {"rc": 9223372036854775807, "error": ""} left={'MANIFEST': '9f41e2a9c921', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775807.hybseg': 'c1b1906fe527', 'lexical-9223372036854775807.hyblex': 'd0b340272847'}
+                                                   old: {"rc": 9223372036854775807, "error": ""} files-unchanged=False status-generation=9223372036854775807
+gen 9223372036854775808.0                          new: {"rc": -9223372036854775808, "error": ""} left={'MANIFEST': 'd2a3b4422056', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775808.hybseg': 'c1b1906fe527', 'lexical-9223372036854775808.hyblex': 'd0b340272847'}
+                                                   old: {"rc": -9223372036854775808, "error": ""} files-unchanged=False
+gen 9223372036854775807.5                          new: {"rc": -7, "error": "ss_import_json: InvalidNumber"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: InvalidNumber"} files-unchanged=True
+gen 1e400                                          new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen -1                                             new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen -0                                             new: {"rc": -3, "error": "ss_import_json: GenerationZero"} left={}
+                                                   old: {"rc": -3, "error": "ss_import_json: GenerationZero"} files-unchanged=True
+gen -9223372036854775809                           new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen -18446744073709551617                          new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen -1e19                                          new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen 2.5                                            new: {"rc": -7, "error": "ss_import_json: InvalidNumber"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: InvalidNumber"} files-unchanged=True
+gen 5.0                                            new: {"rc": 5, "error": ""} left={'MANIFEST': 'b849357427eb', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-5.hybseg': 'c1b1906fe527', 'lexical-5.hyblex': 'd0b340272847'}
+                                                   old: {"rc": 5, "error": ""} files-unchanged=False status-generation=5
+gen 0                                              new: {"rc": -3, "error": "ss_import_json: GenerationZero"} left={}
+                                                   old: {"rc": -3, "error": "ss_import_json: GenerationZero"} files-unchanged=True
+gen "9223372036854775808"                          new: {"rc": -9223372036854775808, "error": ""} left={'MANIFEST': 'd2a3b4422056', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775808.hybseg': 'c1b1906fe527', 'lexical-9223372036854775808.hyblex': 'd0b340272847'}
+                                                   old: {"rc": -9223372036854775808, "error": ""} files-unchanged=False
+gen "+9223372036854775808"                         new: {"rc": -9223372036854775808, "error": ""} left={'MANIFEST': 'd2a3b4422056', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775808.hybseg': 'c1b1906fe527', 'lexical-9223372036854775808.hyblex': 'd0b340272847'}
+                                                   old: {"rc": -9223372036854775808, "error": ""} files-unchanged=False
+gen "09223372036854775808"                         new: {"rc": -9223372036854775808, "error": ""} left={'MANIFEST': 'd2a3b4422056', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775808.hybseg': 'c1b1906fe527', 'lexical-9223372036854775808.hyblex': 'd0b340272847'}
+                                                   old: {"rc": -9223372036854775808, "error": ""} files-unchanged=False
+gen "+5"                                           new: {"rc": 5, "error": ""} left={'MANIFEST': 'b849357427eb', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-5.hybseg': 'c1b1906fe527', 'lexical-5.hyblex': 'd0b340272847'}
+                                                   old: {"rc": 5, "error": ""} files-unchanged=False status-generation=5
+gen "0005"                                         new: {"rc": 5, "error": ""} left={'MANIFEST': 'b849357427eb', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-5.hybseg': 'c1b1906fe527', 'lexical-5.hyblex': 'd0b340272847'}
+                                                   old: {"rc": 5, "error": ""} files-unchanged=False status-generation=5
+gen " 5"                                           new: {"rc": -7, "error": "ss_import_json: InvalidCharacter"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: InvalidCharacter"} files-unchanged=True
+gen "abc"                                          new: {"rc": -7, "error": "ss_import_json: InvalidCharacter"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: InvalidCharacter"} files-unchanged=True
+gen "5"                                            new: {"rc": 5, "error": ""} left={'MANIFEST': 'b849357427eb', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-5.hybseg': 'c1b1906fe527', 'lexical-5.hyblex': 'd0b340272847'}
+                                                   old: {"rc": 5, "error": ""} files-unchanged=False status-generation=5
+gen "1e19"                                         new: {"rc": -8446744073709551616, "error": ""} left={'MANIFEST': 'fd2c6759db59', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-10000000000000000000.hybseg': 'c1b1906fe527', 'lexical-10000000000000000000.hyblex': 'd0b340272847'}
+                                                   old: {"rc": -8446744073709551616, "error": ""} files-unchanged=False
+gen "-1"                                           new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen true                                           new: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} files-unchanged=True
+gen null                                           new: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} files-unchanged=True
+gen []                                             new: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} files-unchanged=True
+gen {}                                             new: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} files-unchanged=True
+apply expect_generation 9223372036854775807              {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: stale: generation is 1"} files-unchanged=True
+apply expect_generation 9223372036854775808              {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation 18446744073709551616             {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation 100000000000000000000000000000   {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation 1e19                             {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation -1                               {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation -9223372036854775809             {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation 5.0                              {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation "5"                              {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation true                             {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation 1e400                            {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+import at the largest: {"rc": 9223372036854775807, "error": ""}
+ss_index_folder on it: generation=9223372036854775808 error='' files=['INDEX-STATE.json', 'MANIFEST', 'WRITER.LOCK', 'documents-9223372036854775807.hybseg', 'documents-9223372036854775808.hybseg', 'lexical-9223372036854775807.hyblex', 'lexical-9223372036854775808.hyblex', 'source-9223372036854775808.hybsrc', 'state-9223372036854775808.hybstate']
+ss_status after: {"status": "{\"ready\":true,\"generation\":9223372036854775808,\"analyzer_id\":\"analyzer-v2\",\"embedding_model_id\":\"none\",\"vector_dimensions\":0,\"documents\":1,\"terms\":2,\"postings\":2,\"files\":1,\"pending\":0,\"truncated\":false,\"roots\":[{\"root_id\":\"r-legacy\",\"label\":\"folder\",\"
+ss_apply_changes on it: generation=9223372036854775809 error=''
+ss_import_json 2^63 after that: {"rc": -1, "error": "ss_import_json: StaleGeneration: generation 9223372036854775808 is not above 9223372036854775809, the highest generation in this directory (traces: MANIFEST, INDEX-STATE.json, documents-9223372036854775809.hybseg, lexical-9223372036854775809.hyblex, state-9223372036854775809.hybstate); publish a higher number"}
+===== main-dbg
+gen 9223372036854775807                            new: {"rc": 9223372036854775807, "error": ""} left={'MANIFEST': '9f41e2a9c921', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775807.hybseg': 'c1b1906fe527', 'lexical-9223372036854775807.hyblex': 'd0b340272847'}
+                                                   old: {"rc": 9223372036854775807, "error": ""} files-unchanged=False status-generation=9223372036854775807
+gen 9223372036854775808                            new: {"signal_or_exit": -6, "stderr_first": "thread 127038535 panic: integer does not fit in destination type", "stderr_lines": 23} left={'MANIFEST': 'd2a3b4422056', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775808.hybseg': 'c1b1906fe527', 'lexical-9223372036854775808.hyblex': 'd0b340272847'}
+                                                   old: {"signal_or_exit": -6, "stderr_first": "thread 127038553 panic: integer does not fit in destination type", "stderr_lines": 23} files-unchanged=False
+gen 18446744073709551615                           new: {"signal_or_exit": -6, "stderr_first": "thread 127038557 panic: integer does not fit in destination type", "stderr_lines": 23} left={'MANIFEST': 'bdd3eef61aac', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-18446744073709551615.hybseg': 'c1b1906fe527', 'lexical-18446744073709551615.hyblex': 'd0b340272847'}
+                                                   old: {"signal_or_exit": -6, "stderr_first": "thread 127038623 panic: integer does not fit in destination type", "stderr_lines": 23} files-unchanged=False
+gen 18446744073709551616                           new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen 99999999999999999999999999999999999999         new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen 10000000000000000000000000000000000000000000   new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen 1e19                                           new: {"signal_or_exit": -6, "stderr_first": "thread 127038685 panic: integer does not fit in destination type", "stderr_lines": 23} left={'MANIFEST': 'fd2c6759db59', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-10000000000000000000.hybseg': 'c1b1906fe527', 'lexical-10000000000000000000.hyblex': 'd0b340272847'}
+                                                   old: {"signal_or_exit": -6, "stderr_first": "thread 127038705 panic: integer does not fit in destination type", "stderr_lines": 23} files-unchanged=False
+gen 1E19                                           new: {"signal_or_exit": -6, "stderr_first": "thread 127038711 panic: integer does not fit in destination type", "stderr_lines": 23} left={'MANIFEST': 'fd2c6759db59', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-10000000000000000000.hybseg': 'c1b1906fe527', 'lexical-10000000000000000000.hyblex': 'd0b340272847'}
+                                                   old: {"signal_or_exit": -6, "stderr_first": "thread 127038718 panic: integer does not fit in destination type", "stderr_lines": 23} files-unchanged=False
+gen 1.0e19                                         new: {"signal_or_exit": -6, "stderr_first": "thread 127038725 panic: integer does not fit in destination type", "stderr_lines": 23} left={'MANIFEST': 'fd2c6759db59', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-10000000000000000000.hybseg': 'c1b1906fe527', 'lexical-10000000000000000000.hyblex': 'd0b340272847'}
+                                                   old: {"signal_or_exit": -6, "stderr_first": "thread 127038734 panic: integer does not fit in destination type", "stderr_lines": 23} files-unchanged=False
+gen 9.3e18                                         new: {"signal_or_exit": -6, "stderr_first": "thread 127038738 panic: integer does not fit in destination type", "stderr_lines": 23} left={'MANIFEST': 'caab903ea00f', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9300000000000000000.hybseg': 'c1b1906fe527', 'lexical-9300000000000000000.hyblex': 'd0b340272847'}
+                                                   old: {"signal_or_exit": -6, "stderr_first": "thread 127038753 panic: integer does not fit in destination type", "stderr_lines": 23} files-unchanged=False
+gen 9223372036854775807.0                          new: {"rc": 9223372036854775807, "error": ""} left={'MANIFEST': '9f41e2a9c921', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775807.hybseg': 'c1b1906fe527', 'lexical-9223372036854775807.hyblex': 'd0b340272847'}
+                                                   old: {"rc": 9223372036854775807, "error": ""} files-unchanged=False status-generation=9223372036854775807
+gen 9223372036854775808.0                          new: {"signal_or_exit": -6, "stderr_first": "thread 127038792 panic: integer does not fit in destination type", "stderr_lines": 23} left={'MANIFEST': 'd2a3b4422056', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775808.hybseg': 'c1b1906fe527', 'lexical-9223372036854775808.hyblex': 'd0b340272847'}
+                                                   old: {"signal_or_exit": -6, "stderr_first": "thread 127038803 panic: integer does not fit in destination type", "stderr_lines": 23} files-unchanged=False
+gen 9223372036854775807.5                          new: {"rc": -7, "error": "ss_import_json: InvalidNumber"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: InvalidNumber"} files-unchanged=True
+gen 1e400                                          new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen -1                                             new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen -0                                             new: {"rc": -3, "error": "ss_import_json: GenerationZero"} left={}
+                                                   old: {"rc": -3, "error": "ss_import_json: GenerationZero"} files-unchanged=True
+gen -9223372036854775809                           new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen -18446744073709551617                          new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen -1e19                                          new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen 2.5                                            new: {"rc": -7, "error": "ss_import_json: InvalidNumber"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: InvalidNumber"} files-unchanged=True
+gen 5.0                                            new: {"rc": 5, "error": ""} left={'MANIFEST': 'b849357427eb', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-5.hybseg': 'c1b1906fe527', 'lexical-5.hyblex': 'd0b340272847'}
+                                                   old: {"rc": 5, "error": ""} files-unchanged=False status-generation=5
+gen 0                                              new: {"rc": -3, "error": "ss_import_json: GenerationZero"} left={}
+                                                   old: {"rc": -3, "error": "ss_import_json: GenerationZero"} files-unchanged=True
+gen "9223372036854775808"                          new: {"signal_or_exit": -6, "stderr_first": "thread 127038965 panic: integer does not fit in destination type", "stderr_lines": 23} left={'MANIFEST': 'd2a3b4422056', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775808.hybseg': 'c1b1906fe527', 'lexical-9223372036854775808.hyblex': 'd0b340272847'}
+                                                   old: {"signal_or_exit": -6, "stderr_first": "thread 127038981 panic: integer does not fit in destination type", "stderr_lines": 23} files-unchanged=False
+gen "+9223372036854775808"                         new: {"signal_or_exit": -6, "stderr_first": "thread 127039003 panic: integer does not fit in destination type", "stderr_lines": 23} left={'MANIFEST': 'd2a3b4422056', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775808.hybseg': 'c1b1906fe527', 'lexical-9223372036854775808.hyblex': 'd0b340272847'}
+                                                   old: {"signal_or_exit": -6, "stderr_first": "thread 127039012 panic: integer does not fit in destination type", "stderr_lines": 23} files-unchanged=False
+gen "09223372036854775808"                         new: {"signal_or_exit": -6, "stderr_first": "thread 127039018 panic: integer does not fit in destination type", "stderr_lines": 23} left={'MANIFEST': 'd2a3b4422056', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775808.hybseg': 'c1b1906fe527', 'lexical-9223372036854775808.hyblex': 'd0b340272847'}
+                                                   old: {"signal_or_exit": -6, "stderr_first": "thread 127039033 panic: integer does not fit in destination type", "stderr_lines": 23} files-unchanged=False
+gen "+5"                                           new: {"rc": 5, "error": ""} left={'MANIFEST': 'b849357427eb', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-5.hybseg': 'c1b1906fe527', 'lexical-5.hyblex': 'd0b340272847'}
+                                                   old: {"rc": 5, "error": ""} files-unchanged=False status-generation=5
+gen "0005"                                         new: {"rc": 5, "error": ""} left={'MANIFEST': 'b849357427eb', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-5.hybseg': 'c1b1906fe527', 'lexical-5.hyblex': 'd0b340272847'}
+                                                   old: {"rc": 5, "error": ""} files-unchanged=False status-generation=5
+gen " 5"                                           new: {"rc": -7, "error": "ss_import_json: InvalidCharacter"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: InvalidCharacter"} files-unchanged=True
+gen "abc"                                          new: {"rc": -7, "error": "ss_import_json: InvalidCharacter"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: InvalidCharacter"} files-unchanged=True
+gen "5"                                            new: {"rc": 5, "error": ""} left={'MANIFEST': 'b849357427eb', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-5.hybseg': 'c1b1906fe527', 'lexical-5.hyblex': 'd0b340272847'}
+                                                   old: {"rc": 5, "error": ""} files-unchanged=False status-generation=5
+gen "1e19"                                         new: {"signal_or_exit": -6, "stderr_first": "thread 127039154 panic: integer does not fit in destination type", "stderr_lines": 23} left={'MANIFEST': 'fd2c6759db59', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-10000000000000000000.hybseg': 'c1b1906fe527', 'lexical-10000000000000000000.hyblex': 'd0b340272847'}
+                                                   old: {"signal_or_exit": -6, "stderr_first": "thread 127039163 panic: integer does not fit in destination type", "stderr_lines": 23} files-unchanged=False
+gen "-1"                                           new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen true                                           new: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} files-unchanged=True
+gen null                                           new: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} files-unchanged=True
+gen []                                             new: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} files-unchanged=True
+gen {}                                             new: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} files-unchanged=True
+apply expect_generation 9223372036854775807              {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: stale: generation is 1"} files-unchanged=True
+apply expect_generation 9223372036854775808              {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation 18446744073709551616             {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation 100000000000000000000000000000   {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation 1e19                             {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation -1                               {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation -9223372036854775809             {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation 5.0                              {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation "5"                              {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation true                             {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation 1e400                            {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+import at the largest: {"rc": 9223372036854775807, "error": ""}
+ss_index_folder on it: generation=9223372036854775808 error='' files=['INDEX-STATE.json', 'MANIFEST', 'WRITER.LOCK', 'documents-9223372036854775807.hybseg', 'documents-9223372036854775808.hybseg', 'lexical-9223372036854775807.hyblex', 'lexical-9223372036854775808.hyblex', 'source-9223372036854775808.hybsrc', 'state-9223372036854775808.hybstate']
+ss_status after: {"status": "{\"ready\":true,\"generation\":9223372036854775808,\"analyzer_id\":\"analyzer-v2\",\"embedding_model_id\":\"none\",\"vector_dimensions\":0,\"documents\":1,\"terms\":2,\"postings\":2,\"files\":1,\"pending\":0,\"truncated\":false,\"roots\":[{\"root_id\":\"r-legacy\",\"label\":\"folder\",\"
+ss_apply_changes on it: generation=9223372036854775809 error=''
+ss_import_json 2^63 after that: {"rc": -1, "error": "ss_import_json: StaleGeneration: generation 9223372036854775808 is not above 9223372036854775809, the highest generation in this directory (traces: MANIFEST, INDEX-STATE.json, documents-9223372036854775809.hybseg, lexical-9223372036854775809.hyblex, state-9223372036854775809.hybstate); publish a higher number"}
+===== split-dbg
+gen 9223372036854775807                            new: {"rc": 9223372036854775807, "error": ""} left={'MANIFEST': '9f41e2a9c921', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775807.hybseg': 'c1b1906fe527', 'lexical-9223372036854775807.hyblex': 'd0b340272847'}
+                                                   old: {"rc": 9223372036854775807, "error": ""} files-unchanged=False status-generation=9223372036854775807
+gen 9223372036854775808                            new: {"signal_or_exit": -6, "stderr_first": "thread 127039358 panic: integer does not fit in destination type", "stderr_lines": 23} left={'MANIFEST': 'd2a3b4422056', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775808.hybseg': 'c1b1906fe527', 'lexical-9223372036854775808.hyblex': 'd0b340272847'}
+                                                   old: {"signal_or_exit": -6, "stderr_first": "thread 127039367 panic: integer does not fit in destination type", "stderr_lines": 23} files-unchanged=False
+gen 18446744073709551615                           new: {"signal_or_exit": -6, "stderr_first": "thread 127039371 panic: integer does not fit in destination type", "stderr_lines": 23} left={'MANIFEST': 'bdd3eef61aac', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-18446744073709551615.hybseg': 'c1b1906fe527', 'lexical-18446744073709551615.hyblex': 'd0b340272847'}
+                                                   old: {"signal_or_exit": -6, "stderr_first": "thread 127039378 panic: integer does not fit in destination type", "stderr_lines": 23} files-unchanged=False
+gen 18446744073709551616                           new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen 99999999999999999999999999999999999999         new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen 10000000000000000000000000000000000000000000   new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen 1e19                                           new: {"signal_or_exit": -6, "stderr_first": "thread 127039462 panic: integer does not fit in destination type", "stderr_lines": 23} left={'MANIFEST': 'fd2c6759db59', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-10000000000000000000.hybseg': 'c1b1906fe527', 'lexical-10000000000000000000.hyblex': 'd0b340272847'}
+                                                   old: {"signal_or_exit": -6, "stderr_first": "thread 127039471 panic: integer does not fit in destination type", "stderr_lines": 23} files-unchanged=False
+gen 1E19                                           new: {"signal_or_exit": -6, "stderr_first": "thread 127039480 panic: integer does not fit in destination type", "stderr_lines": 23} left={'MANIFEST': 'fd2c6759db59', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-10000000000000000000.hybseg': 'c1b1906fe527', 'lexical-10000000000000000000.hyblex': 'd0b340272847'}
+                                                   old: {"signal_or_exit": -6, "stderr_first": "thread 127039489 panic: integer does not fit in destination type", "stderr_lines": 23} files-unchanged=False
+gen 1.0e19                                         new: {"signal_or_exit": -6, "stderr_first": "thread 127039503 panic: integer does not fit in destination type", "stderr_lines": 23} left={'MANIFEST': 'fd2c6759db59', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-10000000000000000000.hybseg': 'c1b1906fe527', 'lexical-10000000000000000000.hyblex': 'd0b340272847'}
+                                                   old: {"signal_or_exit": -6, "stderr_first": "thread 127039515 panic: integer does not fit in destination type", "stderr_lines": 23} files-unchanged=False
+gen 9.3e18                                         new: {"signal_or_exit": -6, "stderr_first": "thread 127039522 panic: integer does not fit in destination type", "stderr_lines": 23} left={'MANIFEST': 'caab903ea00f', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9300000000000000000.hybseg': 'c1b1906fe527', 'lexical-9300000000000000000.hyblex': 'd0b340272847'}
+                                                   old: {"signal_or_exit": -6, "stderr_first": "thread 127039531 panic: integer does not fit in destination type", "stderr_lines": 23} files-unchanged=False
+gen 9223372036854775807.0                          new: {"rc": 9223372036854775807, "error": ""} left={'MANIFEST': '9f41e2a9c921', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775807.hybseg': 'c1b1906fe527', 'lexical-9223372036854775807.hyblex': 'd0b340272847'}
+                                                   old: {"rc": 9223372036854775807, "error": ""} files-unchanged=False status-generation=9223372036854775807
+gen 9223372036854775808.0                          new: {"signal_or_exit": -6, "stderr_first": "thread 127039555 panic: integer does not fit in destination type", "stderr_lines": 23} left={'MANIFEST': 'd2a3b4422056', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775808.hybseg': 'c1b1906fe527', 'lexical-9223372036854775808.hyblex': 'd0b340272847'}
+                                                   old: {"signal_or_exit": -6, "stderr_first": "thread 127039563 panic: integer does not fit in destination type", "stderr_lines": 23} files-unchanged=False
+gen 9223372036854775807.5                          new: {"rc": -7, "error": "ss_import_json: InvalidNumber"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: InvalidNumber"} files-unchanged=True
+gen 1e400                                          new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen -1                                             new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen -0                                             new: {"rc": -3, "error": "ss_import_json: GenerationZero"} left={}
+                                                   old: {"rc": -3, "error": "ss_import_json: GenerationZero"} files-unchanged=True
+gen -9223372036854775809                           new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen -18446744073709551617                          new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen -1e19                                          new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen 2.5                                            new: {"rc": -7, "error": "ss_import_json: InvalidNumber"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: InvalidNumber"} files-unchanged=True
+gen 5.0                                            new: {"rc": 5, "error": ""} left={'MANIFEST': 'b849357427eb', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-5.hybseg': 'c1b1906fe527', 'lexical-5.hyblex': 'd0b340272847'}
+                                                   old: {"rc": 5, "error": ""} files-unchanged=False status-generation=5
+gen 0                                              new: {"rc": -3, "error": "ss_import_json: GenerationZero"} left={}
+                                                   old: {"rc": -3, "error": "ss_import_json: GenerationZero"} files-unchanged=True
+gen "9223372036854775808"                          new: {"signal_or_exit": -6, "stderr_first": "thread 127039686 panic: integer does not fit in destination type", "stderr_lines": 23} left={'MANIFEST': 'd2a3b4422056', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775808.hybseg': 'c1b1906fe527', 'lexical-9223372036854775808.hyblex': 'd0b340272847'}
+                                                   old: {"signal_or_exit": -6, "stderr_first": "thread 127039696 panic: integer does not fit in destination type", "stderr_lines": 23} files-unchanged=False
+gen "+9223372036854775808"                         new: {"signal_or_exit": -6, "stderr_first": "thread 127039709 panic: integer does not fit in destination type", "stderr_lines": 23} left={'MANIFEST': 'd2a3b4422056', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775808.hybseg': 'c1b1906fe527', 'lexical-9223372036854775808.hyblex': 'd0b340272847'}
+                                                   old: {"signal_or_exit": -6, "stderr_first": "thread 127039721 panic: integer does not fit in destination type", "stderr_lines": 23} files-unchanged=False
+gen "09223372036854775808"                         new: {"signal_or_exit": -6, "stderr_first": "thread 127039730 panic: integer does not fit in destination type", "stderr_lines": 23} left={'MANIFEST': 'd2a3b4422056', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-9223372036854775808.hybseg': 'c1b1906fe527', 'lexical-9223372036854775808.hyblex': 'd0b340272847'}
+                                                   old: {"signal_or_exit": -6, "stderr_first": "thread 127039740 panic: integer does not fit in destination type", "stderr_lines": 23} files-unchanged=False
+gen "+5"                                           new: {"rc": 5, "error": ""} left={'MANIFEST': 'b849357427eb', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-5.hybseg': 'c1b1906fe527', 'lexical-5.hyblex': 'd0b340272847'}
+                                                   old: {"rc": 5, "error": ""} files-unchanged=False status-generation=5
+gen "0005"                                         new: {"rc": 5, "error": ""} left={'MANIFEST': 'b849357427eb', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-5.hybseg': 'c1b1906fe527', 'lexical-5.hyblex': 'd0b340272847'}
+                                                   old: {"rc": 5, "error": ""} files-unchanged=False status-generation=5
+gen " 5"                                           new: {"rc": -7, "error": "ss_import_json: InvalidCharacter"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: InvalidCharacter"} files-unchanged=True
+gen "abc"                                          new: {"rc": -7, "error": "ss_import_json: InvalidCharacter"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: InvalidCharacter"} files-unchanged=True
+gen "5"                                            new: {"rc": 5, "error": ""} left={'MANIFEST': 'b849357427eb', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-5.hybseg': 'c1b1906fe527', 'lexical-5.hyblex': 'd0b340272847'}
+                                                   old: {"rc": 5, "error": ""} files-unchanged=False status-generation=5
+gen "1e19"                                         new: {"signal_or_exit": -6, "stderr_first": "thread 127039829 panic: integer does not fit in destination type", "stderr_lines": 23} left={'MANIFEST': 'fd2c6759db59', 'WRITER.LOCK': 'e3b0c44298fc', 'documents-10000000000000000000.hybseg': 'c1b1906fe527', 'lexical-10000000000000000000.hyblex': 'd0b340272847'}
+                                                   old: {"signal_or_exit": -6, "stderr_first": "thread 127039836 panic: integer does not fit in destination type", "stderr_lines": 23} files-unchanged=False
+gen "-1"                                           new: {"rc": -7, "error": "ss_import_json: Overflow"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: Overflow"} files-unchanged=True
+gen true                                           new: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} files-unchanged=True
+gen null                                           new: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} files-unchanged=True
+gen []                                             new: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} files-unchanged=True
+gen {}                                             new: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} left={}
+                                                   old: {"rc": -7, "error": "ss_import_json: UnexpectedToken"} files-unchanged=True
+apply expect_generation 9223372036854775807              {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: stale: generation is 1"} files-unchanged=True
+apply expect_generation 9223372036854775808              {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation 18446744073709551616             {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation 100000000000000000000000000000   {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation 1e19                             {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation -1                               {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation -9223372036854775809             {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation 5.0                              {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation "5"                              {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation true                             {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+apply expect_generation 1e400                            {"report": null, "error": "ss_apply_changes: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer"} files-unchanged=True
+import at the largest: {"rc": 9223372036854775807, "error": ""}
+ss_index_folder on it: generation=9223372036854775808 error='' files=['INDEX-STATE.json', 'MANIFEST', 'WRITER.LOCK', 'documents-9223372036854775807.hybseg', 'documents-9223372036854775808.hybseg', 'lexical-9223372036854775807.hyblex', 'lexical-9223372036854775808.hyblex', 'source-9223372036854775808.hybsrc', 'state-9223372036854775808.hybstate']
+ss_status after: {"status": "{\"ready\":true,\"generation\":9223372036854775808,\"analyzer_id\":\"analyzer-v2\",\"embedding_model_id\":\"none\",\"vector_dimensions\":0,\"documents\":1,\"terms\":2,\"postings\":2,\"files\":1,\"pending\":0,\"truncated\":false,\"roots\":[{\"root_id\":\"r-legacy\",\"label\":\"folder\",\"
+ss_apply_changes on it: generation=9223372036854775809 error=''
+ss_import_json 2^63 after that: {"rc": -1, "error": "ss_import_json: StaleGeneration: generation 9223372036854775808 is not above 9223372036854775809, the highest generation in this directory (traces: MANIFEST, INDEX-STATE.json, documents-9223372036854775809.hybseg, lexical-9223372036854775809.hyblex, state-9223372036854775809.hybstate); publish a higher number"}
