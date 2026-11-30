@@ -1,0 +1,81 @@
+== S2: what query prints, in each mode (head)
+$ searchd query idx beta
+query: beta (analyzer=analyzer-v2)
+1. a.md:4-5 score=0.016393
+2. b.txt:1-1 score=0.016129
+3. a.md:1-3 score=0.015873
+[exit 0]
+$ searchd query idx beta --top-k 1
+query: beta (analyzer=analyzer-v2)
+1. a.md:4-5 score=0.016393
+[exit 0]
+$ searchd query idx beta --json --top-k 1
+{"query":"beta","analyzer_id":"analyzer-v2","results":[{"chunk_id":"dd453ec31c21615ca545","path":"a.md","start_line":4,"end_line":5,"score":0.016393441706895828}]}
+[exit 0]
+$ searchd query idxf beta --search-field both --top-k 1
+query: beta (analyzer=analyzer-v2)
+1. a.md
+   File name: no match
+     matched terms: (none)
+     citation: a.md (filename)
+     text: a.md
+   Content: MATCH
+     matched terms: beta
+     citation: a.md:4-5
+     text: ## Two
+beta delta
+
+[exit 0]
+$ searchd query idxf a --search-field filename --top-k 1
+query: a (analyzer=analyzer-v2)
+1. a.md
+   File name: MATCH
+     matched terms: a
+     citation: a.md (filename)
+     text: a.md
+   Content: no match
+     matched terms: (none)
+     citation: a.md:1-3
+     text: # Alpha
+alpha beta gamma
+
+[exit 0]
+$ searchd search d beta --top-k 1
+query: beta (analyzer=analyzer-v2)
+1. a.md:4-5 score=0.016393
+[exit 0]
+$ searchd evidence idx beta --top-k 1
+{"query":"beta","analyzer_id":"analyzer-v2","evidence":[{"chunk_id":"dd453ec31c21615ca545","path":"a.md","start_line":4,"end_line":5,"content":"## Two\nbeta delta","fused_score":0.016393441706895828,"lexical_score":0.13922709226608276}]}
+[exit 0]
+
+== S4: JSON-RPC apply_changes with float tokens for expect_generation (index at generation 1)
+main-rs 5.0: {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: stale: generation is 1"}}
+main-rs 1e5: {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: stale: generation is 1"}}
+main-rs 1e19: {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation must be a non-negative integer"}}
+main-rs 9.3e18: {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation must be a non-negative integer"}}
+main-rs 1.5: {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation must be a non-negative integer"}}
+head-rs 5.0: {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: stale: generation is 1"}}
+head-rs 1e5: {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: stale: generation is 1"}}
+head-rs 1e19: {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation is above 9223372036854775807, the largest generation number"}}
+head-rs 9.3e18: {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation is above 9223372036854775807, the largest generation number"}}
+head-rs 1.5: {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation must be a non-negative integer"}}
+
+== Fixture: main's searchd writes tests/fixtures/index-u64-max-537db1c/ byte for byte
+indexed docs: analyzer=analyzer-v2 generation=18446744073709551615 files_indexed=1 too_large=0 unreadable=0 budget_exhausted=0 documents=1 terms=2 postings=2 not_read=0
+documents-18446744073709551615.hybseg: relative folder same, absolute folder same
+INDEX-STATE.json: relative folder same, absolute folder same
+lexical-18446744073709551615.hyblex: relative folder same, absolute folder same
+MANIFEST: relative folder same, absolute folder same
+source-18446744073709551615.hybsrc: relative folder same, absolute folder same
+state-18446744073709551615.hybstate: relative folder same, absolute folder same
+written besides the fixture: WRITER.LOCK 
+
+== A FIFO inside a walked folder, and as the --changes / import file (5 s limit)
+main-rs index ff --out o-main-rs: exit 0 148 B stdout b''
+main-rs search ff alpha: exit 0 63 B stdout b''
+main-rs apply x-main-rs --changes changes.fifo: still waiting after 5 s (a FIFO open blocks until a writer comes)
+main-rs import-json y-main-rs changes.fifo: still waiting after 5 s (a FIFO open blocks until a writer comes)
+head-rs index ff --out o-head-rs: exit 0 148 B stdout b''
+head-rs search ff alpha: exit 0 63 B stdout b''
+head-rs apply x-head-rs --changes changes.fifo: still waiting after 5 s (a FIFO open blocks until a writer comes)
+head-rs import-json y-head-rs changes.fifo: still waiting after 5 s (a FIFO open blocks until a writer comes)

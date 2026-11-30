@@ -1,0 +1,225 @@
+S6-T25 S1: every searchd command that takes a path, on each failure to open, read, walk or write it.
+main = 537db1c's searchd, head = this branch's (both ReleaseSmall), run by s1-probe.py.txt in a new work folder
+(paths relative to it; chmod-locked folders as the script sets them). Exit code, stdout length and stderr's line
+count are the same for all 55 cases; only the stderr line changes.
+
+$ searchd index missing --out o1
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: FileNotFound
+  head: error: FileNotFound: cannot open folder 'missing': no such file or folder
+$ searchd index file.txt --out o2
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: NotDir
+  head: error: NotDir: cannot open folder 'file.txt': not a folder
+$ searchd index noread --out o3
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: AccessDenied
+  head: error: AccessDenied: cannot open folder 'noread': permission denied
+$ searchd index deep --out o4
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: AccessDenied
+  head: error: AccessDenied: cannot index folder 'deep' into 'o4': permission denied
+$ searchd index docs --out file.txt
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: NotDir
+  head: error: NotDir: cannot open or create folder 'file.txt': not a folder
+$ searchd index docs --out ro/sub
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: AccessDenied
+  head: error: AccessDenied: cannot open or create folder 'ro/sub': permission denied
+$ searchd index docs --out ro-idx
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: AccessDenied
+  head: error: AccessDenied: cannot index folder 'docs' into 'ro-idx': permission denied
+$ searchd index missing --out o5 --update
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: FileNotFound
+  head: error: FileNotFound: cannot open folder 'missing': no such file or folder
+$ searchd index deep --out o6 --update
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: AccessDenied
+  head: error: AccessDenied: cannot index folder 'deep' into 'o6': permission denied
+$ searchd index docs --out ro-idx --update
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: AccessDenied
+  head: error: AccessDenied: cannot index folder 'docs' into 'ro-idx': permission denied
+$ searchd query missing x
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: FileNotFound
+  head: error: FileNotFound: cannot open index 'missing': no such file or folder
+$ searchd query home x
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: FileNotFound
+  head: error: FileNotFound: cannot open index 'home': not an index (no MANIFEST in it)
+$ searchd query file.txt x
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: NotDir
+  head: error: NotDir: cannot open index 'file.txt': not a folder
+$ searchd query noread-idx/i x
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: AccessDenied
+  head: error: AccessDenied: cannot open index 'noread-idx/i': permission denied
+$ searchd query home x --search-field both
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: FileNotFound
+  head: error: FileNotFound: cannot open index 'home': not an index (no MANIFEST in it)
+$ searchd evidence missing x
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: FileNotFound
+  head: error: FileNotFound: cannot open index 'missing': no such file or folder
+$ searchd evidence home x
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: FileNotFound
+  head: error: FileNotFound: cannot open index 'home': not an index (no MANIFEST in it)
+$ searchd search missing x
+  exit 2; stdout 0 bytes; stderr 1 lines
+  main: searchd: invalid value for search <folder>: 'missing' (no such folder)
+  head: searchd: invalid value for search <folder>: 'missing' (no such folder)
+$ searchd search file.txt x
+  exit 2; stdout 0 bytes; stderr 1 lines
+  main: searchd: invalid value for search <folder>: 'file.txt' (not a folder)
+  head: searchd: invalid value for search <folder>: 'file.txt' (not a folder)
+$ searchd search noread x
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: AccessDenied
+  head: error: AccessDenied: cannot open folder 'noread': permission denied
+$ searchd search deep x
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: AccessDenied
+  head: error: AccessDenied: cannot read folder 'deep': permission denied
+$ searchd find missing x
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: FileNotFound
+  head: error: FileNotFound: cannot open index 'missing': no such file or folder
+$ searchd find home x
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: FileNotFound
+  head: error: FileNotFound: cannot open index 'home': not an index (no MANIFEST in it)
+$ searchd scan missing x
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: FileNotFound
+  head: error: FileNotFound: cannot open index 'missing': no such file or folder
+$ searchd scan home x
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: FileNotFound
+  head: error: FileNotFound: cannot open index 'home': not an index (no MANIFEST in it)
+$ searchd scan --folder missing x
+  exit 2; stdout 0 bytes; stderr 1 lines
+  main: searchd: invalid value for scan --folder <folder>: 'missing' (no such folder)
+  head: searchd: invalid value for scan --folder <folder>: 'missing' (no such folder)
+$ searchd scan --folder noread x
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: AccessDenied
+  head: error: AccessDenied: cannot open folder 'noread': permission denied
+$ searchd scan --folder deep kite
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: AccessDenied
+  head: error: AccessDenied: cannot read folder 'deep': permission denied
+$ searchd outline missing r-legacy a.md
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: FileNotFound
+  head: error: FileNotFound: cannot open index 'missing': no such file or folder
+$ searchd outline home r-legacy a.md
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: FileNotFound
+  head: error: FileNotFound: cannot open index 'home': not an index (no MANIFEST in it)
+$ searchd read-span missing r-legacy a.md 1 2
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: FileNotFound
+  head: error: FileNotFound: cannot open index 'missing': no such file or folder
+$ searchd read-span home r-legacy a.md 1 2
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: FileNotFound
+  head: error: FileNotFound: cannot open index 'home': not an index (no MANIFEST in it)
+$ searchd list-files missing
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: FileNotFound
+  head: error: FileNotFound: cannot open index 'missing': no such file or folder
+$ searchd list-files home
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: FileNotFound
+  head: error: FileNotFound: cannot open index 'home': not an index (no MANIFEST in it)
+$ searchd roots missing
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: FileNotFound
+  head: error: FileNotFound: cannot open index 'missing': no such file or folder
+$ searchd roots home
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: FileNotFound
+  head: error: FileNotFound: cannot open index 'home': not an index (no MANIFEST in it)
+$ searchd roots noread-idx/i
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: AccessDenied
+  head: error: AccessDenied: cannot open index 'noread-idx/i': permission denied
+$ searchd apply idx --changes missing.json
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: FileNotFound
+  head: error: FileNotFound: cannot read file 'missing.json': no such file or folder
+$ searchd apply idx --changes docs
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: IsDir
+  head: error: IsDir: cannot read file 'docs': a folder, not a file
+$ searchd apply idx --changes noread/x.json
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: AccessDenied
+  head: error: AccessDenied: cannot read file 'noread/x.json': permission denied
+$ searchd apply file.txt --changes changes.json
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: NotDir
+  head: error: NotDir: cannot open or create folder 'file.txt': not a folder
+$ searchd apply ro/sub --changes changes.json
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: AccessDenied
+  head: error: AccessDenied: cannot open or create folder 'ro/sub': permission denied
+$ searchd apply ro-idx --changes changes.json
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: AccessDenied
+  head: error: AccessDenied: cannot apply changes to index 'ro-idx': permission denied
+$ searchd serve missing
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: FileNotFound
+  head: error: FileNotFound: cannot open index 'missing': no such file or folder
+$ searchd serve home
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: FileNotFound
+  head: error: FileNotFound: cannot open index 'home': not an index (no MANIFEST in it)
+$ searchd mcp missing
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: searchd: cannot open the index at missing: FileNotFound
+  head: error: FileNotFound: cannot open index 'missing': no such file or folder
+$ searchd mcp home
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: searchd: cannot open the index at home: FileNotFound
+  head: error: FileNotFound: cannot open index 'home': not an index (no MANIFEST in it)
+$ searchd init-demo file.txt
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: NotDir
+  head: error: NotDir: cannot open or create folder 'file.txt': not a folder
+$ searchd init-demo ro/sub
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: AccessDenied
+  head: error: AccessDenied: cannot open or create folder 'ro/sub': permission denied
+$ searchd init-demo ro-idx2
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: AccessDenied
+  head: error: AccessDenied: cannot publish into 'ro-idx2': permission denied
+$ searchd import-json i1 missing.json
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: FileNotFound
+  head: error: FileNotFound: cannot read file 'missing.json': no such file or folder
+$ searchd import-json i2 docs
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: IsDir
+  head: error: IsDir: cannot read file 'docs': a folder, not a file
+$ searchd import-json file.txt import.json
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: NotDir
+  head: error: NotDir: cannot open or create folder 'file.txt': not a folder
+$ searchd import-json ro/sub import.json
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: AccessDenied
+  head: error: AccessDenied: cannot open or create folder 'ro/sub': permission denied
+$ searchd import-json ro-idx3 import.json
+  exit 1; stdout 0 bytes; stderr 1 lines
+  main: error: AccessDenied
+  head: error: AccessDenied: cannot import into 'ro-idx3': permission denied

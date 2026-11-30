@@ -1,0 +1,18 @@
+00:00 +0: loading test/probe_s4_dart_test.dart
+00:00 +0: S6-T25 verifier: importSnapshotJson, then the next free number
+import 1: ok: 1
+import 9223372036854775808: threw SearchSimpliException: SearchSimpliException: ss_import_json: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number; files unchanged: true
+import 18446744073709551615: threw SearchSimpliException: SearchSimpliException: ss_import_json: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number; files unchanged: true
+import 18446744073709551616: threw SearchSimpliException: SearchSimpliException: ss_import_json: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number; files unchanged: true
+import 1e19: threw SearchSimpliException: SearchSimpliException: ss_import_json: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number; files unchanged: true
+import "9223372036854775808": threw SearchSimpliException: SearchSimpliException: ss_import_json: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number; files unchanged: true
+import 9223372036854775808.0: threw SearchSimpliException: SearchSimpliException: ss_import_json: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number; files unchanged: true
+import 100000000000000000000000000000...: threw SearchSimpliException: SearchSimpliException: ss_import_json: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number; files unchanged: true
+import 2^63 into a new directory: threw SearchSimpliException: SearchSimpliException: ss_import_json: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number; left: 0 entries
+import 2^63-1: ok: 9223372036854775807
+status at 2^63-1: ok: 9223372036854775807
+indexFolder on it: threw _TypeError: type 'double' is not a subtype of type 'int' in type cast
+files now: [INDEX-STATE.json, MANIFEST, WRITER.LOCK, documents-1.hybseg, documents-9223372036854775807.hybseg, documents-9223372036854775808.hybseg, lexical-1.hyblex, lexical-9223372036854775807.hyblex, lexical-9223372036854775808.hyblex, source-9223372036854775808.hybsrc, state-9223372036854775808.hybstate]
+open + status after: threw _TypeError: type 'double' is not a subtype of type 'int' in type cast
+applyChanges on it: threw _TypeError: type 'double' is not a subtype of type 'int' in type cast
+00:00 +1: All tests passed!

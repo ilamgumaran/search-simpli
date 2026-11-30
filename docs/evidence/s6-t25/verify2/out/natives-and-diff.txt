@@ -1,0 +1,60 @@
+S6-T25 verifier, second pass: the split head 8ca9219 against main 537db1c (commands run by hand; scratch as <scratch>)
+
+== git diff --stat 537db1c -- zig/src/core zig/src/interfaces/abi.zig zig/src/interfaces/rpc.zig src/search_platform contracts bindings/dart/search_simpli/lib zig/include
+(end: empty)
+
+== git diff --stat 537db1c -- zig src tests bindings
+ bindings/dart/search_simpli/native/SOURCE-SHA256 |   2 +-
+ tests/test_cli_path_errors.py                    | 297 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ zig/src/interfaces/cli.zig                       | 217 +++++++++++++++++++++++++++++++++++++++++-----
+ zig/src/interfaces/main.zig                      |  53 +++++++++---
+ zig/src/interfaces/mcp.zig                       |   5 +-
+ 5 files changed, 538 insertions(+), 36 deletions(-)
+
+== git diff --name-only 537db1c, outside docs/evidence/
+README.md
+bindings/dart/search_simpli/native/SOURCE-SHA256
+docs/folder-knowledge-implementation.md
+docs/journey/03-next.md
+docs/tasks/S6-T25.md
+scripts/prototypes/s6t25/orders.txt
+tests/test_cli_path_errors.py
+zig/src/interfaces/cli.zig
+zig/src/interfaces/main.zig
+zig/src/interfaces/mcp.zig
+(plus 42 files under docs/evidence/)
+
+== committed natives at 8ca9219, cmp against 537db1c's (git show 537db1c:<path>)
+bindings/dart/search_simpli/example/android/app/src/main/jniLibs/arm64-v8a/libsearch_simpli.so: identical, 1062904 B, sha256 8375c8d2d46ee924
+bindings/dart/search_simpli/native/android-arm64/libsearch_simpli.so: identical, 1062904 B, sha256 8375c8d2d46ee924
+bindings/dart/search_simpli/native/ios-arm64/search_simpli.framework/Info.plist: identical, 749 B, sha256 8fb8f2353652106e
+bindings/dart/search_simpli/native/ios-arm64/search_simpli.framework/search_simpli: identical, 1080904 B, sha256 98df691c73e9a717
+bindings/dart/search_simpli/native/macos-arm64/libsearch_simpli.dylib: identical, 1100488 B, sha256 a823dbf36a466a91
+
+== tool/build_native.sh (with the NDK) in a git archive of 8ca9219: the outputs cmp against the committed files
+tool/build_native.sh: wrote native/macos-arm64/libsearch_simpli.dylib ( 1100488 bytes)
+tool/build_native.sh: wrote native/android-arm64/libsearch_simpli.so ( 1062904 bytes)
+tool/build_native.sh: wrote example/android/app/src/main/jniLibs/arm64-v8a/libsearch_simpli.so
+tool/build_native.sh: wrote native/ios-arm64/search_simpli.framework ( 1080904 bytes binary)
+tool/build_native.sh: wrote native/SOURCE-SHA256 (5b2a49e16bae19d757c4bd30d000523ce43bed2291b9172fdf42fd05dd466976)
+rebuilt bindings/dart/search_simpli/example/android/app/src/main/jniLibs/arm64-v8a/libsearch_simpli.so: identical
+rebuilt bindings/dart/search_simpli/native/android-arm64/libsearch_simpli.so: identical
+rebuilt bindings/dart/search_simpli/native/ios-arm64/search_simpli.framework/Info.plist: identical
+rebuilt bindings/dart/search_simpli/native/ios-arm64/search_simpli.framework/search_simpli: identical
+rebuilt bindings/dart/search_simpli/native/macos-arm64/libsearch_simpli.dylib: identical
+rebuilt bindings/dart/search_simpli/native/SOURCE-SHA256: identical
+SOURCE-SHA256 main: 6bca360596a0256dd0a2523555784909e595cef3677d85661c73a371603760e0
+
+== searchd builds used (each from its own git archive and caches)
+<scratch>/../v25/bin/main-rs/bin/searchd: 1261464 B 6a6f754a5f6659d3
+<scratch>/bin/split-rs/bin/searchd: 1261944 B 2a809ced46563874
+<scratch>/../v25/bin/main-dbg/bin/searchd: 7308040 B 196320c8fad7af2b
+<scratch>/bin/split-dbg/bin/searchd: 7329000 B 6bc57da7de97a6ae
+
+== Debug macOS dylibs (zig build lib, Debug): main's and the split's
+6694808 B 5435b97a91b3edc9
+6694792 B 9ff28b92630c5088
+(16 B apart, built in folders whose paths differ in length; their printable strings are identical; not examined further. The ABI probe's outputs on the two are identical apart from thread numbers.)
+
+== searchd --help, main vs split
+identical

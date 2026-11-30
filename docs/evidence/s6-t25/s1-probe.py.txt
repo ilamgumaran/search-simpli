@@ -1,0 +1,120 @@
+"""S6-T25 S1 probe: every searchd command that takes a path, on each failure
+to open, read, walk or write it. Prints one block per case: the command (paths
+relative to the work folder), exit status, stdout length, stderr's lines (a
+Debug build's trace is cut to its first line and counted)."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+binary = Path(sys.argv[1]).resolve()
+work = Path(sys.argv[2]).resolve()
+if work.exists():
+    raise SystemExit(f"{work} exists; give a new folder")
+work.mkdir(parents=True)
+os.chdir(work)
+
+def run(*args, stdin=subprocess.DEVNULL):
+    return subprocess.run([str(binary), *args], capture_output=True, text=True, stdin=stdin, timeout=60)
+
+Path("docs").mkdir()
+Path("docs/a.md").write_text("# Kites\n\nA red kite.\n", encoding="utf-8")
+Path("file.txt").write_text("not a folder\n", encoding="utf-8")
+Path("home").mkdir()
+Path("home/note.md").write_text("plain folder\n", encoding="utf-8")
+Path("noread").mkdir()
+Path("deep").mkdir()
+Path("deep/a.md").write_text("kite\n", encoding="utf-8")
+Path("deep/locked").mkdir()
+Path("deep/locked/b.md").write_text("kite\n", encoding="utf-8")
+Path("ro").mkdir()
+done = run("index", "docs", "--out", "idx", "--filename-index")
+assert done.returncode == 0, done.stderr
+shutil.copytree("idx", "ro-idx")
+Path("changes.json").write_text(json.dumps({"changes": [{"op": "remove", "root_id": "r-legacy", "path": "a.md"}]}), encoding="utf-8")
+Path("import.json").write_text(json.dumps({"format_version": 1, "generation": 1, "analyzer_id": "ascii-alnum-v1",
+                                           "embedding_model_id": "none", "documents": []}), encoding="utf-8")
+Path("noread-idx").mkdir()
+shutil.copytree("idx", "noread-idx/i")
+
+cases = [
+    ("index", "missing", "--out", "o1"),
+    ("index", "file.txt", "--out", "o2"),
+    ("index", "noread", "--out", "o3"),
+    ("index", "deep", "--out", "o4"),
+    ("index", "docs", "--out", "file.txt"),
+    ("index", "docs", "--out", "ro/sub"),
+    ("index", "docs", "--out", "ro-idx"),
+    ("index", "missing", "--out", "o5", "--update"),
+    ("index", "deep", "--out", "o6", "--update"),
+    ("index", "docs", "--out", "ro-idx", "--update"),
+    ("query", "missing", "x"),
+    ("query", "home", "x"),
+    ("query", "file.txt", "x"),
+    ("query", "noread-idx/i", "x"),
+    ("query", "home", "x", "--search-field", "both"),
+    ("evidence", "missing", "x"),
+    ("evidence", "home", "x"),
+    ("search", "missing", "x"),
+    ("search", "file.txt", "x"),
+    ("search", "noread", "x"),
+    ("search", "deep", "x"),
+    ("find", "missing", "x"),
+    ("find", "home", "x"),
+    ("scan", "missing", "x"),
+    ("scan", "home", "x"),
+    ("scan", "--folder", "missing", "x"),
+    ("scan", "--folder", "noread", "x"),
+    ("scan", "--folder", "deep", "kite"),
+    ("outline", "missing", "r-legacy", "a.md"),
+    ("outline", "home", "r-legacy", "a.md"),
+    ("read-span", "missing", "r-legacy", "a.md", "1", "2"),
+    ("read-span", "home", "r-legacy", "a.md", "1", "2"),
+    ("list-files", "missing"),
+    ("list-files", "home"),
+    ("roots", "missing"),
+    ("roots", "home"),
+    ("roots", "noread-idx/i"),
+    ("apply", "idx", "--changes", "missing.json"),
+    ("apply", "idx", "--changes", "docs"),
+    ("apply", "idx", "--changes", "noread/x.json"),
+    ("apply", "file.txt", "--changes", "changes.json"),
+    ("apply", "ro/sub", "--changes", "changes.json"),
+    ("apply", "ro-idx", "--changes", "changes.json"),
+    ("serve", "missing"),
+    ("serve", "home"),
+    ("mcp", "missing"),
+    ("mcp", "home"),
+    ("init-demo", "file.txt"),
+    ("init-demo", "ro/sub"),
+    ("init-demo", "ro-idx2"),
+    ("import-json", "i1", "missing.json"),
+    ("import-json", "i2", "docs"),
+    ("import-json", "file.txt", "import.json"),
+    ("import-json", "ro/sub", "import.json"),
+    ("import-json", "ro-idx3", "import.json"),
+]
+Path("ro-idx2").mkdir()
+Path("ro-idx3").mkdir()
+
+os.chmod("noread", 0)
+os.chmod("deep/locked", 0)
+os.chmod("ro", 0o555)
+os.chmod("ro-idx", 0o555)
+os.chmod("ro-idx2", 0o555)
+os.chmod("ro-idx3", 0o555)
+os.chmod("noread-idx", 0o311)
+os.chmod("noread-idx/i", 0)
+try:
+    for args in cases:
+        done = run(*args)
+        lines = done.stderr.splitlines()
+        print("$ searchd " + " ".join(args))
+        print(f"  exit {done.returncode}; stdout {len(done.stdout)} bytes; stderr {len(lines)} lines")
+        if lines:
+            print("  " + lines[0])
+finally:
+    for path in ("noread", "deep/locked", "ro", "ro-idx", "ro-idx2", "ro-idx3", "noread-idx", "noread-idx/i"):
+        os.chmod(path, 0o755)

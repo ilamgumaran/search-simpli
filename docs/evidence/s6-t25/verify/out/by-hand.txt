@@ -1,0 +1,30 @@
+S6-T25 verifier: outputs of commands run by hand in the shell (copied as printed; scratch path as <scratch>).
+
+== The timing orders' builds, rebuilt (no timed run): each in its own `git archive 537db1c zig contracts`, its own
+   --cache-dir and --global-cache-dir, `zig build lib -Doptimize=ReleaseSmall`; the controls made with
+   scripts/prototypes/s6t20/make_control.py <archive>/zig l 22 and ... i 23 (the orders' block counts)
+
+control l: 22 blocks in snapshot_open.zig
+cl size= 1100488 sha=73cf9b846e207633
+      size 0x00000000000a02a4          (__text 656,036 B = main + 2,124)
+control i: 23 blocks in indexer.zig
+ci size= 1100536 sha=8380a9e51911e98b
+      size 0x00000000000a0308          (__text 656,136 B = main + 2,224)
+main2 size= 1100488 sha=a823dbf36a466a91
+      size 0x000000000009fa58          (__text 653,912 B)
+
+The head's committed dylib: __text 0xa02c8 = 656,072 B (+2,160); main's committed dylib: 0x9fa58 = 653,912 B.
+
+== apply with `file` changes naming host files that cannot be read (--allow-file-reads, --json), main and head
+
+main-rs missing.txt rc=0 {'generation': 1, 'unreadable': 1, 'unreadable_paths': [{'root_id': 'r1', 'path': 'a.txt'}], 'rejected': []}
+head-rs missing.txt rc=0 {'generation': 1, 'unreadable': 1, 'unreadable_paths': [{'root_id': 'r1', 'path': 'a.txt'}], 'rejected': []}
+same-stdout-but-ms
+main-rs locked.txt rc=0 {'generation': 1, 'unreadable': 1, 'unreadable_paths': [{'root_id': 'r1', 'path': 'a.txt'}], 'rejected': []}
+head-rs locked.txt rc=0 {'generation': 1, 'unreadable': 1, 'unreadable_paths': [{'root_id': 'r1', 'path': 'a.txt'}], 'rejected': []}
+same-stdout-but-ms
+main-rs adir rc=0 {'generation': 1, 'unreadable': 1, 'unreadable_paths': [{'root_id': 'r1', 'path': 'a.txt'}], 'rejected': []}
+head-rs adir rc=0 {'generation': 1, 'unreadable': 1, 'unreadable_paths': [{'root_id': 'r1', 'path': 'a.txt'}], 'rejected': []}
+same-stdout-but-ms
+
+== searchd --help: main's and the head's are identical (diff printed nothing: HELP-SAME)

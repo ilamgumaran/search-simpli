@@ -1,0 +1,16 @@
+S6-T25 timing, first set: pmset -g log, read after run 5 for Sleep, Wake and DarkWake on 29 Nov 2026.
+
+Run windows (EST, from run_timing.sh's start and end lines):
+  run 1  16:55:18 - 16:56:53
+  run 2  16:56:58 - 16:58:31
+  run 3  16:58:31 - 17:00:06
+  run 4  17:00:06 - 17:01:41
+  run 5  17:01:41 - 17:03:16
+
+Sleep, Wake and DarkWake lines from 16:50 on: one, before run 1:
+  2026-11-29 16:54:02 -0500 Wake  DarkWake to FullWake from Deep Idle : due to UserActivity Assertion
+None falls inside 16:55:18 - 17:03:16, so no run was discarded. The orchestrator held a keep-awake from 16:50
+for 25 minutes; the builder ran no caffeinate.
+
+Loads: the gate's 5-minute load before each of the 75 processes was 2.56 to 3.31 (gates.txt); every gate passed.
+The 1-, 5- and 15-minute loads recorded before each process ranged 2.56 to 4.51 (summary.txt, first line).

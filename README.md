@@ -30,8 +30,12 @@ echo '{"jsonrpc":"2.0","id":1,"method":"search_knowledge","params":{"query":"hyb
 ```
 
 The build prints that it skips the Android libraries when `SS_ANDROID_NDK` is not set;
-that is expected. `query` prints ranked passages for a person, `evidence` the JSON an LLM
-tool call receives, `find` an exact word search, and the last line one JSON-RPC request.
+that is expected. `query` prints the ranked hits for a person: as here (the content field), one
+`path:start-end score=` line each, the citation without the passage's text (with `--json`, the
+same hits as JSON, still without it); with `--search-field both` or `filename` (an index built
+with `--filename-index`) each hit's file-name and content parts with their text, and `--json`
+includes it too. `evidence` prints the hits as the JSON an LLM tool call receives, with each
+passage's text; `find` is an exact word search, and the last line one JSON-RPC request.
 `./zig/zig-out/bin/searchd --help` lists every command. With Python 3 and no Zig, the
 reference does the same over a JSON index:
 

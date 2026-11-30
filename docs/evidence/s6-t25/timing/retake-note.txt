@@ -1,0 +1,20 @@
+S6-T25 timing: retake note, written and pushed before any run of the second set.
+
+First set (29 Nov 2026, 16:55:18 to 17:03:16 EST, on 607ec4c, committed in 708dbd6): 165 of 166 judged
+cells pass by the rule of 2026-11-17. One fails: prose-10k `find words the within`, d(head) +43.7 us
+against T 21.8 us, 25.8 us above the largest control (cl +17.9 us). The first set's files in this
+folder stay untouched.
+
+The maintainer was shown the failing cell and chose one retake on 29 Nov 2026 (about 17:50 EST).
+
+The second set uses the same committed orders (scripts/prototypes/s6t25/orders.txt, pushed in ce8b1bf)
+and the same libraries (SHA-256: main and main2 a823dbf36a466a91..., head 924639fa6cba8830..., cl
+73cf9b846e207633..., ci 8380a9e51911e98b...), index copies, queries and harness (scripts/prototypes/s6t14/,
+unchanged). Five gated runs, 1 to 5, into a new, empty output folder. Its files go in retake/ beside this
+note: its own run files, summary, gates and pmset excerpt.
+
+Decision rule, fixed in advance: S6-T25 passes timing only if every judged cell passes in the second
+set. If any cell fails in the second set, it is reported as it is and goes back to the maintainer.
+There is no third set. If a gate refuses, the run is not retried in a loop; it is reported as owed. A
+run with a Sleep, Wake or DarkWake inside its window is discarded whole and retaken once as the same
+number with "b".

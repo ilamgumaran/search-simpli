@@ -1,0 +1,21 @@
+S6-T25 timing, second set (the retake): pmset -g log, read after run 5 for Sleep, Wake and DarkWake on 29 Nov 2026.
+
+Run windows (EST, from run_timing.sh's start and end lines), into a new, empty output folder:
+  run 1  17:57:00 - 17:58:33
+  run 2  17:58:33 - 18:00:07
+  run 3  18:00:07 - 18:01:40
+  run 4  18:01:40 - 18:03:12
+  run 5  18:03:12 - 18:04:45
+
+Sleep, Wake and DarkWake lines from 17:50 on: one, before run 1:
+  2026-11-29 17:56:00 -0500 Wake  Wake from Deep Idle
+None falls inside 17:57:00 - 18:04:45, so no run was discarded. The orchestrator held a keep-awake from 17:56
+for 25 minutes; the builder ran no caffeinate.
+
+Loads: the gate's 5-minute load before each of the 75 processes was 2.20 to 2.83 (gates.txt); every gate passed.
+The 1-, 5- and 15-minute loads recorded before each process ranged 2.20 to 3.56 (summary.txt, first line).
+
+Checked before run 1: HEAD ffcf81f locally and on the remote (607ec4c's code; only documents since); the five libraries' SHA-256 as the orders give
+them (main and main2 a823dbf36a466a91..., head 924639fa6cba8830..., cl 73cf9b846e207633..., ci
+8380a9e51911e98b...); each build's 15 index copies identical to their source (diff -r against main's and the
+head's index folders); the output folder new and empty. The retake note was pushed first, in ffcf81f.

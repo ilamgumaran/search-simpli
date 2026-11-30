@@ -880,9 +880,9 @@ pub fn runIndex(
     options: IndexOptions,
     output: *std.Io.Writer,
 ) !void {
-    var root = try std.Io.Dir.cwd().openDir(io, folder_path, .{ .iterate = true });
+    var root = std.Io.Dir.cwd().openDir(io, folder_path, .{ .iterate = true }) catch |err| return failedAt(.open_folder, folder_path, "", err);
     defer root.close(io);
-    var out_dir = try std.Io.Dir.cwd().createDirPathOpen(io, out_path, .{ .open_options = .{ .iterate = true } });
+    var out_dir = std.Io.Dir.cwd().createDirPathOpen(io, out_path, .{ .open_options = .{ .iterate = true } }) catch |err| return failedAt(.open_out, out_path, "", err);
     defer out_dir.close(io);
 
     var arena_state = std.heap.ArenaAllocator.init(allocator);
@@ -890,7 +890,7 @@ pub fn runIndex(
     const arena = arena_state.allocator();
 
     if (options.update) {
-        const report = try indexer.indexFolderIncremental(
+        const report = indexer.indexFolderIncremental(
             arena,
             io,
             root,
@@ -899,7 +899,7 @@ pub fn runIndex(
             options.max_chars,
             options.overlap_lines,
             options.caps,
-        );
+        ) catch |err| return failedAt(.index_into, folder_path, out_path, err);
         var json = std.json.Stringify{ .writer = output };
         try json.beginObject();
         try json.objectField("generation");
@@ -953,7 +953,7 @@ pub fn runIndex(
 
     // S6-T20: no number chosen here. `null` lets the core choose it under
     // the writer lease it publishes under (`apply.applyParsed`).
-    const report = try indexer.indexFolder(
+    const report = indexer.indexFolder(
         arena,
         io,
         root,
@@ -963,7 +963,7 @@ pub fn runIndex(
         options.max_chars,
         options.overlap_lines,
         options.caps,
-    );
+    ) catch |err| return failedAt(.index_into, folder_path, out_path, err);
 
     // S1-T5 criterion 1 (round-E rework): `too_large` and `unreadable` used
     // to be folded into one `files_skipped` count on this (non-`--update`)
@@ -1001,9 +1001,13 @@ pub fn runQuery(
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
-    var dir = try std.Io.Dir.cwd().openDir(io, path, .{});
+    var dir = std.Io.Dir.cwd().openDir(io, path, .{}) catch |err| return failedAt(.open_index, path, "", err);
     defer dir.close(io);
-    const engine = if (options.search_field != .content) (try snapshot_open.openScoped(arena, io, dir)).engine else try snapshot_open.open(arena, io, dir);
+    const opened = if (options.search_field != .content)
+        if (snapshot_open.openScoped(arena, io, dir)) |scoped| scoped.engine else |err| err
+    else
+        snapshot_open.open(arena, io, dir);
+    const engine = opened catch |err| return failedAt(.open_index, path, "", err);
     return answerQuery(arena, engine, query_text, options, output);
 }
 
@@ -1073,9 +1077,13 @@ pub fn runEvidence(
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
-    var dir = try std.Io.Dir.cwd().openDir(io, path, .{});
+    var dir = std.Io.Dir.cwd().openDir(io, path, .{}) catch |err| return failedAt(.open_index, path, "", err);
     defer dir.close(io);
-    const engine = if (options.search_field != .content) (try snapshot_open.openScoped(arena, io, dir)).engine else try snapshot_open.open(arena, io, dir);
+    const opened = if (options.search_field != .content)
+        if (snapshot_open.openScoped(arena, io, dir)) |scoped| scoped.engine else |err| err
+    else
+        snapshot_open.open(arena, io, dir);
+    const engine = opened catch |err| return failedAt(.open_index, path, "", err);
     return answerEvidence(arena, engine, query_text, options, output);
 }
 
@@ -1128,6 +1136,173 @@ pub fn answerEvidence(
     try output.writeByte('\n');
 }
 
+// === S6-T25 (S1): a failure to open, read, walk or write a path =============
+//
+// Each command that takes a folder, an index directory or a file notes, when
+// an operation on that path fails, what it was doing and the path as the
+// caller typed it (`failedAt`). `main.zig` and `mcp.zig` then print one line
+// on stderr, `error: <ErrorName>: <what> '<path>': <cause>`, and exit 1, as
+// the error trace did before. Only the file-system errors of `causeOf` are
+// told this way; any other error (a refusal, a damaged index's format error,
+// a usage error) reads as before. Standard output is not touched.
+
+/// What the command was doing with the path when the error came.
+pub const PathStep = enum {
+    /// `index <folder>`, `search <folder>`, `scan --folder <folder>`: the open.
+    open_folder,
+    /// `search` and `scan --folder`: walking and reading the folder.
+    read_folder,
+    /// Every command that opens an index (`query`, `find`, `serve`, ...).
+    open_index,
+    /// `index --out`, `apply`, `import-json`, `init-demo`: the directory's
+    /// open or creation.
+    open_out,
+    /// `index`: walking `path`, reading its files, publishing into `second`.
+    index_into,
+    /// `apply --changes <file>`, `import-json <dir> <file>`.
+    read_file,
+    /// `apply`: reading the index and publishing the new generation.
+    apply_to,
+    /// `import-json`: publishing the imported generation.
+    import_into,
+    /// `init-demo`: publishing the demo generation.
+    publish_into,
+};
+
+pub const PathFailure = struct {
+    err: anyerror,
+    step: PathStep,
+    /// As the caller typed it.
+    path: []const u8,
+    /// `index`'s `--out`, for `index_into`.
+    second: []const u8 = "",
+};
+
+/// The last path failure noted on this thread (one command runs per process).
+threadlocal var last_path_failure: ?PathFailure = null;
+
+/// Note that `step` on `path` failed with `err`, and return `err`.
+pub fn failedAt(step: PathStep, path: []const u8, second: []const u8, err: anytype) @TypeOf(err) {
+    last_path_failure = .{ .err = err, .step = step, .path = path, .second = second };
+    return err;
+}
+
+/// The failure noted for `err`, if the last one noted is for it.
+pub fn pathFailureOf(err: anyerror) ?PathFailure {
+    const failure = last_path_failure orelse return null;
+    return if (failure.err == err) failure else null;
+}
+
+/// The plain-words cause of a file-system error, or null for any other error
+/// (which then reads as before).
+fn causeOf(err: anyerror, step: PathStep) ?[]const u8 {
+    const opening = switch (step) {
+        .open_folder, .open_index, .open_out, .read_file => true,
+        else => false,
+    };
+    return switch (err) {
+        error.FileNotFound => if (opening) "no such file or folder" else "a file or folder it needed is missing",
+        error.NotDir => if (step == .read_file) "a part of the path is not a folder" else if (opening) "not a folder" else "a part of a path is not a folder",
+        error.IsDir => "a folder, not a file",
+        error.AccessDenied, error.PermissionDenied => "permission denied",
+        error.NoSpaceLeft => "no space left on the device",
+        error.DiskQuota => "the disk quota is used up",
+        error.ReadOnlyFileSystem => "the file system is read-only",
+        error.NameTooLong => "a name is too long",
+        error.BadPathName => "a name is not allowed by the file system",
+        error.SymLinkLoop => "too many levels of symbolic links",
+        error.ProcessFdQuotaExceeded, error.SystemFdQuotaExceeded => "too many open files",
+        error.SystemResources => "the system is out of resources",
+        error.NoDevice => "no such device",
+        error.DeviceBusy, error.FileBusy => "the file or device is busy",
+        error.FileTooBig => "the file is too large",
+        error.InputOutput => "an input/output error",
+        error.ReadFailed => "a read failed",
+        error.FileLocksUnsupported => "the file system does not support file locks",
+        error.SharingViolation => "another program has the file open",
+        else => null,
+    };
+}
+
+/// The path as typed, single-quoted, with everything a terminal could act on
+/// or hide shown as `?` (S6-T25 rework 1, ruling 3): a C0 control or DEL (a
+/// newline would break the one-line promise), a C1 control (U+0080 to
+/// U+009F; U+009B is CSI on some terminals), a bidirectional or invisible
+/// format character (`unsafeCodePoint`), and each byte of a sequence that is
+/// not valid UTF-8 (overlong forms and surrogates included). Anything else,
+/// an apostrophe too, is written as typed: the line is for a person to read.
+fn writePath(writer: *std.Io.Writer, path: []const u8) !void {
+    try writer.writeByte('\'');
+    var i: usize = 0;
+    while (i < path.len) {
+        const byte = path[i];
+        if (byte < 0x80) {
+            try writer.writeByte(if (byte < 0x20 or byte == 0x7f) '?' else byte);
+            i += 1;
+            continue;
+        }
+        const len = std.unicode.utf8ByteSequenceLength(byte) catch 0;
+        const code_point: ?u21 = if (len == 0 or i + len > path.len) null else std.unicode.utf8Decode(path[i..][0..len]) catch null;
+        if (code_point) |cp| {
+            if (unsafeCodePoint(cp)) try writer.writeByte('?') else try writer.writeAll(path[i..][0..len]);
+            i += len;
+        } else {
+            try writer.writeByte('?');
+            i += 1;
+        }
+    }
+    try writer.writeByte('\'');
+}
+
+/// C1 controls, and the format characters that reorder or hide text: the
+/// Arabic letter mark, zero-width space to right-to-left mark, the line and
+/// paragraph separators, the bidirectional embeddings and overrides, the
+/// word joiner and invisible operators, the isolates, and the byte-order mark.
+fn unsafeCodePoint(cp: u21) bool {
+    return (cp >= 0x80 and cp <= 0x9f) or cp == 0x061c or (cp >= 0x200b and cp <= 0x200f) or
+        (cp >= 0x2028 and cp <= 0x202e) or (cp >= 0x2060 and cp <= 0x2064) or (cp >= 0x2066 and cp <= 0x2069) or cp == 0xfeff;
+}
+
+/// Write `failure`'s line (ending in a newline) and return true, or write
+/// nothing and return false when its error is not a file-system error. An
+/// index whose open failed with `FileNotFound` is looked at once more to say
+/// which file is missing: the folder, its `MANIFEST`, or a file it names.
+pub fn writePathFailure(writer: *std.Io.Writer, io: std.Io, failure: PathFailure) !bool {
+    var cause = causeOf(failure.err, failure.step) orelse return false;
+    if (failure.step == .open_index and failure.err == error.FileNotFound) {
+        const cwd = std.Io.Dir.cwd();
+        if (cwd.statFile(io, failure.path, .{})) |_| {
+            var dir = cwd.openDir(io, failure.path, .{}) catch null;
+            if (dir) |*opened| {
+                defer opened.close(io);
+                cause = if (opened.statFile(io, "MANIFEST", .{})) |_|
+                    "a file its MANIFEST names is missing"
+                else |manifest_err|
+                    if (manifest_err == error.FileNotFound) "not an index (no MANIFEST in it)" else cause;
+            }
+        } else |_| {}
+    }
+    try writer.print("error: {s}: ", .{@errorName(failure.err)});
+    switch (failure.step) {
+        .open_folder => try writer.writeAll("cannot open folder "),
+        .read_folder => try writer.writeAll("cannot read folder "),
+        .open_index => try writer.writeAll("cannot open index "),
+        .open_out => try writer.writeAll("cannot open or create folder "),
+        .index_into => try writer.writeAll("cannot index folder "),
+        .read_file => try writer.writeAll("cannot read file "),
+        .apply_to => try writer.writeAll("cannot apply changes to index "),
+        .import_into => try writer.writeAll("cannot import into "),
+        .publish_into => try writer.writeAll("cannot publish into "),
+    }
+    try writePath(writer, failure.path);
+    if (failure.step == .index_into) {
+        try writer.writeAll(" into ");
+        try writePath(writer, failure.second);
+    }
+    try writer.print(": {s}\n", .{cause});
+    return true;
+}
+
 // === S6-T2: search a folder directly ========================================
 
 /// The detached build of `search`: the generation `index <folder> --out X
@@ -1174,10 +1349,10 @@ pub fn runSearchFolder(io: std.Io, allocator: std.mem.Allocator, args: SearchArg
     var root = std.Io.Dir.cwd().openDir(io, args.folder, .{ .iterate = true }) catch |err| switch (err) {
         error.FileNotFound => return searchFolderUsage(errors, args.folder, "no such folder"),
         error.NotDir => return searchFolderUsage(errors, args.folder, "not a folder"),
-        else => return err,
+        else => return failedAt(.open_folder, args.folder, "", err),
     };
     defer root.close(io);
-    const searched = try buildAndOpen(arena, io, root, args);
+    const searched = buildAndOpen(arena, io, root, args) catch |err| return failedAt(.read_folder, args.folder, "", err);
     if (args.evidence) {
         try answerEvidence(arena, searched.engine, args.text, args.options, output);
     } else {
@@ -1239,9 +1414,9 @@ const Params = struct {
 
 /// The index at `path`, opened for the scoped operations (owned by `arena`).
 pub fn openService(arena: std.mem.Allocator, io: std.Io, path: []const u8) !service_module.Service {
-    var dir = try std.Io.Dir.cwd().openDir(io, path, .{});
+    var dir = std.Io.Dir.cwd().openDir(io, path, .{}) catch |err| return failedAt(.open_index, path, "", err);
     defer dir.close(io);
-    const opened = try snapshot_open.openScoped(arena, io, dir);
+    const opened = snapshot_open.openScoped(arena, io, dir) catch |err| return failedAt(.open_index, path, "", err);
     return .{ .engine = opened.engine, .folder = opened.folder };
 }
 
@@ -1374,10 +1549,10 @@ pub fn runScan(io: std.Io, allocator: std.mem.Allocator, args: ScanArgs, output:
         var root = std.Io.Dir.cwd().openDir(io, args.path, .{ .iterate = true }) catch |err| switch (err) {
             error.FileNotFound => return scanFolderUsage(errors, args.path, "no such folder"),
             error.NotDir => return scanFolderUsage(errors, args.path, "not a folder"),
-            else => return err,
+            else => return failedAt(.open_folder, args.path, "", err),
         };
         defer root.close(io);
-        break :blk try ops.scanFolder(arena, io, root, params.map, args.max_file_bytes orelse apply_module.default_max_file_bytes);
+        break :blk ops.scanFolder(arena, io, root, params.map, args.max_file_bytes orelse apply_module.default_max_file_bytes) catch |err| return failedAt(.read_folder, args.path, "", err);
     } else try ops.scan(arena, try openService(arena, io, args.path), params.map, cli_caller);
     switch (result) {
         .failed => |failure| {
@@ -1528,9 +1703,9 @@ pub fn runApply(io: std.Io, allocator: std.mem.Allocator, args: ApplyArgs, outpu
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     const cwd = std.Io.Dir.cwd();
-    const stat = try cwd.statFile(io, args.changes, .{});
-    const size = std.math.cast(usize, stat.size) orelse return error.FileTooBig;
-    var request_json = try cwd.readFile(io, args.changes, try arena.alloc(u8, size));
+    const stat = cwd.statFile(io, args.changes, .{}) catch |err| return failedAt(.read_file, args.changes, "", err);
+    const size = std.math.cast(usize, stat.size) orelse return failedAt(.read_file, args.changes, "", error.FileTooBig);
+    var request_json = cwd.readFile(io, args.changes, try arena.alloc(u8, size)) catch |err| return failedAt(.read_file, args.changes, "", err);
     if (args.expect_generation) |wanted| {
         // The flag sets the request's `expect_generation`; a request that
         // already states another one is refused rather than overridden.
@@ -1549,7 +1724,7 @@ pub fn runApply(io: std.Io, allocator: std.mem.Allocator, args: ApplyArgs, outpu
             },
         }
     }
-    var dir = try cwd.createDirPathOpen(io, args.path, .{ .open_options = .{ .iterate = true } });
+    var dir = cwd.createDirPathOpen(io, args.path, .{ .open_options = .{ .iterate = true } }) catch |err| return failedAt(.open_out, args.path, "", err);
     defer dir.close(io);
     // S5-T11: `--filename-index` is the core's `filename_index: true` (what
     // `ss_apply_changes`'s `opts_json` sets); without it `null`, as before.
@@ -1569,7 +1744,7 @@ pub fn runApply(io: std.Io, allocator: std.mem.Allocator, args: ApplyArgs, outpu
         // A channel index under another analyzer: refused as without the
         // flag (the CLI applies with analyzer-v2 only).
         error.FilenameMigrationRequiresNewDirectory => return if (args.filename_index) error.AnalyzerMismatch else err,
-        else => return err,
+        else => return failedAt(.apply_to, args.path, "", err),
     };
     return finish(arena, result, args.json, output, errors, printApply);
 }

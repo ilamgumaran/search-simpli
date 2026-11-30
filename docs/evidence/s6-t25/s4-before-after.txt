@@ -1,0 +1,175 @@
+S6-T25 S4: a caller's generation number above 9223372036854775807. main = 537db1c, head = this branch.
+Part 1, the fault: s4-abi-probe.py.txt against main's committed macOS dylib and the head's (bindings/dart/search_simpli/native).
+
+=== main dylib
+generation 9223372036854775808: returned -9223372036854775808; ss_last_error ''
+  files added: documents-9223372036854775808.hybseg, lexical-9223372036854775808.hyblex; MANIFEST replaced
+generation 18446744073709551615: returned -1; ss_last_error ''
+  files added: documents-18446744073709551615.hybseg, lexical-18446744073709551615.hyblex; MANIFEST replaced
+generation 9223372036854775807: returned 9223372036854775807; ss_last_error ''
+  files added: documents-9223372036854775807.hybseg, lexical-9223372036854775807.hyblex; MANIFEST replaced
+=== head dylib
+generation 9223372036854775808: returned -1; ss_last_error "ss_import_json: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number"
+  files added: none; MANIFEST unchanged
+generation 18446744073709551615: returned -1; ss_last_error "ss_import_json: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number"
+  files added: none; MANIFEST unchanged
+generation 9223372036854775807: returned 9223372036854775807; ss_last_error ''
+  files added: documents-9223372036854775807.hybseg, lexical-9223372036854775807.hyblex; MANIFEST replaced
+
+Part 2, the command line and the RPC writer: s4-probe.py.txt against main's and the head's searchd, Debug and ReleaseSmall.
+(On main, 1e19 and the string were refused as stale only because the directory was already at u64's maximum by then.)
+
+=== main-dbg
+$ searchd import-json max <generation 9223372036854775807>
+  exit 0; stdout 0 bytes; stderr 1 lines
+  imported generation 9223372036854775807: documents=1 terms=2 postings=2 vector_dimensions=0
+  files added: MANIFEST, WRITER.LOCK, documents-9223372036854775807.hybseg, lexical-9223372036854775807.hyblex
+$ searchd import-json imp <generation 9223372036854775808>
+  exit 0; stdout 0 bytes; stderr 1 lines
+  imported generation 9223372036854775808: documents=1 terms=2 postings=2 vector_dimensions=0
+  files added: documents-9223372036854775808.hybseg, lexical-9223372036854775808.hyblex
+$ searchd import-json imp <generation 18446744073709551615>
+  exit 0; stdout 0 bytes; stderr 1 lines
+  imported generation 18446744073709551615: documents=1 terms=2 postings=2 vector_dimensions=0
+  files added: documents-18446744073709551615.hybseg, lexical-18446744073709551615.hyblex
+$ searchd import-json imp <generation 18446744073709551616>
+  exit 1; stdout 0 bytes; stderr 40 lines
+  error: Overflow
+  files added: none
+$ searchd import-json imp <generation 1e19>
+  exit 1; stdout 0 bytes; stderr 1 lines
+  error: StaleGeneration: generation 10000000000000000000 is not above 18446744073709551615, the highest generation in this directory (traces: MANIFEST, documents-18446744073709551615.hybseg, lexical-18446744073709551615.hyblex); publish a higher number
+  files added: none
+$ searchd import-json imp <generation "9223372036854775808">
+  exit 1; stdout 0 bytes; stderr 1 lines
+  error: StaleGeneration: generation 9223372036854775808 is not above 18446744073709551615, the highest generation in this directory (traces: MANIFEST, documents-18446744073709551615.hybseg, lexical-18446744073709551615.hyblex); publish a higher number
+  files added: none
+$ searchd index docs --out by-index-7 --generation 9223372036854775807
+  exit 0; stdout 168 bytes; stderr 0 lines
+  folder created: True
+$ searchd index docs --out by-index-8 --generation 9223372036854775808
+  exit 0; stdout 168 bytes; stderr 0 lines
+  folder created: True
+$ searchd apply by-index-7 --changes c.json --expect-generation 9223372036854775807
+  exit 0; stdout 163 bytes; stderr 0 lines
+$ searchd apply by-index-7 --changes c.json --expect-generation 9223372036854775808
+  exit -6; stdout 0 bytes; stderr 14 lines
+  thread 126705692 panic: integer does not fit in destination type
+$ searchd serve by-index-7 --allow-write <apply_changes expect_generation 9223372036854775808>
+  {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation must be a non-negative integer"}}
+=== head-dbg
+$ searchd import-json max <generation 9223372036854775807>
+  exit 0; stdout 0 bytes; stderr 1 lines
+  imported generation 9223372036854775807: documents=1 terms=2 postings=2 vector_dimensions=0
+  files added: MANIFEST, WRITER.LOCK, documents-9223372036854775807.hybseg, lexical-9223372036854775807.hyblex
+$ searchd import-json imp <generation 9223372036854775808>
+  exit 1; stdout 0 bytes; stderr 1 lines
+  error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number
+  files added: none
+$ searchd import-json imp <generation 18446744073709551615>
+  exit 1; stdout 0 bytes; stderr 1 lines
+  error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number
+  files added: none
+$ searchd import-json imp <generation 18446744073709551616>
+  exit 1; stdout 0 bytes; stderr 1 lines
+  error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number
+  files added: none
+$ searchd import-json imp <generation 1e19>
+  exit 1; stdout 0 bytes; stderr 1 lines
+  error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number
+  files added: none
+$ searchd import-json imp <generation "9223372036854775808">
+  exit 1; stdout 0 bytes; stderr 1 lines
+  error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number
+  files added: none
+$ searchd index docs --out by-index-7 --generation 9223372036854775807
+  exit 0; stdout 168 bytes; stderr 0 lines
+  folder created: True
+$ searchd index docs --out by-index-8 --generation 9223372036854775808
+  exit 2; stdout 0 bytes; stderr 1 lines
+  searchd: invalid value for --generation: '9223372036854775808' (above 9223372036854775807, the largest generation number)
+  folder created: False
+$ searchd apply by-index-7 --changes c.json --expect-generation 9223372036854775807
+  exit 0; stdout 163 bytes; stderr 0 lines
+$ searchd apply by-index-7 --changes c.json --expect-generation 9223372036854775808
+  exit 2; stdout 0 bytes; stderr 1 lines
+  searchd: invalid value for --expect-generation: '9223372036854775808' (above 9223372036854775807, the largest generation number)
+$ searchd serve by-index-7 --allow-write <apply_changes expect_generation 9223372036854775808>
+  {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation is above 9223372036854775807, the largest generation number"}}
+=== main-rs
+$ searchd import-json max <generation 9223372036854775807>
+  exit 0; stdout 0 bytes; stderr 1 lines
+  imported generation 9223372036854775807: documents=1 terms=2 postings=2 vector_dimensions=0
+  files added: MANIFEST, WRITER.LOCK, documents-9223372036854775807.hybseg, lexical-9223372036854775807.hyblex
+$ searchd import-json imp <generation 9223372036854775808>
+  exit 0; stdout 0 bytes; stderr 1 lines
+  imported generation 9223372036854775808: documents=1 terms=2 postings=2 vector_dimensions=0
+  files added: documents-9223372036854775808.hybseg, lexical-9223372036854775808.hyblex
+$ searchd import-json imp <generation 18446744073709551615>
+  exit 0; stdout 0 bytes; stderr 1 lines
+  imported generation 18446744073709551615: documents=1 terms=2 postings=2 vector_dimensions=0
+  files added: documents-18446744073709551615.hybseg, lexical-18446744073709551615.hyblex
+$ searchd import-json imp <generation 18446744073709551616>
+  exit 1; stdout 0 bytes; stderr 1 lines
+  error: Overflow
+  files added: none
+$ searchd import-json imp <generation 1e19>
+  exit 1; stdout 0 bytes; stderr 1 lines
+  error: StaleGeneration: generation 10000000000000000000 is not above 18446744073709551615, the highest generation in this directory (traces: MANIFEST, documents-18446744073709551615.hybseg, lexical-18446744073709551615.hyblex); publish a higher number
+  files added: none
+$ searchd import-json imp <generation "9223372036854775808">
+  exit 1; stdout 0 bytes; stderr 1 lines
+  error: StaleGeneration: generation 9223372036854775808 is not above 18446744073709551615, the highest generation in this directory (traces: MANIFEST, documents-18446744073709551615.hybseg, lexical-18446744073709551615.hyblex); publish a higher number
+  files added: none
+$ searchd index docs --out by-index-7 --generation 9223372036854775807
+  exit 0; stdout 168 bytes; stderr 0 lines
+  folder created: True
+$ searchd index docs --out by-index-8 --generation 9223372036854775808
+  exit 0; stdout 168 bytes; stderr 0 lines
+  folder created: True
+$ searchd apply by-index-7 --changes c.json --expect-generation 9223372036854775807
+  exit 0; stdout 163 bytes; stderr 0 lines
+$ searchd apply by-index-7 --changes c.json --expect-generation 9223372036854775808
+  exit 1; stdout 0 bytes; stderr 1 lines
+  searchd: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer
+$ searchd serve by-index-7 --allow-write <apply_changes expect_generation 9223372036854775808>
+  {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation must be a non-negative integer"}}
+=== head-rs
+$ searchd import-json max <generation 9223372036854775807>
+  exit 0; stdout 0 bytes; stderr 1 lines
+  imported generation 9223372036854775807: documents=1 terms=2 postings=2 vector_dimensions=0
+  files added: MANIFEST, WRITER.LOCK, documents-9223372036854775807.hybseg, lexical-9223372036854775807.hyblex
+$ searchd import-json imp <generation 9223372036854775808>
+  exit 1; stdout 0 bytes; stderr 1 lines
+  error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number
+  files added: none
+$ searchd import-json imp <generation 18446744073709551615>
+  exit 1; stdout 0 bytes; stderr 1 lines
+  error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number
+  files added: none
+$ searchd import-json imp <generation 18446744073709551616>
+  exit 1; stdout 0 bytes; stderr 1 lines
+  error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number
+  files added: none
+$ searchd import-json imp <generation 1e19>
+  exit 1; stdout 0 bytes; stderr 1 lines
+  error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number
+  files added: none
+$ searchd import-json imp <generation "9223372036854775808">
+  exit 1; stdout 0 bytes; stderr 1 lines
+  error: GenerationTooLarge: the payload's generation is above 9223372036854775807, the largest generation number; publish a smaller number
+  files added: none
+$ searchd index docs --out by-index-7 --generation 9223372036854775807
+  exit 0; stdout 168 bytes; stderr 0 lines
+  folder created: True
+$ searchd index docs --out by-index-8 --generation 9223372036854775808
+  exit 2; stdout 0 bytes; stderr 1 lines
+  searchd: invalid value for --generation: '9223372036854775808' (above 9223372036854775807, the largest generation number)
+  folder created: False
+$ searchd apply by-index-7 --changes c.json --expect-generation 9223372036854775807
+  exit 0; stdout 163 bytes; stderr 0 lines
+$ searchd apply by-index-7 --changes c.json --expect-generation 9223372036854775808
+  exit 2; stdout 0 bytes; stderr 1 lines
+  searchd: invalid value for --expect-generation: '9223372036854775808' (above 9223372036854775807, the largest generation number)
+$ searchd serve by-index-7 --allow-write <apply_changes expect_generation 9223372036854775808>
+  {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation is above 9223372036854775807, the largest generation number"}}

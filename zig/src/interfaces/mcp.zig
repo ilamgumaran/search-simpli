@@ -733,7 +733,10 @@ pub fn run(io: std.Io, gpa: std.mem.Allocator, args: cli.McpArgs) !u8 {
     var context = rpc.Generation.open(gpa, io, args.path) catch |err| {
         var buffer: [512]u8 = undefined;
         var stderr = std.Io.File.stderr().writerStreaming(io, &buffer);
-        try stderr.interface.print("searchd: cannot open the index at {s}: {s}\n", .{ args.path, @errorName(err) });
+        // S6-T25 (S1): a file-system error is told as every command tells
+        // one (the path and its cause); any other error as before.
+        if (!try cli.writePathFailure(&stderr.interface, io, .{ .err = err, .step = .open_index, .path = args.path }))
+            try stderr.interface.print("searchd: cannot open the index at {s}: {s}\n", .{ args.path, @errorName(err) });
         try stderr.flush();
         return 1;
     };

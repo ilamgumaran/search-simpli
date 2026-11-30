@@ -1,0 +1,2186 @@
+[001] query/missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'nope': no such file or folder\n
+[002] query/missing-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'nope/deeper': no such file or folder\n
+[003] query/a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index 'file.txt': not a folder\n
+[004] query/under-a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index 'file.txt/x': not a folder\n
+[005] query/no-manifest: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'docs': not an index (no MANIFEST in it)\n
+[006] query/empty-folder: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'empty': not an index (no MANIFEST in it)\n
+[007] query/section-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'ix': a file its MANIFEST names is missing\n
+[008] query/no-permission: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open index 'locked': permission denied\n
+[009] query/manifest-unreadable: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open index 'ix': permission denied\n
+[010] query/damaged-manifest: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=22 DEBUG-NOT-ONE-LINE
+      head stderr: error: BadMagic\n
+[011] query/dangling-symlink: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'dangling': no such file or folder\n
+[012] query/symlink-loop: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: SymLinkLoop\n
+      head stderr: error: SymLinkLoop: cannot open index 'loop1': too many levels of symbolic links\n
+[013] query/dev-null: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index '/dev/null': not a folder\n
+[014] query/absolute-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '<case>/nope': no such file or folder\n
+[015] query/weird-space: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'no such dir': no such file or folder\n
+[016] query/weird-quote: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index \'it\'s "here"\': no such file or folder\n
+[017] query/weird-newline: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[018] query/weird-esc: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?[31mred?[0m': no such file or folder\n
+[019] query/weird-c1-csi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?31mcsi': no such file or folder\n
+[020] query/weird-bidi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'abc?dcba': no such file or folder\n
+[021] query/weird-nonascii: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'தமிழ்-索引-é': no such file or folder\n
+[022] query/weird-badutf8: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '??': no such file or folder\n
+[023] query/weird-c1-nel: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[024] query/weird-zwsp: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[025] query/weird-lrm-rlm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[026] query/weird-alm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[027] query/weird-line-sep: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[028] query/weird-isolates: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[029] query/weird-word-joiner: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[030] query/weird-bom: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?ab': no such file or folder\n
+[031] query/weird-cut-sequence: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[032] query/weird-overlong: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[033] query/weird-surrogate: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a???b': no such file or folder\n
+[034] query/weird-tamil-ok: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'தமிழ்': no such file or folder\n
+[035] query/weird-soft-hyphen-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a\xadb': no such file or folder\n
+[036] query/weird-tag-char-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a\U000e0041b': no such file or folder\n
+[037] query/weird-long-component: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open index 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn': a name is too long\n
+[038] query/weird-long-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open index 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+[039] query/weird-dotdot: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index './docs/../missing': no such file or folder\n
+[040] query/weird-empty: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '': no such file or folder\n
+[041] query/symlink-ok: rc main=0 head=0 stdout same (90 B) dbg rc=0 lines=0 
+      head stderr: 
+[042] query/space-ok: rc main=0 head=0 stdout same (90 B) dbg rc=0 lines=0 
+      head stderr: 
+[043] query-json/missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'nope': no such file or folder\n
+[044] query-json/missing-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'nope/deeper': no such file or folder\n
+[045] query-json/a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index 'file.txt': not a folder\n
+[046] query-json/under-a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index 'file.txt/x': not a folder\n
+[047] query-json/no-manifest: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'docs': not an index (no MANIFEST in it)\n
+[048] query-json/empty-folder: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'empty': not an index (no MANIFEST in it)\n
+[049] query-json/section-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'ix': a file its MANIFEST names is missing\n
+[050] query-json/no-permission: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open index 'locked': permission denied\n
+[051] query-json/manifest-unreadable: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open index 'ix': permission denied\n
+[052] query-json/damaged-manifest: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=22 DEBUG-NOT-ONE-LINE
+      head stderr: error: BadMagic\n
+[053] query-json/dangling-symlink: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'dangling': no such file or folder\n
+[054] query-json/symlink-loop: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: SymLinkLoop\n
+      head stderr: error: SymLinkLoop: cannot open index 'loop1': too many levels of symbolic links\n
+[055] query-json/dev-null: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index '/dev/null': not a folder\n
+[056] query-json/absolute-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '<case>/nope': no such file or folder\n
+[057] query-json/weird-space: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'no such dir': no such file or folder\n
+[058] query-json/weird-quote: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index \'it\'s "here"\': no such file or folder\n
+[059] query-json/weird-newline: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[060] query-json/weird-esc: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?[31mred?[0m': no such file or folder\n
+[061] query-json/weird-c1-csi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?31mcsi': no such file or folder\n
+[062] query-json/weird-bidi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'abc?dcba': no such file or folder\n
+[063] query-json/weird-nonascii: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'தமிழ்-索引-é': no such file or folder\n
+[064] query-json/weird-badutf8: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '??': no such file or folder\n
+[065] query-json/weird-c1-nel: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[066] query-json/weird-zwsp: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[067] query-json/weird-lrm-rlm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[068] query-json/weird-alm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[069] query-json/weird-line-sep: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[070] query-json/weird-isolates: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[071] query-json/weird-word-joiner: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[072] query-json/weird-bom: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?ab': no such file or folder\n
+[073] query-json/weird-cut-sequence: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[074] query-json/weird-overlong: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[075] query-json/weird-surrogate: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a???b': no such file or folder\n
+[076] query-json/weird-tamil-ok: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'தமிழ்': no such file or folder\n
+[077] query-json/weird-soft-hyphen-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a\xadb': no such file or folder\n
+[078] query-json/weird-tag-char-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a\U000e0041b': no such file or folder\n
+[079] query-json/weird-long-component: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open index 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn': a name is too long\n
+[080] query-json/weird-long-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open index 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+[081] query-json/weird-dotdot: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index './docs/../missing': no such file or folder\n
+[082] query-json/weird-empty: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '': no such file or folder\n
+[083] query-json/symlink-ok: rc main=0 head=0 stdout same (272 B) dbg rc=0 lines=0 
+      head stderr: 
+[084] query-json/space-ok: rc main=0 head=0 stdout same (272 B) dbg rc=0 lines=0 
+      head stderr: 
+[085] query-both/missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'nope': no such file or folder\n
+[086] query-both/missing-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'nope/deeper': no such file or folder\n
+[087] query-both/a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index 'file.txt': not a folder\n
+[088] query-both/under-a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index 'file.txt/x': not a folder\n
+[089] query-both/no-manifest: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'docs': not an index (no MANIFEST in it)\n
+[090] query-both/empty-folder: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'empty': not an index (no MANIFEST in it)\n
+[091] query-both/section-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'ix': a file its MANIFEST names is missing\n
+[092] query-both/no-permission: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open index 'locked': permission denied\n
+[093] query-both/manifest-unreadable: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open index 'ix': permission denied\n
+[094] query-both/damaged-manifest: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=25 DEBUG-NOT-ONE-LINE
+      head stderr: error: BadMagic\n
+[095] query-both/dangling-symlink: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'dangling': no such file or folder\n
+[096] query-both/symlink-loop: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: SymLinkLoop\n
+      head stderr: error: SymLinkLoop: cannot open index 'loop1': too many levels of symbolic links\n
+[097] query-both/dev-null: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index '/dev/null': not a folder\n
+[098] query-both/absolute-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '<case>/nope': no such file or folder\n
+[099] query-both/weird-space: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'no such dir': no such file or folder\n
+[100] query-both/weird-quote: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index \'it\'s "here"\': no such file or folder\n
+[101] query-both/weird-newline: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[102] query-both/weird-esc: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?[31mred?[0m': no such file or folder\n
+[103] query-both/weird-c1-csi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?31mcsi': no such file or folder\n
+[104] query-both/weird-bidi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'abc?dcba': no such file or folder\n
+[105] query-both/weird-nonascii: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'தமிழ்-索引-é': no such file or folder\n
+[106] query-both/weird-badutf8: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '??': no such file or folder\n
+[107] query-both/weird-c1-nel: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[108] query-both/weird-zwsp: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[109] query-both/weird-lrm-rlm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[110] query-both/weird-alm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[111] query-both/weird-line-sep: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[112] query-both/weird-isolates: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[113] query-both/weird-word-joiner: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[114] query-both/weird-bom: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?ab': no such file or folder\n
+[115] query-both/weird-cut-sequence: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[116] query-both/weird-overlong: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[117] query-both/weird-surrogate: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a???b': no such file or folder\n
+[118] query-both/weird-tamil-ok: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'தமிழ்': no such file or folder\n
+[119] query-both/weird-soft-hyphen-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a\xadb': no such file or folder\n
+[120] query-both/weird-tag-char-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a\U000e0041b': no such file or folder\n
+[121] query-both/weird-long-component: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open index 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn': a name is too long\n
+[122] query-both/weird-long-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open index 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+[123] query-both/weird-dotdot: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index './docs/../missing': no such file or folder\n
+[124] query-both/weird-empty: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '': no such file or folder\n
+[125] query-both/symlink-ok: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 PATH-NOT-AS-TYPED
+      head stderr: error: FilenameIndexUnavailable: rebuild in a separate directory with --filename-index\n
+[126] query-both/space-ok: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 PATH-NOT-AS-TYPED
+      head stderr: error: FilenameIndexUnavailable: rebuild in a separate directory with --filename-index\n
+[127] query-filename/missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'nope': no such file or folder\n
+[128] query-filename/missing-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'nope/deeper': no such file or folder\n
+[129] query-filename/a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index 'file.txt': not a folder\n
+[130] query-filename/under-a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index 'file.txt/x': not a folder\n
+[131] query-filename/no-manifest: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'docs': not an index (no MANIFEST in it)\n
+[132] query-filename/empty-folder: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'empty': not an index (no MANIFEST in it)\n
+[133] query-filename/section-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'ix': a file its MANIFEST names is missing\n
+[134] query-filename/no-permission: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open index 'locked': permission denied\n
+[135] query-filename/manifest-unreadable: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open index 'ix': permission denied\n
+[136] query-filename/damaged-manifest: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=25 DEBUG-NOT-ONE-LINE
+      head stderr: error: BadMagic\n
+[137] query-filename/dangling-symlink: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'dangling': no such file or folder\n
+[138] query-filename/symlink-loop: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: SymLinkLoop\n
+      head stderr: error: SymLinkLoop: cannot open index 'loop1': too many levels of symbolic links\n
+[139] query-filename/dev-null: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index '/dev/null': not a folder\n
+[140] query-filename/absolute-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '<case>/nope': no such file or folder\n
+[141] query-filename/weird-space: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'no such dir': no such file or folder\n
+[142] query-filename/weird-quote: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index \'it\'s "here"\': no such file or folder\n
+[143] query-filename/weird-newline: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[144] query-filename/weird-esc: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?[31mred?[0m': no such file or folder\n
+[145] query-filename/weird-c1-csi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?31mcsi': no such file or folder\n
+[146] query-filename/weird-bidi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'abc?dcba': no such file or folder\n
+[147] query-filename/weird-nonascii: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'தமிழ்-索引-é': no such file or folder\n
+[148] query-filename/weird-badutf8: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '??': no such file or folder\n
+[149] query-filename/weird-c1-nel: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[150] query-filename/weird-zwsp: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[151] query-filename/weird-lrm-rlm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[152] query-filename/weird-alm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[153] query-filename/weird-line-sep: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[154] query-filename/weird-isolates: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[155] query-filename/weird-word-joiner: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[156] query-filename/weird-bom: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?ab': no such file or folder\n
+[157] query-filename/weird-cut-sequence: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[158] query-filename/weird-overlong: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[159] query-filename/weird-surrogate: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a???b': no such file or folder\n
+[160] query-filename/weird-tamil-ok: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'தமிழ்': no such file or folder\n
+[161] query-filename/weird-soft-hyphen-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a\xadb': no such file or folder\n
+[162] query-filename/weird-tag-char-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a\U000e0041b': no such file or folder\n
+[163] query-filename/weird-long-component: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open index 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn': a name is too long\n
+[164] query-filename/weird-long-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open index 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+[165] query-filename/weird-dotdot: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index './docs/../missing': no such file or folder\n
+[166] query-filename/weird-empty: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '': no such file or folder\n
+[167] query-filename/symlink-ok: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 PATH-NOT-AS-TYPED
+      head stderr: error: FilenameIndexUnavailable: rebuild in a separate directory with --filename-index\n
+[168] query-filename/space-ok: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 PATH-NOT-AS-TYPED
+      head stderr: error: FilenameIndexUnavailable: rebuild in a separate directory with --filename-index\n
+[169] evidence/missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'nope': no such file or folder\n
+[170] evidence/missing-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'nope/deeper': no such file or folder\n
+[171] evidence/a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index 'file.txt': not a folder\n
+[172] evidence/under-a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index 'file.txt/x': not a folder\n
+[173] evidence/no-manifest: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'docs': not an index (no MANIFEST in it)\n
+[174] evidence/empty-folder: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'empty': not an index (no MANIFEST in it)\n
+[175] evidence/section-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'ix': a file its MANIFEST names is missing\n
+[176] evidence/no-permission: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open index 'locked': permission denied\n
+[177] evidence/manifest-unreadable: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open index 'ix': permission denied\n
+[178] evidence/damaged-manifest: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=22 DEBUG-NOT-ONE-LINE
+      head stderr: error: BadMagic\n
+[179] evidence/dangling-symlink: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'dangling': no such file or folder\n
+[180] evidence/symlink-loop: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: SymLinkLoop\n
+      head stderr: error: SymLinkLoop: cannot open index 'loop1': too many levels of symbolic links\n
+[181] evidence/dev-null: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index '/dev/null': not a folder\n
+[182] evidence/absolute-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '<case>/nope': no such file or folder\n
+[183] evidence/weird-space: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'no such dir': no such file or folder\n
+[184] evidence/weird-quote: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index \'it\'s "here"\': no such file or folder\n
+[185] evidence/weird-newline: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[186] evidence/weird-esc: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?[31mred?[0m': no such file or folder\n
+[187] evidence/weird-c1-csi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?31mcsi': no such file or folder\n
+[188] evidence/weird-bidi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'abc?dcba': no such file or folder\n
+[189] evidence/weird-nonascii: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'தமிழ்-索引-é': no such file or folder\n
+[190] evidence/weird-badutf8: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '??': no such file or folder\n
+[191] evidence/weird-c1-nel: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[192] evidence/weird-zwsp: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[193] evidence/weird-lrm-rlm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[194] evidence/weird-alm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[195] evidence/weird-line-sep: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[196] evidence/weird-isolates: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[197] evidence/weird-word-joiner: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[198] evidence/weird-bom: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?ab': no such file or folder\n
+[199] evidence/weird-cut-sequence: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[200] evidence/weird-overlong: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[201] evidence/weird-surrogate: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a???b': no such file or folder\n
+[202] evidence/weird-tamil-ok: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'தமிழ்': no such file or folder\n
+[203] evidence/weird-soft-hyphen-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a\xadb': no such file or folder\n
+[204] evidence/weird-tag-char-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a\U000e0041b': no such file or folder\n
+[205] evidence/weird-long-component: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open index 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn': a name is too long\n
+[206] evidence/weird-long-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open index 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+[207] evidence/weird-dotdot: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index './docs/../missing': no such file or folder\n
+[208] evidence/weird-empty: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '': no such file or folder\n
+[209] evidence/symlink-ok: rc main=0 head=0 stdout same (415 B) dbg rc=0 lines=0 
+      head stderr: 
+[210] evidence/space-ok: rc main=0 head=0 stdout same (415 B) dbg rc=0 lines=0 
+      head stderr: 
+[211] find/missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'nope': no such file or folder\n
+[212] find/missing-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'nope/deeper': no such file or folder\n
+[213] find/a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index 'file.txt': not a folder\n
+[214] find/under-a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index 'file.txt/x': not a folder\n
+[215] find/no-manifest: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'docs': not an index (no MANIFEST in it)\n
+[216] find/empty-folder: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'empty': not an index (no MANIFEST in it)\n
+[217] find/section-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'ix': a file its MANIFEST names is missing\n
+[218] find/no-permission: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open index 'locked': permission denied\n
+[219] find/manifest-unreadable: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open index 'ix': permission denied\n
+[220] find/damaged-manifest: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=31 DEBUG-NOT-ONE-LINE
+      head stderr: error: BadMagic\n
+[221] find/dangling-symlink: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'dangling': no such file or folder\n
+[222] find/symlink-loop: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: SymLinkLoop\n
+      head stderr: error: SymLinkLoop: cannot open index 'loop1': too many levels of symbolic links\n
+[223] find/dev-null: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index '/dev/null': not a folder\n
+[224] find/absolute-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '<case>/nope': no such file or folder\n
+[225] find/weird-space: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'no such dir': no such file or folder\n
+[226] find/weird-quote: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index \'it\'s "here"\': no such file or folder\n
+[227] find/weird-newline: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[228] find/weird-esc: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?[31mred?[0m': no such file or folder\n
+[229] find/weird-c1-csi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?31mcsi': no such file or folder\n
+[230] find/weird-bidi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'abc?dcba': no such file or folder\n
+[231] find/weird-nonascii: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'தமிழ்-索引-é': no such file or folder\n
+[232] find/weird-badutf8: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '??': no such file or folder\n
+[233] find/weird-c1-nel: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[234] find/weird-zwsp: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[235] find/weird-lrm-rlm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[236] find/weird-alm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[237] find/weird-line-sep: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[238] find/weird-isolates: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[239] find/weird-word-joiner: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[240] find/weird-bom: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?ab': no such file or folder\n
+[241] find/weird-cut-sequence: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[242] find/weird-overlong: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[243] find/weird-surrogate: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a???b': no such file or folder\n
+[244] find/weird-tamil-ok: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'தமிழ்': no such file or folder\n
+[245] find/weird-soft-hyphen-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a\xadb': no such file or folder\n
+[246] find/weird-tag-char-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a\U000e0041b': no such file or folder\n
+[247] find/weird-long-component: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open index 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn': a name is too long\n
+[248] find/weird-long-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open index 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+[249] find/weird-dotdot: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index './docs/../missing': no such file or folder\n
+[250] find/weird-empty: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '': no such file or folder\n
+[251] find/symlink-ok: rc main=0 head=0 stdout same (173 B) dbg rc=0 lines=0 
+      head stderr: 
+[252] find/space-ok: rc main=0 head=0 stdout same (173 B) dbg rc=0 lines=0 
+      head stderr: 
+[253] scan/missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'nope': no such file or folder\n
+[254] scan/missing-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'nope/deeper': no such file or folder\n
+[255] scan/a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index 'file.txt': not a folder\n
+[256] scan/under-a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index 'file.txt/x': not a folder\n
+[257] scan/no-manifest: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'docs': not an index (no MANIFEST in it)\n
+[258] scan/empty-folder: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'empty': not an index (no MANIFEST in it)\n
+[259] scan/section-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'ix': a file its MANIFEST names is missing\n
+[260] scan/no-permission: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open index 'locked': permission denied\n
+[261] scan/manifest-unreadable: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open index 'ix': permission denied\n
+[262] scan/damaged-manifest: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=31 DEBUG-NOT-ONE-LINE
+      head stderr: error: BadMagic\n
+[263] scan/dangling-symlink: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'dangling': no such file or folder\n
+[264] scan/symlink-loop: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: SymLinkLoop\n
+      head stderr: error: SymLinkLoop: cannot open index 'loop1': too many levels of symbolic links\n
+[265] scan/dev-null: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index '/dev/null': not a folder\n
+[266] scan/absolute-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '<case>/nope': no such file or folder\n
+[267] scan/weird-space: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'no such dir': no such file or folder\n
+[268] scan/weird-quote: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index \'it\'s "here"\': no such file or folder\n
+[269] scan/weird-newline: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[270] scan/weird-esc: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?[31mred?[0m': no such file or folder\n
+[271] scan/weird-c1-csi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?31mcsi': no such file or folder\n
+[272] scan/weird-bidi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'abc?dcba': no such file or folder\n
+[273] scan/weird-nonascii: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'தமிழ்-索引-é': no such file or folder\n
+[274] scan/weird-badutf8: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '??': no such file or folder\n
+[275] scan/weird-c1-nel: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[276] scan/weird-zwsp: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[277] scan/weird-lrm-rlm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[278] scan/weird-alm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[279] scan/weird-line-sep: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[280] scan/weird-isolates: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[281] scan/weird-word-joiner: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[282] scan/weird-bom: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?ab': no such file or folder\n
+[283] scan/weird-cut-sequence: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[284] scan/weird-overlong: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[285] scan/weird-surrogate: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a???b': no such file or folder\n
+[286] scan/weird-tamil-ok: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'தமிழ்': no such file or folder\n
+[287] scan/weird-soft-hyphen-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a\xadb': no such file or folder\n
+[288] scan/weird-tag-char-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a\U000e0041b': no such file or folder\n
+[289] scan/weird-long-component: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open index 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn': a name is too long\n
+[290] scan/weird-long-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open index 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+[291] scan/weird-dotdot: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index './docs/../missing': no such file or folder\n
+[292] scan/weird-empty: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '': no such file or folder\n
+[293] scan/symlink-ok: rc main=0 head=0 stdout same (42 B) dbg rc=0 lines=0 
+      head stderr: 
+[294] scan/space-ok: rc main=0 head=0 stdout same (42 B) dbg rc=0 lines=0 
+      head stderr: 
+[295] outline/missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'nope': no such file or folder\n
+[296] outline/missing-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'nope/deeper': no such file or folder\n
+[297] outline/a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index 'file.txt': not a folder\n
+[298] outline/under-a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index 'file.txt/x': not a folder\n
+[299] outline/no-manifest: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'docs': not an index (no MANIFEST in it)\n
+[300] outline/empty-folder: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'empty': not an index (no MANIFEST in it)\n
+[301] outline/section-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'ix': a file its MANIFEST names is missing\n
+[302] outline/no-permission: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open index 'locked': permission denied\n
+[303] outline/manifest-unreadable: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open index 'ix': permission denied\n
+[304] outline/damaged-manifest: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=31 DEBUG-NOT-ONE-LINE
+      head stderr: error: BadMagic\n
+[305] outline/dangling-symlink: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'dangling': no such file or folder\n
+[306] outline/symlink-loop: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: SymLinkLoop\n
+      head stderr: error: SymLinkLoop: cannot open index 'loop1': too many levels of symbolic links\n
+[307] outline/dev-null: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index '/dev/null': not a folder\n
+[308] outline/absolute-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '<case>/nope': no such file or folder\n
+[309] outline/weird-space: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'no such dir': no such file or folder\n
+[310] outline/weird-quote: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index \'it\'s "here"\': no such file or folder\n
+[311] outline/weird-newline: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[312] outline/weird-esc: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?[31mred?[0m': no such file or folder\n
+[313] outline/weird-c1-csi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?31mcsi': no such file or folder\n
+[314] outline/weird-bidi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'abc?dcba': no such file or folder\n
+[315] outline/weird-nonascii: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'தமிழ்-索引-é': no such file or folder\n
+[316] outline/weird-badutf8: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '??': no such file or folder\n
+[317] outline/weird-c1-nel: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[318] outline/weird-zwsp: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[319] outline/weird-lrm-rlm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[320] outline/weird-alm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[321] outline/weird-line-sep: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[322] outline/weird-isolates: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[323] outline/weird-word-joiner: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[324] outline/weird-bom: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?ab': no such file or folder\n
+[325] outline/weird-cut-sequence: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[326] outline/weird-overlong: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[327] outline/weird-surrogate: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a???b': no such file or folder\n
+[328] outline/weird-tamil-ok: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'தமிழ்': no such file or folder\n
+[329] outline/weird-soft-hyphen-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a\xadb': no such file or folder\n
+[330] outline/weird-tag-char-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a\U000e0041b': no such file or folder\n
+[331] outline/weird-long-component: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open index 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn': a name is too long\n
+[332] outline/weird-long-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open index 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+[333] outline/weird-dotdot: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index './docs/../missing': no such file or folder\n
+[334] outline/weird-empty: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '': no such file or folder\n
+[335] outline/symlink-ok: rc main=0 head=0 stdout same (58 B) dbg rc=0 lines=0 
+      head stderr: 
+[336] outline/space-ok: rc main=0 head=0 stdout same (58 B) dbg rc=0 lines=0 
+      head stderr: 
+[337] read-span/missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'nope': no such file or folder\n
+[338] read-span/missing-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'nope/deeper': no such file or folder\n
+[339] read-span/a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index 'file.txt': not a folder\n
+[340] read-span/under-a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index 'file.txt/x': not a folder\n
+[341] read-span/no-manifest: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'docs': not an index (no MANIFEST in it)\n
+[342] read-span/empty-folder: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'empty': not an index (no MANIFEST in it)\n
+[343] read-span/section-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'ix': a file its MANIFEST names is missing\n
+[344] read-span/no-permission: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open index 'locked': permission denied\n
+[345] read-span/manifest-unreadable: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open index 'ix': permission denied\n
+[346] read-span/damaged-manifest: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=31 DEBUG-NOT-ONE-LINE
+      head stderr: error: BadMagic\n
+[347] read-span/dangling-symlink: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'dangling': no such file or folder\n
+[348] read-span/symlink-loop: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: SymLinkLoop\n
+      head stderr: error: SymLinkLoop: cannot open index 'loop1': too many levels of symbolic links\n
+[349] read-span/dev-null: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index '/dev/null': not a folder\n
+[350] read-span/absolute-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '<case>/nope': no such file or folder\n
+[351] read-span/weird-space: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'no such dir': no such file or folder\n
+[352] read-span/weird-quote: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index \'it\'s "here"\': no such file or folder\n
+[353] read-span/weird-newline: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[354] read-span/weird-esc: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?[31mred?[0m': no such file or folder\n
+[355] read-span/weird-c1-csi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?31mcsi': no such file or folder\n
+[356] read-span/weird-bidi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'abc?dcba': no such file or folder\n
+[357] read-span/weird-nonascii: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'தமிழ்-索引-é': no such file or folder\n
+[358] read-span/weird-badutf8: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '??': no such file or folder\n
+[359] read-span/weird-c1-nel: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[360] read-span/weird-zwsp: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[361] read-span/weird-lrm-rlm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[362] read-span/weird-alm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[363] read-span/weird-line-sep: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[364] read-span/weird-isolates: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[365] read-span/weird-word-joiner: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[366] read-span/weird-bom: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?ab': no such file or folder\n
+[367] read-span/weird-cut-sequence: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[368] read-span/weird-overlong: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[369] read-span/weird-surrogate: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a???b': no such file or folder\n
+[370] read-span/weird-tamil-ok: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'தமிழ்': no such file or folder\n
+[371] read-span/weird-soft-hyphen-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a\xadb': no such file or folder\n
+[372] read-span/weird-tag-char-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a\U000e0041b': no such file or folder\n
+[373] read-span/weird-long-component: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open index 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn': a name is too long\n
+[374] read-span/weird-long-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open index 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+[375] read-span/weird-dotdot: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index './docs/../missing': no such file or folder\n
+[376] read-span/weird-empty: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '': no such file or folder\n
+[377] read-span/symlink-ok: rc main=0 head=0 stdout same (8 B) dbg rc=0 lines=0 
+      head stderr: 
+[378] read-span/space-ok: rc main=0 head=0 stdout same (8 B) dbg rc=0 lines=0 
+      head stderr: 
+[379] list-files/missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'nope': no such file or folder\n
+[380] list-files/missing-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'nope/deeper': no such file or folder\n
+[381] list-files/a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index 'file.txt': not a folder\n
+[382] list-files/under-a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index 'file.txt/x': not a folder\n
+[383] list-files/no-manifest: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'docs': not an index (no MANIFEST in it)\n
+[384] list-files/empty-folder: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'empty': not an index (no MANIFEST in it)\n
+[385] list-files/section-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'ix': a file its MANIFEST names is missing\n
+[386] list-files/no-permission: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open index 'locked': permission denied\n
+[387] list-files/manifest-unreadable: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open index 'ix': permission denied\n
+[388] list-files/damaged-manifest: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=31 DEBUG-NOT-ONE-LINE
+      head stderr: error: BadMagic\n
+[389] list-files/dangling-symlink: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'dangling': no such file or folder\n
+[390] list-files/symlink-loop: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: SymLinkLoop\n
+      head stderr: error: SymLinkLoop: cannot open index 'loop1': too many levels of symbolic links\n
+[391] list-files/dev-null: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index '/dev/null': not a folder\n
+[392] list-files/absolute-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '<case>/nope': no such file or folder\n
+[393] list-files/weird-space: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'no such dir': no such file or folder\n
+[394] list-files/weird-quote: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index \'it\'s "here"\': no such file or folder\n
+[395] list-files/weird-newline: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[396] list-files/weird-esc: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?[31mred?[0m': no such file or folder\n
+[397] list-files/weird-c1-csi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?31mcsi': no such file or folder\n
+[398] list-files/weird-bidi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'abc?dcba': no such file or folder\n
+[399] list-files/weird-nonascii: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'தமிழ்-索引-é': no such file or folder\n
+[400] list-files/weird-badutf8: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '??': no such file or folder\n
+[401] list-files/weird-c1-nel: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[402] list-files/weird-zwsp: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[403] list-files/weird-lrm-rlm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[404] list-files/weird-alm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[405] list-files/weird-line-sep: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[406] list-files/weird-isolates: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[407] list-files/weird-word-joiner: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[408] list-files/weird-bom: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?ab': no such file or folder\n
+[409] list-files/weird-cut-sequence: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[410] list-files/weird-overlong: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[411] list-files/weird-surrogate: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a???b': no such file or folder\n
+[412] list-files/weird-tamil-ok: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'தமிழ்': no such file or folder\n
+[413] list-files/weird-soft-hyphen-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a\xadb': no such file or folder\n
+[414] list-files/weird-tag-char-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a\U000e0041b': no such file or folder\n
+[415] list-files/weird-long-component: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open index 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn': a name is too long\n
+[416] list-files/weird-long-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open index 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+[417] list-files/weird-dotdot: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index './docs/../missing': no such file or folder\n
+[418] list-files/weird-empty: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '': no such file or folder\n
+[419] list-files/symlink-ok: rc main=0 head=0 stdout same (126 B) dbg rc=0 lines=0 
+      head stderr: 
+[420] list-files/space-ok: rc main=0 head=0 stdout same (126 B) dbg rc=0 lines=0 
+      head stderr: 
+[421] roots/missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'nope': no such file or folder\n
+[422] roots/missing-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'nope/deeper': no such file or folder\n
+[423] roots/a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index 'file.txt': not a folder\n
+[424] roots/under-a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index 'file.txt/x': not a folder\n
+[425] roots/no-manifest: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'docs': not an index (no MANIFEST in it)\n
+[426] roots/empty-folder: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'empty': not an index (no MANIFEST in it)\n
+[427] roots/section-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'ix': a file its MANIFEST names is missing\n
+[428] roots/no-permission: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open index 'locked': permission denied\n
+[429] roots/manifest-unreadable: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open index 'ix': permission denied\n
+[430] roots/damaged-manifest: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=31 DEBUG-NOT-ONE-LINE
+      head stderr: error: BadMagic\n
+[431] roots/dangling-symlink: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'dangling': no such file or folder\n
+[432] roots/symlink-loop: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: SymLinkLoop\n
+      head stderr: error: SymLinkLoop: cannot open index 'loop1': too many levels of symbolic links\n
+[433] roots/dev-null: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index '/dev/null': not a folder\n
+[434] roots/absolute-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '<case>/nope': no such file or folder\n
+[435] roots/weird-space: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'no such dir': no such file or folder\n
+[436] roots/weird-quote: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index \'it\'s "here"\': no such file or folder\n
+[437] roots/weird-newline: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[438] roots/weird-esc: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?[31mred?[0m': no such file or folder\n
+[439] roots/weird-c1-csi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?31mcsi': no such file or folder\n
+[440] roots/weird-bidi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'abc?dcba': no such file or folder\n
+[441] roots/weird-nonascii: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'தமிழ்-索引-é': no such file or folder\n
+[442] roots/weird-badutf8: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '??': no such file or folder\n
+[443] roots/weird-c1-nel: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[444] roots/weird-zwsp: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[445] roots/weird-lrm-rlm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[446] roots/weird-alm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[447] roots/weird-line-sep: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[448] roots/weird-isolates: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[449] roots/weird-word-joiner: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[450] roots/weird-bom: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?ab': no such file or folder\n
+[451] roots/weird-cut-sequence: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[452] roots/weird-overlong: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[453] roots/weird-surrogate: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a???b': no such file or folder\n
+[454] roots/weird-tamil-ok: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'தமிழ்': no such file or folder\n
+[455] roots/weird-soft-hyphen-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a\xadb': no such file or folder\n
+[456] roots/weird-tag-char-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a\U000e0041b': no such file or folder\n
+[457] roots/weird-long-component: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open index 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn': a name is too long\n
+[458] roots/weird-long-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open index 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+[459] roots/weird-dotdot: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index './docs/../missing': no such file or folder\n
+[460] roots/weird-empty: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '': no such file or folder\n
+[461] roots/symlink-ok: rc main=0 head=0 stdout same (55 B) dbg rc=0 lines=0 
+      head stderr: 
+[462] roots/space-ok: rc main=0 head=0 stdout same (55 B) dbg rc=0 lines=0 
+      head stderr: 
+[463] serve/missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'nope': no such file or folder\n
+[464] serve/missing-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'nope/deeper': no such file or folder\n
+[465] serve/a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index 'file.txt': not a folder\n
+[466] serve/under-a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index 'file.txt/x': not a folder\n
+[467] serve/no-manifest: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'docs': not an index (no MANIFEST in it)\n
+[468] serve/empty-folder: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'empty': not an index (no MANIFEST in it)\n
+[469] serve/section-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'ix': a file its MANIFEST names is missing\n
+[470] serve/no-permission: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open index 'locked': permission denied\n
+[471] serve/manifest-unreadable: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open index 'ix': permission denied\n
+[472] serve/damaged-manifest: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=28 DEBUG-NOT-ONE-LINE
+      head stderr: error: BadMagic\n
+[473] serve/dangling-symlink: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'dangling': no such file or folder\n
+[474] serve/symlink-loop: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: SymLinkLoop\n
+      head stderr: error: SymLinkLoop: cannot open index 'loop1': too many levels of symbolic links\n
+[475] serve/dev-null: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index '/dev/null': not a folder\n
+[476] serve/absolute-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '<case>/nope': no such file or folder\n
+[477] serve/weird-space: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'no such dir': no such file or folder\n
+[478] serve/weird-quote: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index \'it\'s "here"\': no such file or folder\n
+[479] serve/weird-newline: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[480] serve/weird-esc: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?[31mred?[0m': no such file or folder\n
+[481] serve/weird-c1-csi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?31mcsi': no such file or folder\n
+[482] serve/weird-bidi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'abc?dcba': no such file or folder\n
+[483] serve/weird-nonascii: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'தமிழ்-索引-é': no such file or folder\n
+[484] serve/weird-badutf8: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '??': no such file or folder\n
+[485] serve/weird-c1-nel: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[486] serve/weird-zwsp: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[487] serve/weird-lrm-rlm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[488] serve/weird-alm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[489] serve/weird-line-sep: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[490] serve/weird-isolates: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[491] serve/weird-word-joiner: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[492] serve/weird-bom: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?ab': no such file or folder\n
+[493] serve/weird-cut-sequence: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[494] serve/weird-overlong: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[495] serve/weird-surrogate: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a???b': no such file or folder\n
+[496] serve/weird-tamil-ok: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'தமிழ்': no such file or folder\n
+[497] serve/weird-soft-hyphen-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a\xadb': no such file or folder\n
+[498] serve/weird-tag-char-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a\U000e0041b': no such file or folder\n
+[499] serve/weird-long-component: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open index 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn': a name is too long\n
+[500] serve/weird-long-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open index 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+[501] serve/weird-dotdot: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index './docs/../missing': no such file or folder\n
+[502] serve/weird-empty: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '': no such file or folder\n
+[503] serve/symlink-ok: rc main=0 head=0 stdout same (0 B) dbg rc=0 lines=0 
+      head stderr: 
+[504] serve/space-ok: rc main=0 head=0 stdout same (0 B) dbg rc=0 lines=0 
+      head stderr: 
+[505] serve-http/missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'nope': no such file or folder\n
+[506] serve-http/missing-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'nope/deeper': no such file or folder\n
+[507] serve-http/a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index 'file.txt': not a folder\n
+[508] serve-http/under-a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index 'file.txt/x': not a folder\n
+[509] serve-http/no-manifest: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'docs': not an index (no MANIFEST in it)\n
+[510] serve-http/empty-folder: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'empty': not an index (no MANIFEST in it)\n
+[511] serve-http/section-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'ix': a file its MANIFEST names is missing\n
+[512] serve-http/no-permission: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open index 'locked': permission denied\n
+[513] serve-http/manifest-unreadable: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open index 'ix': permission denied\n
+[514] serve-http/damaged-manifest: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=28 DEBUG-NOT-ONE-LINE
+      head stderr: error: BadMagic\n
+[515] serve-http/dangling-symlink: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'dangling': no such file or folder\n
+[516] serve-http/symlink-loop: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: SymLinkLoop\n
+      head stderr: error: SymLinkLoop: cannot open index 'loop1': too many levels of symbolic links\n
+[517] serve-http/dev-null: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open index '/dev/null': not a folder\n
+[518] serve-http/absolute-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '<case>/nope': no such file or folder\n
+[519] serve-http/weird-space: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'no such dir': no such file or folder\n
+[520] serve-http/weird-quote: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index \'it\'s "here"\': no such file or folder\n
+[521] serve-http/weird-newline: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[522] serve-http/weird-esc: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?[31mred?[0m': no such file or folder\n
+[523] serve-http/weird-c1-csi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?31mcsi': no such file or folder\n
+[524] serve-http/weird-bidi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'abc?dcba': no such file or folder\n
+[525] serve-http/weird-nonascii: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'தமிழ்-索引-é': no such file or folder\n
+[526] serve-http/weird-badutf8: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '??': no such file or folder\n
+[527] serve-http/weird-c1-nel: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[528] serve-http/weird-zwsp: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[529] serve-http/weird-lrm-rlm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[530] serve-http/weird-alm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[531] serve-http/weird-line-sep: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[532] serve-http/weird-isolates: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[533] serve-http/weird-word-joiner: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[534] serve-http/weird-bom: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?ab': no such file or folder\n
+[535] serve-http/weird-cut-sequence: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[536] serve-http/weird-overlong: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[537] serve-http/weird-surrogate: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a???b': no such file or folder\n
+[538] serve-http/weird-tamil-ok: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'தமிழ்': no such file or folder\n
+[539] serve-http/weird-soft-hyphen-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a\xadb': no such file or folder\n
+[540] serve-http/weird-tag-char-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a\U000e0041b': no such file or folder\n
+[541] serve-http/weird-long-component: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open index 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn': a name is too long\n
+[542] serve-http/weird-long-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open index 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+[543] serve-http/weird-dotdot: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index './docs/../missing': no such file or folder\n
+[544] serve-http/weird-empty: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '': no such file or folder\n
+[545] serve-http/symlink-ok: rc main=timeout head=timeout stdout same (0 B) dbg rc=timeout lines=1 
+      head stderr: serving http://127.0.0.1:59173 (POST a JSON-RPC request body to any path)\n
+[546] serve-http/space-ok: rc main=timeout head=timeout stdout same (0 B) dbg rc=timeout lines=1 
+      head stderr: serving http://127.0.0.1:59173 (POST a JSON-RPC request body to any path)\n
+[547] mcp/missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at nope: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'nope': no such file or folder\n
+[548] mcp/missing-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at nope/deeper: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'nope/deeper': no such file or folder\n
+[549] mcp/a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at file.txt: NotDir\n
+      head stderr: error: NotDir: cannot open index 'file.txt': not a folder\n
+[550] mcp/under-a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at file.txt/x: NotDir\n
+      head stderr: error: NotDir: cannot open index 'file.txt/x': not a folder\n
+[551] mcp/no-manifest: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at docs: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'docs': not an index (no MANIFEST in it)\n
+[552] mcp/empty-folder: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at empty: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'empty': not an index (no MANIFEST in it)\n
+[553] mcp/section-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at ix: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'ix': a file its MANIFEST names is missing\n
+[554] mcp/no-permission: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at locked: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open index 'locked': permission denied\n
+[555] mcp/manifest-unreadable: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at ix: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open index 'ix': permission denied\n
+[556] mcp/damaged-manifest: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      head stderr: searchd: cannot open the index at ix: BadMagic\n
+[557] mcp/dangling-symlink: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at dangling: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'dangling': no such file or folder\n
+[558] mcp/symlink-loop: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at loop1: SymLinkLoop\n
+      head stderr: error: SymLinkLoop: cannot open index 'loop1': too many levels of symbolic links\n
+[559] mcp/dev-null: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at /dev/null: NotDir\n
+      head stderr: error: NotDir: cannot open index '/dev/null': not a folder\n
+[560] mcp/absolute-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at <case>/nope: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '<case>/nope': no such file or folder\n
+[561] mcp/weird-space: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at no such dir: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'no such dir': no such file or folder\n
+[562] mcp/weird-quote: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at it\'s "here": FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index \'it\'s "here"\': no such file or folder\n
+[563] mcp/weird-newline: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at a\nb: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[564] mcp/weird-esc: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at \x1b[31mred\x1b[0m: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?[31mred?[0m': no such file or folder\n
+[565] mcp/weird-c1-csi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at \x9b31mcsi: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?31mcsi': no such file or folder\n
+[566] mcp/weird-bidi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at abc\u202edcba: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'abc?dcba': no such file or folder\n
+[567] mcp/weird-nonascii: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at தமிழ்-索引-é: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'தமிழ்-索引-é': no such file or folder\n
+[568] mcp/weird-badutf8: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at \\xff\\xfe: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '??': no such file or folder\n
+[569] mcp/weird-c1-nel: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at a\x85b: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[570] mcp/weird-zwsp: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at a\u200bb: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[571] mcp/weird-lrm-rlm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at a\u200e\u200fb: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[572] mcp/weird-alm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at a\u061cb: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[573] mcp/weird-line-sep: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at a\u2028b: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[574] mcp/weird-isolates: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at a\u2066\u2069b: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[575] mcp/weird-word-joiner: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at a\u2060b: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a?b': no such file or folder\n
+[576] mcp/weird-bom: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at \ufeffab: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '?ab': no such file or folder\n
+[577] mcp/weird-cut-sequence: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at a\\xe0\\xaeb: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[578] mcp/weird-overlong: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at a\\xc0\\xafb: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a??b': no such file or folder\n
+[579] mcp/weird-surrogate: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at a\\xed\\xa0\\x80b: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a???b': no such file or folder\n
+[580] mcp/weird-tamil-ok: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at தமிழ்: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'தமிழ்': no such file or folder\n
+[581] mcp/weird-soft-hyphen-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at a\xadb: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a\xadb': no such file or folder\n
+[582] mcp/weird-tag-char-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at a\U000e0041b: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index 'a\U000e0041b': no such file or folder\n
+[583] mcp/weird-long-component: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open index 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn': a name is too long\n
+[584] mcp/weird-long-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+      head stderr: error: NameTooLong: cannot open index 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+[585] mcp/weird-dotdot: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at ./docs/../missing: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index './docs/../missing': no such file or folder\n
+[586] mcp/weird-empty: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: searchd: cannot open the index at : FileNotFound\n
+      head stderr: error: FileNotFound: cannot open index '': no such file or folder\n
+[587] mcp/symlink-ok: rc main=0 head=0 stdout same (0 B) dbg rc=0 lines=0 
+      head stderr: 
+[588] mcp/space-ok: rc main=0 head=0 stdout same (0 B) dbg rc=0 lines=0 
+      head stderr: 
+[589] index/missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'nope': no such file or folder\n
+[590] index/a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open folder 'file.txt': not a folder\n
+[591] index/no-permission: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open folder 'locked': permission denied\n
+[592] index/deep-unreadable: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot index folder 'tree' into 'out': permission denied\n
+[593] index/dangling-symlink: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'dangling': no such file or folder\n
+[594] index/symlink-loop: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: SymLinkLoop\n
+      head stderr: error: SymLinkLoop: cannot open folder 'loop1': too many levels of symbolic links\n
+[595] index/absolute-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder '<case>/nope': no such file or folder\n
+[596] index/weird-space: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'no such dir': no such file or folder\n
+[597] index/weird-quote: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder \'it\'s "here"\': no such file or folder\n
+[598] index/weird-newline: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'a?b': no such file or folder\n
+[599] index/weird-esc: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder '?[31mred?[0m': no such file or folder\n
+[600] index/weird-c1-csi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder '?31mcsi': no such file or folder\n
+[601] index/weird-bidi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'abc?dcba': no such file or folder\n
+[602] index/weird-nonascii: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'தமிழ்-索引-é': no such file or folder\n
+[603] index/weird-badutf8: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder '??': no such file or folder\n
+[604] index/weird-c1-nel: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'a?b': no such file or folder\n
+[605] index/weird-zwsp: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'a?b': no such file or folder\n
+[606] index/weird-lrm-rlm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'a??b': no such file or folder\n
+[607] index/weird-alm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'a?b': no such file or folder\n
+[608] index/weird-line-sep: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'a?b': no such file or folder\n
+[609] index/weird-isolates: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'a??b': no such file or folder\n
+[610] index/weird-word-joiner: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'a?b': no such file or folder\n
+[611] index/weird-bom: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder '?ab': no such file or folder\n
+[612] index/weird-cut-sequence: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'a??b': no such file or folder\n
+[613] index/weird-overlong: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'a??b': no such file or folder\n
+[614] index/weird-surrogate: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'a???b': no such file or folder\n
+[615] index/weird-tamil-ok: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'தமிழ்': no such file or folder\n
+[616] index/weird-soft-hyphen-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'a\xadb': no such file or folder\n
+[617] index/weird-tag-char-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'a\U000e0041b': no such file or folder\n
+[618] index/weird-long-component: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open folder 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn': a name is too long\n
+[619] index/weird-long-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open folder 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+[620] index/weird-dotdot: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder './docs/../missing': no such file or folder\n
+[621] index/weird-empty: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder '': no such file or folder\n
+[622] index/file-unreadable: rc main=0 head=0 stdout same (150 B) dbg rc=0 lines=0 
+      head stderr: 
+[623] index/symlink-ok: rc main=0 head=0 stdout same (154 B) dbg rc=0 lines=0 
+      head stderr: 
+[624] index/space-ok: rc main=0 head=0 stdout same (153 B) dbg rc=0 lines=0 
+      head stderr: 
+[625] index-update/missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'nope': no such file or folder\n
+[626] index-update/a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open folder 'file.txt': not a folder\n
+[627] index-update/no-permission: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open folder 'locked': permission denied\n
+[628] index-update/deep-unreadable: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot index folder 'tree' into 'out': permission denied\n
+[629] index-update/dangling-symlink: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'dangling': no such file or folder\n
+[630] index-update/symlink-loop: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: SymLinkLoop\n
+      head stderr: error: SymLinkLoop: cannot open folder 'loop1': too many levels of symbolic links\n
+[631] index-update/absolute-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder '<case>/nope': no such file or folder\n
+[632] index-update/weird-space: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'no such dir': no such file or folder\n
+[633] index-update/weird-quote: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder \'it\'s "here"\': no such file or folder\n
+[634] index-update/weird-newline: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'a?b': no such file or folder\n
+[635] index-update/weird-esc: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder '?[31mred?[0m': no such file or folder\n
+[636] index-update/weird-c1-csi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder '?31mcsi': no such file or folder\n
+[637] index-update/weird-bidi: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'abc?dcba': no such file or folder\n
+[638] index-update/weird-nonascii: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'தமிழ்-索引-é': no such file or folder\n
+[639] index-update/weird-badutf8: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder '??': no such file or folder\n
+[640] index-update/weird-c1-nel: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'a?b': no such file or folder\n
+[641] index-update/weird-zwsp: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'a?b': no such file or folder\n
+[642] index-update/weird-lrm-rlm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'a??b': no such file or folder\n
+[643] index-update/weird-alm: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'a?b': no such file or folder\n
+[644] index-update/weird-line-sep: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'a?b': no such file or folder\n
+[645] index-update/weird-isolates: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'a??b': no such file or folder\n
+[646] index-update/weird-word-joiner: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'a?b': no such file or folder\n
+[647] index-update/weird-bom: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder '?ab': no such file or folder\n
+[648] index-update/weird-cut-sequence: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'a??b': no such file or folder\n
+[649] index-update/weird-overlong: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'a??b': no such file or folder\n
+[650] index-update/weird-surrogate: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'a???b': no such file or folder\n
+[651] index-update/weird-tamil-ok: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'தமிழ்': no such file or folder\n
+[652] index-update/weird-soft-hyphen-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'a\xadb': no such file or folder\n
+[653] index-update/weird-tag-char-unlisted: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder 'a\U000e0041b': no such file or folder\n
+[654] index-update/weird-long-component: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open folder 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn': a name is too long\n
+[655] index-update/weird-long-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open folder 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+[656] index-update/weird-dotdot: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder './docs/../missing': no such file or folder\n
+[657] index-update/weird-empty: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot open folder '': no such file or folder\n
+[658] index-update/file-unreadable: rc main=0 head=0 stdout same (244 B) dbg rc=0 lines=0 
+      head stderr: 
+[659] index-update/symlink-ok: rc main=0 head=0 stdout same (237 B) dbg rc=0 lines=0 
+      head stderr: 
+[660] index-update/space-ok: rc main=0 head=0 stdout same (237 B) dbg rc=0 lines=0 
+      head stderr: 
+[661] search/missing: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for search <folder>: 'nope' (no such folder)\n
+[662] search/a-file: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for search <folder>: 'file.txt' (not a folder)\n
+[663] search/no-permission: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open folder 'locked': permission denied\n
+[664] search/deep-unreadable: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot read folder 'tree': permission denied\n
+[665] search/dangling-symlink: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for search <folder>: 'dangling' (no such folder)\n
+[666] search/symlink-loop: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: SymLinkLoop\n
+      head stderr: error: SymLinkLoop: cannot open folder 'loop1': too many levels of symbolic links\n
+[667] search/absolute-missing: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for search <folder>: '<case>/nope' (no such folder)\n
+[668] search/weird-space: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for search <folder>: 'no such dir' (no such folder)\n
+[669] search/weird-quote: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for search <folder>: \'it\'s "here"\' (no such folder)\n
+[670] search/weird-newline: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for search <folder>: 'a?b' (no such folder)\n
+[671] search/weird-esc: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for search <folder>: '?[31mred?[0m' (no such folder)\n
+[672] search/weird-c1-csi: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for search <folder>: '\x9b31mcsi' (no such folder)\n
+[673] search/weird-bidi: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for search <folder>: 'abc\u202edcba' (no such folder)\n
+[674] search/weird-nonascii: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for search <folder>: 'தமிழ்-索引-é' (no such folder)\n
+[675] search/weird-badutf8: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for search <folder>: '\\xff\\xfe' (no such folder)\n
+[676] search/weird-c1-nel: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for search <folder>: 'a\x85b' (no such folder)\n
+[677] search/weird-zwsp: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for search <folder>: 'a\u200bb' (no such folder)\n
+[678] search/weird-lrm-rlm: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for search <folder>: 'a\u200e\u200fb' (no such folder)\n
+[679] search/weird-alm: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for search <folder>: 'a\u061cb' (no such folder)\n
+[680] search/weird-line-sep: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for search <folder>: 'a\u2028b' (no such folder)\n
+[681] search/weird-isolates: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for search <folder>: 'a\u2066\u2069b' (no such folder)\n
+[682] search/weird-word-joiner: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for search <folder>: 'a\u2060b' (no such folder)\n
+[683] search/weird-bom: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for search <folder>: '\ufeffab' (no such folder)\n
+[684] search/weird-cut-sequence: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for search <folder>: 'a\\xe0\\xaeb' (no such folder)\n
+[685] search/weird-overlong: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for search <folder>: 'a\\xc0\\xafb' (no such folder)\n
+[686] search/weird-surrogate: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for search <folder>: 'a\\xed\\xa0\\x80b' (no such folder)\n
+[687] search/weird-tamil-ok: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for search <folder>: 'தமிழ்' (no such folder)\n
+[688] search/weird-soft-hyphen-unlisted: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for search <folder>: 'a\xadb' (no such folder)\n
+[689] search/weird-tag-char-unlisted: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for search <folder>: 'a\U000e0041b' (no such folder)\n
+[690] search/weird-long-component: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open folder 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn': a name is too long\n
+[691] search/weird-long-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open folder 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+[692] search/weird-dotdot: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for search <folder>: './docs/../missing' (no such folder)\n
+[693] search/weird-empty: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for search <folder>: '' (no such folder)\n
+[694] search/file-unreadable: rc main=0 head=0 stdout same (62 B) dbg rc=0 lines=1 
+      head stderr: searchd: search: 1 files not searched (too_large=0 unreadable=1 budget_exhausted=0 not_read=0)\n
+[695] search/symlink-ok: rc main=0 head=0 stdout same (90 B) dbg rc=0 lines=0 
+      head stderr: 
+[696] search/space-ok: rc main=0 head=0 stdout same (90 B) dbg rc=0 lines=0 
+      head stderr: 
+[697] scan-folder/missing: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for scan --folder <folder>: 'nope' (no such folder)\n
+[698] scan-folder/a-file: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for scan --folder <folder>: 'file.txt' (not a folder)\n
+[699] scan-folder/no-permission: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open folder 'locked': permission denied\n
+[700] scan-folder/deep-unreadable: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot read folder 'tree': permission denied\n
+[701] scan-folder/dangling-symlink: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for scan --folder <folder>: 'dangling' (no such folder)\n
+[702] scan-folder/symlink-loop: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: SymLinkLoop\n
+      head stderr: error: SymLinkLoop: cannot open folder 'loop1': too many levels of symbolic links\n
+[703] scan-folder/absolute-missing: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for scan --folder <folder>: '<case>/nope' (no such folder)\n
+[704] scan-folder/weird-space: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for scan --folder <folder>: 'no such dir' (no such folder)\n
+[705] scan-folder/weird-quote: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for scan --folder <folder>: \'it\'s "here"\' (no such folder)\n
+[706] scan-folder/weird-newline: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for scan --folder <folder>: 'a?b' (no such folder)\n
+[707] scan-folder/weird-esc: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for scan --folder <folder>: '?[31mred?[0m' (no such folder)\n
+[708] scan-folder/weird-c1-csi: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for scan --folder <folder>: '\x9b31mcsi' (no such folder)\n
+[709] scan-folder/weird-bidi: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for scan --folder <folder>: 'abc\u202edcba' (no such folder)\n
+[710] scan-folder/weird-nonascii: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for scan --folder <folder>: 'தமிழ்-索引-é' (no such folder)\n
+[711] scan-folder/weird-badutf8: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for scan --folder <folder>: '\\xff\\xfe' (no such folder)\n
+[712] scan-folder/weird-c1-nel: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for scan --folder <folder>: 'a\x85b' (no such folder)\n
+[713] scan-folder/weird-zwsp: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for scan --folder <folder>: 'a\u200bb' (no such folder)\n
+[714] scan-folder/weird-lrm-rlm: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for scan --folder <folder>: 'a\u200e\u200fb' (no such folder)\n
+[715] scan-folder/weird-alm: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for scan --folder <folder>: 'a\u061cb' (no such folder)\n
+[716] scan-folder/weird-line-sep: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for scan --folder <folder>: 'a\u2028b' (no such folder)\n
+[717] scan-folder/weird-isolates: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for scan --folder <folder>: 'a\u2066\u2069b' (no such folder)\n
+[718] scan-folder/weird-word-joiner: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for scan --folder <folder>: 'a\u2060b' (no such folder)\n
+[719] scan-folder/weird-bom: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for scan --folder <folder>: '\ufeffab' (no such folder)\n
+[720] scan-folder/weird-cut-sequence: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for scan --folder <folder>: 'a\\xe0\\xaeb' (no such folder)\n
+[721] scan-folder/weird-overlong: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for scan --folder <folder>: 'a\\xc0\\xafb' (no such folder)\n
+[722] scan-folder/weird-surrogate: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for scan --folder <folder>: 'a\\xed\\xa0\\x80b' (no such folder)\n
+[723] scan-folder/weird-tamil-ok: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for scan --folder <folder>: 'தமிழ்' (no such folder)\n
+[724] scan-folder/weird-soft-hyphen-unlisted: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for scan --folder <folder>: 'a\xadb' (no such folder)\n
+[725] scan-folder/weird-tag-char-unlisted: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for scan --folder <folder>: 'a\U000e0041b' (no such folder)\n
+[726] scan-folder/weird-long-component: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open folder 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn': a name is too long\n
+[727] scan-folder/weird-long-nested: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open folder 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+[728] scan-folder/weird-dotdot: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for scan --folder <folder>: './docs/../missing' (no such folder)\n
+[729] scan-folder/weird-empty: rc main=2 head=2 stdout same (0 B) dbg rc=2 lines=1 
+      head stderr: searchd: invalid value for scan --folder <folder>: '' (no such folder)\n
+[730] scan-folder/file-unreadable: rc main=0 head=0 stdout same (24 B) dbg rc=0 lines=1 
+      head stderr: searchd: scan: 1 files not searched (pending=0 too_large=0 unreadable=1 budget_exhausted=0 not_retained=0)\n
+[731] scan-folder/symlink-ok: rc main=0 head=0 stdout same (42 B) dbg rc=0 lines=0 
+      head stderr: 
+[732] scan-folder/space-ok: rc main=0 head=0 stdout same (42 B) dbg rc=0 lines=0 
+      head stderr: 
+[733] index-out-a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open or create folder 'file.txt': not a folder\n
+[734] index-out-under-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open or create folder 'file.txt/x': not a folder\n
+[735] index-out-ro-parent: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open or create folder 'ro/new': permission denied\n
+[736] index-out-ro-existing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot index folder 'docs' into 'ro': permission denied\n
+[737] index-out-no-permission: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open or create folder 'locked': permission denied\n
+[738] index-out-ro-index: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot index folder 'docs' into 'roi': permission denied\n
+[739] index-update-ro-index: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot index folder 'docs' into 'roi': permission denied\n
+[740] index-out-long: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NameTooLong\n
+      head stderr: error: NameTooLong: cannot open or create folder 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn': a name is too long\n
+[741] index-out-newline: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open or create folder 'file.txt/a?b': not a folder\n
+[742] index-out-dev-null: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open or create folder '/dev/null': not a folder\n
+[743] apply-changes-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot read file 'nope.json': no such file or folder\n
+[744] apply-changes-folder: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: IsDir\n
+      head stderr: error: IsDir: cannot read file 'docs': a folder, not a file\n
+[745] apply-changes-unreadable: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot read file 'c0.json': permission denied\n
+[746] apply-changes-under-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot read file 'file.txt/c.json': no such file or folder\n
+[747] apply-changes-esc: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot read file '?]0;title?.json': no such file or folder\n
+[748] apply-index-a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open or create folder 'file.txt': not a folder\n
+[749] apply-index-ro-parent: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open or create folder 'ro/new': permission denied\n
+[750] apply-index-ro: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot apply changes to index 'roi': permission denied\n
+[751] apply-index-no-permission: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open or create folder 'locked': permission denied\n
+[752] apply-index-no-manifest: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      head stderr: searchd: SS_ERR_INVALID_ARGUMENT: changes[0] names an undeclared root: r-legacy\n
+[753] apply-index-damaged: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=28 DEBUG-NOT-ONE-LINE
+      head stderr: error: BadMagic\n
+[754] import-file-missing: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: FileNotFound\n
+      head stderr: error: FileNotFound: cannot read file 'nope.json': no such file or folder\n
+[755] import-file-folder: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: IsDir\n
+      head stderr: error: IsDir: cannot read file 'docs': a folder, not a file\n
+[756] import-file-unreadable: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot read file 'p0.json': permission denied\n
+[757] import-dir-a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open or create folder 'file.txt': not a folder\n
+[758] import-dir-ro-parent: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open or create folder 'ro/new': permission denied\n
+[759] import-dir-ro: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot import into 'ro': permission denied\n
+[760] import-dir-no-permission: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open or create folder 'locked': permission denied\n
+[761] import-stale: rc main=0 head=0 stdout same (0 B) dbg rc=0 lines=1 
+      head stderr: imported generation 5: documents=1 terms=2 postings=2 vector_dimensions=0\n
+[762] init-demo-a-file: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open or create folder 'file.txt': not a folder\n
+[763] init-demo-ro-parent: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot open or create folder 'ro/new': permission denied\n
+[764] init-demo-ro: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: AccessDenied\n
+      head stderr: error: AccessDenied: cannot publish into 'ro': permission denied\n
+[765] init-demo-stale: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      head stderr: error: StaleGeneration: generation 1 is not above 1, the highest generation in this directory (traces: MANIFEST, INDEX-STATE.json, documents-1.hybseg, lexical-1.hyblex, state-1.hybstate); publish a higher number\n
+[766] init-demo-newline: rc main=1 head=1 stdout same (0 B) dbg rc=1 lines=1 
+      main stderr: error: NotDir\n
+      head stderr: error: NotDir: cannot open or create folder 'file.txt/x?y': not a folder\n
+
+TALLY {"cases": 766, "rc_differs": 0, "stdout_differs": 0, "multi_line": 0, "path_missing": 4, "raw_control": 0, "untyped_abs": 0, "changed_stderr": 652, "debug_multi_line": 14, "raw_unsafe": 0}
