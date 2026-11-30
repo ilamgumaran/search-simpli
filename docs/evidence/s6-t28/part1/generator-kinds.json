@@ -1,0 +1,1365 @@
+{
+ "corpus_sha256": "b7cf14314ee097b82cb75d9568a7fae22e728f7e7aa4af17abc159d21eef8dec",
+ "files": 270,
+ "counts": {
+  "list": 41,
+  "log": 20,
+  "markdown": 160,
+  "prose": 26,
+  "source": 9,
+  "structured": 6,
+  "table": 8
+ },
+ "labels": {
+  "archive/boiler-2025.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "archive/committee-2025.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "archive/house-notes-2024.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "archive/lending-rules-2024.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "archive/pickle-2024.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "archive/shopping-2026-w01-copy.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "near copy of a shopping list"
+  },
+  "archive/sourdough-copy.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/TODO": {
+   "kind": "list",
+   "source": "planted",
+   "reason": "three '- ' items, no sentences"
+  },
+  "home/car/car-notes.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/car/tyres-receipt.txt": {
+   "kind": "prose",
+   "source": "planted",
+   "reason": "one sentence"
+  },
+  "home/contacts.tsv": {
+   "kind": "table",
+   "source": "planted",
+   "reason": "TSV with a header"
+  },
+  "home/garden/beekeeping-notes.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/garden/garden-diary-2025.txt": {
+   "kind": "log",
+   "source": "filler",
+   "reason": "garden_diary: one dated entry a day, its details indented"
+  },
+  "home/garden/garden-plan-2026.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/health/dentist.txt": {
+   "kind": "prose",
+   "source": "planted",
+   "reason": "sentences on one line"
+  },
+  "home/health/health-notes.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/house/bathroom.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/house/bedroom-furniture.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/house/boiler.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/house/damp-bedroom.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/house/house-notes.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/house/jobs-autumn.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/house/pests.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/house/smart-plugs.json": {
+   "kind": "structured",
+   "source": "filler",
+   "reason": "smart_plugs: JSON"
+  },
+  "home/house/smoke-alarms.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/house/wifi-router.txt": {
+   "kind": "prose",
+   "source": "planted",
+   "reason": "sentences on one line"
+  },
+  "home/lists/bee-supplies.txt": {
+   "kind": "prose",
+   "source": "planted",
+   "reason": "a comma list written as one sentence on one line"
+  },
+  "home/lists/camping-packing.txt": {
+   "kind": "list",
+   "source": "planted",
+   "reason": "one item per line"
+  },
+  "home/lists/christmas-presents.txt": {
+   "kind": "list",
+   "source": "planted",
+   "reason": "one 'name: item' per line"
+  },
+  "home/lists/cornwall-packing.txt": {
+   "kind": "prose",
+   "source": "planted",
+   "reason": "a comma list written as one sentence on one line"
+  },
+  "home/lists/garage-clearout.txt": {
+   "kind": "prose",
+   "source": "planted",
+   "reason": "a comma list written as one sentence on one line"
+  },
+  "home/lists/pickle-shopping.txt": {
+   "kind": "prose",
+   "source": "planted",
+   "reason": "a comma list written as one sentence on one line"
+  },
+  "home/lists/shopping-2026-w01.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "shopping_lists: one item per line"
+  },
+  "home/lists/shopping-2026-w03.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "shopping_lists: one item per line"
+  },
+  "home/lists/shopping-2026-w05.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "shopping_lists: one item per line"
+  },
+  "home/lists/shopping-2026-w07.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "shopping_lists: one item per line"
+  },
+  "home/lists/shopping-2026-w09.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "shopping_lists: one item per line"
+  },
+  "home/lists/shopping-2026-w11.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "shopping_lists: one item per line"
+  },
+  "home/lists/shopping-2026-w13.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "shopping_lists: one item per line"
+  },
+  "home/lists/shopping-2026-w15.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "shopping_lists: one item per line"
+  },
+  "home/lists/shopping-2026-w17.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "shopping_lists: one item per line"
+  },
+  "home/lists/shopping-2026-w19.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "shopping_lists: one item per line"
+  },
+  "home/lists/shopping-2026-w21.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "shopping_lists: one item per line"
+  },
+  "home/lists/shopping-2026-w23.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "shopping_lists: one item per line"
+  },
+  "home/lists/shopping-2026-w25.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "shopping_lists: one item per line"
+  },
+  "home/lists/shopping-2026-w27.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "shopping_lists: one item per line"
+  },
+  "home/lists/shopping-2026-w29.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "shopping_lists: one item per line"
+  },
+  "home/lists/shopping-2026-w31.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "shopping_lists: one item per line"
+  },
+  "home/lists/shopping-2026-w33.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "shopping_lists: one item per line"
+  },
+  "home/lists/shopping-2026-w35.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "shopping_lists: one item per line"
+  },
+  "home/lists/shopping-2026-w37.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "shopping_lists: one item per line"
+  },
+  "home/lists/shopping-2026-w39.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "shopping_lists: one item per line"
+  },
+  "home/lists/shopping-2026-w41.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "shopping_lists: one item per line"
+  },
+  "home/lists/shopping-2026-w43.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "shopping_lists: one item per line"
+  },
+  "home/lists/shopping-2026-w45.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "shopping_lists: one item per line"
+  },
+  "home/lists/useful-numbers.txt": {
+   "kind": "list",
+   "source": "planted",
+   "reason": "a title, then one name and number per line"
+  },
+  "home/money/bank-notes.tsv": {
+   "kind": "table",
+   "source": "planted",
+   "reason": "TSV with a header"
+  },
+  "home/money/budget-2026.csv": {
+   "kind": "table",
+   "source": "planted",
+   "reason": "CSV with a header"
+  },
+  "home/money/electricity-bill-sept.txt": {
+   "kind": "prose",
+   "source": "planted",
+   "reason": "sentences on one line"
+  },
+  "home/money/home-insurance-renewal.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/money/house-costs-2026.csv": {
+   "kind": "table",
+   "source": "planted",
+   "reason": "CSV with a header"
+  },
+  "home/money/orders.md": {
+   "kind": "table",
+   "source": "planted",
+   "reason": "a Markdown title over a pipe table: 6 of its 7 lines are table rows"
+  },
+  "home/money/receipts-note.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/notes/baking-log.txt": {
+   "kind": "prose",
+   "source": "planted",
+   "reason": "a sentence per line, no dates"
+  },
+  "home/notes/kitchen-care.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/notes/laundry.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/notes/music.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/notes/winter-crafts.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/otto-birthday-party-2026.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/pets/pickle-walks.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/pets/pickle.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/recipes/apple-cake.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "recipes: Markdown headings, bullets and numbered steps"
+  },
+  "home/recipes/banana-bread.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "recipes: Markdown headings, bullets and numbered steps"
+  },
+  "home/recipes/carrot-salad.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "recipes: Markdown headings, bullets and numbered steps"
+  },
+  "home/recipes/chickpea-stew.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "recipes: Markdown headings, bullets and numbered steps"
+  },
+  "home/recipes/egg-fried-rice.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "recipes: Markdown headings, bullets and numbered steps"
+  },
+  "home/recipes/fish-pie.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "recipes: Markdown headings, bullets and numbered steps"
+  },
+  "home/recipes/flapjacks.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "recipes: Markdown headings, bullets and numbered steps"
+  },
+  "home/recipes/flatbread.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/recipes/leek-and-potato-soup.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "recipes: Markdown headings, bullets and numbered steps"
+  },
+  "home/recipes/lentil-dal.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/recipes/macaroni-cheese.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "recipes: Markdown headings, bullets and numbered steps"
+  },
+  "home/recipes/pancakes.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "recipes: Markdown headings, bullets and numbered steps"
+  },
+  "home/recipes/rhubarb-crumble.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/recipes/scones.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "recipes: Markdown headings, bullets and numbered steps"
+  },
+  "home/recipes/shepherds-pie.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "recipes: Markdown headings, bullets and numbered steps"
+  },
+  "home/recipes/sourdough.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/recipes/spice-mix.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/recipes/tomato-soup.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "recipes: Markdown headings, bullets and numbered steps"
+  },
+  "home/recipes/vegetable-curry.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "recipes: Markdown headings, bullets and numbered steps"
+  },
+  "home/schedules/meal-plan-week-38.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/schedules/otto-week.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/trips/cornwall-2026-draft.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/trips/cornwall-2026.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "home/trips/directions-to-gull-cottage.txt": {
+   "kind": "prose",
+   "source": "planted",
+   "reason": "sentences, one per line"
+  },
+  "inbox/NOTES": {
+   "kind": "prose",
+   "source": "planted",
+   "reason": "sentences, one per line"
+  },
+  "inbox/boiler-service-2026-03-14.txt": {
+   "kind": "prose",
+   "source": "planted",
+   "reason": "sentences on one line"
+  },
+  "inbox/note-01.txt": {
+   "kind": "prose",
+   "source": "filler",
+   "reason": "one_liners: one sentence"
+  },
+  "inbox/note-02.txt": {
+   "kind": "prose",
+   "source": "filler",
+   "reason": "one_liners: one sentence"
+  },
+  "inbox/note-03.txt": {
+   "kind": "prose",
+   "source": "filler",
+   "reason": "one_liners: one sentence"
+  },
+  "inbox/note-04.txt": {
+   "kind": "prose",
+   "source": "filler",
+   "reason": "one_liners: one sentence"
+  },
+  "inbox/note-05.txt": {
+   "kind": "prose",
+   "source": "filler",
+   "reason": "one_liners: one sentence"
+  },
+  "inbox/note-06.txt": {
+   "kind": "prose",
+   "source": "filler",
+   "reason": "one_liners: one sentence"
+  },
+  "inbox/note-07.txt": {
+   "kind": "prose",
+   "source": "filler",
+   "reason": "one_liners: one sentence"
+  },
+  "inbox/note-08.txt": {
+   "kind": "prose",
+   "source": "filler",
+   "reason": "one_liners: one sentence"
+  },
+  "inbox/note-09.txt": {
+   "kind": "prose",
+   "source": "filler",
+   "reason": "one_liners: one sentence"
+  },
+  "inbox/note-10.txt": {
+   "kind": "prose",
+   "source": "filler",
+   "reason": "one_liners: one sentence"
+  },
+  "inbox/note-11.txt": {
+   "kind": "prose",
+   "source": "filler",
+   "reason": "one_liners: one sentence"
+  },
+  "inbox/note-12.txt": {
+   "kind": "prose",
+   "source": "filler",
+   "reason": "one_liners: one sentence"
+  },
+  "inbox/passport-renewal-checklist.txt": {
+   "kind": "prose",
+   "source": "planted",
+   "reason": "sentences on one line"
+  },
+  "journal/2026-01-03.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-01-07.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-01-11.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-01-16.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-01-19.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-01-22.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-01-26.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-01-31.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-02-04.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-02-08.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-02-12.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-02-16.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-02-21.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-02-25.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-03-01.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-03-06.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-03-11.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-03-14.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-03-18.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-03-23.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-03-27.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-03-31.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-04-03.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-04-08.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-04-13.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-04-17.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-04-21.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-04-24.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-04-27.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-05-01.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-05-04.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-05-09.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-05-14.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-05-19.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-05-22.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-05-26.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-05-30.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-06-03.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-06-06.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-06-11.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-06-15.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-06-18.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-06-22.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-06-26.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-06-29.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-07-03.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-07-07.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-07-12.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-07-15.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-07-19.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-07-23.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-07-27.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-07-30.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-08-03.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-08-08.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-08-12.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-08-16.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-08-20.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-08-25.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-08-28.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-09-01.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-09-05.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-09-09.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-09-12.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-09-16.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-09-20.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-09-25.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-09-30.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-10-04.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-10-09.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-10-13.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-10-17.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-10-22.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-10-26.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-10-29.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-11-02.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-11-06.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-11-11.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-11-16.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "journal/2026-11-20.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "journal_files: a dated Markdown heading and sentences"
+  },
+  "paati/chedigal.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "paati/kootu.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "paati/mira-kaditham.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "paati/naatkaatti-2027.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "paati/pongal-samayal.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "paati/rasam.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "paati/தீபாவளி-பட்டியல்.txt": {
+   "kind": "list",
+   "source": "planted",
+   "reason": "one Tamil item per line"
+  },
+  "school/bee-project.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "school/calendar-autumn-draft.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "school/calendar-autumn.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "school/clubs-autumn.md": {
+   "kind": "table",
+   "source": "planted",
+   "reason": "a Markdown title over a pipe table: 6 of its 7 lines are table rows"
+  },
+  "school/piano-exam.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "school/reading-log.txt": {
+   "kind": "log",
+   "source": "filler",
+   "reason": "reading_log: one dated record per line under a title"
+  },
+  "school/spelling/week-01.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "spelling: a title, then one word per line"
+  },
+  "school/spelling/week-02.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "spelling: a title, then one word per line"
+  },
+  "school/spelling/week-03.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "spelling: a title, then one word per line"
+  },
+  "school/spelling/week-04.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "spelling: a title, then one word per line"
+  },
+  "school/spelling/week-05.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "spelling: a title, then one word per line"
+  },
+  "school/spelling/week-06.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "spelling: a title, then one word per line"
+  },
+  "school/spelling/week-07.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "spelling: a title, then one word per line"
+  },
+  "school/spelling/week-08.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "spelling: a title, then one word per line"
+  },
+  "school/spelling/week-09.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "spelling: a title, then one word per line"
+  },
+  "school/spelling/week-10.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "spelling: a title, then one word per line"
+  },
+  "school/spelling/week-11.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "spelling: a title, then one word per line"
+  },
+  "school/spelling/week-12.txt": {
+   "kind": "list",
+   "source": "filler",
+   "reason": "spelling: a title, then one word per line"
+  },
+  "school/trip-letter-castle.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "school/trip-letter-wetlands.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "toolshare/CHANGELOG.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "toolshare/Makefile": {
+   "kind": "source",
+   "source": "planted",
+   "reason": "a Makefile"
+  },
+  "toolshare/README": {
+   "kind": "prose",
+   "source": "planted",
+   "reason": "a title and two sentences"
+  },
+  "toolshare/config/server.yaml": {
+   "kind": "structured",
+   "source": "planted",
+   "reason": "YAML"
+  },
+  "toolshare/data/inventory.yaml": {
+   "kind": "structured",
+   "source": "filler",
+   "reason": "inventory: YAML"
+  },
+  "toolshare/data/loans-2026.csv": {
+   "kind": "table",
+   "source": "filler",
+   "reason": "inventory: CSV with a header"
+  },
+  "toolshare/data/loans-summary.json": {
+   "kind": "structured",
+   "source": "filler",
+   "reason": "loans_summary: JSON"
+  },
+  "toolshare/data/volunteer-rota.csv": {
+   "kind": "table",
+   "source": "planted",
+   "reason": "CSV with a header"
+  },
+  "toolshare/docs/committee.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "toolshare/docs/handbook.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "handbook: Markdown sections"
+  },
+  "toolshare/docs/issues.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "toolshare/docs/lending-rules.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "toolshare/docs/repairs.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "toolshare/docs/treasurer.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "toolshare/logs/desk-2026-01.txt": {
+   "kind": "log",
+   "source": "filler",
+   "reason": "server_logs (desk): one dated record per line under a title"
+  },
+  "toolshare/logs/desk-2026-02.txt": {
+   "kind": "log",
+   "source": "filler",
+   "reason": "server_logs (desk): one dated record per line under a title"
+  },
+  "toolshare/logs/desk-2026-03.txt": {
+   "kind": "log",
+   "source": "filler",
+   "reason": "server_logs (desk): one dated record per line under a title"
+  },
+  "toolshare/logs/desk-2026-04.txt": {
+   "kind": "log",
+   "source": "filler",
+   "reason": "server_logs (desk): one dated record per line under a title"
+  },
+  "toolshare/logs/desk-2026-05.txt": {
+   "kind": "log",
+   "source": "filler",
+   "reason": "server_logs (desk): one dated record per line under a title"
+  },
+  "toolshare/logs/desk-2026-06.txt": {
+   "kind": "log",
+   "source": "filler",
+   "reason": "server_logs (desk): one dated record per line under a title"
+  },
+  "toolshare/logs/server-2026-01.log": {
+   "kind": "log",
+   "source": "filler",
+   "reason": "server_logs: a timestamp and a level per line"
+  },
+  "toolshare/logs/server-2026-02.log": {
+   "kind": "log",
+   "source": "filler",
+   "reason": "server_logs: a timestamp and a level per line"
+  },
+  "toolshare/logs/server-2026-03.log": {
+   "kind": "log",
+   "source": "filler",
+   "reason": "server_logs: a timestamp and a level per line"
+  },
+  "toolshare/logs/server-2026-04.log": {
+   "kind": "log",
+   "source": "filler",
+   "reason": "server_logs: a timestamp and a level per line"
+  },
+  "toolshare/logs/server-2026-05.log": {
+   "kind": "log",
+   "source": "filler",
+   "reason": "server_logs: a timestamp and a level per line"
+  },
+  "toolshare/logs/server-2026-06.log": {
+   "kind": "log",
+   "source": "filler",
+   "reason": "server_logs: a timestamp and a level per line"
+  },
+  "toolshare/logs/server-2026-07.log": {
+   "kind": "log",
+   "source": "filler",
+   "reason": "server_logs: a timestamp and a level per line"
+  },
+  "toolshare/logs/server-2026-08.log": {
+   "kind": "log",
+   "source": "filler",
+   "reason": "server_logs: a timestamp and a level per line"
+  },
+  "toolshare/logs/server-2026-09.log": {
+   "kind": "log",
+   "source": "filler",
+   "reason": "server_logs: a timestamp and a level per line"
+  },
+  "toolshare/logs/server-2026-10.log": {
+   "kind": "log",
+   "source": "filler",
+   "reason": "server_logs: a timestamp and a level per line"
+  },
+  "toolshare/logs/server-2026-11.log": {
+   "kind": "log",
+   "source": "filler",
+   "reason": "server_logs: a timestamp and a level per line"
+  },
+  "toolshare/logs/server-2026-12.log": {
+   "kind": "log",
+   "source": "filler",
+   "reason": "server_logs: a timestamp and a level per line"
+  },
+  "toolshare/meetings/2026-01-committee.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "meetings: Markdown headings and bullets"
+  },
+  "toolshare/meetings/2026-02-committee.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "meetings: Markdown headings and bullets"
+  },
+  "toolshare/meetings/2026-04-committee.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "meetings: Markdown headings and bullets"
+  },
+  "toolshare/meetings/2026-05-committee.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "meetings: Markdown headings and bullets"
+  },
+  "toolshare/meetings/2026-06-committee.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "meetings: Markdown headings and bullets"
+  },
+  "toolshare/meetings/2026-07-committee.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "meetings: Markdown headings and bullets"
+  },
+  "toolshare/meetings/2026-08-committee.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "meetings: Markdown headings and bullets"
+  },
+  "toolshare/meetings/2026-09-committee.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "meetings: Markdown headings and bullets"
+  },
+  "toolshare/meetings/2026-10-committee.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "meetings: Markdown headings and bullets"
+  },
+  "toolshare/meetings/2026-11-committee.md": {
+   "kind": "markdown",
+   "source": "filler",
+   "reason": "meetings: Markdown headings and bullets"
+  },
+  "toolshare/meetings/agm-2026.md": {
+   "kind": "markdown",
+   "source": "planted",
+   "reason": "a planted Markdown document (read)"
+  },
+  "toolshare/pyproject.toml": {
+   "kind": "structured",
+   "source": "planted",
+   "reason": "TOML"
+  },
+  "toolshare/scripts/backup.sh": {
+   "kind": "source",
+   "source": "planted",
+   "reason": "a shell script"
+  },
+  "toolshare/site/app.js": {
+   "kind": "source",
+   "source": "planted",
+   "reason": "JavaScript"
+  },
+  "toolshare/site/index.html": {
+   "kind": "source",
+   "source": "planted",
+   "reason": "a web page's markup"
+  },
+  "toolshare/site/join.html": {
+   "kind": "source",
+   "source": "planted",
+   "reason": "a web page's markup"
+  },
+  "toolshare/site/sitemap.xml": {
+   "kind": "structured",
+   "source": "planted",
+   "reason": "XML"
+  },
+  "toolshare/site/styles.css": {
+   "kind": "source",
+   "source": "planted",
+   "reason": "a style sheet"
+  },
+  "toolshare/src/app.py": {
+   "kind": "source",
+   "source": "planted",
+   "reason": "Python"
+  },
+  "toolshare/src/models.py": {
+   "kind": "source",
+   "source": "planted",
+   "reason": "Python"
+  },
+  "toolshare/src/reminders.py": {
+   "kind": "source",
+   "source": "planted",
+   "reason": "Python"
+  }
+ }
+}
