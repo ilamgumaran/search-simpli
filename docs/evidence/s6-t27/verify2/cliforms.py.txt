@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""S6-T27 verifier, second pass (R7): the engine's command line and the
+reference's read `--per-file` and `--collapse` alike?
+
+    cliforms.py HEAD_TREE HEAD_SEARCHD FOLDER INDEX SCRATCH
+
+Every form below goes to `searchd query|evidence|search ... --json` and to the
+reference's `query` (src/search_platform/cli.py, `main([...])`); the exit codes
+are compared (0 accepted, 2 refused).
+"""
+import contextlib
+import io
+import subprocess
+import sys
+from pathlib import Path
+
+tree, searchd, folder, index, scratch = Path(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4], Path(sys.argv[5])
+sys.path.insert(0, str(tree))
+from src.search_platform import cli as reference_cli  # noqa: E402
+from src.search_platform.core import build_index, save_index  # noqa: E402
+
+ref_index = scratch / "cliforms-reference.json"
+if not ref_index.exists():
+    save_index(build_index(Path(folder), filename_index=True), ref_index)
+
+PER_FILE = ["1", "2", "3", "4", "5", "03", "0003", "00000000000000000000000005", "0", "6", "-1", "-0", "+3", "+0",
+            " 3", "3 ", "3\n", "\t3", "1.5", "3.0", "3e0", "0x3", "1_0", "abc", "", "99999999999999999999",
+            "18446744073709551619", "٣", "५", "３", "3\u0000"]
+COLLAPSE = ["none", "exact", "Exact", "EXACT", "near", "", " exact", "exact ", "none\n", "0", "1", "true", "null"]
+
+
+def engine(flag, value):
+    codes = []
+    for command, where in (("query", index), ("evidence", index), ("search", folder)):
+        try:
+            done = subprocess.run([searchd, command, where, "oats", flag, value, "--json"], capture_output=True,
+                                  text=True, timeout=120)
+            codes.append(done.returncode)
+        except ValueError as error:  # an argument with NUL cannot be passed to a process
+            codes.append(f"unpassable ({error})")
+    return codes
+
+
+def reference(flag, value):
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+        try:
+            code = reference_cli.main(["query", str(ref_index), "oats", flag, value, "--mode", "lexical"])
+        except SystemExit as exit_:
+            code = exit_.code
+    return code or 0
+
+
+disagree = 0
+for flag, values in (("--per-file", PER_FILE), ("--collapse", COLLAPSE)):
+    for value in values:
+        e = engine(flag, value)
+        r = reference(flag, value)
+        same = all(c == r for c in e)
+        disagree += not same
+        print(f"{flag} {value!r:32} engine query/evidence/search {e}  reference {r}  {'agree' if same else 'DISAGREE'}")
+print(f"forms {len(PER_FILE) + len(COLLAPSE)}; disagreeing {disagree}")

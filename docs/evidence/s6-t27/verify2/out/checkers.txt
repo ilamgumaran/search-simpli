@@ -1,0 +1,4 @@
+check_layers: OK (48 files in layers, 3 module roots, 6 allowed interface imports; 81 files hold 671 tests, each run by a step of `zig build test`; the public core API `api`: 108 names in 25 namespaces)
+check_layers exit 0
+Requirements register OK: consistent across register, specification, use-cases, contracts, and capability specs.
+check_requirements exit 0

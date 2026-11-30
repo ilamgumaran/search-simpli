@@ -1,0 +1,10 @@
+control l: 320 blocks in snapshot_open.zig
+zig build lib: SS_ANDROID_NDK is not set; skipping the aarch64-linux-android libraries.
+cl build exit 0
+cl size  1116824 sha256 9b43ad85f9e8059e
+	Section __text: 682156
+control i: 326 blocks in indexer.zig
+zig build lib: SS_ANDROID_NDK is not set; skipping the aarch64-linux-android libraries.
+ci build exit 0
+ci size  1117272 sha256 6af6d95b1a7532e9
+	Section __text: 682292

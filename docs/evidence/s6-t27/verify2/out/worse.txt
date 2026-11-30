@@ -1,0 +1,42 @@
+{"case": "A lastbyte top_k 10 content default", "p50_ms": 0.176, "max_ms": 0.179, "footprint_mb": 42.1, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 10 content collapse exact", "p50_ms": 0.964, "max_ms": 1.063, "footprint_mb": 42.2, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 10 content exact + per_file 5", "p50_ms": 0.97, "max_ms": 1.04, "footprint_mb": 42.2, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 10 filename default", "p50_ms": 0.526, "max_ms": 0.545, "footprint_mb": 45.2, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 10 filename collapse exact", "p50_ms": 0.544, "max_ms": 0.598, "footprint_mb": 45.3, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 10 filename exact + per_file 5", "p50_ms": 0.542, "max_ms": 0.584, "footprint_mb": 45.4, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 10 both default", "p50_ms": 0.55, "max_ms": 0.554, "footprint_mb": 45.6, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 10 both collapse exact", "p50_ms": 1.448, "max_ms": 1.466, "footprint_mb": 45.6, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 10 both exact + per_file 5", "p50_ms": 1.44, "max_ms": 1.523, "footprint_mb": 45.6, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 100 content default", "p50_ms": 0.306, "max_ms": 0.308, "footprint_mb": 45.6, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 100 content collapse exact", "p50_ms": 2.176, "max_ms": 2.192, "footprint_mb": 45.8, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 100 content exact + per_file 5", "p50_ms": 2.187, "max_ms": 2.225, "footprint_mb": 45.8, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 100 filename default", "p50_ms": 4.085, "max_ms": 4.125, "footprint_mb": 47.9, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 100 filename collapse exact", "p50_ms": 4.158, "max_ms": 4.251, "footprint_mb": 48.4, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 100 filename exact + per_file 5", "p50_ms": 4.173, "max_ms": 4.237, "footprint_mb": 48.4, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 100 both default", "p50_ms": 4.097, "max_ms": 4.161, "footprint_mb": 48.8, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 100 both collapse exact", "p50_ms": 6.224, "max_ms": 6.301, "footprint_mb": 48.8, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 100 both exact + per_file 5", "p50_ms": 6.087, "max_ms": 6.264, "footprint_mb": 48.8, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "B roots200 content no scope", "p50_ms": 22.026, "max_ms": 22.364, "footprint_mb": 59.4, "results": 1, "also_in": 20, "also_in_more": 9979}
+{"case": "B roots200 both no scope", "p50_ms": 65.195, "max_ms": 66.101, "footprint_mb": 60.1, "results": 1, "also_in": 20, "also_in_more": 9979}
+{"case": "B roots200 content roots [r000]", "p50_ms": 0.216, "max_ms": 0.219, "footprint_mb": 60.2, "results": 1, "also_in": 20, "also_in_more": 29}
+{"case": "B roots200 both roots [r000]", "p50_ms": 0.234, "max_ms": 0.24, "footprint_mb": 60.2, "results": 1, "also_in": 20, "also_in_more": 29}
+{"case": "B roots200 content roots all 200 stated", "p50_ms": 22.042, "max_ms": 22.667, "footprint_mb": 60.9, "results": 1, "also_in": 20, "also_in_more": 9979}
+{"case": "B roots200 both roots all 200 stated", "p50_ms": 63.532, "max_ms": 63.874, "footprint_mb": 60.9, "results": 1, "also_in": 20, "also_in_more": 9979}
+{"case": "C1 hidden copies content roots [pub] default", "p50_ms": 0.266, "max_ms": 0.298, "footprint_mb": 84.2, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "C1 hidden copies content roots [pub] collapse exact", "p50_ms": 0.405, "max_ms": 0.432, "footprint_mb": 84.2, "results": 1, "also_in": 9, "also_in_more": 0}
+{"case": "C1 hidden copies both roots [pub] default", "p50_ms": 0.63, "max_ms": 0.663, "footprint_mb": 84.2, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "C1 hidden copies both roots [pub] collapse exact", "p50_ms": 0.436, "max_ms": 0.465, "footprint_mb": 84.3, "results": 1, "also_in": 9, "also_in_more": 0}
+{"case": "C2 hidden first byte differs content roots [pub] default", "p50_ms": 0.274, "max_ms": 0.299, "footprint_mb": 50.0, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "C2 hidden first byte differs content roots [pub] collapse exact", "p50_ms": 0.412, "max_ms": 0.44, "footprint_mb": 50.0, "results": 1, "also_in": 9, "also_in_more": 0}
+{"case": "C2 hidden first byte differs both roots [pub] default", "p50_ms": 0.623, "max_ms": 0.702, "footprint_mb": 52.4, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "C2 hidden first byte differs both roots [pub] collapse exact", "p50_ms": 0.436, "max_ms": 0.484, "footprint_mb": 52.4, "results": 1, "also_in": 9, "also_in_more": 0}
+{"case": "D1 labelled copies content no labels, collapse exact", "p50_ms": 0.407, "max_ms": 0.433, "footprint_mb": 78.0, "results": 1, "also_in": 9, "also_in_more": 0}
+{"case": "D1 labelled copies both no labels, collapse exact", "p50_ms": 0.627, "max_ms": 0.677, "footprint_mb": 80.6, "results": 1, "also_in": 9, "also_in_more": 0}
+{"case": "D2 labelled first byte differs content no labels, collapse exact", "p50_ms": 0.408, "max_ms": 0.464, "footprint_mb": 105.5, "results": 1, "also_in": 9, "also_in_more": 0}
+{"case": "D2 labelled first byte differs both no labels, collapse exact", "p50_ms": 0.622, "max_ms": 0.648, "footprint_mb": 105.5, "results": 1, "also_in": 9, "also_in_more": 0}
+answers equal across the two hidden variants, content roots [pub] default: True
+answers equal across the two hidden variants, content roots [pub] collapse exact: True
+answers equal across the two hidden variants, both roots [pub] default: True
+answers equal across the two hidden variants, both roots [pub] collapse exact: True
+answers equal across the two hidden variants, labels content: True
+answers equal across the two hidden variants, labels both: True

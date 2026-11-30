@@ -1,0 +1,45 @@
+--per-file '1'                              engine query/evidence/search [0, 0, 0]  reference 0  agree
+--per-file '2'                              engine query/evidence/search [0, 0, 0]  reference 0  agree
+--per-file '3'                              engine query/evidence/search [0, 0, 0]  reference 0  agree
+--per-file '4'                              engine query/evidence/search [0, 0, 0]  reference 0  agree
+--per-file '5'                              engine query/evidence/search [0, 0, 0]  reference 0  agree
+--per-file '03'                             engine query/evidence/search [0, 0, 0]  reference 0  agree
+--per-file '0003'                           engine query/evidence/search [0, 0, 0]  reference 0  agree
+--per-file '00000000000000000000000005'     engine query/evidence/search [0, 0, 0]  reference 0  agree
+--per-file '0'                              engine query/evidence/search [2, 2, 2]  reference 2  agree
+--per-file '6'                              engine query/evidence/search [2, 2, 2]  reference 2  agree
+--per-file '-1'                             engine query/evidence/search [2, 2, 2]  reference 2  agree
+--per-file '-0'                             engine query/evidence/search [2, 2, 2]  reference 2  agree
+--per-file '+3'                             engine query/evidence/search [2, 2, 2]  reference 2  agree
+--per-file '+0'                             engine query/evidence/search [2, 2, 2]  reference 2  agree
+--per-file ' 3'                             engine query/evidence/search [2, 2, 2]  reference 2  agree
+--per-file '3 '                             engine query/evidence/search [2, 2, 2]  reference 2  agree
+--per-file '3\n'                            engine query/evidence/search [2, 2, 2]  reference 2  agree
+--per-file '\t3'                            engine query/evidence/search [2, 2, 2]  reference 2  agree
+--per-file '1.5'                            engine query/evidence/search [2, 2, 2]  reference 2  agree
+--per-file '3.0'                            engine query/evidence/search [2, 2, 2]  reference 2  agree
+--per-file '3e0'                            engine query/evidence/search [2, 2, 2]  reference 2  agree
+--per-file '0x3'                            engine query/evidence/search [2, 2, 2]  reference 2  agree
+--per-file '1_0'                            engine query/evidence/search [2, 2, 2]  reference 2  agree
+--per-file 'abc'                            engine query/evidence/search [2, 2, 2]  reference 2  agree
+--per-file ''                               engine query/evidence/search [2, 2, 2]  reference 2  agree
+--per-file '99999999999999999999'           engine query/evidence/search [2, 2, 2]  reference 2  agree
+--per-file '18446744073709551619'           engine query/evidence/search [2, 2, 2]  reference 2  agree
+--per-file '٣'                              engine query/evidence/search [2, 2, 2]  reference 2  agree
+--per-file '५'                              engine query/evidence/search [2, 2, 2]  reference 2  agree
+--per-file '３'                              engine query/evidence/search [2, 2, 2]  reference 2  agree
+--per-file '3\x00'                          engine query/evidence/search ['unpassable (embedded null byte)', 'unpassable (embedded null byte)', 'unpassable (embedded null byte)']  reference 2  DISAGREE
+--collapse 'none'                           engine query/evidence/search [0, 0, 0]  reference 0  agree
+--collapse 'exact'                          engine query/evidence/search [0, 0, 0]  reference 0  agree
+--collapse 'Exact'                          engine query/evidence/search [2, 2, 2]  reference 2  agree
+--collapse 'EXACT'                          engine query/evidence/search [2, 2, 2]  reference 2  agree
+--collapse 'near'                           engine query/evidence/search [2, 2, 2]  reference 2  agree
+--collapse ''                               engine query/evidence/search [2, 2, 2]  reference 2  agree
+--collapse ' exact'                         engine query/evidence/search [2, 2, 2]  reference 2  agree
+--collapse 'exact '                         engine query/evidence/search [2, 2, 2]  reference 2  agree
+--collapse 'none\n'                         engine query/evidence/search [2, 2, 2]  reference 2  agree
+--collapse '0'                              engine query/evidence/search [2, 2, 2]  reference 2  agree
+--collapse '1'                              engine query/evidence/search [2, 2, 2]  reference 2  agree
+--collapse 'true'                           engine query/evidence/search [2, 2, 2]  reference 2  agree
+--collapse 'null'                           engine query/evidence/search [2, 2, 2]  reference 2  agree
+forms 44; disagreeing 1

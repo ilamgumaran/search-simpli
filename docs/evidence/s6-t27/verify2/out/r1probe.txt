@@ -1,0 +1,41 @@
+chunks 19 | engine rows 20 | rows with a problem 4
+  PROBLEM tide content {'named_not_matched': [], 'matched_lost': [], 'name_only_listing_copies': [('nul/n1.md', 1, 1)], 'name_only_named': [('nul/n2.md', 1, 1)]}
+  PROBLEM tide both {'named_not_matched': [], 'matched_lost': [], 'name_only_listing_copies': [('nul/n1.md', 1, 1)], 'name_only_named': [('nul/n2.md', 1, 1)]}
+  PROBLEM mark content {'named_not_matched': [], 'matched_lost': [], 'name_only_listing_copies': [('nul/n1.md', 1, 1)], 'name_only_named': [('nul/n2.md', 1, 1)]}
+  PROBLEM mark both {'named_not_matched': [], 'matched_lost': [], 'name_only_listing_copies': [('nul/n1.md', 1, 1)], 'name_only_named': [('nul/n2.md', 1, 1)]}
+engine and reference: same groups 13 of 20 | same list in order 12
+  DIFFER quibble gasket content engine only [["('ws/crlf.md', 1, 2)", "(('ws/ff.md', 1, 2), ('ws/lead.md', 1, 3), ('ws/lf.md', 1, 2), ('ws/tabs.md', 1, 1), ('ws/vt.md', 1, 3))"]] reference only [["('ws/tabs.md', 1, 1)", "(('ws/crlf.md', 1, 2), ('ws/ff.md', 1, 2), ('ws/lead.md', 1, 3), ('ws/lf.md', 1, 2), ('ws/vt.md', 1, 3))"]]
+  DIFFER lid content engine only [["('ws/crlf.md', 1, 2)", "(('ws/ff.md', 1, 2), ('ws/lead.md', 1, 3), ('ws/lf.md', 1, 2), ('ws/tabs.md', 1, 1), ('ws/vt.md', 1, 3))"]] reference only [["('ws/tabs.md', 1, 1)", "(('ws/crlf.md', 1, 2), ('ws/ff.md', 1, 2), ('ws/lead.md', 1, 3), ('ws/lf.md', 1, 2), ('ws/vt.md', 1, 3))"]]
+  DIFFER the content engine only [["('stop/one.md', 1, 1)", "(('stop/two.md', 1, 1),)"], ["('walks/dawn.md', 1, 1)", "(('walks/kestrel-route.md', 1, 1), ('walks/kestrel-walk.md', 1, 1))"], ["('ws/crlf.md', 1, 2)", "(('ws/ff.md', 1, 2), ('ws/lead.md', 1, 3), ('ws/lf.md', 1, 2), ('ws/tabs.md', 1, 1), ('ws/vt.md', 1, 3))"]] reference only [["('stop/two.md', 1, 1)", "(('stop/one.md', 1, 1),)"], ["('walks/kestrel-walk.md', 1, 1)", "(('walks/dawn.md', 1, 1), ('walks/kestrel-route.md', 1, 1))"], ["('ws/tabs.md', 1, 1)", "(('ws/crlf.md', 1, 2), ('ws/ff.md', 1, 2), ('ws/lead.md', 1, 3), ('ws/lf.md', 1, 2), ('ws/vt.md', 1, 3))"]]
+  DIFFER of content engine only [["('stop/one.md', 1, 1)", "(('stop/two.md', 1, 1),)"]] reference only [["('stop/two.md', 1, 1)", "(('stop/one.md', 1, 1),)"]]
+  DIFFER x content engine only [["('short/x1.md', 1, 1)", "(('short/x2.md', 1, 1),)"]] reference only [["('short/x2.md', 1, 1)", "(('short/x1.md', 1, 1),)"]]
+  DIFFER tide content engine only [["('nul/n1.md', 1, 1)", "(('nul/n2.md', 1, 1),)"]] reference only [["('nul/n2.md', 1, 1)", "(('nul/n1.md', 1, 1),)"]]
+  DIFFER mark content engine only [["('nul/n1.md', 1, 1)", "(('nul/n2.md', 1, 1),)"]] reference only [["('nul/n2.md', 1, 1)", "(('nul/n1.md', 1, 1),)"]]
+  quibble gasket content uncollapsed 7 kept 2 named 5 name-only kept 0
+  quibble gasket both uncollapsed 7 kept 2 named 5 name-only kept 0
+  lid content uncollapsed 7 kept 2 named 5 name-only kept 1
+  lid both uncollapsed 7 kept 2 named 5 name-only kept 1
+  the content uncollapsed 14 kept 5 named 9 name-only kept 0
+  the both uncollapsed 14 kept 5 named 9 name-only kept 0
+  of content uncollapsed 2 kept 1 named 1 name-only kept 0
+  of both uncollapsed 2 kept 1 named 1 name-only kept 0
+  x content uncollapsed 2 kept 1 named 1 name-only kept 0
+  x both uncollapsed 2 kept 1 named 1 name-only kept 0
+  tide content uncollapsed 3 kept 2 named 1 name-only kept 1
+  tide both uncollapsed 3 kept 2 named 1 name-only kept 1
+  mark content uncollapsed 3 kept 2 named 1 name-only kept 1
+  mark both uncollapsed 3 kept 2 named 1 name-only kept 1
+  kestrel content uncollapsed 4 kept 3 named 1 name-only kept 2
+  kestrel both uncollapsed 4 kept 3 named 1 name-only kept 2
+  dawn river content uncollapsed 3 kept 1 named 2 name-only kept 0
+  dawn river both uncollapsed 3 kept 1 named 2 name-only kept 0
+  kestrel dawn content uncollapsed 5 kept 2 named 3 name-only kept 0
+  kestrel dawn both uncollapsed 5 kept 2 named 3 name-only kept 0
+  vector {'mode': 'hybrid', 'vector': [1, 0], 'collapse': 'none', 'results': [['v/alpha-1.md', None, None], ['v/tide.md', 1, None], ['v/alpha-2.md', None, None], ['v/tide-2.md', 2, None]]}
+  vector {'mode': 'hybrid', 'vector': [1, 0], 'collapse': 'exact', 'results': [['v/alpha-1.md', None, ['v/alpha-2.md', 'v/alpha-3.md']], ['v/tide.md', 1, ['v/tide-2.md']]]}
+  vector {'mode': 'vector', 'vector': [1, 0], 'collapse': 'none', 'results': [['v/alpha-1.md', None, None], ['v/alpha-2.md', None, None]]}
+  vector {'mode': 'vector', 'vector': [1, 0], 'collapse': 'exact', 'results': [['v/alpha-1.md', None, ['v/alpha-2.md', 'v/alpha-3.md']]]}
+  vector {'mode': 'hybrid', 'vector': None, 'collapse': 'none', 'error': 'ERROR: ss_query: VectorDimensionMismatch'}
+  vector {'mode': 'hybrid', 'vector': None, 'collapse': 'exact', 'error': 'ERROR: ss_query: VectorDimensionMismatch'}
+  vector {'mode': 'lexical', 'vector': None, 'collapse': 'none', 'results': [['v/tide.md', 1, None], ['v/tide-2.md', 2, None]]}
+  vector {'mode': 'lexical', 'vector': None, 'collapse': 'exact', 'results': [['v/tide.md', 1, ['v/tide-2.md']]]}

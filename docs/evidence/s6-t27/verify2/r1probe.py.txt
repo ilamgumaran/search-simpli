@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+"""S6-T27 verifier, second pass: R1 as built, on the engine (ss_query) and the
+reference (core.py), and whether a copy is ever missed under one ranking channel.
+
+    r1probe.py HEAD_TREE HEAD_SEARCHD HEAD_DYLIB SCRATCH OUT.json
+
+Folder A (whitespace and short passages), indexed by `searchd index --filename-index`:
+ - one passage written six ways that differ only in whitespace bytes (LF, CRLF,
+   VT, FF, tabs, runs of spaces), one file each;
+ - stop-word-only passages ("the and of", twice, spaced differently), one-letter
+   passages ("x", "x "), a NUL inside a passage (twice);
+ - two files found by their names alone ("kestrel-*.md", no "kestrel" in the text)
+   with the same text, and one file whose text holds "kestrel" with that same text
+   around it;
+ - a file whose title and text both match.
+For each query and field: the full uncollapsed list (top_k 100) against the
+collapsed one: every also_in entry must be a chunk the uncollapsed list holds
+(it matched), and every matched chunk equal (whitespace rule) to a kept
+participating passage must be kept or named; a name/title-only result must list
+no copies and be no copy.
+Folder B (import-json with vectors): the vector rule under `content`.
+"""
+import ctypes
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+tree, searchd, dylib, scratch, out = Path(sys.argv[1]), sys.argv[2], sys.argv[3], Path(sys.argv[4]), Path(sys.argv[5])
+sys.path.insert(0, str(tree))
+from src.search_platform.core import build_index, context_envelope  # noqa: E402
+
+BASE = "quibble gasket seals the lid"
+FILES_A = {
+    "ws/lf.md": "quibble gasket\nseals the lid\n",
+    "ws/crlf.md": "quibble gasket\r\nseals the lid\r\n",
+    "ws/vt.md": "quibble\x0bgasket\nseals the lid\n",
+    "ws/ff.md": "quibble\x0cgasket seals the lid\n",
+    "ws/tabs.md": "quibble\tgasket   seals\t\tthe lid",
+    "ws/lead.md": "  \n quibble gasket seals the lid \n\n",
+    "ws/near.md": "quibble gasket seals the lids\n",
+    "stop/one.md": "the and of\n",
+    "stop/two.md": "the  and\tof",
+    "short/x1.md": "x\n",
+    "short/x2.md": "x \n",
+    "nul/n1.md": "tide\x00mark here\n",
+    "nul/n2.md": "tide\x00mark  here\n",
+    "nul/n3.md": "tide mark here\n",
+    "walks/kestrel-walk.md": "We left at dawn and came back by the river.\n",
+    "walks/kestrel-route.md": "We left at dawn and came back by the river.\n",
+    "walks/dawn.md": "We left at dawn and came back by the river.\n",
+    "birds/kestrel.md": "A kestrel hovered over the field.\n",
+    "birds/hawk.md": "A kestrel hovered over the field.\n",
+}
+QUERIES = ["quibble gasket", "lid", "the", "of", "x", "tide", "mark", "kestrel", "dawn river", "kestrel dawn"]
+
+
+class Lib:
+    def __init__(self, path):
+        lib = ctypes.CDLL(path)
+        lib.ss_open.argtypes = [ctypes.c_char_p]
+        lib.ss_open.restype = ctypes.c_void_p
+        lib.ss_query.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p, ctypes.c_size_t,
+                                 ctypes.c_size_t, ctypes.c_char_p]
+        lib.ss_query.restype = ctypes.c_void_p
+        lib.ss_free.argtypes = [ctypes.c_void_p]
+        lib.ss_close.argtypes = [ctypes.c_void_p]
+        lib.ss_last_error.restype = ctypes.c_char_p
+        self.lib = lib
+
+    def open(self, path):
+        h = self.lib.ss_open(str(path).encode())
+        assert h, self.lib.ss_last_error()
+        return h
+
+    def query(self, h, text, top_k, options, vector=None):
+        vec, n = None, 0
+        if vector:
+            vec = (ctypes.c_float * len(vector))(*vector)
+            n = len(vector)
+        raw = self.lib.ss_query(h, text.encode(), vec, n, top_k, json.dumps(options).encode())
+        if not raw:
+            return "ERROR: " + self.lib.ss_last_error().decode()
+        try:
+            return json.loads(ctypes.string_at(raw).decode("utf-8"))
+        finally:
+            self.lib.ss_free(raw)
+
+
+def rows(value):
+    items = value["results"] if "results" in value else value["evidence"]
+    outl = []
+    for r in items:
+        where = r.get("citation", r)
+        also = None if "also_in" not in r else [(a["path"], a["start_line"], a["end_line"]) for a in r["also_in"]]
+        outl.append(((where["path"], where["start_line"], where["end_line"]), also, r.get("also_in_more")))
+    return outl
+
+
+def norm(text):
+    return re.sub(r"[\t\n\x0b\x0c\r ]+", " ", text).strip(" ")
+
+
+folder = scratch / "r1-folder"
+index = scratch / "r1-idx"
+if not index.exists():
+    for rel, text in FILES_A.items():
+        p = folder / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(text.encode())
+    done = subprocess.run([searchd, "index", str(folder), "--out", str(index), "--filename-index"],
+                          capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+lib = Lib(dylib)
+h = lib.open(index)
+# The text of each chunk, from the files (each file here is one chunk; checked below).
+chunk_text = {}
+report = {"engine": [], "reference": [], "agree": [], "problems": []}
+py = build_index(folder, filename_index=True)
+for c in py["chunks"]:
+    chunk_text[(c["path"], c["start_line"], c["end_line"])] = c["text"]
+report["chunks"] = len(chunk_text)
+for query in QUERIES:
+    for field in ("content", "both"):
+        base = {"retrieval_mode": "lexical", "search_field": field}
+        full = lib.query(h, query, 100, base)
+        coll = lib.query(h, query, 100, base | {"collapse": "exact"})
+        if isinstance(full, str) or isinstance(coll, str):
+            report["problems"].append([query, field, str(full)[:200], str(coll)[:200]])
+            continue
+        full_rows = rows(full)
+        coll_rows = rows(coll)
+        matched = {r[0] for r in full_rows}
+        kept = [r[0] for r in coll_rows]
+        named = [a for r in coll_rows for a in (r[1] or [])]
+        # every listed copy matched (is in the uncollapsed list)
+        unmatched = [a for a in named if a not in matched]
+        # every matched chunk is kept or named
+        lost = sorted(m for m in matched if m not in kept and m not in named)
+        # name/title-only results: those whose text lacks every query word
+        words = query.split()
+        name_only = [r[0] for r in coll_rows if not any(w in norm(chunk_text.get(r[0], "")).lower().split() for w in words)]
+        name_only_with_copies = [r[0] for r in coll_rows if r[0] in name_only and r[1]]
+        name_only_named = [a for a in named if a in name_only or not any(w in norm(chunk_text.get(a, "")).lower().split() for w in words)]
+        entry = {"query": query, "field": field, "uncollapsed": len(full_rows), "kept": len(coll_rows),
+                 "named": len(named), "named_not_matched": unmatched, "matched_lost": lost,
+                 "name_only_kept": name_only, "name_only_listing_copies": name_only_with_copies,
+                 "name_only_named": name_only_named,
+                 "groups": [[list(r[0]), [list(a) for a in (r[1] or [])]] for r in coll_rows]}
+        report["engine"].append(entry)
+        # The reference: the same request.
+        ref = context_envelope(py, query, top_k=100, retrieval_mode="lexical", search_field=field, collapse="exact")
+        ref_rows = rows(ref)
+        eng_groups = sorted((r[0], tuple(sorted(r[1] or []))) for r in coll_rows)
+        ref_groups = sorted((r[0], tuple(sorted(r[1] or []))) for r in ref_rows)
+        same_list = [r[:2] for r in coll_rows] == [(r[0], r[1]) for r in ref_rows]
+        report["agree"].append({"query": query, "field": field, "same_groups": eng_groups == ref_groups,
+                                "same_list_in_order": same_list,
+                                "engine_only": [list(map(str, g)) for g in eng_groups if g not in ref_groups],
+                                "reference_only": [list(map(str, g)) for g in ref_groups if g not in eng_groups]})
+lib.lib.ss_close(h)
+
+# Folder B: the vector rule (import-json, two dimensions).
+docs = [
+    {"id": "v1", "path": "v/alpha-1.md", "start_line": 1, "end_line": 1, "text": "alpha beta gamma", "vector": [1, 0]},
+    {"id": "v2", "path": "v/alpha-2.md", "start_line": 1, "end_line": 1, "text": "alpha  beta\tgamma", "vector": [1, 0]},
+    {"id": "v3", "path": "v/alpha-3.md", "start_line": 1, "end_line": 1, "text": "alpha beta gamma", "vector": [0, 1]},
+    {"id": "t1", "path": "v/tide.md", "start_line": 1, "end_line": 1, "text": "high tide at noon", "vector": [0, 1]},
+    {"id": "t2", "path": "v/tide-2.md", "start_line": 1, "end_line": 1, "text": "high tide at noon", "vector": [0, 1]},
+]
+vindex = scratch / "r1-vidx"
+if not vindex.exists():
+    vjson = scratch / "r1-vdocs.json"
+    vjson.write_text(json.dumps({"format_version": 1, "generation": 1, "analyzer_id": "analyzer-v2",
+                                 "embedding_model_id": "model", "documents": docs}))
+    done = subprocess.run([searchd, "import-json", str(vindex), str(vjson)], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+vh = lib.open(vindex)
+vector_cases = []
+for mode, vector in (("hybrid", [1, 0]), ("vector", [1, 0]), ("hybrid", None), ("lexical", None)):
+    for collapse in ("none", "exact"):
+        value = lib.query(vh, "tide", 10, {"retrieval_mode": mode, "collapse": collapse}, vector)
+        if isinstance(value, str):
+            vector_cases.append({"mode": mode, "vector": vector, "collapse": collapse, "error": value})
+            continue
+        vector_cases.append({"mode": mode, "vector": vector, "collapse": collapse,
+                             "results": [[r["path"] if "path" in r else r["citation"]["path"],
+                                          r.get("lexical_rank", r.get("ranking", {}).get("lexical", {}).get("rank") if isinstance(r.get("ranking"), dict) else None),
+                                          [a["path"] for a in r.get("also_in", [])] if "also_in" in r else None]
+                                         for r in value["results"]]})
+lib.lib.ss_close(vh)
+report["vector"] = vector_cases
+out.write_text(json.dumps(report, indent=1))
+bad = [e for e in report["engine"] if e["named_not_matched"] or e["matched_lost"] or e["name_only_listing_copies"] or e["name_only_named"]]
+print("chunks", report["chunks"], "| engine rows", len(report["engine"]), "| rows with a problem", len(bad))
+for e in bad:
+    print("  PROBLEM", e["query"], e["field"], {k: e[k] for k in ("named_not_matched", "matched_lost", "name_only_listing_copies", "name_only_named")})
+print("engine and reference: same groups", sum(a["same_groups"] for a in report["agree"]), "of", len(report["agree"]),
+      "| same list in order", sum(a["same_list_in_order"] for a in report["agree"]))
+for a in report["agree"]:
+    if not a["same_groups"]:
+        print("  DIFFER", a["query"], a["field"], "engine only", a["engine_only"], "reference only", a["reference_only"])
+for e in report["engine"]:
+    print(" ", e["query"], e["field"], "uncollapsed", e["uncollapsed"], "kept", e["kept"], "named", e["named"],
+          "name-only kept", len(e["name_only_kept"]))
+for v in vector_cases:
+    print("  vector", v)
+if report["problems"]:
+    print("errors", report["problems"])

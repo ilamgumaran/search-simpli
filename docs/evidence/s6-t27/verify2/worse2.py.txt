@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""S6-T27 verifier, second pass: worse cases against Rework 1's lookup (first 7
+normalised bytes, then the first and last 15, then a hash of the whole text,
+then a byte comparison). SIZING RUNS, NOT TIMING EVIDENCE (rule of 2026-11-17):
+one build, one run, no controls, another agent's test suite on the machine;
+read the numbers as orders of magnitude only.
+
+    worse2.py HEAD_DYLIB HEAD_SEARCHD SCRATCH OUT.json
+
+Same measurement as worse.py (one process, ss_query through ctypes, 2 warm-ups,
+9 calls, median and largest). Each folder indexed by `searchd index --filename-index`.
+
+E. mid: 10,000 files, one chunk each of about 1,500 bytes, the same first 700 and
+   last 700 bytes, a different number in the middle: every chunk passes the
+   ends check against every kept passage, so every chunk in scope is hashed.
+F. long-mid: 1,000 files of one 64 KB line each (one chunk each: a single line
+   is never split), the same ends, a different middle: 64 MB hashed a query.
+G. long-copies: 1,000 copies of one 64 KB line: each hashed and compared, 128 MB
+   streamed a query.
+H. long-lastbyte: 1,000 files of one 64 KB line differing in their last bytes
+   (the ends check stops them; nothing hashed).
+top_k 10 and 100, content and both; default and collapse exact.
+"""
+import ctypes
+import json
+import statistics
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+dylib, searchd, scratch, out_path = sys.argv[1], sys.argv[2], Path(sys.argv[3]), sys.argv[4]
+lib = ctypes.CDLL(dylib)
+lib.ss_open.argtypes = [ctypes.c_char_p]
+lib.ss_open.restype = ctypes.c_void_p
+lib.ss_close.argtypes = [ctypes.c_void_p]
+lib.ss_query.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p, ctypes.c_size_t, ctypes.c_size_t,
+                         ctypes.c_char_p]
+lib.ss_query.restype = ctypes.c_void_p
+lib.ss_free.argtypes = [ctypes.c_void_p]
+lib.ss_last_error.restype = ctypes.c_char_p
+
+
+def call(handle, query, top_k, options):
+    raw = lib.ss_query(handle, query.encode(), None, 0, top_k, json.dumps(options).encode())
+    if not raw:
+        return "ERROR: " + lib.ss_last_error().decode()
+    text = ctypes.string_at(raw).decode()
+    lib.ss_free(raw)
+    return text
+
+
+def measure(handle, query, top_k, options, calls=9):
+    answer = call(handle, query, top_k, options)
+    for _ in range(2):
+        call(handle, query, top_k, options)
+    samples = []
+    for _ in range(calls):
+        start = time.perf_counter()
+        call(handle, query, top_k, options)
+        samples.append((time.perf_counter() - start) * 1000.0)
+    return answer, statistics.median(samples), max(samples)
+
+
+rows = []
+
+
+def record(name, answer, p50, worst):
+    row = {"case": name, "p50_ms": round(p50, 3), "max_ms": round(worst, 3)}
+    if answer.startswith("ERROR"):
+        row["error"] = answer[:300]
+    else:
+        a = json.loads(answer)
+        row["results"] = len(a["results"])
+        if a["results"]:
+            row["also_in"] = len(a["results"][0].get("also_in", []))
+            row["also_in_more"] = a["results"][0].get("also_in_more", 0)
+    rows.append(row)
+    print(json.dumps(row), flush=True)
+
+
+UNIT = "descale the kettle with vinegar and water then rinse it twice "
+SHORT_HALF = (UNIT * 12)[:700]
+LONG_HALF = (UNIT * 520)[:32000]
+
+
+def folder_of(name, texts):
+    folder, index = scratch / name, scratch / f"idx2-{name}"
+    if not index.exists():
+        folder.mkdir(parents=True, exist_ok=True)
+        for i, text in enumerate(texts):
+            (folder / f"note-{i:05d}.md").write_text(text)
+        done = subprocess.run([searchd, "index", str(folder), "--out", str(index), "--filename-index"],
+                              capture_output=True, text=True, timeout=3000)
+        assert done.returncode == 0, done.stderr
+    return index
+
+
+cases = {
+    "E mid": folder_of("mid", (SHORT_HALF + f" {i:05d} " + SHORT_HALF + "\n" for i in range(10000))),
+    "F long-mid": folder_of("long-mid", (LONG_HALF + f" {i:05d} " + LONG_HALF + "\n" for i in range(1000))),
+    "G long-copies": folder_of("long-copies", (LONG_HALF + " 00000 " + LONG_HALF + "\n" for _ in range(1000))),
+    "H long-lastbyte": folder_of("long-lastbyte", (LONG_HALF + LONG_HALF + f" {i:05d}\n" for i in range(1000))),
+}
+for name, index in cases.items():
+    h = lib.ss_open(str(index).encode())
+    assert h, lib.ss_last_error()
+    for top_k in (10, 100):
+        for field in ("content", "both"):
+            for label, extra in (("default", {}), ("collapse exact", {"collapse": "exact"})):
+                opts = {"retrieval_mode": "lexical", "search_field": field, "candidate_k": max(100, top_k), **extra}
+                answer, p50, worst = measure(h, "kettle vinegar", top_k, opts)
+                record(f"{name} top_k {top_k} {field} {label}", answer, p50, worst)
+    lib.ss_close(h)
+Path(out_path).write_text(json.dumps(rows, indent=1))

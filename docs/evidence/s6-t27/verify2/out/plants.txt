@@ -1,0 +1,87 @@
+== poison-head: zig/src/core/passages.zig
+  zig build test (Debug): exit 0; failing tests named: 0
+  restored zig/src/core/passages.zig: True
+== poison-f1: zig/src/core/passages.zig
+  zig build test (Debug): exit 1; failing tests named: 1
+    passages_test.test.collapse: hidden copies change neither the answer nor the work done (rework, ruling R2)
+    crash: error: 'passages.test.verifier: findCopies never reads the text of a chunk out of scope' terminated with signal ABRT with stderr:
+    crash: Bus error at address 0x103a80000
+    crash: return mainServer(init) catch |err| panic("internal test runner failure: {t}", .{err});
+    +- run test tests 316 pass, 9 skip, 1 fail (326 total)
+    +- run test core 305 pass, 1 crash (306 total)
+    Build Summary: 12/15 steps succeeded (2 failed); 661/672 tests passed (9 skipped, 1 failed, 1 crashed)
+    +- run test core 305 pass, 1 crash (306 total)
+    +- run test tests 316 pass, 9 skip, 1 fail (326 total)
+  restored zig/src/core/passages.zig: True
+== f1-order: zig/src/core/passages.zig
+  zig build test (Debug): exit 1; failing tests named: 1
+    passages_test.test.collapse: hidden copies change neither the answer nor the work done (rework, ruling R2)
+    +- run test tests 316 pass, 9 skip, 1 fail (326 total)
+    Build Summary: 13/15 steps succeeded (1 failed); 661/671 tests passed (9 skipped, 1 failed)
+    +- run test tests 316 pass, 9 skip, 1 fail (326 total)
+  test_passages_interfaces: exit 0; 0 failing (sub)tests in 0 tests: none; Ran 18 tests in 4.569s | OK
+  restored zig/src/core/passages.zig: True
+== f3-extra: zig/src/core/filename_field.zig
+  zig build test (Debug): exit 1; failing tests named: 1
+    passages_test.test.collapse and per_file: an extra passage equal to one already listed is left out and named (FR-45; rework, ruling R4)
+    +- run test tests 316 pass, 9 skip, 1 fail (326 total)
+    Build Summary: 13/15 steps succeeded (1 failed); 661/671 tests passed (9 skipped, 1 failed)
+    +- run test tests 316 pass, 9 skip, 1 fail (326 total)
+  test_passages_interfaces: exit 1; 2 failing (sub)tests in 2 tests: test_an_extra_equal_to_a_listed_passage_leaves, test_python_reference; Ran 18 tests in 4.639s | FAILED (failures=2)
+  restored zig/src/core/filename_field.zig: True
+== hash-const: zig/src/core/passages.zig
+  zig build test (Debug): exit 0; failing tests named: 0
+  test_passages_interfaces: exit 0; 0 failing (sub)tests in 0 tests: none; Ran 18 tests in 4.882s | OK
+  restored zig/src/core/passages.zig: True
+== hash-const-noconfirm: zig/src/core/passages.zig
+  zig build test (Debug): exit 1; failing tests named: 3
+    passages_test.test.collapse and per_file: an extra passage equal to one already listed is left out and named (FR-45; rework, ruling R4)
+    passages_test.test.collapse: copies by the whitespace rule fold into the best-ranked; also_in lists them in order
+    passages_test.test.collapse: with one channel the fetch goes deeper; with a query vector it stays within candidate_k
+    +- run test tests 313 pass, 9 skip, 4 fail (326 total)
+    Build Summary: 13/15 steps succeeded (1 failed); 658/671 tests passed (9 skipped, 4 failed)
+    +- run test tests 313 pass, 9 skip, 4 fail (326 total)
+  test_passages_interfaces: exit 1; 15 failing (sub)tests in 3 tests: test_an_extra_equal_to_a_listed_passage_leaves, test_c_abi_pinned_rows, test_python_reference; Ran 18 tests in 4.855s | FAILED (failures=15)
+  restored zig/src/core/passages.zig: True
+== http-labels: zig/src/interfaces/main.zig
+  test_passages_interfaces: exit 1; 4 failing (sub)tests in 1 tests: test_scope_serve; Ran 18 tests in 4.599s | FAILED (failures=4)
+  restored zig/src/interfaces/main.zig: True
+== more-unscoped: zig/src/core/passages.zig
+  zig build test (Debug): exit 1; failing tests named: 3
+    passages.test.copies: only in scope, ordered, capped at 20
+    passages_test.test.collapse: copies by the whitespace rule fold into the best-ranked; also_in lists them in order
+    passages_test.test.collapse: hidden copies change neither the answer nor the work done (rework, ruling R2)
+    +- run test tests 314 pass, 9 skip, 3 fail (326 total)
+    +- run test core 304 pass, 1 fail (305 total)
+    Build Summary: 12/15 steps succeeded (2 failed); 658/671 tests passed (9 skipped, 4 failed)
+    +- run test core 304 pass, 1 fail (305 total)
+    +- run test tests 314 pass, 9 skip, 3 fail (326 total)
+  test_passages_interfaces: exit 1; 10 failing (sub)tests in 2 tests: test_also_in_more_under_a_scope, test_python_reference; Ran 18 tests in 5.166s | FAILED (failures=10)
+  restored zig/src/core/passages.zig: True
+== engine-r1-off: zig/src/core/filename_field.zig, zig/src/core/passages.zig
+  zig build test (Debug): exit 1; failing tests named: 1
+    passages_test.test.collapse: a result found by its name alone is never collapsed and never a copy (rework, ruling R1)
+    +- run test tests 316 pass, 9 skip, 1 fail (326 total)
+    Build Summary: 13/15 steps succeeded (1 failed); 661/671 tests passed (9 skipped, 1 failed)
+    +- run test tests 316 pass, 9 skip, 1 fail (326 total)
+  test_passages_interfaces: exit 1; 6 failing (sub)tests in 2 tests: test_name_only_results_take_no_part, test_python_reference; Ran 18 tests in 25.604s | FAILED (failures=6)
+  restored zig/src/core/filename_field.zig: True
+  restored zig/src/core/passages.zig: True
+== engine-vector-rule-off: zig/src/core/passages.zig
+  zig build test (Debug): exit 0; failing tests named: 0
+  test_passages_interfaces: exit 0; 0 failing (sub)tests in 0 tests: none; Ran 18 tests in 4.714s | OK
+  restored zig/src/core/passages.zig: True
+== engine-r6-off: zig/src/core/filename_field.zig
+  zig build test (Debug): exit 1; failing tests named: 0
+    +- run test tests 315 pass, 9 skip, 2 fail (326 total)
+    Build Summary: 13/15 steps succeeded (1 failed); 660/671 tests passed (9 skipped, 2 failed)
+    +- run test tests 315 pass, 9 skip, 2 fail (326 total)
+    tail: Build Summary: 13/15 steps succeeded (1 failed); 660/671 tests passed (9 skipped, 2 failed) | test transitive failure | +- run test tests 315 pass, 9 skip, 2 fail (326 total) |  | error: the following build command failed with exit code 1: | .zig-cache/o/30d3daa6868d80c190f3cf9469a1d288/build <home>/development/zig/zig-aarch64-macos-0.16.0/zig <home>/development/zig/zig-aarch64-macos-0.16.0/lib <scratch>/plant2/zig .zig-cache <home>/.cache/zig --seed 0xbb739c6 -Za7d9c1f482c4c18d test --summary failures
+  test_passages_interfaces: exit 1; 5 failing (sub)tests in 1 tests: test_python_reference; Ran 18 tests in 5.268s | FAILED (failures=5)
+  restored zig/src/core/filename_field.zig: True
+== ref-r1-off: src/search_platform/core.py
+  test_passages_interfaces: exit 1; 4 failing (sub)tests in 1 tests: test_python_reference; Ran 18 tests in 5.425s | FAILED (failures=4)
+  restored src/search_platform/core.py: True
+== ref-r6-off: src/search_platform/core.py
+  test_passages_interfaces: exit 1; 5 failing (sub)tests in 1 tests: test_python_reference; Ran 18 tests in 5.039s | FAILED (failures=5)
+  restored src/search_platform/core.py: True

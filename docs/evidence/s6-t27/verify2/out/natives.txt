@@ -1,0 +1,18 @@
+source_digest (rework head archive):
+b363281b361b16a35bb63c83e6651348aef41b0aabf26f650940c533c9eca979
+SOURCE-SHA256:
+b363281b361b16a35bb63c83e6651348aef41b0aabf26f650940c533c9eca979
+
+check_native.sh:
+check_native: macos-arm64 memcpy at 0x740 (273 calls against 124): word-wise (8 q-register moves, no byte loop)
+check_native: android-arm64 memcpy at 0x63d7c (578 calls against 174): word-wise (8 q-register moves, no byte loop)
+check_native: ios-arm64 memcpy at 0x587c (265 calls against 116): word-wise (8 q-register moves, no byte loop)
+check_native: ok (macos-arm64, android-arm64, ios-arm64 framework; 4 segments 16 KiB aligned; memcpy word-wise in all three)
+exit 0
+rebuilt macOS dylib (ReleaseSmall, archive of 4581b54) vs committed:
+identical
+	Section __text: 682196
+ 1137848
+android .so vs example jniLibs:
+identical
+ios framework binary identical
