@@ -1,0 +1,131 @@
+binaries: rework, 7dc1621, main; forms 8 x fields 3 x queries 6 x stderr forms 4
+
+   108  --json rework vs 7dc1621, closed: exit, stdout, stderr: 0 differences
+   108  --json rework vs 7dc1621, file: exit, stdout, stderr: 0 differences
+   108  --json rework vs 7dc1621, no reader: exit, stdout, stderr: 0 differences
+   108  --json rework vs 7dc1621, pipe: exit, stdout, stderr: 0 differences
+    90  7dc1621 text form, warned, closed: exit differs from main (finding 2 as found): 60 of 90
+    90  7dc1621 text form, warned, no reader: exit differs from main (finding 2 as found): 60 of 90
+   144  rework closed: exit as stderr read: 0 differences
+    72  rework closed: exit as stderr read (G: as main): 0 differences
+   216  rework closed: stdout == stderr read: 0 differences
+   144  rework file: exit as stderr read: 0 differences
+    72  rework file: exit as stderr read (G: as main): 0 differences
+   216  rework file: stdout == stderr read: 0 differences
+   144  rework no reader: exit as stderr read: 0 differences
+    72  rework no reader: exit as stderr read (G: as main): 0 differences
+   216  rework no reader: stdout == stderr read: 0 differences
+   216  rework vs 7dc1621, stderr file: stderr bytes: 0 differences
+   216  rework vs 7dc1621, stderr pipe: stderr bytes: 0 differences
+   216  rework vs main, closed: exit: 0 differences
+   108  rework vs main, closed: stdout: 0 differences
+   216  rework vs main, file: exit: 0 differences
+   108  rework vs main, file: stdout: 0 differences
+   216  rework vs main, no reader: exit: 0 differences
+   108  rework vs main, no reader: stdout: 0 differences
+   216  rework vs main, pipe: exit: 0 differences
+   108  rework vs main, pipe: stdout: 0 differences
+   216  rework vs main, stderr file: stderr minus warning lines: 0 differences
+   216  rework vs main, stderr pipe: stderr minus warning lines: 0 differences
+   108  rework, stderr file: has warning lines when the query has warnings (text forms): 0 differences
+   108  rework, stderr pipe: has warning lines when the query has warnings (text forms): 0 differences
+
+rework exit codes by (folder, --json, stderr form, query):
+   ('F', False, 'closed', '1,500 warnings') [0]
+   ('F', False, 'closed', 'none') [0]
+   ('F', False, 'closed', 'one+') [0]
+   ('F', False, 'closed', 'several') [0]
+   ('F', False, 'closed', 'term 5,000') [0]
+   ('F', False, 'closed', 'term 70,000') [0]
+   ('F', False, 'file', '1,500 warnings') [0]
+   ('F', False, 'file', 'none') [0]
+   ('F', False, 'file', 'one+') [0]
+   ('F', False, 'file', 'several') [0]
+   ('F', False, 'file', 'term 5,000') [0]
+   ('F', False, 'file', 'term 70,000') [0]
+   ('F', False, 'no reader', '1,500 warnings') [0]
+   ('F', False, 'no reader', 'none') [0]
+   ('F', False, 'no reader', 'one+') [0]
+   ('F', False, 'no reader', 'several') [0]
+   ('F', False, 'no reader', 'term 5,000') [0]
+   ('F', False, 'no reader', 'term 70,000') [0]
+   ('F', False, 'pipe', '1,500 warnings') [0]
+   ('F', False, 'pipe', 'none') [0]
+   ('F', False, 'pipe', 'one+') [0]
+   ('F', False, 'pipe', 'several') [0]
+   ('F', False, 'pipe', 'term 5,000') [0]
+   ('F', False, 'pipe', 'term 70,000') [0]
+   ('F', True, 'closed', '1,500 warnings') [0]
+   ('F', True, 'closed', 'none') [0]
+   ('F', True, 'closed', 'one+') [0]
+   ('F', True, 'closed', 'several') [0]
+   ('F', True, 'closed', 'term 5,000') [0]
+   ('F', True, 'closed', 'term 70,000') [0]
+   ('F', True, 'file', '1,500 warnings') [0]
+   ('F', True, 'file', 'none') [0]
+   ('F', True, 'file', 'one+') [0]
+   ('F', True, 'file', 'several') [0]
+   ('F', True, 'file', 'term 5,000') [0]
+   ('F', True, 'file', 'term 70,000') [0]
+   ('F', True, 'no reader', '1,500 warnings') [0]
+   ('F', True, 'no reader', 'none') [0]
+   ('F', True, 'no reader', 'one+') [0]
+   ('F', True, 'no reader', 'several') [0]
+   ('F', True, 'no reader', 'term 5,000') [0]
+   ('F', True, 'no reader', 'term 70,000') [0]
+   ('F', True, 'pipe', '1,500 warnings') [0]
+   ('F', True, 'pipe', 'none') [0]
+   ('F', True, 'pipe', 'one+') [0]
+   ('F', True, 'pipe', 'several') [0]
+   ('F', True, 'pipe', 'term 5,000') [0]
+   ('F', True, 'pipe', 'term 70,000') [0]
+   ('G', False, 'closed', '1,500 warnings') [1]
+   ('G', False, 'closed', 'none') [1]
+   ('G', False, 'closed', 'one+') [1]
+   ('G', False, 'closed', 'several') [1]
+   ('G', False, 'closed', 'term 5,000') [1]
+   ('G', False, 'closed', 'term 70,000') [1]
+   ('G', False, 'file', '1,500 warnings') [0]
+   ('G', False, 'file', 'none') [0]
+   ('G', False, 'file', 'one+') [0]
+   ('G', False, 'file', 'several') [0]
+   ('G', False, 'file', 'term 5,000') [0]
+   ('G', False, 'file', 'term 70,000') [0]
+   ('G', False, 'no reader', '1,500 warnings') [1]
+   ('G', False, 'no reader', 'none') [1]
+   ('G', False, 'no reader', 'one+') [1]
+   ('G', False, 'no reader', 'several') [1]
+   ('G', False, 'no reader', 'term 5,000') [1]
+   ('G', False, 'no reader', 'term 70,000') [1]
+   ('G', False, 'pipe', '1,500 warnings') [0]
+   ('G', False, 'pipe', 'none') [0]
+   ('G', False, 'pipe', 'one+') [0]
+   ('G', False, 'pipe', 'several') [0]
+   ('G', False, 'pipe', 'term 5,000') [0]
+   ('G', False, 'pipe', 'term 70,000') [0]
+   ('G', True, 'closed', '1,500 warnings') [1]
+   ('G', True, 'closed', 'none') [1]
+   ('G', True, 'closed', 'one+') [1]
+   ('G', True, 'closed', 'several') [1]
+   ('G', True, 'closed', 'term 5,000') [1]
+   ('G', True, 'closed', 'term 70,000') [1]
+   ('G', True, 'file', '1,500 warnings') [0]
+   ('G', True, 'file', 'none') [0]
+   ('G', True, 'file', 'one+') [0]
+   ('G', True, 'file', 'several') [0]
+   ('G', True, 'file', 'term 5,000') [0]
+   ('G', True, 'file', 'term 70,000') [0]
+   ('G', True, 'no reader', '1,500 warnings') [1]
+   ('G', True, 'no reader', 'none') [1]
+   ('G', True, 'no reader', 'one+') [1]
+   ('G', True, 'no reader', 'several') [1]
+   ('G', True, 'no reader', 'term 5,000') [1]
+   ('G', True, 'no reader', 'term 70,000') [1]
+   ('G', True, 'pipe', '1,500 warnings') [0]
+   ('G', True, 'pipe', 'none') [0]
+   ('G', True, 'pipe', 'one+') [0]
+   ('G', True, 'pipe', 'several') [0]
+   ('G', True, 'pipe', 'term 5,000') [0]
+   ('G', True, 'pipe', 'term 70,000') [0]
+
+problems: 0

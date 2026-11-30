@@ -1,0 +1,20 @@
+Committed natives at d1fa45c against da52150's (extracted with git show into scratch), cmp:
+  identical  native/macos-arm64/libsearch_simpli.dylib  1100488 B  sha256 a823dbf36a466a91b75ac2590d7988b741ef89177dcf15249b755234b80581cc
+  identical  native/android-arm64/libsearch_simpli.so  1062904 B  sha256 8375c8d2d46ee92403e62d86d5a86c2acde1c37a3234dd8422397cc8d1c4b0db
+  identical  native/ios-arm64/search_simpli.framework/search_simpli  1080904 B  sha256 98df691c73e9a717da9452ce0ee3b98f0c82c65921d6762ba502d15045300649
+  identical  native/ios-arm64/search_simpli.framework/Info.plist  749 B  sha256 8fb8f2353652106edec2382a010fc6188540d9fef68e73f6382ad655bcf77b88
+  identical  example/android/app/src/main/jniLibs/arm64-v8a/libsearch_simpli.so  1062904 B  sha256 8375c8d2d46ee92403e62d86d5a86c2acde1c37a3234dd8422397cc8d1c4b0db
+
+git diff --stat da52150 HEAD over the native folders and the example's jniLibs:
+   bindings/dart/search_simpli/native/SOURCE-SHA256 | 2 +-
+   1 file changed, 1 insertion(+), 1 deletion(-)
+
+native/SOURCE-SHA256: da52150 5b2a49e16bae19d757c4bd30d000523ce43bed2291b9172fdf42fd05dd466976; 7dc1621 102e627f0689cc328d8f9d404a9ded6f5ca535b655657f6c8c559cade281c5d2; d1fa45c b55f93c35b5671065556df5d597f4549d4818ce08aa63294c09ada3bbb0a9cd0
+tool/source_digest.py on the head: b55f93c35b5671065556df5d597f4549d4818ce08aa63294c09ada3bbb0a9cd0
+tool/check_native.sh: check_native: ok (macos-arm64, android-arm64, ios-arm64 framework; 4 segments 16 KiB aligned; memcpy word-wise in all three)
+
+Files of zig/ changed 1f89e3e..d1fa45c: zig/src/interfaces/cli.zig zig/src/interfaces/main.zig zig/src/tests/direct_search_test.zig 
+The library's root is src/interfaces/abi.zig (zig/build.zig, the addLibrary for each ABI target), with the core and
+operations modules; abi.zig imports rpc.zig, which imports no other file of src/interfaces. cli.zig is imported by
+main.zig, mcp.zig and interfaces.zig (the test root) only, so neither changed file is compiled into the library, and
+direct_search_test.zig is a test. No rebuild was needed, and none was made in this pass.

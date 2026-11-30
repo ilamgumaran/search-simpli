@@ -1,0 +1,11 @@
+181 questions x 2 forms x 3 fields = 1086 requests
+warning codes in ss_query's answers: query_term_expanded 102, query_term_grouped 534, query_term_unmatched 2023
+ 1086 compared, 0 differ: http: cut == main
+ 1086 compared, 0 differ: http: status line == main
+ 1086 compared, 0 differ: http: warnings == ss_query
+    1 compared, 0 differ: mcp initialize == main
+ 1086 compared, 0 differ: mcp text: cut == main
+ 1086 compared, 0 differ: mcp: structuredContent less its last key (warnings) == main
+ 1086 compared, 0 differ: mcp: warnings == ss_query
+ 1086 compared, 0 differ: serve: cut == main
+ 1086 compared, 0 differ: serve: warnings == ss_query

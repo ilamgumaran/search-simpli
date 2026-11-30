@@ -1,0 +1,48 @@
+Suites on d1fa45c, in the verifier's worktree (Zig 0.16.0).
+
+== zig build test --summary all, Debug (from check_test_counts.py --run)
+Build Summary: 15/15 steps succeeded; 644/653 tests passed (9 skipped)
+| Step | Build Summary line | Listed (check_layers) | Ran (zig build test) | |
+| core | `run test core` | 302 | 302 (302 pass) | ok |
+| operations | `run test operations` | 9 | 9 (9 pass) | ok |
+| interfaces | `run test interfaces` | 25 | 25 (25 pass) | ok |
+| tests | `run test tests` | 311 | 311 (302 pass, 9 skip) | ok |
+| fastmem | `run test` | 6 | 6 (6 pass) | ok |
+
+== zig build test -Doptimize=ReleaseSmall --summary all
+Build Summary: 15/15 steps succeeded; 644/653 tests passed (9 skipped)
++- run test core 302 pass (302 total) 16s MaxRSS:35M
++- run test operations 9 pass (9 total) 19ms MaxRSS:3M
++- run test interfaces 25 pass (25 total) 210ms MaxRSS:5M
++- run test tests 302 pass, 9 skip (311 total) 22s MaxRSS:669M
++- run test 6 pass (6 total) 146ms MaxRSS:4M
+
+== zig build test-abi, Debug and ReleaseSmall
+abi_test: 25/25 checks passed
+abi_test: 25/25 checks passed
+
+== python3 -m unittest discover -s tests, the suite's own Debug searchd
+Ran 681 tests in 212.568s
+OK
+
+== dart test / dart analyze lib test
+00:05 +119: All tests passed!
+No issues found!
+
+== checkers after git add -A
+check_no_home_paths.py: exit 0 
+check_layers.py: exit 0 check_layers: OK (47 files in layers, 3 module roots, 6 allowed interface imports; 79 files hold 653 tests, each run by a step of `zig build test`; the public core API `api`: 102 names in 24 namespaces)
+check_requirements.py: exit 0 Requirements register OK: consistent across register, specification, use-cases, contracts, and capability specs.
+check_test_counts.py --run: exit 0 check_test_counts: OK (5 steps, 653 tests: every step ran the tests the listing has, and the static checker passes)
+
+== python, SEARCHD_BINARY = the verifier's ReleaseSmall build of d1fa45c (1280200 bytes)
+Ran 681 tests in 137.629s
+OK
+
+== python, SEARCH_SIMPLI_NO_ZIG=1, PATH=/usr/bin:/bin
+Ran 608 tests in 96.976s
+OK (skipped=72)
+
+== the builder's two new tests alone: on the rework build, then on 7dc1621's build
+rework: Ran 2, OK
+7dc1621: FAILED (failures=16): test_a_warning_line_that_cannot_be_written_never_changes_the_exit_code, every subtest (query, evidence, search, search --evidence x 'tomato qqzzxx', the 5,000-letter word x closed, pipe with no reader); the second test passes

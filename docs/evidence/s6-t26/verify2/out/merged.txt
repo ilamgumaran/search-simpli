@@ -1,0 +1,1 @@
+stdout and stderr on one pipe (2>&1), rework vs 7dc1621: 90 runs, 0 differ
