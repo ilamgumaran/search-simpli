@@ -1,0 +1,4 @@
+Mar 14 06:00:01 nas backupd[211]: started
+Mar 14 06:12:40 nas backupd[211]: finished
+Mar 15 06:00:02 nas backupd[214]: started
+Mar 15 06:00:09 nas backupd[214]: share not mounted

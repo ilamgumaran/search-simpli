@@ -44,6 +44,8 @@ TITLE_CAP = 120
 HEADINGS_CAP = 12
 TERMS_CAP = 12
 SCRIPTS_CAP = 3
+MONTHS_CAP = 24
+TITLE_FROM_LINE = {"prose", "markdown", "list", "other-text"}
 KINDS = ("prose", "markdown", "table", "structured", "log", "source", "list", "other-text")
 
 # --------------------------------------------------------------------------------------------- extensions ---
@@ -930,6 +932,15 @@ def dates_and_spans(text: str) -> tuple[list[str], int, list[tuple[int, int]]]:
     return [iso for _, _, iso in kept], ambiguous, spans
 
 
+def dates_field(dates: list[str], ambiguous: int) -> dict:
+    """Part 2, ruling P6: `months`, the distinct `YYYY-MM` of the unambiguous dates, ascending, the latest 24 when
+    there are more; `months_more` the earlier ones left out."""
+    months = sorted({d[:7] for d in dates})
+    more = max(0, len(months) - MONTHS_CAP)
+    return {"count": len(dates), "earliest": min(dates) if dates else None, "latest": max(dates) if dates else None,
+            "ambiguous_dates": ambiguous, "months": months[more:], "months_more": more}
+
+
 def numbers_of(text: str, date_spans: list[tuple[int, int]]) -> dict:
     chars = list(text)
     for s, e in date_spans:
@@ -979,15 +990,21 @@ def title_and_headings(path: str, decided: dict) -> tuple[str | None, list[str]]
     if markdownish:
         structure = core._markdown_structure(core._markdown_lines(text))
         heading_texts = [cap(h["text"]) for h in structure["headings"]]
+    kind = decided["kind"]
     title = None
     if heading_texts:
         title = heading_texts[0]
-    else:
-        for line in decided["head_lines"]:
+    elif kind in TITLE_FROM_LINE:
+        # Part 2, ruling P7: the first non-empty line only for these kinds; a Markdown file's front matter is
+        # skipped (ruling P11: the Markdown chunker never keeps it, so a reader without the bytes has none of it).
+        skip = 0
+        if markdownish:
+            front = core._markdown_structure(core._markdown_lines(text))["front_matter"]
+            skip = front["end"] + 1 if front else 0
+        for line in decided["head_lines"][skip:]:
             if line.strip():
                 title = cap(line.strip())
                 break
-    kind = decided["kind"]
     if kind == "markdown":
         headings = heading_texts[:HEADINGS_CAP]
     elif kind == "table":
@@ -1021,8 +1038,16 @@ def term_kept(term: str) -> bool:
     return len(term) >= 2 and any(unicodedata.category(ch)[0] == "L" for ch in term)
 
 
-def terms_of(text: str, statistics: Statistics) -> list[str]:
-    tf = collections.Counter(t for t in core.tokenize(text) if term_kept(t))
+def chunk_tf(path: str, data: bytes) -> collections.Counter:
+    """Part 2 (CAP-27 departure 4): a term's count over the file's chunks, as the lexical section counts it."""
+    tf: collections.Counter = collections.Counter()
+    for _start, _end, content, *_rest in core.file_chunks(path, data.decode("utf-8")):
+        tf.update(t for t in core.tokenize(content) if term_kept(t))
+    return tf
+
+
+def terms_of(path: str, data: bytes, statistics: Statistics) -> list[str]:
+    tf = chunk_tf(path, data)
     scored = [(-(count * statistics.idf(term)), term.encode("utf-8"), term) for term, count in tf.items()]
     scored.sort()
     return [term for _, _, term in scored[:TERMS_CAP]]
@@ -1044,9 +1069,8 @@ def record(path: str, data: bytes, *, root_id: str = "r-legacy", modified_ms=Non
         "scripts": scripts_of(decided["text"]),
         "title": title,
         "headings": headings,
-        "terms": terms_of(decided["text"], statistics) if statistics is not None else [],
-        "dates": {"count": len(dates), "earliest": min(dates) if dates else None,
-                  "latest": max(dates) if dates else None, "ambiguous_dates": ambiguous},
+        "terms": terms_of(path, data, statistics) if statistics is not None else [],
+        "dates": dates_field(dates, ambiguous),
         "numbers": numbers_of(decided["text"], spans),
         "table": decided["table"],
         "modified_ms": modified_ms,
@@ -1318,9 +1342,8 @@ def cmd_terms_scope(folder: Path, hidden: str) -> int:
     for relative, data in files.items():
         if relative.startswith(hidden):
             continue
-        text = data.decode("utf-8")
-        a = terms_of(text, everything)
-        b = terms_of(text, visible)
+        a = terms_of(relative, data, everything)
+        b = terms_of(relative, data, visible)
         if a != b:
             differ.append(relative)
             if shown < 4:

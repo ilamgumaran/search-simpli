@@ -1,0 +1,4 @@
+| room | paint | litres |
+| --- | --- | --- |
+| hall | sage | 5 |
+| kitchen | cream | 2.5 |

@@ -1,0 +1,12 @@
+2026-06-17 03:12:44 INFO request /loans
+2026-06-17 03:12:45 ERROR request failed
+Traceback (most recent call last):
+  File "app.py", line 12, in handle
+    loans = load()
+ValueError: no loans file
+2026-06-17 03:12:46 INFO request /tools
+2026-06-17 03:12:47 ERROR crash
+java.lang.IllegalStateException: closed
+	at Store.read(Store.java:40)
+	at Main.main(Main.java:9)
+2026-06-17 03:12:48 INFO request /join
