@@ -102,5 +102,7 @@ or `both`. Filename modes require explicit lexical retrieval and a snapshot
 built with `--filename-index`; body-only snapshots return rebuild guidance.
 New results include the two `match_sections` with actual terms and separate
 filename/content citations. Default content responses retain their original
-shape. Source/native package status and examples are in the
+shape. Since S6-T26 every `search_knowledge` result, under each field, ends
+with `warnings`, the array `ss_query` reports for the same request
+([tool protocol](tool-protocol.md#search_knowledge)). Source/native package status and examples are in the
 [implementation handoff](tasks/directory-filename-implementation.md).

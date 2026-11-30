@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# The iOS link step of tool/build_native.sh, into a scratch output (no install).
+# Usage: link_ios.sh <libsearch_simpli.a> <objects-dir (new, empty)> <output binary>
+set -euo pipefail
+IOS_A="$1"; OBJS="$2"; OUT="$3"
+mkdir "$OBJS"
+(cd "$OBJS" && ar x "$IOS_A" && rm -f __.SYMDEF* && chmod 644 ./*.o)
+printf '_memcpy\n_memmove\n_memset\n' > "$OBJS/compiler_rt_local.txt"
+xcrun nmedit -R "$OBJS/compiler_rt_local.txt" "$OBJS/compiler_rt.o"
+xcrun --sdk iphoneos clang -target arm64-apple-ios17.0 -dynamiclib \
+  "$OBJS"/*.o \
+  -install_name @rpath/search_simpli.framework/search_simpli \
+  -compatibility_version 1.0.0 -current_version 1.0.0 \
+  -Wl,-dead_strip -Wl,-no_adhoc_codesign \
+  -o "$OUT"
+codesign --remove-signature "$OUT" 2>/dev/null || true
+wc -c < "$OUT"

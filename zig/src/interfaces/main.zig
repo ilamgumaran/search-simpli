@@ -74,22 +74,30 @@ pub fn main(init: std.process.Init) !void {
         .query => |q| {
             var stdout_buffer: [8192]u8 = undefined;
             var stdout_writer = std.Io.File.stdout().writerStreaming(init.io, &stdout_buffer);
-            cli.runQuery(init.io, init.gpa, q.path, q.text, q.options, &stdout_writer.interface) catch |err| {
+            // S6-T26: without --json, the query's warnings, one line each.
+            var stderr_buffer: [1024]u8 = undefined;
+            var stderr_writer = std.Io.File.stderr().writerStreaming(init.io, &stderr_buffer);
+            cli.runQuery(init.io, init.gpa, q.path, q.text, q.options, &stdout_writer.interface, &stderr_writer.interface) catch |err| {
                 if (err == error.FilenameIndexUnavailable) { std.debug.print("error: FilenameIndexUnavailable: rebuild in a separate directory with --filename-index\n", .{}); std.process.exit(1); }
                 try exitIfPathFailure(init.io, err);
                 return err;
             };
             try stdout_writer.flush();
+            try stderr_writer.flush();
         },
         .evidence => |q| {
             var stdout_buffer: [8192]u8 = undefined;
             var stdout_writer = std.Io.File.stdout().writerStreaming(init.io, &stdout_buffer);
-            cli.runEvidence(init.io, init.gpa, q.path, q.text, q.options, &stdout_writer.interface) catch |err| {
+            // S6-T26: without --json, the query's warnings, one line each.
+            var stderr_buffer: [1024]u8 = undefined;
+            var stderr_writer = std.Io.File.stderr().writerStreaming(init.io, &stderr_buffer);
+            cli.runEvidence(init.io, init.gpa, q.path, q.text, q.options, &stdout_writer.interface, &stderr_writer.interface) catch |err| {
                 if (err == error.FilenameIndexUnavailable) { std.debug.print("error: FilenameIndexUnavailable: rebuild in a separate directory with --filename-index\n", .{}); std.process.exit(1); }
                 try exitIfPathFailure(init.io, err);
                 return err;
             };
             try stdout_writer.flush();
+            try stderr_writer.flush();
         },
         // S6-T2: search a folder directly; 2 after a usage line.
         .search => |a| try runFolderCommand(init, a, cli.runSearchFolder),

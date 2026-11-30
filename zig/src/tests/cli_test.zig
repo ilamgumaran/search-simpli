@@ -223,8 +223,8 @@ test "a failure of the work is not a usage error and keeps exit 1 (S1-T8 criteri
     var output: std.Io.Writer.Allocating = .init(std.testing.allocator);
     defer output.deinit();
     try std.testing.expectError(error.FileNotFound, cli.runIndex(io, std.testing.allocator, "no-such-folder-s1-t8", "no-such-out", .{}, &output.writer));
-    try std.testing.expectError(error.FileNotFound, cli.runQuery(io, std.testing.allocator, "no-such-snapshot-s1-t8", "q", .{}, &output.writer));
-    try std.testing.expectError(error.FileNotFound, cli.runEvidence(io, std.testing.allocator, "no-such-snapshot-s1-t8", "q", .{}, &output.writer));
+    try std.testing.expectError(error.FileNotFound, cli.runQuery(io, std.testing.allocator, "no-such-snapshot-s1-t8", "q", .{}, &output.writer, &output.writer));
+    try std.testing.expectError(error.FileNotFound, cli.runEvidence(io, std.testing.allocator, "no-such-snapshot-s1-t8", "q", .{}, &output.writer, &output.writer));
 }
 
 // S2-T11: invalid UTF-8 in the query text is a usage error (one line, status 2),
@@ -442,7 +442,7 @@ test "S5-T11: a fresh apply with --filename-index publishes only the requested r
     const a = f.arena_state.allocator();
     for ([_]@import("core").filename_field.Field{ .filename, .both, .content }) |field| {
         var out: std.Io.Writer.Allocating = .init(a);
-        try cli.runQuery(std.testing.io, a, index, "tide", .{ .search_field = field, .json = true }, &out.writer);
+        try cli.runQuery(std.testing.io, a, index, "tide", .{ .search_field = field, .json = true }, &out.writer, &out.writer);
         try std.testing.expect(std.mem.indexOf(u8, out.written(), "tide-table.md") != null);
     }
 }

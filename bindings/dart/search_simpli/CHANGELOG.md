@@ -1,5 +1,18 @@
 # Changelog
 
+## Contract 2.10.0, unchanged (S6-T26): a query's warnings on every interface
+
+No new package version: the library, its bytes and what this package reads
+are unchanged, and `QueryResult.warnings` is what it was. `ss_query`'s
+`warnings` are now also given by `searchd`'s other interfaces for the same
+request ([CAP-22](../../../docs/requirements/cap-22-field-warnings.md) FR-42):
+last in `search_knowledge`'s result on `serve` (stdio and `--http`) and `mcp`,
+last in the `--json` output of `query`, `evidence` and `search`, and, without
+`--json`, one `warning:` line each on stderr with stdout unchanged. The
+`warnings` description in `contracts/search-tool.schema.json`, which said
+"ss_query only", is corrected as text; no field is added, so the contract
+version does not move.
+
 ## 0.12.0 (S6-T24; contract 2.10.0; minor: one new method)
 
 `SearchSimpli.scan` (`ss_scan`, [CAP-25](../../../docs/requirements/cap-25-pattern-search.md),

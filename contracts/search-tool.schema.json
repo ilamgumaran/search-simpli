@@ -309,7 +309,7 @@
       }
     },
     "warnings": {
-      "description": "Contract 1.2.0, ss_query only: why a result list is empty or poor. Always present (possibly empty) in an ss_query report; absent from JSON-RPC search_knowledge results. Query-term warnings are only produced in lexical and hybrid retrieval, where the terms are used.",
+      "description": "Contract 1.2.0: why a result list is empty or poor. Always present (possibly empty) in an ss_query report. Since S6-T26 (contract 2.10.0; this text only) the same array, for the same request, also ends the JSON-RPC search_knowledge result (stdio and HTTP), the MCP tool's, and the command line's --json outputs of query, evidence and search; request and profile stay ss_query's. Query-term warnings are only produced in lexical and hybrid retrieval, where the terms are used.",
       "type": "array",
       "items": {
         "type": "object",

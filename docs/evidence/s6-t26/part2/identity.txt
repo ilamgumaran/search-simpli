@@ -1,0 +1,11 @@
+texts: 367 (181 judged questions x 2 forms, and 5 probe queries); fields: content, both, filename
+  1101  query: stdout byte-identical; stderr main's after warning: lines
+  1101  query (--json): stdout main's plus the field; stderr identical
+  1101  evidence: stdout byte-identical; stderr main's after warning: lines
+  1101  evidence (--json): stdout main's plus the field; stderr identical
+   120  search: stdout byte-identical; stderr main's after warning: lines
+   120  search (--json): stdout main's plus the field; stderr identical
+   120  search --evidence: stdout byte-identical; stderr main's after warning: lines
+  1101  serve search_knowledge: line main's plus the field
+  1101  mcp search_knowledge: text block main's plus the field; structuredContent main's pairs plus a last warnings pair
+every comparison passed

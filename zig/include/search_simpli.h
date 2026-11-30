@@ -364,7 +364,10 @@ char *ss_status(ss_handle *handle);
  * (docs/zig-rpc-service.md), in the same order and byte for byte, except
  * that the service (and `searchd mcp`) add, since S3-T6, `root_id` and
  * `section_path` to each item and `truncated` and `pending_files` after
- * `answer_policy`; ss_query()'s output is unchanged.
+ * `answer_policy`; ss_query()'s output is unchanged. Since S6-T26 the
+ * service's and `searchd mcp`'s result also ends with `warnings`, the array
+ * described below, the same as ss_query() gives for the same request (not
+ * `request` or `profile`).
  *
  * Since contract 1.2.0 the object ends with three more fields (additive;
  * removing them gives the 1.1.0 output exactly):

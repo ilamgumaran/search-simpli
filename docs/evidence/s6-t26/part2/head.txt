@@ -1,0 +1,157 @@
+ss_version 2.10.0 mcp serverInfo.version 2.10.0
+ss_query                   unmatched content  [('query_term_unmatched', 'qqzzxx', None)]
+ss_query                   unmatched both     [('query_term_unmatched', 'qqzzxx', None)]
+ss_query                   unmatched filename [('query_term_unmatched', 'museum', None), ('query_term_unmatched', 'qqzzxx', None)]
+ss_query                   expanded  content  [('query_term_unmatched', 'dinosuar', None), ('query_term_expanded', 'dinosuar', ['dinosaur'])]
+ss_query                   expanded  both     [('query_term_unmatched', 'dinosuar', None), ('query_term_expanded', 'dinosuar', ['dinosaur'])]
+ss_query                   expanded  filename [('query_term_unmatched', 'dinosuar', None), ('query_term_unmatched', 'bones', None)]
+ss_query                   grouped   content  [('query_term_unmatched', 'tomato', None), ('query_term_grouped', 'tomato', ['tomatoes'])]
+ss_query                   grouped   both     [('query_term_unmatched', 'tomato', None), ('query_term_grouped', 'tomato', ['tomatoes'])]
+ss_query                   grouped   filename [('query_term_unmatched', 'tomato', None)]
+ss_query                   none      content  []
+ss_query                   none      both     []
+ss_query                   none      filename []
+cli query                  unmatched content  <not JSON> exit=0 stderr="warning: query_term_unmatched: 'qqzzxx': the term was not found in the searched files\n" first='query: museum qqzzxx (analyzer=analyzer-v2)'
+cli query                  unmatched both     <not JSON> exit=0 stderr="warning: query_term_unmatched: 'qqzzxx': the term was not found in the searched files\n" first='query: museum qqzzxx (analyzer=analyzer-v2)'
+cli query                  unmatched filename <not JSON> exit=0 stderr="warning: query_term_unmatched: 'museum': the term was not found in the searched files\nwarning: query_term_unmatched: 'qqzzxx': the term was not found in the searched files\n" first='query: museum qqzzxx (analyzer=analyzer-v2)'
+cli query                  expanded  content  <not JSON> exit=0 stderr="warning: query_term_unmatched: 'dinosuar': the term was not found in the searched files\nwarning: query_term_expanded: 'dinosuar': also searched: dinosaur\n" first='query: dinosuar bones (analyzer=analyzer-v2)'
+cli query                  expanded  both     <not JSON> exit=0 stderr="warning: query_term_unmatched: 'dinosuar': the term was not found in the searched files\nwarning: query_term_expanded: 'dinosuar': also searched: dinosaur\n" first='query: dinosuar bones (analyzer=analyzer-v2)'
+cli query                  expanded  filename <not JSON> exit=0 stderr="warning: query_term_unmatched: 'dinosuar': the term was not found in the searched files\nwarning: query_term_unmatched: 'bones': the term was not found in the searched files\n" first='query: dinosuar bones (analyzer=analyzer-v2)'
+cli query                  grouped   content  <not JSON> exit=0 stderr="warning: query_term_unmatched: 'tomato': the term was not found in the searched files\nwarning: query_term_grouped: 'tomato': also searched as: tomatoes\n" first='query: tomato (analyzer=analyzer-v2)'
+cli query                  grouped   both     <not JSON> exit=0 stderr="warning: query_term_unmatched: 'tomato': the term was not found in the searched files\nwarning: query_term_grouped: 'tomato': also searched as: tomatoes\n" first='query: tomato (analyzer=analyzer-v2)'
+cli query                  grouped   filename <not JSON> exit=0 stderr="warning: query_term_unmatched: 'tomato': the term was not found in the searched files\n" first='query: tomato (analyzer=analyzer-v2)'
+cli query                  none      content  <not JSON> exit=0 stderr='' first='query: trip dinosaur (analyzer=analyzer-v2)'
+cli query                  none      both     <not JSON> exit=0 stderr='' first='query: trip dinosaur (analyzer=analyzer-v2)'
+cli query                  none      filename <not JSON> exit=0 stderr='' first='query: trip dinosaur (analyzer=analyzer-v2)'
+cli query --json           unmatched content  [('query_term_unmatched', 'qqzzxx', None)] exit=0 stderr=''
+cli query --json           unmatched both     [('query_term_unmatched', 'qqzzxx', None)] exit=0 stderr=''
+cli query --json           unmatched filename [('query_term_unmatched', 'museum', None), ('query_term_unmatched', 'qqzzxx', None)] exit=0 stderr=''
+cli query --json           expanded  content  [('query_term_unmatched', 'dinosuar', None), ('query_term_expanded', 'dinosuar', ['dinosaur'])] exit=0 stderr=''
+cli query --json           expanded  both     [('query_term_unmatched', 'dinosuar', None), ('query_term_expanded', 'dinosuar', ['dinosaur'])] exit=0 stderr=''
+cli query --json           expanded  filename [('query_term_unmatched', 'dinosuar', None), ('query_term_unmatched', 'bones', None)] exit=0 stderr=''
+cli query --json           grouped   content  [('query_term_unmatched', 'tomato', None), ('query_term_grouped', 'tomato', ['tomatoes'])] exit=0 stderr=''
+cli query --json           grouped   both     [('query_term_unmatched', 'tomato', None), ('query_term_grouped', 'tomato', ['tomatoes'])] exit=0 stderr=''
+cli query --json           grouped   filename [('query_term_unmatched', 'tomato', None)] exit=0 stderr=''
+cli query --json           none      content  [] exit=0 stderr=''
+cli query --json           none      both     [] exit=0 stderr=''
+cli query --json           none      filename [] exit=0 stderr=''
+cli evidence               unmatched content  <no key> exit=0 stderr="warning: query_term_unmatched: 'qqzzxx': the term was not found in the searched files\n"
+cli evidence               unmatched both     <no key> exit=0 stderr="warning: query_term_unmatched: 'qqzzxx': the term was not found in the searched files\n"
+cli evidence               unmatched filename <no key> exit=0 stderr="warning: query_term_unmatched: 'museum': the term was not found in the searched files\nwarning: query_term_unmatched: 'qqzzxx': the term was not found in the searched files\n"
+cli evidence               expanded  content  <no key> exit=0 stderr="warning: query_term_unmatched: 'dinosuar': the term was not found in the searched files\nwarning: query_term_expanded: 'dinosuar': also searched: dinosaur\n"
+cli evidence               expanded  both     <no key> exit=0 stderr="warning: query_term_unmatched: 'dinosuar': the term was not found in the searched files\nwarning: query_term_expanded: 'dinosuar': also searched: dinosaur\n"
+cli evidence               expanded  filename <no key> exit=0 stderr="warning: query_term_unmatched: 'dinosuar': the term was not found in the searched files\nwarning: query_term_unmatched: 'bones': the term was not found in the searched files\n"
+cli evidence               grouped   content  <no key> exit=0 stderr="warning: query_term_unmatched: 'tomato': the term was not found in the searched files\nwarning: query_term_grouped: 'tomato': also searched as: tomatoes\n"
+cli evidence               grouped   both     <no key> exit=0 stderr="warning: query_term_unmatched: 'tomato': the term was not found in the searched files\nwarning: query_term_grouped: 'tomato': also searched as: tomatoes\n"
+cli evidence               grouped   filename <no key> exit=0 stderr="warning: query_term_unmatched: 'tomato': the term was not found in the searched files\n"
+cli evidence               none      content  <no key> exit=0 stderr=''
+cli evidence               none      both     <no key> exit=0 stderr=''
+cli evidence               none      filename <no key> exit=0 stderr=''
+cli evidence --json        unmatched content  [('query_term_unmatched', 'qqzzxx', None)] exit=0 stderr=''
+cli evidence --json        unmatched both     [('query_term_unmatched', 'qqzzxx', None)] exit=0 stderr=''
+cli evidence --json        unmatched filename [('query_term_unmatched', 'museum', None), ('query_term_unmatched', 'qqzzxx', None)] exit=0 stderr=''
+cli evidence --json        expanded  content  [('query_term_unmatched', 'dinosuar', None), ('query_term_expanded', 'dinosuar', ['dinosaur'])] exit=0 stderr=''
+cli evidence --json        expanded  both     [('query_term_unmatched', 'dinosuar', None), ('query_term_expanded', 'dinosuar', ['dinosaur'])] exit=0 stderr=''
+cli evidence --json        expanded  filename [('query_term_unmatched', 'dinosuar', None), ('query_term_unmatched', 'bones', None)] exit=0 stderr=''
+cli evidence --json        grouped   content  [('query_term_unmatched', 'tomato', None), ('query_term_grouped', 'tomato', ['tomatoes'])] exit=0 stderr=''
+cli evidence --json        grouped   both     [('query_term_unmatched', 'tomato', None), ('query_term_grouped', 'tomato', ['tomatoes'])] exit=0 stderr=''
+cli evidence --json        grouped   filename [('query_term_unmatched', 'tomato', None)] exit=0 stderr=''
+cli evidence --json        none      content  [] exit=0 stderr=''
+cli evidence --json        none      both     [] exit=0 stderr=''
+cli evidence --json        none      filename [] exit=0 stderr=''
+cli search                 unmatched content  <not JSON> exit=0 stderr="warning: query_term_unmatched: 'qqzzxx': the term was not found in the searched files\n" first='query: museum qqzzxx (analyzer=analyzer-v2)'
+cli search                 unmatched both     <not JSON> exit=0 stderr="warning: query_term_unmatched: 'qqzzxx': the term was not found in the searched files\n" first='query: museum qqzzxx (analyzer=analyzer-v2)'
+cli search                 unmatched filename <not JSON> exit=0 stderr="warning: query_term_unmatched: 'museum': the term was not found in the searched files\nwarning: query_term_unmatched: 'qqzzxx': the term was not found in the searched files\n" first='query: museum qqzzxx (analyzer=analyzer-v2)'
+cli search                 expanded  content  <not JSON> exit=0 stderr="warning: query_term_unmatched: 'dinosuar': the term was not found in the searched files\nwarning: query_term_expanded: 'dinosuar': also searched: dinosaur\n" first='query: dinosuar bones (analyzer=analyzer-v2)'
+cli search                 expanded  both     <not JSON> exit=0 stderr="warning: query_term_unmatched: 'dinosuar': the term was not found in the searched files\nwarning: query_term_expanded: 'dinosuar': also searched: dinosaur\n" first='query: dinosuar bones (analyzer=analyzer-v2)'
+cli search                 expanded  filename <not JSON> exit=0 stderr="warning: query_term_unmatched: 'dinosuar': the term was not found in the searched files\nwarning: query_term_unmatched: 'bones': the term was not found in the searched files\n" first='query: dinosuar bones (analyzer=analyzer-v2)'
+cli search                 grouped   content  <not JSON> exit=0 stderr="warning: query_term_unmatched: 'tomato': the term was not found in the searched files\nwarning: query_term_grouped: 'tomato': also searched as: tomatoes\n" first='query: tomato (analyzer=analyzer-v2)'
+cli search                 grouped   both     <not JSON> exit=0 stderr="warning: query_term_unmatched: 'tomato': the term was not found in the searched files\nwarning: query_term_grouped: 'tomato': also searched as: tomatoes\n" first='query: tomato (analyzer=analyzer-v2)'
+cli search                 grouped   filename <not JSON> exit=0 stderr="warning: query_term_unmatched: 'tomato': the term was not found in the searched files\n" first='query: tomato (analyzer=analyzer-v2)'
+cli search                 none      content  <not JSON> exit=0 stderr='' first='query: trip dinosaur (analyzer=analyzer-v2)'
+cli search                 none      both     <not JSON> exit=0 stderr='' first='query: trip dinosaur (analyzer=analyzer-v2)'
+cli search                 none      filename <not JSON> exit=0 stderr='' first='query: trip dinosaur (analyzer=analyzer-v2)'
+cli search --json          unmatched content  [('query_term_unmatched', 'qqzzxx', None)] exit=0 stderr=''
+cli search --json          unmatched both     [('query_term_unmatched', 'qqzzxx', None)] exit=0 stderr=''
+cli search --json          unmatched filename [('query_term_unmatched', 'museum', None), ('query_term_unmatched', 'qqzzxx', None)] exit=0 stderr=''
+cli search --json          expanded  content  [('query_term_unmatched', 'dinosuar', None), ('query_term_expanded', 'dinosuar', ['dinosaur'])] exit=0 stderr=''
+cli search --json          expanded  both     [('query_term_unmatched', 'dinosuar', None), ('query_term_expanded', 'dinosuar', ['dinosaur'])] exit=0 stderr=''
+cli search --json          expanded  filename [('query_term_unmatched', 'dinosuar', None), ('query_term_unmatched', 'bones', None)] exit=0 stderr=''
+cli search --json          grouped   content  [('query_term_unmatched', 'tomato', None), ('query_term_grouped', 'tomato', ['tomatoes'])] exit=0 stderr=''
+cli search --json          grouped   both     [('query_term_unmatched', 'tomato', None), ('query_term_grouped', 'tomato', ['tomatoes'])] exit=0 stderr=''
+cli search --json          grouped   filename [('query_term_unmatched', 'tomato', None)] exit=0 stderr=''
+cli search --json          none      content  [] exit=0 stderr=''
+cli search --json          none      both     [] exit=0 stderr=''
+cli search --json          none      filename [] exit=0 stderr=''
+cli search --evidence      unmatched content  <no key> exit=0 stderr="warning: query_term_unmatched: 'qqzzxx': the term was not found in the searched files\n"
+cli search --evidence      unmatched both     <no key> exit=0 stderr="warning: query_term_unmatched: 'qqzzxx': the term was not found in the searched files\n"
+cli search --evidence      unmatched filename <no key> exit=0 stderr="warning: query_term_unmatched: 'museum': the term was not found in the searched files\nwarning: query_term_unmatched: 'qqzzxx': the term was not found in the searched files\n"
+cli search --evidence      expanded  content  <no key> exit=0 stderr="warning: query_term_unmatched: 'dinosuar': the term was not found in the searched files\nwarning: query_term_expanded: 'dinosuar': also searched: dinosaur\n"
+cli search --evidence      expanded  both     <no key> exit=0 stderr="warning: query_term_unmatched: 'dinosuar': the term was not found in the searched files\nwarning: query_term_expanded: 'dinosuar': also searched: dinosaur\n"
+cli search --evidence      expanded  filename <no key> exit=0 stderr="warning: query_term_unmatched: 'dinosuar': the term was not found in the searched files\nwarning: query_term_unmatched: 'bones': the term was not found in the searched files\n"
+cli search --evidence      grouped   content  <no key> exit=0 stderr="warning: query_term_unmatched: 'tomato': the term was not found in the searched files\nwarning: query_term_grouped: 'tomato': also searched as: tomatoes\n"
+cli search --evidence      grouped   both     <no key> exit=0 stderr="warning: query_term_unmatched: 'tomato': the term was not found in the searched files\nwarning: query_term_grouped: 'tomato': also searched as: tomatoes\n"
+cli search --evidence      grouped   filename <no key> exit=0 stderr="warning: query_term_unmatched: 'tomato': the term was not found in the searched files\n"
+cli search --evidence      none      content  <no key> exit=0 stderr=''
+cli search --evidence      none      both     <no key> exit=0 stderr=''
+cli search --evidence      none      filename <no key> exit=0 stderr=''
+serve                      unmatched content  [('query_term_unmatched', 'qqzzxx', None)]
+serve                      unmatched both     [('query_term_unmatched', 'qqzzxx', None)]
+serve                      unmatched filename [('query_term_unmatched', 'museum', None), ('query_term_unmatched', 'qqzzxx', None)]
+serve                      expanded  content  [('query_term_unmatched', 'dinosuar', None), ('query_term_expanded', 'dinosuar', ['dinosaur'])]
+serve                      expanded  both     [('query_term_unmatched', 'dinosuar', None), ('query_term_expanded', 'dinosuar', ['dinosaur'])]
+serve                      expanded  filename [('query_term_unmatched', 'dinosuar', None), ('query_term_unmatched', 'bones', None)]
+serve                      grouped   content  [('query_term_unmatched', 'tomato', None), ('query_term_grouped', 'tomato', ['tomatoes'])]
+serve                      grouped   both     [('query_term_unmatched', 'tomato', None), ('query_term_grouped', 'tomato', ['tomatoes'])]
+serve                      grouped   filename [('query_term_unmatched', 'tomato', None)]
+serve                      none      content  []
+serve                      none      both     []
+serve                      none      filename []
+serve --http               unmatched content  [('query_term_unmatched', 'qqzzxx', None)]
+serve --http               unmatched both     [('query_term_unmatched', 'qqzzxx', None)]
+serve --http               unmatched filename [('query_term_unmatched', 'museum', None), ('query_term_unmatched', 'qqzzxx', None)]
+serve --http               expanded  content  [('query_term_unmatched', 'dinosuar', None), ('query_term_expanded', 'dinosuar', ['dinosaur'])]
+serve --http               expanded  both     [('query_term_unmatched', 'dinosuar', None), ('query_term_expanded', 'dinosuar', ['dinosaur'])]
+serve --http               expanded  filename [('query_term_unmatched', 'dinosuar', None), ('query_term_unmatched', 'bones', None)]
+serve --http               grouped   content  [('query_term_unmatched', 'tomato', None), ('query_term_grouped', 'tomato', ['tomatoes'])]
+serve --http               grouped   both     [('query_term_unmatched', 'tomato', None), ('query_term_grouped', 'tomato', ['tomatoes'])]
+serve --http               grouped   filename [('query_term_unmatched', 'tomato', None)]
+serve --http               none      content  []
+serve --http               none      both     []
+serve --http               none      filename []
+mcp                        unmatched content  [('query_term_unmatched', 'qqzzxx', None)] text_block_equal=True
+mcp                        unmatched both     [('query_term_unmatched', 'qqzzxx', None)] text_block_equal=True
+mcp                        unmatched filename [('query_term_unmatched', 'museum', None), ('query_term_unmatched', 'qqzzxx', None)] text_block_equal=True
+mcp                        expanded  content  [('query_term_unmatched', 'dinosuar', None), ('query_term_expanded', 'dinosuar', ['dinosaur'])] text_block_equal=True
+mcp                        expanded  both     [('query_term_unmatched', 'dinosuar', None), ('query_term_expanded', 'dinosuar', ['dinosaur'])] text_block_equal=True
+mcp                        expanded  filename [('query_term_unmatched', 'dinosuar', None), ('query_term_unmatched', 'bones', None)] text_block_equal=True
+mcp                        grouped   content  [('query_term_unmatched', 'tomato', None), ('query_term_grouped', 'tomato', ['tomatoes'])] text_block_equal=True
+mcp                        grouped   both     [('query_term_unmatched', 'tomato', None), ('query_term_grouped', 'tomato', ['tomatoes'])] text_block_equal=True
+mcp                        grouped   filename [('query_term_unmatched', 'tomato', None)] text_block_equal=True
+mcp                        none      content  [] text_block_equal=True
+mcp                        none      both     [] text_block_equal=True
+mcp                        none      filename [] text_block_equal=True
+python context_envelope    unmatched content  [('query_term_unmatched', 'qqzzxx', None)]
+python context_envelope    unmatched both     [('query_term_unmatched', 'qqzzxx', None)]
+python context_envelope    unmatched filename [('query_term_unmatched', 'museum', None), ('query_term_unmatched', 'qqzzxx', None)]
+python context_envelope    expanded  content  [('query_term_unmatched', 'dinosuar', None), ('query_term_expanded', 'dinosuar', ['dinosaur'])]
+python context_envelope    expanded  both     [('query_term_unmatched', 'dinosuar', None), ('query_term_expanded', 'dinosuar', ['dinosaur'])]
+python context_envelope    expanded  filename [('query_term_unmatched', 'dinosuar', None), ('query_term_unmatched', 'bones', None)]
+python context_envelope    grouped   content  [('query_term_unmatched', 'tomato', None), ('query_term_grouped', 'tomato', ['tomatoes'])]
+python context_envelope    grouped   both     [('query_term_unmatched', 'tomato', None), ('query_term_grouped', 'tomato', ['tomatoes'])]
+python context_envelope    grouped   filename [('query_term_unmatched', 'tomato', None)]
+python context_envelope    none      content  []
+python context_envelope    none      both     []
+python context_envelope    none      filename []
+python tool_server         unmatched content  [('query_term_unmatched', 'qqzzxx', None)]
+python tool_server         unmatched both     [('query_term_unmatched', 'qqzzxx', None)]
+python tool_server         unmatched filename [('query_term_unmatched', 'museum', None), ('query_term_unmatched', 'qqzzxx', None)]
+python tool_server         expanded  content  [('query_term_unmatched', 'dinosuar', None), ('query_term_expanded', 'dinosuar', ['dinosaur'])]
+python tool_server         expanded  both     [('query_term_unmatched', 'dinosuar', None), ('query_term_expanded', 'dinosuar', ['dinosaur'])]
+python tool_server         expanded  filename [('query_term_unmatched', 'dinosuar', None), ('query_term_unmatched', 'bones', None)]
+python tool_server         grouped   content  [('query_term_unmatched', 'tomato', None), ('query_term_grouped', 'tomato', ['tomatoes'])]
+python tool_server         grouped   both     [('query_term_unmatched', 'tomato', None), ('query_term_grouped', 'tomato', ['tomatoes'])]
+python tool_server         grouped   filename [('query_term_unmatched', 'tomato', None)]
+python tool_server         none      content  []
+python tool_server         none      both     []
+python tool_server         none      filename []

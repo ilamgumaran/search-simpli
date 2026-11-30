@@ -94,7 +94,9 @@ into the binary at compile time), `outputSchema` (its `result` schema) and
   `searchd serve` returns as `result` for the method of the same name with
   the same params (and what the CLI's `--json` and the C ABI return for the
   folder operations), twice: as `structuredContent`, and serialized in the
-  one `text` content block. `isError` is false.
+  one `text` content block. `isError` is false. `search_knowledge`'s result
+  ends, since S6-T26, with `warnings`, the array the C ABI's `ss_query`
+  reports for the same request.
 - **A refusal by the operation** (an unknown field, a value out of range, a
   stale cursor, an unknown or hidden file, a span over its limits) is a tool
   result with `isError: true` and one `text` block holding the RPC server's

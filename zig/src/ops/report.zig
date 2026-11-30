@@ -167,10 +167,20 @@ pub fn writeWarnings(json: *std.json.Stringify, extras: Extras) !void {
     if (extras.mode != .lexical) try depthCut(json, "vector", trace.semantic_candidates, extras);
 }
 
-/// Write `warnings`, `request` and, if the trace profiles, `profile` as
-/// further fields of the report object that `json` is inside.
-pub fn write(json: *std.json.Stringify, extras: Extras) !void {
-    const trace = extras.trace;
+/// What a result writer appends when it is given `Extras` (S6-T26):
+/// `ss_query`'s whole tail (`write`: `warnings`, `request`, `profile`), or
+/// the `warnings` field alone (`writeField`), which `search_knowledge` on
+/// RPC, HTTP and MCP and the command line's `--json` outputs write. A
+/// compile-time choice, so `ss_query`'s writers compile from the code they
+/// had before.
+pub const Tail = enum { report, warnings };
+
+/// The `warnings` field alone, as a further field of the object `json` is
+/// inside: `ss_query`'s field, byte for byte (`[]` when there is none).
+/// S6-T26: `search_knowledge` on RPC, HTTP and MCP and the command line's
+/// `--json` outputs write it after their own fields. `inline` so that
+/// `write`, `ss_query`'s path, compiles from the same code as before.
+pub inline fn writeField(json: *std.json.Stringify, extras: Extras) !void {
     try json.objectFieldRaw("\"warnings\"");
     if (hasWarnings(extras)) {
         try json.beginArray();
@@ -179,6 +189,13 @@ pub fn write(json: *std.json.Stringify, extras: Extras) !void {
     } else {
         try json.print("[]", .{});
     }
+}
+
+/// Write `warnings`, `request` and, if the trace profiles, `profile` as
+/// further fields of the report object that `json` is inside.
+pub fn write(json: *std.json.Stringify, extras: Extras) !void {
+    const trace = extras.trace;
+    try writeField(json, extras);
 
     // One formatted write: this is on the path of every query, and the
     // field-by-field `Stringify` calls cost measurably more than the lexical

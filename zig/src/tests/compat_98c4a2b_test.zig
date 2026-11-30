@@ -72,11 +72,12 @@ pub fn answers(a: std.mem.Allocator, dir: std.Io.Dir) ![]const []const u8 {
         for (queries) |query| {
             for ([_]bool{ false, true }) |json| {
                 var output: std.Io.Writer.Allocating = .init(a);
-                try cli.answerQuery(a, engine, query, .{ .search_field = field, .top_k = 5, .json = json }, &output.writer);
+                // S6-T26: stderr's warning lines follow the answer in the same text.
+                try cli.answerQuery(a, engine, query, .{ .search_field = field, .top_k = 5, .json = json }, &output.writer, &output.writer);
                 try out.append(a, output.written());
             }
             var output: std.Io.Writer.Allocating = .init(a);
-            try cli.answerEvidence(a, engine, query, .{ .search_field = field, .top_k = 5 }, &output.writer);
+            try cli.answerEvidence(a, engine, query, .{ .search_field = field, .top_k = 5 }, &output.writer, &output.writer);
             try out.append(a, output.written());
         }
     }
@@ -443,7 +444,7 @@ test "S6-T4 ruling 3: two terms sharing 300 bytes go through the analyzer, the w
     const service = @import("operations").service.Service{ .engine = opened.engine, .folder = opened.folder };
     for ([_]struct { []const u8, []const u8, []const u8 }{ .{ word_a, "a.md", "b.md" }, .{ word_b, "b.md", "a.md" } }) |case| {
         var output: std.Io.Writer.Allocating = .init(a);
-        try cli.answerQuery(a, try snapshot_open.open(a, io, out), case[0], .{ .top_k = 5, .json = true }, &output.writer);
+        try cli.answerQuery(a, try snapshot_open.open(a, io, out), case[0], .{ .top_k = 5, .json = true }, &output.writer, &output.writer);
         try std.testing.expect(std.mem.indexOf(u8, output.written(), case[1]) != null);
         try std.testing.expect(std.mem.indexOf(u8, output.written(), case[2]) == null);
         const found = try okJson(try ops.find(a, service, try params(a, try std.fmt.allocPrint(a, "{{\"query\":\"{s}\"}}", .{case[0]})), cli.cli_caller));

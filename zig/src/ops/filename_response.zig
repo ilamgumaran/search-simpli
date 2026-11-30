@@ -7,7 +7,10 @@ const std = @import("std");
 
 /// Serialize the result object shared by the new filename search modes in
 /// JSON-RPC, the native CLI and the C ABI. The caller owns the outer transport
-/// envelope (JSON-RPC adds `jsonrpc` and `id`).
+/// envelope (JSON-RPC adds `jsonrpc` and `id`). S6-T26: with `warnings`
+/// (JSON-RPC, MCP, the CLI's `--json`) the object ends with `ss_query`'s
+/// `warnings` field for the same request, and no `request`; the human form
+/// never carries them (the CLI prints them on stderr).
 pub fn writeEvidence(
     output: *std.Io.Writer,
     allocator: std.mem.Allocator,
@@ -17,9 +20,10 @@ pub fn writeEvidence(
     options: hybrid.SearchOptions,
     hits: []const filename_field.Hit,
     human_readable: bool,
+    warnings: ?report.Extras,
 ) !void {
     if (human_readable) return writeHuman(output, allocator, engine, query, hits);
-    return writeEvidenceInternal(output, allocator, engine, query, field, options, hits, null);
+    return writeEvidenceInternal(.warnings, output, allocator, engine, query, field, options, hits, warnings);
 }
 
 /// ABI form of the same result. The ABI contract appends `warnings` and
@@ -36,10 +40,11 @@ pub fn writeAbiEvidence(
     hits: []const filename_field.Hit,
     extras: report.Extras,
 ) !void {
-    return writeEvidenceInternal(output, allocator, engine, query, field, options, hits, extras);
+    return writeEvidenceInternal(.report, output, allocator, engine, query, field, options, hits, extras);
 }
 
 fn writeEvidenceInternal(
+    comptime tail_kind: report.Tail,
     output: *std.Io.Writer,
     allocator: std.mem.Allocator,
     engine: engine_module.Engine,
@@ -201,15 +206,17 @@ fn writeEvidenceInternal(
         try json.beginArray();
         if (report.hasWarnings(extras)) try report.writeWarnings(&json, extras);
         try json.endArray();
-        try json.objectField("request");
-        try json.write(.{
-            .analyzer_id = engine.analyzer_id,
-            .retrieval_mode = "lexical",
-            .top_k = options.top_k,
-            .candidate_k = options.candidate_k,
-            .path_prefix = options.path_prefix,
-            .search_field = @tagName(field),
-        });
+        if (tail_kind == .report) {
+            try json.objectField("request");
+            try json.write(.{
+                .analyzer_id = engine.analyzer_id,
+                .retrieval_mode = "lexical",
+                .top_k = options.top_k,
+                .candidate_k = options.candidate_k,
+                .path_prefix = options.path_prefix,
+                .search_field = @tagName(field),
+            });
+        }
     }
     try json.endObject();
 }

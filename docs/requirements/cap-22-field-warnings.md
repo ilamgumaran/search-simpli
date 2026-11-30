@@ -1,6 +1,6 @@
 # CAP-22 — Query warnings under every search field
 
-Status: Implemented (S6-T5), merged on the maintainer's decision of 17 Nov 2026 · built by [S6-T5](../tasks/S6-T5.md) (objective 3, item G of the [objective plan](../plans/2026-11-16-objective-plan.md)). Not Validated
+Status: Implemented (S6-T5), merged on the maintainer's decision of 17 Nov 2026 · built by [S6-T5](../tasks/S6-T5.md) (objective 3, item G of the [objective plan](../plans/2026-11-16-objective-plan.md)). FR-42 Implemented by [S6-T26](../tasks/S6-T26.md) on `task/S6-T26`, awaiting verification and merge. Not Validated
 
 The number: CAP-21 was free on `main` at `1c15b19`, but the S6-T6 draft
 (`task/S6-T6`, since merged as `02e20f8`) claimed it, with the next four
@@ -41,6 +41,7 @@ record takes CAP-22 and FR-31.
 
 | ID | Requirement (testable) | New / changes | Traces to |
 |---|---|---|---|
+| FR-42 | (S6-T26, [H5 item 6 (a)](../plans/2026-11-22-text-search-implementation-spec.md#6-say-when-the-evidence-is-weak).) Every interface that runs a query gives the `warnings` `ss_query` gives for the same request: the same codes, fields, wording and order, `[]` when there is none. `search_knowledge` on `searchd serve` (stdio and `--http`) and `searchd mcp` (`structuredContent` and the text block) ends its result with the field, under every search field; the command line's `query`, `evidence` and `search` end their `--json` output with it; without `--json` their stdout is unchanged byte for byte and each warning is one line on stderr, `warning: <code>: '<term>': <message>` (or `warning: <code>: <message>`), the term and message cleaned as a path is (S6-T25); exit codes unchanged. A `query_vector` the request passes and the query does not use is `vector_ignored`. The Python reference (`context_envelope`, `KnowledgeTools`) gives the term warnings (`query_term_unmatched`, `query_term_expanded`, `query_term_grouped`, `query_empty_after_analysis`); it takes no caller's vector, so never `vector_ignored` or `candidate_depth_cut`. Results, order and scores unchanged on every interface; no warning code added. | new | UC-002, UC-006, UC-007 |
 | FR-31 | `ss_query` computes `warnings` under `search_field` `both` and `filename`. Under `both` they are the warnings `content` gives for the same request (codes, order, messages, `expansions` and `members`), except that a word is `query_term_unmatched` only when neither a chunk in scope nor a visible file name holds it; its `query_term_expanded` and `query_term_grouped` report exactly the groups `both` searched. Under `filename` the only term warning is `query_term_unmatched`, for a word no visible file name holds. A word only hidden files or names hold gets warnings identical, byte for byte, to an absent word's. `content` answers are unchanged on every surface; no request field, warning code or result field is added. | new | UC-006, UC-007, UC-002 |
 
 **The rule, in full.**
@@ -103,6 +104,17 @@ record takes CAP-22 and FR-31.
   the package accepts exactly its own contract version. Additive: a caller that
   ignored an empty array under `both`/`filename` sees entries it already knows
   how to read (no new code). No index format change and no rebuild.
+- FR-42 (S6-T26): no schema gains, loses or moves a field.
+  `contracts/tools/search_knowledge.result.schema.json` already listed
+  `warnings` as optional with the item shape `ss_query` writes; CON-01's
+  (`contracts/search-tool.schema.json`) `warnings` description said "ss_query
+  only … absent from JSON-RPC search_knowledge results" and is corrected as
+  text. The C header gains one comment sentence. Contracts stay **2.10.0** and
+  Dart **0.12.0**, and the library's bytes are unchanged (`cmp`, S6-T26
+  Report): the precedent is S3-T6, which added fields to `searchd`'s own
+  `search_knowledge` result with no step. The other reading (a schema text
+  change is a contract change: 2.11.0, Dart 0.13.0, a library rebuild and a
+  timing run) is the maintainer's to take.
 
 ## 6. Invariant compliance (INV)
 
@@ -120,7 +132,7 @@ record takes CAP-22 and FR-31.
 
 - Capability catalog row (CAP-22): added.
 - FR/NFR index rows added: FR-31 (and its row in the specification's
-  proposed-requirements appendix). No NFR row.
+  proposed-requirements appendix); FR-42 (S6-T26), likewise. No NFR row.
 - Contracts rows added: none.
 
 ## 8. Conflict check (step 5 — required)
@@ -159,7 +171,11 @@ holds hidden and absent words to identical bytes, so it is not a conflict.
 ## 10. Evidence plan (step 8)
 
 - Tests to add: `zig/src/interfaces/field_warnings_test.zig` (6 tests), a Dart group of 2
-  tests, four plants (S6-T5 Report).
+  tests, four plants (S6-T5 Report). FR-42 (S6-T26):
+  `tests/test_query_warnings_interfaces.py` (one real-process test per
+  interface and the parity test against `ss_query`) and
+  `bindings/dart/search_simpli/test/interface_warnings_test.dart` (the same
+  table through the binding).
 - `EXPERIMENTS.md` entry planned: none; the cost is in the S6-T5 Report.
 - `PROJECT-STATE.md` update: contracts 2.8.0, Dart 0.9.0.
 - How status advances: Implemented on fixtures; verified by the S6-T5
@@ -172,11 +188,15 @@ holds hidden and absent words to identical bytes, so it is not a conflict.
   channel) is unmatched under `content` and stays so under `both`. Whether
   path components should count is a 03-next row. Evidence needed: a J2 row
   where a folder name answers the query.
-- No Python parity test (ruling 4 on the S6-T5 Report): the Python reference
+- ~~No Python parity test (ruling 4 on the S6-T5 Report): the Python reference
   gives no warnings in any field, so the engine is tested against written
   expectations (`zig/src/interfaces/field_warnings_test.zig`, the Dart `contract 2.8.0`
   group), and the captured-answers comparison holds `both` to the engine's own
-  `content` output.
+  `content` output.~~ Revisited by S6-T26 (ruling 5): the reference now gives
+  the term warnings (`core.query_warnings`), and
+  `tests/test_query_warnings_interfaces.py` holds it, with every other
+  interface, to `ss_query`'s warnings over one table. It does not give
+  `vector_ignored` or `candidate_depth_cut` (it takes no caller's vector).
 
 ## 12. Maintainer approval (step 6b — required before build)
 

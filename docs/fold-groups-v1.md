@@ -122,9 +122,11 @@ before S5-T4.
   follows all the unmatched words' warnings, in query order. Since contract
   2.8.0 (S6-T5, [CAP-22](requirements/cap-22-field-warnings.md)) this holds
   under `both` too, for the groups `both` searched; under `filename` nothing
-  is grouped, so no `query_term_grouped` appears. JSON-RPC
-  `search_knowledge` results, MCP and the `searchd` commands carry no
-  warnings (the schema's rule since contract 1.2.0).
+  is grouped, so no `query_term_grouped` appears. Since S6-T26 the same
+  warnings, in the same order, end JSON-RPC `search_knowledge` results
+  (stdio and HTTP), MCP's, and the `searchd` commands' (`query`, `evidence`,
+  `search`: the `warnings` field with `--json`, one `warning:` line each on
+  stderr without it).
 
 ## Cost
 
