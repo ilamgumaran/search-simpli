@@ -36,6 +36,14 @@ same hits as JSON, still without it); with `--search-field both` or `filename` (
 with `--filename-index`) each hit's file-name and content parts with their text, and `--json`
 includes it too. `evidence` prints the hits as the JSON an LLM tool call receives, with each
 passage's text; `find` is an exact word search, and the last line one JSON-RPC request.
+When a query word is in no file's text, or was also searched as other words, `query` and
+`evidence` say so on stderr, one `warning:` line each, and keep stdout as it was; with `--json`
+they put it in a `warnings` field instead, as `serve` and the C library do. A warning line that
+cannot be written is dropped and does not change the exit code. Under the default content field
+an unmatched word may still be in a file's or a folder's name, and that file may be listed;
+`--search-field both` and `filename` look at file names, but a folder's name is not counted
+under any field (an open question: [docs/journey/03-next.md](docs/journey/03-next.md), "Should
+a folder name count as holding a word").
 `./zig/zig-out/bin/searchd --help` lists every command. With Python 3 and no Zig, the
 reference does the same over a JSON index:
 

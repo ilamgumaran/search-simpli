@@ -24,6 +24,7 @@ const indexer = @import("core").api.indexer;
 const snapshot_open = @import("core").api.snapshot_open;
 const find_module = @import("core").api.find;
 const ops = @import("operations").ops;
+const query_report = @import("operations").report;
 const service_module = @import("operations").service;
 const source = @import("core").api.source;
 
@@ -108,10 +109,11 @@ pub const usage_text =
         \\                       BM25 lexical query against a published
         \\                       snapshot; human-readable by default, or a
         \\                       JSON result list with --json.
-        \\  evidence <dir> "<text>" [--top-k N]
+        \\  evidence <dir> "<text>" [--json] [--top-k N]
         \\                       same query, always emitted as a JSON
         \\                       evidence envelope (citation + content +
-        \\                       scores) intended for an LLM tool call.
+        \\                       scores) intended for an LLM tool call;
+        \\                       --json adds the query's warnings to it.
         \\  search <folder> "<query>" [--top-k N] [--json] [--evidence]
         \\                       [--search-field content|filename|both]
         \\                       [--max-file-bytes N] [--max-total-bytes N]
@@ -234,6 +236,12 @@ pub const usage_text =
         \\embedding dimensions recorded by the snapshot. Lexical mode does not.
         \\`index` never produces vectors (embedding_model_id "none"); its
         \\snapshots only support lexical (BM25) queries.
+        \\
+        \\`query`, `evidence` and `search` report the query's warnings, as
+        \\`ss_query` does: with --json in a `warnings` field; without it one
+        \\line each on stderr, `warning: <code>: '<term>': <message>`. A
+        \\warning line that cannot be written is dropped; the exit status is
+        \\the same.
         \\
         \\Exit status: 0 success; 1 the work failed (a missing folder or
         \\snapshot); 2 usage error (unknown command or flag, missing or invalid
@@ -996,6 +1004,7 @@ pub fn runQuery(
     query_text: []const u8,
     options: QueryOptions,
     output: *std.Io.Writer,
+    errors: *std.Io.Writer,
 ) !void {
     var arena_state = std.heap.ArenaAllocator.init(allocator);
     defer arena_state.deinit();
@@ -1008,26 +1017,75 @@ pub fn runQuery(
     else
         snapshot_open.open(arena, io, dir);
     const engine = opened catch |err| return failedAt(.open_index, path, "", err);
-    return answerQuery(arena, engine, query_text, options, output);
+    return answerQuery(arena, engine, query_text, options, output, errors);
+}
+
+/// S6-T26: the warnings `ss_query` gives for the request a command makes
+/// (lexical, its `top_k` and `candidate_k`, no path prefix, no vector),
+/// filled by the query into `trace`.
+fn warningsOf(trace: *const hybrid.Trace, engine: engine_module.Engine, top_k: usize, candidate_k: usize) query_report.Extras {
+    return .{ .trace = trace, .mode = .lexical, .analyzer_id = engine.analyzer_id, .top_k = top_k, .candidate_k = candidate_k, .path_prefix = null };
+}
+
+/// S6-T26 (ruling 3): without `--json`, each warning as one line on stderr,
+/// `warning: <code>: '<term>': <message>`, or `warning: <code>: <message>`
+/// for one with no term. The lines are read back from the JSON array
+/// `ss_query` would write (`report.writeWarnings`), so their codes, order
+/// and wording are its own; the term and the message are cleaned as a path
+/// is (`writePath`, `writeCleaned`). Nothing is written when there is none.
+/// Rework 1 (ruling 2): a line that cannot be written (stderr closed, or a
+/// pipe with no reader) is dropped and never changes the exit code; the
+/// caller's flush of `errors` ignores the failure too (`main.zig`).
+fn writeWarningLines(arena: std.mem.Allocator, errors: *std.Io.Writer, warnings: query_report.Extras) !void {
+    if (!query_report.hasWarnings(warnings)) return;
+    var buffer: std.Io.Writer.Allocating = .init(arena);
+    var json = std.json.Stringify{ .writer = &buffer.writer };
+    try json.beginArray();
+    try query_report.writeWarnings(&json, warnings);
+    try json.endArray();
+    const parsed = try std.json.parseFromSliceLeaky(std.json.Value, arena, buffer.written(), .{});
+    writeLines(errors, parsed.array.items) catch {};
+}
+
+fn writeLines(errors: *std.Io.Writer, items: []const std.json.Value) std.Io.Writer.Error!void {
+    for (items) |item| {
+        const object = item.object;
+        try errors.writeAll("warning: ");
+        try writeCleaned(errors, object.get("code").?.string);
+        try errors.writeAll(": ");
+        if (object.get("term")) |term| {
+            try writePath(errors, term.string);
+            try errors.writeAll(": ");
+        }
+        try writeCleaned(errors, object.get("message").?.string);
+        try errors.writeByte('\n');
+    }
 }
 
 /// `query`'s answer over an opened generation (S6-T2: `search` answers
-/// with it over the generation it built in memory).
+/// with it over the generation it built in memory). S6-T26: with `--json`
+/// the object ends with `ss_query`'s `warnings` field; without it stdout is
+/// as before and the warnings go to `errors` (`writeWarningLines`).
 pub fn answerQuery(
     arena: std.mem.Allocator,
     engine: engine_module.Engine,
     query_text: []const u8,
     options: QueryOptions,
     output: *std.Io.Writer,
+    errors: *std.Io.Writer,
 ) !void {
+    var trace = hybrid.Trace{ .allocator = arena, .io = std.Io.failing };
     if (options.search_field != .content) {
         const query_options = hybrid.SearchOptions{ .top_k = options.top_k, .candidate_k = @max(options.top_k, 100), .retrieval_mode = .lexical };
-        const hits = try engine.queryFields(arena, query_text, options.search_field, query_options);
-        try filename_response.writeEvidence(output, arena, engine, query_text, options.search_field, query_options, hits, !options.json);
+        const hits = try engine.queryFieldsTraced(arena, query_text, options.search_field, query_options, &trace);
+        const warnings = warningsOf(&trace, engine, query_options.top_k, query_options.candidate_k);
+        try filename_response.writeEvidence(output, arena, engine, query_text, options.search_field, query_options, hits, !options.json, if (options.json) warnings else null);
         try output.writeByte('\n');
+        if (!options.json) try writeWarningLines(arena, errors, warnings);
         return;
     }
-    const results = try engine_module.queryOneShot(engine, arena, query_text, options.top_k);
+    const results = try engine_module.queryOneShotTraced(engine, arena, query_text, options.top_k, &trace);
+    const warnings = warningsOf(&trace, engine, options.top_k, @max(options.top_k, engine.documents.len));
 
     if (options.json) {
         var json = std.json.Stringify{ .writer = output };
@@ -1054,6 +1112,7 @@ pub fn answerQuery(
             try json.endObject();
         }
         try json.endArray();
+        try query_report.writeField(&json, warnings);
         try json.endObject();
         try output.writeByte('\n');
         return;
@@ -1063,6 +1122,7 @@ pub fn answerQuery(
     for (results, 0..) |result, index| {
         try output.print("{d}. {s}:{d}-{d} score={d:.6}\n", .{ index + 1, result.path, result.start_line, result.end_line, result.fused_score });
     }
+    try writeWarningLines(arena, errors, warnings);
 }
 
 pub fn runEvidence(
@@ -1072,6 +1132,7 @@ pub fn runEvidence(
     query_text: []const u8,
     options: QueryOptions,
     output: *std.Io.Writer,
+    errors: *std.Io.Writer,
 ) !void {
     var arena_state = std.heap.ArenaAllocator.init(allocator);
     defer arena_state.deinit();
@@ -1084,25 +1145,33 @@ pub fn runEvidence(
     else
         snapshot_open.open(arena, io, dir);
     const engine = opened catch |err| return failedAt(.open_index, path, "", err);
-    return answerEvidence(arena, engine, query_text, options, output);
+    return answerEvidence(arena, engine, query_text, options, output, errors);
 }
 
 /// `evidence`'s answer over an opened generation (S6-T2, as `answerQuery`).
+/// S6-T26: `evidence` prints JSON either way and takes `--json` as `query`
+/// does; with `--json` the object ends with `ss_query`'s `warnings` field,
+/// and without it stdout is as before and the warnings go to `errors`.
 pub fn answerEvidence(
     arena: std.mem.Allocator,
     engine: engine_module.Engine,
     query_text: []const u8,
     options: QueryOptions,
     output: *std.Io.Writer,
+    errors: *std.Io.Writer,
 ) !void {
+    var trace = hybrid.Trace{ .allocator = arena, .io = std.Io.failing };
     if (options.search_field != .content) {
         const query_options = hybrid.SearchOptions{ .top_k = options.top_k, .candidate_k = @max(options.top_k, 100), .retrieval_mode = .lexical };
-        const hits = try engine.queryFields(arena, query_text, options.search_field, query_options);
-        try filename_response.writeEvidence(output, arena, engine, query_text, options.search_field, query_options, hits, false);
+        const hits = try engine.queryFieldsTraced(arena, query_text, options.search_field, query_options, &trace);
+        const warnings = warningsOf(&trace, engine, query_options.top_k, query_options.candidate_k);
+        try filename_response.writeEvidence(output, arena, engine, query_text, options.search_field, query_options, hits, false, if (options.json) warnings else null);
         try output.writeByte('\n');
+        if (!options.json) try writeWarningLines(arena, errors, warnings);
         return;
     }
-    const results = try engine_module.queryOneShot(engine, arena, query_text, options.top_k);
+    const results = try engine_module.queryOneShotTraced(engine, arena, query_text, options.top_k, &trace);
+    const warnings = warningsOf(&trace, engine, options.top_k, @max(options.top_k, engine.documents.len));
 
     var json = std.json.Stringify{ .writer = output };
     try json.beginObject();
@@ -1132,8 +1201,10 @@ pub fn answerEvidence(
         try json.endObject();
     }
     try json.endArray();
+    if (options.json) try query_report.writeField(&json, warnings);
     try json.endObject();
     try output.writeByte('\n');
+    if (!options.json) try writeWarningLines(arena, errors, warnings);
 }
 
 // === S6-T25 (S1): a failure to open, read, walk or write a path =============
@@ -1233,6 +1304,12 @@ fn causeOf(err: anyerror, step: PathStep) ?[]const u8 {
 /// an apostrophe too, is written as typed: the line is for a person to read.
 fn writePath(writer: *std.Io.Writer, path: []const u8) !void {
     try writer.writeByte('\'');
+    try writeCleaned(writer, path);
+    try writer.writeByte('\'');
+}
+
+/// `writePath` without the quotes (S6-T26: a warning's code and message).
+fn writeCleaned(writer: *std.Io.Writer, path: []const u8) !void {
     var i: usize = 0;
     while (i < path.len) {
         const byte = path[i];
@@ -1251,7 +1328,6 @@ fn writePath(writer: *std.Io.Writer, path: []const u8) !void {
             i += 1;
         }
     }
-    try writer.writeByte('\'');
 }
 
 /// C1 controls, and the format characters that reorder or hide text: the
@@ -1341,8 +1417,12 @@ pub fn buildAndOpen(arena: std.mem.Allocator, io: std.Io, root: std.Io.Dir, args
 /// answer with `query`'s or `evidence`'s code, exit. Nothing is written.
 /// A missing folder or a path that is not a folder is a usage error (one
 /// stderr line, status 2); files the caps or a failed read left out are
-/// counted on one stderr line after the answer.
-pub fn runSearchFolder(io: std.Io, allocator: std.mem.Allocator, args: SearchArgs, output: *std.Io.Writer, errors: *std.Io.Writer) !u8 {
+/// counted on one stderr line after the answer. S6-T26 rework 1: the
+/// query's warning lines go to `warnings`, which `main.zig` flushes before
+/// `errors` and whose failure it ignores (ruling 2), so only `errors` (a
+/// usage line, the "files not searched" line) can change the exit code, as
+/// on `main`. A test may pass one writer as both.
+pub fn runSearchFolder(io: std.Io, allocator: std.mem.Allocator, args: SearchArgs, output: *std.Io.Writer, errors: *std.Io.Writer, warnings: *std.Io.Writer) !u8 {
     var arena_state = std.heap.ArenaAllocator.init(allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
@@ -1354,9 +1434,9 @@ pub fn runSearchFolder(io: std.Io, allocator: std.mem.Allocator, args: SearchArg
     defer root.close(io);
     const searched = buildAndOpen(arena, io, root, args) catch |err| return failedAt(.read_folder, args.folder, "", err);
     if (args.evidence) {
-        try answerEvidence(arena, searched.engine, args.text, args.options, output);
+        try answerEvidence(arena, searched.engine, args.text, args.options, output, warnings);
     } else {
-        try answerQuery(arena, searched.engine, args.text, args.options, output);
+        try answerQuery(arena, searched.engine, args.text, args.options, output, warnings);
     }
     const report = searched.report;
     // S6-T23 (FR-35): `not_read` counts the files the walk did not read (a

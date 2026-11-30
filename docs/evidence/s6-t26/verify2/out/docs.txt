@@ -1,0 +1,36 @@
+== 'walrus' content: warnings [('query_term_unmatched', 'walrus')]
+     walrus-notes.md  matched_in=None  title part=True  lexical=5.382084369659424
+== 'walrus' both: warnings []
+     walrus-notes.md  matched_in=['filename']  title part=True  lexical=0
+== 'walrus' filename: warnings []
+     walrus-notes.md  matched_in=['filename']  title part=False  lexical=0
+== 'orchard' content: warnings [('query_term_unmatched', 'orchard')]
+     orchard/plums.md  matched_in=None  title part=True  lexical=5.382084369659424
+== 'orchard' both: warnings [('query_term_unmatched', 'orchard')]
+     orchard/plums.md  matched_in=[]  title part=True  lexical=0
+== 'orchard' filename: warnings [('query_term_unmatched', 'orchard')]
+== 'studio' content: warnings [('query_term_unmatched', 'studio')]
+     studio/kiln-log.md  matched_in=None  title part=True  lexical=4.507164001464844
+== 'studio' both: warnings [('query_term_unmatched', 'studio')]
+     studio/kiln-log.md  matched_in=[]  title part=True  lexical=0
+== 'studio' filename: warnings [('query_term_unmatched', 'studio')]
+== 'harbour' content: warnings []
+     walrus-notes.md  matched_in=None  title part=False  lexical=2.911499500274658
+== 'harbour' both: warnings []
+     walrus-notes.md  matched_in=['content']  title part=True  lexical=2.911499500274658
+== 'harbour' filename: warnings [('query_term_unmatched', 'harbour')]
+
+Texts of the files (folder F):
+-- walrus-notes.md
+# Harbour
+
+Cold harbour, grey seals on the rocks.
+-- orchard/plums.md
+# Plums
+
+Ripe fruit in a basket.
+-- studio/kiln-log.md
+# Kiln log
+
+She painted bowls while painting jugs; he paints plates.
+We walked, walking past; she walks home.

@@ -1,0 +1,34 @@
+S6-T26 ruling 6: the judged set, the reference comparison (J2 through searchd) and the usage scenarios, main (da52150) against the head. <scratch> is the builder's scratch folder.
+main's searchd (ReleaseSmall) sha256 2a809ced46563874bcd88a3e417bda6a83e16c8de618d5d2ca66aa57442c03a1, 1261944 B; head's 7bcd581e483e987cfce9cc0e26cf557b0d7b99d5933c4a945b61af38ae8c7d54, 1279960 B
+
+== scripts/text_search_score.py (the judged set; it reads `evidence` and `search --evidence` without --json, stdout only)
+diff of run.json:
+4c4
+<   "searchd_sha256": "2a809ced46563874bcd88a3e417bda6a83e16c8de618d5d2ca66aa57442c03a1",
+---
+>   "searchd_sha256": "7bcd581e483e987cfce9cc0e26cf557b0d7b99d5933c4a945b61af38ae8c7d54",
+diff of run.md:
+3c3
+< `searchd` sha256 `2a809ced46563874bcd88a3e417bda6a83e16c8de618d5d2ca66aa57442c03a1`.
+---
+> `searchd` sha256 `7bcd581e483e987cfce9cc0e26cf557b0d7b99d5933c4a945b61af38ae8c7d54`.
+(only the searchd sha256 line differs)
+
+== J2 through searchd (scripts/ci_j2_native.py run --expect-queries 290, PYTHONHASHSEED=0; it reads search_knowledge's results over serve)
+keys other than engine and load: ['judgments_sha256', 'runs', 'schema', 'surface', 'top_k'] - equal: True
+engine without binary: equal: True
+ci_j2_native.py differences on the head's run: 0 rows differ from the committed baseline; j2_gate.py's last line: J2 gate: pass
+
+== Usage scenarios (docs/testing/scenarios-engine/run_scenarios.py --skip-dart), each checkout's runner with its own ReleaseSmall searchd
+main: {'FAIL': 12, 'PASS': 82, 'SURPRISE': 19}  head: {'FAIL': 12, 'PASS': 82, 'SURPRISE': 19}  scenarios: 113
+110 scenarios identical in every field
+S01 PASS -> PASS
+  main: corpus 16.4 MB; index 1.19 s, peak RSS 207 MiB, index 27.5 MB (1.67x corpus); 5-min load 1.83
+  head: corpus 16.4 MB; index 1.17 s, peak RSS 207 MiB, index 27.5 MB (1.67x corpus); 5-min load 1.81
+S02 PASS -> PASS
+  main: median ms: query 30, find 26, filename 16, direct search 1190 (corpus 16 MB, about twice the README's 7 MB); planted note found True
+  head: median ms: query 31, find 27, filename 16, direct search 1231 (corpus 16 MB, about twice the README's 7 MB); planted note found True
+S03 PASS -> PASS
+  main: changed=1 in 209 ms; found ['box01/shelf00/note-00001.md']
+  head: changed=1 in 210 ms; found ['box01/shelf00/note-00001.md']
+(S01 to S03 record wall times, which differ run to run; they are not timing evidence)

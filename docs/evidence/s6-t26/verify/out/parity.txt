@@ -1,0 +1,96 @@
+index F built by main == built by head: True
+ss_version: 2.10.0
+ss_query on invalid UTF-8: refused: ss_query: query_text is not valid UTF-8 (SS_ERR_INVALID_ARGUMENT)
+requests: 576; request-session rows: 776
+
+   225  cli evidence --json: cut == main compared
+   228  cli evidence --json: exit == main compared
+     3  cli evidence --json: failure stderr == main compared
+   225  cli evidence --json: stderr == main compared
+     3  cli evidence --json: stdout == main compared
+   225  cli evidence --json: warnings == ss_query compared
+   228  cli evidence: exit == main compared
+     3  cli evidence: failure stderr == main compared
+   225  cli evidence: stderr == ss_query lines + main's stderr compared
+   228  cli evidence: stdout == main compared
+     1  cli invalid utf-8 evidence --json: head == main compared
+     1  cli invalid utf-8 evidence: head == main compared
+     1  cli invalid utf-8 query --json: head == main compared
+     1  cli invalid utf-8 query: head == main compared
+     1  cli invalid utf-8 search --json: head == main compared
+     1  cli invalid utf-8 search: head == main compared
+   225  cli query --json: cut == main compared
+   228  cli query --json: exit == main compared
+     3  cli query --json: failure stderr == main compared
+   225  cli query --json: stderr == main compared
+     3  cli query --json: stdout == main compared
+   225  cli query --json: warnings == ss_query compared
+   228  cli query: exit == main compared
+     3  cli query: failure stderr == main compared
+   225  cli query: stderr == ss_query lines + main's stderr compared
+   228  cli query: stdout == main compared
+   189  cli search --evidence --json: cut == main compared
+   192  cli search --evidence --json: exit == main compared
+     3  cli search --evidence --json: failure stderr == main compared
+   189  cli search --evidence --json: stderr == main compared
+     3  cli search --evidence --json: stdout == main compared
+   189  cli search --evidence --json: warnings == ss_query compared
+   192  cli search --evidence: exit == main compared
+     3  cli search --evidence: failure stderr == main compared
+   189  cli search --evidence: stderr == ss_query lines + main's stderr compared
+   192  cli search --evidence: stdout == main compared
+   189  cli search --json: cut == main compared
+   192  cli search --json: exit == main compared
+     3  cli search --json: failure stderr == main compared
+   189  cli search --json: stderr == main compared
+     3  cli search --json: stdout == main compared
+   189  cli search --json: warnings == ss_query compared
+   192  cli search: exit == main compared
+     3  cli search: failure stderr == main compared
+   189  cli search: stderr == ss_query lines + main's stderr compared
+   192  cli search: stdout == main compared
+    72  http refusal: head == main compared
+   704  http: body == serve line compared
+   704  http: cut == main compared
+   776  http: status line == main compared
+   688  http: warnings == ss_query compared
+     6  mcp init main==head compared
+     6  mcp list main==head compared
+    54  mcp refusal: head == main compared
+   416  mcp text: cut == main compared
+   416  mcp: envelope keys == main compared
+   416  mcp: last key is warnings compared
+   416  mcp: structuredContent == text block compared
+   416  mcp: structuredContent minus warnings == main compared
+   416  mcp: warnings == ss_query compared
+     4  python KnowledgeTools: answered DIFFER
+     4  python KnowledgeTools: answered compared
+   298  python KnowledgeTools: warnings == ss_query compared
+   302  python context_envelope: last key compared
+   302  python context_envelope: warnings == ss_query compared
+     1  serve invalid utf-8 line: head == main compared
+    72  serve refusal: head == main compared
+    15  serve refused where ss_query answered
+   704  serve: cut == main compared
+   688  serve: warnings == ss_query compared
+
+problems: 19
+{"interface": "serve refused, ss_query answered", "ix": "F", "flags": [], "params": {"query": "trip", "top_k": 5, "retrieval_mode": "lexical", "search_field": "content", "query_vector": [Infinity]}, "ss_query": {"warnings": [[["code", "vector_ignored"], ["message", "the query vector was ignored: retrieval_mode is lexical"]]]}, "serve": "refused"}
+{"interface": "serve refused, ss_query answered", "ix": "F", "flags": [], "params": {"query": "trip", "top_k": 5, "retrieval_mode": "lexical", "search_field": "both", "query_vector": [Infinity]}, "ss_query": {"warnings": [[["code", "vector_ignored"], ["message", "the query vector was ignored: retrieval_mode is lexical"]]]}, "serve": "refused"}
+{"interface": "serve refused, ss_query answered", "ix": "F", "flags": [], "params": {"query": "trip", "top_k": 5, "retrieval_mode": "lexical", "search_field": "filename", "query_vector": [Infinity]}, "ss_query": {"warnings": [[["code", "vector_ignored"], ["message", "the query vector was ignored: retrieval_mode is lexical"]]]}, "serve": "refused"}
+{"interface": "serve refused, ss_query answered", "ix": "F", "flags": [], "params": {"query": "trip", "top_k": 5, "query_vector": [Infinity]}, "ss_query": {"warnings": [[["code", "vector_ignored"], ["message", "the query vector was ignored: this snapshot stores no vectors"]]]}, "serve": "refused"}
+{"interface": "serve refused, ss_query answered", "ix": "F", "flags": [], "params": {"query": "trip", "top_k": 5, "retrieval_mode": "vector", "query_vector": [Infinity]}, "ss_query": {"warnings": [[["code", "vector_ignored"], ["message", "the query vector was ignored: this snapshot stores no vectors"]]]}, "serve": "refused"}
+{"interface": "serve refused, ss_query answered", "ix": "F", "flags": [], "params": {"query": ""}, "ss_query": {"warnings": [[["code", "query_empty_after_analysis"], ["message", "the query has no searchable terms after analysis"]]]}, "serve": "refused"}
+{"interface": "serve refused, ss_query answered", "ix": "F", "flags": [], "params": {"query": "x", "bogus": 1}, "ss_query": {"warnings": [[["code", "query_term_unmatched"], ["message", "the term was not found in the searched files"], ["term", "x"]]]}, "serve": "refused"}
+{"interface": "serve refused, ss_query answered", "ix": "B", "flags": [], "params": {"query": ""}, "ss_query": {"warnings": [[["code", "query_empty_after_analysis"], ["message", "the query has no searchable terms after analysis"]]]}, "serve": "refused"}
+{"interface": "serve refused, ss_query answered", "ix": "B", "flags": [], "params": {"query": "x", "bogus": 1}, "ss_query": {"warnings": [[["code", "query_term_unmatched"], ["message", "the term was not found in the searched files"], ["term", "x"]]]}, "serve": "refused"}
+{"interface": "serve refused, ss_query answered", "ix": "B", "flags": ["--roots", "north"], "params": {"query": ""}, "ss_query": {"warnings": [[["code", "query_empty_after_analysis"], ["message", "the query has no searchable terms after analysis"]]]}, "serve": "refused"}
+{"interface": "serve refused, ss_query answered", "ix": "B", "flags": ["--roots", "north"], "params": {"query": "x", "bogus": 1}, "ss_query": {"warnings": [[["code", "query_term_unmatched"], ["message", "the term was not found in the searched files"], ["term", "x"]]]}, "serve": "refused"}
+{"interface": "serve refused, ss_query answered", "ix": "B", "flags": ["--labels", "adults"], "params": {"query": ""}, "ss_query": {"warnings": [[["code", "query_empty_after_analysis"], ["message", "the query has no searchable terms after analysis"]]]}, "serve": "refused"}
+{"interface": "serve refused, ss_query answered", "ix": "B", "flags": ["--labels", "adults"], "params": {"query": "x", "bogus": 1}, "ss_query": {"warnings": [[["code", "query_term_unmatched"], ["message", "the term was not found in the searched files"], ["term", "x"]]]}, "serve": "refused"}
+{"interface": "serve refused, ss_query answered", "ix": "B", "flags": ["--roots", "south", "--labels", "adults"], "params": {"query": ""}, "ss_query": {"warnings": [[["code", "query_empty_after_analysis"], ["message", "the query has no searchable terms after analysis"]]]}, "serve": "refused"}
+{"interface": "serve refused, ss_query answered", "ix": "B", "flags": ["--roots", "south", "--labels", "adults"], "params": {"query": "x", "bogus": 1}, "ss_query": {"warnings": [[["code", "query_term_unmatched"], ["message", "the term was not found in the searched files"], ["term", "x"]]]}, "serve": "refused"}
+{"interface": "python KnowledgeTools: answered", "request": {"query": "   ", "top_k": 5, "retrieval_mode": "lexical", "search_field": "content"}, "ix": "F", "flags": [], "got": {"code": -32602, "message": "Invalid params", "data": "query must be a non-empty string"}, "want": null}
+{"interface": "python KnowledgeTools: answered", "request": {"query": "   ", "top_k": 5, "retrieval_mode": "lexical", "search_field": "both"}, "ix": "F", "flags": [], "got": {"code": -32602, "message": "Invalid params", "data": "query must be a non-empty string"}, "want": null}
+{"interface": "python KnowledgeTools: answered", "request": {"query": "   ", "top_k": 5, "retrieval_mode": "lexical", "search_field": "filename"}, "ix": "F", "flags": [], "got": {"code": -32602, "message": "Invalid params", "data": "query must be a non-empty string"}, "want": null}
+{"interface": "python KnowledgeTools: answered", "request": {"query": "   ", "top_k": 5}, "ix": "F", "flags": [], "got": {"code": -32602, "message": "Invalid params", "data": "query must be a non-empty string"}, "want": null}

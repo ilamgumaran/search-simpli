@@ -892,6 +892,12 @@ pub const OperationError = error{ OperationFailed, OutOfMemory };
 /// vectors), roots?, principal_labels? (trusted callers only)}`. A request
 /// (or caller) that names roots runs through the scope; otherwise the v1
 /// path, whose labels already filter it (S3-T4).
+///
+/// S6-T26: the result ends with `ss_query`'s `warnings` for the same request
+/// (the same trace and writer, `report.writeField`; `[]` when there is none),
+/// and not its `request` or `profile`. A `query_vector` given as a non-empty
+/// array and not used (lexical mode, `filename`/`both`, or an index with no
+/// vectors) is `vector_ignored`, as a vector `ss_query` is passed and does not use.
 pub fn searchKnowledge(allocator: std.mem.Allocator, service: service_module.Service, params: std.json.ObjectMap, caller: Caller, workspaces: Workspaces) OperationError!Result {
     var reader = newReader(allocator, params);
     const parsed = parseSearch(&reader, service, caller, workspaces) catch |err| switch (err) {
@@ -905,22 +911,38 @@ pub fn searchKnowledge(allocator: std.mem.Allocator, service: service_module.Ser
         .path_prefix = parsed.path_prefix,
         .principal_labels = parsed.scope.principal_labels,
     };
+    // The clock is read only when `profile` is set, which it never is here.
+    var trace = hybrid.Trace{ .allocator = allocator, .io = std.Io.failing };
+    const vector_passed = vectorPassed(params.get("query_vector"));
+    var warnings = query_report.Extras{
+        .trace = &trace,
+        .mode = parsed.mode,
+        .analyzer_id = service.engine.analyzer_id,
+        .top_k = parsed.top_k,
+        .candidate_k = parsed.candidate_k,
+        .path_prefix = parsed.path_prefix,
+    };
     if (parsed.field != .content) {
         if (service.folder) |folder| search_options.visible_roots = folder.mask(try folder.allowedRoots(allocator, parsed.scope));
-        const hits = service.engine.queryFields(allocator, parsed.query, parsed.field, search_options) catch |err| switch (err) {
+        const hits = service.engine.queryFieldsTraced(allocator, parsed.query, parsed.field, search_options, &trace) catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
             error.FilenameIndexUnavailable => return .{ .failed = .{ .code = .capacity, .message = "FilenameIndexUnavailable: rebuild in a separate directory with --filename-index" } },
             else => return error.OperationFailed,
         };
+        // As `ss_query` under `filename`/`both`: a vector is never used.
+        if (vector_passed) warnings.vector_ignored = .lexical_mode;
         var output: std.Io.Writer.Allocating = .init(allocator);
-        filename_response.writeEvidence(&output.writer, allocator, service.engine, parsed.query, parsed.field, search_options, hits, false) catch return error.OutOfMemory;
+        filename_response.writeEvidence(&output.writer, allocator, service.engine, parsed.query, parsed.field, search_options, hits, false, warnings) catch return error.OutOfMemory;
         return .{ .ok = output.written() };
     }
+    // As `ss_query` under `content` (`abi.queryImpl`).
+    if (vector_passed and parsed.query_vector.len == 0)
+        warnings.vector_ignored = if (parsed.mode == .lexical) .lexical_mode else .no_vectors_in_snapshot;
     const scoped = parsed.scope.roots != null and service.folder != null;
     const found = if (scoped)
-        scopedOf(service).searchKnowledge(allocator, parsed.query, parsed.query_vector, search_options, parsed.scope, workspaces.results, workspaces.evidence, null)
+        scopedOf(service).searchKnowledge(allocator, parsed.query, parsed.query_vector, search_options, parsed.scope, workspaces.results, workspaces.evidence, &trace)
     else
-        service.searchKnowledge(allocator, parsed.query, parsed.query_vector, search_options, workspaces.results, workspaces.evidence);
+        service.searchKnowledgeTraced(allocator, parsed.query, parsed.query_vector, search_options, workspaces.results, workspaces.evidence, &trace);
     const evidence_items = found catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         else => return error.OperationFailed,
@@ -935,8 +957,17 @@ pub fn searchKnowledge(allocator: std.mem.Allocator, service: service_module.Ser
     }
     var out: std.Io.Writer.Allocating = .init(allocator);
     var json = std.json.Stringify{ .writer = &out.writer };
-    writeSearchResult(&json, service, parsed.query, parsed.mode, parsed.scope.principal_labels.len, evidence_items, null, folder_fields) catch return error.OutOfMemory;
+    writeSearchResultTail(.warnings, &json, service, parsed.query, parsed.mode, parsed.scope.principal_labels.len, evidence_items, warnings, folder_fields) catch return error.OutOfMemory;
     return .{ .ok = out.written() };
+}
+
+/// Whether a request's `query_vector` is a vector a caller passed: a
+/// non-empty array (S6-T26; `ss_query`'s test is a non-zero length).
+fn vectorPassed(value: ?std.json.Value) bool {
+    return switch (value orelse return false) {
+        .array => |array| array.items.len != 0,
+        else => false,
+    };
 }
 
 const ParsedSearch = struct {
@@ -1018,7 +1049,24 @@ pub const FolderFields = struct {
 /// `truncated` and `pending_files`, and each item's `root_id` and
 /// `section_path` after its `ranking`; then, with `extras` (the C ABI's
 /// `ss_query`, S2-T4), `warnings`, `request` and `profile`).
-pub fn writeSearchResult(
+pub inline fn writeSearchResult(
+    json: *std.json.Stringify,
+    service: service_module.Service,
+    query: []const u8,
+    mode: hybrid.RetrievalMode,
+    principal_label_count: usize,
+    evidence_items: []const engine_module.Evidence,
+    extras: ?query_report.Extras,
+    folder_fields: ?FolderFields,
+) !void {
+    return writeSearchResultTail(.report, json, service, query, mode, principal_label_count, evidence_items, extras, folder_fields);
+}
+
+/// `writeSearchResult` with the tail named (S6-T26, `report.Tail`): with
+/// `.warnings`, `extras` writes the `warnings` field alone, as
+/// `search_knowledge` on RPC, HTTP and MCP does.
+pub fn writeSearchResultTail(
+    comptime tail_kind: query_report.Tail,
     json: *std.json.Stringify,
     service: service_module.Service,
     query: []const u8,
@@ -1141,7 +1189,10 @@ pub fn writeSearchResult(
         try json.objectField("pending_files");
         try json.write(fields.pending_files);
     }
-    if (tail) |e| try query_report.write(json, e);
+    if (tail) |e| switch (tail_kind) {
+        .report => try query_report.write(json, e),
+        .warnings => try query_report.writeField(json, e),
+    };
     try json.endObject();
 }
 

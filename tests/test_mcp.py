@@ -183,7 +183,8 @@ class McpServerTests(unittest.TestCase):
                 self.assertIsInstance(item["section_path"], list)
                 self.assertEqual(list(item)[:5], ["chunk_id", "citation", "content", "score", "ranking"])
             self.assertTrue(any(item["section_path"] for item in value["results"]))
-            self.assertEqual(list(value)[-3:], ["answer_policy", "truncated", "pending_files"])
+            # S6-T26: `warnings` follows the folder fields, as on `serve`.
+            self.assertEqual(list(value)[-4:], ["answer_policy", "truncated", "pending_files", "warnings"])
             self.assertIs(value["truncated"], False)
             self.assertEqual(value["pending_files"], 0)
         finally:

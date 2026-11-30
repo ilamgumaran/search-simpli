@@ -36,7 +36,7 @@ test "filename results expose source-based match sections and readable citations
     defer arena_state.deinit();
     var out: std.Io.Writer.Allocating = .init(allocator);
     defer out.deinit();
-    try writeEvidence(&out.writer, arena_state.allocator(), engine, "annual budget missing md", .both, .{ .top_k = 1, .candidate_k = 1, .retrieval_mode = .lexical }, &hits, false);
+    try writeEvidence(&out.writer, arena_state.allocator(), engine, "annual budget missing md", .both, .{ .top_k = 1, .candidate_k = 1, .retrieval_mode = .lexical }, &hits, false, null);
     const parsed = try std.json.parseFromSlice(std.json.Value, allocator, out.written(), .{});
     defer parsed.deinit();
     const sections = parsed.value.object.get("results").?.array.items[0].object.get("match_sections").?.object;
@@ -60,7 +60,7 @@ test "filename results expose source-based match sections and readable citations
 
     var human: std.Io.Writer.Allocating = .init(allocator);
     defer human.deinit();
-    try writeEvidence(&human.writer, arena_state.allocator(), engine, "annual budget missing md", .both, .{ .top_k = 1, .candidate_k = 1, .retrieval_mode = .lexical }, &hits, true);
+    try writeEvidence(&human.writer, arena_state.allocator(), engine, "annual budget missing md", .both, .{ .top_k = 1, .candidate_k = 1, .retrieval_mode = .lexical }, &hits, true, null);
     try std.testing.expect(std.mem.indexOf(u8, human.written(), "File name: MATCH") != null);
     try std.testing.expect(std.mem.indexOf(u8, human.written(), "Content: MATCH") != null);
     try std.testing.expect(std.mem.indexOf(u8, human.written(), "docs/Annual_Report.md:8-10") != null);

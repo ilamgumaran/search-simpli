@@ -502,6 +502,13 @@ pub const Engine = struct {
 /// `WorkspaceTooSmall`, `VectorDimensionMismatch` and
 /// `LexicalScoreCountMismatch`.
 pub fn queryOneShot(engine: Engine, allocator: std.mem.Allocator, query_text: []const u8, top_k: usize) ![]hybrid.Result {
+    return queryOneShotTraced(engine, allocator, query_text, top_k, null);
+}
+
+/// `queryOneShot` that also fills `trace` (S6-T26: `searchd query` and
+/// `evidence` under `content` report the warnings `ss_query` gives for the
+/// same lexical request). With `trace == null` it is exactly `queryOneShot`.
+pub fn queryOneShotTraced(engine: Engine, allocator: std.mem.Allocator, query_text: []const u8, top_k: usize, trace: ?*hybrid.Trace) ![]hybrid.Result {
     const result_output = try allocator.alloc(hybrid.Result, engine.documents.len);
     var derived: title_field.Derived = undefined;
     const title: *const title_field.Field = if (engine.folder) |folder| try folder.titleField() else title: {
@@ -509,7 +516,7 @@ pub fn queryOneShot(engine: Engine, allocator: std.mem.Allocator, query_text: []
         break :title &derived.field;
     };
     const options = hybrid.SearchOptions{ .top_k = top_k, .candidate_k = @max(top_k, engine.documents.len), .retrieval_mode = .lexical, .title = title };
-    return engine.queryTokenized(allocator, query_text, &.{}, result_output, options);
+    return engine.queryTraced(allocator, query_text, &.{}, result_output, options, trace);
 }
 
 test "published snapshot opens and returns cited hybrid evidence" {

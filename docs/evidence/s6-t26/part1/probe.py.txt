@@ -1,0 +1,198 @@
+"""S6-T26 Part 1 probe: what every query surface returns for the same queries.
+
+Usage: python3 -I probe.py <repo> <searchd> <library> <work-dir> <out.json>
+
+Generates an invented folder in <work-dir>/folder, indexes it with
+`searchd index --filename-index`, then asks the same queries under content,
+both and filename on: ss_query (ctypes), the CLI (query, query --json,
+evidence, evidence --json, search, search --json, search --evidence), serve
+(stdio), serve --http, mcp, and the Python reference (context_envelope).
+"""
+import ctypes
+import json
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+repo, searchd, library, work, out_path = (Path(a) for a in sys.argv[1:6])
+sys.path.insert(0, str(repo))
+
+FILES = {
+    "dinosaur-trip.md": "# Trip\n\nThe dinosaur museum had bones.\n",
+    "garden/bean-diary.md": "# Beans\n\nTomatoes and beans grew tall.\n",
+    "studio/kiln-log.md": "# Kiln\n\nWe walked to the kiln. Walking there walks us past the pond.\n",
+}
+QUERIES = {
+    "unmatched": "museum qqzzxx",
+    "expanded": "dinosuar bones",
+    "grouped": "tomato",
+    "none": "trip dinosaur",
+}
+FIELDS = ("content", "both", "filename")
+TOP_K = 5
+
+folder = work / "folder"
+for rel, text in FILES.items():
+    target = folder / rel
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8")
+index = work / "idx"
+done = subprocess.run([str(searchd), "index", str(folder), "--out", str(index), "--filename-index"],
+                      capture_output=True, text=True, timeout=300)
+assert done.returncode == 0, done.stderr
+
+record: dict = {}
+
+
+def put(surface, kind, field, value):
+    record.setdefault(surface, {}).setdefault(kind, {})[field] = value
+
+
+def summarize(payload):
+    """The warnings field as found: absent, or its value."""
+    if not isinstance(payload, dict):
+        return {"warnings": "<not an object>"}
+    if "warnings" not in payload:
+        return {"warnings": "<no key>", "keys": list(payload)}
+    return {"warnings": payload["warnings"], "keys": list(payload)}
+
+
+# --- ss_query ---------------------------------------------------------------
+lib = ctypes.CDLL(str(library))
+lib.ss_open.argtypes = [ctypes.c_char_p]
+lib.ss_open.restype = ctypes.c_void_p
+lib.ss_query.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p, ctypes.c_size_t, ctypes.c_size_t, ctypes.c_char_p]
+lib.ss_query.restype = ctypes.c_void_p
+lib.ss_free.argtypes = [ctypes.c_void_p]
+lib.ss_close.argtypes = [ctypes.c_void_p]
+lib.ss_last_error.restype = ctypes.c_char_p
+lib.ss_version.restype = ctypes.c_char_p
+record["ss_version"] = lib.ss_version().decode()
+handle = lib.ss_open(str(index).encode())
+assert handle, lib.ss_last_error()
+for kind, query in QUERIES.items():
+    for field in FIELDS:
+        raw = lib.ss_query(handle, query.encode(), None, 0, TOP_K, json.dumps({"retrieval_mode": "lexical", "search_field": field}).encode())
+        assert raw, lib.ss_last_error()
+        payload = json.loads(ctypes.string_at(raw).decode())
+        lib.ss_free(raw)
+        put("ss_query", kind, field, summarize(payload))
+lib.ss_close(handle)
+
+# --- CLI --------------------------------------------------------------------
+def cli(args):
+    done = subprocess.run([str(searchd), *args], capture_output=True, text=True, timeout=300)
+    return done
+
+
+for kind, query in QUERIES.items():
+    for field in FIELDS:
+        for name, args in (
+            ("cli query", ["query", str(index), query]),
+            ("cli query --json", ["query", str(index), query, "--json"]),
+            ("cli evidence", ["evidence", str(index), query]),
+            ("cli evidence --json", ["evidence", str(index), query, "--json"]),
+            ("cli search", ["search", str(folder), query]),
+            ("cli search --json", ["search", str(folder), query, "--json"]),
+            ("cli search --evidence", ["search", str(folder), query, "--evidence"]),
+        ):
+            done = cli([*args, "--search-field", field, "--top-k", str(TOP_K)])
+            entry = {"exit": done.returncode, "stderr": done.stderr}
+            text = done.stdout.strip()
+            try:
+                entry.update(summarize(json.loads(text)))
+            except json.JSONDecodeError:
+                entry["warnings"] = "<not JSON>"
+                entry["stdout_first_line"] = text.splitlines()[0] if text else ""
+            put(name, kind, field, entry)
+
+# --- serve (stdio) ----------------------------------------------------------
+def rpc_request(i, query, field):
+    return {"jsonrpc": "2.0", "id": i, "method": "search_knowledge",
+            "params": {"query": query, "top_k": TOP_K, "retrieval_mode": "lexical", "search_field": field}}
+
+
+lines, keys = [], []
+i = 0
+for kind, query in QUERIES.items():
+    for field in FIELDS:
+        i += 1
+        lines.append(json.dumps(rpc_request(i, query, field)))
+        keys.append((kind, field))
+done = subprocess.run([str(searchd), "serve", str(index)], input="\n".join(lines) + "\n", capture_output=True, text=True, timeout=300)
+for (kind, field), line in zip(keys, done.stdout.splitlines()):
+    put("serve", kind, field, summarize(json.loads(line)["result"]))
+
+# --- serve --http -----------------------------------------------------------
+with socket.socket() as s:
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+server = subprocess.Popen([str(searchd), "serve", str(index), "--http", f"127.0.0.1:{port}"],
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+try:
+    for attempt in range(200):
+        try:
+            socket.create_connection(("127.0.0.1", port), timeout=1).close()
+            break
+        except OSError:
+            time.sleep(0.05)
+    i = 0
+    for kind, query in QUERIES.items():
+        for field in FIELDS:
+            i += 1
+            body = json.dumps(rpc_request(i, query, field)).encode()
+            with urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}/", data=body), timeout=60) as reply:
+                put("serve --http", kind, field, summarize(json.loads(reply.read())["result"]))
+finally:
+    server.kill()
+    server.wait()
+
+# --- mcp --------------------------------------------------------------------
+messages = [
+    {"jsonrpc": "2.0", "id": 0, "method": "initialize",
+     "params": {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "probe", "version": "0"}}},
+    {"jsonrpc": "2.0", "method": "notifications/initialized"},
+]
+keys = []
+i = 0
+for kind, query in QUERIES.items():
+    for field in FIELDS:
+        i += 1
+        messages.append({"jsonrpc": "2.0", "id": i, "method": "tools/call",
+                         "params": {"name": "search_knowledge", "arguments": {"query": query, "top_k": TOP_K, "retrieval_mode": "lexical", "search_field": field}}})
+        keys.append((i, kind, field))
+done = subprocess.run([str(searchd), "mcp", str(index)], input="\n".join(json.dumps(m) for m in messages) + "\n",
+                      capture_output=True, text=True, timeout=300)
+replies = {r.get("id"): r for r in (json.loads(l) for l in done.stdout.splitlines())}
+record["mcp_server_version"] = replies[0]["result"]["serverInfo"]["version"]
+for i, kind, field in keys:
+    result = replies[i]["result"]
+    structured = result.get("structuredContent")
+    text = json.loads(result["content"][0]["text"])
+    entry = summarize(structured)
+    entry["text_block_equal"] = text == structured
+    put("mcp", kind, field, entry)
+
+# --- Python reference -------------------------------------------------------
+from src.search_platform.core import build_index, context_envelope  # noqa: E402
+
+py_index = build_index(folder, filename_index=True)
+for kind, query in QUERIES.items():
+    for field in FIELDS:
+        payload = context_envelope(py_index, query, top_k=TOP_K, retrieval_mode="lexical", search_field=field)
+        put("python context_envelope", kind, field, summarize(payload))
+
+from src.search_platform.tool_server import KnowledgeTools  # noqa: E402
+
+tools = KnowledgeTools(py_index)
+for kind, query in QUERIES.items():
+    for field in FIELDS:
+        reply = tools.handle({"jsonrpc": "2.0", "id": 1, "method": "search_knowledge",
+                              "params": {"query": query, "top_k": TOP_K, "retrieval_mode": "lexical", "search_field": field}})
+        put("python tool_server", kind, field, summarize(reply["result"]))
+
+out_path.write_text(json.dumps(record, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+print("wrote", out_path)

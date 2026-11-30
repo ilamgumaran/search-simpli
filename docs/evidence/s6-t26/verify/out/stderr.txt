@@ -1,0 +1,63 @@
+== search with two files not searched (--max-file-bytes 1000000), query 'tomato qqzzxx'
+main content: exit 0
+head content: exit 0
+content: stdout identical
+-- main stderr
+searchd: search: 2 files not searched (too_large=1 unreadable=0 budget_exhausted=0 not_read=1)
+-- head stderr
+warning: query_term_unmatched: 'tomato': the term was not found in the searched files
+warning: query_term_grouped: 'tomato': also searched as: tomatoes
+warning: query_term_unmatched: 'qqzzxx': the term was not found in the searched files
+searchd: search: 2 files not searched (too_large=1 unreadable=0 budget_exhausted=0 not_read=1)
+main both: exit 0
+head both: exit 0
+both: stdout identical
+-- main stderr
+searchd: search: 2 files not searched (too_large=1 unreadable=0 budget_exhausted=0 not_read=1)
+-- head stderr
+warning: query_term_unmatched: 'tomato': the term was not found in the searched files
+warning: query_term_grouped: 'tomato': also searched as: tomatoes
+warning: query_term_unmatched: 'qqzzxx': the term was not found in the searched files
+searchd: search: 2 files not searched (too_large=1 unreadable=0 budget_exhausted=0 not_read=1)
+main filename: exit 0
+head filename: exit 0
+filename: stdout identical
+-- main stderr
+searchd: search: 2 files not searched (too_large=1 unreadable=0 budget_exhausted=0 not_read=1)
+-- head stderr
+warning: query_term_unmatched: 'tomato': the term was not found in the searched files
+warning: query_term_unmatched: 'qqzzxx': the term was not found in the searched files
+searchd: search: 2 files not searched (too_large=1 unreadable=0 budget_exhausted=0 not_read=1)
+
+== query, head, 2>&1
+query: tomato beans (analyzer=analyzer-v2)
+1. garden/bean-diary.md:1-3 score=0.016393
+warning: query_term_unmatched: 'tomato': the term was not found in the searched files
+warning: query_term_grouped: 'tomato': also searched as: tomatoes
+warning: query_term_grouped: 'beans': also searched as: bean
+
+== stderr closed (2>&-), stdout to a file
+main query 'tomato qqzzxx': exit 0; with --json: exit 0
+main evidence 'tomato qqzzxx': exit 0; with --json: exit 0
+main search 'tomato qqzzxx': exit 0
+head query 'tomato qqzzxx': exit 1; with --json: exit 0
+head evidence 'tomato qqzzxx': exit 1; with --json: exit 0
+head search 'tomato qqzzxx': exit 1
+'tomato qqzzxx' query: stdout identical
+'tomato qqzzxx' evidence: stdout identical
+'tomato qqzzxx' search: stdout identical
+main query 'trip dinosaur': exit 0; with --json: exit 0
+main evidence 'trip dinosaur': exit 0; with --json: exit 0
+main search 'trip dinosaur': exit 0
+head query 'trip dinosaur': exit 0; with --json: exit 0
+head evidence 'trip dinosaur': exit 0; with --json: exit 0
+head search 'trip dinosaur': exit 0
+'trip dinosaur' query: stdout identical
+'trip dinosaur' evidence: stdout identical
+'trip dinosaur' search: stdout identical
+main search with a files-not-searched line and no warning, stderr closed: exit 1
+head search with a files-not-searched line and no warning, stderr closed: exit 1
+
+== stderr a pipe whose reader has gone
+main query 'tomato qqzzxx': exit 0
+head query 'tomato qqzzxx': exit 1

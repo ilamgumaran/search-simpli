@@ -1,0 +1,2954 @@
+{
+ "ss_version": "2.10.0",
+ "ss_query": {
+  "unmatched": {
+   "content": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings",
+     "request"
+    ]
+   },
+   "both": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings",
+     "request"
+    ]
+   },
+   "filename": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "museum"
+     },
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings",
+     "request"
+    ]
+   }
+  },
+  "expanded": {
+   "content": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_expanded",
+      "message": "also searched: dinosaur",
+      "term": "dinosuar",
+      "expansions": [
+       "dinosaur"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings",
+     "request"
+    ]
+   },
+   "both": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_expanded",
+      "message": "also searched: dinosaur",
+      "term": "dinosuar",
+      "expansions": [
+       "dinosaur"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings",
+     "request"
+    ]
+   },
+   "filename": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "bones"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings",
+     "request"
+    ]
+   }
+  },
+  "grouped": {
+   "content": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     },
+     {
+      "code": "query_term_grouped",
+      "message": "also searched as: tomatoes",
+      "term": "tomato",
+      "members": [
+       "tomatoes"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings",
+     "request"
+    ]
+   },
+   "both": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     },
+     {
+      "code": "query_term_grouped",
+      "message": "also searched as: tomatoes",
+      "term": "tomato",
+      "members": [
+       "tomatoes"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings",
+     "request"
+    ]
+   },
+   "filename": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings",
+     "request"
+    ]
+   }
+  },
+  "none": {
+   "content": {
+    "warnings": [],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings",
+     "request"
+    ]
+   },
+   "both": {
+    "warnings": [],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings",
+     "request"
+    ]
+   },
+   "filename": {
+    "warnings": [],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings",
+     "request"
+    ]
+   }
+  }
+ },
+ "cli query": {
+  "unmatched": {
+   "content": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'qqzzxx': the term was not found in the searched files\n",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: museum qqzzxx (analyzer=analyzer-v2)"
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'qqzzxx': the term was not found in the searched files\n",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: museum qqzzxx (analyzer=analyzer-v2)"
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'museum': the term was not found in the searched files\nwarning: query_term_unmatched: 'qqzzxx': the term was not found in the searched files\n",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: museum qqzzxx (analyzer=analyzer-v2)"
+   }
+  },
+  "expanded": {
+   "content": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'dinosuar': the term was not found in the searched files\nwarning: query_term_expanded: 'dinosuar': also searched: dinosaur\n",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: dinosuar bones (analyzer=analyzer-v2)"
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'dinosuar': the term was not found in the searched files\nwarning: query_term_expanded: 'dinosuar': also searched: dinosaur\n",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: dinosuar bones (analyzer=analyzer-v2)"
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'dinosuar': the term was not found in the searched files\nwarning: query_term_unmatched: 'bones': the term was not found in the searched files\n",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: dinosuar bones (analyzer=analyzer-v2)"
+   }
+  },
+  "grouped": {
+   "content": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'tomato': the term was not found in the searched files\nwarning: query_term_grouped: 'tomato': also searched as: tomatoes\n",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: tomato (analyzer=analyzer-v2)"
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'tomato': the term was not found in the searched files\nwarning: query_term_grouped: 'tomato': also searched as: tomatoes\n",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: tomato (analyzer=analyzer-v2)"
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'tomato': the term was not found in the searched files\n",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: tomato (analyzer=analyzer-v2)"
+   }
+  },
+  "none": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: trip dinosaur (analyzer=analyzer-v2)"
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: trip dinosaur (analyzer=analyzer-v2)"
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: trip dinosaur (analyzer=analyzer-v2)"
+   }
+  }
+ },
+ "cli query --json": {
+  "unmatched": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "query",
+     "analyzer_id",
+     "results",
+     "warnings"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "museum"
+     },
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   }
+  },
+  "expanded": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_expanded",
+      "message": "also searched: dinosaur",
+      "term": "dinosuar",
+      "expansions": [
+       "dinosaur"
+      ]
+     }
+    ],
+    "keys": [
+     "query",
+     "analyzer_id",
+     "results",
+     "warnings"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_expanded",
+      "message": "also searched: dinosaur",
+      "term": "dinosuar",
+      "expansions": [
+       "dinosaur"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "bones"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   }
+  },
+  "grouped": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     },
+     {
+      "code": "query_term_grouped",
+      "message": "also searched as: tomatoes",
+      "term": "tomato",
+      "members": [
+       "tomatoes"
+      ]
+     }
+    ],
+    "keys": [
+     "query",
+     "analyzer_id",
+     "results",
+     "warnings"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     },
+     {
+      "code": "query_term_grouped",
+      "message": "also searched as: tomatoes",
+      "term": "tomato",
+      "members": [
+       "tomatoes"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   }
+  },
+  "none": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [],
+    "keys": [
+     "query",
+     "analyzer_id",
+     "results",
+     "warnings"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   }
+  }
+ },
+ "cli evidence": {
+  "unmatched": {
+   "content": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'qqzzxx': the term was not found in the searched files\n",
+    "warnings": "<no key>",
+    "keys": [
+     "query",
+     "analyzer_id",
+     "evidence"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'qqzzxx': the term was not found in the searched files\n",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'museum': the term was not found in the searched files\nwarning: query_term_unmatched: 'qqzzxx': the term was not found in the searched files\n",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  },
+  "expanded": {
+   "content": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'dinosuar': the term was not found in the searched files\nwarning: query_term_expanded: 'dinosuar': also searched: dinosaur\n",
+    "warnings": "<no key>",
+    "keys": [
+     "query",
+     "analyzer_id",
+     "evidence"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'dinosuar': the term was not found in the searched files\nwarning: query_term_expanded: 'dinosuar': also searched: dinosaur\n",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'dinosuar': the term was not found in the searched files\nwarning: query_term_unmatched: 'bones': the term was not found in the searched files\n",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  },
+  "grouped": {
+   "content": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'tomato': the term was not found in the searched files\nwarning: query_term_grouped: 'tomato': also searched as: tomatoes\n",
+    "warnings": "<no key>",
+    "keys": [
+     "query",
+     "analyzer_id",
+     "evidence"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'tomato': the term was not found in the searched files\nwarning: query_term_grouped: 'tomato': also searched as: tomatoes\n",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'tomato': the term was not found in the searched files\n",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  },
+  "none": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "query",
+     "analyzer_id",
+     "evidence"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  }
+ },
+ "cli evidence --json": {
+  "unmatched": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "query",
+     "analyzer_id",
+     "evidence",
+     "warnings"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "museum"
+     },
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   }
+  },
+  "expanded": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_expanded",
+      "message": "also searched: dinosaur",
+      "term": "dinosuar",
+      "expansions": [
+       "dinosaur"
+      ]
+     }
+    ],
+    "keys": [
+     "query",
+     "analyzer_id",
+     "evidence",
+     "warnings"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_expanded",
+      "message": "also searched: dinosaur",
+      "term": "dinosuar",
+      "expansions": [
+       "dinosaur"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "bones"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   }
+  },
+  "grouped": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     },
+     {
+      "code": "query_term_grouped",
+      "message": "also searched as: tomatoes",
+      "term": "tomato",
+      "members": [
+       "tomatoes"
+      ]
+     }
+    ],
+    "keys": [
+     "query",
+     "analyzer_id",
+     "evidence",
+     "warnings"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     },
+     {
+      "code": "query_term_grouped",
+      "message": "also searched as: tomatoes",
+      "term": "tomato",
+      "members": [
+       "tomatoes"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   }
+  },
+  "none": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [],
+    "keys": [
+     "query",
+     "analyzer_id",
+     "evidence",
+     "warnings"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   }
+  }
+ },
+ "cli search": {
+  "unmatched": {
+   "content": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'qqzzxx': the term was not found in the searched files\n",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: museum qqzzxx (analyzer=analyzer-v2)"
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'qqzzxx': the term was not found in the searched files\n",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: museum qqzzxx (analyzer=analyzer-v2)"
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'museum': the term was not found in the searched files\nwarning: query_term_unmatched: 'qqzzxx': the term was not found in the searched files\n",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: museum qqzzxx (analyzer=analyzer-v2)"
+   }
+  },
+  "expanded": {
+   "content": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'dinosuar': the term was not found in the searched files\nwarning: query_term_expanded: 'dinosuar': also searched: dinosaur\n",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: dinosuar bones (analyzer=analyzer-v2)"
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'dinosuar': the term was not found in the searched files\nwarning: query_term_expanded: 'dinosuar': also searched: dinosaur\n",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: dinosuar bones (analyzer=analyzer-v2)"
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'dinosuar': the term was not found in the searched files\nwarning: query_term_unmatched: 'bones': the term was not found in the searched files\n",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: dinosuar bones (analyzer=analyzer-v2)"
+   }
+  },
+  "grouped": {
+   "content": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'tomato': the term was not found in the searched files\nwarning: query_term_grouped: 'tomato': also searched as: tomatoes\n",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: tomato (analyzer=analyzer-v2)"
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'tomato': the term was not found in the searched files\nwarning: query_term_grouped: 'tomato': also searched as: tomatoes\n",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: tomato (analyzer=analyzer-v2)"
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'tomato': the term was not found in the searched files\n",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: tomato (analyzer=analyzer-v2)"
+   }
+  },
+  "none": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: trip dinosaur (analyzer=analyzer-v2)"
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: trip dinosaur (analyzer=analyzer-v2)"
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: trip dinosaur (analyzer=analyzer-v2)"
+   }
+  }
+ },
+ "cli search --json": {
+  "unmatched": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "query",
+     "analyzer_id",
+     "results",
+     "warnings"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "museum"
+     },
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   }
+  },
+  "expanded": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_expanded",
+      "message": "also searched: dinosaur",
+      "term": "dinosuar",
+      "expansions": [
+       "dinosaur"
+      ]
+     }
+    ],
+    "keys": [
+     "query",
+     "analyzer_id",
+     "results",
+     "warnings"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_expanded",
+      "message": "also searched: dinosaur",
+      "term": "dinosuar",
+      "expansions": [
+       "dinosaur"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "bones"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   }
+  },
+  "grouped": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     },
+     {
+      "code": "query_term_grouped",
+      "message": "also searched as: tomatoes",
+      "term": "tomato",
+      "members": [
+       "tomatoes"
+      ]
+     }
+    ],
+    "keys": [
+     "query",
+     "analyzer_id",
+     "results",
+     "warnings"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     },
+     {
+      "code": "query_term_grouped",
+      "message": "also searched as: tomatoes",
+      "term": "tomato",
+      "members": [
+       "tomatoes"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   }
+  },
+  "none": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [],
+    "keys": [
+     "query",
+     "analyzer_id",
+     "results",
+     "warnings"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": [],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   }
+  }
+ },
+ "cli search --evidence": {
+  "unmatched": {
+   "content": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'qqzzxx': the term was not found in the searched files\n",
+    "warnings": "<no key>",
+    "keys": [
+     "query",
+     "analyzer_id",
+     "evidence"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'qqzzxx': the term was not found in the searched files\n",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'museum': the term was not found in the searched files\nwarning: query_term_unmatched: 'qqzzxx': the term was not found in the searched files\n",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  },
+  "expanded": {
+   "content": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'dinosuar': the term was not found in the searched files\nwarning: query_term_expanded: 'dinosuar': also searched: dinosaur\n",
+    "warnings": "<no key>",
+    "keys": [
+     "query",
+     "analyzer_id",
+     "evidence"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'dinosuar': the term was not found in the searched files\nwarning: query_term_expanded: 'dinosuar': also searched: dinosaur\n",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'dinosuar': the term was not found in the searched files\nwarning: query_term_unmatched: 'bones': the term was not found in the searched files\n",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  },
+  "grouped": {
+   "content": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'tomato': the term was not found in the searched files\nwarning: query_term_grouped: 'tomato': also searched as: tomatoes\n",
+    "warnings": "<no key>",
+    "keys": [
+     "query",
+     "analyzer_id",
+     "evidence"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'tomato': the term was not found in the searched files\nwarning: query_term_grouped: 'tomato': also searched as: tomatoes\n",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "warning: query_term_unmatched: 'tomato': the term was not found in the searched files\n",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  },
+  "none": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "query",
+     "analyzer_id",
+     "evidence"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  }
+ },
+ "serve": {
+  "unmatched": {
+   "content": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "truncated",
+     "pending_files",
+     "warnings"
+    ]
+   },
+   "both": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "filename": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "museum"
+     },
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   }
+  },
+  "expanded": {
+   "content": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_expanded",
+      "message": "also searched: dinosaur",
+      "term": "dinosuar",
+      "expansions": [
+       "dinosaur"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "truncated",
+     "pending_files",
+     "warnings"
+    ]
+   },
+   "both": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_expanded",
+      "message": "also searched: dinosaur",
+      "term": "dinosuar",
+      "expansions": [
+       "dinosaur"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "filename": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "bones"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   }
+  },
+  "grouped": {
+   "content": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     },
+     {
+      "code": "query_term_grouped",
+      "message": "also searched as: tomatoes",
+      "term": "tomato",
+      "members": [
+       "tomatoes"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "truncated",
+     "pending_files",
+     "warnings"
+    ]
+   },
+   "both": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     },
+     {
+      "code": "query_term_grouped",
+      "message": "also searched as: tomatoes",
+      "term": "tomato",
+      "members": [
+       "tomatoes"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "filename": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   }
+  },
+  "none": {
+   "content": {
+    "warnings": [],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "truncated",
+     "pending_files",
+     "warnings"
+    ]
+   },
+   "both": {
+    "warnings": [],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "filename": {
+    "warnings": [],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   }
+  }
+ },
+ "serve --http": {
+  "unmatched": {
+   "content": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "truncated",
+     "pending_files",
+     "warnings"
+    ]
+   },
+   "both": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "filename": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "museum"
+     },
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   }
+  },
+  "expanded": {
+   "content": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_expanded",
+      "message": "also searched: dinosaur",
+      "term": "dinosuar",
+      "expansions": [
+       "dinosaur"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "truncated",
+     "pending_files",
+     "warnings"
+    ]
+   },
+   "both": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_expanded",
+      "message": "also searched: dinosaur",
+      "term": "dinosuar",
+      "expansions": [
+       "dinosaur"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "filename": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "bones"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   }
+  },
+  "grouped": {
+   "content": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     },
+     {
+      "code": "query_term_grouped",
+      "message": "also searched as: tomatoes",
+      "term": "tomato",
+      "members": [
+       "tomatoes"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "truncated",
+     "pending_files",
+     "warnings"
+    ]
+   },
+   "both": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     },
+     {
+      "code": "query_term_grouped",
+      "message": "also searched as: tomatoes",
+      "term": "tomato",
+      "members": [
+       "tomatoes"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "filename": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   }
+  },
+  "none": {
+   "content": {
+    "warnings": [],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "truncated",
+     "pending_files",
+     "warnings"
+    ]
+   },
+   "both": {
+    "warnings": [],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "filename": {
+    "warnings": [],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ]
+   }
+  }
+ },
+ "mcp_server_version": "2.10.0",
+ "mcp": {
+  "unmatched": {
+   "content": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "truncated",
+     "pending_files",
+     "warnings"
+    ],
+    "text_block_equal": true
+   },
+   "both": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ],
+    "text_block_equal": true
+   },
+   "filename": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "museum"
+     },
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ],
+    "text_block_equal": true
+   }
+  },
+  "expanded": {
+   "content": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_expanded",
+      "message": "also searched: dinosaur",
+      "term": "dinosuar",
+      "expansions": [
+       "dinosaur"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "truncated",
+     "pending_files",
+     "warnings"
+    ],
+    "text_block_equal": true
+   },
+   "both": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_expanded",
+      "message": "also searched: dinosaur",
+      "term": "dinosuar",
+      "expansions": [
+       "dinosaur"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ],
+    "text_block_equal": true
+   },
+   "filename": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "bones"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ],
+    "text_block_equal": true
+   }
+  },
+  "grouped": {
+   "content": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     },
+     {
+      "code": "query_term_grouped",
+      "message": "also searched as: tomatoes",
+      "term": "tomato",
+      "members": [
+       "tomatoes"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "truncated",
+     "pending_files",
+     "warnings"
+    ],
+    "text_block_equal": true
+   },
+   "both": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     },
+     {
+      "code": "query_term_grouped",
+      "message": "also searched as: tomatoes",
+      "term": "tomato",
+      "members": [
+       "tomatoes"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ],
+    "text_block_equal": true
+   },
+   "filename": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ],
+    "text_block_equal": true
+   }
+  },
+  "none": {
+   "content": {
+    "warnings": [],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "truncated",
+     "pending_files",
+     "warnings"
+    ],
+    "text_block_equal": true
+   },
+   "both": {
+    "warnings": [],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ],
+    "text_block_equal": true
+   },
+   "filename": {
+    "warnings": [],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings"
+    ],
+    "text_block_equal": true
+   }
+  }
+ },
+ "python context_envelope": {
+  "unmatched": {
+   "content": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "both": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "filename": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "museum"
+     },
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings"
+    ]
+   }
+  },
+  "expanded": {
+   "content": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_expanded",
+      "message": "also searched: dinosaur",
+      "term": "dinosuar",
+      "expansions": [
+       "dinosaur"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "both": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_expanded",
+      "message": "also searched: dinosaur",
+      "term": "dinosuar",
+      "expansions": [
+       "dinosaur"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "filename": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "bones"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings"
+    ]
+   }
+  },
+  "grouped": {
+   "content": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     },
+     {
+      "code": "query_term_grouped",
+      "message": "also searched as: tomatoes",
+      "term": "tomato",
+      "members": [
+       "tomatoes"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "both": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     },
+     {
+      "code": "query_term_grouped",
+      "message": "also searched as: tomatoes",
+      "term": "tomato",
+      "members": [
+       "tomatoes"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "filename": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings"
+    ]
+   }
+  },
+  "none": {
+   "content": {
+    "warnings": [],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "both": {
+    "warnings": [],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "filename": {
+    "warnings": [],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings"
+    ]
+   }
+  }
+ },
+ "python tool_server": {
+  "unmatched": {
+   "content": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "both": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "filename": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "museum"
+     },
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings"
+    ]
+   }
+  },
+  "expanded": {
+   "content": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_expanded",
+      "message": "also searched: dinosaur",
+      "term": "dinosuar",
+      "expansions": [
+       "dinosaur"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "both": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_expanded",
+      "message": "also searched: dinosaur",
+      "term": "dinosuar",
+      "expansions": [
+       "dinosaur"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "filename": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "bones"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings"
+    ]
+   }
+  },
+  "grouped": {
+   "content": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     },
+     {
+      "code": "query_term_grouped",
+      "message": "also searched as: tomatoes",
+      "term": "tomato",
+      "members": [
+       "tomatoes"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "both": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     },
+     {
+      "code": "query_term_grouped",
+      "message": "also searched as: tomatoes",
+      "term": "tomato",
+      "members": [
+       "tomatoes"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "filename": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings"
+    ]
+   }
+  },
+  "none": {
+   "content": {
+    "warnings": [],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "both": {
+    "warnings": [],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings"
+    ]
+   },
+   "filename": {
+    "warnings": [],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings"
+    ]
+   }
+  }
+ }
+}

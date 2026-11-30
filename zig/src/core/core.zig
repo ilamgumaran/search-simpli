@@ -107,6 +107,13 @@ pub const api = struct {
         /// `IndexTooLarge`, `WorkspaceTooSmall`, `VectorDimensionMismatch`,
         /// `LexicalScoreCountMismatch` (as `Engine.queryTokenized`).
         pub const queryOneShot = internal.engine.queryOneShot;
+        /// `queryOneShot` that also fills `trace` (S6-T26), as
+        /// `Engine.queryTraced` does: the terms, the unmatched ones and the
+        /// groups, for `ops`' warnings writer (`report.writeField`). The
+        /// trace's lists are allocated from `trace.allocator`, which the
+        /// caller gives (an arena); with `trace == null` it is exactly
+        /// `queryOneShot`. Errors: `queryOneShot`'s.
+        pub const queryOneShotTraced = internal.engine.queryOneShotTraced;
     };
 
     // ------------------------------------------------------------------- search

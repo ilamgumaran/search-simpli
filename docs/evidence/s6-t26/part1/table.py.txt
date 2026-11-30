@@ -1,0 +1,21 @@
+import json
+import sys
+
+r = json.load(open(sys.argv[1]))
+print("ss_version", r["ss_version"], "mcp serverInfo.version", r["mcp_server_version"])
+for surface, kinds in r.items():
+    if not isinstance(kinds, dict):
+        continue
+    for kind, fields in kinds.items():
+        for field, e in fields.items():
+            w = e["warnings"]
+            if isinstance(w, list):
+                w = [(x["code"], x.get("term"), x.get("expansions") or x.get("members")) for x in w]
+            extra = ""
+            if "exit" in e:
+                extra = " exit=%d stderr=%r" % (e["exit"], e["stderr"])
+            if "stdout_first_line" in e:
+                extra += " first=%r" % e["stdout_first_line"]
+            if "text_block_equal" in e:
+                extra += " text_block_equal=%s" % e["text_block_equal"]
+            print("%-26s %-9s %-8s %s%s" % (surface, kind, field, w, extra))

@@ -1,0 +1,22 @@
+S6-T26 rework 1: suite summary lines (scratch paths left out).
+== zig build test --summary all (Debug)
+Build Summary: 15/15 steps succeeded; 644/653 tests passed (9 skipped)
++- run test core 302 pass (302 total) 2m MaxRSS:429M
++- run test operations 9 pass (9 total) 30ms MaxRSS:6M
++- run test interfaces 25 pass (25 total) 298ms MaxRSS:10M
++- run test tests 302 pass, 9 skip (311 total) 1m MaxRSS:947M
+== zig build test --summary all -Doptimize=ReleaseSmall
+Build Summary: 15/15 steps succeeded; 644/653 tests passed (9 skipped)
++- run test core 302 pass (302 total) 16s MaxRSS:35M
++- run test operations 9 pass (9 total) 30ms MaxRSS:3M
++- run test interfaces 25 pass (25 total) 221ms MaxRSS:5M
++- run test tests 302 pass, 9 skip (311 total) 21s MaxRSS:669M
+== python, the suite's Debug searchd
+Ran 681 tests in 211.843s
+OK
+== python, SEARCHD_BINARY = ReleaseSmall searchd (1280200 bytes)
+Ran 681 tests in 108.125s
+OK
+== python, SEARCH_SIMPLI_NO_ZIG=1, no zig on PATH
+Ran 608 tests in 76.552s
+OK (skipped=72)

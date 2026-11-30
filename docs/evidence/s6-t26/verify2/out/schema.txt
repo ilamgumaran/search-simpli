@@ -1,0 +1,20 @@
+index B head: tool result schema: 181 results, 1 fail
+    both 'vault': ['.results[0].matched_in: fewer than 1 items', '.results[1].matched_in: fewer than 1 items']
+index B head: CON-01 search-tool.schema.json: 181 results, 1 fail
+    both 'vault': ['.results[0].matched_in: fewer than 1 items', '.results[1].matched_in: fewer than 1 items']
+index B main: tool result schema: 181 results, 1 fail
+    both 'vault': ['.results[0].matched_in: fewer than 1 items', '.results[1].matched_in: fewer than 1 items']
+index B main: CON-01 search-tool.schema.json: 181 results, 1 fail
+    both 'vault': ['.results[0].matched_in: fewer than 1 items', '.results[1].matched_in: fewer than 1 items']
+index D head: tool result schema: 15 results, 0 fail
+index D head: CON-01 search-tool.schema.json: 15 results, 0 fail
+index D main: tool result schema: 15 results, 0 fail
+index D main: CON-01 search-tool.schema.json: 15 results, 0 fail
+index F head: tool result schema: 328 results, 1 fail
+    both 'orchard': ['.results[0].matched_in: fewer than 1 items']
+index F head: CON-01 search-tool.schema.json: 328 results, 1 fail
+    both 'orchard': ['.results[0].matched_in: fewer than 1 items']
+index F main: tool result schema: 328 results, 1 fail
+    both 'orchard': ['.results[0].matched_in: fewer than 1 items']
+index F main: CON-01 search-tool.schema.json: 328 results, 1 fail
+    both 'orchard': ['.results[0].matched_in: fewer than 1 items']

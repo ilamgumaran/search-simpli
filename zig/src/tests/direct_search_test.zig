@@ -81,10 +81,11 @@ fn answer(a: std.mem.Allocator, engine: engine_module.Engine, query: []const u8,
     var output: std.Io.Writer.Allocating = .init(a);
     var with_form = options;
     with_form.json = form == .json;
+    // S6-T26: stderr's warning lines follow the answer in the same text.
     if (form == .evidence) {
-        try cli.answerEvidence(a, engine, query, with_form, &output.writer);
+        try cli.answerEvidence(a, engine, query, with_form, &output.writer, &output.writer);
     } else {
-        try cli.answerQuery(a, engine, query, with_form, &output.writer);
+        try cli.answerQuery(a, engine, query, with_form, &output.writer, &output.writer);
     }
     return output.written();
 }
@@ -258,7 +259,7 @@ fn runSearch(a: std.mem.Allocator, args: []const []const u8) !struct { status: u
         .search => |search| {
             var output: std.Io.Writer.Allocating = .init(a);
             var errors: std.Io.Writer.Allocating = .init(a);
-            const status = try cli.runSearchFolder(std.testing.io, a, search, &output.writer, &errors.writer);
+            const status = try cli.runSearchFolder(std.testing.io, a, search, &output.writer, &errors.writer, &errors.writer);
             return .{ .status = status, .out = output.written(), .err = errors.written() };
         },
         else => return error.TestUnexpectedResult,
@@ -288,7 +289,12 @@ test "S6-T2: search reads the folder and writes nothing in it or beside it" {
         try std.testing.expect(result.out.len > 0);
         // The cap, the broken file and (S6-T23) the picture, a skip-listed
         // kind, are counted on stderr, one line.
-        try std.testing.expectEqualStrings("searchd: search: 3 files not searched (too_large=1 unreadable=1 budget_exhausted=0 not_read=1)\n", result.err);
+        const not_searched = "searchd: search: 3 files not searched (too_large=1 unreadable=1 budget_exhausted=0 not_read=1)\n";
+        // S6-T26: without --json the query's warnings come first, one line
+        // each (under `filename` no file name holds `tomatoes`); with it they
+        // are in the JSON and stderr is the one line.
+        const warned = if (field == .filename and !std.mem.eql(u8, form, "--json")) "warning: query_term_unmatched: 'tomatoes': the term was not found in the searched files\n" else "";
+        try std.testing.expectEqualStrings(try std.mem.concat(a, u8, &.{ warned, not_searched }), result.err);
     };
     try std.testing.expectEqualStrings(before, try treeListing(a, tmp.dir));
 }
@@ -334,10 +340,14 @@ test "S6-T2: search's usage errors are one line and status 2; an empty folder an
     for (fields) |field| {
         const result = try runSearch(a, &.{ "search", empty, "anything", "--search-field", @tagName(field), "--evidence" });
         try std.testing.expectEqual(@as(u8, 0), result.status);
-        try std.testing.expectEqualStrings("", result.err);
         var want: std.Io.Writer.Allocating = .init(a);
-        try cli.runEvidence(io, a, try tmpPath(a, tmp, "empty-index"), "anything", .{ .search_field = field }, &want.writer);
+        var want_err: std.Io.Writer.Allocating = .init(a);
+        try cli.runEvidence(io, a, try tmpPath(a, tmp, "empty-index"), "anything", .{ .search_field = field }, &want.writer, &want_err.writer);
         try std.testing.expectEqualStrings(want.written(), result.out);
+        // S6-T26: stderr is the query's warning, as `evidence` over the index
+        // prints it (no file holds the word).
+        try std.testing.expectEqualStrings("warning: query_term_unmatched: 'anything': the term was not found in the searched files\n", want_err.written());
+        try std.testing.expectEqualStrings(want_err.written(), result.err);
     }
     // `empty-index` aside, `search` left the temporary folder as it was.
     var it = tmp.dir.iterate();
@@ -383,13 +393,17 @@ test "S6-T2: search's flags reach the answer (field, top-k, json, evidence, caps
         const got = try runSearch(a, args_list.items);
         try std.testing.expectEqual(@as(u8, 0), got.status);
         var want: std.Io.Writer.Allocating = .init(a);
+        var want_err: std.Io.Writer.Allocating = .init(a);
         const options = cli.QueryOptions{ .search_field = field, .top_k = try std.fmt.parseInt(usize, top_k, 10), .json = std.mem.eql(u8, form, "--json") };
         if (std.mem.eql(u8, form, "--evidence")) {
-            try cli.runEvidence(io, a, out, query, options, &want.writer);
+            try cli.runEvidence(io, a, out, query, options, &want.writer, &want_err.writer);
         } else {
-            try cli.runQuery(io, a, out, query, options, &want.writer);
+            try cli.runQuery(io, a, out, query, options, &want.writer, &want_err.writer);
         }
         try std.testing.expectEqualStrings(want.written(), got.out);
+        // S6-T26: the warning lines come first on stderr, before any count
+        // of files not searched.
+        try std.testing.expect(std.mem.startsWith(u8, got.err, want_err.written()));
     };
 }
 

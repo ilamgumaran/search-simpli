@@ -1,0 +1,13 @@
+S6-T26 ruling 7: the natives after tool/build_native.sh on the head, against main's committed files (git show main:<path>; main is da52150).
+cmp main:bindings/dart/search_simpli/native/macos-arm64/libsearch_simpli.dylib bindings/dart/search_simpli/native/macos-arm64/libsearch_simpli.dylib: identical (1100488 bytes, sha256 a823dbf36a466a91b75ac2590d7988b741ef89177dcf15249b755234b80581cc)
+cmp main:bindings/dart/search_simpli/native/android-arm64/libsearch_simpli.so bindings/dart/search_simpli/native/android-arm64/libsearch_simpli.so: identical (1062904 bytes, sha256 8375c8d2d46ee92403e62d86d5a86c2acde1c37a3234dd8422397cc8d1c4b0db)
+cmp main:bindings/dart/search_simpli/example/android/app/src/main/jniLibs/arm64-v8a/libsearch_simpli.so bindings/dart/search_simpli/example/android/app/src/main/jniLibs/arm64-v8a/libsearch_simpli.so: identical (1062904 bytes, sha256 8375c8d2d46ee92403e62d86d5a86c2acde1c37a3234dd8422397cc8d1c4b0db)
+cmp main:bindings/dart/search_simpli/native/ios-arm64/search_simpli.framework/search_simpli bindings/dart/search_simpli/native/ios-arm64/search_simpli.framework/search_simpli: identical (1080904 bytes, sha256 98df691c73e9a717da9452ce0ee3b98f0c82c65921d6762ba502d15045300649)
+native/SOURCE-SHA256: main 5b2a49e16bae19d757c4bd30d000523ce43bed2291b9172fdf42fd05dd466976 -> head 102e627f0689cc328d8f9d404a9ded6f5ca535b655657f6c8c559cade281c5d2
+
+Before build_native.sh, the head's library built in scratch (zig build lib -Doptimize=ReleaseSmall) against main's built the same way:
+  aarch64-macos/libsearch_simpli.dylib: identical
+  aarch64-ios/libsearch_simpli.dylib: identical
+  x86_64-linux/libsearch_simpli.so: identical
+  aarch64-ios/libsearch_simpli.a: differs: of its members only libsearch_simpli_zcu.o differs (not examined further; the archive is an intermediate, not shipped). Linked as build_native.sh links it (link_ios.sh.txt), main's archive and the head's each give a framework binary identical to the committed one (1080904 bytes).
+  aarch64-linux-android/libsearch_simpli.so (head, with SS_ANDROID_NDK): identical to the committed native/android-arm64 file and the example's copy.

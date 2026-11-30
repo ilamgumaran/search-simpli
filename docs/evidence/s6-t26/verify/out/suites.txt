@@ -1,0 +1,62 @@
+Suites on the head 7dc1621 (verify/S6-T26 worktree), 30 Nov 2026, SEARCH_SIMPLI_LIBRARY_PATH unset, Zig 0.16.0.
+Summary lines as printed; full logs in the verifier's scratch.
+
+zig build test --summary all (Debug), exit 0:
+Build Summary: 15/15 steps succeeded; 644/653 tests passed (9 skipped)
++- run test core 302 pass (302 total) 2m MaxRSS:406M
++- run test operations 9 pass (9 total) 195ms MaxRSS:6M
++- run test interfaces 25 pass (25 total) 278ms MaxRSS:10M
++- run test tests 302 pass, 9 skip (311 total) 1m MaxRSS:835M
++- run test 6 pass (6 total) 1s MaxRSS:5M
+
+zig build test --summary all -Doptimize=ReleaseSmall, exit 0:
+Build Summary: 15/15 steps succeeded; 644/653 tests passed (9 skipped)
++- run test core 302 pass (302 total) 16s MaxRSS:35M
++- run test operations 9 pass (9 total) 148ms MaxRSS:3M
++- run test interfaces 25 pass (25 total) 197ms MaxRSS:5M
++- run test tests 302 pass, 9 skip (311 total) 22s MaxRSS:668M
++- run test 6 pass (6 total) 314ms MaxRSS:4M
+
+zig build test-abi (Debug):
+abi_test: 25/25 checks passed
+Build Summary: 8/8 steps succeeded
+zig build test-abi -Doptimize=ReleaseSmall:
+abi_test: 25/25 checks passed
+Build Summary: 8/8 steps succeeded
+
+python3 -m unittest discover -s tests (the suite's own Debug searchd):
+Ran 679 tests in 212.948s
+OK
+same, SEARCHD_BINARY=<scratch>/head ReleaseSmall searchd:
+Ran 679 tests in 103.558s
+OK
+same, SEARCH_SIMPLI_NO_ZIG=1, PATH=/usr/bin:/bin:
+Ran 606 tests in 108.513s
+OK (skipped=70)
+
+dart test (bindings/dart/search_simpli, the committed macOS dylib):
+00:02 +119: All tests passed!
+dart analyze lib test:
+No issues found!
+
+tool/check_native.sh:
+check_native: ok (macos-arm64, android-arm64, ios-arm64 framework; 4 segments 16 KiB aligned; memcpy word-wise in all three)
+
+J2 through the Python reference (relevance_smoke.py --pack j2, PYTHONHASHSEED=0) and j2_gate.py:
+J2 gate: pass
+ci_j2_native.py run --expect-queries 290, head ReleaseSmall searchd; differences; j2_gate.py:
+J2 native against the baseline's searchd cells (recorded 2026-11-12, binary 8b1f65c1d797): 0 rows differ
+J2 gate: pass
+ci_j2_native.py run --expect-queries 290, main ReleaseSmall searchd; differences; j2_gate.py:
+J2 native against the baseline's searchd cells (recorded 2026-11-12, binary 8b1f65c1d797): 0 rows differ
+J2 gate: pass
+head and main native runs compared field by field: only engine.binary.sha256, engine.binary.size and two load samples differ
+
+text_search_score.py (judged set, 181 questions), main and head ReleaseSmall searchd: run.json and run.md differ only in the searchd sha256 line
+
+After git add -A:
+check_no_home_paths.py: exit 0
+check_layers.py: exit 0
+check_layers: OK (47 files in layers, 3 module roots, 6 allowed interface imports; 79 files hold 653 tests, each run by a step of `zig build test`; the public core API `api`: 102 names in 24 namespaces)
+check_requirements.py: exit 0
+check_test_counts: OK (5 steps, 653 tests: every step ran the tests the listing has, and the static checker passes)

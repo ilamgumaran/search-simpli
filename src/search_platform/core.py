@@ -1842,6 +1842,95 @@ def search(
     return results
 
 
+def query_warnings(
+    index: dict,
+    query: str,
+    *,
+    path_prefix: str | None = None,
+    retrieval_mode: str = "hybrid",
+    principal_labels: Iterable[str] = (),
+    search_field: str = "content",
+    title_root_ids: Iterable[str] | None = None,
+    fuzzy: bool = True,
+    fold: str = "FAST",
+) -> list[dict]:
+    """S6-T26: the term warnings the engine gives for this search (`ss_query`'s
+    `warnings`, zig/src/ops/report.zig), as `search` runs it: the same codes,
+    fields, wording and order.
+
+    - `query_empty_after_analysis` when the query has no term.
+    - `query_term_unmatched` for each distinct term, in query order, that no
+      chunk in scope holds (`content`); that no visible file name holds
+      (`filename`); under `both`, that no chunk in scope holds and that no visible
+      file name holds unless it was expanded (filename_field.zig `traceTokens`).
+      Each is followed by its `query_term_expanded` (fuzzy-v1) or its
+      `query_term_grouped` (the fold group, the term itself left out).
+    - then the `query_term_grouped` of each grouped term the files hold, in query
+      order.
+
+    The file-name channel is never expanded or grouped; a vector query has no
+    term warning. The two other codes are not given here: `vector_ignored` names
+    a query vector the caller passed, and this reference takes none (its vectors
+    come from its embedding provider); `candidate_depth_cut` needs a hybrid query
+    over the caller's vectors, which this reference does not run (with
+    `candidate_k >= top_k`, which `search` requires, a single channel is never
+    cut)."""
+    if retrieval_mode == "vector":
+        return []
+    terms = list(dict.fromkeys(_filename_tokenize(query) if search_field != "content" else tokenize(query)))
+    if not terms:
+        return [{"code": "query_empty_after_analysis", "message": "the query has no searchable terms after analysis"}]
+    principal_labels = tuple(principal_labels)
+    visible = [chunk for chunk in index["chunks"] if is_authorized(chunk.get("required_labels", []), principal_labels)]
+    chunks = [chunk for chunk in visible if path_prefix is None or chunk["path"].startswith(path_prefix)]
+    body_held: set[str] = set()
+    for chunk in chunks:
+        body_held.update(chunk["terms"].keys())
+    names_held: set[str] = set()
+    if search_field != "content":
+        in_scope = {chunk["path"] for chunk in chunks}
+        for record in index["filename_index"]["records"]:
+            if (record["path"] in in_scope and (path_prefix is None or record["path"].startswith(path_prefix))
+                    and is_authorized(record.get("required_labels", []), principal_labels)):
+                names_held.update(record["terms"])
+    folded: dict[str, tuple[tuple[str, float], ...]] = {}
+    expanded: dict[str, tuple[tuple[str, float], ...]] = {}
+    if search_field != "filename":
+        root_ids = _title_root_ids(index, title_root_ids)
+        group_terms = terms if search_field == "both" else tokenize(query) + _filename_tokenize(query)
+        folded = _query_groups(chunks, visible, group_terms, root_ids, path_prefix, fold=fold, fuzzy=False)
+        every = _query_groups(chunks, visible, group_terms, root_ids, path_prefix, fold=fold, fuzzy=fuzzy)
+        expanded = {term: members for term, members in every.items() if term not in folded}
+
+    def grouped_warning(term: str) -> dict:
+        members = [member for member, _ in folded[term] if member != term]
+        return {"code": "query_term_grouped", "message": "also searched as: " + ", ".join(members),
+                "term": term, "members": members}
+
+    def unmatched(term: str) -> bool:
+        if search_field == "filename":
+            return term not in names_held
+        if term in body_held:
+            return False
+        return search_field == "content" or term in expanded or term not in names_held
+
+    warnings: list[dict] = []
+    unmatched_terms = [term for term in terms if unmatched(term)]
+    for term in unmatched_terms:
+        warnings.append({"code": "query_term_unmatched", "message": "the term was not found in the searched files",
+                         "term": term})
+        if term in expanded:
+            expansions = [member for member, _ in expanded[term]]
+            warnings.append({"code": "query_term_expanded", "message": "also searched: " + ", ".join(expansions),
+                             "term": term, "expansions": expansions})
+        if term in folded:
+            warnings.append(grouped_warning(term))
+    for term in terms:
+        if term in folded and term not in unmatched_terms:
+            warnings.append(grouped_warning(term))
+    return warnings
+
+
 def context_envelope(
     index: dict,
     query: str,
@@ -1898,4 +1987,7 @@ def context_envelope(
         "retrieval": retrieval,
         "results": results,
         "answer_policy": answer_policy,
+        # S6-T26: the engine's `warnings` field, last, as on every interface.
+        "warnings": query_warnings(index, query, path_prefix=path_prefix, retrieval_mode=retrieval_mode,
+                                   principal_labels=principal_labels, search_field=search_field),
     }

@@ -1,0 +1,21 @@
+Natives, S6-T26 head 7dc1621 against main da52150 (cmp; sizes in bytes; sha256 first 16 hex).
+Rebuilt: tool/build_native.sh (read first) in a git archive of 7dc1621 under <scratch>/nat, with SS_ANDROID_NDK=NDK 28.2.13676358,
+Zig 0.16.0, its own empty ZIG_GLOBAL_CACHE_DIR, ZIG_LOCAL_CACHE_DIR and TMPDIR in scratch; exit 0. The worktree's committed files were not touched.
+
+native/macos-arm64/libsearch_simpli.dylib: 1100488 B, a823dbf36a466a91; committed at head vs main: identical; rebuilt from head vs committed: identical
+native/android-arm64/libsearch_simpli.so: 1062904 B, 8375c8d2d46ee924; committed at head vs main: identical; rebuilt from head vs committed: identical
+example/android/app/src/main/jniLibs/arm64-v8a/libsearch_simpli.so: 1062904 B, 8375c8d2d46ee924; committed at head vs main: identical; rebuilt from head vs committed: identical
+native/ios-arm64/search_simpli.framework/search_simpli: 1080904 B, 98df691c73e9a717; committed at head vs main: identical; rebuilt from head vs committed: identical
+native/ios-arm64/search_simpli.framework/Info.plist: 749 B, 8fb8f2353652106e; committed at head vs main: identical; rebuilt from head vs committed: identical
+
+native/SOURCE-SHA256: main 5b2a49e16bae19d757c4bd30d000523ce43bed2291b9172fdf42fd05dd466976
+                      head 102e627f0689cc328d8f9d404a9ded6f5ca535b655657f6c8c559cade281c5d2
+                      rebuilt 102e627f0689cc328d8f9d404a9ded6f5ca535b655657f6c8c559cade281c5d2; source_digest.py on the worktree 102e627f0689cc328d8f9d404a9ded6f5ca535b655657f6c8c559cade281c5d2
+
+tool/check_native.sh on the worktree:
+check_native: macos-arm64 memcpy at 0x740 (252 calls against 123): word-wise (8 q-register moves, no byte loop)
+check_native: android-arm64 memcpy at 0x62674 (550 calls against 174): word-wise (8 q-register moves, no byte loop)
+check_native: ios-arm64 memcpy at 0x587c (248 calls against 114): word-wise (8 q-register moves, no byte loop)
+check_native: ok (macos-arm64, android-arm64, ios-arm64 framework; 4 segments 16 KiB aligned; memcpy word-wise in all three)
+
+searchd ReleaseSmall (built here, for the probes; not shipped): main 1261944 B 2a809ced46563874, head 1279960 B 7bcd581e483e987c

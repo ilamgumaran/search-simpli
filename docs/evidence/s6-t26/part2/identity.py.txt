@@ -1,0 +1,130 @@
+"""S6-T26 ruling 6: what existed is unchanged, byte for byte, on every searchd interface.
+
+Usage: python3 -I identity.py <repo> <main-searchd> <head-searchd> <index> <folder> <out.txt>
+
+For the 181 judged questions (both forms, `question` and `query`, 362 texts) and
+the Part 1 probe's queries, under content, both and filename, through main's and
+the head's searchd over the same index:
+
+- the command line without --json (`query`, `evidence`): stdout byte-identical;
+  exit status identical; main's stderr empty, the head's only `warning:` lines;
+- the command line with --json (`query --json`, `evidence --json`): the head's
+  stdout is main's with `,"warnings":[...]` inserted before the final `}`;
+- `search_knowledge` on `serve` (stdio, lexical): each head line is main's with
+  `,"warnings":[...]` inserted before the final `}}`;
+- `search_knowledge` on `mcp`: the text block likewise (before its final `}`),
+  and `structuredContent`'s key/value pairs, in order, are main's plus a last
+  `warnings` pair;
+- `searchd search` (no index; text, --json, --evidence) for the first 40 texts:
+  as the command-line forms above.
+
+"Inserted" is checked by cutting: the head's text must hold `,"warnings":` at the
+place named, the cut-out value must parse as a JSON array, and what is left must
+equal main's text byte for byte.
+"""
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+repo, main_bin, head_bin, index, folder, out_path = (Path(a) for a in sys.argv[1:7])
+judgments = json.loads((repo / "fixtures" / "text-search" / "judgments.json").read_text(encoding="utf-8"))
+texts = []
+for q in judgments["questions"]:
+    texts += [q["question"], q["query"]]
+texts += ["museum qqzzxx", "dinosuar bones", "tomato", "trip dinosaur", "!!! ..."]
+FIELDS = ("content", "both", "filename")
+lines = []
+counts = {}
+
+
+def note(kind):
+    counts[kind] = counts.get(kind, 0) + 1
+
+
+def cut(head: str, closing: str) -> tuple[str, list]:
+    """main's text from the head's: remove `,"warnings":<array>` before `closing` at the end."""
+    assert head.endswith(closing), head[-80:]
+    at = head.rfind(',"warnings":')
+    assert at >= 0, head[-200:]
+    value = head[at + len(',"warnings":'):len(head) - len(closing)]
+    array = json.loads(value)
+    assert isinstance(array, list)
+    return head[:at] + closing, array
+
+
+def run(binary, args):
+    return subprocess.run([str(binary), *args], capture_output=True, timeout=300)
+
+
+def compare_cli(args, json_form, label):
+    m, h = run(main_bin, args), run(head_bin, args)
+    assert m.returncode == h.returncode == 0, (label, m.returncode, h.returncode, h.stderr[:200])
+    assert m.stderr == b"" or label.startswith("search"), (label, m.stderr[:200])
+    if json_form:
+        rest, _ = cut(h.stdout.decode("utf-8").rstrip("\n"), "}")
+        assert (rest + "\n").encode("utf-8") == m.stdout, label
+        assert h.stderr == m.stderr, label
+        note(label + " (--json): stdout main's plus the field; stderr identical")
+    else:
+        assert h.stdout == m.stdout, label
+        extra = h.stderr[:len(h.stderr) - len(m.stderr)] if h.stderr.endswith(m.stderr) else None
+        assert extra is not None, label
+        assert all(line.startswith(b"warning: ") for line in extra.splitlines()), label
+        note(label + ": stdout byte-identical; stderr main's after warning: lines")
+
+
+for field in FIELDS:
+    for text in texts:
+        base = [text, "--search-field", field, "--top-k", "10"]
+        compare_cli(["query", str(index), *base], False, "query")
+        compare_cli(["query", str(index), *base, "--json"], True, "query")
+        compare_cli(["evidence", str(index), *base], False, "evidence")
+        compare_cli(["evidence", str(index), *base, "--json"], True, "evidence")
+    for text in texts[:40]:
+        base = [text, "--search-field", field, "--top-k", "10"]
+        compare_cli(["search", str(folder), *base], False, "search")
+        compare_cli(["search", str(folder), *base, "--json"], True, "search")
+        compare_cli(["search", str(folder), *base, "--evidence"], False, "search --evidence")
+
+# serve (stdio) and mcp, one process each per build.
+requests = [{"query": t, "top_k": 10, "retrieval_mode": "lexical", "search_field": f} for f in FIELDS for t in texts]
+rpc_in = "".join(json.dumps({"jsonrpc": "2.0", "id": i, "method": "search_knowledge", "params": r}) + "\n"
+                 for i, r in enumerate(requests))
+outs = [subprocess.run([str(b), "serve", str(index)], input=rpc_in.encode(), capture_output=True, timeout=600)
+        for b in (main_bin, head_bin)]
+m_lines, h_lines = (o.stdout.decode("utf-8").splitlines() for o in outs)
+assert len(m_lines) == len(h_lines) == len(requests)
+for m, h in zip(m_lines, h_lines):
+    rest, _ = cut(h, "}}")
+    assert rest == m
+    note("serve search_knowledge: line main's plus the field")
+
+mcp_msgs = [
+    {"jsonrpc": "2.0", "id": "init", "method": "initialize",
+     "params": {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "identity", "version": "0"}}},
+    {"jsonrpc": "2.0", "method": "notifications/initialized"},
+] + [{"jsonrpc": "2.0", "id": i, "method": "tools/call", "params": {"name": "search_knowledge", "arguments": r}}
+     for i, r in enumerate(requests)]
+mcp_in = "".join(json.dumps(m) + "\n" for m in mcp_msgs).encode()
+outs = [subprocess.run([str(b), "mcp", str(index)], input=mcp_in, capture_output=True, timeout=600)
+        for b in (main_bin, head_bin)]
+replies = []
+for o in outs:
+    replies.append({dict(r).get("id"): r for r in (json.loads(l, object_pairs_hook=lambda p: p) for l in o.stdout.decode("utf-8").splitlines())})
+for i in range(len(requests)):
+    m_reply = dict(replies[0][i]); h_reply = dict(replies[1][i])
+    m_res = dict(m_reply["result"]); h_res = dict(h_reply["result"])
+    m_text = dict(m_res["content"][0])["text"]; h_text = dict(h_res["content"][0])["text"]
+    rest, _ = cut(h_text, "}")
+    assert rest == m_text
+    m_sc, h_sc = m_res["structuredContent"], h_res["structuredContent"]
+    assert h_sc[-1][0] == "warnings" and h_sc[:-1] == m_sc
+    note("mcp search_knowledge: text block main's plus the field; structuredContent main's pairs plus a last warnings pair")
+
+lines.append(f"texts: {len(texts)} ({len(judgments['questions'])} judged questions x 2 forms, and 5 probe queries); fields: {', '.join(FIELDS)}")
+for kind, n in counts.items():
+    lines.append(f"{n:6d}  {kind}")
+lines.append("every comparison passed")
+out_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+print("\n".join(lines))

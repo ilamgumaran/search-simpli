@@ -216,7 +216,11 @@ class DirectSearchTests(unittest.TestCase):
             for form in FORMS:
                 got = self.run_searchd("search", empty, "anything", "--search-field", field, *form)
                 self.assertEqual(got.returncode, 0, got.stderr)
-                self.assertEqual(got.stderr, b"")
+                # S6-T26: without --json the query's warning is on stderr (no
+                # file holds the word); with it, in the JSON.
+                warned = b"" if form == ("--json",) else (
+                    b"warning: query_term_unmatched: 'anything': the term was not found in the searched files\n")
+                self.assertEqual(got.stderr, warned)
                 self.assertEqual(got.stdout, self.expected(index, "anything", field, form, ()))
         self.assertEqual(list(empty.iterdir()), [])
 
