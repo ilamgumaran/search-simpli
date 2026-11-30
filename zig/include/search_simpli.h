@@ -389,7 +389,13 @@ char *ss_status(ss_handle *handle);
  *                                       effect under "filename"; a result
  *                                       found by its file name or title
  *                                       alone is never collapsed nor listed
- *                                       (its "also_in" is []).
+ *                                       (its "also_in" is []). Under one
+ *                                       ranking channel a copy is always a
+ *                                       chunk whose text matched; with a
+ *                                       query vector a result the vector
+ *                                       channel ranked takes part too, and
+ *                                       its copies need not match either
+ *                                       channel.
  *                 A JSON null for either is the default.
  *
  * Returns a heap-allocated, null-terminated JSON object on success — the

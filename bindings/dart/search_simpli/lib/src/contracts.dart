@@ -144,7 +144,10 @@ enum SearchField {
 /// carriage return and space is one space; the ends are trimmed). Only
 /// passages whose text matched the query take part: no effect under
 /// `filename`, and a result found by its file name or title alone is never
-/// collapsed nor listed in another's `alsoIn`.
+/// collapsed nor listed in another's `alsoIn`. Under one ranking channel a
+/// copy is always a passage whose text matched the query; with a query vector
+/// a result the vector channel ranked takes part too, and its copies need not
+/// match either channel.
 enum Collapse {
   none,
   exact;

@@ -198,7 +198,10 @@ class SearchSimpli {
   ///                       scope in [SearchResultItem.alsoIn]. Null sends
   ///                       nothing (none). Applied before [perFile]. No
   ///                       effect under filename; a result found by its
-  ///                       name or title alone takes no part.
+  ///                       name or title alone takes no part. With a query
+  ///                       vector a result the vector channel ranked takes
+  ///                       part too, and its copies need not match either
+  ///                       channel.
   ///
   /// The result's `warnings` and `request` (contract 1.2.0) are always set.
   SearchKnowledgeResult query(

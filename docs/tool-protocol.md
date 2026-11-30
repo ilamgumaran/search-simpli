@@ -181,11 +181,16 @@ the default, and with neither field, or both at their defaults, the result is by
   (no result changes and no `also_in` is written). Under `both` (and under `content`), a result found by its file
   name or title alone, with no match in its text, is never collapsed into another result and never listed in
   `also_in`, and its own `also_in` is `[]`: two files with different names that open with the same section stay
-  two results. So a copy is always a chunk whose text matched the query, in the request's scope. With a query
-  vector a result the vector channel ranked takes part too.
+  two results. Under one ranking channel (lexical, or no query vector) a copy is therefore always a chunk whose
+  text matched the query, in the request's scope. With a query vector a result the vector channel ranked takes
+  part too, and its copies (in scope) need not match either channel.
 - The server tests a chunk's scope before it reads its text, and looks each chunk in scope up once among the kept
   passages (a copy is read twice: hashed, then compared), so the work of `collapse` grows with the chunks in scope,
-  not with hidden ones (see [authorization.md](authorization.md)).
+  not with hidden ones (see [authorization.md](authorization.md)). Its cost is a rate, not a
+  bound: it grows with the bytes of in-scope text that share a kept passage's first and last 15 normalised bytes
+  (each hashed whole, about 1.7 to 3.4 ms a MB) and with the bytes of copies (about 11 to 17 ms a MB). For example
+  (sizing runs): about 1 ms a query on 10,000 ordinary files, about 26 ms on 10,000 distinct 1.5 KB chunks with the
+  same ends, about 1 s on 1,000 copies of one 64 KB line.
 - Kept as built (S6-T27 ruling R10): with a query vector the fetch stays within `candidate_k`, so fewer than `top_k`
   results can come back when copies fill the depth; and which of two copies with equal scores is kept follows the
   engine's tie order under `content` (document order), which the Python reference does not share (it breaks ties

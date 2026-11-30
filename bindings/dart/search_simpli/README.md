@@ -138,7 +138,9 @@ wrote — see the [root README](../../../README.md) and
   (`AlsoInEntry`: `rootId`, `path`, `startLine`, `endLine`; at most 20, in
   scope only) and `alsoInMore` name the copies; only passages whose text
   matched the query take part (no effect under `SearchField.filename`; a
-  result found by its name or title alone is never collapsed). Unset, the
+  result found by its name or title alone is never collapsed; with a query
+  vector a result the vector channel ranked takes part too, and its copies
+  need not match either channel). Unset, the
   answer is the one before. [CAP-26](../../../docs/requirements/cap-26-passages.md).
 - `engine.close()` — frees the native handle. Safe to call once; a second
   call throws `StateError`. Not safe to race with any other call on the

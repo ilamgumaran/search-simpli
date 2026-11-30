@@ -649,3 +649,54 @@ test "collapse: with one channel the fetch goes deeper; with a query vector it s
         try std.testing.expectEqual(@as(usize, 2), results[0].object.get("also_in").?.array.items.len);
     }
 }
+
+const vector_only_docs =
+    \\{"format_version":1,"generation":1,"analyzer_id":"analyzer-v2","embedding_model_id":"model","documents":[
+    \\{"id":"h1","path":"a/harbour-1.md","start_line":1,"end_line":1,"text":"quiet harbour at dusk","vector":[1,0]},
+    \\{"id":"h2","path":"a/harbour-2.md","start_line":1,"end_line":1,"text":"quiet  harbour\tat dusk","vector":[1,0]},
+    \\{"id":"t1","path":"a/tide.md","start_line":1,"end_line":1,"text":"the tide follows the moon","vector":[0,1]}
+    \\]}
+;
+
+test "collapse under content: with a query vector a result the vector channel ranked takes part (rework 2, ruling S3)" {
+    // The two harbour passages are equal under the whitespace rule and hold
+    // none of the query's words: only the vector channel ranks them. With a
+    // query vector they take part (`passages.takesPart`'s vector clause), so
+    // one is kept and names the other; the tide passage matched the words.
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    const a = std.testing.allocator;
+    const path_z = try std.fmt.allocPrintSentinel(a, ".zig-cache/tmp/{s}", .{tmp.sub_path}, 0);
+    defer a.free(path_z);
+    try std.testing.expectEqual(@as(i64, 1), abi.ss_import_json(path_z, vector_only_docs.ptr, vector_only_docs.len));
+    const handle = abi.ss_open(path_z) orelse return error.OpenFailed;
+    defer abi.ss_close(handle);
+    const vector = [_]f32{ 1, 0 };
+    const out = abi.ss_query(handle, "tide", &vector, vector.len, 3, "{\"retrieval_mode\":\"hybrid\",\"collapse\":\"exact\"}") orelse {
+        std.debug.print("ss_query failed: {s}\n", .{abi.ss_last_error()});
+        return error.QueryFailed;
+    };
+    defer abi.ss_free(out);
+    const parsed = try std.json.parseFromSlice(std.json.Value, a, std.mem.span(out), .{});
+    defer parsed.deinit();
+    const results = parsed.value.object.get("results").?.array.items;
+    std.testing.expectEqual(@as(usize, 2), results.len) catch |err| {
+        std.debug.print("{s}\n", .{std.mem.span(out)});
+        return err;
+    };
+    var harbours: usize = 0;
+    for (results) |result| {
+        const path = result.object.get("citation").?.object.get("path").?.string;
+        const also_in = result.object.get("also_in").?.array.items;
+        if (std.mem.startsWith(u8, path, "a/harbour-")) {
+            harbours += 1;
+            try std.testing.expectEqual(@as(usize, 1), also_in.len);
+            const named = also_in[0].object.get("path").?.string;
+            try std.testing.expect(std.mem.startsWith(u8, named, "a/harbour-") and !std.mem.eql(u8, named, path));
+        } else {
+            try std.testing.expectEqualStrings("a/tide.md", path);
+            try std.testing.expectEqual(@as(usize, 0), also_in.len);
+        }
+    }
+    try std.testing.expectEqual(@as(usize, 1), harbours);
+}

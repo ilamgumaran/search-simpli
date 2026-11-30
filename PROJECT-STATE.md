@@ -15,7 +15,7 @@ and [review evidence](docs/reviews/2026-11-11-search-review-evidence.json)
 record proposals and their validation steps. They are not accepted capabilities
 or implementation tasks; current search behavior and native artifacts are unchanged.
 
-## More than one passage per file, and exact copies collapse (S6-T27, H5 items 1 and 3; built on `task/S6-T27`, verified PASS WITH FINDINGS, reworked (Rework 1), awaiting re-verification, timing and merge)
+## More than one passage per file, and exact copies collapse (S6-T27, H5 items 1 and 3; built on `task/S6-T27`, verified twice PASS WITH FINDINGS, reworked twice, awaiting timing, a further pass and merge)
 
 ([Task and Report](docs/tasks/S6-T27.md); [note](docs/tasks/S6-T27-note.md); [CAP-26](docs/requirements/cap-26-passages.md)
 FR-43 to FR-45, NFR-21.) Two optional request fields on `ss_query`, `search_knowledge` (RPC, HTTP, MCP), the command
@@ -25,8 +25,9 @@ to that many passages after its first result, each at least half its best passag
 `same_file_rank`; no effect under `content` and `filename`. `collapse = exact`: results whose passages are equal once
 each run of whitespace is one space collapse into the best-ranked one, whose `also_in` names the copies in the
 request's scope (at most 20, ordered) and `also_in_more` the rest. `collapse` is about passages that matched the
-query's text (Rework 1): it has no effect under `filename`, and under `both` a result found by its name alone is never
-collapsed or listed; a chunk's scope is tested before its text is read. With one channel the engine fetches past
+query's text (Rework 1): it has no effect under `filename`, and under `both` and `content` a result found by its name
+or title alone is never collapsed or listed (with a query vector a result the vector channel ranked takes part too,
+and its copies need not match either channel); a chunk's scope is tested before its text is read. With one channel the engine fetches past
 `candidate_k` until `top_k` distinct passages or the matches run out, with a query vector it stays within
 `candidate_k`. With both, collapse first. With neither field, or both at their defaults, every output is `main`'s
 byte for byte (the three 10k corpora on every interface, the judged set, J2, the scenarios, the library captures;
@@ -37,9 +38,11 @@ answers the two-passages kind 8 / 7 of 11 (query words / typed; the bar was 8) a
 answers; `collapse = exact` loses none, and the distinct files in the first ten on the crowded questions went 99 → 88
 and 93 → 92 under `both` (the bar was a rise) and 81 → 82 and 77 → 79 under `content`. Both set, the
 crowded `both` lists hold 99 → 75 and 93 → 80 distinct files. Rework 1 changed none of these numbers. `collapse` costs
-about 0.8 to 1.0 ms a query on the 10k corpora (each chunk looked up once among the kept passages; sizing runs); at
-worst, 10,000 copies of one note, about 18 to 23 ms under `content` and 60 to 64 ms under `both`, most of it `main`'s
-merge rounds. Natives rebuilt (macOS dylib 1,100,488 → 1,137,848 B, `__text` +28,284 B); timing orders committed
+about 0.8 to 1.0 ms a query on the 10k corpora (each chunk looked up once among the kept passages; sizing runs), and
+beyond that a rate, not a bound (Rework 2): about 1.7 to 3.4 ms a MB of in-scope text sharing a kept passage's first
+and last 15 bytes, and about 11 to 17 ms a MB of copies (10,000 distinct 1.5 KB chunks with the same ends: about
+26 ms; 1,000 copies of one 64 KB line: about 0.9 to 1.1 s; 10,000 copies of one short note: 18 to 23 ms `content`,
+60 to 64 ms `both`, most of that `main`'s merge rounds). Natives rebuilt (macOS dylib 1,100,488 → 1,137,848 B, `__text` +28,284 B); timing orders committed
 with two controls (+28,244 and +28,380 B); no timed run taken.
 
 ## A query's warnings on every interface (S6-T26, H5 item 6 (a); verified, reworked and merged 30 Nov 2026 as `a3365a2`)

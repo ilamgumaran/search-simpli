@@ -704,5 +704,51 @@ class PassagesInterfaceTests(unittest.TestCase):
                         self.assertEqual(passages(value), rows)
 
 
+class _HarbourProvider:
+    """A test embedding provider: a passage naming the harbour points one way, any
+    other the other way, and every query points the harbour's way."""
+
+    @property
+    def metadata(self) -> dict:
+        return {"model_id": "harbour-test-v1", "model_family": "harbour-test", "type": "neural", "dimensions": 2,
+                "normalization": "l2", "semantic": True, "provider": {"type": "test"}}
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return [[1.0, 0.0] if "harbour" in text else [0.0, 1.0] for text in texts]
+
+    def embed_queries(self, texts: list[str]) -> list[list[float]]:
+        return [[1.0, 0.0] for _ in texts]
+
+
+class VectorClauseReferenceTest(unittest.TestCase):
+    """S6-T27 rework 2 (ruling S3): under `content` with vector scores, a result the
+    vector channel ranked takes part in `collapse` though its text matched no query
+    word; the reference's half of the engine's Zig test "with a query vector a result
+    the vector channel ranked takes part". Needs no engine."""
+
+    def test_a_result_the_vector_ranked_takes_part(self):
+        from src.search_platform.core import search
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch) / "a"
+            root.mkdir()
+            (root / "harbour-1.md").write_text("quiet harbour at dusk\n", encoding="utf-8")
+            (root / "harbour-2.md").write_text("quiet  harbour\tat dusk\n", encoding="utf-8")
+            (root / "tide.md").write_text("the tide follows the moon\n", encoding="utf-8")
+            provider = _HarbourProvider()
+            index = build_index(root, vector_mode="neural", embedding_provider=provider)
+            plain = search(index, "tide", top_k=3, retrieval_mode="hybrid", embedding_provider=provider)
+            self.assertEqual(sorted(r["citation"]["path"] for r in plain), ["harbour-1.md", "harbour-2.md", "tide.md"])
+            results = search(index, "tide", top_k=3, retrieval_mode="hybrid", embedding_provider=provider,
+                             collapse="exact")
+            paths = [r["citation"]["path"] for r in results]
+            self.assertEqual(len(results), 2, paths)
+            harbours = [r for r in results if r["citation"]["path"].startswith("harbour-")]
+            self.assertEqual(len(harbours), 1, paths)
+            named = [entry["path"] for entry in harbours[0]["also_in"]]
+            self.assertEqual(named, ["harbour-2.md" if harbours[0]["citation"]["path"] == "harbour-1.md" else "harbour-1.md"])
+            tide = [r for r in results if r["citation"]["path"] == "tide.md"]
+            self.assertEqual(len(tide), 1, paths)
+            self.assertEqual(tide[0]["also_in"], [])
+
 if __name__ == "__main__":
     unittest.main()

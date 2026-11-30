@@ -387,7 +387,7 @@ test "a passage's ends are its normalised text's, so copies share them" {
     const a = std.testing.allocator;
     var prng = std.Random.DefaultPrng.init(0x5627);
     const random = prng.random();
-    const alphabet = "ab \t\n\r";
+    const alphabet = "ab \t\n\r\x0b\x0c"; // every byte isSpace takes (S6-T27 rework 2, ruling S5)
     var buffer: [40]u8 = undefined;
     for (0..20000) |_| {
         const len = random.uintLessThan(usize, buffer.len);

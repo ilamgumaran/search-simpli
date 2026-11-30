@@ -25,7 +25,10 @@ request and the answer are byte for byte the ones before.
   query vector); with a query vector, within `candidateK`. Only passages
   whose text matched the query take part: under `filename` it has no effect,
   and a result found by its file name or title alone is never collapsed and
-  never listed in `alsoIn` (its own is empty).
+  never listed in `alsoIn` (its own is empty). Under one ranking channel a
+  copy is always a passage whose text matched the query; with a query vector
+  a result the vector channel ranked takes part too, and its copies need not
+  match either channel.
 - With both set, collapse comes first, then per file; a file's extra passages
   that tie on body score come in reading order.
 - `SearchRequestEcho` gains `perFile` and `collapse`, set only when the

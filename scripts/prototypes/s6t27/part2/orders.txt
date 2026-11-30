@@ -61,6 +61,13 @@
 # Part 2's: every timed call takes it. The Builds, Controls and answers above are Rework 1's; the cells, the
 # rule, the gate and the orders below are unchanged. No timed run has been taken.
 #
+# Rework 2 (30 Nov 2026, after the second Verdict; docs/tasks/S6-T27.md, rulings S1 to S7): documents and tests
+# only. The edits that feed SOURCE-SHA256 (a test inside core/passages.zig, the header's comments) were rebuilt with
+# tool/build_native.sh and restamped: the macOS dylib (sha256 778afa32...), the Android .so (8ea2bc60...) and the
+# iOS framework binary (9f7bfc94...) are byte for byte Rework 1's (4581b54), so the Builds, Controls and answers
+# above stand as Rework 1's, and so do the cells, the rule, the gate and the orders below. No timed run has been
+# taken.
+#
 # Control set (fixed now): main2, cl, ci.
 # Cells, per corpus (timing-10k, prose-10k, tamil-10k, 10,000 files each, from scripts/gen_timing_corpus.py,
 # gen_prose_corpus.py and gen_tamil_timing_corpus.py with 10000 files and the default arguments; queries from
