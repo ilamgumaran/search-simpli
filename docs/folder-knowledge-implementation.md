@@ -741,11 +741,13 @@ them; `docs/tool-protocol.md`, `zig/include/search_simpli.h`):
   [S6-T25](tasks/S6-T25.md)) is one stderr line, exit 1 as before:
   `error: <Name>: <action> '<path>'[ into '<path>']: <cause>`, for example
   `error: FileNotFound: cannot open index 'notes': not an index (no MANIFEST
-  in it)`. The path is the caller's text, in single quotes, with every
-  character a terminal could act on or hide shown as `?`: C0 controls and
+  in it)`. The path is the caller's text, in single quotes, with these
+  characters shown as `?`: C0 controls and
   DEL, C1 controls (U+0080 to U+009F), the bidirectional and invisible format
   characters (U+061C, U+200B to U+200F, U+2028 to U+202E, U+2060 to U+2064,
   U+2066 to U+2069, U+FEFF), and each byte that is not part of valid UTF-8.
+  The list is not every character a terminal can hide: a soft hyphen (U+00AD)
+  and the tag characters (U+E0000 to U+E007F), for two, are printed as typed.
   An apostrophe in the path is printed as typed, so the quoted path is for a
   person to read, not for a program to parse: a program reads the error's
   name (the word after `error: `) and the exit status. Usage errors (exit 2)

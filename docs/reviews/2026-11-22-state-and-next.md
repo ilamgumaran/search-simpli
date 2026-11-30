@@ -20,6 +20,17 @@ that is the small faults S1, S2 and S4 (S5 waits on his answer about the header
 text; S3 changes answers and needs a capability note first). A reviewer's
 objection to any step still changes it.
 
+**Later the same day, S6-T25:** S1 and S2 are merged (`432d2d2`): `searchd`'s
+path failures print one line naming the path, and the README says what `query`
+prints. The natives are byte-identical to S6-T24's, so nothing was timed. S4
+(refusing a generation number above 9223372036854775807) is built and verified
+but **held** on `hold/S6-T25-S4`: its timing runs failed 1 of 166 judged cells,
+then 5 of 166 in the one retake the maintainer chose, no cell in both, and he
+split the task. The source changes no query or `find` path, so the likely cause
+is where the compiler placed the code, which the two size controls did not
+cover; that is not proven. A reviewer who can say why the controls miss it, or
+how to judge such a change, is asked to.
+
 ## Update, 23 Nov 2026
 
 **S6-T23 is merged.** The verifier's Verdict was PASS with findings; rework 1
