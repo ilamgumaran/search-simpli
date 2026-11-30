@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""S6-T27 note: the two-passages kind's 11 questions, one by one, on `main`.
+
+    two_passages.py --repo REPO --searchd BIN --index INDEX --raw RAW.json
+
+For each question and form: what `both` returns (the answer file's rank among
+the results, the cited chunk's lines, which parts are held); then, from
+`serve` under `content` (top_k 100), every chunk of the answer file that the
+query matched, with its body score (lexical minus its title part) and its
+share of the file's best chunk's body score, and which part each holds.
+"""
+import argparse
+import json
+import subprocess
+from pathlib import Path
+
+
+def holds(p, r):
+    return p["path"] == r["path"] and p["start_line"] <= r["start_line"] and r["end_line"] <= p["end_line"]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--repo", type=Path, required=True)
+    ap.add_argument("--searchd", required=True)
+    ap.add_argument("--index", required=True)
+    ap.add_argument("--raw", type=Path, required=True)
+    args = ap.parse_args()
+    data = json.loads((args.repo / "fixtures/text-search/judgments.json").read_text())
+    raw = json.loads(args.raw.read_text())
+    qs = [q for q in data["questions"] if q["kind"] == "two-passages"]
+    reqs = []
+    for q in qs:
+        for form in ("typed", "query"):
+            text = q["question"] if form == "typed" else q["query"]
+            reqs.append({"jsonrpc": "2.0", "id": len(reqs), "method": "search_knowledge",
+                         "params": {"query": text, "top_k": 100, "candidate_k": 100, "retrieval_mode": "lexical"}})
+    done = subprocess.run([args.searchd, "serve", args.index], input="\n".join(json.dumps(r) for r in reqs) + "\n",
+                          capture_output=True, text=True, check=True)
+    answers = [json.loads(line) for line in done.stdout.splitlines()]
+    i = 0
+    for q in qs:
+        path = q["files"][0]
+        parts = q["parts"]
+        for form in ("typed", "query"):
+            env = json.loads(raw[f"both/{form}/{q['id']}"])
+            ps = [dict(r["citation"], score=r["ranking"]["lexical"]["score"]) for r in env["results"]]
+            rank = next((n for n, p in enumerate(ps, 1) if p["path"] == path), None)
+            found = [any(holds(p, r) for p in ps for r in part["ranges"]) for part in parts]
+            cited = ps[rank - 1] if rank else None
+            content = answers[i]["result"]["results"]
+            i += 1
+            chunks = []
+            for n, r in enumerate(content, 1):
+                if r["citation"]["path"] != path:
+                    continue
+                title = (r["ranking"].get("title") or {}).get("score") or 0.0
+                body = r["ranking"]["lexical"]["score"] - title
+                held = [k + 1 for k, part in enumerate(parts) if any(holds(r["citation"], rr) for rr in part["ranges"])]
+                chunks.append((r["citation"]["start_line"], r["citation"]["end_line"], body, held, n))
+            best = max((c[2] for c in chunks), default=0.0)
+            line = (f"{q['id']} {form:5s} both: rank {rank}, cited {cited['start_line'] if cited else '-'}-"
+                    f"{cited['end_line'] if cited else '-'}, parts held {found}; content chunks of the file: ")
+            line += "; ".join(f"{s}-{e} body {b:.3f} ({(b / best * 100 if best else 0):.0f}%) parts {h} content-rank {n}"
+                              for s, e, b, h, n in sorted(chunks, key=lambda c: -c[2]))
+            print(line)
+        ranges = "; ".join(f"part {k + 1}: " + ", ".join(f"{r['start_line']}-{r['end_line']}" for r in part["ranges"])
+                           for k, part in enumerate(parts))
+        print(f"   {q['id']} {path}: {ranges}")
+
+
+if __name__ == "__main__":
+    main()

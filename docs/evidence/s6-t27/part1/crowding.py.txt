@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""S6-T27 note: crowding of the first ten by byte-identical passages.
+
+    crowding.py RAW.json [--detail]
+
+Normalisation (the rule the note states): the six ASCII whitespace bytes
+(tab, line feed, vertical tab, form feed, carriage return, space) are
+whitespace; each run of them becomes one space; leading and trailing runs are
+removed. Nothing else changes.
+"""
+import json
+import re
+import sys
+from collections import Counter, defaultdict
+
+WS = re.compile(rb"[\t\n\x0b\x0c\r ]+")
+
+
+def norm(text: str) -> bytes:
+    return WS.sub(b" ", text.encode("utf-8")).strip(b"\t\n\x0b\x0c\r ")
+
+
+def passages(out: str):
+    env = json.loads(out)
+    if "results" in env:
+        return [(r["citation"]["path"], r["citation"]["start_line"], r["citation"]["end_line"], r["content"]) for r in env["results"]]
+    return [(r["path"], r["start_line"], r["end_line"], r["content"]) for r in env["evidence"]]
+
+
+def main():
+    raw = json.load(open(sys.argv[1]))
+    detail = "--detail" in sys.argv
+    per_config = defaultdict(lambda: {"lists": 0, "crowded": 0, "places": 0, "results": 0, "distinct_files": 0})
+    crowded_ids = defaultdict(list)
+    groups_seen = Counter()
+    for key, out in sorted(raw.items()):
+        field, form, qid = key.split("/", 2)
+        ps = passages(out)
+        c = per_config[f"{field}/{form}"]
+        c["lists"] += 1
+        c["results"] += len(ps)
+        c["distinct_files"] += len({p[0] for p in ps})
+        keys = [norm(p[3]) for p in ps]
+        n_distinct = len(set(keys))
+        if n_distinct < len(keys):
+            c["crowded"] += 1
+            c["places"] += len(keys) - n_distinct
+            crowded_ids[f"{field}/{form}"].append((qid, len(keys) - n_distinct))
+            if detail:
+                cnt = Counter(keys)
+                for k, v in cnt.items():
+                    if v > 1:
+                        paths = [f"{p[0]}:{p[1]}-{p[2]}" for p, kk in zip(ps, keys) if kk == k]
+                        groups_seen[tuple(sorted({x.split(':')[0] for x in paths}))] += 1
+                        print(f"  {key}: {v} copies {paths}")
+    for cfg, c in sorted(per_config.items()):
+        print(f"{cfg}: lists {c['lists']}, crowded {c['crowded']}, places taken {c['places']} of {c['results']} results, "
+              f"distinct files {c['distinct_files']}")
+        print("   ", " ".join(f"{q}({n})" for q, n in crowded_ids[cfg]))
+    if detail:
+        print("copy groups by file set:")
+        for k, v in groups_seen.most_common():
+            print(f"  {v:3d}  {k}")
+
+
+if __name__ == "__main__":
+    main()
