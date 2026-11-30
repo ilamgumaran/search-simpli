@@ -20,6 +20,14 @@ that is the small faults S1, S2 and S4 (S5 waits on his answer about the header
 text; S3 changes answers and needs a capability note first). A reviewer's
 objection to any step still changes it.
 
+**30 Nov 2026, S6-T26:** a query's warnings on every interface is merged
+(`a3365a2`): `search_knowledge` over `serve`, HTTP and MCP, the command line
+and the Python reference now give the warnings `ss_query` gives, as additions
+only. Natives byte-identical, nothing timed; no contract version moved.
+Reviewers are asked about two choices: warnings on standard error without
+`--json` (most successful queries now write there), and no version step for
+an added response field.
+
 **Later the same day, S6-T25:** S1 and S2 are merged (`432d2d2`): `searchd`'s
 path failures print one line naming the path, and the README says what `query`
 prints. The natives are byte-identical to S6-T24's, so nothing was timed. S4
