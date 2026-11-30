@@ -546,22 +546,11 @@ pub export fn ss_import_json(dir_path: [*:0]const u8, bytes: [*]const u8, bytes_
             // S6-T21: the line names the floor, so a caller can renumber.
             var line_buffer: [448]u8 = undefined;
             setLastError("ss_import_json: {s}", .{generation_alloc.describeStaleGeneration(&line_buffer)});
-        } else if (err == error.GenerationTooLarge) {
-            // S6-T25 (S4): refused before anything is written; the line names the limit.
-            setLastError("ss_import_json: {s}", .{generation_too_large_line});
         } else setLastError("ss_import_json: {s}", .{@errorName(err)});
         return errorCode(err);
     };
     return @intCast(generation);
 }
-
-/// S6-T25 (S4): a payload's generation above `int64_t`'s maximum, the type
-/// `ss_import_json` returns it as (before, it was published and then
-/// returned as a negative number, or a panic in a Debug build).
-const generation_too_large_line = std.fmt.comptimePrint(
-    "GenerationTooLarge: the payload's generation is above {d}, the largest generation number; publish a smaller number",
-    .{std.math.maxInt(i64)},
-);
 
 fn importImpl(dir_path: []const u8, bytes: []const u8) !u64 {
     const gio = io();
@@ -693,8 +682,6 @@ fn errorCode(err: anyerror) i64 {
         // S6-T21: an import's own generation number at or below the
         // directory's highest generation (decision 0004).
         error.StaleGeneration,
-        // S6-T25 (S4): a payload's generation above int64_t's maximum.
-        error.GenerationTooLarge,
         => SS_ERR_INVALID_ARGUMENT,
 
         else => SS_ERR_INTERNAL,

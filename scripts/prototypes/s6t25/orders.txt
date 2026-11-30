@@ -1,3 +1,4 @@
+# Split (29 Nov 2026): this file describes S4's head, 957772a, held on hold/S6-T25-S4; task/S6-T25 no longer carries S4 and its natives are main's bytes.
 # S6-T25 builder: the timing runs the rule of 2026-11-17 requires for S4's native change (docs/process/ROLES.md;
 # decision 0003, section 7, read as S6-T20, S6-T21, S6-T23 and S6-T24 read it; the task's ruling 5). Written,
 # committed and pushed before any timed run (29 Nov 2026). Nothing below is chosen after seeing a timed number; no

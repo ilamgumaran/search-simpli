@@ -41,7 +41,6 @@ pub fn main(init: std.process.Init) !void {
         },
         .import_json => |i| importSnapshot(init.io, init.gpa, i.snapshot, i.file, i.keep_generations) catch |err| {
             exitIfStaleGeneration(err);
-            exitIfGenerationTooLarge(err);
             try exitIfPathFailure(init.io, err);
             return err;
         },
@@ -138,16 +137,6 @@ fn exitIfPathFailure(io: std.Io, err: anyerror) !void {
     var stderr = std.Io.File.stderr().writerStreaming(io, &buffer);
     if (!try cli.writePathFailure(&stderr.interface, io, failure)) return;
     try stderr.flush();
-    std.process.exit(1);
-}
-
-/// S6-T25 (S4): an import's generation above the largest generation number
-/// (`int64_t`'s maximum, the C ABI's type for it) is one line naming the
-/// limit and exit 1, refused before anything is written; for any other
-/// error this returns.
-fn exitIfGenerationTooLarge(err: anyerror) void {
-    if (err != error.GenerationTooLarge) return;
-    std.debug.print("error: GenerationTooLarge: the payload's generation is above {d}, the largest generation number; publish a smaller number\n", .{std.math.maxInt(i64)});
     std.process.exit(1);
 }
 

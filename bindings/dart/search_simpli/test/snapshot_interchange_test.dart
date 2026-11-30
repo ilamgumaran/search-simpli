@@ -289,37 +289,4 @@ void main() {
     }
     expect(importSnapshotJson(dir.path, numbered(3)), 3);
   });
-
-  // S6-T25 (S4): a Dart int cannot hold a generation above int64's maximum,
-  // but a JSON text can; such a number is refused before anything is
-  // written, and the largest one publishes.
-  test('importSnapshotJson refuses a generation above 9223372036854775807 and takes it (S6-T25)', () {
-    final dir = Directory.systemTemp.createTempSync('ss-dart-s6t25-');
-    addTearDown(() => dir.deleteSync(recursive: true));
-    String raw(String generation) =>
-        '{"format_version":1,"generation":$generation,"analyzer_id":"ascii-alnum-v1",'
-        '"embedding_model_id":"none","documents":[{"id":"one","path":"a.md",'
-        '"start_line":1,"end_line":1,"text":"search evidence","vector":[]}]}';
-    expect(importSnapshotJson(dir.path, raw('1')), 1);
-    Map<String, List<int>> files() => {
-      for (final f in dir.listSync().whereType<File>())
-        p.basename(f.path): f.readAsBytesSync(),
-    };
-    final before = files();
-    for (final large in ['9223372036854775808', '18446744073709551616', '1e19']) {
-      expect(
-        () => importSnapshotJson(dir.path, raw(large)),
-        throwsA(
-          isA<SearchSimpliException>().having(
-            (e) => e.message,
-            'message',
-            'ss_import_json: GenerationTooLarge: the payload\'s generation is above '
-                '9223372036854775807, the largest generation number; publish a smaller number',
-          ),
-        ),
-      );
-      expect(files(), before);
-    }
-    expect(importSnapshotJson(dir.path, raw('9223372036854775807')), 9223372036854775807);
-  });
 }

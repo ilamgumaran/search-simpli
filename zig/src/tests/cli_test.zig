@@ -173,39 +173,14 @@ test "index --generation 0 creates no --out directory (S1-T8 round 2, criterion 
     try std.testing.expectError(error.FileNotFound, std.Io.Dir.cwd().openDir(std.testing.io, ".zig-cache/tmp/never-created-by-generation-zero", .{}));
 }
 
-test "S6-T25 (S4): --generation and --expect-generation above int64's maximum are usage errors naming the limit" {
-    var buffer: [512]u8 = undefined;
-    for ([_][]const u8{ "9223372036854775808", "18446744073709551615", "18446744073709551616", "99999999999999999999999" }) |value| {
-        const index = cli.parseArgs(&.{ "index", "f", "--out", ".zig-cache/tmp/never-created-by-a-large-generation", "--generation", value }, &buffer);
-        const line = try std.fmt.allocPrint(std.testing.allocator, "searchd: invalid value for --generation: '{s}' (above 9223372036854775807, the largest generation number)\n", .{value});
-        defer std.testing.allocator.free(line);
-        try std.testing.expectEqualStrings(line, index.usage_error.message);
-        try std.testing.expectEqual(cli.usage_exit_status, index.usage_error.status);
-        const apply = cli.parseArgs(&.{ "apply", "d", "--changes", "c.json", "--expect-generation", value }, &buffer);
-        const apply_line = try std.fmt.allocPrint(std.testing.allocator, "searchd: invalid value for --expect-generation: '{s}' (above 9223372036854775807, the largest generation number)\n", .{value});
-        defer std.testing.allocator.free(apply_line);
-        try std.testing.expectEqualStrings(apply_line, apply.usage_error.message);
-    }
-    try std.testing.expectError(error.FileNotFound, std.Io.Dir.cwd().openDir(std.testing.io, ".zig-cache/tmp/never-created-by-a-large-generation", .{}));
-    // The largest is taken; every other line is as before.
-    const largest = cli.parseArgs(&.{ "apply", "d", "--changes", "c.json", "--expect-generation", "9223372036854775807" }, &buffer);
-    try std.testing.expectEqual(@as(?u64, std.math.maxInt(i64)), largest.apply.expect_generation);
-    const zero = cli.parseArgs(&.{ "apply", "d", "--changes", "c.json", "--expect-generation", "0" }, &buffer);
-    try std.testing.expectEqual(@as(?u64, 0), zero.apply.expect_generation);
-    try std.testing.expectEqualStrings("searchd: invalid value for --generation: '0' (expected a positive whole number)\n", cli.parseArgs(&.{ "index", "f", "--out", "o", "--generation", "0" }, &buffer).usage_error.message);
-    try std.testing.expectEqualStrings("searchd: invalid value for --generation: '-1' (expected a positive whole number)\n", cli.parseArgs(&.{ "index", "f", "--out", "o", "--generation", "-1" }, &buffer).usage_error.message);
-    try std.testing.expectEqualStrings("searchd: invalid value for --expect-generation: '1x' (expected a non-negative whole number)\n", cli.parseArgs(&.{ "apply", "d", "--changes", "c.json", "--expect-generation", "1x" }, &buffer).usage_error.message);
-}
-
 test "valid arguments parse (S1-T8 criterion 2)" {
     var buffer: [512]u8 = undefined;
-    // S6-T25 (S4): the largest generation number is int64's maximum (u64's before).
-    const index = cli.parseArgs(&.{ "index", "in", "--out", "out", "--analyzer", "v1", "--max-chars", "0100", "--update", "--max-file-bytes", "1048576", "--generation", "9223372036854775807" }, &buffer);
+    const index = cli.parseArgs(&.{ "index", "in", "--out", "out", "--analyzer", "v1", "--max-chars", "0100", "--update", "--max-file-bytes", "1048576", "--generation", "18446744073709551615" }, &buffer);
     try std.testing.expectEqualStrings("in", index.index.folder);
     try std.testing.expectEqualStrings("out", index.index.out);
     try std.testing.expectEqual(@as(usize, 100), index.index.options.max_chars);
     try std.testing.expectEqual(@as(u64, 1048576), index.index.options.caps.max_file_bytes);
-    try std.testing.expectEqual(@as(?u64, std.math.maxInt(i64)), index.index.options.generation);
+    try std.testing.expectEqual(@as(?u64, std.math.maxInt(u64)), index.index.options.generation);
     try std.testing.expect(index.index.options.update);
     const query = cli.parseArgs(&.{ "query", "d", "hello world", "--json", "--top-k", "3" }, &buffer);
     try std.testing.expectEqual(@as(usize, 3), query.query.options.top_k);

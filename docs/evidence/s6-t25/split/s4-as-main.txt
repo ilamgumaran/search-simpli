@@ -1,0 +1,163 @@
+S6-T25 split: what S4 touched answers as main again. Probes: ../s4-abi-probe.py.txt (ss_import_json, the split head's committed macOS dylib) and ../s4-probe.py.txt (searchd: the split head's Debug and ReleaseSmall builds, then 537db1c's).
+ReleaseSmall: the split head's output equals main's, line for line. Debug: equal but for two lines: the Overflow trace of import-json 2^64 is 43 lines on the split head and 40 on main (the importer's error now passes through S1's failedAt, one more frame; the first line and the exit are main's), and the thread number in the apply --expect-generation 2^63 panic, which is main's panic.
+
+=== ss_import_json, the split head's macOS dylib (bindings/dart/search_simpli/native, = main's bytes)
+generation 9223372036854775808: returned -9223372036854775808; ss_last_error ''
+  files added: documents-9223372036854775808.hybseg, lexical-9223372036854775808.hyblex; MANIFEST replaced
+generation 18446744073709551615: returned -1; ss_last_error ''
+  files added: documents-18446744073709551615.hybseg, lexical-18446744073709551615.hyblex; MANIFEST replaced
+generation 9223372036854775807: returned 9223372036854775807; ss_last_error ''
+  files added: documents-9223372036854775807.hybseg, lexical-9223372036854775807.hyblex; MANIFEST replaced
+
+=== split-dbg searchd
+$ searchd import-json max <generation 9223372036854775807>
+  exit 0; stdout 0 bytes; stderr 1 lines
+  imported generation 9223372036854775807: documents=1 terms=2 postings=2 vector_dimensions=0
+  files added: MANIFEST, WRITER.LOCK, documents-9223372036854775807.hybseg, lexical-9223372036854775807.hyblex
+$ searchd import-json imp <generation 9223372036854775808>
+  exit 0; stdout 0 bytes; stderr 1 lines
+  imported generation 9223372036854775808: documents=1 terms=2 postings=2 vector_dimensions=0
+  files added: documents-9223372036854775808.hybseg, lexical-9223372036854775808.hyblex
+$ searchd import-json imp <generation 18446744073709551615>
+  exit 0; stdout 0 bytes; stderr 1 lines
+  imported generation 18446744073709551615: documents=1 terms=2 postings=2 vector_dimensions=0
+  files added: documents-18446744073709551615.hybseg, lexical-18446744073709551615.hyblex
+$ searchd import-json imp <generation 18446744073709551616>
+  exit 1; stdout 0 bytes; stderr 43 lines
+  error: Overflow
+  files added: none
+$ searchd import-json imp <generation 1e19>
+  exit 1; stdout 0 bytes; stderr 1 lines
+  error: StaleGeneration: generation 10000000000000000000 is not above 18446744073709551615, the highest generation in this directory (traces: MANIFEST, documents-18446744073709551615.hybseg, lexical-18446744073709551615.hyblex); publish a higher number
+  files added: none
+$ searchd import-json imp <generation "9223372036854775808">
+  exit 1; stdout 0 bytes; stderr 1 lines
+  error: StaleGeneration: generation 9223372036854775808 is not above 18446744073709551615, the highest generation in this directory (traces: MANIFEST, documents-18446744073709551615.hybseg, lexical-18446744073709551615.hyblex); publish a higher number
+  files added: none
+$ searchd index docs --out by-index-7 --generation 9223372036854775807
+  exit 0; stdout 168 bytes; stderr 0 lines
+  folder created: True
+$ searchd index docs --out by-index-8 --generation 9223372036854775808
+  exit 0; stdout 168 bytes; stderr 0 lines
+  folder created: True
+$ searchd apply by-index-7 --changes c.json --expect-generation 9223372036854775807
+  exit 0; stdout 163 bytes; stderr 0 lines
+$ searchd apply by-index-7 --changes c.json --expect-generation 9223372036854775808
+  exit -6; stdout 0 bytes; stderr 14 lines
+  thread 126982902 panic: integer does not fit in destination type
+$ searchd serve by-index-7 --allow-write <apply_changes expect_generation 9223372036854775808>
+  {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation must be a non-negative integer"}}
+=== split-rs searchd
+$ searchd import-json max <generation 9223372036854775807>
+  exit 0; stdout 0 bytes; stderr 1 lines
+  imported generation 9223372036854775807: documents=1 terms=2 postings=2 vector_dimensions=0
+  files added: MANIFEST, WRITER.LOCK, documents-9223372036854775807.hybseg, lexical-9223372036854775807.hyblex
+$ searchd import-json imp <generation 9223372036854775808>
+  exit 0; stdout 0 bytes; stderr 1 lines
+  imported generation 9223372036854775808: documents=1 terms=2 postings=2 vector_dimensions=0
+  files added: documents-9223372036854775808.hybseg, lexical-9223372036854775808.hyblex
+$ searchd import-json imp <generation 18446744073709551615>
+  exit 0; stdout 0 bytes; stderr 1 lines
+  imported generation 18446744073709551615: documents=1 terms=2 postings=2 vector_dimensions=0
+  files added: documents-18446744073709551615.hybseg, lexical-18446744073709551615.hyblex
+$ searchd import-json imp <generation 18446744073709551616>
+  exit 1; stdout 0 bytes; stderr 1 lines
+  error: Overflow
+  files added: none
+$ searchd import-json imp <generation 1e19>
+  exit 1; stdout 0 bytes; stderr 1 lines
+  error: StaleGeneration: generation 10000000000000000000 is not above 18446744073709551615, the highest generation in this directory (traces: MANIFEST, documents-18446744073709551615.hybseg, lexical-18446744073709551615.hyblex); publish a higher number
+  files added: none
+$ searchd import-json imp <generation "9223372036854775808">
+  exit 1; stdout 0 bytes; stderr 1 lines
+  error: StaleGeneration: generation 9223372036854775808 is not above 18446744073709551615, the highest generation in this directory (traces: MANIFEST, documents-18446744073709551615.hybseg, lexical-18446744073709551615.hyblex); publish a higher number
+  files added: none
+$ searchd index docs --out by-index-7 --generation 9223372036854775807
+  exit 0; stdout 168 bytes; stderr 0 lines
+  folder created: True
+$ searchd index docs --out by-index-8 --generation 9223372036854775808
+  exit 0; stdout 168 bytes; stderr 0 lines
+  folder created: True
+$ searchd apply by-index-7 --changes c.json --expect-generation 9223372036854775807
+  exit 0; stdout 163 bytes; stderr 0 lines
+$ searchd apply by-index-7 --changes c.json --expect-generation 9223372036854775808
+  exit 1; stdout 0 bytes; stderr 1 lines
+  searchd: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer
+$ searchd serve by-index-7 --allow-write <apply_changes expect_generation 9223372036854775808>
+  {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation must be a non-negative integer"}}
+=== main-dbg searchd (537db1c)
+$ searchd import-json max <generation 9223372036854775807>
+  exit 0; stdout 0 bytes; stderr 1 lines
+  imported generation 9223372036854775807: documents=1 terms=2 postings=2 vector_dimensions=0
+  files added: MANIFEST, WRITER.LOCK, documents-9223372036854775807.hybseg, lexical-9223372036854775807.hyblex
+$ searchd import-json imp <generation 9223372036854775808>
+  exit 0; stdout 0 bytes; stderr 1 lines
+  imported generation 9223372036854775808: documents=1 terms=2 postings=2 vector_dimensions=0
+  files added: documents-9223372036854775808.hybseg, lexical-9223372036854775808.hyblex
+$ searchd import-json imp <generation 18446744073709551615>
+  exit 0; stdout 0 bytes; stderr 1 lines
+  imported generation 18446744073709551615: documents=1 terms=2 postings=2 vector_dimensions=0
+  files added: documents-18446744073709551615.hybseg, lexical-18446744073709551615.hyblex
+$ searchd import-json imp <generation 18446744073709551616>
+  exit 1; stdout 0 bytes; stderr 40 lines
+  error: Overflow
+  files added: none
+$ searchd import-json imp <generation 1e19>
+  exit 1; stdout 0 bytes; stderr 1 lines
+  error: StaleGeneration: generation 10000000000000000000 is not above 18446744073709551615, the highest generation in this directory (traces: MANIFEST, documents-18446744073709551615.hybseg, lexical-18446744073709551615.hyblex); publish a higher number
+  files added: none
+$ searchd import-json imp <generation "9223372036854775808">
+  exit 1; stdout 0 bytes; stderr 1 lines
+  error: StaleGeneration: generation 9223372036854775808 is not above 18446744073709551615, the highest generation in this directory (traces: MANIFEST, documents-18446744073709551615.hybseg, lexical-18446744073709551615.hyblex); publish a higher number
+  files added: none
+$ searchd index docs --out by-index-7 --generation 9223372036854775807
+  exit 0; stdout 168 bytes; stderr 0 lines
+  folder created: True
+$ searchd index docs --out by-index-8 --generation 9223372036854775808
+  exit 0; stdout 168 bytes; stderr 0 lines
+  folder created: True
+$ searchd apply by-index-7 --changes c.json --expect-generation 9223372036854775807
+  exit 0; stdout 163 bytes; stderr 0 lines
+$ searchd apply by-index-7 --changes c.json --expect-generation 9223372036854775808
+  exit -6; stdout 0 bytes; stderr 14 lines
+  thread 126982978 panic: integer does not fit in destination type
+$ searchd serve by-index-7 --allow-write <apply_changes expect_generation 9223372036854775808>
+  {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation must be a non-negative integer"}}
+=== main-rs searchd (537db1c)
+$ searchd import-json max <generation 9223372036854775807>
+  exit 0; stdout 0 bytes; stderr 1 lines
+  imported generation 9223372036854775807: documents=1 terms=2 postings=2 vector_dimensions=0
+  files added: MANIFEST, WRITER.LOCK, documents-9223372036854775807.hybseg, lexical-9223372036854775807.hyblex
+$ searchd import-json imp <generation 9223372036854775808>
+  exit 0; stdout 0 bytes; stderr 1 lines
+  imported generation 9223372036854775808: documents=1 terms=2 postings=2 vector_dimensions=0
+  files added: documents-9223372036854775808.hybseg, lexical-9223372036854775808.hyblex
+$ searchd import-json imp <generation 18446744073709551615>
+  exit 0; stdout 0 bytes; stderr 1 lines
+  imported generation 18446744073709551615: documents=1 terms=2 postings=2 vector_dimensions=0
+  files added: documents-18446744073709551615.hybseg, lexical-18446744073709551615.hyblex
+$ searchd import-json imp <generation 18446744073709551616>
+  exit 1; stdout 0 bytes; stderr 1 lines
+  error: Overflow
+  files added: none
+$ searchd import-json imp <generation 1e19>
+  exit 1; stdout 0 bytes; stderr 1 lines
+  error: StaleGeneration: generation 10000000000000000000 is not above 18446744073709551615, the highest generation in this directory (traces: MANIFEST, documents-18446744073709551615.hybseg, lexical-18446744073709551615.hyblex); publish a higher number
+  files added: none
+$ searchd import-json imp <generation "9223372036854775808">
+  exit 1; stdout 0 bytes; stderr 1 lines
+  error: StaleGeneration: generation 9223372036854775808 is not above 18446744073709551615, the highest generation in this directory (traces: MANIFEST, documents-18446744073709551615.hybseg, lexical-18446744073709551615.hyblex); publish a higher number
+  files added: none
+$ searchd index docs --out by-index-7 --generation 9223372036854775807
+  exit 0; stdout 168 bytes; stderr 0 lines
+  folder created: True
+$ searchd index docs --out by-index-8 --generation 9223372036854775808
+  exit 0; stdout 168 bytes; stderr 0 lines
+  folder created: True
+$ searchd apply by-index-7 --changes c.json --expect-generation 9223372036854775807
+  exit 0; stdout 163 bytes; stderr 0 lines
+$ searchd apply by-index-7 --changes c.json --expect-generation 9223372036854775808
+  exit 1; stdout 0 bytes; stderr 1 lines
+  searchd: SS_ERR_INVALID_ARGUMENT: expect_generation must be a non-negative integer
+$ searchd serve by-index-7 --allow-write <apply_changes expect_generation 9223372036854775808>
+  {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params: expect_generation must be a non-negative integer"}}

@@ -182,25 +182,6 @@ int main(void) {
     expect_true("ss_import_json rejects malformed JSON with a negative code", bad < 0, "expected negative code");
     expect_true("ss_last_error is non-empty after a failure", ss_last_error()[0] != '\0', "empty ss_last_error()");
 
-    /* S6-T25 (S4): a generation above INT64_MAX is refused before anything is
-     * written (before, it was published and then returned as a negative number). */
-    {
-        static const char *too_large =
-            "{\"format_version\":1,\"generation\":9223372036854775808,\"analyzer_id\":\"ascii-alnum-v1\","
-            "\"embedding_model_id\":\"none\",\"documents\":[]}";
-        long long refused_code = ss_import_json(dir, too_large, strlen(too_large));
-        expect_true("ss_import_json refuses generation 2^63 with SS_ERR_INVALID_ARGUMENT", refused_code == SS_ERR_INVALID_ARGUMENT, "unexpected code");
-        expect_streq("ss_import_json names the largest generation number",
-                     "ss_import_json: GenerationTooLarge: the payload's generation is above 9223372036854775807, "
-                     "the largest generation number; publish a smaller number",
-                     ss_last_error());
-        char refused_path[4096];
-        snprintf(refused_path, sizeof(refused_path), "%s/documents-9223372036854775808.hybseg", dir);
-        FILE *written = fopen(refused_path, "rb");
-        expect_true("ss_import_json wrote no section for the refused number", written == NULL, "documents-9223372036854775808.hybseg exists");
-        if (written != NULL) fclose(written);
-    }
-
     ss_handle *handle = ss_open(dir);
     expect_true("ss_open opens the published demo snapshot", handle != NULL, ss_last_error());
     if (handle == NULL) {

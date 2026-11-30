@@ -76,9 +76,7 @@ pub const usage_text =
         \\                       the next generation instead of failing.
         \\                       --generation N publishes N, which must be
         \\                       above every generation <dir> has a trace
-        \\                       of (else StaleGeneration, exit 1) and at
-        \\                       most 9223372036854775807 (a larger number
-        \\                       is a usage error, exit 2).
+        \\                       of (else StaleGeneration, exit 1).
         \\                       --update runs incremental indexing instead
         \\                       of a full rebuild: per-file content hashes
         \\                       (persisted in <dir>/INDEX-STATE.json) skip
@@ -185,10 +183,6 @@ pub const usage_text =
         \\                       changes (docs/folder-knowledge-
         \\                       implementation.md section 6); prints a
         \\                       summary, or the full report with --json.
-        \\                       --expect-generation N refuses the batch
-        \\                       unless the index is at generation N; N is
-        \\                       at most 9223372036854775807 (a larger
-        \\                       number is a usage error, exit 2).
         \\                       `file` changes are read only with
         \\                       --allow-file-reads. --filename-index on a
         \\                       directory with no index creates it with the
@@ -233,9 +227,7 @@ pub const usage_text =
         \\  import-json <dir> <file> [--keep-generations N]
         \\                       import neutral JSON and publish a snapshot
         \\                       under its generation, which must be above
-        \\                       every generation <dir> has a trace of and
-        \\                       at most 9223372036854775807 (else
-        \\                       GenerationTooLarge, exit 1, nothing written)
+        \\                       every generation <dir> has a trace of
         \\  help, --help, -h     show this message on stdout (exit 0)
         \\
         \\Vector/hybrid RPC requests must provide a query_vector matching the
@@ -628,10 +620,9 @@ fn parseInner(p: *Parser) error{Usage}!Command {
             } else if (std.mem.eql(u8, flag, "--generation")) {
                 const value = try p.valueOf("--generation");
                 options.generation = parseDigits(u64, value) orelse
-                    return generationUsage(p, "--generation", value);
+                    return p.usage("invalid value for", "--generation", value, " (expected a positive whole number)");
                 if (options.generation.? == 0)
                     return p.usage("invalid value for", "--generation", value, " (expected a positive whole number)");
-                if (options.generation.? > max_generation) return generationUsage(p, "--generation", value);
             } else if (std.mem.eql(u8, flag, "--filename-index")) {
                 options.caps.filename_index = true;
             } else if (std.mem.eql(u8, flag, "--update")) {
@@ -717,8 +708,7 @@ fn parseInner(p: *Parser) error{Usage}!Command {
             } else if (std.mem.eql(u8, flag, "--expect-generation")) {
                 const value = try p.valueOf("--expect-generation");
                 args.expect_generation = parseDigits(u64, value) orelse
-                    return generationUsage(p, "--expect-generation", value);
-                if (args.expect_generation.? > max_generation) return generationUsage(p, "--expect-generation", value);
+                    return p.usage("invalid value for", "--expect-generation", value, " (expected a non-negative whole number)");
             } else if (std.mem.eql(u8, flag, "--allow-file-reads")) {
                 args.allow_file_reads = true;
             } else if (std.mem.eql(u8, flag, "--filename-index")) {
@@ -731,22 +721,6 @@ fn parseInner(p: *Parser) error{Usage}!Command {
         return .{ .apply = args };
     }
     return p.usage("unknown command", "", command, "; try searchd --help");
-}
-
-/// S6-T25 (S4): the largest generation number, `int64_t`'s maximum (the C
-/// ABI's type for it; `ss_import_json` refuses a larger one).
-pub const max_generation: u64 = std.math.maxInt(i64);
-
-/// A `--generation` or `--expect-generation` value that is not digits, or
-/// is above `max_generation`: a usage error naming the limit (a value of
-/// only digits above `u64`'s range lands here too). `--generation 0` keeps
-/// its line.
-fn generationUsage(p: *Parser, comptime option: []const u8, value: []const u8) error{Usage} {
-    const digits_only = value.len > 0 and for (value) |byte| {
-        if (byte < '0' or byte > '9') break false;
-    } else true;
-    if (!digits_only) return p.usage("invalid value for", option, value, if (comptime std.mem.eql(u8, option, "--generation")) " (expected a positive whole number)" else " (expected a non-negative whole number)");
-    return p.usage("invalid value for", option, value, std.fmt.comptimePrint(" (above {d}, the largest generation number)", .{max_generation}));
 }
 
 /// S6-T2: `search <folder> "<query>"` and its flags (`query`'s, plus

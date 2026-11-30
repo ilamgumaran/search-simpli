@@ -207,9 +207,6 @@ def parse_request(request: dict | str, *, allow_file_reads: bool = False,
     expect = request.get("expect_generation")
     if expect is not None and (isinstance(expect, bool) or not isinstance(expect, int) or expect < 0):
         raise _invalid("expect_generation must be a non-negative integer")
-    if expect is not None and expect > 2**63 - 1:
-        # S6-T25 (S4): as the engine, which reads a request's numbers as int64.
-        raise _invalid(f"expect_generation is above {2**63 - 1}, the largest generation number")
     try:
         return expect, _parse_body(request, allow_file_reads, max_file_bytes, max_total_bytes), None
     except ApplyError as exc:

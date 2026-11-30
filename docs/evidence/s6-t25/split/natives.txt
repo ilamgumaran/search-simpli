@@ -1,0 +1,14 @@
+S6-T25 split (29 Nov 2026): the natives after tool/build_native.sh on the split head, against 537db1c's committed files (git show 537db1c:<path>).
+
+native/macos-arm64/libsearch_simpli.dylib
+  cmp: identical; 1100488 B; split sha256 a823dbf36a466a91b75ac2590d7988b741ef89177dcf15249b755234b80581cc; main sha256 a823dbf36a466a91b75ac2590d7988b741ef89177dcf15249b755234b80581cc
+native/android-arm64/libsearch_simpli.so
+  cmp: identical; 1062904 B; split sha256 8375c8d2d46ee92403e62d86d5a86c2acde1c37a3234dd8422397cc8d1c4b0db; main sha256 8375c8d2d46ee92403e62d86d5a86c2acde1c37a3234dd8422397cc8d1c4b0db
+example/android/app/src/main/jniLibs/arm64-v8a/libsearch_simpli.so
+  cmp: identical; 1062904 B; split sha256 8375c8d2d46ee92403e62d86d5a86c2acde1c37a3234dd8422397cc8d1c4b0db; main sha256 8375c8d2d46ee92403e62d86d5a86c2acde1c37a3234dd8422397cc8d1c4b0db
+native/ios-arm64/search_simpli.framework/search_simpli
+  cmp: identical; 1080904 B; split sha256 98df691c73e9a717da9452ce0ee3b98f0c82c65921d6762ba502d15045300649; main sha256 98df691c73e9a717da9452ce0ee3b98f0c82c65921d6762ba502d15045300649
+native/ios-arm64/search_simpli.framework/Info.plist
+  cmp: identical; 749 B; split sha256 8fb8f2353652106edec2382a010fc6188540d9fef68e73f6382ad655bcf77b88; main sha256 8fb8f2353652106edec2382a010fc6188540d9fef68e73f6382ad655bcf77b88
+
+native/SOURCE-SHA256: main 6bca360596a0256dd0a2523555784909e595cef3677d85661c73a371603760e0, split 5b2a49e16bae19d757c4bd30d000523ce43bed2291b9172fdf42fd05dd466976 (cli.zig, main.zig and mcp.zig feed it; S1's changes)

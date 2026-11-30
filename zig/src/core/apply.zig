@@ -359,25 +359,11 @@ pub fn parseRequest(allocator: std.mem.Allocator, request_json: []const u8, opti
                 return .{ .failed = try failure(allocator, .invalid_argument, "expect_generation must be a non-negative integer", .{}) };
             },
             .null => {},
-            // S6-T25 (S4): a whole number above int64's maximum (std.json
-            // keeps it as text) names the limit; any other text is refused
-            // as before.
-            .number_string => |text| return .{ .failed = if (wholeNumber(text))
-                try failure(allocator, .invalid_argument, "expect_generation is above {d}, the largest generation number", .{std.math.maxInt(i64)})
-            else
-                try failure(allocator, .invalid_argument, "expect_generation must be a non-negative integer", .{}) },
             else => return .{ .failed = try failure(allocator, .invalid_argument, "expect_generation must be a non-negative integer", .{}) },
         }
     }
     parsed.deferred = try parseBody(allocator, object, options, &parsed.batch);
     return .{ .ok = parsed };
-}
-
-/// Digits only, the first not 0: a positive whole number as JSON writes one.
-fn wholeNumber(text: []const u8) bool {
-    if (text.len == 0 or text[0] < '1' or text[0] > '9') return false;
-    for (text) |byte| if (byte < '0' or byte > '9') return false;
-    return true;
 }
 
 fn parseBody(allocator: std.mem.Allocator, object: std.json.ObjectMap, options: Options, batch: *Batch) !?source.Failure {
