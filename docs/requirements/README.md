@@ -111,6 +111,7 @@ require breaking one of these must be resolved as a conflict, not merged.
 | CAP-23 | [The command line keeps two generations by default](cap-23-cli-generation-retention.md) | UC-001, UC-006, UC-002 | FR-32, FR-33, NFR-17 | Proposed (S6-T11, 03-next D2-5; pending maintainer approval and answers to its open questions Q1–Q6) |
 | CAP-24 | [Which files are text: a walk reads a file when its bytes are text](cap-24-which-files-are-text.md) | UC-001, UC-007, UC-006, UC-002 | FR-34, FR-35, FR-36, NFR-18 | Implemented (S6-T23 Part 2: [task](../tasks/S6-T23.md), on `task/S6-T23`, awaiting verification and merge; accepted under the maintainer's direction of 22 Nov 2026, text first, plan step H2; recorded for his review; not Validated) |
 | CAP-25 | [Pattern search: `scan`, exact strings and a small pattern language, line by line](cap-25-pattern-search.md) | UC-001, UC-002, UC-004, UC-007 | FR-37, FR-38, FR-39, FR-40, FR-41, NFR-19, NFR-20 | Implemented (S6-T24 Part 2: [task](../tasks/S6-T24.md), [ADR 0006](../decisions/0006-pattern-search.md), on `task/S6-T24`, awaiting timing, verification and merge; accepted under the maintainer's direction of 22 and 23 Nov 2026, plan step H3; recorded for his review; not Validated) |
+| CAP-27 | [A profile per file: what each file holds, stored or computed](cap-27-a-profile-per-file.md) | UC-001, UC-004, UC-007 | FR-46, FR-47, FR-48, FR-49, FR-50, NFR-22, NFR-23, NFR-24 | Proposed (S6-T28 Part 2: [task](../tasks/S6-T28.md), [ADR 0007](../decisions/0007-a-profile-per-file.md), building on `task/S6-T28`, the note's 2a only; accepted by the orchestrator's rulings P1 to P14 of 30 Nov 2026, recorded for the maintainer's review; not Validated) |
 
 New capabilities append here as `CAP-17`, `CAP-18`, … via the process, each with
 a filled spec (see the three above as worked examples).
@@ -183,6 +184,11 @@ index adds status and traceability. No requirement exists *only* here.
 | FR-40 | Paging by `next_cursor`: stale across a publish as `find`; refused for another request; a folder cursor sees adds and removes, not edits; counts sum over pages | CAP-25 | Implemented (S6-T24 Part 2 on `task/S6-T24`; awaiting timing, verification and merge) |
 | FR-41 | A time budget (2 s default, up to 30 s): `stopped: "time"` with a cursor strictly ahead; a line that alone outlasts it is refused with `capacity`; no cancel | CAP-25 | Implemented (S6-T24 Part 2 on `task/S6-T24`; awaiting timing, verification and merge) |
 | FR-42 | A query's warnings on every interface that runs one: `search_knowledge` on RPC, HTTP and MCP, the command line (`--json`: the field; without it, one stderr line each, stdout unchanged), the Python reference's term warnings; `ss_query`'s codes, fields and order | CAP-22 | Implemented (S6-T26 on `task/S6-T26`; verified PASS with findings, rework 1 done; awaiting a second pass and merge) |
+| FR-46 | The record `profile-v1`: kind by the decision list K1–K15, bytes, lines, scripts, title, headings, terms, dates (with `months`), numbers, table, modified time, content hash, exact copies; the rulings' departures listed in CAP-27 §7b | CAP-27 | Proposed (S6-T28 Part 2 on `task/S6-T28`; building) |
+| FR-47 | `profile`, a read-only operation on every interface (`searchd profile`, `ss_profile`, RPC and MCP, Dart, the Python reference): one file's record over the caller's visible scope; `not_found` as `read_span`; `not_profiled` as a warning | CAP-27 | Proposed (S6-T28 Part 2 on `task/S6-T28`; building) |
+| FR-48 | `folder_profile`, a read-only operation on every interface: counts by kind, first script and (root, first path component), the date range, the scope's 20 terms and exact copies, over roots ∩ labels ∩ `path_prefix` | CAP-27 | Proposed (S6-T28 Part 2 on `task/S6-T28`; building) |
+| FR-49 | A stored, optional section `profile-N.hybprf` written by every build and update, bound by a manifest meta key older readers ignore; carried for unchanged files; an index without it computed on request from the source section | CAP-27 | Proposed (S6-T28 Part 2 on `task/S6-T28`; building) |
+| FR-50 | The walk records each file's modification time in the state section and the stored record; never a change detector; `list_files` still writes `null` | CAP-27 | Proposed (S6-T28 Part 2 on `task/S6-T28`; building) |
 
 ## Non-functional requirements (NFR)
 
@@ -214,6 +220,9 @@ until promoted.
 | NFR-18 | The sniff costs no extra open for a known-text name and one read of at most 8,192 bytes for any other; the 10k corpora's answers byte-identical and index folders differing only in `MANIFEST` | CAP-24 | Implemented (S6-T23 Part 2 on `task/S6-T23`; awaiting verification and merge) |
 | NFR-19 | `scan` matching linear in the line (Pike VM, program ≤ 8,192 instructions, repeats ≤ 255), no allocation per line, one file in memory at a time | CAP-25 | Implemented (S6-T24 Part 2 on `task/S6-T24`; awaiting timing, verification and merge) |
 | NFR-20 | Existing answers (ranked, `find`, evidence) byte-identical on the three 10k corpora and the judged set; the 181 judged questions untouched; no index format change | CAP-25 | Implemented (S6-T24 Part 2 on `task/S6-T24`; awaiting timing, verification and merge) |
+| NFR-22 | Profiles deterministic (two builds of an untouched folder identical; stated orders and ties) and the Python reference's JSON byte-identical, `terms` on BM25's f64 footing | CAP-27 | Proposed (S6-T28 Part 2 on `task/S6-T28`; building) |
+| NFR-23 | Every existing answer byte-identical to `main`'s on the 10k corpora, the judged set, the usage scenarios and the reference comparison; the 181 untouched; only the state section and `MANIFEST` change among existing index files | CAP-27 | Proposed (S6-T28 Part 2 on `task/S6-T28`; building) |
+| NFR-24 | The stored section's bytes and share, and the time it adds to a build, a one-file update and an open, measured on the real code; a build over 15 % slower than `main`'s listed as a shortfall | CAP-27 | Proposed (S6-T28 Part 2 on `task/S6-T28`; building) |
 
 ## Contracts (CON)
 
@@ -290,8 +299,13 @@ section is the point of the whole register.
 | CFT-34 | CAP-25 ↔ FR-25 / CAP-19 | An index keeps source bytes only for retained roots, so a scan of a non-retained root finds nothing. | Counted as `not_scanned.not_retained`, the answer is `truncated`, and the user document says so. See CAP-25 §8. | Resolved |
 | CFT-35 | CAP-25 ↔ CAP-13 / NFR-09 | The MCP server answers one request at a time and has no cancel; a scan holds it for up to its budget. | Bounded by the budget (2 s default, 30 s at most); cancel is a later capability. See CAP-25 §8. | Accepted |
 | CFT-36 | CAP-25 ↔ `grep`'s conventions | `\w` without `_`, Unicode `\d`, and every `str.splitlines` terminator differ from `grep`. | Ruling O-1: stated in the user document with an example; the agreement test records its exclusions. See CAP-25 §8. | Resolved |
+| CFT-37 | CAP-27 ↔ authorization / FR-19 | `terms` scored against the whole index's counts carry hidden files' words into a visible file's payload through df. | Ruling P4: N and df over the visible scope, as search; the hidden-versus-absent test on every interface with a scope. See CAP-27 §8. | Resolved |
+| CFT-38 | CAP-27 ↔ FR-25 / CAP-19 | A stored record for a file whose bytes are not kept could hold text the index does not. | Ruling P11: text fields hold only lines the index keeps as chunk text; `content_hash` `null` for such a file. See CAP-27 §8. | Resolved |
+| CFT-39 | CAP-27 ↔ NFR-03 / INV-08 | The walk's recorded time changes the state section and `MANIFEST` of a walk-built index. | Ruling P12: the files' times, not the clock's; never a change detector; changed digests listed. See CAP-27 §8. | Resolved |
+| CFT-40 | CAP-27 ↔ CAP-23 / NFR-17 | `main`'s `searchd` does not prune `profile-N.hybprf`, so superseded profile files can stay after it updates an index. | Bounded, never bound by a manifest; a newer engine's prune removes them. See CAP-27 §8. | Accepted |
+| CFT-41 | CAP-27 ↔ CAP-13 / NFR-09 | On an index without the section, `folder_profile` profiles every file in scope, holding the one-request MCP server. | The old-index path is ruling P2's one-time cost; every new index has the section. See CAP-27 §8. | Accepted |
 
-New conflicts append as `CFT-37`, … Record the conflict even if you resolve it
+New conflicts append as `CFT-42`, … Record the conflict even if you resolve it
 immediately — the record is the value.
 
 ## Traceability
