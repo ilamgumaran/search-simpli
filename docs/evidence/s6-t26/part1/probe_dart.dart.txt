@@ -1,0 +1,27 @@
+// S6-T26 Part 1 probe: the Dart binding's warnings for the probe's queries.
+// Usage: dart --packages=<package>/.dart_tool/package_config.json probe_dart.dart <index-dir>
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:search_simpli/search_simpli.dart';
+
+void main(List<String> args) {
+  final engine = SearchSimpli.open(args[0]);
+  const queries = {
+    'unmatched': 'museum qqzzxx',
+    'expanded': 'dinosuar bones',
+    'grouped': 'tomato',
+    'none': 'trip dinosaur',
+  };
+  final out = <String, Object?>{};
+  for (final entry in queries.entries) {
+    for (final field in SearchField.values) {
+      final result = engine.query(entry.value,
+          topK: 5, mode: RetrievalMode.lexical, searchField: field);
+      out['${entry.key} ${field.toJson()}'] =
+          result.warnings?.map((w) => w.toJson()).toList();
+    }
+  }
+  engine.close();
+  stdout.writeln(const JsonEncoder.withIndent(' ').convert(out));
+}

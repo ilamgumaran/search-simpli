@@ -1,0 +1,110 @@
+{
+ "unmatched content": [
+  {
+   "code": "query_term_unmatched",
+   "message": "the term was not found in the searched files",
+   "term": "qqzzxx"
+  }
+ ],
+ "unmatched filename": [
+  {
+   "code": "query_term_unmatched",
+   "message": "the term was not found in the searched files",
+   "term": "museum"
+  },
+  {
+   "code": "query_term_unmatched",
+   "message": "the term was not found in the searched files",
+   "term": "qqzzxx"
+  }
+ ],
+ "unmatched both": [
+  {
+   "code": "query_term_unmatched",
+   "message": "the term was not found in the searched files",
+   "term": "qqzzxx"
+  }
+ ],
+ "expanded content": [
+  {
+   "code": "query_term_unmatched",
+   "message": "the term was not found in the searched files",
+   "term": "dinosuar"
+  },
+  {
+   "code": "query_term_expanded",
+   "message": "also searched: dinosaur",
+   "term": "dinosuar",
+   "expansions": [
+    "dinosaur"
+   ]
+  }
+ ],
+ "expanded filename": [
+  {
+   "code": "query_term_unmatched",
+   "message": "the term was not found in the searched files",
+   "term": "dinosuar"
+  },
+  {
+   "code": "query_term_unmatched",
+   "message": "the term was not found in the searched files",
+   "term": "bones"
+  }
+ ],
+ "expanded both": [
+  {
+   "code": "query_term_unmatched",
+   "message": "the term was not found in the searched files",
+   "term": "dinosuar"
+  },
+  {
+   "code": "query_term_expanded",
+   "message": "also searched: dinosaur",
+   "term": "dinosuar",
+   "expansions": [
+    "dinosaur"
+   ]
+  }
+ ],
+ "grouped content": [
+  {
+   "code": "query_term_unmatched",
+   "message": "the term was not found in the searched files",
+   "term": "tomato"
+  },
+  {
+   "code": "query_term_grouped",
+   "message": "also searched as: tomatoes",
+   "term": "tomato",
+   "members": [
+    "tomatoes"
+   ]
+  }
+ ],
+ "grouped filename": [
+  {
+   "code": "query_term_unmatched",
+   "message": "the term was not found in the searched files",
+   "term": "tomato"
+  }
+ ],
+ "grouped both": [
+  {
+   "code": "query_term_unmatched",
+   "message": "the term was not found in the searched files",
+   "term": "tomato"
+  },
+  {
+   "code": "query_term_grouped",
+   "message": "also searched as: tomatoes",
+   "term": "tomato",
+   "members": [
+    "tomatoes"
+   ]
+  }
+ ],
+ "none content": [],
+ "none filename": [],
+ "none both": []
+}

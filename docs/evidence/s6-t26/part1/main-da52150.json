@@ -1,0 +1,2090 @@
+{
+ "ss_version": "2.10.0",
+ "ss_query": {
+  "unmatched": {
+   "content": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings",
+     "request"
+    ]
+   },
+   "both": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings",
+     "request"
+    ]
+   },
+   "filename": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "museum"
+     },
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "qqzzxx"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings",
+     "request"
+    ]
+   }
+  },
+  "expanded": {
+   "content": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_expanded",
+      "message": "also searched: dinosaur",
+      "term": "dinosuar",
+      "expansions": [
+       "dinosaur"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings",
+     "request"
+    ]
+   },
+   "both": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_expanded",
+      "message": "also searched: dinosaur",
+      "term": "dinosuar",
+      "expansions": [
+       "dinosaur"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings",
+     "request"
+    ]
+   },
+   "filename": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "dinosuar"
+     },
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "bones"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings",
+     "request"
+    ]
+   }
+  },
+  "grouped": {
+   "content": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     },
+     {
+      "code": "query_term_grouped",
+      "message": "also searched as: tomatoes",
+      "term": "tomato",
+      "members": [
+       "tomatoes"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings",
+     "request"
+    ]
+   },
+   "both": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     },
+     {
+      "code": "query_term_grouped",
+      "message": "also searched as: tomatoes",
+      "term": "tomato",
+      "members": [
+       "tomatoes"
+      ]
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings",
+     "request"
+    ]
+   },
+   "filename": {
+    "warnings": [
+     {
+      "code": "query_term_unmatched",
+      "message": "the term was not found in the searched files",
+      "term": "tomato"
+     }
+    ],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings",
+     "request"
+    ]
+   }
+  },
+  "none": {
+   "content": {
+    "warnings": [],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "warnings",
+     "request"
+    ]
+   },
+   "both": {
+    "warnings": [],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings",
+     "request"
+    ]
+   },
+   "filename": {
+    "warnings": [],
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy",
+     "warnings",
+     "request"
+    ]
+   }
+  }
+ },
+ "cli query": {
+  "unmatched": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: museum qqzzxx (analyzer=analyzer-v2)"
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: museum qqzzxx (analyzer=analyzer-v2)"
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: museum qqzzxx (analyzer=analyzer-v2)"
+   }
+  },
+  "expanded": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: dinosuar bones (analyzer=analyzer-v2)"
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: dinosuar bones (analyzer=analyzer-v2)"
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: dinosuar bones (analyzer=analyzer-v2)"
+   }
+  },
+  "grouped": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: tomato (analyzer=analyzer-v2)"
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: tomato (analyzer=analyzer-v2)"
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: tomato (analyzer=analyzer-v2)"
+   }
+  },
+  "none": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: trip dinosaur (analyzer=analyzer-v2)"
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: trip dinosaur (analyzer=analyzer-v2)"
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: trip dinosaur (analyzer=analyzer-v2)"
+   }
+  }
+ },
+ "cli query --json": {
+  "unmatched": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "query",
+     "analyzer_id",
+     "results"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  },
+  "expanded": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "query",
+     "analyzer_id",
+     "results"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  },
+  "grouped": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "query",
+     "analyzer_id",
+     "results"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  },
+  "none": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "query",
+     "analyzer_id",
+     "results"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  }
+ },
+ "cli evidence": {
+  "unmatched": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "query",
+     "analyzer_id",
+     "evidence"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  },
+  "expanded": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "query",
+     "analyzer_id",
+     "evidence"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  },
+  "grouped": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "query",
+     "analyzer_id",
+     "evidence"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  },
+  "none": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "query",
+     "analyzer_id",
+     "evidence"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  }
+ },
+ "cli evidence --json": {
+  "unmatched": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "query",
+     "analyzer_id",
+     "evidence"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  },
+  "expanded": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "query",
+     "analyzer_id",
+     "evidence"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  },
+  "grouped": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "query",
+     "analyzer_id",
+     "evidence"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  },
+  "none": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "query",
+     "analyzer_id",
+     "evidence"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  }
+ },
+ "cli search": {
+  "unmatched": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: museum qqzzxx (analyzer=analyzer-v2)"
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: museum qqzzxx (analyzer=analyzer-v2)"
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: museum qqzzxx (analyzer=analyzer-v2)"
+   }
+  },
+  "expanded": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: dinosuar bones (analyzer=analyzer-v2)"
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: dinosuar bones (analyzer=analyzer-v2)"
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: dinosuar bones (analyzer=analyzer-v2)"
+   }
+  },
+  "grouped": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: tomato (analyzer=analyzer-v2)"
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: tomato (analyzer=analyzer-v2)"
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: tomato (analyzer=analyzer-v2)"
+   }
+  },
+  "none": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: trip dinosaur (analyzer=analyzer-v2)"
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: trip dinosaur (analyzer=analyzer-v2)"
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<not JSON>",
+    "stdout_first_line": "query: trip dinosaur (analyzer=analyzer-v2)"
+   }
+  }
+ },
+ "cli search --json": {
+  "unmatched": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "query",
+     "analyzer_id",
+     "results"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  },
+  "expanded": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "query",
+     "analyzer_id",
+     "results"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  },
+  "grouped": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "query",
+     "analyzer_id",
+     "results"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  },
+  "none": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "query",
+     "analyzer_id",
+     "results"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  }
+ },
+ "cli search --evidence": {
+  "unmatched": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "query",
+     "analyzer_id",
+     "evidence"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  },
+  "expanded": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "query",
+     "analyzer_id",
+     "evidence"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  },
+  "grouped": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "query",
+     "analyzer_id",
+     "evidence"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  },
+  "none": {
+   "content": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "query",
+     "analyzer_id",
+     "evidence"
+    ]
+   },
+   "both": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "exit": 0,
+    "stderr": "",
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  }
+ },
+ "serve": {
+  "unmatched": {
+   "content": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "truncated",
+     "pending_files"
+    ]
+   },
+   "both": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  },
+  "expanded": {
+   "content": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "truncated",
+     "pending_files"
+    ]
+   },
+   "both": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  },
+  "grouped": {
+   "content": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "truncated",
+     "pending_files"
+    ]
+   },
+   "both": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  },
+  "none": {
+   "content": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "truncated",
+     "pending_files"
+    ]
+   },
+   "both": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  }
+ },
+ "serve --http": {
+  "unmatched": {
+   "content": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "truncated",
+     "pending_files"
+    ]
+   },
+   "both": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  },
+  "expanded": {
+   "content": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "truncated",
+     "pending_files"
+    ]
+   },
+   "both": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  },
+  "grouped": {
+   "content": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "truncated",
+     "pending_files"
+    ]
+   },
+   "both": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  },
+  "none": {
+   "content": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "truncated",
+     "pending_files"
+    ]
+   },
+   "both": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ]
+   }
+  }
+ },
+ "mcp_server_version": "2.10.0",
+ "mcp": {
+  "unmatched": {
+   "content": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "truncated",
+     "pending_files"
+    ],
+    "text_block_equal": true
+   },
+   "both": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ],
+    "text_block_equal": true
+   },
+   "filename": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ],
+    "text_block_equal": true
+   }
+  },
+  "expanded": {
+   "content": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "truncated",
+     "pending_files"
+    ],
+    "text_block_equal": true
+   },
+   "both": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ],
+    "text_block_equal": true
+   },
+   "filename": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ],
+    "text_block_equal": true
+   }
+  },
+  "grouped": {
+   "content": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "truncated",
+     "pending_files"
+    ],
+    "text_block_equal": true
+   },
+   "both": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ],
+    "text_block_equal": true
+   },
+   "filename": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ],
+    "text_block_equal": true
+   }
+  },
+  "none": {
+   "content": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy",
+     "truncated",
+     "pending_files"
+    ],
+    "text_block_equal": true
+   },
+   "both": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ],
+    "text_block_equal": true
+   },
+   "filename": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "truncated",
+     "pending_files",
+     "answer_policy"
+    ],
+    "text_block_equal": true
+   }
+  }
+ },
+ "python context_envelope": {
+  "unmatched": {
+   "content": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy"
+    ]
+   },
+   "both": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy"
+    ]
+   }
+  },
+  "expanded": {
+   "content": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy"
+    ]
+   },
+   "both": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy"
+    ]
+   }
+  },
+  "grouped": {
+   "content": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy"
+    ]
+   },
+   "both": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy"
+    ]
+   }
+  },
+  "none": {
+   "content": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy"
+    ]
+   },
+   "both": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy"
+    ]
+   }
+  }
+ },
+ "python tool_server": {
+  "unmatched": {
+   "content": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy"
+    ]
+   },
+   "both": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy"
+    ]
+   }
+  },
+  "expanded": {
+   "content": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy"
+    ]
+   },
+   "both": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy"
+    ]
+   }
+  },
+  "grouped": {
+   "content": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy"
+    ]
+   },
+   "both": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy"
+    ]
+   }
+  },
+  "none": {
+   "content": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy"
+    ]
+   },
+   "both": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy"
+    ]
+   },
+   "filename": {
+    "warnings": "<no key>",
+    "keys": [
+     "tool",
+     "query",
+     "index",
+     "retrieval",
+     "results",
+     "answer_policy"
+    ]
+   }
+  }
+ }
+}
