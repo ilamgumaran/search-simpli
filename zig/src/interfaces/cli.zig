@@ -239,7 +239,9 @@ pub const usage_text =
         \\
         \\`query`, `evidence` and `search` report the query's warnings, as
         \\`ss_query` does: with --json in a `warnings` field; without it one
-        \\line each on stderr, `warning: <code>: '<term>': <message>`.
+        \\line each on stderr, `warning: <code>: '<term>': <message>`. A
+        \\warning line that cannot be written is dropped; the exit status is
+        \\the same.
         \\
         \\Exit status: 0 success; 1 the work failed (a missing folder or
         \\snapshot); 2 usage error (unknown command or flag, missing or invalid
@@ -1031,6 +1033,9 @@ fn warningsOf(trace: *const hybrid.Trace, engine: engine_module.Engine, top_k: u
 /// `ss_query` would write (`report.writeWarnings`), so their codes, order
 /// and wording are its own; the term and the message are cleaned as a path
 /// is (`writePath`, `writeCleaned`). Nothing is written when there is none.
+/// Rework 1 (ruling 2): a line that cannot be written (stderr closed, or a
+/// pipe with no reader) is dropped and never changes the exit code; the
+/// caller's flush of `errors` ignores the failure too (`main.zig`).
 fn writeWarningLines(arena: std.mem.Allocator, errors: *std.Io.Writer, warnings: query_report.Extras) !void {
     if (!query_report.hasWarnings(warnings)) return;
     var buffer: std.Io.Writer.Allocating = .init(arena);
@@ -1039,7 +1044,11 @@ fn writeWarningLines(arena: std.mem.Allocator, errors: *std.Io.Writer, warnings:
     try query_report.writeWarnings(&json, warnings);
     try json.endArray();
     const parsed = try std.json.parseFromSliceLeaky(std.json.Value, arena, buffer.written(), .{});
-    for (parsed.array.items) |item| {
+    writeLines(errors, parsed.array.items) catch {};
+}
+
+fn writeLines(errors: *std.Io.Writer, items: []const std.json.Value) std.Io.Writer.Error!void {
+    for (items) |item| {
         const object = item.object;
         try errors.writeAll("warning: ");
         try writeCleaned(errors, object.get("code").?.string);
@@ -1408,8 +1417,12 @@ pub fn buildAndOpen(arena: std.mem.Allocator, io: std.Io, root: std.Io.Dir, args
 /// answer with `query`'s or `evidence`'s code, exit. Nothing is written.
 /// A missing folder or a path that is not a folder is a usage error (one
 /// stderr line, status 2); files the caps or a failed read left out are
-/// counted on one stderr line after the answer.
-pub fn runSearchFolder(io: std.Io, allocator: std.mem.Allocator, args: SearchArgs, output: *std.Io.Writer, errors: *std.Io.Writer) !u8 {
+/// counted on one stderr line after the answer. S6-T26 rework 1: the
+/// query's warning lines go to `warnings`, which `main.zig` flushes before
+/// `errors` and whose failure it ignores (ruling 2), so only `errors` (a
+/// usage line, the "files not searched" line) can change the exit code, as
+/// on `main`. A test may pass one writer as both.
+pub fn runSearchFolder(io: std.Io, allocator: std.mem.Allocator, args: SearchArgs, output: *std.Io.Writer, errors: *std.Io.Writer, warnings: *std.Io.Writer) !u8 {
     var arena_state = std.heap.ArenaAllocator.init(allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
@@ -1421,9 +1434,9 @@ pub fn runSearchFolder(io: std.Io, allocator: std.mem.Allocator, args: SearchArg
     defer root.close(io);
     const searched = buildAndOpen(arena, io, root, args) catch |err| return failedAt(.read_folder, args.folder, "", err);
     if (args.evidence) {
-        try answerEvidence(arena, searched.engine, args.text, args.options, output, errors);
+        try answerEvidence(arena, searched.engine, args.text, args.options, output, warnings);
     } else {
-        try answerQuery(arena, searched.engine, args.text, args.options, output, errors);
+        try answerQuery(arena, searched.engine, args.text, args.options, output, warnings);
     }
     const report = searched.report;
     // S6-T23 (FR-35): `not_read` counts the files the walk did not read (a

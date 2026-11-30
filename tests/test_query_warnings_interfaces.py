@@ -377,6 +377,56 @@ class QueryWarningsInterfaceTests(unittest.TestCase):
             with self.subTest(form=form):
                 self.assertEqual(self.cli_text(form, request).stderr, f"warning: query_term_unmatched: 'qq?zz': {UNMATCHED}\n")
 
+    # --- rework 1, ruling 2: stderr that cannot be written ------------------------
+
+    def run_unwritable_stderr(self, args: list[str], how: str) -> subprocess.CompletedProcess:
+        """Run searchd with stderr closed (`2>&-`) or a pipe whose reader has
+        gone (EPIPE: searchd ignores SIGPIPE); stdout is captured as bytes."""
+        if how == "closed":
+            argv = ["/bin/sh", "-c", 'exec "$0" "$@" 2>&-', str(self.binary), *args]
+            return subprocess.run(argv, stdout=subprocess.PIPE, timeout=300)
+        read_end, write_end = os.pipe()
+        os.close(read_end)
+        try:
+            return subprocess.run([str(self.binary), *args], stdout=subprocess.PIPE, stderr=write_end, timeout=300)
+        finally:
+            os.close(write_end)
+
+    def test_a_warning_line_that_cannot_be_written_never_changes_the_exit_code(self):
+        # A query with warnings, and one whose warning line (a 5,000-letter
+        # term) is longer than stderr's buffer, so the write fails before the
+        # flush. Exit 0, as on `main`, and stdout byte for byte as with stderr open.
+        long_term = "q" * 5000
+        for query in ("tomato qqzzxx", long_term + " tomato"):
+            for form in self.CLI_TEXT:
+                request = {"query": query, "top_k": TOP_K, "search_field": "content"}
+                args = self.cli_args(form, request)
+                opened = subprocess.run([str(self.binary), *args], capture_output=True, timeout=300)
+                self.assertEqual(opened.returncode, 0, form)
+                self.assertTrue(opened.stderr.startswith(b"warning: query_term_unmatched: "), form)
+                for how in ("closed", "pipe with no reader"):
+                    with self.subTest(form=form, query=query[:20], stderr=how):
+                        done = self.run_unwritable_stderr(args, how)
+                        self.assertEqual(done.returncode, 0)
+                        self.assertEqual(done.stdout, opened.stdout)
+
+    def test_search_s_files_not_searched_line_that_cannot_be_written_still_exits_1(self):
+        # Unchanged from `main` (ruling 2): only the warning lines are ignored.
+        folder = Path(self.scratch.name) / "with-binary"
+        folder.mkdir(exist_ok=True)
+        (folder / "garden.md").write_text("Tomatoes grew.\n", encoding="utf-8")
+        (folder / "blob.bin").write_bytes(b"\x00\x01binary")
+        for query in ("tomato", "tomatoes"):
+            args = ["search", str(folder), query]
+            opened = subprocess.run([str(self.binary), *args], capture_output=True, timeout=300)
+            self.assertEqual(opened.returncode, 0)
+            self.assertIn(b"files not searched", opened.stderr)
+            for how in ("closed", "pipe with no reader"):
+                with self.subTest(query=query, stderr=how):
+                    done = self.run_unwritable_stderr(args, how)
+                    self.assertEqual(done.returncode, 1)
+                    self.assertEqual(done.stdout, opened.stdout)
+
     # --- the parity test -------------------------------------------------------------
 
     def test_every_interface_gives_ss_query_s_warnings(self):

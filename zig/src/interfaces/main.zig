@@ -83,7 +83,9 @@ pub fn main(init: std.process.Init) !void {
                 return err;
             };
             try stdout_writer.flush();
-            try stderr_writer.flush();
+            // Rework 1 (ruling 2): only warning lines are in it, and one that
+            // cannot be written never changes the exit code.
+            stderr_writer.flush() catch {};
         },
         .evidence => |q| {
             var stdout_buffer: [8192]u8 = undefined;
@@ -97,10 +99,12 @@ pub fn main(init: std.process.Init) !void {
                 return err;
             };
             try stdout_writer.flush();
-            try stderr_writer.flush();
+            // Rework 1 (ruling 2): only warning lines are in it, and one that
+            // cannot be written never changes the exit code.
+            stderr_writer.flush() catch {};
         },
         // S6-T2: search a folder directly; 2 after a usage line.
-        .search => |a| try runFolderCommand(init, a, cli.runSearchFolder),
+        .search => |a| try runSearchCommand(init, a),
         // S3-T4: the folder-knowledge commands; 1 after a refusal's stderr line.
         .find => |a| try runFolderCommand(init, a, cli.runFind),
         // S6-T24: scan an index or, with --folder, a folder.
@@ -123,6 +127,28 @@ fn runFolderCommand(init: std.process.Init, args: anytype, comptime run: anytype
         return err;
     };
     try stdout_writer.flush();
+    try stderr_writer.flush();
+    if (status != 0) std.process.exit(status);
+}
+
+/// `search`, as `runFolderCommand`, with its warning lines in a writer of
+/// their own: flushed after stdout and before the other stderr lines (the
+/// order is unchanged), and a failure to write them is ignored (S6-T26
+/// rework 1, ruling 2), so the exit code is `main`'s. A usage line or the
+/// "files not searched" line that cannot be written still exits 1.
+fn runSearchCommand(init: std.process.Init, args: cli.SearchArgs) !void {
+    var stdout_buffer: [8192]u8 = undefined;
+    var stdout_writer = std.Io.File.stdout().writerStreaming(init.io, &stdout_buffer);
+    var stderr_buffer: [1024]u8 = undefined;
+    var stderr_writer = std.Io.File.stderr().writerStreaming(init.io, &stderr_buffer);
+    var warnings_buffer: [1024]u8 = undefined;
+    var warnings_writer = std.Io.File.stderr().writerStreaming(init.io, &warnings_buffer);
+    const status = cli.runSearchFolder(init.io, init.gpa, args, &stdout_writer.interface, &stderr_writer.interface, &warnings_writer.interface) catch |err| {
+        try exitIfPathFailure(init.io, err);
+        return err;
+    };
+    try stdout_writer.flush();
+    warnings_writer.flush() catch {};
     try stderr_writer.flush();
     if (status != 0) std.process.exit(status);
 }

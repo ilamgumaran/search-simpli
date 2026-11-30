@@ -13,6 +13,19 @@ last in the `--json` output of `query`, `evidence` and `search`, and, without
 "ss_query only", is corrected as text; no field is added, so the contract
 version does not move.
 
+Two things a caller should know:
+
+- **Most queries now write to stderr.** Without `--json`, a query that
+  succeeds and has a warning now writes `warning:` lines to stderr, where
+  before nothing was written. The exit code and stdout are unchanged. A script
+  that treats any stderr output as a failure now fails. The verifier's table
+  had 172 of 225 `query` runs, 172 of 225 `evidence` runs and 144 of 189
+  `search` runs doing this. A warning line that cannot be written is dropped
+  and never changes the exit code (rework 1).
+- **The version does not say whether warnings are present.** `ss_version`
+  and MCP `serverInfo.version` read 2.10.0 both before and after this
+  change. Look for the `warnings` field itself.
+
 ## 0.12.0 (S6-T24; contract 2.10.0; minor: one new method)
 
 `SearchSimpli.scan` (`ss_scan`, [CAP-25](../../../docs/requirements/cap-25-pattern-search.md),

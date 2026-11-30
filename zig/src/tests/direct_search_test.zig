@@ -259,7 +259,7 @@ fn runSearch(a: std.mem.Allocator, args: []const []const u8) !struct { status: u
         .search => |search| {
             var output: std.Io.Writer.Allocating = .init(a);
             var errors: std.Io.Writer.Allocating = .init(a);
-            const status = try cli.runSearchFolder(std.testing.io, a, search, &output.writer, &errors.writer);
+            const status = try cli.runSearchFolder(std.testing.io, a, search, &output.writer, &errors.writer, &errors.writer);
             return .{ .status = status, .out = output.written(), .err = errors.written() };
         },
         else => return error.TestUnexpectedResult,
