@@ -1,0 +1,18 @@
+S6-T28 rework 2, ruling T10 (and P2): the old- and new-reader proofs again, since the section's layout changed (T5).
+scripts/prototypes/s6t28/part2/old_reader.py unchanged (its docstring says what A, B and C do), main = 1046936's searchd
+(sha256 2452601a91b25944...), head = this tree's (f01fb89f0e856a7a...), on the judged folder, 1 Dec 2026. Every line
+reads as Part 2's (part2/old-reader.txt) did.
+
+ok   A. the head's index has the section: ['INDEX-STATE.json', 'MANIFEST', 'WRITER.LOCK', 'documents-1.hybseg', 'lexical-1.hyblex', 'profile-1.hybprf', 'source-1.hybsrc', 'state-1.hybstate']
+ok   A. main's searchd answers query, find, outline, list-files on it as the head does
+ok   A. main's searchd updates it: {"generation":2,"analyzer_id":"analyzer-v2","added":0,"changed":1,"removed":0,"unchanged":269,"budget_exhausted":0,"too_large":0,"unreadable":0,"too_large_paths":[],"unreadable_paths":[],"not_read":{},"documents":454,"terms":1734,"postings":12887}
+ok   A. main's MANIFEST after the update has no profile key, the old section stays: ['INDEX-STATE.json', 'MANIFEST', 'WRITER.LOCK', 'documents-1.hybseg', 'documents-2.hybseg', 'lexical-1.hyblex', 'lexical-2.hyblex', 'profile-1.hybprf', 'source-1.hybsrc', 'source-2.hybsrc', 'state-1.hybstate', 'state-2.hybstate']
+ok   A. after main's update, main and the head answer the four reads alike
+ok   A. the head gives every file a profile on main's update, modified_ms null: 270 files
+ok   A. and folder_profile: files 270
+ok   B. main's index has no section: ['INDEX-STATE.json', 'MANIFEST', 'WRITER.LOCK', 'documents-1.hybseg', 'lexical-1.hyblex', 'source-1.hybsrc', 'state-1.hybstate']
+ok   B. the head answers query, find, outline, list-files on it as main does
+ok   B. computed records equal the head's stored ones but for modified_ms: 270 files, 0 differ
+ok   B. folder_profile equal (the generation apart)
+ok   B. the head's update writes the section: ['INDEX-STATE.json', 'MANIFEST', 'WRITER.LOCK', 'documents-1.hybseg', 'documents-2.hybseg', 'lexical-1.hyblex', 'lexical-2.hyblex', 'profile-2.hybprf', 'source-1.hybsrc', 'source-2.hybsrc', 'state-1.hybstate', 'state-2.hybstate']
+ok   C. a damaged section: every record from the source section, modified_ms null: 270 files, 0 differ

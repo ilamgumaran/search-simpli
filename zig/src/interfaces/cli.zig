@@ -225,7 +225,7 @@ pub const usage_text =
         \\                       [--allow-write] [--allow-file-reads]
         \\                       serve the index as a Model Context Protocol
         \\                       server on stdin/stdout (docs/mcp-server.md):
-        \\                       the nine read tools and the indexed files as
+        \\                       the eleven read tools and the indexed files as
         \\                       resources; --baseline lists only CAP-13's
         \\                       four tools and no resources; apply_changes
         \\                       only with --allow-write (inside --roots).

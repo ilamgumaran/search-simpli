@@ -1,0 +1,159 @@
+S6-T28 rework 2, ruling T10: every record and every index file of this tree's searchd against e877ac6's, 1 Dec 2026.
+Both ReleaseSmall, built from this tree and from a git archive of e877ac6 (sha256 of e877ac6's build 86371b279207ab4f...,
+the same bytes as rework 1's committed head). Scratch scripts (not committed) drove it; the two committed tools:
+- scripts/prototypes/s6t28/rework2/records_diff.py: each index served by its own `searchd serve`; for every file
+  `list_files` gives, `profile` from both, compared key by key (modified_ms included), then `folder_profile`;
+- scripts/prototypes/s6t28/rework2/manifest_without_profile.zig: the MANIFEST with its meta's `profile` key taken
+  out and re-encoded, as a SHA-256, so the rest of the manifest can be compared.
+Every other file of each index is compared with cmp. profile-1.hybprf differs in every index by design (ruling T5: the
+modification time is a flag byte and then the zigzag varint, where it was the varint of zigzag + 1): it grows by exactly
+one byte a record (fixtures 22, P10 37, judged 270, each 10k corpus 10,000), and the MANIFEST differs only in the
+binding's size and checksum. Sections 1 to 3: indexes built by the walk with --filename-index. Section 4: the Debug
+searchd (runtime safety on; every record computed again by the definition and compared field by field, ruling T6).
+Section 5: the Python reference (scripts/prototypes/s6t28/part2/compare_profiles.py). Section 6: each changed record
+and the ruling that changed it.
+
+new f01fb89f0e856a7a old (e877ac6) 86371b279207ab4f
+== 1. Walk-built indexes, new against e877ac6 (every file; MANIFEST also with its profile key taken out; every record through profile)
+fixtures: exits 0 0; 10 files, differ: MANIFEST profile-1.hybprf; only in one: 
+  MANIFEST without the profile key: equal (ce2b25c8d9945b8194c7236a5c13f9c8b0cb970151fdb338737d239c3fe69347); profile-1.hybprf 1487 B -> 1509 B
+  records: {"files": 22, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+p10: exits 0 0; 10 files, differ: MANIFEST profile-1.hybprf; only in one: 
+  MANIFEST without the profile key: equal (6a8f0eb7150d841279d3d9fb65af9351103e20bc260db3e301878b24cf1dcfe4); profile-1.hybprf 2131 B -> 2168 B
+  records: {"files": 37, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+judged: exits 0 0; 10 files, differ: MANIFEST profile-1.hybprf; only in one: 
+  MANIFEST without the profile key: equal (aad9b1ae126c13cec5717ef9c3b90a5e1b8c51c23a4f4ce5c44ca952866c4811); profile-1.hybprf 21096 B -> 21366 B
+  records: {"files": 270, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+timing-10k: exits 0 0; 10 files, differ: MANIFEST profile-1.hybprf; only in one: 
+  MANIFEST without the profile key: equal (558354f742b2ef74ceac802f72118e650e581f96f45dbd86a9f0d0b0f8c05214); profile-1.hybprf 819225 B -> 829225 B
+  records: {"files": 10000, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+prose-10k: exits 0 0; 10 files, differ: MANIFEST profile-1.hybprf; only in one: 
+  MANIFEST without the profile key: equal (85c830090ad9af32ea048022961314de61bb615785aa344e5bcf4f5b8bd53e77); profile-1.hybprf 917039 B -> 927039 B
+  records: {"files": 10000, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+tamil-10k: exits 0 0; 10 files, differ: MANIFEST profile-1.hybprf; only in one: 
+  MANIFEST without the profile key: equal (46a5c812072315e2a7edd28f8e8513932f40308e74337a1662ec6bce7d5ac714); profile-1.hybprf 1310685 B -> 1320685 B
+  records: {"files": 10000, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+== 2. One-file update (judged copy, a line appended to the first file, --update --keep-generations 2), new against e877ac6
+judged update: exits 0 0; 17 files, differ: MANIFEST profile-1.hybprf profile-2.hybprf; MANIFEST without the profile key equal
+  records: {"files": 270, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+== 3. The hostile corpus (tests/test_profile_random.py's corpus(), seed 20261201, 255 files; the verifier's 44 files) and nine folders of e877ac6's tree
+hostile: exits 0 0; 10 files, differ: MANIFEST profile-1.hybprf; only in one: 
+  MANIFEST without the profile key: equal; profile-1.hybprf 20835 B -> 21074 B
+  records: {"files": 287, "records_changed": 21, "by_key": {"table": 15, "title": 3, "headings": 5, "scripts": 3}, "folder_profile_same": true}
+docs: exits 0 0; 10 files, differ: MANIFEST profile-1.hybprf; only in one: 
+  MANIFEST without the profile key: equal; profile-1.hybprf 407004 B -> 409516 B
+  records: {"files": 2512, "records_changed": 5, "by_key": {"table": 5}, "folder_profile_same": true}
+scripts: exits 0 0; 10 files, differ: MANIFEST profile-1.hybprf; only in one: 
+  MANIFEST without the profile key: equal; profile-1.hybprf 21138 B -> 21377 B
+  records: {"files": 239, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+src: exits 0 0; 10 files, differ: MANIFEST profile-1.hybprf; only in one: 
+  MANIFEST without the profile key: equal; profile-1.hybprf 785 B -> 805 B
+  records: {"files": 20, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+tests: exits 0 0; 10 files, differ: MANIFEST profile-1.hybprf; only in one: 
+  MANIFEST without the profile key: equal; profile-1.hybprf 3403 B -> 3474 B
+  records: {"files": 71, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+zig-src: exits 0 0; 10 files, differ: MANIFEST profile-1.hybprf; only in one: 
+  MANIFEST without the profile key: equal; profile-1.hybprf 4414 B -> 4519 B
+  records: {"files": 105, "records_changed": 1, "by_key": {"table": 1}, "folder_profile_same": true}
+contracts: exits 0 0; 10 files, differ: MANIFEST profile-1.hybprf; only in one: 
+  MANIFEST without the profile key: equal; profile-1.hybprf 3676 B -> 3706 B
+  records: {"files": 30, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+skills: exits 0 0; 10 files, differ: MANIFEST profile-1.hybprf; only in one: 
+  MANIFEST without the profile key: equal; profile-1.hybprf 267 B -> 269 B
+  records: {"files": 2, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+dart: exits 0 0; 10 files, differ: MANIFEST profile-1.hybprf; only in one: 
+  MANIFEST without the profile key: equal; profile-1.hybprf 3853 B -> 3903 B
+  records: {"files": 50, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+fixtures-all: exits 0 0; 10 files, differ: MANIFEST profile-1.hybprf; only in one: 
+  MANIFEST without the profile key: equal; profile-1.hybprf 26854 B -> 27153 B
+  records: {"files": 299, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+
+new f01fb89f0e856a7a debug 5628cccd0bc8e164
+== 4. The Debug searchd (runtime safety on; each record checked against the definition, every field)
+judged: exit 0 in 0 s; profile-1.hybprf identical to the ReleaseSmall build; stderr lines other than the summary 0
+timing-10k: exit 0 in 5 s; profile-1.hybprf identical to the ReleaseSmall build; stderr lines other than the summary 0
+prose-10k: exit 0 in 12 s; profile-1.hybprf identical to the ReleaseSmall build; stderr lines other than the summary 0
+tamil-10k: exit 0 in 12 s; profile-1.hybprf identical to the ReleaseSmall build; stderr lines other than the summary 0
+hostile: exit 0 in 1 s; profile-1.hybprf identical to the ReleaseSmall build; stderr lines other than the summary 0
+docs: exit 0 in 965 s; profile-1.hybprf identical to the ReleaseSmall build; stderr lines other than the summary 0
+fixtures-all: exit 0 in 2 s; profile-1.hybprf identical to the ReleaseSmall build; stderr lines other than the summary 0
+== 5. The reference (compare_profiles.py) with the new searchd
+fixtures: exit 0; {"files": 22, "record_mismatches": 0, "files_with_mismatch": 0, "folder_profile_mismatched_keys": []}
+judged: exit 0; {"files": 270, "record_mismatches": 0, "files_with_mismatch": 0, "folder_profile_mismatched_keys": []}
+kinds: exit 1; {"files": 37, "record_mismatches": 2, "files_with_mismatch": 2, "folder_profile_mismatched_keys": []}
+timing-10k: exit 0; {"files": 10000, "record_mismatches": 0, "files_with_mismatch": 0, "folder_profile_mismatched_keys": []}
+prose-10k: exit 0; {"files": 10000, "record_mismatches": 0, "files_with_mismatch": 0, "folder_profile_mismatched_keys": []}
+tamil-10k: exit 0; {"files": 10000, "record_mismatches": 0, "files_with_mismatch": 0, "folder_profile_mismatched_keys": []}
+hostile: exit 1; {"files": 287, "record_mismatches": 3, "files_with_mismatch": 3, "folder_profile_mismatched_keys": []}
+  (docs' 965 s: the Mac slept twice inside that run (pmset: Sleep at 01:11:47 and 01:27:58, 'Dark Wake Thermal
+  Emergency'). Run again on its own afterwards: exit 0 in 47 s, profile-1.hybprf identical, no stderr line; rework 1's
+  Debug build of docs took 46 s. Per folder of docs/evidence (25 folders), this tree's Debug searchd and e877ac6's
+  took the same time within 0.1 s, 42.5 s and 42.3 s in all.)
+The P10 files' 2 mismatches are `terms` (inbox/agenda, wrong/letter.json), as in Part 2 and rework 1; the hostile
+corpus's 3 are `terms` too (random/r027.csv, r143.log, r150.txt; the corpus has 5 chunks with no word, in 5 other
+files, which the reference drops and the engine keeps, so N differs: CAP-27 section 7b row 10). The stored fields agree on every file; tests/test_profile_random.py checks that in the suite.
+
+== 6. The records that changed, and why (every other record of every index above is unchanged)
+On the fixtures, the P10 files, the judged folder, the three 10k corpora and the one-file update: none.
+hostile: 287 records compared, 21 changed, folder_profile equal True
+  random/bank-long.csv (115567 B): T4 (rows over the whole file, 115567 B > the 65,536 B head)
+      table: {"delimiter": "comma", "columns": 3, "rows": 2267, "header": true} -> {"delimiter": "comma", "columns": 3, "rows": 4000, "header": true}
+  random/heading-marks.md (376 B): T7 (a cut never parts a letter from its marks; headings are cut the same way); T7 (the title's cut moved back before a letter and its marks)
+      title: "தததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததம" -> "ததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததத"
+      headings: ["தததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததம"] -> ["ததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததத"]
+  random/k8-long.csv (120002 B): T4 (rows over the whole file, 120002 B > the 65,536 B head)
+      table: {"delimiter": "comma", "columns": 2, "rows": 16382, "header": false} -> {"delimiter": "comma", "columns": 2, "rows": 30000, "header": false}
+  random/long-pipe-seps.txt (89804 B): T4 (rows over the whole file, 89804 B > the 65,536 B head)
+      table: {"delimiter": "pipe", "columns": 2, "rows": 2945, "header": true} -> {"delimiter": "pipe", "columns": 2, "rows": 4000, "header": true}
+  random/long-pipe.md (117805 B): T4 (rows over the whole file, 117805 B > the 65,536 B head)
+      table: {"delimiter": "pipe", "columns": 2, "rows": 3386, "header": true} -> {"delimiter": "pipe", "columns": 2, "rows": 6000, "header": true}
+  random/quoted-long-crlf.csv (120796 B): T4 (rows over the whole file, 120796 B > the 65,536 B head)
+      table: {"delimiter": "comma", "columns": 3, "rows": 1651, "header": true} -> {"delimiter": "comma", "columns": 3, "rows": 3000, "header": true}
+  random/quoted-long.csv (114795 B): T4 (rows over the whole file, 114795 B > the 65,536 B head)
+      table: {"delimiter": "comma", "columns": 3, "rows": 1736, "header": true} -> {"delimiter": "comma", "columns": 3, "rows": 3000, "header": true}
+  random/sep-header-sep.md (26 B): T1 (a pipe table whose first record is a separator row has no header; rows never below zero); T1 (no header row, so no keys as headings)
+      headings: ["---", "---"] -> []
+      table: {"delimiter": "pipe", "columns": 2, "rows": 0, "header": true} -> {"delimiter": "pipe", "columns": 2, "rows": 1, "header": false}
+  random/sep-only.txt (20 B): T1 (a pipe table whose first record is a separator row has no header; rows never below zero); T1 (no header row, so no keys as headings)
+      headings: ["---", "---"] -> []
+      table: {"delimiter": "pipe", "columns": 2, "rows": 18446744073709551615, "header": true} -> {"delimiter": "pipe", "columns": 2, "rows": 0, "header": false}
+  random/sep-ragged.psv (10 B): T1 (a pipe table whose first record is a separator row has no header; rows never below zero); T1 (no header row, so no keys as headings)
+      headings: ["-", "-"] -> []
+      table: {"delimiter": "pipe", "columns": 2, "rows": 18446744073709551615, "header": true} -> {"delimiter": "pipe", "columns": 2, "rows": 0, "header": false}
+  random/shares.txt (399 B): T7 (shares summed to 101; the last share rounded up is lowered by one)
+      scripts: [{"script": "Latin", "percent": 51}, {"script": "Tamil", "percent": 50}] -> [{"script": "Latin", "percent": 51}, {"script": "Tamil", "percent": 49}]
+  random/shares3.txt (18 B): T7 (shares summed to 101; the last share rounded up is lowered by one)
+      scripts: [{"script": "Latin", "percent": 38}, {"script": "Tamil", "percent": 38}, {"script": "Hebrew", "percent": 25}] -> [{"script": "Latin", "percent": 38}, {"script": "Tamil", "percent": 37}, {"script": "Hebrew", "percent": 25}]
+  random/t001.csv (76189 B): T4 (rows over the whole file, 76189 B > the 65,536 B head)
+      table: {"delimiter": "comma", "columns": 3, "rows": 2464, "header": false} -> {"delimiter": "comma", "columns": 3, "rows": 2860, "header": false}
+  random/t007.csv (100867 B): T4 (rows over the whole file, 100867 B > the 65,536 B head)
+      table: {"delimiter": "semicolon", "columns": 4, "rows": 2121, "header": false} -> {"delimiter": "semicolon", "columns": 4, "rows": 3297, "header": false}
+  random/t023.tsv (74915 B): T4 (rows over the whole file, 74915 B > the 65,536 B head)
+      table: {"delimiter": "tab", "columns": 3, "rows": 2914, "header": false} -> {"delimiter": "tab", "columns": 3, "rows": 3315, "header": false}
+  random/t035.csv (101102 B): T4 (rows over the whole file, 101102 B > the 65,536 B head)
+      table: {"delimiter": "comma", "columns": 4, "rows": 1773, "header": false} -> {"delimiter": "comma", "columns": 4, "rows": 2698, "header": false}
+  random/t036.csv (100211 B): T4 (rows over the whole file, 100211 B > the 65,536 B head)
+      table: {"delimiter": "comma", "columns": 4, "rows": 1812, "header": false} -> {"delimiter": "comma", "columns": 4, "rows": 2759, "header": false}
+  random/t038.tsv (75689 B): T4 (rows over the whole file, 75689 B > the 65,536 B head)
+      table: {"delimiter": "tab", "columns": 3, "rows": 2829, "header": false} -> {"delimiter": "tab", "columns": 3, "rows": 3259, "header": false}
+  random/title-marks.txt (367 B): T7 (the title's cut moved back before a letter and its marks)
+      title: "தததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததம" -> "ததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததததத"
+  verifier/long-title.md (135 B): T7 (a cut never parts a letter from its marks; headings are cut the same way); T7 (the title's cut moved back before a letter and its marks)
+      title: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaae" -> "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      headings: ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaae"] -> ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
+  verifier/three-scripts.txt (16 B): T7 (shares summed to 101; the last share rounded up is lowered by one)
+      scripts: [{"script": "Cyrillic", "percent": 38}, {"script": "Latin", "percent": 38}, {"script": "Greek", "percent": 25}] -> [{"script": "Cyrillic", "percent": 38}, {"script": "Latin", "percent": 37}, {"script": "Greek", "percent": 25}]
+docs: 2512 records compared, 5 changed, folder_profile equal True
+  evidence/s6-t23/part1/order-check.txt (142562 B): T4 (rows over the whole file, 142562 B > the 65,536 B head)
+      table: {"delimiter": "comma", "columns": 23, "rows": 174, "header": false} -> {"delimiter": "comma", "columns": 23, "rows": 385, "header": false}
+  evidence/s6-t7/verifier/timing/gates.txt (94684 B): T4 (rows over the whole file, 94684 B > the 65,536 B head)
+      table: {"delimiter": "semicolon", "columns": 9, "rows": 321, "header": false} -> {"delimiter": "semicolon", "columns": 9, "rows": 466, "header": false}
+  evidence/s6-t8/verdict-rework/gates.txt (99576 B): T4 (rows over the whole file, 99576 B > the 65,536 B head)
+      table: {"delimiter": "semicolon", "columns": 9, "rows": 305, "header": false} -> {"delimiter": "semicolon", "columns": 9, "rows": 468, "header": false}
+  evidence/s6-t8/verifier-recheck/timing/gates.txt (103501 B): T4 (rows over the whole file, 103501 B > the 65,536 B head)
+      table: {"delimiter": "semicolon", "columns": 9, "rows": 318, "header": false} -> {"delimiter": "semicolon", "columns": 9, "rows": 505, "header": false}
+  evidence/s6-t9/verifier/timing/gates.txt (70603 B): T4 (rows over the whole file, 70603 B > the 65,536 B head)
+      table: {"delimiter": "semicolon", "columns": 9, "rows": 315, "header": false} -> {"delimiter": "semicolon", "columns": 9, "rows": 341, "header": false}
+zig-src: 105 records compared, 1 changed, folder_profile equal True
+  core/unicode_tables.zig (402865 B): T4 (rows over the whole file, 402865 B > the 65,536 B head)
+      table: {"delimiter": "comma", "columns": 3, "rows": 1562, "header": false} -> {"delimiter": "comma", "columns": 3, "rows": 3946, "header": false}

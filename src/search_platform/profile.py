@@ -19,6 +19,7 @@ from __future__ import annotations
 import bisect
 import collections
 import hashlib
+import heapq
 import math
 import re
 import unicodedata
@@ -488,8 +489,16 @@ def table_info(name: str, records: list[list[str]], c: int) -> dict:
     separator = 0
     header = False
     if name == "pipe":
+        # Rework 2, ruling T1: the header is the first row of c fields when it
+        # is not itself a separator row and the next record is one; so the
+        # header is never among the separators and rows is never negative.
         first = next((k for k, r in enumerate(records) if len(r) == c), None)
-        if first is not None and first + 1 < len(records) and is_separator_row(records[first + 1]):
+        if (
+            first is not None
+            and not is_separator_row(records[first])
+            and first + 1 < len(records)
+            and is_separator_row(records[first + 1])
+        ):
             header = True
         separator = sum(1 for r in rows if is_separator_row(r))
     else:
@@ -503,6 +512,20 @@ def table_info(name: str, records: list[list[str]], c: int) -> dict:
                         header = False
                         break
     return {"delimiter": name, "columns": c, "rows": len(rows) - separator - (1 if header else 0), "header": header}
+
+
+def whole_rows(text: str, table: dict) -> dict:
+    """Rework 2, ruling T4: `rows` over the whole file, the table's shape (delimiter, columns, header) as the head
+    gave it: the whole text's records with c fields, less the separator rows and the header. A head that is the
+    whole text gives the same records."""
+    name, c, header = table["delimiter"], table["columns"], table["header"]
+    if name == "pipe":
+        records = pipe_records([line for line in text.splitlines() if line.strip()])
+    else:
+        records = csv_records(text, dict(DELIMITERS)[name], True)
+    rows = [r for r in records if len(r) == c]
+    separator = sum(1 for r in rows if is_separator_row(r)) if name == "pipe" else 0
+    return dict(table, rows=len(rows) - separator - (1 if header else 0))
 
 
 def header_names(name: str, records: list[list[str]], c: int) -> list[str]:
@@ -797,7 +820,14 @@ def scripts_of(text: str) -> list[dict]:
     if not total:
         return []
     ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:SCRIPTS_CAP]
-    return [{"script": name, "percent": (200 * count + total) // (2 * total)} for name, count in ranked]
+    shares = [{"script": name, "percent": (200 * count + total) // (2 * total)} for name, count in ranked]
+    # Rework 2, ruling T7: never above 100 in all; at 101 the last listed share that was rounded up loses one.
+    if sum(share["percent"] for share in shares) > 100:
+        for share, (_, count) in reversed(list(zip(shares, ranked))):
+            if 100 * count < share["percent"] * total:
+                share["percent"] -= 1
+                break
+    return shares
 
 
 # ----------------------------------------------------------------------------------------- dates, numbers ---
@@ -852,16 +882,29 @@ def dates_and_spans(text: str) -> tuple[list[str], int, list[tuple[int, int]]]:
             continue
         kept.append(item)
     spans = [(s, e) for s, e, _ in kept]
+    # Rework 2, ruling T2: a candidate is taken when it overlaps no span taken
+    # before it (the dates, then the earlier separators' candidates). The
+    # spans taken so far are kept sorted and apart (`blocked`), and one
+    # separator's matches come in order without overlapping one another, so a
+    # pointer that only moves forward finds the one span a match could
+    # overlap: linear, where testing every span was quadratic (F2).
+    blocked = list(spans)
     ambiguous = 0
     for pattern in _AMBIGUOUS:
+        taken: list[tuple[int, int]] = []
+        j = 0
         for m in pattern.finditer(text):
             a, b = int(m.group(1)), int(m.group(2))
             if not (1 <= a <= 31 and 1 <= b <= 31 and (a <= 12 or b <= 12)):
                 continue
-            if any(m.start() < e and s < m.end() for s, e in spans):
+            while j < len(blocked) and blocked[j][1] <= m.start():
+                j += 1
+            if j < len(blocked) and blocked[j][0] < m.end():
                 continue
-            spans.append((m.start(), m.end()))
-            ambiguous += 1
+            taken.append((m.start(), m.end()))
+        spans.extend(taken)
+        ambiguous += len(taken)
+        blocked = list(heapq.merge(blocked, taken))
     return [iso for _, _, iso in kept], ambiguous, spans
 
 
@@ -918,7 +961,12 @@ def numeric_like(cell: str) -> bool:
 # --------------------------------------------------------------------------------------- title, headings ---
 
 def cap(text: str, limit: int = TITLE_CAP) -> str:
-    return text[:limit]
+    """At most `limit` code points. Rework 2, ruling T7: the cut never parts a letter from the marks (Mn, Mc) that
+    follow it: while the code point just after the cut is a mark, the cut moves back one."""
+    i = min(limit, len(text))
+    while 0 < i < len(text) and unicodedata.category(text[i]) in ("Mn", "Mc"):
+        i -= 1
+    return text[:i]
 
 
 def title_and_headings(path: str, decided: dict) -> tuple[str | None, list[str]]:
@@ -992,7 +1040,7 @@ def fields(path: str, data: bytes) -> dict:
         "headings": headings,
         "dates": dates_field(dates, ambiguous),
         "numbers": numbers_of(decided["text"], spans),
-        "table": decided["table"],
+        "table": whole_rows(decided["text"], decided["table"]) if decided["table"] else None,
     }
 
 

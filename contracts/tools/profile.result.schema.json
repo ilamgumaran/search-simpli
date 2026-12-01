@@ -238,7 +238,7 @@
             },
             "rows": {
               "type": "integer",
-              "description": "Rows, the header included.",
+              "description": "The rows of the whole file with `columns` fields, the header row and (pipe) the separator rows not counted.",
               "minimum": 0
             },
             "header": {
@@ -332,7 +332,7 @@
       "properties": {
         "code": {
           "type": "string",
-          "description": "Machine-readable code: `not_profiled` (a file in scope has no record)."
+          "description": "Machine-readable code: `not_profiled` (a file in scope has no record); `profile_section_unusable` (the generation binds a profile section the reader could not use, missing, cut or damaged: the records are made from the source section, `modified_ms` null)."
         },
         "message": {
           "type": "string",

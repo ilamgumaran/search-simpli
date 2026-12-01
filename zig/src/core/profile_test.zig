@@ -102,9 +102,32 @@ test "the script names are in name order (ties rank by name)" {
     }
 }
 
-test "the title cap counts code points" {
+test "the title cap counts code points and keeps a letter with its marks" {
     try std.testing.expectEqualStrings("ab", profile.cap("ab", 120));
-    try std.testing.expectEqualStrings("\u{0BA4}\u{0BAE}", profile.cap("\u{0BA4}\u{0BAE}\u{0BBF}", 2));
+    try std.testing.expectEqualStrings("ab", profile.cap("abc", 2));
+    // Rework 2, ruling T7: a cut after a letter whose mark follows takes the
+    // letter back too (Tamil MA and its vowel sign I, an Mc).
+    try std.testing.expectEqualStrings("\u{0BA4}", profile.cap("\u{0BA4}\u{0BAE}\u{0BBF}", 2));
+    try std.testing.expectEqualStrings("\u{0BA4}\u{0BAE}\u{0BBF}", profile.cap("\u{0BA4}\u{0BAE}\u{0BBF}x", 3));
+    // An e, two combining marks (Mn), then f: the cut inside the marks goes back to before the e.
+    try std.testing.expectEqualStrings("a", profile.cap("ae\u{0301}\u{0302}f", 3));
+    try std.testing.expectEqualStrings("ae\u{0301}\u{0302}", profile.cap("ae\u{0301}\u{0302}f", 4));
+}
+
+test "the script shares never sum above 100" {
+    // Rework 2, ruling T7: 101 Latin and 99 Tamil letters are 50.5 % and 49.5 %, rounded half up 51 and 50; the
+    // last share rounded up (Tamil's) is lowered to 49.
+    var text = std.ArrayList(u8).empty;
+    defer text.deinit(std.testing.allocator);
+    for (0..101) |_| try text.append(std.testing.allocator, 'a');
+    try text.append(std.testing.allocator, ' ');
+    for (0..99) |_| try text.appendSlice(std.testing.allocator, "\u{0B95}");
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const out = try profile.fields(arena.allocator(), "shares.txt", text.items);
+    try std.testing.expectEqual(@as(usize, 2), out.scripts.len);
+    try std.testing.expectEqual(@as(u8, 51), out.scripts[0].percent);
+    try std.testing.expectEqual(@as(u8, 49), out.scripts[1].percent);
 }
 
 test "terms keep two code points with a letter" {

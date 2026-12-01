@@ -3175,7 +3175,7 @@ fn buildGeneration(
     const meta = if (profile_encoded) |bytes| try manifest.withProfileMeta(allocator, meta_without_profile, .{
         .file = profile_file,
         .bytes = bytes.len,
-        .checksum = profile_section.sectionChecksum(bytes),
+        .checksum = profile_section.sectionChecksum(bytes).?,
     }) else meta_without_profile;
     // The exact mutation state is immutable generation data, not a mutable
     // post-publication cache: it preserves own labels, mtimes and hashes even

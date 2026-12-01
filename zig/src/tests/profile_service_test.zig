@@ -13,7 +13,11 @@
 //!   then `not_profiled`;
 //! - ruling P12 / FR-50: `mtime_ms` given to apply is the record's `modified_ms`; a walk's index is the
 //!   writer before's (the committed fixtures) but for the state's modification times, the manifest's
-//!   `profile` key and the state binding, and the profile section.
+//!   `profile` key and the state binding, and the profile section;
+//! - rework 2, ruling T3: sections damaged from a fixed seed, their own checksum and the manifest's binding
+//!   mended, never abort `profile`, `folder_profile` or `apply`; a section the reader refuses answers as an
+//!   index without one, with the warning `profile_section_unusable`;
+//! - rework 2, ruling T5: `apply` takes every 64-bit `mtime_ms` (the least and the greatest too).
 //!
 //! All content is invented.
 const std = @import("std");
@@ -26,6 +30,8 @@ const manifest = @import("core").manifest;
 const compat = @import("compat_98c4a2b_test.zig");
 const direct = @import("direct_search_test.zig");
 
+const checksum = @import("core").checksum;
+const profile_section = @import("core").profile_section;
 const io = std.testing.io;
 const testing = std.testing;
 
@@ -339,4 +345,155 @@ test "S6-T28 P12: a walk's index is the writer before CAP-27's but for the state
     try testing.expectEqualStrings(old_manifest.meta, new_manifest.meta);
     try testing.expectEqual(@as(usize, 0), try countNamed(before, "profile-"));
     try testing.expectEqual(@as(usize, 1), try countNamed(now, "profile-"));
+}
+
+/// `bytes` with its own header's checksum made again (when it has a header),
+/// and the directory's manifest binding them (`profile-1.hybprf`, their
+/// length and that checksum).
+fn mendAndBind(a: std.mem.Allocator, dir: std.Io.Dir, original_manifest: []const u8, bytes: []u8, mend_length: bool) !void {
+    if (bytes.len >= profile_section.header_len) {
+        if (mend_length) std.mem.writeInt(u64, bytes[16..24], bytes.len - profile_section.header_len, .little);
+        const flags = std.mem.readInt(u16, bytes[10..12], .little);
+        std.mem.writeInt(u64, bytes[24..32], checksum.compute(checksum.kindOfFlags(flags), bytes[0..24], bytes[profile_section.header_len..]), .little);
+    }
+    var value = try manifest.decode(try direct.withoutProfileKey(a, original_manifest));
+    value.meta = try manifest.withProfileMeta(a, value.meta, .{
+        .file = "profile-1.hybprf",
+        .bytes = bytes.len,
+        .checksum = profile_section.sectionChecksum(bytes) orelse 0,
+    });
+    try dir.writeFile(io, .{ .sub_path = "MANIFEST", .data = try manifest.encode(value, try a.alloc(u8, try manifest.encodedLength(value))) });
+    try dir.writeFile(io, .{ .sub_path = "profile-1.hybprf", .data = bytes });
+}
+
+/// `text` without the warning `code` (which must be there), re-serialised.
+fn withoutWarning(a: std.mem.Allocator, text: []const u8, code: []const u8) ![]const u8 {
+    var value = try parsed(a, text);
+    const warnings = &value.object.getPtr("warnings").?.array;
+    for (warnings.items, 0..) |warning, k| {
+        if (std.mem.eql(u8, warning.object.get("code").?.string, code)) {
+            _ = warnings.orderedRemove(k);
+            return std.json.Stringify.valueAlloc(a, value, .{});
+        }
+    }
+    std.debug.print("no warning {s} in {s}\n", .{ code, text });
+    return error.TestUnexpectedResult;
+}
+
+fn reserialised(a: std.mem.Allocator, text: []const u8) ![]const u8 {
+    return std.json.Stringify.valueAlloc(a, try parsed(a, text), .{});
+}
+
+test "S6-T28 rework 2 T3: damaged sections with mended checksums never abort profile, folder_profile or apply" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var none = testing.tmpDir(.{ .iterate = true });
+    defer none.cleanup();
+    try indexRoots(a, none.dir, true, .{ .profile = false });
+    const without = try openService(a, none.dir);
+    const requests = [_][]const u8{
+        "{\"root_id\":\"b-open\",\"path\":\"z.md\"}",       "{\"root_id\":\"b-open\",\"path\":\"copy/z.md\"}",
+        "{\"root_id\":\"b-open\",\"path\":\"a/notes.txt\"}", "{\"root_id\":\"c-bare\",\"path\":\"bare.txt\"}",
+        "{\"root_id\":\"b-open\",\"path\":\"later.txt\"}",
+    };
+    var expected: [requests.len][]const u8 = undefined;
+    for (requests, 0..) |request, k| expected[k] = try reserialised(a, try answer(a, without, ops.profileOf, request, .{}));
+    const expected_folder = try reserialised(a, try answer(a, without, ops.folderProfile, "{}", .{}));
+
+    var prng = std.Random.DefaultPrng.init(20261201);
+    const random = prng.random();
+    var refused: usize = 0;
+    var accepted: usize = 0;
+    for (0..60) |round| {
+        var round_arena = std.heap.ArenaAllocator.init(testing.allocator);
+        defer round_arena.deinit();
+        const r = round_arena.allocator();
+        var stored = testing.tmpDir(.{ .iterate = true });
+        defer stored.cleanup();
+        try indexRoots(r, stored.dir, true, .{});
+        const original_manifest = try sectionBytes(r, stored.dir, "MANIFEST");
+        const original = try sectionBytes(r, stored.dir, "profile-1.hybprf");
+        const body = profile_section.header_len;
+        var bytes: []u8 = try r.dupe(u8, original);
+        var mend_length = false;
+        switch (round % 6) {
+            // One to three bytes of the records flipped.
+            0 => for (0..random.intRangeAtMost(usize, 1, 3)) |_| {
+                bytes[random.intRangeLessThan(usize, body, bytes.len)] ^= @as(u8, 1) << random.int(u3);
+            },
+            // One byte of the records set to any value.
+            1 => bytes[random.intRangeLessThan(usize, body, bytes.len)] = random.int(u8),
+            // Cut anywhere, the header too (shorter than 32 bytes included).
+            2 => {
+                bytes = bytes[0..random.intRangeLessThan(usize, 0, bytes.len)];
+                mend_length = true;
+            },
+            // The header's version, flags, count or length changed.
+            3 => bytes[random.intRangeLessThan(usize, 8, 24)] ^= @as(u8, 1) << random.int(u3),
+            // Bytes added at the end, the length mended.
+            4 => {
+                const extra = try r.alloc(u8, random.intRangeAtMost(usize, 1, 8));
+                random.bytes(extra);
+                bytes = try std.mem.concat(r, u8, &.{ bytes, extra });
+                mend_length = true;
+            },
+            // A varint's continuation bit set, or a count byte made large.
+            else => bytes[random.intRangeLessThan(usize, body, bytes.len)] |= 0x80,
+        }
+        try mendAndBind(r, stored.dir, original_manifest, bytes, mend_length);
+        const service = try openService(r, stored.dir);
+        const folder_answer = try answer(r, service, ops.folderProfile, "{}", .{});
+        var answers: [requests.len][]const u8 = undefined;
+        for (requests, 0..) |request, k| answers[k] = try answer(r, service, ops.profileOf, request, .{});
+        if (service.folder.?.profileError() != null) {
+            refused += 1;
+            try testing.expectEqualStrings(expected_folder, try withoutWarning(r, folder_answer, "profile_section_unusable"));
+            for (answers, 0..) |text, k| try testing.expectEqualStrings(expected[k], try withoutWarning(r, text, "profile_section_unusable"));
+        } else {
+            // A change that leaves every field in range: still answers.
+            accepted += 1;
+            _ = try parsed(r, folder_answer);
+            for (answers) |text| _ = try parsed(r, text);
+        }
+        // An update over the damaged section: no abort, and the next generation's section is sound.
+        try applyOk(r, stored.dir, try std.fmt.allocPrint(r,
+            \\{{"changes":[{{"op":"change","root_id":"b-open","path":"a/notes.txt","content_base64":"{s}","mtime_ms":{d}}}]}}
+        , .{ try b64(r, notes_text ++ "orchard lantern\n"), random.int(i64) }));
+        const next = try openService(r, stored.dir);
+        try testing.expect(next.folder.?.profileError() == null);
+        _ = try parsed(r, try answer(r, next, ops.folderProfile, "{}", .{}));
+    }
+    try testing.expect(refused >= 40);
+    std.debug.print("S6-T28 rework 2 T3: 60 damaged sections, {d} refused (answered as without one), {d} still in range\n", .{ refused, accepted });
+}
+
+test "S6-T28 rework 2 T5: apply takes every 64-bit mtime_ms" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var tmp = testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    try applyOk(a, tmp.dir, try std.fmt.allocPrint(a,
+        \\{{"roots":[{{"root_id":"b-open","kind":"host"}}],"changes":[
+        \\{{"op":"add","root_id":"b-open","path":"least.txt","content_base64":"{s}","mtime_ms":-9223372036854775808}},
+        \\{{"op":"add","root_id":"b-open","path":"most.txt","content_base64":"{s}","mtime_ms":9223372036854775807}},
+        \\{{"op":"add","root_id":"b-open","path":"zero.txt","content_base64":"{s}","mtime_ms":0}},
+        \\{{"op":"add","root_id":"b-open","path":"none.txt","content_base64":"{s}"}}]}}
+    , .{ try b64(a, notes_text), try b64(a, bare_text), try b64(a, z_text), try b64(a, vault_text) }));
+    const service = try openService(a, tmp.dir);
+    try testing.expect(service.folder.?.profileError() == null);
+    for ([_]struct { []const u8, ?i64 }{
+        .{ "least.txt", std.math.minInt(i64) }, .{ "most.txt", std.math.maxInt(i64) }, .{ "zero.txt", 0 }, .{ "none.txt", null },
+    }) |case| {
+        const got = (try record(a, service, try std.fmt.allocPrint(a, "{{\"root_id\":\"b-open\",\"path\":\"{s}\"}}", .{case[0]}))).object.get("modified_ms").?;
+        if (case[1]) |want| try testing.expectEqual(want, got.integer) else try testing.expect(got == .null);
+    }
+    // Carried through an update that leaves those files alone.
+    try applyOk(a, tmp.dir, try std.fmt.allocPrint(a,
+        \\{{"changes":[{{"op":"add","root_id":"b-open","path":"later.txt","content_base64":"{s}"}}]}}
+    , .{try b64(a, secret_text)}));
+    const after = try openService(a, tmp.dir);
+    const least = (try record(a, after, "{\"root_id\":\"b-open\",\"path\":\"least.txt\"}")).object.get("modified_ms").?;
+    try testing.expectEqual(@as(i64, std.math.minInt(i64)), least.integer);
 }

@@ -54,13 +54,13 @@ Keys in this order (the schema fixes it):
 | `root_id`, `path` | The file. |
 | `kind` | One of `prose`, `markdown`, `table`, `structured`, `log`, `source`, `list`, `other-text`, by the decision list K1–K15 of [ADR 0007 §3](decisions/0007-a-profile-per-file.md#3-kind-the-decision-list), over the file's first 65,536 bytes. The first rule that holds decides. A file of mixed lines (for example a shopping list with a few sentences) is `list` when its lines are mostly items. |
 | `bytes`, `lines` | The file's size (a byte-order mark included) and its line count (CRLF is one line end; a last line without one counts). |
-| `scripts` | The top three scripts of its letters and marks, `{script, percent}`, most first, ties by name; placed by a table of 69 Unicode block ranges into 33 scripts (anything else is `Other`), not the Script property. Digits and punctuation do not count. |
-| `title` | The first heading; else, for `prose`, `markdown`, `list` and `other-text`, the first non-empty line (after front matter for a file the Markdown chunker reads); else `null`. At most 120 code points. |
-| `headings` | A Markdown file's headings; a table's header fields; a structured file's top-level keys (JSON: the root object's keys; JSON lines: the first object's; XML: the root's child elements; YAML, TOML, INI: the unindented keys and section names); else empty. In order of first appearance, without repeats; at most 12, each at most 120 code points. |
+| `scripts` | The top three scripts of its letters and marks, `{script, percent}`, most first, ties by name; placed by a table of 69 Unicode block ranges into 33 scripts (anything else is `Other`), not the Script property. Digits and punctuation do not count. Each percent is rounded half up; the listed ones never sum above 100: when they would sum to 101, the last listed share that was rounded up is one lower. |
+| `title` | The first heading; else, for `prose`, `markdown`, `list` and `other-text`, the first non-empty line (after front matter for a file the Markdown chunker reads); else `null`. At most 120 code points, cut so that a letter never loses the marks after it: when a mark would be the first code point cut off, the cut moves back past it and its letter. |
+| `headings` | A Markdown file's headings; a table's header fields; a structured file's top-level keys (JSON: the root object's keys; JSON lines: the first object's; XML: the root's child elements; YAML, TOML, INI: the unindented keys and section names); else empty. A Markdown file's headings and a table's header fields are kept as the file has them, repeats too; a structured file's keys are listed once each, in order of first appearance. At most 12, each at most 120 code points (cut as `title` is). |
 | `terms` | The 12 analysed terms of highest tf × idf. tf is the term's count over the file's chunks, as the lexical section counts it; N and df are the chunks the request can see (roots ∩ labels), so a hidden file's words never move another file's terms. |
 | `dates` | `{count, earliest, latest, ambiguous_dates, months, months_more}`. Valid unambiguous dates only (`2026-03-14`, `2026/03/14`, `14th March 2026`, `March 14, 2026`, English month names); `03/04/2026` is counted in `ambiguous_dates` and never read. `months` is the distinct `YYYY-MM`, ascending, at most the latest 24; `months_more` is how many earlier months were left out. |
 | `numbers` | `{plain, amounts}`, after dates and times are masked: `1,234.50` is one number; an amount has a currency sign (`£ $ € ¥ ₹ …`) or one of 20 currency codes (`GBP`, `USD`, …) beside it. |
-| `table` | For `kind: table`: `{delimiter, columns, rows, header}` (`delimiter` is `tab`, `comma`, `semicolon` or `pipe`; `rows` excludes the header); else `null`. |
+| `table` | For `kind: table`: `{delimiter, columns, rows, header}` (`delimiter` is `tab`, `comma`, `semicolon` or `pipe`); else `null`. `delimiter`, `columns` (the commonest field count) and `header` come from the first 65,536 bytes; `rows` counts the whole file: its records with `columns` fields (a quoted line end stays inside its field), less the header row and, for `pipe`, the separator rows (`\|---\|:--:\|`). A pipe table's header is its first row of `columns` fields when that row is not itself a separator row and a separator row follows it, so a table of separator rows only has no header and 0 rows. |
 | `modified_ms` | The file's modification time as the walk saw it (`searchd index`, `--update`, `ss_index_folder`), or as the host sent it in `apply`'s `mtime_ms`; `null` when neither recorded one. It is never used to decide whether a file changed: every walked file is still read and hashed. `list_files` still writes `mtime_ms: null`. |
 | `content_hash` | The SHA-256 of the bytes the index keeps, in hex; `null` for a file without a source record (a root whose bytes are not kept). |
 | `same_as` | How many other files in the request's scope have the same `content_hash`. |
@@ -100,6 +100,16 @@ An index without the section (built before contract 2.11.0, or by `import-json`)
 whose section is missing or damaged, still answers: each record is made on request
 from the source section's bytes, with `modified_ms` `null`. That costs a read of
 every file in scope for `folder_profile`; the next update writes the section.
+
+A section's bytes are never trusted. The reader refuses a section shorter than its
+header, one whose length or checksum differs from the manifest's binding or its own
+header, and one with any record out of range (a kind, a script id, percents summing
+above 100, a title or heading that is not UTF-8 or is longer than 120 code points, a
+date that is not a calendar date, months out of order, a table on a record that is not
+`table`, a count larger than the file's bytes). It then answers as an index without the
+section, as above, and both `profile` and `folder_profile` add the warning
+`profile_section_unusable` (its message names the reason). `apply` over such an index
+makes every record again from the bytes it reads.
 
 For a root whose bytes are not kept (`retain_source: false`), the stored record's
 text fields (`title`, `headings`) come only from text the index already keeps as

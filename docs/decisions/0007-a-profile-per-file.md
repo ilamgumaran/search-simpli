@@ -282,6 +282,8 @@ No file mixes table with prose, or log with anything. Shares are not built (ruli
 - **Output:**
   - the top 3 scripts by count, ties broken by name;
   - `percent` is `(200·count + total) // (2·total)` (an integer, rounded half up);
+  - the listed percents never sum above 100 (S6-T28 rework 2, ruling T7): rounding half up can make three shares
+    sum to 101, never more; then the last listed share that was rounded up is lowered by one;
   - an empty list when nothing counts.
 - **This is a block table, not the Unicode Script property.** The engine has no Script table
   (`zig/src/core/unicode_tables.zig` holds letter, digit, mark and fold tables only). A block table of 69 ranges is
@@ -293,6 +295,9 @@ No file mixes table with prose, or log with anything. Shares are not built (ruli
   rules (`core._markdown_structure`: front matter skipped, ATX and Setext headings, not inside fences).
 - Otherwise: the first non-blank line, stripped.
 - At most 120 code points. `null` for an empty file.
+- The cut never parts a letter from the marks that follow it (S6-T28 rework 2, ruling T7): while the first code
+  point cut off is a mark (Mn, Mc), the cut moves back one code point, so a letter whose marks would be cut goes
+  with them. Headings and keys are cut the same way.
 - The specification's rule gives a JSON file the title `{` (fixture `data/plugs.json`). Section 13, item 8, asks
   whether `structured` and `table` should take `null` instead.
 
@@ -305,7 +310,10 @@ No file mixes table with prose, or log with anything. Shares are not built (ruli
 | `structured` | JSON: the root object's keys. JSON lines: the first object's keys. XML: the names of the root's child elements. YAML, TOML, INI: the unindented keys and section names. |
 | Everything else | An empty list. |
 
-All lists are in order of first appearance, without repeats.
+All lists are in the file's order. A Markdown file's headings and a table's header fields are kept as the file has
+them, repeats too; a structured file's keys are listed once each, at their first appearance (S6-T28 rework 2,
+ruling T7: this note said "without repeats" for every list, which the code and the reference never did for
+headings).
 
 **`dates`.**
 
@@ -344,14 +352,19 @@ All lists are in order of first appearance, without repeats.
 - **Only for `kind = table`:** `{delimiter, columns, rows, header}`. `delimiter` is `tab`, `comma`, `semicolon` or
   `pipe`; `columns` is c.
 - **Is the first row a header?**
-  - For a pipe table: when the next row is a separator row (`:?-+:?` cells).
+  - For a pipe table: when the first row of c fields is not itself a separator row and the next record is a
+    separator row (`:?-+:?` cells). (S6-T28 rework 2, ruling T1: without the first condition a table of separator
+    rows only counted its first row both as the header and as a separator, and `rows` went below zero.)
   - Otherwise, all of these must hold:
     - the first record has c fields;
     - every field is non-empty;
     - none is a number or a date;
     - the fields are pairwise distinct;
-    - none of them recurs in its column in the next 50 records.
-- **`rows`** is the records with c fields, minus the header and the separator.
+    - none of them recurs in its column in the next 49 records of c fields (the code and the reference look at 49;
+      S6-T28 rework 2, ruling T7, corrects this note's "50").
+- **`rows`** is the records of the whole file with c fields, minus the header and the separator rows (S6-T28
+  rework 2, ruling T4: the delimiter, c and the header come from the head; the rows are counted over the whole
+  file in the pass over the body, a quoted line end kept inside its field).
 
 **`terms`.**
 
@@ -590,6 +603,11 @@ reader ignores (ruling 6). Layout (little-endian):
     delimiter;
   - `modified_ms`: i64, `i64.min` for `null`.
 - **Then one u32 offset per record.**
+
+*As built* (S6-T28 Part 2 and rework 2): each record carries its path (front-coded) and the records are in path
+order; `modified_ms` is a presence flag byte followed, when 1, by the zigzag varint of the time, so every 64-bit
+time can be stored and none stands for `null` (ruling T5). The layout is in `zig/src/core/profile_section.zig`
+and [profile](../profile.md).
 
 **A file without a source record** (a non-retained root) needs its own record path. That is (root index u16, path)
 in a second table: argued, to be laid out in Part 2.

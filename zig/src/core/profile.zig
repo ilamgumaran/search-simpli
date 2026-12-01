@@ -253,10 +253,23 @@ fn codepointCount(bytes: []const u8) usize {
 }
 
 /// The first `limit` code points of `text` (the reference's `text[:limit]`).
-pub fn cap(text: []const u8, limit: usize) []const u8 {
+fn capPlain(text: []const u8, limit: usize) []const u8 {
     var i: usize = 0;
     var n: usize = 0;
     while (i < text.len and n < limit) : (n += 1) i += cpAt(text, i).width;
+    return text[0..i];
+}
+
+/// A title, heading or key cut to at most `limit` code points. Rework 2,
+/// ruling T7: the cut never parts a letter from the marks (Mn, Mc) that
+/// follow it: while the code point just after the cut is a mark, the cut
+/// moves back one code point (so a letter cut from its marks goes with them).
+pub fn cap(text: []const u8, limit: usize) []const u8 {
+    var i = capPlain(text, limit).len;
+    while (i > 0 and i < text.len and isMark(cpAt(text, i).cp)) {
+        i -= 1;
+        while (i > 0 and (text[i] & 0xC0) == 0x80) i -= 1;
+    }
     return text[0..i];
 }
 
@@ -590,7 +603,7 @@ fn markupStart(head: []const u8) []const u8 {
 }
 
 fn isHtml(head: []const u8) bool {
-    const start = cap(markupStart(head), 16);
+    const start = capPlain(markupStart(head), 16);
     var lower: [64]u8 = undefined;
     const n = @min(start.len, lower.len);
     for (start[0..n], 0..) |c, k| lower[k] = std.ascii.toLower(c);
@@ -1013,6 +1026,15 @@ fn modeOfCounts(allocator: std.mem.Allocator, counts: []const usize) Error!struc
     return .{ .c = best_c, .with_c = best };
 }
 
+/// The table's shape over the head's records. `rows` here counts the head's
+/// records; `fields` counts the whole file's (rework 2, ruling T4).
+///
+/// Rework 2, ruling T1: no count goes below zero. A pipe table's header is
+/// its first row of c fields when that row is not itself a separator row
+/// and the next record is one; the separators counted are the rows of c
+/// fields that are separator rows, so the header is never among them and
+/// `rows` = (rows of c fields) - separators - header is never negative. A
+/// table of separator rows only has no header and 0 rows.
 fn tableInfo(allocator: std.mem.Allocator, delimiter: Delimiter, shape: *const Shape) Error!Table {
     const records = &shape.records;
     const c = shape.c;
@@ -1029,17 +1051,26 @@ fn tableInfo(allocator: std.mem.Allocator, delimiter: Delimiter, shape: *const S
             first = r;
             break;
         };
-        if (first) |f| if (f + 1 < records.count() and isSeparatorRow(records, f + 1)) {
+        if (first) |f| if (!isSeparatorRow(records, f) and f + 1 < records.count() and isSeparatorRow(records, f + 1)) {
             header = true;
         };
     } else if (records.count() > 0 and records.len(0) == c) {
         header = true;
+        // Pairwise distinct, by a set of the stripped cells (F11: comparing
+        // every pair was quadratic in the field count).
+        var cells = std.StringHashMap(void).init(allocator);
+        defer cells.deinit();
         for (0..c) |k| {
             const cell = strip(records.field(0, k));
-            if (cell.len == 0 or try numericLike(allocator, cell)) header = false;
-            for (0..k) |earlier| if (std.mem.eql(u8, cell, strip(records.field(0, earlier)))) {
+            if (cell.len == 0 or try numericLike(allocator, cell)) {
                 header = false;
-            };
+                break;
+            }
+            const entry = try cells.getOrPut(cell);
+            if (entry.found_existing) {
+                header = false;
+                break;
+            }
         }
         if (header) {
             var seen: usize = 0;
@@ -1054,7 +1085,7 @@ fn tableInfo(allocator: std.mem.Allocator, delimiter: Delimiter, shape: *const S
             }
         }
     }
-    return .{ .delimiter = delimiter, .columns = c, .rows = rows - separator - @intFromBool(header), .header = header };
+    return .{ .delimiter = delimiter, .columns = c, .rows = rowsOf(rows, separator, header), .header = header };
 }
 
 fn headerNames(allocator: std.mem.Allocator, shape: *const Shape) Error![]const []const u8 {
@@ -1173,7 +1204,41 @@ fn mdBulletMatch(line: []const u8) bool {
 }
 
 /// `\[[^\]\n]+\]\([^)\n]+\)` anywhere.
+/// `\[[^\]\n]+\]\([^)\n]+\)` anywhere in `line`.
+///
+/// Rework 2, ruling T2 (F11): linear. Every `[` before the `]` or line end
+/// `j` that a `[` at `i` reaches reaches the same `j`, so fails as `i` did;
+/// and when no `)` follows `](` before a line end `k`, every `[` before `k`
+/// fails. The search resumes after the stretch it has ruled out, where it
+/// tried every `[` again (64 KiB of `[` took 0.65 s).
 fn linkSearch(line: []const u8) bool {
+    var i: usize = 0;
+    while (i < line.len) {
+        if (line[i] != '[') {
+            i += 1;
+            continue;
+        }
+        var j = i + 1;
+        while (j < line.len and line[j] != ']' and line[j] != '\n') j += 1;
+        if (j == i + 1 or j + 1 >= line.len or line[j] != ']' or line[j + 1] != '(') {
+            i = j;
+            continue;
+        }
+        var k = j + 2;
+        while (k < line.len and line[k] != ')' and line[k] != '\n') k += 1;
+        if (k > j + 2 and k < line.len and line[k] == ')') {
+            if (std.debug.runtime_safety and line.len <= 4096) std.debug.assert(linkSearchSlow(line));
+            return true;
+        }
+        i = if (k < line.len and line[k] == ')') j else k;
+    }
+    // The slow definition is quadratic: Debug compares lines up to 4 KiB.
+    if (std.debug.runtime_safety and line.len <= 4096) std.debug.assert(!linkSearchSlow(line));
+    return false;
+}
+
+/// The definition, trying every `[` (Debug's cross-check of `linkSearch`).
+fn linkSearchSlow(line: []const u8) bool {
     for (line, 0..) |c, i| {
         if (c != '[') continue;
         var j = i + 1;
@@ -1657,6 +1722,24 @@ fn rankScripts(allocator: std.mem.Allocator, counts: *const [script_names.len]u6
         const percent = (200 * counts[k] + total) / (2 * total);
         try out.append(allocator, .{ .script = @intCast(k), .percent = @intCast(percent) });
     }
+    // Rework 2, ruling T7: the shares never sum above 100. Each is rounded
+    // half up, so the listed ones can sum to 101 (never more: three
+    // roundings add at most 1.5); then the last listed share that was
+    // rounded up is lowered by one.
+    var sum: u32 = 0;
+    for (out.items) |share| sum += share.percent;
+    std.debug.assert(sum <= 101);
+    if (sum > 100) {
+        var k = out.items.len;
+        while (k > 0) {
+            k -= 1;
+            const share = &out.items[k];
+            if (100 * counts[share.script] < @as(u64, share.percent) * total) {
+                share.percent -= 1;
+                break;
+            }
+        }
+    }
     return out.items;
 }
 
@@ -1681,6 +1764,11 @@ fn validDate(y: u32, m: u32, d: u32) bool {
     const leap = y % 4 == 0 and (y % 100 != 0 or y % 400 == 0);
     const days: u32 = if (m == 2 and leap) 29 else DAYS[m - 1];
     return d <= days;
+}
+
+/// A date as stored (YYYYMMDD) that `dates` can hold.
+pub fn validDateValue(date: u32) bool {
+    return validDate(date / 10000, date / 100 % 100, date % 100);
 }
 
 /// A run of exactly `n` ASCII digits at `i` of code points; its value.
@@ -1862,28 +1950,68 @@ fn datesAndSpans(allocator: std.mem.Allocator, t: []const u21) Error!DateScan {
         try spans.append(allocator, .{ .start = item.start, .end = item.end });
         try dates.append(allocator, item.date);
     }
-    var ambiguous: u64 = 0;
-    for ([_]u21{ '/', '.', '-' }) |sep| {
+    var candidates = [3]std.ArrayList(AmbiguousCandidate){ .empty, .empty, .empty };
+    for ([_]u21{ '/', '.', '-' }, 0..) |sep, k| {
         var i: usize = 0;
         while (i < t.len) {
             const m = ambiguousAt(t, i, sep) orelse {
                 i = nextDateStart(t, i + 1, false);
                 continue;
             };
-            const start = i;
+            try candidates[k].append(allocator, .{ .start = i, .end = m.end, .a = m.a, .b = m.b });
             i = m.end;
-            if (!(m.a >= 1 and m.a <= 31 and m.b >= 1 and m.b <= 31 and (m.a <= 12 or m.b <= 12))) continue;
-            var overlaps = false;
-            for (spans.items) |span| if (start < span.end and span.start < m.end) {
-                overlaps = true;
-                break;
-            };
-            if (overlaps) continue;
-            try spans.append(allocator, .{ .start = start, .end = m.end });
-            ambiguous += 1;
         }
     }
+    const ambiguous = try takeAmbiguous(allocator, &spans, &.{ candidates[0].items, candidates[1].items, candidates[2].items });
     return .{ .dates = dates.items, .ambiguous = ambiguous, .spans = spans.items };
+}
+
+const AmbiguousCandidate = struct { start: usize, end: usize, a: u32, b: u32 };
+
+/// The ambiguous dates taken, appended to `spans` (which holds the dates'
+/// spans, sorted and apart). A candidate is taken when it overlaps no span
+/// taken before it: the dates, then the earlier separators' candidates.
+///
+/// Rework 2, ruling T2: the spans taken so far are kept sorted and apart
+/// (`blocked`), and one separator's candidates come in order without
+/// overlapping one another, so a pointer that only moves forward finds the
+/// one span a candidate could overlap. Linear in the candidates and spans,
+/// where testing every span was quadratic (F2); the same spans are taken.
+fn takeAmbiguous(allocator: std.mem.Allocator, spans: *std.ArrayList(Span), lists: []const []const AmbiguousCandidate) Error!u64 {
+    var blocked = std.ArrayList(Span).empty;
+    defer blocked.deinit(allocator);
+    try blocked.appendSlice(allocator, spans.items);
+    var merged = std.ArrayList(Span).empty;
+    defer merged.deinit(allocator);
+    var ambiguous: u64 = 0;
+    for (lists) |list| {
+        const first_taken = spans.items.len;
+        var j: usize = 0;
+        for (list, 0..) |m, k| {
+            std.debug.assert(k == 0 or list[k - 1].end <= m.start);
+            if (!(m.a >= 1 and m.a <= 31 and m.b >= 1 and m.b <= 31 and (m.a <= 12 or m.b <= 12))) continue;
+            while (j < blocked.items.len and blocked.items[j].end <= m.start) j += 1;
+            if (j < blocked.items.len and blocked.items[j].start < m.end) continue;
+            try spans.append(allocator, .{ .start = m.start, .end = m.end });
+        }
+        const taken = spans.items[first_taken..];
+        ambiguous += taken.len;
+        merged.clearRetainingCapacity();
+        try merged.ensureTotalCapacity(allocator, blocked.items.len + taken.len);
+        var a: usize = 0;
+        var b: usize = 0;
+        while (a < blocked.items.len or b < taken.len) {
+            if (b == taken.len or (a < blocked.items.len and blocked.items[a].start < taken[b].start)) {
+                merged.appendAssumeCapacity(blocked.items[a]);
+                a += 1;
+            } else {
+                merged.appendAssumeCapacity(taken[b]);
+                b += 1;
+            }
+        }
+        std.mem.swap(std.ArrayList(Span), &blocked, &merged);
+    }
+    return ambiguous;
 }
 
 fn datesField(allocator: std.mem.Allocator, scan: DateScan) Error!Dates {
@@ -2003,6 +2131,171 @@ const class_digit: u8 = 2;
 const class_break: u8 = 4;
 
 /// ASCII letters, digits, and the ASCII line breaks of `str.splitlines()`.
+/// The whole text's records with the table's `c` fields, and of those the
+/// separator rows, a code point at a time (rework 2, ruling T4): the
+/// records `csvRecords(text, delimiter, true)` or `pipeRecords` over the
+/// text's non-blank lines would make, counted without being made. Debug
+/// builds compare it with those records (`checkAgainstDefinition`).
+const TableRows = struct {
+    delimiter: Delimiter,
+    c: usize,
+    with_c: u64 = 0,
+    separators: u64 = 0,
+    // csv
+    quoted: bool = false,
+    pending_quote: bool = false,
+    at_start: bool = true,
+    fields_in_record: usize = 0,
+    field_has_text: bool = false,
+    field_blank: bool = true,
+    // pipe: the line so far
+    nonspace: u2 = 0,
+    first_is_pipe: bool = false,
+    last_is_pipe: bool = false,
+    last_unescaped_pipe: bool = false,
+    pipes: usize = 0,
+    prev_backslash: bool = false,
+    seen_pipe: bool = false,
+    cells_ok: bool = true,
+    cell: CellState = .lead,
+    line_cell: CellState = .lead,
+
+    /// `^\s*:?-+:?\s*$` (`isSeparatorCell`), a code point at a time.
+    const CellState = enum { lead, colon, dashes, end_colon, trail, fail };
+
+    fn step(state: CellState, cp: u21, space: bool) CellState {
+        if (space) return switch (state) {
+            .lead => .lead,
+            .dashes, .end_colon, .trail => .trail,
+            .colon, .fail => .fail,
+        };
+        if (cp == ':') return switch (state) {
+            .lead => .colon,
+            .dashes => .end_colon,
+            else => .fail,
+        };
+        if (cp == '-') return switch (state) {
+            .lead, .colon, .dashes => .dashes,
+            else => .fail,
+        };
+        return .fail;
+    }
+
+    fn accepts(state: CellState) bool {
+        return state == .dashes or state == .end_colon or state == .trail;
+    }
+
+    fn feed(rows: *TableRows, cp: u21) void {
+        if (rows.delimiter == .pipe) rows.feedPipe(cp) else rows.feedCsv(cp);
+    }
+
+    fn record(rows: *TableRows, n: usize, separator: bool) void {
+        if (n != rows.c) return;
+        rows.with_c += 1;
+        if (separator) rows.separators += 1;
+    }
+
+    fn feedCsv(rows: *TableRows, cp: u21) void {
+        if (rows.quoted) {
+            if (rows.pending_quote) {
+                rows.pending_quote = false;
+                if (cp == '"') {
+                    rows.field_has_text = true;
+                    rows.field_blank = false;
+                    return;
+                }
+                rows.quoted = false;
+            } else {
+                if (cp == '"') {
+                    rows.pending_quote = true;
+                    return;
+                }
+                if (rows.field_blank and !isSpace(cp)) rows.field_blank = false;
+                rows.field_has_text = true;
+                return;
+            }
+        }
+        if (cp == '"' and rows.at_start) {
+            rows.quoted = true;
+            rows.at_start = false;
+            return;
+        }
+        if (cp == rows.delimiter.byte()) {
+            rows.fields_in_record += 1;
+            rows.field_has_text = false;
+            rows.field_blank = true;
+            rows.at_start = true;
+            return;
+        }
+        if (isLineBreakCp(cp)) {
+            rows.fields_in_record += 1;
+            // `dropIfBlank`: a record of one blank field is not kept.
+            if (!(rows.fields_in_record == 1 and rows.field_blank)) rows.record(rows.fields_in_record, false);
+            rows.fields_in_record = 0;
+            rows.field_has_text = false;
+            rows.field_blank = true;
+            rows.at_start = true;
+            return;
+        }
+        if (rows.field_blank and !isSpace(cp)) rows.field_blank = false;
+        rows.field_has_text = true;
+        rows.at_start = false;
+    }
+
+    fn feedPipe(rows: *TableRows, cp: u21) void {
+        if (isLineBreakCp(cp)) return rows.endLine();
+        const space = isSpace(cp);
+        const unescaped_pipe = cp == '|' and !rows.prev_backslash;
+        if (!space) {
+            if (rows.nonspace == 0) rows.first_is_pipe = cp == '|';
+            rows.nonspace +|= 1;
+            rows.last_is_pipe = cp == '|';
+            rows.last_unescaped_pipe = unescaped_pipe;
+        }
+        rows.line_cell = step(rows.line_cell, cp, space);
+        if (unescaped_pipe) {
+            rows.pipes += 1;
+            if (rows.seen_pipe) rows.cells_ok = rows.cells_ok and accepts(rows.cell);
+            rows.seen_pipe = true;
+            rows.cell = .lead;
+        } else rows.cell = step(rows.cell, cp, space);
+        rows.prev_backslash = cp == '\\';
+    }
+
+    /// A line of `pipeRecords`: `|a|b|` (stripped, two code points or more)
+    /// splits at the pipes no backslash precedes, the first and last apart;
+    /// another line is one field.
+    fn endLine(rows: *TableRows) void {
+        if (rows.nonspace > 0) {
+            const pipe_row = rows.first_is_pipe and rows.last_is_pipe and rows.nonspace >= 2;
+            if (pipe_row) {
+                // The pipes counted include the first; the last only when unescaped.
+                const n = rows.pipes - @intFromBool(rows.last_unescaped_pipe);
+                rows.record(n, rows.last_unescaped_pipe and rows.cells_ok);
+            } else rows.record(1, accepts(rows.line_cell));
+        }
+        rows.nonspace = 0;
+        rows.first_is_pipe = false;
+        rows.last_is_pipe = false;
+        rows.last_unescaped_pipe = false;
+        rows.pipes = 0;
+        rows.prev_backslash = false;
+        rows.seen_pipe = false;
+        rows.cells_ok = true;
+        rows.cell = .lead;
+        rows.line_cell = .lead;
+    }
+
+    fn finish(rows: *TableRows) void {
+        if (rows.delimiter == .pipe) return rows.endLine();
+        if (rows.pending_quote) rows.quoted = false;
+        if (rows.field_has_text or rows.fields_in_record > 0) {
+            rows.fields_in_record += 1;
+            if (!(rows.fields_in_record == 1 and rows.field_blank)) rows.record(rows.fields_in_record, false);
+        }
+    }
+};
+
 const ascii_class = blk: {
     var table = [_]u8{0} ** 128;
     for ('a'..'z' + 1) |c| table[c] = class_letter;
@@ -2018,6 +2311,15 @@ const BodyScan = struct { counts: [script_names.len]u64, lines: u64 };
 /// lines `source.lineStarts` gives, and (into `anchors`) every index where a
 /// run of ASCII digits starts.
 fn scanBody(allocator: std.mem.Allocator, text: []const u8, anchors: *std.ArrayList(usize)) Error!BodyScan {
+    return scanBodyWith(false, undefined, allocator, text, anchors);
+}
+
+/// `scanBody`, feeding every code point to `rows` too when `counting`
+/// (rework 2, ruling T4: the whole file's table rows in the same pass). A
+/// CR LF reaches `rows` as its CR alone; a line break ends a line and a
+/// record outside quotes either way, and inside quotes the LF changes
+/// nothing (the field already holds the CR, and both are spaces).
+fn scanBodyWith(comptime counting: bool, rows: *TableRows, allocator: std.mem.Allocator, text: []const u8, anchors: *std.ArrayList(usize)) Error!BodyScan {
     var out = BodyScan{ .counts = [_]u64{0} ** script_names.len, .lines = 0 };
     const unknown: u8 = 0xFF;
     const not_counted: u8 = 0xFE;
@@ -2031,6 +2333,7 @@ fn scanBody(allocator: std.mem.Allocator, text: []const u8, anchors: *std.ArrayL
     while (i < text.len) {
         const c = text[i];
         if (c < 0x80) {
+            if (counting) rows.feed(c);
             const class = ascii_class[c];
             if (class == 0) {
                 prev_digit = false;
@@ -2067,6 +2370,7 @@ fn scanBody(allocator: std.mem.Allocator, text: []const u8, anchors: *std.ArrayL
             cp = (@as(u21, c & 0x07) << 18) | (@as(u21, text[i + 1] & 0x3F) << 12) | (@as(u21, text[i + 2] & 0x3F) << 6) | (text[i + 3] & 0x3F);
             i += 4;
         }
+        if (counting) rows.feed(cp);
         if (cp == 0x85 or cp == 0x2028 or cp == 0x2029) {
             breaks += 1;
             ends_with_break = true;
@@ -2081,6 +2385,7 @@ fn scanBody(allocator: std.mem.Allocator, text: []const u8, anchors: *std.ArrayL
         if (slot.* == unknown) slot.* = if (countedLetter(cp)) scriptOf(cp) else not_counted;
         if (slot.* != not_counted) out.counts[slot.*] += 1;
     }
+    if (counting) rows.finish();
     out.counts[latin_id] += latin;
     // A line starts at the text's start and after every break but a last one.
     out.lines = breaks + @intFromBool(text.len > 0 and !ends_with_break);
@@ -2101,8 +2406,7 @@ fn monthWordBefore(t: []const u8, p: usize) ?usize {
 /// `datesAndSpans` over bytes, trying only `anchors` (every digit-run start, ascending).
 fn datesAt(allocator: std.mem.Allocator, t: []const u8, anchors: []const usize) Error!DateScan {
     var found = std.ArrayList(Found).empty;
-    const Candidate = struct { start: usize, end: usize, a: u32, b: u32 };
-    var candidates = [3]std.ArrayList(Candidate){ .empty, .empty, .empty };
+    var candidates = [3]std.ArrayList(AmbiguousCandidate){ .empty, .empty, .empty };
     const seps = [3]u8{ '/', '.', '-' };
     // Where each pattern's next match may start (its last match's end).
     var next = [4]usize{ 0, 0, 0, 0 };
@@ -2133,18 +2437,7 @@ fn datesAt(allocator: std.mem.Allocator, t: []const u8, anchors: []const usize) 
         try spans.append(allocator, .{ .start = item.start, .end = item.end });
         try dates.append(allocator, item.date);
     }
-    var ambiguous: u64 = 0;
-    for (candidates) |list| for (list.items) |m| {
-        if (!(m.a >= 1 and m.a <= 31 and m.b >= 1 and m.b <= 31 and (m.a <= 12 or m.b <= 12))) continue;
-        var overlaps = false;
-        for (spans.items) |span| if (m.start < span.end and span.start < m.end) {
-            overlaps = true;
-            break;
-        };
-        if (overlaps) continue;
-        try spans.append(allocator, .{ .start = m.start, .end = m.end });
-        ambiguous += 1;
-    };
+    const ambiguous = try takeAmbiguous(allocator, &spans, &.{ candidates[0].items, candidates[1].items, candidates[2].items });
     return .{ .dates = dates.items, .ambiguous = ambiguous, .spans = spans.items };
 }
 
@@ -2220,7 +2513,15 @@ fn isMarkdownExt(path: []const u8) bool {
 
 /// `shared`, when given, is the chunker's `chunker_md.structure` of the file
 /// (of its text without a BOM; rework ruling Q1).
-fn titleAndHeadings(allocator: std.mem.Allocator, path: []const u8, decided: Decided, shared: ?*const chunker_md.Structure) Error!struct { title: ?[]const u8, headings: []const []const u8 } {
+fn titleAndHeadings(allocator: std.mem.Allocator, path: []const u8, decided: Decided, shared: ?*const chunker_md.Structure) Error!Named {
+    return titleAndHeadingsWith(allocator, path, decided, shared, false);
+}
+
+const Named = struct { title: ?[]const u8, headings: []const []const u8 };
+
+/// `definition`: the structure is always `chunker_md.structure` of the text
+/// (Debug's cross-check, rework 2 ruling T6).
+fn titleAndHeadingsWith(allocator: std.mem.Allocator, path: []const u8, decided: Decided, shared: ?*const chunker_md.Structure, definition: bool) Error!Named {
     const markdownish = isMarkdownExt(path) or decided.kind == .markdown;
     var heading_texts: []const []const u8 = &.{};
     var front_end: ?usize = null;
@@ -2232,7 +2533,9 @@ fn titleAndHeadings(allocator: std.mem.Allocator, path: []const u8, decided: Dec
         // begin with a second BOM; so is the chunker's structure, then.
         const second_bom = std.mem.startsWith(u8, decided.text, "\xef\xbb\xbf");
         const whole = decided.lines_are_text and !second_bom;
-        const structure = if (shared != null and !second_bom)
+        const structure = if (definition)
+            try chunker_md.structure(allocator, decided.text)
+        else if (shared != null and !second_bom)
             shared.?.*
         else if (whole)
             try chunker_md.structureOfLines(allocator, decided.lines)
@@ -2299,7 +2602,16 @@ fn fieldsShared(allocator: std.mem.Allocator, path: []const u8, data: []const u8
     // A head that is the whole text was split, so checked; else check the rest.
     if (!decided.lines_are_text and !std.unicode.utf8ValidateSlice(text)) return error.InvalidUtf8;
     var anchors = std.ArrayList(usize).empty;
-    const body = try scanBody(allocator, text, &anchors);
+    // Rework 2, ruling T4: `table.rows` counts the whole file. A head that
+    // is the whole text counted it already; else the body pass counts it.
+    var table = decided.table;
+    var rows: TableRows = undefined;
+    const recount = table != null and !decided.lines_are_text;
+    const body = if (recount) blk: {
+        rows = .{ .delimiter = table.?.delimiter, .c = table.?.columns };
+        break :blk try scanBodyWith(true, &rows, allocator, text, &anchors);
+    } else try scanBody(allocator, text, &anchors);
+    if (recount) table.?.rows = rowsOf(rows.with_c, rows.separators, table.?.header);
     const scan = try datesAt(allocator, text, anchors.items);
     const out = Fields{
         .kind = decided.kind,
@@ -2310,10 +2622,18 @@ fn fieldsShared(allocator: std.mem.Allocator, path: []const u8, data: []const u8
         .headings = named.headings,
         .dates = try datesField(allocator, scan),
         .numbers = try numbersAt(allocator, text, anchors.items, scan.spans),
-        .table = decided.table,
+        .table = table,
     };
     if (std.debug.runtime_safety) try checkAgainstDefinition(allocator, path, data, decided, out, body_lines, structure);
     return out;
+}
+
+/// The rows of c fields less the separator rows and the header (ruling T1:
+/// neither is ever more than the rows; the subtraction cannot go below zero
+/// in any build).
+fn rowsOf(with_c: u64, separators: u64, header: bool) u64 {
+    std.debug.assert(separators + @intFromBool(header) <= with_c);
+    return with_c -| separators -| @intFromBool(header);
 }
 
 fn sameFields(a: Fields, b: Fields) bool {
@@ -2336,12 +2656,19 @@ fn sameFields(a: Fields, b: Fields) bool {
 
 /// Builds with runtime safety: the fields again by the definition (each
 /// stage on its own: the lines split here, the structure read here, the
-/// text decoded, the full scans) must be the same, or the build stops.
+/// text decoded, the full scans, the table's records made over the whole
+/// text) must be the same, or the build stops. Rework 2, ruling T6: every
+/// field of the record is compared. `kind` has no second, slower way: the
+/// decision's own fast steps check themselves (`fieldCounts` against the
+/// records, `linkSearch` against `linkSearchSlow`), and the kind is compared
+/// with the Python reference's over the fixtures and random files
+/// (`tests/test_profile_random.py`).
 fn checkAgainstDefinition(allocator: std.mem.Allocator, path: []const u8, data: []const u8, decided: Decided, out: Fields, body_lines: ?[]chunker.Line, structure: ?*const chunker_md.Structure) Error!void {
     if (body_lines != null or structure != null) {
         std.debug.assert(sameFields(try fieldsShared(allocator, path, data, null, null), out));
         return;
     }
+    std.debug.assert(out.kind == decided.kind and out.bytes == data.len);
     const t = try decode(allocator, decided.text);
     const scan = try datesAndSpans(allocator, t);
     var starts = std.ArrayList(u64).empty;
@@ -2355,6 +2682,41 @@ fn checkAgainstDefinition(allocator: std.mem.Allocator, path: []const u8, data: 
         dates.ambiguous == out.dates.ambiguous and dates.months_more == out.dates.months_more and std.mem.eql(u32, dates.months, out.dates.months));
     const numbers = try numbersOf(allocator, t, scan.spans);
     std.debug.assert(numbers.plain == out.numbers.plain and numbers.amounts == out.numbers.amounts);
+    // The title and headings with the structure read from the text by
+    // `chunker_md.structure` (the definition), not from the lines in hand.
+    const named = try titleAndHeadingsWith(allocator, path, decided, null, true);
+    std.debug.assert((named.title == null) == (out.title == null));
+    if (named.title) |title| std.debug.assert(std.mem.eql(u8, title, out.title.?));
+    std.debug.assert(named.headings.len == out.headings.len);
+    for (named.headings, out.headings) |a, b| std.debug.assert(std.mem.eql(u8, a, b));
+    // The table: its shape from the head's records, its rows from the whole
+    // text's records (made, not counted).
+    std.debug.assert((decided.table == null) == (out.table == null));
+    if (out.table) |table| {
+        const head = try splitText(allocator, data, null);
+        const nonblank = try nonblankLines(allocator, head.lines);
+        const shape = (try tableShape(allocator, table.delimiter, head.head, nonblank, head.complete)).?;
+        const from_head = try tableInfo(allocator, table.delimiter, &shape);
+        std.debug.assert(from_head.delimiter == table.delimiter and from_head.columns == table.columns and from_head.header == table.header);
+        const whole_lines = try chunker.splitLines(allocator, decided.text);
+        const records = if (table.delimiter == .pipe)
+            try pipeRecords(allocator, try nonblankLines(allocator, whole_lines))
+        else
+            try csvRecords(allocator, decided.text, table.delimiter.byte(), true);
+        var with_c: u64 = 0;
+        var separators: u64 = 0;
+        for (0..records.count()) |r| if (records.len(r) == table.columns) {
+            with_c += 1;
+            if (table.delimiter == .pipe and isSeparatorRow(&records, r)) separators += 1;
+        };
+        std.debug.assert(table.rows == rowsOf(with_c, separators, table.header));
+    }
+}
+
+fn nonblankLines(allocator: std.mem.Allocator, lines: []const chunker.Line) Error![]const []const u8 {
+    var out = std.ArrayList([]const u8).empty;
+    for (lines) |line| if (!isBlank(line.bytes)) try out.append(allocator, line.bytes);
+    return out.items;
 }
 
 // -------------------------------------------------------------------- terms ---
@@ -2390,15 +2752,17 @@ pub fn scoredBefore(_: void, a: Scored, b: Scored) bool {
 
 // --------------------------------------------------------------------- JSON ---
 
+/// YYYY-MM-DD. The buffers hold any u32's digits, so no value fails (a
+/// stored record's dates are checked when its section is opened).
 pub fn writeDate(json: *std.json.Stringify, date: u32) !void {
-    var buffer: [10]u8 = undefined;
-    const text = std.fmt.bufPrint(&buffer, "{d:0>4}-{d:0>2}-{d:0>2}", .{ date / 10000, date / 100 % 100, date % 100 }) catch unreachable;
+    var buffer: [32]u8 = undefined;
+    const text = try std.fmt.bufPrint(&buffer, "{d:0>4}-{d:0>2}-{d:0>2}", .{ date / 10000, date / 100 % 100, date % 100 });
     try json.write(text);
 }
 
 pub fn writeMonth(json: *std.json.Stringify, month: u32) !void {
-    var buffer: [7]u8 = undefined;
-    const text = std.fmt.bufPrint(&buffer, "{d:0>4}-{d:0>2}", .{ month / 12, month % 12 + 1 }) catch unreachable;
+    var buffer: [32]u8 = undefined;
+    const text = try std.fmt.bufPrint(&buffer, "{d:0>4}-{d:0>2}", .{ month / 12, month % 12 + 1 });
     try json.write(text);
 }
 

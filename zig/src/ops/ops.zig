@@ -479,6 +479,18 @@ fn parseFile(reader: *Reader, caller: Caller, fields: []const []const u8) Error!
 
 // ------------------------------------------------------------- profile ---
 
+/// S6-T28 rework 2, ruling T3: a generation that binds a profile section the
+/// reader could not use (missing, cut, damaged, or a record out of range)
+/// answers as an index without the section (P2), and says so.
+fn warnUnusableSection(allocator: std.mem.Allocator, service: service_module.Service, warnings: *std.ArrayList(Warning)) !void {
+    const folder = service.folder orelse return;
+    const why = folder.profileError() orelse return;
+    try warnings.append(allocator, .{
+        .code = "profile_section_unusable",
+        .message = try std.fmt.allocPrint(allocator, "the stored profile section could not be used ({s}): records are made from the source section, with modified_ms null", .{why}),
+    });
+}
+
 /// S6-T28 (CAP-27 FR-47): `profile`, `{root_id, path, roots?}`: one file's
 /// `profile-v1` record over the caller's scope; a visible file with no
 /// record answers `profile: null` with the warning `not_profiled`.
@@ -493,6 +505,7 @@ pub fn profileOf(allocator: std.mem.Allocator, service: service_module.Service, 
         .failed => |failure| return .{ .failed = failure },
     };
     var warnings = std.ArrayList(Warning).empty;
+    try warnUnusableSection(allocator, service, &warnings);
     if (record == null) try warnings.append(allocator, .{
         .code = "not_profiled",
         .message = try std.fmt.allocPrint(allocator, "no profile for {s}: not read yet, or its bytes are not kept", .{try scope.recordPath(allocator, parsed.root_id, parsed.path)}),
@@ -542,6 +555,7 @@ pub fn folderProfile(allocator: std.mem.Allocator, service: service_module.Servi
     };
     const answer = try scopedOf(service).folderProfile(allocator, parsed.scope, parsed.path_prefix);
     var warnings = std.ArrayList(Warning).empty;
+    try warnUnusableSection(allocator, service, &warnings);
     if (answer.not_profiled != 0) try warnings.append(allocator, .{
         .code = "not_profiled",
         .message = try std.fmt.allocPrint(allocator, "{d} files in scope have no profile: not read yet, or their bytes are not kept", .{answer.not_profiled}),

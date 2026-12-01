@@ -125,9 +125,11 @@ Identifiers and filenames follow v1's rules; the three filenames must differ.
   `profile` key and leaves the old `profile-N.hybprf` for a newer prune;
   CAP-27 CFT-40). A reader since 2.11.0 opens the file at open, reads it at
   the first `profile` or `folder_profile`, and checks its length and
-  checksum against the binding; a missing, short or damaged section makes
-  those two operations compute records from the source section instead
-  (never an open error). No flag bit, magic or minor version changes, so this
+  checksum against the binding and every record's fields against the ranges
+  a record can hold; a missing, short or damaged section, or one record out
+  of range, makes those two operations compute records from the source
+  section instead, with the warning `profile_section_unusable` (never an
+  open error). No flag bit, magic or minor version changes, so this
   document stays at minor 2.6. `publication.zig` refuses to publish a
   manifest whose binding does not match the bytes given.
 

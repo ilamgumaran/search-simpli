@@ -111,10 +111,27 @@ from ADR 0007, and which ruling says so:
 | 7 | HTML is `source` (rule K4); H4 names no kind for a web page. | H4 | P13 |
 | 8 | `scripts` uses a table of 69 Unicode block ranges for 33 scripts, not the Script property. | H4 ("by Unicode script block") | P13 |
 | 9 | `folder_profile`'s "by top-level folder" is read as (`root_id`, first path component). | H4 | P13 |
-| 10 | The Python reference agrees byte for byte except where `terms` meets an f64 tie, BM25's footing. | H4 ("byte for byte") | P13 |
+| 10 | The Python reference agrees byte for byte on the stored fields (every field but `terms`, `modified_ms`, `content_hash` and `same_as`). `terms` can differ where a file in the scope has a chunk with no token: the reference's `FolderIndex._chunk` drops such a chunk and the engine keeps it, so N differs and two tied terms can order differently (2 of the 37 P10 files; older than this task, filed in `docs/journey/03-next.md`); and, in principle, where two f64 scores tie exactly. | H4 ("byte for byte") | P13; S6-T28 rework 2, ruling T8 (this row named only the f64 tie) |
 | 11 | `list_files --with-profile`, `mtime_ms` as a number in `list_files`, and the `file` object on `evidence` and `search_knowledge` are not built here. | H4's interfaces | P1 |
 | 12 | The section is bound by a manifest meta key, not a flag bit (§5). | ADR 0007 §6 | P2 (an older reader must open it) |
 | 13 | A file of a root whose bytes are not kept has a stored record (it had none to a reader); its text fields hold only chunk text. | ADR 0007 §6, second table | P11 |
+
+## 7c. Readings for reviewers
+
+What the rules give that a reader may not expect. Each is the rule as written; none is tuned to a question (S6-T28
+rework 2, ruling T9).
+
+- **Dated diaries are `log`.** K7 counts a line that starts with a date (`2026-01-01:`, `2026-01-05  …`) as a log
+  line, as it counts a line that starts with a time or a level. So a diary kept one dated line per day is `log`:
+  in the judged folder `toolshare/logs/desk-*.txt`, `school/reading-log.txt` and
+  `home/garden/garden-diary-2025.txt`. The verifier's question "which files are logs?" wanted a time or a level and
+  missed these; for "which files are dated day by day" they are the right answer. The rule stays.
+- **A table's shape comes from its head, its rows from the whole file.** `delimiter`, `columns` and `header` are
+  read from the first 65,536 bytes; `rows` counts the whole file (ruling T4).
+- **An extension can make a file `table` with no shape.** A `.csv` whose head yields no record (8 MB of `"`, say)
+  is `table` by K8 with `table` null.
+- **Script shares are rounded half up and never sum above 100** (ruling T7): at 101, the last listed share that
+  was rounded up loses one.
 
 ## 8. Conflict check (step 5 — required)
 

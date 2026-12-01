@@ -207,6 +207,34 @@ void main() {
     expect(hidden.profile('open', 'secret.txt', principalLabels: ['adults']).profile!.title, 'orchard key');
   });
 
+  test('profile: a pipe table of separator rows only has 0 rows, and rows count the whole file (S6-T28 rework 2, T1, T4)', () {
+    String b64(String text) => base64Encode(utf8.encode(text));
+    final long = StringBuffer('|name|amount|\n|---|---:|\n');
+    for (var i = 0; i < 6000; i++) {
+      long.write('|item $i|$i.50|\n');
+    }
+    final dir = Directory.systemTemp.createTempSync('ss-dart-profile-rows-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    SearchSimpli.applyChanges(dir.path, {
+      'roots': [
+        {'root_id': 'open', 'kind': 'host'},
+      ],
+      'changes': [
+        {'op': 'add', 'root_id': 'open', 'path': 'x.txt', 'content_base64': b64('|---|---|\n|---|---|\n')},
+        {'op': 'add', 'root_id': 'open', 'path': 'y.psv', 'content_base64': b64('|-|-|\n|-|\n')},
+        {'op': 'add', 'root_id': 'open', 'path': 'long.md', 'content_base64': b64(long.toString())},
+      ],
+    });
+    final engine = SearchSimpli.open(dir.path);
+    addTearDown(engine.close);
+    for (final path in ['x.txt', 'y.psv']) {
+      final table = engine.profile('open', path).profile!.table!;
+      expect((table.delimiter, table.rows, table.header), ('pipe', 0, false), reason: path);
+    }
+    final table = engine.profile('open', 'long.md').profile!.table!;
+    expect((table.columns, table.rows, table.header), (2, 6000, true));
+  });
+
   test('a generation without positions or source answers CAPACITY', () {
     final legacy = Directory.systemTemp.createTempSync('ss-dart-legacy-');
     addTearDown(() => legacy.deleteSync(recursive: true));
