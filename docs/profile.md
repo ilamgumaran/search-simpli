@@ -55,7 +55,7 @@ Keys in this order (the schema fixes it):
 | `kind` | One of `prose`, `markdown`, `table`, `structured`, `log`, `source`, `list`, `other-text`, by the decision list K1–K15 of [ADR 0007 §3](decisions/0007-a-profile-per-file.md#3-kind-the-decision-list), over the file's first 65,536 bytes. The first rule that holds decides. A file of mixed lines (for example a shopping list with a few sentences) is `list` when its lines are mostly items. |
 | `bytes`, `lines` | The file's size (a byte-order mark included) and its line count (CRLF is one line end; a last line without one counts). |
 | `scripts` | The top three scripts of its letters and marks, `{script, percent}`, most first, ties by name; placed by a table of 69 Unicode block ranges into 33 scripts (anything else is `Other`), not the Script property. Digits and punctuation do not count. Each percent is rounded half up; the listed ones never sum above 100: when they would sum to 101, the last listed share that was rounded up is one lower. |
-| `title` | The first heading; else, for `prose`, `markdown`, `list` and `other-text`, the first non-empty line (after front matter for a file the Markdown chunker reads); else `null`. At most 120 code points, cut so that a letter never loses the marks after it: when a mark would be the first code point cut off, the cut moves back past it and its letter. |
+| `title` | The first heading; else, for `prose`, `markdown`, `list` and `other-text`, the first non-empty line (after front matter for a file the Markdown chunker reads); else `null`. At most 120 code points, cut so that a letter never loses the marks after it: when a mark would be the first code point cut off, the cut moves back past it and its letter. So a line that is one letter followed by 120 or more marks, or only marks, is cut to the empty string `""` (neither the line nor `null`); the reference gives the same. |
 | `headings` | A Markdown file's headings; a table's header fields; a structured file's top-level keys (JSON: the root object's keys; JSON lines: the first object's; XML: the root's child elements; YAML, TOML, INI: the unindented keys and section names); else empty. A Markdown file's headings and a table's header fields are kept as the file has them, repeats too; a structured file's keys are listed once each, in order of first appearance. At most 12, each at most 120 code points (cut as `title` is). |
 | `terms` | The 12 analysed terms of highest tf × idf. tf is the term's count over the file's chunks, as the lexical section counts it; N and df are the chunks the request can see (roots ∩ labels), so a hidden file's words never move another file's terms. |
 | `dates` | `{count, earliest, latest, ambiguous_dates, months, months_more}`. Valid unambiguous dates only (`2026-03-14`, `2026/03/14`, `14th March 2026`, `March 14, 2026`, English month names); `03/04/2026` is counted in `ambiguous_dates` and never read. `months` is the distinct `YYYY-MM`, ascending, at most the latest 24; `months_more` is how many earlier months were left out. |
@@ -103,13 +103,33 @@ every file in scope for `folder_profile`; the next update writes the section.
 
 A section's bytes are never trusted. The reader refuses a section shorter than its
 header, one whose length or checksum differs from the manifest's binding or its own
-header, and one with any record out of range (a kind, a script id, percents summing
+header, one whose header sets a flag bit it does not know (only bit 0, XXH3-64, is
+known), and one with any record out of range (a kind, a script id, percents summing
 above 100, a title or heading that is not UTF-8 or is longer than 120 code points, a
 date that is not a calendar date, months out of order, a table on a record that is not
-`table`, a count larger than the file's bytes). It then answers as an index without the
-section, as above, and both `profile` and `folder_profile` add the warning
-`profile_section_unusable` (its message names the reason). `apply` over such an index
-makes every record again from the bytes it reads.
+`table`, a count larger than the file's bytes, a record path empty or longer than the
+engine writes anywhere, 4,161 bytes, or more records than the section's length can
+hold). It also refuses a section that lacks a record for an indexed file whose bytes
+the source section holds: the writer makes one for each. (A file of a root that keeps
+no bytes may lack one: a file carried from a generation without the section has
+none.) A refused section is answered as an index without the section, as above, and
+both `profile` and `folder_profile` add the warning `profile_section_unusable` (its
+message names the reason's kind, never a file). `apply` over such an index makes
+every record again from the bytes it reads.
+
+The section is judged whole, once, at the first `profile` or `folder_profile`, for
+every file it holds, before any caller's scope applies. So one damaged record of a
+file the caller cannot see makes the warning show to that caller too; an index
+without that file would not show it. That tells the caller the index is damaged,
+nothing about the file ([authorization](authorization.md#known-limits-and-scale-choices)).
+
+Reading a section allocates at most an entry (48 bytes) and a path of at most 4,161
+bytes per record, and at most one record per 18 bytes of the section's body (the
+shortest record): about 234 times the section's length at the very most, whatever
+its bytes say. The reader checks every record before it allocates, so a refused
+section allocates nothing. A record that is in range but wrong (a `csv` stored as
+5-byte prose, say) cannot be told from a right one by a reader; the checksum the
+manifest binds is what guards it.
 
 For a root whose bytes are not kept (`retain_source: false`), the stored record's
 text fields (`title`, `headings`) come only from text the index already keeps as

@@ -38,6 +38,16 @@
 //! the kind, the script ids and percents, the title's and headings' lengths
 //! and UTF-8, the dates and months, the table) before any is used; a reader
 //! then treats the whole section as absent (P2) and says so.
+//!
+//! Rework 3, rulings V1 and V2: `open` also refuses a header flag bit it does
+//! not know, a record path that is empty or longer than
+//! `max_record_path_bytes` (the longest the engine writes), and a record count
+//! the body cannot hold at `min_record_bytes` a record. It checks every record
+//! before it allocates, so what it allocates is at most `openBound(len)`, in
+//! line with the section's length whatever its bytes say, and nothing for a
+//! section it refuses. A record in range but wrong is not detectable here; the
+//! checksum the manifest binds guards it. Whether a record is missing is
+//! judged whole, once, by `scope.Folder.profileSection` (ruling V3).
 const std = @import("std");
 const checksum = @import("checksum.zig");
 const profile = @import("profile.zig");
@@ -330,8 +340,40 @@ pub const Section = struct {
     }
 };
 
+/// The longest record path the engine writes anywhere: a root id
+/// (`apply.max_root_id_bytes`), `/`, and a root-relative path
+/// (`apply.max_path_bytes`, which the walk and `apply` both enforce). A
+/// longer path in a section is damage (rework 3, ruling V1).
+pub const max_record_path_bytes: usize = 64 + 1 + 4096;
+
+/// The fewest bytes a record can take: shared and suffix lengths, a suffix
+/// of one byte (record paths are non-empty and strictly ascending), the
+/// modified flag, the fields length, and the 13 bytes of the shortest
+/// fields (`parseFields`).
+pub const min_record_bytes: usize = 1 + 1 + 1 + 1 + 1 + 13;
+
+/// The header flag bits a reader knows (rework 3, ruling V2): any other is
+/// damage.
+pub const known_flags: u16 = checksum.flag_xxh3;
+
+/// Rework 3, ruling V1: the most `open` allocates for a section of `len`
+/// bytes, whatever its bytes say: an `Entry` and a path of at most
+/// `max_record_path_bytes` for each of at most `(len - header_len) /
+/// min_record_bytes` records (`open` checks both before it allocates).
+pub fn openBound(len: usize) usize {
+    if (len < header_len) return 0;
+    return (len - header_len) / min_record_bytes * (@sizeOf(Entry) + max_record_path_bytes);
+}
+
 /// Check the header and checksum of `bytes` and index its records (paths
 /// from `allocator`; fields slices into `bytes`).
+///
+/// Rework 3, ruling V1: the records are walked twice. The first walk checks
+/// every record (each path rebuilt in one buffer of `max_record_path_bytes`:
+/// lengths, order, the modified flag and the fields) and sums the paths'
+/// lengths, allocating nothing; only a section that passes is given its
+/// entries and one block for every path, so what `open` allocates is never
+/// more than `openBound(bytes.len)` and a refused section allocates nothing.
 pub fn open(allocator: std.mem.Allocator, bytes: []const u8) (DecodeError || error{OutOfMemory})!Section {
     if (bytes.len < header_len or !std.mem.eql(u8, bytes[0..8], magic)) return error.BadMagic;
     if (std.mem.readInt(u16, bytes[8..10], .little) != version) return error.UnsupportedVersion;
@@ -340,34 +382,59 @@ pub fn open(allocator: std.mem.Allocator, bytes: []const u8) (DecodeError || err
     const body_len = std.mem.readInt(u64, bytes[16..24], .little);
     if (body_len != bytes.len - header_len) return error.Truncated;
     if (checksum.compute(checksum.kindOfFlags(flags), bytes[0..24], bytes[header_len..]) != sectionChecksum(bytes).?) return error.ChecksumMismatch;
-    if (count > bytes.len) return error.BadRecord;
+    if (flags & ~known_flags != 0) return error.BadRecord;
+    if (count > (bytes.len - header_len) / min_record_bytes) return error.BadRecord;
+    var walk = Walk{ .reader = .{ .bytes = bytes, .at = header_len } };
+    var total: usize = 0;
+    for (0..count) |_| total += (try walk.next()).path_len;
+    if (walk.reader.at != bytes.len) return error.BadRecord;
     const entries = try allocator.alloc(Entry, count);
-    var reader = Reader{ .bytes = bytes, .at = header_len };
-    var previous: []const u8 = "";
+    const paths = try allocator.alloc(u8, total);
+    walk = .{ .reader = .{ .bytes = bytes, .at = header_len } };
+    var at: usize = 0;
     for (entries) |*entry| {
-        const shared = try reader.varint();
-        if (shared > previous.len) return error.BadRecord;
-        const suffix = try reader.take(try reader.varint());
-        const path = try allocator.alloc(u8, @as(usize, @intCast(shared)) + suffix.len);
-        @memcpy(path[0..@intCast(shared)], previous[0..@intCast(shared)]);
-        @memcpy(path[@intCast(shared)..], suffix);
-        if (previous.len > 0 and std.mem.order(u8, previous, path) != .lt) return error.Unsorted;
-        const modified: ?i64 = switch (try reader.byte()) {
-            0 => null,
-            1 => unzigzag(try reader.varint()),
-            else => return error.BadRecord,
-        };
-        entry.* = .{
-            .path = path,
-            .modified_ms = modified,
-            .fields = try reader.take(try reader.varint()),
-        };
-        if (!checkFields(entry.fields)) return error.BadRecord;
-        previous = path;
+        const record = try walk.next(); // the same bytes the first walk passed
+        const path = paths[at..][0..record.path_len];
+        @memcpy(path, walk.buffer[0..record.path_len]);
+        at += record.path_len;
+        entry.* = .{ .path = path, .modified_ms = record.modified_ms, .fields = record.fields };
     }
-    if (reader.at != bytes.len) return error.BadRecord;
     return .{ .entries = entries };
 }
+
+/// One pass over a section's records, each path rebuilt in `buffer`.
+const Walk = struct {
+    reader: Reader,
+    buffer: [max_record_path_bytes]u8 = undefined,
+    path_len: usize = 0,
+    first: bool = true,
+
+    const Record = struct { path_len: usize, modified_ms: ?i64, fields: []const u8 };
+
+    fn next(walk: *Walk) DecodeError!Record {
+        const shared = try walk.reader.varint();
+        if (shared > walk.path_len) return error.BadRecord;
+        const suffix = try walk.reader.take(try walk.reader.varint());
+        const shared_len: usize = @intCast(shared);
+        if (suffix.len > max_record_path_bytes - shared_len) return error.BadRecord;
+        // Strictly after the previous path, which still fills the buffer:
+        // equal up to `shared`, so the suffix decides.
+        if (walk.first) {
+            if (suffix.len == 0) return error.BadRecord;
+        } else if (std.mem.order(u8, suffix, walk.buffer[shared_len..walk.path_len]) != .gt) return error.Unsorted;
+        @memcpy(walk.buffer[shared_len..][0..suffix.len], suffix);
+        walk.path_len = shared_len + suffix.len;
+        walk.first = false;
+        const modified: ?i64 = switch (try walk.reader.byte()) {
+            0 => null,
+            1 => unzigzag(try walk.reader.varint()),
+            else => return error.BadRecord,
+        };
+        const fields = try walk.reader.take(try walk.reader.varint());
+        if (!checkFields(fields)) return error.BadRecord;
+        return .{ .path_len = walk.path_len, .modified_ms = modified, .fields = fields };
+    }
+};
 
 test "profile section round trip keeps every record, its time and its fields" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
@@ -497,4 +564,128 @@ test "a record with a field out of range is refused, its section with it (rework
     const flags = std.mem.readInt(u16, bytes[10..12], .little);
     std.mem.writeInt(u64, bytes[24..32], checksum.compute(checksum.kindOfFlags(flags), bytes[0..24], bytes[header_len..]), .little);
     try std.testing.expectError(error.BadRecord, open(arena, bytes));
+}
+
+/// The verifier's F13 section (`docs/evidence/s6-t28/verify2/prefix_amplification.py`, `section`): a first
+/// record whose path is `h/` and `first - 2` letters, then `more` records each sharing the whole previous path
+/// and adding one letter; FNV-1a checksum (flags 0), as the verifier wrote it.
+fn prefixAmplified(allocator: std.mem.Allocator, first: usize, more: usize, fields: []const u8) ![]u8 {
+    var out = std.ArrayList(u8).empty;
+    try out.appendNTimes(allocator, 0, header_len);
+    try putVarint(&out, allocator, 0);
+    try putVarint(&out, allocator, first);
+    try out.appendSlice(allocator, "h/");
+    try out.appendNTimes(allocator, 'a', first - 2);
+    try out.append(allocator, 0);
+    try putVarint(&out, allocator, fields.len);
+    try out.appendSlice(allocator, fields);
+    for (0..more) |k| {
+        try putVarint(&out, allocator, first + k);
+        try putVarint(&out, allocator, 1);
+        try out.append(allocator, 'a');
+        try out.append(allocator, 0);
+        try putVarint(&out, allocator, fields.len);
+        try out.appendSlice(allocator, fields);
+    }
+    const header = out.items[0..header_len];
+    @memcpy(header[0..8], magic);
+    std.mem.writeInt(u16, header[8..10], version, .little);
+    std.mem.writeInt(u16, header[10..12], 0, .little);
+    std.mem.writeInt(u32, header[12..16], @intCast(more + 1), .little);
+    std.mem.writeInt(u64, header[16..24], out.items.len - header_len, .little);
+    std.mem.writeInt(u64, header[24..32], checksum.compute(.fnv1a64, header[0..24], out.items[header_len..]), .little);
+    return out.items;
+}
+
+test "a section cannot make the reader allocate more than its length bounds (rework 3, ruling V1)" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    // The bound `docs/profile.md` states: an entry of 48 bytes, a path of at most 4,161.
+    try std.testing.expectEqual(@as(usize, 48), @sizeOf(Entry));
+    try std.testing.expectEqual(@as(usize, 4161), max_record_path_bytes);
+    var fields = std.ArrayList(u8).empty;
+    // The fields of `section_attack.py`'s `e.log`, which the verifier's script copies into every record.
+    try encodeFields(&fields, arena, try profile.fields(arena, "e.log", "2026-05-02 06:00:01 INFO a\n2026-05-02 06:00:02 WARN b\n"));
+    // The verifier's four sections, byte for byte (the SHA-256 of what `prefix_amplification.py`'s `section`
+    // returns for each case; 0.38 MiB asked 1,011 MiB), and one path a byte past the cap. Each is refused
+    // before anything is allocated: a path past `max_record_path_bytes`.
+    const cases = [_]struct { first: usize, more: usize, sha256: []const u8 }{
+        .{ .first = 4096, .more = 1000, .sha256 = "952fc0592e85b2d144ae93854257d3913a68fddbbd5e1f968638d6706cfa89a3" },
+        .{ .first = 65536, .more = 1000, .sha256 = "4336e184c79bb54b82137ff3207dcd2fb965223a5ff15fa3b978c33af9ccbbcd" },
+        .{ .first = 65536, .more = 4000, .sha256 = "8ab185f1575184d8958b2bb749887cbf739a1a7ae1b54029a6ca45e725394f7c" },
+        .{ .first = 262144, .more = 4000, .sha256 = "d91633b7fb322ebb5b1e8e4764a368f8cbe2f5e520ee24a90a8253fbb24dd8ab" },
+        .{ .first = max_record_path_bytes, .more = 1, .sha256 = "" },
+    };
+    for (cases) |case| {
+        const bytes = try prefixAmplified(arena, case.first, case.more, fields.items);
+        if (case.sha256.len != 0) {
+            var digest: [32]u8 = undefined;
+            std.crypto.hash.sha2.Sha256.hash(bytes, &digest, .{});
+            try std.testing.expectEqualStrings(case.sha256, &std.fmt.bytesToHex(digest, .lower));
+        }
+        var none = std.testing.FailingAllocator.init(arena, .{ .fail_index = 0 });
+        try std.testing.expectError(error.BadRecord, open(none.allocator(), bytes));
+        try std.testing.expectEqual(@as(usize, 0), none.allocated_bytes);
+    }
+    // The most a section can ask: paths at the cap, each sharing all but the
+    // last byte with the one before. Accepted, and within `openBound`.
+    const longest = try prefixAmplified(arena, max_record_path_bytes - 1, 1, fields.items);
+    var counted = std.testing.FailingAllocator.init(arena, .{});
+    const section = try open(counted.allocator(), longest);
+    try std.testing.expectEqual(@as(usize, 2), section.entries.len);
+    try std.testing.expectEqual(max_record_path_bytes, section.entries[1].path.len);
+    try std.testing.expect(counted.allocated_bytes <= openBound(longest.len));
+    // Many records sharing a long prefix: every path at most the cap, the
+    // whole allocation within `openBound`.
+    var inputs = std.ArrayList(Input).empty;
+    for (0..200) |k| {
+        const path = try arena.alloc(u8, max_record_path_bytes);
+        @memset(path, 'p');
+        path[path.len - 2] = 'a' + @as(u8, @intCast(k / 26));
+        path[path.len - 1] = 'a' + @as(u8, @intCast(k % 26));
+        try inputs.append(arena, .{ .path = path, .modified_ms = null, .fields = fields.items });
+    }
+    const many = try encode(arena, inputs.items);
+    var counted_many = std.testing.FailingAllocator.init(arena, .{});
+    const opened = try open(counted_many.allocator(), many);
+    try std.testing.expectEqual(@as(usize, 200), opened.entries.len);
+    try std.testing.expect(counted_many.allocated_bytes <= openBound(many.len));
+    try std.testing.expect(opened.find(inputs.items[137].path) != null);
+}
+
+test "unknown header flag bits, an empty first path and too many records are damage (rework 3, rulings V1 and V2)" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var fields = std.ArrayList(u8).empty;
+    try encodeFields(&fields, arena, try profile.fields(arena, "a.txt", "one line\n"));
+    var inputs = [_]Input{.{ .path = "a.txt", .modified_ms = null, .fields = fields.items }};
+    const good = try encode(arena, &inputs);
+    _ = try open(arena, good);
+    const mend = struct {
+        fn mend(bytes: []u8) void {
+            const flags = std.mem.readInt(u16, bytes[10..12], .little);
+            std.mem.writeInt(u64, bytes[24..32], checksum.compute(checksum.kindOfFlags(flags), bytes[0..24], bytes[header_len..]), .little);
+        }
+    }.mend;
+    for ([_]u16{ 0x0002, 0x0003, 0x8001, 0xFFFE, 0xFFFF }) |flags| {
+        const bytes = try arena.dupe(u8, good);
+        std.mem.writeInt(u16, bytes[10..12], flags, .little);
+        mend(bytes);
+        try std.testing.expectError(error.BadRecord, open(arena, bytes));
+    }
+    // FNV-1a (flags 0) is a known kind.
+    const fnv = try arena.dupe(u8, good);
+    std.mem.writeInt(u16, fnv[10..12], 0, .little);
+    mend(fnv);
+    _ = try open(arena, fnv);
+    // A count no body of this length can hold.
+    const counted = try arena.dupe(u8, good);
+    std.mem.writeInt(u32, counted[12..16], @intCast((good.len - header_len) / min_record_bytes + 1), .little);
+    mend(counted);
+    try std.testing.expectError(error.BadRecord, open(arena, counted));
+    // An empty first path.
+    var empty = [_]Input{.{ .path = "", .modified_ms = null, .fields = fields.items }};
+    try std.testing.expectError(error.BadRecord, open(arena, try encode(arena, &empty)));
 }

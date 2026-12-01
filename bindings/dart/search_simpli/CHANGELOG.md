@@ -24,6 +24,12 @@ version; nothing else changes.
 - `terms` are scored over the caller's visible scope, so a hidden file
   changes no answer (a test compares an index with hidden files against one
   without them).
+- Both results carry `warnings`. Besides `not_profiled`, either may carry
+  `profile_section_unusable`: the index binds a profile section the library
+  could not use (missing, cut, damaged or incomplete, judged whole for every
+  file it holds), so the records were made from the index's stored text with
+  `modifiedMs` null. The answers are otherwise those of an index without the
+  section; the next update writes a sound one.
 - An index the library writes now holds a profile section
   (`profile-N.hybprf`), and a folder walk records each file's modification
   time in the state section. Every existing answer is unchanged, and an

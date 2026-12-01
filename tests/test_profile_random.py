@@ -229,6 +229,17 @@ class RandomProfileTests(unittest.TestCase):
         self.assertEqual(self.records["title-marks.txt"]["result"]["profile"]["title"], "த" * 119)
         self.assertEqual(self.records["heading-marks.md"]["result"]["profile"]["title"], "த" * 119)
 
+    def test_the_writers_own_section_is_never_unusable(self):
+        # Rework 3, ruling V4 (F17): the section the writer made is read whole without the warning, for every file
+        # and for the folder.
+        for name, answer in self.records.items():
+            warnings = (answer.get("result") or {}).get("warnings", [])
+            with self.subTest(file=name):
+                self.assertNotIn("profile_section_unusable", [w["code"] for w in warnings])
+        folder = self.run_searchd("folder-profile", str(self.index), "--json")
+        self.assertEqual(folder.returncode, 0, folder.stderr)
+        self.assertNotIn("profile_section_unusable", [w["code"] for w in json.loads(folder.stdout)["warnings"]])
+
     def test_bytes_that_are_not_utf8_are_not_profiled(self):
         for name, data in self.files.items():
             try:

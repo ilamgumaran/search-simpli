@@ -132,6 +132,17 @@ rework 2, ruling T9).
   is `table` by K8 with `table` null.
 - **Script shares are rounded half up and never sum above 100** (ruling T7): at 101, the last listed share that
   was rounded up loses one.
+- **A cut can leave an empty title or heading** (rework 3, ruling V4). The cut never parts a letter from its marks
+  (ruling T7), so a first line, heading or header field that is one letter followed by 120 or more combining marks,
+  or only marks, becomes `""`: neither the line nor `null`. The reference gives the same.
+- **What the section's reader guards, and what it cannot** (rework 3, rulings V1 to V3). The reader refuses a
+  section with a record out of range, an unknown header flag bit, a record path longer than 4,161 bytes, more
+  records than its length can hold, or no record for an indexed file whose bytes the source section holds; it
+  allocates at most about 234 times the section's length, and nothing for a section it refuses. A record that is
+  in range but wrong cannot be told from a right one: the checksum the manifest binds is its only guard. The
+  section is judged whole, once, for every file it holds, so a damaged record of a file a caller cannot see shows
+  that caller the warning `profile_section_unusable`, where an index without that file would not. That is a
+  statement about a damaged index, not about a file; `docs/authorization.md` lists it beside the timing channel.
 
 ## 8. Conflict check (step 5 — required)
 

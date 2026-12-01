@@ -52,6 +52,11 @@ pub const default_max_file_bytes: u64 = 10 * 1024 * 1024;
 pub const default_max_total_bytes: u64 = 512 * 1024 * 1024;
 pub const max_path_bytes: usize = 4096;
 pub const max_root_id_bytes: usize = 64;
+comptime {
+    // Rework 3, ruling V1: the profile section's reader refuses a record path
+    // longer than the engine writes anywhere.
+    std.debug.assert(profile_section.max_record_path_bytes == max_root_id_bytes + 1 + max_path_bytes);
+}
 pub const max_labels: usize = 64;
 pub const max_label_bytes: usize = 256;
 

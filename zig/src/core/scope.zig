@@ -559,14 +559,9 @@ pub const Loads = struct {
         return null;
     }
 
-    /// S6-T28: read, check and index the bound profile section. Out of
-    /// memory leaves it unloaded (a later call retries).
-    fn loadProfile(loads: *Loads) error{OutOfMemory}!void {
-        loads.profile_loads += 1;
-        loads.profile_error = try loads.readProfile();
-        loads.profile_done.store(true, .release);
-    }
-
+    /// S6-T28: read, check and index the bound profile section
+    /// (`Folder.profileSection` judges it whole). Out of memory leaves it
+    /// unloaded (a later call retries).
     fn readProfile(loads: *Loads) error{OutOfMemory}!?[]const u8 {
         if (loads.profile_error) |name| return name;
         const binding = loads.profile_binding orelse return null;
@@ -827,14 +822,53 @@ pub const Folder = struct {
     /// S6-T28: the profile section, read and checked at the first call;
     /// null when the generation binds none or it could not be used
     /// (`profileError`).
+    ///
+    /// Rework 3, rulings V2 and V3: the section is judged whole, once, here:
+    /// besides its own checks (`profile_section.open`), it must hold a record
+    /// for every indexed file whose bytes the source section holds (the
+    /// writer makes one for each), whoever the caller is; one missing record
+    /// makes the whole section unusable (`MissingRecord`). No record is
+    /// judged on its own at a request.
     pub fn profileSection(folder: Folder) error{OutOfMemory}!?profile_section.Section {
         const loads = folder.loads;
         if (!loads.profile_done.load(.acquire)) {
             loads.lock();
             defer loads.unlock();
-            if (!loads.profile_done.load(.monotonic)) try loads.loadProfile();
+            if (!loads.profile_done.load(.monotonic)) {
+                loads.profile_loads += 1;
+                loads.profile_error = try loads.readProfile();
+                if (loads.profile_error == null) if (loads.profile) |section| {
+                    if (try folder.missesARecord(section)) {
+                        loads.profile = null;
+                        loads.profile_error = "MissingRecord";
+                    }
+                };
+                loads.profile_done.store(true, .release);
+            }
         }
         return loads.profile;
+    }
+
+    /// An indexed file (chunked or unchunked) whose bytes the source section
+    /// holds and which `section` has no record for. Called with the loads
+    /// locked; loads the source section when it is not yet (both profile
+    /// operations read it at every request anyway, for `content_hash`).
+    fn missesARecord(folder: Folder, section: profile_section.Section) error{OutOfMemory}!bool {
+        const loads = folder.loads;
+        if (!loads.source_done.load(.monotonic)) try loads.loadSource();
+        const held = loads.source orelse return false;
+        var previous: []const u8 = "";
+        for (loads.documents) |document| {
+            if (std.mem.eql(u8, document.path, previous)) continue;
+            previous = document.path;
+            if (held.find(document.path) != null and section.find(document.path) == null) return true;
+        }
+        var buffer: [profile_section.max_record_path_bytes]u8 = undefined;
+        for (folder.unchunked) |entry| {
+            const record = if (isLegacy(entry.root_id)) entry.path else std.fmt.bufPrint(&buffer, "{s}/{s}", .{ entry.root_id, entry.path }) catch return true;
+            if (held.find(record) != null and section.find(record) == null) return true;
+        }
+        return false;
     }
 
     /// Why a bound profile section could not be used, once a load has tried.

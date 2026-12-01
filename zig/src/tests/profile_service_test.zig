@@ -468,6 +468,86 @@ test "S6-T28 rework 2 T3: damaged sections with mended checksums never abort pro
     std.debug.print("S6-T28 rework 2 T3: 60 damaged sections, {d} refused (answered as without one), {d} still in range\n", .{ refused, accepted });
 }
 
+/// The directory's section re-encoded without the record of `drop`, bound with every checksum mended.
+fn dropRecord(a: std.mem.Allocator, dir: std.Io.Dir, drop: []const u8) !void {
+    const original_manifest = try sectionBytes(a, dir, "MANIFEST");
+    const section = try profile_section.open(a, try sectionBytes(a, dir, "profile-1.hybprf"));
+    var inputs = std.ArrayList(profile_section.Input).empty;
+    var dropped = false;
+    for (section.entries) |entry| {
+        if (std.mem.eql(u8, entry.path, drop)) {
+            dropped = true;
+            continue;
+        }
+        try inputs.append(a, .{ .path = entry.path, .modified_ms = entry.modified_ms, .fields = entry.fields });
+    }
+    try testing.expect(dropped);
+    try mendAndBind(a, dir, original_manifest, try profile_section.encode(a, inputs.items), false);
+}
+
+test "S6-T28 rework 3 V2, V3: a missing record makes the whole section unusable, for every caller" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var none = testing.tmpDir(.{ .iterate = true });
+    defer none.cleanup();
+    try indexRoots(a, none.dir, true, .{ .profile = false });
+    const without = try openService(a, none.dir);
+    const z = "{\"root_id\":\"b-open\",\"path\":\"z.md\"}";
+    const expected_z = try reserialised(a, try answer(a, without, ops.profileOf, z, .{}));
+    const expected_folder = try reserialised(a, try answer(a, without, ops.folderProfile, "{}", .{}));
+
+    // The writer's own section: no warning.
+    var whole = testing.tmpDir(.{ .iterate = true });
+    defer whole.cleanup();
+    try indexRoots(a, whole.dir, true, .{});
+    const sound = try openService(a, whole.dir);
+    try testing.expect(std.mem.indexOf(u8, try answer(a, sound, ops.folderProfile, "{}", .{}), "profile_section_unusable") == null);
+    try testing.expect(sound.folder.?.profileError() == null);
+
+    // A retained file's record dropped: the section is judged unusable once, as a whole; every answer is the
+    // answer without a section, with the warning.
+    var missing = testing.tmpDir(.{ .iterate = true });
+    defer missing.cleanup();
+    try indexRoots(a, missing.dir, true, .{});
+    try dropRecord(a, missing.dir, "b-open/z.md");
+    const service = try openService(a, missing.dir);
+    try testing.expectEqualStrings(expected_z, try withoutWarning(a, try answer(a, service, ops.profileOf, z, .{}), "profile_section_unusable"));
+    try testing.expectEqualStrings(expected_folder, try withoutWarning(a, try answer(a, service, ops.folderProfile, "{}", .{}), "profile_section_unusable"));
+    try testing.expectEqualStrings("MissingRecord", service.folder.?.profileError().?);
+
+    // V3: the record of a file the caller cannot see (a-vault needs the label `adults`) dropped. The section is
+    // judged before any caller, so a caller without the label gets the warning too; the warning names no file.
+    var hidden = testing.tmpDir(.{ .iterate = true });
+    defer hidden.cleanup();
+    try indexRoots(a, hidden.dir, true, .{});
+    try dropRecord(a, hidden.dir, "a-vault/plans.md");
+    const hidden_service = try openService(a, hidden.dir);
+    const seen = try answer(a, hidden_service, ops.profileOf, z, .{});
+    try testing.expect(std.mem.indexOf(u8, seen, "profile_section_unusable") != null);
+    try testing.expect(std.mem.indexOf(u8, seen, "plans") == null);
+
+    // A file whose root keeps no bytes may lack a record (a carried file under a generation without the
+    // section has none): not damage.
+    var bare = testing.tmpDir(.{ .iterate = true });
+    defer bare.cleanup();
+    try indexRoots(a, bare.dir, true, .{});
+    try dropRecord(a, bare.dir, "c-bare/bare.txt");
+    const bare_service = try openService(a, bare.dir);
+    _ = try answer(a, bare_service, ops.folderProfile, "{}", .{});
+    try testing.expect(bare_service.folder.?.profileError() == null);
+
+    // V2: unknown header flag bits are damage.
+    var flagged = testing.tmpDir(.{ .iterate = true });
+    defer flagged.cleanup();
+    try indexRoots(a, flagged.dir, true, .{});
+    const flagged_bytes = try sectionBytes(a, flagged.dir, "profile-1.hybprf");
+    std.mem.writeInt(u16, flagged_bytes[10..12], 0xFFFE, .little);
+    try mendAndBind(a, flagged.dir, try sectionBytes(a, flagged.dir, "MANIFEST"), flagged_bytes, false);
+    const flagged_service = try openService(a, flagged.dir);
+    try testing.expectEqualStrings(expected_z, try withoutWarning(a, try answer(a, flagged_service, ops.profileOf, z, .{}), "profile_section_unusable"));
+}
+
 test "S6-T28 rework 2 T5: apply takes every 64-bit mtime_ms" {
     var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena_state.deinit();

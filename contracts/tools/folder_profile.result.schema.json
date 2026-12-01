@@ -263,7 +263,7 @@
       "properties": {
         "code": {
           "type": "string",
-          "description": "Machine-readable code: `not_profiled` (a file in scope has no record); `profile_section_unusable` (the generation binds a profile section the reader could not use, missing, cut or damaged: the records are made from the source section, `modified_ms` null)."
+          "description": "Machine-readable code: `not_profiled` (a file in scope has no record); `profile_section_unusable` (the generation binds a profile section the reader could not use, missing, cut or damaged, judged whole for every file it holds: the records are made from the source section, `modified_ms` null)."
         },
         "message": {
           "type": "string",
