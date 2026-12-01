@@ -1,0 +1,4 @@
+S6-T28 Part 2: the engine's profile and folder_profile against the Python reference (scripts/prototypes/s6t28/part2/compare_profiles.py <searchd> <corpus> <new-index>), the head's ReleaseSmall searchd (sha256 cf0f1999..., as main-and-head.txt), 30 Nov 2026; every record key by key, then folder_profile with no prefix.
+timing-10k: {"files": 10000, "record_mismatches": 0, "files_with_mismatch": 0, "folder_profile_mismatched_keys": []}
+prose-10k: {"files": 10000, "record_mismatches": 0, "files_with_mismatch": 0, "folder_profile_mismatched_keys": []}
+tamil-10k: {"files": 10000, "record_mismatches": 0, "files_with_mismatch": 0, "folder_profile_mismatched_keys": []}

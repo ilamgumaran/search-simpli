@@ -1,0 +1,207 @@
+{
+ "summary": {
+  "files": 270,
+  "record_mismatches": 0,
+  "files_with_mismatch": 0,
+  "folder_profile_mismatched_keys": []
+ },
+ "mismatches": [],
+ "folder_profile": {
+  "engine": {
+   "request": {
+    "path_prefix": null,
+    "roots": null
+   },
+   "generation": 1,
+   "scope": {
+    "roots": [
+     "home"
+    ],
+    "labels_applied": true
+   },
+   "warnings": [],
+   "files": 270,
+   "not_profiled": 0,
+   "kinds": {
+    "prose": 26,
+    "markdown": 160,
+    "table": 8,
+    "structured": 6,
+    "log": 20,
+    "source": 9,
+    "list": 41,
+    "other-text": 0
+   },
+   "scripts": [
+    {
+     "script": "Latin",
+     "files": 263
+    },
+    {
+     "script": "Tamil",
+     "files": 7
+    }
+   ],
+   "folders": [
+    {
+     "root_id": "home",
+     "folder": "archive",
+     "files": 7
+    },
+    {
+     "root_id": "home",
+     "folder": "home",
+     "files": 88
+    },
+    {
+     "root_id": "home",
+     "folder": "inbox",
+     "files": 15
+    },
+    {
+     "root_id": "home",
+     "folder": "journal",
+     "files": 80
+    },
+    {
+     "root_id": "home",
+     "folder": "paati",
+     "files": 7
+    },
+    {
+     "root_id": "home",
+     "folder": "school",
+     "files": 20
+    },
+    {
+     "root_id": "home",
+     "folder": "toolshare",
+     "files": 53
+    }
+   ],
+   "dates": {
+    "files": 120,
+    "earliest": "2021-05-03",
+    "latest": "2027-01-12"
+   },
+   "terms": [
+    "info",
+    "request",
+    "weather",
+    "get",
+    "the",
+    "pages",
+    "sent",
+    "reminder",
+    "run",
+    "loan",
+    "to",
+    "loans",
+    "ts",
+    "and",
+    "html",
+    "on",
+    "tools",
+    "returned",
+    "slow",
+    "warn"
+   ],
+   "copies": {
+    "files": 2,
+    "groups": 1
+   }
+  },
+  "reference": {
+   "files": 270,
+   "not_profiled": 0,
+   "kinds": {
+    "prose": 26,
+    "markdown": 160,
+    "table": 8,
+    "structured": 6,
+    "log": 20,
+    "source": 9,
+    "list": 41,
+    "other-text": 0
+   },
+   "scripts": [
+    {
+     "script": "Latin",
+     "files": 263
+    },
+    {
+     "script": "Tamil",
+     "files": 7
+    }
+   ],
+   "folders": [
+    {
+     "root_id": "home",
+     "folder": "archive",
+     "files": 7
+    },
+    {
+     "root_id": "home",
+     "folder": "home",
+     "files": 88
+    },
+    {
+     "root_id": "home",
+     "folder": "inbox",
+     "files": 15
+    },
+    {
+     "root_id": "home",
+     "folder": "journal",
+     "files": 80
+    },
+    {
+     "root_id": "home",
+     "folder": "paati",
+     "files": 7
+    },
+    {
+     "root_id": "home",
+     "folder": "school",
+     "files": 20
+    },
+    {
+     "root_id": "home",
+     "folder": "toolshare",
+     "files": 53
+    }
+   ],
+   "dates": {
+    "files": 120,
+    "earliest": "2021-05-03",
+    "latest": "2027-01-12"
+   },
+   "terms": [
+    "info",
+    "request",
+    "weather",
+    "get",
+    "the",
+    "pages",
+    "sent",
+    "reminder",
+    "run",
+    "loan",
+    "to",
+    "loans",
+    "ts",
+    "and",
+    "html",
+    "on",
+    "tools",
+    "returned",
+    "slow",
+    "warn"
+   ],
+   "copies": {
+    "files": 2,
+    "groups": 1
+   }
+  }
+ }
+}

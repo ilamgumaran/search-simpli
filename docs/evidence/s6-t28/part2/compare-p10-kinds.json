@@ -1,0 +1,232 @@
+{
+ "summary": {
+  "files": 37,
+  "record_mismatches": 2,
+  "files_with_mismatch": 2,
+  "folder_profile_mismatched_keys": []
+ },
+ "mismatches": [
+  {
+   "path": "inbox/agenda",
+   "key": "terms",
+   "engine": [
+    "the",
+    "agenda",
+    "any",
+    "business",
+    "minutes",
+    "committee",
+    "gate",
+    "items",
+    "last",
+    "meeting",
+    "other",
+    "of"
+   ],
+   "reference": [
+    "agenda",
+    "any",
+    "business",
+    "minutes",
+    "the",
+    "committee",
+    "gate",
+    "items",
+    "last",
+    "meeting",
+    "other",
+    "of"
+   ]
+  },
+  {
+   "path": "wrong/letter.json",
+   "key": "terms",
+   "engine": [
+    "the",
+    "chair",
+    "dear",
+    "june",
+    "neighbours",
+    "party",
+    "please",
+    "something",
+    "street",
+    "sunday",
+    "bring",
+    "is"
+   ],
+   "reference": [
+    "chair",
+    "dear",
+    "june",
+    "neighbours",
+    "party",
+    "please",
+    "something",
+    "street",
+    "sunday",
+    "the",
+    "bring",
+    "is"
+   ]
+  }
+ ],
+ "folder_profile": {
+  "engine": {
+   "request": {
+    "path_prefix": null,
+    "roots": null
+   },
+   "generation": 1,
+   "scope": {
+    "roots": [
+     "home"
+    ],
+    "labels_applied": true
+   },
+   "warnings": [],
+   "files": 37,
+   "not_profiled": 0,
+   "kinds": {
+    "prose": 3,
+    "markdown": 2,
+    "table": 8,
+    "structured": 9,
+    "log": 4,
+    "source": 6,
+    "list": 3,
+    "other-text": 2
+   },
+   "scripts": [
+    {
+     "script": "Latin",
+     "files": 33
+    },
+    {
+     "script": "Tamil",
+     "files": 2
+    }
+   ],
+   "folders": [
+    {
+     "root_id": "home",
+     "folder": "inbox",
+     "files": 15
+    },
+    {
+     "root_id": "home",
+     "folder": "txt",
+     "files": 11
+    },
+    {
+     "root_id": "home",
+     "folder": "wrong",
+     "files": 11
+    }
+   ],
+   "dates": {
+    "files": 6,
+    "earliest": "2026-01-12",
+    "latest": "2026-07-09"
+   },
+   "terms": [
+    "the",
+    "title",
+    "info",
+    "html",
+    "backupd",
+    "entry",
+    "mar",
+    "nas",
+    "name",
+    "bin",
+    "at",
+    "backup",
+    "body",
+    "of",
+    "door",
+    "main",
+    "state",
+    "sum",
+    "asha",
+    "cleo"
+   ],
+   "copies": {
+    "files": 0,
+    "groups": 0
+   }
+  },
+  "reference": {
+   "files": 37,
+   "not_profiled": 0,
+   "kinds": {
+    "prose": 3,
+    "markdown": 2,
+    "table": 8,
+    "structured": 9,
+    "log": 4,
+    "source": 6,
+    "list": 3,
+    "other-text": 2
+   },
+   "scripts": [
+    {
+     "script": "Latin",
+     "files": 33
+    },
+    {
+     "script": "Tamil",
+     "files": 2
+    }
+   ],
+   "folders": [
+    {
+     "root_id": "home",
+     "folder": "inbox",
+     "files": 15
+    },
+    {
+     "root_id": "home",
+     "folder": "txt",
+     "files": 11
+    },
+    {
+     "root_id": "home",
+     "folder": "wrong",
+     "files": 11
+    }
+   ],
+   "dates": {
+    "files": 6,
+    "earliest": "2026-01-12",
+    "latest": "2026-07-09"
+   },
+   "terms": [
+    "the",
+    "title",
+    "info",
+    "html",
+    "backupd",
+    "entry",
+    "mar",
+    "nas",
+    "name",
+    "bin",
+    "at",
+    "backup",
+    "body",
+    "of",
+    "door",
+    "main",
+    "state",
+    "sum",
+    "asha",
+    "cleo"
+   ],
+   "copies": {
+    "files": 0,
+    "groups": 0
+   }
+  }
+ }
+}

@@ -1,0 +1,85 @@
+timing-10k (timing-10k)
+  1. walk-built index folders: 9 files main, 10 head; only in head ['profile-1.hybprf']; only in main []; byte-different ['MANIFEST', 'state-1.hybstate']
+    MANIFEST: 773 B main, 856 B head; meta: main's plus ',"profile":{"file":"profile-1.hybprf","bytes":819225,"checksum":"ab5e976e1c777544"}'; with it removed the payload from the meta on is equal; header bytes before the meta that differ: [148, 149, 150, 151, 152, 153, 154, 155, 156, 160, 161, 162, 163, 164, 165, 166, 167, 252]
+    state-1.hybstate: 360159 B main, 360159 B head, same length True, bytes that differ 69969
+    profile-1.hybprf: 819225 B
+  2. reads: 82 calls (evidence, find, list-files, outline, query, read-span, roots, scan), 0 differ (stdout, stderr and exit code)
+  2. reads: serve: 8 / 8 answer lines (index_status, list_sources, an unknown method, 5 search_knowledge), 0 differ
+  3. index --update, nothing changed: the report: exit 0 / 0; stdout equal; stderr equal
+  3. index --update, one file added: the report: exit 0 / 0; stdout equal; stderr equal
+  3. after the update: query --json: exit 0 / 0; stdout equal; stderr equal
+  3. after the update: list-files --json: exit 0 / 0; stdout equal; stderr equal
+  3. updated folders: 15 files main, 17 head; only in head ['profile-1.hybprf', 'profile-2.hybprf']; only in main []; byte-different ['MANIFEST', 'state-1.hybstate', 'state-2.hybstate']
+    MANIFEST: 773 B main, 856 B head; meta: main's plus ',"profile":{"file":"profile-2.hybprf","bytes":819287,"checksum":"b2d57f538da145c5"}'; with it removed the payload from the meta on is equal; header bytes before the meta that differ: [148, 149, 150, 151, 152, 153, 154, 155, 156, 160, 161, 162, 163, 164, 165, 166, 167, 252]
+    state-1.hybstate: 360159 B main, 360159 B head, same length True, bytes that differ 69969
+    state-2.hybstate: 360195 B main, 360195 B head, same length True, bytes that differ 69976
+    profile-1.hybprf: 819225 B
+    profile-2.hybprf: 819287 B
+  4. apply of 300 add changes: the report: exit 0 / 0; stdout equal; stderr equal
+  4. apply-built folders: 7 files main, 8 head; only in head ['profile-1.hybprf']; only in main []; byte-different ['MANIFEST']
+    MANIFEST: 567 B main, 649 B head; meta: main's plus ',"profile":{"file":"profile-1.hybprf","bytes":23563,"checksum":"86919ef483a7d171"}'; with it removed the payload from the meta on is equal; header bytes before the meta that differ: [108, 109, 112, 113, 114, 115, 116, 117, 118, 119, 204]
+    profile-1.hybprf: 23563 B
+prose-10k (prose-10k)
+  1. walk-built index folders: 9 files main, 10 head; only in head ['profile-1.hybprf']; only in main []; byte-different ['MANIFEST', 'state-1.hybstate']
+    MANIFEST: 773 B main, 856 B head; meta: main's plus ',"profile":{"file":"profile-1.hybprf","bytes":917039,"checksum":"e0fb551ff5eaf436"}'; with it removed the payload from the meta on is equal; header bytes before the meta that differ: [148, 149, 150, 151, 152, 153, 154, 155, 156, 160, 161, 162, 163, 164, 165, 166, 167, 252]
+    state-1.hybstate: 360159 B main, 360159 B head, same length True, bytes that differ 69970
+    profile-1.hybprf: 917039 B
+  2. reads: 82 calls (evidence, find, list-files, outline, query, read-span, roots, scan), 0 differ (stdout, stderr and exit code)
+  2. reads: serve: 8 / 8 answer lines (index_status, list_sources, an unknown method, 5 search_knowledge), 0 differ
+  3. index --update, nothing changed: the report: exit 0 / 0; stdout equal; stderr equal
+  3. index --update, one file added: the report: exit 0 / 0; stdout equal; stderr equal
+  3. after the update: query --json: exit 0 / 0; stdout equal; stderr equal
+  3. after the update: list-files --json: exit 0 / 0; stdout equal; stderr equal
+  3. updated folders: 15 files main, 17 head; only in head ['profile-1.hybprf', 'profile-2.hybprf']; only in main []; byte-different ['MANIFEST', 'state-1.hybstate', 'state-2.hybstate']
+    MANIFEST: 773 B main, 856 B head; meta: main's plus ',"profile":{"file":"profile-2.hybprf","bytes":917101,"checksum":"7e38ec1a5b4d0e64"}'; with it removed the payload from the meta on is equal; header bytes before the meta that differ: [148, 149, 150, 151, 152, 153, 154, 155, 156, 160, 161, 162, 163, 164, 165, 166, 167, 252]
+    state-1.hybstate: 360159 B main, 360159 B head, same length True, bytes that differ 69970
+    state-2.hybstate: 360195 B main, 360195 B head, same length True, bytes that differ 69977
+    profile-1.hybprf: 917039 B
+    profile-2.hybprf: 917101 B
+  4. apply of 300 add changes: the report: exit 0 / 0; stdout equal; stderr equal
+  4. apply-built folders: 7 files main, 8 head; only in head ['profile-1.hybprf']; only in main []; byte-different ['MANIFEST']
+    MANIFEST: 567 B main, 649 B head; meta: main's plus ',"profile":{"file":"profile-1.hybprf","bytes":25794,"checksum":"0143194f51b3b17b"}'; with it removed the payload from the meta on is equal; header bytes before the meta that differ: [108, 109, 112, 113, 114, 115, 116, 117, 118, 119, 204]
+    profile-1.hybprf: 25794 B
+tamil-10k (tamil-10k)
+  1. walk-built index folders: 9 files main, 10 head; only in head ['profile-1.hybprf']; only in main []; byte-different ['MANIFEST', 'state-1.hybstate']
+    MANIFEST: 773 B main, 857 B head; meta: main's plus ',"profile":{"file":"profile-1.hybprf","bytes":1310685,"checksum":"8774f93d2aebdaa0"}'; with it removed the payload from the meta on is equal; header bytes before the meta that differ: [148, 149, 150, 151, 152, 153, 154, 155, 156, 160, 161, 162, 163, 164, 165, 166, 167, 252]
+    state-1.hybstate: 360159 B main, 360159 B head, same length True, bytes that differ 69959
+    profile-1.hybprf: 1310685 B
+  2. reads: 82 calls (evidence, find, list-files, outline, query, read-span, roots, scan), 0 differ (stdout, stderr and exit code)
+  2. reads: serve: 8 / 8 answer lines (index_status, list_sources, an unknown method, 5 search_knowledge), 0 differ
+  3. index --update, nothing changed: the report: exit 0 / 0; stdout equal; stderr equal
+  3. index --update, one file added: the report: exit 0 / 0; stdout equal; stderr equal
+  3. after the update: query --json: exit 0 / 0; stdout equal; stderr equal
+  3. after the update: list-files --json: exit 0 / 0; stdout equal; stderr equal
+  3. updated folders: 15 files main, 17 head; only in head ['profile-1.hybprf', 'profile-2.hybprf']; only in main []; byte-different ['MANIFEST', 'state-1.hybstate', 'state-2.hybstate']
+    MANIFEST: 773 B main, 857 B head; meta: main's plus ',"profile":{"file":"profile-2.hybprf","bytes":1310747,"checksum":"e0ffb73fa1d25b3d"}'; with it removed the payload from the meta on is equal; header bytes before the meta that differ: [148, 149, 150, 151, 152, 153, 154, 155, 156, 160, 161, 162, 163, 164, 165, 166, 167, 252]
+    state-1.hybstate: 360159 B main, 360159 B head, same length True, bytes that differ 69959
+    state-2.hybstate: 360195 B main, 360195 B head, same length True, bytes that differ 69966
+    profile-1.hybprf: 1310685 B
+    profile-2.hybprf: 1310747 B
+  4. apply of 300 add changes: the report: exit 0 / 0; stdout equal; stderr equal
+  4. apply-built folders: 7 files main, 8 head; only in head ['profile-1.hybprf']; only in main []; byte-different ['MANIFEST']
+    MANIFEST: 567 B main, 649 B head; meta: main's plus ',"profile":{"file":"profile-1.hybprf","bytes":38038,"checksum":"b91cf77bd82f65f3"}'; with it removed the payload from the meta on is equal; header bytes before the meta that differ: [108, 109, 112, 113, 114, 115, 116, 117, 118, 119, 204]
+    profile-1.hybprf: 38038 B
+judged (judged)
+  1. walk-built index folders: 9 files main, 10 head; only in head ['profile-1.hybprf']; only in main []; byte-different ['MANIFEST', 'state-1.hybstate']
+    MANIFEST: 773 B main, 855 B head; meta: main's plus ',"profile":{"file":"profile-1.hybprf","bytes":21096,"checksum":"d4e60aab6aa94344"}'; with it removed the payload from the meta on is equal; header bytes before the meta that differ: [148, 149, 150, 151, 152, 153, 154, 155, 156, 160, 161, 162, 163, 164, 165, 166, 167, 252]
+    state-1.hybstate: 9897 B main, 9897 B head, same length True, bytes that differ 1898
+    profile-1.hybprf: 21096 B
+  2. reads: 82 calls (evidence, find, list-files, outline, query, read-span, roots, scan), 0 differ (stdout, stderr and exit code)
+  2. reads: serve: 8 / 8 answer lines (index_status, list_sources, an unknown method, 5 search_knowledge), 0 differ
+  3. index --update, nothing changed: the report: exit 0 / 0; stdout equal; stderr equal
+  3. index --update, one file added: the report: exit 0 / 0; stdout equal; stderr equal
+  3. after the update: query --json: exit 0 / 0; stdout equal; stderr equal
+  3. after the update: list-files --json: exit 0 / 0; stdout equal; stderr equal
+  3. updated folders: 15 files main, 17 head; only in head ['profile-1.hybprf', 'profile-2.hybprf']; only in main []; byte-different ['MANIFEST', 'state-1.hybstate', 'state-2.hybstate']
+    MANIFEST: 773 B main, 855 B head; meta: main's plus ',"profile":{"file":"profile-2.hybprf","bytes":21158,"checksum":"b4ae706535184f53"}'; with it removed the payload from the meta on is equal; header bytes before the meta that differ: [148, 149, 150, 151, 152, 153, 154, 155, 156, 160, 161, 162, 163, 164, 165, 166, 167, 252]
+    state-1.hybstate: 9897 B main, 9897 B head, same length True, bytes that differ 1898
+    state-2.hybstate: 9933 B main, 9933 B head, same length True, bytes that differ 1905
+    profile-1.hybprf: 21096 B
+    profile-2.hybprf: 21158 B
+  4. apply of 270 add changes: the report: exit 0 / 0; stdout equal; stderr equal
+  4. apply-built folders: 7 files main, 8 head; only in head ['profile-1.hybprf']; only in main []; byte-different ['MANIFEST']
+    MANIFEST: 567 B main, 649 B head; meta: main's plus ',"profile":{"file":"profile-1.hybprf","bytes":19751,"checksum":"5ce712e709836843"}'; with it removed the payload from the meta on is equal; header bytes before the meta that differ: [108, 109, 112, 113, 114, 115, 116, 117, 118, 119, 204]
+    profile-1.hybprf: 19751 B
+exit 0

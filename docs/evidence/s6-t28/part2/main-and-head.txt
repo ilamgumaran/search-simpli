@@ -1,0 +1,30 @@
+S6-T28 Part 2: main's searchd (ReleaseSmall, 1046936, sha256 2452601a91b25944337a91abbbf5ea5fc1d9c0cecef812eb30a1a86f2af4c083,
+1,280,200 B) against the head's (ReleaseSmall, zig build -Doptimize=ReleaseSmall of the tree committed as the build,
+sha256 cf0f19996e635f1a738059ef395b2a8cee29cd9fd8646734ef1d3e415fe7df07, 1,429,592 B), run once each, one after the other,
+30 Nov 2026 20:00-20:04 (a scratch script; the commands below, paths as <scratch>). Libraries: main's committed
+native dylib for main, this branch's rebuilt native for the head. Not timed: every ms below is a single unpinned run.
+
+1. python3 -I scripts/text_search_score.py --searchd <bin> --scratch <scratch>/score-<b> --out-json ... --out-md ...
+   score JSON: 40434 lines main, 40434 head; lines that differ: [4] (the searchd_sha256 line)
+   score Markdown: 111 lines main, 111 head; lines that differ: [3] (the searchd sha256 line)
+   head: both/typed: file@10 0.82 (138/169), passage@10 0.76 (129/169), complete 0.65 (109/169), within 4096 bytes 0.06 (10/169)
+   head: both/query: file@10 0.92 (155/169), passage@10 0.85 (144/169), complete 0.75 (127/169), within 4096 bytes 0.21 (36/169)
+2. PYTHONHASHSEED=0 python3 -I scripts/ci_j2_native.py run --searchd <bin> --expect-queries 290 --output ...
+   keys equal: schema, surface, judgments_sha256, top_k, runs; differ: engine, load
+   engine fields that differ: binary (the binary's sha256 and size); load: the machine's load averages
+3. capture_query_outputs.py --filename-fields (main): captured 16490 queries (0 error outputs, 52743 result rows) sha256=1a6af632e4439f119d61a6549dc5e917bbd68dcfe721b126b42cd38202922a0a
+3. capture_query_outputs.py --filename-fields (head): captured 16490 queries (0 error outputs, 52743 result rows) sha256=1a6af632e4439f119d61a6549dc5e917bbd68dcfe721b126b42cd38202922a0a
+4. capture_find_pages.py (main): captured 829 cases, 1568 pages, 28813 hits, 0 error outputs, 2 capped at 200 pages; outputs sha256=0e368a628932df142a391b17b48e55cd5ff476726f80db530e8df0c42be42bba file sha256=4928c956fa1fd16cde5632fc2be3085f3e80387909adb809c95026b7474f1cb3
+4. capture_find_pages.py (head): captured 829 cases, 1568 pages, 28813 hits, 0 error outputs, 2 capped at 200 pages; outputs sha256=0e368a628932df142a391b17b48e55cd5ff476726f80db530e8df0c42be42bba file sha256=4928c956fa1fd16cde5632fc2be3085f3e80387909adb809c95026b7474f1cb3
+   cmp query-main.jsonl query-head.jsonl: identical; cmp find-main.jsonl find-head.jsonl: identical
+5. docs/testing/scenarios-engine/run_scenarios.py --searchd <bin> --skip-dart (main's from a git archive of 1046936)
+   main {'PASS': 82, 'FAIL': 12, 'SURPRISE': 19}; head {'PASS': 82, 'FAIL': 12, 'SURPRISE': 19}
+   109 of 113 records equal in every field; the others differ in `observed` only (verdicts equal):
+   S01 main: corpus 16.4 MB; index 3.37 s, peak RSS 207 MiB, index 27.5 MB (1.67x corpus); 5-min load 6.48
+   S01 head: corpus 16.4 MB; index 8.41 s, peak RSS 209 MiB, index 28.0 MB (1.70x corpus); 5-min load 7.11
+   U06 main: fresh index 567878 B; after 5 updates 3401734 B (6.0x); --keep-generations 2 -> 1134238 B, pruned_files=10 (counts documents and lexical files only, a documented limit)
+   U06 head: fresh index 570015 B; after 5 updates 3414435 B (6.0x); --keep-generations 2 -> 1138445 B, pruned_files=10 (counts documents and lexical files only, a documented limit)
+   S02 main: median ms: query 82, find 74, filename 46, direct search 3495 (corpus 16 MB, about twice the README's 7 MB); planted note found True
+   S02 head: median ms: query 80, find 71, filename 42, direct search 3510 (corpus 16 MB, about twice the README's 7 MB); planted note found True
+   S03 main: changed=1 in 626 ms; found ['box01/shelf00/note-00001.md']
+   S03 head: changed=1 in 601 ms; found ['box01/shelf00/note-00001.md']
