@@ -1,0 +1,31 @@
+fixtures: 299 / 299 records, 0 differ; folder_profile equal True
+   files: identical 8; differ ['MANIFEST', 'profile-1.hybprf']; differ other than MANIFEST and section []; names only old [] only new []; MANIFEST meta equal without profile True; section sizes old/new [(26854, 27153)]
+p10: 38 / 38 records, 0 differ; folder_profile equal True
+   files: identical 8; differ ['MANIFEST', 'profile-1.hybprf']; differ other than MANIFEST and section []; names only old [] only new []; MANIFEST meta equal without profile True; section sizes old/new [(2213, 2251)]
+judged: 270 / 270 records, 0 differ; folder_profile equal True
+   files: identical 8; differ ['MANIFEST', 'profile-1.hybprf']; differ other than MANIFEST and section []; names only old [] only new []; MANIFEST meta equal without profile True; section sizes old/new [(21096, 21366)]
+vf: 44 / 44 records, 2 differ; folder_profile equal True
+   long-title.md: headings ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -> ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; title "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -> "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+   three-scripts.txt: scripts [{"script": "Cyrillic", "percent": 38}, {"script": "Latin", "percent": 38}, {"script": "Greek", "percent": 25}] -> [{"script": "Cyrillic", "percent": 38}, {"script": "Latin", "percent": 37}, {"script": "Greek", "percent": 25}]
+   files: identical 8; differ ['MANIFEST', 'profile-1.hybprf']; differ other than MANIFEST and section []; names only old [] only new []; MANIFEST meta equal without profile True; section sizes old/new [(2896, 2938)]
+vf-apply: 44 / 44 records, 2 differ; folder_profile equal True
+   long-title.md: headings ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -> ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; title "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -> "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+   three-scripts.txt: scripts [{"script": "Cyrillic", "percent": 38}, {"script": "Latin", "percent": 38}, {"script": "Greek", "percent": 25}] -> [{"script": "Cyrillic", "percent": 38}, {"script": "Latin", "percent": 37}, {"script": "Greek", "percent": 25}]
+   files: identical 6; differ ['MANIFEST', 'profile-1.hybprf']; differ other than MANIFEST and section []; names only old [] only new []; MANIFEST meta equal without profile True; section sizes old/new [(2678, 2676)]
+docs: 2512 / 2512 records, 5 differ; folder_profile equal True
+   evidence/s6-t23/part1/order-check.txt: table {"delimiter": "comma", "columns": 23, "rows": 174, "header": false} -> {"delimiter": "comma", "columns": 23, "rows": 385, "header": false}
+   evidence/s6-t7/verifier/timing/gates.txt: table {"delimiter": "semicolon", "columns": 9, "rows": 321, "header": false} -> {"delimiter": "semicolon", "columns": 9, "rows": 466, "header": false}
+   evidence/s6-t8/verdict-rework/gates.txt: table {"delimiter": "semicolon", "columns": 9, "rows": 305, "header": false} -> {"delimiter": "semicolon", "columns": 9, "rows": 468, "header": false}
+   evidence/s6-t8/verifier-recheck/timing/gates.txt: table {"delimiter": "semicolon", "columns": 9, "rows": 318, "header": false} -> {"delimiter": "semicolon", "columns": 9, "rows": 505, "header": false}
+   evidence/s6-t9/verifier/timing/gates.txt: table {"delimiter": "semicolon", "columns": 9, "rows": 315, "header": false} -> {"delimiter": "semicolon", "columns": 9, "rows": 341, "header": false}
+   files: identical 8; differ ['MANIFEST', 'profile-1.hybprf']; differ other than MANIFEST and section []; names only old [] only new []; MANIFEST meta equal without profile True; section sizes old/new [(407004, 409516)]
+zigsrc: 106 / 106 records, 1 differ; folder_profile equal True
+   core/unicode_tables.zig: table {"delimiter": "comma", "columns": 3, "rows": 1562, "header": false} -> {"delimiter": "comma", "columns": 3, "rows": 3946, "header": false}
+   files: identical 8; differ ['MANIFEST', 'profile-1.hybprf']; differ other than MANIFEST and section []; names only old [] only new []; MANIFEST meta equal without profile True; section sizes old/new [(4452, 4558)]
+tamil-10k: 10000 / 10000 records, 0 differ; folder_profile equal True
+   files: identical 8; differ ['MANIFEST', 'profile-1.hybprf']; differ other than MANIFEST and section []; names only old [] only new []; MANIFEST meta equal without profile True; section sizes old/new [(1310685, 1320685)]
+timing-10k: 10000 / 10000 records, 0 differ; folder_profile equal True
+   files: identical 8; differ ['MANIFEST', 'profile-1.hybprf']; differ other than MANIFEST and section []; names only old [] only new []; MANIFEST meta equal without profile True; section sizes old/new [(819225, 829225)]
+prose-10k: 10000 / 10000 records, 0 differ; folder_profile equal True
+   files: identical 8; differ ['MANIFEST', 'profile-1.hybprf']; differ other than MANIFEST and section []; names only old [] only new []; MANIFEST meta equal without profile True; section sizes old/new [(917039, 927039)]
+TOTAL records differing: 10

@@ -1,0 +1,30 @@
+== verifier_questions (r2, judged)
+MISS  v-kind-table: Which files are tables? truth 5 files, profiles 8
+      missed: empty.csv  (kind other-text, scripts [], months [] more 0, headings [])
+      extra:  data.txt  (kind table, scripts [{'script': 'Latin', 'percent': 100}], months [])
+      extra:  noext-csv  (kind table, scripts [{'script': 'Latin', 'percent': 100}], months [])
+      extra:  semi.dat  (kind table, scripts [{'script': 'Latin', 'percent': 100}], months ['2026-01'])
+      extra:  settings.yaml  (kind table, scripts [{'script': 'Latin', 'percent': 100}], months [])
+EXACT v-script-tamil-main: Which files are written mainly in Tamil? truth 1 files, profiles 1
+EXACT v-script-tamil-any: Which files hold any Tamil at all? truth 1 files, profiles 1
+EXACT v-date-2026-03: Which files mention a date in March 2026? truth 1 files, profiles 1
+EXACT v-date-2026-11: Which files mention a date in November 2026? truth 0 files, profiles 0
+MISS  v-date-2025: Which files mention a date in 2025? truth 1 files, profiles 3
+      extra:  dates-many.txt  (kind log, scripts [], months ['1976-01', '1977-01', '1978-01', '1979-01', '1980-01', '1981-01'])
+      extra:  months.md  (kind markdown, scripts [{'script': 'Latin', 'percent': 100}], months ['2020-07', '2020-08', '2020-09', '2020-10', '2020-11', '2020-12'])
+EXACT v-date-before-2026: Which files mention a date before 2026? truth 5 files, profiles 5
+EXACT v-col-amount: Which files have a column named 'amount'? truth 1 files, profiles 1
+EXACT v-col-date: Which files have a column named 'date'? truth 0 files, profiles 0
+MISS  v-kind-log: Which files are logs (most lines start with a time stamp or level)? truth 2 files, profiles 3
+      extra:  dates-many.txt  (kind log, scripts [], months ['1976-01', '1977-01', '1978-01', '1979-01', '1980-01', '1981-01'])
+EXACT v-money: Which files mention an amount of money? truth 2 files, profiles 2
+EXACT v-ambiguous: Which files hold a date written ambiguously (03/04/2026)? truth 1 files, profiles 1
+MISS  v-json: Which files are JSON? truth 1 files, profiles 1
+      missed: feed  (kind structured, scripts [{'script': 'Latin', 'percent': 100}], months [] more 0, headings ['a', 'when'])
+      extra:  notes.json  (kind structured, scripts [{'script': 'Latin', 'percent': 100}], months [])
+MISS  v-source: Which files are program source (code, scripts, style sheets, build files)? truth 1 files, profiles 3
+      extra:  config  (kind source, scripts [{'script': 'Latin', 'percent': 100}], months [])
+      extra:  run-me  (kind source, scripts [{'script': 'Latin', 'percent': 100}], months [])
+EXACT v-cyrillic: Which files are written in Cyrillic? (no answer) truth 2 files, profiles 2
+SCORE 10 of 15 exact
+   (exit 0)

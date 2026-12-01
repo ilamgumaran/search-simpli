@@ -1,0 +1,7 @@
+== existing_outputs (main, r2)
+judged: done, running total 522 comparisons, 0 differ
+vf: done, running total 1044 comparisons, 0 differ
+prose: done, running total 1566 comparisons, 0 differ
+tamil: done, running total 2073 comparisons, 0 differ
+TOTAL 2073 comparisons, 0 differ; list_files entries whose mtime_ms is not null: 0
+   (exit 0)
