@@ -153,5 +153,13 @@ void main() {
     await same('roots (defaults)', await cli(['roots', dir.path]), await rpc.result('roots', {}), engine.roots().json);
     await same('scan (defaults)', await cli(['scan', dir.path, 'tide']), await rpc.result('scan', {'pattern': 'tide'}),
         engine.scan('tide').json);
+    // S6-T28: profile and folder_profile.
+    await same('profile', await cli(['profile', dir.path, rootId, path]), await rpc.result('profile', {'root_id': rootId, 'path': path}),
+        engine.profile(rootId, path).json);
+    await same('folder_profile (defaults)', await cli(['folder-profile', dir.path]), await rpc.result('folder_profile', {}),
+        engine.folderProfile().json);
+    await same('folder_profile (roots, prefix)', await cli(['folder-profile', dir.path, '--roots', 'school', '--prefix', 'science']),
+        await rpc.result('folder_profile', {'roots': ['school'], 'path_prefix': 'science'}),
+        engine.folderProfile(roots: ['school'], pathPrefix: 'science').json);
   });
 }

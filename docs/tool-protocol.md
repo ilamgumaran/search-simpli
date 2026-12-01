@@ -69,6 +69,15 @@ Contract 2.10.0 (S6-T24), read-only; the rules are in [scan](scan.md). Parameter
 {"jsonrpc":"2.0","id":6,"method":"scan","params":{"pattern":"TS-\\d{4}","mode":"regex","roots":["school"]}}
 ```
 
+### `profile` and `folder_profile`
+
+Contract 2.11.0 (S6-T28), read-only; the record and the counts are in [profile](profile.md). `profile` takes `root_id` and `path` (required) and `roots`; it returns `request`, `generation`, `scope`, `warnings` and `profile`: the `profile-v1` record (`root_id`, `path`, `kind`, `bytes`, `lines`, `scripts`, `title`, `headings`, `terms`, `dates`, `numbers`, `table`, `modified_ms`, `content_hash`, `same_as`), or `null` with the warning `not_profiled` for an indexed file without a record (a pending file). A file outside the scope or not indexed is `-32004` with `read_span`'s message. `folder_profile` takes `roots` and `path_prefix`; it returns `request`, `generation`, `scope`, `warnings`, `files`, `not_profiled`, `kinds`, `scripts`, `folders`, `dates`, `terms` and `copies` over the files `list_files` gives for the same scope.
+
+```json
+{"jsonrpc":"2.0","id":7,"method":"profile","params":{"root_id":"school","path":"science-notes.md"}}
+{"jsonrpc":"2.0","id":8,"method":"folder_profile","params":{"roots":["school"],"path_prefix":"notes"}}
+```
+
 ### `outline`
 
 Parameters: `root_id`, `path` (both required), `roots`. Returns `front_matter` (or null), `headings` (`level`, `text`, `line`, `end_line`), `lines`, `chunker`.
@@ -106,7 +115,7 @@ Responses use JSON-RPC error objects:
 - `-32600` invalid request envelope;
 - `-32601` unknown method;
 - `-32602` invalid or unknown parameters (Zig: "Invalid params: <reason>", including a malformed or stale cursor and a stale `expect_generation`; since S3-T6 the four CAP-13 methods name their reason too);
-- `-32004` unknown chunk id; since 2.0.0 also an unknown, hidden or not retained file (`outline`, `read_span`), with the same message for all three;
+- `-32004` unknown chunk id; since 2.0.0 also an unknown, hidden or not retained file (`outline`, `read_span`; since 2.11.0 `profile`), with the same message for all three;
 - `-32005` (2.0.0) over a limit: a span over 400 lines or 256 KiB, a generation without retained source bytes or without positions, a prefix over 1,000 terms, a batch over its caps;
 - `-32006` (2.0.0) `apply_changes` while another writer holds `WRITER.LOCK`.
 
@@ -124,7 +133,7 @@ This is a capability boundary, not a complete authorization system. Multi-user d
 
 ## Adapter path
 
-The method semantics are transport-independent and have Python and Zig JSON-lines implementations and an MCP server: `searchd mcp` (S3-T6, [MCP server](mcp-server.md)) publishes the nine read methods (`scan` since S6-T24, [scan](scan.md)) as MCP tools (`--baseline`: CAP-13's four; `apply_changes` only with `--allow-write`) with the schemas of `contracts/tools/`, answers each through the same `ops.zig` functions (its `structuredContent` equals this server's `result` for the same params, checked for every fixture judgment), takes the scope from its command line only and refuses a caller's `principal_labels` or `query_vector`.
+The method semantics are transport-independent and have Python and Zig JSON-lines implementations and an MCP server: `searchd mcp` (S3-T6, [MCP server](mcp-server.md)) publishes the eleven read methods (`scan` since S6-T24, [scan](scan.md); `profile` and `folder_profile` since S6-T28, [profile](profile.md)) as MCP tools (`--baseline`: CAP-13's four; `apply_changes` only with `--allow-write`) with the schemas of `contracts/tools/`, answers each through the same `ops.zig` functions (its `structuredContent` equals this server's `result` for the same params, checked for every fixture judgment), takes the scope from its command line only and refuses a caller's `principal_labels` or `query_vector`.
 
 For the raw Zig service, vector/hybrid calls contain the internal `query_vector`. The LLM-facing `zig_gateway.py` deliberately removes that concern from callers: it accepts the same text parameters as the Python tool, verifies the exact snapshot model at startup, constructs the vector, and forwards the internal request. Caller-supplied vectors are rejected at this trust boundary. See [Query-embedding gateway](query-embedding-gateway.md).
 

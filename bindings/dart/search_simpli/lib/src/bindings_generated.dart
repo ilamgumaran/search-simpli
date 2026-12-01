@@ -25,7 +25,7 @@ class SearchSimpliBindings {
       : _lookup = lookup;
 
   /// The engine contract/build version (contracts/CONTRACTS_VERSION), e.g.
-  /// "2.10.0". The returned pointer is static storage owned by the library:
+  /// "2.11.0". The returned pointer is static storage owned by the library:
   /// never pass it to ss_free(). Cannot fail.
   ffi.Pointer<ffi.Char> ss_version() {
     return _ss_version();
@@ -219,7 +219,10 @@ class SearchSimpliBindings {
   /// (docs/zig-rpc-service.md), in the same order and byte for byte, except
   /// that the service (and `searchd mcp`) add, since S3-T6, `root_id` and
   /// `section_path` to each item and `truncated` and `pending_files` after
-  /// `answer_policy`; ss_query()'s output is unchanged.
+  /// `answer_policy`; ss_query()'s output is unchanged. Since S6-T26 the
+  /// service's and `searchd mcp`'s result also ends with `warnings`, the array
+  /// described below, the same as ss_query() gives for the same request (not
+  /// `request` or `profile`).
   ///
   /// Since contract 1.2.0 the object ends with three more fields (additive;
   /// removing them gives the 1.1.0 output exactly):
@@ -428,7 +431,7 @@ class SearchSimpliBindings {
   /// Free a pointer previously returned by ss_status(), ss_query(),
   /// ss_evidence(), ss_index_folder() or a 2.0.0 function (ss_find,
   /// ss_outline, ss_read_span, ss_list_files, ss_roots, ss_apply_changes,
-  /// and since 2.10.0 ss_scan). `ptr` may be NULL (no-op). Never call this on the result
+  /// since 2.10.0 ss_scan, and since 2.11.0 ss_profile and ss_folder_profile). `ptr` may be NULL (no-op). Never call this on the result
   /// of ss_version() or ss_last_error() (both static storage, not caller-owned).
   void ss_free(
     ffi.Pointer<ffi.Char> ptr,
@@ -702,6 +705,68 @@ class SearchSimpliBindings {
           ffi.Pointer<ffi.Char> Function(
               ffi.Pointer<ss_handle>, ffi.Pointer<ffi.Char>)>>('ss_outline');
   late final _ss_outline = _ss_outlinePtr.asFunction<
+      ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<ss_handle>, ffi.Pointer<ffi.Char>)>();
+
+  /// Contract 2.11.0: one file's profile-v1 record. Request: "root_id",
+  /// "path" (both required), "roots", "principal_labels". Result, after the
+  /// envelope: "profile", the record {"root_id","path","kind" (prose |
+  /// markdown | table | structured | log | source | list | other-text),
+  /// "bytes","lines","scripts" [{"script","percent"}] (at most 3),"title"
+  /// (or null),"headings" (at most 12, each at most 120 code points),"terms"
+  /// (12, tf x idf over the file's chunks, N and df the visible scope's),
+  /// "dates" {"count","earliest","latest","ambiguous_dates","months" (at most
+  /// the latest 24 "YYYY-MM"),"months_more"},"numbers" {"plain","amounts"},
+  /// "table" ({"delimiter","columns","rows","header"} or null),"modified_ms"
+  /// (or null),"content_hash" (SHA-256 hex, null when the bytes are not
+  /// kept),"same_as" (other files in scope with that hash)}; or null with the
+  /// warning "not_profiled" for a pending file, or a file whose bytes are not
+  /// kept in an index without the profile section. Refusals:
+  /// SS_ERR_NOT_FOUND "not indexed or not retained: <root>/<path>" for an
+  /// unknown or hidden file, exactly as ss_outline.
+  ffi.Pointer<ffi.Char> ss_profile(
+    ffi.Pointer<ss_handle> handle,
+    ffi.Pointer<ffi.Char> request_json,
+  ) {
+    return _ss_profile(
+      handle,
+      request_json,
+    );
+  }
+
+  late final _ss_profilePtr = _lookup<
+      ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(
+              ffi.Pointer<ss_handle>, ffi.Pointer<ffi.Char>)>>('ss_profile');
+  late final _ss_profile = _ss_profilePtr.asFunction<
+      ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<ss_handle>, ffi.Pointer<ffi.Char>)>();
+
+  /// Contract 2.11.0: the counts over the files ss_list_files gives for the
+  /// same scope. Request: "roots", "path_prefix", "principal_labels". Result,
+  /// after the envelope: "files" (profiled), "not_profiled" (with the warning
+  /// "not_profiled" when not 0), "kinds" {each of the eight kinds},
+  /// "scripts" [{"script","files"}] (by first script, most first),
+  /// "folders" [{"root_id","folder","files"}] (first path component, "" at a
+  /// root's top), "dates" {"files","earliest","latest"}, "terms" (20, summed
+  /// tf x idf; path_prefix narrows the files summed, not N and df), "copies"
+  /// {"files","groups"}. Refusals: SS_ERR_INVALID_ARGUMENT for an unknown
+  /// field.
+  ffi.Pointer<ffi.Char> ss_folder_profile(
+    ffi.Pointer<ss_handle> handle,
+    ffi.Pointer<ffi.Char> request_json,
+  ) {
+    return _ss_folder_profile(
+      handle,
+      request_json,
+    );
+  }
+
+  late final _ss_folder_profilePtr = _lookup<
+      ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(ffi.Pointer<ss_handle>,
+              ffi.Pointer<ffi.Char>)>>('ss_folder_profile');
+  late final _ss_folder_profile = _ss_folder_profilePtr.asFunction<
       ffi.Pointer<ffi.Char> Function(
           ffi.Pointer<ss_handle>, ffi.Pointer<ffi.Char>)>();
 

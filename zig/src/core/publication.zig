@@ -120,7 +120,19 @@ pub fn publishWithSourceRecorded(
 /// before the MANIFEST rename, and removed again if the publish fails
 /// before that rename.
 pub fn publishWithExtrasRecorded(dir: std.Io.Dir, io: std.Io, manifest_encoded: []const u8, documents_encoded: []const u8, lexical_encoded: []const u8, source_encoded: ?[]const u8, catalog: ?[]const u8, filename_lexical: ?[]const u8, state_encoded: ?[]const u8, recorder: ?*Recorder) !void {
+    return publishWithProfileRecorded(dir, io, manifest_encoded, documents_encoded, lexical_encoded, source_encoded, catalog, filename_lexical, state_encoded, null, recorder);
+}
+
+/// S6-T28 (CAP-27): `publishWithExtrasRecorded` for a generation that may
+/// also bind the profile section. Its binding is the manifest meta's
+/// `profile` key (file, length, checksum), checked here against the bytes
+/// like every other section before anything is linked.
+pub fn publishWithProfileRecorded(dir: std.Io.Dir, io: std.Io, manifest_encoded: []const u8, documents_encoded: []const u8, lexical_encoded: []const u8, source_encoded: ?[]const u8, catalog: ?[]const u8, filename_lexical: ?[]const u8, state_encoded: ?[]const u8, profile_encoded: ?[]const u8, recorder: ?*Recorder) !void {
     const metadata = try manifest.decode(manifest_encoded);
+    var meta_arena = std.heap.ArenaAllocator.init(std.heap.smp_allocator);
+    defer meta_arena.deinit();
+    const profile_binding = manifest.profileBinding(meta_arena.allocator(), metadata.meta) catch return error.InvalidProfileSection;
+    try manifest.validateProfile(profile_binding, profile_encoded);
     try manifest.validateSnapshot(metadata, documents_encoded, lexical_encoded);
     try manifest.validateSource(metadata, source_encoded);
     try manifest.validateState(metadata, state_encoded);
@@ -154,6 +166,10 @@ pub fn publishWithExtrasRecorded(dir: std.Io.Dir, io: std.Io, manifest_encoded: 
     if (metadata.state) |state| try writeAtomicFileRecorded(dir, io, state.file, state_encoded.?, false, recorder);
     errdefer if (!manifest_visible) {
         if (metadata.state) |state| dir.deleteFile(io, state.file) catch {};
+    };
+    if (profile_binding) |binding| try writeAtomicFileRecorded(dir, io, binding.file, profile_encoded.?, false, recorder);
+    errdefer if (!manifest_visible) {
+        if (profile_binding) |binding| dir.deleteFile(io, binding.file) catch {};
     };
     // Make both section renames durable before MANIFEST can name them.
     try syncDirectory(dir, io, recorder);

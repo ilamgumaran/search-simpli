@@ -47,6 +47,7 @@ const scope = @import("core").api.scope;
 const title_field = @import("core").api.title_field;
 const service_module = @import("service.zig");
 const source = @import("core").api.source;
+const profile = @import("core").api.profile;
 
 pub const Failure = source.Failure;
 pub const Code = source.Code;
@@ -474,6 +475,143 @@ fn parseFile(reader: *Reader, caller: Caller, fields: []const []const u8) Error!
     const root_id = try reader.requiredString("root_id");
     const path = try reader.requiredString("path");
     return .{ .root_id = root_id, .path = path, .scope = try reader.scopeOf(caller), .named = try reader.stringList("roots", max_named_roots) };
+}
+
+// ------------------------------------------------------------- profile ---
+
+/// S6-T28 (CAP-27 FR-47): `profile`, `{root_id, path, roots?}`: one file's
+/// `profile-v1` record over the caller's scope; a visible file with no
+/// record answers `profile: null` with the warning `not_profiled`.
+pub fn profileOf(allocator: std.mem.Allocator, service: service_module.Service, params: std.json.ObjectMap, caller: Caller) !Result {
+    var reader = newReader(allocator, params);
+    const parsed = parseFile(&reader, caller, &.{ "root_id", "path", "roots", "principal_labels" }) catch |err| switch (err) {
+        error.Invalid => return reader.failure(),
+        error.OutOfMemory => return error.OutOfMemory,
+    };
+    const record = switch (try scopedOf(service).profileOf(allocator, parsed.scope, parsed.root_id, parsed.path)) {
+        .ok => |record| record,
+        .failed => |failure| return .{ .failed = failure },
+    };
+    var warnings = std.ArrayList(Warning).empty;
+    if (record == null) try warnings.append(allocator, .{
+        .code = "not_profiled",
+        .message = try std.fmt.allocPrint(allocator, "no profile for {s}: not read yet, or its bytes are not kept", .{try scope.recordPath(allocator, parsed.root_id, parsed.path)}),
+    });
+    var out: std.Io.Writer.Allocating = .init(allocator);
+    var json = std.json.Stringify{ .writer = &out.writer };
+    try json.beginObject();
+    try json.objectField("request");
+    try json.beginObject();
+    try json.objectField("root_id");
+    try json.write(parsed.root_id);
+    try json.objectField("path");
+    try json.write(parsed.path);
+    try json.objectField("roots");
+    try writeRoots(&json, parsed.named);
+    try json.endObject();
+    try writeCommon(allocator, &json, service, parsed.scope, warnings.items);
+    try json.objectField("profile");
+    if (record) |r| try profile.writeRecord(&json, r.fields, r.extras) else try json.write(null);
+    try json.endObject();
+    return .{ .ok = out.written() };
+}
+
+/// S6-T28 (CAP-27 FR-48): `folder_profile`, `{roots?, path_prefix?}`: the
+/// counts over the files `list_files` gives for the same scope.
+pub fn folderProfile(allocator: std.mem.Allocator, service: service_module.Service, params: std.json.ObjectMap, caller: Caller) !Result {
+    var reader = newReader(allocator, params);
+    const Parsed = struct { path_prefix: ?[]const u8, scope: scope.Request, named: ?[]const []const u8 };
+    const parsed: Parsed = blk: {
+        reader.only(&.{ "roots", "path_prefix", "principal_labels" }) catch |err| switch (err) {
+            error.Invalid => return reader.failure(),
+            error.OutOfMemory => return error.OutOfMemory,
+        };
+        const prefix = reader.optionalString("path_prefix") catch |err| switch (err) {
+            error.Invalid => return reader.failure(),
+            error.OutOfMemory => return error.OutOfMemory,
+        };
+        const scope_request = reader.scopeOf(caller) catch |err| switch (err) {
+            error.Invalid => return reader.failure(),
+            error.OutOfMemory => return error.OutOfMemory,
+        };
+        const named = reader.stringList("roots", max_named_roots) catch |err| switch (err) {
+            error.Invalid => return reader.failure(),
+            error.OutOfMemory => return error.OutOfMemory,
+        };
+        break :blk .{ .path_prefix = prefix, .scope = scope_request, .named = named };
+    };
+    const answer = try scopedOf(service).folderProfile(allocator, parsed.scope, parsed.path_prefix);
+    var warnings = std.ArrayList(Warning).empty;
+    if (answer.not_profiled != 0) try warnings.append(allocator, .{
+        .code = "not_profiled",
+        .message = try std.fmt.allocPrint(allocator, "{d} files in scope have no profile: not read yet, or their bytes are not kept", .{answer.not_profiled}),
+    });
+    var out: std.Io.Writer.Allocating = .init(allocator);
+    var json = std.json.Stringify{ .writer = &out.writer };
+    try json.beginObject();
+    try json.objectField("request");
+    try json.beginObject();
+    try json.objectField("path_prefix");
+    try json.write(parsed.path_prefix);
+    try json.objectField("roots");
+    try writeRoots(&json, parsed.named);
+    try json.endObject();
+    try writeCommon(allocator, &json, service, parsed.scope, warnings.items);
+    try json.objectField("files");
+    try json.write(answer.files);
+    try json.objectField("not_profiled");
+    try json.write(answer.not_profiled);
+    try json.objectField("kinds");
+    try json.beginObject();
+    for (profile.kinds_in_order) |kind| {
+        try json.objectField(kind.name());
+        try json.write(answer.kinds[@intFromEnum(kind)]);
+    }
+    try json.endObject();
+    try json.objectField("scripts");
+    try json.beginArray();
+    for (answer.scripts) |item| {
+        try json.beginObject();
+        try json.objectField("script");
+        try json.write(item.name);
+        try json.objectField("files");
+        try json.write(item.files);
+        try json.endObject();
+    }
+    try json.endArray();
+    try json.objectField("folders");
+    try json.beginArray();
+    for (answer.folders) |item| {
+        try json.beginObject();
+        try json.objectField("root_id");
+        try json.write(item.root_id);
+        try json.objectField("folder");
+        try json.write(item.folder);
+        try json.objectField("files");
+        try json.write(item.files);
+        try json.endObject();
+    }
+    try json.endArray();
+    try json.objectField("dates");
+    try json.beginObject();
+    try json.objectField("files");
+    try json.write(answer.dated);
+    try json.objectField("earliest");
+    if (answer.earliest) |date| try profile.writeDate(&json, date) else try json.write(null);
+    try json.objectField("latest");
+    if (answer.latest) |date| try profile.writeDate(&json, date) else try json.write(null);
+    try json.endObject();
+    try json.objectField("terms");
+    try json.write(answer.terms);
+    try json.objectField("copies");
+    try json.beginObject();
+    try json.objectField("files");
+    try json.write(answer.copy_files);
+    try json.objectField("groups");
+    try json.write(answer.copy_groups);
+    try json.endObject();
+    try json.endObject();
+    return .{ .ok = out.written() };
 }
 
 // ----------------------------------------------------------- read_span ---

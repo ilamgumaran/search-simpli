@@ -430,6 +430,8 @@ fn walkOptions(analyzer: AnalyzerId, max_chars: usize, overlap_lines: usize, cap
         .max_file_bytes = caps.max_file_bytes,
         .max_total_bytes = caps.max_total_bytes,
         .keep_generations = caps.keep_generations,
+        .profile = caps.profile,
+        .walk_mtimes = caps.walk_mtimes,
         .origin = "folder",
         .budget = .exhaust,
         // A rename in a walked folder stays `removed` + `added`: the S1
@@ -543,6 +545,11 @@ pub const Caps = struct {
     /// task (ruling 4); false writes no source section and `read_span`
     /// answers `CAPACITY` "re-index required: source absent".
     retain_source: bool = true,
+    /// S6-T28 (CAP-27 FR-49): write the profile section (`apply.Options.profile`).
+    profile: bool = true,
+    /// S6-T28 ruling P12: record each walked file's modification time
+    /// (`apply.Options.walk_mtimes`).
+    walk_mtimes: bool = true,
 };
 
 pub const IncrementalReport = struct {

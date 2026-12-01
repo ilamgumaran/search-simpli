@@ -38,6 +38,8 @@ const lexical_build = @import("lexical_build.zig");
 const lifecycle = @import("lifecycle.zig");
 const manifest = @import("manifest.zig");
 const postings = @import("postings.zig");
+const profile = @import("profile.zig");
+const profile_section = @import("profile_section.zig");
 const publication = @import("publication.zig");
 const scope = @import("scope.zig");
 const segment = @import("segment.zig");
@@ -97,6 +99,13 @@ pub const Batch = struct {
 
 pub const Options = struct {
     filename_index: ?bool = null,
+    /// S6-T28 (CAP-27): write the profile section. Every published build and
+    /// update does; `buildDetached` (`searchd search`, never published) does not.
+    profile: bool = true,
+    /// S6-T28 ruling P12: a walk records each file's modification time.
+    /// False records none, as every writer before did (the compatibility
+    /// tests reproduce that writer's bytes with it).
+    walk_mtimes: bool = true,
     write_roots: ?[]const []const u8 = null,
     write_labels: ?[]const []const u8 = null,
     analyzer: indexer.AnalyzerId = .v2,
@@ -754,7 +763,9 @@ pub const DetachedOutcome = union(enum) {
 pub fn buildDetached(allocator: std.mem.Allocator, io: std.Io, batch: Batch, options: Options) !DetachedOutcome {
     if (!options.fresh or options.generation == null or options.keep_generations != null) return error.DetachedNeedsFreshGeneration;
     var sections: Built = undefined;
-    return switch (try applyParsed(allocator, io, null, .{ .batch = batch }, options, &sections)) {
+    var detached_options = options;
+    detached_options.profile = false;
+    return switch (try applyParsed(allocator, io, null, .{ .batch = batch }, detached_options, &sections)) {
         .ok => |report| .{ .ok = .{ .report = report, .sections = sections } },
         .failed => |f| .{ .failed = f },
     };
@@ -806,6 +817,7 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
     var previous_state: ?incremental_state.State = null;
     var previous_state_section: ?[]const u8 = null;
     var previous_filename: ?manifest.FilenameMetadata = null;
+    var previous_profile: ?profile_section.Section = null;
     stages.mark("setup");
     if (!options.fresh) {
         const opened_previous: ?Previous = openPrevious(allocator, io, dir.?, &stages) catch |err| switch (err) {
@@ -826,6 +838,7 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
             previous_source = opened.source;
             previous_filename = opened.metadata.filename;
             if (opened.metadata.meta.len != 0) previous_meta = try manifest.parseMeta(allocator, opened.metadata.meta);
+            previous_profile = try loadProfileSection(allocator, io, dir.?, opened.metadata.meta);
         }
         stages.mark("open_previous");
         if (previous_engine) |prev| {
@@ -1069,6 +1082,7 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
             },
             .add, .change => {
                 const existing = work.files.get(record);
+                var walk_mtime_ms: ?i64 = null;
                 // Read or take the bytes.
                 var bytes: []const u8 = undefined;
                 switch (change.content) {
@@ -1084,6 +1098,10 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
                             .file => file_sizes[change_index],
                             .walk => |w| blk: {
                                 const stat = w.dir.statFile(io, w.sub_path, .{}) catch break :blk null;
+                                // S6-T28 ruling P12: the walk records the file's
+                                // modification time (milliseconds, floored) in the
+                                // state and the profile; it never decides a change.
+                                if (options.walk_mtimes) walk_mtime_ms = std.math.cast(i64, @divFloor(stat.mtime.nanoseconds, std.time.ns_per_ms));
                                 break :blk stat.size;
                             },
                             else => unreachable,
@@ -1159,7 +1177,7 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
                     .status = .indexed,
                     .hash = hash,
                     .size = bytes.len,
-                    .mtime_ms = change.mtime_ms,
+                    .mtime_ms = change.mtime_ms orelse walk_mtime_ms,
                     .labels = change.required_labels,
                     .chunker = kind.id(),
                     .prev_record = null,
@@ -1245,13 +1263,13 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
     const generation = options.generation orelse try generation_alloc.nextFreeGeneration(allocator, io, dir.?);
     stages.mark("next_free_generation");
     const carry_from: ?PreviousFilename = if (previous_filename) |sections| .{ .io = io, .dir = dir.?, .sections = sections } else null;
-    const built = buildGeneration(allocator, &work, previous_engine, previous_meta, previous_source, carry_from, &previous_docs, options, generation, &stages) catch |err| switch (err) {
+    const built = buildGeneration(allocator, &work, previous_engine, previous_meta, previous_source, previous_profile, carry_from, &previous_docs, options, generation, &stages) catch |err| switch (err) {
         error.TooManyLabels => return .{ .failed = try failure(allocator, .invalid_argument, "a file would require more than {d} labels (its root's and its own)", .{max_labels}) },
         else => return err,
     };
     var prune: lifecycle.PruneReport = .{};
     if (dir) |d| {
-        prune = try lifecycle.publishLeasedKeepingWithExtras(allocator, d, io, built.manifest, built.documents, built.lexical, built.source, built.catalog, built.filename_lexical, built.state, options.keep_generations);
+        prune = try lifecycle.publishLeasedKeepingWithProfile(allocator, d, io, built.manifest, built.documents, built.lexical, built.source, built.catalog, built.filename_lexical, built.state, built.profile, options.keep_generations);
         stages.mark("publish");
         if (options.fail_after_publish) return error.SimulatedCrash;
         // Only after the generation is published (`docs/publication-recovery.md`).
@@ -2595,12 +2613,36 @@ pub const Built = struct {
     documents: []const u8,
     lexical: []const u8,
     source: ?[]const u8,
+    /// S6-T28: the profile section (`profile-N.hybprf`), bound by the meta.
+    profile: ?[]const u8 = null,
     state_roots: []const incremental_state.Root,
     state_files: []const incremental_state.Entry,
     document_count: usize,
     term_count: usize,
     posting_count: usize,
 };
+
+/// S6-T28: one file's profile record: its fields' bytes in the build's list.
+const ProfileSlot = struct { file: *const File, start: usize, end: usize };
+
+/// S6-T28: the previous generation's profile section, opened and checked;
+/// null when it binds none or the section cannot be read or is damaged (its
+/// records are then computed again from the bytes).
+fn loadProfileSection(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, meta: []const u8) !?profile_section.Section {
+    const binding = (manifest.profileBinding(allocator, meta) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.InvalidMeta => return null,
+    }) orelse return null;
+    const bytes = readWhole(allocator, io, dir, binding.file) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => return null,
+    };
+    if (bytes.len != binding.bytes or profile_section.sectionChecksum(bytes) != binding.checksum) return null;
+    return profile_section.open(allocator, bytes) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => null,
+    };
+}
 
 fn lessThanFileRecord(_: void, a: *const File, b: *const File) bool {
     return std.mem.order(u8, a.record, b.record) == .lt;
@@ -2811,6 +2853,7 @@ fn buildGeneration(
     prev: ?engine_module.Engine,
     prev_meta: ?manifest.Meta,
     prev_source: ?source.Section,
+    prev_profile: ?profile_section.Section,
     prev_filename: ?PreviousFilename,
     previous_docs: *const PreviousDocs,
     options: Options,
@@ -2862,6 +2905,17 @@ fn buildGeneration(
     var scratch = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer scratch.deinit();
     var interned = std.StringHashMapUnmanaged(void).empty;
+    // S6-T28 (CAP-27, FR-49): a profile record per indexed file, retained or
+    // not: computed from bytes read this run, carried from the previous
+    // section when the bytes and the base name are the same, else computed
+    // from the previous source section's bytes; a file with none of these
+    // (not retained, not read, under a generation without the section) has
+    // no record and is reported as not profiled.
+    var profile_fields = std.ArrayList(u8).empty;
+    var profile_records = std.ArrayList(ProfileSlot).empty;
+    try profile_records.ensureTotalCapacityPrecise(allocator, files.len);
+    var profile_scratch = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+    defer profile_scratch.deinit();
 
     for (files) |file_pointer| {
         const file = file_pointer.*;
@@ -3008,6 +3062,29 @@ fn buildGeneration(
             }
         }
         if (chunks == 0) try unchunked.append(allocator, .{ .root_id = file.root_id, .path = file.rel, .size = file.size, .required_labels = file.labels });
+        if (options.profile) profile_slot: {
+            const start = profile_fields.items.len;
+            if (file.fresh == null) if (file.prev_record) |pr| if (prev_profile) |section| if (section.find(pr)) |entry| {
+                if (std.mem.eql(u8, std.fs.path.basename(pr), std.fs.path.basename(file.record))) {
+                    try profile_fields.appendSlice(allocator, entry.fields);
+                    try profile_records.append(allocator, .{ .file = file_pointer, .start = start, .end = profile_fields.items.len });
+                    break :profile_slot;
+                }
+            };
+            var content: ?[]const u8 = file.fresh orelse bytes;
+            if (content == null and unread_v2) content = switch (try source_v2.rebuildChecked(prev_source.?, profile_scratch.allocator(), previous_v2.?)) {
+                .ok => |rebuilt| rebuilt,
+                .failed => return error.InvalidSourceSection,
+            };
+            const data = content orelse break :profile_slot;
+            const computed = profile.fields(profile_scratch.allocator(), file.rel, data) catch |err| switch (err) {
+                error.OutOfMemory => return error.OutOfMemory,
+                error.InvalidUtf8 => break :profile_slot,
+            };
+            try profile_section.encodeFields(&profile_fields, allocator, computed);
+            try profile_records.append(allocator, .{ .file = file_pointer, .start = start, .end = profile_fields.items.len });
+            _ = profile_scratch.reset(.retain_capacity);
+        }
         try state_files.append(allocator, .{
             .root_id = file.root_id,
             .path = file.rel,
@@ -3070,7 +3147,16 @@ fn buildGeneration(
     std.mem.sort([]const u8, skipped_records.items, {}, lessThanString);
     const skipped_list = try allocator.alloc(manifest.PendingEntry, skipped_records.items.len);
     for (skipped_records.items, skipped_list) |record, *entry| entry.* = work.skipped.get(record).?;
-    const meta = try manifest.writeMetaPending(
+    const profile_inputs = try allocator.alloc(profile_section.Input, profile_records.items.len);
+    for (profile_records.items, profile_inputs) |slot, *input| input.* = .{
+        .path = slot.file.record,
+        .modified_ms = slot.file.mtime_ms,
+        .fields = profile_fields.items[slot.start..slot.end],
+    };
+    const profile_encoded: ?[]const u8 = if (options.profile) try profile_section.encode(allocator, profile_inputs) else null;
+    const profile_file = try std.fmt.allocPrint(allocator, "profile-{d}.hybprf", .{generation});
+    stages.mark("profile_encode");
+    const meta_without_profile = try manifest.writeMetaPending(
         allocator,
         all_chunkers[0..if (uses_markdown) 2 else 1],
         meta_roots,
@@ -3080,6 +3166,11 @@ fn buildGeneration(
         if (source_encoded != null) source_v2.version else 0,
         options.readable,
     );
+    const meta = if (profile_encoded) |bytes| try manifest.withProfileMeta(allocator, meta_without_profile, .{
+        .file = profile_file,
+        .bytes = bytes.len,
+        .checksum = profile_section.sectionChecksum(bytes),
+    }) else meta_without_profile;
     // The exact mutation state is immutable generation data, not a mutable
     // post-publication cache: it preserves own labels, mtimes and hashes even
     // for files whose source bytes are not retained. S4-T2 R3: it is its own
@@ -3153,6 +3244,7 @@ fn buildGeneration(
         .documents = documents_encoded,
         .lexical = lexical_encoded,
         .source = source_encoded,
+        .profile = profile_encoded,
         .state_roots = state_roots,
         .state_files = try state_files.toOwnedSlice(allocator),
         .document_count = documents.items.len,

@@ -38,6 +38,7 @@ const scoring = @import("scoring.zig");
 const source = @import("source.zig");
 const lexical_segment = @import("lexical_segment.zig");
 const filename_field = @import("filename_field.zig");
+const profile_section = @import("profile_section.zig");
 
 pub const legacy_root_id = "r-legacy";
 /// The root ordinal of a document whose path matches no root.
@@ -483,6 +484,19 @@ pub const Loads = struct {
     /// first use, `source.Bound`). Last (the S4-T10 note above).
     documents_encoded: []const u8 = &.{},
 
+    /// S6-T28 (CAP-27): the profile section the meta binds, its file opened
+    /// (not read) at open time like the source section's, read, checked and
+    /// indexed by the first `profile` or `folder_profile`; never at open.
+    /// Last (the S4-T10 note above).
+    profile_binding: ?manifest.ProfileBinding = null,
+    profile_file: ?std.Io.File = null,
+    profile_done: std.atomic.Value(bool) = .init(false),
+    profile: ?profile_section.Section = null,
+    /// Why a bound profile section could not be used (its records are then
+    /// computed from the source section, as for an index without one).
+    profile_error: ?[]const u8 = null,
+    profile_loads: u32 = 0,
+
     fn bound(loads: *const Loads) source.Bound {
         return .{ .documents_encoded = loads.documents_encoded, .documents = loads.documents };
     }
@@ -542,6 +556,32 @@ pub const Loads = struct {
         if (section.checksum != loads.source_checksum) return "SourceSectionChecksumMismatch";
         if (!loads.xxh3_sections and section.checksum_kind != .fnv1a64) return "InvalidSourceSection";
         loads.source = section;
+        return null;
+    }
+
+    /// S6-T28: read, check and index the bound profile section. Out of
+    /// memory leaves it unloaded (a later call retries).
+    fn loadProfile(loads: *Loads) error{OutOfMemory}!void {
+        loads.profile_loads += 1;
+        loads.profile_error = try loads.readProfile();
+        loads.profile_done.store(true, .release);
+    }
+
+    fn readProfile(loads: *Loads) error{OutOfMemory}!?[]const u8 {
+        if (loads.profile_error) |name| return name;
+        const binding = loads.profile_binding orelse return null;
+        const file = loads.profile_file orelse return "FileNotFound";
+        const stat = file.stat(loads.io) catch |err| return @errorName(err);
+        if (stat.size != binding.bytes) return "ProfileSectionSizeMismatch";
+        const size = std.math.cast(usize, binding.bytes) orelse return "ProfileSectionSizeMismatch";
+        const bytes = try loads.allocator.alloc(u8, size);
+        var reader = file.reader(loads.io, &.{});
+        reader.interface.readSliceAll(bytes) catch return "ProfileSectionSizeMismatch";
+        if (profile_section.sectionChecksum(bytes) != binding.checksum) return "ProfileSectionChecksumMismatch";
+        loads.profile = profile_section.open(loads.allocator, bytes) catch |err| switch (err) {
+            error.OutOfMemory => return error.OutOfMemory,
+            else => return @errorName(err),
+        };
         return null;
     }
 
@@ -630,6 +670,8 @@ pub const Folder = struct {
         loads.filename_catalog_file = null;
         if (loads.filename_lexical_file) |file| file.close(loads.io);
         loads.filename_lexical_file = null;
+        if (loads.profile_file) |file| file.close(loads.io);
+        loads.profile_file = null;
     }
 
     /// S4-T9: free the exact blocks the first uses allocated (the source
@@ -780,6 +822,26 @@ pub const Folder = struct {
             if (!loads.source_done.load(.monotonic)) try loads.loadSource();
         }
         return loads.source;
+    }
+
+    /// S6-T28: the profile section, read and checked at the first call;
+    /// null when the generation binds none or it could not be used
+    /// (`profileError`).
+    pub fn profileSection(folder: Folder) error{OutOfMemory}!?profile_section.Section {
+        const loads = folder.loads;
+        if (!loads.profile_done.load(.acquire)) {
+            loads.lock();
+            defer loads.unlock();
+            if (!loads.profile_done.load(.monotonic)) try loads.loadProfile();
+        }
+        return loads.profile;
+    }
+
+    /// Why a bound profile section could not be used, once a load has tried.
+    pub fn profileError(folder: Folder) ?[]const u8 {
+        const loads = folder.loads;
+        if (!loads.profile_done.load(.acquire)) return null;
+        return loads.profile_error;
     }
 
     /// Why a bound source section is unavailable, once a load has tried.

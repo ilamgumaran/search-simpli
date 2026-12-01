@@ -210,6 +210,10 @@ pub fn handleLineWith(
         try runOperation(service, server.*, allocator, id, params, output, ops.scan);
     } else if (std.mem.eql(u8, method, "outline")) {
         try runOperation(service, server.*, allocator, id, params, output, ops.outline);
+    } else if (std.mem.eql(u8, method, "profile")) {
+        try runOperation(service, server.*, allocator, id, params, output, ops.profileOf);
+    } else if (std.mem.eql(u8, method, "folder_profile")) {
+        try runOperation(service, server.*, allocator, id, params, output, ops.folderProfile);
     } else if (std.mem.eql(u8, method, "read_span")) {
         try runOperation(service, server.*, allocator, id, params, output, ops.readSpan);
     } else if (std.mem.eql(u8, method, "list_files")) {

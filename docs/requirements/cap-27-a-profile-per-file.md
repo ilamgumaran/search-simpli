@@ -1,8 +1,9 @@
 # CAP-27 — A profile per file: what each file holds, stored or computed
 
-Status: Proposed · accepted as design by the orchestrator's rulings P1 to P14 of 30 Nov 2026 (recorded for the
-maintainer's review), designed in [ADR 0007](../decisions/0007-a-profile-per-file.md), built by
-[S6-T28](../tasks/S6-T28.md) Part 2 (the note's **2a** only, ruling P1). Not Validated
+Status: Implemented on `task/S6-T28` (S6-T28 Part 2), awaiting timing, verification and merge · accepted as design
+by the orchestrator's rulings P1 to P14 of 30 Nov 2026 (recorded for the maintainer's review), designed in
+[ADR 0007](../decisions/0007-a-profile-per-file.md), built by [S6-T28](../tasks/S6-T28.md) Part 2 (the note's **2a**
+only, ruling P1); the user document is [profile](../profile.md). Not Validated
 
 **Numbering.** On `main` at `1046936`, the highest ids are CAP-25, FR-42, NFR-20 and CFT-36 (the register says new
 conflicts append as CFT-37). The open branch `task/S6-T27` adds a record CAP-26 with three functional and one

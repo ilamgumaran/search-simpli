@@ -450,6 +450,22 @@ pub export fn ss_scan(handle: ?*Handle, request_json: ?[*:0]const u8) callconv(.
     return runOperation("ss_scan", h, request_json, ops.scan);
 }
 
+/// `profile` (S6-T28, CAP-27): one file's `profile-v1` record, read-only.
+/// See `search_simpli.h`.
+pub export fn ss_profile(handle: ?*Handle, request_json: ?[*:0]const u8) callconv(.c) ?[*:0]u8 {
+    clearLastError();
+    const h = handle orelse return nullHandle("ss_profile");
+    return runOperation("ss_profile", h, request_json, ops.profileOf);
+}
+
+/// `folder_profile` (S6-T28, CAP-27): the counts over the files in scope,
+/// read-only. See `search_simpli.h`.
+pub export fn ss_folder_profile(handle: ?*Handle, request_json: ?[*:0]const u8) callconv(.c) ?[*:0]u8 {
+    clearLastError();
+    const h = handle orelse return nullHandle("ss_folder_profile");
+    return runOperation("ss_folder_profile", h, request_json, ops.folderProfile);
+}
+
 /// `outline` of one file. See `search_simpli.h`.
 pub export fn ss_outline(handle: ?*Handle, request_json: ?[*:0]const u8) callconv(.c) ?[*:0]u8 {
     clearLastError();
@@ -1161,7 +1177,7 @@ test "ss_open reads a published demo snapshot and ss_query/ss_status/ss_evidence
     try std.testing.expectEqualStrings("guides/hybrid.md", evidence_items[0].object.get("citation").?.object.get("path").?.string);
     try std.testing.expectEqual(false, evidence_items[1].object.get("found").?.bool);
 
-    try std.testing.expectEqualStrings("2.10.0", std.mem.span(ss_version()));
+    try std.testing.expectEqualStrings("2.11.0", std.mem.span(ss_version()));
 }
 
 test "ss_import_json publishes a queryable snapshot and reports negative codes on failure" {

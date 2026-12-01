@@ -110,6 +110,9 @@ pub fn main(init: std.process.Init) !void {
         // S6-T24: scan an index or, with --folder, a folder.
         .scan => |a| try runFolderCommand(init, a, cli.runScan),
         .outline => |a| try runFolderCommand(init, a, cli.runOutline),
+        // S6-T28: one file's profile, and the counts over the scope.
+        .profile => |a| try runFolderCommand(init, a, cli.runProfile),
+        .folder_profile => |a| try runFolderCommand(init, a, cli.runFolderProfile),
         .read_span => |a| try runFolderCommand(init, a, cli.runReadSpan),
         .list_files => |a| try runFolderCommand(init, a, cli.runListFiles),
         .roots => |a| try runFolderCommand(init, a, cli.runRoots),

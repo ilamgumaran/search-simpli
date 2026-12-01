@@ -958,6 +958,69 @@ fn writeMetaJson(json: *std.json.Stringify, chunkers: []const ChunkerEntry, root
     try json.endObject();
 }
 
+/// S6-T28 (CAP-27, FR-49): the profile section a generation binds, by the
+/// meta's `profile` key, not a manifest flag bit: a reader that does not know
+/// the key ignores it (`parseMeta` skips unknown keys), where an unknown flag
+/// bit is refused. The checksum is the section header's, as 16 lowercase hex
+/// digits.
+pub const ProfileBinding = struct { file: []const u8, bytes: u64, checksum: u64 };
+
+pub const ProfileBindingError = error{
+    InvalidProfileSection,
+    ProfileSectionMissing,
+    ProfileSectionUnexpected,
+    ProfileSectionSizeMismatch,
+    ProfileSectionChecksumMismatch,
+};
+
+/// A `profile-N.hybprf` name (no directory, no other file).
+pub fn isProfileFileName(name: []const u8) bool {
+    const prefix = "profile-";
+    const suffix = ".hybprf";
+    if (!std.mem.startsWith(u8, name, prefix) or !std.mem.endsWith(u8, name, suffix) or name.len <= prefix.len + suffix.len) return false;
+    const digits = name[prefix.len .. name.len - suffix.len];
+    for (digits) |c| if (c < '0' or c > '9') return false;
+    return !(digits.len > 1 and digits[0] == '0');
+}
+
+/// The binding in `meta` (an empty meta, as a v1 manifest has, binds none).
+pub fn profileBinding(allocator: std.mem.Allocator, meta: []const u8) error{ OutOfMemory, InvalidMeta }!?ProfileBinding {
+    if (meta.len == 0) return null;
+    const Binding = struct { file: []const u8, bytes: u64, checksum: []const u8 };
+    const Envelope = struct { profile: ?Binding = null };
+    const envelope = std.json.parseFromSliceLeaky(Envelope, allocator, meta, .{ .ignore_unknown_fields = true }) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => return error.InvalidMeta,
+    };
+    const binding = envelope.profile orelse return null;
+    if (!isProfileFileName(binding.file) or binding.checksum.len != 16) return error.InvalidMeta;
+    const value = std.fmt.parseInt(u64, binding.checksum, 16) catch return error.InvalidMeta;
+    return .{ .file = binding.file, .bytes = binding.bytes, .checksum = value };
+}
+
+/// `meta` with the `profile` key appended (its last key). Owned by `allocator`.
+pub fn withProfileMeta(allocator: std.mem.Allocator, meta: []const u8, binding: ProfileBinding) error{OutOfMemory}![]u8 {
+    std.debug.assert(meta.len >= 2 and meta[meta.len - 1] == '}');
+    return std.fmt.allocPrint(allocator, "{s},\"profile\":{{\"file\":\"{s}\",\"bytes\":{d},\"checksum\":\"{x:0>16}\"}}}}", .{ meta[0 .. meta.len - 1], binding.file, binding.bytes, binding.checksum });
+}
+
+/// Check the profile section bytes against the binding (writers only).
+pub fn validateProfile(binding: ?ProfileBinding, bytes: ?[]const u8) ProfileBindingError!void {
+    const bound = binding orelse {
+        if (bytes != null) return error.ProfileSectionUnexpected;
+        return;
+    };
+    const encoded = bytes orelse return error.ProfileSectionMissing;
+    if (encoded.len != bound.bytes) return error.ProfileSectionSizeMismatch;
+    if (encoded.len < 32 or !std.mem.eql(u8, encoded[0..8], "HYBPRF01")) return error.InvalidProfileSection;
+    if (std.mem.readInt(u64, encoded[24..32], .little) != bound.checksum) return error.ProfileSectionChecksumMismatch;
+    // The bytes against their own header (XXH3-64, seed 0, as `checksum.compute`).
+    var state = std.hash.XxHash3.init(0);
+    state.update(encoded[0..24]);
+    state.update(encoded[32..]);
+    if (state.final() != bound.checksum) return error.ProfileSectionChecksumMismatch;
+}
+
 /// Parse a v2 manifest's `meta` (strings borrow from the parse arena).
 pub fn parseMeta(allocator: std.mem.Allocator, meta: []const u8) error{ OutOfMemory, InvalidMeta }!Meta {
     // Query readers need the routing metadata, not the writer's potentially

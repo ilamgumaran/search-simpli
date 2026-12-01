@@ -124,7 +124,7 @@ class McpServerTests(unittest.TestCase):
         self.assertEqual(client.request("initialize", {"capabilities": {}})["error"]["code"], -32602)
         self.assertEqual(client.request("resources/list")["error"]["code"], -32600)
         client.initialize()
-        self.assertEqual(len(client.list_tools()), 9)
+        self.assertEqual(len(client.list_tools()), 11)
         self.finish(client)
 
     # ------------------------------------------------------------ tools ---
@@ -225,6 +225,11 @@ class McpServerTests(unittest.TestCase):
             words = case["query"].strip('"')
             requests.append(("scan", {"pattern": words, "case": "insensitive", "context_lines": 1}))
             requests.append(("scan", {"pattern": r"\b" + words.split()[0] + r"\w*", "mode": "regex", "page_size": 3}))
+        # S6-T28: profile for every outline judgment's file, folder_profile per root and prefix.
+        for case in self.judgments["outline"]:
+            requests.append(("profile", {"root_id": case["root_id"], "path": case["path"]}))
+        for arguments in ({}, {"roots": ["school"]}, {"path_prefix": "notes"}, {"roots": ["home", "laptop"], "path_prefix": ""}):
+            requests.append(("folder_profile", arguments))
         return requests
 
     def assert_parity(self, rpc: Rpc, client: McpClient, name: str, arguments: dict) -> None:
@@ -274,12 +279,14 @@ class McpServerTests(unittest.TestCase):
                 ("read_span", {"root_id": "school", "path": "science-notes.md", "start_line": 40, "end_line": 41}),
                 ("list_files", {}),
                 ("scan", {"pattern": "tide"}),
+                ("profile", {"root_id": "school", "path": "science-notes.md"}),
+                ("folder_profile", {}),
             ]
             self.assertEqual({name for name, _ in minimal}, set(READ_TOOLS))
             for name, arguments in minimal:
                 self.assertEqual(client.call_tool(name, arguments)["content"][0]["text"], rpc.result_text(name, arguments), name)
             # The same with no `arguments` member at all where nothing is required.
-            for name in ("list_sources", "index_status", "list_files"):
+            for name in ("list_sources", "index_status", "list_files", "folder_profile"):
                 self.assertEqual(client.call_tool(name)["content"][0]["text"], rpc.result_text(name, {}), name)
         finally:
             rpc.close()
@@ -307,6 +314,12 @@ class McpServerTests(unittest.TestCase):
                 ("scan", {"pattern": "a\\n", "mode": "regex"}),
                 ("scan", {"pattern": "tide", "page_size": 101}),
                 ("scan", {"pattern": "tide", "cursor": "f0:0"}),
+                ("profile", {"root_id": "school", "path": "nope.md"}),
+                ("profile", {"root_id": "private", "path": "plans.md"}),
+                ("profile", {"root_id": "school"}),
+                ("profile", {"root_id": "school", "path": "notes.md", "bogus": 1}),
+                ("folder_profile", {"path_prefix": 3}),
+                ("folder_profile", {"bogus": 1}),
             ]
             for name, arguments in refused:
                 rpc_line = json.loads(rpc.raw(name, arguments))

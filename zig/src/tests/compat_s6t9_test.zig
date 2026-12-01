@@ -189,7 +189,9 @@ test "S6-T9: the first update of each older index plans no work, publishes one w
     const a = arena_state.allocator();
     var tmp = std.testing.tmpDir(.{ .iterate = true });
     defer tmp.cleanup();
-    var fresh = try compat.freshIndex(a, tmp, "fresh");
+    // S6-T28: this writer's defaults (the profile section, the walk's
+    // modification times), as the update below writes.
+    var fresh = try compat.freshIndexWith(a, tmp, "fresh", .{ .filename_index = true });
     defer fresh.close(io);
     const want = try compat.answers(a, fresh);
     for (olds, 0..) |old_path, k| {

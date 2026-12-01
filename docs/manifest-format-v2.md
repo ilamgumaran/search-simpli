@@ -114,6 +114,22 @@ Identifiers and filenames follow v1's rules; the three filenames must differ.
   `find` or `index_status` over a scope holding one says `truncated`.
 - `source_section_version`: the bound source section's version (`1` for
   `HYBSRC01`; `2` for `HYBSRC02`, under v2.4's bit 6), else `0`.
+- `profile` (contract 2.11.0, S6-T28; written by every build and update
+  through `apply`, never by `import-json`): `{"file":"profile-N.hybprf",
+  "bytes":<length>,"checksum":<the section header's XXH3-64>}`, always the
+  meta's last key. It binds the optional profile section (`HYBPRF01`,
+  [profile](profile.md); layout in `zig/src/core/profile_section.zig`'s
+  header comment). It is a meta key, not a flag bit, because a reader before
+  2.11.0 refuses an unknown flag bit and ignores an unknown meta key: that
+  reader opens, searches and updates such an index (its own update writes no
+  `profile` key and leaves the old `profile-N.hybprf` for a newer prune;
+  CAP-27 CFT-40). A reader since 2.11.0 opens the file at open, reads it at
+  the first `profile` or `folder_profile`, and checks its length and
+  checksum against the binding; a missing, short or damaged section makes
+  those two operations compute records from the source section instead
+  (never an open error). No flag bit, magic or minor version changes, so this
+  document stays at minor 2.6. `publication.zig` refuses to publish a
+  manifest whose binding does not match the bytes given.
 
 `decode` checks that `meta` is a UTF-8 object literal (first byte `{`, last
 `}`); `parseMeta` parses it fully (`manifest_meta` must be 2, every chunker has
