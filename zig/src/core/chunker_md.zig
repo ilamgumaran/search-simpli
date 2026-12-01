@@ -116,7 +116,12 @@ fn setextTextAllowed(line: []const u8) bool {
 /// Lines, front matter, headings and fences of one Markdown file. `text` may
 /// carry a BOM. Allocations from `allocator` (an arena is expected).
 pub fn structure(allocator: std.mem.Allocator, text: []const u8) Error!Structure {
-    const lines = try chunker.splitLines(allocator, withoutBom(text));
+    return structureOfLines(allocator, try chunker.splitLines(allocator, withoutBom(text)));
+}
+
+/// S6-T28: `structure` over lines already split (`profile`'s head lines, as
+/// the reference's `_markdown_structure(lines)`).
+pub fn structureOfLines(allocator: std.mem.Allocator, lines: []chunker.Line) Error!Structure {
 
     var front_matter: ?FrontMatter = null;
     var first: usize = 0;
