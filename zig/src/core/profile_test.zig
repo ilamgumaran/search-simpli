@@ -113,3 +113,38 @@ test "terms keep two code points with a letter" {
     try std.testing.expect(!profile.termKept("2026"));
     try std.testing.expect(profile.termKept("x1"));
 }
+
+test "S6-T28 rework Q1: with the chunker's work the record of every fixture and P10 file is the same" {
+    const chunker = @import("chunker.zig");
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const io = std.testing.io;
+    var compared: usize = 0;
+    for ([_][]const u8{ folder_path, kinds_folder }) |folder| {
+        var dir = try std.Io.Dir.cwd().openDir(io, folder, .{ .iterate = true });
+        defer dir.close(io);
+        var walker = try dir.walk(arena);
+        defer walker.deinit();
+        while (try walker.next(io)) |entry| {
+            if (entry.kind != .file) continue;
+            const path = try arena.dupe(u8, entry.path);
+            const data = try readAll(arena, try std.mem.concat(arena, u8, &.{ folder, path }));
+            var kept = chunker.Kept{};
+            _ = chunker.chunkForPathKeeping(arena, path, data, chunker.default_max_chars, chunker.default_overlap_lines, &kept) catch {
+                kept = .{};
+            };
+            const plain = profile.fields(arena, path, data) catch |err| {
+                try std.testing.expectError(err, profile.fieldsKept(arena, path, data, &kept));
+                continue;
+            };
+            const shared = try profile.fieldsKept(arena, path, data, &kept);
+            std.testing.expectEqualStrings(try computedJson(arena, plain), try computedJson(arena, shared)) catch |err| {
+                std.debug.print("file {s}{s}\n", .{ folder, path });
+                return err;
+            };
+            compared += 1;
+        }
+    }
+    try std.testing.expect(compared >= 22 + 37);
+}

@@ -230,7 +230,20 @@ pub fn chunk(
     max_chars: usize,
     overlap_lines: usize,
 ) Error![]chunker.FileSpan {
+    return chunkKeeping(allocator, text, max_chars, overlap_lines, null);
+}
+
+/// `chunk`, also handing the structure it read to `kept` (S6-T28, rework
+/// ruling Q1); the chunks are the same.
+pub fn chunkKeeping(
+    allocator: std.mem.Allocator,
+    text: []const u8,
+    max_chars: usize,
+    overlap_lines: usize,
+    kept: ?*chunker.Kept,
+) Error![]chunker.FileSpan {
     const parsed = try structure(allocator, text);
+    if (kept) |k| k.structure = parsed;
     const lines = parsed.lines;
 
     var fitting = std.ArrayList(Fence).empty;

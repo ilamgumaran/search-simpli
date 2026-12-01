@@ -190,8 +190,32 @@ pub fn chunk(
     max_chars: usize,
     overlap_lines: usize,
 ) Error![]Span {
+    return chunkKeeping(allocator, text, max_chars, overlap_lines, null);
+}
+
+/// S6-T28 (rework ruling Q1): what chunking one file has already made,
+/// handed to `profile` so that it does not make it again. Chunking with a
+/// `Kept` computes exactly what it computes without one; it only does not
+/// free the lines (with the arena `apply` uses, freeing them reclaims
+/// nothing: they are not its last allocation).
+pub const Kept = struct {
+    /// `line-window-v1`: `splitLines` of the whole text (a BOM included).
+    lines: ?[]Line = null,
+    /// `md-section-v1`: `chunker_md.structure` of the text (its lines are
+    /// of the text without a BOM).
+    structure: ?chunker_md.Structure = null,
+};
+
+fn chunkKeeping(
+    allocator: std.mem.Allocator,
+    text: []const u8,
+    max_chars: usize,
+    overlap_lines: usize,
+    kept: ?*Kept,
+) Error![]Span {
     const lines = try splitLines(allocator, text);
-    defer allocator.free(lines);
+    defer if (kept == null) allocator.free(lines);
+    if (kept) |k| k.lines = lines;
     if (lines.len == 0 and text.len > 0) {
         var codepoint_length: usize = 0;
         var view = std.unicode.Utf8View.init(text) catch return error.InvalidUtf8;
@@ -290,10 +314,23 @@ pub fn chunkForPath(
     max_chars: usize,
     overlap_lines: usize,
 ) Error![]FileSpan {
+    return chunkForPathKeeping(allocator, path, text, max_chars, overlap_lines, null);
+}
+
+/// `chunkForPath`, also filling `kept` (when given) with the lines or the
+/// Markdown structure the chunker made. The chunks are `chunkForPath`'s.
+pub fn chunkForPathKeeping(
+    allocator: std.mem.Allocator,
+    path: []const u8,
+    text: []const u8,
+    max_chars: usize,
+    overlap_lines: usize,
+    kept: ?*Kept,
+) Error![]FileSpan {
     switch (kindForPath(path)) {
-        .md_section => return chunker_md.chunk(allocator, text, max_chars, overlap_lines),
+        .md_section => return chunker_md.chunkKeeping(allocator, text, max_chars, overlap_lines, kept),
         .line_window => {
-            const spans = try chunk(allocator, text, max_chars, overlap_lines);
+            const spans = try chunkKeeping(allocator, text, max_chars, overlap_lines, kept);
             defer allocator.free(spans);
             const out = try allocator.alloc(FileSpan, spans.len);
             for (spans, out) |span, *item| item.* = .{ .start_line = span.start_line, .end_line = span.end_line, .text = span.text };

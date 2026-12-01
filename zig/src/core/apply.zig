@@ -2981,12 +2981,18 @@ fn buildGeneration(
         }
         const first_document = documents.items.len;
         var chunker_id: ?[]const u8 = file.chunker;
+        // S6-T28 (rework ruling Q1): the lines or Markdown structure the
+        // chunker makes of fresh bytes, which the profile below takes.
+        var kept = chunker.Kept{};
         if (file.fresh) |content| {
             const kind = chunker.kindForPath(file.rel);
             chunker_id = kind.id();
-            const spans = chunker.chunkForPath(allocator, file.rel, content, options.max_chars, options.overlap_lines) catch |err| switch (err) {
+            const spans = chunker.chunkForPathKeeping(allocator, file.rel, content, options.max_chars, options.overlap_lines, if (options.profile) &kept else null) catch |err| switch (err) {
                 error.OutOfMemory => return error.OutOfMemory,
-                else => &.{},
+                else => blk: {
+                    kept = .{};
+                    break :blk &.{};
+                },
             };
             for (spans) |span| {
                 var id_hex: [20]u8 = undefined;
@@ -3077,7 +3083,7 @@ fn buildGeneration(
                 .failed => return error.InvalidSourceSection,
             };
             const data = content orelse break :profile_slot;
-            const computed = profile.fields(profile_scratch.allocator(), file.rel, data) catch |err| switch (err) {
+            const computed = profile.fieldsKept(profile_scratch.allocator(), file.rel, data, if (file.fresh != null) &kept else null) catch |err| switch (err) {
                 error.OutOfMemory => return error.OutOfMemory,
                 error.InvalidUtf8 => break :profile_slot,
             };

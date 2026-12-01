@@ -202,16 +202,24 @@ fn skipSpaces(bytes: []const u8, from: usize) usize {
     return i;
 }
 
-/// `chunker.stripWhitespace`, or `bytes` unchanged when they are not UTF-8.
-/// All-ASCII bytes are trimmed here (the same answer, one pass).
+/// `chunker.stripWhitespace`, or `bytes` unchanged when they are not UTF-8:
+/// the same answer, reading only the white space at each end once the bytes
+/// are known to be UTF-8 (`stripWhitespace` decodes every code point twice).
 fn strip(bytes: []const u8) []const u8 {
-    for (bytes) |c| {
-        if (c >= 0x80) return chunker.stripWhitespace(bytes) catch bytes;
-    }
+    if (!std.unicode.utf8ValidateSlice(bytes)) return bytes;
     var start: usize = 0;
+    while (start < bytes.len) {
+        const at = cpAt(bytes, start);
+        if (!isSpace(at.cp)) break;
+        start += at.width;
+    }
     var end: usize = bytes.len;
-    while (start < end and isAsciiSpace(bytes[start])) start += 1;
-    while (end > start and isAsciiSpace(bytes[end - 1])) end -= 1;
+    while (end > start) {
+        var s = end - 1;
+        while ((bytes[s] & 0xC0) == 0x80) s -= 1;
+        if (!isSpace(cpAt(bytes, s).cp)) break;
+        end = s;
+    }
     return bytes[start..end];
 }
 
@@ -322,10 +330,13 @@ const Head = struct {
     complete: bool,
 };
 
-fn splitText(allocator: std.mem.Allocator, data: []const u8) Error!Head {
+/// `body_lines`, when given, are `chunker.splitLines` of the text without
+/// its BOM, made by the chunker (rework ruling Q1).
+fn splitText(allocator: std.mem.Allocator, data: []const u8, body_lines: ?[]chunker.Line) Error!Head {
     const body = if (std.mem.startsWith(u8, data, "\xef\xbb\xbf")) data[3..] else data;
     if (body.len <= head_bytes) {
-        return .{ .text = body, .lines = try chunker.splitLines(allocator, body), .head = body, .complete = true };
+        const lines = body_lines orelse try chunker.splitLines(allocator, body);
+        return .{ .text = body, .lines = lines, .head = body, .complete = true };
     }
     var cut = head_bytes;
     while (cut > 0 and (body[cut] & 0xC0) == 0x80) cut -= 1;
@@ -905,9 +916,25 @@ fn fieldCounts(allocator: std.mem.Allocator, delimiter: Delimiter, head: []const
     var field_len: usize = 0;
     // Whether the current field's text so far is blank (every piece of it
     // `isBlank`; the pieces are whole code points, so their join is blank
-    // exactly when each is).
+    // exactly when each is, and one code point of the head, which is valid
+    // UTF-8, is blank exactly when it is white space).
     var field_blank = true;
     while (i < text.len) {
+        // Runs that cannot change the counts, skipped as bytes: inside quotes
+        // once the field holds text, everything to the next quote; outside,
+        // once the field holds text, everything to the next delimiter or
+        // byte that can begin a line break (no continuation byte is one).
+        if (!field_blank) {
+            if (quoted) {
+                i = std.mem.indexOfScalarPos(u8, text, i, '"') orelse text.len;
+            } else if (!at_start) {
+                while (i < text.len) : (i += 1) {
+                    const b = text[i];
+                    if (b == delim or (b >= 0x0a and b <= 0x0d) or (b >= 0x1c and b <= 0x1e) or b == 0xC2 or b == 0xE2) break;
+                }
+            }
+            if (i >= text.len) break;
+        }
         const at = cpAt(text, i);
         const c = at.cp;
         if (quoted) {
@@ -922,7 +949,7 @@ fn fieldCounts(allocator: std.mem.Allocator, delimiter: Delimiter, head: []const
                 i += 1;
                 continue;
             }
-            if (field_blank and !isBlank(text[i .. i + at.width])) field_blank = false;
+            if (field_blank and !isSpace(c)) field_blank = false;
             field_len += 1;
             i += at.width;
             continue;
@@ -952,7 +979,7 @@ fn fieldCounts(allocator: std.mem.Allocator, delimiter: Delimiter, head: []const
             i += if (c == '\r' and i + 1 < text.len and text[i + 1] == '\n') 2 else at.width;
             continue;
         }
-        if (field_blank and !isBlank(text[i .. i + at.width])) field_blank = false;
+        if (field_blank and !isSpace(c)) field_blank = false;
         field_len += 1;
         at_start = false;
         i += at.width;
@@ -1083,6 +1110,12 @@ fn stampMatch(s: []const u8) bool {
 
 fn startsWithStamp(line: []const u8) bool {
     const s = if (line.len > 0 and std.mem.indexOfScalar(u8, "[(<", line[0]) != null) line[1..] else line;
+    // Every stamp starts with a digit, a month's initial or a level's.
+    if (s.len == 0) return false;
+    switch (s[0]) {
+        '0'...'9', 'J', 'F', 'M', 'A', 'S', 'O', 'N', 'D', 'T', 'I', 'W', 'E', 'C' => {},
+        else => return false,
+    }
     return stampMatch(s);
 }
 
@@ -1357,7 +1390,11 @@ pub const Decided = struct {
 
 /// The kind of the file by the decision list K1-K15 (the first rule that holds).
 pub fn decide(allocator: std.mem.Allocator, path: []const u8, data: []const u8) Error!Decided {
-    const head = try splitText(allocator, data);
+    return decideWith(allocator, path, data, null);
+}
+
+fn decideWith(allocator: std.mem.Allocator, path: []const u8, data: []const u8, body_lines: ?[]chunker.Line) Error!Decided {
+    const head = try splitText(allocator, data, body_lines);
     var nonblank_list = std.ArrayList([]const u8).empty;
     for (head.lines) |line| if (!isBlank(line.bytes)) try nonblank_list.append(allocator, line.bytes);
     const nonblank = nonblank_list.items;
@@ -1599,6 +1636,10 @@ fn scriptsOf(allocator: std.mem.Allocator, text: []const u8) Error![]const Scrip
         if (slot.* == unknown) slot.* = if (countedLetter(at.cp)) scriptOf(at.cp) else not_counted;
         if (slot.* != not_counted) counts[slot.*] += 1;
     }
+    return rankScripts(allocator, &counts);
+}
+
+fn rankScripts(allocator: std.mem.Allocator, counts: *const [script_names.len]u64) Error![]const ScriptShare {
     var total: u64 = 0;
     for (counts) |n| total += n;
     if (total == 0) return &.{};
@@ -1643,7 +1684,7 @@ fn validDate(y: u32, m: u32, d: u32) bool {
 }
 
 /// A run of exactly `n` ASCII digits at `i` of code points; its value.
-fn cpDigits(t: []const u21, i: usize, n: usize) ?u32 {
+fn cpDigits(t: anytype, i: usize, n: usize) ?u32 {
     if (i + n > t.len) return null;
     var value: u32 = 0;
     for (t[i .. i + n]) |cp| {
@@ -1653,40 +1694,40 @@ fn cpDigits(t: []const u21, i: usize, n: usize) ?u32 {
     return value;
 }
 
-fn cpIs(t: []const u21, i: usize, cp: u21) bool {
+fn cpIs(t: anytype, i: usize, cp: u21) bool {
     return i < t.len and t[i] == cp;
 }
 
-fn cpNotDigit(t: []const u21, i: usize) bool {
+fn cpNotDigit(t: anytype, i: usize) bool {
     return i >= t.len or !cpDigit(t[i]);
 }
 
-fn cpNotIn(t: []const u21, i: usize, set: []const u8) bool {
+fn cpNotIn(t: anytype, i: usize, set: []const u8) bool {
     if (i >= t.len) return true;
     if (t[i] >= 128) return true;
     return std.mem.indexOfScalar(u8, set, @intCast(t[i])) == null;
 }
 
 /// `[0-9]{1,2}` at `i` followed by `next` (the greedy-then-shorter regex choice): its end and value.
-fn oneOrTwoDigits(t: []const u21, i: usize) ?struct { end: usize, value: u32 } {
+fn oneOrTwoDigits(t: anytype, i: usize) ?struct { end: usize, value: u32 } {
     if (i >= t.len or !cpDigit(t[i])) return null;
     if (i + 1 < t.len and cpDigit(t[i + 1])) return .{ .end = i + 2, .value = cpDigits(t, i, 2).? };
     return .{ .end = i + 1, .value = cpDigits(t, i, 1).? };
 }
 
 /// The lookbehind `(?<![0-9A-Za-z_/.\-])` at `i`.
-fn dateStartOk(t: []const u21, i: usize) bool {
+fn dateStartOk(t: anytype, i: usize) bool {
     if (i == 0) return true;
     const c = t[i - 1];
     return !(isWordAscii(c) or c == '/' or c == '.' or c == '-');
 }
 
-fn wordStartOk(t: []const u21, i: usize) bool {
+fn wordStartOk(t: anytype, i: usize) bool {
     return i == 0 or !isWordAscii(t[i - 1]);
 }
 
 /// A month name (ASCII, any case) at `i` followed by a space: its number and end.
-fn monthAt(t: []const u21, i: usize) ?struct { end: usize, month: u8 } {
+fn monthAt(t: anytype, i: usize) ?struct { end: usize, month: u8 } {
     var j = i;
     while (j < t.len and j - i <= 9 and t[j] < 128 and isAsciiLetter(@intCast(t[j]))) j += 1;
     if (j - i < 3 or j - i > 9 or !cpIs(t, j, ' ')) return null; // the names have 3 to 9 letters
@@ -1697,7 +1738,7 @@ fn monthAt(t: []const u21, i: usize) ?struct { end: usize, month: u8 } {
 }
 
 /// `(?:st|nd|rd|th)?` at `i`, then `follow`: the end after the suffix, or null when neither fits.
-fn ordinalThen(t: []const u21, i: usize, follow: []const u8) ?usize {
+fn ordinalThen(t: anytype, i: usize, follow: []const u8) ?usize {
     const suffixes = [_][]const u8{ "st", "nd", "rd", "th" };
     for (suffixes) |suffix| {
         if (i + 2 <= t.len and t[i] == suffix[0] and t[i + 1] == suffix[1] and cpsAre(t, i + 2, follow)) return i + 2;
@@ -1706,7 +1747,7 @@ fn ordinalThen(t: []const u21, i: usize, follow: []const u8) ?usize {
     return null;
 }
 
-fn cpsAre(t: []const u21, i: usize, ascii: []const u8) bool {
+fn cpsAre(t: anytype, i: usize, ascii: []const u8) bool {
     if (i + ascii.len > t.len) return false;
     for (ascii, 0..) |c, k| if (t[i + k] != c) return false;
     return true;
@@ -1724,7 +1765,7 @@ fn foundLess(_: void, a: Found, b: Found) bool {
 const DatePattern = enum { iso, slash, dmy, mdy };
 
 /// The pattern's match at `i`: its end and date (valid or not), or null.
-fn dateAt(t: []const u21, i: usize, pattern: DatePattern) ?struct { end: usize, y: u32, m: u32, d: u32 } {
+fn dateAt(t: anytype, i: usize, pattern: DatePattern) ?struct { end: usize, y: u32, m: u32, d: u32 } {
     switch (pattern) {
         .iso, .slash => {
             const sep: u21 = if (pattern == .iso) '-' else '/';
@@ -1761,7 +1802,7 @@ fn dateAt(t: []const u21, i: usize, pattern: DatePattern) ?struct { end: usize, 
 }
 
 /// The ambiguous shapes `a/b/yyyy|yy`, `a.b.yyyy`, `a-b-yyyy` at `i`.
-fn ambiguousAt(t: []const u21, i: usize, sep: u21) ?struct { end: usize, a: u32, b: u32 } {
+fn ambiguousAt(t: anytype, i: usize, sep: u21) ?struct { end: usize, a: u32, b: u32 } {
     if (!dateStartOk(t, i)) return null;
     const a = oneOrTwoDigits(t, i) orelse return null;
     if (!cpIs(t, a.end, sep)) return null;
@@ -1789,7 +1830,7 @@ fn monthInitial(c: u8) bool {
 /// digit (every numeric shape starts with one), or for `mdy` an ASCII letter
 /// that starts a word. `dateAt` and `ambiguousAt` answer null at every
 /// position skipped, so the scan finds the same matches.
-fn nextDateStart(t: []const u21, from: usize, month_first: bool) usize {
+fn nextDateStart(t: anytype, from: usize, month_first: bool) usize {
     var i = from;
     if (month_first) {
         // A month name's first letter, any case: j f m a s o n d.
@@ -1870,7 +1911,7 @@ fn datesField(allocator: std.mem.Allocator, scan: DateScan) Error!Dates {
 }
 
 /// `[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?` with `(?<![0-9])` and `(?![0-9])` at `i`: its end.
-fn timeAt(t: []const u21, i: usize) ?usize {
+fn timeAt(t: anytype, i: usize) ?usize {
     if (i > 0 and cpDigit(t[i - 1])) return null;
     const hour = oneOrTwoDigits(t, i) orelse return null;
     if (!cpIs(t, hour.end, ':') or cpDigits(t, hour.end + 1, 2) == null) return null;
@@ -1881,7 +1922,7 @@ fn timeAt(t: []const u21, i: usize) ?usize {
 }
 
 /// `_NUMBER_RUN` at `i`: its end, or null.
-fn numberRunAt(t: []const u21, i: usize) ?usize {
+fn numberRunAt(t: anytype, i: usize) ?usize {
     if (i >= t.len or !cpDigit(t[i])) return null;
     if (i > 0 and isWordAscii(t[i - 1])) return null;
     if (i > 1 and cpDigit(t[i - 2]) and (t[i - 1] == '.' or t[i - 1] == ',')) return null;
@@ -1901,7 +1942,7 @@ fn isCurrencySign(cp: u21) bool {
     return std.mem.indexOfScalar(u21, &CURRENCY_SIGNS, cp) != null;
 }
 
-fn isCurrencyCode(t: []const u21, i: usize) bool {
+fn isCurrencyCode(t: anytype, i: usize) bool {
     if (i + 3 > t.len) return false;
     for (CURRENCY_CODES) |code| {
         if (t[i] == code[0] and t[i + 1] == code[1] and t[i + 2] == code[2]) return true;
@@ -1942,12 +1983,232 @@ fn numbersOf(allocator: std.mem.Allocator, t: []const u21, spans: []const Span) 
     return out;
 }
 
+// ------------------------------------------------- the body, in one pass ---
+//
+// S6-T28 rework, ruling Q2. `datesAndSpans`, `numbersOf` and `scriptsOf`
+// above, with `source.lineStarts` and `decode`, each read the whole text;
+// they stay as the definition (and, in builds with runtime safety, the
+// check of what follows). `scanBody` reads the text once, as bytes: the
+// script counts, the line count and the start of every run of ASCII digits.
+// The date and number patterns are ASCII, so on valid UTF-8 a pattern holds
+// at a byte exactly where it holds at that code point (a byte of a
+// non-ASCII code point is never an ASCII one), positions keep their order,
+// and every match starts at the start of a digit run (the numeric shapes
+// refuse a digit before them) or, for `mdy`, at the month word just before
+// one; so `datesAt` and `numbersAt` try those places only, in order, each
+// pattern from where its last match ended, and find what the full scans find.
+
+const class_letter: u8 = 1;
+const class_digit: u8 = 2;
+const class_break: u8 = 4;
+
+/// ASCII letters, digits, and the ASCII line breaks of `str.splitlines()`.
+const ascii_class = blk: {
+    var table = [_]u8{0} ** 128;
+    for ('a'..'z' + 1) |c| table[c] = class_letter;
+    for ('A'..'Z' + 1) |c| table[c] = class_letter;
+    for ('0'..'9' + 1) |c| table[c] = class_digit;
+    for ([_]u8{ 0x0a, 0x0b, 0x0c, 0x0d, 0x1c, 0x1d, 0x1e }) |c| table[c] = class_break;
+    break :blk table;
+};
+
+const BodyScan = struct { counts: [script_names.len]u64, lines: u64 };
+
+/// One pass over valid UTF-8 `text`: `scriptsOf`'s counts, the number of
+/// lines `source.lineStarts` gives, and (into `anchors`) every index where a
+/// run of ASCII digits starts.
+fn scanBody(allocator: std.mem.Allocator, text: []const u8, anchors: *std.ArrayList(usize)) Error!BodyScan {
+    var out = BodyScan{ .counts = [_]u64{0} ** script_names.len, .lines = 0 };
+    const unknown: u8 = 0xFF;
+    const not_counted: u8 = 0xFE;
+    var page: u21 = 0;
+    var page_ids = [_]u8{unknown} ** 128;
+    var latin: u64 = 0;
+    var breaks: u64 = 0;
+    var ends_with_break = false;
+    var prev_digit = false;
+    var i: usize = 0;
+    while (i < text.len) {
+        const c = text[i];
+        if (c < 0x80) {
+            const class = ascii_class[c];
+            if (class == 0) {
+                prev_digit = false;
+                ends_with_break = false;
+                i += 1;
+                continue;
+            }
+            if (class == class_letter) {
+                latin += 1;
+                prev_digit = false;
+                ends_with_break = false;
+            } else if (class == class_digit) {
+                if (!prev_digit) try anchors.append(allocator, i);
+                prev_digit = true;
+                ends_with_break = false;
+            } else {
+                breaks += 1;
+                ends_with_break = true;
+                prev_digit = false;
+                if (c == '\r' and i + 1 < text.len and text[i + 1] == '\n') i += 1;
+            }
+            i += 1;
+            continue;
+        }
+        prev_digit = false;
+        var cp: u21 = undefined;
+        if (c < 0xE0) {
+            cp = (@as(u21, c & 0x1F) << 6) | (text[i + 1] & 0x3F);
+            i += 2;
+        } else if (c < 0xF0) {
+            cp = (@as(u21, c & 0x0F) << 12) | (@as(u21, text[i + 1] & 0x3F) << 6) | (text[i + 2] & 0x3F);
+            i += 3;
+        } else {
+            cp = (@as(u21, c & 0x07) << 18) | (@as(u21, text[i + 1] & 0x3F) << 12) | (@as(u21, text[i + 2] & 0x3F) << 6) | (text[i + 3] & 0x3F);
+            i += 4;
+        }
+        if (cp == 0x85 or cp == 0x2028 or cp == 0x2029) {
+            breaks += 1;
+            ends_with_break = true;
+            continue;
+        }
+        ends_with_break = false;
+        if (cp >> 7 != page) {
+            page = cp >> 7;
+            @memset(&page_ids, unknown);
+        }
+        const slot = &page_ids[cp & 127];
+        if (slot.* == unknown) slot.* = if (countedLetter(cp)) scriptOf(cp) else not_counted;
+        if (slot.* != not_counted) out.counts[slot.*] += 1;
+    }
+    out.counts[latin_id] += latin;
+    // A line starts at the text's start and after every break but a last one.
+    out.lines = breaks + @intFromBool(text.len > 0 and !ends_with_break);
+    return out;
+}
+
+/// The `mdy` start before the digit run at `p`: the month word that ends
+/// one space before it (`monthAt` reads at most ten letters), or null.
+fn monthWordBefore(t: []const u8, p: usize) ?usize {
+    if (p < 4 or t[p - 1] != ' ') return null;
+    var w = p - 1;
+    while (w > 0 and p - 1 - w < 10 and isAsciiLetter(t[w - 1])) w -= 1;
+    const length = p - 1 - w;
+    if (length < 3 or length > 9) return null;
+    return w;
+}
+
+/// `datesAndSpans` over bytes, trying only `anchors` (every digit-run start, ascending).
+fn datesAt(allocator: std.mem.Allocator, t: []const u8, anchors: []const usize) Error!DateScan {
+    var found = std.ArrayList(Found).empty;
+    const Candidate = struct { start: usize, end: usize, a: u32, b: u32 };
+    var candidates = [3]std.ArrayList(Candidate){ .empty, .empty, .empty };
+    const seps = [3]u8{ '/', '.', '-' };
+    // Where each pattern's next match may start (its last match's end).
+    var next = [4]usize{ 0, 0, 0, 0 };
+    var next_ambiguous = [3]usize{ 0, 0, 0 };
+    for (anchors) |p| {
+        inline for ([_]DatePattern{ .iso, .slash, .dmy }, 0..) |pattern, k| {
+            if (p >= next[k]) if (dateAt(t, p, pattern)) |m| {
+                if (validDate(m.y, m.m, m.d)) try found.append(allocator, .{ .start = p, .end = m.end, .date = m.y * 10000 + m.m * 100 + m.d });
+                next[k] = m.end;
+            };
+        }
+        if (monthWordBefore(t, p)) |w| if (w >= next[3]) if (dateAt(t, w, .mdy)) |m| {
+            if (validDate(m.y, m.m, m.d)) try found.append(allocator, .{ .start = w, .end = m.end, .date = m.y * 10000 + m.m * 100 + m.d });
+            next[3] = m.end;
+        };
+        for (seps, 0..) |sep, k| {
+            if (p < next_ambiguous[k]) continue;
+            const m = ambiguousAt(t, p, sep) orelse continue;
+            try candidates[k].append(allocator, .{ .start = p, .end = m.end, .a = m.a, .b = m.b });
+            next_ambiguous[k] = m.end;
+        }
+    }
+    std.mem.sort(Found, found.items, {}, foundLess);
+    var dates = std.ArrayList(u32).empty;
+    var spans = std.ArrayList(Span).empty;
+    for (found.items) |item| {
+        if (spans.items.len > 0 and item.start < spans.items[spans.items.len - 1].end) continue;
+        try spans.append(allocator, .{ .start = item.start, .end = item.end });
+        try dates.append(allocator, item.date);
+    }
+    var ambiguous: u64 = 0;
+    for (candidates) |list| for (list.items) |m| {
+        if (!(m.a >= 1 and m.a <= 31 and m.b >= 1 and m.b <= 31 and (m.a <= 12 or m.b <= 12))) continue;
+        var overlaps = false;
+        for (spans.items) |span| if (m.start < span.end and span.start < m.end) {
+            overlaps = true;
+            break;
+        };
+        if (overlaps) continue;
+        try spans.append(allocator, .{ .start = m.start, .end = m.end });
+        ambiguous += 1;
+    };
+    return .{ .dates = dates.items, .ambiguous = ambiguous, .spans = spans.items };
+}
+
+/// The code point that ends just before byte `i` (> 0) of valid UTF-8.
+fn cpBefore(t: []const u8, i: usize) u21 {
+    var s = i - 1;
+    while (s > 0 and (t[s] & 0xC0) == 0x80) s -= 1;
+    return cpAt(t, s).cp;
+}
+
+/// `numbersOf` over bytes, trying only `anchors`. Every span is ASCII, so a
+/// masked byte is a masked code point; masking never starts a digit run (a
+/// date or a time refuses a digit after it).
+fn numbersAt(allocator: std.mem.Allocator, t: []const u8, anchors: []const usize, spans: []const Span) Error!Numbers {
+    var out = Numbers{};
+    if (anchors.len == 0) return out;
+    const masked = try allocator.dupe(u8, t);
+    for (spans) |span| @memset(masked[span.start..span.end], ' ');
+    var times = std.ArrayList(Span).empty;
+    var next: usize = 0;
+    for (anchors) |p| {
+        if (p < next or !isDigit(masked[p])) continue;
+        const end = timeAt(masked, p) orelse continue;
+        try times.append(allocator, .{ .start = p, .end = end });
+        next = end;
+    }
+    for (times.items) |span| @memset(masked[span.start..span.end], ' ');
+    next = 0;
+    for (anchors) |start| {
+        if (start < next or !isDigit(masked[start])) continue;
+        const end = numberRunAt(masked, start) orelse continue;
+        next = end;
+        const amount = (start >= 1 and isCurrencySign(cpBefore(masked, start))) or
+            (start >= 2 and masked[start - 1] == ' ' and isCurrencySign(cpBefore(masked, start - 1))) or
+            (end < masked.len and isCurrencySign(cpAt(masked, end).cp)) or
+            (end + 1 < masked.len and masked[end] == ' ' and isCurrencySign(cpAt(masked, end + 1).cp)) or
+            (start >= 4 and masked[start - 1] == ' ' and isCurrencyCode(masked, start - 4) and
+                (start == 4 or !isLetterOrNumber(cpBefore(masked, start - 4)))) or
+            (end + 4 <= masked.len and masked[end] == ' ' and isCurrencyCode(masked, end + 1) and
+                (end + 4 >= masked.len or !isLetterOrNumber(cpAt(masked, end + 4).cp)));
+        if (amount) out.amounts += 1 else out.plain += 1;
+    }
+    return out;
+}
+
 /// A cell that is a number run or holds a date (`table`'s header test).
 fn numericLike(allocator: std.mem.Allocator, cell: []const u8) Error!bool {
-    const t = try decode(allocator, cell);
-    if (t.len > 0 and numberRunAt(t, 0) == t.len) return true;
-    const scan = try datesAndSpans(allocator, t);
-    return scan.dates.len > 0 or scan.ambiguous > 0;
+    if (cell.len > 0 and numberRunAt(cell, 0) == cell.len) return true;
+    var anchors = std.ArrayList(usize).empty;
+    var prev_digit = false;
+    for (cell, 0..) |c, k| {
+        const digit = isDigit(c);
+        if (digit and !prev_digit) try anchors.append(allocator, k);
+        prev_digit = digit;
+    }
+    const scan = try datesAt(allocator, cell, anchors.items);
+    const answer = scan.dates.len > 0 or scan.ambiguous > 0;
+    if (std.debug.runtime_safety) {
+        // The definition: the cell decoded, the full scans.
+        const t = try decode(allocator, cell);
+        const full = try datesAndSpans(allocator, t);
+        std.debug.assert(answer == (full.dates.len > 0 or full.ambiguous > 0));
+    }
+    return answer;
 }
 
 // -------------------------------------------------------- title, headings ---
@@ -1957,7 +2218,9 @@ fn isMarkdownExt(path: []const u8) bool {
     return inList(&MARKDOWN_EXT, extension(&buffer, path));
 }
 
-fn titleAndHeadings(allocator: std.mem.Allocator, path: []const u8, decided: Decided) Error!struct { title: ?[]const u8, headings: []const []const u8 } {
+/// `shared`, when given, is the chunker's `chunker_md.structure` of the file
+/// (of its text without a BOM; rework ruling Q1).
+fn titleAndHeadings(allocator: std.mem.Allocator, path: []const u8, decided: Decided, shared: ?*const chunker_md.Structure) Error!struct { title: ?[]const u8, headings: []const []const u8 } {
     const markdownish = isMarkdownExt(path) or decided.kind == .markdown;
     var heading_texts: []const []const u8 = &.{};
     var front_end: ?usize = null;
@@ -1965,8 +2228,16 @@ fn titleAndHeadings(allocator: std.mem.Allocator, path: []const u8, decided: Dec
         // `decided.lines` are the text's lines when the head is the whole text
         // (and the text does not begin with a second BOM, which `structure`
         // would also drop): the same lines `structure` splits again.
-        const whole = decided.lines_are_text and !std.mem.startsWith(u8, decided.text, "\xef\xbb\xbf");
-        const structure = if (whole) try chunker_md.structureOfLines(allocator, decided.lines) else try chunker_md.structure(allocator, decided.text);
+        // Both are `structureOfLines(splitLines(text))` when the text does not
+        // begin with a second BOM; so is the chunker's structure, then.
+        const second_bom = std.mem.startsWith(u8, decided.text, "\xef\xbb\xbf");
+        const whole = decided.lines_are_text and !second_bom;
+        const structure = if (shared != null and !second_bom)
+            shared.?.*
+        else if (whole)
+            try chunker_md.structureOfLines(allocator, decided.lines)
+        else
+            try chunker_md.structure(allocator, decided.text);
         const texts = try allocator.alloc([]const u8, structure.headings.len);
         for (structure.headings, 0..) |heading, k| texts[k] = cap(heading.text, title_cap);
         heading_texts = texts;
@@ -2005,23 +2276,85 @@ fn titleAndHeadings(allocator: std.mem.Allocator, path: []const u8, decided: Dec
 /// The fields of the file alone. Every slice is from `allocator` (an arena
 /// is expected) or `data`; `data` must be valid UTF-8 (an indexed file is).
 pub fn fields(allocator: std.mem.Allocator, path: []const u8, data: []const u8) Error!Fields {
-    const decided = try decide(allocator, path, data);
-    const named = try titleAndHeadings(allocator, path, decided);
+    return fieldsShared(allocator, path, data, null, null);
+}
+
+/// `fields`, taking what the chunker made of these same bytes (`kept`, from
+/// `chunker.chunkForPathKeeping`) instead of making it again (rework ruling
+/// Q1). The fields are `fields`'.
+pub fn fieldsKept(allocator: std.mem.Allocator, path: []const u8, data: []const u8, kept: ?*const chunker.Kept) Error!Fields {
+    const k = kept orelse return fields(allocator, path, data);
+    const bom = std.mem.startsWith(u8, data, "\xef\xbb\xbf");
+    // The lines of the text without its BOM: the Markdown chunker's always,
+    // the line chunker's when there is no BOM.
+    const body_lines: ?[]chunker.Line = if (k.structure) |st| st.lines else if (!bom) k.lines else null;
+    const structure: ?*const chunker_md.Structure = if (k.structure) |*st| st else null;
+    return fieldsShared(allocator, path, data, body_lines, structure);
+}
+
+fn fieldsShared(allocator: std.mem.Allocator, path: []const u8, data: []const u8, body_lines: ?[]chunker.Line, structure: ?*const chunker_md.Structure) Error!Fields {
+    const decided = try decideWith(allocator, path, data, body_lines);
+    const named = try titleAndHeadings(allocator, path, decided, structure);
+    const text = decided.text;
+    // A head that is the whole text was split, so checked; else check the rest.
+    if (!decided.lines_are_text and !std.unicode.utf8ValidateSlice(text)) return error.InvalidUtf8;
+    var anchors = std.ArrayList(usize).empty;
+    const body = try scanBody(allocator, text, &anchors);
+    const scan = try datesAt(allocator, text, anchors.items);
+    const out = Fields{
+        .kind = decided.kind,
+        .bytes = data.len,
+        .lines = body.lines,
+        .scripts = try rankScripts(allocator, &body.counts),
+        .title = named.title,
+        .headings = named.headings,
+        .dates = try datesField(allocator, scan),
+        .numbers = try numbersAt(allocator, text, anchors.items, scan.spans),
+        .table = decided.table,
+    };
+    if (std.debug.runtime_safety) try checkAgainstDefinition(allocator, path, data, decided, out, body_lines, structure);
+    return out;
+}
+
+fn sameFields(a: Fields, b: Fields) bool {
+    if (a.kind != b.kind or a.bytes != b.bytes or a.lines != b.lines) return false;
+    if (a.scripts.len != b.scripts.len) return false;
+    for (a.scripts, b.scripts) |x, y| if (x.script != y.script or x.percent != y.percent) return false;
+    if ((a.title == null) != (b.title == null)) return false;
+    if (a.title) |title| if (!std.mem.eql(u8, title, b.title.?)) return false;
+    if (a.headings.len != b.headings.len) return false;
+    for (a.headings, b.headings) |x, y| if (!std.mem.eql(u8, x, y)) return false;
+    const d = a.dates;
+    const e = b.dates;
+    if (d.count != e.count or d.earliest != e.earliest or d.latest != e.latest or d.ambiguous != e.ambiguous or
+        d.months_more != e.months_more or !std.mem.eql(u32, d.months, e.months)) return false;
+    if (a.numbers.plain != b.numbers.plain or a.numbers.amounts != b.numbers.amounts) return false;
+    if ((a.table == null) != (b.table == null)) return false;
+    if (a.table) |t| if (!std.meta.eql(t, b.table.?)) return false;
+    return true;
+}
+
+/// Builds with runtime safety: the fields again by the definition (each
+/// stage on its own: the lines split here, the structure read here, the
+/// text decoded, the full scans) must be the same, or the build stops.
+fn checkAgainstDefinition(allocator: std.mem.Allocator, path: []const u8, data: []const u8, decided: Decided, out: Fields, body_lines: ?[]chunker.Line, structure: ?*const chunker_md.Structure) Error!void {
+    if (body_lines != null or structure != null) {
+        std.debug.assert(sameFields(try fieldsShared(allocator, path, data, null, null), out));
+        return;
+    }
     const t = try decode(allocator, decided.text);
     const scan = try datesAndSpans(allocator, t);
     var starts = std.ArrayList(u64).empty;
     source.lineStarts(allocator, data, &starts) catch return error.OutOfMemory;
-    return .{
-        .kind = decided.kind,
-        .bytes = data.len,
-        .lines = starts.items.len - 1,
-        .scripts = try scriptsOf(allocator, decided.text),
-        .title = named.title,
-        .headings = named.headings,
-        .dates = try datesField(allocator, scan),
-        .numbers = try numbersOf(allocator, t, scan.spans),
-        .table = decided.table,
-    };
+    std.debug.assert(out.lines == starts.items.len - 1);
+    const scripts = try scriptsOf(allocator, decided.text);
+    std.debug.assert(scripts.len == out.scripts.len);
+    for (scripts, out.scripts) |a, b| std.debug.assert(a.script == b.script and a.percent == b.percent);
+    const dates = try datesField(allocator, scan);
+    std.debug.assert(dates.count == out.dates.count and dates.earliest == out.dates.earliest and dates.latest == out.dates.latest and
+        dates.ambiguous == out.dates.ambiguous and dates.months_more == out.dates.months_more and std.mem.eql(u32, dates.months, out.dates.months));
+    const numbers = try numbersOf(allocator, t, scan.spans);
+    std.debug.assert(numbers.plain == out.numbers.plain and numbers.amounts == out.numbers.amounts);
 }
 
 // -------------------------------------------------------------------- terms ---
@@ -2215,4 +2548,85 @@ test "S6-T28 P3: the field counts give the records' count, mode and share for ev
             }
         }
     }
+}
+
+test "S6-T28 rework Q2: the byte scans give the full scans' dates, numbers, scripts and lines" {
+    const texts = [_][]const u8{
+        "On 2020-01-02 and 2020/03/04, 5 March 2021, March 5, 2021 and Sept 3rd, 2020; 2nd June 2019.",
+        "1/2/2020 1.2.2020 1-2-2020 13/14/15 31/12/99 7/8/09/ 3.4.2021.5 2020-01-02-03 2020-13-40",
+        "12:30 and 12:30:45 and 1:05pm, 123:45, 9:7, 23:59:5, 00:00:00:00",
+        "\xc2\xa35 \xe2\x82\xac 10 10 EUR USD 7 $3.50 1,000.5x 1.5x 3.14 5$ 5 $ 6\xe0\xb8\xbf",
+        "\xe0\xae\xa4\xe0\xae\xae\xe0\xae\xbf\xe0\xae\xb4\xe0\xaf\x8d 2024-05-06 \xe0\xaf\xa7\xe0\xaf\xa8 \xe2\x82\xb9 500 \xe2\x82\xb9500",
+        "a\r\nb\rc\nd\xc2\x85e\xe2\x80\xa8f\xe2\x80\xa9g\x0b\x0c\x1c\x1d\x1e",
+        "x2020-01-01 _May 5, 2020 Mayday 5, 2020 May  5, 2020 may 5, 2020 MAY 5TH, 2020 Sept 31, 2020",
+        "Decembers 5, 2020 December 5, 2020 Feb 29, 2020 Feb 29, 2021 29 Feb 2021 31st Dec 1999x",
+        "99 problems; 1.000.000 dots; 1,5 and 10,000,000 and 3a and a3 and 4_ and 5.6.7",
+        "USD 5 and 5 USD and XUSD 5 and 5 USDX and ZAR 1 and 1 ZAR. GBP 2,000 \xc3\xa9USD 3",
+        "\xef\xbb\xbf2020-01-01 at the start, a BOM inside: \xef\xbb\xbf3/4/2020",
+        "", "\n", "\r\n", "abc", "7", "2020-01-02", "\n\n1\n\n",
+        "line one\nline two 2021-12-31\n\nlast line without a break",
+    };
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    for (texts) |text| {
+        const t = try decode(a, text);
+        const full = try datesAndSpans(a, t);
+        var anchors = std.ArrayList(usize).empty;
+        const body = try scanBody(a, text, &anchors);
+        const scan = try datesAt(a, text, anchors.items);
+        try std.testing.expectEqualSlices(u32, full.dates, scan.dates);
+        try std.testing.expectEqual(full.ambiguous, scan.ambiguous);
+        try std.testing.expectEqual(full.spans.len, scan.spans.len);
+        const numbers = try numbersAt(a, text, anchors.items, scan.spans);
+        const want = try numbersOf(a, t, full.spans);
+        try std.testing.expectEqual(want.plain, numbers.plain);
+        try std.testing.expectEqual(want.amounts, numbers.amounts);
+        const scripts = try rankScripts(a, &body.counts);
+        const want_scripts = try scriptsOf(a, text);
+        try std.testing.expectEqual(want_scripts.len, scripts.len);
+        for (want_scripts, scripts) |x, y| try std.testing.expect(x.script == y.script and x.percent == y.percent);
+        // `lineStarts` reads the bytes before a BOM is taken off; here the text is the body.
+        var starts = std.ArrayList(u64).empty;
+        try source.lineStarts(a, text, &starts);
+        if (!std.mem.startsWith(u8, text, "\xef\xbb\xbf")) try std.testing.expectEqual(@as(u64, starts.items.len - 1), body.lines);
+        try std.testing.expectEqual(try numericLike(a, text), blk: {
+            if (t.len > 0 and numberRunAt(t, 0) == t.len) break :blk true;
+            break :blk full.dates.len > 0 or full.ambiguous > 0;
+        });
+    }
+}
+
+test "S6-T28 rework Q1: with what the chunker kept, the record and the chunks are the same" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var long = std.ArrayList(u8).empty;
+    for (0..3000) |k| try long.print(a, "# Part {d}\nOn 2020-01-{d:0>2}, line {d}, of a long file.\n", .{ k, k % 28 + 1, k });
+    const texts = [_][]const u8{
+        "# Title\n\nSome prose, 2021-03-04.\n\n## Next\n```\n# not a heading\n```\n",
+        "---\ntitle: front\n---\nFirst line\nSecond, 5 May 2020\n",
+        "\xef\xbb\xbf# With a BOM\ntext\n",
+        "\xef\xbb\xbf\xef\xbb\xbf# Two BOMs\ntext\n",
+        "Heading\n=======\n\nBody 12:30.\n",
+        "a,b,c\n1,2,3\n4,5,6\n",
+        "| a | b |\n|---|---|\n| 1 | 2 |\n",
+        "",
+        "\n\n",
+        long.items,
+    };
+    const paths = [_][]const u8{ "notes/a.md", "notes/b.markdown", "notes/c.txt", "notes/d.csv", "notes/e" };
+    for (texts) |text| for (paths) |path| {
+        var kept = chunker.Kept{};
+        const spans = try chunker.chunkForPathKeeping(a, path, text, chunker.default_max_chars, chunker.default_overlap_lines, &kept);
+        const plain = try chunker.chunkForPath(a, path, text, chunker.default_max_chars, chunker.default_overlap_lines);
+        try std.testing.expectEqual(plain.len, spans.len);
+        for (plain, spans) |x, y| {
+            try std.testing.expect(x.start_line == y.start_line and x.end_line == y.end_line and x.section_depth == y.section_depth and x.heading_line == y.heading_line);
+            try std.testing.expectEqualStrings(x.text, y.text);
+            try std.testing.expectEqualStrings(x.section_path, y.section_path);
+        }
+        try std.testing.expect(kept.lines != null or kept.structure != null);
+        try std.testing.expect(sameFields(try fields(a, path, text), try fieldsKept(a, path, text, &kept)));
+    };
 }

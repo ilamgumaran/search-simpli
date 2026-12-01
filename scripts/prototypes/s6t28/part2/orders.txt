@@ -1,7 +1,9 @@
 # S6-T28 builder, Part 2: the timing runs ruling P3 and the rule of 2026-11-17 require (docs/process/ROLES.md;
 # decision 0003, section 7, as S6-T20 to S6-T24 read it). Written, committed and pushed before any timed run of the
 # rule (30 Nov 2026); redone the same day for the head after the P3 change (profile.zig made faster, every record
-# unchanged), with the controls resized to its __text delta. Nothing below is chosen after seeing a timed number of
+# unchanged), and again after rework 1 (rulings Q1-Q6: the profile takes the chunker's lines and Markdown structure
+# and reads the text once; every record and every other index file unchanged), each time with the controls resized
+# to the head's __text delta. Nothing below is chosen after seeing a timed number of
 # these cells; no run of them has been taken. P3's own build, update and open times were measured separately
 # (docs/evidence/s6-t28/part2/p3-times.txt), at the orchestrator's word; they do not change these orders. The runs
 # wait for the orchestrator's word that the machine is quiet and kept awake.
@@ -15,8 +17,8 @@
 #    holds it. No query or find source line changes. Every other change is new code (profile.zig,
 #    profile_section.zig, ops.profileOf / folderProfile, ss_profile, ss_folder_profile and the other interfaces) or
 #    the writer's path (apply.zig, indexer.zig, publication.zig, lifecycle.zig, generation_alloc.zig). The natives'
-#    compiled code moves with the rebuild: the dylib's __text grows by 97,048 B (main 653,912 B, head
-#    750,960 B). So: five gated runs in the Latin-square orders below, main, main2 and two placement controls
+#    compiled code moves with the rebuild: the dylib's __text grows by 99,160 B (main 653,912 B, head
+#    753,072 B). So: five gated runs in the Latin-square orders below, main, main2 and two placement controls
 #    matching the head's __text delta, one beside the open path and one on the writer's path, every open, query
 #    and find cell of the three 10k corpora, judged by the rule. The head opens an index the head built (with the
 #    section); main, main2 and the controls open copies of main's.
@@ -35,10 +37,10 @@
 #    the Report as a shortfall, with where the time goes (SEARCH_SIMPLI_APPLY_STAGES, one more run of the head
 #    alone afterwards). The one-file update and the open are reported, with no bar.
 #
-#    Expectation: no longer stated blind. P3's separate measurement (p3-times.txt) found the head's full build
-#    41 to 53 % slower than main's after the change, on the medians of 9 runs (113 to 175 % before it; one
-#    noisy tamil-10k run, main's spread 109 %, gave 25 %); these cells will measure it again
-#    beside main2 and ci, and the Report lists it as P3's shortfall either way.
+#    Expectation: no longer stated blind. P3's separate measurement found the head's full build 41 to 53 %
+#    slower than main's after the P3 change (part2/p3-times.txt; 113 to 175 % before it), and after rework 1
+#    5 to 8 % slower (rework1/p3-times.txt: three runs of 9, medians; timing-10k +5.6 to +6.3 %, prose-10k +7.0
+#    to +7.9 %, tamil-10k +5.2 to +6.1 %); these cells will measure it again beside main2 and ci.
 #
 # Builds (macOS arm64, ReleaseSmall; __text from size -m):
 #   main  = 1046936, `zig build lib -Doptimize=ReleaseSmall` and `zig build -Doptimize=ReleaseSmall` in a
@@ -47,19 +49,20 @@
 #   main2 = 1046936 built again in another archive copy with its own local and global caches: library and
 #           searchd byte-identical to main's (cmp)
 #   head  = this branch's native/macos-arm64/libsearch_simpli.dylib as committed with this file
-#           (tool/build_native.sh): 1,230,904 B, sha256 c945de7df4289494..., __text 750,960 B (+97,048 B);
-#           searchd (`zig build -Doptimize=ReleaseSmall`) 1,446,056 B, sha256 a5ad69a09b13ac0f...
+#           (tool/build_native.sh): 1,231,544 B, sha256 5c8f8bc93fb97244..., __text 753,072 B (+99,160 B);
+#           searchd (`zig build -Doptimize=ReleaseSmall`) 1,446,968 B, sha256 86371b279207ab4f...
 #   Controls: main + one never-run function (scripts/prototypes/s6t20/make_control.py, unchanged), called under a
 #   branch never true at run time, each in its own archive of 1046936 with its own caches:
-#   cl = place l, 1093 blocks + 0 steps: snapshot_open.loadEngine, after the MANIFEST read (every open)
-#        1,198,904 B, sha256 bef332b1bd62e11c..., __text 751,028 B (+97,116 B)
-#   ci = place i, 1114 blocks + 0 steps: indexer.walkAndApply (the writer's path; never on an open, a query or a find)
-#        1,200,504 B, sha256 324856e23256934c..., __text 751,020 B (+97,108 B); searchd 1,380,216 B,
-#        sha256 d5852fa8fee835eb...
+#   cl = place l, 1116 blocks + 0 steps: snapshot_open.loadEngine, after the MANIFEST read (every open)
+#        1,198,904 B, sha256 36ed592fb3386dd5..., __text 753,124 B (+99,212 B)
+#   ci = place i, 1137 blocks + 0 steps: indexer.walkAndApply (the writer's path; never on an open, a query or a find)
+#        1,200,472 B, sha256 1ccc6f5478535e8c..., __text 753,096 B (+99,184 B); searchd 1,380,168 B,
+#        sha256 fa23b49a358e268e...
 #   Sized from S6-T24's per-block sizes (l about 88.3 B, i about 86.5 B): 1075 and 1096 blocks, each built once in a
 #   fresh archive with its own caches, gave +95,476 B and +95,492 B; scaled to 1068 and 1089 they gave +94,844 B and
 #   +94,860 B, the sizes for the head before the P3 change (+94,856 B); for the head after it (+97,048 B), scaled
-#   again to 1093 and 1114 and built the same way, they give the sizes above (within 68 B of the head's delta). All
+#   again to 1093 and 1114 they gave +97,116 B and +97,108 B; for the head after rework 1 (+99,160 B), scaled again
+#   to 1116 and 1137 and built the same way, they give the sizes above (within 52 B of the head's delta). All
 #   built 30 Nov 2026 with zig 0.16.0.
 #
 # Control set (fixed now): main2, cl, ci for A; main2, ci for B.
