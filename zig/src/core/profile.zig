@@ -154,7 +154,14 @@ fn isLetterOrNumber(cp: u21) bool {
 }
 
 fn isSpace(cp: u21) bool {
+    if (cp < 128) return isAsciiSpace(@intCast(cp));
     return chunker.isWhitespace(cp);
+}
+
+/// The ASCII members of `chunker.isWhitespace` (tab to carriage return, the
+/// four separators 0x1C-0x1F, space): the same answer, without its list search.
+fn isAsciiSpace(c: u8) bool {
+    return (c >= 0x09 and c <= 0x0d) or (c >= 0x1c and c <= 0x20);
 }
 
 fn isDigit(c: u8) bool {
@@ -176,6 +183,7 @@ fn cpDigit(cp: u21) bool {
 
 /// The code point at byte `i` of valid UTF-8 and its width.
 fn cpAt(bytes: []const u8, i: usize) struct { cp: u21, width: usize } {
+    if (bytes[i] < 0x80) return .{ .cp = bytes[i], .width = 1 };
     const width = std.unicode.utf8ByteSequenceLength(bytes[i]) catch 1;
     const cp = std.unicode.utf8Decode(bytes[i..][0..width]) catch bytes[i];
     return .{ .cp = cp, .width = width };
@@ -194,12 +202,38 @@ fn skipSpaces(bytes: []const u8, from: usize) usize {
     return i;
 }
 
+/// `chunker.stripWhitespace`, or `bytes` unchanged when they are not UTF-8.
+/// All-ASCII bytes are trimmed here (the same answer, one pass).
 fn strip(bytes: []const u8) []const u8 {
-    return chunker.stripWhitespace(bytes) catch bytes;
+    for (bytes) |c| {
+        if (c >= 0x80) return chunker.stripWhitespace(bytes) catch bytes;
+    }
+    var start: usize = 0;
+    var end: usize = bytes.len;
+    while (start < end and isAsciiSpace(bytes[start])) start += 1;
+    while (end > start and isAsciiSpace(bytes[end - 1])) end -= 1;
+    return bytes[start..end];
 }
 
+/// `strip(bytes).len == 0`, in one pass: a code point that is not white
+/// space, or a byte that does not decode, settles it at once (`strip` keeps
+/// such bytes: whole when they are not UTF-8, else that code point).
 fn isBlank(bytes: []const u8) bool {
-    return strip(bytes).len == 0;
+    var i: usize = 0;
+    while (i < bytes.len) {
+        const c = bytes[i];
+        if (c < 0x80) {
+            if (!isAsciiSpace(c)) return false;
+            i += 1;
+            continue;
+        }
+        const width = std.unicode.utf8ByteSequenceLength(c) catch return false;
+        if (i + width > bytes.len) return false;
+        const cp = std.unicode.utf8Decode(bytes[i..][0..width]) catch return false;
+        if (!chunker.isWhitespace(cp)) return false;
+        i += width;
+    }
+    return true;
 }
 
 fn firstIsSpace(bytes: []const u8) bool {
@@ -825,12 +859,131 @@ fn tableShape(allocator: std.mem.Allocator, delimiter: Delimiter, head: []const 
 
 fn tableTest(allocator: std.mem.Allocator, head: []const u8, nonblank: []const []const u8, complete: bool, ext: []const u8) Error!?struct { Delimiter, Shape } {
     for ([_]Delimiter{ .tab, .comma, .semicolon, .pipe }) |delimiter| {
-        const shape = (try tableShape(allocator, delimiter, head, nonblank, complete)) orelse continue;
+        // The test needs only each record's field count: counted first, without
+        // the fields; the records are made only for the delimiter that passes.
+        // Without the delimiter every record is one field, below the two a table needs.
+        if (delimiter != .pipe and std.mem.indexOfScalar(u8, head, delimiter.byte()) == null) continue;
+        const counts = try fieldCounts(allocator, delimiter, head, nonblank, complete);
+        if (counts.len == 0) continue;
+        const mode = try modeOfCounts(allocator, counts);
         var least: usize = 2;
         if ((delimiter == .comma or delimiter == .semicolon) and tableExtension(ext) != delimiter) least = 3;
-        if (shape.c >= least and shape.with_c >= 2 and shape.with_c * 5 >= shape.records.count() * 4) return .{ delimiter, shape };
+        if (mode.c >= least and mode.with_c >= 2 and mode.with_c * 5 >= counts.len * 4) {
+            const shape = (try tableShape(allocator, delimiter, head, nonblank, complete)).?;
+            if (std.debug.runtime_safety) std.debug.assert(shape.records.count() == counts.len and shape.c == mode.c and shape.with_c == mode.with_c);
+            return .{ delimiter, shape };
+        }
     }
     return null;
+}
+
+/// Each record's field count, as `pipeRecords` or `csvRecords` make the
+/// records (the same records dropped), without keeping the fields.
+fn fieldCounts(allocator: std.mem.Allocator, delimiter: Delimiter, head: []const u8, nonblank: []const []const u8, complete: bool) Error![]const usize {
+    var counts = std.ArrayList(usize).empty;
+    if (delimiter == .pipe) {
+        try counts.ensureTotalCapacityPrecise(allocator, nonblank.len);
+        for (nonblank) |line| {
+            const s = strip(line);
+            var n: usize = 1;
+            if (s.len >= 2 and s[0] == '|' and s[s.len - 1] == '|') {
+                const inner = s[1 .. s.len - 1];
+                for (inner, 0..) |c, k| {
+                    if (c == '|' and !(k > 0 and inner[k - 1] == '\\')) n += 1;
+                }
+            }
+            counts.appendAssumeCapacity(n);
+        }
+        return counts.items;
+    }
+    const text = head;
+    const delim = delimiter.byte();
+    var i: usize = 0;
+    var quoted = false;
+    var at_start = true;
+    var fields_in_record: usize = 0;
+    var field_len: usize = 0;
+    // Whether the current field's text so far is blank (every piece of it
+    // `isBlank`; the pieces are whole code points, so their join is blank
+    // exactly when each is).
+    var field_blank = true;
+    while (i < text.len) {
+        const at = cpAt(text, i);
+        const c = at.cp;
+        if (quoted) {
+            if (c == '"') {
+                if (i + 1 < text.len and text[i + 1] == '"') {
+                    field_blank = false;
+                    field_len += 1;
+                    i += 2;
+                    continue;
+                }
+                quoted = false;
+                i += 1;
+                continue;
+            }
+            if (field_blank and !isBlank(text[i .. i + at.width])) field_blank = false;
+            field_len += 1;
+            i += at.width;
+            continue;
+        }
+        if (c == '"' and at_start) {
+            quoted = true;
+            at_start = false;
+            i += 1;
+            continue;
+        }
+        if (c == delim) {
+            fields_in_record += 1;
+            field_len = 0;
+            field_blank = true;
+            at_start = true;
+            i += 1;
+            continue;
+        }
+        if (isLineBreakCp(c)) {
+            fields_in_record += 1;
+            // `dropIfBlank`: a record of one blank field is not kept.
+            if (!(fields_in_record == 1 and field_blank)) try counts.append(allocator, fields_in_record);
+            fields_in_record = 0;
+            field_len = 0;
+            field_blank = true;
+            at_start = true;
+            i += if (c == '\r' and i + 1 < text.len and text[i + 1] == '\n') 2 else at.width;
+            continue;
+        }
+        if (field_blank and !isBlank(text[i .. i + at.width])) field_blank = false;
+        field_len += 1;
+        at_start = false;
+        i += at.width;
+    }
+    if (field_len > 0 or fields_in_record > 0) {
+        fields_in_record += 1;
+        // `dropLast` when the head is cut, else `dropIfBlank`.
+        if (complete and !(fields_in_record == 1 and field_blank)) try counts.append(allocator, fields_in_record);
+    }
+    return counts.items;
+}
+
+/// `modeColumns` over field counts.
+fn modeOfCounts(allocator: std.mem.Allocator, counts: []const usize) Error!struct { c: usize, with_c: usize } {
+    var tally = std.AutoHashMap(usize, usize).init(allocator);
+    defer tally.deinit();
+    for (counts) |c| {
+        const entry = try tally.getOrPut(c);
+        if (!entry.found_existing) entry.value_ptr.* = 0;
+        entry.value_ptr.* += 1;
+    }
+    var best_c: usize = 0;
+    var best: usize = 0;
+    var it = tally.iterator();
+    while (it.next()) |entry| {
+        if (entry.value_ptr.* > best or (entry.value_ptr.* == best and entry.key_ptr.* > best_c)) {
+            best = entry.value_ptr.*;
+            best_c = entry.key_ptr.*;
+        }
+    }
+    return .{ .c = best_c, .with_c = best };
 }
 
 fn tableInfo(allocator: std.mem.Allocator, delimiter: Delimiter, shape: *const Shape) Error!Table {
@@ -1196,6 +1349,8 @@ pub const Decided = struct {
     rule: []const u8,
     text: []const u8,
     lines: []chunker.Line,
+    /// `lines` split the whole of `text` (the head was not cut).
+    lines_are_text: bool = false,
     table: ?Table = null,
     keys: []const []const u8 = &.{},
 };
@@ -1208,7 +1363,7 @@ pub fn decide(allocator: std.mem.Allocator, path: []const u8, data: []const u8) 
     const nonblank = nonblank_list.items;
     var ext_buffer: [16]u8 = undefined;
     const ext = extension(&ext_buffer, path);
-    var out = Decided{ .kind = .other_text, .rule = "", .text = head.text, .lines = head.lines };
+    var out = Decided{ .kind = .other_text, .rule = "", .text = head.text, .lines = head.lines, .lines_are_text = head.complete };
     if (nonblank.len == 0) {
         out.rule = "K1 empty";
         return out;
@@ -1422,6 +1577,12 @@ fn countedLetter(cp: u21) bool {
 
 fn scriptsOf(allocator: std.mem.Allocator, text: []const u8) Error![]const ScriptShare {
     var counts = [_]u64{0} ** script_names.len;
+    // The answer for each code point of the last 128-code-point page met,
+    // made on first use (`unknown`) and kept while the text stays in that page.
+    const unknown: u8 = 0xFF;
+    const not_counted: u8 = 0xFE;
+    var page: u21 = 0;
+    var page_ids = [_]u8{unknown} ** 128;
     var i: usize = 0;
     while (i < text.len) {
         const at = cpAt(text, i);
@@ -1430,7 +1591,13 @@ fn scriptsOf(allocator: std.mem.Allocator, text: []const u8) Error![]const Scrip
             if (isAsciiLetter(@intCast(at.cp))) counts[latin_id] += 1;
             continue;
         }
-        if (countedLetter(at.cp)) counts[scriptOf(at.cp)] += 1;
+        if (at.cp >> 7 != page) {
+            page = at.cp >> 7;
+            @memset(&page_ids, unknown);
+        }
+        const slot = &page_ids[at.cp & 127];
+        if (slot.* == unknown) slot.* = if (countedLetter(at.cp)) scriptOf(at.cp) else not_counted;
+        if (slot.* != not_counted) counts[slot.*] += 1;
     }
     var total: u64 = 0;
     for (counts) |n| total += n;
@@ -1522,7 +1689,7 @@ fn wordStartOk(t: []const u21, i: usize) bool {
 fn monthAt(t: []const u21, i: usize) ?struct { end: usize, month: u8 } {
     var j = i;
     while (j < t.len and j - i <= 9 and t[j] < 128 and isAsciiLetter(@intCast(t[j]))) j += 1;
-    if (j == i or j - i > 9 or !cpIs(t, j, ' ')) return null;
+    if (j - i < 3 or j - i > 9 or !cpIs(t, j, ' ')) return null; // the names have 3 to 9 letters
     var lower: [9]u8 = undefined;
     for (t[i..j], 0..) |cp, k| lower[k] = std.ascii.toLower(@intCast(cp));
     for (MONTH_NAMES) |entry| if (std.mem.eql(u8, entry[0], lower[0 .. j - i])) return .{ .end = j, .month = entry[1] };
@@ -1611,6 +1778,28 @@ fn ambiguousAt(t: []const u21, i: usize, sep: u21) ?struct { end: usize, a: u32,
     return null;
 }
 
+fn monthInitial(c: u8) bool {
+    return switch (c | 0x20) {
+        'j', 'f', 'm', 'a', 's', 'o', 'n', 'd' => true,
+        else => false,
+    };
+}
+
+/// The first position from `i` where a date pattern can match: an ASCII
+/// digit (every numeric shape starts with one), or for `mdy` an ASCII letter
+/// that starts a word. `dateAt` and `ambiguousAt` answer null at every
+/// position skipped, so the scan finds the same matches.
+fn nextDateStart(t: []const u21, from: usize, month_first: bool) usize {
+    var i = from;
+    if (month_first) {
+        // A month name's first letter, any case: j f m a s o n d.
+        while (i < t.len and !(t[i] < 128 and monthInitial(@intCast(t[i])) and wordStartOk(t, i))) i += 1;
+    } else {
+        while (i < t.len and !cpDigit(t[i])) i += 1;
+    }
+    return i;
+}
+
 const DateScan = struct { dates: []const u32, ambiguous: u64, spans: []const Span };
 
 fn datesAndSpans(allocator: std.mem.Allocator, t: []const u21) Error!DateScan {
@@ -1621,7 +1810,7 @@ fn datesAndSpans(allocator: std.mem.Allocator, t: []const u21) Error!DateScan {
             if (dateAt(t, i, pattern)) |m| {
                 if (validDate(m.y, m.m, m.d)) try found.append(allocator, .{ .start = i, .end = m.end, .date = m.y * 10000 + m.m * 100 + m.d });
                 i = m.end;
-            } else i += 1;
+            } else i = nextDateStart(t, i + 1, pattern == .mdy);
         }
     }
     std.mem.sort(Found, found.items, {}, foundLess);
@@ -1637,7 +1826,7 @@ fn datesAndSpans(allocator: std.mem.Allocator, t: []const u21) Error!DateScan {
         var i: usize = 0;
         while (i < t.len) {
             const m = ambiguousAt(t, i, sep) orelse {
-                i += 1;
+                i = nextDateStart(t, i + 1, false);
                 continue;
             };
             const start = i;
@@ -1729,13 +1918,13 @@ fn numbersOf(allocator: std.mem.Allocator, t: []const u21, spans: []const Span) 
         if (timeAt(before_times, i)) |end| {
             @memset(masked[i..end], ' ');
             i = end;
-        } else i += 1;
+        } else i = nextDateStart(before_times, i + 1, false); // a time starts with a digit
     }
     var out = Numbers{};
     i = 0;
     while (i < masked.len) {
         const end = numberRunAt(masked, i) orelse {
-            i += 1;
+            i = nextDateStart(masked, i + 1, false); // a number run starts with a digit
             continue;
         };
         const start = i;
@@ -1773,7 +1962,11 @@ fn titleAndHeadings(allocator: std.mem.Allocator, path: []const u8, decided: Dec
     var heading_texts: []const []const u8 = &.{};
     var front_end: ?usize = null;
     if (markdownish) {
-        const structure = try chunker_md.structure(allocator, decided.text);
+        // `decided.lines` are the text's lines when the head is the whole text
+        // (and the text does not begin with a second BOM, which `structure`
+        // would also drop): the same lines `structure` splits again.
+        const whole = decided.lines_are_text and !std.mem.startsWith(u8, decided.text, "\xef\xbb\xbf");
+        const structure = if (whole) try chunker_md.structureOfLines(allocator, decided.lines) else try chunker_md.structure(allocator, decided.text);
         const texts = try allocator.alloc([]const u8, structure.headings.len);
         for (structure.headings, 0..) |heading, k| texts[k] = cap(heading.text, title_cap);
         heading_texts = texts;
@@ -1969,4 +2162,57 @@ pub fn writeRecord(json: *std.json.Stringify, f: Fields, extras: RecordExtras) !
     try json.objectField("same_as");
     try json.write(extras.same_as);
     try json.endObject();
+}
+
+// ------------------------------------------------------------------- tests ---
+
+test "S6-T28 P3: the white-space fast paths give the chunker's answers" {
+    const samples = [_][]const u8{
+        "",            " \t\r\n",      "  word  ",       "\x1c\x1d\x1e\x1f ",       "\xc2\x85\xc2\xa0",       "\xe2\x80\xa8 \xe3\x80\x80",
+        " \xe2\x80\x83x\xe2\x80\x83 ", "\xe0\xae\xa4\xe0\xae\xae", "\xff", " \xc3",  "\xed\xa0\x80", "x\xff", " \x0b\x0c tail \x0b",
+    };
+    for (samples) |s| {
+        const slow: []const u8 = chunker.stripWhitespace(s) catch s;
+        try std.testing.expectEqualStrings(slow, strip(s));
+        try std.testing.expectEqual(slow.len == 0, isBlank(s));
+    }
+    for (0..0x3001) |n| {
+        const cp: u21 = @intCast(n);
+        try std.testing.expectEqual(chunker.isWhitespace(cp), isSpace(cp));
+    }
+}
+
+test "S6-T28 P3: the field counts give the records' count, mode and share for every delimiter" {
+    const texts = [_][]const u8{
+        "a,b,c\n1,2,3\n4,5,6\n",
+        "a,b\n\n  \n1,2\r\n3,4\r\n",
+        "\"x, y\",b\n\"multi\nline\",c\n\"q\"\"q\",d\n",
+        "\" \",\n\"\"\n ,\n",
+        "one;two;three\nfour;five;six\nseven;eight",
+        "t\tu\nv\tw\n\xc2\x85x\ty\xe2\x80\xa8z\tq",
+        "plain prose, with a comma, or two.\nAnother line.\n",
+        "| a | b |\n|---|---|\n| 1 | 2 \\| 3 |\nnot a row\n",
+        "\"open quote, never closed\nstill, open",
+        "",
+    };
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    for (texts) |text| {
+        for ([_]bool{ true, false }) |complete| {
+            var nonblank = std.ArrayList([]const u8).empty;
+            for (try chunker.splitLines(a, text)) |line| if (!isBlank(line.bytes)) try nonblank.append(a, line.bytes);
+            for ([_]Delimiter{ .tab, .comma, .semicolon, .pipe }) |delimiter| {
+                const counts = try fieldCounts(a, delimiter, text, nonblank.items, complete);
+                const shape = try tableShape(a, delimiter, text, nonblank.items, complete);
+                if (shape) |s| {
+                    try std.testing.expectEqual(s.records.count(), counts.len);
+                    for (counts, 0..) |n, r| try std.testing.expectEqual(s.records.len(r), n);
+                    const mode = try modeOfCounts(a, counts);
+                    try std.testing.expectEqual(s.c, mode.c);
+                    try std.testing.expectEqual(s.with_c, mode.with_c);
+                } else try std.testing.expectEqual(@as(usize, 0), counts.len);
+            }
+        }
+    }
 }

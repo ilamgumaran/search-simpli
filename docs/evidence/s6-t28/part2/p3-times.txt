@@ -1,0 +1,113 @@
+S6-T28 Part 2, ruling P3: build, one-file update and open (+ one query) times, main's searchd against the head's, both ReleaseSmall,
+by scripts/prototypes/s6t28/part2/p3_times.py (its docstring says what each run does), 9 rounds, main and head alternating,
+the awake clock timed and the boot clock checked (none thrown out). Machine Mac17,9, 30 Nov 2026; fseventsd held about one core
+throughout (top), nothing else of note. Not the timing rule's run (orders.txt).
+
+== Run 1: the head at 912c7bf (before the P3 change)
+p3_times.py, main's searchd (ReleaseSmall, 1046936, sha256 2452601a91b25944...) against the head's (ReleaseSmall, 912c7bf, sha256 cf0f19996e635f1a...), 9 rounds; machine Mac17,9; 2026-11-30 20:40; UserIsActive 0; load { 3.50 3.37 3.71 }
+judged: start 20:40:20, load before 3.50 3.37 3.71
+judged: end 20:40:21, load after 3.50 3.37 3.71; open query word 'boiler'
+  judged      build  main least_ms      17.4 median_ms      18.2 most_ms      21.6 spread_pct   24.2 kept 9 thrown 0
+  judged      build  head least_ms      36.5 median_ms      37.4 most_ms      37.9 spread_pct    3.9 kept 9 thrown 0
+  judged      build  added by the head: +19.2 ms (+105.8 % on the medians)
+  judged      update main least_ms       9.1 median_ms       9.2 most_ms      10.3 spread_pct   13.4 kept 9 thrown 0
+  judged      update head least_ms       9.2 median_ms       9.7 most_ms      10.9 spread_pct   18.1 kept 9 thrown 0
+  judged      update added by the head: +0.5 ms (+5.4 % on the medians)
+  judged      open   main least_ms       3.1 median_ms       3.2 most_ms       3.4 spread_pct   10.0 kept 9 thrown 0
+  judged      open   head least_ms       3.2 median_ms       3.3 most_ms       3.5 spread_pct    9.2 kept 9 thrown 0
+  judged      open   added by the head: +0.1 ms (+2.6 % on the medians)
+timing-10k: start 20:40:21, load before 3.50 3.37 3.71
+timing-10k: end 20:40:52, load after 3.96 3.50 3.75; open query word 'hybrid'
+  timing-10k  build  main least_ms     610.6 median_ms     631.3 most_ms    1071.6 spread_pct   75.5 kept 9 thrown 0
+  timing-10k  build  head least_ms    1607.9 median_ms    1631.6 most_ms    1669.5 spread_pct    3.8 kept 9 thrown 0
+  timing-10k  build  added by the head: +1000.3 ms (+158.4 % on the medians)
+  timing-10k  update main least_ms     217.8 median_ms     250.1 most_ms     285.1 spread_pct   30.9 kept 9 thrown 0
+  timing-10k  update head least_ms     207.3 median_ms     247.2 most_ms     282.9 spread_pct   36.5 kept 9 thrown 0
+  timing-10k  update added by the head: -2.9 ms (-1.2 % on the medians)
+  timing-10k  open   main least_ms      25.1 median_ms      25.9 most_ms      32.7 spread_pct   30.3 kept 9 thrown 0
+  timing-10k  open   head least_ms      25.4 median_ms      26.6 most_ms      27.4 spread_pct    7.6 kept 9 thrown 0
+  timing-10k  open   added by the head: +0.7 ms (+2.5 % on the medians)
+prose-10k: start 20:40:52, load before 3.96 3.50 3.75
+prose-10k: end 20:41:54, load after 2.86 3.27 3.64; open query word 'across'
+  prose-10k   build  main least_ms    1310.0 median_ms    1331.2 most_ms    2363.5 spread_pct   80.4 kept 9 thrown 0
+  prose-10k   build  head least_ms    3600.9 median_ms    3656.2 most_ms    4115.1 spread_pct   14.3 kept 9 thrown 0
+  prose-10k   build  added by the head: +2325.0 ms (+174.7 % on the medians)
+  prose-10k   update main least_ms     231.3 median_ms     242.4 most_ms    1034.6 spread_pct  347.2 kept 9 thrown 0
+  prose-10k   update head least_ms     233.4 median_ms     243.0 most_ms    1023.1 spread_pct  338.3 kept 9 thrown 0
+  prose-10k   update added by the head: +0.5 ms (+0.2 % on the medians)
+  prose-10k   open   main least_ms      42.0 median_ms      43.0 most_ms      47.8 spread_pct   13.9 kept 9 thrown 0
+  prose-10k   open   head least_ms      42.7 median_ms      44.0 most_ms      47.2 spread_pct   10.5 kept 9 thrown 0
+  prose-10k   open   added by the head: +1.0 ms (+2.2 % on the medians)
+tamil-10k: start 20:41:54, load before 2.86 3.27 3.64
+tamil-10k: end 20:42:59, load after 2.81 3.17 3.58; open query word 'கககம'
+  tamil-10k   build  main least_ms    1534.7 median_ms    1734.4 most_ms    2166.9 spread_pct   41.2 kept 9 thrown 0
+  tamil-10k   build  head least_ms    3642.5 median_ms    3691.5 most_ms    4347.6 spread_pct   19.4 kept 9 thrown 0
+  tamil-10k   build  added by the head: +1957.1 ms (+112.8 % on the medians)
+  tamil-10k   update main least_ms     215.9 median_ms     222.9 most_ms     798.6 spread_pct  269.9 kept 9 thrown 0
+  tamil-10k   update head least_ms     218.1 median_ms     229.3 most_ms     395.0 spread_pct   81.1 kept 9 thrown 0
+  tamil-10k   update added by the head: +6.4 ms (+2.9 % on the medians)
+  tamil-10k   open   main least_ms      35.0 median_ms      36.1 most_ms      42.9 spread_pct   22.4 kept 9 thrown 0
+  tamil-10k   open   head least_ms      36.3 median_ms      37.7 most_ms      38.7 spread_pct    6.7 kept 9 thrown 0
+  tamil-10k   open   added by the head: +1.6 ms (+4.5 % on the medians)
+exit 0
+
+== Run 2: the head after the P3 change (profile.zig only; records unchanged)
+p3_times.py, main's searchd (ReleaseSmall, 1046936, sha256 2452601a91b25944...) against the head's (ReleaseSmall, after the P3 change, sha256 a5ad69a09b13ac0f...), 9 rounds; machine Mac17,9; 2026-11-30 21:10; UserIsActive 0; load { 3.38 5.04 5.50 }
+judged: start 21:10:53, load before 3.38 5.04 5.50
+judged: end 21:10:54, load after 3.38 5.04 5.50; open query word 'boiler'
+  judged      build  main least_ms      16.9 median_ms      17.3 most_ms      40.3 spread_pct  138.9 kept 9 thrown 0
+  judged      build  head least_ms      23.2 median_ms      23.8 most_ms      50.9 spread_pct  119.1 kept 9 thrown 0
+  judged      build  added by the head: +6.6 ms (+38.2 % on the medians)
+  judged      update main least_ms       8.5 median_ms       9.2 most_ms      14.8 spread_pct   74.3 kept 9 thrown 0
+  judged      update head least_ms       9.4 median_ms      10.1 most_ms      15.2 spread_pct   61.0 kept 9 thrown 0
+  judged      update added by the head: +0.9 ms (+9.9 % on the medians)
+  judged      open   main least_ms       2.6 median_ms       2.8 most_ms       3.9 spread_pct   49.3 kept 9 thrown 0
+  judged      open   head least_ms       2.6 median_ms       2.7 most_ms       2.8 spread_pct    8.3 kept 9 thrown 0
+  judged      open   added by the head: -0.1 ms (-2.7 % on the medians)
+timing-10k: start 21:10:54, load before 3.38 5.04 5.50
+timing-10k: end 21:11:16, load after 2.98 4.81 5.40; open query word 'hybrid'
+  timing-10k  build  main least_ms     614.5 median_ms     620.3 most_ms    1049.0 spread_pct   70.7 kept 9 thrown 0
+  timing-10k  build  head least_ms     864.4 median_ms     873.6 most_ms     891.1 spread_pct    3.1 kept 9 thrown 0
+  timing-10k  build  added by the head: +253.3 ms (+40.8 % on the medians)
+  timing-10k  update main least_ms     170.7 median_ms     175.9 most_ms     185.5 spread_pct    8.7 kept 9 thrown 0
+  timing-10k  update head least_ms     173.5 median_ms     182.7 most_ms     188.1 spread_pct    8.4 kept 9 thrown 0
+  timing-10k  update added by the head: +6.8 ms (+3.9 % on the medians)
+  timing-10k  open   main least_ms      20.6 median_ms      20.9 most_ms      27.0 spread_pct   31.4 kept 9 thrown 0
+  timing-10k  open   head least_ms      20.6 median_ms      21.1 most_ms      23.4 spread_pct   13.6 kept 9 thrown 0
+  timing-10k  open   added by the head: +0.2 ms (+1.0 % on the medians)
+prose-10k: start 21:11:16, load before 2.98 4.81 5.40
+prose-10k: end 21:12:00, load after 2.87 4.55 5.28; open query word 'across'
+  prose-10k   build  main least_ms    1311.1 median_ms    1331.2 most_ms    2234.5 spread_pct   70.4 kept 9 thrown 0
+  prose-10k   build  head least_ms    1984.5 median_ms    2033.5 most_ms    2087.5 spread_pct    5.2 kept 9 thrown 0
+  prose-10k   build  added by the head: +702.4 ms (+52.8 % on the medians)
+  prose-10k   update main least_ms     233.4 median_ms     245.0 most_ms    1034.8 spread_pct  343.3 kept 9 thrown 0
+  prose-10k   update head least_ms     243.4 median_ms     248.3 most_ms     257.5 spread_pct    5.8 kept 9 thrown 0
+  prose-10k   update added by the head: +3.4 ms (+1.4 % on the medians)
+  prose-10k   open   main least_ms      45.7 median_ms      47.8 most_ms      56.2 spread_pct   22.9 kept 9 thrown 0
+  prose-10k   open   head least_ms      47.9 median_ms      48.4 most_ms      52.7 spread_pct    9.9 kept 9 thrown 0
+  prose-10k   open   added by the head: +0.6 ms (+1.3 % on the medians)
+tamil-10k: start 21:12:00, load before 2.87 4.55 5.28
+tamil-10k: end 21:13:01, load after 3.65 4.45 5.19; open query word 'கககம'
+  tamil-10k   build  main least_ms    1553.6 median_ms    2050.7 most_ms    3247.3 spread_pct  109.0 kept 9 thrown 0
+  tamil-10k   build  head least_ms    2242.5 median_ms    2557.3 most_ms    6014.4 spread_pct  168.2 kept 9 thrown 0
+  tamil-10k   build  added by the head: +506.6 ms (+24.7 % on the medians)
+  tamil-10k   update main least_ms     243.8 median_ms     256.1 most_ms     574.8 spread_pct  135.8 kept 9 thrown 0
+  tamil-10k   update head least_ms     230.9 median_ms     257.5 most_ms     312.7 spread_pct   35.4 kept 9 thrown 0
+  tamil-10k   update added by the head: +1.5 ms (+0.6 % on the medians)
+  tamil-10k   open   main least_ms      40.4 median_ms      41.6 most_ms      44.5 spread_pct   10.3 kept 9 thrown 0
+  tamil-10k   open   head least_ms      41.4 median_ms      42.7 most_ms      43.9 spread_pct    6.0 kept 9 thrown 0
+  tamil-10k   open   added by the head: +1.1 ms (+2.6 % on the medians)
+exit 0
+
+== Run 3: tamil-10k again, the head after the change (run 2's tamil-10k medians had main's spread at 109 % and the head's at 168 %)
+tamil-10k: start 21:13:15, load before 3.71 4.43 5.17
+tamil-10k: end 21:14:05, load after 3.25 4.20 5.04; open query word 'கககம'
+  tamil-10k   build  main least_ms    1554.9 median_ms    1599.8 most_ms    2431.6 spread_pct   56.4 kept 9 thrown 0
+  tamil-10k   build  head least_ms    2259.1 median_ms    2340.6 most_ms    2688.9 spread_pct   19.0 kept 9 thrown 0
+  tamil-10k   build  added by the head: +740.8 ms (+46.3 % on the medians)
+  tamil-10k   update main least_ms     229.2 median_ms     240.9 most_ms     805.9 spread_pct  251.6 kept 9 thrown 0
+  tamil-10k   update head least_ms     237.6 median_ms     249.7 most_ms     270.2 spread_pct   13.8 kept 9 thrown 0
+  tamil-10k   update added by the head: +8.8 ms (+3.7 % on the medians)
+  tamil-10k   open   main least_ms      39.5 median_ms      40.3 most_ms      46.3 spread_pct   17.3 kept 9 thrown 0
+  tamil-10k   open   head least_ms      40.7 median_ms      42.8 most_ms      44.0 spread_pct    8.3 kept 9 thrown 0
+  tamil-10k   open   added by the head: +2.5 ms (+6.2 % on the medians)
