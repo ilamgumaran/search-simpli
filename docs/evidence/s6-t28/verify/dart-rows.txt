@@ -1,0 +1,6 @@
+folderProfile: files 2, kinds {prose: 0, markdown: 0, table: 2, structured: 0, log: 0, source: 0, list: 0, other-text: 0}
+profile(x.txt) throws _TypeError: type 'double' is not a subtype of type 'int' in type cast
+folderProfile: files 2, kinds {prose: 0, markdown: 0, table: 2, structured: 0, log: 0, source: 0, list: 0, other-text: 0}
+profile(y.psv) throws _TypeError: type 'double' is not a subtype of type 'int' in type cast
+folderProfile: files 4, kinds {prose: 1, markdown: 1, table: 1, structured: 0, log: 0, source: 0, list: 1, other-text: 0}
+profile: table 2

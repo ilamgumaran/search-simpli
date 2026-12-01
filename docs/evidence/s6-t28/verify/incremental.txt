@@ -1,0 +1,14 @@
+apply report: {"generation":2,"analyzer_id":"analyzer-v2","added":1,"changed":1,"removed":1,"moved":2,"pending":0,"unchanged":3,"too_large":0,"too_large_paths":[],"unreadable":0,"unreadable_paths":[],"rejected":[],"conflicts":[],"ambiguous_moves":[],"roots_removed":0,"budget_exhausted":0,"budget_exhausted_paths":[],"bytes_read":70,"ms":1,"documents":7,"terms":37,"postings":42}
+
+before the moves: letter.json kind structured, a.md kind markdown
+apply: files ['changed.csv', 'dup1.txt', 'dup2.txt', 'keep.txt', 'letter.txt', 'sub/a.txt', 'touch.txt']; records differing from a fresh build []; folder_profile equal True; section bytes equal True
+   letter.txt: kind prose, title 'Dear Sam,', modified_ms 1700000000000
+   sub/a.txt: kind list, title 'Hello', modified_ms 1700000000001
+   touch.txt: kind prose, title 'Only the time of this one changes.', modified_ms 1700000999999
+update report: {"generation":2,"analyzer_id":"analyzer-v2","added":3,"changed":1,"removed":3,"unchanged":3,"budget_exhausted":0,"too_large":0,"unreadable":0,"too_large_paths":[],"unreadable_paths":[],"not_read":{},"documents":7,"terms":37,"postings":42} 
+index --update: files ['changed.csv', 'dup1.txt', 'dup2.txt', 'keep.txt', 'letter.txt', 'sub/a.txt', 'touch.txt']; records differing from a fresh build []; folder_profile equal True; section bytes equal True
+   letter.txt: kind prose, title 'Dear Sam,', modified_ms 1700000000000
+   sub/a.txt: kind list, title 'Hello', modified_ms 1700000000001
+   touch.txt: kind prose, title 'Only the time of this one changes.', modified_ms 1700000999999
+touch-only update report: {"generation":3,"analyzer_id":"analyzer-v2","added":0,"changed":0,"removed":0,"unchanged":7,"budget_exhausted":0,"too_large":0,"unreadable":0,"too_large_paths":[],"unreadable_paths":[],"not_read":{},"documents":7,"terms":37,"postings":42} 
+touch only: fields that changed: {'keep.txt': ['modified_ms']}
