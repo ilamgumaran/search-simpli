@@ -331,6 +331,33 @@ class McpServerTests(unittest.TestCase):
 
     # ------------------------------------------------------------ scope ---
 
+    def test_profile_a_hidden_root_answers_as_an_absent_one(self) -> None:
+        """S6-T28 ruling P4 on MCP: with `private` hidden, profile and folder_profile answer as on an index that
+        never had it (every file's record, folder_profile, the refusal for the hidden file)."""
+        request = fixture_request()
+        request["roots"] = [r for r in request["roots"] if r["root_id"] != "private"]
+        request["changes"] = [c for c in request["changes"] if c["root_id"] != "private"]
+        changes = self.scratch / "changes-without-private.json"
+        changes.write_text(json.dumps(request), encoding="utf-8")
+        absent = self.scratch / "index-without-private"
+        applied = subprocess.run([str(self.binary), "apply", str(absent), "--changes", str(changes)],
+                                 capture_output=True, text=True, timeout=120)
+        self.assertEqual(applied.returncode, 0, applied.stderr)
+        here, there = self.ready(), self.ready(index=absent)
+        try:
+            files = structured(there.call_tool("list_files", {"page_size": 1000}))["files"]
+            self.assertEqual(len(files), 42)
+            for item in files:
+                arguments = {"root_id": item["root_id"], "path": item["path"]}
+                self.assertEqual(here.call_tool("profile", arguments), there.call_tool("profile", arguments), item["path"])
+            for arguments in ({}, {"roots": ["school"]}, {"path_prefix": "notes"}):
+                self.assertEqual(here.call_tool("folder_profile", arguments), there.call_tool("folder_profile", arguments))
+            arguments = {"root_id": "private", "path": "plans.md"}
+            self.assertEqual(tool_error(here.call_tool("profile", arguments)), tool_error(there.call_tool("profile", arguments)))
+        finally:
+            self.finish(here)
+            self.finish(there)
+
     def test_the_scope_comes_from_the_command_line_only(self) -> None:
         plain = self.ready()
         labelled = self.ready("--labels", "adults")
