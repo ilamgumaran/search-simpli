@@ -1,0 +1,3 @@
+== python3 -I <repo>/docs/evidence/s6-t28/verify/schema_check.py $S/bin/r3-rs/bin/searchd $S/v3/rerun/vf-idx $S/v3/rerun/adv-idx
+101 answers validated; 0 errors
+   (exit 0)
