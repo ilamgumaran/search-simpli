@@ -1,6 +1,6 @@
 # CAP-27 — A profile per file: what each file holds, stored or computed
 
-Status: Implemented on `task/S6-T28` (S6-T28 Part 2), verified; timed 3 Dec 2026 at `bf54bd3` (set A failing 43 of 166 cells), then after rework 4 (the cause, LLVM's machine outliner, removed) at `4bf9cb6`: set A failing 6 of 166 cells; awaiting a verifier's read of rework 4, the maintainer's decision and merge · accepted as design
+Status: Implemented on `task/S6-T28` (S6-T28 Part 2), verified; timed 3 Dec 2026 at `bf54bd3`, set A failing 43 of 166 cells; rework 4 took the profile's analysis out of LLVM's machine outliner's reach, and at `4bf9cb6` 6 of 166 fail; 117 read-path functions still differ from `main`'s (rework 5); verified PASS WITH FINDINGS on rework 4; the six cells are a shortfall awaiting the maintainer's decision; not merged · accepted as design
 by the orchestrator's rulings P1 to P14 of 30 Nov 2026 (recorded for the maintainer's review), designed in
 [ADR 0007](../decisions/0007-a-profile-per-file.md), built by [S6-T28](../tasks/S6-T28.md) Part 2 (the note's **2a**
 only, ruling P1); the user document is [profile](../profile.md). Not Validated
@@ -49,7 +49,7 @@ record takes **CAP-27**, **FR-46** to **FR-50**, **NFR-22** to **NFR-24** and **
 |---|---|---|
 | NFR-22 | Deterministic and agreed. Two builds of one untouched folder give byte-identical profile sections; every list has a stated order and ties are broken by bytes; no clock, locale or seed enters a record apart from `modified_ms`. The Python reference gives the same JSON for `profile` and `folder_profile`, byte for byte, with `terms` on the footing BM25 has (an f64 tie could order two terms differently; ruling P13). | Tests: two builds compared; the fixtures' records field by field in Zig, Python and Dart; the reference against the engine on the fixtures, the P10 files and the judged folder. |
 | NFR-23 | Nothing existing changes. Every answer an existing caller gets (ranked search, `find`, evidence, `read_span`, `outline`, `scan`, `list_files`, `index_status`, the reports of `index`, `--update` and `apply`) is byte-identical to `main`'s on the three 10k corpora, the judged set, the usage scenarios and the reference comparison. The 181 judged questions, their judgments and digests are untouched. In the index folder, `documents`, `lexical`, `source`, `filenames` and `filename-lexical` keep their bytes; the state section (the recorded times, same length) and `MANIFEST` (the `profile` key) change, and `profile-N.hybprf` is new. | Shown in the S6-T28 Report with `main`'s and the head's `searchd` on the same folders; the old-reader demonstration of ruling P2 with `main`'s `searchd`. |
-| NFR-24 | What storing costs is measured on the real code, per corpus: the section's bytes and share of the index; the time added to a full build, a one-file update and an open (ruling P3). A build more than 15 % slower than `main`'s on any 10k corpus is listed as a shortfall for the maintainer, with where the time goes; no field is dropped to reach it. | Sizes in the Report; times by the timing orders committed in Part 2 and taken under the timing rule (no timed run in Part 2 itself). |
+| NFR-24 | What storing costs is measured on the real code, per corpus: the section's bytes and share of the index; the time added to a full build, a one-file update and an open (ruling P3). A build more than 15 % slower than `main`'s on any 10k corpus is listed as a shortfall for the maintainer, with where the time goes; no field is dropped to reach it. | Sizes in the Report (Part 2); times measured by the two timing runs of 3 Dec 2026 (set B): a full build +3.9 to +9.0 % over `main`'s at `bf54bd3`, +0.4 to +3.6 % at `4bf9cb6`, under the 15 % bar on every 10k corpus; a one-file update +1.0 to +5.7 % and an open +0.6 to +1.6 % at `4bf9cb6`. |
 | NFR-05 / INV-03 | Labels and roots filter before any count. | The scope test: a hidden label domain is indistinguishable from an absent one in every `profile` and `folder_profile` payload, on every interface with a scope or a principal (ruling P4). |
 | NFR-13 | Bounded workspaces. | A record is made from bytes already in memory; the head is at most 65,536 bytes; the section is read only by `profile` and `folder_profile`, never by an open. |
 | NFR-01 / INV-06 | No dependency. | Zig standard library; Python standard library. |
@@ -196,7 +196,7 @@ Considered, not conflicts:
 - **Scope (CFT-37):** the hidden-versus-absent test on every interface with a scope or a principal.
 - **Old readers and old indexes (FR-49):** `main`'s `searchd` opens, searches and updates an index with the
   section; the head opens an index without it.
-- **Cost (NFR-24):** sizes measured in Part 2; times by the committed timing orders.
+- **Cost (NFR-24):** sizes measured in Part 2; times measured by the two timing runs of 3 Dec 2026 (set B meets the 15 % bar in both).
 
 ## 10. Evidence plan (step 8)
 

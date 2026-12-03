@@ -291,6 +291,32 @@ class RuleTests(unittest.TestCase):
             "zig/src/core/store.zig:1: core file imports the module core, which only files of operations, "
             "interfaces and tests may import"])
 
+    # S6-T28 rework 6 (F19): the module `profile` is the core's alone (zig/build.zig gives it to no other module).
+
+    def test_a_core_file_importing_the_profile_module_passes(self):
+        self.tree.write("core/store.zig", 'const profile = @import("profile");\n')
+        self.assertEqual(self.tree.check(), [])
+
+    def test_an_operations_file_importing_the_profile_module_fails(self):
+        self.tree.write("ops/ops.zig", CLEAN["ops/ops.zig"] + 'const profile = @import("profile");\n')
+        self.assertEqual(self.tree.check(), [
+            "zig/src/ops/ops.zig:2: operations file imports the module profile, which only files of core may "
+            "import (zig/build.zig gives it to the core module alone)"])
+
+    def test_an_interface_importing_the_profile_module_fails(self):
+        self.tree.write("interfaces/cli.zig", CLEAN["interfaces/cli.zig"] + 'const profile = @import("profile");\n')
+        problems = self.tree.check()
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("interfaces file imports the module profile, which only files of core may import", problems[0])
+
+    def test_a_test_in_tests_importing_the_profile_module_fails(self):
+        self.tree.write("tests/engine_more_test.zig", 'const engine = @import("core").engine;\n'
+                                                      'const profile = @import("profile");\n'
+                                                      'const t = @import("engine_test.zig");\n')
+        self.assertEqual(self.tree.check(), [
+            "zig/src/tests/engine_more_test.zig:2: tests file imports the module profile, which only files of core "
+            "may import (zig/build.zig gives it to the core module alone)"])
+
     def test_operations_importing_an_interface_fails(self):
         self.tree.write("ops/ops.zig", CLEAN["ops/ops.zig"] + 'const cli = @import("interfaces").cli;\n')
         self.assertEqual(self.tree.check(), [

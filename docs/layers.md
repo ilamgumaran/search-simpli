@@ -216,7 +216,7 @@ Imports that are not files (any other name fails the check):
 | `interfaces` | files of tests | the interfaces, `interfaces/interfaces.zig`, for the cross-layer tests (S6-T14) |
 | `build_options` | files of interfaces and tests | `contracts_version`, read from `contracts/CONTRACTS_VERSION` by `zig/build.zig` |
 | `tool_schemas` | files of interfaces and tests | the MCP tools' JSON schemas from `contracts/tools/`, read by `zig/build.zig` |
-| `profile` | files of core, operations, interfaces and tests | the profile's analysis, `core/profile.zig`: a module of the core layer of its own, so that a `ReleaseSmall` build compiles it `ReleaseFast` (S6-T28 rework 4) |
+| `profile` | files of core only | the profile's analysis, `core/profile.zig`: a module of the core layer of its own, so that a `ReleaseSmall` build compiles it `ReleaseFast` (S6-T28 rework 4) |
 
 Tests, benchmarks and tools (in their subject's layer folder, or `tests/` when they cross layers):
 

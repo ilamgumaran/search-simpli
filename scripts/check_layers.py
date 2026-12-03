@@ -210,6 +210,9 @@ MODULES = {
 # core's files by its module name -> that file. Its root may import `core` (the module that
 # imports it back); the core's root exports it as it exports a file, and `api` may name it.
 CORE_FILE_MODULES = {"profile": "core/profile.zig"}
+# S6-T28 rework 6 (F19): a module zig/build.zig gives to one layer's module alone, so only that layer's files may
+# import it (the compiler refuses it anywhere else: "no module named ... available"). Name -> that rank.
+MODULE_ONLY = {"profile": "core"}
 LAYER_MODULES = {name: rel for rel, (_, name, _) in MODULE_ROOTS.items()}
 
 # Every Zig file zig/build.zig names as the root of a compilation (`b.path("src/...")`),
@@ -1148,6 +1151,8 @@ def render_doc(files=None, allowed=None, exempt_files=None, exempt_patterns=None
     out += ["| Module | Who may import it | What it is |", "|---|---|---|"]
     for name, (lowest, what) in MODULES.items():
         who = "any file" if lowest is None else "files of " + _who(lowest)
+        if name in MODULE_ONLY:
+            who = f"files of {MODULE_ONLY[name]} only"
         out.append(f"| `{name}` | {who} | {what} |")
     out += ["", "Tests, benchmarks and tools (in their subject's layer folder, or `tests/` when they cross layers):", ""]
     out += ["| File or pattern | Why |", "|---|---|"]
@@ -1330,6 +1335,11 @@ def check(root: Path, files=None, allowed=None, exempt_files=None, exempt_patter
                 if target not in MODULES:
                     problems.append(f"{where}: imports {target!r}, which is neither a .zig file nor a "
                                     "module listed in MODULES (scripts/check_layers.py)")
+                    continue
+                only = MODULE_ONLY.get(target)
+                if only is not None and rank != only:
+                    problems.append(f"{where}: {who} file imports the module {target}, which only files of {only} "
+                                    f"may import (zig/build.zig gives it to the {only} module alone)")
                     continue
                 lowest = MODULES[target][0]
                 if target == CORE_MODULE and rel in CORE_FILE_MODULES.values():

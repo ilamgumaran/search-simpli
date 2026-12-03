@@ -204,13 +204,15 @@ fn layerModules(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.b
 /// `ReleaseFast`, as `fastmem` is: LLVM's machine outliner works only on
 /// `minsize` functions, and with the analysis' 3,000 lines among them it found
 /// more repeated instruction sequences and moved some out of the read path's
-/// own functions (the file-name query, its grouping, the candidates' top list
-/// and `find`) into calls, which every warm file-name, `both` and `find`
-/// query paid (8-14 % on prose-10k's file-name queries; the timing run of
-/// 3 Dec 2026 and its diagnostic, `docs/tasks/S6-T28.md`). Outside `minsize`
-/// the analysis is not a candidate, and the read path's code is again what
-/// the rest of the engine makes it. The analysis computes the same fields in
-/// every mode (no float mode is changed). Other modes keep their own.
+/// own functions (the file-name query, the candidates' top list and `find`)
+/// into calls, which every warm file-name, `both` and `find` query paid (8-14 %
+/// on prose-10k's file-name queries; the timing run of 3 Dec 2026 and its
+/// diagnostic, `docs/tasks/S6-T28.md`). Outside `minsize` the analysis is not a
+/// candidate: 43 failing timing cells became 6. It does not make the read path
+/// `main`'s: the rest of what the task adds is still `minsize`, and 117 of the
+/// read path's 627 functions still differ from `main`'s (rework 5). The
+/// analysis computes the same fields in every mode (no float mode is changed).
+/// Other modes keep their own.
 fn profileModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, core: *std.Build.Module) *std.Build.Module {
     const module = b.createModule(.{
         .root_source_file = b.path("src/core/profile.zig"),
