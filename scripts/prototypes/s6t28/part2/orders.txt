@@ -6,8 +6,13 @@
 # T1-T11: linear date, link and header scans, the table's rows over the whole file, range-checked sections, a flag
 # for the modification time; records changed only where docs/evidence/s6-t28/rework2/records-t10.txt lists), and
 # again after rework 3 (rulings V1-V5: the section's reader bounded and judging the section whole; every record and
-# every index file unchanged, docs/evidence/s6-t28/rework3/records-v5.txt), each time with the controls resized to the head's __text delta. Nothing below is chosen after seeing a timed number of
-# these cells; no run of them has been taken. P3's own build, update and open times were measured separately
+# every index file unchanged, docs/evidence/s6-t28/rework3/records-v5.txt), and again after rework 4 (rulings X1-X6,
+# after the run of 3 Dec 2026 failed 43 cells: the profile's analysis, core/profile.zig, a module of its own compiled
+# ReleaseFast in a ReleaseSmall build, so the machine outliner no longer reaches into the read path; every record and
+# every index file unchanged, docs/evidence/s6-t28/rework4/), each time with the controls resized to the head's
+# __text delta. Nothing below is chosen after seeing a timed number of these cells; their one run by the rule so far
+# was taken on rework 3's head (bf54bd3, 3 Dec 2026, docs/evidence/s6-t28/timing/), and these orders, unchanged but
+# for the builds, are for rework 4's head. P3's own build, update and open times were measured separately
 # (docs/evidence/s6-t28/part2/p3-times.txt), at the orchestrator's word; they do not change these orders. The runs
 # wait for the orchestrator's word that the machine is quiet and kept awake.
 #
@@ -20,8 +25,8 @@
 #    holds it. No query or find source line changes. Every other change is new code (profile.zig,
 #    profile_section.zig, ops.profileOf / folderProfile, ss_profile, ss_folder_profile and the other interfaces) or
 #    the writer's path (apply.zig, indexer.zig, publication.zig, lifecycle.zig, generation_alloc.zig). The natives'
-#    compiled code moves with the rebuild: the dylib's __text grows by 104,048 B (main 653,912 B, head
-#    757,960 B). So: five gated runs in the Latin-square orders below, main, main2 and two placement controls
+#    compiled code moves with the rebuild: the dylib's __text grows by 114,104 B (main 653,912 B, head
+#    768,016 B). So: five gated runs in the Latin-square orders below, main, main2 and two placement controls
 #    matching the head's __text delta, one beside the open path and one on the writer's path, every open, query
 #    and find cell of the three 10k corpora, judged by the rule. The head opens an index the head built (with the
 #    section); main, main2 and the controls open copies of main's.
@@ -54,23 +59,24 @@
 #   main2 = 1046936 built again in another archive copy with its own local and global caches: library and
 #           searchd byte-identical to main's (cmp)
 #   head  = this branch's native/macos-arm64/libsearch_simpli.dylib as committed with this file
-#           (tool/build_native.sh): 1,231,736 B, sha256 bca34daa6c481005..., __text 757,960 B (+104,048 B);
-#           searchd (`zig build -Doptimize=ReleaseSmall`) 1,446,856 B, sha256 9f6a64ceb16cf961...
+#           (tool/build_native.sh): 1,243,240 B, sha256 cbd5919cf19f9d54..., __text 768,016 B (+114,104 B);
+#           searchd (`zig build -Doptimize=ReleaseSmall`) 1,458,200 B, sha256 80b0640be7d53764...
 #   Controls: main + one never-run function (scripts/prototypes/s6t20/make_control.py, unchanged), called under a
 #   branch never true at run time, each in its own archive of 1046936 with its own caches:
-#   cl = place l, 1169 blocks + 0 steps: snapshot_open.loadEngine, after the MANIFEST read (every open)
-#        1,198,904 B, sha256 5530cdf72246c1b4..., __text 757,944 B (+104,032 B)
-#   ci = place i, 1191 blocks + 0 steps: indexer.walkAndApply (the writer's path; never on an open, a query or a find)
-#        1,200,504 B, sha256 3178cc720bfe57a9..., __text 757,948 B (+104,036 B); searchd 1,396,632 B,
-#        sha256 fc59a9b27fc1da19...
+#   cl = place l, 1279 blocks + 0 steps: snapshot_open.loadEngine, after the MANIFEST read (every open)
+#        1,215,320 B, sha256 b61086da0429ff6c..., __text 767,940 B (+114,028 B)
+#   ci = place i, 1303 blocks + 0 steps: indexer.walkAndApply (the writer's path; never on an open, a query or a find)
+#        1,217,368 B, sha256 798f9e32f57f58e8..., __text 768,052 B (+114,140 B); searchd 1,397,064 B,
+#        sha256 8c2b49c4e23f9d9e...
 #   Sized from S6-T24's per-block sizes (l about 88.3 B, i about 86.5 B): 1075 and 1096 blocks, each built once in a
 #   fresh archive with its own caches, gave +95,476 B and +95,492 B; scaled to 1068 and 1089 they gave +94,844 B and
 #   +94,860 B, the sizes for the head before the P3 change (+94,856 B); for the head after it (+97,048 B), scaled
 #   again to 1093 and 1114 they gave +97,116 B and +97,108 B; for the head after rework 1 (+99,160 B), scaled again
 #   to 1116 and 1137 they gave +99,212 B and +99,184 B (within 52 B); for the head after rework 2 (+103,000 B),
 #   scaled again to 1159 and 1181 they gave +103,116 B and +103,136 B (within 136 B); for the head after rework 3
-#   (+104,048 B), scaled again to 1169 and 1191 and built the same way (1 Dec 2026), they give the sizes above
-#   (within 16 B of the head's delta). All built with zig 0.16.0.
+#   (+104,048 B), scaled again to 1169 and 1191 they gave +104,032 B and +104,036 B (within 16 B); for the head after
+#   rework 4 (+114,104 B), scaled again to 1279 and 1303 and built the same way (3 Dec 2026), they give the sizes
+#   above (within 76 B of the head's delta). All built with zig 0.16.0.
 #
 # Control set (fixed now): main2, cl, ci for A; main2, ci for B.
 # Cells, per corpus (timing-10k, prose-10k, tamil-10k, 10,000 files each, from scripts/gen_timing_corpus.py,

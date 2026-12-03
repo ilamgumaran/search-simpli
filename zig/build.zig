@@ -72,6 +72,9 @@ pub fn build(b: *std.Build) void {
         });
         const name = root.name;
         if (!std.mem.eql(u8, name, "core")) test_module.addImport("core", layers.core);
+        // S6-T28 rework 4: the core's own tests compile the core as this
+        // root, so the profile module imports this root as `core`.
+        if (std.mem.eql(u8, name, "core")) test_module.addImport("profile", profileModule(b, target, optimize, test_module));
         if (std.mem.eql(u8, name, "interfaces") or std.mem.eql(u8, name, "tests")) {
             test_module.addImport("operations", layers.operations);
             test_module.addOptions("build_options", contracts_version_options);
@@ -82,6 +85,24 @@ pub fn build(b: *std.Build) void {
         const unit_tests = b.addTest(.{ .name = name, .root_module = test_module });
         test_step.dependOn(&b.addRunArtifact(unit_tests).step);
     }
+    // S6-T28 rework 4: profile.zig's own tests, compiled as the module is
+    // (its own optimize mode), over a core that imports it back.
+    const profile_core = b.createModule(.{
+        .root_source_file = b.path("src/core/core.zig"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+    });
+    const profile_root = b.createModule(.{
+        .root_source_file = b.path("src/core/profile.zig"),
+        .target = target,
+        .optimize = if (optimize == .ReleaseSmall) .ReleaseFast else optimize,
+        .link_libc = true,
+    });
+    profile_root.addImport("core", profile_core);
+    profile_core.addImport("profile", profile_root);
+    const profile_tests = b.addTest(.{ .name = "profile", .root_module = profile_root });
+    test_step.dependOn(&b.addRunArtifact(profile_tests).step);
     // S4-T18: fastmem.zig's own tests, compiled as the object is (-fno-builtin).
     const fastmem_tests = b.addTest(.{ .root_module = fastmemModule(b, target, optimize) });
     test_step.dependOn(&b.addRunArtifact(fastmem_tests).step);
@@ -173,7 +194,31 @@ fn layerModules(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.b
         .optimize = optimize,
     });
     operations.addImport("core", core);
+    core.addImport("profile", profileModule(b, target, optimize, core));
     return .{ .core = core, .operations = operations };
+}
+
+/// S6-T28 rework 4 (ruling X3): `src/core/profile.zig`, the profile's
+/// analysis, as a module of its own, importing `core` (which imports it back by
+/// the name `profile`). A `ReleaseSmall` build compiles this one module
+/// `ReleaseFast`, as `fastmem` is: LLVM's machine outliner works only on
+/// `minsize` functions, and with the analysis' 3,000 lines among them it found
+/// more repeated instruction sequences and moved some out of the read path's
+/// own functions (the file-name query, its grouping, the candidates' top list
+/// and `find`) into calls, which every warm file-name, `both` and `find`
+/// query paid (8-14 % on prose-10k's file-name queries; the timing run of
+/// 3 Dec 2026 and its diagnostic, `docs/tasks/S6-T28.md`). Outside `minsize`
+/// the analysis is not a candidate, and the read path's code is again what
+/// the rest of the engine makes it. The analysis computes the same fields in
+/// every mode (no float mode is changed). Other modes keep their own.
+fn profileModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, core: *std.Build.Module) *std.Build.Module {
+    const module = b.createModule(.{
+        .root_source_file = b.path("src/core/profile.zig"),
+        .target = target,
+        .optimize = if (optimize == .ReleaseSmall) .ReleaseFast else optimize,
+    });
+    module.addImport("core", core);
+    return module;
 }
 
 const AbiTargetSpec = struct {

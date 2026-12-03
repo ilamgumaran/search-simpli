@@ -1,0 +1,6 @@
+run1:main main2 head b0dead
+corpora1:prose-10k timing-10k tamil-10k
+run2:main2 head b0dead main
+corpora2:timing-10k tamil-10k prose-10k
+run3:head b0dead main main2
+corpora3:tamil-10k prose-10k timing-10k

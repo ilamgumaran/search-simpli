@@ -7,7 +7,7 @@
 //! the 37 invented files of ruling P10 against the reference's run
 //! (`docs/evidence/s6-t28/part2/kinds-p10.json`).
 const std = @import("std");
-const profile = @import("profile.zig");
+const profile = @import("profile");
 
 const expected_path = "../fixtures/profile/expected.jsonl";
 const folder_path = "../fixtures/profile/folder/";

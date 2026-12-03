@@ -837,14 +837,14 @@ class TestReachTests(unittest.TestCase):
         text = (REPO / "zig" / "build.zig").read_text(encoding="utf-8")
         self.assertEqual({rel for _, rel in check_layers.build_root_paths(text)}, set(check_layers.BUILD_ROOTS))
         steps = [step for step, _ in check_layers.BUILD_ROOTS.values() if step]
-        self.assertEqual(sorted(steps), ["core", "fastmem", "interfaces", "operations", "tests"])
+        self.assertEqual(sorted(steps), ["core", "fastmem", "interfaces", "operations", "profile", "tests"])
 
     def test_the_repository_s_test_steps_are_read_from_the_build(self):
         steps, problems = check_layers.build_test_steps((REPO / "zig" / "build.zig").read_text(encoding="utf-8"))
         self.assertEqual(problems, [])
         self.assertEqual(sorted((label, root) for label, root, _, _ in steps), [
             ("", "core/fastmem.zig"), ("core", "core/core.zig"), ("interfaces", "interfaces/interfaces.zig"),
-            ("operations", "ops/operations.zig"), ("tests", "tests/root.zig")])
+            ("operations", "ops/operations.zig"), ("profile", "core/profile.zig"), ("tests", "tests/root.zig")])
 
 
 # The three edits of zig/build.zig the S6-T15 Verdict found passing the checker (finding 1),

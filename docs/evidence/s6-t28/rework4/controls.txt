@@ -1,0 +1,4 @@
+control l: 1279 blocks in snapshot_open.zig
+cl7 place=l blocks=1279 extra=0 lib 1215320 B sha256 b61086da0429ff6c Section __text: 767940 searchd 1395000 B sha256 075363029285d209
+control i: 1303 blocks in indexer.zig
+ci7 place=i blocks=1303 extra=0 lib 1217368 B sha256 798f9e32f57f58e8 Section __text: 768052 searchd 1397064 B sha256 8c2b49c4e23f9d9e

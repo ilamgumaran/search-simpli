@@ -203,7 +203,13 @@ MODULES = {
     "interfaces": ("tests", "the interfaces, `interfaces/interfaces.zig`, for the cross-layer tests (S6-T14)"),
     "build_options": ("interfaces", "`contracts_version`, read from `contracts/CONTRACTS_VERSION` by `zig/build.zig`"),
     "tool_schemas": ("interfaces", "the MCP tools' JSON schemas from `contracts/tools/`, read by `zig/build.zig`"),
+    "profile": ("core", "the profile's analysis, `core/profile.zig`: a module of the core layer of its own, so that a "
+                        "`ReleaseSmall` build compiles it `ReleaseFast` (S6-T28 rework 4)"),
 }
+# S6-T28 rework 4: a core file that is a module of its own (zig/build.zig), imported by the
+# core's files by its module name -> that file. Its root may import `core` (the module that
+# imports it back); the core's root exports it as it exports a file, and `api` may name it.
+CORE_FILE_MODULES = {"profile": "core/profile.zig"}
 LAYER_MODULES = {name: rel for rel, (_, name, _) in MODULE_ROOTS.items()}
 
 # Every Zig file zig/build.zig names as the root of a compilation (`b.path("src/...")`),
@@ -216,6 +222,8 @@ BUILD_ROOTS = {
     "interfaces/interfaces.zig": ("interfaces", "the module `interfaces` (for `tests/`), and the test step `interfaces`"),
     "tests/root.zig": ("tests", "the test step `tests`: the cross-layer tests"),
     "core/fastmem.zig": ("fastmem", "the `fastmem` object, and its own test step (`run test` in the Build Summary)"),
+    "core/profile.zig": ("profile", "the module `profile` (imported by `core`, compiled `ReleaseFast` in a "
+                                    "`ReleaseSmall` build), and its own test step `profile`"),
     "interfaces/main.zig": (None, "the `searchd` executable"),
     "interfaces/abi.zig": (None, "the C ABI libraries, and the library of `zig build test-abi`"),
 }
@@ -234,6 +242,7 @@ def step_label(step: str) -> str:
 # compilation of its own (BUILD_ROOTS) and is never compiled as part of the module.
 OUTSIDE_MODULE = {
     "core/fastmem.zig": "compiled as an object of its own, with its own test step",
+    "core/profile.zig": "the module `profile` of its own (CORE_FILE_MODULES), with its own test step",
     "interfaces/main.zig": "the `searchd` executable's root; it holds no test",
 }
 BUILD = "zig/build.zig"
@@ -1253,7 +1262,7 @@ def check(root: Path, files=None, allowed=None, exempt_files=None, exempt_patter
     exports = {}
     for name, rel in layer_modules.items():
         if rel in present_set:
-            exports[name] = {n: resolve(src, rel, op) if op else None
+            exports[name] = {n: (CORE_FILE_MODULES[op] if op in CORE_FILE_MODULES else resolve(src, rel, op)) if op else None
                              for n, (_, op) in root_exports((src / rel).read_text(encoding="utf-8")).items()}
 
     # S6-T16: the public core API, read from the core module's root.
@@ -1323,6 +1332,8 @@ def check(root: Path, files=None, allowed=None, exempt_files=None, exempt_patter
                                     "module listed in MODULES (scripts/check_layers.py)")
                     continue
                 lowest = MODULES[target][0]
+                if target == CORE_MODULE and rel in CORE_FILE_MODULES.values():
+                    lowest = None
                 if lowest is not None and RANKS.index(rank) < RANKS.index(lowest):
                     problems.append(f"{where}: {who} file imports the module {target}, "
                                     f"which only files of {_who(lowest)} may import")

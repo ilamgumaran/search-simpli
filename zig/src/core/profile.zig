@@ -22,10 +22,10 @@
 //! context, `cap`) are counted in code points here.
 
 const std = @import("std");
-const chunker = @import("chunker.zig");
-const chunker_md = @import("chunker_md.zig");
-const source = @import("source.zig");
-const tables = @import("unicode_tables.zig");
+const chunker = @import("core").chunker;
+const chunker_md = @import("core").chunker_md;
+const source = @import("core").source;
+const tables = @import("core").unicode_tables;
 
 pub const head_bytes: usize = 65_536;
 pub const title_cap: usize = 120;

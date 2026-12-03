@@ -27,9 +27,16 @@ tests in `tests/` may reach any core file, `@import("core").engine`. An interfac
 reaches an operations file as `@import("operations").service`; a file imports another
 file of its own folder by path, as before. A third module,
 `interfaces` (root `interfaces/interfaces.zig`), exists only for the tests in `tests/`.
+One core file is a module of its own: `core/profile.zig`, the profile's analysis
+(S6-T28 rework 4), imported by the core's files as `@import("profile")` and importing
+`core` back. A `ReleaseSmall` build compiles it `ReleaseFast`, as it compiles
+`fastmem`: LLVM's machine outliner works only on `ReleaseSmall` (`minsize`) code, and
+with the analysis among that code it moved instruction sequences of the read path's
+own functions into calls, which every file-name, `both` and `find` query paid
+(`docs/tasks/S6-T28.md`, rework 4).
 
-`zig build test` runs one test step per folder (core, operations, interfaces, tests)
-and the `fastmem` step, because a Zig test build only collects the tests of its root
+`zig build test` runs one test step per folder (core, operations, interfaces, tests),
+the `profile` step and the `fastmem` step, because a Zig test build only collects the tests of its root
 module's files. A module root names its folder's files in a `comptime` block that is
 compiled in a test build only, so it adds no test of its own; the totals are the same
 as when every file sat in one folder. The checker fails when a module root leaves out
@@ -183,6 +190,7 @@ The roots `zig/build.zig` compiles (a test step runs the tests of the files its 
 | `interfaces/interfaces.zig` | `interfaces` | the module `interfaces` (for `tests/`), and the test step `interfaces` |
 | `tests/root.zig` | `tests` | the test step `tests`: the cross-layer tests |
 | `core/fastmem.zig` | `fastmem` | the `fastmem` object, and its own test step (`run test` in the Build Summary) |
+| `core/profile.zig` | `profile` | the module `profile` (imported by `core`, compiled `ReleaseFast` in a `ReleaseSmall` build), and its own test step `profile` |
 | `interfaces/main.zig` | none | the `searchd` executable |
 | `interfaces/abi.zig` | none | the C ABI libraries, and the library of `zig build test-abi` |
 
@@ -208,6 +216,7 @@ Imports that are not files (any other name fails the check):
 | `interfaces` | files of tests | the interfaces, `interfaces/interfaces.zig`, for the cross-layer tests (S6-T14) |
 | `build_options` | files of interfaces and tests | `contracts_version`, read from `contracts/CONTRACTS_VERSION` by `zig/build.zig` |
 | `tool_schemas` | files of interfaces and tests | the MCP tools' JSON schemas from `contracts/tools/`, read by `zig/build.zig` |
+| `profile` | files of core, operations, interfaces and tests | the profile's analysis, `core/profile.zig`: a module of the core layer of its own, so that a `ReleaseSmall` build compiles it `ReleaseFast` (S6-T28 rework 4) |
 
 Tests, benchmarks and tools (in their subject's layer folder, or `tests/` when they cross layers):
 

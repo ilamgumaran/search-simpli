@@ -50,7 +50,7 @@
 //! judged whole, once, by `scope.Folder.profileSection` (ruling V3).
 const std = @import("std");
 const checksum = @import("checksum.zig");
-const profile = @import("profile.zig");
+const profile = @import("profile");
 
 pub const magic = "HYBPRF01";
 pub const version: u16 = 1;
