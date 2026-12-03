@@ -15,6 +15,29 @@ and [review evidence](docs/reviews/2026-11-11-search-review-evidence.json)
 record proposals and their validation steps. They are not accepted capabilities
 or implementation tasks; current search behavior and native artifacts are unchanged.
 
+## How the library is built (S6-T29, from S6-T28's timing; Part 1 measured and ADR 0008 Proposed, 3 Dec 2026; on `task/S6-T29`, not merged)
+
+**Part 1 done, awaiting the maintainer's choice.** Four ways of building the same sources were built for `1046936`,
+`bf54bd3` and `28592b6` in scratch archives and timed on 3 Dec (six sets, 16:06 to 17:06, no gate refused):
+- S, today's ReleaseSmall;
+- F, the whole library ReleaseFast;
+- M, the read path ReleaseFast (the layer rule refuses it: 377 problems);
+- O, ReleaseSmall with LLVM's machine outliner off, through a two-stage bitcode route.
+
+Every answer and index byte is the same in every mode. [ADR 0008](docs/decisions/0008-how-the-library-is-built.md)
+(Proposed) recommends O, if the maintainer accepts pinning its build:
+- the natives stay at today's size;
+- no read-path function calls an outlined body;
+- 66 of 166 cells faster than today, none slower;
+- the A/A gives 0 false fails.
+
+Its costs: a build route that rests on Zig 0.16 behaviour nothing promises, `__text` +14.7 %, and the writer's
+full build 3 to 4.5 % slower. In O the rule still fails 13 prose cells of `28592b6`.
+
+F is 25 to 62 % faster but adds about 750 to 820 KB to each native (about 0.3 MB zipped). The note proposes,
+without adopting it, that a cell fail the rule only if it fails in two independent sets. Nothing that ships has
+changed ([task, rulings and Reports](docs/tasks/S6-T29.md)).
+
 ## A profile per file (S6-T28, plan step H4; Part 1 ADR 0007 accepted 30 Nov 2026; Part 2 built on `task/S6-T28`, verified, timed 3 Dec 2026, rework 4 timed, merged 3 Dec 2026 as `9f3bb63`)
 
 **Built, verified, timed twice, merged 3 Dec 2026 (`9f3bb63`):** at `bf54bd3` set A failed the rule on 43 of 166 judged cells; rework 4 (`4bf9cb6`) took the profile's analysis out of LLVM's machine outliner's reach (every answer, record and index byte unchanged), and at `4bf9cb6` 6 of 166 fail (four tamil-10k cells and two prose-10k finds); 117 of the read path's 627 functions still differ from `main`'s (rework 5, stopped at its bound); set B meets P3's bar (full build +0.4 to +3.6 %); verified PASS WITH FINDINGS on rework 4 (fourth Verdict); rework 6 corrects the layer checker, the register and a doc comment, natives byte for byte the same; the maintainer accepted the six cells on 3 Dec 2026 as a known shortfall; merged 3 Dec 2026 as `9f3bb63` ([task, rulings and Reports](docs/tasks/S6-T28.md); [ADR 0007](docs/decisions/0007-a-profile-per-file.md);

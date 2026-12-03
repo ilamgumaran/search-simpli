@@ -1,0 +1,205 @@
+runs [61, 62, 63, 64, 65]; base Mmain; variants ['MC']
+
+## prose-10k
+cell                                            Mmain us       d MC      d%  answers
+open                                              7413.4     -149.0    -2.0
+warm both across lengthy seeming 04276             266.4       -2.9    -1.1  1
+warm both bazecha                                   10.6       +0.1    +1.2  1
+warm both benico                                    11.6       +0.0    +0.4  1
+warm both drink                                    203.7       -2.6    -1.3  1
+warm both hashing                                  105.1       -0.3    -0.3  1
+warm both have                                     138.8       -2.8    -2.0  1
+warm both have drink                               261.5       +8.0    +3.1  1
+warm both hybrid retrieval                          16.1       +0.0    +0.3  1
+warm both retrieval hybrid                          16.2       +0.0    +0.3  1
+warm both system                                   184.3       -2.6    -1.4  1
+warm both system systems                           198.0       -2.0    -1.0  1
+warm both systems system                           194.3       -2.1    -1.1  1
+warm both the                                      251.8       -3.0    -1.2  1
+warm both the within                               313.8      +26.0    +8.3  1
+warm both within                                   221.2       -2.1    -1.0  1
+warm content across lengthy seeming 04276          159.1       +0.2    +0.1  1
+warm content bazecha                                 8.5       +0.0    +0.0  1
+warm content benico                                 10.0       -0.0    -0.0  1
+warm content drink                                  42.7       -0.3    -0.8  1
+warm content hashing                                16.9       +0.0    +0.2  1
+warm content have                                  118.4       +0.8    +0.7  1
+warm content have drink                            216.5       -0.5    -0.2  1
+warm content hybrid retrieval                       13.8       -0.1    -0.6  1
+warm content retrieval hybrid                       13.7       +0.1    +0.6  1
+warm content system                                 52.8       -2.6    -5.0  1
+warm content system systems                         62.1       +0.2    +0.3  1
+warm content systems system                         63.6       +0.0    +0.0  1
+warm content the                                   170.0       +1.2    +0.7  1
+warm content the within                            267.2       +2.1    +0.8  1
+warm content within                                 66.6       -2.2    -3.4  1
+warm filename across lengthy seeming 04276         214.1       -2.6    -1.2  1
+warm filename bazecha                                2.1       -0.0    -2.0  1
+warm filename benico                                 2.0       -0.0    -2.0  1
+warm filename drink                                133.9       +0.5    +0.4  1
+warm filename hashing                                2.0       +0.0    +0.0  1
+warm filename have                                   1.9       -0.0    -2.2  1
+warm filename have drink                           136.1       +0.1    +0.1  1
+warm filename hybrid retrieval                       2.5       -0.0    -1.7  1
+warm filename retrieval hybrid                       2.5       -0.1    -3.3  1
+warm filename system                               187.5       -2.4    -1.3  1
+warm filename system systems                       188.1       -1.9    -1.0  1
+warm filename systems system                       188.1       -1.3    -0.7  1
+warm filename the                                    1.9       -0.0    -2.2  1
+warm filename the within                           205.4       -2.5    -1.2  1
+warm filename within                               203.8       -2.2    -1.1  1
+find phrase bottle and orchard                     114.6      -21.2   -18.5  1
+find phrase partly all rougher                      17.7       +4.9   +27.8  1
+find phrase you get bowls                          108.3      -21.2   -19.5  1
+find prefix drin*                                  222.0       +2.3    +1.1  1
+find prefix with*                                 6097.5      +25.0    +0.4  1
+find words across lengthy seeming 04276              1.7       -0.0    -2.5  1
+find words the                                   11162.3      +33.5    +0.3  1
+find words the within                             1648.5      -31.8    -1.9  1
+find words within                                  736.0      +20.8    +2.8  1
+first_query                                       2975.9       -5.2    -0.2
+first_find                                       27161.0     -141.5    -0.5
+first_filename                                    1293.3       +3.5    +0.3
+first_both                                        4118.5      +10.4    +0.3
+
+## tamil-10k
+cell                                            Mmain us       d MC      d%  answers
+open                                              5342.8      +32.8    +0.6
+warm both bazecha                                    4.3       -0.1    -2.0  1
+warm both benico                                     4.1       -0.0    -1.0  1
+warm both doc 00000                                540.1       -2.5    -0.5  1
+warm both hashing                                    4.6       -0.0    -0.0  1
+warm both hybrid retrieval                           5.3       +0.0    +0.0  1
+warm both retrieval hybrid                           5.2       +0.1    +1.6  1
+warm both system                                     4.1       +0.0    +0.0  1
+warm both system systems                             5.7       +0.0    +0.7  1
+warm both systems system                             5.7       +0.0    +0.0  1
+warm both கீகசை                                    441.3       +0.3    +0.1  1
+warm both கீகசை றூகுஞங்கள்                         391.4       -0.6    -0.1  1
+warm both சைகீளையில்                               281.5       -2.0    -0.7  1
+warm both டூகனை                                    452.1       -3.1    -0.7  1
+warm both டூகனை சைகீளையில்                         411.0       +4.0    +1.0  1
+warm both றூகுஞங்கள்                               277.3       -1.3    -0.5  1
+warm content bazecha                                 2.0       +0.0    +0.0  1
+warm content benico                                  1.9       +0.0    +0.0  1
+warm content doc 00000                              64.3       +0.5    +0.8  1
+warm content hashing                                 2.4       +0.0    +0.0  1
+warm content hybrid retrieval                        2.8       -0.0    -1.5  1
+warm content retrieval hybrid                        2.8       -0.1    -2.9  1
+warm content system                                  1.9       +0.0    +0.0  1
+warm content system systems                          3.4       -0.0    -1.2  1
+warm content systems system                          3.4       -0.0    -1.2  1
+warm content கீகசை                                 173.2       +0.8    +0.5  1
+warm content கீகசை றூகுஞங்கள்                      226.8       +1.0    +0.4  1
+warm content சைகீளையில்                             19.6       +0.5    +2.8  1
+warm content டூகனை                                 170.3       +0.2    +0.1  1
+warm content டூகனை சைகீளையில்                      239.0       +2.1    +0.9  1
+warm content றூகுஞங்கள்                             18.5       +0.7    +4.0  1
+warm filename bazecha                                2.0       +0.0    +2.1  1
+warm filename benico                                 2.0       +0.0    +0.1  1
+warm filename doc 00000                            490.0       -1.1    -0.2  1
+warm filename hashing                                2.0       +0.0    +0.0  1
+warm filename hybrid retrieval                       2.5       -0.0    -1.7  1
+warm filename retrieval hybrid                       2.5       -0.1    -3.4  1
+warm filename system                                 2.0       +0.0    +2.1  1
+warm filename system systems                         2.5       -0.1    -5.1  1
+warm filename systems system                         2.5       -0.1    -5.1  1
+warm filename கீகசை                                  2.3       +0.0    +0.0  1
+warm filename கீகசை றூகுஞங்கள்                       5.0       +0.0    +0.0  1
+warm filename சைகீளையில்                             4.0       +0.0    +0.0  1
+warm filename டூகனை                                  2.3       +0.0    +1.8  1
+warm filename டூகனை சைகீளையில்                       5.2       +0.0    +0.8  1
+warm filename றூகுஞங்கள்                             3.7       -0.0    -1.1  1
+find phrase கேடேயி குகடம் கிகசம்                    29.7       +4.0   +13.3  1
+find phrase டூகனை சேகணம் சூகஞம்                    611.8       +6.7    +1.1  1
+find phrase நூடைஞத்தின் சாகறம் லேசிதையின்            6.2       -0.1    -1.3  1
+find prefix சைகீ*                                   39.3       +0.4    +1.1  1
+find prefix டூகன*                                 1854.3       +4.3    +0.2  1
+find prefix றூகு*                                   37.2       +0.7    +2.0  1
+find words doc 00000                                 1.2       +0.0    +0.1  1
+find words கீகசை                                  1850.0       +0.1    +0.0  1
+find words கீகசை றூகுஞங்கள்                         33.1       +2.2    +6.5  1
+find words றூகுஞங்கள்                               22.8       +0.5    +2.4  1
+first_query                                       6802.7      +33.5    +0.5
+first_find                                        6520.5     +162.2    +2.5
+first_filename                                     669.1      +11.6    +1.7
+first_both                                        7478.1       +2.6    +0.0
+
+## timing-10k
+cell                                            Mmain us       d MC      d%  answers
+open                                              3453.4       -2.2    -0.1
+warm both badamo                                    66.2       +0.0    +0.0  1
+warm both bazecha                                   71.4       +0.5    +0.7  1
+warm both belohu                                    67.0       +0.0    +0.1  1
+warm both benico                                    64.1       +0.5    +0.8  1
+warm both doc 00000                                177.9       +0.7    +0.4  1
+warm both from                                     118.9       -1.1    -0.9  1
+warm both from badamo                              117.8       -1.1    -1.0  1
+warm both hashing                                   72.5       +1.3    +1.8  1
+warm both hybrid retrieval                          60.2       -0.0    -0.1  1
+warm both retrieval hybrid                          60.1       +2.8    +4.7  1
+warm both system                                    79.4       -0.4    -0.5  1
+warm both system systems                            99.7       +1.0    +1.0  1
+warm both systems system                            99.0       +1.1    +1.1  1
+warm both were                                     112.0       +2.1    +1.9  1
+warm both were belohu                              118.2       +1.5    +1.2  1
+warm content badamo                                  7.1       +0.1    +1.2  1
+warm content bazecha                                 6.8       +0.1    +1.2  1
+warm content belohu                                  7.1       +0.1    +1.2  1
+warm content benico                                  6.9       -0.0    -0.6  1
+warm content doc 00000                              55.1       -0.2    -0.4  1
+warm content from                                  102.7       +0.0    +0.0  1
+warm content from badamo                           111.4       -0.1    -0.1  1
+warm content hashing                                54.8       +0.5    +1.0  1
+warm content hybrid retrieval                       36.0       +0.0    +0.0  1
+warm content retrieval hybrid                       36.0       -0.0    -0.1  1
+warm content system                                 66.5       +0.6    +0.9  1
+warm content system systems                         89.6       +1.7    +1.9  1
+warm content systems system                         89.2       +2.1    +2.4  1
+warm content were                                  104.0       -0.2    -0.2  1
+warm content were belohu                           114.8       +0.7    +0.7  1
+warm filename badamo                                 2.0       -0.0    -2.1  1
+warm filename bazecha                                2.0       +0.0    +0.0  1
+warm filename belohu                                 2.0       -0.0    -2.0  1
+warm filename benico                                 2.0       -0.0    -0.0  1
+warm filename doc 00000                            125.8       +0.3    +0.3  1
+warm filename from                                   1.9       -0.0    -2.2  1
+warm filename from badamo                            2.3       -0.0    -1.8  1
+warm filename hashing                                2.0       -0.0    -2.0  1
+warm filename hybrid retrieval                       2.5       -0.1    -3.4  1
+warm filename retrieval hybrid                       2.5       -0.1    -3.4  1
+warm filename system                                 2.0       -0.0    -2.0  1
+warm filename system systems                         2.4       -0.0    -1.7  1
+warm filename systems system                         2.4       +0.0    +0.0  1
+warm filename were                                   2.0       -0.0    -0.0  1
+warm filename were belohu                            2.3       -0.0    -1.8  1
+find phrase bahuki begeno bakucu                     2.7       +0.0    +0.0  1
+find phrase barigo bejoju becoco                     2.7       +0.0    +0.0  1
+find phrase with befewho with                       13.5       +1.9   +14.2  1
+find prefix bada*                                  425.5      +15.2    +3.6  1
+find prefix belo*                                  411.5      +15.8    +3.8  1
+find words badamo                                   12.9       +0.7    +5.5  1
+find words doc 00000                                 1.2       +0.1    +7.1  1
+find words from                                   1844.8      +26.0    +1.4  1
+find words from badamo                              23.7       +2.6   +11.1  1
+first_query                                       2107.8      +21.0    +1.0
+first_find                                        6600.3      +55.3    +0.8
+first_filename                                     663.5      +11.7    +1.8
+first_both                                        2789.7      +30.8    +1.1
+
+## per corpus and cell group (judged cells): faster / within / slower by T; median d% [min, max]
+prose-10k   find            MC: 3/5/1, +0.3 % [-19.5, +27.8]
+prose-10k   open            MC: 1/0/0, -2.0 % [-2.0, -2.0]
+prose-10k   warm both       MC: 0/14/1, -1.0 % [-2.0, +8.3]
+prose-10k   warm content    MC: 0/15/0, +0.0 % [-5.0, +0.8]
+prose-10k   warm filename   MC: 0/15/0, -1.2 % [-3.3, +0.4]
+tamil-10k   find            MC: 0/10/0, +1.1 % [-1.3, +13.3]
+tamil-10k   open            MC: 0/1/0, +0.6 % [+0.6, +0.6]
+tamil-10k   warm both       MC: 0/15/0, -0.0 % [-2.0, +1.6]
+tamil-10k   warm content    MC: 0/15/0, +0.0 % [-2.9, +4.0]
+tamil-10k   warm filename   MC: 0/15/0, +0.0 % [-5.1, +2.1]
+timing-10k  find            MC: 0/6/3, +3.8 % [+0.0, +14.2]
+timing-10k  open            MC: 0/1/0, -0.1 % [-0.1, -0.1]
+timing-10k  warm both       MC: 0/15/0, +0.7 % [-1.0, +4.7]
+timing-10k  warm content    MC: 0/15/0, +0.7 % [-0.6, +2.4]
+timing-10k  warm filename   MC: 0/15/0, -1.8 % [-3.4, +0.3]
