@@ -1,0 +1,19 @@
+S6-T29 rework 1 (V4): the suites that can run against 28592b6 built the O way (<scratch>/b/C-O: dylib 1b278885…, searchd b83195e0…), by scripts/prototypes/s6t29/v4/suites_on_built.sh, 3 Dec 2026 (machine loaded by app work).
+
+1b2788853e8142fa557f9bcaa7cefe1db7b9c6741e5c924ec1b70ed09ccc8028  <work>/lib/libsearch_simpli.dylib
+b83195e098ee65a86b9197513853939687ffd08b3f515d36c346b947eed9c089  <work>/lib/searchd
+== Python
+Ran 707 tests in 134.066s
+OK
+Python processes and the search_simpli image each had loaded at exit (count, sha256, path):
+   1 1b2788853e8142fa <work>/lib/libsearch_simpli.dylib
+  21 none 
+== Dart
++122: All tests passed!
+dyld, test/search_simpli_test.dart: <work>/lib/libsearch_simpli.dylib
+== ABI harness
+exit 0
+abi_test: 26/26 checks passed
+dyld: <work>/lib/libsearch_simpli.dylib
+
+Control, the same harness linked against C-S's dylib (cbd5919c…): exit 0, abi_test: 26/26 checks passed.

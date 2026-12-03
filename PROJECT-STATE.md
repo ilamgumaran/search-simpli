@@ -32,9 +32,17 @@ Every answer and index byte is the same in every mode. [ADR 0008](docs/decisions
 - the A/A gives 0 false fails.
 
 Its costs: a build route that rests on Zig 0.16 behaviour nothing promises, `__text` +14.7 %, and the writer's
-full build 3 to 4.5 % slower. In O the rule still fails 13 prose cells of `28592b6`.
+full build 3 to 4.5 % slower. In O the rule still fails 13 cells of `28592b6` against `1046936`: 11 prose warm
+cells, 1 prose find and 1 tamil `warm both`, all among S6-T28's 43. On every one of them O is still 2.2 to 17.5 %
+faster than today's library.
 
-F is 25 to 62 % faster but adds about 750 to 820 KB to each native (about 0.3 MB zipped). The note proposes,
+Rework 1 (the verifier's PASS WITH FINDINGS) adds three things:
+- in O the read path is still sensitive to placement: never-run code alone moves up to 21 cells;
+- O is the bitcode route and the outliner off together, and nothing timed so far separates the two. The route
+  alone (Sr) is ordered for timing;
+- the Python, Dart and ABI suites pass against O's binaries.
+
+F is 25 to 62 % faster but adds about 750 to 820 KB to each native (about 0.3 MB by deflate size, argued as the download's growth, not measured). The note proposes,
 without adopting it, that a cell fail the rule only if it fails in two independent sets. Nothing that ships has
 changed ([task, rulings and Reports](docs/tasks/S6-T29.md)).
 

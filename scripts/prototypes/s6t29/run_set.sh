@@ -1,8 +1,10 @@
 #!/bin/bash
 # S6-T29 Part 1: take one timed set of this folder's orders.txt, its five runs in order, only on the orchestrator's
 # word that the machine is awake and quiet. Not part of any library.
-#   run_set.sh SCRATCH SET [FIRST_RUN]
-# SET is a `set:` name of orders.txt; its runs are the numbers on its `runs:SET ...` line (from FIRST_RUN on, to
+#   run_set.sh SCRATCH SET [FIRST_RUN [ORDERS]]
+# ORDERS (S6-T29 rework 1): an orders file of this folder's form; default this folder's orders.txt. FIRST_RUN 0 =
+# from the set's first run.
+# SET is a `set:` name of the orders file; its runs are the numbers on its `runs:SET ...` line (from FIRST_RUN on, to
 # take owed runs). A read set runs scripts/prototypes/s6t14/run_timing.sh (S6-T14's harness, its load gate before
 # every process) with SCRATCH/t/libs, SCRATCH/t/idx and SCRATCH/t/queries, rows to SCRATCH/t/out/query-run<N>.jsonl;
 # the writer set (W) runs scripts/prototypes/s6t28/part2/writer_times.py (its gate before every build's turn) with
@@ -13,7 +15,7 @@
 set -u
 S="$1"; SET="$2"; FROM="${3:-0}"
 here="$(cd "$(dirname "$0")" && pwd)"
-ORD="$here/orders.txt"
+ORD="${4:-$here/orders.txt}"
 unset SEARCH_SIMPLI_LIBRARY_PATH
 T="$S/t"
 export GATES="$T/out/gates.txt"

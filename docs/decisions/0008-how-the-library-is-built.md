@@ -1,7 +1,7 @@
 # ADR 0008 · How the library is built: the machine outliner and the read path
 
-**Status:** Proposed. Decision note of [S6-T29](../tasks/S6-T29.md), Part 1, 3 Dec 2026. The choice is the
-maintainer's. Nothing that ships has changed:
+**Status:** Proposed. Decision note of [S6-T29](../tasks/S6-T29.md), Part 1, 3 Dec 2026, corrected in rework 1
+(Part A, before the route's own timing). The choice is the maintainer's. Nothing that ships has changed:
 - the committed natives, `zig/build.zig`'s defaults, `tool/build_native.sh`, the contracts and the timing rule are
   as on `main` (`28592b6`);
 - every candidate was built in a scratch `git archive`, and its changes are kept as patches in
@@ -37,6 +37,11 @@ Each is a way of building the same sources. All were built for three trees:
 | **F** | the whole library ReleaseFast | `-Doptimize=ReleaseFast` and strip. Unstripped, the iOS link fails: `std.debug` pulls in an undefined `__dyld_get_image_header_containing_address` |
 | **M** | the read path's 28 files ReleaseFast, the rest ReleaseSmall | each read-path core file its own Zig module; the root and `operations` ReleaseFast too, because standard-library code takes the root module's mode (`std-mode-probe.txt`) |
 | **O** | ReleaseSmall with the outliner off | Zig's bitcode compiled again by Zig's own clang through LLVM's Oz pipeline with `-mno-outline`, then linked as before (`o.patch`) |
+| *Sr* | *not a candidate:* O's route with the outliner left on | `o.patch` with O's flags less `-mno-outline`. Built to tell the route's effect from the outliner's (rework 1, V3) |
+
+O is two changes at once: the bitcode route, and the outliner off. Sr has the first without the second. Nothing
+timed so far separates them; the rework's Part B times Sr beside S and O
+([`orders-rework1.txt`](../../scripts/prototypes/s6t29/orders-rework1.txt)).
 
 Ways tried to turn the outliner off that Zig 0.16 refuses (`outliner-probe.txt`):
 - `-mllvm -enable-machine-outliner=never`, `-mno-outline` and `-fno-outline`;
@@ -53,43 +58,66 @@ All candidates agree on what they produce (shown, `answers.txt`, `prepare-check.
 The size row is for 28592b6's natives against the committed ones. The speed row is 28592b6 in the mode against
 28592b6 as committed: the median d% per cell group, over corpora, across 166 cells.
 
-| | S (today) | F | M | O |
-| --- | --- | --- | --- | --- |
-| iOS framework binary | 1,240,984 B | **+749,000** | +714,760 | −3,056 |
-| Android `.so` | 1,221,960 B | **+820,192** | +793,824 | +22,832 |
-| zipped iOS / Android (what a download grows by) | 631,976 / 663,229 B | +295,075 / +312,348 | +290,032 / +307,476 | −32,470 / −29,375 |
-| `__text` (macOS) | 768,016 B | +867,152 | +830,828 | **+112,636 (+14.7 %)** |
-| outlined functions (A/B/C) | 2,662 / 3,066 / 2,944 | 0 | 378 / 507 / 384 (outside the read path) | 20 / 23 / 23 |
-| read-path functions whose code differs from A: B / C | **142 / 117** | 16 / 16 | 20 / 16 | 15 / 15 |
-| speed vs S: faster / within / slower cells | — | 96 / 70 / 0 | 95 / 71 / 0 | 66 / 100 / 0 |
-| opens vs S | — | −32.0 to −37.3 % | −32.8 to −37.9 % | −1.0 to −2.3 % |
-| warm queries and finds vs S (group medians) | — | −24.8 to −62.3 % | −26.6 to −60.4 % | −5.3 to −24.7 % |
-| writer, full build vs S | — | −22.5 to −38.6 % | −22.8 to −39.5 % | **+3.1 to +4.5 %** |
-| writer, one-file update vs S | — | −7.2 to −13.2 % | −10.0 to −12.5 % | −0.4 to −5.4 % |
-| the rule on the pair, B / C vs A (of 166) | **43 / 6** (S6-T28) | 0 / 1 | 0 / 0 | 3 / **13** |
-| A/A: false fails in each of 3 arrangements | 1, 2, 0 | not run | not run | **0, 0, 0** |
-| `check_native.sh` | pass | pass | pass | pass |
-| layer rule (`check_layers.py`) | pass | pass | **377 problems** | pass |
+| | S (today) | F | M | O | *Sr (route only; C only)* |
+| --- | --- | --- | --- | --- | --- |
+| macOS dylib | 1,243,240 B | +769,584 | +751,648 | −1,040 | 0 |
+| iOS framework binary | 1,240,984 B | **+749,000** | +714,760 | −3,056 | not built |
+| Android `.so` | 1,221,960 B | **+820,192** | +793,824 | +22,832 | not built |
+| zipped iOS / Android: deflate size, *argued* to be what a download grows by, not measured | 631,976 / 663,229 B | +295,075 / +312,348 | +290,032 / +307,476 | −32,470 / −29,375 | not built |
+| `__text` (macOS) | 768,016 B | +867,152 | +830,828 | **+112,636 (+14.7 %)** | +4,300 |
+| outlined functions (A/B/C) | 2,662 / 3,066 / 2,944 | 0 | 378 / 507 / 384 (outside the read path) | 20 / 23 / 23 | — / — / 2,944 |
+| read-path functions whose code differs from A: B / C | **142 / 117** | 16 / 16 | 20 / 16 | 15 / 15 | not built for A, B |
+| read-path functions whose code differs from S (C) | — | — | — | — | **219 of 632** |
+| never-run code alone: cells slower by T, worst control / `main2` (rework 1, V2) | 19 / 1 (S6-T28's `ci`, `main2`) | 3 / 1 | 8 / 0 | **21** / 6 | Part B |
+| speed vs S: faster / within / slower cells | — | 96 / 70 / 0 | 95 / 71 / 0 | 66 / 100 / 0 | Part B |
+| opens vs S | — | −32.0 to −37.3 % | −32.8 to −37.9 % | −1.0 to −2.3 % | Part B |
+| warm queries and finds vs S (group medians) | — | −24.8 to −62.3 % | −26.6 to −60.4 % | −5.3 to −24.7 % | Part B |
+| writer, full build vs S | — | −22.5 to −38.6 % | −22.8 to −39.5 % | **+3.1 to +4.5 %** | Part B |
+| writer, one-file update vs S | — | −7.2 to −13.2 % | −10.0 to −12.5 % | −0.4 to −5.4 % | Part B |
+| the rule on the pair, B / C vs A (of 166) | **43 / 6** (S6-T28) | 0 / 1 | 0 / 0 | 3 / **13** | not built |
+| A/A: false fails in each of 3 arrangements (one set each) | 1, 2, 0 | not run | not run | **0, 0, 0** | not run |
+| suites against the mode's own binaries (rework 1, V4) | pass | not run | not run | **pass** | not run |
+| `check_native.sh` | pass | pass | pass | pass | not run |
+| layer rule (`check_layers.py`) | pass | pass | **377 problems** | pass | as O (the same patch; not run) |
 
 Notes on the table:
 - **"Within"** includes every cell under about 10 µs, where the rule's T is its 10 µs floor.
 - **Speed** is from `speed-<mode>.txt`.
 - **The writer** is from `writer.txt`. A second S build from its own archive timed beside the others came out
   within −0.9 to 0.0 % on full builds and −0.3 to +2.7 % on updates.
+- **Sr's column** is untimed (`route-check.txt`): its dylib is the same size as S's, and only `__text` (+4,300 B)
+  and `__eh_frame` (+8 B) differ. "Part B" marks what the rework's timed sets will measure.
+- **Never-run code alone** is from `moves.txt`: each mode's own `main` against builds of `main` plus never-run
+  blocks, and against `main2`, the same bytes built again. S's figures are S6-T28's first set.
 
 ## 4. Recommendation: O, if the maintainer accepts pinning its build; otherwise S
 
 O keeps the library as light as it is today. It removes the outliner from the read path: no read-path function
-calls an outlined body. Between trees, its read path moves as little as F's does: 15 functions against S's 117 to
-142.
+calls an outlined body. Between trees, its read path's *instructions* move as little as F's do: 15 functions
+against S's 117 to 142. Its read path's *speed* still moves under unrelated code (below, and section 5).
 
 It is also faster than today on every judged cell or within T of it:
 - 66 cells faster, 0 slower;
 - warm queries and finds 5 to 25 % faster by group median;
 - opens 1 to 2 % faster.
 
-Its measurements are the quietest of the two modes in which an A/A was taken: no false fail in any of its three
-arrangements, against 1, 2 and 0 in S.
+Its A/A had no false fail in any of its three arrangements, against 1, 2 and 0 in S. That is one set in each
+mode, and the three arrangements reuse the same 25 processes, so it does not show that O is quieter than S.
+
+**What O does not do (rework 1, V2; measured, `moves.txt`).** O stops the outliner changing the read path's
+instructions. It does not stop placement moving the read path's speed:
+- in set O, `OciB`, which is 1046936 plus never-run blocks in the writer's `walkAndApply` (off the read path), is
+  slower than `Omain` by at least T on 21 cells;
+- 15 of the 21 are prose `warm filename` and `warm both` cells, by up to +9.2 %;
+- `OciC` moves 10 cells, and `Omain2`, the same bytes as `Omain` built again, moves 6.
+
+Neither the stability table (it compares instructions with addresses taken out) nor the A/A (identical bytes)
+can show this. F's controls move 1 to 3 cells and M's 0 to 8 (section 5).
+
+**What O is (rework 1, V3).** O is the bitcode route and the outliner off together. Sr, the route with the
+outliner on, differs from S in 219 of the read path's 632 functions, untimed. Nothing timed so far says how
+much of O's 66 faster cells, or of its writer cost, comes from the route and how much from the outliner. The
+rework's Part B times Sr beside S and O; this recommendation is re-stated after it.
 
 **Its costs, said plainly:**
 - **The build is fragile.** O is a two-stage build through behaviour Zig 0.16.0 has but does not promise:
@@ -112,7 +140,9 @@ arrangements, against 1, 2 and 0 in S.
 - **The writer's full build is 3.1 to 4.5 % slower** (+29 to +51 ms on the three 10k corpora). One-file updates
   are not slower.
 - **It does not settle S6-T28's cells.** In O the rule still fails 13 cells of 28592b6 against 1046936 (section
-  5).
+  5). On every one of them O is still 2.2 to 17.5 % faster than today's library.
+- **Its read path still moves with placement.** Never-run code alone moves up to 21 cells in O (above), more than
+  in F or M.
 
 **What would have to be pinned or checked to ship O** (argued; none of it built in this task):
 1. `build.zig` would carry the route as `o.patch` does, on by default for ReleaseSmall, and the exact Zig version
@@ -127,6 +157,24 @@ arrangements, against 1, 2 and 0 in S.
    (`aa-builds.txt`).
 5. The natives' `SOURCE-SHA256` and the Part 2 task would be redone. Any Zig upgrade would re-run items 2 and 3
    before the natives are rebuilt.
+6. **The suites run against the binaries that ship** (rework 1, V4). `zig build test -Doptimize=ReleaseSmall`
+   and `zig build test-abi` compile through Zig's own pipeline, not the route, so with O shipped they would not
+   test the shipped code. What would be needed:
+   - the release test step and `test-abi`'s static library built through the route;
+   - until then, the way rework 1 ran them (`scripts/prototypes/s6t29/v4/suites_on_built.sh`,
+     `suites-on-O.txt`):
+     - the Python suites with `SEARCH_SIMPLI_LIBRARY_PATH` and `SEARCHD_BINARY` set to the route-built dylib and
+       `searchd`;
+     - the Dart package's tests with `SEARCH_SIMPLI_LIBRARY_PATH` set;
+     - `zig/tests/abi_test.c` compiled with `zig cc` and linked against the route-built dylib.
+
+   On O's build of 28592b6 all of them pass (shown, under load): Python 707 OK, Dart 122, the ABI harness 26 of
+   26. Each run was checked to have loaded O's dylib (sha256 `1b278885…`):
+   - Python: a `sitecustomize` hook listed each process's loaded images at exit;
+   - Dart and the ABI harness: `DYLD_PRINT_LIBRARIES`.
+
+   `zig build test` itself, the Zig unit tests, was not run through the route: its test binaries are built by
+   Zig from source, and the route has no test step.
 
 **If the maintainer does not want a build that leans on unpromised behaviour, keep S.** S6-T28's lesson then
 stands: every feature meets the outliner. Section 6's rule changes are worth more under S than under O.
@@ -135,7 +183,8 @@ stands: every feature meets the outliner. Section 6's rule changes are worth mor
 builds 22 to 39 % faster. Its read path is as stable as O's, and it needs no fragile route. Its phone cost:
 - **+749,000 B on the iOS framework binary** and **+820,192 B on the Android `.so`**, an installed native about
   60 % larger;
-- **about +295 to +312 KB on each app download.**
+- **about +295 to +312 KB on each app download** (argued from deflate size; no app store's processing was
+  measured).
 
 The engine's objective is a light library. The current answers are already in the tens to hundreds of
 microseconds. This note does not find that worth the growth, and recommends against F unless the maintainer
@@ -165,15 +214,35 @@ target except one at −352 B (`controls.txt`).
 
 - **F.** B and C are one binary in F, so FC's one failing cell (tamil-10k `find phrase டூகனை சேகணம் சூகஞம்`,
   +2.5 %) is the rule's own noise. FB, the same bytes, passes it.
-- **O.** C's 13 cells are 12 prose-10k `warm filename` and `warm both` cells (+6 to +8 %, 10 to 17 µs past the
-  controls) and one prose find. All 12 prose cells are among the 43 bf54bd3 failed in S.
+- **O.** C's 13 cells (corrected in rework 1, V1):
+  - 11 prose-10k warm cells, 6 `warm both` and 5 `warm filename`, at +5.3 to +8.0 % (10.1 to 17.2 µs past the
+    controls);
+  - 1 prose-10k find, `phrase you get bowls`, at +24.7 %;
+  - 1 tamil-10k `warm both டூகனை`, at +3.4 %.
+
+  All 13 are among the 43 that bf54bd3 failed in S. On every one of them OC is still 2.2 to 17.5 % faster than
+  S, the library that ships today: they fail because 1046936 in O is faster still.
 
   Against 1046936 in O, both B and C are slower on prose `warm filename` (group medians +5.4 % and +5.9 %) and
-  `warm both` (+2.9 % and +5.3 %). F and M show no such step (−1.2 to +0.9 %).
+  `warm both` (+2.9 % and +5.3 %). F and M show no such step: −1.2 to −0.2 % on those two groups. (F's
+  `warm content`, +0.9 %, is the one prose group above zero in either.)
 
-  The A/A in O fails no cell, so the rule's noise in O does not explain them. Either S6-T28's filename-path code
-  costs about 5 % on these cells when compiled through Oz and is hidden by ReleaseFast's inlining, or O places
-  the code differently. *Not known*: no run here tells the two apart.
+  The A/A in O fails no cell, but the A/A uses identical bytes, so it measures run noise, not placement. In the
+  same set, never-run code alone moves the same kind of cells (rework 1, V2; `moves.txt`, each against its
+  mode's `main`, cells slower by T):
+
+  | Mode | `main2` (same bytes) | controls | of which prose `warm filename` / `both` |
+  | --- | ---: | --- | --- |
+  | O | 6 | `OclB` 1, `OciB` **21**, `OclC` 2, `OciC` 10 | 0, **15**, 0, 4 |
+  | F | 1 | `Fcl` 2, `Fci` 3 | 0, 0 |
+  | M | 0 | `MclB` 3, `MciB` 4, `MclC` 1, `MciC` 8 | 0, 0, 0, 2 |
+  | S, S6-T28's first set | 1 | `cl` 10, `ci` 19 | 1, 7 |
+  | S, S6-T28 rework 4 | 2 | `cl` 5, `ci` 7 | 1, 6 |
+
+  So the 13 cells are either S6-T28's filename-path code costing about 5 % under Oz (hidden by ReleaseFast's
+  inlining), or placement. `OciB`, with no read-path change at all, moves 15 cells of the same kind by up to
+  +9.2 %, so the rows lean towards placement at least as much as towards code cost. *Not known*: no run here
+  tells the two apart. The route does not explain them either way: A, B and C all went through it.
 - **S6-T28's merge decision** (the maintainer accepted its six cells) is not reopened by any of this. O would
   show a different set of cells, prose ones, as that change's cost.
 
@@ -225,25 +294,35 @@ What does separate noise from effect is **repetition**:
   - S6-T21's first set and its retake: 1 and 1, none in common;
   - S6-T25's: 1 and 5, none in common;
   - S6-T29's FB and FC, the same bytes: 0 and 1.
-- S6-T28's real effects did repeat. Its two heads (bf54bd3 and rework 4) share four tamil-10k cells. bf54bd3's
-  12 prose filename and both cells reappear, failing in O for 28592b6.
+- S6-T28's real effects did repeat. Its two heads (bf54bd3 and rework 4) share four tamil-10k cells. All 13 of
+  O's C cells are among bf54bd3's 43 in S.
+
+**How much this rests on (rework 1, V5).** Only two of these are independent pairs of sets of the same build:
+S6-T21's first set and its retake, and S6-T25's. FB and FC share one set's `main` and control rows. The A/A
+arrangements reuse the same 25 processes, and across all six arrangements Saa2's two prose finds fail twice,
+both times as the head. On the effect side there are also two pairs, both of different builds. And S6-T25's retake
+failed 5 cells for an unchanged build, above the in-set A/A rate of 0 to 3.
 
 One cell is a habitual false fail: prose-10k `find words the within` failed in five judgements, three of them of
 identical builds (`rule6-repeats.txt`).
 
-**Proposal A (argued from those numbers): a cell fails only if it fails in two independent sets of five runs.**
+**Proposal A (argued; consistent with two independent same-build pairs, not shown by them): a cell fails only
+if it fails in two independent sets of five runs.**
 - The second set is taken only for the cells that failed the first, so it costs one more set when anything fails
   and nothing otherwise.
 - What it would have said:
   - S6-T21 and S6-T25 S4 pass (no common cell), where the rule as it is sent each to the maintainer;
   - S6-T20, T23 and T24 pass, as they did;
   - S6-T28 cannot be re-judged, because each head was timed once.
+- A habitual cell such as prose `find words the within` will repeat under A more often than chance suggests.
+- If the maintainer wants it adopted, a few more A/A pairs of sets would test it.
 
 **Proposal B: keep T as it is.** Raising the percentage to 2 or 3 % removes few false fails, because they are
 larger than that. A 20 µs floor removes 12 of O's 13 C cells but only 14 of bf54bd3's 43 in S:
 29 still fail.
 
-**Proposal C: report the mode's A/A rate beside every verdict.** 0 to 3 in S, 0 in O, from this task. A verdict
+**Proposal C: report the mode's A/A rate beside every verdict.** 0 to 3 in S (5 in S6-T25's retake of an
+unchanged build), 0 in O from one set. A verdict
 of one or two failing cells is then read against it.
 
 **6.3 What a feature task should be asked to show** (argued):
@@ -266,7 +345,14 @@ of one or two failing cells is then read against it.
 
 ## 8. What is not known
 
-- Whether S6-T28's prose filename and both cells in O (section 5) are code cost or placement.
+- Whether S6-T28's cells in O (section 5) are code cost or placement. Never-run code alone moves 15 cells of the
+  same kind in O, so placement is at least as likely.
+- How much of O's speed-up and of its writer cost comes from the route and how much from the outliner being off
+  (rework 1, V3). Part B of the rework measures it.
+- Times on a clean machine. A system daemon (`fseventsd`) held about a whole core in all 600 gates (93 to 129 %
+  CPU, median 99.8 %), and, by the verifier's reading of the gate logs, in every gated set since S6-T14 except
+  S6-T23's and S6-T24's. The gate does not count it. It is the same for every variant within a Latin square.
+- What an app download really grows by: the zipped sizes are deflate sizes, argued, not measured.
 - Whether a never-run copy of real code reproduces the outliner's reach as a control (6.1).
 - How O and F behave on a phone. Every number here is from macOS arm64: no timed run on iOS or Android.
 - Whether a later Zig keeps the behaviours O relies on.

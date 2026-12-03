@@ -82,3 +82,7 @@ C-Sbc3         1243240    772316     2944  5cca5b29acb59557
 C-Sbc3a        1243240    772316     2944  5cca5b29acb59557  
 C-Sbc4         1343288    862360     2983  360d1ec96b555991  
 C-Sr-asm       1243240    772316     2944  5cca5b29acb59557  
+
+Rework 1 (Part A): C-Sr, Sr with its searchd, for Part B's sets (orders-rework1.txt); its dylib is byte for byte C-Sr-asm's.
+C-Sr           1243240    772316     2944  5cca5b29acb59557  1458232 B 7430beaccaa7ea11
+C-Sr-asm       1243240    772316     2944  5cca5b29acb59557  
