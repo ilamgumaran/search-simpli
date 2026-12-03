@@ -1,7 +1,7 @@
 # ADR 0008 · How the library is built: the machine outliner and the read path
 
-**Status:** Proposed. Decision note of [S6-T29](../tasks/S6-T29.md), Part 1, 3 Dec 2026, corrected in rework 1
-(Part A, before the route's own timing). The choice is the maintainer's. Nothing that ships has changed:
+**Status:** Proposed. Decision note of [S6-T29](../tasks/S6-T29.md), Part 1, 3 Dec 2026, corrected and re-stated in
+rework 1 (Part A, untimed; Part B, the route's own timing, 3 Dec, 18:17 to 18:35). The choice is the maintainer's. Nothing that ships has changed:
 - the committed natives, `zig/build.zig`'s defaults, `tool/build_native.sh`, the contracts and the timing rule are
   as on `main` (`28592b6`);
 - every candidate was built in a scratch `git archive`, and its changes are kept as patches in
@@ -39,9 +39,10 @@ Each is a way of building the same sources. All were built for three trees:
 | **O** | ReleaseSmall with the outliner off | Zig's bitcode compiled again by Zig's own clang through LLVM's Oz pipeline with `-mno-outline`, then linked as before (`o.patch`) |
 | *Sr* | *not a candidate:* O's route with the outliner left on | `o.patch` with O's flags less `-mno-outline`. Built to tell the route's effect from the outliner's (rework 1, V3) |
 
-O is two changes at once: the bitcode route, and the outliner off. Sr has the first without the second. Nothing
-timed so far separates them; the rework's Part B times Sr beside S and O
-([`orders-rework1.txt`](../../scripts/prototypes/s6t29/orders-rework1.txt)).
+O is two changes at once: the bitcode route, and the outliner off. Sr has the first without the second. Rework 1's
+Part B timed Sr beside S and O ([`orders-rework1.txt`](../../scripts/prototypes/s6t29/orders-rework1.txt),
+[`timing-rework1/`](../evidence/s6-t29/timing-rework1/)): O's speed-up and its writer cost are both the outliner
+being off; the route alone is no faster than S (section 4).
 
 Ways tried to turn the outliner off that Zig 0.16 refuses (`outliner-probe.txt`):
 - `-mllvm -enable-machine-outliner=never`, `-mno-outline` and `-fno-outline`;
@@ -68,12 +69,12 @@ The size row is for 28592b6's natives against the committed ones. The speed row 
 | outlined functions (A/B/C) | 2,662 / 3,066 / 2,944 | 0 | 378 / 507 / 384 (outside the read path) | 20 / 23 / 23 | — / — / 2,944 |
 | read-path functions whose code differs from A: B / C | **142 / 117** | 16 / 16 | 20 / 16 | 15 / 15 | not built for A, B |
 | read-path functions whose code differs from S (C) | — | — | — | — | **219 of 632** |
-| never-run code alone: cells slower by T, worst control / `main2` (rework 1, V2) | 19 / 1 (S6-T28's `ci`, `main2`) | 3 / 1 | 8 / 0 | **21** / 6 | Part B |
-| speed vs S: faster / within / slower cells | — | 96 / 70 / 0 | 95 / 71 / 0 | 66 / 100 / 0 | Part B |
-| opens vs S | — | −32.0 to −37.3 % | −32.8 to −37.9 % | −1.0 to −2.3 % | Part B |
-| warm queries and finds vs S (group medians) | — | −24.8 to −62.3 % | −26.6 to −60.4 % | −5.3 to −24.7 % | Part B |
-| writer, full build vs S | — | −22.5 to −38.6 % | −22.8 to −39.5 % | **+3.1 to +4.5 %** | Part B |
-| writer, one-file update vs S | — | −7.2 to −13.2 % | −10.0 to −12.5 % | −0.4 to −5.4 % | Part B |
+| never-run code alone: cells slower by T, worst control / `main2` (rework 1, V2) | 19 / 1 (S6-T28's `ci`, `main2`) | 3 / 1 | 8 / 0 | **21** / 6 | not measured |
+| speed vs S: faster / within / slower cells | — | 96 / 70 / 0 | 95 / 71 / 0 | 66 / 100 / 0 (set R: 67 / 99 / 0) | 5 / 150 / **11** |
+| opens vs S | — | −32.0 to −37.3 % | −32.8 to −37.9 % | −1.0 to −2.3 % | −0.2 to +1.4 % |
+| warm queries and finds vs S (group medians) | — | −24.8 to −62.3 % | −26.6 to −60.4 % | −5.3 to −24.7 % | −1.4 to **+4.6 %** |
+| writer, full build vs S | — | −22.5 to −38.6 % | −22.8 to −39.5 % | **+3.1 to +4.5 %** (set WR: +3.5 to +5.3 %) | −0.9 to +0.3 % |
+| writer, one-file update vs S | — | −7.2 to −13.2 % | −10.0 to −12.5 % | −0.4 to −5.4 % | +0.3 to +4.4 % |
 | the rule on the pair, B / C vs A (of 166) | **43 / 6** (S6-T28) | 0 / 1 | 0 / 0 | 3 / **13** | not built |
 | A/A: false fails in each of 3 arrangements (one set each) | 1, 2, 0 | not run | not run | **0, 0, 0** | not run |
 | suites against the mode's own binaries (rework 1, V4) | pass | not run | not run | **pass** | not run |
@@ -86,11 +87,43 @@ Notes on the table:
 - **The writer** is from `writer.txt`. A second S build from its own archive timed beside the others came out
   within −0.9 to 0.0 % on full builds and −0.3 to +2.7 % on updates.
 - **Sr's column** is untimed (`route-check.txt`): its dylib is the same size as S's, and only `__text` (+4,300 B)
-  and `__eh_frame` (+8 B) differ. "Part B" marks what the rework's timed sets will measure.
+  and `__eh_frame` (+8 B) differ. Its timed cells are from rework 1's sets R and WR, where S, a second S (S2,
+  the same bytes), Sr and O were timed together. In set R, S2 against S moved 3 cells (1 faster, 2 slower), group
+  medians −1.0 to +1.2 %; in WR, wS2 was within −1.6 to +1.1 % of wS.
 - **Never-run code alone** is from `moves.txt`: each mode's own `main` against builds of `main` plus never-run
   blocks, and against `main2`, the same bytes built again. S's figures are S6-T28's first set.
 
-## 4. Recommendation: O, if the maintainer accepts pinning its build; otherwise S
+## 4. Recommendation (re-stated in rework 1): O if size decides; F if a read path the rule can judge decides; otherwise S
+
+**Re-stated after rework 1** (measured: sets R and WR, `timing-rework1/`; untimed: `moves.txt`). Part 1 recommended
+O. The rework shows what O's gains and costs come from, and what O does not fix:
+- **O's speed-up is the outliner off.** Against Sr, O is faster on 69 cells and slower on 1 (prose
+  `find phrase bottle and orchard`, +9.3 %, a cell that also failed S's A/A at +10.2 %). Its group medians are
+  −8.5 to −23.8 % on queries and finds.
+- **The route alone gives no speed.** Sr against S: 5 cells faster, 11 slower, 150 within. Its slower cells are
+  6 prose `warm filename` cells (+4.6 to +6.6 %), 3 prose `warm both`, 1 prose find and tamil-10k's open (+1.4 %).
+  Group medians are −1.4 to +4.6 %. That is above S2's noise (1 faster, 2 slower) and outside what the orders
+  expected (within noise).
+- **O's writer cost is the outliner off.** On full builds, wSr is within −0.9 to +0.3 % of wS, while wO is
+  +3.1 to +6.2 % slower than wSr.
+- **The same prose cells move every time.** The route alone, never-run code alone in O (`OciB`, 15 cells), and
+  the pair in O (13 cells) all move the prose `warm filename` and `warm both` family. The route moves them with
+  the outliner on (Sr against S), and never-run code moves them with it off (in O). So their movement does not
+  need the outliner: it follows code layout in general (argued from those three).
+
+What follows:
+- **If size decides,** O is still this note's choice. It keeps today's natives, and it is faster than S on 66
+  to 67 cells and slower on none in both timed sets. Its costs are below, and it needs its build pinned.
+- **If the aim is the one S6-T28 raised, a read path the timing rule can judge,** the evidence no longer
+  supports O over F:
+  - in O, never-run code still moves up to 21 cells, and the pair fails 13;
+  - in F, never-run code moves 1 to 3 cells, and the pair fails 0 and 1 (the 1 is FC, whose bytes are FB's);
+  - M moves 0 to 8 cells and fails 0 and 0, but M breaks the layer rule.
+
+  F's costs are its phone size (below) and nothing fragile in its build.
+- **If neither cost is accepted,** keep S, with section 6's Proposal A for the rule.
+
+The choice is the maintainer's. Part 1's reasoning follows, corrected where rework 1 changed it.
 
 O keeps the library as light as it is today. It removes the outliner from the read path: no read-path function
 calls an outlined body. Between trees, its read path's *instructions* move as little as F's do: 15 functions
@@ -115,9 +148,8 @@ Neither the stability table (it compares instructions with addresses taken out) 
 can show this. F's controls move 1 to 3 cells and M's 0 to 8 (section 5).
 
 **What O is (rework 1, V3).** O is the bitcode route and the outliner off together. Sr, the route with the
-outliner on, differs from S in 219 of the read path's 632 functions, untimed. Nothing timed so far says how
-much of O's 66 faster cells, or of its writer cost, comes from the route and how much from the outliner. The
-rework's Part B times Sr beside S and O; this recommendation is re-stated after it.
+outliner on, differs from S in 219 of the read path's 632 functions. Timed (above), the route alone is no faster
+than S and slower on 11 cells; O's speed-up and writer cost both come from the outliner being off.
 
 **Its costs, said plainly:**
 - **The build is fragile.** O is a two-stage build through behaviour Zig 0.16.0 has but does not promise:
@@ -137,8 +169,8 @@ rework's Part B times Sr beside S and O; this recommendation is re-stated after 
 - **`__text` is 14.7 % larger** (+112,636 B on macOS, +110,920 B on iOS, +95,500 B on Android). The Apple files
   are not larger, because S's symbol table spent about 112 KB naming its 2,944 outlined bodies. The Android `.so`
   is 22,832 B larger. All three are 29 to 35 KB smaller zipped.
-- **The writer's full build is 3.1 to 4.5 % slower** (+29 to +51 ms on the three 10k corpora). One-file updates
-  are not slower.
+- **The writer's full build is 3.1 to 4.5 % slower** (+29 to +51 ms on the three 10k corpora; +3.5 to +5.3 % in
+  set WR). One-file updates are not slower. Set WR puts the cost on the outliner being off, not on the route.
 - **It does not settle S6-T28's cells.** In O the rule still fails 13 cells of 28592b6 against 1046936 (section
   5). On every one of them O is still 2.2 to 17.5 % faster than today's library.
 - **Its read path still moves with placement.** Never-run code alone moves up to 21 cells in O (above), more than
@@ -187,8 +219,9 @@ builds 22 to 39 % faster. Its read path is as stable as O's, and it needs no fra
   measured).
 
 The engine's objective is a light library. The current answers are already in the tens to hundreds of
-microseconds. This note does not find that worth the growth, and recommends against F unless the maintainer
-weighs speed over size.
+microseconds. On speed alone, this note does not find F worth the growth. Rework 1 adds a second reason for F:
+its read path is the one the timing rule can judge with the least placement noise (above). If the maintainer
+weighs that, and speed, over 0.75 to 0.82 MB a native, F is what the evidence supports.
 
 **M** gives F's speed at F's size. Its file split also breaks the layer rule: `check_layers.py` reports 377
 problems on M (`m-layers.txt`). Shipping M would need:
@@ -347,8 +380,8 @@ of one or two failing cells is then read against it.
 
 - Whether S6-T28's cells in O (section 5) are code cost or placement. Never-run code alone moves 15 cells of the
   same kind in O, so placement is at least as likely.
-- How much of O's speed-up and of its writer cost comes from the route and how much from the outliner being off
-  (rework 1, V3). Part B of the rework measures it.
+- Why the route alone (Sr) slows the prose `warm filename` cells by about 5 %: code or layout. It is the same
+  family that never-run code moves. Not run: a control in Sr, or a second Sr build.
 - Times on a clean machine. A system daemon (`fseventsd`) held about a whole core in all 600 gates (93 to 129 %
   CPU, median 99.8 %), and, by the verifier's reading of the gate logs, in every gated set since S6-T14 except
   S6-T23's and S6-T24's. The gate does not count it. It is the same for every variant within a Latin square.

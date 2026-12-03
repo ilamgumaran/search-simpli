@@ -26,7 +26,7 @@ owed=""
 for r in $runs; do
   [ "$r" -lt "$FROM" ] && continue
   if [ -n "$owed" ]; then owed="$owed $r"; continue; fi
-  if [ "$SET" = W ]; then
+  if grep -q "^writer$r:" "$ORD"; then   # a writer set (W; rework 1: WR): its runs have writer<N>: lines
     echo "writer run $r start $(date '+%Y-%m-%d %H:%M:%S')"
     python3 -I "$here/../s6t28/part2/writer_times.py" "$r" "$ORD" "$T/bins" "$S/corpora" "$T/w-$r-$(date +%H%M%S)" \
       "$T/out/writer-run$r.jsonl"; rc=$?
