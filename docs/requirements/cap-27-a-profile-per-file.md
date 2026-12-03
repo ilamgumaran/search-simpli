@@ -1,6 +1,6 @@
 # CAP-27 — A profile per file: what each file holds, stored or computed
 
-Status: Implemented on `task/S6-T28` (S6-T28 Part 2), awaiting timing, verification and merge · accepted as design
+Status: Implemented on `task/S6-T28` (S6-T28 Part 2), verified; timed 3 Dec 2026, set A failing the timing rule on 43 of 166 cells; awaiting the maintainer's decision and merge · accepted as design
 by the orchestrator's rulings P1 to P14 of 30 Nov 2026 (recorded for the maintainer's review), designed in
 [ADR 0007](../decisions/0007-a-profile-per-file.md), built by [S6-T28](../tasks/S6-T28.md) Part 2 (the note's **2a**
 only, ruling P1); the user document is [profile](../profile.md). Not Validated
