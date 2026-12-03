@@ -1,0 +1,8 @@
+pmset -g log, read at 10:16 EST, 3 Dec 2026, after the runs: Sleep, Wake and DarkWake events (field 4)
+between 09:50:00 and 10:20:00 -0500. The runs span 09:54:12 to 10:15:53.
+Events in the window: 0
+The last such event before the window:
+2026-12-03 07:49:51 -0500 Wake                	DarkWake to FullWake from Deep Idle [CDNVA] : due to HID Activity Using AC (Charge:80%)
+pmset -g assertions at 09:50 and 09:59: PreventSystemSleep 1 and PreventUserIdleSystemSleep 1, held by the
+coordinator's own process, not by this task; UserIsActive 0. Set B's boot-clock check marked no process slept
+(writer-summary.txt). No run is discarded for sleep.
