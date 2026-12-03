@@ -1,0 +1,84 @@
+S6-T29 Part 1: every build in the scratch folder (scripts/prototypes/s6t29/list_builds.sh), the macOS dylib and searchd. Names: <tree>-<mode>[-<what>]; A = 1046936, B = bf54bd3, C = 28592b6. Modes S, F, M, O as in scripts/prototypes/s6t29/builds.sh; -2 = main2 (a second archive); -asm = with its assembly (the stability table; same bytes as without); -mac = with mac.patch (cmp: same bytes); -p<l|i>1000 = 1,000 control blocks (sizing probes); -l<N>, -i<N>, -ci, -ciB = controls (controls.txt); -aa<k> = the A/A builds (aa-builds.txt).
+Exploratory, not used in any set: C-F0 (ReleaseFast without f.patch's strip: its iOS native failed to link), C-M-try (the first M build, same bytes as C-M), C-Sbc, C-Sbc2, C-Sbc3, C-Sbc3a, C-Sbc4 (the bitcode route's flag sets, route-check.txt; C-Sbc3a = C-Sbc3 again), C-Sr-asm (Sr with its assembly). Builds stopped before they finished show no dylib: A-F-cl, A-M-clB, A-M-clC (a first control batch, stopped to build the controls as macOS dylibs alone), C-O-l1504, A-F-l3014, A-M-l2988 (controls.txt).
+
+build             size    __text outlined  sha256            searchd
+A-F            1733608   1368992        0  b4ccb5a3ebd0a42f  2061448 B e2826dfcc2651559
+A-F-2          1733608   1368992        0  b4ccb5a3ebd0a42f  2061448 B e2826dfcc2651559
+A-F-asm        1733608   1368992        0  b4ccb5a3ebd0a42f  
+A-F-ci         1996264   1635008        0  5d3da4d14fa1846e  
+A-F-cl       (no macOS dylib)
+A-F-l3008      1996264   1635192        0  c77f49c34bf29039  
+A-F-l3014    (no macOS dylib)
+A-F-l3074      1996264   1641012        0  5656727b3464563e  
+A-F-mac        1733608   1368992        0  b4ccb5a3ebd0a42f  
+A-F-pi1000     2111176   1755932        0  3c1cda7892fc88cf  
+A-F-pl1000     1815688   1455584        0  02fb4020cdd647ae  
+A-M            1699032   1335092      378  d0e8fbea75903845  2043480 B 47c68519e0c4ddca
+A-M-2          1699032   1335092      378  d0e8fbea75903845  2043480 B 47c68519e0c4ddca
+A-M-asm        1699032   1335092      378  d0e8fbea75903845  
+A-M-ciB        1946360   1581744      406  cdc34c4bf6c37eea  
+A-M-clB      (no macOS dylib)
+A-M-clC      (no macOS dylib)
+A-M-i2717      1929944   1562080      406  3882259cafb3347a  
+A-M-i3134      1962776   1598948      406  bf956bc4654d82f0  
+A-M-l2577      1928856   1562404      378  14632ea5e40650ab  
+A-M-l2625      1928856   1566640      378  a79ce46ff04401ee  
+A-M-l2981      1961688   1598764      378  bd7f29fb6cc03fbb  
+A-M-l2988    (no macOS dylib)
+A-M-l3046      1978104   1604644      378  fcfbb8d5c0379991  
+A-M-mac        1699032   1335092      378  d0e8fbea75903845  
+A-M-pi1000     1782200   1412472      406  454fbd963557280a  
+A-M-pl1000     1797528   1421684      378  b2f19cd390f6a24d  
+A-O            1077784    747264       20  dee149d4ea83b47e  1257864 B 0d1fa42ed3d90d4e
+A-O-2          1077784    747264       20  dee149d4ea83b47e  1257864 B 0d1fa42ed3d90d4e
+A-O-asm        1077784    747264       20  dee149d4ea83b47e  
+A-O-i1393      1209112    871204       20  93538d73421e6272  
+A-O-i1404      1209112    872192       20  ce90a31a3dfbb84e  
+A-O-i1498      1225528    880640       20  17456d9b6a1fa371  
+A-O-i1510      1225528    881716       20  9b5fe039b8a16e05  
+A-O-l1388      1209112    871200       20  ba64a6ccbe654762  
+A-O-l1398      1209112    872112       20  7057107ea46dbb1d  
+A-O-l1492      1209112    880656       20  ebb741fd63145126  
+A-O-l1504      1225528    881748       20  737954ae8ea63d11  
+A-O-mac        1077784    747264       20  dee149d4ea83b47e  
+A-O-pi1000     1176280    835588       20  bd393914d31b26d8  
+A-O-pl1000     1176280    835948       20  a84e3b29f9375d30  
+A-S            1100488    653912     2662  a823dbf36a466a91  1280200 B 2452601a91b25944
+A-S-asm        1100488    653912     2662  a823dbf36a466a91  
+B-F            2012824   1635168        0  43d0e6b9860e72d9  2389816 B 15d437328525f0f2
+B-F-asm        2012824   1635168        0  43d0e6b9860e72d9  
+B-M            1950456   1562432      507  848c78fad425c679  2327896 B e9242c3d1079ff9d
+B-M-asm        1950456   1562432      507  848c78fad425c679  
+B-O            1225784    871240       23  e80ffc68390414cd  1438600 B 275279d9e9ac4bd6
+B-O-asm        1225784    871240       23  e80ffc68390414cd  
+B-S            1231736    757960     3066  bca34daa6c481005  1446856 B 9f6a64ceb16cf961
+B-S-asm        1231736    757960     3066  bca34daa6c481005  
+C-F            2012824   1635168        0  43d0e6b9860e72d9  2389816 B 15d437328525f0f2
+C-F-asm        2012824   1635168        0  43d0e6b9860e72d9  
+C-F0           2361768   1760536        0  107d68e0571061bb  2766488 B 093d6dd85f719ad3
+C-M            1994888   1598844      384  842b9c856cee27bf  2355944 B 93bcf7e4c1eae451
+C-M-asm        1994888   1598844      384  842b9c856cee27bf  
+C-M-try        1994888   1598844      384  842b9c856cee27bf  
+C-O            1242200    880652       23  1b2788853e8142fa  1438600 B b83195e098ee65a8
+C-O-aa1        1242200    880652       23  1b2788853e8142fa  1438600 B b83195e098ee65a8
+C-O-aa2        1242200    880652       23  1b2788853e8142fa  1438600 B b83195e098ee65a8
+C-O-aa3        1242200    880652       23  1b2788853e8142fa  1438600 B b83195e098ee65a8
+C-O-asm        1242200    880652       23  1b2788853e8142fa  
+C-O-i1498      1373528   1014028       23  6fcd9bc982f5793a  
+C-O-i1510      1373528   1015104       23  2c61884f91c26784  
+C-O-l1492      1373528   1014044       23  b0aa50010a76ea71  
+C-O-l1504    (no macOS dylib)
+C-S            1243240    768016     2944  cbd5919cf19f9d54  1458200 B 80b0640be7d53764
+C-S-aa1        1243240    768016     2944  cbd5919cf19f9d54  1458200 B 80b0640be7d53764
+C-S-aa2        1243240    768016     2944  cbd5919cf19f9d54  1458200 B 80b0640be7d53764
+C-S-aa3        1243240    768016     2944  cbd5919cf19f9d54  1458200 B 80b0640be7d53764
+C-S-asm        1243240    768016     2944  cbd5919cf19f9d54  
+C-S-i1303      1360104    882144     2993  de498e494d8d1ab1  
+C-S-l1279      1358072    882036     2942  82a4e444f228de5c  
+C-S-mac        1243240    768016     2944  cbd5919cf19f9d54  
+C-Sbc          1296648    802512     3048  d06030a3a0fa7e42  1511912 B 9135e95bf24a73bd
+C-Sbc2         1912552   1083628     5304  7341c078bdb3545a  2146456 B bcbbd031b3b417b6
+C-Sbc3         1243240    772316     2944  5cca5b29acb59557  
+C-Sbc3a        1243240    772316     2944  5cca5b29acb59557  
+C-Sbc4         1343288    862360     2983  360d1ec96b555991  
+C-Sr-asm       1243240    772316     2944  5cca5b29acb59557  

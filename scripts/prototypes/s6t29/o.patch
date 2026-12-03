@@ -1,0 +1,64 @@
+--- a/zig/build.zig	2026-12-03 13:26:08
++++ b/zig/build.zig	2026-12-03 13:26:08
+@@ -3,6 +3,9 @@
+ pub fn build(b: *std.Build) void {
+     const target = b.standardTargetOptions(.{});
+     const optimize = b.standardOptimizeOption(.{});
++    bitcode_route = b.option(bool, "bitcode", "S6-T29: compile the optimized bitcode again with -Dbcflag flags") orelse false;
++    bitcode_flags = b.option([]const []const u8, "bcflag", "S6-T29: a clang flag for the bitcode's second compile") orelse &.{};
++    bitcode_asm = b.option(bool, "bcasm", "S6-T29: keep the macOS dylib's assembly (clang -save-temps=obj)") orelse false;
+ 
+     // S6-T14: the layers are modules (docs/layers.md). zig/src/core/ is the module
+     // `core`, zig/src/ops/ is `operations` (it imports `core`); an interface file
+@@ -21,7 +24,7 @@
+     });
+     // S4-T18: the word-wise memcpy/memmove/memset (src/core/fastmem.zig).
+     executable_module.addObject(fastmemObject(b, target, optimize));
+-    b.installArtifact(executable);
++    b.installArtifact(withoutOutliner(b, executable, target, optimize));
+     // S3-T6: the MCP server's tool descriptors carry contracts/tools/ verbatim.
+     const tool_schema_options = toolSchemaOptions(b);
+     executable_module.addOptions("tool_schemas", tool_schema_options);
+@@ -322,12 +325,41 @@
+                 // carries it; its symbols are private externs, not exported.
+                 if (linkage == .static) library.bundle_compiler_rt = true;
+             }
+-            const install = b.addInstallArtifact(library, .{
++            const install = b.addInstallArtifact(withoutOutliner(b, library, resolved_target, optimize), .{
+                 .dest_dir = .{ .override = .{ .custom = b.fmt("lib/{s}", .{spec.dir_name}) } },
+             });
+             step.dependOn(&install.step);
+         }
+     }
++}
++
++var bitcode_route = false;
++var bitcode_flags: []const []const u8 = &.{};
++var bitcode_asm = false;
++
++/// S6-T29 Part 1, candidate O (a measurement, not shipped): with `-Dbitcode` in a `ReleaseSmall` build, the
++/// optimized LLVM bitcode of `zig_compile`'s Zig code (`getEmittedLlvmBc`) is compiled again by Zig's clang with
++/// the `-Dbcflag` flags (for O, `-mno-outline`: clang's switch for LLVM's machine outliner, which Zig 0.16 does not
++/// offer for Zig code) and linked as `zig_compile` would be, with its own `fastmem` object, libc file, install name
++/// and bundled compiler_rt. With `-Dbcasm`, the macOS dylib's compile also keeps the assembly clang assembled
++/// (`-save-temps=obj`: `<cache>/tmp/<name>.s`). Without `-Dbitcode`, or in another mode, `zig_compile` itself.
++fn withoutOutliner(b: *std.Build, zig_compile: *std.Build.Step.Compile, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Step.Compile {
++    if (!bitcode_route or optimize != .ReleaseSmall) return zig_compile;
++    const module = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true });
++    var flags = bitcode_flags;
++    if (bitcode_asm and zig_compile.kind == .lib and zig_compile.linkage.? == .dynamic and target.result.os.tag == .macos)
++        flags = std.mem.concat(b.allocator, []const u8, &.{ bitcode_flags, &.{"-save-temps=obj"} }) catch @panic("OOM");
++    module.addCSourceFile(.{ .file = zig_compile.getEmittedLlvmBc(), .flags = flags });
++    module.addObject(fastmemObject(b, target, optimize));
++    const compile = switch (zig_compile.kind) {
++        .lib => b.addLibrary(.{ .name = zig_compile.name, .linkage = zig_compile.linkage.?, .root_module = module }),
++        .exe => b.addExecutable(.{ .name = zig_compile.name, .root_module = module }),
++        else => unreachable,
++    };
++    compile.libc_file = zig_compile.libc_file;
++    compile.install_name = zig_compile.install_name;
++    compile.bundle_compiler_rt = zig_compile.bundle_compiler_rt;
++    return compile;
+ }
+ 
+ /// S4-T18: `src/core/fastmem.zig`'s module: compiled with `-fno-builtin`, so
