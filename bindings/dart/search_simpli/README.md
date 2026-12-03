@@ -77,8 +77,8 @@ wrote — see the [root README](../../../README.md) and
 
 - `SearchSimpli.open(String snapshotDir, {DynamicLibrary? library})` — opens
   a snapshot. Asserts the native library's `ss_version()` equals this
-  package's `CONTRACTS_VERSION` (`2.10.0`) and that it exports every 2.0.0
-  function and `ss_scan` before touching `snapshotDir` at
+  package's `CONTRACTS_VERSION` (`2.11.0`) and that it exports every 2.0.0
+  function, `ss_scan`, `ss_profile` and `ss_folder_profile` before touching `snapshotDir` at
   all; throws `ContractsVersionMismatchException` on a mismatch (an older
   library) and
   `SearchSimpliException` if `ss_open` itself fails (missing/corrupt
@@ -129,6 +129,15 @@ wrote — see the [root README](../../../README.md) and
   `before`/`after` lines; `stopped` is `ScanStopped.time` when the budget ran
   out (pass `nextCursor` back). Read-only. The rules and the subset:
   [`docs/scan.md`](../../../docs/scan.md).
+- Contract 2.11.0: `engine.profile(rootId, path, {roots, principalLabels})`
+  → `ProfileResult`, whose `profile` is a `FileProfile` (`kind`, `bytes`,
+  `lines`, `scripts`, `title`, `headings`, `terms`, `dates`, `plainNumbers`,
+  `amounts`, `table`, `modifiedMs`, `contentHash`, `sameAs`) or null with a
+  `not_profiled` warning; and `engine.folderProfile({roots, pathPrefix,
+  principalLabels})` → `FolderProfileResult` (`files`, `notProfiled`,
+  `kinds`, `scripts`, `folders`, `datedFiles`, `earliest`, `latest`,
+  `terms`, `copyFiles`, `copyGroups`). Read-only. The record and its rules:
+  [`docs/profile.md`](../../../docs/profile.md).
 - `engine.close()` — frees the native handle. Safe to call once; a second
   call throws `StateError`. Not safe to race with any other call on the
   same `SearchSimpli` instance (matches `ss_close`'s contract).

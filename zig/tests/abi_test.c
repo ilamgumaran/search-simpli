@@ -18,6 +18,7 @@
  * ss_list_files, ss_roots), each with its error paths; the v1 goldens are
  * kept as byte prefixes and the 2.0.0 additions checked after them.
  * Contract 2.10.0 (S6-T24): one more, ss_scan, with its error paths.
+ * Contract 2.11.0 (S6-T28): two more, ss_profile and ss_folder_profile.
  */
 
 #ifndef _POSIX_C_SOURCE
@@ -173,7 +174,7 @@ int main(void) {
         return 1;
     }
 
-    expect_streq("ss_version", "2.10.0", ss_version());
+    expect_streq("ss_version", "2.11.0", ss_version());
 
     long long generation = ss_import_json(dir, demo_interchange_json, strlen(demo_interchange_json));
     expect_true("ss_import_json publishes generation 1", generation == 1, "unexpected generation/error code");
@@ -384,6 +385,28 @@ int main(void) {
             ok = ok && refused(ss_outline(folder, "{\"path\":\"week.md\"}"), "SS_ERR_INVALID_ARGUMENT", "root_id is required", why, sizeof why);
             ok = ok && refused(ss_outline(handle, "{\"root_id\":\"r-legacy\",\"path\":\"guides/hybrid.md\"}"), "SS_ERR_CAPACITY", "source absent", why, sizeof why);
             expect_true("ss_outline gives headings and front matter; unknown path, unknown root, missing root_id, absent source are refused", ok, why);
+        }
+        {
+            /* Contract 2.11.0 (S6-T28): ss_profile and ss_folder_profile. */
+            static const char *const record[] = {"\"profile\":{\"root_id\":\"notes\",\"path\":\"week.md\",\"kind\":\"markdown\"",
+                                                 "\"title\":\"Week 7\"", "\"same_as\":0}", "\"warnings\":[]", NULL};
+            static const char *const pending[] = {"\"profile\":null", "\"code\":\"not_profiled\"", NULL};
+            static const char *const counts[] = {"\"files\":2,\"not_profiled\":1", "\"markdown\":1", "\"folders\":[{\"root_id\":\"notes\",\"folder\":\"\",\"files\":2}]",
+                                                 "\"copies\":{\"files\":0,\"groups\":0}", NULL};
+            static const char *const narrowed[] = {"\"files\":1,\"not_profiled\":0", "\"request\":{\"path_prefix\":\"week\",\"roots\":null}", NULL};
+            /* The demo snapshot (import-json) has no profile section and keeps no bytes. */
+            static const char *const demo[] = {"\"profile\":null", "\"code\":\"not_profiled\"", NULL};
+            int ok = holds(ss_profile(folder, "{\"root_id\":\"notes\",\"path\":\"week.md\"}"), record, why, sizeof why);
+            ok = ok && holds(ss_profile(folder, "{\"root_id\":\"notes\",\"path\":\"later.md\"}"), pending, why, sizeof why);
+            ok = ok && refused(ss_profile(folder, "{\"root_id\":\"notes\",\"path\":\"nope.md\"}"), "SS_ERR_NOT_FOUND", "not indexed or not retained: notes/nope.md", why, sizeof why);
+            ok = ok && refused(ss_profile(folder, "{\"root_id\":\"notes\",\"path\":\"week.md\",\"bogus\":1}"), "SS_ERR_INVALID_ARGUMENT", "unknown field", why, sizeof why);
+            ok = ok && refused(ss_profile(NULL, "{\"root_id\":\"notes\",\"path\":\"week.md\"}"), "SS_ERR_INVALID_ARGUMENT", "null handle", why, sizeof why);
+            ok = ok && holds(ss_profile(handle, "{\"root_id\":\"r-legacy\",\"path\":\"guides/hybrid.md\"}"), demo, why, sizeof why);
+            ok = ok && holds(ss_folder_profile(folder, "{}"), counts, why, sizeof why);
+            ok = ok && holds(ss_folder_profile(folder, "{\"path_prefix\":\"week\"}"), narrowed, why, sizeof why);
+            ok = ok && refused(ss_folder_profile(folder, "{\"path\":\"x\"}"), "SS_ERR_INVALID_ARGUMENT", "unknown field", why, sizeof why);
+            ok = ok && refused(ss_folder_profile(NULL, "{}"), "SS_ERR_INVALID_ARGUMENT", "null handle", why, sizeof why);
+            expect_true("ss_profile gives a record, null for a pending file and an index without bytes; ss_folder_profile counts; unknown path, unknown field, NULL handle are refused", ok, why);
         }
         {
             static const char *const span[] = {"\"text\":\"## Dates\\nBand concert: count me in, Friday 6.\\n\"", "\"context_before\":\"\\n\"",

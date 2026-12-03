@@ -13,6 +13,7 @@
 const std = @import("std");
 const apply = @import("core").apply;
 const cli = @import("interfaces").cli;
+const indexer = @import("core").indexer;
 const engine_module = @import("core").engine;
 const filename_field = @import("core").filename_field;
 const hybrid = @import("core").hybrid;
@@ -142,9 +143,18 @@ pub fn expectSameAnswers(want: []const []const u8, got: []const []const u8) !voi
 }
 
 /// A fresh index of `folder` written by this library (v3), at `sub`.
+/// S6-T28: as the writer before CAP-27 (no profile section, no walk
+/// modification times), whose bytes the committed fixtures are; what this
+/// writer adds by default is `profile_service_test.zig`'s
+/// "a walk's index is the writer before's" test.
 pub fn freshIndex(a: std.mem.Allocator, tmp: std.testing.TmpDir, sub: []const u8) !std.Io.Dir {
+    return freshIndexWith(a, tmp, sub, .{ .filename_index = true, .profile = false, .walk_mtimes = false });
+}
+
+/// `freshIndex` with the given caps (S6-T28: the default writer's).
+pub fn freshIndexWith(a: std.mem.Allocator, tmp: std.testing.TmpDir, sub: []const u8, caps: indexer.Caps) !std.Io.Dir {
     var sink: std.Io.Writer.Allocating = .init(a);
-    try cli.runIndex(io, a, folder, try tmpPath(a, tmp, sub), .{ .caps = .{ .filename_index = true } }, &sink.writer);
+    try cli.runIndex(io, a, folder, try tmpPath(a, tmp, sub), .{ .caps = caps }, &sink.writer);
     return tmp.dir.openDir(io, sub, .{ .iterate = true });
 }
 

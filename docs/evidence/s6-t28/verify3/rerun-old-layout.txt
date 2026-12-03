@@ -1,0 +1,8 @@
+== python3 -I <repo>/docs/evidence/s6-t28/verify2/old_layout.py $S/bin/head-rs/bin/searchd $S/bin/r3-rs/bin/searchd $S/v3/rerun/oldlayout
+no times                     written [None, None, None]: read by adf5b27 as [None, None, None]; warnings []; records equal to adf5b27's own True; equal but for modified_ms True
+time 0 on every file         written [0, 0, 0]: read by adf5b27 as [None, None, None]; warnings ['profile_section_unusable']; records equal to adf5b27's own False; equal but for modified_ms True
+time 0 on the first only     written [0, None, None]: read by adf5b27 as [None, None, None]; warnings ['profile_section_unusable']; records equal to adf5b27's own False; equal but for modified_ms True
+times -1, 1, 63              written [-1, 1, 63]: read by adf5b27 as [None, None, None]; warnings ['profile_section_unusable']; records equal to adf5b27's own False; equal but for modified_ms True
+times 64 and -65             written [64, -65, None]: read by adf5b27 as [None, None, None]; warnings ['profile_section_unusable']; records equal to adf5b27's own False; equal but for modified_ms True
+real times (a walk's)        written [1764000000000, 1764000000001, 1764000000002]: read by adf5b27 as [None, None, None]; warnings ['profile_section_unusable']; records equal to adf5b27's own False; equal but for modified_ms True
+   (exit 0)

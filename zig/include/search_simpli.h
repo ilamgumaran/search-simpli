@@ -184,6 +184,17 @@
  * request field, error code or index format version changes. A folder
  * scan with nothing prepared is on the command line only (searchd scan
  * --folder). */
+/* Contract 2.11.0 (S6-T28) adds ss_profile() and ss_folder_profile(): what
+ * one file, or the files in scope, hold without reading them (kind, size,
+ * lines, scripts, title, headings, terms, dates, numbers, table shape,
+ * modified time, content hash, exact copies), read-only
+ * (docs/requirements/cap-27-a-profile-per-file.md, docs/decisions/0007-a-
+ * profile-per-file.md). Every build and update also writes a profile
+ * section, profile-N.hybprf, bound by a "profile" key of the manifest's
+ * meta, which older libraries ignore; a walk records each file's
+ * modification time in the state. Additive: no other function, request
+ * field, error code or index format version changes; ss_list_files still
+ * writes "mtime_ms": null. */
 #ifndef SEARCH_SIMPLI_H
 #define SEARCH_SIMPLI_H
 
@@ -212,7 +223,7 @@ typedef struct ss_handle ss_handle;
 
 /*
  * The engine contract/build version (contracts/CONTRACTS_VERSION), e.g.
- * "2.10.0". The returned pointer is static storage owned by the library:
+ * "2.11.0". The returned pointer is static storage owned by the library:
  * never pass it to ss_free(). Cannot fail.
  */
 const char *ss_version(void);
@@ -522,7 +533,7 @@ int64_t ss_import_json(const char *dir_path, const char *bytes, size_t bytes_len
  * Free a pointer previously returned by ss_status(), ss_query(),
  * ss_evidence(), ss_index_folder() or a 2.0.0 function (ss_find,
  * ss_outline, ss_read_span, ss_list_files, ss_roots, ss_apply_changes,
- * and since 2.10.0 ss_scan). `ptr` may be NULL (no-op). Never call this on the result
+ * since 2.10.0 ss_scan, and since 2.11.0 ss_profile and ss_folder_profile). `ptr` may be NULL (no-op). Never call this on the result
  * of ss_version() or ss_last_error() (both static storage, not caller-owned).
  */
 void ss_free(char *ptr);
@@ -754,6 +765,40 @@ char *ss_scan(ss_handle *handle, const char *request_json);
  * required: source absent") or its source section cannot be read.
  */
 char *ss_outline(ss_handle *handle, const char *request_json);
+
+/*
+ * Contract 2.11.0: one file's profile-v1 record. Request: "root_id",
+ * "path" (both required), "roots", "principal_labels". Result, after the
+ * envelope: "profile", the record {"root_id","path","kind" (prose |
+ * markdown | table | structured | log | source | list | other-text),
+ * "bytes","lines","scripts" [{"script","percent"}] (at most 3),"title"
+ * (or null),"headings" (at most 12, each at most 120 code points),"terms"
+ * (12, tf x idf over the file's chunks, N and df the visible scope's),
+ * "dates" {"count","earliest","latest","ambiguous_dates","months" (at most
+ * the latest 24 "YYYY-MM"),"months_more"},"numbers" {"plain","amounts"},
+ * "table" ({"delimiter","columns","rows","header"} or null),"modified_ms"
+ * (or null),"content_hash" (SHA-256 hex, null when the bytes are not
+ * kept),"same_as" (other files in scope with that hash)}; or null with the
+ * warning "not_profiled" for a pending file, or a file whose bytes are not
+ * kept in an index without the profile section. Refusals:
+ * SS_ERR_NOT_FOUND "not indexed or not retained: <root>/<path>" for an
+ * unknown or hidden file, exactly as ss_outline.
+ */
+char *ss_profile(ss_handle *handle, const char *request_json);
+
+/*
+ * Contract 2.11.0: the counts over the files ss_list_files gives for the
+ * same scope. Request: "roots", "path_prefix", "principal_labels". Result,
+ * after the envelope: "files" (profiled), "not_profiled" (with the warning
+ * "not_profiled" when not 0), "kinds" {each of the eight kinds},
+ * "scripts" [{"script","files"}] (by first script, most first),
+ * "folders" [{"root_id","folder","files"}] (first path component, "" at a
+ * root's top), "dates" {"files","earliest","latest"}, "terms" (20, summed
+ * tf x idf; path_prefix narrows the files summed, not N and df), "copies"
+ * {"files","groups"}. Refusals: SS_ERR_INVALID_ARGUMENT for an unknown
+ * field.
+ */
+char *ss_folder_profile(ss_handle *handle, const char *request_json);
 
 /*
  * Lines of one file, byte for byte. Request: "root_id", "path",

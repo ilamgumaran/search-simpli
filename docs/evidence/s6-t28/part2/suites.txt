@@ -1,0 +1,58 @@
+S6-T28 Part 2: every suite on the working tree after the P3 change (e6fb617 plus the commit that holds this file; natives
+included), one after the other, by a scratch script (commands as the Report's section 5 names them).
+tree e6fb617 + the P3 change, start 21:14:12
+zig debug exit 0 21:17:12
+zig releasesmall exit 0 21:18:09
+test-abi exit 0 21:18:13
+dart exit 3 21:18:23
+python with zig exit 0 21:22:57
+python without zig exit 0 21:24:36
+python -I plain discover exit 1 21:46:08
+end 21:48:20
+
+zig debug: Build Summary: 15/15 steps succeeded; 659/668 tests passed (9 skipped)
+zig releasesmall: Build Summary: 15/15 steps succeeded; 659/668 tests passed (9 skipped)
+abi_test: 26/26 checks passed
+dart: 00:08 +121: All tests passed!
+dart analyze (package, with example/): 66 issues found (61 errors, 5 warnings, all under example/); dart's exit 3 is that analyze.
+dart analyze lib test: No issues found! (run after, separately)
+py-zig: Ran 698 tests in 274.017s OK
+py-nozig: Ran 624 tests in 98.107s OK (skipped=74)
+py-plain-I: Ran 695 tests in 233.150s FAILED (errors=1)
+ERROR: test_access (unittest.loader._FailedTest)
+home exit 0
+check_layers: OK (49 files in layers, 3 module roots, 6 allowed interface imports; 83 files hold 668 tests, each run by a step of `zig build test`; the public core API `api`: 116 names in 26 namespaces)
+layers exit 0
+Requirements register OK: consistent across register, specification, use-cases, contracts, and capability specs.
+requirements exit 0
+check_test_counts: OK (5 steps, 668 tests: every step ran the tests the listing has, and the static checker passes)
+counts exit 0
+
+== Before the P3 change: on 912c7bf, 20:17-20:34
+head 912c7bf start 20:17:01
+zig debug exit 0 20:21:01
+zig releasesmall exit 0 20:22:04
+test-abi exit 0 20:22:04
+dart exit 3 20:22:10
+python with zig exit 0 20:26:14
+python without zig exit 0 20:27:39
+python -I plain discover exit 1 20:31:33
+end 20:34:53
+
+zig debug: Build Summary: 15/15 steps succeeded; 657/666 tests passed (9 skipped)
+zig releasesmall: Build Summary: 15/15 steps succeeded; 657/666 tests passed (9 skipped)
+abi_test: 26/26 checks passed
+dart: 00:03 +121: All tests passed!
+dart analyze (package, with example/): 66 issues found.
+dart analyze lib test: No issues found! (run after, separately)
+py-zig: Ran 698 tests in 243.543s OK 
+py-nozig: Ran 624 tests in 84.058s OK (skipped=74) 
+py-plain-I: Ran 695 tests in 233.408s FAILED (errors=1) 
+ERROR: test_access (unittest.loader._FailedTest)
+home exit 0
+check_layers: OK (49 files in layers, 3 module roots, 6 allowed interface imports; 82 files hold 666 tests, each run by a step of `zig build test`; the public core API `api`: 116 names in 26 namespaces)
+layers exit 0
+Requirements register OK: consistent across register, specification, use-cases, contracts, and capability specs.
+requirements exit 0
+check_test_counts: OK (5 steps, 666 tests: every step ran the tests the listing has, and the static checker passes)
+counts exit 0

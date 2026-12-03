@@ -1,0 +1,2 @@
+guarded roots ['fam']; record dropped: one file of a guarded root (18 -> 17 records)
+folder-profile: warnings with the damaged hidden record ['profile_section_unusable: the stored profile section could not be used (MissingRecord): records are made from the source section, with modified_ms null']; without the root []; the warning names the hidden file False; answers equal but for warnings and modified_ms True

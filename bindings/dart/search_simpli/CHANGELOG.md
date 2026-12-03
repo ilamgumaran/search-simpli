@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.13.0 (S6-T28; contract 2.11.0; minor: two new methods)
+
+`SearchSimpli.profile` and `SearchSimpli.folderProfile` (`ss_profile`,
+`ss_folder_profile`, [CAP-27](../../../docs/requirements/cap-27-a-profile-per-file.md),
+[ADR 0007](../../../docs/decisions/0007-a-profile-per-file.md),
+[`docs/profile.md`](../../../docs/profile.md)): what one file holds, and what
+the files in scope hold, without reading them; read-only. The package accepts
+exactly contract 2.11.0 and requires the two new symbols, so it is a minor
+version; nothing else changes.
+
+- **`profile(rootId, path, {roots, principalLabels})`** → `ProfileResult`
+  with `profile`: a `FileProfile` (`rootId`, `path`, `kind`, `bytes`,
+  `lines`, `scripts` as `ScriptShare`, `title`, `headings`, `terms`, `dates`
+  as `ProfileDates`, `plainNumbers`, `amounts`, `table` as `ProfileTable`,
+  `modifiedMs`, `contentHash`, `sameAs`), or null with the warning
+  `not_profiled` for a pending file. An unknown or hidden file throws
+  `SearchSimpliException` with `SS_ERR_NOT_FOUND`, as `outline` does.
+- **`folderProfile({roots, pathPrefix, principalLabels})`** →
+  `FolderProfileResult` (`files`, `notProfiled`, `kinds`, `scripts`,
+  `folders` as `FolderCount`, `datedFiles`, `earliest`, `latest`, `terms`,
+  `copyFiles`, `copyGroups`).
+- `terms` are scored over the caller's visible scope, so a hidden file
+  changes no answer (a test compares an index with hidden files against one
+  without them).
+- Both results carry `warnings`. Besides `not_profiled`, either may carry
+  `profile_section_unusable`: the index binds a profile section the library
+  could not use (missing, cut, damaged or incomplete, judged whole for every
+  file it holds), so the records were made from the index's stored text with
+  `modifiedMs` null. The answers are otherwise those of an index without the
+  section; the next update writes a sound one.
+- An index the library writes now holds a profile section
+  (`profile-N.hybprf`), and a folder walk records each file's modification
+  time in the state section. Every existing answer is unchanged, and an
+  older library opens, searches and updates such an index.
+
 ## Contract 2.10.0, unchanged (S6-T26): a query's warnings on every interface
 
 No new package version: the library, its bytes and what this package reads

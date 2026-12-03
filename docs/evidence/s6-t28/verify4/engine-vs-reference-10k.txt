@@ -1,0 +1,14 @@
+S6-T28 verifier, fourth pass (V2): engine_vs_reference_paged.py (list-files paged; the reference's scope N, df and hashes computed once per scope) with 4bf9cb6's ReleaseSmall searchd, every file of each folder.
+== fixtures
+MISMATCH text-search/judgments.json: fields ['terms']
+   engine terms = ["keys", "line", "ranges", "files", "readable", "single", "now", "source", "parts", "md", "true", "home"]
+   ref    terms = ["keys", "line", "ranges", "files", "readable", "single", "now", "source", "parts", "true", "md", "home"]
+files 299, mismatches 1
+== judged
+files 270, mismatches 0
+== timing
+files 10000, mismatches 0
+== prose
+files 10000, mismatches 0
+== tamil
+files 10000, mismatches 0

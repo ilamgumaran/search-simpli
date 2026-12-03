@@ -1,0 +1,30 @@
+rounds 3, sizes [1310208, 2620416, 5240832, 10481664]
+shape                            bytes  main ms    r2 ms build ns/B request ns/B
+prose                          1310116       89       98       6.44         3.89
+prose                          2620399      180      187       2.68         2.60
+prose                          5240805      345      371       4.92         2.08
+prose                         10481619      683      728       4.32         1.83
+amb-slash                      1310199       81      106      19.07        15.07
+amb-slash                      2620409      157      203      17.30        13.76
+amb-slash                      5240829      318      407      16.94        13.59
+amb-slash                     10481658      643      813      16.15        12.75
+dates-words                    1310200       84      113      21.68        18.29
+dates-words                    2620410      165      219      20.36        18.29
+dates-words                    5240794      323      436      21.51        18.56
+dates-words                   10481632      653      911      24.65        20.71
+semicolon-dates (new)          1310173       90      121      23.27        16.68
+semicolon-dates (new)          2620379      187      238      19.28        16.46
+semicolon-dates (new)          5240819      362      456      17.89        16.40
+semicolon-dates (new)         10481636      723      920      18.80        16.34
+csv-quoted-newline (new)       1310141       91      112      16.30        11.63
+csv-quoted-newline (new)       2620359      181      218      13.93        11.05
+csv-quoted-newline (new)       5240769      359      451      17.64        11.38
+csv-quoted-newline (new)      10481630      757      921      15.72        11.05
+pipe-alternating (new)         1310204      103      125      17.24        33.69
+pipe-alternating (new)         2620409      205      247      15.97        33.04
+pipe-alternating (new)         5240822      401      463      11.87        31.09
+pipe-alternating (new)        10481648      794      946      14.53        32.12
+month-years (new)              1310155       84      113      22.35        14.77
+month-years (new)              2620365      169      220      19.40        14.12
+month-years (new)              5240785      340      426      16.31        12.85
+month-years (new)             10481625      647      815      16.01        12.53

@@ -116,7 +116,12 @@ fn setextTextAllowed(line: []const u8) bool {
 /// Lines, front matter, headings and fences of one Markdown file. `text` may
 /// carry a BOM. Allocations from `allocator` (an arena is expected).
 pub fn structure(allocator: std.mem.Allocator, text: []const u8) Error!Structure {
-    const lines = try chunker.splitLines(allocator, withoutBom(text));
+    return structureOfLines(allocator, try chunker.splitLines(allocator, withoutBom(text)));
+}
+
+/// S6-T28: `structure` over lines already split (`profile`'s head lines, as
+/// the reference's `_markdown_structure(lines)`).
+pub fn structureOfLines(allocator: std.mem.Allocator, lines: []chunker.Line) Error!Structure {
 
     var front_matter: ?FrontMatter = null;
     var first: usize = 0;
@@ -225,7 +230,20 @@ pub fn chunk(
     max_chars: usize,
     overlap_lines: usize,
 ) Error![]chunker.FileSpan {
+    return chunkKeeping(allocator, text, max_chars, overlap_lines, null);
+}
+
+/// `chunk`, also handing the structure it read to `kept` (S6-T28, rework
+/// ruling Q1); the chunks are the same.
+pub fn chunkKeeping(
+    allocator: std.mem.Allocator,
+    text: []const u8,
+    max_chars: usize,
+    overlap_lines: usize,
+    kept: ?*chunker.Kept,
+) Error![]chunker.FileSpan {
     const parsed = try structure(allocator, text);
+    if (kept) |k| k.structure = parsed;
     const lines = parsed.lines;
 
     var fitting = std.ArrayList(Fence).empty;

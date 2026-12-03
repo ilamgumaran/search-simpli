@@ -1,0 +1,22 @@
+timing-10k: start 04:49:33 load 2.99
+timing-10k: end 04:49:52 load 2.91
+  timing-10k  build  main n=9 thrown=0 least=607.5 median=623.4 most=992.6 spread=63.4%  runs=[992.6, 623.4, 654.4, 658.1, 633.6, 610.5, 613.8, 607.5, 610.5]
+  timing-10k  build  head n=9 thrown=0 least=651.1 median=659.2 most=684.0 spread=5.0%  runs=[653.4, 656.7, 679.4, 684.0, 662.8, 673.6, 659.2, 652.8, 651.1]
+  timing-10k  build  head vs main on medians: +5.7 %
+  timing-10k  update main n=9 thrown=0 least=173.5 median=180.4 most=190.0 spread=9.5%  runs=[190.0, 177.2, 174.6, 186.1, 173.5, 188.1, 185.4, 179.9, 180.4]
+  timing-10k  update head n=9 thrown=0 least=176.0 median=186.8 most=195.2 spread=10.9%  runs=[185.3, 176.0, 185.1, 187.5, 186.8, 184.9, 195.2, 189.0, 190.8]
+  timing-10k  update head vs main on medians: +3.6 %
+  timing-10k  open   main n=9 thrown=0 least=21.0 median=21.5 most=23.7 spread=13.0%  runs=[22.9, 21.5, 21.2, 23.7, 22.6, 21.2, 21.0, 21.0, 22.2]
+  timing-10k  open   head n=9 thrown=0 least=21.2 median=21.9 most=24.9 spread=17.7%  runs=[21.9, 21.2, 21.3, 22.2, 23.7, 22.1, 21.2, 21.6, 24.9]
+  timing-10k  open   head vs main on medians: +2.0 %
+prose-10k: start 04:49:52 load 2.91
+prose-10k: end 04:50:29 load 3.01
+  prose-10k   build  main n=9 thrown=0 least=1297.2 median=1328.7 most=2156.7 spread=66.3%  runs=[2156.7, 1304.0, 1330.8, 1328.7, 1308.9, 1297.2, 1298.2, 1349.8, 1396.4]
+  prose-10k   build  head n=9 thrown=0 least=1419.9 median=1433.0 most=1459.1 spread=2.8%  runs=[1459.1, 1428.5, 1433.0, 1438.6, 1441.3, 1419.9, 1430.3, 1430.4, 1448.4]
+  prose-10k   build  head vs main on medians: +7.9 %
+  prose-10k   update main n=9 thrown=0 least=225.8 median=234.0 most=244.5 spread=8.3%  runs=[236.3, 227.7, 244.5, 234.0, 225.8, 235.2, 231.1, 235.9, 229.0]
+  prose-10k   update head n=9 thrown=0 least=228.6 median=238.8 most=244.4 spread=6.9%  runs=[237.0, 228.6, 242.5, 238.8, 241.7, 229.5, 242.6, 233.0, 244.4]
+  prose-10k   update head vs main on medians: +2.1 %
+  prose-10k   open   main n=9 thrown=0 least=41.7 median=43.4 most=46.1 spread=10.6%  runs=[46.1, 42.3, 43.4, 42.5, 42.4, 44.2, 41.7, 44.4, 45.8]
+  prose-10k   open   head n=9 thrown=0 least=42.2 median=43.7 most=48.0 spread=13.8%  runs=[44.1, 42.8, 43.7, 42.8, 42.2, 42.7, 44.9, 45.6, 48.0]
+  prose-10k   open   head vs main on medians: +0.6 %

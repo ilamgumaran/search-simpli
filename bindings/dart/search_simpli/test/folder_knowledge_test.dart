@@ -144,6 +144,97 @@ void main() {
     }
   });
 
+  test('profile and folderProfile (contract 2.11.0): typed record and counts, not_profiled, refusals', () {
+    final listed = engine.listFiles(pageSize: 1000).files.where((f) => f.status == FileStatus.indexed).first;
+    final result = engine.profile(listed.rootId, listed.path);
+    final record = result.profile!;
+    expect(record.rootId, listed.rootId);
+    expect(record.path, listed.path);
+    expect(['prose', 'markdown', 'table', 'structured', 'log', 'source', 'list', 'other-text'], contains(record.kind));
+    expect(record.terms.length, lessThanOrEqualTo(12));
+    expect(record.contentHash, hasLength(64));
+    expect(result.warnings, isEmpty);
+    final folder = engine.folderProfile();
+    expect(folder.kinds.keys.toList(), ['prose', 'markdown', 'table', 'structured', 'log', 'source', 'list', 'other-text']);
+    expect(folder.files + folder.notProfiled, engine.listFiles(pageSize: 1000).total);
+    expect(folder.terms.length, lessThanOrEqualTo(20));
+    expect(engine.folderProfile(roots: ['school']).folders.every((f) => f.rootId == 'school'), isTrue);
+    expect(() => engine.profile('school', 'nope.md'),
+        throwsA(isA<SearchSimpliException>().having((e) => e.code, 'code', 'SS_ERR_NOT_FOUND').having((e) => e.message, 'message', endsWith('not indexed or not retained: school/nope.md'))));
+  });
+
+  test('profile and folderProfile: a hidden file answers as an absent one (ruling P4)', () {
+    String b64(String text) => base64Encode(utf8.encode(text));
+    Map<String, Object?> request(bool hidden) => {
+          'roots': [
+            {'root_id': 'open', 'kind': 'host'},
+            if (hidden) {'root_id': 'vault', 'kind': 'host', 'required_labels': ['adults']},
+          ],
+          'changes': [
+            {'op': 'add', 'root_id': 'open', 'path': 'z.md', 'content_base64': b64('# Harbour\n\nkettle lantern 2026-03-14\n')},
+            {'op': 'add', 'root_id': 'open', 'path': 'a/notes.txt', 'content_base64': b64('orchard ladder meadow\n')},
+            {'op': 'pending', 'root_id': 'open', 'path': 'later.txt', 'size': 4},
+            if (hidden) {'op': 'add', 'root_id': 'open', 'path': 'secret.txt', 'content_base64': b64('orchard key\n'), 'required_labels': ['adults']},
+            if (hidden) {'op': 'add', 'root_id': 'vault', 'path': 'plans.md', 'content_base64': b64('# Plans\n\nlantern harbour\n')},
+          ],
+        };
+    final hiddenDir = Directory.systemTemp.createTempSync('ss-dart-profile-hidden-');
+    final absentDir = Directory.systemTemp.createTempSync('ss-dart-profile-absent-');
+    addTearDown(() => hiddenDir.deleteSync(recursive: true));
+    addTearDown(() => absentDir.deleteSync(recursive: true));
+    SearchSimpli.applyChanges(hiddenDir.path, request(true));
+    SearchSimpli.applyChanges(absentDir.path, request(false));
+    final hidden = SearchSimpli.open(hiddenDir.path);
+    final absent = SearchSimpli.open(absentDir.path);
+    addTearDown(hidden.close);
+    addTearDown(absent.close);
+    String outcome(SearchSimpli engine, String root, String path) {
+      try {
+        return jsonEncode(engine.profile(root, path).json);
+      } on SearchSimpliException catch (e) {
+        return '${e.code}: ${e.message}';
+      }
+    }
+
+    for (final (root, path) in [('open', 'z.md'), ('open', 'a/notes.txt'), ('open', 'secret.txt'), ('vault', 'plans.md'), ('open', 'later.txt')]) {
+      expect(outcome(hidden, root, path), outcome(absent, root, path), reason: '$root/$path');
+    }
+    for (final prefix in [null, 'a/', 'secret']) {
+      expect(jsonEncode(hidden.folderProfile(pathPrefix: prefix).json), jsonEncode(absent.folderProfile(pathPrefix: prefix).json), reason: '$prefix');
+    }
+    expect(hidden.profile('open', 'later.txt').profile, isNull);
+    expect(hidden.profile('open', 'later.txt').warnings.single.code, 'not_profiled');
+    expect(hidden.profile('open', 'secret.txt', principalLabels: ['adults']).profile!.title, 'orchard key');
+  });
+
+  test('profile: a pipe table of separator rows only has 0 rows, and rows count the whole file (S6-T28 rework 2, T1, T4)', () {
+    String b64(String text) => base64Encode(utf8.encode(text));
+    final long = StringBuffer('|name|amount|\n|---|---:|\n');
+    for (var i = 0; i < 6000; i++) {
+      long.write('|item $i|$i.50|\n');
+    }
+    final dir = Directory.systemTemp.createTempSync('ss-dart-profile-rows-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    SearchSimpli.applyChanges(dir.path, {
+      'roots': [
+        {'root_id': 'open', 'kind': 'host'},
+      ],
+      'changes': [
+        {'op': 'add', 'root_id': 'open', 'path': 'x.txt', 'content_base64': b64('|---|---|\n|---|---|\n')},
+        {'op': 'add', 'root_id': 'open', 'path': 'y.psv', 'content_base64': b64('|-|-|\n|-|\n')},
+        {'op': 'add', 'root_id': 'open', 'path': 'long.md', 'content_base64': b64(long.toString())},
+      ],
+    });
+    final engine = SearchSimpli.open(dir.path);
+    addTearDown(engine.close);
+    for (final path in ['x.txt', 'y.psv']) {
+      final table = engine.profile('open', path).profile!.table!;
+      expect((table.delimiter, table.rows, table.header), ('pipe', 0, false), reason: path);
+    }
+    final table = engine.profile('open', 'long.md').profile!.table!;
+    expect((table.columns, table.rows, table.header), (2, 6000, true));
+  });
+
   test('a generation without positions or source answers CAPACITY', () {
     final legacy = Directory.systemTemp.createTempSync('ss-dart-legacy-');
     addTearDown(() => legacy.deleteSync(recursive: true));

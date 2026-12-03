@@ -1,0 +1,17 @@
+build_times.py, main's searchd (ReleaseSmall, 1046936), 5 rounds; machine: Mac17,9, load { 2.65 2.07 1.89 },  UserIsActive 0
+judged: wall clock start 18:17:32
+judged build               least_ms      17.1 median_ms      17.7 most_ms      36.7 spread_pct  115.1 kept 5 thrown 0
+judged update (1 touched)  least_ms       8.4 median_ms       8.8 most_ms       9.4 spread_pct   11.3 kept 5 thrown 0
+judged: wall clock end 18:17:33; load 2.65
+timing-10k: wall clock start 18:17:33
+timing-10k build           least_ms     614.3 median_ms     634.7 most_ms     998.9 spread_pct   62.6 kept 5 thrown 0
+timing-10k update (1 touched) least_ms     169.2 median_ms     171.4 most_ms     176.3 spread_pct    4.2 kept 5 thrown 0
+timing-10k: wall clock end 18:17:39; load 2.59
+prose-10k: wall clock start 18:17:39
+prose-10k build            least_ms    1296.1 median_ms    1303.5 most_ms    2293.4 spread_pct   76.9 kept 5 thrown 0
+prose-10k update (1 touched) least_ms     211.9 median_ms     215.8 most_ms     221.5 spread_pct    4.6 kept 5 thrown 0
+prose-10k: wall clock end 18:17:50; load 2.61
+tamil-10k: wall clock start 18:17:50
+tamil-10k build            least_ms    1498.2 median_ms    1513.9 most_ms    2195.8 spread_pct   46.6 kept 5 thrown 0
+tamil-10k update (1 touched) least_ms     209.6 median_ms     212.7 most_ms     216.7 spread_pct    3.4 kept 5 thrown 0
+tamil-10k: wall clock end 18:18:03; load 2.52

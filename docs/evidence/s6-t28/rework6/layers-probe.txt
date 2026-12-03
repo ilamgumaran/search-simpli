@@ -1,0 +1,23 @@
+S6-T28 rework 6 (Z1, F19): check_layers on scratch copies of the worktree, one appended import each.
+== unchanged
+   check_layers exit 0
+   check_layers: OK (49 files in layers, 3 module roots, 6 allowed interface imports; 83 files hold 680 tests, each run by a step of `zig build test`; the public core API `api`: 116 names in 26 namespaces)
+== ops-imports-profile: append to ops/ops.zig: const forbidden_profile = @import("profile");
+   check_layers exit 1
+   zig/src/ops/ops.zig:1740: operations file imports the module profile, which only files of core may import (zig/build.zig gives it to the core module alone)
+== interfaces-imports-profile: append to interfaces/cli.zig: const forbidden_profile = @import("profile");
+   check_layers exit 1
+   zig/src/interfaces/cli.zig:1958: interfaces file imports the module profile, which only files of core may import (zig/build.zig gives it to the core module alone)
+== abi-imports-profile: append to interfaces/abi.zig: const forbidden_profile = @import("profile");
+   check_layers exit 1
+   zig/src/interfaces/abi.zig:1305: interfaces file imports the module profile, which only files of core may import (zig/build.zig gives it to the core module alone)
+== tests-imports-profile: append to tests/profile_service_test.zig: const forbidden_profile = @import("profile");
+   check_layers exit 1
+   zig/src/tests/profile_service_test.zig:580: tests file imports the module profile, which only files of core may import (zig/build.zig gives it to the core module alone)
+== core-file-imports-profile: append to core/chunker.zig: const allowed_profile = @import("profile");
+   check_layers exit 0
+The build's real imports of the module (all core files, accepted by the unchanged run):
+   zig/src/core/apply.zig:41:const profile = @import("profile");
+   zig/src/core/profile_section.zig:53:const profile = @import("profile");
+   zig/src/core/core.zig:661:pub const profile = @import("profile");
+   zig/src/core/profile_test.zig:10:const profile = @import("profile");

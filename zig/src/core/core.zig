@@ -528,6 +528,49 @@ pub const api = struct {
         pub const Posting = internal.postings.Posting;
     };
 
+    /// S6-T28 (CAP-27): the `profile-v1` rules of one file (`profile.zig`).
+    pub const profile = struct {
+        /// The eight kinds in the contract's order (`folder_profile`'s `kinds`).
+        pub const kinds_in_order = internal.profile.kinds_in_order;
+        /// The script names `scripts` uses, in name order.
+        pub const script_names = internal.profile.script_names;
+        /// The fields of the file alone (what the profile section stores).
+        pub const Fields = internal.profile.Fields;
+        /// A file's stored fields from its path and bytes, allocated from
+        /// `allocator` (an arena in every caller). Errors: `OutOfMemory`,
+        /// `InvalidUtf8`.
+        pub const fields = internal.profile.fields;
+        /// Whether an analysed term may be one of `terms` (two code points
+        /// and a letter). Allocates nothing; no errors.
+        pub const termKept = internal.profile.termKept;
+        /// BM25's inverse document frequency in f64. No errors.
+        pub const idf = internal.profile.idf;
+        /// A term and its tf x idf score.
+        pub const Scored = internal.profile.Scored;
+        /// Highest score first, ties by the term's bytes (for `std.mem.sort`).
+        pub const scoredBefore = internal.profile.scoredBefore;
+        /// What a request adds to the stored fields: root, path, terms,
+        /// modified time, content hash and copies.
+        pub const RecordExtras = internal.profile.RecordExtras;
+        /// Write one `profile-v1` record to `json`, keys in the contract's
+        /// order. Allocates nothing itself. Errors: `WriteFailed`.
+        pub const writeRecord = internal.profile.writeRecord;
+        /// Write a date kept as YYYYMMDD as `"YYYY-MM-DD"`. Errors: `WriteFailed`.
+        pub const writeDate = internal.profile.writeDate;
+        /// How many `terms` a record gives: 12.
+        pub const terms_cap = internal.profile.terms_cap;
+        /// How many `terms` `folder_profile` gives: 20.
+        pub const folder_terms_cap = internal.profile.folder_terms_cap;
+    };
+
+    /// S6-T28 (CAP-27): the stored profile section, `HYBPRF01`
+    /// (`profile_section.zig`).
+    pub const profile_section = struct {
+        /// Decode one record's stored fields, allocated from `allocator`.
+        /// Errors: `OutOfMemory` and the section's `DecodeError`.
+        pub const decodeFields = internal.profile_section.decodeFields;
+    };
+
     /// The writer lock and publication (`lifecycle.zig`).
     pub const lifecycle = struct {
         /// Publish two encoded sections (documents and lexical) and their manifest
@@ -615,6 +658,9 @@ pub const nfc = @import("nfc.zig");
 pub const nfc_timing_test = @import("nfc_timing_test.zig");
 pub const pattern = @import("pattern.zig");
 pub const postings = @import("postings.zig");
+pub const profile = @import("profile");
+pub const profile_section = @import("profile_section.zig");
+pub const profile_test = @import("profile_test.zig");
 pub const publication = @import("publication.zig");
 pub const query_one_shot_test = @import("query_one_shot_test.zig");
 pub const scan = @import("scan.zig");
@@ -676,6 +722,9 @@ comptime {
         _ = nfc_timing_test;
         _ = pattern;
         _ = postings;
+        _ = profile;
+        _ = profile_section;
+        _ = profile_test;
         _ = publication;
         _ = query_one_shot_test;
         _ = scan;

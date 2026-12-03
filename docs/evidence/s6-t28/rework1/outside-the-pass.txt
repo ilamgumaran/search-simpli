@@ -1,0 +1,138 @@
+S6-T28 rework 1, ruling Q3: the time the head adds to a full build outside the profile pass, measured. 30 Nov 2026,
+Mac17,9, run alone after stages.txt. Every build is ReleaseSmall; `searchd index <corpus> --out <dir> --filename-index`
+with SEARCH_SIMPLI_APPLY_STAGES=1, which makes apply print its stage times (ms) on stderr. By scratch scripts.
+
+The builds:
+  main        1046936's searchd (2452601a91b25944; orders.txt)
+  ci, cl      the two size controls of orders.txt (main + never-run code of the head's __text size; timing-builds.txt)
+  head        this commit's searchd (86371b279207ab4f)
+  head-instrumented            the head with a timer around apply's whole profile block (fieldsKept, the record's
+                               encoding and append, the scratch arena's reset); prints the block's and fieldsKept's sums
+  head-profile-off             the head with the profile turned off (apply's and indexer's `profile` option false):
+                               no record made, no section written; the chunker still called through chunkForPathKeeping
+                               (with no Kept, as the profile is off)
+  head-profile-off-main-call   the same with main's call, chunkForPath, in apply
+The three instrumented builds are scratch copies of this commit's zig/ with only those lines changed, each built in
+its own cache.
+
+== 1. build_documents (apply's file loop: read, chunk, tokenize, the profile) and apply's total; 7 rounds per corpus,
+the builds in alternating order; medians, and build_documents' difference from main's
+q3.py, 2026-11-30 22:43; load { 3.23 3.75 3.20 }
+timing-10k: 7 rounds, alternating order; medians of apply-stages (ms)
+  main                     build_documents    401.5 (   +0.0)  total    637.0
+  ci                       build_documents    409.6 (   +8.1)  total    642.2
+  cl                       build_documents    395.7 (   -5.8)  total    632.0
+  head                     build_documents    434.2 (  +32.7)  total    674.8
+  head-instrumented        build_documents    451.1 (  +49.6)  total    686.9; profile block 18.7 (fieldsKept 17.4)
+  head-profile-off         build_documents    429.3 (  +27.8)  total    661.0; profile block 0.3 (fieldsKept 0.0)
+  head-profile-off-main-call build_documents    416.3 (  +14.8)  total    646.3; profile block 0.3 (fieldsKept 0.0)
+prose-10k: 7 rounds, alternating order; medians of apply-stages (ms)
+  main                     build_documents    972.9 (   +0.0)  total   1336.4
+  ci                       build_documents    979.6 (   +6.8)  total   1334.1
+  cl                       build_documents    950.6 (  -22.3)  total   1308.9
+  head                     build_documents   1078.3 ( +105.4)  total   1440.7
+  head-instrumented        build_documents   1132.8 ( +159.9)  total   1498.6; profile block 62.8 (fieldsKept 61.3)
+  head-profile-off         build_documents   1053.3 (  +80.5)  total   1412.0; profile block 0.3 (fieldsKept 0.0)
+  head-profile-off-main-call build_documents   1012.6 (  +39.7)  total   1361.5; profile block 0.3 (fieldsKept 0.0)
+tamil-10k: 7 rounds, alternating order; medians of apply-stages (ms)
+  main                     build_documents   1230.9 (   +0.0)  total   1542.4
+  ci                       build_documents   1226.2 (   -4.7)  total   1537.4
+  cl                       build_documents   1231.2 (   +0.3)  total   1550.4
+  head                     build_documents   1316.2 (  +85.3)  total   1630.4
+  head-instrumented        build_documents   1343.8 ( +112.9)  total   1667.9; profile block 52.3 (fieldsKept 50.8)
+  head-profile-off         build_documents   1279.7 (  +48.8)  total   1599.1; profile block 0.3 (fieldsKept 0.0)
+  head-profile-off-main-call build_documents   1276.8 (  +45.9)  total   1591.2; profile block 0.3 (fieldsKept 0.0)
+load after { 3.74 3.44 3.15 }
+
+== 2. Every top-level apply stage, main against the head, and the wall time of `searchd index` (the walk, the reads,
+apply, the exit); 9 rounds per corpus, alternating; medians
+q3all.py, 2026-11-30 22:48; load { 2.88 3.14 3.07 }
+timing-10k: 9 rounds, alternating; medians (ms): main, head, head - main
+  setup                          0.1       0.0     -0.0
+  parse_committed                0.0       0.0     -0.0
+  load_previous                  0.0       0.0     +0.0
+  changes                      135.8     134.4     -1.4
+  next_free_generation           0.0       0.0     +0.0
+  build_documents              396.9     429.3    +32.4
+  build_lexical                 43.1      40.1     -3.0
+  encode_sections               35.1      35.8     +0.7
+  meta                           0.0       0.0     -0.0
+  state_encode                   0.9       0.9     -0.0
+  filename_build                 6.9       7.0     +0.2
+  filename_validate              1.6       1.5     -0.0
+  manifest_bind                  0.1       0.1     -0.0
+  publish                        8.6       8.5     -0.1
+  save_state                     0.1       0.1     -0.0
+  report                         0.0       0.0     +0.0
+  total                        627.7     661.1    +33.4
+  wall (searchd index)         641.8     675.1    +33.3
+  wall outside apply            14.1      13.7     -0.4
+prose-10k: 9 rounds, alternating; medians (ms): main, head, head - main
+  setup                          0.0       0.0     +0.0
+  parse_committed                0.0       0.0     -0.0
+  load_previous                  0.0       0.0     +0.0
+  changes                      144.6     144.4     -0.2
+  next_free_generation           0.0       0.0     +0.0
+  build_documents              958.8    1056.8    +98.0
+  build_lexical                108.5     101.8     -6.7
+  encode_sections               73.6      73.5     -0.0
+  meta                           0.0       0.0     -0.0
+  state_encode                   1.0       1.0     -0.0
+  filename_build                13.0      13.7     +0.7
+  filename_validate              2.0       2.0     -0.0
+  manifest_bind                  0.1       0.1     +0.0
+  publish                       13.7      13.6     -0.1
+  save_state                     0.1       0.1     +0.0
+  report                         0.0       0.0     +0.0
+  total                       1326.3    1414.8    +88.6
+  wall (searchd index)        1341.0    1429.3    +88.4
+  wall outside apply            15.4      15.1     -0.2
+tamil-10k: 9 rounds, alternating; medians (ms): main, head, head - main
+  setup                          0.0       0.0     -0.0
+  parse_committed                0.0       0.0     -0.0
+  load_previous                  0.0       0.0     +0.0
+  changes                      158.7     157.9     -0.8
+  next_free_generation           0.0       0.0     +0.0
+  build_documents             1212.5    1291.9    +79.4
+  build_lexical                 42.5      42.9     +0.4
+  encode_sections               84.3      83.0     -1.3
+  meta                           0.0       0.0     -0.0
+  state_encode                   0.9       0.9     -0.0
+  filename_build                 6.9       7.2     +0.3
+  filename_validate              1.5       1.5     -0.0
+  manifest_bind                  0.1       0.1     +0.0
+  publish                       15.4      14.4     -1.0
+  save_state                     0.1       0.1     +0.0
+  report                         0.0       0.0     +0.0
+  total                       1524.0    1600.9    +76.9
+  wall (searchd index)        1537.1    1617.4    +80.3
+  wall outside apply            14.2      14.7     +0.6
+load after { 2.53 2.98 3.01 }
+(profile_encode, a stage only the head has, is left out of the table above by the script; measured apart, the head, 5
+builds per corpus, medians; it covers sorting the pending list, as main does in the stage before, and the profile
+section's encoding: the records sorted, the XXH3-64 checksum:)
+  timing-10k: profile_encode median of 5 1.43 ms, range 1.33-1.52
+  prose-10k: profile_encode median of 5 1.58 ms, range 1.51-1.62
+  tamil-10k: profile_encode median of 5 1.52 ms, range 1.48-1.63
+
+== Reading
+Outside build_documents the head adds nothing measurable: every other stage is within -6.7 to +0.7 ms of main's
+(build_lexical's -6.7 on prose-10k is noise in the head's favour), the state section's encoding (its time field) 0.0,
+the manifest's binding 0.0, publish (every file's write, the profile section's among them) -1.0 to -0.1, the time
+outside apply (the walk with its modification times, the exit) -0.4 to +0.6, and the section's encoding 1.4 to 1.6 ms.
+So the write, the checksum, the state field and the manifest are not waste to remove: together under 2 ms.
+
+Inside build_documents the head adds 32, 98 and 79 ms (timing, prose, tamil; section 2). The profile block measures
+19, 63 and 52 ms of it (fieldsKept 17, 61 and 51), near pass_bench's fieldsKept (14, 48 and 43; stages.txt) once the
+build's colder caches are allowed for. The rest, 14, 35 and 27 ms, is not profile work: with the profile off the head
+still adds 28, 81 and 49 ms (head-profile-off), and 15, 40 and 46 ms with main's chunker call
+(head-profile-off-main-call), though neither makes a record or writes a section. The two size controls, which add
+only never-run code, move build_documents by -22 to +8 ms. Code placement is the likeliest cause: the head-profile-off
+pair differ only in which of two equivalent functions apply calls (chunkForPath is chunkForPathKeeping with no Kept),
+yet differ by 13, 41 and 3 ms. It was not pinned down further, and nothing in it was found to remove.
+
+At c6fc5a9 the gap was 136 ms on prose-10k (Part 2's estimate: the build's added time less the stage bench's
+fields(), 2,033 - 1,331 - 566). It was not split by stage then, and c6fc5a9's build is not measured again here. The
+same estimate for this head is 88 - 48 = 40 ms on prose-10k (section 2's total, stages.txt's fieldsKept), and the
+sections above say where it lies: about 15 ms more for the profile block in the build than in the bench, about 2 ms for
+the section, and the rest inside build_documents with the profile off.

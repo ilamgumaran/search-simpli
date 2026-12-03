@@ -1,0 +1,63 @@
+1a walk of odd files (empty, blank, punctuation, binary, Latin-1, BOM only, front matter only, >10 MiB, dot file, symlink, copies)
+   rs:  files 12 (pending 0); folder-profile warnings []; profile warnings []; records with a time 12, null records 0, profile errors 0
+   dbg: files 12 (pending 0); folder-profile warnings []; profile warnings []; records with a time 12, null records 0, profile errors 0
+1b the same with --filename-index
+   rs:  files 12 (pending 0); folder-profile warnings []; profile warnings []; records with a time 12, null records 0, profile errors 0
+   dbg: files 12 (pending 0); folder-profile warnings []; profile warnings []; records with a time 12, null records 0, profile errors 0
+2 walk, then --update after a remove, a rename, an add, a file emptied, made binary, made too large, a touch
+   rs:  files 11 (pending 0); folder-profile warnings []; profile warnings []; records with a time 11, null records 0, profile errors 0
+   dbg: files 11 (pending 0); folder-profile warnings []; profile warnings []; records with a time 11, null records 0, profile errors 0
+3a apply: a host root of odd files and one pending
+   rs:  files 15 (pending 1); folder-profile warnings ['not_profiled']; profile warnings ['not_profiled']; records with a time 14, null records 1, profile errors 0
+   dbg: files 15 (pending 1); folder-profile warnings ['not_profiled']; profile warnings ['not_profiled']; records with a time 14, null records 1, profile errors 0
+3b apply: remove, move, change, unchanged content re-added, pending made whole, a new empty root
+   rs:  files 14 (pending 0); folder-profile warnings []; profile warnings []; records with a time 14, null records 0, profile errors 0
+   dbg: files 14 (pending 0); folder-profile warnings []; profile warnings []; records with a time 14, null records 0, profile errors 0
+3c-d apply: files in a second root, then remove_root
+   rs:  files 14 (pending 0); folder-profile warnings []; profile warnings []; records with a time 14, null records 0, profile errors 0
+   dbg: files 14 (pending 0); folder-profile warnings []; profile warnings []; records with a time 14, null records 0, profile errors 0
+4 apply: a root with retain_source false beside a host root
+   rs:  files 3 (pending 0); folder-profile warnings []; profile warnings []; records with a time 3, null records 0, profile errors 0
+   dbg: files 3 (pending 0); folder-profile warnings []; profile warnings []; records with a time 3, null records 0, profile errors 0
+5 apply: a root with retain_source false, then true and one file changed
+   rs:  files 2 (pending 0); folder-profile warnings []; profile warnings []; records with a time 2, null records 0, profile errors 0
+   dbg: files 2 (pending 0); folder-profile warnings []; profile warnings []; records with a time 2, null records 0, profile errors 0
+5c then false again with one file changed
+   rs:  files 2 (pending 0); folder-profile warnings []; profile warnings []; records with a time 2, null records 0, profile errors 0
+   dbg: files 2 (pending 0); folder-profile warnings []; profile warnings []; records with a time 2, null records 0, profile errors 0
+6 walk build, then apply adds a host root
+   rs:  files 3 (pending 0); folder-profile warnings []; profile warnings []; records with a time 3, null records 0, profile errors 0
+   dbg: files 3 (pending 0); folder-profile warnings []; profile warnings []; records with a time 3, null records 0, profile errors 0
+7a main walk build, read by rework 3
+   rs:  files 11 (pending 0); folder-profile warnings []; profile warnings []; records with a time 0, null records 0, profile errors 0
+   dbg: files 11 (pending 0); folder-profile warnings []; profile warnings []; records with a time 0, null records 0, profile errors 0
+7b main walk build, rework 3 --update with nothing changed
+   rs:  files 11 (pending 0); folder-profile warnings []; profile warnings []; records with a time 11, null records 0, profile errors 0
+   dbg: files 11 (pending 0); folder-profile warnings []; profile warnings []; records with a time 11, null records 0, profile errors 0
+7c main walk build, rework 3 --update with one file changed
+   rs:  files 11 (pending 0); folder-profile warnings []; profile warnings []; records with a time 11, null records 0, profile errors 0
+   dbg: files 11 (pending 0); folder-profile warnings []; profile warnings []; records with a time 11, null records 0, profile errors 0
+7d-e main apply build, rework 3 apply with one file changed
+   rs:  files 3 (pending 0); folder-profile warnings []; profile warnings []; records with a time 3, null records 0, profile errors 0
+   dbg: files 3 (pending 0); folder-profile warnings []; profile warnings []; records with a time 3, null records 0, profile errors 0
+7f-g main apply build, rework 3 apply re-adding one file's unchanged content
+   rs:  files 3 (pending 0); folder-profile warnings []; profile warnings []; records with a time 3, null records 0, profile errors 0
+   dbg: files 3 (pending 0); folder-profile warnings []; profile warnings []; records with a time 3, null records 0, profile errors 0
+7h-i main apply over a rework 3 index (section dropped), then rework 3 apply of a pending file only
+   rs:  files 5 (pending 1); folder-profile warnings ['not_profiled']; profile warnings ['not_profiled']; records with a time 4, null records 1, profile errors 0
+   dbg: files 5 (pending 1); folder-profile warnings ['not_profiled']; profile warnings ['not_profiled']; records with a time 4, null records 1, profile errors 0
+8a rework 3 walk build, main --update, read by rework 3
+   rs:  files 12 (pending 0); folder-profile warnings []; profile warnings []; records with a time 0, null records 0, profile errors 0
+   dbg: files 12 (pending 0); folder-profile warnings []; profile warnings []; records with a time 0, null records 0, profile errors 0
+8b then rework 3 --update
+   rs:  files 13 (pending 0); folder-profile warnings []; profile warnings []; records with a time 13, null records 0, profile errors 0
+   dbg: files 13 (pending 0); folder-profile warnings []; profile warnings []; records with a time 13, null records 0, profile errors 0
+8c-d rework 3 apply build, main apply, read by rework 3
+   rs:  files 3 (pending 0); folder-profile warnings []; profile warnings []; records with a time 0, null records 0, profile errors 0
+   dbg: files 3 (pending 0); folder-profile warnings []; profile warnings []; records with a time 0, null records 0, profile errors 0
+8e then rework 3 apply of one new file
+   rs:  files 4 (pending 0); folder-profile warnings []; profile warnings []; records with a time 4, null records 0, profile errors 0
+   dbg: files 4 (pending 0); folder-profile warnings []; profile warnings []; records with a time 4, null records 0, profile errors 0
+8f then rework 3 apply of a remove only
+   rs:  files 3 (pending 0); folder-profile warnings []; profile warnings []; records with a time 3, null records 0, profile errors 0
+   dbg: files 3 (pending 0); folder-profile warnings []; profile warnings []; records with a time 3, null records 0, profile errors 0

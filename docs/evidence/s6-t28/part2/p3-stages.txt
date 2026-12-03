@@ -1,0 +1,89 @@
+S6-T28 Part 2, ruling P3: where profile.fields spends its time, by stage, on the three 10k corpora, 912c7bf's profile.zig
+against the changed one; scripts/prototypes/s6t28/part2/stage_bench.zig (built as its header says, ReleaseSmall), the least
+over 3 rounds of each stage's sum over all 10,000 files, in ms. Run alone before run 2 of p3-times.txt.
+stage_bench, 3 rounds, 2026-11-30 21:10; load { 3.78 5.35 5.63 }
+== before (912c7bf's profile.zig)
+timing-10k: 10000 files, 7269199 bytes, 3 rounds; least over rounds, ms
+  decide               529.8
+  title+headings       105.1
+  decode                15.1
+  dates scan           149.5
+  dates field            0.1
+  line starts            5.9
+  scripts               33.9
+  numbers               34.3
+  encode                 0.7
+  fields() whole       870.2
+  sum of stages        874.4
+== after (this change)
+timing-10k: 10000 files, 7269199 bytes, 3 rounds; least over rounds, ms
+  decide                40.4
+  title+headings        68.2
+  decode                15.1
+  dates scan            50.1
+  dates field            0.1
+  line starts            6.4
+  scripts               19.7
+  numbers               10.5
+  encode                 0.7
+  fields() whole       201.9
+  sum of stages        211.3
+== before (912c7bf's profile.zig)
+prose-10k: 10000 files, 17244024 bytes, 3 rounds; least over rounds, ms
+  decide              1184.3
+  title+headings       256.9
+  decode                35.6
+  dates scan           433.5
+  dates field            0.1
+  line starts           15.1
+  scripts               82.6
+  numbers               81.3
+  encode                 0.8
+  fields() whole      2078.8
+  sum of stages       2090.3
+== after (this change)
+prose-10k: 10000 files, 17244024 bytes, 3 rounds; least over rounds, ms
+  decide               139.7
+  title+headings       169.9
+  decode                35.4
+  dates scan           154.0
+  dates field            0.1
+  line starts           14.4
+  scripts               47.1
+  numbers               24.8
+  encode                 0.8
+  fields() whole       566.3
+  sum of stages        586.1
+== before (912c7bf's profile.zig)
+tamil-10k: 10000 files, 27708457 bytes, 3 rounds; least over rounds, ms
+  decide               977.1
+  title+headings       214.6
+  decode               138.6
+  dates scan           250.4
+  dates field            0.1
+  line starts           20.9
+  scripts              257.5
+  numbers               47.9
+  encode                 0.7
+  fields() whole      1897.9
+  sum of stages       1907.9
+== after (this change)
+tamil-10k: 10000 files, 27708457 bytes, 3 rounds; least over rounds, ms
+  decide               230.3
+  title+headings       125.0
+  decode               142.7
+  dates scan            50.1
+  dates field            0.1
+  line starts           22.9
+  scripts               61.6
+  numbers               14.6
+  encode                 0.7
+  fields() whole       636.9
+  sum of stages        648.1
+load after { 3.38 5.04 5.50 }
+
+decide's parts, prose-10k, one pass each (a scratch bench timing splitText, the nonblank filter, the HTML and extension
+checks, tableTest and logTest in decide's order on the awake clock; not committed), 912c7bf's profile.zig, ms:
+  splitText 92.8, nonblank 182.4, html+ext 1.1, tableTest 956.9, logTest 14.9, decide whole 1246.0
+the same after the table and white-space changes (before the date, title and script changes): splitText 89.1,
+  nonblank 0.8, html+ext 0.6, tableTest 130.4, logTest 12.4, decide whole 232.3

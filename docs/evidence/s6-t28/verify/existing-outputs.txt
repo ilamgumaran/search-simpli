@@ -1,0 +1,13 @@
+existing_outputs.py, main's and the head's ReleaseSmall searchd on the same folders, every answer compared after
+normalising "ms":<n> (time taken). Run 2: the judged folder and the verifier's 44 files; a third folder named in that
+run did not exist, so the script stopped there with an IndexError (no comparison was lost). Run 3: prose-10k and
+tamil-10k.
+
+run 2
+judged: done, running total 522 comparisons, 0 differ
+vf: done, running total 1044 comparisons, 0 differ
+
+run 3
+prose: done, running total 522 comparisons, 0 differ
+tamil: done, running total 1029 comparisons, 0 differ
+TOTAL 1029 comparisons, 0 differ; list_files entries whose mtime_ms is not null: 0

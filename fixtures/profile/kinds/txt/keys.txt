@@ -1,0 +1,6 @@
+boiler:
+  make: Ideal
+  serviced: 2026-01-12
+meter:
+  gas: 48213
+  electric: 9921

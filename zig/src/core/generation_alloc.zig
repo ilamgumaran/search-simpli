@@ -21,7 +21,7 @@ const snapshot_open = @import("snapshot_open.zig");
 
 /// Canonical trace kinds at the highest generation. Kept thread-local because
 /// the CLI and ABI read the diagnostic immediately after allocation fails.
-const Cause = enum(u8) {
+const Cause = enum(u16) {
     manifest = 1,
     index_state = 2,
     documents = 4,
@@ -32,9 +32,12 @@ const Cause = enum(u8) {
     /// Only at the exhausted candidate: `source-N.hybsrc` is probed but is
     /// not a trace (S5-T5, plan ruling 8; filed by S1-T23).
     source = 128,
+    /// Only at the exhausted candidate, as `source`: a leftover
+    /// `profile-N.hybprf` is probed but is not a trace (S6-T28).
+    profile = 256,
 };
 
-threadlocal var cause_mask: u8 = 0;
+threadlocal var cause_mask: u16 = 0;
 threadlocal var cause_generation: u64 = 0;
 
 fn resetCause() void {
@@ -70,6 +73,7 @@ fn causeNames(buffer: *[320]u8) []const u8 {
     if (cause_mask & 16 != 0) appendGeneratedCauseName(buffer, &used, "filenames-{d}.hybseg");
     if (cause_mask & 32 != 0) appendGeneratedCauseName(buffer, &used, "filename-lexical-{d}.hyblex");
     if (cause_mask & 64 != 0) appendGeneratedCauseName(buffer, &used, "state-{d}.hybstate");
+    if (cause_mask & 256 != 0) appendGeneratedCauseName(buffer, &used, "profile-{d}.hybprf");
     return buffer[0..used];
 }
 
@@ -242,7 +246,12 @@ pub fn nextFreeGeneration(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.
         var state_buffer: [80]u8 = undefined;
         const state_name = try std.fmt.bufPrint(&state_buffer, "state-{d}.hybstate", .{candidate});
         const state_taken = try pathExists(dir, io, state_name);
-        if (!documents_taken and !lexical_taken and !source_taken and !catalog_taken and !filename_taken and !state_taken) return candidate;
+        // S6-T28: and a leftover profile section (sections are never
+        // replaced, so a stray one would refuse every publish at the number).
+        var profile_buffer: [80]u8 = undefined;
+        const profile_name = try std.fmt.bufPrint(&profile_buffer, "profile-{d}.hybprf", .{candidate});
+        const profile_taken = try pathExists(dir, io, profile_name);
+        if (!documents_taken and !lexical_taken and !source_taken and !catalog_taken and !filename_taken and !state_taken and !profile_taken) return candidate;
         if (std.math.add(u64, candidate, 1)) |next| {
             candidate = next;
         } else |_| {
@@ -256,6 +265,7 @@ pub fn nextFreeGeneration(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.
             if (documents_taken) cause_mask |= @intFromEnum(Cause.documents);
             if (lexical_taken) cause_mask |= @intFromEnum(Cause.lexical);
             if (source_taken) cause_mask |= @intFromEnum(Cause.source);
+            if (profile_taken) cause_mask |= @intFromEnum(Cause.profile);
             return error.NoFreeGeneration;
         }
     }
@@ -287,6 +297,14 @@ test "nextFreeGeneration skips a leftover source section (S3-T1)" {
     defer tmp.cleanup();
     const io = std.testing.io;
     try tmp.dir.writeFile(io, .{ .sub_path = "source-1.hybsrc", .data = "orphan" });
+    try std.testing.expectEqual(@as(u64, 2), try nextFreeGeneration(std.testing.allocator, io, tmp.dir));
+}
+
+test "nextFreeGeneration skips a leftover profile section (S6-T28)" {
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const io = std.testing.io;
+    try tmp.dir.writeFile(io, .{ .sub_path = "profile-1.hybprf", .data = "orphan" });
     try std.testing.expectEqual(@as(u64, 2), try nextFreeGeneration(std.testing.allocator, io, tmp.dir));
 }
 

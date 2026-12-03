@@ -1,0 +1,51 @@
+main: 2624 OUTLINED_FUNCTION_ bodies, 1308 other functions
+bf54bd3: 3027 OUTLINED_FUNCTION_ bodies, 1497 other functions
+rw4: 2904 OUTLINED_FUNCTION_ bodies, 1500 other functions
+cl: 2623 OUTLINED_FUNCTION_ bodies, 1309 other functions
+
+l_abi.queryImpl
+  main       3730 instructions,  555 outlined calls, expanded   4810: same
+  bf54bd3    3717 instructions,  571 outlined calls, expanded   4825: code
+  rw4        3715 instructions,  573 outlined calls, expanded   4824: code
+  cl         3730 instructions,  555 outlined calls, expanded   4810: same
+  callers: l_abi.ss_query [bf54bd3,cl,main,rw4]
+
+l_filename_field.group
+  main       1476 instructions,  180 outlined calls, expanded   1862: same
+  bf54bd3    1460 instructions,  192 outlined calls, expanded   1874: code
+  rw4        1462 instructions,  190 outlined calls, expanded   1873: code
+  cl         1476 instructions,  180 outlined calls, expanded   1862: same
+  callers: l_apply.buildGeneration [bf54bd3,cl,main,rw4]; l_importer.importJsonKeeping [bf54bd3,cl,main,rw4]
+
+l_filename_field.queryDecodedTraced
+  main       3185 instructions,  347 outlined calls, expanded   4034: same
+  bf54bd3    3181 instructions,  348 outlined calls, expanded   4040: code
+  rw4        3182 instructions,  348 outlined calls, expanded   4040: code
+  cl         3185 instructions,  347 outlined calls, expanded   4034: same
+  callers: l_abi.queryImpl [bf54bd3,cl,main,rw4]
+
+l_find.find
+  main       2664 instructions,  194 outlined calls, expanded   3186: same
+  bf54bd3    2662 instructions,  197 outlined calls, expanded   3191: code
+  rw4        2663 instructions,  196 outlined calls, expanded   3190: code
+  cl         2664 instructions,  194 outlined calls, expanded   3186: same
+  callers: l_abi.ss_find [bf54bd3,cl,main,rw4]
+
+l_hybrid.BoundedTop(filename_field.Candidate,[]const hybrid.Document,(function 'candidateBefore')).offer
+  main         90 instructions,    4 outlined calls, expanded     98: same
+  bf54bd3      87 instructions,    7 outlined calls, expanded    101: code
+  rw4          87 instructions,    7 outlined calls, expanded    101: code
+  cl           90 instructions,    4 outlined calls, expanded     98: same
+  callers: l_filename_field.queryDecodedTraced [bf54bd3,cl,main,rw4]
+
+l_hybrid.BoundedTop(filename_field.Candidate,[]const hybrid.Document,(function 'candidateBefore')).sorted
+  main        323 instructions,   42 outlined calls, expanded    428: same
+  bf54bd3     323 instructions,   42 outlined calls, expanded    428: same
+  rw4         323 instructions,   42 outlined calls, expanded    428: same
+  cl          323 instructions,   42 outlined calls, expanded    428: same
+  callers: l_filename_field.queryDecodedTraced [bf54bd3,cl,main,rw4]
+
+whole library, against main (functions present in both, OUTLINED bodies excluded):
+  bf54bd3  common 868: same 627, imm 64, code 177; outlined-call count changed in 153
+  rw4      common 868: same 659, imm 64, code 145; outlined-call count changed in 124
+  cl       common 1307: same 1306, imm 0, code 1; outlined-call count changed in 1

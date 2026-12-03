@@ -421,6 +421,24 @@ fn openScopedFrom(allocators: Allocators, io: std.Io, from: From) !Scoped {
     };
     errdefer if (loads.filename_catalog_file) |file| file.close(io);
     errdefer if (loads.filename_lexical_file) |file| file.close(io);
+    // S6-T28: the profile section's file, opened (not read) like the source
+    // section's. A generation built in memory (S6-T2) writes none.
+    loads.profile_binding = manifest.profileBinding(allocator, metadata.meta) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.InvalidMeta => blk: {
+            loads.profile_error = "InvalidMeta";
+            break :blk null;
+        },
+    };
+    if (loads.profile_binding) |binding| switch (from) {
+        .dir => |dir| if (dir.openFile(io, binding.file, .{})) |file| {
+            loads.profile_file = file;
+        } else |err| {
+            loads.profile_error = @errorName(err);
+        },
+        .memory => loads.profile_error = "FileNotFound",
+    };
+    errdefer if (loads.profile_file) |file| file.close(io);
     const folder = try allocator.create(scope.Folder);
     folder.* = try scope.Folder.build(allocator, meta, loads);
     folder.has_positions = metadata.has_positions;

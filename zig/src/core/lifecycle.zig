@@ -48,6 +48,10 @@ pub const ScanReport = struct {
     current_state_files: usize = 0,
     orphan_state_files: usize = 0,
     superseded_state_files: usize = 0,
+    /// S6-T28: `profile-N.hybprf` profile sections (CAP-27).
+    current_profile_files: usize = 0,
+    orphan_profile_files: usize = 0,
+    superseded_profile_files: usize = 0,
 };
 
 pub const document_prefix = "documents-";
@@ -102,6 +106,17 @@ pub fn stateGeneration(name: []const u8) ?u64 {
     return std.fmt.parseInt(u64, digits, 10) catch null;
 }
 
+/// S6-T28 (CAP-27): the generation of a `profile-N.hybprf` file name.
+pub fn profileGeneration(name: []const u8) ?u64 {
+    const prefix = "profile-";
+    const suffix = ".hybprf";
+    if (!std.mem.startsWith(u8, name, prefix) or !std.mem.endsWith(u8, name, suffix) or name.len <= prefix.len + suffix.len) return null;
+    const digits = name[prefix.len .. name.len - suffix.len];
+    for (digits) |c| if (c < '0' or c > '9') return null;
+    if (digits.len > 1 and digits[0] == '0') return null;
+    return std.fmt.parseInt(u64, digits, 10) catch null;
+}
+
 pub fn filenameGeneration(name: []const u8) ?u64 {
     inline for (.{ .{ "filenames-", ".hybseg" }, .{ "filename-lexical-", ".hyblex" } }) |parts| {
         if (std.mem.startsWith(u8, name, parts[0]) and std.mem.endsWith(u8, name, parts[1]) and name.len > parts[0].len + parts[1].len) {
@@ -123,6 +138,8 @@ pub const PruneReport = struct {
     deleted_source: usize = 0,
     /// S4-T2 R3: superseded `state-N.hybstate` files unlinked with them.
     deleted_state: usize = 0,
+    /// S6-T28: superseded `profile-N.hybprf` files unlinked with them.
+    deleted_profile: usize = 0,
     /// Deletions that failed (or could not be attempted); the publish itself
     /// still succeeded and the files remain for a later run.
     failed: usize = 0,
@@ -204,7 +221,7 @@ pub fn pruneSupersededWithSource(
             return report;
         }) orelse break;
         if (entry.kind != .file) continue;
-        if (sourceGeneration(entry.name) orelse filenameGeneration(entry.name) orelse stateGeneration(entry.name)) |source_number| {
+        if (sourceGeneration(entry.name) orelse filenameGeneration(entry.name) orelse stateGeneration(entry.name) orelse profileGeneration(entry.name)) |source_number| {
             if (source_number >= current_generation or std.mem.eql(u8, entry.name, current_source_file)) continue;
             const owned_source = allocator.dupe(u8, entry.name) catch {
                 report.failed += 1;
@@ -260,16 +277,17 @@ pub fn pruneSupersededWithSource(
         const is_source = sourceGeneration(name) != null;
         const is_filename = filenameGeneration(name) != null;
         const is_state = stateGeneration(name) != null;
-        const number = if (is_source) sourceGeneration(name).? else if (is_filename) filenameGeneration(name).? else if (is_state) stateGeneration(name).? else sectionGeneration(name).?;
+        const is_profile = profileGeneration(name) != null;
+        const number = if (is_source) sourceGeneration(name).? else if (is_filename) filenameGeneration(name).? else if (is_state) stateGeneration(name).? else if (is_profile) profileGeneration(name).? else sectionGeneration(name).?;
         if (std.mem.indexOfScalar(u64, complete.items[0..survivors], number) != null) continue;
         dir.deleteFile(io, name) catch {
             report.failed += 1;
             continue;
         };
-        if (is_source) report.deleted_source += 1 else if (is_filename) report.deleted_filename += 1 else if (is_state) report.deleted_state += 1 else report.deleted += 1;
+        if (is_source) report.deleted_source += 1 else if (is_filename) report.deleted_filename += 1 else if (is_state) report.deleted_state += 1 else if (is_profile) report.deleted_profile += 1 else report.deleted += 1;
     }
     // Make the unlinks durable; best effort, the publish already succeeded.
-    if (report.deleted + report.deleted_source + report.deleted_filename + report.deleted_state > 0) publication.syncDirectory(dir, io, null) catch {
+    if (report.deleted + report.deleted_source + report.deleted_filename + report.deleted_state + report.deleted_profile > 0) publication.syncDirectory(dir, io, null) catch {
         report.failed += 1;
     };
     return report;
@@ -329,8 +347,14 @@ pub fn publishLeasedKeepingWithSource(
 /// `publishLeasedKeepingWithSource` for a generation that may also bind the
 /// v2.2 filename sections and the recovery-state section (S4-T2).
 pub fn publishLeasedKeepingWithExtras(allocator: std.mem.Allocator, dir: std.Io.Dir, io: std.Io, manifest_encoded: []const u8, documents_encoded: []const u8, lexical_encoded: []const u8, source_encoded: ?[]const u8, catalog: ?[]const u8, filename_lexical: ?[]const u8, state_encoded: ?[]const u8, keep_generations: ?usize) !PruneReport {
+    return publishLeasedKeepingWithProfile(allocator, dir, io, manifest_encoded, documents_encoded, lexical_encoded, source_encoded, catalog, filename_lexical, state_encoded, null, keep_generations);
+}
+
+/// S6-T28: `publishLeasedKeepingWithExtras` for a generation that may also
+/// bind the profile section (`profile-N.hybprf`, by its meta key).
+pub fn publishLeasedKeepingWithProfile(allocator: std.mem.Allocator, dir: std.Io.Dir, io: std.Io, manifest_encoded: []const u8, documents_encoded: []const u8, lexical_encoded: []const u8, source_encoded: ?[]const u8, catalog: ?[]const u8, filename_lexical: ?[]const u8, state_encoded: ?[]const u8, profile_encoded: ?[]const u8, keep_generations: ?usize) !PruneReport {
     if (keep_generations) |keep| if (keep == 0) return error.InvalidKeepGenerations;
-    try publication.publishWithExtrasRecorded(dir, io, manifest_encoded, documents_encoded, lexical_encoded, source_encoded, catalog, filename_lexical, state_encoded, null);
+    try publication.publishWithProfileRecorded(dir, io, manifest_encoded, documents_encoded, lexical_encoded, source_encoded, catalog, filename_lexical, state_encoded, profile_encoded, null);
     const keep = keep_generations orelse return .{};
     const metadata = manifest.decode(manifest_encoded) catch return .{ .failed = 1 };
     return pruneSupersededWithSource(allocator, dir, io, keep, metadata.generation, metadata.documents_file, metadata.lexical_file, metadata.source_file);
@@ -433,6 +457,14 @@ pub fn scan(
                 report.current_state_files += 1;
                 continue;
             };
+        }
+        if (profileGeneration(entry.name)) |number| {
+            if (current_metadata) |metadata| if (number == metadata.generation) {
+                report.current_profile_files += 1;
+                continue;
+            };
+            if (current_metadata != null and number < current_metadata.?.generation) report.superseded_profile_files += 1 else report.orphan_profile_files += 1;
+            continue;
         }
         if (stateGeneration(entry.name)) |number| {
             if (current_metadata != null and number < current_metadata.?.generation) report.superseded_state_files += 1 else report.orphan_state_files += 1;

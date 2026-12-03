@@ -25,6 +25,7 @@ Three tables are produced:
    `--python-marks` the same table is emitted as `src/search_platform/_marks.py`
    for the Python reference tokenizer.
    Table 1c, `digit_ranges` (S6-T24), holds General_Category Nd alone: `scan`'s `\d`.
+   Table 1d, `letter_ranges` (S6-T28), holds the letters L* alone: `profile`'s letters.
 2. `casefold_pairs`: sorted (from, to) codepoint pairs for every codepoint
    whose `str.casefold()` result is a single codepoint different from the
    input. Multi-codepoint casefold expansions (e.g. German sharp s, a
@@ -314,6 +315,7 @@ def main():
     letter_digit_ranges = gen_letter_digit_ranges()
     mark_ranges = gen_letter_digit_ranges(MARK_CATEGORIES)
     digit_ranges = gen_letter_digit_ranges({"Nd"})
+    letter_ranges = gen_letter_digit_ranges({"Lu", "Ll", "Lt", "Lm", "Lo"})
     casefold_pairs = gen_casefold_pairs()
     decomposition, combining = gen_decomposition_and_combining_class()
     composition_pairs = gen_composition_pairs(decomposition)
@@ -353,6 +355,12 @@ def main():
     out.append("/// `\\d`, decimal digits of every script; `letter_digit_ranges` merges them with letters).")
     out.append("pub const digit_ranges = [_]CodepointRange{")
     out.append(fmt_ranges(digit_ranges))
+    out.append("};")
+    out.append("")
+    out.append(f"/// {len(letter_ranges)} ranges covering Unicode General_Category Lu, Ll, Lt, Lm, Lo (S6-T28:")
+    out.append("/// `profile`'s letters; `letter_digit_ranges` without them are the numbers Nd, Nl, No).")
+    out.append("pub const letter_ranges = [_]CodepointRange{")
+    out.append(fmt_ranges(letter_ranges))
     out.append("};")
     out.append("")
     out.append(f"/// {len(casefold_pairs)} single-codepoint simple case-fold exceptions")

@@ -124,7 +124,7 @@ class McpServerTests(unittest.TestCase):
         self.assertEqual(client.request("initialize", {"capabilities": {}})["error"]["code"], -32602)
         self.assertEqual(client.request("resources/list")["error"]["code"], -32600)
         client.initialize()
-        self.assertEqual(len(client.list_tools()), 9)
+        self.assertEqual(len(client.list_tools()), 11)
         self.finish(client)
 
     # ------------------------------------------------------------ tools ---
@@ -225,6 +225,11 @@ class McpServerTests(unittest.TestCase):
             words = case["query"].strip('"')
             requests.append(("scan", {"pattern": words, "case": "insensitive", "context_lines": 1}))
             requests.append(("scan", {"pattern": r"\b" + words.split()[0] + r"\w*", "mode": "regex", "page_size": 3}))
+        # S6-T28: profile for every outline judgment's file, folder_profile per root and prefix.
+        for case in self.judgments["outline"]:
+            requests.append(("profile", {"root_id": case["root_id"], "path": case["path"]}))
+        for arguments in ({}, {"roots": ["school"]}, {"path_prefix": "notes"}, {"roots": ["home", "laptop"], "path_prefix": ""}):
+            requests.append(("folder_profile", arguments))
         return requests
 
     def assert_parity(self, rpc: Rpc, client: McpClient, name: str, arguments: dict) -> None:
@@ -274,12 +279,14 @@ class McpServerTests(unittest.TestCase):
                 ("read_span", {"root_id": "school", "path": "science-notes.md", "start_line": 40, "end_line": 41}),
                 ("list_files", {}),
                 ("scan", {"pattern": "tide"}),
+                ("profile", {"root_id": "school", "path": "science-notes.md"}),
+                ("folder_profile", {}),
             ]
             self.assertEqual({name for name, _ in minimal}, set(READ_TOOLS))
             for name, arguments in minimal:
                 self.assertEqual(client.call_tool(name, arguments)["content"][0]["text"], rpc.result_text(name, arguments), name)
             # The same with no `arguments` member at all where nothing is required.
-            for name in ("list_sources", "index_status", "list_files"):
+            for name in ("list_sources", "index_status", "list_files", "folder_profile"):
                 self.assertEqual(client.call_tool(name)["content"][0]["text"], rpc.result_text(name, {}), name)
         finally:
             rpc.close()
@@ -307,6 +314,12 @@ class McpServerTests(unittest.TestCase):
                 ("scan", {"pattern": "a\\n", "mode": "regex"}),
                 ("scan", {"pattern": "tide", "page_size": 101}),
                 ("scan", {"pattern": "tide", "cursor": "f0:0"}),
+                ("profile", {"root_id": "school", "path": "nope.md"}),
+                ("profile", {"root_id": "private", "path": "plans.md"}),
+                ("profile", {"root_id": "school"}),
+                ("profile", {"root_id": "school", "path": "notes.md", "bogus": 1}),
+                ("folder_profile", {"path_prefix": 3}),
+                ("folder_profile", {"bogus": 1}),
             ]
             for name, arguments in refused:
                 rpc_line = json.loads(rpc.raw(name, arguments))
@@ -317,6 +330,33 @@ class McpServerTests(unittest.TestCase):
             self.finish(client)
 
     # ------------------------------------------------------------ scope ---
+
+    def test_profile_a_hidden_root_answers_as_an_absent_one(self) -> None:
+        """S6-T28 ruling P4 on MCP: with `private` hidden, profile and folder_profile answer as on an index that
+        never had it (every file's record, folder_profile, the refusal for the hidden file)."""
+        request = fixture_request()
+        request["roots"] = [r for r in request["roots"] if r["root_id"] != "private"]
+        request["changes"] = [c for c in request["changes"] if c["root_id"] != "private"]
+        changes = self.scratch / "changes-without-private.json"
+        changes.write_text(json.dumps(request), encoding="utf-8")
+        absent = self.scratch / "index-without-private"
+        applied = subprocess.run([str(self.binary), "apply", str(absent), "--changes", str(changes)],
+                                 capture_output=True, text=True, timeout=120)
+        self.assertEqual(applied.returncode, 0, applied.stderr)
+        here, there = self.ready(), self.ready(index=absent)
+        try:
+            files = structured(there.call_tool("list_files", {"page_size": 1000}))["files"]
+            self.assertEqual(len(files), 42)
+            for item in files:
+                arguments = {"root_id": item["root_id"], "path": item["path"]}
+                self.assertEqual(here.call_tool("profile", arguments), there.call_tool("profile", arguments), item["path"])
+            for arguments in ({}, {"roots": ["school"]}, {"path_prefix": "notes"}):
+                self.assertEqual(here.call_tool("folder_profile", arguments), there.call_tool("folder_profile", arguments))
+            arguments = {"root_id": "private", "path": "plans.md"}
+            self.assertEqual(tool_error(here.call_tool("profile", arguments)), tool_error(there.call_tool("profile", arguments)))
+        finally:
+            self.finish(here)
+            self.finish(there)
 
     def test_the_scope_comes_from_the_command_line_only(self) -> None:
         plain = self.ready()

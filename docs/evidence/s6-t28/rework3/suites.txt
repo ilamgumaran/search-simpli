@@ -1,0 +1,31 @@
+S6-T28 rework 3: every suite on the working tree of this commit (a2bc579 plus rework 3, natives included), one after
+the other, 1 Dec 2026, by the same scratch script as Part 2's and rework 1's suites.txt (commands as Part 2's Report
+section 5 names them); run after every timed run. The log's "head" line is the commit the tree sits on.
+head a2bc5798443b9c9bf77b99f0b1ff2dbb3abe812b start 05:53:50
+zig debug exit 0 05:56:11
+zig releasesmall exit 0 05:56:50
+test-abi exit 0 05:56:54
+dart exit 3 05:57:02
+python with zig exit 0 06:00:54
+python without zig exit 0 06:02:17
+python -I plain discover exit 1 06:06:14
+end 06:08:58
+
+zig debug: Build Summary: 15/15 steps succeeded; 671/680 tests passed (9 skipped)
+zig releasesmall: Build Summary: 15/15 steps succeeded; 671/680 tests passed (9 skipped)
+abi_test: 26/26 checks passed
+dart: 00:06 +122: All tests passed!
+dart analyze (package, with example/): 66 issues found.
+py-zig: Ran 703 tests in 231.002s OK
+py-nozig: Ran 624 tests in 82.881s OK (skipped=75)
+py-plain-I: Ran 700 tests in 236.697s FAILED (errors=1)
+ERROR: test_access (unittest.loader._FailedTest)
+home exit 0
+check_layers: OK (49 files in layers, 3 module roots, 6 allowed interface imports; 83 files hold 680 tests, each run by a step of `zig build test`; the public core API `api`: 116 names in 26 namespaces)
+layers exit 0
+Requirements register OK: consistent across register, specification, use-cases, contracts, and capability specs.
+requirements exit 0
+| Step | Build Summary line | Listed (check_layers) | Ran (zig build test) | |
+check_test_counts: OK (5 steps, 680 tests: every step ran the tests the listing has, and the static checker passes)
+counts exit 0
+dart exit 3 is dart analyze over the whole package: 61 errors and 5 warnings, every one under example/, as before; dart analyze lib test: No issues found!

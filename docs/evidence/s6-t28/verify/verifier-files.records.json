@@ -1,0 +1,1748 @@
+{
+ "ambiguous.txt": {
+  "root_id": "v",
+  "path": "ambiguous.txt",
+  "kind": "other-text",
+  "bytes": 63,
+  "lines": 1,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": "Meet 03/04/2026 or 4.5.2026 or 12-11-2025 or 13/13/2026 today.",
+  "headings": [],
+  "terms": [
+   "or",
+   "meet",
+   "today"
+  ],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 3,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 3,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "d99e54c965b496cf201ff9fb1cbfc52d78fa5c66e2b5bf9b893901512066514d",
+  "same_as": 0
+ },
+ "amounts.txt": {
+  "root_id": "v",
+  "path": "amounts.txt",
+  "kind": "prose",
+  "bytes": 73,
+  "lines": 1,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": "Paid £12.50, then $ 3, then 40 EUR, then EUR40, then ¥1,200 and 7 USD.",
+  "headings": [],
+  "terms": [
+   "then",
+   "eur",
+   "eur40",
+   "paid",
+   "usd",
+   "and"
+  ],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 0,
+   "amounts": 5
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "92a74bb1f3341f6a509a732d51827b41948fa5a34a8e9ad945d42100df410707",
+  "same_as": 0
+ },
+ "arabic.txt": {
+  "root_id": "v",
+  "path": "arabic.txt",
+  "kind": "prose",
+  "bytes": 46,
+  "lines": 1,
+  "scripts": [
+   {
+    "script": "Arabic",
+    "percent": 100
+   }
+  ],
+  "title": "هل الحديقة مفتوحة اليوم؟",
+  "headings": [],
+  "terms": [
+   "الحديقة",
+   "اليوم",
+   "مفتوحة",
+   "هل"
+  ],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 0,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "3f6aa99a8f2bc01e62939d410530c4d295c061f20b21cb25843e1993eb1a74b0",
+  "same_as": 0
+ },
+ "bad.xml.txt": {
+  "root_id": "v",
+  "path": "bad.xml.txt",
+  "kind": "prose",
+  "bytes": 40,
+  "lines": 1,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": "<p>Hello <b>world</b></p> trailing text",
+  "headings": [],
+  "terms": [
+   "hello",
+   "trailing",
+   "world",
+   "text"
+  ],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 0,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "3086154725901df9c3622b773e5fc6ab68f1c0f29a1529c1719bf9c53f46aaae",
+  "same_as": 0
+ },
+ "blank.txt": {
+  "root_id": "v",
+  "path": "blank.txt",
+  "kind": "other-text",
+  "bytes": 9,
+  "lines": 3,
+  "scripts": [],
+  "title": null,
+  "headings": [],
+  "terms": [],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 0,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "d3fc4500327202de9fd3571f7d1ac8c62570d53903d87aba481e6b95f1ef3444",
+  "same_as": 0
+ },
+ "config": {
+  "root_id": "v",
+  "path": "config",
+  "kind": "source",
+  "bytes": 31,
+  "lines": 3,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": null,
+  "headings": [],
+  "terms": [
+   "core",
+   "fast",
+   "mode",
+   "test",
+   "name"
+  ],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 0,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "fd46752dc36aaef1a15f46bd15dd1e8e0f9e6ed00497a97a95a173ef3120e4b6",
+  "same_as": 0
+ },
+ "cr-only.txt": {
+  "root_id": "v",
+  "path": "cr-only.txt",
+  "kind": "list",
+  "bytes": 17,
+  "lines": 3,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": "alpha",
+  "headings": [],
+  "terms": [
+   "alpha",
+   "beta",
+   "gamma"
+  ],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 0,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "e0682f93b9399213f964614018df54a0436d708935fea92aade8550efa412b3e",
+  "same_as": 0
+ },
+ "crlf-bom.txt": {
+  "root_id": "v",
+  "path": "crlf-bom.txt",
+  "kind": "list",
+  "bytes": 20,
+  "lines": 3,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": "one",
+  "headings": [],
+  "terms": [
+   "three",
+   "one",
+   "two"
+  ],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 0,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "e1d21fd14d0b1d8edceadabb635800d3bdd3ec18ac4d37b64b3a1a5f4d637318",
+  "same_as": 0
+ },
+ "data.txt": {
+  "root_id": "v",
+  "path": "data.txt",
+  "kind": "table",
+  "bytes": 31,
+  "lines": 3,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": null,
+  "headings": [
+   "id",
+   "name",
+   "qty"
+  ],
+  "terms": [
+   "bolt",
+   "id",
+   "nut",
+   "qty",
+   "name"
+  ],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 4,
+   "amounts": 0
+  },
+  "table": {
+   "delimiter": "tab",
+   "columns": 3,
+   "rows": 2,
+   "header": true
+  },
+  "modified_ms": null,
+  "content_hash": "f6c9c49c2822c226298cbb5bc90e349cc365cec4340d357e6cbeeec80ce9d077",
+  "same_as": 0
+ },
+ "dates-many.txt": {
+  "root_id": "v",
+  "path": "dates-many.txt",
+  "kind": "log",
+  "bytes": 1100,
+  "lines": 100,
+  "scripts": [],
+  "title": null,
+  "headings": [],
+  "terms": [],
+  "dates": {
+   "count": 100,
+   "earliest": "1900-01-01",
+   "latest": "1999-01-01",
+   "ambiguous_dates": 0,
+   "months": [
+    "1976-01",
+    "1977-01",
+    "1978-01",
+    "1979-01",
+    "1980-01",
+    "1981-01",
+    "1982-01",
+    "1983-01",
+    "1984-01",
+    "1985-01",
+    "1986-01",
+    "1987-01",
+    "1988-01",
+    "1989-01",
+    "1990-01",
+    "1991-01",
+    "1992-01",
+    "1993-01",
+    "1994-01",
+    "1995-01",
+    "1996-01",
+    "1997-01",
+    "1998-01",
+    "1999-01"
+   ],
+   "months_more": 76
+  },
+  "numbers": {
+   "plain": 0,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "664867a211fd6b219518a2aaae0baee1b023bc6f9ba962b107fa8bb8771635bd",
+  "same_as": 0
+ },
+ "doc.xml": {
+  "root_id": "v",
+  "path": "doc.xml",
+  "kind": "structured",
+  "bytes": 54,
+  "lines": 1,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": null,
+  "headings": [
+   "a",
+   "b"
+  ],
+  "terms": [
+   "root",
+   "version",
+   "xml"
+  ],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 3,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "04b92c4c3dbdc9e1b0acdb03499d935b41a56953948968ee350171120b168eee",
+  "same_as": 0
+ },
+ "emoji.txt": {
+  "root_id": "v",
+  "path": "emoji.txt",
+  "kind": "prose",
+  "bytes": 16,
+  "lines": 1,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": "😀😀😀 ok",
+  "headings": [],
+  "terms": [
+   "ok"
+  ],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 0,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "5e8ee913422ae2db88ec371ca6ec015cdd9de6b7299120f570078faba439de9e",
+  "same_as": 0
+ },
+ "empty.csv": {
+  "root_id": "v",
+  "path": "empty.csv",
+  "kind": "other-text",
+  "bytes": 0,
+  "lines": 0,
+  "scripts": [],
+  "title": null,
+  "headings": [],
+  "terms": [],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 0,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "same_as": 0
+ },
+ "feed": {
+  "root_id": "v",
+  "path": "feed",
+  "kind": "structured",
+  "bytes": 36,
+  "lines": 2,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": null,
+  "headings": [
+   "a",
+   "when"
+  ],
+  "terms": [
+   "when"
+  ],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 5,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "1b031755a0f539f1aa2a406ebe2f136b9785844077c7bdc2c584a17894c2e9bb",
+  "same_as": 0
+ },
+ "five-scripts.txt": {
+  "root_id": "v",
+  "path": "five-scripts.txt",
+  "kind": "prose",
+  "bytes": 24,
+  "lines": 1,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 36
+   },
+   {
+    "script": "Cyrillic",
+    "percent": 27
+   },
+   {
+    "script": "Greek",
+    "percent": 18
+   }
+  ],
+  "title": "abcd абв αβ 漢 א",
+  "headings": [],
+  "terms": [
+   "abcd",
+   "αβ",
+   "абв"
+  ],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 0,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "797aaf8230d82336f4c5c9d2ba7dd5ea0d56b698b7bf674669f831f870e1a9e2",
+  "same_as": 0
+ },
+ "front.md": {
+  "root_id": "v",
+  "path": "front.md",
+  "kind": "markdown",
+  "bytes": 37,
+  "lines": 5,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": "Real heading",
+  "headings": [
+   "Real heading"
+  ],
+  "terms": [
+   "heading",
+   "real",
+   "text"
+  ],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 0,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "c5fc4d8d6c84f17c6e6dd88f62aa1792f9f9fe92755bde91fe6554220f225f1e",
+  "same_as": 0
+ },
+ "huge-numbers.txt": {
+  "root_id": "v",
+  "path": "huge-numbers.txt",
+  "kind": "other-text",
+  "bytes": 85,
+  "lines": 1,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": "Counts: 123456789012345678901234567890 and 1,234,567,890.12 and 99999999999999999999",
+  "headings": [],
+  "terms": [
+   "and",
+   "counts"
+  ],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 3,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "46f497c01ca5022320931469df8e45410930bb8edbe5e0ebd06bc3875dad43d0",
+  "same_as": 0
+ },
+ "leap.txt": {
+  "root_id": "v",
+  "path": "leap.txt",
+  "kind": "other-text",
+  "bytes": 46,
+  "lines": 1,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": "Due 2028-02-29 and 2027-02-29 and 2024-02-29.",
+  "headings": [],
+  "terms": [
+   "and",
+   "due"
+  ],
+  "dates": {
+   "count": 2,
+   "earliest": "2024-02-29",
+   "latest": "2028-02-29",
+   "ambiguous_dates": 0,
+   "months": [
+    "2024-02",
+    "2028-02"
+   ],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 3,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "3eed249db57d54a35e7a5167c6bea63ee5148b3e418357527ff5dd0b3dc691c5",
+  "same_as": 0
+ },
+ "log-mixed.txt": {
+  "root_id": "v",
+  "path": "log-mixed.txt",
+  "kind": "list",
+  "bytes": 61,
+  "lines": 5,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": "2026-01-01 boot",
+  "headings": [],
+  "terms": [
+   "note",
+   "boot",
+   "three",
+   "one",
+   "two"
+  ],
+  "dates": {
+   "count": 2,
+   "earliest": "2026-01-01",
+   "latest": "2026-01-02",
+   "ambiguous_dates": 0,
+   "months": [
+    "2026-01"
+   ],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 0,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "061a63f76e4a02e6f19bdfd3f03991c7c5f9480aa98ef80bfe3b9f2f04fd06b4",
+  "same_as": 0
+ },
+ "long-title.md": {
+  "root_id": "v",
+  "path": "long-title.md",
+  "kind": "markdown",
+  "bytes": 135,
+  "lines": 1,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaae",
+  "headings": [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaae"
+  ],
+  "terms": [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaézzzzzzzzzz"
+  ],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 0,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "e6647ad038d4ed2efbdca2f709e6fd991bac384de92d2a5169dd2f76e427463f",
+  "same_as": 0
+ },
+ "longline.txt": {
+  "root_id": "v",
+  "path": "longline.txt",
+  "kind": "prose",
+  "bytes": 300001,
+  "lines": 1,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": "word word word word word word word word word word word word word word word word word word word word word word word word ",
+  "headings": [],
+  "terms": [
+   "word"
+  ],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 0,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "ff1e3eb70d98a1985404fbef747500bd9baa50841ea5d1670be049f4c1a44577",
+  "same_as": 0
+ },
+ "many-headings.md": {
+  "root_id": "v",
+  "path": "many-headings.md",
+  "kind": "markdown",
+  "bytes": 184,
+  "lines": 80,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": "H0",
+  "headings": [
+   "H0",
+   "H1",
+   "H2",
+   "H3",
+   "H4",
+   "H5",
+   "H6",
+   "H7",
+   "H8",
+   "H9",
+   "H10",
+   "H11"
+  ],
+  "terms": [
+   "h0",
+   "h1",
+   "h2",
+   "h3",
+   "h4",
+   "h5",
+   "h10",
+   "h11",
+   "h12",
+   "h13",
+   "h6",
+   "h7"
+  ],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 0,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "b99c137cac3365f26dafcaff2d8725ce3a0e86d26ba18a7972ff705ad79b9e66",
+  "same_as": 0
+ },
+ "mixed-shop.txt": {
+  "root_id": "v",
+  "path": "mixed-shop.txt",
+  "kind": "list",
+  "bytes": 59,
+  "lines": 5,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": "milk",
+  "headings": [],
+  "terms": [
+   "bread",
+   "butter",
+   "early",
+   "eggs",
+   "go",
+   "milk",
+   "shop",
+   "shuts",
+   "six",
+   "so",
+   "at",
+   "the"
+  ],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 0,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "fcc1c86a701945c39f51e12baffb70985c816cf717cdd541f6e41eaffc6b7041",
+  "same_as": 0
+ },
+ "month-names.txt": {
+  "root_id": "v",
+  "path": "month-names.txt",
+  "kind": "prose",
+  "bytes": 88,
+  "lines": 1,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": "On 14th March 2026 and March 3, 2026 and 1 Sept 2025 and Sept 31, 2025 and 30 Feb 2024.",
+  "headings": [],
+  "terms": [
+   "and",
+   "march",
+   "sept",
+   "14th",
+   "feb",
+   "on"
+  ],
+  "dates": {
+   "count": 3,
+   "earliest": "2025-09-01",
+   "latest": "2026-03-14",
+   "ambiguous_dates": 0,
+   "months": [
+    "2025-09",
+    "2026-03"
+   ],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 4,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "64a0ba85a57e4c790e379f21a6bc5862998eb2c91e34ec7cc8f89eb20e3af15b",
+  "same_as": 0
+ },
+ "months.md": {
+  "root_id": "v",
+  "path": "months.md",
+  "kind": "markdown",
+  "bytes": 570,
+  "lines": 30,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": "- visit 2020-01-15",
+  "headings": [],
+  "terms": [
+   "visit"
+  ],
+  "dates": {
+   "count": 30,
+   "earliest": "2020-01-15",
+   "latest": "2022-06-15",
+   "ambiguous_dates": 0,
+   "months": [
+    "2020-07",
+    "2020-08",
+    "2020-09",
+    "2020-10",
+    "2020-11",
+    "2020-12",
+    "2021-01",
+    "2021-02",
+    "2021-03",
+    "2021-04",
+    "2021-05",
+    "2021-06",
+    "2021-07",
+    "2021-08",
+    "2021-09",
+    "2021-10",
+    "2021-11",
+    "2021-12",
+    "2022-01",
+    "2022-02",
+    "2022-03",
+    "2022-04",
+    "2022-05",
+    "2022-06"
+   ],
+   "months_more": 6
+  },
+  "numbers": {
+   "plain": 0,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "c29d260e9312e2184845c50d2c0ebdd478b224422b8ec68478d19fc748c83442",
+  "same_as": 0
+ },
+ "nbsp-blank.txt": {
+  "root_id": "v",
+  "path": "nbsp-blank.txt",
+  "kind": "other-text",
+  "bytes": 10,
+  "lines": 2,
+  "scripts": [],
+  "title": null,
+  "headings": [],
+  "terms": [],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 0,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "e85c5427086767581fdc9914c5510147d8828956a9d07505bb3f9d09f6c9e405",
+  "same_as": 0
+ },
+ "no-final-newline.txt": {
+  "root_id": "v",
+  "path": "no-final-newline.txt",
+  "kind": "list",
+  "bytes": 22,
+  "lines": 2,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": "first line",
+  "headings": [],
+  "terms": [
+   "line",
+   "first",
+   "second"
+  ],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 0,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "73621482ff083eca9ea88880393298f7d3f53402200780b0c16354a9beb0535a",
+  "same_as": 0
+ },
+ "noext-csv": {
+  "root_id": "v",
+  "path": "noext-csv",
+  "kind": "table",
+  "bytes": 50,
+  "lines": 4,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": null,
+  "headings": [
+   "name",
+   "age",
+   "city"
+  ],
+  "terms": [
+   "age",
+   "asha",
+   "bath",
+   "bo",
+   "city",
+   "cy",
+   "leeds",
+   "york",
+   "name"
+  ],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 3,
+   "amounts": 0
+  },
+  "table": {
+   "delimiter": "comma",
+   "columns": 3,
+   "rows": 3,
+   "header": true
+  },
+  "modified_ms": null,
+  "content_hash": "c03d4090acd20708b666dae9e0b34c62b881d6c51eaf54047f23a1c9bfe012ca",
+  "same_as": 0
+ },
+ "notes.json": {
+  "root_id": "v",
+  "path": "notes.json",
+  "kind": "structured",
+  "bytes": 51,
+  "lines": 3,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": null,
+  "headings": [],
+  "terms": [
+   "best",
+   "booked",
+   "dear",
+   "for",
+   "friday",
+   "hall",
+   "is",
+   "ola",
+   "sam",
+   "the"
+  ],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 0,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "a1b5a99de36205c8f21585dac23f814cbbf568395ec12275bde07836a8579023",
+  "same_as": 0
+ },
+ "one-col.csv": {
+  "root_id": "v",
+  "path": "one-col.csv",
+  "kind": "table",
+  "bytes": 13,
+  "lines": 3,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": null,
+  "headings": [
+   "name"
+  ],
+  "terms": [
+   "ann",
+   "bob",
+   "name"
+  ],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 0,
+   "amounts": 0
+  },
+  "table": {
+   "delimiter": "comma",
+   "columns": 1,
+   "rows": 2,
+   "header": true
+  },
+  "modified_ms": null,
+  "content_hash": "b4fd8c83f77ea3da12c303c1d9877ab2f06285f1f2f3fe518a6cf29393078e58",
+  "same_as": 0
+ },
+ "only-newline": {
+  "root_id": "v",
+  "path": "only-newline",
+  "kind": "other-text",
+  "bytes": 1,
+  "lines": 1,
+  "scripts": [],
+  "title": null,
+  "headings": [],
+  "terms": [],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 0,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+  "same_as": 0
+ },
+ "page.html": {
+  "root_id": "v",
+  "path": "page.html",
+  "kind": "source",
+  "bytes": 51,
+  "lines": 1,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": null,
+  "headings": [],
+  "terms": [
+   "html",
+   "body",
+   "doctype",
+   "hi"
+  ],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 0,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "a6eff43e15aadf4d925661e449591a41e751a6b4290e654826b896633cedaf45",
+  "same_as": 0
+ },
+ "pipes.txt": {
+  "root_id": "v",
+  "path": "pipes.txt",
+  "kind": "table",
+  "bytes": 40,
+  "lines": 4,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": null,
+  "headings": [
+   "a",
+   "b"
+  ],
+  "terms": [],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 4,
+   "amounts": 0
+  },
+  "table": {
+   "delimiter": "pipe",
+   "columns": 2,
+   "rows": 2,
+   "header": true
+  },
+  "modified_ms": null,
+  "content_hash": "7b777037c2cca5cbfaf23001d661a54c37327fcb584f2f1830916a710ac72289",
+  "same_as": 0
+ },
+ "quoted.csv": {
+  "root_id": "v",
+  "path": "quoted.csv",
+  "kind": "table",
+  "bytes": 68,
+  "lines": 4,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": null,
+  "headings": [
+   "name",
+   "note",
+   "amount"
+  ],
+  "terms": [
+   "line",
+   "amount",
+   "say",
+   "ann",
+   "bob",
+   "note",
+   "hi",
+   "one",
+   "two",
+   "name"
+  ],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 0,
+   "amounts": 2
+  },
+  "table": {
+   "delimiter": "comma",
+   "columns": 3,
+   "rows": 2,
+   "header": true
+  },
+  "modified_ms": null,
+  "content_hash": "29424facd37c7de9394edd7a004c428f16df931668619323ca92bd0909e7f744",
+  "same_as": 0
+ },
+ "ragged.tsv": {
+  "root_id": "v",
+  "path": "ragged.tsv",
+  "kind": "table",
+  "bytes": 20,
+  "lines": 4,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": null,
+  "headings": [],
+  "terms": [],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 7,
+   "amounts": 0
+  },
+  "table": {
+   "delimiter": "tab",
+   "columns": 4,
+   "rows": 1,
+   "header": false
+  },
+  "modified_ms": null,
+  "content_hash": "6a36ecac98ed5ee324072559a8811953820bdb2b9ae9cc9ee634d01312671a92",
+  "same_as": 0
+ },
+ "run-me": {
+  "root_id": "v",
+  "path": "run-me",
+  "kind": "source",
+  "bytes": 18,
+  "lines": 2,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": null,
+  "headings": [],
+  "terms": [
+   "bin",
+   "echo",
+   "sh",
+   "hi"
+  ],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 0,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "299001868fb8c02fd431c336c6d058f5558c5dff5b5af5e6fe04b870a6a9cbba",
+  "same_as": 0
+ },
+ "semi.dat": {
+  "root_id": "v",
+  "path": "semi.dat",
+  "kind": "table",
+  "bytes": 63,
+  "lines": 3,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": null,
+  "headings": [
+   "Datum",
+   "Betrag",
+   "Zweck"
+  ],
+  "terms": [
+   "betrag",
+   "brot",
+   "datum",
+   "milch",
+   "zweck"
+  ],
+  "dates": {
+   "count": 2,
+   "earliest": "2026-01-03",
+   "latest": "2026-01-04",
+   "ambiguous_dates": 0,
+   "months": [
+    "2026-01"
+   ],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 2,
+   "amounts": 0
+  },
+  "table": {
+   "delimiter": "semicolon",
+   "columns": 3,
+   "rows": 2,
+   "header": true
+  },
+  "modified_ms": null,
+  "content_hash": "6a75fe298dba546cdda09f91895aceddddd5ca2bc4b45b54c2d07ac2018ed4fb",
+  "same_as": 0
+ },
+ "setext.txt": {
+  "root_id": "v",
+  "path": "setext.txt",
+  "kind": "prose",
+  "bytes": 52,
+  "lines": 4,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": "Title",
+  "headings": [],
+  "terms": [
+   "as",
+   "here",
+   "sentence",
+   "title",
+   "written",
+   "body",
+   "text"
+  ],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 0,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "7695b700074da58e013953f8782e5a4bfe3ef9205f8080ea4e612bc317a2dba0",
+  "same_as": 0
+ },
+ "settings.yaml": {
+  "root_id": "v",
+  "path": "settings.yaml",
+  "kind": "table",
+  "bytes": 18,
+  "lines": 3,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": null,
+  "headings": [
+   "k",
+   "v",
+   "w"
+  ],
+  "terms": [],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 2,
+   "amounts": 0
+  },
+  "table": {
+   "delimiter": "comma",
+   "columns": 3,
+   "rows": 2,
+   "header": true
+  },
+  "modified_ms": null,
+  "content_hash": "c090c1e9daa0e00a06b2662da8b17c4455458bcc6249ea118af7a0f5ecdd8cc2",
+  "same_as": 0
+ },
+ "stack.txt": {
+  "root_id": "v",
+  "path": "stack.txt",
+  "kind": "log",
+  "bytes": 144,
+  "lines": 4,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": null,
+  "headings": [],
+  "terms": [
+   "main",
+   "example",
+   "java",
+   "org",
+   "pump",
+   "at",
+   "boom",
+   "error",
+   "info",
+   "recovered",
+   "run"
+  ],
+  "dates": {
+   "count": 2,
+   "earliest": "2026-06-17",
+   "latest": "2026-06-17",
+   "ambiguous_dates": 0,
+   "months": [
+    "2026-06"
+   ],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 2,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "20edfd895cb3d64a949c1fb83d36c0b44db8ed616ca5f8fa34e494c69adabb57",
+  "same_as": 0
+ },
+ "syslog": {
+  "root_id": "v",
+  "path": "syslog",
+  "kind": "log",
+  "bytes": 66,
+  "lines": 2,
+  "scripts": [
+   {
+    "script": "Latin",
+    "percent": 100
+   }
+  ],
+  "title": null,
+  "headings": [],
+  "terms": [
+   "app",
+   "hub",
+   "jun",
+   "started",
+   "stopped"
+  ],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 2,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "66a790826acfa58f3e2fa8a1e4d2e072d5dc0b9fdc20a9e14e72111201e39e8d",
+  "same_as": 0
+ },
+ "tamil-list.txt": {
+  "root_id": "v",
+  "path": "tamil-list.txt",
+  "kind": "list",
+  "bytes": 70,
+  "lines": 4,
+  "scripts": [
+   {
+    "script": "Tamil",
+    "percent": 100
+   }
+  ],
+  "title": "அரிசி",
+  "headings": [],
+  "terms": [
+   "அரிசி",
+   "உப்பு",
+   "பருப்பு",
+   "மிளகு"
+  ],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 0,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "13ad3e3e5d4e082da800db9b0ad5494f3439b62f49a4ac11bb31935e6b46cb09",
+  "same_as": 0
+ },
+ "three-scripts.txt": {
+  "root_id": "v",
+  "path": "three-scripts.txt",
+  "kind": "prose",
+  "bytes": 16,
+  "lines": 1,
+  "scripts": [
+   {
+    "script": "Cyrillic",
+    "percent": 38
+   },
+   {
+    "script": "Latin",
+    "percent": 38
+   },
+   {
+    "script": "Greek",
+    "percent": 25
+   }
+  ],
+  "title": "abc абв αβ",
+  "headings": [],
+  "terms": [
+   "abc",
+   "αβ",
+   "абв"
+  ],
+  "dates": {
+   "count": 0,
+   "earliest": null,
+   "latest": null,
+   "ambiguous_dates": 0,
+   "months": [],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 0,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "6498a43b906569e86a43474add254b785ff759778c921e544359342d68df27fe",
+  "same_as": 0
+ },
+ "years.txt": {
+  "root_id": "v",
+  "path": "years.txt",
+  "kind": "other-text",
+  "bytes": 44,
+  "lines": 1,
+  "scripts": [],
+  "title": "0000-01-01 9999-12-31 1000-01-01 0999-12-31",
+  "headings": [],
+  "terms": [],
+  "dates": {
+   "count": 2,
+   "earliest": "1000-01-01",
+   "latest": "9999-12-31",
+   "ambiguous_dates": 0,
+   "months": [
+    "1000-01",
+    "9999-12"
+   ],
+   "months_more": 0
+  },
+  "numbers": {
+   "plain": 6,
+   "amounts": 0
+  },
+  "table": null,
+  "modified_ms": null,
+  "content_hash": "6d2f246e39db9b70617b35d1ed57152c03fd01cbdb5e8e82c4a74d128455b036",
+  "same_as": 0
+ }
+}

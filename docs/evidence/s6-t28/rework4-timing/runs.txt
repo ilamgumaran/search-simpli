@@ -1,0 +1,72 @@
+S6-T28 rework 4 timing: the drivers' logs (scratch scripts running orders.txt's two commands at head 4bf9cb6).
+The first driver ran set A runs 1-5, then set B runs 1-5. At 09:58:08 the gate refused: the 5-minute load was 4.55,
+after a spike (1-minute load 7.25; Finder and kernel_task high in top's eight, not this task's). The refusal stopped
+set A run 3 after 10 of its 15 processes. Set A runs 4 and 5 and set B runs 1-5 were refused at their first gate.
+The orders say a refused run is not retried in a loop and is owed. The owed runs were taken once each, whole, by a
+second driver after the load fell (09:59:58), with their own numbers:
+- set A run 3 from its start; the 10 rows of the refused attempt are moved aside to
+  refused-partial-query-run3.jsonl and not used;
+- set A runs 4 and 5;
+- set B runs 1-5 (each in a fresh work folder; the empty folders the refused attempts made were removed).
+None was refused the second time.
+
+== first driver
+driver start 2026-12-03 09:54:12 head 4bf9cb6bee789ac7deb4c56267553beb22519079
+run 1 start 2026-12-03 09:54:12
+run 1 end 2026-12-03 09:55:46
+A run 1 exit 0 at 2026-12-03 09:55:46
+run 2 start 2026-12-03 09:55:46
+run 2 end 2026-12-03 09:57:19
+A run 2 exit 0 at 2026-12-03 09:57:19
+run 3 start 2026-12-03 09:57:19
+run 3: gate refused before prose-10k head
+A run 3 exit 1 at 2026-12-03 09:58:10
+run 4 start 2026-12-03 09:58:10
+run 4: gate refused before timing-10k cl
+A run 4 exit 1 at 2026-12-03 09:58:11
+run 5 start 2026-12-03 09:58:11
+run 5: gate refused before prose-10k ci
+A run 5 exit 1 at 2026-12-03 09:58:13
+B run 1 start 2026-12-03 09:58:13
+run 1: gate refused before timing-10k main: 2026-12-03 09:58:13 s6t28 w1 timing-10k main gate REFUSED( load5>=4.0; ) lock=absent load=[6.83 4.50 4.55]
+B run 1 exit 1 at 2026-12-03 09:58:14
+B run 2 start 2026-12-03 09:58:14
+run 2: gate refused before prose-10k main2: 2026-12-03 09:58:14 s6t28 w2 prose-10k main2 gate REFUSED( load5>=4.0; ) lock=absent load=[6.83 4.50 4.55]
+B run 2 exit 1 at 2026-12-03 09:58:16
+B run 3 start 2026-12-03 09:58:16
+run 3: gate refused before tamil-10k head: 2026-12-03 09:58:16 s6t28 w3 tamil-10k head gate REFUSED( load5>=4.0; ) lock=absent load=[6.83 4.50 4.55]
+B run 3 exit 1 at 2026-12-03 09:58:17
+B run 4 start 2026-12-03 09:58:17
+run 4: gate refused before timing-10k ci: 2026-12-03 09:58:17 s6t28 w4 timing-10k ci gate REFUSED( load5>=4.0; ) lock=absent load=[6.44 4.46 4.54]
+B run 4 exit 1 at 2026-12-03 09:58:19
+B run 5 start 2026-12-03 09:58:19
+run 5: gate refused before prose-10k main: 2026-12-03 09:58:19 s6t28 w5 prose-10k main gate REFUSED( load5>=4.0; ) lock=absent load=[6.44 4.46 4.54]
+B run 5 exit 1 at 2026-12-03 09:58:20
+driver end 2026-12-03 09:58:20
+
+== second driver (the owed runs)
+owed driver start 2026-12-03 09:59:58 head 4bf9cb6bee789ac7deb4c56267553beb22519079
+run 3 start 2026-12-03 09:59:58
+run 3 end 2026-12-03 10:01:31
+A run 3 exit 0 at 2026-12-03 10:01:31
+run 4 start 2026-12-03 10:01:31
+run 4 end 2026-12-03 10:03:05
+A run 4 exit 0 at 2026-12-03 10:03:05
+run 5 start 2026-12-03 10:03:05
+run 5 end 2026-12-03 10:04:40
+A run 5 exit 0 at 2026-12-03 10:04:40
+B run 1 start 2026-12-03 10:04:40
+B run 1 exit 0 at 2026-12-03 10:06:55
+B run 2 start 2026-12-03 10:06:55
+B run 2 exit 0 at 2026-12-03 10:09:09
+B run 3 start 2026-12-03 10:09:09
+B run 3 exit 0 at 2026-12-03 10:11:23
+B run 4 start 2026-12-03 10:11:23
+B run 4 exit 0 at 2026-12-03 10:13:38
+B run 5 start 2026-12-03 10:13:39
+B run 5 exit 0 at 2026-12-03 10:15:53
+owed driver end 2026-12-03 10:15:53
+
+Gates: 145 passed, 8 refused (all at 09:58:08-09:58:19). The passed gates are 85 for set A (75 for the five runs
+used, 10 for the refused attempt at run 3) and 60 for set B. 5-minute load at the passed gates: 3.50-3.97;
+1-minute load: 2.80-4.08.

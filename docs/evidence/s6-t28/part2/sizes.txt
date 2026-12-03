@@ -1,0 +1,8 @@
+S6-T28 Part 2, ruling P3, sizes: the head's searchd (ReleaseSmall) and main's, `index <corpus> --out <dir> --filename-index`,
+30 Nov 2026; bytes by stat -f %z, a folder the sum of its files. Times: not measured here (owed to the timing runs,
+scripts/prototypes/s6t28/part2/orders.txt).
+corpus profile-1.hybprf head-folder main-folder share-of-head-folder growth
+timing-10k 819225 14532365 13713057 5.6372% 5.9746%
+prose-10k 917039 31733192 30816070 2.8898% 2.9761%
+tamil-10k 1310685 35944214 34633445 3.6464% 3.7846%
+judged 21096 324237 303059 6.5063% 6.9880%

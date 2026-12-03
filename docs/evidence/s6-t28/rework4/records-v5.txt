@@ -1,0 +1,41 @@
+new 80b0640be7d53764 old (bf54bd3, the timed head) 9f6a64ceb16cf961
+== 1. Walk-built indexes (--filename-index), every file compared byte for byte, every record through profile
+fixtures: exits 0 0; 10 files, differ: none; only in one: none
+  records: {"files": 22, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+  wall 0 s
+p10: exits 0 0; 10 files, differ: none; only in one: none
+  records: {"files": 37, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+  wall 0 s
+judged: exits 0 0; 10 files, differ: none; only in one: none
+  records: {"files": 270, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+  wall 1 s
+timing-10k: exits 0 0; 10 files, differ: none; only in one: none
+  records: {"files": 10000, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+  wall 72 s
+prose-10k: exits 0 0; 10 files, differ: none; only in one: none
+  records: {"files": 10000, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+  wall 93 s
+tamil-10k: exits 0 0; 10 files, differ: none; only in one: none
+  records: {"files": 10000, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+  wall 73 s
+hostile: exits 0 0; 10 files, differ: none; only in one: none
+  records: {"files": 287, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+  wall 0 s
+== 2. One-file update (judged copy, a line appended to the first file, --update --keep-generations 2)
+judged update: exits 0 0; 17 files, differ: none
+  records: {"files": 270, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+== 3. Each section the writer made, read by this tree: no profile_section_unusable
+  v5/fixtures-new: folder-profile warnings []
+  v5/hostile-new: folder-profile warnings []
+  v5/judged-new: folder-profile warnings []
+  v5/p10-new: folder-profile warnings []
+  v5/prose-10k-new: folder-profile warnings []
+  v5/tamil-10k-new: folder-profile warnings []
+  v5/timing-10k-new: folder-profile warnings []
+  upd/new: folder-profile warnings []
+== 4. The engine against the Python reference (compare_profiles.py, this tree's searchd)
+fixtures: {"files": 22, "record_mismatches": 0, "files_with_mismatch": 0, "folder_profile_mismatched_keys": []}
+judged: {"files": 270, "record_mismatches": 0, "files_with_mismatch": 0, "folder_profile_mismatched_keys": []}
+timing-10k: {"files": 10000, "record_mismatches": 0, "files_with_mismatch": 0, "folder_profile_mismatched_keys": []}
+prose-10k: {"files": 10000, "record_mismatches": 0, "files_with_mismatch": 0, "folder_profile_mismatched_keys": []}
+tamil-10k: {"files": 10000, "record_mismatches": 0, "files_with_mismatch": 0, "folder_profile_mismatched_keys": []}

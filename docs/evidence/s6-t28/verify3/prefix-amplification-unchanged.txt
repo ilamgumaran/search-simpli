@@ -1,0 +1,5 @@
+base index (the writer's section): exit 0, peak 2.3 MiB, 0.14 s, warnings []
+L=4096 N=1000: section 0.03 MiB, paths it decodes 4 MiB; profile exit 0, peak 2.4 MiB, 0.00 s, warnings [('profile_section_unusable', 'BadRecord')]
+L=65536 N=1000: section 0.09 MiB, paths it decodes 63 MiB; profile exit 0, peak 2.4 MiB, 0.00 s, warnings [('profile_section_unusable', 'BadRecord')]
+L=65536 N=4000: section 0.19 MiB, paths it decodes 258 MiB; profile exit 0, peak 2.5 MiB, 0.00 s, warnings [('profile_section_unusable', 'BadRecord')]
+L=262144 N=4000: section 0.38 MiB, paths it decodes 1008 MiB; profile exit 0, peak 2.7 MiB, 0.00 s, warnings [('profile_section_unusable', 'BadRecord')]

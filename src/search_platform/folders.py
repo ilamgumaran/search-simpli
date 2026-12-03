@@ -32,6 +32,8 @@ from collections import Counter
 from pathlib import Path
 from typing import Iterable
 
+from . import profile as _profile
+
 from .core import (
     ReadError,
     _chunk_id,
@@ -537,6 +539,15 @@ class FolderIndex:
                 entry["chunker"] = chunker_for_path(entry["path"])
             labels = sorted(set(roots[entry["root_id"]]["required_labels"]) | set(entry["labels"]))
             entry["chunks"] = [dict(c, required_labels=labels) for c in entry["chunks"]]
+            # S6-T28 (CAP-27 FR-49): the stored profile fields, made again from the bytes read for a fresh
+            # file and carried for an unchanged one; a move to another file name makes them again (the
+            # kind reads the name), from the bytes when they are kept, else the file has none.
+            kept = entry.get("profile")
+            if (entry.get("fresh") or kept is None
+                    or kept["name"] != entry["path"].rsplit("/", 1)[-1]):
+                data = entry.get("data")
+                entry["profile"] = None if data is None else {
+                    "name": entry["path"].rsplit("/", 1)[-1], "fields": _profile.fields(entry["path"], data)}
 
         for record, entry in files.items():
             first = initial.get(record)
@@ -745,6 +756,77 @@ class FolderIndex:
     def outline(self, root_id: str, path: str, *, roots: Iterable[str] | None = None,
                 principal_labels: Iterable[str] = ()) -> dict:
         return outline_bytes(path, self._visible_data(root_id, path, roots, principal_labels))
+
+
+    # ------------------------------------------------------------ profile ---
+
+    def _scope_terms(self, roots, held: set[str]) -> tuple[int, Counter]:
+        """N and df of the visible scope (roots and labels; ruling P4)."""
+        chunks = self.visible_chunks(roots=roots, principal_labels=held)
+        df: Counter = Counter()
+        for chunk in chunks:
+            df.update(chunk["terms"].keys())
+        return len(chunks), df
+
+    def _scope_hashes(self, roots, held: set[str]) -> Counter:
+        """How many visible files have each content hash."""
+        allowed = self._allowed(roots, held)
+        return Counter(h for h in (self._content_hash(e) for e in self.files.values()
+                                   if self._file_visible(e, allowed, held)) if h is not None)
+
+    def _content_hash(self, entry: dict) -> str | None:
+        """The source section's SHA-256: null when the root keeps no bytes (the engine keeps no record)."""
+        if entry["status"] != "indexed" or not self.roots[entry["root_id"]]["retain_source"]:
+            return None
+        return entry["sha256"]
+
+    def profile(self, root_id: str, path: str, *, roots: Iterable[str] | None = None,
+                principal_labels: Iterable[str] = ()) -> dict | None:
+        """S6-T28 (CAP-27 FR-47): one file's `profile-v1` record over the caller's scope, or None for a
+        visible file that has none (pending; the operation warns `not_profiled`). A hidden or unknown file
+        is `not_found` with read_span's message."""
+        held = set(principal_labels)
+        allowed = self._allowed(roots, held)
+        record = record_path(root_id, path)
+        entry = self.files.get(record) if root_id in self.roots else None
+        if entry is None or not self._file_visible(entry, allowed, held):
+            raise ReadError("not_found", f"not indexed or not retained: {record}")
+        if entry["status"] != "indexed" or entry.get("profile") is None:
+            return None
+        count, df = self._scope_terms(roots, held)
+        tf: Counter = Counter()
+        for chunk in entry["chunks"]:
+            tf.update(chunk["terms"])
+        own = self._content_hash(entry)
+        same = 0 if own is None else self._scope_hashes(roots, held)[own] - 1
+        return _profile.record(entry["root_id"], entry["path"], entry["profile"]["fields"],
+                               terms=_profile.top_terms(tf, count, df.__getitem__),
+                               modified_ms=entry["mtime_ms"], content_hash=own, same_as=same)
+
+    def folder_profile(self, *, roots: Iterable[str] | None = None, path_prefix: str | None = None,
+                       principal_labels: Iterable[str] = ()) -> dict:
+        """S6-T28 (CAP-27 FR-48): the counts over the files `list_files` gives for the same scope, with
+        `not_profiled` the visible files that have no record."""
+        held = set(principal_labels)
+        allowed = self._allowed(roots, held)
+        entries, tf, not_profiled = [], Counter(), 0
+        for record in sorted(self.files, key=lambda r: (self.files[r]["root_id"], self.files[r]["path"])):
+            entry = self.files[record]
+            if not self._file_visible(entry, allowed, held):
+                continue
+            if path_prefix is not None and not entry["path"].startswith(path_prefix):
+                continue
+            for chunk in entry["chunks"]:
+                tf.update(chunk["terms"])
+            if entry["status"] != "indexed" or entry.get("profile") is None:
+                not_profiled += 1
+                continue
+            entries.append({"root_id": entry["root_id"], "path": entry["path"],
+                            "fields": entry["profile"]["fields"], "content_hash": self._content_hash(entry)})
+        count, df = self._scope_terms(roots, held)
+        summary = _profile.folder_summary(entries, tf, count, df.__getitem__)
+        return {"files": summary["files"], "not_profiled": not_profiled,
+                **{k: v for k, v in summary.items() if k != "files"}}
 
 
 def add_change(root_id: str, path: str, data: bytes | str, **extra) -> dict:

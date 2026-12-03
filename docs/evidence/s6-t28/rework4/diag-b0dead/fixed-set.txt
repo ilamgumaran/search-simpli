@@ -1,0 +1,43 @@
+diag b0dead lib 91f4ee33faaa4251 Section __text: 715396 start 09:11:43
+run 1 end 2026-12-03 09:12:59
+run 2 end 2026-12-03 09:14:15
+run 3 end 2026-12-03 09:15:31
+gates: 36 passed, 0 refused; end 09:15:31
+experiment b0dead; 34 cells of the fixed set; in us: main, d(main2), d(head), d(b0dead), T
+  prose-10k   find phrase you get bowls                    104.5     -1.9     +7.9    +24.6   10.0  over T and main2 by T (3 runs)
+  prose-10k   warm both across lengthy seeming 04276       540.7     +2.6    +65.3    +52.2   10.0  over T and main2 by T (3 runs)
+  prose-10k   warm both bazecha                             12.6     -0.3     +0.5     -0.3   10.0 (3 runs)
+  prose-10k   warm both benico                              14.0     -0.5     -0.2     -0.6   10.0 (3 runs)
+  prose-10k   warm both drink                              371.2     +6.0    +49.0    +32.0   10.0  over T and main2 by T (3 runs)
+  prose-10k   warm both hashing                            185.3     -3.8    +22.1    +10.7   10.0  over T and main2 by T (3 runs)
+  prose-10k   warm both have                               345.5     +1.2    +23.1    +35.5   10.0  over T and main2 by T (3 runs)
+  prose-10k   warm both have drink                         559.0    +10.2    +65.2    +60.7   10.0  over T and main2 by T (3 runs)
+  prose-10k   warm both hybrid retrieval                    20.0     +0.1     +0.5     -0.6   10.0 (3 runs)
+  prose-10k   warm both retrieval hybrid                    19.5     +0.1     +0.9     +0.3   10.0 (3 runs)
+  prose-10k   warm both system                             354.6     -7.9    +42.7    +36.2   10.0  over T and main2 by T (3 runs)
+  prose-10k   warm both system systems                     376.5     -4.2    +39.4    +33.0   10.0  over T and main2 by T (3 runs)
+  prose-10k   warm both systems system                     379.2     -4.5    +37.7    +31.6   10.0  over T and main2 by T (3 runs)
+  prose-10k   warm both the                                512.7     -1.5    +44.0    +49.0   10.0  over T and main2 by T (3 runs)
+  prose-10k   warm both the within                         651.6     -5.7    +64.0    +69.8   10.0  over T and main2 by T (3 runs)
+  prose-10k   warm both within                             442.5     +2.3    +56.2    +49.2   10.0  over T and main2 by T (3 runs)
+  prose-10k   warm filename across lengthy seeming 042     349.5     +2.3    +52.0    +15.2   10.0  over T and main2 by T (3 runs)
+  prose-10k   warm filename bazecha                          3.0     -0.0     +0.1     +0.0   10.0 (3 runs)
+  prose-10k   warm filename benico                           3.0     -0.0     +0.0     -0.0   10.0 (3 runs)
+  prose-10k   warm filename drink                          207.9     -1.5    +30.0     +4.8   10.0 (3 runs)
+  prose-10k   warm filename hashing                          3.0     -0.0     +0.1     +0.2   10.0 (3 runs)
+  prose-10k   warm filename have                             2.9     -0.1     +0.0     -0.0   10.0 (3 runs)
+  prose-10k   warm filename have drink                     209.3     +1.1    +33.0     +5.5   10.0 (3 runs)
+  prose-10k   warm filename hybrid retrieval                 3.6     -0.0     +0.2     +0.2   10.0 (3 runs)
+  prose-10k   warm filename retrieval hybrid                 3.6     +0.2     +0.4     +0.4   10.0 (3 runs)
+  prose-10k   warm filename system                         290.0     -1.6    +42.9    +15.5   10.0  over T and main2 by T (3 runs)
+  prose-10k   warm filename system systems                 297.1     +0.6    +42.7     +6.9   10.0 (3 runs)
+  prose-10k   warm filename systems system                 298.8     +2.0    +42.0     +5.6   10.0 (3 runs)
+  prose-10k   warm filename the                              2.8     +0.0     +0.1     +0.0   10.0 (3 runs)
+  prose-10k   warm filename the within                     322.8     -2.0    +40.5    +17.0   10.0  over T and main2 by T (3 runs)
+  prose-10k   warm filename within                         325.9     -5.7    +45.1    +12.3   10.0  over T and main2 by T (3 runs)
+  tamil-10k   find words கீகசை                            2874.5     -0.2    +57.6   +105.6   28.7  over T and main2 by T (3 runs)
+  timing-10k  find words from                             2917.7    +12.7    +73.5   +100.5   29.2  over T and main2 by T (3 runs)
+  timing-10k  open                                        5433.7    +24.5    +14.0     -9.1   54.3 (3 runs)
+prose-10k warm filename and both, 30 cells: median d(head) +35.4 us, median d(b0dead) +8.8 us
+(a) median at most a quarter of head's: yes; (b) cells over T and over main2 by T: 18
+verdict: b0dead does not remove the added time on the fixed set

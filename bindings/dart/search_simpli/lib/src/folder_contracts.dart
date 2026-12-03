@@ -1,6 +1,7 @@
 /// Typed Dart mirrors of the contract 2.0.0 folder-knowledge results
 /// (`zig/include/search_simpli.h`: `ss_find`, `ss_outline`, `ss_read_span`,
 /// `ss_list_files`, `ss_roots`, `ss_apply_changes`; `ss_scan` since 2.10.0;
+/// `ss_profile` and `ss_folder_profile` since 2.11.0;
 /// `docs/folder-knowledge-implementation.md` section 8).
 ///
 /// snake_case on the wire, camelCase in Dart. Every result also keeps the
@@ -603,4 +604,157 @@ class ScanResult extends FolderResult {
         nextCursor = json['next_cursor'] as String?;
 
   factory ScanResult.fromJson(Map<String, Object?> json) => ScanResult._(json);
+}
+
+/// One script of a profile's `scripts`: its share of the counted letters.
+class ScriptShare {
+  final String script;
+  final int percent;
+
+  const ScriptShare({required this.script, required this.percent});
+
+  factory ScriptShare.fromJson(Map<String, Object?> json) =>
+      ScriptShare(script: json['script']! as String, percent: json['percent']! as int);
+}
+
+/// A profile's `dates`: unambiguous dates as `YYYY-MM-DD`, months as
+/// `YYYY-MM` (at most the latest 24; [monthsMore] the earlier ones left out).
+class ProfileDates {
+  final int count;
+  final String? earliest;
+  final String? latest;
+  final int ambiguousDates;
+  final List<String> months;
+  final int monthsMore;
+
+  ProfileDates.fromJson(Map<String, Object?> json)
+      : count = json['count']! as int,
+        earliest = json['earliest'] as String?,
+        latest = json['latest'] as String?,
+        ambiguousDates = json['ambiguous_dates']! as int,
+        months = _strings(json['months']),
+        monthsMore = json['months_more']! as int;
+}
+
+/// A profile's `table` shape (kind `table` only).
+class ProfileTable {
+  final String delimiter;
+  final int columns;
+  final int rows;
+  final bool header;
+
+  ProfileTable.fromJson(Map<String, Object?> json)
+      : delimiter = json['delimiter']! as String,
+        columns = json['columns']! as int,
+        rows = json['rows']! as int,
+        header = json['header']! as bool;
+}
+
+/// One file's `profile-v1` record (contract 2.11.0, CAP-27 FR-46).
+class FileProfile {
+  final Map<String, Object?> json;
+  final String rootId;
+  final String path;
+
+  /// `prose`, `markdown`, `table`, `structured`, `log`, `source`, `list` or
+  /// `other-text`.
+  final String kind;
+  final int bytes;
+  final int lines;
+  final List<ScriptShare> scripts;
+  final String? title;
+  final List<String> headings;
+
+  /// The 12 terms of highest tf x idf, N and df from the caller's scope.
+  final List<String> terms;
+  final ProfileDates dates;
+  final int plainNumbers;
+  final int amounts;
+  final ProfileTable? table;
+  final int? modifiedMs;
+
+  /// SHA-256 hex of the kept bytes, null when the root keeps none.
+  final String? contentHash;
+
+  /// Other files in scope with the same [contentHash].
+  final int sameAs;
+
+  FileProfile.fromJson(this.json)
+      : rootId = json['root_id']! as String,
+        path = json['path']! as String,
+        kind = json['kind']! as String,
+        bytes = json['bytes']! as int,
+        lines = json['lines']! as int,
+        scripts = (json['scripts']! as List<Object?>).map((e) => ScriptShare.fromJson(e! as Map<String, Object?>)).toList(growable: false),
+        title = json['title'] as String?,
+        headings = _strings(json['headings']),
+        terms = _strings(json['terms']),
+        dates = ProfileDates.fromJson(json['dates']! as Map<String, Object?>),
+        plainNumbers = (json['numbers']! as Map<String, Object?>)['plain']! as int,
+        amounts = (json['numbers']! as Map<String, Object?>)['amounts']! as int,
+        table = json['table'] == null ? null : ProfileTable.fromJson(json['table']! as Map<String, Object?>),
+        modifiedMs = json['modified_ms'] as int?,
+        contentHash = json['content_hash'] as String?,
+        sameAs = json['same_as']! as int;
+}
+
+/// `ss_profile()`'s result: the record, or null for a file in scope that
+/// has none (a `not_profiled` warning).
+class ProfileResult extends FolderResult {
+  final FileProfile? profile;
+
+  ProfileResult._(super.json)
+      : profile = json['profile'] == null ? null : FileProfile.fromJson(json['profile']! as Map<String, Object?>);
+
+  factory ProfileResult.fromJson(Map<String, Object?> json) => ProfileResult._(json);
+}
+
+/// One row of `folder_profile`'s `folders`: files under a root's first
+/// path component (`""` at the root's top).
+class FolderCount {
+  final String rootId;
+  final String folder;
+  final int files;
+
+  FolderCount.fromJson(Map<String, Object?> json)
+      : rootId = json['root_id']! as String,
+        folder = json['folder']! as String,
+        files = json['files']! as int;
+}
+
+/// `ss_folder_profile()`'s result (contract 2.11.0, CAP-27 FR-48).
+class FolderProfileResult extends FolderResult {
+  final int files;
+  final int notProfiled;
+
+  /// Files of each of the eight kinds, in the contract's order.
+  final Map<String, int> kinds;
+
+  /// Files by their first script, most files first.
+  final List<({String script, int files})> scripts;
+  final List<FolderCount> folders;
+  final int datedFiles;
+  final String? earliest;
+  final String? latest;
+  final List<String> terms;
+  final int copyFiles;
+  final int copyGroups;
+
+  FolderProfileResult._(super.json)
+      : files = json['files']! as int,
+        notProfiled = json['not_profiled']! as int,
+        kinds = (json['kinds']! as Map<String, Object?>).map((k, v) => MapEntry(k, v! as int)),
+        scripts = (json['scripts']! as List<Object?>)
+            .map((e) => e! as Map<String, Object?>)
+            .map((e) => (script: e['script']! as String, files: e['files']! as int))
+            .toList(growable: false),
+        folders = (json['folders']! as List<Object?>).map((e) => FolderCount.fromJson(e! as Map<String, Object?>)).toList(growable: false),
+        datedFiles = (json['dates']! as Map<String, Object?>)['files']! as int,
+        earliest = (json['dates']! as Map<String, Object?>)['earliest'] as String?,
+        latest = (json['dates']! as Map<String, Object?>)['latest'] as String?,
+        terms = _strings(json['terms']),
+        copyFiles = (json['copies']! as Map<String, Object?>)['files']! as int,
+        copyGroups = (json['copies']! as Map<String, Object?>)['groups']! as int;
+
+  factory FolderProfileResult.fromJson(Map<String, Object?> json) => FolderProfileResult._(json);
 }

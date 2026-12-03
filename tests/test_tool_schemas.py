@@ -29,7 +29,7 @@ from src.search_platform.schema_check import (  # noqa: E402
 from test_folder_surfaces import ROOT_IDS, Rpc, build_searchd, fixture_request  # noqa: E402
 
 TOOLS = ("search_knowledge", "read_chunk", "list_sources", "index_status", "find",
-         "outline", "read_span", "list_files", "scan", "apply_changes")
+         "outline", "read_span", "list_files", "scan", "profile", "folder_profile", "apply_changes")
 TOOLS_DIR = REPO / "contracts" / "tools"
 NO_ZIG = os.environ.get("SEARCH_SIMPLI_NO_ZIG") == "1"
 
@@ -101,6 +101,8 @@ class SchemaShapeTests(unittest.TestCase):
                       "page_size": 100, "time_budget_ms": 30000}),
             ("scan", {"pattern": "x", "cursor": "3:0123456789abcdef:4:17:9"}),
             ("scan", {"pattern": "x", "cursor": "f0123456789abcdef:0123456789abcdef:0:0:0"}),
+            ("profile", {"root_id": "school", "path": "notes.md"}), ("profile", {"root_id": "school", "path": "notes.md", "roots": ["school"]}),
+            ("folder_profile", {}), ("folder_profile", {"roots": ["school", "home"], "path_prefix": "notes/"}),
             ("apply_changes", {"expect_generation": 1, "roots": [{"root_id": "home", "kind": "host"}],
                                "changes": [{"op": "add", "root_id": "home", "path": "a.md", "content_base64": "IyBBCg=="}]}),
         ]
@@ -121,6 +123,10 @@ class SchemaShapeTests(unittest.TestCase):
             ("scan", {"pattern": "x", "max_hits_per_file": 1001}), ("scan", {"pattern": "x", "page_size": 101}),
             ("scan", {"pattern": "x", "time_budget_ms": 30001}), ("scan", {"pattern": "x", "cursor": "1:5"}),
             ("scan", {"pattern": "x", "principal_labels": ["adults"]}), ("scan", {"pattern": "x", "whole_word": 1}),
+            ("profile", {}), ("profile", {"root_id": "school"}), ("profile", {"root_id": "", "path": "a"}),
+            ("profile", {"root_id": "a", "path": "b", "principal_labels": ["adults"]}),
+            ("folder_profile", {"path_prefix": 3}), ("folder_profile", {"roots": "school"}),
+            ("folder_profile", {"principal_labels": ["adults"]}), ("folder_profile", {"extra": 1}),
             ("apply_changes", {}), ("apply_changes", {"changes": [{"op": "rename", "root_id": "a"}]}),
             ("apply_changes", {"changes": [], "principal_labels": ["x"]}),
         ]
@@ -350,12 +356,29 @@ class RecordedResponseTests(unittest.TestCase):
         self.assert_valid("scan", self.rpc_ok("scan", {"pattern": "e", "page_size": 1, "cursor": page["next_cursor"]}))
         self.assert_valid("scan", self.cli("scan", str(self.index), "tide", "--context", "2"))
 
+    def test_profile_and_folder_profile_cli_and_rpc(self) -> None:
+        """S6-T28: profile's record and its null, and folder_profile's counts, fit the schema."""
+        files = self.rpc_ok("list_files", {"page_size": 1000})["files"]
+        for item in files:
+            result = self.rpc_ok("profile", {"root_id": item["root_id"], "path": item["path"]})
+            self.assert_valid("profile", result)
+            if item["status"] == "pending":
+                self.assertIsNone(result["profile"])
+                self.assertEqual([w["code"] for w in result["warnings"]], ["not_profiled"])
+            else:
+                self.assertEqual(list(result["profile"])[:2], ["root_id", "path"])
+        for params in ({}, {"roots": ["school"]}, {"path_prefix": "notes"}, {"path_prefix": "zzz-none"}):
+            self.assert_valid("folder_profile", self.rpc_ok("folder_profile", params))
+        self.assert_valid("profile", self.cli("profile", str(self.index), "school", "science-notes.md"))
+        self.assert_valid("folder_profile", self.cli("folder-profile", str(self.index), "--roots", "school"))
+
     def test_a_response_with_an_extra_field_fails_every_schema(self) -> None:
         self.test_search_knowledge_read_chunk_list_sources()
         self.test_index_status()
         self.test_find_every_mode_cli_and_rpc()
         self.test_outline_read_span_list_files_roots()
         self.test_scan_index_cli_and_rpc()
+        self.test_profile_and_folder_profile_cli_and_rpc()
         seen = {tool for tool, _, _ in self.recorded}
         self.assertEqual(seen, set(TOOLS) - {"apply_changes"})
         for tool, _, result in self.recorded:
@@ -383,6 +406,20 @@ class RecordedResponseTests(unittest.TestCase):
         for target in (lambda r: r["hits"][0], lambda r: (r["hits"][0]["before"] + r["hits"][0]["after"])[0],
                        lambda r: r["scope"], lambda r: r["not_scanned"], lambda r: r["request"]):
             planted = copy.deepcopy(scanned)
+            target(planted)["surprise"] = 1
+            self.assertNotEqual(validate(planted, schema), [])
+        profiled = next(r for t, _, r in self.recorded if t == "profile" and r["profile"])
+        schema = load_tool_schema("profile", "result")
+        for target in (lambda r: r["profile"], lambda r: r["profile"]["dates"], lambda r: r["profile"]["numbers"],
+                       lambda r: r["profile"]["scripts"][0] if r["profile"]["scripts"] else r["profile"]["dates"]):
+            planted = copy.deepcopy(profiled)
+            target(planted)["surprise"] = 1
+            self.assertNotEqual(validate(planted, schema), [])
+        folder = next(r for t, _, r in self.recorded if t == "folder_profile" and r["folders"])
+        schema = load_tool_schema("folder_profile", "result")
+        for target in (lambda r: r["kinds"], lambda r: r["dates"], lambda r: r["copies"], lambda r: r["folders"][0],
+                       lambda r: r["scripts"][0], lambda r: r["request"]):
+            planted = copy.deepcopy(folder)
             target(planted)["surprise"] = 1
             self.assertNotEqual(validate(planted, schema), [])
         # The apply report too.

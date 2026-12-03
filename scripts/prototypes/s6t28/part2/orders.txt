@@ -1,0 +1,135 @@
+# S6-T28 builder, Part 2: the timing runs ruling P3 and the rule of 2026-11-17 require (docs/process/ROLES.md;
+# decision 0003, section 7, as S6-T20 to S6-T24 read it). Written, committed and pushed before any timed run of the
+# rule (30 Nov 2026); redone the same day for the head after the P3 change (profile.zig made faster, every record
+# unchanged), and again after rework 1 (rulings Q1-Q6: the profile takes the chunker's lines and Markdown structure
+# and reads the text once; every record and every other index file unchanged), and again after rework 2 (rulings
+# T1-T11: linear date, link and header scans, the table's rows over the whole file, range-checked sections, a flag
+# for the modification time; records changed only where docs/evidence/s6-t28/rework2/records-t10.txt lists), and
+# again after rework 3 (rulings V1-V5: the section's reader bounded and judging the section whole; every record and
+# every index file unchanged, docs/evidence/s6-t28/rework3/records-v5.txt), and again after rework 4 (rulings X1-X6,
+# after the run of 3 Dec 2026 failed 43 cells: the profile's analysis, core/profile.zig, a module of its own compiled
+# ReleaseFast in a ReleaseSmall build, so the machine outliner no longer reaches into the read path; every record and
+# every index file unchanged, docs/evidence/s6-t28/rework4/), each time with the controls resized to the head's
+# __text delta. Nothing below is chosen after seeing a timed number of these cells; their one run by the rule so far
+# was taken on rework 3's head (bf54bd3, 3 Dec 2026, docs/evidence/s6-t28/timing/), and these orders, unchanged but
+# for the builds, are for rework 4's head. P3's own build, update and open times were measured separately
+# (docs/evidence/s6-t28/part2/p3-times.txt), at the orchestrator's word; they do not change these orders. The runs
+# wait for the orchestrator's word that the machine is quiet and kept awake.
+#
+# Two sets of cells.
+#
+# A. Reads (open, query, find), S6-T14's harness unchanged (scripts/prototypes/s6t14/run_timing.sh, gate.sh,
+#    summarize.py over scripts/prototypes/s6t9/bench.py bench); the run<N>: and corpora<N>: lines below are its
+#    ORDERS. What changes on these paths: an open now reads the manifest meta's `profile` binding and opens
+#    `profile-N.hybprf` (one more file descriptor, nothing read; snapshot_open.zig openScopedFrom); `scope.Loads`
+#    holds it. No query or find source line changes. Every other change is new code (profile.zig,
+#    profile_section.zig, ops.profileOf / folderProfile, ss_profile, ss_folder_profile and the other interfaces) or
+#    the writer's path (apply.zig, indexer.zig, publication.zig, lifecycle.zig, generation_alloc.zig). The natives'
+#    compiled code moves with the rebuild: the dylib's __text grows by 114,104 B (main 653,912 B, head
+#    768,016 B). So: five gated runs in the Latin-square orders below, main, main2 and two placement controls
+#    matching the head's __text delta, one beside the open path and one on the writer's path, every open, query
+#    and find cell of the three 10k corpora, judged by the rule. The head opens an index the head built (with the
+#    section); main, main2 and the controls open copies of main's.
+#
+#    Expectation, stated before measuring: the open cells may move by the cost of one more open(2) and close(2)
+#    (the time added to an open that P3 asks for, read as d(head) in the open cell); no query or find source
+#    changes, so every query and find cell passes the rule; a move from code placement alone is what the two
+#    controls, of the same __text delta, are there to bracket.
+#
+# B. Writes (a full build and a one-file update), ruling P3: scripts/prototypes/s6t28/part2/writer_times.py over
+#    the same three corpora with `searchd` (ReleaseSmall) of main, main2, head and ci (the writer-path control),
+#    in the writer<N>: and wcorpora<N>: orders below, five builds and five one-file updates per build, corpus and
+#    run. The head does more work here (it profiles every file read and writes one more section), so this set
+#    measures that cost; it is not judged by the rule of 2026-11-17. P3's bar: the head's full build more than
+#    15 % slower than main's (median over runs of the per-run medians) on any of the three corpora is listed in
+#    the Report as a shortfall, with where the time goes (SEARCH_SIMPLI_APPLY_STAGES, one more run of the head
+#    alone afterwards). The one-file update and the open are reported, with no bar.
+#
+#    Expectation: no longer stated blind. P3's separate measurement found the head's full build 41 to 53 %
+#    slower than main's after the P3 change (part2/p3-times.txt; 113 to 175 % before it), and after rework 1
+#    5 to 8 % slower (rework1/p3-times.txt: three runs of 9, medians; timing-10k +5.6 to +6.3 %, prose-10k +7.0
+#    to +7.9 %, tamil-10k +5.2 to +6.1 %), and after reworks 2 and 3 as rework2/p3-times.txt and
+#    rework3/p3-times.txt give; these cells will
+#    measure it again beside main2 and ci.
+#
+# Builds (macOS arm64, ReleaseSmall; __text from size -m):
+#   main  = 1046936, `zig build lib -Doptimize=ReleaseSmall` and `zig build -Doptimize=ReleaseSmall` in a
+#           git archive of zig/ and contracts/; the library is main's committed native (1,100,488 B, sha256 a823dbf36a466a91..., __text
+#           653,912 B), searchd 1,280,200 B, sha256 2452601a91b25944...
+#   main2 = 1046936 built again in another archive copy with its own local and global caches: library and
+#           searchd byte-identical to main's (cmp)
+#   head  = this branch's native/macos-arm64/libsearch_simpli.dylib as committed with this file
+#           (tool/build_native.sh): 1,243,240 B, sha256 cbd5919cf19f9d54..., __text 768,016 B (+114,104 B);
+#           searchd (`zig build -Doptimize=ReleaseSmall`) 1,458,200 B, sha256 80b0640be7d53764...
+#   Controls: main + one never-run function (scripts/prototypes/s6t20/make_control.py, unchanged), called under a
+#   branch never true at run time, each in its own archive of 1046936 with its own caches:
+#   cl = place l, 1279 blocks + 0 steps: snapshot_open.loadEngine, after the MANIFEST read (every open)
+#        1,215,320 B, sha256 b61086da0429ff6c..., __text 767,940 B (+114,028 B)
+#   ci = place i, 1303 blocks + 0 steps: indexer.walkAndApply (the writer's path; never on an open, a query or a find)
+#        1,217,368 B, sha256 798f9e32f57f58e8..., __text 768,052 B (+114,140 B); searchd 1,397,064 B,
+#        sha256 8c2b49c4e23f9d9e...
+#   Sized from S6-T24's per-block sizes (l about 88.3 B, i about 86.5 B): 1075 and 1096 blocks, each built once in a
+#   fresh archive with its own caches, gave +95,476 B and +95,492 B; scaled to 1068 and 1089 they gave +94,844 B and
+#   +94,860 B, the sizes for the head before the P3 change (+94,856 B); for the head after it (+97,048 B), scaled
+#   again to 1093 and 1114 they gave +97,116 B and +97,108 B; for the head after rework 1 (+99,160 B), scaled again
+#   to 1116 and 1137 they gave +99,212 B and +99,184 B (within 52 B); for the head after rework 2 (+103,000 B),
+#   scaled again to 1159 and 1181 they gave +103,116 B and +103,136 B (within 136 B); for the head after rework 3
+#   (+104,048 B), scaled again to 1169 and 1191 they gave +104,032 B and +104,036 B (within 16 B); for the head after
+#   rework 4 (+114,104 B), scaled again to 1279 and 1303 and built the same way (3 Dec 2026), they give the sizes
+#   above (within 76 B of the head's delta). All built with zig 0.16.0.
+#
+# Control set (fixed now): main2, cl, ci for A; main2, ci for B.
+# Cells, per corpus (timing-10k, prose-10k, tamil-10k, 10,000 files each, from scripts/gen_timing_corpus.py,
+# gen_prose_corpus.py and gen_tamil_timing_corpus.py with 10000 files and the default arguments; queries from
+# bench.py queries), from bench.py bench:
+#   open    open_p50 (ss_open + ss_close, 30 timed after 3 warm-ups)
+#   query   every warm query p50 (each query of the set under content, filename and both; 300 timed calls)
+#   find    every find request p50 (100 timed calls)
+#   the first query and the first find after an open are reported beside them, not judged.
+# `profile` and `folder_profile` have no main to compare with and are not cells.
+# T = max(0.010 ms, 1 % of main's five-run median for the cell). A cell fails if median_r(head - main) >= T and
+# exceeds by >= T the largest median_r(control - main) over the control set (rule of 2026-11-17). Band excursions
+# (head above every other build in 3 or more of 5 runs) are tabulated, never failing.
+#
+# Indexes: main's and the head's searchd (ReleaseSmall, --filename-index) each index the three corpora. Every file of
+# the two index folders is cmp-identical except the three the rulings name (docs/tasks/S6-T28.md, Report (Part 2);
+# docs/evidence/s6-t28/part2/identity.txt): `profile-1.hybprf` (the head's only), `MANIFEST` (the `profile` key)
+# and `state-1.hybstate` (the walk's times, same length). Each build opens its own copy: head a copy of the head's,
+# the others copies of main's. Answers (bench.py answers, every query under the three fields and every find) are
+# compared between main and every other build before the first run.
+#
+# Each run, from the worktree, only when the orchestrator says the machine is quiet:
+#   bash scripts/prototypes/s6t14/run_timing.sh R scripts/prototypes/s6t28/part2/orders.txt \
+#     <scratch>/p2run/t/libs <scratch>/p2run/t/idx <scratch>/p2run/t/queries <scratch>/p2run/t/out
+#   python3 -I scripts/prototypes/s6t28/part2/writer_times.py R scripts/prototypes/s6t28/part2/orders.txt \
+#     <scratch>/p2run/t/bins <scratch> <scratch>/p2run/t/w-R <scratch>/p2run/t/out/writer-runR.jsonl
+# (<scratch>/p2run/t/libs/<build>/, <scratch>/p2run/t/bins/<build>/, <scratch>/p2run/t/idx/<build>/<corpus> and
+# <scratch>/p2run/t/queries/<corpus>.json are prepared before the first run; <scratch>/<corpus> holds the corpora.)
+# then python3 -I scripts/prototypes/s6t14/summarize.py main head main2,cl,ci <scratch>/p2run/t/out/query-run*.jsonl
+#
+# The load gate (gate.sh: lock absent, 5-minute load below 4.0, no toolchain at 20 % CPU or more in top's top eight)
+# runs before every process (A) and before every build's turn (B); a refused gate stops that run, which is not
+# retried in a loop: a run not taken is reported as owed. pmset -g log is read for Sleep, Wake and DarkWake inside
+# each run's window afterwards; a run with a Sleep or Wake inside it is discarded whole and retaken as the same
+# number with "b". B also marks and drops any single process the boot clock shows a sleep inside.
+# Latin square: builds rotated left by (r - 1) mod 5 (A) or mod 4 (B) in run r, corpora rotated left by (r - 1) mod 3.
+run1:main main2 head cl ci
+corpora1:timing-10k prose-10k tamil-10k
+run2:main2 head cl ci main
+corpora2:prose-10k tamil-10k timing-10k
+run3:head cl ci main main2
+corpora3:tamil-10k timing-10k prose-10k
+run4:cl ci main main2 head
+corpora4:timing-10k prose-10k tamil-10k
+run5:ci main main2 head cl
+corpora5:prose-10k tamil-10k timing-10k
+writer1:main main2 head ci
+wcorpora1:timing-10k prose-10k tamil-10k
+writer2:main2 head ci main
+wcorpora2:prose-10k tamil-10k timing-10k
+writer3:head ci main main2
+wcorpora3:tamil-10k timing-10k prose-10k
+writer4:ci main main2 head
+wcorpora4:timing-10k prose-10k tamil-10k
+writer5:main main2 head ci
+wcorpora5:prose-10k tamil-10k timing-10k

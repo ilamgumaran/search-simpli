@@ -1,0 +1,17 @@
+binding {'file': 'profile-1.hybprf', 'bytes': 63, 'checksum': 'c913772785f9a9a1'}
+  section 20 B, head-dbg  list-files     exit 0   {"request":{"root_id":null,"path_prefix":null,"status":null,"page_size":100,"cursor":null,
+  section 20 B, head-dbg  profile        exit -6 thread 129848372 panic: index out of bounds: index 32, len 20 core/profile_section.zig:230:38: 0x10490b28b in sectionChecksum (searchd) 
+  section 20 B, head-dbg  folder-profile exit -6 thread 129848397 panic: index out of bounds: index 32, len 20 core/profile_section.zig:230:38: 0x1030ef28b in sectionChecksum (searchd) 
+  section 20 B, head-dbg  apply          exit -6 thread 129848410 panic: index out of bounds: index 32, len 20 core/profile_section.zig:230:38: 0x10102328b in sectionChecksum (searchd) 
+  section 20 B, head-rs   list-files     exit 0   {"request":{"root_id":null,"path_prefix":null,"status":null,"page_size":100,"cursor":null,
+  section 20 B, head-rs   profile        exit 0   {"request":{"root_id":"h","path":"a.txt","roots":null},"generation":1,"scope":{"roots":["h
+  section 20 B, head-rs   folder-profile exit 0   {"request":{"path_prefix":null,"roots":null},"generation":1,"scope":{"roots":["h"],"labels
+  section 20 B, head-rs   apply          exit 0   applied: generation=2 added=0 changed=0 removed=0 moved=0 pending=0 unchanged=1 too_large=
+  section  0 B, head-dbg  list-files     exit 0   {"request":{"root_id":null,"path_prefix":null,"status":null,"page_size":100,"cursor":null,
+  section  0 B, head-dbg  profile        exit -6 thread 129848424 panic: index out of bounds: index 32, len 0 core/profile_section.zig:230:38: 0x10089f28b in sectionChecksum (searchd) 
+  section  0 B, head-dbg  folder-profile exit -6 thread 129848431 panic: index out of bounds: index 32, len 0 core/profile_section.zig:230:38: 0x10250b28b in sectionChecksum (searchd) 
+  section  0 B, head-dbg  apply          exit -6 thread 129848467 panic: index out of bounds: index 32, len 0 core/profile_section.zig:230:38: 0x1007c728b in sectionChecksum (searchd) 
+  section  0 B, head-rs   list-files     exit 0   {"request":{"root_id":null,"path_prefix":null,"status":null,"page_size":100,"cursor":null,
+  section  0 B, head-rs   profile        exit -11   
+  section  0 B, head-rs   folder-profile exit -11   
+  section  0 B, head-rs   apply          exit -11   

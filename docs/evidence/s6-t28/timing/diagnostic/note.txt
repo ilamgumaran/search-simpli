@@ -1,0 +1,19 @@
+S6-T28 timing: a diagnostic after set A failed, NOT part of the timing rule and not judged by it. Taken after the
+ten ordered runs, 3 Dec 2026 08:58-09:01, the same gate before every process (24 passed, 0 refused).
+
+Question: is the head's slower filename-field work in its library code or in the index it opens? The head's index
+differs from main's only in MANIFEST (the profile key), state-1.hybstate (the walk's times, same length) and the
+added profile-1.hybprf; every other file is cmp-identical (checked again on prose-10k and timing-10k).
+
+Four variants, each opening its own copy (cp -c -R) of the index named:
+  main        main's library on main's index (as in set A)
+  head        the head's library on the head's index (as in set A)
+  headOnMain  the head's library on main's index
+  mainOnHead  main's library on the head's index
+Three runs of S6-T14's run_timing.sh in a Latin square of the four (orders.txt here), on prose-10k and timing-10k;
+summarize.py main head headOnMain,mainOnHead. Its verdict column treats the two cross variants as controls; read
+the columns, not the verdicts.
+
+Result (summary.txt): on every filename and both cell that set A failed, headOnMain moves as much as head (prose-10k
+warm filename system: +46.0 and +41.9 us on 293.3 us; warm both drink: +50.1 and +47.5 us on 381.8 us), and
+mainOnHead does not (+1.0 and -2.6 us). The time is added by the head's library code, not by its index.

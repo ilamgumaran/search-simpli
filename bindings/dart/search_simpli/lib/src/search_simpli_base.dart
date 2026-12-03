@@ -29,8 +29,8 @@ class SearchSimpliException implements Exception {
   String toString() => 'SearchSimpliException: $message';
 }
 
-/// The contract 2.0.0 symbols a library must export for this package, and
-/// `ss_scan` (2.10.0).
+/// The contract 2.0.0 symbols a library must export for this package,
+/// `ss_scan` (2.10.0), and `ss_profile` and `ss_folder_profile` (2.11.0).
 const List<String> requiredNewSymbols = [
   'ss_find',
   'ss_outline',
@@ -39,6 +39,8 @@ const List<String> requiredNewSymbols = [
   'ss_roots',
   'ss_apply_changes',
   'ss_scan',
+  'ss_profile',
+  'ss_folder_profile',
 ];
 
 /// Asserts the library's `ss_version()` is [expectedContractsVersion] and
@@ -392,6 +394,32 @@ class SearchSimpli {
         if (pageSize != null) 'page_size': pageSize,
         if (cursor != null) 'cursor': cursor,
         if (timeBudgetMs != null) 'time_budget_ms': timeBudgetMs,
+      }));
+
+  /// `ss_profile()` (contract 2.11.0): what one file holds without reading
+  /// it: kind, size, lines, scripts, title, headings, terms, dates, numbers,
+  /// table shape, modified time, content hash and exact copies in scope.
+  /// Read-only. [ProfileResult.profile] is null, with a `not_profiled`
+  /// warning, for a pending file or one whose bytes an index without the
+  /// profile section does not keep. Throws [SearchSimpliException] with
+  /// `SS_ERR_NOT_FOUND` for an unknown or hidden file (as [outline]).
+  ProfileResult profile(String rootId, String path, {List<String>? roots, List<String>? principalLabels}) =>
+      ProfileResult.fromJson(_call(_bindings.ss_profile, {
+        'root_id': rootId,
+        'path': path,
+        if (roots != null) 'roots': roots,
+        if (principalLabels != null) 'principal_labels': principalLabels,
+      }));
+
+  /// `ss_folder_profile()` (contract 2.11.0): counts over the files
+  /// [listFiles] gives for the same scope: by kind, first script and top
+  /// folder, the date range, the scope's 20 terms and exact copies.
+  /// [pathPrefix] narrows the files counted, never the terms' N and df.
+  FolderProfileResult folderProfile({List<String>? roots, String? pathPrefix, List<String>? principalLabels}) =>
+      FolderProfileResult.fromJson(_call(_bindings.ss_folder_profile, {
+        if (roots != null) 'roots': roots,
+        if (pathPrefix != null) 'path_prefix': pathPrefix,
+        if (principalLabels != null) 'principal_labels': principalLabels,
       }));
 
   /// `ss_outline()`: a file's headings and front matter. Throws

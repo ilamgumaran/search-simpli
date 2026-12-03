@@ -12,6 +12,7 @@ const engine_module = @import("core").engine;
 const filename_field = @import("core").filename_field;
 const indexer = @import("core").indexer;
 const snapshot_open = @import("core").snapshot_open;
+const manifest = @import("core").manifest;
 
 const j2 = "../fixtures/j2";
 const fixtures = "../fixtures";
@@ -170,6 +171,15 @@ test "S6-T2: search answers as index then query/evidence over the walk's rules a
     _ = try expectSameAnswers(folder, &rules_queries, .{ .max_total_bytes = 200 }, &.{10});
 }
 
+/// A manifest's bytes with the meta's `profile` key (S6-T28, always the
+/// meta's last) taken out, re-encoded.
+pub fn withoutProfileKey(a: std.mem.Allocator, bytes: []const u8) ![]u8 {
+    var value = try manifest.decode(bytes);
+    const at = std.mem.lastIndexOf(u8, value.meta, ",\"profile\":") orelse return a.dupe(u8, bytes);
+    value.meta = try std.mem.concat(a, u8, &.{ value.meta[0..at], "}" });
+    return manifest.encode(value, try a.alloc(u8, try manifest.encodedLength(value)));
+}
+
 fn expectFileBytes(a: std.mem.Allocator, dir: std.Io.Dir, name: []const u8, want: []const u8) !void {
     const got = try dir.readFileAlloc(std.testing.io, name, a, .unlimited);
     if (!std.mem.eql(u8, got, want)) {
@@ -196,13 +206,18 @@ fn expectSectionsEqualIndex(folder: []const u8, caps: indexer.Caps) !void {
     defer root.close(io);
     const detached = try indexer.buildFolderDetached(a, io, root, .v2, chunker.default_max_chars, chunker.default_overlap_lines, caps);
     const s = detached.sections;
-    try expectFileBytes(a, out, "MANIFEST", s.manifest);
+    // S6-T28: `index` also writes the profile section, bound by the last
+    // key of the manifest's meta; `searchd search` (never published) builds
+    // none. The manifests are the same but for that key.
+    try std.testing.expectEqualSlices(u8, s.manifest, try withoutProfileKey(a, try out.readFileAlloc(io, "MANIFEST", a, .unlimited)));
+    try std.testing.expect((try manifest.profileBinding(a, (try manifest.decode(try out.readFileAlloc(io, "MANIFEST", a, .unlimited))).meta)) != null);
+    _ = try out.statFile(io, "profile-1.hybprf", .{});
     try expectFileBytes(a, out, "documents-1.hybseg", s.documents);
     try expectFileBytes(a, out, "lexical-1.hyblex", s.lexical);
     try expectFileBytes(a, out, "source-1.hybsrc", s.source.?);
     try std.testing.expectEqualStrings("state-1.hybstate", s.state_file);
     try expectFileBytes(a, out, "state-1.hybstate", s.state);
-    var expected_files: usize = 7;
+    var expected_files: usize = 8;
     if (caps.filename_index orelse false) {
         try expectFileBytes(a, out, "filenames-1.hybseg", s.catalog.?);
         try expectFileBytes(a, out, "filename-lexical-1.hyblex", s.filename_lexical.?);

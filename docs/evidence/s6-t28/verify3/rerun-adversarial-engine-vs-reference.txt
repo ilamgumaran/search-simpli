@@ -1,0 +1,4 @@
+== python3 -I <repo>/docs/evidence/s6-t28/verify/engine_vs_reference.py $S/bin/r3-rs/bin/searchd $S/v2/adv $S/v3/rerun/adv-idx
+apply: 0 {"generation":1,"analyzer_id":"analyzer-v2","added":50,"changed":0,"removed":0,"moved":0,"pending":0,"unchanged":0,"too_large":0,"too_large_paths":[],"unreadable":0,"unreadable_paths":[],"rejected":[],"conflicts":[],"ambiguous_moves":[],"roots_removed":0,"budget_exhausted":0,"budget_exhausted_paths" 
+files 50, mismatches 0
+   (exit 0)

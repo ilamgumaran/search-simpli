@@ -6,6 +6,8 @@ const postings = @import("core").api.postings;
 const scan_module = @import("core").api.scan;
 const scope = @import("core").api.scope;
 const source_section = @import("core").api.source;
+const profile = @import("core").api.profile;
+const profile_section = @import("core").api.profile_section;
 const std = @import("std");
 
 pub const Chunk = struct {
@@ -542,6 +544,110 @@ pub const ScopedService = struct {
         return find_module.find(allocator, engine, scoped_request);
     }
 
+    /// S6-T28 (CAP-27 FR-47): `profile`, one file's `profile-v1` record over
+    /// the request's scope. A file the caller may not see, or that is not
+    /// indexed, is `not_found` with `read_span`'s message; a visible pending
+    /// file, or an indexed one with no stored record and no source record,
+    /// is `.ok = null` (the operation warns `not_profiled`).
+    pub fn profileOf(scoped: ScopedService, allocator: std.mem.Allocator, request: scope.Request, root_id: []const u8, path: []const u8) !ProfileOutcome {
+        const resolved = try resolve(scoped.service, allocator, request);
+        defer resolved.deinit(allocator);
+        const files = try scopeFiles(scoped.service.engine, allocator, resolved, null);
+        const record = try scope.recordPath(allocator, root_id, path);
+        const found = for (files) |file| {
+            if (std.mem.eql(u8, file.record, record)) break file;
+        } else null;
+        const file = found orelse return .{ .failed = .{ .code = .not_found, .message = try std.fmt.allocPrint(allocator, "not indexed or not retained: {s}", .{record}) } };
+        const stored = (try storedOf(allocator, resolved.folder.*, file)) orelse return .{ .ok = null };
+        const engine = scoped.service.engine;
+        const member = try allocator.alloc(bool, engine.documents.len);
+        @memset(member, false);
+        for (file.documents) |index| member[index] = true;
+        const hashes = try hashesOf(allocator, resolved.folder.*, files);
+        const position = indexOfFile(files, file);
+        const own = hashes[position];
+        var same: u64 = 0;
+        if (own) |hash| for (hashes, 0..) |other, index| {
+            if (index == position) continue;
+            if (other) |value| if (std.mem.eql(u8, &value, &hash)) {
+                same += 1;
+            };
+        };
+        return .{ .ok = .{
+            .fields = stored.fields,
+            .extras = .{
+                .root_id = file.root_id,
+                .path = file.path,
+                .terms = try topTerms(allocator, engine, resolved, member, profile.terms_cap),
+                .modified_ms = stored.modified_ms,
+                .content_hash = if (own) |hash| try allocator.dupe(u8, &std.fmt.bytesToHex(hash, .lower)) else null,
+                .same_as = same,
+            },
+        } };
+    }
+
+    /// S6-T28 (CAP-27 FR-48): `folder_profile`, the counts over the files
+    /// `list_files` gives for the same scope (roots, labels, `path_prefix`).
+    pub fn folderProfile(scoped: ScopedService, allocator: std.mem.Allocator, request: scope.Request, path_prefix: ?[]const u8) !FolderProfile {
+        const resolved = try resolve(scoped.service, allocator, request);
+        defer resolved.deinit(allocator);
+        const engine = scoped.service.engine;
+        const files = try scopeFiles(engine, allocator, resolved, path_prefix);
+        const hashes = try hashesOf(allocator, resolved.folder.*, files);
+        const member = try allocator.alloc(bool, engine.documents.len);
+        @memset(member, false);
+        var answer = FolderProfile{};
+        var scripts = std.ArrayList(NameCount).empty;
+        var folders = std.ArrayList(FolderCount).empty;
+        var copies = std.AutoHashMapUnmanaged([32]u8, u64).empty;
+        for (files, hashes) |file, hash| {
+            for (file.documents) |index| member[index] = true;
+            const stored = (try storedOf(allocator, resolved.folder.*, file)) orelse {
+                answer.not_profiled += 1;
+                continue;
+            };
+            const f = stored.fields;
+            answer.files += 1;
+            answer.kinds[@intFromEnum(f.kind)] += 1;
+            if (f.scripts.len != 0) {
+                const name = profile.script_names[f.scripts[0].script];
+                for (scripts.items) |*item| {
+                    if (std.mem.eql(u8, item.name, name)) {
+                        item.files += 1;
+                        break;
+                    }
+                } else try scripts.append(allocator, .{ .name = name, .files = 1 });
+            }
+            const folder_name = if (std.mem.indexOfScalar(u8, file.path, '/')) |slash| file.path[0..slash] else "";
+            for (folders.items) |*item| {
+                if (std.mem.eql(u8, item.root_id, file.root_id) and std.mem.eql(u8, item.folder, folder_name)) {
+                    item.files += 1;
+                    break;
+                }
+            } else try folders.append(allocator, .{ .root_id = file.root_id, .folder = folder_name, .files = 1 });
+            if (f.dates.count > 0) {
+                answer.dated += 1;
+                if (answer.earliest == null or f.dates.earliest < answer.earliest.?) answer.earliest = f.dates.earliest;
+                if (answer.latest == null or f.dates.latest > answer.latest.?) answer.latest = f.dates.latest;
+            }
+            if (hash) |value| {
+                const gop = try copies.getOrPut(allocator, value);
+                gop.value_ptr.* = if (gop.found_existing) gop.value_ptr.* + 1 else 1;
+            }
+        }
+        var it = copies.valueIterator();
+        while (it.next()) |count| if (count.* > 1) {
+            answer.copy_files += count.*;
+            answer.copy_groups += 1;
+        };
+        std.mem.sort(NameCount, scripts.items, {}, NameCount.before);
+        std.mem.sort(FolderCount, folders.items, {}, FolderCount.before);
+        answer.scripts = scripts.items;
+        answer.folders = folders.items;
+        answer.terms = try topTerms(allocator, engine, resolved, member, profile.folder_terms_cap);
+        return answer;
+    }
+
     /// S3-T6: `find`'s `pending_files` and `truncated` for any operation over
     /// the request's scope (`search_knowledge` carries them since S3-T6).
     pub fn completeness(scoped: ScopedService, allocator: std.mem.Allocator, request: scope.Request) !Completeness {
@@ -614,6 +720,179 @@ pub const ScopedService = struct {
 
 /// `ScopedService.scan`'s answer and the roots the request could see.
 pub const ScanResult = struct { outcome: scan_module.Outcome, roots: []const []const u8 };
+
+// ------------------------------------------------------------- profile ---
+
+/// S6-T28: one file's record: its stored fields and what the request adds.
+pub const ProfileRecord = struct { fields: profile.Fields, extras: profile.RecordExtras };
+
+/// `profile`'s answer: the record, null for a visible file that has none
+/// (`not_profiled`), or a refusal.
+pub const ProfileOutcome = union(enum) { ok: ?ProfileRecord, failed: source_section.Failure };
+
+pub const NameCount = struct {
+    name: []const u8,
+    files: u64,
+
+    fn before(_: void, a: NameCount, b: NameCount) bool {
+        if (a.files != b.files) return a.files > b.files;
+        return std.mem.order(u8, a.name, b.name) == .lt;
+    }
+};
+
+pub const FolderCount = struct {
+    root_id: []const u8,
+    folder: []const u8,
+    files: u64,
+
+    fn before(_: void, a: FolderCount, b: FolderCount) bool {
+        const order = std.mem.order(u8, a.root_id, b.root_id);
+        if (order != .eq) return order == .lt;
+        return std.mem.order(u8, a.folder, b.folder) == .lt;
+    }
+};
+
+/// `folder_profile`'s answer (CAP-27 FR-48); `kinds` in
+/// `profile.kinds_in_order`'s order, dates as YYYYMMDD.
+pub const FolderProfile = struct {
+    files: u64 = 0,
+    not_profiled: u64 = 0,
+    kinds: [profile.kinds_in_order.len]u64 = @splat(0),
+    scripts: []const NameCount = &.{},
+    folders: []const FolderCount = &.{},
+    dated: u64 = 0,
+    earliest: ?u32 = null,
+    latest: ?u32 = null,
+    terms: []const []const u8 = &.{},
+    copy_files: u64 = 0,
+    copy_groups: u64 = 0,
+};
+
+/// A file of the request's scope as `list_files` gives it, with its
+/// record path and its chunks' document indices.
+const ScopeFile = struct {
+    root_id: []const u8,
+    path: []const u8,
+    record: []const u8,
+    pending: bool,
+    documents: []const usize,
+};
+
+fn lessThanScopeFile(_: void, a: ScopeFile, b: ScopeFile) bool {
+    const order = std.mem.order(u8, a.root_id, b.root_id);
+    if (order != .eq) return order == .lt;
+    return std.mem.order(u8, a.path, b.path) == .lt;
+}
+
+fn indexOfFile(files: []const ScopeFile, file: ScopeFile) usize {
+    for (files, 0..) |other, index| {
+        if (std.mem.eql(u8, other.record, file.record) and other.pending == file.pending) return index;
+    }
+    unreachable;
+}
+
+/// The visible files (`list_files`' set: chunked, unchunked, pending), by
+/// root then path, under `path_prefix` (root-relative) when given.
+fn scopeFiles(engine: engine_module.Engine, allocator: std.mem.Allocator, resolved: Resolved, path_prefix: ?[]const u8) ![]ScopeFile {
+    const folder = resolved.folder;
+    var list = std.ArrayList(ScopeFile).empty;
+    var chunks = std.ArrayList(std.ArrayList(usize)).empty;
+    var by_path = std.StringHashMapUnmanaged(usize).empty;
+    defer by_path.deinit(allocator);
+    for (engine.documents, 0..) |document, index| {
+        if (!resolved.documentVisible(engine.documents, index)) continue;
+        const root = folder.roots[folder.document_roots[index]];
+        const relative = scope.relativePath(root, document.path);
+        if (path_prefix) |prefix| if (!std.mem.startsWith(u8, relative, prefix)) continue;
+        const gop = try by_path.getOrPut(allocator, document.path);
+        if (!gop.found_existing) {
+            gop.value_ptr.* = list.items.len;
+            try list.append(allocator, .{ .root_id = root.root_id, .path = relative, .record = document.path, .pending = false, .documents = &.{} });
+            try chunks.append(allocator, .empty);
+        }
+        try chunks.items[gop.value_ptr.*].append(allocator, index);
+    }
+    for (list.items, chunks.items) |*file, *indices| file.documents = indices.items;
+    for (folder.unchunked) |entry| {
+        if (!resolved.listedVisible(entry)) continue;
+        if (path_prefix) |prefix| if (!std.mem.startsWith(u8, entry.path, prefix)) continue;
+        try list.append(allocator, .{ .root_id = entry.root_id, .path = entry.path, .record = try scope.recordPath(allocator, entry.root_id, entry.path), .pending = false, .documents = &.{} });
+    }
+    for (folder.pending) |entry| {
+        if (!resolved.listedVisible(entry)) continue;
+        if (path_prefix) |prefix| if (!std.mem.startsWith(u8, entry.path, prefix)) continue;
+        try list.append(allocator, .{ .root_id = entry.root_id, .path = entry.path, .record = try scope.recordPath(allocator, entry.root_id, entry.path), .pending = true, .documents = &.{} });
+    }
+    std.mem.sort(ScopeFile, list.items, {}, lessThanScopeFile);
+    return list.items;
+}
+
+const Stored = struct { fields: profile.Fields, modified_ms: ?i64 };
+
+/// An indexed file's stored fields: from the profile section when it holds
+/// the file, else computed from the source section's bytes (`modified_ms`
+/// null; CAP-27 FR-49), else null (`not_profiled`).
+fn storedOf(allocator: std.mem.Allocator, folder: scope.Folder, file: ScopeFile) !?Stored {
+    if (file.pending) return null;
+    if (try folder.profileSection()) |section| if (section.find(file.record)) |entry| {
+        const fields = profile_section.decodeFields(allocator, entry.fields) catch |err| switch (err) {
+            error.OutOfMemory => return error.OutOfMemory,
+            else => return null,
+        };
+        return .{ .fields = fields, .modified_ms = entry.modified_ms };
+    };
+    const section = (try folder.sourceSection()) orelse return null;
+    const entry = section.find(file.record) orelse return null;
+    const data = switch (try section.fileBytes(allocator, entry)) {
+        .ok => |bytes| bytes,
+        .failed => return null,
+    };
+    const fields = profile.fields(allocator, file.path, data) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.InvalidUtf8 => return null,
+    };
+    return .{ .fields = fields, .modified_ms = null };
+}
+
+/// Each file's source-section SHA-256, null without a source record.
+fn hashesOf(allocator: std.mem.Allocator, folder: scope.Folder, files: []const ScopeFile) ![]?[32]u8 {
+    const hashes = try allocator.alloc(?[32]u8, files.len);
+    @memset(hashes, null);
+    const section = (try folder.sourceSection()) orelse return hashes;
+    for (files, hashes) |file, *hash| {
+        if (file.pending) continue;
+        if (section.find(file.record)) |entry| hash.* = entry.sha256;
+    }
+    return hashes;
+}
+
+/// The `limit` kept terms of highest tf x idf over the chunks marked in
+/// `member`; N and df are the visible scope's (roots and labels; ruling
+/// P4), ties by the term's bytes.
+fn topTerms(allocator: std.mem.Allocator, engine_value: engine_module.Engine, resolved: Resolved, member: []const bool, limit: usize) ![]const []const u8 {
+    var engine = engine_value;
+    if (engine.statistics == null) engine.statistics = try resolved.folder.statistics();
+    const index = engine.lexical_index;
+    var view = try scope.visibleCollection(allocator, index, engine.documents, engine.statistics, engine.labeled_documents, resolved.mask(), resolved.labels);
+    defer if (view) |*v| v.deinit(allocator);
+    const count: u64 = if (view) |v| v.collection.document_count else engine.documents.len;
+    var scored = std.ArrayList(profile.Scored).empty;
+    defer scored.deinit(allocator);
+    for (index.terms) |entry| {
+        var tf: u64 = 0;
+        for (index.postings[entry.postings_start .. entry.postings_start + entry.postings_length]) |posting| {
+            if (member[posting.document_index]) tf += posting.term_frequency;
+        }
+        if (tf == 0 or !profile.termKept(entry.term)) continue;
+        const df: u64 = if (view) |v| scope.documentFrequency(v, index, engine.documents, entry) else entry.document_frequency;
+        try scored.append(allocator, .{ .term = entry.term, .score = @as(f64, @floatFromInt(tf)) * profile.idf(count, df) });
+    }
+    std.mem.sort(profile.Scored, scored.items, {}, profile.scoredBefore);
+    const kept = @min(limit, scored.items.len);
+    const terms = try allocator.alloc([]const u8, kept);
+    for (terms, scored.items[0..kept]) |*term, item| term.* = item.term;
+    return terms;
+}
 
 const FrequencyProvider = struct {
     view: scope.View,

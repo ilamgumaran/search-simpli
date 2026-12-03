@@ -1,0 +1,363 @@
+{
+ "draft": true,
+ "folder": "the judged folder (gen_text_search_corpus.py)",
+ "questions": [
+  {
+   "id": "kind-table",
+   "type": "kind",
+   "question": "Which files are tables?",
+   "kind": "table",
+   "prefix": "",
+   "answer": [
+    "home/contacts.tsv",
+    "home/money/bank-notes.tsv",
+    "home/money/budget-2026.csv",
+    "home/money/house-costs-2026.csv",
+    "home/money/orders.md",
+    "school/clubs-autumn.md",
+    "toolshare/data/loans-2026.csv",
+    "toolshare/data/volunteer-rota.csv"
+   ]
+  },
+  {
+   "id": "kind-log",
+   "type": "kind",
+   "question": "Which files are logs?",
+   "kind": "log",
+   "prefix": "",
+   "answer": [
+    "home/garden/garden-diary-2025.txt",
+    "school/reading-log.txt",
+    "toolshare/logs/desk-2026-01.txt",
+    "toolshare/logs/desk-2026-02.txt",
+    "toolshare/logs/desk-2026-03.txt",
+    "toolshare/logs/desk-2026-04.txt",
+    "toolshare/logs/desk-2026-05.txt",
+    "toolshare/logs/desk-2026-06.txt",
+    "toolshare/logs/server-2026-01.log",
+    "toolshare/logs/server-2026-02.log",
+    "toolshare/logs/server-2026-03.log",
+    "toolshare/logs/server-2026-04.log",
+    "toolshare/logs/server-2026-05.log",
+    "toolshare/logs/server-2026-06.log",
+    "toolshare/logs/server-2026-07.log",
+    "toolshare/logs/server-2026-08.log",
+    "toolshare/logs/server-2026-09.log",
+    "toolshare/logs/server-2026-10.log",
+    "toolshare/logs/server-2026-11.log",
+    "toolshare/logs/server-2026-12.log"
+   ]
+  },
+  {
+   "id": "kind-source",
+   "type": "kind",
+   "question": "Which files are program source?",
+   "kind": "source",
+   "prefix": "",
+   "answer": [
+    "toolshare/Makefile",
+    "toolshare/scripts/backup.sh",
+    "toolshare/site/app.js",
+    "toolshare/site/index.html",
+    "toolshare/site/join.html",
+    "toolshare/site/styles.css",
+    "toolshare/src/app.py",
+    "toolshare/src/models.py",
+    "toolshare/src/reminders.py"
+   ]
+  },
+  {
+   "id": "kind-structured",
+   "type": "kind",
+   "question": "Which files are structured data (JSON, YAML, TOML, XML)?",
+   "kind": "structured",
+   "prefix": "",
+   "answer": [
+    "home/house/smart-plugs.json",
+    "toolshare/config/server.yaml",
+    "toolshare/data/inventory.yaml",
+    "toolshare/data/loans-summary.json",
+    "toolshare/pyproject.toml",
+    "toolshare/site/sitemap.xml"
+   ]
+  },
+  {
+   "id": "kind-list",
+   "type": "kind",
+   "question": "Which files are lists of items?",
+   "kind": "list",
+   "prefix": "",
+   "answer": [
+    "archive/shopping-2026-w01-copy.txt",
+    "home/TODO",
+    "home/lists/camping-packing.txt",
+    "home/lists/christmas-presents.txt",
+    "home/lists/shopping-2026-w01.txt",
+    "home/lists/shopping-2026-w03.txt",
+    "home/lists/shopping-2026-w05.txt",
+    "home/lists/shopping-2026-w07.txt",
+    "home/lists/shopping-2026-w09.txt",
+    "home/lists/shopping-2026-w11.txt",
+    "home/lists/shopping-2026-w13.txt",
+    "home/lists/shopping-2026-w15.txt",
+    "home/lists/shopping-2026-w17.txt",
+    "home/lists/shopping-2026-w19.txt",
+    "home/lists/shopping-2026-w21.txt",
+    "home/lists/shopping-2026-w23.txt",
+    "home/lists/shopping-2026-w25.txt",
+    "home/lists/shopping-2026-w27.txt",
+    "home/lists/shopping-2026-w29.txt",
+    "home/lists/shopping-2026-w31.txt",
+    "home/lists/shopping-2026-w33.txt",
+    "home/lists/shopping-2026-w35.txt",
+    "home/lists/shopping-2026-w37.txt",
+    "home/lists/shopping-2026-w39.txt",
+    "home/lists/shopping-2026-w41.txt",
+    "home/lists/shopping-2026-w43.txt",
+    "home/lists/shopping-2026-w45.txt",
+    "home/lists/useful-numbers.txt",
+    "paati/தீபாவளி-பட்டியல்.txt",
+    "school/spelling/week-01.txt",
+    "school/spelling/week-02.txt",
+    "school/spelling/week-03.txt",
+    "school/spelling/week-04.txt",
+    "school/spelling/week-05.txt",
+    "school/spelling/week-06.txt",
+    "school/spelling/week-07.txt",
+    "school/spelling/week-08.txt",
+    "school/spelling/week-09.txt",
+    "school/spelling/week-10.txt",
+    "school/spelling/week-11.txt",
+    "school/spelling/week-12.txt"
+   ]
+  },
+  {
+   "id": "kind-prose",
+   "type": "kind",
+   "question": "Which files are plain sentences?",
+   "kind": "prose",
+   "prefix": "",
+   "answer": [
+    "home/car/tyres-receipt.txt",
+    "home/health/dentist.txt",
+    "home/house/wifi-router.txt",
+    "home/lists/bee-supplies.txt",
+    "home/lists/cornwall-packing.txt",
+    "home/lists/garage-clearout.txt",
+    "home/lists/pickle-shopping.txt",
+    "home/money/electricity-bill-sept.txt",
+    "home/notes/baking-log.txt",
+    "home/trips/directions-to-gull-cottage.txt",
+    "inbox/NOTES",
+    "inbox/boiler-service-2026-03-14.txt",
+    "inbox/note-01.txt",
+    "inbox/note-02.txt",
+    "inbox/note-03.txt",
+    "inbox/note-04.txt",
+    "inbox/note-05.txt",
+    "inbox/note-06.txt",
+    "inbox/note-07.txt",
+    "inbox/note-08.txt",
+    "inbox/note-09.txt",
+    "inbox/note-10.txt",
+    "inbox/note-11.txt",
+    "inbox/note-12.txt",
+    "inbox/passport-renewal-checklist.txt",
+    "toolshare/README"
+   ]
+  },
+  {
+   "id": "kind-table-money",
+   "type": "kind",
+   "question": "Which files under home/money/ are tables?",
+   "kind": "table",
+   "prefix": "home/money/",
+   "answer": [
+    "home/money/bank-notes.tsv",
+    "home/money/budget-2026.csv",
+    "home/money/house-costs-2026.csv",
+    "home/money/orders.md"
+   ]
+  },
+  {
+   "id": "kind-log-toolshare",
+   "type": "kind",
+   "question": "Which files under toolshare/ are logs?",
+   "kind": "log",
+   "prefix": "toolshare/",
+   "answer": [
+    "toolshare/logs/desk-2026-01.txt",
+    "toolshare/logs/desk-2026-02.txt",
+    "toolshare/logs/desk-2026-03.txt",
+    "toolshare/logs/desk-2026-04.txt",
+    "toolshare/logs/desk-2026-05.txt",
+    "toolshare/logs/desk-2026-06.txt",
+    "toolshare/logs/server-2026-01.log",
+    "toolshare/logs/server-2026-02.log",
+    "toolshare/logs/server-2026-03.log",
+    "toolshare/logs/server-2026-04.log",
+    "toolshare/logs/server-2026-05.log",
+    "toolshare/logs/server-2026-06.log",
+    "toolshare/logs/server-2026-07.log",
+    "toolshare/logs/server-2026-08.log",
+    "toolshare/logs/server-2026-09.log",
+    "toolshare/logs/server-2026-10.log",
+    "toolshare/logs/server-2026-11.log",
+    "toolshare/logs/server-2026-12.log"
+   ]
+  },
+  {
+   "id": "script-tamil-any",
+   "type": "script",
+   "question": "Which files have Tamil letters in them?",
+   "mostly": false,
+   "prefix": "",
+   "answer": [
+    "paati/chedigal.md",
+    "paati/kootu.md",
+    "paati/mira-kaditham.md",
+    "paati/naatkaatti-2027.md",
+    "paati/pongal-samayal.md",
+    "paati/rasam.md",
+    "paati/தீபாவளி-பட்டியல்.txt"
+   ]
+  },
+  {
+   "id": "script-tamil-mostly",
+   "type": "script",
+   "question": "Which files are written mostly in Tamil?",
+   "mostly": true,
+   "prefix": "",
+   "answer": [
+    "paati/chedigal.md",
+    "paati/kootu.md",
+    "paati/mira-kaditham.md",
+    "paati/naatkaatti-2027.md",
+    "paati/pongal-samayal.md",
+    "paati/rasam.md",
+    "paati/தீபாவளி-பட்டியல்.txt"
+   ]
+  },
+  {
+   "id": "script-tamil-home",
+   "type": "script",
+   "question": "Which files under home/ have Tamil letters?",
+   "mostly": false,
+   "prefix": "home/",
+   "answer": []
+  },
+  {
+   "id": "date-2026-03",
+   "type": "date",
+   "question": "Which files mention a date in March 2026?",
+   "year": 2026,
+   "month": 3,
+   "prefix": "",
+   "answer": [
+    "home/house/boiler.md",
+    "home/money/bank-notes.tsv",
+    "journal/2026-03-01.md",
+    "journal/2026-03-06.md",
+    "journal/2026-03-11.md",
+    "journal/2026-03-14.md",
+    "journal/2026-03-18.md",
+    "journal/2026-03-23.md",
+    "journal/2026-03-27.md",
+    "journal/2026-03-31.md",
+    "school/reading-log.txt",
+    "toolshare/logs/desk-2026-03.txt",
+    "toolshare/logs/server-2026-03.log",
+    "toolshare/meetings/agm-2026.md"
+   ]
+  },
+  {
+   "id": "date-2026-07",
+   "type": "date",
+   "question": "Which files mention a date in July 2026?",
+   "year": 2026,
+   "month": 7,
+   "prefix": "",
+   "answer": [
+    "home/money/orders.md",
+    "journal/2026-07-03.md",
+    "journal/2026-07-07.md",
+    "journal/2026-07-12.md",
+    "journal/2026-07-15.md",
+    "journal/2026-07-19.md",
+    "journal/2026-07-23.md",
+    "journal/2026-07-27.md",
+    "journal/2026-07-30.md",
+    "school/reading-log.txt",
+    "toolshare/logs/server-2026-07.log",
+    "toolshare/meetings/2026-07-committee.md"
+   ]
+  },
+  {
+   "id": "date-2025-12",
+   "type": "date",
+   "question": "Which files mention a date in December 2025?",
+   "year": 2025,
+   "month": 12,
+   "prefix": "",
+   "answer": [
+    "home/garden/garden-diary-2025.txt"
+   ]
+  },
+  {
+   "id": "date-2026-03-toolshare",
+   "type": "date",
+   "question": "Which files under toolshare/ mention a date in March 2026?",
+   "year": 2026,
+   "month": 3,
+   "prefix": "toolshare/",
+   "answer": [
+    "toolshare/logs/desk-2026-03.txt",
+    "toolshare/logs/server-2026-03.log",
+    "toolshare/meetings/agm-2026.md"
+   ]
+  },
+  {
+   "id": "column-date",
+   "type": "column",
+   "question": "Which files have a column named date?",
+   "column": "date",
+   "prefix": "",
+   "answer": [
+    "home/money/bank-notes.tsv",
+    "home/money/house-costs-2026.csv",
+    "home/money/orders.md",
+    "toolshare/data/volunteer-rota.csv"
+   ]
+  },
+  {
+   "id": "column-amount",
+   "type": "column",
+   "question": "Which files have a column named amount?",
+   "column": "amount",
+   "prefix": "",
+   "answer": [
+    "home/money/house-costs-2026.csv"
+   ]
+  },
+  {
+   "id": "column-phone",
+   "type": "column",
+   "question": "Which files have a column named phone?",
+   "column": "phone",
+   "prefix": "",
+   "answer": [
+    "home/contacts.tsv"
+   ]
+  },
+  {
+   "id": "column-status",
+   "type": "column",
+   "question": "Which files have a column named status?",
+   "column": "status",
+   "prefix": "",
+   "answer": [
+    "home/money/orders.md"
+   ]
+  }
+ ]
+}

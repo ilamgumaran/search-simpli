@@ -77,10 +77,11 @@ exits 2.
 
 ### Tools
 
-`tools/list` returns one page (a `cursor` is refused, `-32602`): the nine
+`tools/list` returns one page (a `cursor` is refused, `-32602`): the eleven
 read tools in this order, `search_knowledge`, `read_chunk`, `list_sources`,
 `index_status`, `find`, `outline`, `read_span`, `list_files`, `scan` (S6-T24,
-[scan](scan.md); not in `--baseline`), then
+[scan](scan.md); not in `--baseline`), `profile` and `folder_profile`
+(S6-T28, contract 2.11.0, [profile](profile.md); not in `--baseline`), then
 `apply_changes` with `--allow-write`. Each descriptor has `name`, `title`,
 `description`, `inputSchema` (the tool's
 `contracts/tools/<tool>.request.schema.json`, the same JSON value, built

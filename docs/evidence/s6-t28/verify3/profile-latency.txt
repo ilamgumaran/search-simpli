@@ -1,0 +1,8 @@
+tamil-10k profile         r2-rs: median    26.5 ms  least    25.2 ms
+tamil-10k profile         r3-rs: median    30.7 ms  least    28.6 ms
+tamil-10k profile         r2-rs: median    26.0 ms  least    24.4 ms
+tamil-10k profile         r3-rs: median    29.7 ms  least    28.1 ms
+tamil-10k folder-profile  r2-rs: median    38.8 ms  least    38.1 ms
+tamil-10k folder-profile  r3-rs: median    41.8 ms  least    41.3 ms
+tamil-10k folder-profile  r2-rs: median    38.2 ms  least    37.8 ms
+tamil-10k folder-profile  r3-rs: median    41.3 ms  least    40.7 ms
