@@ -1,0 +1,26 @@
+== unchanged: check_layers exit 0
+== profile-imports-operations: append to core/profile.zig: const forbidden_ops = @import("operations");
+   check_layers exit 1
+   zig/src/core/profile.zig:2997: core file imports the module operations, which only files of interfaces and tests may import
+== profile-imports-interfaces: append to core/profile.zig: const forbidden_if = @import("interfaces");
+   check_layers exit 1
+   zig/src/core/profile.zig:2997: core file imports the module interfaces, which only files of tests may import
+== profile-imports-build-options: append to core/profile.zig: const forbidden_bo = @import("build_options");
+   check_layers exit 1
+   zig/src/core/profile.zig:2997: core file imports the module build_options, which only files of interfaces and tests may import
+== profile-imports-ops-file: append to core/profile.zig: const forbidden_file = @import("../ops/ops.zig");
+   check_layers exit 1
+   zig/src/core/profile.zig:2997: imports ../ops/ops.zig (zig/src/ops/ops.zig), a file of another folder: operations is reached through its module, @import("operations"), never by path
+== other-core-file-imports-core: append to core/chunker.zig: const forbidden_core = @import("core");
+   check_layers exit 1
+   zig/src/core/chunker.zig:421: core file imports the module core, which only files of operations, interfaces and tests may import
+== ops-file-imports-profile: append to ops/ops.zig: const forbidden_profile = @import("profile");
+   check_layers exit 0
+== interfaces-file-imports-profile: append to interfaces/cli.zig: const forbidden_profile = @import("profile");
+   check_layers exit 0
+== profile-imports-core-again: append to core/profile.zig: const allowed_core = @import("core");
+   check_layers exit 0
+== 138e57d (before rework 4): append to ops/ops.zig: const forbidden_profile = @import("profile");
+   check_layers exit 1
+   zig/src/ops/ops.zig:1740: imports 'profile', which is neither a .zig file nor a module listed in MODULES (scripts/check_layers.py)
+== 280976d, ops/ops.zig importing profile and using it in a test: zig build test refuses: src/ops/ops.zig:1740:35: error: no module named 'profile' available within module 'root'

@@ -1,0 +1,8 @@
+S6-T28 verifier, fourth pass: the Build Summary of zig build test (Debug) on a whole archive of 4bf9cb6 with verify/vfuzz_test.zig added to the core tests, VFUZZ_SECTION a judged index's section and VFUZZ_DATE=1 (safe_modes.sh). Zig's 'failed command:' lines at exit 0 are not failures.
+Build Summary: 17/17 steps succeeded; 674/683 tests passed (9 skipped)
++- run test core 320 pass (320 total) 2m MaxRSS:368M
++- run test operations 9 pass (9 total) 211ms MaxRSS:7M
++- run test interfaces 25 pass (25 total) 330ms MaxRSS:11M
++- run test tests 310 pass, 9 skip (319 total) 2m MaxRSS:923M
++- run test profile 4 pass (4 total) 1s MaxRSS:58M
++- run test 6 pass (6 total) 986ms MaxRSS:5M

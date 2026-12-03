@@ -1,0 +1,23 @@
+S6-T28 verifier, fourth pass (V3): the natives at 280976d (the same files as 4bf9cb6 and 8617b26).
+== bash tool/check_native.sh
+check_native: macos-arm64 memcpy at 0x740 (315 calls against 185): word-wise (8 q-register moves, no byte loop)
+check_native: android-arm64 memcpy at 0x6b948 (640 calls against 195): word-wise (8 q-register moves, no byte loop)
+check_native: ios-arm64 memcpy at 0x5b00 (318 calls against 179): word-wise (8 q-register moves, no byte loop)
+check_native: ok (macos-arm64, android-arm64, ios-arm64 framework; 4 segments 16 KiB aligned; memcpy word-wise in all three)
+exit 0
+== native/SOURCE-SHA256 against python3 -I tool/source_digest.py
+stamp  81da25167416d2e11912cb569d2a01c1e489b0da2b04fbaa1040c20ea710e6b3
+digest 81da25167416d2e11912cb569d2a01c1e489b0da2b04fbaa1040c20ea710e6b3
+== sizes, sha256 (first 16) and __text
+native/macos-arm64/libsearch_simpli.dylib 1243240 B cbd5919cf19f9d54
+native/android-arm64/libsearch_simpli.so 1221960 B 9e8663b628a74847
+native/ios-arm64/search_simpli.framework/search_simpli 1240984 B 34a1a52393ea52cb
+example/android/app/src/main/jniLibs/arm64-v8a/libsearch_simpli.so 1221960 B 9e8663b628a74847
+macOS __text 768016 B; main's 653912 B; delta 114104 B
+== a fresh zig build lib -Doptimize=ReleaseSmall of a git archive of 4bf9cb6 (its local cache, the shared global cache; the asm build in outlined-functions.txt, with its own caches, gave the same bytes)
+macOS dylib 1243240 B cbd5919cf19f9d54; cmp with the committed dylib: identical
+Android: not rebuilt here (SS_ANDROID_NDK is not set on this Mac; zig build lib skips it). iOS framework: not rebuilt (built by build_native.sh's own link step).
+== the two controls, rebuilt by scripts/prototypes/s6t20/make_control.py in fresh archives of 1046936 with their own caches
+cl 1279 blocks: 1215320 B sha256 b61086da0429ff6c __text 767940 B (delta 114028 B)
+ci 1303 blocks: 1217368 B sha256 798f9e32f57f58e8 __text 768052 B (delta 114140 B)
+orders.txt: cl 1,215,320 B b61086da0429ff6c __text 767,940 (+114,028); ci 1,217,368 B 798f9e32f57f58e8 __text 768,052 (+114,140); head +114,104

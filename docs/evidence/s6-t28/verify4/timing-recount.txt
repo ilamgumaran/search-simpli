@@ -1,0 +1,38 @@
+set A: 5 run files, 75 rows; Latin-square order and rounds as orders.txt: yes; 5-minute load before each process 3.53-3.97 (bar 4.0: all below)
+refused partial rows of run 3: 10, of which 0 are among the rows used; their (corpus, build): tamil-10k head, tamil-10k cl, tamil-10k ci, tamil-10k main, tamil-10k main2, timing-10k head, timing-10k cl, timing-10k ci, timing-10k main, timing-10k main2
+
+set A by corpus and group (pass / fail):
+  prose-10k: 55 cells, 53 pass, 2 fail, 3 band excursions; open 1/0; warm content 15/0; warm filename 15/0; warm both 15/0; find 7/2
+  tamil-10k: 56 cells, 52 pass, 4 fail, 18 band excursions; open 1/0; warm content 15/0; warm filename 15/0; warm both 13/2; find 8/2
+  timing-10k: 55 cells, 55 pass, 0 fail, 6 band excursions; open 1/0; warm content 15/0; warm filename 15/0; warm both 15/0; find 9/0
+  all: 166 cells, 160 pass, 6 fail, 27 band excursions; cells with more than one answer: 0
+  outside the rule: main2 in the head's place, controls cl,ci: 1 of 166 cells would fail: timing-10k open
+  outside the rule: cl in the head's place, controls main2,ci: 1 of 166 cells would fail: prose-10k find phrase bottle and orchard
+  outside the rule: ci in the head's place, controls main2,cl: 2 of 166 cells would fail: prose-10k warm both the within; prose-10k warm both within
+
+failing cells (6):
+  prose-10k | find phrase bottle and orchard | main 114.6 | d(head) +26.2 | +22.8 % | T 10.0 | head - largest control +12.3 | d(main2) -4.3 | band 5/5
+  prose-10k | find words the within | main 2152.2 | d(head) +57.9 | +2.7 % | T 21.5 | head - largest control +28.0 | d(main2) +15.8 | band 3/5
+  tamil-10k | find phrase டூகனை சேகணம் சூகஞம் | main 864.0 | d(head) +29.8 | +3.4 % | T 10.0 | head - largest control +32.2 | d(main2) -2.8 | band 5/5
+  tamil-10k | find prefix டூகன* | main 2875.4 | d(head) +84.9 | +3.0 % | T 28.8 | head - largest control +56.9 | d(main2) +7.3 | band 3/5
+  tamil-10k | warm both கீகசை | main 716.4 | d(head) +21.8 | +3.0 % | T 10.0 | head - largest control +18.0 | d(main2) +2.0 | band 4/5
+  tamil-10k | warm both கீகசை றூகுஞங்கள் | main 669.0 | d(head) +19.1 | +2.9 % | T 10.0 | head - largest control +11.3 | d(main2) +2.8 | band 3/5
+
+within the margin: d(head) >= T but passing (6):
+  prose-10k | find phrase you get bowls | main 104.2 | d(head) +17.1 | +16.4 % | T 10.0 | head - largest control +7.1 | d(main2) +4.7 | band 2/5
+  prose-10k | find words within | main 1189.2 | d(head) +13.6 | +1.1 % | T 11.9 | head - largest control +1.8 | d(main2) +11.9 | band 1/5
+  tamil-10k | find words கீகசை | main 2865.7 | d(head) +37.7 | +1.3 % | T 28.7 | head - largest control +6.4 | d(main2) +2.4 | band 2/5
+  tamil-10k | warm both டூகனை | main 714.2 | d(head) +15.4 | +2.2 % | T 10.0 | head - largest control +9.0 | d(main2) +5.9 | band 2/5
+  tamil-10k | warm both டூகனை சைகீளையில் | main 669.8 | d(head) +14.6 | +2.2 % | T 10.0 | head - largest control +5.4 | d(main2) +4.8 | band 4/5
+  timing-10k | open | main 5444.2 | d(head) +85.6 | +1.6 % | T 54.4 | head - largest control -23.2 | d(main2) +108.7 | band 2/5
+
+set B run 1: 120 rows; turns in the orders' order: yes; rounds per turn and kind: [5]; slept 0
+set B run 2: 120 rows; turns in the orders' order: yes; rounds per turn and kind: [5]; slept 0
+set B run 3: 120 rows; turns in the orders' order: yes; rounds per turn and kind: [5]; slept 0
+set B run 4: 120 rows; turns in the orders' order: yes; rounds per turn and kind: [5]; slept 0
+set B run 5: 120 rows; turns in the orders' order: yes; rounds per turn and kind: [5]; slept 0
+
+set B: median over runs of the per-run medians, ms; head against main
+  timing-10k: build main 634.8 / main2 628.1 / ci 618.5 / head 637.3, head +2.5 ms (+0.4 %); update main 183.2 / main2 182.0 / ci 180.2 / head 186.3, head +3.2 ms (+1.7 %); P3 bar (build over 15 %): met
+  prose-10k: build main 1341.4 / main2 1338.2 / ci 1319.4 / head 1390.4, head +49.0 ms (+3.6 %); update main 233.2 / main2 230.2 / ci 238.5 / head 246.6, head +13.3 ms (+5.7 %); P3 bar (build over 15 %): met
+  tamil-10k: build main 1563.8 / main2 1571.5 / ci 1538.9 / head 1597.7, head +34.0 ms (+2.2 %); update main 237.5 / main2 234.2 / ci 232.6 / head 239.9, head +2.4 ms (+1.0 %); P3 bar (build over 15 %): met
