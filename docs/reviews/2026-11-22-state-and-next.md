@@ -7,6 +7,26 @@ is what is proposed. `main` is at `8ffc41c` plus the commit that adds these two
 documents. Written by the orchestrator session; every number is measured and
 linked to the task that measured it.
 
+## Update, 3 Dec 2026
+
+**S6-T28 is merged** (`9f3bb63`): a profile per file, plan step H4's first half
+(the note's 2a): a small record of what each file holds, stored in a section of
+its own, and `profile` and `folder_profile` on every interface; contracts
+2.11.0, the Dart binding 0.13.0, CAP-27. Four verifier passes and six reworks.
+
+**It was merged with a timing shortfall the maintainer accepted.** The first
+timing run failed 43 of 166 read cells. The cause is the compiler, not the
+feature's logic: in the ReleaseSmall library LLVM's machine outliner rewrote
+read-path functions once the new code shared the build. Rework 4 took the
+profile's analysis out of its reach and 6 cells still fail: five by 2.7 to
+3.4 %, one 114.6 µs find by 26.2 µs; every answer is the same. The rest could
+not be removed (117 of the read path's 627 functions still differ from the
+build before). The writer's side is inside its bar (a full build +0.4 to
++3.6 %). Reviewers are asked about the acceptance, and about the task that
+follows it: how the library should be built so that a feature's code does not
+move the read path, and what the timing rule should judge
+([03-next](../journey/03-next.md)).
+
 ## Update, 29 Nov 2026
 
 **S6-T24 is merged** (`f5c6715`): pattern search, `scan`, on every interface;

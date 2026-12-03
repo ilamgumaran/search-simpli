@@ -1,6 +1,6 @@
 # CAP-27 — A profile per file: what each file holds, stored or computed
 
-Status: Implemented on `task/S6-T28` (S6-T28 Part 2), verified; timed 3 Dec 2026 at `bf54bd3`, set A failing 43 of 166 cells; rework 4 took the profile's analysis out of LLVM's machine outliner's reach, and at `4bf9cb6` 6 of 166 fail; 117 read-path functions still differ from `main`'s (rework 5); verified PASS WITH FINDINGS on rework 4; the six cells are a shortfall awaiting the maintainer's decision; not merged · accepted as design
+Status: Implemented on `task/S6-T28` (S6-T28 Part 2), verified; timed 3 Dec 2026 at `bf54bd3`, set A failing 43 of 166 cells; rework 4 took the profile's analysis out of LLVM's machine outliner's reach, and at `4bf9cb6` 6 of 166 fail; 117 read-path functions still differ from `main`'s (rework 5); verified PASS WITH FINDINGS on rework 4; the maintainer accepted the six cells on 3 Dec 2026 as a known shortfall; merged 3 Dec 2026 as `9f3bb63` · accepted as design
 by the orchestrator's rulings P1 to P14 of 30 Nov 2026 (recorded for the maintainer's review), designed in
 [ADR 0007](../decisions/0007-a-profile-per-file.md), built by [S6-T28](../tasks/S6-T28.md) Part 2 (the note's **2a**
 only, ruling P1); the user document is [profile](../profile.md). Not Validated
