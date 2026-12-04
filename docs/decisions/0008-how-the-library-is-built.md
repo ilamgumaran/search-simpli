@@ -1,7 +1,8 @@
 # ADR 0008 · How the library is built: the machine outliner and the read path
 
 **Status:** Proposed. Decision note of [S6-T29](../tasks/S6-T29.md), Part 1, 3 Dec 2026, corrected and re-stated in
-rework 1 (Part A, untimed; Part B, the route's own timing, 3 Dec, 18:17 to 18:35). The choice is the maintainer's. Nothing that ships has changed:
+rework 1 (Part A, untimed; Part B, the route's own timing, 3 Dec, 18:17 to 18:35), and corrected in rework 2
+(untimed: wording, and the suites on F's binaries). The choice is the maintainer's. Nothing that ships has changed:
 - the committed natives, `zig/build.zig`'s defaults, `tool/build_native.sh`, the contracts and the timing rule are
   as on `main` (`28592b6`);
 - every candidate was built in a scratch `git archive`, and its changes are kept as patches in
@@ -77,7 +78,7 @@ The size row is for 28592b6's natives against the committed ones. The speed row 
 | writer, one-file update vs S | — | −7.2 to −13.2 % | −10.0 to −12.5 % | −0.4 to −5.4 % | +0.3 to +4.4 % |
 | the rule on the pair, B / C vs A (of 166) | **43 / 6** (S6-T28) | 0 / 1 | 0 / 0 | 3 / **13** | not built |
 | A/A: false fails in each of 3 arrangements (one set each) | 1, 2, 0 | not run | not run | **0, 0, 0** | not run |
-| suites against the mode's own binaries (rework 1, V4) | pass | not run | not run | **pass** | not run |
+| suites against the mode's own binaries (rework 1, V4; rework 2, V9) | pass | pass, but for **one Python latency guard** | not run | **pass** | not run |
 | `check_native.sh` | pass | pass | pass | pass | not run |
 | layer rule (`check_layers.py`) | pass | pass | **377 problems** | pass | as O (the same patch; not run) |
 
@@ -96,20 +97,29 @@ Notes on the table:
 ## 4. Recommendation (re-stated in rework 1): O if size decides; F if a read path the rule can judge decides; otherwise S
 
 **Re-stated after rework 1** (measured: sets R and WR, `timing-rework1/`; untimed: `moves.txt`). Part 1 recommended
-O. The rework shows what O's gains and costs come from, and what O does not fix:
-- **O's speed-up is the outliner off.** Against Sr, O is faster on 69 cells and slower on 1 (prose
+O. The rework shows what O's gains and costs come from, and what O does not fix. Each of the first three points
+rests on one timed set (R or WR), consistent in size with Part 1's sets O and W (rework 2, V8):
+- **O's speed-up is the outliner off, in one set.** Against Sr, O is faster on 69 cells and slower on 1 (prose
   `find phrase bottle and orchard`, +9.3 %, a cell that also failed S's A/A at +10.2 %). Its group medians are
   −8.5 to −23.8 % on queries and finds.
 - **The route alone gives no speed.** Sr against S: 5 cells faster, 11 slower, 150 within. Its slower cells are
   6 prose `warm filename` cells (+4.6 to +6.6 %), 3 prose `warm both`, 1 prose find and tamil-10k's open (+1.4 %).
   Group medians are −1.4 to +4.6 %. That is above S2's noise (1 faster, 2 slower) and outside what the orders
   expected (within noise).
-- **O's writer cost is the outliner off.** On full builds, wSr is within −0.9 to +0.3 % of wS, while wO is
-  +3.1 to +6.2 % slower than wSr.
-- **The same prose cells move every time.** The route alone, never-run code alone in O (`OciB`, 15 cells), and
-  the pair in O (13 cells) all move the prose `warm filename` and `warm both` family. The route moves them with
-  the outliner on (Sr against S), and never-run code moves them with it off (in O). So their movement does not
-  need the outliner: it follows code layout in general (argued from those three).
+- **O's writer cost is the outliner off, in one set.** On full builds, wSr is within −0.9 to +0.3 % of wS, while
+  wO is +3.1 to +6.2 % slower than wSr (set W gave wO +3.1 to +4.5 % against wS). On one-file updates, wO against
+  wSr (−7.0 % prose, −5.9 % timing) is inflated by wSr's slow prose updates in runs 84 and 85. Against wS it is
+  −2.9 % and −3.7 %, about twice the spread between two S builds (wS2 against wS, −1.6 to +0.4 %).
+- **The same prose cells move with layout in S, O and M, not in F** (rework 2, V8). The layout-only evidence is
+  the never-run controls, which change no read-path code. Counted as prose `warm filename` and `warm both` cells
+  slower by T (`moves.txt`):
+  - O: `OciB` 15 and `OciC` 4;
+  - S: `Sci` 6, and S6-T28's `ci` 7 and 6;
+  - M: `MciC` 2;
+  - F: none (`Fcl` 0, `Fci` 0, in one set).
+
+  The route alone (Sr) also moves these cells, but Sr changes the code of 219 read-path functions, so it cannot
+  tell layout from code.
 
 What follows:
 - **If size decides,** O is still this note's choice. It keeps today's natives, and it is faster than S on 66
@@ -120,6 +130,13 @@ What follows:
   - in F, never-run code moves 1 to 3 cells, and the pair fails 0 and 1 (the 1 is FC, whose bytes are FB's);
   - M moves 0 to 8 cells and fails 0 and 0, but M breaks the layer rule.
 
+  **F rests on less evidence than O** (rework 2, V9):
+  - F has one pair set and no A/A;
+  - O has an A/A (three arrangements) and a second timed set (R).
+
+  Before choosing F on this ground, the maintainer may want F's own A/A or a second F pair set: about 8 to 11
+  minutes of runs on a quiet machine, not measured here. On F's binaries the suites pass, except one Python
+  latency guard, whose threshold would need re-setting (§7).
   F's costs are its phone size (below) and nothing fragile in its build.
 - **If neither cost is accepted,** keep S, with section 6's Proposal A for the rule.
 
@@ -149,7 +166,8 @@ can show this. F's controls move 1 to 3 cells and M's 0 to 8 (section 5).
 
 **What O is (rework 1, V3).** O is the bitcode route and the outliner off together. Sr, the route with the
 outliner on, differs from S in 219 of the read path's 632 functions. Timed (above), the route alone is no faster
-than S and slower on 11 cells; O's speed-up and writer cost both come from the outliner being off.
+than S and slower on 11 cells; O's speed-up and writer cost both come from the outliner being off (one set each,
+consistent with Part 1).
 
 **Its costs, said plainly:**
 - **The build is fragile.** O is a two-stage build through behaviour Zig 0.16.0 has but does not promise:
@@ -170,7 +188,8 @@ than S and slower on 11 cells; O's speed-up and writer cost both come from the o
   are not larger, because S's symbol table spent about 112 KB naming its 2,944 outlined bodies. The Android `.so`
   is 22,832 B larger. All three are 29 to 35 KB smaller zipped.
 - **The writer's full build is 3.1 to 4.5 % slower** (+29 to +51 ms on the three 10k corpora; +3.5 to +5.3 % in
-  set WR). One-file updates are not slower. Set WR puts the cost on the outliner being off, not on the route.
+  set WR). One-file updates are not slower: −0.3 to −3.7 % against wS in set WR, about twice two S builds'
+  spread. Set WR, one set, puts the full-build cost on the outliner being off, not on the route.
 - **It does not settle S6-T28's cells.** In O the rule still fails 13 cells of 28592b6 against 1046936 (section
   5). On every one of them O is still 2.2 to 17.5 % faster than today's library.
 - **Its read path still moves with placement.** Never-run code alone moves up to 21 cells in O (above), more than
@@ -201,9 +220,16 @@ than S and slower on 11 cells; O's speed-up and writer cost both come from the o
      - `zig/tests/abi_test.c` compiled with `zig cc` and linked against the route-built dylib.
 
    On O's build of 28592b6 all of them pass (shown, under load): Python 707 OK, Dart 122, the ABI harness 26 of
-   26. Each run was checked to have loaded O's dylib (sha256 `1b278885…`):
-   - Python: a `sitecustomize` hook listed each process's loaded images at exit;
-   - Dart and the ABI harness: `DYLD_PRINT_LIBRARIES`.
+   26. How each was tied to O's binaries (corrected in rework 2, V7):
+   - *Python, library:* a `sitecustomize` hook shows that the one process that loads it, the unittest runner
+     where every test runs, loaded O's dylib (sha256 `1b278885…`). The 21 other processes are Python children.
+   - *Python, `searchd`:* `SEARCHD_BINARY` named O's (`b83195e0…`). The hook cannot see `searchd`, which is not
+     Python. `searchd_dependence.sh` shows what rests on it: in the 13 modules that read `SEARCHD_BINARY`, 147
+     tests run with it and 68 without it, so 79 ran only on O's `searchd`.
+   - *Dart:* only the library is O's, shown by `DYLD_PRINT_LIBRARIES`. `parity_test.dart` and
+     `conformance_test.dart` build a Debug `searchd` from source, and `old_library_test.dart` builds its own
+     library.
+   - *The ABI harness:* `DYLD_PRINT_LIBRARIES` shows O's dylib.
 
    `zig build test` itself, the Zig unit tests, was not run through the route: its test binaries are built by
    Zig from source, and the route has no test step.
@@ -299,7 +325,9 @@ Not measured:
   untimed);
 - whether its cells "fail" where the head's do.
 
-Under O or F the question mostly goes away: no read-path function calls an outlined body.
+Under O or F the outliner's reach goes away: no read-path function calls an outlined body. Under O, a control
+still has to bracket placement, which moves up to 21 cells there. In F it moved 1 to 3, in one set (rework 2,
+V10).
 
 **6.2 What the A/A numbers support.** False fails per arrangement, under the rule as it is (166 judged cells):
 
@@ -321,7 +349,8 @@ past the controls. A higher threshold therefore barely helps (`rule6.txt`):
 | max(10 µs, 3 %) | 1, 2, 0 | 0, 2, 0, 0, 0, 0, 0, 0, 0 | 40 / 2 | 2 / 12 | 0 / 0 |
 | max(20 µs, 1 %) | 0, 2, 0 | 1, 2, 0, 0, 0, 1, 0, 0, 1 | 29 / 3 | 0 / 1 | 0 / 0 |
 
-What does separate noise from effect is **repetition**:
+What the numbers support is that **repetition** separates noise from effect. They are consistent with it but do
+not show it: there are two independent same-build pairs (rework 2, V10):
 - no cell failed in two of the six S6-T29 A/A arrangements;
 - the same builds timed twice share no failing cell:
   - S6-T21's first set and its retake: 1 and 1, none in common;
@@ -372,7 +401,23 @@ of one or two failing cells is then read against it.
   - `docs/layers.md`: unchanged;
   - the build section of the README and `PROJECT-STATE.md`;
   - the timing rule's note that S6-T28's controls were built in S.
-- **If F:** `-Doptimize=ReleaseFast` with strip in `build_native.sh`, and natives about 750 to 820 KB larger each.
+- **If F:** `-Doptimize=ReleaseFast` with strip in `build_native.sh` (`f.patch`), and natives about 750 to 820 KB
+  larger each. The release suites move with it (rework 2, V9):
+  - ROLES.md's "suites in Debug and in ReleaseSmall" becomes Debug and ReleaseFast;
+  - the CI job `native-linux-release` becomes ReleaseFast: `zig build test`, `zig build test-abi`, the release
+    `searchd` its Python suites and J2 run against;
+  - so does the Debug job's filename-complexity guard loop (`for guard_mode in Debug ReleaseSmall`).
+
+  Zig builds every one of these directly in ReleaseFast, so, unlike O's route, they test the code that ships
+  with no extra step. On F's build of 28592b6 (shown, under load; `suites-on-F.txt`):
+  - `zig build test -Doptimize=ReleaseFast`: 671 of 680 pass, 9 skipped, as in ReleaseSmall;
+  - `test-abi`: 26 of 26;
+  - the Dart package: 122;
+  - the Python suites with F's dylib and `searchd`: 706 of 707. The one failure is
+    `test_query_latency`'s growth guard for `the and of to in`: the 10k/1k ratio is 9.35 to 10.41 against its
+    limit of 9.0, in four runs of four. F is faster at both sizes (10k 0.58 ms against S's 0.78), but faster at
+    1k still, so the ratio rises. Shipping F would re-set that guard, as S4-T1 raised it from 8.0 to 9.0. S gives
+    7.5 and O 8.1.
 - **If S:** nothing changes in the build, and Proposal A (or C) becomes the rule's change.
 - **The rule:** none of section 6 is adopted here.
 
@@ -390,3 +435,6 @@ of one or two failing cells is then read against it.
 - How O and F behave on a phone. Every number here is from macOS arm64: no timed run on iOS or Android.
 - Whether a later Zig keeps the behaviours O relies on.
 - The A/A rate in F and M: not run, as ruling 5 asks it only for S and the recommended candidate.
+- **F's own A/A or a second F pair set** (rework 2, V9): not measured. F's case for "a read path the rule can
+  judge" rests on one pair set. It would take about 8 to 11 minutes of runs on a quiet machine, if the maintainer
+  wants it before choosing.

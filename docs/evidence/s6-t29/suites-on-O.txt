@@ -17,3 +17,13 @@ abi_test: 26/26 checks passed
 dyld: <work>/lib/libsearch_simpli.dylib
 
 Control, the same harness linked against C-S's dylib (cbd5919c…): exit 0, abi_test: 26/26 checks passed.
+
+Rework 2 (V7), corrections to the account above:
+- The 1 Python process that loaded O's dylib is the unittest runner, where every test runs. The 21 others are Python child processes. searchd is not Python, so the sitecustomize hook cannot see it.
+- What ties the Python suite to O's searchd is SEARCHD_BINARY (O's searchd, b83195e0…). scripts/prototypes/s6t29/v4/searchd_dependence.sh, run by the builder (rework 2):
+    13 test modules read SEARCHD_BINARY
+    searchd: sha256 b83195e098ee65a8
+    SEARCHD_BINARY = that searchd: Ran 147 tests in 42.829s OK 
+    SEARCHD_BINARY = a path that does not exist, Zig off PATH, SEARCH_SIMPLI_NO_ZIG=1: Ran 68 tests in 21.688s OK (skipped=15) 
+  So 79 tests ran only on O's searchd (the verifier counted the same: verify/v4-check.txt).
+- In the Dart suite only the library is O's: parity_test.dart and conformance_test.dart build a Debug searchd from source, and old_library_test.dart builds its own library.

@@ -5,11 +5,15 @@
 #   Zig 0.16.0 on PATH)
 # 1. Python: python3 -m unittest discover -s tests with SEARCH_SIMPLI_LIBRARY_PATH and SEARCHD_BINARY set to copies
 #    in WORK/lib; this folder's sitecustomize.py (on PYTHONPATH) records, at each Python process's exit, which
-#    search_simpli images it had loaded and their sha256 (WORK/loaded-python.txt).
+#    search_simpli images it had loaded and their sha256 (WORK/loaded-python.txt). (Rework 2, V7: the one process
+#    that loads the library is the unittest runner, where every test runs; the others are Python child processes.
+#    searchd is not Python, so the hook cannot see it: SEARCHD_BINARY is what ties the tests to it, and
+#    searchd_dependence.sh counts the tests that depend on it.)
 # 2. Dart: the SDK's own dart (not flutter/bin/dart, a shell script, whose shell drops DYLD_* variables) runs
 #    `dart test` with SEARCH_SIMPLI_LIBRARY_PATH set; then one library test file again with DYLD_PRINT_LIBRARIES=1,
 #    which lists the library image dyld loaded. (The whole suite under DYLD_PRINT_LIBRARIES times out: every child
-#    process, `zig build` included, prints its images.)
+#    process, `zig build` included, prints its images.) Only the library is the given build's: parity_test.dart
+#    and conformance_test.dart build a Debug searchd from source, and old_library_test.dart builds its own library.
 # 3. ABI: zig/tests/abi_test.c compiled with zig cc and linked against the prebuilt dylib (rpath to WORK/lib), run
 #    under DYLD_PRINT_LIBRARIES=1. `zig build test-abi` itself links a static library it compiles through Zig's own
 #    pipeline, so it cannot test a prebuilt library.

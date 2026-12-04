@@ -17,7 +17,7 @@ or implementation tasks; current search behavior and native artifacts are unchan
 
 ## How the library is built (S6-T29, from S6-T28's timing; Part 1 measured and ADR 0008 Proposed, 3 Dec 2026; on `task/S6-T29`, not merged)
 
-**Part 1 and rework 1 done, awaiting the maintainer's choice.** Four ways of building the same sources were built for `1046936`,
+**Part 1 done with reworks 1 and 2, verified twice, awaiting the maintainer's choice; Part 2 not filed.** Four ways of building the same sources were built for `1046936`,
 `bf54bd3` and `28592b6` in scratch archives and timed on 3 Dec (six sets, 16:06 to 17:06, no gate refused):
 - S, today's ReleaseSmall;
 - F, the whole library ReleaseFast;
@@ -40,13 +40,15 @@ Rework 1 (the verifier's PASS WITH FINDINGS) adds three things:
 - in O the read path is still sensitive to placement: never-run code alone moves up to 21 cells;
 - O is the bitcode route and the outliner off together. Timed on 3 Dec (18:17 to 18:35, no gate refused), the route
   alone (Sr) is no faster than S (5 cells faster, 11 slower, prose `warm filename` +4.6 %). O's speed-up (69 cells
-  faster than Sr) and its writer cost (+3.1 to +6.2 % on full builds) are both the outliner being off;
+  faster than Sr) and its writer cost (+3.1 to +6.2 % on full builds) are both the outliner being off, in one set
+  each, consistent with Part 1;
 - the Python, Dart and ABI suites pass against O's binaries.
 
 The ADR is re-stated:
 - O if size decides;
 - F if the aim is a read path the timing rule can judge. In F, never-run code moves 1 to 3 cells, against up to
-  21 in O;
+  21 in O. F rests on one pair set and no A/A. Its suites pass on ReleaseFast binaries except one Python latency
+  guard, which would need re-setting;
 - otherwise S, with Proposal A.
 
 F is 25 to 62 % faster but adds about 750 to 820 KB to each native (about 0.3 MB by deflate size, argued as the download's growth, not measured). The note proposes,
