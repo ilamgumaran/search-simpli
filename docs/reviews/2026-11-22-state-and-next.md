@@ -27,6 +27,29 @@ follows it: how the library should be built so that a feature's code does not
 move the read path, and what the timing rule should judge
 ([03-next](../journey/03-next.md)).
 
+**S6-T29 Part 1 is merged** (`740af67`), the task that followed: measurements
+and a decision note, nothing that ships.
+[ADR 0008](../decisions/0008-how-the-library-is-built.md) is Proposed and the
+choice is the maintainer's. Four ways of building the same sources were built
+for three trees and timed (eight gated sets, none refused):
+- **As today (ReleaseSmall):** 117 to 142 of the read path's functions change
+  when S6-T28's code is added.
+- **The outliner off (O), by a two-stage build through Zig's clang:** today's
+  size, 15 functions change, 66 cells faster and none slower. But the rule
+  still fails 13 cells on S6-T28's code, never-run code alone still moves up
+  to 21 cells by placement, full writer builds are 3.1 to 4.5 % slower, and
+  the build leans on behaviour Zig 0.16 does not promise.
+- **The whole library ReleaseFast (F):** no cell slower, 96 faster, the rule
+  fails 0 and 1, never-run code moves 1 to 3 cells; about 0.75 to 0.82 MB
+  more per native.
+- **The read path ReleaseFast (M):** as F, and the layer rule refuses it.
+
+The note also measured the rule's own noise (identical builds fail 1, 2 and 0
+cells of 166 as built today, no cell twice) and proposes, without adopting
+it, that a cell count only if it fails in two independent sets. Reviewers are
+asked which build they would choose and why, and whether that proposal is
+enough evidence (two independent pairs) to change the rule.
+
 ## Update, 29 Nov 2026
 
 **S6-T24 is merged** (`f5c6715`): pattern search, `scan`, on every interface;
