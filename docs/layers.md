@@ -47,7 +47,7 @@ in CI (the `checks` job, no Zig needed) and through `python3 -m unittest`
 (`tests/test_check_layers.py`). `scripts/check_test_counts.py` runs `zig build test
 --summary all` and compares each step's total with the checker's listing; it runs in
 CI where the Zig tests run (the `native-linux` job in Debug and `native-linux-release`
-in ReleaseSmall) and is tested by `tests/test_check_test_counts.py`.
+in ReleaseFast, the shipped mode; ReleaseSmall before S6-T29) and is tested by `tests/test_check_test_counts.py`.
 
 The two are separate guards that catch different losses of a test, and both must pass.
 The static checker reads the source without a toolchain and names the file, but reads

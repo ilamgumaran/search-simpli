@@ -251,7 +251,8 @@ tool/build_native.sh
 ```
 
 Requires the pinned Zig 0.16.0 toolchain on `PATH` (or `ZIG=/path/to/zig`).
-This runs `zig build lib -Doptimize=ReleaseSmall` in `../../../zig/` and
+This runs `zig build lib -Doptimize=ReleaseFast` (the shipped mode from 0.13.1,
+[ADR 0008](../../../docs/decisions/0008-how-the-library-is-built.md); `ReleaseSmall` before) in `../../../zig/` and
 copies the artifacts into `native/` (the iOS binary is linked by
 `xcrun --sdk iphoneos clang` from the Zig static library and wrapped as
 `native/ios-arm64/search_simpli.framework`; the iOS build needs macOS with

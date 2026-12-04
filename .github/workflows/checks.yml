@@ -140,7 +140,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for guard_mode in Debug ReleaseSmall; do
+          for guard_mode in Debug ReleaseFast; do
             zig test -O"$guard_mode" -lc src/core/filename_complexity_test.zig --test-filter 'filename query complexity' 2>&1 | tee "$RUNNER_TEMP/filename-complexity-$guard_mode.log"
             grep -Fq 'All 2 tests passed.' "$RUNNER_TEMP/filename-complexity-$guard_mode.log"
           done
@@ -173,7 +173,8 @@ jobs:
   # `apply_changes` crashed `searchd serve` only in release builds (a stale
   # allocator across the reload) while every Debug job above stayed green, so
   # the engine tests, the C ABI harness and the Python suites also run against
-  # a ReleaseSmall build.
+  # a release build: ReleaseFast, the mode that ships from S6-T29 (ADR 0008;
+  # ReleaseSmall before).
   native-linux-release:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -208,27 +209,27 @@ jobs:
           echo "$zig_dir" >> "$GITHUB_PATH"
           echo "ZIG_GLOBAL_CACHE_DIR=$RUNNER_TEMP/zig-cache" >> "$GITHUB_ENV"
 
-      - name: Zig engine tests (ReleaseSmall), each step's total against the listing
-        run: python3 -u scripts/check_test_counts.py --run -- -Doptimize=ReleaseSmall -j2
+      - name: Zig engine tests (ReleaseFast), each step's total against the listing
+        run: python3 -u scripts/check_test_counts.py --run -- -Doptimize=ReleaseFast -j2
 
-      - name: Zig C ABI tests (ReleaseSmall)
+      - name: Zig C ABI tests (ReleaseFast)
         working-directory: zig
-        run: zig build test-abi -Doptimize=ReleaseSmall -j2 --summary all
+        run: zig build test-abi -Doptimize=ReleaseFast -j2 --summary all
 
-      - name: Build searchd (ReleaseSmall)
+      - name: Build searchd (ReleaseFast)
         working-directory: zig
         shell: bash
         run: |
           set -euo pipefail
-          zig build -Doptimize=ReleaseSmall -j2 --prefix "$RUNNER_TEMP/release"
+          zig build -Doptimize=ReleaseFast -j2 --prefix "$RUNNER_TEMP/release"
           test -x "$RUNNER_TEMP/release/bin/searchd"
 
-      # S5-T6 (review R02): J2 through this job's ReleaseSmall searchd, in content
+      # S5-T6 (review R02): J2 through this job's release searchd, in content
       # and both, every query of the pack (the count is asserted; no skip, no
       # fallback to the Python reference), then the gate against the committed
       # baseline. The baseline's searchd cells were recorded on macOS arm64; the
       # differences step lists, as warnings, every cell where this x86_64 run moved.
-      - name: J2 through the ReleaseSmall searchd (content and both, no skips)
+      - name: J2 through the ReleaseFast searchd (content and both, no skips)
         shell: bash
         env:
           PYTHONHASHSEED: "0"
@@ -280,7 +281,7 @@ jobs:
 
       # The suites find the binary through SEARCHD_BINARY (tests/test_folder_surfaces.py
       # build_searchd, tests/test_cli_process.py); without it they build a Debug one.
-      - name: Python behavioral tests against the ReleaseSmall searchd
+      - name: Python behavioral tests against the ReleaseFast searchd
         shell: bash
         run: |
           set -euo pipefail
@@ -288,7 +289,7 @@ jobs:
             SEARCHD_BINARY="$RUNNER_TEMP/release/bin/searchd" \
             python3 -m unittest discover -s tests -v
 
-      - name: Folder surfaces, tool schemas and MCP against the ReleaseSmall searchd (no skips allowed)
+      - name: Folder surfaces, tool schemas and MCP against the ReleaseFast searchd (no skips allowed)
         shell: bash
         run: |
           set -euo pipefail

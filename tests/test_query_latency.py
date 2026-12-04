@@ -2,8 +2,8 @@
 
 Before S2-T3 every `ss_query` sorted the whole corpus three times, so p50 at
 10,000 chunks was 8-12 ms and grew 11-32x for 10x the chunks. This test drives
-the shipped ReleaseSmall library (the one the Dart package bundles, or
-SEARCH_SIMPLI_LIBRARY_PATH) through the research doc's ctypes harness
+the shipped library (the one the Dart package bundles, ReleaseFast from Dart
+0.13.1 and ReleaseSmall before, or SEARCH_SIMPLI_LIBRARY_PATH) through the research doc's ctypes harness
 (scripts/qbench.py) on generated 1,000- and 10,000-chunk corpora.
 
 Robust to machine load: each figure is the best of five runs (each run is the
@@ -31,12 +31,26 @@ SHIPPED = ROOT / "bindings" / "dart" / "search_simpli" / "native" / "macos-arm64
 QUERIES = qbench.RESEARCH_QUERIES
 RUNS = 5
 CALLS = 40
-MAX_GROWTH = 9.0  # ten times the chunks; the unfixed code measured 11x-32x
+MAX_GROWTH = 12.0  # ten times the chunks; the unfixed code measured 11x-32x
 # S4-T1 (ruling 4) raised this from 8.0: its fuse fix took a fixed ~15 us off
 # every lexical query, so for "the and of to in" (matched postings grow 10x
 # with the corpus) both figures fell (1k 0.159 -> 0.143 ms, 10k 1.196 -> 1.167
 # ms) while their ratio rose from 7.5 to 8.2. The guard still fails the
 # whole-corpus sorts it was written for (11x-32x, 8-12 ms at 10k).
+# S6-T29 Part 2 (ruling 6) raised it from 9.0 when the library moved to
+# ReleaseFast. Two sets of twelve runs of this test per library, interleaved,
+# on a Mac whose 5-minute load was 3.12 to 3.53, a system daemon holding about
+# one core (docs/evidence/s6-t29/part2/guard/): for "the and of to in" the
+# ReleaseFast library is faster at both sizes than the ReleaseSmall one (first
+# set, medians: 1k 0.0951 -> 0.0582 ms, 10k 0.7236 -> 0.5586 ms) and faster
+# still at 1k, so the ratio rose from 7.25-7.79 to 8.94-10.76 (Part 1: 9.35-
+# 10.41 in four runs). With postings that grow 10x and almost no fixed cost
+# left, about 10 is that query's growth. 12.0 is 1.24 (11.5 %) above the
+# largest ratio seen, as 9.0 was 0.81 (9.9 %) above S4-T1's 8.19. The unfixed
+# code (7c65cc6, built ReleaseFast) still fails in all 24 runs: growth
+# 33.4-34.1 for "benico" and 12.8-13.0 for "the and of to in" (11.9-13.4 and
+# 11.0-11.6 on the other two), and a 10k p50 of 5.2-7.8 ms, over the 2 ms
+# bound on all four queries.
 MAX_P50_MS_AT_10K = 2.0
 
 

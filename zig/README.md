@@ -55,7 +55,7 @@ A benchmark of `src/tests/` imports the modules, so name them (`-lc` where the
 benchmark's own usage line has it; `scripts/mcp_overhead.py` builds this command):
 
 ```sh
-zig run -lc -OReleaseSmall --dep core --dep operations -Mroot=zig/src/tests/fold_bench.zig \
+zig run -lc -OReleaseFast --dep core --dep operations -Mroot=zig/src/tests/fold_bench.zig \
   --dep core -Moperations=zig/src/ops/operations.zig -Mcore=zig/src/core/core.zig -- INDEX
 ```
 

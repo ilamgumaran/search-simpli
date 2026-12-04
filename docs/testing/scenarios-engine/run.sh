@@ -10,6 +10,6 @@ scratch=$1
 shift
 unset SEARCH_SIMPLI_LIBRARY_PATH
 repo=$(cd "$(dirname "$0")/../../.." && pwd)
-(cd "$repo/zig" && zig build -Doptimize=ReleaseSmall)
+(cd "$repo/zig" && zig build -Doptimize=ReleaseFast)
 python3 -I "$repo/docs/testing/scenarios-engine/run_scenarios.py" \
     --searchd "$repo/zig/zig-out/bin/searchd" --scratch "$scratch" "$@"

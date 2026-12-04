@@ -1,9 +1,10 @@
 # ADR 0008 · How the library is built: the machine outliner and the read path
 
-**Status:** Proposed. Decision note of [S6-T29](../tasks/S6-T29.md), Part 1, 3 Dec 2026, corrected and re-stated in
+**Status:** Accepted, 4 Dec 2026: candidate F (the Decision below). Proposed as the decision note of [S6-T29](../tasks/S6-T29.md), Part 1, 3 Dec 2026, corrected and re-stated in
 rework 1 (Part A, untimed; Part B, the route's own timing, 3 Dec, 18:17 to 18:35), and corrected in rework 2
-(untimed: wording, and the suites on F's binaries). The choice is the maintainer's. Nothing that ships has changed:
-- the committed natives, `zig/build.zig`'s defaults, `tool/build_native.sh`, the contracts and the timing rule are
+(untimed: wording, and the suites on F's binaries). The choice was the maintainer's. In Part 1 nothing that
+shipped changed (Part 2 made F what ships: the Decision below):
+- the committed natives, `zig/build.zig`'s defaults, `tool/build_native.sh`, the contracts and the timing rule were
   as on `main` (`28592b6`);
 - every candidate was built in a scratch `git archive`, and its changes are kept as patches in
   [`scripts/prototypes/s6t29/`](../../scripts/prototypes/s6t29/);
@@ -14,6 +15,26 @@ How each claim is known:
 - *measured*: S6-T29's timed sets, taken on 3 Dec 2026, 16:06 to 17:06, behind S6-T14's gate (600 gates
   passed, none refused, no sleep in the window);
 - *argued*: reasoned, not run.
+
+## Decision (4 Dec 2026)
+
+**The maintainer's words:** "go with the speed-optimised build". That is **F**: the whole library ReleaseFast,
+stripped. Its cost was put to him with the choice: each native about 0.75 to 0.82 MB larger.
+
+What it changed ([S6-T29](../tasks/S6-T29.md), Part 2):
+- `zig/build.zig` strips the library, `searchd` and `fastmem` under ReleaseFast (`f.patch`, as Part 1 built it), and
+  `tool/build_native.sh` builds ReleaseFast. No engine, contract, format, C ABI, Dart API or answer changed.
+- The three natives were rebuilt; each is byte for byte Part 1's F build of `28592b6`: macOS 2,012,824 B, Android
+  2,042,152 B, iOS framework binary 1,989,984 B (+769,584, +820,192 and +749,000 B). Dart 0.13.1; contracts 2.11.0.
+- The release suites, CI's release job and the guard loops run ReleaseFast; ReleaseSmall is no longer run by default
+  ([`ROLES.md`](../process/ROLES.md)). Builds under the timing rule are made ReleaseFast from this task.
+- `tests/test_query_latency.py`'s `MAX_GROWTH` went from 9.0 to 12.0 (section 7's "If F"; the runs and margin are
+  beside the constant).
+
+**Not adopted:** nothing in section 6. Proposals A, B and C stay proposals: the maintainer chose the build, not a
+change to the rule. The recommendation below (section 4) stays as it was written for the choice.
+
+**F's own A/A** (section 8): ordered in Part 2 and not yet run; its result is added in section 8 when it is.
 
 ## 1. The question
 
@@ -438,3 +459,5 @@ of one or two failing cells is then read against it.
 - **F's own A/A or a second F pair set** (rework 2, V9): not measured. F's case for "a read path the rule can
   judge" rests on one pair set. It would take about 8 to 11 minutes of runs on a quiet machine, if the maintainer
   wants it before choosing.
+  - *Part 2 (after the choice of F):* F's A/A is ordered
+    ([`part2/orders-aa.txt`](../../scripts/prototypes/s6t29/part2/orders-aa.txt)) and not yet run.
