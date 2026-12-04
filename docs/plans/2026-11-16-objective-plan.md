@@ -66,7 +66,7 @@ text), one run each, so the timings are indications and the byte counts are exac
 
 | Objective | State | Evidence |
 | --- | --- | --- |
-| 1. Light | **Met.** One binary, `searchd`, of 1,095,880 B (`ReleaseSmall`, macOS arm64, measured by S6-T1; not fully static: it links `libSystem` on macOS); arm64 libraries 916,928–954,120 B; no third-party dependencies. | `bindings/dart/search_simpli/native/` |
+| 1. Light | **Met.** One binary, `searchd`, of 1,095,880 B (`ReleaseSmall`, macOS arm64, measured by S6-T1; not fully static: it links `libSystem` on macOS); arm64 libraries 916,928–954,120 B; no third-party dependencies. **4 Dec 2026 ([S6-T29](../tasks/S6-T29.md)):** the libraries now ship ReleaseFast and measure about 2 MB each (macOS 2,012,824 B, Android 2,042,152 B, iOS framework binary 1,989,984 B), from about 1.2 MB in `ReleaseSmall` (1,221,960 to 1,243,240 B at 0.13.0); the maintainer chose that growth for speed on 4 Dec 2026 ([ADR 0008](../decisions/0008-how-the-library-is-built.md)). | `bindings/dart/search_simpli/native/` |
 | 1. Search files directly | **Met since S6-T2** (16 Nov). `searchd search <folder> "<query>"` answers with no index directory, within 100 ms up to about 1,000 files and 1 s up to about 10,000. At `efbdd0e` it was a gap: every query needed a published index directory first. | [direct-search](../direct-search.md) |
 | 1. Semantic matches | **Partial.** The engine scores vectors and fuses by rank, but only for snapshots imported from the Python reference. A folder indexed by `searchd` is lexical only. | [roadmap](../roadmap.md) Phase 1 |
 | 2. Index read | **Met at 10k files.** A whole `searchd query` process on the 10,000-file index takes about 0.02 s; warm queries are 0.1–0.2 ms. | this review; `docs/evidence/s5-t12/` |

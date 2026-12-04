@@ -18,7 +18,8 @@
 //! finding the old bytes intact), and the C allocator, the one a release
 //! `searchd` gets (it links libc), which hands a freed block to the next
 //! allocation of that size: the mechanism of the original crash. Run under
-//! `zig build test` (Debug) and `zig build test -Doptimize=ReleaseSmall`.
+//! `zig build test` (Debug) and `zig build test -Doptimize=ReleaseFast`, the
+//! mode that ships (ReleaseSmall before S6-T29).
 const std = @import("std");
 const apply = @import("core").apply;
 const rpc = @import("interfaces").rpc;

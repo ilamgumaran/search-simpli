@@ -1,0 +1,5 @@
+F: 12 runs, test OK in 12
+  'benico'                                             1k median 0.0054 ms (0.0045-0.0108); 10k median 0.0068 ms (0.0052-0.0142); ratio median 1.13 (1.09-1.43); over 12 in 0 of 12
+  'hybrid retrieval'                                   1k median 0.0125 ms (0.0097-0.0258); 10k median 0.0474 ms (0.0372-0.0833); ratio median 3.73 (3.22-4.54); over 12 in 0 of 12
+  'how does the hybrid retrieval work for a search'    1k median 0.0761 ms (0.0585-0.1416); 10k median 0.5880 ms (0.4439-1.0655); ratio median 7.63 (5.99-8.92); over 12 in 0 of 12
+  'the and of to in'                                   1k median 0.0798 ms (0.0619-0.1632); 10k median 0.7843 ms (0.6126-1.3885); ratio median 9.85 (8.51-11.83); over 12 in 0 of 12

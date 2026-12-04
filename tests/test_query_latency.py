@@ -46,11 +46,15 @@ MAX_GROWTH = 12.0  # ten times the chunks; the unfixed code measured 11x-32x
 # still at 1k, so the ratio rose from 7.25-7.79 to 8.94-10.76 (Part 1: 9.35-
 # 10.41 in four runs). With postings that grow 10x and almost no fixed cost
 # left, about 10 is that query's growth. 12.0 is 1.24 (11.5 %) above the
-# largest ratio seen, as 9.0 was 0.81 (9.9 %) above S4-T1's 8.19. The unfixed
-# code (7c65cc6, built ReleaseFast) still fails in all 24 runs: growth
-# 33.4-34.1 for "benico" and 12.8-13.0 for "the and of to in" (11.9-13.4 and
-# 11.0-11.6 on the other two), and a 10k p50 of 5.2-7.8 ms, over the 2 ms
-# bound on all four queries.
+# largest ratio seen, as 9.0 was 0.81 (9.9 %) above S4-T1's 8.19.
+# At 12.0 the ratio alone no longer separates every unfixed query from a fixed
+# one. The unfixed code (7c65cc6, built ReleaseFast), in the same 24 runs:
+# growth 33.4-34.1 for "benico" and 12.8-13.0 for "the and of to in", over 12.0
+# in every run; 11.9-13.4 for the nine-word query, under 12.0 in one run of 24;
+# and 11.0-11.6 for "hybrid retrieval", under 12.0 in all 24. The absolute
+# bound below catches those: the unfixed 10k p50 was 5.2-7.8 ms, over 2 ms on
+# all four queries in every run. Every one of the 24 runs still failed the
+# growth check on two or three queries, so none failed on the 2 ms bound alone.
 MAX_P50_MS_AT_10K = 2.0
 
 

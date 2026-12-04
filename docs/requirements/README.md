@@ -211,7 +211,7 @@ until promoted.
 
 | NFR-10 | Phrase/words latency and generation-bound paging | CAP-19 | Diagnostic · implemented (S3-T2: [task](../tasks/S3-T2.md)) |
 | NFR-11 | Positional segment size budget | CAP-19 | Diagnostic · implemented (S3-T2: [task](../tasks/S3-T2.md)) |
-| NFR-12 | Full/incremental indexing time and memory budgets (one-changed-file bound in ReleaseSmall since S4-T1) | CAP-19 | Diagnostic · implemented (S3-T3: [task](../tasks/S3-T3.md); S4-T1: [task](../tasks/S4-T1.md)) |
+| NFR-12 | Full/incremental indexing time and memory budgets (one-changed-file bound in the shipped build: ReleaseFast since S6-T29, ReleaseSmall from S4-T1 until then) | CAP-19 | Diagnostic · implemented (S3-T3: [task](../tasks/S3-T3.md); S4-T1: [task](../tasks/S4-T1.md)) |
 | NFR-13 | Bounded caller-owned workspaces and bounded reads | CAP-19 | Diagnostic · implemented (S4-T1: [task](../tasks/S4-T1.md)) |
 | NFR-14 | Dependency-free MCP server and conformance client | CAP-19 | Diagnostic · implemented (S3-T6: `zig/src/interfaces/mcp.zig` Zig only, `tests/mcp_client.py` standard library; [task](../tasks/S3-T6.md)) |
 | NFR-15 | Direct search creates no file or directory anywhere; its cost against the index path is measured, not assumed | CAP-20 | Implemented and verified (S6-T2: [task](../tasks/S6-T2.md)) |

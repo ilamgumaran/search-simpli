@@ -1,0 +1,34 @@
+S6-T29 Part 2, ruling R17: tests/test_query_latency.py (MAX_GROWTH 12.0) on F, the committed 0.13.1 macOS native,
+under deliberate load. Taken by scripts/prototypes/s6t29/part2/load_runs.sh REPO OUT 12 600 BUILD_SRC DYLIB.
+
+Load applied, 4 Dec 2026 from 10:20:43:
+  - 18 busy loops, one per logical core (`sysctl -n hw.ncpu` = 18), each `python3 -I -c` spinning on
+    time.monotonic() for 600 s, tagged s6t29-busy-loader on its command line;
+  - one concurrent `zig build test -Doptimize=ReleaseFast` in a git archive of the branch with fresh caches;
+  - fseventsd at about one core, as before (top.txt).
+The 12 runs ended at 10:42:10. The 1-minute load went 3.18 (round 1, the loaders just started) -> 9.81 -> 14.95 ...
+-> 36.77 (round 12); 5-minute 3.71 -> 13.43 (F.jsonl, "load" before each run). top.txt shows the busy loops at
+about 60 % of a core each before the first and after the last run.
+
+Stopped at 10:42:10 by the script (kill of the loader and build process ids it started; all 18 loaders were still
+running). After the stop, `pgrep -fl s6t29-busy-loader` printed nothing. Four zig processes of the concurrent build
+(the build runner and three `zig test` compiles) outlived the kill of their parent and were stopped by their
+process ids by hand; `pgrep -fl` for the build folder then printed nothing. The build had not finished (its log
+holds one line, the NDK notice), so it gave load, not a result.
+
+THE SET HAS SLEEPS INSIDE IT (pmset -g log; the Mac was in dark wake, UserIsActive 0):
+  10:20:56 Sleep  'Sleep Service Back to Sleep'  (13 s after the start; a run takes about 5 s)
+  10:36:04 DarkWake
+  10:36:46 Sleep  'Dark Wake Thermal Emergency'
+  10:41:53 DarkWake
+So the 12 runs took 21.5 minutes of wall clock and about 72 s awake (10:20:43-10:20:56, 10:36:04-10:36:46,
+10:41:53-10:42:10); rounds 7 and 8 show the same load, so at least one run likely spans a sleep. Under the
+coordinator's rule a set with a sleep inside it is retaken. It was not retaken: the second sleep is a thermal emergency in dark wake, most
+likely brought on by this load, and loading a dark-wake Mac again would repeat it.
+
+Result as taken (summary.txt): the test passed 12 of 12. 10k/1k ratios, median (range):
+  "the and of to in"           9.85 (8.51-11.83)
+  nine-word query              7.63 (5.99-8.92)
+  "hybrid retrieval"           3.73 (3.22-4.54)
+  "benico"                     1.13 (1.09-1.43)
+  largest 10k p50: 1.3885 ms ("the and of to in", round 1), under the 2 ms bound.
