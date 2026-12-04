@@ -1,0 +1,5 @@
+S6-T29 Part 1 timing: sleep and wake events in pmset -g log from 16:06:00 to 17:06:30 on 3 Dec 2026 (the six sets' window, 16:06:43 to 17:06:24):
+  Sleep, Wake or DarkWake entries: 0
+  the last such entry before the window: 2026-12-03 12:11:26 -0500 DarkWake            	DarkWake from
+Writer rows:  750 "slept": false
+Gates: 600 passed, 0 refused; no run owed.

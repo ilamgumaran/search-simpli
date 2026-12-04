@@ -1,0 +1,8 @@
+python3 -I scripts/prototypes/s6t29/verify/moves_check.py docs/evidence
+O pair           Omain2 6/0 prose 0; OclB 1/0 prose 0; OciB 21/6 prose 15 (largest +9.2 % warm filename have drink); OclC 2/0 prose 0; OciC 10/6 prose 4 (largest +5.6 % warm both across lengthy seeming 04276)
+F pair           Fmain2 1/1 prose 0; Fcl 2/0 prose 0; Fci 3/8 prose 0
+M pair           Mmain2 0/3 prose 0; MclB 3/1 prose 0; MciB 4/3 prose 0; MclC 1/2 prose 0; MciC 8/2 prose 2 (largest +12.1 % warm both the within)
+A/A in S         Saa2 2/1 prose 0; Saa3 0/0 prose 0; Scl 0/9 prose 0; Sci 6/3 prose 6 (largest +4.8 % warm filename within)
+A/A in O         Oaa2 2/0 prose 0; Oaa3 1/0 prose 0; Ocl 4/0 prose 0; Oci 0/18 prose 0
+S6-T28 first     main2 1/1 prose 0; cl 10/3 prose 1 (largest +2.9 % warm both have drink); ci 19/1 prose 7 (largest +4.6 % warm both have drink)
+S6-T28 rework 4  main2 2/1 prose 1 (largest +4.0 % warm both have drink); cl 5/2 prose 1 (largest +2.6 % warm both have drink); ci 7/0 prose 6 (largest +4.8 % warm both have drink)

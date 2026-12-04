@@ -1,0 +1,40 @@
+--- 1. ReleaseSmall, nothing else (the baseline)
+  -> p-s.o made, OUTLINED_FUNCTION_* symbols: 1
+--- 2. ReleaseFast (no minsize, so no outliner)
+  -> p-f.o made, OUTLINED_FUNCTION_* symbols: 0
+--- 3. -mllvm -enable-machine-outliner=never
+error: unrecognized parameter: '-mllvm'
+  -> no object
+--- 4. -mno-outline (clang's switch)
+error: unrecognized parameter: '-mno-outline'
+  -> no object
+--- 5. -fno-outline
+error: unrecognized parameter: '-fno-outline'
+  -> no object
+--- 6. a CPU feature: -mcpu=apple_m1-outline (no such feature is expected)
+info: available CPU features for architecture 'aarch64':
+ a320: Cortex-A320 ARM processors
+ addr_lsl_slow_14: Address operands with shift amount of 1 or 4 are slow
+  -> no object
+--- 7. a per-function builtin: @setOptimizeMode
+q.zig:2:5: error: invalid builtin function: '@setOptimizeMode'
+    @setOptimizeMode(.ReleaseFast);
+    ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  -> no object
+--- 8. link-time optimization: zig build-lib -dynamic -flto (Mach-O)
+error: LTO requires using LLD
+  -> no object
+--- 9. the LLVM bitcode Zig writes (-femit-llvm-bc; its help says optimized, 9d shows it is not), compiled again by zig build-obj
+  -> p.bc made (6112 B)
+--- 9a. the bitcode compiled again, no flag (does it give back the baseline?)
+  -> p-9a.o made, OUTLINED_FUNCTION_* symbols: 1
+--- 9b. the bitcode compiled again with -cflags -mno-outline --
+  -> p-9b.o made, OUTLINED_FUNCTION_* symbols: 0
+--- 9c. the bitcode compiled again with -cflags -mllvm -enable-machine-outliner=never --
+  -> p-9c.o made, OUTLINED_FUNCTION_* symbols: 0
+  p-9a.o __text 192 B; baseline p-s.o 192 B
+  p-9b.o __text 240 B; baseline p-s.o 192 B
+  p-9c.o __text 240 B; baseline p-s.o 192 B
+  9a's instructions are the baseline's
+--- 9d. is -femit-llvm-bc's file the unoptimized module (--verbose-llvm-bc, which Zig's help calls unoptimized)?
+  p.bc is byte for byte the unoptimized bitcode

@@ -1,0 +1,45 @@
+S6-T29 rework 2 (V9): the suites on F's binaries, untimed, 3 Dec 2026 (machine loaded by app work).
+F = 28592b6 with scripts/prototypes/s6t29/f.patch, ReleaseFast (<scratch>/b/C-F: dylib 43d0e6b9…, searchd 15d43732…).
+Run by DART=<the SDK's dart> scripts/prototypes/s6t29/v4/f_suites.sh <repo> <scratch> <scratch>/v4/run-F2:
+
+== zig build test / test-abi, ReleaseFast, in a full archive of 28592b6 with f.patch
+zig build test exit 0
+Build Summary: 17/17 steps succeeded; 671/680 tests passed (9 skipped)
+zig build test-abi exit 0
+abi_test: 26/26 checks passed
+== suites_on_built.sh, C-F
+43d0e6b9860e72d9d9f5daadb0b22c83ee23547f7b62b0b57bcc724250dbbff0  <work>/lib/libsearch_simpli.dylib
+15d437328525f0f2a57100492c46b7d0967127ee3fde7d7cb00e5634f8faf629  <work>/lib/searchd
+== Python
+FAIL: test_ten_times_the_chunks_costs_far_less_than_ten_times_more_and_under_2ms (test_query_latency.QueryLatencyTest) (query='the and of to in')
+Ran 707 tests in 121.911s
+FAILED (failures=1)
+Python processes and the search_simpli image each had loaded at exit (count, sha256, path):
+   1 43d0e6b9860e72d9 <work>/lib/libsearch_simpli.dylib
+  21 none 
+== Dart
++122: All tests passed!
+dyld, test/search_simpli_test.dart: <work>/lib/libsearch_simpli.dylib
+== ABI harness
+abi_test: 26/26 checks passed
+dyld: <work>/lib/libsearch_simpli.dylib
+== searchd_dependence.sh, F's searchd
+13 test modules read SEARCHD_BINARY
+searchd: sha256 15d437328525f0f2
+SEARCHD_BINARY = that searchd: Ran 147 tests in 44.188s OK 
+SEARCHD_BINARY = a path that does not exist, Zig off PATH, SEARCH_SIMPLI_NO_ZIG=1: Ran 68 tests in 23.639s OK (skipped=15) 
+
+
+How the loaded binaries were confirmed:
+- the library: in Python, sitecustomize.py's record shows the one process that loads it (the unittest runner, where every test runs) loaded F's dylib (43d0e6b9…); the other 21 are Python child processes, which load none. In Dart and the ABI harness, DYLD_PRINT_LIBRARIES shows F's dylib.
+- searchd: SEARCHD_BINARY named F's searchd (15d43732…). searchd_dependence.sh: 147 tests in the 13 modules that read it run with it, 68 without it (Zig off PATH, SEARCH_SIMPLI_NO_ZIG=1), so 79 tests ran only on F's searchd.
+- Dart: only the library is F's. parity_test.dart and conformance_test.dart build a Debug searchd from source; old_library_test.dart builds its own library.
+- zig build test and test-abi: Zig built them from 28592b6's sources in ReleaseFast, the mode F ships.
+
+A first attempt ran zig build test in builds.sh's archive <scratch>/b/C-F, which holds only zig/, bindings/ and contracts/: 578/680 passed, 9 skipped, 93 failed, every failure a test that reads the repository's fixtures or Python goldens (absent there). The same command in the full archive above: 671/680, 9 skipped. In the worktree (28592b6's sources, without f.patch's strip), ReleaseFast: 671/680, 9 skipped.
+
+The one Python failure, tests.test_query_latency (query 'the and of to in': the 10k/1k growth ratio is above MAX_GROWTH = 9.0), failed in both full runs on F (growth 10.16 in the first, 10.41 in the second). Run alone, twice per library (SEARCH_SIMPLI_LIBRARY_PATH at each build's dylib; python3 -m unittest tests.test_query_latency):
+  S: OK, OK      'the and of to in': 1k 0.1042 / 0.1035 ms, 10k 0.7805 / 0.7782 ms, growth 7.49 / 7.52
+  F: FAIL, FAIL  1k 0.0617 / 0.0621 ms, 10k 0.5805 / 0.5807 ms, growth 9.40 / 9.35
+  O: OK, OK      1k 0.0868 / 0.0881 ms, 10k 0.7088 / 0.7095 ms, growth 8.16 / 8.06
+F is faster at both sizes, but more at 1k than at 10k, so the ratio the guard checks rises past 9.0. The 10k time stays well under the guard's 2 ms. Shipping F would need this guard re-set, as S4-T1 once raised it from 8.0 to 9.0.

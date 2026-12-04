@@ -1,0 +1,74 @@
+1. Index files: each mode's searchd against S's, same tree (files differing; files in all)
+   C-S against C-S indexing again, timing-10k: none
+   C-S against C-S indexing again, prose-10k: none
+   C-S against C-S indexing again, tamil-10k: none
+   A-F against A-S, timing-10k: 0 of 9 differ
+   A-F against A-S, prose-10k: 0 of 9 differ
+   A-F against A-S, tamil-10k: 0 of 9 differ
+   A-M against A-S, timing-10k: 0 of 9 differ
+   A-M against A-S, prose-10k: 0 of 9 differ
+   A-M against A-S, tamil-10k: 0 of 9 differ
+   A-O against A-S, timing-10k: 0 of 9 differ
+   A-O against A-S, prose-10k: 0 of 9 differ
+   A-O against A-S, tamil-10k: 0 of 9 differ
+   B-F against B-S, timing-10k: 0 of 10 differ
+   B-F against B-S, prose-10k: 0 of 10 differ
+   B-F against B-S, tamil-10k: 0 of 10 differ
+   B-M against B-S, timing-10k: 0 of 10 differ
+   B-M against B-S, prose-10k: 0 of 10 differ
+   B-M against B-S, tamil-10k: 0 of 10 differ
+   B-O against B-S, timing-10k: 0 of 10 differ
+   B-O against B-S, prose-10k: 0 of 10 differ
+   B-O against B-S, tamil-10k: 0 of 10 differ
+   C-F against C-S, timing-10k: 0 of 10 differ
+   C-F against C-S, prose-10k: 0 of 10 differ
+   C-F against C-S, tamil-10k: 0 of 10 differ
+   C-M against C-S, timing-10k: 0 of 10 differ
+   C-M against C-S, prose-10k: 0 of 10 differ
+   C-M against C-S, tamil-10k: 0 of 10 differ
+   C-O against C-S, timing-10k: 0 of 10 differ
+   C-O against C-S, prose-10k: 0 of 10 differ
+   C-O against C-S, tamil-10k: 0 of 10 differ
+   files differing across modes beyond what two indexings by one build differ in: 0
+
+2. Answers (bench.py answers: every query under each field and every find, sha256)
+   timing-10k A-S against A-S: 54 of 54 answers the same; status line same
+   timing-10k A-F against A-S: 54 of 54 answers the same; status line same
+   timing-10k A-M against A-S: 54 of 54 answers the same; status line same
+   timing-10k A-O against A-S: 54 of 54 answers the same; status line same
+   timing-10k B-S against A-S: 54 of 54 answers the same; status line same
+   timing-10k B-F against A-S: 54 of 54 answers the same; status line same
+   timing-10k B-M against A-S: 54 of 54 answers the same; status line same
+   timing-10k B-O against A-S: 54 of 54 answers the same; status line same
+   timing-10k C-S against A-S: 54 of 54 answers the same; status line same
+   timing-10k C-F against A-S: 54 of 54 answers the same; status line same
+   timing-10k C-M against A-S: 54 of 54 answers the same; status line same
+   timing-10k C-O against A-S: 54 of 54 answers the same; status line same
+   timing-10k: every mode answers exactly as S in its own tree, status included: True (55 rows)
+   prose-10k A-S against A-S: 54 of 54 answers the same; status line same
+   prose-10k A-F against A-S: 54 of 54 answers the same; status line same
+   prose-10k A-M against A-S: 54 of 54 answers the same; status line same
+   prose-10k A-O against A-S: 54 of 54 answers the same; status line same
+   prose-10k B-S against A-S: 54 of 54 answers the same; status line same
+   prose-10k B-F against A-S: 54 of 54 answers the same; status line same
+   prose-10k B-M against A-S: 54 of 54 answers the same; status line same
+   prose-10k B-O against A-S: 54 of 54 answers the same; status line same
+   prose-10k C-S against A-S: 54 of 54 answers the same; status line same
+   prose-10k C-F against A-S: 54 of 54 answers the same; status line same
+   prose-10k C-M against A-S: 54 of 54 answers the same; status line same
+   prose-10k C-O against A-S: 54 of 54 answers the same; status line same
+   prose-10k: every mode answers exactly as S in its own tree, status included: True (55 rows)
+   tamil-10k A-S against A-S: 55 of 55 answers the same; status line same
+   tamil-10k A-F against A-S: 55 of 55 answers the same; status line same
+   tamil-10k A-M against A-S: 55 of 55 answers the same; status line same
+   tamil-10k A-O against A-S: 55 of 55 answers the same; status line same
+   tamil-10k B-S against A-S: 55 of 55 answers the same; status line same
+   tamil-10k B-F against A-S: 55 of 55 answers the same; status line same
+   tamil-10k B-M against A-S: 55 of 55 answers the same; status line same
+   tamil-10k B-O against A-S: 55 of 55 answers the same; status line same
+   tamil-10k C-S against A-S: 55 of 55 answers the same; status line same
+   tamil-10k C-F against A-S: 55 of 55 answers the same; status line same
+   tamil-10k C-M against A-S: 55 of 55 answers the same; status line same
+   tamil-10k C-O against A-S: 55 of 55 answers the same; status line same
+   tamil-10k: every mode answers exactly as S in its own tree, status included: True (56 rows)
+   answers differing from A-S: 0

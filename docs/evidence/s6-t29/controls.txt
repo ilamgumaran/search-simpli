@@ -1,0 +1,42 @@
+1. mac.patch changes no byte of the macOS dylib
+   A-F-mac = A-F (cmp)
+   A-M-mac = A-M (cmp)
+   A-O-mac = A-O (cmp)
+   C-S-mac = C-S (cmp)
+
+2. bytes of __text a block adds, per mode and place (1,000 blocks on A)
+   F place l: A-F 1368992, A-F-pl1000 1455584: 86.6 B a block
+   F place i: A-F 1368992, A-F-pi1000 1755932: 386.9 B a block
+   M place l: A-M 1335092, A-M-pl1000 1421684: 86.6 B a block
+   M place i: A-M 1335092, A-M-pi1000 1412472: 77.4 B a block
+   O place l: A-O 747264, A-O-pl1000 835948: 88.7 B a block
+   O place i: A-O 747264, A-O-pi1000 835588: 88.3 B a block
+
+3. the controls (target: the head's __text over the base build; miss = delta - target)
+   control      base   place blocks     __text      delta   target     miss  sha256
+   A-F-l3074    A-F    l       3074    1641012     272020   266176     5844  5656727b3464563e first try, not used
+   A-F-l3008    A-F    l       3008    1635192     266200   266176       24  c77f49c34bf29039 
+   A-F-ci       A-F    i        688    1635008     266016   266176     -160  5d3da4d14fa1846e head C-F (= B-F)
+   A-M-l2625    A-M    l       2625    1566640     231548   227340     4208  a79ce46ff04401ee first try, not used
+   A-M-l2577    A-M    l       2577    1562404     227312   227340      -28  14632ea5e40650ab 
+   A-M-ciB      A-M    i       2938    1581744     246652   227340    19312  cdc34c4bf6c37eea first try, not used
+   A-M-i2717    A-M    i       2717    1562080     226988   227340     -352  3882259cafb3347a 
+   A-M-l3046    A-M    l       3046    1604644     269552   263752     5800  fcfbb8d5c0379991 first try, not used
+   A-M-l2981    A-M    l       2981    1598764     263672   263752      -80  bd7f29fb6cc03fbb 
+   A-M-i3134    A-M    i       3134    1598948     263856   263752      104  bf956bc4654d82f0 
+   A-O-l1398    A-O    l       1398     872112     124848   123976      872  7057107ea46dbb1d first try, not used
+   A-O-i1404    A-O    i       1404     872192     124928   123976      952  ce90a31a3dfbb84e first try, not used
+   A-O-l1388    A-O    l       1388     871200     123936   123976      -40  ba64a6ccbe654762 
+   A-O-i1393    A-O    i       1393     871204     123940   123976      -36  93538d73421e6272 
+   A-O-l1504    A-O    l       1504     881748     134484   133388     1096  737954ae8ea63d11 first try, not used
+   A-O-i1510    A-O    i       1510     881716     134452   133388     1064  9b5fe039b8a16e05 first try, not used
+   A-O-l1492    A-O    l       1492     880656     133392   133388        4  ebb741fd63145126 
+   A-O-i1498    A-O    i       1498     880640     133376   133388      -12  17456d9b6a1fa371 
+   C-S-l1279    C-S    l       1279     882036     114020        -        -  82a4e444f228de5c A/A in S (S6-T28's count)
+   C-S-i1303    C-S    i       1303     882144     114128        -        -  de498e494d8d1ab1 A/A in S (S6-T28's count)
+   C-O-i1510    C-O    i       1510    1015104     134452        -        -  2c61884f91c26784 first count, not used
+   C-O-l1492    C-O    l       1492    1014044     133392        -        -  b0aa50010a76ea71 A/A in O (O's C count)
+   C-O-i1498    C-O    i       1498    1014028     133376        -        -  6fcd9bc982f5793a A/A in O (O's C count)
+   (C-O-l1504, the first count's A/A control at l, was stopped before it finished once the count was redone: not used.)
+   (A-F-l3014 and A-M-l2988, second tries started from the l rate at 2,625 blocks before the first tries ended,
+    were stopped before they finished once the first tries gave the rate at their own counts: not used.)

@@ -1,0 +1,29 @@
+S6-T29 Part 1, candidate M: the read path (readpath.py's 627/632 functions from the seven calls the bench makes, each tree's S build) by source file (readpath_files.py).
+
+== 1046936 (A-S)
+read path: 627 functions; engine files 238 in 28 files; standard library 389
+core (23 files, 195 functions): analysis.zig 4, analyzer_v2.zig 7, apply.zig 1, checksum.zig 2, chunker.zig 1, engine.zig 7, filename_field.zig 14, find.zig 17, fold.zig 21, fuzzy.zig 12, hybrid.zig 10, lexical_build.zig 1, lexical_segment.zig 10, manifest.zig 11, nfc.zig 12, postings.zig 13, scope.zig 15, scoring.zig 3, segment.zig 7, segment_v5.zig 4, snapshot_open.zig 2, title_field.zig 15, verb_forms.zig 6
+ops (4 files, 33 functions): filename_response.zig 4, ops.zig 14, report.zig 6, service.zig 9
+interfaces (1 files, 10 functions): abi.zig 10
+standard library by namespace: mem 90, sort 74, json 56, fmt 50, array_list 44, Io 23, hash_map 17, heap 8, unicode 7, hash 6, array_hash_map 5, BitStack 2, ascii 2, c 1, math 1, multi_array_list 1, posix 1, static_string_map 1
+
+== bf54bd3 (B-S)
+read path: 632 functions; engine files 239 in 28 files; standard library 393
+core (23 files, 196 functions): analysis.zig 4, analyzer_v2.zig 7, apply.zig 1, checksum.zig 2, chunker.zig 1, engine.zig 7, filename_field.zig 14, find.zig 17, fold.zig 21, fuzzy.zig 12, hybrid.zig 10, lexical_build.zig 1, lexical_segment.zig 10, manifest.zig 12, nfc.zig 12, postings.zig 13, scope.zig 15, scoring.zig 3, segment.zig 7, segment_v5.zig 4, snapshot_open.zig 2, title_field.zig 15, verb_forms.zig 6
+ops (4 files, 33 functions): filename_response.zig 4, ops.zig 14, report.zig 6, service.zig 9
+interfaces (1 files, 10 functions): abi.zig 10
+standard library by namespace: mem 91, sort 74, json 58, fmt 50, array_list 45, Io 23, hash_map 17, heap 8, unicode 7, hash 6, array_hash_map 5, BitStack 2, ascii 2, c 1, math 1, multi_array_list 1, posix 1, static_string_map 1
+
+== 28592b6 (C-S)
+read path: 632 functions; engine files 239 in 28 files; standard library 393
+core (23 files, 196 functions): analysis.zig 4, analyzer_v2.zig 7, apply.zig 1, checksum.zig 2, chunker.zig 1, engine.zig 7, filename_field.zig 14, find.zig 17, fold.zig 21, fuzzy.zig 12, hybrid.zig 10, lexical_build.zig 1, lexical_segment.zig 10, manifest.zig 12, nfc.zig 12, postings.zig 13, scope.zig 15, scoring.zig 3, segment.zig 7, segment_v5.zig 4, snapshot_open.zig 2, title_field.zig 15, verb_forms.zig 6
+ops (4 files, 33 functions): filename_response.zig 4, ops.zig 14, report.zig 6, service.zig 9
+interfaces (1 files, 10 functions): abi.zig 10
+standard library by namespace: mem 91, sort 74, json 58, fmt 50, array_list 45, Io 23, hash_map 17, heap 8, unicode 7, hash 6, array_hash_map 5, BitStack 2, ascii 2, c 1, math 1, multi_array_list 1, posix 1, static_string_map 1
+
+== which functions of the three writer files and checksum.zig are on the read path (28592b6):
+  apply.lessThanString
+  checksum.compute
+  checksum.fnvUpdate
+  chunker.isWhitespace
+  lexical_build.resolveTokensTraced

@@ -1,0 +1,6 @@
+S6-T29 verify: checkers and suites on dbe1df2 (under load; verifier, 3 Dec 2026)
+check_test_counts.py --run: check_test_counts: OK (6 steps, 680 tests: every step ran the tests the listing has, and the static checker passes)
+ReleaseSmall searchd built from the head: sha256 80b0640be7d53764 (= wS)
+python3 -m unittest discover -s tests, run 1: Ran 707 tests in 115.218s; OK
+python3 -m unittest discover -s tests, run 2: Ran 707 tests in 129.790s; OK
+python3 -m unittest discover -s tests, run 3: Ran 707 tests in 132.208s; OK

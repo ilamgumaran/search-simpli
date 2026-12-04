@@ -1,0 +1,33 @@
+S6-T29 verify: the O route and the builds, untimed (verifier, 3 Dec 2026). <vscratch> is the verifier's scratch, <scratch> the builder's.
+
+1. Rebuilt by the verifier from fresh git archives of 28592b6 with their own local and global Zig caches (mac.patch: the macOS dylib alone):
+  vS: 1243240 B sha256 cbd5919cf19f9d54
+  vO: 1242200 B sha256 1b2788853e8142fa
+  vS == committed macOS native (cmp)
+  vO == the builder's C-O (cmp); vO's flags: o.patch, -Dbitcode=true and builds.sh's OFLAGS
+  builder's C-S android-arm64/libsearch_simpli.so == committed (cmp)
+  builder's C-S ios-arm64/search_simpli.framework/search_simpli == committed (cmp)
+  builder's C-S macos-arm64/libsearch_simpli.dylib == committed (cmp)
+
+2. The clang command Zig runs for O's second stage (zig build lib --verbose-cc in vO; paths shortened, Zig's 253
+   '-Xclang -target-feature -Xclang <f>' pairs removed here; they are Zig's apple-m1 feature list):
+   <home>/development/zig/zig-aarch64-macos-0.16.0/zig clang <vscratch>/vO/cache/o/<h>/search_simpli.bc --no-default-co
+   nfig -fno-caret-diagnostics -target aarch64-apple-macosx13.0.0-unknown -fno-PIE -fPIC -mmacos-version-min=13.0.0 -Wn
+   o-overriding-option -fno-lto -fhosted -nostdinc -Os -mred-zone -fomit-frame-pointer -fno-stack-protector -fbuiltin -
+   fno-function-sections -fno-data-sections -fasynchronous-unwind-tables -Xclang -target-cpu -Xclang apple-m1 -I <vscra
+   tch>/vO/cache/o/2fb5824d4233e9fe32370ab196a5b16d -Oz -fvectorize -fslp-vectorize -funroll-loops -Xclang -fmerge-func
+   tions -mno-outline -c -o <vscratch>/vO/cache/tmp/<h>-search_simpli.o --serialize-diagnostics <vscratch>/vO/cache/tmp
+   /<h>-search_simpli.o.diag
+   target-feature pairs in the command: 253
+
+3. Section sizes (size -m), macOS dylib of 28592b6: S (Zig's ReleaseSmall), Sr (the route, outliner on: C-Sbc3), O
+  C-S: __text=768016 __stubs=1116 __stub_helper=1140 __const=171792 __cstring=27576 __unwind_info=12168 __eh_frame=58372 __got=8 __la_symbol_ptr=744 __const=24192 __data=19040 __thread_vars=192 __thread_bss=262700 __bss=33024 
+  C-Sbc3: __text=772316 __stubs=1116 __stub_helper=1140 __const=171792 __cstring=27576 __unwind_info=12168 __eh_frame=58380 __got=8 __la_symbol_ptr=744 __const=24192 __data=19040 __thread_vars=192 __thread_bss=262700 __bss=33024 
+  C-O: __text=880652 __stubs=1116 __stub_helper=1140 __const=171888 __cstring=27576 __unwind_info=11880 __eh_frame=57804 __got=8 __la_symbol_ptr=744 __const=24192 __data=19040 __thread_vars=192 __thread_bss=262700 __bss=33024 
+
+4. Symbols and calls (nm; objdump -d): exports, local symbols, OUTLINED_FUNCTION_* among them, undefined; the most-called target (memcpy, at 0x740) and its count
+  C-S: exports 21, locals 3060, outlined 2944, undefined 97, 192568 instructions, calls to 0x740: 315
+  C-Sbc3: exports 21, locals 3060, outlined 2944, undefined 97, 193643 instructions, calls to 0x740: 314
+  C-O: exports 21, locals 139, outlined 23, undefined 97, 220727 instructions, calls to 0x740: 1028
+  __LINKEDIT filesize: S 129128, O 13400
+  otool -L, segment and section alignments: the same in S, Sr and O (only sizes differ).
