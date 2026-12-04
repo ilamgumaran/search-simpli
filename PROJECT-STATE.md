@@ -37,7 +37,7 @@ nothing in its section 6 is adopted.
   Builds under the timing rule are made ReleaseFast from this task.
 - **The latency guard** `tests/test_query_latency.py`: `MAX_GROWTH` 9.0 → 12.0. On ReleaseFast both sizes are faster
   and the 1k case more so; the unfixed code still fails it.
-- **Speed** (Part 1's set F, not re-taken): warm queries and finds 24.8 to 62.3 % faster by group median, opens 32.0
+- **Speed** (Part 1's sets F and W, not re-taken): warm queries and finds 24.8 to 62.3 % faster by group median, opens 32.0
   to 37.3 %, a full index build 22.5 to 38.6 %.
 - **Open:** F's own A/A (ordered, not run; waits for the orchestrator's word).
 - **For the consumer app:** pin the head of `main` after this task merges (Dart 0.13.1, contracts 2.11.0). The bundle

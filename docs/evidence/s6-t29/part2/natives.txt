@@ -1,0 +1,43 @@
+S6-T29 Part 2, rulings 1 and 2: the natives, rebuilt 4 Dec 2026 08:39:54-08:40:24 by tool/build_native.sh in the task's
+worktree (Zig 0.16.0, Android NDK 28.2.13676358, fresh local and global Zig caches), commit b99698c's tree.
+
+== build_native.sh's last lines
+tool/build_native.sh: wrote native/macos-arm64/libsearch_simpli.dylib ( 2012824 bytes)
+tool/build_native.sh: wrote native/android-arm64/libsearch_simpli.so ( 2042152 bytes)
+tool/build_native.sh: wrote example/android/app/src/main/jniLibs/arm64-v8a/libsearch_simpli.so
+tool/build_native.sh: wrote native/ios-arm64/search_simpli.framework ( 1989984 bytes binary)
+tool/build_native.sh: wrote native/SOURCE-SHA256 (1e60c98da272bae95781644e167a4c5a01cf5e6e13d3fa4c6ef36d2c8b70f34a)
+Build Summary: 28/28 steps succeeded
+
+== against 0.13.0's committed natives (bytes; __text; zlib level 6 of the whole file; sha256)
+macOS dylib            0.13.0 1,243,240 B __text   768,016 zipped   639,176 cbd5919cf19f9d54
+                       0.13.1 2,012,824 B __text 1,635,168 zipped   949,818 43d0e6b9860e72d9
+                       change  +769,584 B (+61.9 %) __text  +867,152 zipped  +310,642
+iOS framework binary   0.13.0 1,240,984 B __text   766,964 zipped   631,976 34a1a52393ea52cb
+                       0.13.1 1,989,984 B __text 1,616,044 zipped   927,051 9230e346f57777fd
+                       change  +749,000 B (+60.4 %) __text  +849,080 zipped  +295,075
+Android .so            0.13.0 1,221,960 B __text   797,684 zipped   663,229 9e8663b628a74847
+                       0.13.1 2,042,152 B __text 1,662,740 zipped   975,577 f09201f59783a70e
+                       change  +820,192 B (+67.1 %) __text  +865,056 zipped  +312,348
+
+== against Part 1's F build of 28592b6 (<part1-scratch>/b/C-F, its own tool/build_native.sh), cmp
+identical  native/macos-arm64/libsearch_simpli.dylib
+identical  native/android-arm64/libsearch_simpli.so
+identical  native/ios-arm64/search_simpli.framework/search_simpli
+identical  native/ios-arm64/search_simpli.framework/Info.plist
+identical  example/android/app/src/main/jniLibs/arm64-v8a/libsearch_simpli.so (the example app's copy)
+
+== native/SOURCE-SHA256
+1e60c98da272bae95781644e167a4c5a01cf5e6e13d3fa4c6ef36d2c8b70f34a
+(Part 1's C-F stamp, a4d6d3ce..., differs only because build.zig's comments and build_native.sh differ from the archive's: the binaries are the same bytes)
+
+== searchd, zig build -Doptimize=ReleaseFast (fresh caches)
+2389816 B, sha256 15d437328525f0f2...; cmp with Part 1's C-F searchd: identical; ReleaseSmall searchd of 28592b6 (Part 1's C-S): 1458200 B
+Built again from an archive of the same tree with empty caches: 26.2 s real (5-minute load 2.8), the same bytes (cmp).
+
+== tool/check_native.sh
+check_native: macos-arm64 memcpy at 0x740 (1633 calls against 756): word-wise (8 q-register moves, no byte loop)
+check_native: android-arm64 memcpy at 0x60aac (1649 calls against 752): word-wise (8 q-register moves, no byte loop)
+check_native: ios-arm64 memcpy at 0x5e6c (1627 calls against 753): word-wise (8 q-register moves, no byte loop)
+check_native: ok (macos-arm64, android-arm64, ios-arm64 framework; 4 segments 16 KiB aligned; memcpy word-wise in all three)
+exit 0
