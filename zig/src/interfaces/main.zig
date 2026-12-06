@@ -105,6 +105,7 @@ pub fn main(init: std.process.Init) !void {
         },
         // S6-T2: search a folder directly; 2 after a usage line.
         .search => |a| try runSearchCommand(init, a),
+        .expand => |a| try runFolderCommand(init, a, cli.runExpand),
         // S3-T4: the folder-knowledge commands; 1 after a refusal's stderr line.
         .find => |a| try runFolderCommand(init, a, cli.runFind),
         // S6-T24: scan an index or, with --folder, a folder.

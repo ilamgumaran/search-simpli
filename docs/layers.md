@@ -117,7 +117,7 @@ from its tables.
 
 | Layer | Folder (`zig/src/`) | Module | Files | May import |
 |---|---|---|---:|---|
-| core | `core/` | `core` (`core/core.zig`) | 40 | core only |
+| core | `core/` | `core` (`core/core.zig`) | 41 | core only |
 | operations | `ops/` | `operations` (`ops/operations.zig`) | 4 | core and operations |
 | interfaces | `interfaces/` | `interfaces` (`interfaces/interfaces.zig`) | 5 | core and operations; another interface only as an allowed pair |
 
@@ -151,6 +151,7 @@ from its tables.
 | `core/profile.zig` | core | `profile-v1`: a file's kind, scripts, title, headings, dates, numbers and table |
 | `core/profile_section.zig` | core | the profile section (`HYBPRF01`): the stored `profile-v1` fields of every indexed file |
 | `core/publication.zig` | core | atomic publication and recovery |
+| `core/query_expansion.zig` | core | lexical-first query expansion and compact local rewrite vectors |
 | `core/scan.zig` | core | `scan`: lines matching a literal or a pattern, over an index or a folder, paged and budgeted |
 | `core/scope.zig` | core | roots, request scope and visible-scope statistics |
 | `core/scoring.zig` | core | BM25, cosine similarity and reciprocal-rank fusion |
