@@ -545,11 +545,9 @@ class McpServerTests(unittest.TestCase):
         self.assertEqual(len(missing.stderr.splitlines()), 1, missing.stderr)
 
 
-# S6-T31: a running `searchd mcp` answers from the published generation.
-# Written before the change, as expected failures: the server answers from the
-# generation it opened. The change removes the three decorators (an unexpected
-# success fails the suite, so none can be forgotten).
-REMOVED_TEXT = "heron ledger"
+# S6-T31: a running `searchd mcp` answers from the generation another process
+# published, and with an error (nothing of the old generation) when the index is gone.
+REMOVED_TEXT = "ledger: the tide"
 REMOVED_NAME = "week.md"
 FIRST_PUBLISH = {
     "roots": [{"root_id": "school", "kind": "host"}],
@@ -617,7 +615,6 @@ class McpRunningServerTests(unittest.TestCase):
     def generation_of(self, client: McpClient) -> int:
         return structured(client.call_tool("index_status", {}))["generation"]
 
-    @unittest.expectedFailure
     def test_a_running_server_answers_from_the_generation_another_process_published(self) -> None:
         with McpClient([str(self.binary), "mcp", str(self.index)]) as client:
             client.initialize()
@@ -630,7 +627,6 @@ class McpRunningServerTests(unittest.TestCase):
             self.assertEqual(client.close(), 0)
             self.assertEqual(client.protocol_errors, [])
 
-    @unittest.expectedFailure
     def test_a_running_server_after_two_publishes_with_no_request_between(self) -> None:
         with McpClient([str(self.binary), "mcp", str(self.index)]) as client:
             client.initialize()
@@ -643,24 +639,46 @@ class McpRunningServerTests(unittest.TestCase):
             self.assertIn("fourth.md", json.dumps(listed))
             self.assertEqual(client.close(), 0)
 
-    @unittest.expectedFailure
     def test_a_running_server_answers_an_error_when_the_index_is_gone_and_recovers(self) -> None:
         with McpClient([str(self.binary), "mcp", str(self.index)]) as client:
             client.initialize()
             read = {"root_id": "school", "path": "week.md", "start_line": 1, "end_line": 5}
             self.assertEqual(self.generation_of(client), 1)
             (self.index / "MANIFEST").unlink()
-            answer = json.dumps(client.request("tools/call", {"name": "read_span", "arguments": read}))
-            self.assertNotIn(REMOVED_TEXT, answer, "MANIFEST removed")
-            self.assertIn("error", answer)
+            words = "index not available: no MANIFEST in the index folder; publish the index, then ask again"
+            refused = tool_error(client.call_tool("read_span", read))
+            self.assertEqual(refused, {"code": -32005, "message": words}, "MANIFEST removed")
+            for name, arguments in (("find", {"query": "heron"}), ("list_files", {}), ("scan", {"pattern": "heron"})):
+                self.assertEqual(tool_error(client.call_tool(name, arguments))["code"], -32005, name)
+            resource = client.request("resources/read", {"uri": "search://school/week.md"})
+            self.assertEqual(resource["error"], {"code": -32005, "message": words})
+            self.assertEqual(client.request("resources/list", {})["error"]["code"], -32005)
+            self.assertEqual(client.request("ping")["result"], {})
             self.index.rename(self.scratch / "moved-away")
-            answer = json.dumps(client.request("tools/call", {"name": "read_span", "arguments": read}))
-            self.assertNotIn(REMOVED_TEXT, answer, "the folder removed")
-            self.assertIn("error", answer)
+            refused = tool_error(client.call_tool("read_span", read))
+            self.assertEqual(refused, {"code": -32005, "message": words}, "the folder removed")
             self.publish(FIRST_PUBLISH)
             back = structured(client.call_tool("read_span", read))
             self.assertIn(REMOVED_TEXT, back["text"])
             self.assertEqual(client.close(), 0)
+
+    def test_searchd_serve_over_standard_input_follows_the_published_index_too(self) -> None:
+        rpc = Rpc(self.binary, self.index)
+        read = {"root_id": "school", "path": "week.md", "start_line": 1, "end_line": 5}
+        try:
+            self.assertIn(REMOVED_TEXT, rpc.raw("read_span", read))
+            self.publish(REMOVE_WEEK)
+            self.assertNotIn(REMOVED_TEXT, rpc.raw("read_span", read))
+            self.assertNotIn(REMOVED_TEXT, rpc.raw("find", {"query": "heron"}))
+            self.assertEqual(rpc.call("index_status", {})["result"]["generation"], 2)
+            (self.index / "MANIFEST").unlink()
+            gone = rpc.call("list_files", {})
+            self.assertEqual(gone["error"]["code"], -32005)
+            self.assertTrue(gone["error"]["message"].startswith("index not available: no MANIFEST"))
+            self.publish(FIRST_PUBLISH)
+            self.assertIn(REMOVED_TEXT, rpc.raw("read_span", read))
+        finally:
+            rpc.close()
 
 
 if __name__ == "__main__":

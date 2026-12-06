@@ -52,6 +52,13 @@ pub const Generation = struct {
     /// Open the current generation in `path`; everything from a new arena
     /// over `gpa`.
     pub fn open(gpa: std.mem.Allocator, io: std.Io, path: []const u8) !Generation {
+        var identity: ManifestIdentity = undefined;
+        return openIdentified(gpa, io, path, &identity);
+    }
+
+    /// `open`, and the identity of the `MANIFEST` handle the open read
+    /// (S6-T31), written to `identity` on success.
+    pub fn openIdentified(gpa: std.mem.Allocator, io: std.Io, path: []const u8, identity: *ManifestIdentity) !Generation {
         const arena = try gpa.create(std.heap.ArenaAllocator);
         arena.* = std.heap.ArenaAllocator.init(gpa);
         errdefer {
@@ -64,6 +71,7 @@ pub const Generation = struct {
         // S4-T9: the exact blocks from `gpa`, freed by `close`.
         const opened = try snapshot_open.openScopedWith(.{ .blocks = gpa, .arena = a }, io, dir);
         errdefer snapshot_open.close(opened.engine, opened.folder);
+        identity.* = ManifestIdentity.of(opened.manifest_stat.?);
         const count = opened.engine.documents.len;
         return .{
             .arena = arena,
@@ -86,43 +94,173 @@ pub const Generation = struct {
     }
 };
 
-/// S4-T6: `searchd serve`'s state (stdio and `--http`): the server's scope
-/// and permissions and the served generation. A request that publishes
-/// (`apply_changes`) is answered from the old generation; then `reload`
-/// opens the new one and closes the old one, so no `scope.Loads` of a closed
-/// generation stays reachable.
-pub const Served = struct {
+/// S6-T31: what identifies the `MANIFEST` a generation was opened from. A
+/// publish replaces `MANIFEST` by rename, so the file at the path is a
+/// different file afterwards: another inode, and (on a file system that
+/// reuses inodes) another size or modification time in nanoseconds.
+pub const ManifestIdentity = struct {
+    inode: std.Io.File.INode,
+    size: u64,
+    mtime_ns: i96,
+
+    pub fn of(stat: std.Io.File.Stat) ManifestIdentity {
+        return .{ .inode = stat.inode, .size = stat.size, .mtime_ns = stat.mtime.nanoseconds };
+    }
+
+    pub fn eql(a: ManifestIdentity, b: ManifestIdentity) bool {
+        return a.inode == b.inode and a.size == b.size and a.mtime_ns == b.mtime_ns;
+    }
+};
+
+/// S6-T31: the server's state about the index it serves: the folder's path,
+/// the opened generation (none while the index is not available), the
+/// identity of the `MANIFEST` that generation was read from, and how many
+/// times a generation was opened. One place decides, for the standard-input
+/// and HTTP servers (`Served`) and for `searchd mcp`, which generation a
+/// request is answered from.
+pub const Current = struct {
     gpa: std.mem.Allocator,
     io: std.Io,
+    /// `<index folder>/MANIFEST`, joined once so the check allocates nothing.
+    manifest_path: []u8,
     path: []const u8,
+    generation: ?Generation,
+    /// Of the `MANIFEST` the open read, taken from the handle it read.
+    identity: ?ManifestIdentity,
+    /// Generation opens since start, the first included; not in any response.
+    opens: usize,
+    /// The words of the last `unavailable` answer (`refresh` points into it).
+    message_buffer: [192]u8 = undefined,
+
+    pub fn open(gpa: std.mem.Allocator, io: std.Io, path: []const u8) !Current {
+        const manifest_path = try std.fs.path.join(gpa, &.{ path, "MANIFEST" });
+        errdefer gpa.free(manifest_path);
+        var opened_identity: ManifestIdentity = undefined;
+        const generation = try Generation.openIdentified(gpa, io, path, &opened_identity);
+        return .{ .gpa = gpa, .io = io, .manifest_path = manifest_path, .path = path, .generation = generation, .identity = opened_identity, .opens = 1 };
+    }
+
+    pub fn close(current: *Current) void {
+        if (current.generation) |generation| generation.close(current.gpa);
+        current.generation = null;
+        current.gpa.free(current.manifest_path);
+    }
+
+    /// Before a request: one `stat` of `MANIFEST` by path; equal to what the
+    /// open recorded means nothing changed, and nothing is read or allocated.
+    /// Otherwise another process published (or removed) the index: the old
+    /// generation is closed and the published one opened before the request
+    /// is answered. Returns null when a generation is served, else the words
+    /// of the refusal (`index not available: ...`): the generation is then
+    /// closed and `generation` is none, and the next request tries again.
+    pub fn refresh(current: *Current) ?[]const u8 {
+        const stat = std.Io.Dir.cwd().statFile(current.io, current.manifest_path, .{}) catch |err| {
+            current.drop();
+            return current.unavailable(switch (err) {
+                error.FileNotFound, error.NotDir => "no MANIFEST in the index folder",
+                else => null,
+            }, err);
+        };
+        const seen = ManifestIdentity.of(stat);
+        if (current.generation != null) if (current.identity) |known| if (known.eql(seen)) return null;
+        current.drop();
+        // If a publish lands between the `stat` above and this open, the open
+        // reads the newer `MANIFEST` and records the identity of the handle it
+        // read, not `seen`; the next request then finds no difference. The
+        // generation served is always the one whose identity is recorded.
+        var opened_identity: ManifestIdentity = undefined;
+        current.generation = Generation.openIdentified(current.gpa, current.io, current.path, &opened_identity) catch |err| {
+            return current.unavailable(null, err);
+        };
+        current.identity = opened_identity;
+        current.opens += 1;
+        return null;
+    }
+
+    /// After the server's own `apply_changes`: the old generation stays
+    /// served until the new one is open; a failed open leaves it served and
+    /// returns the error.
+    pub fn reload(current: *Current) !void {
+        var opened_identity: ManifestIdentity = undefined;
+        const next = try Generation.openIdentified(current.gpa, current.io, current.path, &opened_identity);
+        if (current.generation) |old| old.close(current.gpa);
+        current.generation = next;
+        current.identity = opened_identity;
+        current.opens += 1;
+    }
+
+    /// Close the served generation: nothing of it is answered again.
+    fn drop(current: *Current) void {
+        if (current.generation) |old| old.close(current.gpa);
+        current.generation = null;
+        current.identity = null;
+    }
+
+    fn unavailable(current: *Current, found: ?[]const u8, err: anyerror) []const u8 {
+        const prefix = "index not available: ";
+        const suffix = "; publish the index, then ask again";
+        if (found) |words| return std.fmt.bufPrint(&current.message_buffer, prefix ++ "{s}" ++ suffix, .{words}) catch prefix ++ "unknown" ++ suffix;
+        return std.fmt.bufPrint(&current.message_buffer, prefix ++ "the index could not be opened ({s})" ++ suffix, .{@errorName(err)}) catch prefix ++ "the index could not be opened" ++ suffix;
+    }
+};
+
+/// `-32005`: over a limit, or the index cannot serve the request.
+pub const unavailable_code: i32 = -32005;
+
+/// S4-T6: `searchd serve`'s state (stdio and `--http`): the server's scope
+/// and permissions and the served index (`Current`). A request that
+/// publishes (`apply_changes`) is answered from the old generation; then
+/// `reload` opens the new one and closes the old one, so no `scope.Loads`
+/// of a closed generation stays reachable. S6-T31: and before every request
+/// `Current.refresh` finds out whether another process published.
+pub const Served = struct {
+    gpa: std.mem.Allocator,
     server: Server,
-    generation: Generation,
+    current: Current,
 
     pub fn open(gpa: std.mem.Allocator, io: std.Io, path: []const u8, server: Server) !Served {
-        return .{ .gpa = gpa, .io = io, .path = path, .server = server, .generation = try Generation.open(gpa, io, path) };
+        return .{ .gpa = gpa, .server = server, .current = try Current.open(gpa, io, path) };
     }
 
     /// Answer one request line; reload after a successful `apply_changes`.
     pub fn handle(served: *Served, line: []const u8, output: *std.Io.Writer) !void {
         var request_arena = std.heap.ArenaAllocator.init(served.gpa);
         defer request_arena.deinit();
+        if (served.current.refresh()) |message| {
+            try handleUnavailable(line, message, request_arena.allocator(), output);
+            return;
+        }
+        const generation = served.current.generation.?;
         served.server.reopen = false;
-        try handleLineWith(served.generation.service, &served.server, line, request_arena.allocator(), served.generation.workspaces, output);
-        if (served.server.reopen) try served.reload();
-    }
-
-    /// The old generation stays served until the new one is open; a failed
-    /// open leaves it served and returns the error.
-    pub fn reload(served: *Served) !void {
-        const next = try Generation.open(served.gpa, served.io, served.path);
-        served.generation.close(served.gpa);
-        served.generation = next;
+        try handleLineWith(generation.service, &served.server, line, request_arena.allocator(), generation.workspaces, output);
+        if (served.server.reopen) try served.current.reload();
     }
 
     pub fn close(served: *Served) void {
-        served.generation.close(served.gpa);
+        served.current.close();
     }
 };
+
+/// S6-T31: a request while no index is available. The JSON-RPC server has
+/// no method that needs no generation, so a well-formed request is answered
+/// `-32005` "index not available: ..."; a malformed one as always.
+pub fn handleUnavailable(line: []const u8, message: []const u8, allocator: std.mem.Allocator, output: *std.Io.Writer) !void {
+    var parsed = std.json.parseFromSlice(std.json.Value, allocator, line, .{}) catch |err| switch (err) {
+        error.OutOfMemory => return err,
+        else => return writeError(output, null, -32700, "Parse error"),
+    };
+    defer parsed.deinit();
+    const request = switch (parsed.value) {
+        .object => |object| object,
+        else => return writeError(output, null, -32600, "Invalid Request"),
+    };
+    const id = request.get("id");
+    if (id == null or !validId(id.?)) return writeError(output, null, -32600, "Invalid Request");
+    const jsonrpc = valueString(request.get("jsonrpc"));
+    if (jsonrpc == null or !std.mem.eql(u8, jsonrpc.?, "2.0") or valueString(request.get("method")) == null)
+        return writeError(output, id, -32600, "Invalid Request");
+    try writeError(output, id, unavailable_code, message);
+}
 
 pub fn handleLine(
     service: service_module.Service,
@@ -617,11 +755,8 @@ test "S3-T4: the RPC folder methods, the command-line scope and apply_changes ga
 
 // ---------------------------------------------------- S6-T31 tests ---
 //
-// A running server answers from the published generation (`docs/tasks/S6-T31.md`
-// ruling 5). Written before the change: until it lands each of these fails
-// on the stale text, so `s6_t31_fixed` keeps them skipped. The change flips it.
-
-const s6_t31_fixed = false;
+// A running server answers from the generation another process published
+// (`docs/tasks/S6-T31.md` ruling 5).
 
 const s6_t31_first =
     \\{"roots":[{"root_id":"school","kind":"host"}],
@@ -637,10 +772,16 @@ const s6_t31_add_fourth =
 ;
 // "# Week\n\nheron ledger: the tide table.\n" is what the first request's
 // week.md holds: its text is `heron ledger`, its name `week.md`.
-const s6_t31_text = "heron ledger";
+const s6_t31_text = "ledger: the tide";
 const s6_t31_name = "week.md";
 
 const S6T31Rpc = struct {
+    fn raw(served: *Served, a: std.mem.Allocator, line: []const u8) ![]const u8 {
+        var out: std.Io.Writer.Allocating = .init(a);
+        try served.handle(line, &out.writer);
+        return out.written();
+    }
+
     fn ask(served: *Served, a: std.mem.Allocator, method: []const u8, params: []const u8) ![]const u8 {
         const line = try std.fmt.allocPrint(a, "{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"{s}\",\"params\":{s}}}", .{ method, params });
         var out: std.Io.Writer.Allocating = .init(a);
@@ -699,7 +840,6 @@ const S6T31Rpc = struct {
 };
 
 test "S6-T31: rpc.Served answers from generation N+1 after another process publishes it" {
-    if (!s6_t31_fixed) return error.SkipZigTest;
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const a = arena_state.allocator();
@@ -715,11 +855,13 @@ test "S6-T31: rpc.Served answers from generation N+1 after another process publi
     try S6T31Rpc.present(try S6T31Rpc.ask(&served, a, "index_status", "{}"), "\"generation\":1,");
     // Another writer (not this server) publishes generation 2 without it.
     _ = (try apply.applyChanges(a, io, tmp.dir, s6_t31_remove_week, .{})).ok;
+    try std.testing.expectEqual(@as(usize, 1), served.current.opens);
     try S6T31Rpc.expectRemoved(&served, a, "\"generation\":2,");
+    // One reopen for the generation the first request met, none for the rest.
+    try std.testing.expectEqual(@as(usize, 2), served.current.opens);
 }
 
 test "S6-T31: rpc.Served refuses a list_files cursor of the earlier generation as stale" {
-    if (!s6_t31_fixed) return error.SkipZigTest;
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const a = arena_state.allocator();
@@ -737,7 +879,6 @@ test "S6-T31: rpc.Served refuses a list_files cursor of the earlier generation a
 }
 
 test "S6-T31: rpc.Served after two publishes in a row with no request between" {
-    if (!s6_t31_fixed) return error.SkipZigTest;
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const a = arena_state.allocator();
@@ -751,11 +892,12 @@ test "S6-T31: rpc.Served after two publishes in a row with no request between" {
     _ = (try apply.applyChanges(a, io, tmp.dir, s6_t31_remove_week, .{})).ok;
     _ = (try apply.applyChanges(a, io, tmp.dir, s6_t31_add_fourth, .{})).ok;
     try S6T31Rpc.expectRemoved(&served, a, "\"generation\":3,");
+    // Two publishes with no request between: one reopen, not two.
+    try std.testing.expectEqual(@as(usize, 2), served.current.opens);
     try S6T31Rpc.present(try S6T31Rpc.ask(&served, a, "list_files", "{}"), "fourth.md");
 }
 
 test "S6-T31: rpc.Served with MANIFEST removed, the folder removed, then the index published again" {
-    if (!s6_t31_fixed) return error.SkipZigTest;
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const a = arena_state.allocator();
@@ -775,17 +917,26 @@ test "S6-T31: rpc.Served with MANIFEST removed, the folder removed, then the ind
         const answer = try S6T31Rpc.ask(&served, a, method, params);
         try S6T31Rpc.absent(answer, s6_t31_text);
         try S6T31Rpc.absent(answer, s6_t31_name);
-        try S6T31Rpc.present(answer, "\"error\"");
+        try S6T31Rpc.present(answer, "\"error\":{\"code\":-32005,\"message\":\"index not available: no MANIFEST in the index folder; publish the index, then ask again\"}");
     }
+    // The generation is closed, not kept.
+    try std.testing.expect(served.current.generation == null);
     // The whole folder gone: the same.
     try tmp.parent_dir.deleteTree(io, &tmp.sub_path);
     const gone = try S6T31Rpc.ask(&served, a, "read_span", read_week);
     try S6T31Rpc.absent(gone, s6_t31_text);
-    try S6T31Rpc.present(gone, "\"error\"");
-    // Published again at the same path: answers come back.
+    try S6T31Rpc.present(gone, "index not available: no MANIFEST in the index folder");
+    // A MANIFEST that cannot be opened is told with the error's name.
     try tmp.parent_dir.createDir(io, &tmp.sub_path, .default_dir);
     var again = try tmp.parent_dir.openDir(io, &tmp.sub_path, .{ .iterate = true });
     defer again.close(io);
+    try again.writeFile(io, .{ .sub_path = "MANIFEST", .data = "not a manifest" });
+    const damaged = try S6T31Rpc.ask(&served, a, "read_span", read_week);
+    try S6T31Rpc.present(damaged, "index not available: the index could not be opened (");
+    try again.deleteFile(io, "MANIFEST");
+    // A malformed line is still told as before.
+    try S6T31Rpc.present(try S6T31Rpc.raw(&served, a, "{\"jsonrpc\":"), "-32700");
+    // Published again at the same path: answers come back.
     _ = (try apply.applyChanges(a, io, again, s6_t31_first, .{})).ok;
     const back = try S6T31Rpc.ask(&served, a, "read_span", read_week);
     try S6T31Rpc.present(back, s6_t31_text);
@@ -793,8 +944,7 @@ test "S6-T31: rpc.Served with MANIFEST removed, the folder removed, then the ind
 }
 
 test "S6-T31: rpc.Served does not reopen for 1,000 requests with no publish" {
-    // Passes on every build: the guard that the check is a stat and not a reopen
-    // (a reopen allocates a new arena, so the arena's address would move).
+    // The check is a stat; exactly one open, the start-up's.
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const a = arena_state.allocator();
@@ -805,12 +955,11 @@ test "S6-T31: rpc.Served does not reopen for 1,000 requests with no publish" {
     const path = try std.fmt.allocPrint(a, ".zig-cache/tmp/{s}", .{tmp.sub_path});
     var served = try Served.open(std.testing.allocator, io, path, .{});
     defer served.close();
-    const arena_before = served.generation.arena;
     var request: usize = 0;
     while (request < 1000) : (request += 1) {
         var request_arena = std.heap.ArenaAllocator.init(std.testing.allocator);
         defer request_arena.deinit();
         _ = try S6T31Rpc.ask(&served, request_arena.allocator(), "index_status", "{}");
     }
-    try std.testing.expect(served.generation.arena == arena_before);
+    try std.testing.expectEqual(@as(usize, 1), served.current.opens);
 }

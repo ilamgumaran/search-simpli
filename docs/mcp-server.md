@@ -38,6 +38,28 @@ The index is any directory `searchd index` or `searchd apply` published
 the current generation at start; if it cannot, it prints one line on stderr
 and exits 1. It exits 0 when the host closes its stdin.
 
+**It answers from the generation that is published now (S6-T31).** Before each
+message the server asks the file system, with one `stat` of `MANIFEST` by path,
+whether the file it opened is still the one in the folder (inode, size and
+modification time in nanoseconds, recorded from the very handle the open read).
+If another process published a generation, or removed a file by publishing one
+without it, the server opens the published generation before it answers, so
+a removed file is no longer readable through `read_span`, `resources/read`,
+`find`, `scan`, `search_knowledge` or `profile`, and a cursor or resource page
+taken from the earlier generation is refused as stale. A response is answered
+from one generation, the one current when its request was taken. When the index
+is gone (no `MANIFEST`, no folder) or cannot be opened, the server closes the
+generation it held and answers every `tools/call` with an `isError` result
+holding `{"code":-32005,"message":"index not available: no MANIFEST in the index
+folder; publish the index, then ask again"}` (or `the index could not be opened
+(<error name>)` in place of the first words), and `resources/list` and
+`resources/read` with the same error as a JSON-RPC error; `initialize`, `ping`,
+`tools/list` and notifications still answer. The next message tries again, so
+publishing the index brings the answers back. `searchd serve` (standard input
+and `--http`) does the same, with the error as its JSON-RPC error. A library
+handle (`ss_open`) is not a server: it keeps the generation it opened and the
+host reopens it ([generation lifecycle](generation-lifecycle.md)).
+
 | Flag | Effect |
 | --- | --- |
 | `--roots a,b` | Only these roots are visible, to every tool and resource. A call's own `roots` may narrow this, never widen it. Without it, every root. |
@@ -103,7 +125,7 @@ into the binary at compile time), `outputSchema` (its `result` schema) and
   result with `isError: true` and one `text` block holding the RPC server's
   error object for the same request, for example
   `{"code":-32602,"message":"Invalid params: unknown field \"bogus\""}`
-  (`-32602` invalid, `-32004` not found, `-32005` over a limit, `-32006`
+  (`-32602` invalid, `-32004` not found, `-32005` over a limit, or the index cannot serve the request, `-32006`
   writer busy, `-32603` internal). No `structuredContent` then.
 - **A protocol error** is a JSON-RPC error: an unknown tool, or one the mode
   does not list (`apply_changes` without `--allow-write`, `find` under

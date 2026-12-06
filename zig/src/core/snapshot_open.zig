@@ -97,6 +97,9 @@ const Loaded = struct {
     /// caller's in memory): a `HYBSRC02` source section is bound to its
     /// file table (`scope.Loads.documents_encoded`).
     documents_encoded: []const u8,
+    /// S6-T31: what `stat` said of the `MANIFEST` this open read (null for
+    /// sections in memory).
+    manifest_stat: ?std.Io.File.Stat = null,
 };
 
 /// S4-T9: where each part of the open's one block lies, from the manifest's
@@ -168,7 +171,7 @@ fn loadEngine(allocators: Allocators, io: std.Io, from: From, options: engine.En
         .memory => |sections| return loadEngineMemory(allocators, sections, options),
     };
     const blocks = allocators.blocks;
-    const manifest_read = try readManifest(blocks, io, dir);
+    const manifest_read = try readManifestStat(blocks, io, dir);
     defer blocks.free(manifest_read.buffer);
     const manifest_first = manifest_read.bytes;
     const layout = try OpenBlock.of(try manifest.decode(manifest_first), manifest_first.len);
@@ -196,7 +199,9 @@ fn loadEngine(allocators: Allocators, io: std.Io, from: From, options: engine.En
     // source-reading operations (`read_span`, `outline`) answer `CAPACITY`
     // (`openSource` reports why). A writer still treats it as a missing
     // section and heals it (`index --update`, `apply_changes`).
-    return decodeLoaded(allocators.arena, block, layout, snapshot, options);
+    var loaded = try decodeLoaded(allocators.arena, block, layout, snapshot, options);
+    loaded.manifest_stat = manifest_read.stat;
+    return loaded;
 }
 
 /// S6-T13: `MANIFEST` read whole from one open. The buffer is sized by a
@@ -212,6 +217,16 @@ fn loadEngine(allocators: Allocators, io: std.Io, from: From, options: engine.En
 pub const ManifestRead = struct { buffer: []u8, bytes: []u8 };
 
 pub fn readManifest(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir) !ManifestRead {
+    const read = try readManifestStat(allocator, io, dir);
+    return .{ .buffer = read.buffer, .bytes = read.bytes };
+}
+
+/// S6-T31: `readManifest` and the `stat` of the very handle it read, for a
+/// server that later asks whether `MANIFEST` was replaced (the file that was
+/// read is the file recorded, not a later one of the same name).
+pub const ManifestStatRead = struct { buffer: []u8, bytes: []u8, stat: std.Io.File.Stat };
+
+pub fn readManifestStat(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir) !ManifestStatRead {
     const file = try dir.openFile(io, publication.current_manifest_file, .{});
     defer file.close(io);
     const stat = try file.stat(io);
@@ -223,7 +238,7 @@ pub fn readManifest(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir) !
     const length = reader.interface.readSliceShort(buffer) catch |err| switch (err) {
         error.ReadFailed => return reader.err.?,
     };
-    return .{ .buffer = buffer, .bytes = buffer[0..length] };
+    return .{ .buffer = buffer, .bytes = buffer[0..length], .stat = stat };
 }
 
 /// S6-T2: `loadEngine` over sections in memory: the manifest is copied into
@@ -335,6 +350,10 @@ pub fn openSource(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir) !Op
 pub const Scoped = struct {
     engine: engine.Engine,
     folder: *scope.Folder,
+    /// S6-T31: `stat` of the `MANIFEST` handle this open read (null when
+    /// opened over sections in memory). A server compares it with a later
+    /// `stat` of the path to learn that another process published.
+    manifest_stat: ?std.Io.File.Stat = null,
 };
 
 pub fn openScoped(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir) !Scoped {
@@ -444,7 +463,7 @@ fn openScopedFrom(allocators: Allocators, io: std.Io, from: From) !Scoped {
     folder.has_positions = metadata.has_positions;
     folder.source_bound = metadata.hasSource();
     opened_engine.folder = folder;
-    return .{ .engine = opened_engine, .folder = folder };
+    return .{ .engine = opened_engine, .folder = folder, .manifest_stat = loaded.manifest_stat };
 }
 
 /// S4-T9: release what `openScopedWith` keeps outside its arena: the files

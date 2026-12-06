@@ -133,6 +133,10 @@ pub const Session = struct {
     /// Set by a successful `apply_changes`: reopen the index before the
     /// next message.
     reopen: bool = false,
+    /// S6-T31: the words of the refusal while the index is not available
+    /// (`rpc.Current.refresh`), else null. Set before each line; it points
+    /// into the server's state, never into a generation.
+    unavailable: ?[]const u8 = null,
 
     pub fn listed(session: Session, entry: Tool) bool {
         if (entry.write) return session.options.allow_write and !session.options.baseline;
@@ -152,8 +156,8 @@ pub fn toolNamed(name: []const u8) ?Tool {
 /// JSON and everything allocated come from `allocator` (an arena per line).
 pub fn handleLine(
     session: *Session,
-    service: service_module.Service,
-    workspaces: ops.Workspaces,
+    service: ?service_module.Service,
+    workspaces: ?ops.Workspaces,
     line: []const u8,
     allocator: std.mem.Allocator,
     output: *std.Io.Writer,
@@ -230,9 +234,11 @@ pub fn handleLine(
     } else if (std.mem.eql(u8, method, "tools/call")) {
         try callTool(session, service, workspaces, params, usable_id, allocator, output);
     } else if (!session.options.baseline and std.mem.eql(u8, method, "resources/list")) {
-        try listResources(session.*, service, params, usable_id, allocator, output);
+        const opened = service orelse return refuseUnavailable(session.*, output, usable_id);
+        try listResources(session.*, opened, params, usable_id, allocator, output);
     } else if (!session.options.baseline and std.mem.eql(u8, method, "resources/read")) {
-        try readResource(session.*, service, params, usable_id, allocator, output);
+        const opened = service orelse return refuseUnavailable(session.*, output, usable_id);
+        try readResource(session.*, opened, params, usable_id, allocator, output);
     } else if (!session.options.baseline and std.mem.eql(u8, method, "resources/templates/list")) {
         try listTemplates(params, usable_id, output);
     } else {
@@ -316,10 +322,17 @@ const Outcome = union(enum) {
     refused: struct { code: i32, message: []const u8 },
 };
 
+/// S6-T31: a resources request while no index is available: a JSON-RPC
+/// error, `-32005` "index not available: ...".
+fn refuseUnavailable(session: Session, output: *std.Io.Writer, id: ?std.json.Value) !bool {
+    try writeError(output, id, rpc.unavailable_code, session.unavailable orelse "index not available", null);
+    return true;
+}
+
 fn callTool(
     session: *Session,
-    service: service_module.Service,
-    workspaces: ops.Workspaces,
+    service: ?service_module.Service,
+    workspaces: ?ops.Workspaces,
     params: std.json.ObjectMap,
     id: ?std.json.Value,
     allocator: std.mem.Allocator,
@@ -336,7 +349,12 @@ fn callTool(
         .null => .empty,
         else => return writeError(output, id, -32602, "Invalid params: arguments must be an object", null),
     } else .empty;
-    const outcome = try runTool(session, service, workspaces, entry, arguments, allocator);
+    // S6-T31: no index, no answer: an `isError` result with the same
+    // `{code,message}` object a refused call carries.
+    const outcome = if (service) |opened|
+        try runTool(session, opened, workspaces.?, entry, arguments, allocator)
+    else
+        refusal(rpc.unavailable_code, session.unavailable orelse "index not available");
     try writeToolResult(output, id, outcome, allocator);
 }
 
@@ -737,7 +755,9 @@ pub fn run(io: std.Io, gpa: std.mem.Allocator, args: cli.McpArgs) !u8 {
 
     // S4-T6: the served generation owns its arena (`rpc.Generation`), which
     // the lazy loads allocate through; a reload closes the old one.
-    var context = rpc.Generation.open(gpa, io, args.path) catch |err| {
+    // S6-T31: `rpc.Current` also finds out, before each line, whether
+    // another process published.
+    var current = rpc.Current.open(gpa, io, args.path) catch |err| {
         var buffer: [512]u8 = undefined;
         var stderr = std.Io.File.stderr().writerStreaming(io, &buffer);
         // S6-T25 (S1): a file-system error is told as every command tells
@@ -747,7 +767,7 @@ pub fn run(io: std.Io, gpa: std.mem.Allocator, args: cli.McpArgs) !u8 {
         try stderr.flush();
         return 1;
     };
-    defer context.close(gpa);
+    defer current.close();
 
     const line_buffer = try gpa.alloc(u8, max_line_bytes);
     defer gpa.free(line_buffer);
@@ -772,19 +792,35 @@ pub fn run(io: std.Io, gpa: std.mem.Allocator, args: cli.McpArgs) !u8 {
         if (std.mem.trim(u8, line, " \t\r").len == 0) continue;
         var request_arena = std.heap.ArenaAllocator.init(gpa);
         defer request_arena.deinit();
-        session.reopen = false;
-        if (try handleLine(&session, context.service, context.workspaces, line, request_arena.allocator(), output)) {
+        if (try serveLine(&current, &session, line, request_arena.allocator(), output)) {
             try output.writeByte('\n');
             try output.flush();
         }
-        if (session.reopen) {
-            // The old generation stays served until the new one is open.
-            const next = try rpc.Generation.open(gpa, io, args.path);
-            context.close(gpa);
-            context = next;
-        }
     }
     return 0;
+}
+
+/// S6-T31: one stdin line, the loop's whole body (and the tests'): find out
+/// whether another process published or removed the index and, if so, open
+/// the published generation (or, with none, answer `index not available`)
+/// before answering; handle the line from that one generation; after the
+/// server's own `apply_changes` reopen (the old generation stays served until
+/// the new one is open). Returns whether a response was written.
+pub fn serveLine(
+    current: *rpc.Current,
+    session: *Session,
+    line: []const u8,
+    allocator: std.mem.Allocator,
+    output: *std.Io.Writer,
+) !bool {
+    session.unavailable = current.refresh();
+    session.reopen = false;
+    const wrote = if (current.generation) |generation|
+        try handleLine(session, generation.service, generation.workspaces, line, allocator, output)
+    else
+        try handleLine(session, null, null, line, allocator, output);
+    if (session.reopen) try current.reload();
+    return wrote;
 }
 
 // ----------------------------------------------------------------- tests ---
@@ -985,18 +1021,8 @@ test "S3-T6: URIs round-trip through percent-encoding" {
 
 // ---------------------------------------------------- S6-T31 tests ---
 //
-// `searchd mcp` answers from the published generation (`docs/tasks/S6-T31.md`
-// ruling 5). Written before the change: until it lands each of the first
-// three fails on the stale text, so `s6_t31_fixed` keeps them skipped. The
-// change flips it.
-//
-// `run`'s loop reads standard input, so it cannot be driven from a test;
-// `S6T31Mcp.step` is its per-line body as it is on `main` (handle the line,
-// then reopen after the server's own `apply_changes`). The change moves that
-// body into a function `run` and this helper both call, and `step` becomes a
-// call to it; nothing else in these tests changes.
-
-const s6_t31_fixed = false;
+// `searchd mcp` answers from the generation another process published
+// (`docs/tasks/S6-T31.md` ruling 5); `serveLine` is the loop's own body.
 
 const s6_t31_first =
     \\{"roots":[{"root_id":"school","kind":"host"}],
@@ -1011,14 +1037,14 @@ const s6_t31_add_fourth =
     \\{"changes":[{"op":"add","root_id":"school","path":"fourth.md","content_base64":"IyBGb3VydGgKCmEgZm91cnRoIHRpZGUK"}]}
 ;
 // week.md holds "# Week\n\nheron ledger: the tide table.\n".
-const s6_t31_text = "heron ledger";
+const s6_t31_text = "ledger: the tide";
 const s6_t31_name = "week.md";
 
 const S6T31Mcp = struct {
     tmp: std.testing.TmpDir,
     arena_state: std.heap.ArenaAllocator,
     path: []const u8,
-    context: rpc.Generation,
+    current: rpc.Current,
     session: Session,
     next_id: u32 = 1,
 
@@ -1028,29 +1054,23 @@ const S6T31Mcp = struct {
         const a = self.arena_state.allocator();
         _ = (try apply.applyChanges(a, std.testing.io, self.tmp.dir, s6_t31_first, .{})).ok;
         self.path = try std.fmt.allocPrint(a, ".zig-cache/tmp/{s}", .{self.tmp.sub_path});
-        self.context = try rpc.Generation.open(std.testing.allocator, std.testing.io, self.path);
+        self.current = try rpc.Current.open(std.testing.allocator, std.testing.io, self.path);
         self.session = Session{ .options = .{} };
         _ = try self.step("{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"" ++ protocol_version ++ "\",\"capabilities\":{},\"clientInfo\":{\"name\":\"t\",\"version\":\"1\"}}}");
         _ = try self.step("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}");
     }
 
     fn deinit(self: *S6T31Mcp) void {
-        self.context.close(std.testing.allocator);
+        self.current.close();
         self.tmp.cleanup();
         self.arena_state.deinit();
     }
 
-    /// `run`'s per-line body, as on `main`.
+    /// `run`'s per-line body (`serveLine`).
     fn step(self: *S6T31Mcp, line: []const u8) ![]const u8 {
         const a = self.arena_state.allocator();
         var out: std.Io.Writer.Allocating = .init(a);
-        self.session.reopen = false;
-        const wrote = try handleLine(&self.session, self.context.service, self.context.workspaces, line, a, &out.writer);
-        if (self.session.reopen) {
-            const next = try rpc.Generation.open(std.testing.allocator, std.testing.io, self.path);
-            self.context.close(std.testing.allocator);
-            self.context = next;
-        }
+        const wrote = try serveLine(&self.current, &self.session, line, a, &out.writer);
         return if (wrote) out.written() else "";
     }
 
@@ -1114,7 +1134,6 @@ const S6T31Mcp = struct {
 };
 
 test "S6-T31: mcp answers from generation N+1 after another process publishes it" {
-    if (!s6_t31_fixed) return error.SkipZigTest;
     var server: S6T31Mcp = undefined;
     try server.init();
     defer server.deinit();
@@ -1123,11 +1142,13 @@ test "S6-T31: mcp answers from generation N+1 after another process publishes it
     try contains(try server.call("index_status", "{}"), "\"generation\":1,");
     // Another writer (not this server) publishes generation 2 without the file.
     _ = (try apply.applyChanges(a, std.testing.io, server.tmp.dir, s6_t31_remove_week, .{})).ok;
+    try std.testing.expectEqual(@as(usize, 1), server.current.opens);
     try server.expectRemoved("\"generation\":2,");
+    // One reopen for the generation the first request met, none for the rest.
+    try std.testing.expectEqual(@as(usize, 2), server.current.opens);
 }
 
 test "S6-T31: mcp refuses a resource list cursor of the earlier generation as stale" {
-    if (!s6_t31_fixed) return error.SkipZigTest;
     var server: S6T31Mcp = undefined;
     try server.init();
     defer server.deinit();
@@ -1139,7 +1160,6 @@ test "S6-T31: mcp refuses a resource list cursor of the earlier generation as st
 }
 
 test "S6-T31: mcp after two publishes in a row with no request between" {
-    if (!s6_t31_fixed) return error.SkipZigTest;
     var server: S6T31Mcp = undefined;
     try server.init();
     defer server.deinit();
@@ -1147,37 +1167,53 @@ test "S6-T31: mcp after two publishes in a row with no request between" {
     _ = (try apply.applyChanges(a, std.testing.io, server.tmp.dir, s6_t31_remove_week, .{})).ok;
     _ = (try apply.applyChanges(a, std.testing.io, server.tmp.dir, s6_t31_add_fourth, .{})).ok;
     try server.expectRemoved("\"generation\":3,");
+    // Two publishes with no request between: one reopen, not two.
+    try std.testing.expectEqual(@as(usize, 2), server.current.opens);
     try contains(try server.call("list_files", "{}"), "fourth.md");
 }
 
 test "S6-T31: mcp with MANIFEST removed, the folder removed, then the index published again" {
-    if (!s6_t31_fixed) return error.SkipZigTest;
     var server: S6T31Mcp = undefined;
     try server.init();
     defer server.deinit();
     const a = server.arena_state.allocator();
     const io = std.testing.io;
     try contains(try server.call("read_span", S6T31Mcp.read_week), s6_t31_text);
-    // MANIFEST gone: an error that says the index is not available, no old text.
+    // MANIFEST gone: -32005 "index not available: ...", no old text, the
+    // generation closed (nothing is held), and what needs none still answers.
     try server.tmp.dir.deleteFile(io, "MANIFEST");
-    for ([_][]const u8{ "read_span", "find", "list_files" }) |tool_name| {
+    for ([_][]const u8{ "read_span", "find", "list_files", "index_status", "folder_profile" }) |tool_name| {
         const arguments = if (std.mem.eql(u8, tool_name, "read_span")) S6T31Mcp.read_week else if (std.mem.eql(u8, tool_name, "find")) "{\"query\":\"heron\"}" else "{}";
         const answer = try server.call(tool_name, arguments);
         try S6T31Mcp.absent(answer, s6_t31_text);
         try S6T31Mcp.absent(answer, s6_t31_name);
-        try contains(answer, "\"error\"");
+        try contains(answer, "\"isError\":true");
+        try contains(answer, "-32005");
+        try contains(answer, "index not available: no MANIFEST in the index folder; publish the index, then ask again");
     }
+    try std.testing.expect(server.current.generation == null);
     const resource = try server.method("resources/read", S6T31Mcp.week_resource);
     try S6T31Mcp.absent(resource, s6_t31_text);
+    try contains(resource, "\"error\":{\"code\":-32005,\"message\":\"index not available: no MANIFEST");
+    try contains(try server.method("resources/list", "{}"), "\"error\":{\"code\":-32005");
+    // What needs no generation still answers.
+    try contains(try server.method("tools/list", "{}"), "\"name\":\"find\"");
+    try std.testing.expectEqualStrings("{\"jsonrpc\":\"2.0\",\"id\":\"p\",\"result\":{}}", try server.step("{\"jsonrpc\":\"2.0\",\"id\":\"p\",\"method\":\"ping\"}"));
     // The whole folder gone: the same.
     try server.tmp.parent_dir.deleteTree(io, &server.tmp.sub_path);
     const gone = try server.call("read_span", S6T31Mcp.read_week);
     try S6T31Mcp.absent(gone, s6_t31_text);
-    try contains(gone, "\"error\"");
-    // Published again at the same path: answers come back.
+    try contains(gone, "index not available: no MANIFEST in the index folder");
+    // A MANIFEST that cannot be opened is told with the error's name.
     try server.tmp.parent_dir.createDir(io, &server.tmp.sub_path, .default_dir);
     var again = try server.tmp.parent_dir.openDir(io, &server.tmp.sub_path, .{ .iterate = true });
     defer again.close(io);
+    try again.writeFile(io, .{ .sub_path = "MANIFEST", .data = "not a manifest" });
+    const damaged = try server.call("read_span", S6T31Mcp.read_week);
+    try contains(damaged, "index not available: the index could not be opened (");
+    try S6T31Mcp.absent(damaged, s6_t31_text);
+    try again.deleteFile(io, "MANIFEST");
+    // Published again at the same path: answers come back.
     _ = (try apply.applyChanges(a, io, again, s6_t31_first, .{})).ok;
     const back = try server.call("read_span", S6T31Mcp.read_week);
     try contains(back, s6_t31_text);
@@ -1185,13 +1221,11 @@ test "S6-T31: mcp with MANIFEST removed, the folder removed, then the index publ
 }
 
 test "S6-T31: mcp does not reopen for 1,000 requests with no publish" {
-    // Passes on every build: the guard that the check is a stat and not a reopen
-    // (a reopen allocates a new arena, so the arena's address would move).
+    // The check is a stat; exactly one open, the start-up's.
     var server: S6T31Mcp = undefined;
     try server.init();
     defer server.deinit();
-    const arena_before = server.context.arena;
     var request: usize = 0;
     while (request < 1000) : (request += 1) _ = try server.call("index_status", "{}");
-    try std.testing.expect(server.context.arena == arena_before);
+    try std.testing.expectEqual(@as(usize, 1), server.current.opens);
 }
