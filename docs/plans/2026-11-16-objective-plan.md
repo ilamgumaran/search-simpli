@@ -251,6 +251,13 @@ stand. Nothing in it is built until the review is done.
 Other formats (PDF, images through text recognition, word-processor documents)
 are the host application's work today and stay after H1 to H5.
 
+**From 6 Dec 2026:** the maintainer's proposal for local context retrieval
+([proposal](../proposals/local-context-retrieval-review.md)) is reviewed and
+ordered in [the plan of 6 Dec](2026-12-06-local-context-retrieval-plan.md),
+series S7. It continues H: its first tasks measure today's engine on the
+questions the 181 cannot ask (scope, filters, coverage, large files), before
+anything is built for them.
+
 ### F. Web (objective 4)
 
 A `wasm32` build of the core with an in-memory index and a small JavaScript
