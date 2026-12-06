@@ -982,3 +982,216 @@ test "S3-T6: URIs round-trip through percent-encoding" {
     try std.testing.expect((try parseUri(a, "search://home/%zz")) == null);
     try std.testing.expect((try parseUri(a, "search://home/a%2")) == null);
 }
+
+// ---------------------------------------------------- S6-T31 tests ---
+//
+// `searchd mcp` answers from the published generation (`docs/tasks/S6-T31.md`
+// ruling 5). Written before the change: until it lands each of the first
+// three fails on the stale text, so `s6_t31_fixed` keeps them skipped. The
+// change flips it.
+//
+// `run`'s loop reads standard input, so it cannot be driven from a test;
+// `S6T31Mcp.step` is its per-line body as it is on `main` (handle the line,
+// then reopen after the server's own `apply_changes`). The change moves that
+// body into a function `run` and this helper both call, and `step` becomes a
+// call to it; nothing else in these tests changes.
+
+const s6_t31_fixed = false;
+
+const s6_t31_first =
+    \\{"roots":[{"root_id":"school","kind":"host"}],
+    \\"changes":[{"op":"add","root_id":"school","path":"week.md","content_base64":"IyBXZWVrCgpoZXJvbiBsZWRnZXI6IHRoZSB0aWRlIHRhYmxlLgo="},
+    \\{"op":"add","root_id":"school","path":"keep.md","content_base64":"IyBLZWVwCgp0aWRlIGtlcHQgc3RpbGwK"},
+    \\{"op":"add","root_id":"school","path":"third.md","content_base64":"IyBUaGlyZAoKYSB0aGlyZCB0aWRlCg=="}]}
+;
+const s6_t31_remove_week =
+    \\{"changes":[{"op":"remove","root_id":"school","path":"week.md"}]}
+;
+const s6_t31_add_fourth =
+    \\{"changes":[{"op":"add","root_id":"school","path":"fourth.md","content_base64":"IyBGb3VydGgKCmEgZm91cnRoIHRpZGUK"}]}
+;
+// week.md holds "# Week\n\nheron ledger: the tide table.\n".
+const s6_t31_text = "heron ledger";
+const s6_t31_name = "week.md";
+
+const S6T31Mcp = struct {
+    tmp: std.testing.TmpDir,
+    arena_state: std.heap.ArenaAllocator,
+    path: []const u8,
+    context: rpc.Generation,
+    session: Session,
+    next_id: u32 = 1,
+
+    fn init(self: *S6T31Mcp) !void {
+        self.arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+        self.tmp = std.testing.tmpDir(.{ .iterate = true });
+        const a = self.arena_state.allocator();
+        _ = (try apply.applyChanges(a, std.testing.io, self.tmp.dir, s6_t31_first, .{})).ok;
+        self.path = try std.fmt.allocPrint(a, ".zig-cache/tmp/{s}", .{self.tmp.sub_path});
+        self.context = try rpc.Generation.open(std.testing.allocator, std.testing.io, self.path);
+        self.session = Session{ .options = .{} };
+        _ = try self.step("{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"" ++ protocol_version ++ "\",\"capabilities\":{},\"clientInfo\":{\"name\":\"t\",\"version\":\"1\"}}}");
+        _ = try self.step("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}");
+    }
+
+    fn deinit(self: *S6T31Mcp) void {
+        self.context.close(std.testing.allocator);
+        self.tmp.cleanup();
+        self.arena_state.deinit();
+    }
+
+    /// `run`'s per-line body, as on `main`.
+    fn step(self: *S6T31Mcp, line: []const u8) ![]const u8 {
+        const a = self.arena_state.allocator();
+        var out: std.Io.Writer.Allocating = .init(a);
+        self.session.reopen = false;
+        const wrote = try handleLine(&self.session, self.context.service, self.context.workspaces, line, a, &out.writer);
+        if (self.session.reopen) {
+            const next = try rpc.Generation.open(std.testing.allocator, std.testing.io, self.path);
+            self.context.close(std.testing.allocator);
+            self.context = next;
+        }
+        return if (wrote) out.written() else "";
+    }
+
+    fn call(self: *S6T31Mcp, name: []const u8, arguments: []const u8) ![]const u8 {
+        self.next_id += 1;
+        const line = try std.fmt.allocPrint(self.arena_state.allocator(), "{{\"jsonrpc\":\"2.0\",\"id\":{d},\"method\":\"tools/call\",\"params\":{{\"name\":\"{s}\",\"arguments\":{s}}}}}", .{ self.next_id, name, arguments });
+        return self.step(line);
+    }
+
+    fn method(self: *S6T31Mcp, name: []const u8, params: []const u8) ![]const u8 {
+        self.next_id += 1;
+        const line = try std.fmt.allocPrint(self.arena_state.allocator(), "{{\"jsonrpc\":\"2.0\",\"id\":{d},\"method\":\"{s}\",\"params\":{s}}}", .{ self.next_id, name, params });
+        return self.step(line);
+    }
+
+    /// Counts a stale answer and goes on, so one run names every read that is stale.
+    var violations: usize = 0;
+
+    fn note(answer: []const u8, needle: []const u8) void {
+        absent(answer, needle) catch {
+            violations += 1;
+        };
+    }
+
+    fn absent(answer: []const u8, needle: []const u8) !void {
+        if (std.mem.indexOf(u8, answer, needle) != null) {
+            std.debug.print("a removed file is still answered: {s} is in\n{s}\n", .{ needle, answer });
+            return error.TestUnexpectedResult;
+        }
+    }
+
+    const read_week = "{\"root_id\":\"school\",\"path\":\"week.md\",\"start_line\":1,\"end_line\":5}";
+    const week_resource = "{\"uri\":\"search://school/week.md\"}";
+
+    /// Every read for the removed file, against generation `generation`.
+    fn expectRemoved(self: *S6T31Mcp, generation: []const u8) !void {
+        // Text and name are in none of these answers. (A refusal of `read_span`,
+        // `profile` or `resources/read` names the path the caller asked for;
+        // only the text is checked there.)
+        note(try self.call("read_span", read_week), s6_t31_text);
+        note(try self.method("resources/read", week_resource), s6_t31_text);
+        note(try self.call("profile", "{\"root_id\":\"school\",\"path\":\"week.md\"}"), s6_t31_text);
+        for ([_][]const u8{ "{\"query\":\"heron\"}", "{\"query\":\"heron ledger\",\"mode\":\"phrase\"}" }) |query| {
+            const found = try self.call("find", query);
+            note(found, s6_t31_text);
+            note(found, s6_t31_name);
+        }
+        const scanned = try self.call("scan", "{\"pattern\":\"heron\"}");
+        note(scanned, s6_t31_text);
+        note(scanned, s6_t31_name);
+        const knowledge = try self.call("search_knowledge", "{\"query\":\"heron ledger\",\"retrieval_mode\":\"lexical\"}");
+        note(knowledge, s6_t31_text);
+        note(knowledge, s6_t31_name);
+        note(try self.call("list_files", "{}"), s6_t31_name);
+        note(try self.method("resources/list", "{}"), s6_t31_name);
+        const status = try self.call("index_status", "{}");
+        const generation_ok = std.mem.indexOf(u8, status, generation) != null;
+        if (!generation_ok) std.debug.print("the answer is not from generation {s}: {s}\n", .{ generation, status });
+        if (violations != 0 or !generation_ok) return error.TestUnexpectedResult;
+    }
+};
+
+test "S6-T31: mcp answers from generation N+1 after another process publishes it" {
+    if (!s6_t31_fixed) return error.SkipZigTest;
+    var server: S6T31Mcp = undefined;
+    try server.init();
+    defer server.deinit();
+    const a = server.arena_state.allocator();
+    try contains(try server.call("read_span", S6T31Mcp.read_week), s6_t31_text);
+    try contains(try server.call("index_status", "{}"), "\"generation\":1,");
+    // Another writer (not this server) publishes generation 2 without the file.
+    _ = (try apply.applyChanges(a, std.testing.io, server.tmp.dir, s6_t31_remove_week, .{})).ok;
+    try server.expectRemoved("\"generation\":2,");
+}
+
+test "S6-T31: mcp refuses a resource list cursor of the earlier generation as stale" {
+    if (!s6_t31_fixed) return error.SkipZigTest;
+    var server: S6T31Mcp = undefined;
+    try server.init();
+    defer server.deinit();
+    const a = server.arena_state.allocator();
+    // The cursor is "generation:offset": one taken at generation 1, after a publish.
+    try contains(try server.method("resources/list", "{\"cursor\":\"1:1\"}"), "\"resources\":[");
+    _ = (try apply.applyChanges(a, std.testing.io, server.tmp.dir, s6_t31_remove_week, .{})).ok;
+    try contains(try server.method("resources/list", "{\"cursor\":\"1:1\"}"), "stale cursor");
+}
+
+test "S6-T31: mcp after two publishes in a row with no request between" {
+    if (!s6_t31_fixed) return error.SkipZigTest;
+    var server: S6T31Mcp = undefined;
+    try server.init();
+    defer server.deinit();
+    const a = server.arena_state.allocator();
+    _ = (try apply.applyChanges(a, std.testing.io, server.tmp.dir, s6_t31_remove_week, .{})).ok;
+    _ = (try apply.applyChanges(a, std.testing.io, server.tmp.dir, s6_t31_add_fourth, .{})).ok;
+    try server.expectRemoved("\"generation\":3,");
+    try contains(try server.call("list_files", "{}"), "fourth.md");
+}
+
+test "S6-T31: mcp with MANIFEST removed, the folder removed, then the index published again" {
+    if (!s6_t31_fixed) return error.SkipZigTest;
+    var server: S6T31Mcp = undefined;
+    try server.init();
+    defer server.deinit();
+    const a = server.arena_state.allocator();
+    const io = std.testing.io;
+    try contains(try server.call("read_span", S6T31Mcp.read_week), s6_t31_text);
+    // MANIFEST gone: an error that says the index is not available, no old text.
+    try server.tmp.dir.deleteFile(io, "MANIFEST");
+    for ([_][]const u8{ "read_span", "find", "list_files" }) |tool_name| {
+        const arguments = if (std.mem.eql(u8, tool_name, "read_span")) S6T31Mcp.read_week else if (std.mem.eql(u8, tool_name, "find")) "{\"query\":\"heron\"}" else "{}";
+        const answer = try server.call(tool_name, arguments);
+        try S6T31Mcp.absent(answer, s6_t31_text);
+        try S6T31Mcp.absent(answer, s6_t31_name);
+        try contains(answer, "\"error\"");
+    }
+    const resource = try server.method("resources/read", S6T31Mcp.week_resource);
+    try S6T31Mcp.absent(resource, s6_t31_text);
+    // The whole folder gone: the same.
+    try server.tmp.parent_dir.deleteTree(io, &server.tmp.sub_path);
+    const gone = try server.call("read_span", S6T31Mcp.read_week);
+    try S6T31Mcp.absent(gone, s6_t31_text);
+    try contains(gone, "\"error\"");
+    // Published again at the same path: answers come back.
+    try server.tmp.parent_dir.createDir(io, &server.tmp.sub_path, .default_dir);
+    var again = try server.tmp.parent_dir.openDir(io, &server.tmp.sub_path, .{ .iterate = true });
+    defer again.close(io);
+    _ = (try apply.applyChanges(a, io, again, s6_t31_first, .{})).ok;
+    const back = try server.call("read_span", S6T31Mcp.read_week);
+    try contains(back, s6_t31_text);
+    try S6T31Mcp.absent(back, "\"isError\":true");
+}
+
+test "S6-T31: mcp does not reopen for 1,000 requests with no publish" {
+    // Passes on every build: the guard that the check is a stat and not a reopen
+    // (a reopen allocates a new arena, so the arena's address would move).
+    var server: S6T31Mcp = undefined;
+    try server.init();
+    defer server.deinit();
+    const arena_before = server.context.arena;
+    var request: usize = 0;
+    while (request < 1000) : (request += 1) _ = try server.call("index_status", "{}");
+    try std.testing.expect(server.context.arena == arena_before);
+}

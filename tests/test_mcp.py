@@ -545,5 +545,123 @@ class McpServerTests(unittest.TestCase):
         self.assertEqual(len(missing.stderr.splitlines()), 1, missing.stderr)
 
 
+# S6-T31: a running `searchd mcp` answers from the published generation.
+# Written before the change, as expected failures: the server answers from the
+# generation it opened. The change removes the three decorators (an unexpected
+# success fails the suite, so none can be forgotten).
+REMOVED_TEXT = "heron ledger"
+REMOVED_NAME = "week.md"
+FIRST_PUBLISH = {
+    "roots": [{"root_id": "school", "kind": "host"}],
+    "changes": [
+        {"op": "add", "root_id": "school", "path": "week.md",
+         "content_base64": base64.b64encode(b"# Week\n\nheron ledger: the tide table.\n").decode("ascii")},
+        {"op": "add", "root_id": "school", "path": "keep.md",
+         "content_base64": base64.b64encode(b"# Keep\n\ntide kept still\n").decode("ascii")},
+        {"op": "add", "root_id": "school", "path": "third.md",
+         "content_base64": base64.b64encode(b"# Third\n\na third tide\n").decode("ascii")},
+    ],
+}
+REMOVE_WEEK = {"changes": [{"op": "remove", "root_id": "school", "path": "week.md"}]}
+ADD_FOURTH = {"changes": [{"op": "add", "root_id": "school", "path": "fourth.md",
+                           "content_base64": base64.b64encode(b"# Fourth\n\na fourth tide\n").decode("ascii")}]}
+
+
+@unittest.skipIf(NO_ZIG, "SEARCH_SIMPLI_NO_ZIG=1: this environment deliberately has no Zig (CI)")
+class McpRunningServerTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.scratch_dir = tempfile.TemporaryDirectory()
+        cls.scratch = Path(cls.scratch_dir.name)
+        cls.binary = build_searchd(cls.scratch)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.scratch_dir.cleanup()
+
+    def setUp(self) -> None:
+        self.index = self.scratch / f"index-{self.id().rsplit('.', 1)[-1]}"
+        self.publish(FIRST_PUBLISH)
+
+    def publish(self, request: dict) -> None:
+        """Another process publishes a generation, as the consumer app does."""
+        changes = self.scratch / "changes.json"
+        changes.write_text(json.dumps(request), encoding="utf-8")
+        applied = subprocess.run([str(self.binary), "apply", str(self.index), "--changes", str(changes)],
+                                 capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
+        self.assertEqual(applied.returncode, 0, applied.stderr)
+
+    def every_read(self, client: McpClient) -> dict[str, str]:
+        """What each read answers about the file, as the text of its whole response."""
+        calls = {
+            "read_span": {"root_id": "school", "path": "week.md", "start_line": 1, "end_line": 5},
+            "profile": {"root_id": "school", "path": "week.md"},
+            "find": {"query": "heron"},
+            "scan": {"pattern": "heron"},
+            "search_knowledge": {"query": "heron ledger", "retrieval_mode": "lexical"},
+            "list_files": {},
+        }
+        answers = {name: json.dumps(client.request("tools/call", {"name": name, "arguments": arguments}))
+                   for name, arguments in calls.items()}
+        answers["resources/read"] = json.dumps(client.request("resources/read", {"uri": "search://school/week.md"}))
+        answers["resources/list"] = json.dumps(client.request("resources/list", {}))
+        return answers
+
+    def stale(self, answers: dict[str, str]) -> list[str]:
+        """The reads that still hold the removed file: its text anywhere, its name where the
+        answer lists names (a refusal of a read names the path the caller asked for)."""
+        names_in = ("find", "scan", "search_knowledge", "list_files", "resources/list")
+        return [f"{read} answers {answer[:160]!r}" for read, answer in answers.items()
+                if REMOVED_TEXT in answer or (read in names_in and REMOVED_NAME in answer)]
+
+    def generation_of(self, client: McpClient) -> int:
+        return structured(client.call_tool("index_status", {}))["generation"]
+
+    @unittest.expectedFailure
+    def test_a_running_server_answers_from_the_generation_another_process_published(self) -> None:
+        with McpClient([str(self.binary), "mcp", str(self.index)]) as client:
+            client.initialize()
+            self.assertIn(REMOVED_TEXT, structured(client.call_tool(
+                "read_span", {"root_id": "school", "path": "week.md", "start_line": 1, "end_line": 5}))["text"])
+            self.assertEqual(self.generation_of(client), 1)
+            self.publish(REMOVE_WEEK)
+            self.assertEqual(self.stale(self.every_read(client)), [])
+            self.assertEqual(self.generation_of(client), 2)
+            self.assertEqual(client.close(), 0)
+            self.assertEqual(client.protocol_errors, [])
+
+    @unittest.expectedFailure
+    def test_a_running_server_after_two_publishes_with_no_request_between(self) -> None:
+        with McpClient([str(self.binary), "mcp", str(self.index)]) as client:
+            client.initialize()
+            self.assertEqual(self.generation_of(client), 1)
+            self.publish(REMOVE_WEEK)
+            self.publish(ADD_FOURTH)
+            self.assertEqual(self.stale(self.every_read(client)), [])
+            self.assertEqual(self.generation_of(client), 3)
+            listed = structured(client.call_tool("list_files", {}))
+            self.assertIn("fourth.md", json.dumps(listed))
+            self.assertEqual(client.close(), 0)
+
+    @unittest.expectedFailure
+    def test_a_running_server_answers_an_error_when_the_index_is_gone_and_recovers(self) -> None:
+        with McpClient([str(self.binary), "mcp", str(self.index)]) as client:
+            client.initialize()
+            read = {"root_id": "school", "path": "week.md", "start_line": 1, "end_line": 5}
+            self.assertEqual(self.generation_of(client), 1)
+            (self.index / "MANIFEST").unlink()
+            answer = json.dumps(client.request("tools/call", {"name": "read_span", "arguments": read}))
+            self.assertNotIn(REMOVED_TEXT, answer, "MANIFEST removed")
+            self.assertIn("error", answer)
+            self.index.rename(self.scratch / "moved-away")
+            answer = json.dumps(client.request("tools/call", {"name": "read_span", "arguments": read}))
+            self.assertNotIn(REMOVED_TEXT, answer, "the folder removed")
+            self.assertIn("error", answer)
+            self.publish(FIRST_PUBLISH)
+            back = structured(client.call_tool("read_span", read))
+            self.assertIn(REMOVED_TEXT, back["text"])
+            self.assertEqual(client.close(), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

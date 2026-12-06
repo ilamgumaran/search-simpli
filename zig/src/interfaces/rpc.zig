@@ -614,3 +614,203 @@ test "S3-T4: the RPC folder methods, the command-line scope and apply_changes ga
     try std.testing.expect(std.mem.indexOf(u8, applied, "\"result\":{\"generation\":2,") != null);
     try std.testing.expect(writer.reopen);
 }
+
+// ---------------------------------------------------- S6-T31 tests ---
+//
+// A running server answers from the published generation (`docs/tasks/S6-T31.md`
+// ruling 5). Written before the change: until it lands each of these fails
+// on the stale text, so `s6_t31_fixed` keeps them skipped. The change flips it.
+
+const s6_t31_fixed = false;
+
+const s6_t31_first =
+    \\{"roots":[{"root_id":"school","kind":"host"}],
+    \\"changes":[{"op":"add","root_id":"school","path":"week.md","content_base64":"IyBXZWVrCgpoZXJvbiBsZWRnZXI6IHRoZSB0aWRlIHRhYmxlLgo="},
+    \\{"op":"add","root_id":"school","path":"keep.md","content_base64":"IyBLZWVwCgp0aWRlIGtlcHQgc3RpbGwK"},
+    \\{"op":"add","root_id":"school","path":"third.md","content_base64":"IyBUaGlyZAoKYSB0aGlyZCB0aWRlCg=="}]}
+;
+const s6_t31_remove_week =
+    \\{"changes":[{"op":"remove","root_id":"school","path":"week.md"}]}
+;
+const s6_t31_add_fourth =
+    \\{"changes":[{"op":"add","root_id":"school","path":"fourth.md","content_base64":"IyBGb3VydGgKCmEgZm91cnRoIHRpZGUK"}]}
+;
+// "# Week\n\nheron ledger: the tide table.\n" is what the first request's
+// week.md holds: its text is `heron ledger`, its name `week.md`.
+const s6_t31_text = "heron ledger";
+const s6_t31_name = "week.md";
+
+const S6T31Rpc = struct {
+    fn ask(served: *Served, a: std.mem.Allocator, method: []const u8, params: []const u8) ![]const u8 {
+        const line = try std.fmt.allocPrint(a, "{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"{s}\",\"params\":{s}}}", .{ method, params });
+        var out: std.Io.Writer.Allocating = .init(a);
+        try served.handle(line, &out.writer);
+        return out.written();
+    }
+
+    /// Counts a stale answer and goes on, so one run names every read that is stale.
+    var violations: usize = 0;
+
+    fn note(answer: []const u8, needle: []const u8) void {
+        absent(answer, needle) catch {
+            violations += 1;
+        };
+    }
+
+    fn absent(answer: []const u8, needle: []const u8) !void {
+        if (std.mem.indexOf(u8, answer, needle) != null) {
+            std.debug.print("a removed file is still answered: {s} is in\n{s}\n", .{ needle, answer });
+            return error.TestUnexpectedResult;
+        }
+    }
+
+    fn present(answer: []const u8, needle: []const u8) !void {
+        if (std.mem.indexOf(u8, answer, needle) == null) {
+            std.debug.print("missing {s}\nin {s}\n", .{ needle, answer });
+            return error.TestUnexpectedResult;
+        }
+    }
+
+    /// Every read method for the removed file, against generation `generation`.
+    fn expectRemoved(served: *Served, a: std.mem.Allocator, generation: []const u8) !void {
+        // Text and name are in none of these answers. (A refusal of `read_span`
+        // or `profile` names the path the caller asked for; only the text
+        // is checked there.)
+        const span = try ask(served, a, "read_span", "{\"root_id\":\"school\",\"path\":\"week.md\",\"start_line\":1,\"end_line\":5}");
+        note(span, s6_t31_text);
+        const profile = try ask(served, a, "profile", "{\"root_id\":\"school\",\"path\":\"week.md\"}");
+        note(profile, s6_t31_text);
+        const found = try ask(served, a, "find", "{\"query\":\"heron\"}");
+        note(found, s6_t31_text);
+        note(found, s6_t31_name);
+        const scanned = try ask(served, a, "scan", "{\"pattern\":\"heron\"}");
+        note(scanned, s6_t31_text);
+        note(scanned, s6_t31_name);
+        const knowledge = try ask(served, a, "search_knowledge", "{\"query\":\"heron ledger\",\"retrieval_mode\":\"lexical\"}");
+        note(knowledge, s6_t31_text);
+        note(knowledge, s6_t31_name);
+        const listed = try ask(served, a, "list_files", "{}");
+        note(listed, s6_t31_name);
+        const status = try ask(served, a, "index_status", "{}");
+        const generation_ok = std.mem.indexOf(u8, status, generation) != null;
+        if (!generation_ok) std.debug.print("the answer is not from generation {s}: {s}\n", .{ generation, status });
+        if (violations != 0 or !generation_ok) return error.TestUnexpectedResult;
+    }
+};
+
+test "S6-T31: rpc.Served answers from generation N+1 after another process publishes it" {
+    if (!s6_t31_fixed) return error.SkipZigTest;
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const io = std.testing.io;
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    _ = (try apply.applyChanges(a, io, tmp.dir, s6_t31_first, .{})).ok;
+    const path = try std.fmt.allocPrint(a, ".zig-cache/tmp/{s}", .{tmp.sub_path});
+    var served = try Served.open(std.testing.allocator, io, path, .{});
+    defer served.close();
+    // Generation 1 answers with the file.
+    try S6T31Rpc.present(try S6T31Rpc.ask(&served, a, "read_span", "{\"root_id\":\"school\",\"path\":\"week.md\",\"start_line\":1,\"end_line\":5}"), s6_t31_text);
+    try S6T31Rpc.present(try S6T31Rpc.ask(&served, a, "index_status", "{}"), "\"generation\":1,");
+    // Another writer (not this server) publishes generation 2 without it.
+    _ = (try apply.applyChanges(a, io, tmp.dir, s6_t31_remove_week, .{})).ok;
+    try S6T31Rpc.expectRemoved(&served, a, "\"generation\":2,");
+}
+
+test "S6-T31: rpc.Served refuses a list_files cursor of the earlier generation as stale" {
+    if (!s6_t31_fixed) return error.SkipZigTest;
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const io = std.testing.io;
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    _ = (try apply.applyChanges(a, io, tmp.dir, s6_t31_first, .{})).ok;
+    const path = try std.fmt.allocPrint(a, ".zig-cache/tmp/{s}", .{tmp.sub_path});
+    var served = try Served.open(std.testing.allocator, io, path, .{});
+    defer served.close();
+    // The cursor is "generation:offset": one taken at generation 1, after a publish.
+    try S6T31Rpc.present(try S6T31Rpc.ask(&served, a, "list_files", "{\"cursor\":\"1:1\",\"page_size\":1}"), "\"files\":[");
+    _ = (try apply.applyChanges(a, io, tmp.dir, s6_t31_remove_week, .{})).ok;
+    try S6T31Rpc.present(try S6T31Rpc.ask(&served, a, "list_files", "{\"cursor\":\"1:1\",\"page_size\":1}"), "stale cursor");
+}
+
+test "S6-T31: rpc.Served after two publishes in a row with no request between" {
+    if (!s6_t31_fixed) return error.SkipZigTest;
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const io = std.testing.io;
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    _ = (try apply.applyChanges(a, io, tmp.dir, s6_t31_first, .{})).ok;
+    const path = try std.fmt.allocPrint(a, ".zig-cache/tmp/{s}", .{tmp.sub_path});
+    var served = try Served.open(std.testing.allocator, io, path, .{});
+    defer served.close();
+    _ = (try apply.applyChanges(a, io, tmp.dir, s6_t31_remove_week, .{})).ok;
+    _ = (try apply.applyChanges(a, io, tmp.dir, s6_t31_add_fourth, .{})).ok;
+    try S6T31Rpc.expectRemoved(&served, a, "\"generation\":3,");
+    try S6T31Rpc.present(try S6T31Rpc.ask(&served, a, "list_files", "{}"), "fourth.md");
+}
+
+test "S6-T31: rpc.Served with MANIFEST removed, the folder removed, then the index published again" {
+    if (!s6_t31_fixed) return error.SkipZigTest;
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const io = std.testing.io;
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    _ = (try apply.applyChanges(a, io, tmp.dir, s6_t31_first, .{})).ok;
+    const path = try std.fmt.allocPrint(a, ".zig-cache/tmp/{s}", .{tmp.sub_path});
+    var served = try Served.open(std.testing.allocator, io, path, .{});
+    defer served.close();
+    const read_week = "{\"root_id\":\"school\",\"path\":\"week.md\",\"start_line\":1,\"end_line\":5}";
+    try S6T31Rpc.present(try S6T31Rpc.ask(&served, a, "read_span", read_week), s6_t31_text);
+    // MANIFEST gone: an error that says the index is not available, no old text.
+    try tmp.dir.deleteFile(io, "MANIFEST");
+    for ([_][]const u8{ "read_span", "find", "list_files" }) |method| {
+        const params = if (std.mem.eql(u8, method, "read_span")) read_week else if (std.mem.eql(u8, method, "find")) "{\"query\":\"heron\"}" else "{}";
+        const answer = try S6T31Rpc.ask(&served, a, method, params);
+        try S6T31Rpc.absent(answer, s6_t31_text);
+        try S6T31Rpc.absent(answer, s6_t31_name);
+        try S6T31Rpc.present(answer, "\"error\"");
+    }
+    // The whole folder gone: the same.
+    try tmp.parent_dir.deleteTree(io, &tmp.sub_path);
+    const gone = try S6T31Rpc.ask(&served, a, "read_span", read_week);
+    try S6T31Rpc.absent(gone, s6_t31_text);
+    try S6T31Rpc.present(gone, "\"error\"");
+    // Published again at the same path: answers come back.
+    try tmp.parent_dir.createDir(io, &tmp.sub_path, .default_dir);
+    var again = try tmp.parent_dir.openDir(io, &tmp.sub_path, .{ .iterate = true });
+    defer again.close(io);
+    _ = (try apply.applyChanges(a, io, again, s6_t31_first, .{})).ok;
+    const back = try S6T31Rpc.ask(&served, a, "read_span", read_week);
+    try S6T31Rpc.present(back, s6_t31_text);
+    try S6T31Rpc.absent(back, "\"error\"");
+}
+
+test "S6-T31: rpc.Served does not reopen for 1,000 requests with no publish" {
+    // Passes on every build: the guard that the check is a stat and not a reopen
+    // (a reopen allocates a new arena, so the arena's address would move).
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const io = std.testing.io;
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    _ = (try apply.applyChanges(a, io, tmp.dir, s6_t31_first, .{})).ok;
+    const path = try std.fmt.allocPrint(a, ".zig-cache/tmp/{s}", .{tmp.sub_path});
+    var served = try Served.open(std.testing.allocator, io, path, .{});
+    defer served.close();
+    const arena_before = served.generation.arena;
+    var request: usize = 0;
+    while (request < 1000) : (request += 1) {
+        var request_arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+        defer request_arena.deinit();
+        _ = try S6T31Rpc.ask(&served, request_arena.allocator(), "index_status", "{}");
+    }
+    try std.testing.expect(served.generation.arena == arena_before);
+}
