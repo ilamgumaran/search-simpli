@@ -11,14 +11,15 @@ different values, for the path-prefix cases.
 
 **Invented content only.** Every name, firm, address and number is invented.
 Phone numbers are in the 01632 960xxx range set aside for drama; web addresses
-end in `.invalid`; the only real place named is the county of Devon.
+end in `.invalid`; no real place is named.
 
 What is not file bytes is in a *plan* that `build_plan()` returns and
 `write_corpus()` applies:
 
 - **modification times**: every path has a time (seconds since the epoch, a date
   in 2025 or 2026, drawn from the seed) or `None`, meaning "a host that recorded
-  no time". Five paths have `None`; on disk they get the fixed time
+  no time". A file's time is never earlier than the latest full date written in its
+  text, and the newer copy of a pair of copies is newer (`PAIRS`); Five paths have `None`; on disk they get the fixed time
   `NO_TIME_ON_DISK` (1 Jan 2000) and the plan says so;
 - **two unreadable files**, written and then `chmod 000` (`restore_permissions`
   makes the folder removable again; every caller that writes the folder must call
@@ -29,8 +30,10 @@ What is not file bytes is in a *plan* that `build_plan()` returns and
   (3 MiB). Each has sentinel lines that occur nowhere else: on the first line, on
   the line holding byte offset size/2, and on the last line; the 3 MiB file has a
   fourth whose line holds byte offset 1,048,576 with bytes on both sides of it;
-- **one file that is not text** (`club/photos/slipway.bin`, 2,048 bytes with NUL
-  bytes).
+- **two files that are not text**: `club/photos/slipway.bin` (2,048 bytes with NUL
+  bytes; the engine skips a `.bin` by its extension) and `club/slipway/slipway-survey.txt`
+  (a text name over bytes that are not text: NUL bytes and invalid UTF-8, with one
+  ASCII line inside).
 
 Six files have Tamil names. Two of them hold a vowel sign with a canonical
 decomposition: one name is written in composed form (NFC), one in decomposed form
@@ -56,6 +59,7 @@ import calendar
 import hashlib
 import os
 import random
+import re
 import sys
 import time
 import unicodedata
@@ -72,6 +76,9 @@ LARGE: Dict[str, int] = {LARGE_BOOKING: 11 * 1024 * 1024, LARGE_SENSOR: 3 * 1024
 EDGE_OFFSET = 1048576  # the 3 MiB file's fourth sentinel line holds this byte
 
 BIN_PATH = "club/photos/slipway.bin"
+SURVEY_PATH = "club/slipway/slipway-survey.txt"
+NOT_TEXT = (SURVEY_PATH,)  # a text name over bytes that are not text (the `.bin` is skipped by its extension)
+RAW_TEXT = ("home/ta/" + unicodedata.normalize("NFD", "கோழி-குழம்பு.md"),)  # written as given, not composed
 UNREADABLE = ("club/finance/treasurer-private.md", "home/health/clinic-letter.txt")
 NO_TIME = (
     "club/maintenance/old-fuel-log.txt",
@@ -140,7 +147,7 @@ The two derelict dinghies in row C get a notice; if unclaimed by 30 April they g
 ## 4. Pontoon gate
 
 The latch on the pontoon gate is worn and the gate swings open in a westerly.
-Agreed to order a stainless latch from Marlow and Pike Chandlers, 31 pounds 40, to be fitted by Hallam Pryor.
+Agreed to order a stainless latch from Quillet and Varn Chandlers, 31 pounds 40, to be fitted by Hallam Pryor.
 Proposed Hallam Pryor, seconded Oriel Dunmore.
 
 ## 5. Any other business
@@ -163,7 +170,7 @@ Agreed as a true record.
 ## 2. Pontoon gate
 
 The new latch was fitted by Hallam Pryor on 2 April and works, but the hinge pin on the pontoon gate is loose.
-Ferris Boatyard quoted 85 pounds to weld it. Deferred to May until a second quote arrives.
+Tollow Boatyard quoted 85 pounds to weld it. Deferred to May until a second quote arrives.
 
 ## 3. Dinghy park
 
@@ -201,22 +208,22 @@ The kettle in the galley is replaced.
 plant("club/maintenance/slipway-log.md", """\
 # Slipway log 2026
 
-- 20 January: slipway scrubbed and the green weed cleared by the volunteers.
-- 3 March: two concrete planks near the top edge patched with quick-set mortar.
-- 22 April: handrail repainted white.
-- 14 June: winch cable replaced, 12 mm galvanised, fitted by Ferris Boatyard, invoice FB-2291.
-- 9 August: lamp on the slipway post replaced.
-- 5 October: the slipway was closed for two days for the autumn spring tides.
+- 20 January 2026: slipway scrubbed and the green weed cleared by the volunteers.
+- 3 March 2026: two concrete planks near the top edge patched with quick-set mortar.
+- 22 April 2026: handrail repainted white.
+- 14 June 2026: winch cable replaced, 12 mm galvanised, fitted by Tollow Boatyard, invoice FB-2291.
+- 9 August 2026: lamp on the slipway post replaced.
+- 5 October 2026: the slipway was closed for two days for the autumn spring tides.
 """)
 
 plant("club/maintenance/slipway-log-2025.md", """\
 # Slipway log 2025
 
-- 11 February: slipway scrubbed and the green weed cleared by the volunteers.
-- 3 May: winch cable replaced, 10 mm galvanised, fitted by Ferris Boatyard, invoice FB-1874.
-- 17 July: two concrete planks near the top edge patched.
-- 28 September: handrail repainted white.
-- 12 November: the slipway was closed for a day after the gale.
+- 11 February 2025: slipway scrubbed and the green weed cleared by the volunteers.
+- 3 May 2025: winch cable replaced, 10 mm galvanised, fitted by Tollow Boatyard, invoice FB-1874.
+- 17 July 2025: two concrete planks near the top edge patched.
+- 28 September 2025: handrail repainted white.
+- 12 November 2025: the slipway was closed for a day after the gale.
 """)
 
 plant("club/safety/notices/notice-lifejacket-check.txt", """\
@@ -310,7 +317,7 @@ plant(tamil_path("rasam"), """\
 3. கடைசியில் உப்பு சேர்க்கவும்.
 """)
 
-plant(tamil_path("kuzhambu"), """\
+plant(tamil_path("kuzhambu"), nfd("""\
 # கோழி குழம்பு
 
 தேவையான பொருட்கள்: கோழி, வெங்காயம், தக்காளி, மிளகாய் தூள், உப்பு.
@@ -318,7 +325,7 @@ plant(tamil_path("kuzhambu"), """\
 1. வெங்காயத்தை வதக்கவும்.
 2. தக்காளியையும் கோழியையும் சேர்க்கவும்.
 3. மிளகாய் தூள் போட்டு வேக வைக்கவும்.
-""")
+"""))
 
 plant(tamil_path("medicine"), "நாளை காலை மருந்து சாப்பிட வேண்டும்.\n")
 
@@ -389,7 +396,7 @@ old wish list: a kite, a torch, walking boots
 plant("club/clubhouse/boiler.md", """\
 # Clubhouse boiler
 
-Serviced on 10 February 2026 by Tamar Heating; next service due February 2027.
+Serviced on 10 February 2026 by Brennow Heating; next service due February 2027.
 Pressure should read 1.2 bar when cold.
 """)
 
@@ -453,7 +460,7 @@ The meter is in the boiler cupboard.
 plant("home/house/utilities.md", """\
 # Utilities
 
-The electricity tariff is 31 pence per unit with Lantern Energy.
+The electricity tariff is 31 pence per unit with Ostrow Energy.
 The meter is under the stairs.
 """)
 
@@ -513,7 +520,7 @@ plant("home/lists/appointments.tsv",
 # --- time-range: files inside and outside a window, and a file that has no planned time --------
 
 for _path, _text in (
-    ("club/maintenance/fuel-pump-2026.md", "# Fuel pump\n\nThe pump seal on the fuel pontoon was changed on 14 May 2026.\n"),
+    ("club/maintenance/fuel-pump-2026.md", "# Fuel pump\n\nThe pump seal on the fuel pontoon was changed on 14 April 2026.\n"),
     ("club/maintenance/fuel-pump-2025.md", "# Fuel pump\n\nThe pump seal on the fuel pontoon was changed on 10 April 2025.\n"),
     ("club/safety/ladder-inspection-2026.md",
      "# Ladder inspection\n\nThe ladder at the end of pontoon B had its inspection on 3 September 2026 and passed.\n"),
@@ -525,26 +532,57 @@ for _path, _text in (
      "# Hoist strop\n\nThe worn hoist strop was cut up on 18 March 2025.\n"),
     ("home/house/wasp-nest-2026.md", "# Wasp nest\n\nA wasp nest in the loft was removed on 21 June 2026 by the pest man.\n"),
     ("home/house/wasp-nest-2025.md", "# Wasp nest\n\nA wasp nest by the shed was removed on 4 July 2025 by the pest man.\n"),
-    ("home/notes/camping-2026.md", "# Camping\n\nWe packed the tent in the blue bag for the August trip on 2 August 2026.\n"),
+    ("home/notes/camping-2026.md", "# Camping\n\nWe packed the tent in the blue bag for the July trip on 2 July 2026.\n"),
     ("home/notes/camping-2025.md", "# Camping\n\nWe packed the tent in the blue bag for the July trip on 19 July 2025.\n"),
 ):
     plant(_path, _text)
 
+plant("club/safety/ladder-inspection-followup.md",
+      "# Ladder inspection, follow-up\n\nThe ladder inspection on pontoon B was repeated on 14 September 2026 by the safety officer.\n")
+plant("home/house/wasp-nest-followup.md",
+      "# Wasp nest, follow-up\n\nThe pest man came back on 15 June 2026 to look at the wasp nest in the loft.\n")
+
 # The planned times of those ten files (the other files' times are drawn from the seed).
 FIXED_TIMES = {
-    "club/maintenance/fuel-pump-2026.md": (2026, 5, 14), "club/maintenance/fuel-pump-2025.md": (2025, 4, 10),
+    "club/maintenance/fuel-pump-2026.md": (2026, 5, 20), "club/maintenance/fuel-pump-2025.md": (2025, 4, 10),
     "club/safety/ladder-inspection-2026.md": (2026, 9, 3), "club/safety/ladder-inspection-2025.md": (2025, 9, 12),
     "club/maintenance/hoist-strop-2026.md": (2026, 10, 20), "club/maintenance/hoist-strop-2025.md": (2025, 3, 18),
     "home/house/wasp-nest-2026.md": (2026, 6, 21), "home/house/wasp-nest-2025.md": (2025, 7, 4),
-    "home/notes/camping-2026.md": (2026, 8, 2), "home/notes/camping-2025.md": (2025, 7, 19),
+    "home/notes/camping-2026.md": (2026, 8, 3), "home/notes/camping-2025.md": (2025, 7, 19),
+    # texts that carry a date inside a window while their time lies after it
+    "club/safety/ladder-inspection-followup.md": (2026, 10, 12), "home/house/wasp-nest-followup.md": (2026, 7, 2),
+    # the newest statements on their subjects
+    "club/safety/slipway-open.txt": (2026, 11, 28), "club/maintenance/pontoon-lights-working.md": (2026, 11, 12),
+    "home/house/dishwasher-guarantee-valid.md": (2026, 11, 3),
+    # files the windows must not catch: the unreadable ones, the not-text ones and the large logs
+    "club/finance/treasurer-private.md": (2026, 3, 5), "home/health/clinic-letter.txt": (2026, 4, 2),
+    "club/slipway/slipway-survey.txt": (2026, 11, 10), LARGE_BOOKING: (2026, 11, 20), LARGE_SENSOR: (2026, 11, 21),
 }
+
+# Older copy -> newer copy: the older has the earlier planned time.
+PAIRS = [
+    ("club/members/members-2025.csv", "club/members/members-2026.csv"),
+    ("club/maintenance/slipway-log-2025.md", "club/maintenance/slipway-log.md"),
+    ("club/safety/notices/notice-lifejacket-check-2025.txt", "club/safety/notices/notice-lifejacket-check.txt"),
+    ("club/maintenance/fuel-pump-2025.md", "club/maintenance/fuel-pump-2026.md"),
+    ("club/safety/ladder-inspection-2025.md", "club/safety/ladder-inspection-2026.md"),
+    ("club/maintenance/hoist-strop-2025.md", "club/maintenance/hoist-strop-2026.md"),
+    ("home/house/wasp-nest-2025.md", "home/house/wasp-nest-2026.md"),
+    ("home/notes/camping-2025.md", "home/notes/camping-2026.md"),
+    ("club/clubhouse/hire-terms-2025.md", "club/clubhouse/hire-terms.md"),
+    ("club/safety-archive/throwline.md", "club/safety/throwline.md"),
+]
 
 # --- name-vs-body: the name fits the question; the text does not state the fact, or states the opposite ---
 
-plant("club/finance/budget-2027.md", "# Budget 2027\n\nThe committee has not yet discussed next year. This page is a placeholder.\n")
+plant("club/committee/budget-2027.md", "# Budget 2027\n\nThe committee has not yet discussed next year. This page is a placeholder.\n")
 plant("home/money/holiday-fund-balance.txt", "Holiday fund\n\nTo be filled in after the statement arrives.\n")
-plant("club/maintenance/hoist-service-date.md", "# Hoist service\n\nTo be agreed with the engineer.\n")
-plant("club/safety/slipway-open.txt", "SLIPWAY\n\nThe slipway is closed until further notice because the ramp is cracked.\n")
+plant("club/safety/fire-extinguisher-service-date.md", "# Extinguisher service\n\nThe service date is to be agreed with the supplier.\n")
+plant("club/safety/fire-points.md", "# Fire points\n\nThe fire extinguisher is by the bar door and a second one is in the boat store.\n")
+plant("club/committee/budget-2026.md", "# Budget 2026\n\nThe committee set the budget for the year at 9,400 pounds.\n")
+plant("home/money/savings-balance.md", "# Savings\n\nThe savings balance is 2,310 pounds in the red account.\n")
+plant("club/safety/slipway-open.txt",
+      "SLIPWAY\n\nNotice of 28 November 2026: the slipway is closed until further notice because the ramp is cracked.\n")
 plant("home/house/dishwasher-guarantee-valid.md",
       "# Dishwasher\n\nGuarantee expired: the two-year guarantee ended on 3 March 2026.\n")
 plant("club/maintenance/pontoon-lights-working.md",
@@ -552,12 +590,64 @@ plant("club/maintenance/pontoon-lights-working.md",
 
 # --- literal: strings a word search would split or miss; a decoy holds the same tokens ----------
 
-plant("club/maintenance/hoist-certificate.txt", "Hoist certificate\n\nCertificate no. LH/2026-0417/B, valid to 30 June 2027.\n")
+plant("club/maintenance/hoist-certificate.txt", "Hoist certificate\n\nCertificate no. LH/2026-0417/B, valid for twelve months from issue.\n")
 plant("club/maintenance/certificate-draft.txt", "Certificate draft\n\nDraft numbering LH 2026 0417 B, not issued.\n")
 plant("club/web/known-errors.md", "# Known errors\n\nThe page shows [BK-ERR:4012] when the card gateway refuses a payment.\n")
 plant("club/web/support-note.md", "# Support note\n\nBK ERR 4012 means the card was refused; ring the secretary.\n")
 plant("club/finance/grant-letter.txt", "Harbour Trust grant letter\n\nThe grant for the slipway repairs is \u00a31,250.00, paid in two halves.\n")
 plant("club/finance/grant-note.txt", "Grant note\n\nThe trust paid 1,250.00 pounds to the club account in two halves.\n")
+
+# --- one-file (heading), path-prefix (boundary) --------------------------------------------------
+
+plant("club/clubhouse/hire-terms.md", """\
+# Clubhouse hire terms
+
+## Deposit
+
+A deposit of 50 pounds is taken when the clubhouse is booked and returned after the check.
+
+## Cleaning
+
+Hirers sweep the floor, wipe the tables and take their rubbish home. Cleaning is checked by the steward at noon.
+
+## Keys
+
+Keys are collected from the steward and returned the same evening.
+""")
+
+plant("club/clubhouse/hire-terms-2025.md", """\
+# Clubhouse hire terms
+
+## Deposit
+
+A deposit of 40 pounds is taken when the clubhouse is booked and returned after the check.
+
+## Cleaning
+
+Hirers sweep the floor and take their rubbish home. Cleaning is checked by the steward at nine the next morning.
+
+## Keys
+
+Keys are collected from the steward and returned the same evening.
+""")
+
+plant("club/safety/throwline.md", "# Throw line\n\nThe throw line is kept in the red box beside the slip. Check the coil each month.\n")
+plant("club/safety-archive/throwline.md", "# Throw line (old page)\n\nThe throw line is kept in the boat store. Check the coil each year.\n")
+
+# --- negative: near misses (a word one edit away from a query word) -------------------------------
+
+plant("club/clubhouse/creek-wildlife.md", "# Creek wildlife\n\nPlease do not disturb the fauna on the mud banks at low water.\n")
+plant("club/safety/rescue-note.md", "# Rescue note\n\nThe rescue boat drove out to the bar twice in May.\n")
+
+# --- literal in a log folder, and the same literal outside it -------------------------------------
+
+plant("club/logs/web/gateway-2026-06.log", """\
+2026-06-01T07:55:02Z INFO booking id=BK-950188 member=M0109 status=confirmed
+2026-06-02T08:11:40Z ERROR gateway code GW-0x7F3A refused the card for booking BK-950201
+2026-06-02T08:12:15Z INFO retry queued for booking BK-950201
+2026-06-03T12:40:09Z INFO booking id=BK-950230 member=M0127 status=confirmed
+""")
+plant("club/web/gateway-codes.md", "# Gateway codes\n\nGW-0x7F3A means the card issuer refused the payment; ring the secretary.\n")
 
 # --- multi-source: two sections of one file ------------------------------------------------------
 
@@ -674,13 +764,14 @@ def minutes_files() -> Dict[str, str]:
     names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
              "November"]
     out: Dict[str, str] = {}
+    days = {1: 15, 2: 12, 3: 12, 6: 10, 7: 8, 8: 12, 9: 9, 10: 14, 11: 11}  # month -> day of that month's meeting
     for n in (1, 2, 6, 7, 8, 9, 10):  # months 3, 4 and 5 are written by hand above
-        day = rng.randint(8, 16)
+        day = days[n]
         present = ", ".join(rng.sample(committee, 5))
         body = ["# Committee minutes, %d %s 2026" % (day, names[n - 1]), "", "Present: " + present + ".", ""]
         for k, item in enumerate(rng.sample(MINUTES_ITEMS, 4), 1):
             body += ["## %d. Item" % k, "", item, ""]
-        body.append("Next meeting: %d %s 2026, 7:30 pm in the clubhouse." % (rng.randint(8, 16), names[n]))
+        body.append("Next meeting: %d %s 2026, 7:30 pm in the clubhouse." % (days[n + 1], names[n]))
         out["club/committee/minutes-2026-%02d.md" % n] = "\n".join(body) + "\n"
     out["club/committee/agm-2025.md"] = (
         "# Annual general meeting 2025\n\nThe chair thanked the volunteers. Subscriptions stay as they are.\n"
@@ -776,7 +867,7 @@ def maintenance_files() -> Dict[str, str]:
         job = rng.choice(jobs)
         if "%s" in job:
             job = job % rng.choice(["A", "B", "C"])
-        lines.append("- %02d %s: %s" % (rng.randint(1, 28), rng.choice(["Jan", "Feb", "Mar", "Apr", "May", "Jun"]), job))
+        lines.append("- %02d %s 2026: %s" % (rng.randint(1, 28), rng.choice(["Jan", "Feb", "Mar", "Apr", "May", "Jun"]), job))
     return {
         "club/maintenance/maintenance-log.md": "\n".join(lines) + "\n",
         "club/maintenance/boat-hoist.md": "# Boat hoist\n\nSafe working load 2 tonnes. Slings are checked every March.\n",
@@ -950,11 +1041,85 @@ def home_files() -> Dict[str, str]:
 def bin_bytes() -> bytes:
     rng = rng_for("bin")
     data = bytearray(rng.getrandbits(8) for _ in range(2048))
-    marker = b"\x00SLIPWAY-GATE-CODE 5521\x00"
+    marker = b"\x00PHOTO-OF-THE-SLIP-LOOKING-NORTH\x00"
     data[1000:1000 + len(marker)] = marker
     for i in (0, 1, 2, 3, 500, 1500, 2047):
         data[i] = 0
     return bytes(data)
+
+
+HANDBOOK_PATH = "club/history/club-handbook.md"
+HANDBOOK_SENTENCES = [
+    "Members are asked to keep the clubhouse tidy and to leave the galley as they found it.",
+    "The committee meets in the clubhouse on the second weekday evening of most months.",
+    "New members are introduced at the next open evening and are shown the safety equipment.",
+    "A buoyancy aid must be worn on the pontoons by every child and by every adult in a dinghy.",
+    "The harbourmaster decides where a visiting boat may lie and for how long.",
+    "Subscriptions fall due at the start of the club year and a reminder goes out by post.",
+    "Volunteers are the club's strength, and every member is asked to give two working days a year.",
+    "Dogs are welcome on the quay on a lead but not in the galley.",
+    "Ropes, fenders and lifejackets are stored in the boat store and signed out on the board.",
+    "The bar is run by the members' rota and the profit goes towards the maintenance fund.",
+    "Please park in the car park behind the clubhouse and leave the lane clear for the trailers.",
+    "Racing is under the club's own sailing instructions, posted on the board before each race.",
+    "The tide tables are pinned beside the door and a copy is kept on the booking page.",
+    "Guests of members are welcome for a day and are asked to sign the visitors' book.",
+    "The galley is stocked for race days and for the supper evenings in the winter months.",
+    "Anyone who sees a boat adrift should tell the harbourmaster or a member of the committee at once.",
+    "Moorings are let by the season and may not be lent without the harbourmaster's word.",
+    "The newsletter goes to every member and carries the notices of the committee.",
+    "Trailers are kept in the dinghy park and each is marked with its owner's sail number.",
+    "The club has no paid staff; the stewards are volunteers who are thanked at the annual dinner.",
+    "Complaints are best put in writing to the secretary, who brings them to the committee.",
+    "Fuel is sold from the fuel pontoon during the hours posted at the pump.",
+    "The noticeboard in the lobby holds the duty list, the tide tables and the weather forecast.",
+    "Children under twelve must be with an adult when they are on the pontoons.",
+    "Hot drinks are served from the galley hatch after each race and the mugs are washed by the crew.",
+    "Training days for new helms run through the spring and are open to all members.",
+    "The painting of the dinghy park signs is done each spring by a team of volunteers.",
+    "Visitors from other clubs are welcome to race with a handicap agreed by the race officer.",
+]
+HANDBOOK_SECTIONS = [
+    "Welcome", "Joining", "Using the pontoons", "Racing", "The clubhouse", "Moorings", "Volunteers",
+    "Safety afloat", "Boats ashore", "The galley and the bar", "Training", "Notices and news",
+]
+HANDBOOK_FACTS = {
+    # section number (1-based) -> the sentence that stands on its own line
+    1: "The club's burgee is a white heron on a green field.",
+    2: "The club's winter storage yard holds sixty boats, and the yard gate shuts at six in the evening.",
+    11: "Cadet sailing is on Wednesday evenings, and the first cadet race is in the last week of April.",
+    12: "The annual prize-giving dinner is held on the second Saturday of November at the Quayside hall.",
+}
+
+
+def handbook_text() -> str:
+    """About 15,000 bytes of prose with headings; four planted sentences on lines of their own, two near the
+    start and two near the end (the pairs are 1 with 11 and 2 with 12)."""
+    rng = rng_for("handbook")
+    out = ["# Pellan Creek Boat Club handbook", "",
+           "This handbook is for members, new and old. It says how the club runs and what is asked of you.", ""]
+    for n, title in enumerate(HANDBOOK_SECTIONS, 1):
+        out += ["## %d. %s" % (n, title), ""]
+        if n in HANDBOOK_FACTS:
+            out += [HANDBOOK_FACTS[n], ""]
+        for _ in range(3):
+            out += [" ".join(rng.sample(HANDBOOK_SENTENCES, 4)), ""]
+    text = "\n".join(out)
+    assert 12000 <= len(text.encode("utf-8")) <= 20000, len(text.encode("utf-8"))
+    return text
+
+
+def survey_bytes() -> bytes:
+    """A text-named file whose bytes are not text: NUL bytes and invalid UTF-8 round one ASCII line."""
+    rng = rng_for("survey")
+
+    def junk(n: int) -> bytes:
+        return bytes((b if b not in (10, 13) else 1) for b in (rng.randrange(256) for _ in range(n)))
+
+    head = b"SLIPWAY SURVEY\n" + b"\x00\xff\xfe\xc3\x28" + junk(300) + b"\n"
+    mid = b"slipway-gate-code 5521 noted by the surveyor\n"
+    tail = junk(200) + b"\x00\x80\xc0\xaf" + junk(300) + b"\n"
+    return head + mid + tail
 
 
 def build_corpus(seed: int = SEED) -> Dict[str, bytes]:
@@ -979,9 +1144,43 @@ def build_corpus(seed: int = SEED) -> Dict[str, bytes]:
                   finance_files(), clubhouse_files(), home_files(), letter_files()):
         for path, text in group.items():
             add(path, text)
-    encoded = {path: nfc(text).encode("utf-8") for path, text in files.items()}
+    add(HANDBOOK_PATH, handbook_text())
+    encoded = {path: (text if path in RAW_TEXT else nfc(text)).encode("utf-8") for path, text in files.items()}
     encoded[BIN_PATH] = bin_bytes()
+    encoded[SURVEY_PATH] = survey_bytes()
     return {path: encoded[path] for path in sorted(encoded)}
+
+
+_MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+                "November", "December"]
+# The forms of a full date that the generator writes (and that the rule on planned times looks for).
+DATE_FORMS = (
+    re.compile(r"\b(\d{1,2}) (%s) (\d{4})\b" % "|".join(_MONTH_NAMES)),
+    re.compile(r"\b(\d{1,2}) (Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4})\b"),
+    re.compile(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)"),
+)
+
+
+def latest_date(text: str) -> Optional[int]:
+    """Seconds since the epoch (00:00 UTC) of the latest full date written in the text, or None."""
+    best: Optional[int] = None
+    for form, regex in enumerate(DATE_FORMS):
+        for m in regex.finditer(text):
+            if form == 2:
+                y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+            else:
+                y, d = int(m.group(3)), int(m.group(1))
+                names = _MONTH_NAMES if form == 0 else [n[:3] for n in _MONTH_NAMES]
+                mo = names.index(m.group(2)) + 1
+            if not (1 <= mo <= 12 and 1 <= d <= 31):
+                continue
+            t = calendar.timegm((y, mo, d, 0, 0, 0))
+            if best is None or t > best:
+                best = t
+    return best
+
+
+NINE_THIRTY = 9 * 3600 + 30 * 60
 
 
 class Plan(NamedTuple):
@@ -992,21 +1191,47 @@ class Plan(NamedTuple):
     no_time_on_disk: int
 
 
+def _fixed(spec) -> int:
+    if len(spec) == 3:
+        return calendar.timegm((spec[0], spec[1], spec[2], 9, 30, 0))
+    return calendar.timegm(spec)
+
+
 def build_plan(seed: int = SEED) -> Plan:
     files = build_corpus(seed)
     for path in NO_TIME + UNREADABLE:
         assert path in files, path
-    start = calendar.timegm((2025, 1, 1, 0, 0, 0))
-    end = calendar.timegm((2026, 11, 30, 23, 59, 59))
+    end = calendar.timegm((2026, 11, 24, 23, 59, 59))
     mtimes: Dict[str, Optional[int]] = {}
     for path in sorted(list(files) + list(LARGE)):
         if path in NO_TIME:
             mtimes[path] = None
-        elif path in FIXED_TIMES:
-            y, m, d = FIXED_TIMES[path]
-            mtimes[path] = calendar.timegm((y, m, d, 9, 30, 0))
+            continue
+        if path in FIXED_TIMES:
+            t = _fixed(FIXED_TIMES[path])
         else:
-            mtimes[path] = rng_for("mtime:" + path).randint(start, end)
+            if "2025" in path:
+                lo, hi = calendar.timegm((2025, 1, 1, 0, 0, 0)), calendar.timegm((2025, 12, 31, 23, 59, 59))
+            elif "2026" in path:
+                lo, hi = calendar.timegm((2026, 1, 1, 0, 0, 0)), end
+            else:
+                lo, hi = calendar.timegm((2025, 1, 1, 0, 0, 0)), end
+            rng = rng_for("mtime:" + path)
+            t = rng.randint(lo, hi)
+            latest = latest_date(files[path].decode("utf-8", "replace")) if path in files else None
+            if latest is not None and t < latest + NINE_THIRTY:
+                t = latest + NINE_THIRTY + rng.randint(0, 20 * 86400)
+                t = min(t, max(end, latest + NINE_THIRTY))
+        mtimes[path] = t
+    for older, newer in PAIRS:
+        assert older in files and newer in files, (older, newer)
+        if mtimes[newer] <= mtimes[older]:
+            assert newer not in FIXED_TIMES, (older, newer)
+            mtimes[newer] = mtimes[older] + rng_for("pair:" + newer).randint(30, 120) * 86400
+    for path, spec in FIXED_TIMES.items():
+        assert path in mtimes, path
+        latest = latest_date(files[path].decode("utf-8", "replace")) if path in files else None
+        assert latest is None or mtimes[path] >= latest, path
     return Plan(files, mtimes, list(UNREADABLE), dict(LARGE), NO_TIME_ON_DISK)
 
 
@@ -1061,7 +1286,7 @@ def large_lines(path: str, seed: int = SEED) -> Iterator[bytes]:
     pos += len(first)
     count = 0
     while size - pos > TAIL:
-        t += rng.randint(1, 1400 if sensor else 540)
+        t += rng.randint(1, 900 if sensor else 360)
         count += 1
         if sensor:
             normal = "%s INFO probe=P%d depth_cm=%d temp_c=%.1f seq=%d\n" % (
