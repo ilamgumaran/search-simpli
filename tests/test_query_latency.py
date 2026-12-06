@@ -13,12 +13,14 @@ fails the first never reaches the second):
   GROWTH_BOUNDS, else MAX_GROWTH (load scales out of both sides);
 - the 10k p50 at most 2 ms.
 
-Neither alone separates the fixed code from the unfixed code (7c65cc6, before
-S2-T3) for every query. Measured with both built ReleaseFast (S6-T29 Part 2,
-docs/evidence/s6-t29/part2/guard/ and verify/guard/):
+Growth alone does not separate the fixed code from the unfixed code (7c65cc6,
+before S2-T3) for every query; the 2 ms bound alone did, in every run taken.
+Measured with both built ReleaseFast (S6-T29 Part 2,
+docs/evidence/s6-t29/part2/guard/ and verify/): 96 runs of the shipped
+library and 60 of the unfixed code.
 - growth separates `benico` and `hybrid retrieval` by a wide factor under their
   own bounds, and "the and of to in" narrowly under MAX_GROWTH; the unfixed
-  nine-word query passed MAX_GROWTH in one run of 48 (11.89);
+  nine-word query passed MAX_GROWTH in two runs of 60 (11.89 and 11.96);
 - the 2 ms bound separates all four: the unfixed 10k p50 was 5.2-8.2 ms, the
   shipped library's at most 0.58 ms unloaded and 1.39 ms under deliberate load.
 The "8-12 ms at 10k, growth 11-32x" of S2-T3's time is the unfixed code in the
@@ -52,8 +54,8 @@ MAX_GROWTH = 12.0  # the default bound on 10k/1k growth (ten times the chunks)
 # Shipped library, "the and of to in": 8.94-10.89 unloaded (48 runs; Part 1
 # 9.35-10.41 in four), up to 11.65 beside 12 busy loops and a build on an awake
 # Mac (24 runs) and 11.83 beside 18 and a build in dark wake. Unfixed code:
-# 12.26-13.17 on that query, 11.89-13.37 on the nine-word one. The margin is thin on both
-# sides; there the 2 ms bound does the separating. A guard that counts work
+# 12.18-13.24 on that query, 11.89-13.37 on the nine-word one (60 runs). The
+# margin is thin on both sides; there the 2 ms bound does the separating. A guard that counts work
 # instead of timing it is filed in docs/journey/03-next.md.
 GROWTH_BOUNDS = {
     # Queries whose fixed and unfixed growth lie far apart in every run taken

@@ -30,7 +30,7 @@ What it changed ([S6-T29](../tasks/S6-T29.md), Part 2):
   ([`ROLES.md`](../process/ROLES.md)). Builds under the timing rule are made ReleaseFast from this task.
 - `tests/test_query_latency.py`'s `MAX_GROWTH` went from 9.0 to 12.0 (section 7's "If F"; the runs and margin are
   beside the constant); in rework 1, 6 Dec, `benico` and `hybrid retrieval` got their own growth bounds, 3.0 and 7.0, which the
-  shipped and unfixed code's runs separate widely; the 2 ms bound at 10k separates all four queries).
+  shipped and unfixed code's runs separate widely; the 2 ms bound at 10k separates all four queries.
 
 **Not adopted:** nothing in section 6. Proposals A, B and C stay proposals: the maintainer chose the build, not a
 change to the rule. The recommendation below (section 4) stays as it was written for the choice.
