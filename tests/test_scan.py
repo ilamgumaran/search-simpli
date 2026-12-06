@@ -594,7 +594,7 @@ class BudgetTests(unittest.TestCase):
         self.assertRegex(done.stderr.decode(),
                          r"^searchd: SS_ERR_CAPACITY: (?:line 1 of r-legacy/x\.txt outlasts time_budget_ms \(5\)"
                          r"|time_budget_ms \(5\) ran out reading r-legacy/x\.txt, and line 1 did not finish in the "
-                         r"10 ms after): raise it \(at most 30000\) or narrow the scope\n$")
+                         r"10 ms after): raise it \(at most 30000\) or narrow the scope\n\Z")
         print(f"S6-T24 ruling 2: refused at --time-ms 5 after {took:.0f} ms (baseline {base:.0f} ms)", file=sys.stderr)
 
     def test_ruling_3_a_literal_stops_on_time(self) -> None:

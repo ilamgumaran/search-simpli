@@ -6,9 +6,12 @@ S6-T30: the suite steps' annotations (scripts/ci_unittest.py), on planted suites
 from __future__ import annotations
 
 import io
+import os
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -269,6 +272,50 @@ class SuiteAnnotationTests(unittest.TestCase):
             title, message = unescape(line).split("::")[1:3]
             self.assertLessEqual(len(message), ci_unittest.MESSAGE_MAX)
             self.assertTrue(message.endswith("..."))
+
+    def test_a_process_left_holding_the_output_does_not_hold_the_step(self):
+        """S6-T30 Verdict, V1: the command exits at once and leaves a child that sleeps holding its output."""
+        for status in (3, 0):
+            with self.subTest(status=status):
+                code = ("import subprocess, sys; print('line one', flush=True); "
+                        "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); "
+                        f"print('child', child.pid, flush=True); print('line two', flush=True); sys.exit({status})")
+                start = time.monotonic()
+                got, out, notes = self.through_script([sys.executable, "-c", code], ".")
+                took = time.monotonic() - start
+                child = int(next(line for line in out.splitlines() if line.startswith("child ")).split()[1])
+                self.addCleanup(self.end, child)
+                self.assertEqual(got, status)
+                self.assertLess(took, ci_unittest.GRACE_S + 3, out)
+                self.assertIn("line one\nchild ", out)
+                self.assertIn("\nline two\n", out)
+                self.assertTrue(notes[-1].startswith("::warning title=output still open after the command ended::"), notes)
+                self.assertEqual(len(notes), 2 if status else 1)
+                if status:
+                    self.assertIn("exited 3; no failing test parsed", unescape(notes[0]))
+                    self.assertIn("line two", unescape(notes[0]))
+
+    @staticmethod
+    def end(pid):
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except OSError:
+            pass
+
+    def test_a_command_whose_output_closes_with_it_gets_no_warning(self):
+        start = time.monotonic()
+        status, out, notes = self.through_script([sys.executable, "-c", "print('done')"], ".")
+        self.assertEqual((status, notes), (0, []))
+        self.assertEqual(out, "done\n")
+        self.assertLess(time.monotonic() - start, ci_unittest.GRACE_S)
+
+    def test_python_3_11_unexpected_successes_with_a_docstring(self):
+        output = "\n".join(["=" * 70, "UNEXPECTED SUCCESS: test_a (tests.m.C.test_a)", "The first's docstring.",
+                            "UNEXPECTED SUCCESS: test_b (tests.m.C.test_b)", "-" * 70, "Ran 2 tests in 0.0s", "",
+                            "FAILED (unexpected successes=2)", ""])
+        notes = [unescape(line) for line in ci_unittest.annotate(["cmd"], output, 1, cwd="/nowhere")]
+        self.assertEqual([line.split("::")[1] for line in notes],
+                         ["error title=UNEXPECTED SUCCESS: tests.m.C.test_a", "error title=UNEXPECTED SUCCESS: tests.m.C.test_b"])
 
     def test_descriptions_of_python_3_9_and_3_11(self):
         for description, ident in [

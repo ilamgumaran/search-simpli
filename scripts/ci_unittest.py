@@ -19,7 +19,17 @@ that runs a unittest suite runs it through this script, which:
 - with --no-skips, when COMMAND exits 0 and a line of its output holds
   `skipped`, annotates those lines (the step's own `grep` after this script
   still decides; this only makes the skip readable);
-- exits with COMMAND's own status (128 + N when a signal N ended it).
+- exits with COMMAND's own status (128 + N when a signal N ended it; 127
+  when it cannot be started, where a shell gives 126 for a file that is not
+  executable) as soon as COMMAND has exited and its output is drained: a
+  process COMMAND started that still holds the output open is given at most
+  GRACE_S seconds more (S6-T30 Verdict, V1), then the wrapper stops reading,
+  says so in one `::warning`, and ends: the step ends at most GRACE_S
+  after the bare command's would. The output that arrived before is passed through and
+  parsed as usual.
+
+On Python 3.9 unittest prints no `UNEXPECTED SUCCESS:` line, so a run that
+fails only on an unexpected success is annotated from its last lines.
 
 So a step's pass or fail result is COMMAND's, as before. At most LIMIT
 annotations a step, each title and message cut to a length GitHub keeps, and
@@ -35,12 +45,14 @@ import os
 import re
 import subprocess
 import sys
+import threading
 from pathlib import Path
 from typing import List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from ci_annotations import Annotations  # noqa: E402
+from ci_annotations import line as annotation_line  # noqa: E402
 
 LIMIT = 20
 PER_LEVEL = 10
@@ -49,6 +61,7 @@ TITLE_MAX = 200
 MESSAGE_MAX = 1000
 EXCEPTION_LINES = 12
 COMMAND_MAX = 100
+GRACE_S = 2.0
 
 SEPARATOR1 = "=" * 70
 SEPARATOR2 = "-" * 70
@@ -91,8 +104,10 @@ def parse_blocks(lines: List[str]) -> List[Tuple[str, str, List[str]]]:
         unexpected = _UNEXPECTED.match(lines[i + 1])
         if unexpected:
             j = i + 1
-            while j < n and _UNEXPECTED.match(lines[j]):
-                blocks.append(("UNEXPECTED SUCCESS", test_id(_UNEXPECTED.match(lines[j]).group(1)), []))
+            while j < n and lines[j] not in (SEPARATOR1, SEPARATOR2):  # a docstring line at -v is passed over
+                listed = _UNEXPECTED.match(lines[j])
+                if listed:
+                    blocks.append(("UNEXPECTED SUCCESS", test_id(listed.group(1)), []))
                 j += 1
             i = j
             continue
@@ -183,35 +198,66 @@ def annotate(command: List[str], output: str, status: int, no_skips: bool = Fals
     return notes.lines()
 
 
-def run(command: List[str], no_skips: bool) -> int:
+def run(command: List[str], no_skips: bool, grace: float = GRACE_S) -> int:
     out = sys.stdout.buffer
     try:
         process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     except OSError as exc:
         status, output = 127, f"could not start the command: {exc}\n"
         out.write(output.encode("utf-8"))
+        ended_line, still_open = True, False
     else:
         chunks: List[bytes] = []
-        fd = process.stdout.fileno()
-        while True:
-            chunk = os.read(fd, 65536)
-            if not chunk:
-                break
-            out.write(chunk)
-            out.flush()
-            chunks.append(chunk)
-        process.stdout.close()
+        lock = threading.Lock()
+        state = {"cut": False, "broken": False}
+
+        def pump() -> None:
+            """Pass the output through as it comes until the pipe closes or the main thread cuts it."""
+            fd = process.stdout.fileno()
+            while True:
+                try:
+                    chunk = os.read(fd, 65536)
+                except OSError:
+                    return
+                if not chunk:
+                    return
+                with lock:
+                    if state["cut"]:
+                        return
+                    chunks.append(chunk)
+                    if not state["broken"]:
+                        try:
+                            out.write(chunk)
+                            out.flush()
+                        except OSError:  # keep draining, so the command never blocks on a full pipe
+                            state["broken"] = True
+
+        reader = threading.Thread(target=pump, name="ci_unittest output", daemon=True)
+        reader.start()
         code = process.wait()
         status = 128 - code if code < 0 else code
-        output = b"".join(chunks).decode("utf-8", errors="replace")
-        if chunks and not chunks[-1].endswith(b"\n"):
-            out.write(b"\n")  # a workflow command must start its line
+        # The command has ended; a process it started may still hold the pipe open. Its output is
+        # drained for at most `grace` seconds more, so the step ends at most that long after the command.
+        reader.join(grace)
+        with lock:
+            state["cut"] = True
+            still_open = reader.is_alive()
+            taken = list(chunks)
+        output = b"".join(taken).decode("utf-8", errors="replace")
+        ended_line = not taken or taken[-1].endswith(b"\n")
+    if not ended_line:
+        out.write(b"\n")  # a workflow command must start its line
     try:
         found = annotate(command, output, status, no_skips)
     except Exception as exc:  # the annotations must never change the step's result
         found = [f"::warning title=ci_unittest.py could not annotate::{type(exc).__name__}"]
-    for line in found:
-        out.write((line + "\n").encode("utf-8"))
+    if still_open:
+        found.append(annotation_line(
+            "warning", "output still open after the command ended",
+            f"{cut(' '.join(command), COMMAND_MAX)} exited {status}; a process it started still held "
+            f"its output {grace:g} s later, so the rest of that output is not in the log"))
+    for text in found:
+        out.write((text + "\n").encode("utf-8"))
     out.flush()
     return status
 
