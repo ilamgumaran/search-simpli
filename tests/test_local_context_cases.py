@@ -30,17 +30,18 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import gen_local_context_corpus as gen  # noqa: E402
 import local_context_cases as cases_mod  # noqa: E402
+from src.search_platform import profile as profile_mod  # noqa: E402
 from src.search_platform.core import tokenize  # noqa: E402
 
 CASES_JSON = ROOT / "fixtures" / "local-context" / "cases.json"
 DIGESTS_JSON = ROOT / "fixtures" / "local-context" / "case-digests.json"
 
 # The folder of seed 4417: every path, its bytes (a large file: its size and sha256) and its planned time.
-PINNED_FOLDER_SHA256 = "3cc28295dfbee989b1d8c25898ec3fc9bb9fcce43711c57d8414c396ff2268f9"
+PINNED_FOLDER_SHA256 = "e99a72270b9e467afc848441265ebf9ba25a82ab4ee8b3377a880474de0bc981"
 
 CASE_KEYS = ["id", "family", "split", "question", "request", "parts", "navigation", "must_not_cite", "coverage",
              "negative"]
-TOP_KEYS = ["schema", "version", "pack", "folder", "conventions", "families", "cases"]
+TOP_KEYS = ["schema", "version", "pack", "folder", "conventions", "families", "checks", "cases"]
 EXPECTED_COUNTS = {"one-file": 6, "path-prefix": 6, "kind": 5, "time-range": 5, "name-vs-body": 6, "literal": 5,
                    "multi-source": 6, "incomplete": 5, "negative": 5, "large-file": 4, "two-scripts": 5}
 TAMIL = re.compile("[஀-௿]")
@@ -156,6 +157,77 @@ def address_problems(label: str, data: bytes, seen: dict) -> list:
     return out
 
 
+def disk_lines(path: str):
+    """The lines of a file on disk, streamed (a large file is never held), split here at \\n with a trailing \\r dropped."""
+    with open(str(FOLDER / path), "rb") as handle:
+        for raw in handle:
+            text = raw.decode("utf-8")
+            if text.endswith("\n"):
+                text = text[:-1]
+            if text.endswith("\r"):
+                text = text[:-1]
+            yield text
+
+
+_TOKENS = {}
+_TEXTS = {}
+
+
+def small_text(path: str) -> str:
+    """A small file's text, from the plan (equal to the disk, as another test shows); the not-text file is left out."""
+    if path not in _TEXTS:
+        _TEXTS[path] = WRITTEN.plan.files[path].decode("utf-8")
+    return _TEXTS[path]
+
+
+def small_paths() -> list:
+    return [p for p in WRITTEN.plan.files if p != gen.BIN_PATH]
+
+
+def tokens_of(path: str) -> set:
+    if path not in _TOKENS:
+        _TOKENS[path] = set(tokenize(small_text(path)))
+    return _TOKENS[path]
+
+
+def holders(query: str, paths=None) -> list:
+    """The small files whose analyzer tokens hold every token of the query."""
+    want = set(tokenize(query))
+    return sorted(p for p in (paths if paths is not None else small_paths()) if want <= tokens_of(p))
+
+
+def stream_raw_hits(path: str, needles) -> set:
+    """Which of the (lower-case) byte strings occur in the large file at `path`, in one pass over the disk."""
+    found = set()
+    with open(str(FOLDER / path), "rb") as handle:
+        for raw in handle:
+            low = raw.lower()
+            for needle in needles:
+                if needle in low:
+                    found.add(needle)
+    return found
+
+
+_LINE_COUNTS = {}
+
+
+def raw_line_hits(literal: str) -> list:
+    """Every (path, line number) whose text holds the literal, case-folded, over the whole folder (the large
+    files streamed, the not-text file not looked at)."""
+    needle = fold(literal)
+    out = []
+    for path in small_paths():
+        for n, line in enumerate(small_text(path).split("\n"), 1):
+            if needle in fold(line):
+                out.append((path, n))
+    for path in gen.LARGE:
+        with open(str(FOLDER / path), "rb") as handle:
+            for n, raw in enumerate(handle, 1):
+                if needle.encode("utf-8") in raw.lower():
+                    out.append((path, n))
+    return out
+
+
 def load():
     return json.loads(CASES_JSON.read_text(encoding="utf-8"))
 
@@ -210,7 +282,7 @@ class FolderTests(unittest.TestCase):
     def test_the_shapes_the_ruling_names(self):
         plan = gen.build_plan()
         paths = list(plan.mtimes)
-        self.assertTrue(130 <= len(paths) <= 170, len(paths))
+        self.assertTrue(130 <= len(paths) <= 200, len(paths))
         self.assertLess(sum(len(v) for v in plan.files.values()), 400000)
         self.assertEqual({p.split("/")[0] for p in paths}, {"club", "home"})
         self.assertGreaterEqual(max(p.count("/") for p in paths), 3, "folders at least three deep")
@@ -272,11 +344,15 @@ class FolderTests(unittest.TestCase):
             marks = scan["marks"]
             for which, found in marks.items():
                 self.assertEqual(len(found), 1, "%s %s occurs %d times" % (path, which, len(found)))
-            self.assertEqual(set(marks), {"first", "mid", "last"} | ({"edge"} if edge else set()))
+            self.assertEqual(set(marks), {"first", "mid", "last"} | ({"edge"} if edge else {"q1", "q3"}))
             self.assertEqual((marks["first"][0]["line"], marks["first"][0]["start"]), (1, 0))
             self.assertEqual((marks["last"][0]["line"], marks["last"][0]["end"]), (scan["lines"], want))
             mid = marks["mid"][0]
             self.assertTrue(mid["start"] <= want // 2 < mid["end"], (path, mid["start"], mid["end"]))
+            if not edge:
+                for which, offset in (("q1", want // 4), ("q3", 3 * want // 4)):
+                    mark = marks[which][0]
+                    self.assertTrue(mark["start"] <= offset < mark["end"], (path, which))
             if edge:
                 seam = marks["edge"][0]
                 self.assertTrue(seam["start"] < gen.EDGE_OFFSET < seam["end"] - 1, (seam["start"], seam["end"]))
@@ -286,7 +362,7 @@ class FolderTests(unittest.TestCase):
         words = set()
         for path in gen.LARGE:
             words |= set(large_scan(path)["words"].values())
-        self.assertEqual(len(words), 7)
+        self.assertEqual(len(words), 9)
         for path, data in WRITTEN.plan.files.items():
             if path == gen.BIN_PATH:
                 continue
@@ -388,7 +464,7 @@ class CaseTests(unittest.TestCase):
             self.assertEqual(list(c["coverage"]), ["status", "files"], c["id"])
             if c["coverage"]["status"] == "incomplete":
                 for item in c["coverage"]["files"]:
-                    self.assertEqual(list(item), ["path", "why"])
+                    self.assertEqual(list(item), ["path", "why", "keys"])
                     self.assertIn(item["why"], ("unreadable", "too_large", "not_text", "no_time"))
             else:
                 self.assertEqual((c["coverage"]["status"], c["coverage"]["files"]), ("complete", []))
@@ -398,7 +474,8 @@ class CaseTests(unittest.TestCase):
                 for alt in part:
                     self.assertEqual(list(alt), ["path", "start_line", "end_line", "keys"], c["id"])
             by_family.setdefault(c["family"], []).append(c["id"])
-        self.assertEqual(sorted(by_family), sorted(cases_mod.WRITTEN_FAMILIES))
+        self.assertEqual(sorted(by_family), sorted(EXPECTED_COUNTS))
+        self.assertEqual(sum(len(ids) for ids in by_family.values()), 58)
         for family, ids in by_family.items():
             self.assertEqual(len(ids), EXPECTED_COUNTS[family], family)
             self.assertEqual(ids, ["%s-%02d" % (family, i) for i in range(1, len(ids) + 1)])
@@ -406,8 +483,6 @@ class CaseTests(unittest.TestCase):
         for family in set(EXPECTED_COUNTS) - set(by_family):
             self.assertEqual(self.data["families"][family]["cases"], 0, family)
 
-    @unittest.skipUnless(set(cases_mod.WRITTEN_FAMILIES) == set(EXPECTED_COUNTS),
-                         "the other nine families are written after the stop point")
     def test_fifty_eight_cases_36_tuning_and_22_held_out(self):
         self.assertEqual(len(self.cases), 58)
         self.assertEqual(sum(1 for c in self.cases if c["split"] == "tuning"), 36)
@@ -430,6 +505,10 @@ class CaseTests(unittest.TestCase):
         for c in self.cases:
             own = hashlib.sha256(json.dumps(c, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
             self.assertEqual(frozen["cases"][c["id"]], own, c["id"])
+        self.assertEqual(list(frozen["checks"]), list(self.data["checks"]))
+        for cid, value in self.data["checks"].items():
+            own = hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
+            self.assertEqual(frozen["checks"][cid], own, cid)
 
     def test_any_edit_to_a_case_changes_its_digest(self):
         base = self.cases[0]
@@ -461,33 +540,38 @@ class CaseTests(unittest.TestCase):
         defs = self._definitions()
         self.assertEqual(list(defs), [c["id"] for c in self.cases])
         checked = 0
-        for case in self.cases:
-            definition = defs[case["id"]]
-            self.assertEqual(len(definition["parts"]), len(case["parts"]), case["id"])
-            for part_def, part in zip(definition["parts"], case["parts"]):
-                self.assertEqual(len(part_def), len(part), case["id"])
-                for alt_def, alt in zip(part_def, part):
-                    self.assertEqual(alt_def["path"], alt["path"])
-                    lines = own_lines(disk_bytes(alt["path"]))
-                    anchor = unicodedata.normalize("NFC", alt_def["anchor"])
-                    hits = [n for n, line in enumerate(lines, 1) if anchor in unicodedata.normalize("NFC", line)]
-                    self.assertEqual(len(hits), 1, "%s: anchor %r" % (case["id"], alt_def["anchor"]))
-                    self.assertEqual(alt["start_line"], hits[0], case["id"])
-                    if alt_def["end"] is None:
-                        end = hits[0]
-                    else:
-                        needle = unicodedata.normalize("NFC", alt_def["end"])
-                        end = next(n for n in range(hits[0], len(lines) + 1)
-                                   if needle in unicodedata.normalize("NFC", lines[n - 1]))
-                    self.assertEqual(alt["end_line"], end, case["id"])
-                    self.assertLessEqual(alt["end_line"], len(lines))
-                    text = fold("\n".join(lines[alt["start_line"] - 1:alt["end_line"]]))
-                    self.assertTrue(alt["keys"], case["id"])
-                    for key in alt["keys"]:
-                        self.assertIn(fold(key), text, "%s: %s %d-%d" % (case["id"], alt["path"], alt["start_line"],
-                                                                       alt["end_line"]))
-                    checked += 1
-        self.assertGreaterEqual(checked, 11)
+        with permissions_restored():
+            for case in self.cases:
+                definition = defs[case["id"]]
+                self.assertEqual(len(definition["parts"]), len(case["parts"]), case["id"])
+                for part_def, part in zip(definition["parts"], case["parts"]):
+                    self.assertEqual(len(part_def), len(part), case["id"])
+                    for alt_def, alt in zip(part_def, part):
+                        self.assertEqual(alt_def["path"], alt["path"])
+                        anchor = unicodedata.normalize("NFC", alt_def["anchor"])
+                        needle_end = (unicodedata.normalize("NFC", alt_def["end"])
+                                      if alt_def["end"] is not None else None)
+                        hits, end, taken, total = [], None, [], 0
+                        for n, line in enumerate(disk_lines(alt["path"]), 1):
+                            total = n
+                            norm = unicodedata.normalize("NFC", line)
+                            if anchor in norm:
+                                hits.append(n)
+                            if hits and end is None and n >= hits[0] and (needle_end is None or needle_end in norm):
+                                end = n
+                            if alt["start_line"] <= n <= alt["end_line"]:
+                                taken.append(line)
+                        self.assertEqual(len(hits), 1, "%s: anchor %r" % (case["id"], alt_def["anchor"]))
+                        self.assertEqual(alt["start_line"], hits[0], case["id"])
+                        self.assertEqual(alt["end_line"], end, case["id"])
+                        self.assertLessEqual(alt["end_line"], total)
+                        text = fold("\n".join(taken))
+                        self.assertTrue(alt["keys"], case["id"])
+                        for key in alt["keys"]:
+                            self.assertIn(fold(key), text, "%s: %s %d-%d" % (case["id"], alt["path"], alt["start_line"],
+                                                                           alt["end_line"]))
+                        checked += 1
+        self.assertGreaterEqual(checked, 40)
 
     def test_must_not_cite_files_hold_the_query_words_and_are_not_answers(self):
         checked = 0
@@ -506,12 +590,13 @@ class CaseTests(unittest.TestCase):
             if scope_file:
                 self.assertIn(scope_file, answers, case["id"])
                 self.assertTrue((FOLDER / scope_file).is_file(), case["id"])
-        self.assertGreaterEqual(checked, 6)
+        self.assertGreaterEqual(checked, 25)
 
     def test_a_case_cites_only_files_of_the_folder_in_the_form_the_generator_wrote(self):
         plan = WRITTEN.plan
         for case in self.cases:
-            for path in [alt["path"] for part in case["parts"] for alt in part] + case["navigation"] + case["must_not_cite"]:
+            for path in ([alt["path"] for part in case["parts"] for alt in part] + case["navigation"]
+                         + case["must_not_cite"] + [f["path"] for f in case["coverage"]["files"]]):
                 self.assertIn(path, plan.mtimes, case["id"])  # exact string, not a normalized lookalike
 
     def test_one_file_cases_are_scoped_to_their_one_answer_file(self):
@@ -569,6 +654,193 @@ class CaseTests(unittest.TestCase):
                 self.assertNotEqual(word, unicodedata.normalize("NFD", word))
                 other += 1
         self.assertEqual(other, 1, "exactly one case asks by the other normalization form than the name on disk")
+
+    def _family(self, family, n):
+        mine = [c for c in self.cases if c["family"] == family]
+        self.assertEqual(len(mine), n, family)
+        return mine
+
+    def test_path_prefix_cases(self):
+        prefixes = []
+        for c in self._family("path-prefix", 6):
+            prefix = c["request"]["scope"]["path_prefix"]
+            prefixes.append(prefix)
+            self.assertEqual(set(c["request"]["scope"]), {"path_prefix"})
+            answers = {alt["path"] for part in c["parts"] for alt in part}
+            self.assertTrue(all(p.startswith(prefix) for p in answers), c["id"])
+            self.assertEqual(len(c["must_not_cite"]), 1)
+            other = c["must_not_cite"][0]
+            self.assertFalse(other.startswith(prefix), c["id"])
+            self.assertEqual(os.path.basename(other).split(".")[0], os.path.basename(sorted(answers)[0]).split(".")[0])
+            # inside the scope the answer is the only file with the query's words; outside it the lookalike has them
+            self.assertEqual(holders(c["request"]["query"], [p for p in small_paths() if p.startswith(prefix)]),
+                             sorted(answers), c["id"])
+            self.assertIn(other, holders(c["request"]["query"]))
+            # a different value: the answer's keys are not in the lookalike
+            for part in c["parts"]:
+                for alt in part:
+                    self.assertTrue(any(fold(key) not in fold(small_text(other)) for key in alt["keys"]), c["id"])
+        self.assertEqual(sorted(prefixes), ["club/"] * 3 + ["home/"] * 3)
+
+    def test_kind_cases(self):
+        kinds = set()
+        for c in self._family("kind", 5):
+            kind = c["request"]["scope"]["kind"]
+            kinds.add(kind)
+            self.assertEqual(set(c["request"]["scope"]), {"kind"})
+            self.assertIn(kind, profile_mod.KINDS)
+            answers = sorted({alt["path"] for part in c["parts"] for alt in part})
+            for path in answers:
+                self.assertEqual(profile_mod.fields(path, WRITTEN.plan.files[path])["kind"], kind, path)
+            self.assertEqual(len(c["must_not_cite"]), 1)
+            for path in c["must_not_cite"]:
+                self.assertNotEqual(profile_mod.fields(path, WRITTEN.plan.files[path])["kind"], kind, path)
+            same_kind = [p for p in small_paths() if profile_mod.fields(p, WRITTEN.plan.files[p])["kind"] == kind]
+            self.assertEqual(holders(c["request"]["query"], same_kind), answers, c["id"])
+        self.assertEqual(len(kinds), 5)
+
+    def test_time_range_cases(self):
+        plan = WRITTEN.plan
+        with_none = 0
+        for c in self._family("time-range", 5):
+            lo, hi = c["request"]["scope"]["mtime_from"], c["request"]["scope"]["mtime_to"]
+            self.assertEqual(set(c["request"]["scope"]), {"mtime_from", "mtime_to"})
+            self.assertTrue(lo < hi and lo % 86400 == 0 and (hi + 1) % 86400 == 0, "whole days of the plan's dates")
+            inside, outside, none = [], [], []
+            for path in holders(c["request"]["query"]):
+                stamp = plan.mtimes[path]
+                (none if stamp is None else inside if lo <= stamp <= hi else outside).append(path)
+            answers = sorted({alt["path"] for part in c["parts"] for alt in part})
+            self.assertEqual(inside, answers, c["id"])
+            self.assertEqual(outside, sorted(c["must_not_cite"]), c["id"])
+            self.assertTrue(inside and outside, c["id"])
+            self.assertEqual(none, sorted(f["path"] for f in c["coverage"]["files"]), c["id"])
+            self.assertEqual(c["coverage"]["status"], "incomplete" if none else "complete")
+            for f in c["coverage"]["files"]:
+                self.assertEqual(f["why"], "no_time")
+                for key in f["keys"]:
+                    self.assertIn(fold(key), fold(small_text(f["path"])))
+            with_none += bool(none)
+        self.assertGreaterEqual(with_none, 3)
+
+    def test_name_against_body_cases(self):
+        mine = self._family("name-vs-body", 6)
+        self.assertEqual(list(self.data["checks"]), [c["id"] for c in mine])
+        silent = [c for c in mine if c["negative"]]
+        opposite = [c for c in mine if not c["negative"]]
+        self.assertEqual((len(silent), len(opposite)), (3, 3))
+        for c in mine:
+            self.assertEqual(len(c["navigation"]), 1)
+            path = c["navigation"][0]
+            stem = os.path.basename(path).rsplit(".", 1)[0]
+            self.assertTrue(set(tokenize(c["request"]["query"])) <= set(tokenize(stem)), "the name holds the words")
+            body = fold(small_text(path))
+            for key in self.data["checks"][c["id"]]["absent_keys"]:
+                self.assertNotIn(fold(key), body, "%s: the body holds %r" % (c["id"], key))
+            if c["negative"]:
+                self.assertEqual((c["parts"], c["coverage"]), ([], {"status": "complete", "files": []}))
+            else:
+                self.assertEqual({alt["path"] for part in c["parts"] for alt in part}, {path})
+
+    def test_literal_cases(self):
+        for c in self._family("literal", 5):
+            self.assertEqual(c["request"]["op"], "scan")
+            literal = c["request"]["query"]
+            answer = c["parts"][0][0]
+            hits = raw_line_hits(literal)
+            self.assertEqual(hits, [(answer["path"], answer["start_line"])], c["id"])
+            line = small_text(answer["path"]).split("\n")[answer["start_line"] - 1]
+            # a word search would split the literal, or never see it inside a longer word
+            self.assertTrue(re.search(r"[^\w ]", literal) or literal not in set(tokenize(line)), c["id"])
+            for path in c["must_not_cite"]:
+                self.assertTrue(set(tokenize(literal)) <= tokens_of(path), c["id"])
+                self.assertNotIn(fold(literal), fold(small_text(path)))
+
+    def test_large_file_cases(self):
+        which = {"large-file-01": (gen.LARGE_BOOKING, "first"), "large-file-02": (gen.LARGE_BOOKING, "mid"),
+                 "large-file-03": (gen.LARGE_BOOKING, "last"), "large-file-04": (gen.LARGE_SENSOR, "edge")}
+        for c in self._family("large-file", 4):
+            path, mark = which[c["id"]]
+            self.assertEqual(c["request"]["op"], "scan")
+            self.assertEqual(c["request"]["scope"], {"file": path})
+            self.assertEqual(c["coverage"], {"status": "complete", "files": []})
+            alt = c["parts"][0][0]
+            seen = large_scan(path)["marks"][mark][0]
+            self.assertEqual((alt["path"], alt["start_line"], alt["end_line"]), (path, seen["line"], seen["line"]))
+            for key in alt["keys"]:
+                self.assertIn(key.encode("utf-8"), seen["text"].lower())
+            self.assertEqual(fold(c["request"]["query"]).encode("utf-8") in seen["text"].lower(), True)
+
+    def test_multi_source_cases(self):
+        within = across = 0
+        for c in self._family("multi-source", 6):
+            self.assertEqual(len(c["parts"]), 2, c["id"])
+            paths = [{alt["path"] for alt in part} for part in c["parts"]]
+            within += paths[0] == paths[1] and len(paths[0]) == 1
+            across += paths[0].isdisjoint(paths[1])
+            total = 0
+            for part in c["parts"]:
+                sizes = []
+                for alt in part:
+                    lines = [ln for n, ln in enumerate(disk_lines(alt["path"]), 1)
+                             if alt["start_line"] <= n <= alt["end_line"]]
+                    sizes.append(len(("\n".join(lines) + "\n").encode("utf-8")))
+                total += min(sizes)
+            self.assertLess(total, 2000, c["id"])
+        self.assertEqual((within, across), (3, 3))
+
+    def test_incomplete_cases(self):
+        readable_small = [p for p in small_paths() if p not in gen.UNREADABLE]
+        whys = []
+        for c in self._family("incomplete", 5):
+            self.assertEqual((c["parts"], c["negative"], c["coverage"]["status"]), ([], False, "incomplete"))
+            self.assertEqual(len(c["coverage"]["files"]), 1)
+            entry = c["coverage"]["files"][0]
+            path = entry["path"]
+            whys.append(entry["why"])
+            self.assertIn(path, c["navigation"])
+            if entry["why"] == "unreadable":
+                self.assertIn(path, WRITTEN.unreadable)
+                self.assertEqual((FOLDER / path).stat().st_mode & 0o777, 0)
+            elif entry["why"] == "too_large":
+                self.assertGreater((FOLDER / path).stat().st_size, 10 * 1024 * 1024)
+            else:
+                self.assertEqual(entry["why"], "not_text")
+                with permissions_restored():
+                    self.assertIn(b"\x00", (FOLDER / path).read_bytes())
+            keys = [fold(k).encode("utf-8") for k in entry["keys"]]
+            with permissions_restored():
+                if path in gen.LARGE:
+                    self.assertEqual(stream_raw_hits(path, keys), set(keys), c["id"])
+                else:
+                    blob = (FOLDER / path).read_bytes().lower()
+                    for key in keys:
+                        self.assertIn(key, blob, c["id"])
+            for other in readable_small:
+                if other != path:
+                    low = small_text(other).lower().encode("utf-8")
+                    for key in keys:
+                        self.assertNotIn(key, low, "%s: %s holds %r" % (c["id"], other, key))
+            self.assertEqual(stream_raw_hits(gen.LARGE_SENSOR, keys), set(), c["id"])
+        self.assertEqual(sorted(whys), ["not_text", "too_large", "too_large", "unreadable", "unreadable"])
+
+    def test_negative_cases(self):
+        needles = set()
+        mine = self._family("negative", 5)
+        for c in mine:
+            self.assertEqual((c["parts"], c["negative"], c["coverage"]), ([], True, {"status": "complete", "files": []}))
+            words = tokenize(c["request"]["query"])
+            self.assertTrue(words)
+            for word in words:
+                needles.add(word.encode("utf-8"))
+                for path in small_paths():
+                    self.assertNotIn(word, tokens_of(path), "%s: %s holds %s" % (c["id"], path, word))
+                    self.assertNotIn(word, fold(small_text(path)), "%s: %s holds the letters %s" % (c["id"], path, word))
+        for path in gen.LARGE:
+            self.assertEqual(stream_raw_hits(path, needles), set(), path)
+        blob = WRITTEN.plan.files[gen.BIN_PATH].lower()
+        for needle in needles:
+            self.assertNotIn(needle, blob)
 
     def test_the_streaming_locator_finds_the_sentinels_at_the_lines_the_disk_has(self):
         for path in gen.LARGE:

@@ -374,6 +374,7 @@ plant("club/safety/notices/notice-09-ladder.txt", """\
 LADDER NOTICE
 
 The ladder at the end of pontoon B is for emergencies only. Do not use it to board.
+Inspection of the ladder is due each September.
 """)
 
 plant("home/notes/loft-boxes.txt", """\
@@ -421,6 +422,159 @@ plant("home/money/insurance.md", """\
 # Home insurance
 
 The house insurance renews on 14 August each year. Policy number HM-80931.
+""")
+
+# --- path-prefix: three more parallel facts (club/ and home/, different values) -----------------
+
+plant("club/clubhouse/emergency.md", """\
+# Emergency numbers
+
+In an emergency at the club call the harbourmaster, Garrick Tolliver, on 01632 960177.
+The coastguard liaison desk answers on 01632 960199.
+""")
+
+plant("home/house/emergency.md", """\
+# Emergency numbers
+
+In an emergency at home call Kavin's brother, Mahesh, on 01632 960266.
+The plumber's out-of-hours line is 01632 960287.
+""")
+
+plant("club/clubhouse/wifi.txt", "Clubhouse wifi name: PellanGuest\nWifi password: anchorline47\n")
+plant("home/house/wifi.txt", "Home wifi name: NilaArun\nWifi password: mangotree2026\n")
+
+plant("club/clubhouse/utilities.md", """\
+# Utilities
+
+The electricity tariff is 27 pence per unit with Marrow Power.
+The meter is in the boiler cupboard.
+""")
+
+plant("home/house/utilities.md", """\
+# Utilities
+
+The electricity tariff is 31 pence per unit with Lantern Energy.
+The meter is under the stairs.
+""")
+
+# --- kind: an answer file of one kind, and a file of another kind with the same words -----------
+
+plant("club/finance/fuel-prices-2026.csv", """\
+date,fuel,price_pence
+2026-02-01,petrol,158
+2026-03-01,diesel,171
+2026-03-01,petrol,163
+2026-04-01,diesel,169
+""")
+
+plant("club/finance/fuel-price-note.txt", """\
+Fuel price note
+
+On 2026-03-01 the diesel at the fuel pontoon cost 171 pence a litre, the dearest of the year so far.
+The treasurer will review the pump price again in the summer.
+""")
+
+plant("club/logs/web/error-2026-05.log", """\
+2026-05-02T10:02:11Z INFO booking id=BK-940500 member=M0120 status=confirmed
+2026-05-03T09:14:02Z ERROR payment gateway timeout for booking BK-940512 (card declined twice)
+2026-05-03T09:14:40Z INFO retry queued for booking BK-940512
+2026-05-04T18:30:09Z WARN slow response from the tide service
+2026-05-06T07:45:51Z INFO booking id=BK-940544 member=M0131 status=confirmed
+""")
+
+plant("club/maintenance/incident-note.md", """\
+# Incident note
+
+Booking BK-940512 failed in May with a payment gateway timeout. The member rebooked by phone.
+""")
+
+plant("club/maintenance/hoist-booking.txt", """\
+Hoist booking
+
+Members may book the hoist for hours between 9 and 17. The hoist hours are fixed by the harbourmaster.
+""")
+
+plant("club/events/slots-note.txt", """\
+Slots note
+
+Free slots on the hoist are shown on the board each Monday. Ask the secretary if you cannot see free slots.
+""")
+
+plant("home/notes/dentist-note.txt", """\
+Dentist note
+
+Arun's dentist appointment is on 8 July at 3:30 at the Harbourside Clinic. Please bring the red folder.
+""")
+
+plant("home/lists/appointments.tsv",
+      "who\twhat\twhen\nArun\tdentist appointment\t8 July 3:30\nNila\teye test\t14 September 4:00\n"
+      "Kavin\tphysiotherapy\t2 June 6:15\n")
+
+# --- time-range: files inside and outside a window, and a file that has no planned time --------
+
+for _path, _text in (
+    ("club/maintenance/fuel-pump-2026.md", "# Fuel pump\n\nThe pump seal on the fuel pontoon was changed on 14 May 2026.\n"),
+    ("club/maintenance/fuel-pump-2025.md", "# Fuel pump\n\nThe pump seal on the fuel pontoon was changed on 10 April 2025.\n"),
+    ("club/safety/ladder-inspection-2026.md",
+     "# Ladder inspection\n\nThe ladder at the end of pontoon B had its inspection on 3 September 2026 and passed.\n"),
+    ("club/safety/ladder-inspection-2025.md",
+     "# Ladder inspection\n\nThe ladder at the end of pontoon B had its inspection on 12 September 2025; a loose rung was noted.\n"),
+    ("club/maintenance/hoist-strop-2026.md",
+     "# Hoist strop\n\nThe spare hoist strop was bought on 20 October 2026 and hangs by the hoist.\n"),
+    ("club/maintenance/hoist-strop-2025.md",
+     "# Hoist strop\n\nThe worn hoist strop was cut up on 18 March 2025.\n"),
+    ("home/house/wasp-nest-2026.md", "# Wasp nest\n\nA wasp nest in the loft was removed on 21 June 2026 by the pest man.\n"),
+    ("home/house/wasp-nest-2025.md", "# Wasp nest\n\nA wasp nest by the shed was removed on 4 July 2025 by the pest man.\n"),
+    ("home/notes/camping-2026.md", "# Camping\n\nWe packed the tent in the blue bag for the August trip on 2 August 2026.\n"),
+    ("home/notes/camping-2025.md", "# Camping\n\nWe packed the tent in the blue bag for the July trip on 19 July 2025.\n"),
+):
+    plant(_path, _text)
+
+# The planned times of those ten files (the other files' times are drawn from the seed).
+FIXED_TIMES = {
+    "club/maintenance/fuel-pump-2026.md": (2026, 5, 14), "club/maintenance/fuel-pump-2025.md": (2025, 4, 10),
+    "club/safety/ladder-inspection-2026.md": (2026, 9, 3), "club/safety/ladder-inspection-2025.md": (2025, 9, 12),
+    "club/maintenance/hoist-strop-2026.md": (2026, 10, 20), "club/maintenance/hoist-strop-2025.md": (2025, 3, 18),
+    "home/house/wasp-nest-2026.md": (2026, 6, 21), "home/house/wasp-nest-2025.md": (2025, 7, 4),
+    "home/notes/camping-2026.md": (2026, 8, 2), "home/notes/camping-2025.md": (2025, 7, 19),
+}
+
+# --- name-vs-body: the name fits the question; the text does not state the fact, or states the opposite ---
+
+plant("club/finance/budget-2027.md", "# Budget 2027\n\nThe committee has not yet discussed next year. This page is a placeholder.\n")
+plant("home/money/holiday-fund-balance.txt", "Holiday fund\n\nTo be filled in after the statement arrives.\n")
+plant("club/maintenance/hoist-service-date.md", "# Hoist service\n\nTo be agreed with the engineer.\n")
+plant("club/safety/slipway-open.txt", "SLIPWAY\n\nThe slipway is closed until further notice because the ramp is cracked.\n")
+plant("home/house/dishwasher-guarantee-valid.md",
+      "# Dishwasher\n\nGuarantee expired: the two-year guarantee ended on 3 March 2026.\n")
+plant("club/maintenance/pontoon-lights-working.md",
+      "# Pontoon lights\n\nTwo of the four lights are out; the electrician comes on Friday.\n")
+
+# --- literal: strings a word search would split or miss; a decoy holds the same tokens ----------
+
+plant("club/maintenance/hoist-certificate.txt", "Hoist certificate\n\nCertificate no. LH/2026-0417/B, valid to 30 June 2027.\n")
+plant("club/maintenance/certificate-draft.txt", "Certificate draft\n\nDraft numbering LH 2026 0417 B, not issued.\n")
+plant("club/web/known-errors.md", "# Known errors\n\nThe page shows [BK-ERR:4012] when the card gateway refuses a payment.\n")
+plant("club/web/support-note.md", "# Support note\n\nBK ERR 4012 means the card was refused; ring the secretary.\n")
+plant("club/finance/grant-letter.txt", "Harbour Trust grant letter\n\nThe grant for the slipway repairs is \u00a31,250.00, paid in two halves.\n")
+plant("club/finance/grant-note.txt", "Grant note\n\nThe trust paid 1,250.00 pounds to the club account in two halves.\n")
+
+# --- multi-source: two sections of one file ------------------------------------------------------
+
+plant("club/events/regatta-plan-2026.md", """\
+# Regatta plan 2026
+
+## Start
+
+The start gun fires at 11:00 from the committee boat.
+
+## Teas
+
+Teas are served from 12:30 in the clubhouse; a cake costs 2 pounds.
+
+## Prizes
+
+The Pellan Cup goes to the fastest dinghy in the cadet class.
 """)
 
 
@@ -589,7 +743,7 @@ def newsletters() -> Dict[str, str]:
         out["club/events/newsletter-2026-%02d.md" % n] = "# Newsletter, month %d\n\n%s\n" % (
             n, "\n\n".join(items))
     out["club/events/regatta-2026.md"] = (
-        "# Regatta 2026\n\nFirst Saturday in July. Start gun at 11:00. Teas in the clubhouse from 12:30.\n")
+        "# Regatta 2026\n\nFirst Saturday in July. Entries close two weeks before.\nUnrigging of the cadet dinghies starts at 17:00.\n")
     out["club/events/supper-notice.txt"] = "Christmas supper: Saturday 12 December, 7 pm. Ask the cook for the menu.\n"
     return out
 
@@ -673,7 +827,7 @@ module.exports = { highWater };
     out["club/web/config/booking.json"] = (
         '{\n  "slots_per_day": 12,\n  "hoist_hours": [9, 17],\n  "guest_berths": ["G1", "G2", "G3"],\n'
         '  "contact": "bookings@pellancreek.invalid"\n}\n')
-    out["club/web/config/tides.toml"] = '[tides]\nsource = "tide-table.invalid"\nunit = "metres"\n'
+    out["club/web/config/tides.toml"] = '[tides]\nsource = "tide-table.invalid"\nunit = "metres"\nschema = "tidetab-2.3.1-rc.2"\n'
     out["club/web/templates/page.html"] = (
         '<!doctype html>\n<html>\n<head><title>Book a berth</title></head>\n<body>\n'
         '<h1>Pellan Creek Boat Club</h1>\n<p>Choose a day and a slot.</p>\n</body>\n</html>\n')
@@ -842,13 +996,17 @@ def build_plan(seed: int = SEED) -> Plan:
     files = build_corpus(seed)
     for path in NO_TIME + UNREADABLE:
         assert path in files, path
-    rng = rng_for("mtimes")
     start = calendar.timegm((2025, 1, 1, 0, 0, 0))
     end = calendar.timegm((2026, 11, 30, 23, 59, 59))
     mtimes: Dict[str, Optional[int]] = {}
     for path in sorted(list(files) + list(LARGE)):
-        stamp = rng.randint(start, end)
-        mtimes[path] = None if path in NO_TIME else stamp
+        if path in NO_TIME:
+            mtimes[path] = None
+        elif path in FIXED_TIMES:
+            y, m, d = FIXED_TIMES[path]
+            mtimes[path] = calendar.timegm((y, m, d, 9, 30, 0))
+        else:
+            mtimes[path] = rng_for("mtime:" + path).randint(start, end)
     return Plan(files, mtimes, list(UNREADABLE), dict(LARGE), NO_TIME_ON_DISK)
 
 
@@ -859,7 +1017,9 @@ def build_plan(seed: int = SEED) -> Plan:
 SENTINELS: Dict[str, Dict[str, str]] = {
     LARGE_BOOKING: {
         "first": "NOTICE audit marker amberlight-first: the booking counter was reset to zero by the harbourmaster, change ref CR-2026-0001",
+        "q1": "NOTICE audit marker driftnet-quarter: berth A07 was reassigned to the cadet fleet by the harbourmaster, change ref CR-2026-0231",
         "mid": "WARN audit marker hollowbell-middle: berth C22 was double booked for the regatta weekend and one booking moved, change ref CR-2026-0517",
+        "q3": "WARN audit marker tidewall-threequarter: guest berth G2 was withdrawn after its chain failed inspection, change ref CR-2026-0788",
         "last": "NOTICE audit marker saltgrass-last: the booking page was closed for the winter by the harbourmaster, change ref CR-2026-0999",
     },
     LARGE_SENSOR: {
@@ -891,7 +1051,8 @@ def large_lines(path: str, seed: int = SEED) -> Iterator[bytes]:
     size = LARGE[path]
     sensor = path == LARGE_SENSOR
     rng = random.Random(seed * 1000 + (2 if sensor else 1))
-    pending = [("mid", size // 2)] + ([("edge", EDGE_OFFSET)] if sensor else [])
+    pending = [("mid", size // 2)] + ([("edge", EDGE_OFFSET)] if sensor else
+                                       [("q1", size // 4), ("q3", 3 * size // 4)])
     pending.sort(key=lambda item: item[1])
     t = T0
     pos = 0

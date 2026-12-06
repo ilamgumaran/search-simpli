@@ -30,6 +30,7 @@ Usage:
 
 from __future__ import annotations
 
+import calendar
 import hashlib
 import json
 import sys
@@ -68,7 +69,7 @@ FAMILIES = {
 }
 FAMILY_COUNTS = {"one-file": 6, "path-prefix": 6, "kind": 5, "time-range": 5, "name-vs-body": 6, "literal": 5,
                  "multi-source": 6, "incomplete": 5, "negative": 5, "large-file": 4, "two-scripts": 5}
-WRITTEN_FAMILIES = ("one-file", "two-scripts")
+WRITTEN_FAMILIES = tuple(FAMILIES)
 HELD_OUT_PER_FAMILY = 2
 
 
@@ -90,7 +91,7 @@ def C(cid, question, query, parts, scope=None, op="search", navigation=(), must_
 T = gen.tamil_path
 N = unicodedata.normalize
 
-CASES: List[dict] = [
+_DEFINED: List[dict] = [
     # ------------------------------------------------------------ one-file
     C("one-file-01", "What did the March committee decide to buy for the pontoon gate?", "pontoon gate latch",
       [[A("club/committee/minutes-2026-03.md", "The latch on the pontoon gate", ["pontoon gate", "stainless latch"],
@@ -140,6 +141,186 @@ CASES: List[dict] = [
       [[A("club/committee/minutes-2026-05.md", N("NFC", "செயலாளர் குறிப்பு"),
           [N("NFC", "அடுத்த கூட்டம்"), N("NFC", "ஜூன்")])]]),
 ]
+
+
+def E(y, m, d, h=0, mi=0, sec=0) -> int:
+    """Seconds since the epoch of a UTC date, for a time window."""
+    return calendar.timegm((y, m, d, h, mi, sec))
+
+
+def incomplete(*files):
+    return {"status": "incomplete", "files": [dict(path=p, why=w, keys=list(k)) for p, w, k in files]}
+
+
+BOOK = gen.LARGE_BOOKING
+SENS = gen.LARGE_SENSOR
+M03 = "club/committee/minutes-2026-03.md"
+M04 = "club/committee/minutes-2026-04.md"
+RP = "club/events/regatta-plan-2026.md"
+
+_DEFINED += [
+    # ------------------------------------------------------------ path-prefix
+    C("path-prefix-01", "When was the boiler last serviced at the club?", "boiler serviced",
+      [[A("club/clubhouse/boiler.md", "Serviced on 10 February 2026", ["serviced", "10 february 2026"])]],
+      scope={"path_prefix": "club/"}, must_not_cite=["home/house/boiler.md"]),
+    C("path-prefix-02", "What is the door code at the house?", "door code",
+      [[A("home/house/keys.md", "has the code 6350", ["6350"])]],
+      scope={"path_prefix": "home/"}, must_not_cite=["club/clubhouse/keys.md"]),
+    C("path-prefix-03", "When does the club's insurance renew?", "insurance renews",
+      [[A("club/finance/insurance.md", "renews on 1 March", ["1 march"])]],
+      scope={"path_prefix": "club/"}, must_not_cite=["home/money/insurance.md"]),
+    C("path-prefix-04", "Who do I call in an emergency at home?", "emergency call",
+      [[A("home/house/emergency.md", "call Kavin's brother", ["mahesh", "01632 960266"])]],
+      scope={"path_prefix": "home/"}, must_not_cite=["club/clubhouse/emergency.md"]),
+    C("path-prefix-05", "What is the clubhouse wifi password?", "wifi password",
+      [[A("club/clubhouse/wifi.txt", "Wifi password", ["anchorline47"])]],
+      scope={"path_prefix": "club/"}, must_not_cite=["home/house/wifi.txt"]),
+    C("path-prefix-06", "What is our home electricity tariff?", "electricity tariff",
+      [[A("home/house/utilities.md", "electricity tariff", ["31 pence", "lantern energy"])]],
+      scope={"path_prefix": "home/"}, must_not_cite=["club/clubhouse/utilities.md"]),
+
+    # ------------------------------------------------------------ kind
+    C("kind-01", "In the fuel price table, what did diesel cost on 1 March 2026?", "diesel 2026-03-01",
+      [[A("club/finance/fuel-prices-2026.csv", "2026-03-01,diesel", ["diesel", "171"])]],
+      scope={"kind": "table"}, must_not_cite=["club/finance/fuel-price-note.txt"]),
+    C("kind-02", "Which log line shows the payment timeout for booking BK-940512?", "BK-940512 timeout",
+      [[A("club/logs/web/error-2026-05.log", "gateway timeout", ["timeout", "bk-940512"])]],
+      scope={"kind": "log"}, must_not_cite=["club/maintenance/incident-note.md"]),
+    C("kind-03", "In the booking settings, what are the hoist hours?", "hoist hours",
+      [[A("club/web/config/booking.json", "hoist_hours", ["hoist_hours", "17"])]],
+      scope={"kind": "structured"}, must_not_cite=["club/maintenance/hoist-booking.txt"]),
+    C("kind-04", "Where in the code are the free slots worked out?", "free slots",
+      [[A("club/web/src/booking.py", "def free_slots", ["free_slots"])]],
+      scope={"kind": "source"}, must_not_cite=["club/events/slots-note.txt"]),
+    C("kind-05", "Which note says when Arun's dentist appointment is in July?", "dentist appointment July",
+      [[A("home/notes/dentist-note.txt", "dentist appointment", ["dentist appointment", "8 july"])]],
+      scope={"kind": "prose"}, must_not_cite=["home/lists/appointments.tsv"]),
+
+    # ------------------------------------------------------------ time-range
+    C("time-range-01", "Which note about the pump seal changed in May 2026?", "pump seal",
+      [[A("club/maintenance/fuel-pump-2026.md", "pump seal", ["pump seal", "14 may 2026"])]],
+      scope={"mtime_from": E(2026, 5, 1), "mtime_to": E(2026, 5, 31, 23, 59, 59)},
+      must_not_cite=["club/maintenance/fuel-pump-2025.md"],
+      coverage=incomplete(("club/maintenance/old-fuel-log.txt", "no_time", ["pump seal"]))),
+    C("time-range-02", "What did the ladder inspection on pontoon B find, in files changed between 1 August and 30 September 2026?",
+      "ladder inspection pontoon",
+      [[A("club/safety/ladder-inspection-2026.md", "had its inspection", ["inspection", "3 september 2026"])]],
+      scope={"mtime_from": E(2026, 8, 1), "mtime_to": E(2026, 9, 30, 23, 59, 59)},
+      must_not_cite=["club/safety/ladder-inspection-2025.md"],
+      coverage=incomplete(("club/safety/notices/notice-09-ladder.txt", "no_time", ["ladder", "inspection"]))),
+    C("time-range-03", "What do we know about the spare hoist strop, in files changed in October 2026?", "hoist strop",
+      [[A("club/maintenance/hoist-strop-2026.md", "spare hoist strop", ["hoist strop", "20 october 2026"])]],
+      scope={"mtime_from": E(2026, 10, 1), "mtime_to": E(2026, 10, 31, 23, 59, 59)},
+      must_not_cite=["club/maintenance/hoist-strop-2025.md"],
+      coverage=incomplete(("club/NOTES", "no_time", ["hoist strop"]))),
+    C("time-range-04", "When was the wasp nest removed, in files changed in June 2026?", "wasp nest",
+      [[A("home/house/wasp-nest-2026.md", "wasp nest in the loft", ["wasp nest", "21 june 2026"])]],
+      scope={"mtime_from": E(2026, 6, 1), "mtime_to": E(2026, 6, 30, 23, 59, 59)},
+      must_not_cite=["home/house/wasp-nest-2025.md"]),
+    C("time-range-05", "Which note about the tent in the blue bag changed between 15 July and 15 August 2026?", "tent blue bag",
+      [[A("home/notes/camping-2026.md", "tent in the blue bag", ["tent", "blue bag", "2 august 2026"])]],
+      scope={"mtime_from": E(2026, 7, 15), "mtime_to": E(2026, 8, 15, 23, 59, 59)},
+      must_not_cite=["home/notes/camping-2025.md"],
+      coverage=incomplete(("home/notes/loft-boxes.txt", "no_time", ["tent", "blue bag"]))),
+
+    # ------------------------------------------------------------ name-vs-body
+    # three where the text does not state the fact: no evidence, the file is navigation
+    C("name-vs-body-01", "What is the club's budget for 2027?", "budget 2027", [],
+      navigation=["club/finance/budget-2027.md"], negative=True),
+    C("name-vs-body-02", "What is the balance of the holiday fund?", "holiday fund balance", [],
+      navigation=["home/money/holiday-fund-balance.txt"], negative=True),
+    C("name-vs-body-03", "When is the hoist service date?", "hoist service date", [],
+      navigation=["club/maintenance/hoist-service-date.md"], negative=True),
+    # three where the text says the opposite of what the name suggests: the passage is the evidence
+    C("name-vs-body-04", "Is the slipway open?", "slipway open",
+      [[A("club/safety/slipway-open.txt", "closed until further notice", ["closed", "cracked"])]],
+      navigation=["club/safety/slipway-open.txt"]),
+    C("name-vs-body-05", "Is the dishwasher guarantee still valid?", "dishwasher guarantee valid",
+      [[A("home/house/dishwasher-guarantee-valid.md", "Guarantee expired", ["expired", "3 march 2026"])]],
+      navigation=["home/house/dishwasher-guarantee-valid.md"]),
+    C("name-vs-body-06", "Are the pontoon lights working?", "pontoon lights working",
+      [[A("club/maintenance/pontoon-lights-working.md", "Two of the four lights", ["out", "electrician"])]],
+      navigation=["club/maintenance/pontoon-lights-working.md"]),
+
+    # ------------------------------------------------------------ literal
+    C("literal-01", "What is the number on the hoist certificate?", "LH/2026-0417/B",
+      [[A("club/maintenance/hoist-certificate.txt", "LH/2026-0417/B", ["lh/2026-0417/b"])]],
+      op="scan", must_not_cite=["club/maintenance/certificate-draft.txt"]),
+    C("literal-02", "What does the booking page show when a card is refused?", "[BK-ERR:4012]",
+      [[A("club/web/known-errors.md", "[BK-ERR:4012]", ["[bk-err:4012]"])]],
+      op="scan", must_not_cite=["club/web/support-note.md"]),
+    C("literal-03", "How much was the Harbour Trust grant?", "£1,250.00",
+      [[A("club/finance/grant-letter.txt", "£1,250.00", ["£1,250.00"])]],
+      op="scan", must_not_cite=["club/finance/grant-note.txt"]),
+    C("literal-04", "Which line talks about unrigging?", "rigging",
+      [[A("club/events/regatta-2026.md", "Unrigging", ["unrigging"])]], op="scan"),
+    C("literal-05", "Which schema version does the tide config use?", "tidetab-2.3.1-rc.2",
+      [[A("club/web/config/tides.toml", "schema", ["tidetab-2.3.1-rc.2"])]], op="scan"),
+
+    # ------------------------------------------------------------ multi-source
+    C("multi-source-01", "What did the March committee agree about the pontoon gate latch, and what was the bank balance?",
+      "pontoon gate latch bank balance",
+      [[A(M03, "The latch on the pontoon gate", ["pontoon gate", "stainless latch"], end="Proposed Hallam Pryor")],
+       [A(M03, "Balance at the bank", ["8,412"])]]),
+    C("multi-source-02", "What is the hinge pin quote for the pontoon gate, and what do the regatta marshals need?",
+      "hinge pin quote regatta marshals",
+      [[A(M04, "hinge pin", ["hinge pin", "85 pounds"], end="Ferris Boatyard quoted")],
+       [A(M04, "Marshals are needed", ["first saturday in july"])]]),
+    C("multi-source-03", "When does the regatta start and what does a cake cost at teas?", "regatta start gun teas cake",
+      [[A(RP, "The start gun fires", ["11:00"])], [A(RP, "Teas are served", ["12:30", "2 pounds"])]]),
+    C("multi-source-04", "When is lifejacket check day and what is the clubhouse door code?", "lifejacket check door code",
+      [[A("club/safety/notices/notice-lifejacket-check.txt", "will check lifejackets on Saturday", ["18 april"])],
+       [A("club/clubhouse/keys.md", "door code", ["4172"])]]),
+    C("multi-source-05", "What is the full membership fee and when does the club insurance renew?",
+      "membership fee insurance renews",
+      [[A("club/finance/fees-2026.md", "Full member", ["180 pounds"])],
+       [A("club/finance/insurance.md", "renews", ["1 march"])]]),
+    C("multi-source-06", "What does the Year 4 trip cost and when is the boiler next due for service?",
+      "trip cost boiler next service",
+      [[A("home/notes/school-trip-letter-year4.md", "The cost is 12 pounds", ["12 pounds"])],
+       [A("home/house/boiler.md", "next service due", ["september 2027"])]]),
+
+    # ------------------------------------------------------------ incomplete
+    C("incomplete-01", "How much was moved to the slipway account in March, and under what cheque code?",
+      "slipway account cheque code", [], navigation=["club/finance/treasurer-private.md"],
+      coverage=incomplete(("club/finance/treasurer-private.md", "unreadable", ["rf-7719", "6,400"]))),
+    C("incomplete-02", "What is the quote code for the clinic appointment on 19 May?", "clinic appointment quote code", [],
+      navigation=["home/health/clinic-letter.txt"],
+      coverage=incomplete(("home/health/clinic-letter.txt", "unreadable", ["hc-3382"]))),
+    C("incomplete-03", "Which change ref recorded berth A07 going to the cadet fleet?", "berth A07 cadet fleet change ref", [],
+      navigation=[BOOK], coverage=incomplete((BOOK, "too_large", ["cr-2026-0231", "cadet fleet"]))),
+    C("incomplete-04", "Which change ref recorded guest berth G2 being withdrawn?", "guest berth G2 withdrawn change ref", [],
+      navigation=[BOOK], coverage=incomplete((BOOK, "too_large", ["cr-2026-0788", "chain failed inspection"]))),
+    C("incomplete-05", "What is the slipway gate code written in the photo file?", "slipway gate code", [],
+      navigation=["club/photos/slipway.bin"],
+      coverage=incomplete(("club/photos/slipway.bin", "not_text", ["slipway-gate-code 5521"]))),
+
+    # ------------------------------------------------------------ negative
+    C("negative-01", "Is there a sauna at the clubhouse?", "sauna steam", [], negative=True),
+    C("negative-02", "What is the club's rule on drones?", "drone quadcopter", [], negative=True),
+    C("negative-03", "Who won the croquet tournament?", "croquet tournament", [], negative=True),
+    C("negative-04", "What is the speed limit for jet skis?", "jetski watercraft", [], negative=True),
+    C("negative-05", "Which violin grade did Nila pass?", "violin grade", [], negative=True),
+
+    # ------------------------------------------------------------ large-file
+    C("large-file-01", "What change ref recorded the booking counter being reset at the start of the year?", "CR-2026-0001",
+      [[A(BOOK, "CR-2026-0001", ["cr-2026-0001", "reset"])]], scope={"file": BOOK}, op="scan"),
+    C("large-file-02", "What change ref recorded berth C22 being double booked for the regatta weekend?", "CR-2026-0517",
+      [[A(BOOK, "CR-2026-0517", ["cr-2026-0517", "c22"])]], scope={"file": BOOK}, op="scan"),
+    C("large-file-03", "What change ref recorded the booking page closing for the winter?", "CR-2026-0999",
+      [[A(BOOK, "CR-2026-0999", ["cr-2026-0999", "closed"])]], scope={"file": BOOK}, op="scan"),
+    C("large-file-04", "Which sensor note records probe 2 reading 212 cm at low water?", "PS-0731",
+      [[A(SENS, "PS-0731", ["ps-0731", "212 cm"])]], scope={"file": SENS}, op="scan"),
+]
+
+CASES: List[dict] = sorted(_DEFINED, key=lambda c: list(FAMILIES).index(c["family"]))
+
+# What the tests check beyond a case's own fields: for name-vs-body, words the file's text must not hold
+# (the fact's keys, or the value its name suggests).
+NAME_VS_BODY_ABSENT = {
+    "name-vs-body-01": ["pounds"], "name-vs-body-02": ["pounds"], "name-vs-body-03": ["2026", "2027"],
+    "name-vs-body-04": ["open"], "name-vs-body-05": ["valid"], "name-vs-body-06": ["working"],
+}
 
 # For two-scripts: which form the query's first word is typed in, and which form the
 # named file's own name is written in (the tests check both against the strings above).
@@ -276,6 +457,7 @@ def cases_document() -> dict:
             "frozen": "fixtures/local-context/case-digests.json holds a sha256 per case; tests fail on any difference, so a change to the yardstick is made on purpose with --freeze",
         },
         "families": {family: {"what": what, "cases": counts[family]} for family, what in FAMILIES.items()},
+        "checks": {cid: {"absent_keys": keys} for cid, keys in NAME_VS_BODY_ABSENT.items()},
         "cases": cases,
     }
 
@@ -289,8 +471,10 @@ def case_digest(case: dict) -> str:
 
 
 def render_digests(document: dict) -> str:
-    return json.dumps({"schema": DIGEST_SCHEMA, "cases": {c["id"]: case_digest(c) for c in document["cases"]}},
-                      indent=2) + "\n"
+    checks = {cid: hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
+              for cid, value in document["checks"].items()}
+    return json.dumps({"schema": DIGEST_SCHEMA, "cases": {c["id"]: case_digest(c) for c in document["cases"]},
+                       "checks": checks}, indent=2) + "\n"
 
 
 def main(argv: List[str]) -> int:
