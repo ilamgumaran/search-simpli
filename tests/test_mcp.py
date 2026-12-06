@@ -24,10 +24,12 @@ from __future__ import annotations
 import base64
 import json
 import os
+import socket
 import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -679,6 +681,62 @@ class McpRunningServerTests(unittest.TestCase):
             self.assertIn(REMOVED_TEXT, rpc.raw("read_span", read))
         finally:
             rpc.close()
+
+    def test_searchd_serve_http_follows_the_published_index_too(self) -> None:
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        server = subprocess.Popen([str(self.binary), "serve", str(self.index), "--http", f"127.0.0.1:{port}"],
+                                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+
+        def post(method: str, params: dict) -> dict:
+            body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
+            with urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}/", data=body), timeout=60) as reply:
+                return json.loads(reply.read())
+
+        read = {"root_id": "school", "path": "week.md", "start_line": 1, "end_line": 5}
+        try:
+            # The server names its address on stderr once it listens.
+            self.assertTrue(server.stderr.readline().startswith(f"serving http://127.0.0.1:{port}"))
+            self.assertIn(REMOVED_TEXT, json.dumps(post("read_span", read)))
+            self.publish(REMOVE_WEEK)
+            after = json.dumps([post("read_span", read), post("find", {"query": "heron"})])
+            self.assertNotIn(REMOVED_TEXT, after)
+            self.assertEqual(post("index_status", {})["result"]["generation"], 2)
+            (self.index / "MANIFEST").unlink()
+            gone = post("list_files", {})
+            self.assertEqual(gone["error"]["code"], -32005)
+            self.assertTrue(gone["error"]["message"].startswith("index not available: no MANIFEST"))
+            self.assertNotIn(REMOVED_TEXT, json.dumps([gone, post("read_span", read)]))
+            self.publish(FIRST_PUBLISH)
+            self.assertIn(REMOVED_TEXT, json.dumps(post("read_span", read)))
+        finally:
+            server.terminate()
+            try:
+                server.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                server.kill()
+                server.wait()
+            server.stderr.close()
+
+    def test_a_running_server_answers_an_error_when_a_replaced_manifest_cannot_be_opened(self) -> None:
+        with McpClient([str(self.binary), "mcp", str(self.index)]) as client:
+            client.initialize()
+            read = {"root_id": "school", "path": "week.md", "start_line": 1, "end_line": 5}
+            self.assertEqual(self.generation_of(client), 1)
+            # A name that is not a manifest, renamed over MANIFEST: the file's identity changes.
+            junk = self.index / "MANIFEST.junk"
+            junk.write_bytes(b"not a manifest")
+            os.replace(junk, self.index / "MANIFEST")
+            refused = tool_error(client.call_tool("read_span", read))
+            self.assertEqual(refused["code"], -32005)
+            self.assertTrue(refused["message"].startswith("index not available: the index could not be opened ("), refused)
+            self.assertNotIn(REMOVED_TEXT, json.dumps(refused))
+            self.assertEqual(tool_error(client.call_tool("find", {"query": "heron"}))["code"], -32005)
+            (self.index / "MANIFEST").unlink()
+            self.publish(FIRST_PUBLISH)
+            self.assertIn(REMOVED_TEXT, structured(client.call_tool("read_span", read))["text"])
+            self.assertEqual(client.close(), 0)
 
 
 if __name__ == "__main__":

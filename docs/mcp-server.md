@@ -55,7 +55,7 @@ folder; publish the index, then ask again"}` (or `the index could not be opened
 (<error name>)` or `the index changed while it was being opened` in place of the first words), and `resources/list` and
 `resources/read` with the same error as a JSON-RPC error; `initialize`, `ping`,
 `tools/list` and notifications still answer. The next message tries again, so
-publishing the index brings the answers back. A server never creates an index that was not there when it started: `apply_changes` on a write-enabled server whose index is gone is refused with the same error. `searchd serve` (standard input
+publishing the index brings the answers back. For an index made by `searchd index`, "publish the index" means running `searchd index <folder> --out <index>` into the same index folder again; `searchd apply` onto a folder whose `MANIFEST` is gone is refused (`changes[0] names an undeclared root`). A server never creates an index that was not there when it started: `apply_changes` on a write-enabled server whose index is gone is refused with the same error. `searchd serve` (standard input
 and `--http`) does the same, with the error as its JSON-RPC error. A library
 handle (`ss_open`) is not a server: it keeps the generation it opened and the
 host reopens it ([generation lifecycle](generation-lifecycle.md)).

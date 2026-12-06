@@ -1229,3 +1229,33 @@ test "S6-T31: mcp does not reopen for 1,000 requests with no publish" {
     while (request < 1000) : (request += 1) _ = try server.call("index_status", "{}");
     try std.testing.expectEqual(@as(usize, 1), server.current.opens);
 }
+
+test "S6-T31: mcp with the index gone still answers initialize, ping and tools/list, and refuses a tool call" {
+    var server: S6T31Mcp = undefined;
+    try server.init();
+    defer server.deinit();
+    const a = server.arena_state.allocator();
+    try server.tmp.dir.deleteFile(std.testing.io, "MANIFEST");
+    // A client that connects now: a fresh session over the same server state.
+    var session = Session{ .options = .{} };
+    const Line = struct {
+        fn send(current: *rpc.Current, s: *Session, allocator: std.mem.Allocator, line: []const u8) ![]const u8 {
+            var out: std.Io.Writer.Allocating = .init(allocator);
+            const wrote = try serveLine(current, s, line, allocator, &out.writer);
+            return if (wrote) out.written() else "";
+        }
+    };
+    const initialized = try Line.send(&server.current, &session, a, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"" ++ protocol_version ++ "\",\"capabilities\":{},\"clientInfo\":{\"name\":\"t\",\"version\":\"1\"}}}");
+    try contains(initialized, "\"result\":{\"protocolVersion\":\"" ++ protocol_version ++ "\"");
+    try S6T31Mcp.absent(initialized, "\"error\"");
+    try std.testing.expectEqualStrings("", try Line.send(&server.current, &session, a, "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"));
+    try std.testing.expectEqualStrings("{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{}}", try Line.send(&server.current, &session, a, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"ping\"}"));
+    const listed = try Line.send(&server.current, &session, a, "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/list\"}");
+    try contains(listed, "\"name\":\"find\"");
+    try S6T31Mcp.absent(listed, "\"error\"");
+    const refused = try Line.send(&server.current, &session, a, "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"find\",\"arguments\":{\"query\":\"tide\"}}}");
+    try contains(refused, "\"isError\":true");
+    try contains(refused, "-32005");
+    try contains(refused, "index not available: no MANIFEST in the index folder");
+    try std.testing.expect(server.current.generation == null);
+}
