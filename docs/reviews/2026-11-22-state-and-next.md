@@ -17,12 +17,18 @@ answer changed; Dart 0.13.1. The fast build's own same-build timing run failed
 measurement. For a reviewer: the "Light" row of the objective plan now carries
 the new sizes and still reads "Met"; whether it should is the maintainer's.
 
-**GitHub's `checks` workflow has been red on `main` since 23 Nov**, unnoticed
-through six merges, because the merge pattern read only the build machine's
-runs ([S6-T30](../tasks/S6-T30.md), filed 6 Dec, in hand). The causes found so
-far are trailing whitespace in two documents and two tests that assert what
-macOS does (an error name, and which of two truthful time-out messages a slow
-build gives); no engine fault is among them.
+**GitHub's `checks` workflow was red on `main` from 23 Nov to 6 Dec**,
+unnoticed through seven merges, because the merge pattern read only the build
+machine's runs. [S6-T30](../tasks/S6-T30.md) is merged (`5bdacd2`) and the workflow
+passes again. The causes were trailing whitespace in two documents and two
+tests that asserted what macOS does (an error name, and which of two truthful
+time-out messages a slow build gives); no engine fault was among them. A
+failing Python suite step now prints one public annotation per failing test,
+so a reader without a sign-in can see which test failed, and the merge pattern
+reads the workflow's result before every merge. One question is left for the
+maintainer: whether Linux and macOS should print one error name for a path
+that runs through a regular file (today each prints its own, and the test
+expects each).
 
 ## Update, 3 Dec 2026
 
