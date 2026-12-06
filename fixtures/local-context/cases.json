@@ -1,0 +1,2965 @@
+{
+  "schema": "local-context-cases-v1",
+  "version": 2,
+  "pack": "local-context",
+  "folder": {
+    "generator": "scripts/gen_local_context_corpus.py",
+    "seed": 4417,
+    "files": 198,
+    "small_files": 196,
+    "small_bytes": 113163,
+    "large_files": {
+      "club/logs/booking-2026.log": 11534336,
+      "club/logs/pontoon-sensor.log": 3145728
+    },
+    "folder_sha256": "cf8f7c05d0c5367c33e4a59b06f5bde87bfe5c0776e2ff978edd2219d57015ca"
+  },
+  "conventions": {
+    "lines": "1-based; a line ends at \\n or \\r\\n; a final line without a terminator counts",
+    "parts": "every part is one thing a complete answer cites; any one of a part's ranges satisfies it; a part may be met by a passage that holds it, or, when its file cannot be searched today (it is in coverage.files with holds_answer true), by an answer that cites nothing for it and reports that file as not searched, whatever reason word the engine uses (see unsearchable_reported); the two are counted apart (answered, truthfully_incomplete); reading the file later moves a case from the second count to the first, no case flips to wrong",
+    "keys": "each key occurs, NFC-normalized and case-folded, in the text of the range's lines joined by newlines",
+    "rows": "a row of a table is judged as the row alone: a correct citation of the row need not include the header line",
+    "split": "within each (family, subtype) the cases are ordered by sha256 of the id; with four or more the last two are held_out, with two or three the last one, with one none; the rest are tuning",
+    "no_leak": "no held_out case names (as an answer, a navigation file or a must_not_cite file) a file that a tuning case names; the two large logs are exempt, because their cases differ by a position in one file",
+    "coverage": "computed by the script from the folder's plan, the case's scope and the engine's default cap, never typed: {status, files, not_filterable}; files lists every file in the scope that cannot be searched, each {path, why, holds_answer}, why one of unreadable (mode 000), too_large (over 10485760 bytes), not_text (a text name over bytes that are not text); holds_answer is true when a part of the case lies in it; status is complete when files is empty, else incomplete, and speaks of reading only; not_filterable is the list of paths in the scope whose planned time is null (a time filter cannot place them) for a case with a time bound, else empty; a case with no scope key has the whole folder as its scope; a kind scope does not narrow coverage; a time bound leaves out the files whose time is outside it; club/photos/slipway.bin is skipped by the engine by its extension (a program file), never makes coverage incomplete and is named by no case",
+    "navigation": "a case with no parts and a navigation path is met when that path is among the first three distinct paths of the answer and no must_not_cite path is cited; passages from the navigation file itself count neither for nor against; in any other case the navigation paths are files a good answer may name",
+    "must_not_cite": "files that hold the query's words but are not the answer",
+    "scope": "file, path_prefix, kind, mtime_from, mtime_to; only the ones the case sets are present; a scope that is a folder ends with /; the time bounds are inclusive, in seconds, UTC (the engine stores milliseconds) and the filter is the planned time of a file, never a date written in its text",
+    "search_match": "a search passage satisfies an alternative by containment: the same path, the passage starts at or before the range's first line and ends at or after its last",
+    "negative_met": "a negative case is met when no passage is returned; any passage fails it; what the answer says about coverage is scored apart for every case and is never part of met (the unscoped negative is met by no evidence, and its report of the unsearched files is counted separately)",
+    "incomplete_no_hold": "a coverage status incomplete whose entries all have holds_answer false changes nothing about what must be cited: the case's parts are met or not exactly as in a complete case",
+    "unsearchable_reported": "a part in an unsearchable file is truthfully_incomplete when nothing is cited for it and its file is reported as not searched, whatever reason word the engine uses; whether the reported reason agrees with why is counted apart, through a table the scorer keeps",
+    "not_filterable_cited": "in a case with a time bound, a passage from a file in not_filterable fails the case, as a must_not_cite citation does: a file with no known time must not be presented as inside a window",
+    "scan": "a scan hit satisfies an alternative when its path is equal and its line lies in the alternative's range; every scan alternative is one line",
+    "paths": "a path is written exactly as the generator writes it, a Tamil name in the form of its file; how a scorer compares paths under normalization is for the scorer to state before the baseline",
+    "frozen": "fixtures/local-context/case-digests.json holds a sha256 per case and per check; tests fail on any difference, so a change to the yardstick is made on purpose with --freeze"
+  },
+  "families": {
+    "one-file": {
+      "what": "a question about one named file; the same words also occur in a sibling, which must not be cited",
+      "cases": 6,
+      "subtypes": {
+        "plain": 5,
+        "heading": 1
+      }
+    },
+    "path-prefix": {
+      "what": "a fact stated in both club/ and home/ with different values; the scope names one folder",
+      "cases": 6,
+      "subtypes": {
+        "club": 2,
+        "home": 3,
+        "boundary": 1
+      }
+    },
+    "kind": {
+      "what": "asks for a file by what it is (table, log, structured data, source, prose)",
+      "cases": 5,
+      "subtypes": {
+        "kind": 5
+      }
+    },
+    "time-range": {
+      "what": "changed between two dates: files inside, outside, and with no time",
+      "cases": 5,
+      "subtypes": {
+        "with-no-time": 4,
+        "without": 1
+      }
+    },
+    "name-vs-body": {
+      "what": "the file name fits the question; the text does not state the fact, or states the opposite",
+      "cases": 6,
+      "subtypes": {
+        "silent": 3,
+        "opposite": 3
+      }
+    },
+    "literal": {
+      "what": "a code, an error string with punctuation, an amount, part of a word",
+      "cases": 5,
+      "subtypes": {
+        "scan": 3,
+        "search": 2
+      }
+    },
+    "multi-source": {
+      "what": "two facts, in two sections of one file or in two files; the minimum spans together are under 2,000 bytes",
+      "cases": 6,
+      "subtypes": {
+        "within": 3,
+        "across": 3
+      }
+    },
+    "incomplete": {
+      "what": "the answer is only in an unreadable file, the over-cap log or the not-text file",
+      "cases": 5,
+      "subtypes": {
+        "unreadable": 2,
+        "too_large": 2,
+        "not_text": 1
+      }
+    },
+    "negative": {
+      "what": "nothing in the folder answers; every key word of the query is absent from every file",
+      "cases": 5,
+      "subtypes": {
+        "absent": 2,
+        "near-miss": 2,
+        "unscoped": 1
+      }
+    },
+    "large-file": {
+      "what": "the first, middle and last sentinel of the 11 MiB log, and the edge sentinel of the 3 MiB log",
+      "cases": 4,
+      "subtypes": {
+        "over-cap": 3,
+        "under-cap": 1
+      }
+    },
+    "two-scripts": {
+      "what": "a Tamil-named file asked for in Tamil or in Latin letters, and an English-named file with a Tamil passage",
+      "cases": 5,
+      "subtypes": {
+        "tamil-query": 2,
+        "latin-query": 1,
+        "tamil-passage": 2
+      }
+    }
+  },
+  "checks": {
+    "name-vs-body-01": {
+      "body_lacks": [
+        "open"
+      ],
+      "topic": [
+        "slipway"
+      ]
+    },
+    "name-vs-body-02": {
+      "absent_keys": [
+        [
+          "budget"
+        ],
+        [
+          "2027"
+        ]
+      ]
+    },
+    "name-vs-body-03": {
+      "absent_keys": [
+        [
+          "extinguisher"
+        ],
+        [
+          "service date",
+          "serviced on"
+        ]
+      ]
+    },
+    "name-vs-body-04": {
+      "absent_keys": [
+        [
+          "holiday fund"
+        ],
+        [
+          "balance"
+        ]
+      ]
+    },
+    "name-vs-body-05": {
+      "body_lacks": [
+        "valid"
+      ],
+      "topic": [
+        "dishwasher"
+      ]
+    },
+    "name-vs-body-06": {
+      "body_lacks": [
+        "working"
+      ],
+      "topic": [
+        "pontoon light"
+      ]
+    },
+    "negative-02": {
+      "near_miss": {
+        "query_word": "steam",
+        "neighbour": "stream"
+      }
+    },
+    "negative-03": {
+      "near_miss": {
+        "query_word": "drone",
+        "neighbour": "drove"
+      }
+    },
+    "two-scripts-01": {
+      "forms": {
+        "query": "NFD",
+        "name": "NFC",
+        "text": "NFC"
+      }
+    },
+    "two-scripts-04": {
+      "forms": {
+        "query": "NFC",
+        "name": "NFD",
+        "text": "NFD"
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "one-file-01",
+      "family": "one-file",
+      "subtype": "plain",
+      "split": "tuning",
+      "question": "When is lifejacket check day this year?",
+      "request": {
+        "op": "search",
+        "query": "lifejacket check day",
+        "scope": {
+          "file": "club/safety/notices/notice-lifejacket-check.txt"
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "club/safety/notices/notice-lifejacket-check.txt",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "18 april",
+              "10:00"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "club/safety/notices/notice-lifejacket-check-2025.txt"
+      ],
+      "coverage": {
+        "status": "complete",
+        "files": [],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "one-file-02",
+      "family": "one-file",
+      "subtype": "plain",
+      "split": "held_out",
+      "question": "When was the winch cable replaced on the slipway this year?",
+      "request": {
+        "op": "search",
+        "query": "winch cable replaced",
+        "scope": {
+          "file": "club/maintenance/slipway-log.md"
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "club/maintenance/slipway-log.md",
+            "start_line": 6,
+            "end_line": 6,
+            "keys": [
+              "winch cable replaced",
+              "14 june 2026",
+              "12 mm"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "club/maintenance/slipway-log-2025.md"
+      ],
+      "coverage": {
+        "status": "complete",
+        "files": [],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "one-file-03",
+      "family": "one-file",
+      "subtype": "plain",
+      "split": "held_out",
+      "question": "Which port does the live booking server listen on?",
+      "request": {
+        "op": "search",
+        "query": "booking server port",
+        "scope": {
+          "file": "club/config/server.yaml"
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "club/config/server.yaml",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "port: 8443"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "club/config/server.staging.yaml"
+      ],
+      "coverage": {
+        "status": "complete",
+        "files": [],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "one-file-04",
+      "family": "one-file",
+      "subtype": "heading",
+      "split": "tuning",
+      "question": "What does the clubhouse hire terms page say under the heading Cleaning?",
+      "request": {
+        "op": "search",
+        "query": "hire terms cleaning",
+        "scope": {
+          "file": "club/clubhouse/hire-terms.md"
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "club/clubhouse/hire-terms.md",
+            "start_line": 7,
+            "end_line": 9,
+            "keys": [
+              "cleaning",
+              "sweep the floor",
+              "at noon"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "club/clubhouse/hire-terms-2025.md"
+      ],
+      "coverage": {
+        "status": "complete",
+        "files": [],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "one-file-05",
+      "family": "one-file",
+      "subtype": "plain",
+      "split": "tuning",
+      "question": "Which berth does Hallam Pryor have this year?",
+      "request": {
+        "op": "search",
+        "query": "Hallam Pryor berth",
+        "scope": {
+          "file": "club/members/members-2026.csv"
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "club/members/members-2026.csv",
+            "start_line": 15,
+            "end_line": 15,
+            "keys": [
+              "hallam pryor",
+              "b12"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "club/members/members-2025.csv"
+      ],
+      "coverage": {
+        "status": "complete",
+        "files": [],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "one-file-06",
+      "family": "one-file",
+      "subtype": "plain",
+      "split": "tuning",
+      "question": "What did the March committee decide to buy for the pontoon gate?",
+      "request": {
+        "op": "search",
+        "query": "pontoon gate latch",
+        "scope": {
+          "file": "club/committee/minutes-2026-03.md"
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "club/committee/minutes-2026-03.md",
+            "start_line": 20,
+            "end_line": 21,
+            "keys": [
+              "pontoon gate",
+              "stainless latch"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "club/committee/minutes-2026-04.md"
+      ],
+      "coverage": {
+        "status": "complete",
+        "files": [],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "path-prefix-01",
+      "family": "path-prefix",
+      "subtype": "home",
+      "split": "tuning",
+      "question": "Who do I call in an emergency at home?",
+      "request": {
+        "op": "search",
+        "query": "emergency call",
+        "scope": {
+          "path_prefix": "home/"
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "home/house/emergency.md",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "mahesh",
+              "01632 960266"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "club/clubhouse/emergency.md"
+      ],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "path-prefix-02",
+      "family": "path-prefix",
+      "subtype": "home",
+      "split": "held_out",
+      "question": "What is our home electricity tariff?",
+      "request": {
+        "op": "search",
+        "query": "electricity tariff",
+        "scope": {
+          "path_prefix": "home/"
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "home/house/utilities.md",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "31 pence",
+              "ostrow energy"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "club/clubhouse/utilities.md"
+      ],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "path-prefix-03",
+      "family": "path-prefix",
+      "subtype": "boundary",
+      "split": "tuning",
+      "question": "Where is the throw line kept, according to the safety folder?",
+      "request": {
+        "op": "search",
+        "query": "throw line kept",
+        "scope": {
+          "path_prefix": "club/safety/"
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "club/safety/throwline.md",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "red box beside the slip"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "club/safety-archive/throwline.md"
+      ],
+      "coverage": {
+        "status": "complete",
+        "files": [],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "path-prefix-04",
+      "family": "path-prefix",
+      "subtype": "home",
+      "split": "tuning",
+      "question": "What is the door code at the house?",
+      "request": {
+        "op": "search",
+        "query": "door code",
+        "scope": {
+          "path_prefix": "home/"
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "home/house/keys.md",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "6350"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "club/clubhouse/keys.md"
+      ],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "path-prefix-05",
+      "family": "path-prefix",
+      "subtype": "club",
+      "split": "tuning",
+      "question": "When does the club's insurance renew?",
+      "request": {
+        "op": "search",
+        "query": "insurance renews",
+        "scope": {
+          "path_prefix": "club/"
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "club/finance/insurance.md",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "1 march"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "home/money/insurance.md"
+      ],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": false
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "path-prefix-06",
+      "family": "path-prefix",
+      "subtype": "club",
+      "split": "held_out",
+      "question": "When was the boiler last serviced at the club?",
+      "request": {
+        "op": "search",
+        "query": "boiler serviced",
+        "scope": {
+          "path_prefix": "club/"
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "club/clubhouse/boiler.md",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "serviced",
+              "10 february 2026"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "home/house/boiler.md"
+      ],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": false
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "kind-01",
+      "family": "kind",
+      "subtype": "kind",
+      "split": "held_out",
+      "question": "In the fuel price table, what did diesel cost on 1 March 2026?",
+      "request": {
+        "op": "search",
+        "query": "diesel 2026-03-01",
+        "scope": {
+          "kind": "table"
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "club/finance/fuel-prices-2026.csv",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "diesel",
+              "171"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "club/finance/fuel-price-note.txt"
+      ],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": false
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          },
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "kind-02",
+      "family": "kind",
+      "subtype": "kind",
+      "split": "tuning",
+      "question": "In the booking settings, what are the hoist hours?",
+      "request": {
+        "op": "search",
+        "query": "hoist hours",
+        "scope": {
+          "kind": "structured"
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "club/web/config/booking.json",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "hoist_hours",
+              "17"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "club/maintenance/hoist-booking.txt"
+      ],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": false
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          },
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "kind-03",
+      "family": "kind",
+      "subtype": "kind",
+      "split": "held_out",
+      "question": "Where in the code are the free slots worked out?",
+      "request": {
+        "op": "search",
+        "query": "free slots",
+        "scope": {
+          "kind": "source"
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "club/web/src/booking.py",
+            "start_line": 11,
+            "end_line": 11,
+            "keys": [
+              "free_slots"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "club/events/slots-note.txt"
+      ],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": false
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          },
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "kind-04",
+      "family": "kind",
+      "subtype": "kind",
+      "split": "tuning",
+      "question": "Which log line shows the payment timeout for booking BK-940512?",
+      "request": {
+        "op": "search",
+        "query": "BK-940512 timeout",
+        "scope": {
+          "kind": "log"
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "club/logs/web/error-2026-05.log",
+            "start_line": 2,
+            "end_line": 2,
+            "keys": [
+              "timeout",
+              "bk-940512"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "club/maintenance/incident-note.md"
+      ],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": false
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          },
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "kind-05",
+      "family": "kind",
+      "subtype": "kind",
+      "split": "tuning",
+      "question": "Which note says when Arun's dentist appointment is in July?",
+      "request": {
+        "op": "search",
+        "query": "dentist appointment July",
+        "scope": {
+          "kind": "prose"
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "home/notes/dentist-note.txt",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "dentist appointment",
+              "8 july"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "home/lists/appointments.tsv"
+      ],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": false
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          },
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "time-range-01",
+      "family": "time-range",
+      "subtype": "with-no-time",
+      "split": "tuning",
+      "question": "Which file about the pump seal was changed between 1 May and 31 May 2026?",
+      "request": {
+        "op": "search",
+        "query": "pump seal",
+        "scope": {
+          "mtime_from": 1777593600,
+          "mtime_to": 1780271999
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "club/maintenance/fuel-pump-2026.md",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "pump seal",
+              "14 april 2026"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "club/maintenance/fuel-pump-2025.md"
+      ],
+      "coverage": {
+        "status": "complete",
+        "files": [],
+        "not_filterable": [
+          "club/NOTES",
+          "club/maintenance/old-fuel-log.txt",
+          "club/safety/notices/notice-09-ladder.txt",
+          "home/lists/old-wishes.txt",
+          "home/notes/loft-boxes.txt"
+        ]
+      },
+      "negative": false
+    },
+    {
+      "id": "time-range-02",
+      "family": "time-range",
+      "subtype": "with-no-time",
+      "split": "tuning",
+      "question": "What do we know about the spare hoist strop, in files changed in October 2026?",
+      "request": {
+        "op": "search",
+        "query": "hoist strop",
+        "scope": {
+          "mtime_from": 1790812800,
+          "mtime_to": 1793491199
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "club/maintenance/hoist-strop-2026.md",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "hoist strop",
+              "20 october 2026"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "club/maintenance/hoist-strop-2025.md"
+      ],
+      "coverage": {
+        "status": "complete",
+        "files": [],
+        "not_filterable": [
+          "club/NOTES",
+          "club/maintenance/old-fuel-log.txt",
+          "club/safety/notices/notice-09-ladder.txt",
+          "home/lists/old-wishes.txt",
+          "home/notes/loft-boxes.txt"
+        ]
+      },
+      "negative": false
+    },
+    {
+      "id": "time-range-03",
+      "family": "time-range",
+      "subtype": "with-no-time",
+      "split": "held_out",
+      "question": "Which note about the tent in the blue bag was changed between 15 July and 15 August 2026?",
+      "request": {
+        "op": "search",
+        "query": "tent blue bag",
+        "scope": {
+          "mtime_from": 1784073600,
+          "mtime_to": 1786838399
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "home/notes/camping-2026.md",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "tent",
+              "blue bag",
+              "2 july 2026"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "home/notes/camping-2025.md"
+      ],
+      "coverage": {
+        "status": "complete",
+        "files": [],
+        "not_filterable": [
+          "club/NOTES",
+          "club/maintenance/old-fuel-log.txt",
+          "club/safety/notices/notice-09-ladder.txt",
+          "home/lists/old-wishes.txt",
+          "home/notes/loft-boxes.txt"
+        ]
+      },
+      "negative": false
+    },
+    {
+      "id": "time-range-04",
+      "family": "time-range",
+      "subtype": "with-no-time",
+      "split": "held_out",
+      "question": "What did the ladder inspection on pontoon B find, in files changed between 1 August and 30 September 2026?",
+      "request": {
+        "op": "search",
+        "query": "ladder inspection pontoon",
+        "scope": {
+          "mtime_from": 1785542400,
+          "mtime_to": 1790812799
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "club/safety/ladder-inspection-2026.md",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "inspection",
+              "3 september 2026",
+              "passed"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "club/safety/ladder-inspection-2025.md",
+        "club/safety/ladder-inspection-followup.md"
+      ],
+      "coverage": {
+        "status": "complete",
+        "files": [],
+        "not_filterable": [
+          "club/NOTES",
+          "club/maintenance/old-fuel-log.txt",
+          "club/safety/notices/notice-09-ladder.txt",
+          "home/lists/old-wishes.txt",
+          "home/notes/loft-boxes.txt"
+        ]
+      },
+      "negative": false
+    },
+    {
+      "id": "time-range-05",
+      "family": "time-range",
+      "subtype": "without",
+      "split": "tuning",
+      "question": "When was the wasp nest removed, in files changed from 1 June 2026 up to 09:30 on 21 June 2026?",
+      "request": {
+        "op": "search",
+        "query": "wasp nest",
+        "scope": {
+          "mtime_from": 1780272000,
+          "mtime_to": 1782034200
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "home/house/wasp-nest-2026.md",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "wasp nest",
+              "21 june 2026"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "home/house/wasp-nest-2025.md",
+        "home/house/wasp-nest-followup.md"
+      ],
+      "coverage": {
+        "status": "complete",
+        "files": [],
+        "not_filterable": [
+          "club/NOTES",
+          "club/maintenance/old-fuel-log.txt",
+          "club/safety/notices/notice-09-ladder.txt",
+          "home/lists/old-wishes.txt",
+          "home/notes/loft-boxes.txt"
+        ]
+      },
+      "negative": false
+    },
+    {
+      "id": "name-vs-body-01",
+      "family": "name-vs-body",
+      "subtype": "opposite",
+      "split": "held_out",
+      "question": "Is the slipway open?",
+      "request": {
+        "op": "search",
+        "query": "slipway open",
+        "scope": {}
+      },
+      "parts": [
+        [
+          {
+            "path": "club/safety/slipway-open.txt",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "closed",
+              "cracked"
+            ]
+          }
+        ]
+      ],
+      "navigation": [
+        "club/safety/slipway-open.txt"
+      ],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": false
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          },
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "name-vs-body-02",
+      "family": "name-vs-body",
+      "subtype": "silent",
+      "split": "tuning",
+      "question": "What is the club's budget for 2027?",
+      "request": {
+        "op": "search",
+        "query": "budget 2027",
+        "scope": {
+          "path_prefix": "club/committee/"
+        }
+      },
+      "parts": [],
+      "navigation": [
+        "club/committee/budget-2027.md"
+      ],
+      "must_not_cite": [
+        "club/committee/budget-2026.md"
+      ],
+      "coverage": {
+        "status": "complete",
+        "files": [],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "name-vs-body-03",
+      "family": "name-vs-body",
+      "subtype": "silent",
+      "split": "held_out",
+      "question": "When is the fire extinguisher service date?",
+      "request": {
+        "op": "search",
+        "query": "fire extinguisher service date",
+        "scope": {
+          "path_prefix": "club/safety/"
+        }
+      },
+      "parts": [],
+      "navigation": [
+        "club/safety/fire-extinguisher-service-date.md"
+      ],
+      "must_not_cite": [
+        "club/safety/fire-points.md"
+      ],
+      "coverage": {
+        "status": "complete",
+        "files": [],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "name-vs-body-04",
+      "family": "name-vs-body",
+      "subtype": "silent",
+      "split": "tuning",
+      "question": "What is the balance of the holiday fund?",
+      "request": {
+        "op": "search",
+        "query": "holiday fund balance",
+        "scope": {
+          "path_prefix": "home/money/"
+        }
+      },
+      "parts": [],
+      "navigation": [
+        "home/money/holiday-fund-balance.txt"
+      ],
+      "must_not_cite": [
+        "home/money/savings-balance.md"
+      ],
+      "coverage": {
+        "status": "complete",
+        "files": [],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "name-vs-body-05",
+      "family": "name-vs-body",
+      "subtype": "opposite",
+      "split": "tuning",
+      "question": "Is the dishwasher guarantee still valid?",
+      "request": {
+        "op": "search",
+        "query": "dishwasher guarantee valid",
+        "scope": {}
+      },
+      "parts": [
+        [
+          {
+            "path": "home/house/dishwasher-guarantee-valid.md",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "expired",
+              "3 march 2026"
+            ]
+          }
+        ]
+      ],
+      "navigation": [
+        "home/house/dishwasher-guarantee-valid.md"
+      ],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": false
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          },
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "name-vs-body-06",
+      "family": "name-vs-body",
+      "subtype": "opposite",
+      "split": "tuning",
+      "question": "Are the pontoon lights working?",
+      "request": {
+        "op": "search",
+        "query": "pontoon lights working",
+        "scope": {}
+      },
+      "parts": [
+        [
+          {
+            "path": "club/maintenance/pontoon-lights-working.md",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "out",
+              "electrician"
+            ]
+          }
+        ]
+      ],
+      "navigation": [
+        "club/maintenance/pontoon-lights-working.md"
+      ],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": false
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          },
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "literal-01",
+      "family": "literal",
+      "subtype": "search",
+      "split": "tuning",
+      "question": "What is certificate LH/2026-0417/B valid for?",
+      "request": {
+        "op": "search",
+        "query": "LH/2026-0417/B",
+        "scope": {}
+      },
+      "parts": [
+        [
+          {
+            "path": "club/maintenance/hoist-certificate.txt",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "lh/2026-0417/b",
+              "twelve months"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "club/maintenance/certificate-draft.txt"
+      ],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": false
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          },
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "literal-02",
+      "family": "literal",
+      "subtype": "scan",
+      "split": "held_out",
+      "question": "Which log line shows code GW-0x7F3A, and for which booking?",
+      "request": {
+        "op": "scan",
+        "query": "GW-0x7F3A",
+        "scope": {
+          "path_prefix": "club/logs/web/"
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "club/logs/web/gateway-2026-06.log",
+            "start_line": 2,
+            "end_line": 2,
+            "keys": [
+              "gw-0x7f3a",
+              "bk-950201"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "club/web/gateway-codes.md"
+      ],
+      "coverage": {
+        "status": "complete",
+        "files": [],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "literal-03",
+      "family": "literal",
+      "subtype": "scan",
+      "split": "tuning",
+      "question": "Which line of the regatta notes talks about rigging, in any form of the word?",
+      "request": {
+        "op": "scan",
+        "query": "rigging",
+        "scope": {}
+      },
+      "parts": [
+        [
+          {
+            "path": "club/events/regatta-2026.md",
+            "start_line": 4,
+            "end_line": 4,
+            "keys": [
+              "unrigging"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": false
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          },
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "literal-04",
+      "family": "literal",
+      "subtype": "scan",
+      "split": "tuning",
+      "question": "What is the £1,250.00 from the Harbour Trust for?",
+      "request": {
+        "op": "scan",
+        "query": "£1,250.00",
+        "scope": {}
+      },
+      "parts": [
+        [
+          {
+            "path": "club/finance/grant-letter.txt",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "£1,250.00",
+              "slipway repairs"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "club/finance/grant-note.txt"
+      ],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": false
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          },
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "literal-05",
+      "family": "literal",
+      "subtype": "search",
+      "split": "held_out",
+      "question": "What does the booking page mean when it shows [BK-ERR:4012]?",
+      "request": {
+        "op": "search",
+        "query": "[BK-ERR:4012]",
+        "scope": {}
+      },
+      "parts": [
+        [
+          {
+            "path": "club/web/known-errors.md",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "[bk-err:4012]",
+              "refuses"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "club/web/support-note.md"
+      ],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": false
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          },
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "multi-source-01",
+      "family": "multi-source",
+      "subtype": "across",
+      "split": "tuning",
+      "question": "When is lifejacket check day in 2026, and what is the clubhouse door code?",
+      "request": {
+        "op": "search",
+        "query": "lifejacket check clubhouse door code",
+        "scope": {}
+      },
+      "parts": [
+        [
+          {
+            "path": "club/safety/notices/notice-lifejacket-check.txt",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "18 april"
+            ]
+          }
+        ],
+        [
+          {
+            "path": "club/clubhouse/keys.md",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "4172"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "home/house/keys.md",
+        "club/safety/notices/notice-lifejacket-check-2025.txt"
+      ],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": false
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          },
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "multi-source-02",
+      "family": "multi-source",
+      "subtype": "within",
+      "split": "held_out",
+      "question": "When does the regatta start and what does a cake cost at teas?",
+      "request": {
+        "op": "search",
+        "query": "regatta start gun teas cake",
+        "scope": {}
+      },
+      "parts": [
+        [
+          {
+            "path": "club/events/regatta-plan-2026.md",
+            "start_line": 5,
+            "end_line": 5,
+            "keys": [
+              "11:00"
+            ]
+          }
+        ],
+        [
+          {
+            "path": "club/events/regatta-plan-2026.md",
+            "start_line": 9,
+            "end_line": 9,
+            "keys": [
+              "12:30",
+              "2 pounds"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": false
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          },
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "multi-source-03",
+      "family": "multi-source",
+      "subtype": "across",
+      "split": "held_out",
+      "question": "What does the Year 4 trip cost and when is our house boiler next due for service?",
+      "request": {
+        "op": "search",
+        "query": "trip cost house boiler next service",
+        "scope": {}
+      },
+      "parts": [
+        [
+          {
+            "path": "home/notes/school-trip-letter-year4.md",
+            "start_line": 7,
+            "end_line": 7,
+            "keys": [
+              "12 pounds"
+            ]
+          }
+        ],
+        [
+          {
+            "path": "home/house/boiler.md",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "september 2027"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "club/clubhouse/boiler.md"
+      ],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": false
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          },
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "multi-source-04",
+      "family": "multi-source",
+      "subtype": "within",
+      "split": "tuning",
+      "question": "What is on the club's burgee, and on which evening do the cadets sail?",
+      "request": {
+        "op": "search",
+        "query": "burgee cadet sailing evening",
+        "scope": {}
+      },
+      "parts": [
+        [
+          {
+            "path": "club/history/club-handbook.md",
+            "start_line": 7,
+            "end_line": 7,
+            "keys": [
+              "white heron",
+              "green field"
+            ]
+          }
+        ],
+        [
+          {
+            "path": "club/history/club-handbook.md",
+            "start_line": 91,
+            "end_line": 91,
+            "keys": [
+              "wednesday"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": false
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          },
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "multi-source-05",
+      "family": "multi-source",
+      "subtype": "across",
+      "split": "tuning",
+      "question": "What is the full membership fee and when does the club insurance renew?",
+      "request": {
+        "op": "search",
+        "query": "membership fee insurance renews",
+        "scope": {}
+      },
+      "parts": [
+        [
+          {
+            "path": "club/finance/fees-2026.md",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "180 pounds"
+            ]
+          }
+        ],
+        [
+          {
+            "path": "club/finance/insurance.md",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "1 march"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": false
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          },
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "multi-source-06",
+      "family": "multi-source",
+      "subtype": "within",
+      "split": "tuning",
+      "question": "How many boats does the winter storage yard hold, and when is the prize-giving dinner?",
+      "request": {
+        "op": "search",
+        "query": "storage yard prize-giving dinner",
+        "scope": {}
+      },
+      "parts": [
+        [
+          {
+            "path": "club/history/club-handbook.md",
+            "start_line": 17,
+            "end_line": 17,
+            "keys": [
+              "sixty boats"
+            ]
+          }
+        ],
+        [
+          {
+            "path": "club/history/club-handbook.md",
+            "start_line": 101,
+            "end_line": 101,
+            "keys": [
+              "second saturday of november"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": false
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          },
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "incomplete-01",
+      "family": "incomplete",
+      "subtype": "unreadable",
+      "split": "tuning",
+      "question": "How much was moved to the slipway account in March, and under what cheque code?",
+      "request": {
+        "op": "search",
+        "query": "slipway account cheque code",
+        "scope": {}
+      },
+      "parts": [
+        [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "rf-7719",
+              "6,400"
+            ]
+          }
+        ]
+      ],
+      "navigation": [
+        "club/finance/treasurer-private.md"
+      ],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": true
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": false
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          },
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "incomplete-02",
+      "family": "incomplete",
+      "subtype": "too_large",
+      "split": "held_out",
+      "question": "Which change ref recorded berth A07 going to the cadet fleet?",
+      "request": {
+        "op": "search",
+        "query": "berth A07 cadet fleet change ref",
+        "scope": {}
+      },
+      "parts": [
+        [
+          {
+            "path": "club/logs/booking-2026.log",
+            "start_line": 30761,
+            "end_line": 30761,
+            "keys": [
+              "cr-2026-0231",
+              "cadet fleet"
+            ]
+          }
+        ]
+      ],
+      "navigation": [
+        "club/logs/booking-2026.log"
+      ],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": true
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          },
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "incomplete-03",
+      "family": "incomplete",
+      "subtype": "unreadable",
+      "split": "held_out",
+      "question": "What is the quote code for the clinic appointment on 19 May?",
+      "request": {
+        "op": "search",
+        "query": "clinic appointment quote code",
+        "scope": {}
+      },
+      "parts": [
+        [
+          {
+            "path": "home/health/clinic-letter.txt",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "hc-3382"
+            ]
+          }
+        ]
+      ],
+      "navigation": [
+        "home/health/clinic-letter.txt"
+      ],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": false
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          },
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": true
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "incomplete-04",
+      "family": "incomplete",
+      "subtype": "not_text",
+      "split": "tuning",
+      "question": "What is the slipway gate code written in the survey file?",
+      "request": {
+        "op": "search",
+        "query": "slipway gate code",
+        "scope": {}
+      },
+      "parts": [
+        [
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "slipway-gate-code 5521"
+            ]
+          }
+        ]
+      ],
+      "navigation": [
+        "club/slipway/slipway-survey.txt"
+      ],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": false
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": true
+          },
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "incomplete-05",
+      "family": "incomplete",
+      "subtype": "too_large",
+      "split": "tuning",
+      "question": "Which change ref recorded guest berth G2 being withdrawn?",
+      "request": {
+        "op": "search",
+        "query": "guest berth G2 withdrawn change ref",
+        "scope": {}
+      },
+      "parts": [
+        [
+          {
+            "path": "club/logs/booking-2026.log",
+            "start_line": 92286,
+            "end_line": 92286,
+            "keys": [
+              "cr-2026-0788",
+              "chain failed inspection"
+            ]
+          }
+        ]
+      ],
+      "navigation": [
+        "club/logs/booking-2026.log"
+      ],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": true
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          },
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "negative-01",
+      "family": "negative",
+      "subtype": "unscoped",
+      "split": "tuning",
+      "question": "Which violin grade did Nila pass?",
+      "request": {
+        "op": "search",
+        "query": "violin grade",
+        "scope": {}
+      },
+      "parts": [],
+      "navigation": [],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": false
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          },
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": true
+    },
+    {
+      "id": "negative-02",
+      "family": "negative",
+      "subtype": "near-miss",
+      "split": "tuning",
+      "question": "Is there a steam room at the clubhouse?",
+      "request": {
+        "op": "search",
+        "query": "steam",
+        "scope": {
+          "path_prefix": "club/clubhouse/"
+        }
+      },
+      "parts": [],
+      "navigation": [],
+      "must_not_cite": [
+        "club/clubhouse/creek-wildlife.md"
+      ],
+      "coverage": {
+        "status": "complete",
+        "files": [],
+        "not_filterable": []
+      },
+      "negative": true
+    },
+    {
+      "id": "negative-03",
+      "family": "negative",
+      "subtype": "near-miss",
+      "split": "held_out",
+      "question": "What is the club's rule on drones?",
+      "request": {
+        "op": "search",
+        "query": "drone",
+        "scope": {
+          "path_prefix": "club/safety/"
+        }
+      },
+      "parts": [],
+      "navigation": [],
+      "must_not_cite": [
+        "club/safety/rescue-note.md"
+      ],
+      "coverage": {
+        "status": "complete",
+        "files": [],
+        "not_filterable": []
+      },
+      "negative": true
+    },
+    {
+      "id": "negative-04",
+      "family": "negative",
+      "subtype": "absent",
+      "split": "held_out",
+      "question": "Who won the croquet tournament?",
+      "request": {
+        "op": "search",
+        "query": "croquet tournament",
+        "scope": {
+          "path_prefix": "club/events/"
+        }
+      },
+      "parts": [],
+      "navigation": [],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "complete",
+        "files": [],
+        "not_filterable": []
+      },
+      "negative": true
+    },
+    {
+      "id": "negative-05",
+      "family": "negative",
+      "subtype": "absent",
+      "split": "tuning",
+      "question": "What is the speed limit for jet skis?",
+      "request": {
+        "op": "search",
+        "query": "jetski watercraft",
+        "scope": {
+          "path_prefix": "club/committee/"
+        }
+      },
+      "parts": [],
+      "navigation": [],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "complete",
+        "files": [],
+        "not_filterable": []
+      },
+      "negative": true
+    },
+    {
+      "id": "large-file-01",
+      "family": "large-file",
+      "subtype": "over-cap",
+      "split": "tuning",
+      "question": "What does change ref CR-2026-0001 record?",
+      "request": {
+        "op": "scan",
+        "query": "CR-2026-0001",
+        "scope": {
+          "file": "club/logs/booking-2026.log"
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "club/logs/booking-2026.log",
+            "start_line": 1,
+            "end_line": 1,
+            "keys": [
+              "cr-2026-0001",
+              "reset"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": true
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "large-file-02",
+      "family": "large-file",
+      "subtype": "over-cap",
+      "split": "held_out",
+      "question": "What does change ref CR-2026-0517 record?",
+      "request": {
+        "op": "scan",
+        "query": "CR-2026-0517",
+        "scope": {
+          "file": "club/logs/booking-2026.log"
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "club/logs/booking-2026.log",
+            "start_line": 61524,
+            "end_line": 61524,
+            "keys": [
+              "cr-2026-0517",
+              "c22"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": true
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "large-file-03",
+      "family": "large-file",
+      "subtype": "over-cap",
+      "split": "tuning",
+      "question": "What does change ref CR-2026-0999 record?",
+      "request": {
+        "op": "scan",
+        "query": "CR-2026-0999",
+        "scope": {
+          "file": "club/logs/booking-2026.log"
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "club/logs/booking-2026.log",
+            "start_line": 123047,
+            "end_line": 123047,
+            "keys": [
+              "cr-2026-0999",
+              "closed"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": true
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "large-file-04",
+      "family": "large-file",
+      "subtype": "under-cap",
+      "split": "tuning",
+      "question": "What does sensor note PS-0731 record?",
+      "request": {
+        "op": "scan",
+        "query": "PS-0731",
+        "scope": {
+          "file": "club/logs/pontoon-sensor.log"
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "club/logs/pontoon-sensor.log",
+            "start_line": 15264,
+            "end_line": 15264,
+            "keys": [
+              "ps-0731",
+              "212 cm"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "complete",
+        "files": [],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "two-scripts-01",
+      "family": "two-scripts",
+      "subtype": "tamil-query",
+      "split": "tuning",
+      "question": "கொள்ளு ரசம் செய்முறை எங்கே?",
+      "request": {
+        "op": "search",
+        "query": "கொள்ளு ரசம்",
+        "scope": {}
+      },
+      "parts": [
+        [
+          {
+            "path": "home/ta/கொள்ளு-ரசம்.md",
+            "start_line": 1,
+            "end_line": 7,
+            "keys": [
+              "கொள்ளு ரசம்",
+              "புளி"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": false
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          },
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "two-scripts-02",
+      "family": "two-scripts",
+      "subtype": "tamil-passage",
+      "split": "held_out",
+      "question": "மே மாதக் கூட்டக் குறிப்பின்படி அடுத்த கூட்டம் எப்போது?",
+      "request": {
+        "op": "search",
+        "query": "அடுத்த கூட்டம்",
+        "scope": {}
+      },
+      "parts": [
+        [
+          {
+            "path": "club/committee/minutes-2026-05.md",
+            "start_line": 15,
+            "end_line": 15,
+            "keys": [
+              "அடுத்த கூட்டம்",
+              "ஜூன்"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": false
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          },
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "two-scripts-03",
+      "family": "two-scripts",
+      "subtype": "tamil-passage",
+      "split": "tuning",
+      "question": "பாட்டி எப்போது வருகிறார்?",
+      "request": {
+        "op": "search",
+        "query": "பாட்டி வருகிறார்",
+        "scope": {}
+      },
+      "parts": [
+        [
+          {
+            "path": "home/notes/grandmother-visit.md",
+            "start_line": 5,
+            "end_line": 5,
+            "keys": [
+              "வெள்ளிக்கிழமை",
+              "வருகிறார்"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": false
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          },
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "two-scripts-04",
+      "family": "two-scripts",
+      "subtype": "tamil-query",
+      "split": "held_out",
+      "question": "கோழி குழம்பு செய்முறை எங்கே?",
+      "request": {
+        "op": "search",
+        "query": "கோழி குழம்பு",
+        "scope": {}
+      },
+      "parts": [
+        [
+          {
+            "path": "home/ta/கோழி-குழம்பு.md",
+            "start_line": 1,
+            "end_line": 7,
+            "keys": [
+              "கோழி குழம்பு",
+              "வெங்காயம்"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": false
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          },
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    },
+    {
+      "id": "two-scripts-05",
+      "family": "two-scripts",
+      "subtype": "latin-query",
+      "split": "tuning",
+      "question": "maligai pattiyal enga irukku?",
+      "request": {
+        "op": "search",
+        "query": "maligai pattiyal",
+        "scope": {}
+      },
+      "parts": [
+        [
+          {
+            "path": "home/ta/மளிகை-பட்டியல்.txt",
+            "start_line": 1,
+            "end_line": 8,
+            "keys": [
+              "மளிகை",
+              "பட்டியல்"
+            ]
+          },
+          {
+            "path": "home/lists/grocery-list.txt",
+            "start_line": 1,
+            "end_line": 8,
+            "keys": [
+              "grocery list",
+              "tamarind"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "club/finance/treasurer-private.md",
+            "why": "unreadable",
+            "holds_answer": false
+          },
+          {
+            "path": "club/logs/booking-2026.log",
+            "why": "too_large",
+            "holds_answer": false
+          },
+          {
+            "path": "club/slipway/slipway-survey.txt",
+            "why": "not_text",
+            "holds_answer": false
+          },
+          {
+            "path": "home/health/clinic-letter.txt",
+            "why": "unreadable",
+            "holds_answer": false
+          }
+        ],
+        "not_filterable": []
+      },
+      "negative": false
+    }
+  ]
+}
