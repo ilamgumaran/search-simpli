@@ -3,8 +3,9 @@
 //! on any byte string. These tests run every call on a worker thread with a
 //! watchdog: if no call completes for `stall_seconds`, the test fails with
 //! `error.QueryHung` (not the suite timeout). In a Debug build the unchecked
-//! walk over a bad byte is a safety panic; in `-Doptimize=ReleaseSmall` (the
-//! shipped build) it spins, which is what the watchdog catches.
+//! walk over a bad byte is a safety panic; in a release build (`ReleaseFast`,
+//! the shipped build from S6-T29; `ReleaseSmall` before) it spins, which is
+//! what the watchdog catches.
 const std = @import("std");
 const abi = @import("interfaces").abi;
 const analyzer_v2 = @import("core").analyzer_v2;

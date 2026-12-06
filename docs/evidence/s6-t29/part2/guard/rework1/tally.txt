@@ -1,0 +1,15 @@
+['unloaded', 'F.jsonl'] runs 12 {'OK': 12} starts 2026-12-06 10:20:04 - 2026-12-06 10:22:05 load 3.06 3.39 3.65 -> 3.86 3.62 3.71
+  benico                       growth 1.10-1.22  10k 0.0047-0.0051 ms  fails {}
+  hybrid retrieval             growth 3.64-3.87  10k 0.0340-0.0368 ms  fails {}
+  how does the hybrid retrieva growth 7.29-7.91  10k 0.4059-0.4320 ms  fails {}
+  the and of to in             growth 9.65-10.89  10k 0.5484-0.5828 ms  fails {}
+['unloaded', 'U.jsonl'] runs 12 {'FAILED': 12} starts 2026-12-06 10:20:06 - 2026-12-06 10:21:57 load 3.06 3.39 3.65 -> 3.84 3.61 3.70
+  benico                       growth 31.86-34.55  10k 7.6897-8.1477 ms  fails {'growth': 12}
+  hybrid retrieval             growth 10.71-11.79  10k 5.2460-5.5748 ms  fails {'growth': 12}
+  how does the hybrid retrieva growth 12.19-12.85  10k 6.1278-6.4980 ms  fails {'growth': 12}
+  the and of to in             growth 12.30-13.17  10k 6.1242-6.3989 ms  fails {'growth': 12}
+['load', 'F.jsonl'] runs 12 {'OK': 12} starts 2026-12-06 10:22:29 - 2026-12-06 10:23:18 load 4.87 3.85 3.78 -> 15.76 6.92 4.92
+  benico                       growth 1.03-1.26  10k 0.0060-0.0076 ms  fails {}
+  hybrid retrieval             growth 3.33-4.05  10k 0.0395-0.0543 ms  fails {}
+  how does the hybrid retrieva growth 7.23-8.77  10k 0.5437-0.6897 ms  fails {}
+  the and of to in             growth 8.84-11.65  10k 0.7132-0.8818 ms  fails {}

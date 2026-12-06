@@ -20,7 +20,7 @@ You need `git` and [Zig 0.16.0](https://ziglang.org/download/) (exactly that ver
 ```sh
 git clone https://github.com/ilamgumaran/search-simpli.git
 cd search-simpli
-(cd zig && zig build -Doptimize=ReleaseSmall)
+(cd zig && zig build -Doptimize=ReleaseFast)
 ./zig/zig-out/bin/searchd index fixtures/knowledge --out .search/demo
 ./zig/zig-out/bin/searchd query .search/demo "how does hybrid search combine results" --top-k 2
 ./zig/zig-out/bin/searchd evidence .search/demo "hybrid search" --top-k 1
@@ -54,8 +54,9 @@ python3 search.py index fixtures/knowledge --out .search/index.json
 python3 search.py query .search/index.json "how does hybrid search combine results"
 ```
 
-On an Apple-silicon Mac the `ReleaseSmall` build took 10.6 s with an empty Zig cache
-(S6-T1, 16 Nov 2026). Point `index` at your own folder to search it; `--update` re-reads
+On an Apple-silicon Mac the `ReleaseFast` build took 26.2 s with an empty Zig cache, under a
+5-minute load of 2.8 ([S6-T29](docs/tasks/S6-T29.md), 4 Dec 2026; the `ReleaseSmall` build it
+replaced took 10.6 s, S6-T1, 16 Nov 2026). Point `index` at your own folder to search it; `--update` re-reads
 only changed files, and `--filename-index` adds search by file name.
 
 **What is read.** Every file whose bytes are text, with any extension or none: notes,
@@ -116,9 +117,14 @@ feature; `scripts/check_layers.py` checks it in CI.
 
 Measured, macOS arm64 unless stated (each number is linked to its record):
 
-- **Size.** `searchd` built `ReleaseSmall` is 1,151,208 B ([S6-T9](docs/tasks/S6-T9.md));
-  the shipped arm64 libraries are 966,800 B (Android) to 1,006,456 B (macOS)
-  ([`native/`](bindings/dart/search_simpli/native/)).
+- **Size.** The library ships `ReleaseFast` from Dart 0.13.1
+  ([ADR 0008](docs/decisions/0008-how-the-library-is-built.md)): the arm64 libraries are
+  1,989,984 B (the iOS framework binary), 2,012,824 B (macOS) and 2,042,152 B (Android)
+  ([`native/`](bindings/dart/search_simpli/native/)), and `searchd` is 2,389,816 B
+  ([S6-T29](docs/tasks/S6-T29.md)). That is 749,000 to 820,192 B more per library than the
+  `ReleaseSmall` build of 0.13.0 (1,221,960 to 1,243,240 B), 60 to 67 % larger, chosen by the
+  maintainer for speed (warm queries and finds 24.8 to 62.3 % faster on macOS arm64) and for a read path
+  that unrelated code moves far less.
 - **Reading a 10,000-file index.** A whole `searchd query` process takes about 0.02 s;
   a warm query 0.1–0.2 ms ([objective plan](docs/plans/2026-11-16-objective-plan.md#where-the-engine-stands-against-it)).
 - **Searching a folder directly.** One `searchd search` answers within 100 ms up to about
@@ -131,7 +137,7 @@ Measured, macOS arm64 unless stated (each number is linked to its record):
   ([index size](docs/index-size.md#landed), [S6-T9](docs/tasks/S6-T9.md), [S6-T8](docs/tasks/S6-T8.md), [S6-T7](docs/tasks/S6-T7.md),
   [objective plan](docs/plans/2026-11-16-objective-plan.md#disk-use-measured)).
 - **Relevance.** J2, a judged fixture of 290 queries over invented files, runs in CI
-  through the Python reference and a `ReleaseSmall` `searchd` against a committed baseline
+  through the Python reference and a `ReleaseFast` `searchd` against a committed baseline
   ([fixtures/j2/](fixtures/j2/README.md)). It is authored, not drawn from real use.
 
 Not there yet, each an item of the [objective plan](docs/plans/2026-11-16-objective-plan.md)

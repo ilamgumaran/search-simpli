@@ -72,15 +72,17 @@ env -u SEARCH_SIMPLI_NO_ZIG -u SEARCHD_BINARY python3 -m unittest discover -s te
 
 The Python suite builds a Debug `searchd` itself when it finds Zig on `PATH`.
 
-**Release builds** (the `native-linux-release` job). A defect once showed only in
-`ReleaseSmall`, so the same suites run there too:
+**Release builds** (the `native-linux-release` job). A defect once showed only in a
+release build, so the same suites run in `ReleaseFast`, the mode the library ships in
+([ADR 0008](docs/decisions/0008-how-the-library-is-built.md); `ReleaseSmall` until
+4 Dec 2026, and no longer run by default):
 
 ```sh
 python3 scripts/check_layers.py
-python3 scripts/check_test_counts.py --run -- -Doptimize=ReleaseSmall
+python3 scripts/check_test_counts.py --run -- -Doptimize=ReleaseFast
 cd zig
-zig build test-abi -Doptimize=ReleaseSmall --summary all
-zig build -Doptimize=ReleaseSmall --prefix ../.search/release
+zig build test-abi -Doptimize=ReleaseFast --summary all
+zig build -Doptimize=ReleaseFast --prefix ../.search/release
 cd ..
 SEARCHD_BINARY="$PWD/.search/release/bin/searchd" python3 -m unittest discover -s tests -v
 ```

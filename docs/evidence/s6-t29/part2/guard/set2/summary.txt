@@ -1,0 +1,15 @@
+F: 12 runs, test OK in 12
+  'benico'                                             1k median 0.0042 ms (0.0041-0.0045); 10k median 0.0047 ms (0.0046-0.0052); ratio median 1.14 (1.10-1.19); over 12 in 0 of 12
+  'hybrid retrieval'                                   1k median 0.0089 ms (0.0089-0.0096); 10k median 0.0343 ms (0.0340-0.0366); ratio median 3.83 (3.80-3.86); over 12 in 0 of 12
+  'how does the hybrid retrieval work for a search'    1k median 0.0547 ms (0.0541-0.0578); 10k median 0.4101 ms (0.4048-0.4316); ratio median 7.52 (7.41-7.62); over 12 in 0 of 12
+  'the and of to in'                                   1k median 0.0570 ms (0.0532-0.0614); 10k median 0.5531 ms (0.5467-0.5788); ratio median 9.75 (8.94-10.44); over 12 in 0 of 12
+S: 12 runs, test OK in 12
+  'benico'                                             1k median 0.0068 ms (0.0067-0.0082); 10k median 0.0083 ms (0.0081-0.0088); ratio median 1.22 (1.02-1.26); over 12 in 0 of 12
+  'hybrid retrieval'                                   1k median 0.0171 ms (0.0170-0.0183); 10k median 0.0486 ms (0.0480-0.0494); ratio median 2.83 (2.70-2.89); over 12 in 0 of 12
+  'how does the hybrid retrieval work for a search'    1k median 0.0859 ms (0.0849-0.0867); 10k median 0.5372 ms (0.5295-0.5449); ratio median 6.25 (6.19-6.35); over 12 in 0 of 12
+  'the and of to in'                                   1k median 0.0942 ms (0.0933-0.0954); 10k median 0.7087 ms (0.7019-0.7136); ratio median 7.53 (7.46-7.60); over 12 in 0 of 12
+U: 12 runs, test OK in 0
+  'benico'                                             1k median 0.2277 ms (0.2275-0.2281); 10k median 7.6515 ms (7.6415-7.6645); ratio median 33.61 (33.54-33.66); over 12 in 12 of 12
+  'hybrid retrieval'                                   1k median 0.4560 ms (0.4546-0.4870); 10k median 5.2353 ms (5.2230-5.5794); ratio median 11.48 (11.45-11.50); over 12 in 0 of 12
+  'how does the hybrid retrieval work for a search'    1k median 0.4871 ms (0.4862-0.5131); 10k median 6.1030 ms (6.0959-6.5257); ratio median 12.54 (11.89-13.37); over 12 in 11 of 12
+  'the and of to in'                                   1k median 0.4732 ms (0.4722-0.4756); 10k median 6.0898 ms (6.0801-6.1058); ratio median 12.87 (12.84-12.88); over 12 in 12 of 12

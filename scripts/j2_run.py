@@ -99,11 +99,11 @@ def top_sample() -> list[str]:
 
 
 def build_searchd(scratch: Path) -> Path:
-    """ReleaseSmall, fresh caches inside `scratch`."""
+    """ReleaseFast, the shipped mode from S6-T29 (ADR 0008), fresh caches inside `scratch`."""
     if shutil.which("zig") is None:
         raise SystemExit("j2_run: --build needs zig on PATH")
     prefix = scratch / "prefix"
-    cmd = ["zig", "build", "-Doptimize=ReleaseSmall", "--prefix", str(prefix),
+    cmd = ["zig", "build", "-Doptimize=ReleaseFast", "--prefix", str(prefix),
            "--cache-dir", str(scratch / "zig-local-cache"), "--global-cache-dir", str(scratch / "zig-global-cache")]
     done = subprocess.run(cmd, cwd=ROOT / "zig", capture_output=True, text=True, timeout=540)
     if done.returncode != 0:
@@ -362,7 +362,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--searchd", type=Path, help="the searchd binary (default: $SEARCHD_BINARY)")
-    source.add_argument("--build", action="store_true", help="build searchd ReleaseSmall with fresh caches")
+    source.add_argument("--build", action="store_true", help="build searchd ReleaseFast with fresh caches")
     source.add_argument("--compare", nargs=2, type=Path, metavar=("A", "B"))
     parser.add_argument("--optimize", help="the binary's optimize mode, for the record (set by --build)")
     parser.add_argument("--scratch", type=Path, help="where the build and the index go (default: a temporary folder)")
@@ -381,7 +381,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         optimize = args.optimize
         if args.build:
-            binary, optimize = build_searchd(scratch), "ReleaseSmall"
+            binary, optimize = build_searchd(scratch), "ReleaseFast"
         else:
             env = os.environ.get("SEARCHD_BINARY")
             binary = args.searchd or (Path(env) if env else None)

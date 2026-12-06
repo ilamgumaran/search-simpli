@@ -201,7 +201,7 @@ Shares are of the kind's questions. *total* is the 169 questions with an answer.
 ## How to run it
 
 ```sh
-cd zig && zig build -Doptimize=ReleaseSmall --prefix <scratch>/prefix && cd ..
+cd zig && zig build -Doptimize=ReleaseFast --prefix <scratch>/prefix && cd ..
 python3 scripts/text_search_score.py --searchd <scratch>/prefix/bin/searchd \
     --scratch <scratch>/run --out-json run.json --out-md run.md
 ```

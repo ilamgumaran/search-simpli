@@ -1,9 +1,10 @@
 # ADR 0008 · How the library is built: the machine outliner and the read path
 
-**Status:** Proposed. Decision note of [S6-T29](../tasks/S6-T29.md), Part 1, 3 Dec 2026, corrected and re-stated in
+**Status:** Accepted, 4 Dec 2026: candidate F (the Decision below). Proposed as the decision note of [S6-T29](../tasks/S6-T29.md), Part 1, 3 Dec 2026, corrected and re-stated in
 rework 1 (Part A, untimed; Part B, the route's own timing, 3 Dec, 18:17 to 18:35), and corrected in rework 2
-(untimed: wording, and the suites on F's binaries). The choice is the maintainer's. Nothing that ships has changed:
-- the committed natives, `zig/build.zig`'s defaults, `tool/build_native.sh`, the contracts and the timing rule are
+(untimed: wording, and the suites on F's binaries). The choice was the maintainer's. In Part 1 nothing that
+shipped changed (Part 2 made F what ships: the Decision below):
+- the committed natives, `zig/build.zig`'s defaults, `tool/build_native.sh`, the contracts and the timing rule were
   as on `main` (`28592b6`);
 - every candidate was built in a scratch `git archive`, and its changes are kept as patches in
   [`scripts/prototypes/s6t29/`](../../scripts/prototypes/s6t29/);
@@ -14,6 +15,31 @@ How each claim is known:
 - *measured*: S6-T29's timed sets, taken on 3 Dec 2026, 16:06 to 17:06, behind S6-T14's gate (600 gates
   passed, none refused, no sleep in the window);
 - *argued*: reasoned, not run.
+
+## Decision (4 Dec 2026)
+
+**The maintainer's words:** "go with the speed-optimised build". That is **F**: the whole library ReleaseFast,
+stripped. Its cost was put to him with the choice: each native about 0.75 to 0.82 MB larger.
+
+What it changed ([S6-T29](../tasks/S6-T29.md), Part 2):
+- `zig/build.zig` strips the library, `searchd` and `fastmem` under ReleaseFast (`f.patch`, as Part 1 built it), and
+  `tool/build_native.sh` builds ReleaseFast. No engine, contract, format, C ABI, Dart API or answer changed.
+- The three natives were rebuilt; each is byte for byte Part 1's F build of `28592b6`: macOS 2,012,824 B, Android
+  2,042,152 B, iOS framework binary 1,989,984 B (+769,584, +820,192 and +749,000 B). Dart 0.13.1; contracts 2.11.0.
+- The release suites, CI's release job and the guard loops run ReleaseFast; ReleaseSmall is no longer run by default
+  ([`ROLES.md`](../process/ROLES.md)). Builds under the timing rule are made ReleaseFast from this task.
+- `tests/test_query_latency.py`'s `MAX_GROWTH` went from 9.0 to 12.0 (section 7's "If F"; the runs and margin are
+  beside the constant); in rework 1, 6 Dec, `benico` and `hybrid retrieval` got their own growth bounds, 3.0 and 7.0, which the
+  shipped and unfixed code's runs separate widely; the 2 ms bound at 10k separates all four queries.
+
+**Not adopted:** nothing in section 6. Proposals A, B and C stay proposals: the maintainer chose the build, not a
+change to the rule. The recommendation below (section 4) stays as it was written for the choice.
+
+**F's own A/A** (section 8): taken in Part 2 on 6 Dec 2026 (set AF, runs 91 to 95, 09:35 to 09:41, 75 gates passed and
+none refused, no sleep inside). **0, 0 and 0 false fails of 166** in its three arrangements, so no cell repeats, and
+every variant answered alike. In F the rule's noise, measured on identical bytes, is as low as O's and below S's 1, 2
+and 0. **Below the threshold it is not quiet:** in one arrangement a byte-identical build (Faa1, the head) was above every other variant in 3 or more of 5 runs on 22 of the 55 timing-10k cells, by +0.0 to +4.9 % against `main`, every one under the threshold T. Band excursions (tabulated, never failing), prose / tamil /
+timing: 0 / 2 / 22, 3 / 1 / 0 and 1 / 0 / 0 in the three arrangements.
 
 ## 1. The question
 
@@ -77,7 +103,7 @@ The size row is for 28592b6's natives against the committed ones. The speed row 
 | writer, full build vs S | — | −22.5 to −38.6 % | −22.8 to −39.5 % | **+3.1 to +4.5 %** (set WR: +3.5 to +5.3 %) | −0.9 to +0.3 % |
 | writer, one-file update vs S | — | −7.2 to −13.2 % | −10.0 to −12.5 % | −0.4 to −5.4 % | +0.3 to +4.4 % |
 | the rule on the pair, B / C vs A (of 166) | **43 / 6** (S6-T28) | 0 / 1 | 0 / 0 | 3 / **13** | not built |
-| A/A: false fails in each of 3 arrangements (one set each) | 1, 2, 0 | not run | not run | **0, 0, 0** | not run |
+| A/A: false fails in each of 3 arrangements (one set each) | 1, 2, 0 | **0, 0, 0** (Part 2, set AF, 6 Dec) | not run | **0, 0, 0** | not run |
 | suites against the mode's own binaries (rework 1, V4; rework 2, V9) | pass | pass, but for **one Python latency guard** | not run | **pass** | not run |
 | `check_native.sh` | pass | pass | pass | pass | not run |
 | layer rule (`check_layers.py`) | pass | pass | **377 problems** | pass | as O (the same patch; not run) |
@@ -438,3 +464,9 @@ of one or two failing cells is then read against it.
 - **F's own A/A or a second F pair set** (rework 2, V9): not measured. F's case for "a read path the rule can
   judge" rests on one pair set. It would take about 8 to 11 minutes of runs on a quiet machine, if the maintainer
   wants it before choosing.
+  - *Part 2 (after the choice of F):* F's A/A is no longer unknown. Set AF
+    ([`part2/orders-aa.txt`](../../scripts/prototypes/s6t29/part2/orders-aa.txt);
+    [`part2/aa/`](../evidence/s6-t29/part2/aa/)), 6 Dec 2026: 0, 0 and 0 failing cells of 166 in the three
+    arrangements, none repeating. The band clause is noisy in F: in one arrangement a byte-identical build (Faa1, the head) was above every other variant in 3 or more of 5 runs on 22 of the 55 timing-10k cells, by +0.0 to +4.9 % against `main`, every one under the threshold T (band excursions 0 / 2 / 22, 3 / 1 / 0
+    and 1 / 0 / 0, prose / tamil / timing). A verifier tabulating excursions in F should expect this. A second F pair
+    set was not taken.

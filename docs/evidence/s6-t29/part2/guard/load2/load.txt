@@ -1,0 +1,26 @@
+S6-T29 Part 2, R17's retake (the orchestrator's word of 6 Dec 2026): tests/test_query_latency.py (MAX_GROWTH 12.0) on
+F, the committed 0.13.1 macOS native, under deliberate load on a Mac fully awake and held awake. Taken by
+scripts/prototypes/s6t29/part2/load_runs.sh REPO OUT 12 600 BUILD_SRC DYLIB 12.
+
+Load chosen: 12 busy loops on 18 logical cores, plus one concurrent `zig build test -Doptimize=ReleaseFast` in a fresh
+git archive of the branch with fresh caches, plus fseventsd at about one core (as always). Why 12 and not 18: on 4 Dec
+18 loops and a build on a Mac in dark wake ended in a 'Dark Wake Thermal Emergency' sleep (load1/load.txt). Twelve
+loops still keep two thirds of the cores busy, and the build's compiles take the rest (top.txt: zig at 70 % and the
+loops at 78-81 % each), so the test still shares every core.
+
+From 09:42:27 to 09:43:17 (the 12 runs took 50 s). The 1-minute load went 2.30 (round 1, the loaders just started)
+-> 11.54 (round 12); 5-minute 2.49 -> 4.91. Each loop is a `python3 -I -c` spin of its own fixed 600 s, tagged
+s6t29-busy-loader; the runs ended long before that, so the script stopped all 12 (still running) and the build by the
+process ids it started, then stopped every process whose command line named the build folder. After: `pgrep -fl
+s6t29-busy-loader` printed nothing, and `pgrep -fl` for the build folder printed nothing. The build had not finished
+(its log holds the NDK notice only): it gave load, not a result.
+
+Power log (power-6dec.txt): no Sleep, Wake, DarkWake or thermal line inside the window.
+
+Result (summary.txt): the test passed 12 of 12. 10k/1k ratio, median (range):
+  "the and of to in"           9.65 (7.63-11.29)
+  nine-word query              7.88 (7.56-9.10)
+  "hybrid retrieval"           3.70 (3.55-3.88)
+  "benico"                     1.15 (1.05-1.35)
+  largest 10k p50: 0.8320 ms, under the 2 ms bound.
+The largest ratio, 11.29, is 0.71 (5.9 %) under MAX_GROWTH 12.0.

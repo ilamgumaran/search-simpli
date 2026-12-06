@@ -111,7 +111,7 @@ def cmd_run(args, notes: Annotations) -> int:
         raise Usage(f"no searchd at {binary}")
     scratch = args.output.resolve().parent / "j2-run-scratch"
     scratch.mkdir(parents=True, exist_ok=True)
-    results = j2_run.run_searchd(binary, scratch, "ReleaseSmall")
+    results = j2_run.run_searchd(binary, scratch, "ReleaseFast")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(results, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     judged = judgments()

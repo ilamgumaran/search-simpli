@@ -1,0 +1,1 @@
+2026-12-06 09:41:39 nfr12-budgets gate PASS lock=absent load=[2.23 2.51 2.41] top8: fseventsd 98.2;Finder 64.7;kernel_task 27.6;WindowServer 18.4;top 5.3;corebrightnessd 4.6;iTerm2 3.4;NordVPN 2.8;

@@ -1,0 +1,20 @@
+1. builds
+H-F-aa1 tree b99698c ReleaseFast lib exit 0 2012824 B sha 43d0e6b9860e72d9 Section __text: 1635168 outlined 0 (29 s)
+H-F-aa2 tree b99698c ReleaseFast lib exit 0 2012824 B sha 43d0e6b9860e72d9 Section __text: 1635168 outlined 0 (29 s)
+H-F-aa3 tree b99698c ReleaseFast lib exit 0 2012824 B sha 43d0e6b9860e72d9 Section __text: 1635168 outlined 0 (29 s)
+H-F-l3008 tree b99698c ReleaseFast lib exit 0 2275480 B sha ba6d23db58e0f433 Section __text: 1901368 outlined 0 (2336 s)
+H-F-i688 tree b99698c ReleaseFast lib exit 0 2275480 B sha dd56a41805e1d8d8 Section __text: 1901180 outlined 0 (31 s)
+
+2. the A/A builds, cmp
+   H-F-aa1 = H-F-aa2
+   H-F-aa1 = H-F-aa3
+   H-F-aa1 = the committed macOS native (0.13.1)
+
+3. the controls' __text against H-F-aa1's (1635168 B)
+   H-F-l3008 __text 1901368, +266200 B
+   H-F-i688 __text 1901180, +266012 B
+
+4. indexes, diff -r
+   timing-10k: the copy the variants open identical; the head's ReleaseFast searchd's own index identical
+   prose-10k: the copy the variants open identical; the head's ReleaseFast searchd's own index identical
+   tamil-10k: the copy the variants open identical; the head's ReleaseFast searchd's own index identical

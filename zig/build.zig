@@ -13,6 +13,9 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/interfaces/main.zig"),
         .target = target,
         .optimize = optimize,
+        // S6-T29 (ADR 0008, F): the shipped mode is ReleaseFast, stripped,
+        // as ReleaseSmall is by default.
+        .strip = if (optimize == .ReleaseFast) true else null,
     });
     layers.addTo(executable_module);
     const executable = b.addExecutable(.{
@@ -298,6 +301,11 @@ fn addAbiLibraries(
                 .target = resolved_target,
                 .optimize = optimize,
                 .link_libc = true,
+                // S6-T29 (ADR 0008, F): the shipped mode is ReleaseFast,
+                // stripped, as ReleaseSmall is by default. Unstripped, the
+                // iOS link fails: std.debug pulls in an undefined
+                // __dyld_get_image_header_containing_address.
+                .strip = if (optimize == .ReleaseFast) true else null,
             });
             target_layers.addTo(module);
             module.addOptions("build_options", contracts_version_options);
@@ -345,7 +353,7 @@ fn fastmemModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.
         // ReleaseSmall strips by default and ReleaseFast does not: without
         // this the object kept its debug info, and Apple's linker wrote a
         // debug map naming the build's own paths into the iOS binary.
-        .strip = if (optimize == .ReleaseSmall) true else null,
+        .strip = if (optimize == .ReleaseSmall or optimize == .ReleaseFast) true else null,
         .no_builtin = true,
         .pic = true,
     });

@@ -22,7 +22,7 @@ the lock directory given by `--lock` exists, and records the load before and
 after every folder so a disturbed batch can be rerun.
 
 Usage:
-  python3 -I scripts/direct_search_crossover.py --searchd <ReleaseSmall searchd>
+  python3 -I scripts/direct_search_crossover.py --searchd <ReleaseFast searchd>
       --work <scratch dir> --folder NAME=PATH [--folder NAME=PATH ...]
       [--query TEXT] [--field content|filename|both] [--runs 5] [--lock DIR]
       [--json OUT]

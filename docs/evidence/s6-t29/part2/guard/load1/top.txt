@@ -1,0 +1,20 @@
+== before 2026-12-04 10:20:43 load { 3.18 3.71 3.46 }
+COMMAND          %CPU 
+fseventsd        100.2
+Python           64.7 
+Python           64.4 
+Python           62.9 
+Python           62.6 
+Python           61.7 
+Python           59.5 
+Python           57.8 
+== after 2026-12-04 10:42:08 load { 36.31 13.72 7.27 }
+COMMAND          %CPU
+fseventsd        99.1
+Python           60.3
+Python           59.7
+Python           59.6
+Python           59.6
+Python           59.5
+Python           59.3
+Python           59.2

@@ -1,0 +1,20 @@
+S6-T29 Part 2, ruling 6: what tests/test_query_latency.py's 10k/1k ratio is made of (untimed in the timing rule's
+sense: the test's own measurements, no gate). Taken by scripts/prototypes/s6t29/part2/guard_runs.sh, summarised by
+guard_summary.py (summary.txt in each set). Each run is the test file itself, run once with SEARCH_SIMPLI_LIBRARY_PATH
+set to one library: per query, the best of five p50s of 40 calls at 1k and at 10k chunks. Round r runs the three
+libraries in the order F, S, U rotated left by r - 1.
+
+Libraries:
+  F  the committed macOS native of 0.13.1 (ReleaseFast), sha256 43d0e6b9860e72d9...
+  S  the committed macOS native of 0.13.0 (ReleaseSmall, from git archive of main), sha256 cbd5919cf19f9d54...
+  U  the unfixed code the test was written against: 7c65cc6 (before S2-T3), `zig build lib -Doptimize=ReleaseFast`
+     in a scratch git archive with fresh caches, unpatched; 727000 B, sha256 a9a027bb8fe12fe2...
+
+set1  4 Dec 2026 08:42:55-08:45:34, 12 rounds, the test as on main (MAX_GROWTH 9.0); 5-minute load 3.36-3.53
+      (1-minute 3.34-4.60). F failed 12 of 12 (only "the and of to in", ratio 9.24-10.76); S passed 12 of 12;
+      U failed 12 of 12 (four queries each).
+set2  4 Dec 2026 09:22:23-09:24:57, 12 rounds, the test with MAX_GROWTH 12.0; 5-minute load 3.12-3.38 (1-minute
+      2.64-2.96). F passed 12 of 12; S passed 12 of 12; U failed 12 of 12 (four queries each: growth over 12 on two
+      or three, and the 10k p50 over 2 ms on all four).
+In both sets a system daemon (fseventsd) held about one core (load.txt: its CPU before and after each set). Nothing
+else of this task ran during either set.
