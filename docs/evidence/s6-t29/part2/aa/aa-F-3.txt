@@ -1,3 +1,4 @@
+head (judged) Faa3; main (base) Faa1; controls ['Faa2', 'Fcl', 'Fci']
 runs [91, 92, 93, 94, 95]; variants ['Faa1', 'Faa2', 'Fcl', 'Fci', 'Faa3']; 1-, 5- and 15-minute load before each process 2.01-3.16
 
 ## prose-10k

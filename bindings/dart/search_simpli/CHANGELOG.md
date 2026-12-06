@@ -5,15 +5,19 @@
 The three natives are built `ReleaseFast`, stripped, instead of `ReleaseSmall`
 ([ADR 0008](../../../docs/decisions/0008-how-the-library-is-built.md),
 candidate F, the maintainer's choice of 4 Dec 2026). No Dart API, C ABI,
-contract (`contracts/` stays 2.11.0), index format or answer changed: every
-answer and every index byte is what 0.13.0 gives (S6-T29 Part 1), and an
-index any earlier library wrote opens and updates unchanged. The natives are
+contract (`contracts/` stays 2.11.0), index format or answer changed. Measured:
+every answer on S6-T29 Part 1's three 10k corpora (timing, prose, Tamil) and
+in the test suites is what 0.13.0 gives; the index the ReleaseFast `searchd`
+writes for those corpora is byte for byte 0.13.0's (S6-T29 Part 2, `diff -r`);
+and this library updates an index 0.13.0 wrote (S6-T29 Part 2's NFR-12 run).
+That indexes of earlier libraries open and update as before is argued from
+the unchanged format, not measured. The natives are
 larger: macOS 2,012,824 B (+769,584 B over 0.13.0's 1,243,240 B), Android
 2,042,152 B (+820,192 B over 1,221,960 B), iOS framework binary 1,989,984 B
 (+749,000 B over 1,240,984 B); zipped (deflate level 6, not an app store's
 measure) +295,075 B on iOS and +312,348 B on Android. On macOS arm64 (S6-T29
-Part 1's timed sets F and W, against 0.13.0's source as committed) warm
-queries and finds are 24.8 to 62.3 % faster by group median, opens 32.0 to
+Part 1's timed sets F and W on the same three 10k corpora, against 0.13.0's
+source as committed) warm queries and finds are 24.8 to 62.3 % faster by group median, opens 32.0 to
 37.3 % faster and a full index build 22.5 to 38.6 % faster.
 `native/SOURCE-SHA256` is restamped; `tool/check_native.sh` passes.
 

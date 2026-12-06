@@ -39,7 +39,8 @@ nothing in its section 6 is adopted.
   and the 1k case more so; the unfixed code still fails it.
 - **Speed** (Part 1's sets F and W, not re-taken): warm queries and finds 24.8 to 62.3 % faster by group median, opens 32.0
   to 37.3 %, a full index build 22.5 to 38.6 %.
-- **F's own A/A** (set AF, 6 Dec 2026): 0, 0 and 0 false fails of 166 in its three arrangements (S: 1, 2, 0). NFR-12 in
+- **F's own A/A** (set AF, 6 Dec 2026): 0, 0 and 0 false fails of 166 in its three arrangements (S: 1, 2, 0). Under the
+  threshold, in one arrangement a byte-identical build (Faa1, the head) was above every other variant in 3 or more of 5 runs on 22 of the 55 timing-10k cells, by +0.0 to +4.9 % against `main`, every one under the threshold T. NFR-12 in
   ReleaseFast: one changed file p50 37.6 ms (filename off) and 45.5 ms (on), against the 200 ms bound.
 - **Open:** the verifier.
 - **For the consumer app:** pin the head of `main` after this task merges (Dart 0.13.1, contracts 2.11.0). The bundle
