@@ -11,6 +11,7 @@ REAL_SEARCHD the real binary and FAKE_MODE one of:
   scan-cursor      scan ... --time-ms 5: an answer with the caller's (empty) cursor on stdout, exit 0
   scan-skip        scan ... --time-ms 5: the line skipped, an empty answer on stdout, exit 0
   scan-stdout      scan ... --time-ms 5: the real refusal, plus a line on stdout
+  scan-extra-line  scan ... --time-ms 5: the real refusal, plus one empty line on stderr (second pass)
 
 Every other call passes through to REAL_SEARCHD unchanged.
 """
@@ -46,6 +47,8 @@ def main() -> int:
         out, err, status = b'{"hits":[],"stopped":"none"}\n', "", 0
     elif budget5 and mode == "scan-stdout":
         out = b"page 1\n"
+    elif budget5 and mode == "scan-extra-line":
+        err += "\n"
     sys.stdout.buffer.write(out)
     sys.stderr.write(err)
     return status
