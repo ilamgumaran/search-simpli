@@ -39,7 +39,7 @@ CASES_JSON = ROOT / "fixtures" / "local-context" / "cases.json"
 DIGESTS_JSON = ROOT / "fixtures" / "local-context" / "case-digests.json"
 
 # The folder of seed 4417: every path, its bytes (a large file: its size and sha256) and its planned time.
-PINNED_FOLDER_SHA256 = "d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0cbe162e1676d2cd7f6c59e2"
+PINNED_FOLDER_SHA256 = "cf8f7c05d0c5367c33e4a59b06f5bde87bfe5c0776e2ff978edd2219d57015ca"
 
 CASE_KEYS = ["id", "family", "subtype", "split", "question", "request", "parts", "navigation", "must_not_cite",
              "coverage", "negative"]
@@ -811,6 +811,13 @@ class CaseTests(unittest.TestCase):
             for f in got["files"]:
                 self.assertNotEqual(f["path"], gen.BIN_PATH)
 
+    def test_the_scorers_five_rules_are_in_conventions_by_key(self):
+        conventions = self.data["conventions"]
+        for key in ("search_match", "negative_met", "incomplete_no_hold", "unsearchable_reported", "not_filterable_cited"):
+            self.assertIn(key, conventions)
+            self.assertTrue(conventions[key].strip(), key)
+        self.assertIn("UTC", conventions["scope"])
+
     def test_the_photo_file_is_skipped_by_the_engine_and_named_by_no_case(self):
         self.assertTrue(gen.BIN_PATH.endswith(".bin"))
         for case in self.cases:
@@ -1196,7 +1203,7 @@ class CaseTests(unittest.TestCase):
         by_query = {c["request"]["query"]: c for c in self.cases}
         self.assertIn("lifejacket check clubhouse door code", by_query)
         life = by_query["lifejacket check clubhouse door code"]
-        self.assertIn("this year", life["question"])
+        self.assertIn("in 2026", life["question"])
         self.assertIn("home/house/keys.md", life["must_not_cite"])
         self.assertIn("club/safety/notices/notice-lifejacket-check-2025.txt", life["must_not_cite"])
         trip = [c for c in self.cases if "house boiler" in c["question"]][0]
@@ -1292,6 +1299,8 @@ class CaseTests(unittest.TestCase):
                 check = self.data["checks"][c["id"]]["near_miss"]
                 self.assertEqual(check["query_word"], words[0])
                 self.assertEqual(edit_distance(check["query_word"], check["neighbour"]), 1)
+                # the engine's own fuzzy rule reaches only a neighbour with the same first letter
+                self.assertEqual(check["query_word"][0], check["neighbour"][0], c["id"])
                 (path,) = c["must_not_cite"]
                 self.assertTrue(path.startswith(scope["path_prefix"]), "the neighbour is in scope")
                 self.assertIn(check["neighbour"], set(tokenize(small_text(path))))

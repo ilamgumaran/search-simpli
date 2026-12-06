@@ -7,12 +7,12 @@
     "seed": 4417,
     "files": 198,
     "small_files": 196,
-    "small_bytes": 113175,
+    "small_bytes": 113163,
     "large_files": {
       "club/logs/booking-2026.log": 11534336,
       "club/logs/pontoon-sensor.log": 3145728
     },
-    "folder_sha256": "d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0cbe162e1676d2cd7f6c59e2"
+    "folder_sha256": "cf8f7c05d0c5367c33e4a59b06f5bde87bfe5c0776e2ff978edd2219d57015ca"
   },
   "conventions": {
     "lines": "1-based; a line ends at \\n or \\r\\n; a final line without a terminator counts",
@@ -24,7 +24,12 @@
     "coverage": "computed by the script from the folder's plan, the case's scope and the engine's default cap, never typed: {status, files, not_filterable}; files lists every file in the scope that cannot be searched, each {path, why, holds_answer}, why one of unreadable (mode 000), too_large (over 10485760 bytes), not_text (a text name over bytes that are not text); holds_answer is true when a part of the case lies in it; status is complete when files is empty, else incomplete, and speaks of reading only; not_filterable is the list of paths in the scope whose planned time is null (a time filter cannot place them) for a case with a time bound, else empty; a case with no scope key has the whole folder as its scope; a kind scope does not narrow coverage; a time bound leaves out the files whose time is outside it; club/photos/slipway.bin is skipped by the engine by its extension (a program file), never makes coverage incomplete and is named by no case",
     "navigation": "a case with no parts and a navigation path is met when that path is among the first three distinct paths of the answer and no must_not_cite path is cited; passages from the navigation file itself count neither for nor against; in any other case the navigation paths are files a good answer may name",
     "must_not_cite": "files that hold the query's words but are not the answer",
-    "scope": "file, path_prefix, kind, mtime_from, mtime_to; only the ones the case sets are present; a scope that is a folder ends with /; the time bounds are inclusive and in seconds (the engine stores milliseconds) and the filter is the planned time of a file, never a date written in its text",
+    "scope": "file, path_prefix, kind, mtime_from, mtime_to; only the ones the case sets are present; a scope that is a folder ends with /; the time bounds are inclusive, in seconds, UTC (the engine stores milliseconds) and the filter is the planned time of a file, never a date written in its text",
+    "search_match": "a search passage satisfies an alternative by containment: the same path, the passage starts at or before the range's first line and ends at or after its last",
+    "negative_met": "a negative case is met when no passage is returned; any passage fails it; what the answer says about coverage is scored apart for every case and is never part of met (the unscoped negative is met by no evidence, and its report of the unsearched files is counted separately)",
+    "incomplete_no_hold": "a coverage status incomplete whose entries all have holds_answer false changes nothing about what must be cited: the case's parts are met or not exactly as in a complete case",
+    "unsearchable_reported": "a part in an unsearchable file is truthfully_incomplete when nothing is cited for it and its file is reported as not searched, whatever reason word the engine uses; whether the reported reason agrees with why is counted apart, through a table the scorer keeps",
+    "not_filterable_cited": "in a case with a time bound, a passage from a file in not_filterable fails the case, as a must_not_cite citation does: a file with no known time must not be presented as inside a window",
     "scan": "a scan hit satisfies an alternative when its path is equal and its line lies in the alternative's range; every scan alternative is one line",
     "paths": "a path is written exactly as the generator writes it, a Tamil name in the form of its file; how a scorer compares paths under normalization is for the scorer to state before the baseline",
     "frozen": "fixtures/local-context/case-digests.json holds a sha256 per case and per check; tests fail on any difference, so a change to the yardstick is made on purpose with --freeze"
@@ -180,8 +185,8 @@
     },
     "negative-02": {
       "near_miss": {
-        "query_word": "sauna",
-        "neighbour": "fauna"
+        "query_word": "steam",
+        "neighbour": "stream"
       }
     },
     "negative-03": {
@@ -339,7 +344,7 @@
             "keys": [
               "cleaning",
               "sweep the floor",
-              "steward at noon"
+              "at noon"
             ]
           }
         ]
@@ -1723,7 +1728,7 @@
       "family": "multi-source",
       "subtype": "across",
       "split": "tuning",
-      "question": "When is lifejacket check day this year, and what is the clubhouse door code?",
+      "question": "When is lifejacket check day in 2026, and what is the clubhouse door code?",
       "request": {
         "op": "search",
         "query": "lifejacket check clubhouse door code",
@@ -2428,10 +2433,10 @@
       "family": "negative",
       "subtype": "near-miss",
       "split": "tuning",
-      "question": "Is there a sauna at the clubhouse?",
+      "question": "Is there a steam room at the clubhouse?",
       "request": {
         "op": "search",
-        "query": "sauna",
+        "query": "steam",
         "scope": {
           "path_prefix": "club/clubhouse/"
         }
@@ -2736,7 +2741,7 @@
       "family": "two-scripts",
       "subtype": "tamil-passage",
       "split": "held_out",
-      "question": "அடுத்த கூட்டம் எப்போது?",
+      "question": "மே மாதக் கூட்டக் குறிப்பின்படி அடுத்த கூட்டம் எப்போது?",
       "request": {
         "op": "search",
         "query": "அடுத்த கூட்டம்",

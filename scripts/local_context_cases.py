@@ -141,7 +141,7 @@ _DEFINED = [
       scope={"file": "club/members/members-2026.csv"}, must_not_cite=["club/members/members-2025.csv"]),
     C("of-heading", "one-file", "heading", "What does the clubhouse hire terms page say under the heading Cleaning?",
       "hire terms cleaning",
-      [[A("club/clubhouse/hire-terms.md", "## Cleaning", ["cleaning", "sweep the floor", "steward at noon"],
+      [[A("club/clubhouse/hire-terms.md", "## Cleaning", ["cleaning", "sweep the floor", "at noon"],
           end="Hirers sweep the floor")]],
       scope={"file": "club/clubhouse/hire-terms.md"}, must_not_cite=["club/clubhouse/hire-terms-2025.md"]),
 
@@ -260,7 +260,7 @@ _DEFINED = [
       "regatta start gun teas cake",
       [[A(RP, "The start gun fires", ["11:00"])], [A(RP, "Teas are served", ["12:30", "2 pounds"])]]),
     C("ms-lifejacket", "multi-source", "across",
-      "When is lifejacket check day this year, and what is the clubhouse door code?", "lifejacket check clubhouse door code",
+      "When is lifejacket check day in 2026, and what is the clubhouse door code?", "lifejacket check clubhouse door code",
       [[A(NL, "will check lifejackets on Saturday", ["18 april"])], [A("club/clubhouse/keys.md", "door code", ["4172"])]],
       must_not_cite=["home/house/keys.md", "club/safety/notices/notice-lifejacket-check-2025.txt"]),
     C("ms-fees", "multi-source", "across", "What is the full membership fee and when does the club insurance renew?",
@@ -292,9 +292,9 @@ _DEFINED = [
       [[A(SURVEY, "slipway-gate-code 5521", ["slipway-gate-code 5521"])]], navigation=[SURVEY]),
 
     # ------------------------------------------------------------ negative
-    C("neg-sauna", "negative", "near-miss", "Is there a sauna at the clubhouse?", "sauna", [],
+    C("neg-sauna", "negative", "near-miss", "Is there a steam room at the clubhouse?", "steam", [],
       scope={"path_prefix": "club/clubhouse/"}, must_not_cite=["club/clubhouse/creek-wildlife.md"], negative=True,
-      check={"near_miss": {"query_word": "sauna", "neighbour": "fauna"}}),
+      check={"near_miss": {"query_word": "steam", "neighbour": "stream"}}),
     C("neg-drone", "negative", "near-miss", "What is the club's rule on drones?", "drone", [],
       scope={"path_prefix": "club/safety/"}, must_not_cite=["club/safety/rescue-note.md"], negative=True,
       check={"near_miss": {"query_word": "drone", "neighbour": "drove"}}),
@@ -331,7 +331,7 @@ _DEFINED = [
     C("ts-paati", "two-scripts", "tamil-passage", N("NFC", "பாட்டி எப்போது வருகிறார்?"), N("NFC", "பாட்டி வருகிறார்"),
       [[A("home/notes/grandmother-visit.md", N("NFC", "பாட்டி வெள்ளிக்கிழமை வருகிறார்"),
           [N("NFC", "வெள்ளிக்கிழமை"), N("NFC", "வருகிறார்")])]]),
-    C("ts-meeting", "two-scripts", "tamil-passage", N("NFC", "அடுத்த கூட்டம் எப்போது?"), N("NFC", "அடுத்த கூட்டம்"),
+    C("ts-meeting", "two-scripts", "tamil-passage", N("NFC", "மே மாதக் கூட்டக் குறிப்பின்படி அடுத்த கூட்டம் எப்போது?"), N("NFC", "அடுத்த கூட்டம்"),
       [[A("club/committee/minutes-2026-05.md", N("NFC", "செயலாளர் குறிப்பு"),
           [N("NFC", "அடுத்த கூட்டம்"), N("NFC", "ஜூன்")])]]),
 ]
@@ -623,8 +623,20 @@ CONVENTIONS = {
                   "neither for nor against; in any other case the navigation paths are files a good answer may name",
     "must_not_cite": "files that hold the query's words but are not the answer",
     "scope": "file, path_prefix, kind, mtime_from, mtime_to; only the ones the case sets are present; a scope that is a "
-             "folder ends with /; the time bounds are inclusive and in seconds (the engine stores milliseconds) and the "
+             "folder ends with /; the time bounds are inclusive, in seconds, UTC (the engine stores milliseconds) and the "
              "filter is the planned time of a file, never a date written in its text",
+    "search_match": "a search passage satisfies an alternative by containment: the same path, the passage starts at or before the "
+                    "range's first line and ends at or after its last",
+    "negative_met": "a negative case is met when no passage is returned; any passage fails it; what the answer says about "
+                    "coverage is scored apart for every case and is never part of met (the unscoped negative is met by no "
+                    "evidence, and its report of the unsearched files is counted separately)",
+    "incomplete_no_hold": "a coverage status incomplete whose entries all have holds_answer false changes nothing about what must "
+                          "be cited: the case's parts are met or not exactly as in a complete case",
+    "unsearchable_reported": "a part in an unsearchable file is truthfully_incomplete when nothing is cited for it and its file is "
+                             "reported as not searched, whatever reason word the engine uses; whether the reported reason agrees "
+                             "with why is counted apart, through a table the scorer keeps",
+    "not_filterable_cited": "in a case with a time bound, a passage from a file in not_filterable fails the case, as a must_not_cite "
+                            "citation does: a file with no known time must not be presented as inside a window",
     "scan": "a scan hit satisfies an alternative when its path is equal and its line lies in the alternative's range; "
             "every scan alternative is one line",
     "paths": "a path is written exactly as the generator writes it, a Tamil name in the form of its file; how a scorer "

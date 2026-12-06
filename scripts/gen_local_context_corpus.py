@@ -19,7 +19,7 @@ What is not file bytes is in a *plan* that `build_plan()` returns and
 - **modification times**: every path has a time (seconds since the epoch, a date
   in 2025 or 2026, drawn from the seed) or `None`, meaning "a host that recorded
   no time". A file's time is never earlier than the latest full date written in its
-  text, and the newer copy of a pair of copies is newer (`PAIRS`); Five paths have `None`; on disk they get the fixed time
+  text, and the newer copy of a pair of copies is newer (`PAIRS`). Five paths have `None`; on disk they get the fixed time
   `NO_TIME_ON_DISK` (1 Jan 2000) and the plan says so;
 - **two unreadable files**, written and then `chmod 000` (`restore_permissions`
   makes the folder removable again; every caller that writes the folder must call
@@ -608,7 +608,7 @@ A deposit of 50 pounds is taken when the clubhouse is booked and returned after 
 
 ## Cleaning
 
-Hirers sweep the floor, wipe the tables and take their rubbish home. Cleaning is checked by the steward at noon.
+Hirers sweep the floor, wipe the tables and take their rubbish home. The steward checks it at noon.
 
 ## Keys
 
@@ -624,7 +624,7 @@ A deposit of 40 pounds is taken when the clubhouse is booked and returned after 
 
 ## Cleaning
 
-Hirers sweep the floor and take their rubbish home. Cleaning is checked by the steward at nine the next morning.
+Hirers sweep the floor and take their rubbish home. The steward checks it at nine the next morning.
 
 ## Keys
 
@@ -636,7 +636,7 @@ plant("club/safety-archive/throwline.md", "# Throw line (old page)\n\nThe throw 
 
 # --- negative: near misses (a word one edit away from a query word) -------------------------------
 
-plant("club/clubhouse/creek-wildlife.md", "# Creek wildlife\n\nPlease do not disturb the fauna on the mud banks at low water.\n")
+plant("club/clubhouse/creek-wildlife.md", "# Creek wildlife\n\nPlease do not disturb the birds on the mud banks of the stream at low water.\n")
 plant("club/safety/rescue-note.md", "# Rescue note\n\nThe rescue boat drove out to the bar twice in May.\n")
 
 # --- literal in a log folder, and the same literal outside it -------------------------------------

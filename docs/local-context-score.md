@@ -20,7 +20,7 @@ are not touched.
 | The cases | [`scripts/local_context_cases.py`](../scripts/local_context_cases.py) | holds the hand-written cases; computes line numbers from anchors and coverage from the plan and the scope; writes the two fixtures |
 | The cases file | [`fixtures/local-context/cases.json`](../fixtures/local-context/cases.json) | `local-context-cases-v1`, version 2: the cases as computed |
 | The freeze | [`fixtures/local-context/case-digests.json`](../fixtures/local-context/case-digests.json) | one sha256 per case and per check |
-| The tests | [`tests/test_local_context_cases.py`](../tests/test_local_context_cases.py) | 47 tests, about 14 seconds |
+| The tests | [`tests/test_local_context_cases.py`](../tests/test_local_context_cases.py) | 48 tests, about 14 seconds |
 | The evidence | [`docs/evidence/s7-t1/plants.txt`](evidence/s7-t1/plants.txt) | each planted fault and the tests that failed |
 
 **The folder** is a small boat club (`club/`: membership lists, a moorings table, committee minutes, a maintenance
@@ -32,7 +32,7 @@ in `.invalid`, and no real place is named.
 
 Shapes, as measured on the generator's plan:
 
-- 198 paths: 196 small files (113,175 bytes together) and 2 large files; 130 under `club/`, 68 under `home/`; folders
+- 198 paths: 196 small files (113,163 bytes together) and 2 large files; 130 under `club/`, 68 under `home/`; folders
   up to four deep;
 - by extension: 102 `.md`, 58 `.txt`, 14 `.log` (two of them the large files), 8 `.csv`, 5 `.tsv`, 2 `.yaml`,
   2 `.py`, and one each of `.json`, `.toml`, `.js`, `.html` and `.bin`; 2 files with no extension;
@@ -71,7 +71,7 @@ disk and are equal after NFC (a test proves it, with the name as `os.listdir` re
 | `one-file` | 6 | `plain` 5, `heading` 1 | a question about one named file; the same words also occur in a sibling, which must not be cited; the `heading` case wants the section under one heading of a Markdown file |
 | `path-prefix` | 6 | `club` 2, `home` 3, `boundary` 1 | a fact stated in both `club/` and `home/` with different values; `scope.path_prefix` names one; the `boundary` case scopes `club/safety/` while the lookalike lies in `club/safety-archive/` |
 | `kind` | 5 | `kind` 5 | asks for a file by what it is: `scope.kind` is one of the profile kinds (`table`, `log`, `structured`, `source`, `prose`), and a file of another kind holds the same words |
-| `time-range` | 5 | `with-no-time` 4, `without` 1 | "files changed between two times": `mtime_from` and `mtime_to` are inclusive, in seconds; a file inside the window answers, one outside must not be cited; the five files with no time are listed apart as `not_filterable` |
+| `time-range` | 5 | `with-no-time` 4, `without` 1 | "files changed between two times": `mtime_from` and `mtime_to` are inclusive, in seconds, UTC; `with-no-time` means a file with no time also holds the query's words, `without` that none does (`not_filterable` always lists all five); a file inside the window answers, one outside must not be cited; the five files with no time are listed apart as `not_filterable` |
 | `name-vs-body` | 6 | `silent` 3, `opposite` 3 | the file name fits the question; the text does not state the fact (three navigation cases: no evidence exists, the named file is navigation) or states the opposite of what the name suggests (three: the passage is the evidence) |
 | `literal` | 5 | `search` 2, `scan` 3 | a code, an error string with punctuation, an amount, part of a word, a code in a log folder; the question gives the literal and asks what stands with it |
 | `multi-source` | 6 | `within` 3, `across` 3 | two facts, in two places of one file (the handbook twice, the regatta plan once) or in two files; the minimum spans together are under 2,000 bytes |
@@ -82,8 +82,9 @@ disk and are equal after NFC (a test proves it, with the name as `os.listdir` re
 
 **The three negative sub-types.** `absent` (two): a folder scope with no unsearchable file, every key word absent from
 every file of the folder. `near-miss` (two): the same kind of scope; the key word is absent as a token and as a
-substring, and a file in the scope holds a word one edit away (`sauna` and `fauna`, `drone` and `drove`), recorded in
-`must_not_cite`. `unscoped` (one): the whole folder, so coverage is `incomplete` as computed: the right answer is no
+substring, and a file in the scope holds a word one edit away (`steam` and `stream`, `drone` and `drove`: the same first letter and one edit inside the word, so the engine's own
+fuzzy rule can reach them), recorded in `must_not_cite`. The word `done`, one edit from `drone`, occurs in the handbook
+and in `home/health/vaccinations.md`, outside `negative-03`'s scope, and is not a neighbour of the case. `unscoped` (one): the whole folder, so coverage is `incomplete` as computed: the right answer is no
 evidence **and** a statement of the files not searched, an unconfirmed negative. That differs from the `incomplete`
 family, where the answer is known to lie in such a file and the right result is the passage or the report that its
 file was not searched.
@@ -215,15 +216,22 @@ are on both sides. The case numbers inside a family are labels, chosen so that t
 the handbook must fall on one side); the rule itself was not touched.
 
 What this does and does not give: the cases were written by one builder who saw all of them, so "held out" is not
-blind. It means that later builders and tuning runs are shown the held-out part as counts only. The rule stops a case
-being moved between the parts by choice; it does not make the held-out part independent.
+blind. It means that later builders and tuning runs are shown the held-out part as counts only. Given the ids the rule is mechanical, but
+the ids themselves were chosen by the builder so that no file is shared across the split; so the placement of a case
+was a choice constrained by the rule. The guard is that later builders and tuning runs see the held-out part as counts
+only; the held-out part is not independent.
+
+The seven sub-types with a single case have no held-out case and are tuning-only signals: `one-file` `heading`,
+`path-prefix` `boundary`, `time-range` `without`, `incomplete` `not_text`, `negative` `unscoped`, `large-file`
+`under-cap` and `two-scripts` `latin-query`. S7-T2 reports them apart.
 
 ## What the suite does not ask (limits)
 
 - **An unauthorized hit** (a file the caller has no right to see). That needs callers with different rights, which this
   folder and S7-T2's command-line runs do not have.
-- The three `scan` literal cases (the grant amount, "rigging", the gateway code) cannot be failed by a decoy, since a
-  scan never returns one: they are a control for exactness. The two `search`
+- Two of the three `scan` literal cases (the grant amount and "rigging") cannot be failed by a decoy, since a scan
+  never returns one: they are a control for exactness. The gateway case can be failed by a scan that ignores its
+  prefix and returns `club/web/gateway-codes.md`. The two `search`
   literal cases are where a word search can return the lookalike.
 - The two large logs are exempt from the no-leak test (above).
 - Several alternatives per part beyond the ones written, Tamil budgets apart, and the operations no case sends (`find`,
