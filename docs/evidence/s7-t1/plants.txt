@@ -1,4 +1,4 @@
-S7-T1 planted faults (stop point 1, then the rest of the task)
+S7-T1 planted faults (rework 1: every test of the module, on the final folder and the final cases)
 
 Each fault below was planted on its own in the file named, the module
 `tests.test_local_context_cases` was run (`python3 -m unittest tests.test_local_context_cases`, from the worktree
@@ -8,203 +8,279 @@ A line "Pnn | what | where | n failing" is followed by one line per failing test
 Messages are cut at 170 characters. Many plants to the generator also fail the pinned-digest and
 "files are what the script writes" tests, as they should: the folder is what they pin.
 
-Two things learnt while planting. (1) Python keeps a compiled copy keyed by the source's modification second and
-size, so two plants that leave a file the same size in the same second can run the previous plant's code; the plant
-driver (kept outside the repository) deletes the compiled copies of the three files and sets
-PYTHONDONTWRITEBYTECODE before each run, and the first run of P13 to P19 without that was thrown away.
-(2) The first version of the module left its temporary folder behind on every run, because Python 3.9 runs
-addModuleCleanup functions only when the module also defines tearDownModule; it now defines one, and a run leaves
-no `local-context-*` folder in the temporary directory (checked by listing it after the run).
+All 57 plants ran on the final folder (198 paths) and the final cases (58). The earlier plants of stop point 1 and of
+the first full build (P01 to P49 of the earlier version of this file) are not kept: the folder, the case shape and
+most tests changed in rework 1, so every plant was written again and numbered afresh. Each of the 47 tests has at
+least one plant that it caught (the table at the end). The plant driver is kept outside the repository; it deletes
+the compiled copies of the three files and sets PYTHONDONTWRITEBYTECODE before each run, because Python keys a
+compiled copy by the source's modification second and size.
 
-P01 to P26 were planted at stop point 1 (the folder then held 146 paths). P27 to P49, below, were planted for the
-tests written after it (path-prefix, kind, time-range, name-against-body, literal, large-file, multi-source,
-incomplete, negative, the totals and the freeze of the checks); they ran on the final folder and fixtures. P01 to
-P26 were not run again on the final folder; their tests are unchanged except that the sentinel test also covers
-the two new sentinels (P46).
-
-P01 | the folder is not the same on every run (a time in the seed) | planted in scripts/gen_local_context_corpus.py | 2 failing
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [233 chars]s": 92983,\n "large_files": {\n "club/[11597 chars]n}\n' != '{\n [233 chars]s": 93117,\n "large_files": {\n "club/[11597 chars]n}\n'
-    test_the_folder_is_the_same_on_two_runs_and_the_pinned_one: AssertionError: Plan([185 chars]ger\t1\t2.50\nbitter\t1\t2.50\ncider\t8\t3.00\[116146 chars]4800) != Plan([185 chars]ger\t3\t2.50\nbitter\t2\t3.00\ncider\t3\t3.60\[116406
-P02 | the folder digest leaves out the planned times | planted in scripts/gen_local_context_corpus.py | 3 failing
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [386 chars]6": "3cc28295dfbee989b1d8c25898ec3fc9bb9fcce43[11444 chars]n}\n' != '{\n [386 chars]6": "407ec86695ba3470e1a8ba1b5c5239092b93a624f[11444 c
-    test_the_digest_covers_names_bytes_and_times: AssertionError: '407ec86695ba3470e1a8ba1b5c5239092b93a624fd9c54faa8afe7cc1cb4b656' == '407ec86695ba3470e1a8ba1b5c5239092b93a624fd9c54faa8afe7cc1cb4b656'
-    test_the_folder_is_the_same_on_two_runs_and_the_pinned_one: AssertionError: '407ec86695ba3470e1a8ba1b5c5239092b93a624fd9c54faa8afe7cc1cb4b656' != '3cc28295dfbee989b1d8c25898ec3fc9bb9fcce43711c57d8414c396ff2268f9'
-P03 | the middle sentinel of each large file is 4,000 bytes past the middle | planted in scripts/gen_local_context_corpus.py | 3 failing
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [387 chars]": "3cc28295dfbee989b1d8c25898ec3fc9bb9fcce437[11443 chars]n}\n' != '{\n [387 chars]": "3f62ce6982d7875667e7672f209d76a4d8da86a61a[11443 c
-    test_the_folder_is_the_same_on_two_runs_and_the_pinned_one: AssertionError: '3f62ce6982d7875667e7672f209d76a4d8da86a61ac7ae18f2cc05a2a97c4d8b' != '3cc28295dfbee989b1d8c25898ec3fc9bb9fcce43711c57d8414c396ff2268f9'
-    test_the_large_files_have_their_exact_sizes_and_sentinels_by_byte_offset: AssertionError: False is not true : ('club/logs/booking-2026.log', 5771107, 5771264)
-P04 | the sentinel lines of the large files start at or after their target byte | planted in scripts/gen_local_context_corpus.py | 3 failing
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [386 chars]6": "3cc28295dfbee989b1d8c25898ec3fc9bb9fcce43[11444 chars]n}\n' != '{\n [386 chars]6": "84c9c9d071b3b77a4ff8c574040c36cd851d1de5d[11444 c
-    test_the_folder_is_the_same_on_two_runs_and_the_pinned_one: AssertionError: '84c9c9d071b3b77a4ff8c574040c36cd851d1de5dae8e850f4f57ee431b61158' != '3cc28295dfbee989b1d8c25898ec3fc9bb9fcce43711c57d8414c396ff2268f9'
-    test_the_large_files_have_their_exact_sizes_and_sentinels_by_byte_offset: AssertionError: False is not true : ('club/logs/booking-2026.log', 5767637, 5767794)
-P05 | the two files are not made unreadable | planted in scripts/gen_local_context_corpus.py | 1 failing
-    test_two_files_are_unreadable_and_the_folder_can_be_cleaned: AssertionError: 420 != 0 : club/finance/treasurer-private.md
-P06 | restore_permissions leaves the files locked | planted in scripts/gen_local_context_corpus.py | 3 failing
-    test_restore_permissions_makes_a_locked_folder_removable: PermissionError: [Errno 13] Permission denied: '<tmp>/tmpx8r70pyt/a/b/f.txt'
-    test_two_files_are_unreadable_and_the_folder_can_be_cleaned: PermissionError: [Errno 13] Permission denied: '<tmp>/local-context-mmib4fdx/folder/club/finance/treasurer-private.md'
-    test_what_is_on_disk_is_the_plan: PermissionError: [Errno 13] Permission denied: '<tmp>/local-context-mmib4fdx/folder/club/finance/treasurer-private.md'
-P07 | a second Tamil name that differs from an existing one only by normalization form | planted in scripts/gen_local_context_corpus.py | 5 failing
-    test_every_committed_range_holds_its_keys_and_every_anchor_is_on_one_line: AssertionError: 0 != 1 : two-scripts-02: anchor '# கோழி குழம்பு'
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [184 chars]": 146,\n "small_files": 144,\n "small_b[11646 chars]n}\n' != '{\n [184 chars]": 147,\n "small_files": 145,\n "small_b[11646 chars]n}\n'
-    test_no_two_names_differ_only_by_normalization_or_case: AssertionError: Lists differ: [['home/ta/கோழி-குழம்பு.md', 'home/ta/கோழி-குழம்பு.md']] != []
-    test_the_folder_is_the_same_on_two_runs_and_the_pinned_one: AssertionError: '9bde215c06ead7f621976699cb6357c5745f7c26b53ab333f523ceebb4eaf4f6' != '3cc28295dfbee989b1d8c25898ec3fc9bb9fcce43711c57d8414c396ff2268f9'
-    test_what_is_on_disk_is_the_plan: AssertionError: b'x' != b'# \xe0\xae\x95\xe0\xaf\x8b\xe0\xae\xb4\xe[1756 chars]d.\n' : home/ta/கோழி-குழம்பு.md
-P08 | the name meant to be decomposed is written composed | planted in scripts/gen_local_context_corpus.py | 5 failing
-    test_a_case_cites_only_files_of_the_folder_in_the_form_the_generator_wrote: AssertionError: 'home/ta/கோழி-குழம்பு.md' not found in {'club/NOTES': None, 'club/clubhouse/bar-stock.tsv': 1771371433, 'club/clubhouse/boiler.md': 1774195529, 'club/clu
-    test_every_committed_range_holds_its_keys_and_every_anchor_is_on_one_line: AssertionError: 'home/ta/கோழி-குழம்பு.md' != 'home/ta/கோழி-குழம்பு.md'
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [386 chars]6": "3cc28295dfbee989b1d8c25898ec3fc9bb9fcce43[11444 chars]n}\n' != '{\n [386 chars]6": "e9eeb359647ae9ed4ad2506c8926666273bac8098[11443 c
-    test_tamil_names_and_their_normalization_forms: AssertionError: 'கோழி-குழம்பு.md' != 'கோழி-குழம்பு.md'
-    test_the_folder_is_the_same_on_two_runs_and_the_pinned_one: AssertionError: 'e9eeb359647ae9ed4ad2506c8926666273bac80980da9ef207a134c18737e122' != '3cc28295dfbee989b1d8c25898ec3fc9bb9fcce43711c57d8414c396ff2268f9'
-P09 | a phone number outside 01632 960xxx | planted in scripts/gen_local_context_corpus.py | 3 failing
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [235 chars]: 92983,\n "large_files": {\n "club/lo[11595 chars]n}\n' != '{\n [235 chars]: 92999,\n "large_files": {\n "club/lo[11595 chars]n}\n'
-    test_phone_numbers_and_web_addresses_are_the_invented_ones: AssertionError: Lists differ: ["home/TODO: phone b'01632 961234'"] != []
-    test_the_folder_is_the_same_on_two_runs_and_the_pinned_one: AssertionError: '76d5291c3e3eda325cd024649b647a0cf11e9beb19859273316441d9b598fea5' != '3cc28295dfbee989b1d8c25898ec3fc9bb9fcce43711c57d8414c396ff2268f9'
-P10 | a web address not ending in .invalid | planted in scripts/gen_local_context_corpus.py | 3 failing
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [236 chars] 92983,\n "large_files": {\n "club/log[11594 chars]n}\n' != '{\n [236 chars] 92987,\n "large_files": {\n "club/log[11594 chars]n}\n'
-    test_phone_numbers_and_web_addresses_are_the_invented_ones: AssertionError: Lists differ: ["club/config/server.yaml: address b'https://booking.pellancreek.com'"] != []
-    test_the_folder_is_the_same_on_two_runs_and_the_pinned_one: AssertionError: '6c94a8f90593a5034a58ea40d978a50d7a0c9d1a72aeedc1c8a5d0d0f09b0a9a' != '3cc28295dfbee989b1d8c25898ec3fc9bb9fcce43711c57d8414c396ff2268f9'
-P11 | a sentinel word also in a small file | planted in scripts/gen_local_context_corpus.py | 3 failing
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [233 chars]s": 92983,\n "large_files": {\n "club/[11597 chars]n}\n' != '{\n [233 chars]s": 93002,\n "large_files": {\n "club/[11597 chars]n}\n'
-    test_a_sentinel_occurs_nowhere_else: AssertionError: 'amberlight-first' unexpectedly found in 'Christmas supper: Saturday 12 December, 7 pm. Ask the cook for the menu (amberlight-first).\n' : club/events/sup
-    test_the_folder_is_the_same_on_two_runs_and_the_pinned_one: AssertionError: 'e2ea2838f769f36760a752c4f0cebdd548937139f3e37933166265e8ee5f8398' != '3cc28295dfbee989b1d8c25898ec3fc9bb9fcce43711c57d8414c396ff2268f9'
-P12 | a sixth file without a time | planted in scripts/gen_local_context_corpus.py | 3 failing
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [386 chars]6": "3cc28295dfbee989b1d8c25898ec3fc9bb9fcce43[11444 chars]n}\n' != '{\n [386 chars]6": "45b6d9ff7104b63f072d765f544f9a4223810141b[11444 c
-    test_the_folder_is_the_same_on_two_runs_and_the_pinned_one: AssertionError: '45b6d9ff7104b63f072d765f544f9a4223810141bd89f4eb1cf1120d420097cb' != '3cc28295dfbee989b1d8c25898ec3fc9bb9fcce43711c57d8414c396ff2268f9'
+P01 | folder: the seed depends on the process's hash seed | planted in scripts/gen_local_context_corpus.py | 2 failing
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [236 chars] 113175,\n "large_files": {\n "club/lo[78201 chars]n}\n' != '{\n [236 chars] 113163,\n "large_files": {\n "club/lo[78201 chars]n}\n'
+    test_the_folder_is_the_same_in_two_processes_and_the_pinned_one: AssertionError: 'file[32 chars]s=113336 large=club/logs/booking-2026.log:1153[116 chars]e59b' != 'file[32 chars]s=113293 large=club/logs/booking-2026.log:1153[116 chars]8
+P02 | folder: the digest leaves out the planned times | planted in scripts/gen_local_context_corpus.py | 3 failing
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [387 chars]6": "d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0[78050 chars]n}\n' != '{\n [387 chars]6": "7b74ff2d41e33cbaa1f8d3aee19680b3e881d9bb5[78050 c
+    test_the_digest_covers_names_bytes_and_times: AssertionError: '7b74ff2d41e33cbaa1f8d3aee19680b3e881d9bb52b5bdef3d3bf1b1397766e2' == '7b74ff2d41e33cbaa1f8d3aee19680b3e881d9bb52b5bdef3d3bf1b1397766e2'
+    test_the_folder_is_the_same_in_two_processes_and_the_pinned_one: AssertionError: 'folder_sha256=d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0cbe162e1676d2cd7f6c59e2' not found in 'files=198 small_files=196 small_bytes=113175 large=club/log
+P03 | folder: the planned times are not set on disk | planted in scripts/gen_local_context_corpus.py | 2 failing
+    test_coverage_is_recomputed_from_the_written_folder_for_every_case: AssertionError: Lists differ: ['club/NOTES', 'club/maintenance/old-fuel-[106 chars]txt'] != []
+    test_what_is_on_disk_is_the_plan: AssertionError: 1796594180 != 946684800 : club/NOTES
+P04 | folder: a sixth file without a time | planted in scripts/gen_local_context_corpus.py | 5 failing
+    test_coverage_is_recomputed_from_the_written_folder_for_every_case: AssertionError: Lists differ: ['clu[92 chars]home/lists/old-wishes.txt', 'home/notes/loft-boxes.txt'] != ['clu[92 chars]home/TODO', 'home/lists/old-wishes.txt', 'home[18 
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [387 chars]6": "d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0[78050 chars]n}\n' != '{\n [387 chars]6": "84d5d1e65483a383ed4a32e1d8cd97e29e0f68b5c[78170 c
+    test_time_range_cases: AssertionError: 6 != 5
+    test_the_folder_is_the_same_in_two_processes_and_the_pinned_one: AssertionError: 'folder_sha256=d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0cbe162e1676d2cd7f6c59e2' not found in 'files=198 small_files=196 small_bytes=113175 large=club/log
     test_the_shapes_the_ruling_names: AssertionError: 6 != 5
-P13 | the not-text file is 2,049 bytes | planted in scripts/gen_local_context_corpus.py | 3 failing
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [236 chars] 92983,\n "large_files": {\n "club/log[11594 chars]n}\n' != '{\n [236 chars] 92984,\n "large_files": {\n "club/log[11594 chars]n}\n'
-    test_the_folder_is_the_same_on_two_runs_and_the_pinned_one: AssertionError: 'abcfa642720e977bd6baf3d410d4fe0560d212cd22bd09776850f78c90ee81af' != '3cc28295dfbee989b1d8c25898ec3fc9bb9fcce43711c57d8414c396ff2268f9'
-    test_the_not_text_file: AssertionError: 2049 != 2048
-P14 | a split value flipped in cases.json | planted in fixtures/local-context/cases.json | 2 failing
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [3322 chars]t": "held_out",\n "question": "What did t[8510 chars]n}\n' != '{\n [3322 chars]t": "tuning",\n "question": "What did the[8508 chars]n}\n'
-    test_the_split_is_the_rule: AssertionError: {'one-file-01': 'held_out', 'one-file-02': 'held_out', 'on[93 chars]ing'} != {'one-file-01': 'tuning', 'one-file-05': 'tuning', 'one-fi[91 chars]out'}
-P15 | two keys of a case swapped in cases.json | planted in fixtures/local-context/cases.json | 2 failing
-    test_the_families_counts_ids_and_key_order: AssertionError: Lists differ: ['family', 'id', 'split', 'question', 'requ[64 chars]ive'] != ['id', 'family', 'split', 'question', 'requ[64 chars]ive']
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [3256 chars] "family": "one-file",\n "id": "one-fi[8574 chars]n}\n' != '{\n [3256 chars] "id": "one-file-01",\n "family": "one[8574 chars]n}\n'
-P16 | a case id out of sequence in cases.json | planted in fixtures/local-context/cases.json | 4 failing
-    test_every_committed_range_holds_its_keys_and_every_anchor_is_on_one_line: AssertionError: Lists differ: ['one[112 chars]ipts-02', 'two-scripts-03', 'two-scripts-04', 'two-scripts-05'] != ['one[112 chars]ipts-02', 'two-scripts-03', 'two-scripts-
+P05 | folder: the two files are not made unreadable | planted in scripts/gen_local_context_corpus.py | 3 failing
+    test_coverage_is_recomputed_from_the_written_folder_for_every_case: AssertionError: Lists differ: ['not_text', 'too_large'] != ['not_text', 'too_large', 'unreadable', 'unreadable']
+    test_incomplete_cases: AssertionError: 420 != 0
+    test_two_files_are_unreadable_and_the_folder_can_be_cleaned: AssertionError: 420 != 0 : club/finance/treasurer-private.md
+P06 | folder: restore_permissions leaves the files locked | planted in scripts/gen_local_context_corpus.py | 5 failing
+    test_every_committed_range_holds_its_keys_and_every_anchor_is_on_one_line: PermissionError: [Errno 13] Permission denied: '/var/folders/1k/d54q_xmd5l7dlv09cdv9v3ym0000gn/T/local-context-n1icv585/folder/club/finance/treasurer-private.md'
+    test_incomplete_cases: PermissionError: [Errno 13] Permission denied: '/var/folders/1k/d54q_xmd5l7dlv09cdv9v3ym0000gn/T/local-context-n1icv585/folder/club/finance/treasurer-private.md'
+    test_restore_permissions_makes_a_locked_folder_removable: PermissionError: [Errno 13] Permission denied: '/var/folders/1k/d54q_xmd5l7dlv09cdv9v3ym0000gn/T/tmpujf74eto/a/b/f.txt'
+    test_two_files_are_unreadable_and_the_folder_can_be_cleaned: PermissionError: [Errno 13] Permission denied: '/var/folders/1k/d54q_xmd5l7dlv09cdv9v3ym0000gn/T/local-context-n1icv585/folder/club/finance/treasurer-private.md'
+    test_what_is_on_disk_is_the_plan: PermissionError: [Errno 13] Permission denied: '/var/folders/1k/d54q_xmd5l7dlv09cdv9v3ym0000gn/T/local-context-n1icv585/folder/club/finance/treasurer-private.md'
+P07 | folder: write_corpus writes into a full folder | planted in scripts/gen_local_context_corpus.py | 1 failing
+    test_write_corpus_refuses_a_full_folder: AssertionError: SystemExit not raised
+P08 | folder: the survey file lacks the line the case cites | planted in scripts/gen_local_context_corpus.py | 3 failing
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [387 chars]6": "d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0[78050 chars]n}\n' != '{\n [387 chars]6": "99b553f750bd7c671d9a18b670412eeb3f00be5f5[78050 c
+    test_the_folder_is_the_same_in_two_processes_and_the_pinned_one: AssertionError: 'folder_sha256=d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0cbe162e1676d2cd7f6c59e2' not found in 'files=198 small_files=196 small_bytes=113175 large=club/log
+    test_the_not_text_files: AssertionError: b'\nslipway-gate-code 5521 noted by the surveyor\n' not found in b'SLIPWAY SURVEY\n\x00\xff\xfe\xc3(\'~\xb8\x12\xc5\xc1\xb7\xbbg\xcf\x01\xff2\\\x1c\xfa\xe
+P09 | folder: the middle sentinel of each large file is 4,000 bytes past the middle | planted in scripts/gen_local_context_corpus.py | 5 failing
+    test_every_committed_range_holds_its_keys_and_every_anchor_is_on_one_line: AssertionError: 61524 != 61567 : large-file-02
+    test_large_file_cases: AssertionError: Tuples differ: ('club/logs/booking-2026.log', 61524, 61524) != ('club/logs/booking-2026.log', 61567, 61567)
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [387 chars]6": "d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0[78050 chars]n}\n' != '{\n [387 chars]6": "80d81c9e8e4cef8868a94a437b7f3d5531e441a1d[78050 c
+    test_the_folder_is_the_same_in_two_processes_and_the_pinned_one: AssertionError: 'folder_sha256=d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0cbe162e1676d2cd7f6c59e2' not found in 'files=198 small_files=196 small_bytes=113175 large=club/log
+    test_the_large_files_have_their_exact_sizes_and_sentinels_by_byte_offset: AssertionError: False is not true : ('club/logs/booking-2026.log', 5771145, 5771302)
+P10 | folder: a sentinel word also in a small file | planted in scripts/gen_local_context_corpus.py | 3 failing
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [236 chars] 113175,\n "large_files": {\n "club/lo[78201 chars]n}\n' != '{\n [236 chars] 113194,\n "large_files": {\n "club/lo[78201 chars]n}\n'
+    test_a_sentinel_occurs_nowhere_else: AssertionError: 'amberlight-first' unexpectedly found in 'Christmas supper: Saturday 12 December, 7 pm. Ask the cook for the menu (amberlight-first).\n' : club/events/sup
+    test_the_folder_is_the_same_in_two_processes_and_the_pinned_one: AssertionError: 'folder_sha256=d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0cbe162e1676d2cd7f6c59e2' not found in 'files=198 small_files=196 small_bytes=113194 large=club/log
+P11 | folder: the name meant to be decomposed is written composed | planted in scripts/gen_local_context_corpus.py | 6 failing
+    test_a_case_cites_only_files_of_the_folder_in_the_form_the_generator_wrote: AssertionError: 'home/ta/கோழி-குழம்பு.md' not found in {'club/NOTES': None, 'club/clubhouse/bar-stock.tsv': 1774313608, 'club/clubhouse/boiler.md': 1770755600, 'club/clu
+    test_every_committed_range_holds_its_keys_and_every_anchor_is_on_one_line: AssertionError: 'home/ta/கோழி-குழம்பு.md' != 'home/ta/கோழி-குழம்பு.md'
+    test_normalization_differs_in_the_bytes_the_query_meets: AssertionError: '# கோழி குழம்பு' != '# கோழி குழம்பு'
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [236 chars] 113175,\n "large_files": {\n "club/lo[78201 chars]n}\n' != '{\n [236 chars] 113160,\n "large_files": {\n "club/lo[78200 chars]n}\n'
+    test_tamil_names_and_their_normalization_forms: AssertionError: 'கோழி-குழம்பு.md' != 'கோழி-குழம்பு.md'
+    test_the_folder_is_the_same_in_two_processes_and_the_pinned_one: AssertionError: 'folder_sha256=d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0cbe162e1676d2cd7f6c59e2' not found in 'files=198 small_files=196 small_bytes=113160 large=club/log
+P12 | folder: a second Tamil name that differs from an existing one only by normalization form | planted in scripts/gen_local_context_corpus.py | 6 failing
+    test_every_committed_range_holds_its_keys_and_every_anchor_is_on_one_line: AssertionError: 0 != 1 : two-scripts-04: anchor '# கோழி குழம்பு'
+    test_normalization_differs_in_the_bytes_the_query_meets: AssertionError: 'கோழி' != ''
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [184 chars]": 198,\n "small_files": 196,\n "small_b[78253 chars]n}\n' != '{\n [184 chars]": 199,\n "small_files": 197,\n "small_b[78253 chars]n}\n'
+    test_no_two_names_differ_only_by_normalization_or_case: AssertionError: Lists differ: [['home/ta/கோழி-குழம்பு.md', 'home/ta/கோழி-குழம்பு.md']] != []
+    test_the_folder_is_the_same_in_two_processes_and_the_pinned_one: AssertionError: 'folder_sha256=d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0cbe162e1676d2cd7f6c59e2' not found in 'files=199 small_files=197 small_bytes=113176 large=club/log
+    test_what_is_on_disk_is_the_plan: AssertionError: b'x' != b'# \xe0\xae\x95\xe0\xaf\x87\xe0\xae\xbe\xe[1816 chars]d.\n' : home/ta/கோழி-குழம்பு.md
+P13 | test helper: the collision check ignores letter case | planted in tests/test_local_context_cases.py | 1 failing
+    test_the_collision_check_finds_a_planted_pair: AssertionError: 0 != 1
+P14 | folder: a phone number outside 01632 960xxx | planted in scripts/gen_local_context_corpus.py | 3 failing
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [236 chars] 113175,\n "large_files": {\n "club/lo[78201 chars]n}\n' != '{\n [236 chars] 113192,\n "large_files": {\n "club/lo[78201 chars]n}\n'
+    test_phone_numbers_and_web_addresses_are_the_invented_ones: AssertionError: Lists differ: ["home/TODO: phone b'020 7946 0958'"] != []
+    test_the_folder_is_the_same_in_two_processes_and_the_pinned_one: AssertionError: 'folder_sha256=d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0cbe162e1676d2cd7f6c59e2' not found in 'files=198 small_files=196 small_bytes=113192 large=club/log
+P15 | folder: a host name without a scheme that does not end in .invalid | planted in scripts/gen_local_context_corpus.py | 3 failing
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [387 chars]6": "d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0[78050 chars]n}\n' != '{\n [387 chars]6": "b1110e6b3d7638df36d75ae3da4c62fd49614946c[78050 c
+    test_phone_numbers_and_web_addresses_are_the_invented_ones: AssertionError: Lists differ: ["club/config/server.yaml: host b'booking.pellancreek.example'"] != []
+    test_the_folder_is_the_same_in_two_processes_and_the_pinned_one: AssertionError: 'folder_sha256=d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0cbe162e1676d2cd7f6c59e2' not found in 'files=198 small_files=196 small_bytes=113175 large=club/log
+P16 | test helper: the phone finder misses runs of ten and eleven digits | planted in tests/test_local_context_cases.py | 2 failing
+    test_phone_numbers_and_web_addresses_are_the_invented_ones: AssertionError: 0 not greater than 5
+    test_the_address_check_finds_planted_faults: AssertionError: 0 != 1
+P17 | folder: the generator's docstring names a county | planted in scripts/gen_local_context_corpus.py | 1 failing
+    test_the_generator_names_no_real_place: AssertionError: 'no real place is named' not found in 'Write the invented folder of the local-context judged set (S7-T1, plan "local context retrieval", 6 Dec 2026).\n\nA
+P18 | folder: a firm name that may be a real company comes back | planted in scripts/gen_local_context_corpus.py | 3 failing
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [237 chars]113175,\n "large_files": {\n "club/log[78200 chars]n}\n' != '{\n [237 chars]113173,\n "large_files": {\n "club/log[78200 chars]n}\n'
+    test_the_folder_is_the_same_in_two_processes_and_the_pinned_one: AssertionError: 'folder_sha256=d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0cbe162e1676d2cd7f6c59e2' not found in 'files=198 small_files=196 small_bytes=113173 large=club/log
+    test_the_four_firm_names_are_gone_and_the_new_ones_are_in: AssertionError: 'Tamar Heating' unexpectedly found in 'things to remember\nbuy blue paint for the dinghy park signs\nask about the spare hoist strop\n\nitem\tcrates\tpric
+P19 | cases.json: a case id out of sequence | planted in fixtures/local-context/cases.json | 3 failing
+    test_every_committed_range_holds_its_keys_and_every_anchor_is_on_one_line: AssertionError: Lists differ: ['one[886 chars]ipts-02', 'two-scripts-03', 'two-scripts-04', 'two-scripts-05'] != ['one[886 chars]ipts-02', 'two-scripts-03', 'two-scripts-
     test_the_families_counts_ids_and_key_order: AssertionError: Lists differ: ['two[22 chars]ipts-02', 'two-scripts-03', 'two-scripts-04', 'two-scripts-07'] != ['two[22 chars]ipts-02', 'two-scripts-03', 'two-scripts-04
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [11189 chars]pts-07",\n "family": "two-scripts",\n [641 chars]n}\n' != '{\n [11189 chars]pts-05",\n "family": "two-scripts",\n [641 chars]n}\n'
-    test_the_split_is_the_rule: AssertionError: {'two[33 chars]pts-02': 'held_out', 'two-scripts-03': 'tuning[55 chars]out'} != {'two[33 chars]pts-04': 'tuning', 'two-scripts-07': 'tuning',[55 chars]out
-P17 | one frozen digest differs | planted in fixtures/local-context/case-digests.json | 1 failing
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '0be7089f54b16724635c18ed3ca7413128c858c4c2207d43a6bbeacbcfd72169' != '8be7089f54b16724635c18ed3ca7413128c858c4c2207d43a6bbeacbcfd72169'
-P18 | a committed end line moved by one | planted in fixtures/local-context/cases.json | 2 failing
-    test_every_committed_range_holds_its_keys_and_every_anchor_is_on_one_line: AssertionError: 23 != 22 : one-file-01
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [3756 chars]e": 23,\n "keys": [\n [8074 chars]n}\n' != '{\n [3756 chars]e": 22,\n "keys": [\n [8074 chars]n}\n'
-P19 | an anchor that occurs on two lines of its file | planted in scripts/local_context_cases.py | 2 failing
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [76897 chars]pts-07",\n "family": "two-scripts",\n [1540 chars]n}\n' != '{\n [76897 chars]pts-05",\n "family": "two-scripts",\n [1540 chars]n}\n'
+P20 | cases.json: a sub-type changed | planted in fixtures/local-context/cases.json | 4 failing
+    test_one_file_cases: AssertionError: 0 != 1
+    test_the_families_counts_ids_and_key_order: AssertionError: 5 != 6
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [10869 chars]e": "plain",\n "split": "tuning",\n [67566 chars]n}\n' != '{\n [10869 chars]e": "heading",\n "split": "tuning",\n [67568 chars]n}\n'
+    test_the_sub_types_of_every_family: AssertionError: {('on[14 chars]n'): 6, ('path-prefix', 'home'): 3, ('path-pre[658 chars]): 1} != {('on[14 chars]n'): 5, ('one-file', 'heading'): 1, ('path-pre[686 chars])
+P21 | cases.json: a split value flipped | planted in fixtures/local-context/cases.json | 3 failing
+    test_no_held_out_case_shares_a_file_with_a_tuning_case: AssertionError: Lists differ: [('one-file-01', 'multi-source-01', ['club[98 chars]t'])] != []
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [8130 chars]t": "held_out",\n "question": "When is li[70309 chars]n}\n' != '{\n [8130 chars]t": "tuning",\n "question": "When is life[70307 chars]n}\
+    test_the_split_is_the_rule_recomputed_here: AssertionError: {'one-file-01': 'held_out', 'one-file-02': 'held_out', 'on[68 chars]ing'} != {'one-file-01': 'tuning', 'one-file-05': 'tuning', 'one-fi[66 chars]out'}
+P22 | case-digests.json: one frozen digest differs | planted in fixtures/local-context/case-digests.json | 1 failing
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '0b1096143faa45c44d213ae5f0831a645e4e1d734633b73563dba703b5608f1c' != 'ab1096143faa45c44d213ae5f0831a645e4e1d734633b73563dba703b5608f1c'
+P23 | cases script: the case digest leaves out the split | planted in scripts/local_context_cases.py | 1 failing
+    test_any_edit_to_a_case_changes_its_digest: AssertionError: 'cf52ff8d3d87cb3f3858ace369aadfacd5da57b9f23503438138e52d7ea7637c' == 'cf52ff8d3d87cb3f3858ace369aadfacd5da57b9f23503438138e52d7ea7637c' : split
+P24 | cases.json: a committed end line moved by one | planted in fixtures/local-context/cases.json | 2 failing
+    test_every_committed_range_holds_its_keys_and_every_anchor_is_on_one_line: AssertionError: 4 != 3 : one-file-01
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [8567 chars]ne": 4,\n "keys": [\n [69870 chars]n}\n' != '{\n [8567 chars]ne": 3,\n "keys": [\n [69870 chars]n}\n'
+P25 | cases script: an anchor that occurs on two lines of its file | planted in scripts/local_context_cases.py | 2 failing
     test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: ValueError: club/committee/minutes-2026-03.md: anchor 'latch' is on 2 lines, not exactly one
-    test_every_committed_range_holds_its_keys_and_every_anchor_is_on_one_line: AssertionError: 2 != 1 : one-file-01: anchor 'latch'
-P20 | the sibling no longer holds the query's words (latch) | planted in scripts/gen_local_context_corpus.py | 3 failing
-    test_must_not_cite_files_hold_the_query_words_and_are_not_answers: AssertionError: False is not true : one-file-01: club/committee/minutes-2026-04.md lacks ['latch']
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [386 chars]6": "3cc28295dfbee989b1d8c25898ec3fc9bb9fcce43[11444 chars]n}\n' != '{\n [386 chars]6": "47dce7ed5a6c0834578010c6b9e5ca1475906c8fa[11444 c
-    test_the_folder_is_the_same_on_two_runs_and_the_pinned_one: AssertionError: '47dce7ed5a6c0834578010c6b9e5ca1475906c8faf8ac2830f84d675a6ec4831' != '3cc28295dfbee989b1d8c25898ec3fc9bb9fcce43711c57d8414c396ff2268f9'
-P21 | a must_not_cite file that is the answer file | planted in fixtures/local-context/cases.json | 2 failing
-    test_must_not_cite_files_hold_the_query_words_and_are_not_answers: AssertionError: 'club/committee/minutes-2026-03.md' unexpectedly found in {'club/committee/minutes-2026-03.md'} : one-file-01
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [3985 chars]026-03.md"\n ],\n "coverage": {\n [7845 chars]n}\n' != '{\n [3985 chars]026-04.md"\n ],\n "coverage": {\n [7845 chars]n}\n'
-P22 | the Latin query's words occur in a file | planted in scripts/gen_local_context_corpus.py | 3 failing
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [233 chars]s": 92983,\n "large_files": {\n "club/[11597 chars]n}\n' != '{\n [233 chars]s": 93002,\n "large_files": {\n "club/[11597 chars]n}\n'
+    test_every_committed_range_holds_its_keys_and_every_anchor_is_on_one_line: AssertionError: 2 != 1 : one-file-06: anchor 'latch'
+P26 | cases.json: a case cites a path that is not a file of the folder | planted in fixtures/local-context/cases.json | 3 failing
+    test_must_not_cite_files_are_not_answers_and_hold_what_makes_them_tempting: KeyError: 'club/committee/minutes-2026-4.md'
+    test_a_case_cites_only_files_of_the_folder_in_the_form_the_generator_wrote: AssertionError: 'club/committee/minutes-2026-4.md' not found in {'club/NOTES': None, 'club/clubhouse/bar-stock.tsv': 1774313608, 'club/clubhouse/boiler.md': 1770755600, '
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [13409 chars]2026-4.md"\n ],\n "coverage": {\n [65027 chars]n}\n' != '{\n [13409 chars]2026-04.md"\n ],\n "coverage": {\n [65028 chars]n}\n'
+P27 | cases.json: a must_not_cite file that is the answer file | planted in fixtures/local-context/cases.json | 2 failing
+    test_must_not_cite_files_are_not_answers_and_hold_what_makes_them_tempting: AssertionError: 'club/committee/minutes-2026-03.md' unexpectedly found in {'club/committee/minutes-2026-03.md'} : one-file-06
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [13410 chars]026-03.md"\n ],\n "coverage": {\n [65027 chars]n}\n' != '{\n [13410 chars]026-04.md"\n ],\n "coverage": {\n [65027 chars]n}\n'
+P28 | cases.json: coverage says the answer's file is not the one holding the answer | planted in fixtures/local-context/cases.json | 3 failing
+    test_coverage_is_recomputed_from_the_written_folder_for_every_case: AssertionError: Lists differ: [('cl[43 chars]le', False), ('club/logs/booking-2026.log', 't[125 chars]lse)] != [('cl[43 chars]le', True), ('club/logs/booking-2026.log', '
+    test_incomplete_cases: AssertionError: 0 != 1
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [57640 chars]er": false\n },\n {\n [20798 chars]n}\n' != '{\n [57640 chars]er": true\n },\n {\n [20797 chars]n}\n'
+P29 | cases.json: a case names the photo file as its navigation | planted in fixtures/local-context/cases.json | 2 failing
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [57364 chars]club/photos/slipway.bin",\n "club/finan[21109 chars]n}\n' != '{\n [57364 chars]club/finance/treasurer-private.md"\n ],\n[21073 chars]n}\
+    test_the_photo_file_is_skipped_by_the_engine_and_named_by_no_case: AssertionError: 'club/photos/slipway.bin' unexpectedly found in ['club/photos/slipway.bin', 'club/finance/treasurer-private.md'] : incomplete-01
+P30 | cases.json: the scope of a one-file case names the sibling | planted in fixtures/local-context/cases.json | 3 failing
+    test_must_not_cite_files_are_not_answers_and_hold_what_makes_them_tempting: AssertionError: 'club/committee/minutes-2026-04.md' == 'club/committee/minutes-2026-04.md'
+    test_one_file_cases: AssertionError: Items in the first set but not the second:
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [12997 chars]026-04.md"\n }\n },\n "parts"[65440 chars]n}\n' != '{\n [12997 chars]026-03.md"\n }\n },\n "parts"[65440 chars]n}\n'
+P31 | folder: the Latin query's words occur in a file | planted in scripts/gen_local_context_corpus.py | 3 failing
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [236 chars] 113175,\n "large_files": {\n "club/lo[78201 chars]n}\n' != '{\n [236 chars] 113194,\n "large_files": {\n "club/lo[78201 chars]n}\n'
     test_two_scripts_cases: AssertionError: True is not false : maligai
-    test_the_folder_is_the_same_on_two_runs_and_the_pinned_one: AssertionError: '1a717a1d4a85fc39d1bfbccfbbb89ce201d420214e2493da1cc469975bcb2261' != '3cc28295dfbee989b1d8c25898ec3fc9bb9fcce43711c57d8414c396ff2268f9'
-P23 | the scope of a one-file case names the sibling | planted in fixtures/local-context/cases.json | 3 failing
-    test_must_not_cite_files_hold_the_query_words_and_are_not_answers: AssertionError: 'club/committee/minutes-2026-04.md' == 'club/committee/minutes-2026-04.md'
-    test_one_file_cases_are_scoped_to_their_one_answer_file: AssertionError: Items in the first set but not the second:
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [3572 chars]026-04.md"\n }\n },\n "parts"[8258 chars]n}\n' != '{\n [3572 chars]026-03.md"\n }\n },\n "parts"[8258 chars]n}\n'
-P24 | the streaming locator skips the first line of a large file | planted in scripts/local_context_cases.py | 1 failing
-    test_the_streaming_locator_finds_the_sentinels_at_the_lines_the_disk_has: ValueError: club/logs/booking-2026.log: anchor 'amberlight-first' is on 0 lines, not exactly one
-P25 | the case digest leaves out the split | planted in scripts/local_context_cases.py | 1 failing
-    test_any_edit_to_a_case_changes_its_digest: AssertionError: '8e3997e12ed2f61ec8efaf9fd4e6e26860d19d50b1fc3b1d52e1c7de0357bda5' == '8e3997e12ed2f61ec8efaf9fd4e6e26860d19d50b1fc3b1d52e1c7de0357bda5' : split
-P26 | the Tamil query typed in the form of the name on disk (decomposed), not the other form | planted in fixtures/local-context/cases.json | 2 failing
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [9244 chars]": "கோழி குழம்பு",\n "scope": {}\n [2587 chars]n}\n' != '{\n [9244 chars]": "கோழி குழம்பு",\n "scope": {}\n [2586 chars]n}\n'
-    test_two_scripts_cases: AssertionError: 'கோழி' != 'கோழி'
-
-=== Plants P27 to P49 ===
-
-P27 | path-prefix: the lookalike holds the same value as the answer (wifi password) | planted in scripts/gen_local_context_corpus.py | 3 failing
+    test_the_folder_is_the_same_in_two_processes_and_the_pinned_one: AssertionError: 'folder_sha256=d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0cbe162e1676d2cd7f6c59e2' not found in 'files=198 small_files=196 small_bytes=113194 large=club/log
+P32 | cases.json: the NFC-named query typed in the other form | planted in fixtures/local-context/cases.json | 2 failing
+    test_normalization_differs_in_the_bytes_the_query_meets: AssertionError: 'கோழி' != 'கோழி'
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [75728 chars]": "கோழி குழம்பு",\n "scope": {}\n [2710 chars]n}\n' != '{\n [75728 chars]": "கோழி குழம்பு",\n "scope": {}\n [2709 chars]n}\n'
+P33 | cases.json: a path-prefix scope that is not a prefix of the answer | planted in fixtures/local-context/cases.json | 3 failing
+    test_coverage_is_recomputed_from_the_written_folder_for_every_case: AssertionError: Lists differ: [('club/finance/treasurer-private.md', 'unre[119 chars]lse)] != [('home/health/clinic-letter.txt', 'unreadable', False)]
     test_path_prefix_cases: AssertionError: False is not true : path-prefix-05
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [236 chars] 96987,\n "large_files": {\n "club/log[48875 chars]n}\n' != '{\n [236 chars] 96986,\n "large_files": {\n "club/log[48875 chars]n}\n'
-    test_the_folder_is_the_same_on_two_runs_and_the_pinned_one: AssertionError: '90b26bd4e344dc441d12c29becf8bc19353a55d1933c1f5f105f9b5f98691033' != 'e99a72270b9e467afc848441265ebf9ba25a82ab4ee8b3377a880474de0bc981'
-P28 | path-prefix: a scope that is not a prefix of the answer | planted in fixtures/local-context/cases.json | 2 failing
-    test_path_prefix_cases: AssertionError: False is not true : path-prefix-01
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [9172 chars]x": "home/"\n }\n },\n "parts[39939 chars]n}\n' != '{\n [9172 chars]x": "club/"\n }\n },\n "parts[39939 chars]n}\n'
-P29 | kind: the scope names another kind than the answer file's | planted in fixtures/local-context/cases.json | 2 failing
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [17796 chars]x": "home/"\n }\n },\n "parts[60641 chars]n}\n' != '{\n [17796 chars]x": "club/"\n }\n },\n "parts[60641 chars]n}\n'
+P34 | cases.json: the kind scope names another kind than the answer's | planted in fixtures/local-context/cases.json | 2 failing
     test_kind_cases: AssertionError: 'structured' != 'log'
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [15518 chars]d": "log"\n }\n },\n "parts":[33586 chars]n}\n' != '{\n [15518 chars]d": "structured"\n }\n },\n "[33593 chars]n}\n'
-P30 | kind: a second source file holds the query's words | planted in scripts/gen_local_context_corpus.py | 3 failing
-    test_kind_cases: AssertionError: Lists differ: ['club/web/src/booking.py', 'club/web/src/slots.py'] != ['club/web/src/booking.py']
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [233 chars]s": 96987,\n "large_files": {\n "club/[48878 chars]n}\n' != '{\n [233 chars]s": 97021,\n "large_files": {\n "club/[48878 chars]n}\n'
-    test_the_folder_is_the_same_on_two_runs_and_the_pinned_one: AssertionError: '3094da50958a1c75d29af7d7e20e1f8abd3f8f58d183cedda9c6a78f68fe6bae' != 'e99a72270b9e467afc848441265ebf9ba25a82ab4ee8b3377a880474de0bc981'
-P31 | time-range: the window opened into 2025, so the outside file is inside | planted in fixtures/local-context/cases.json | 2 failing
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [17930 chars]": 1743465600,\n "mtime_to": 17802719[31181 chars]n}\n' != '{\n [17930 chars]": 1777593600,\n "mtime_to": 17802719[31181 chars]n}\n'
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [21893 chars]d": "log"\n }\n },\n "parts":[56537 chars]n}\n' != '{\n [21893 chars]d": "structured"\n }\n },\n "[56544 chars]n}\n'
+P35 | cases.json: a kind that is not one of the profile kinds | planted in fixtures/local-context/cases.json | 2 failing
+    test_kind_cases: AssertionError: 'spreadsheet' not found in ('prose', 'markdown', 'table', 'structured', 'log', 'source', 'list', 'other-text')
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [20427 chars]d": "spreadsheet"\n }\n },\n [58016 chars]n}\n' != '{\n [20427 chars]d": "table"\n }\n },\n "parts[58010 chars]n}\n'
+P36 | cases.json: the time window opened into 2025, so the outside file is inside | planted in fixtures/local-context/cases.json | 4 failing
+    test_a_time_filter_is_on_the_planned_time_and_not_on_dates_in_the_text: AssertionError: 1 not greater than or equal to 2 : ['time-range-03']
+    test_coverage_is_recomputed_from_the_written_folder_for_every_case: AssertionError: Lists differ: [] != [('club/finance/treasurer-private.md', 'un[69 chars]lse)]
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [27830 chars]": 1743465600,\n "mtime_to": 17802719[50607 chars]n}\n' != '{\n [27830 chars]": 1777593600,\n "mtime_to": 17802719[50607 chars]n}\n'
     test_time_range_cases: AssertionError: Lists differ: ['club/maintenance/fuel-pump-2025.md', 'club/maintenance/fuel-pump-2026.md'] != ['club/maintenance/fuel-pump-2026.md']
-P32 | time-range: the answer file's planned time moved out of the window | planted in scripts/gen_local_context_corpus.py | 3 failing
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [386 chars]6": "e99a72270b9e467afc848441265ebf9ba25a82ab4[48725 chars]n}\n' != '{\n [386 chars]6": "a951e1f9315ae7cd0bbd53b9f6ac742773cd0edd9[48725 c
-    test_time_range_cases: AssertionError: Lists differ: [] != ['club/maintenance/fuel-pump-2026.md']
-    test_the_folder_is_the_same_on_two_runs_and_the_pinned_one: AssertionError: 'a951e1f9315ae7cd0bbd53b9f6ac742773cd0edd9cf70b5c2516e90ffd0f3267' != 'e99a72270b9e467afc848441265ebf9ba25a82ab4ee8b3377a880474de0bc981'
-P33 | time-range: a file that should have no time is given one (club/NOTES) | planted in scripts/gen_local_context_corpus.py | 4 failing
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [386 chars]6": "e99a72270b9e467afc848441265ebf9ba25a82ab4[48725 chars]n}\n' != '{\n [386 chars]6": "b61700adae0d0906ec43aa77bcf28ed2a4b06ba8d[48725 c
-    test_time_range_cases: AssertionError: Lists differ: ['club/NOTES', 'club/maintenance/hoist-strop-2025.md'] != ['club/maintenance/hoist-strop-2025.md']
-    test_the_folder_is_the_same_on_two_runs_and_the_pinned_one: AssertionError: 'b61700adae0d0906ec43aa77bcf28ed2a4b06ba8df4dfd388c22e9707ebd8ecc' != 'e99a72270b9e467afc848441265ebf9ba25a82ab4ee8b3377a880474de0bc981'
-    test_the_shapes_the_ruling_names: AssertionError: 4 != 5
-P34 | time-range: coverage says complete where a no-time file holds the words | planted in fixtures/local-context/cases.json | 3 failing
-    test_the_families_counts_ids_and_key_order: AssertionError: Tuples differ: ('complete', [{'path': 'club/maintenance/old-fuel-log.t[42 chars]']}]) != ('complete', [])
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [18431 chars]s": "complete",\n "files": [\n [30678 chars]n}\n' != '{\n [18431 chars]s": "incomplete",\n "files": [\n [30680 chars]n}\n'
-    test_time_range_cases: AssertionError: 'complete' != 'incomplete'
-P35 | name-vs-body: the body states the fact (a sum) that the case says is absent | planted in scripts/gen_local_context_corpus.py | 3 failing
-    test_name_against_body_cases: AssertionError: 'pounds' unexpectedly found in '# budget 2027\n\nthe committee has not yet discussed next year. this page is a placeholder of 9,000 pounds.\n' : name-vs-b
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [233 chars]s": 96987,\n "large_files": {\n "club/[48878 chars]n}\n' != '{\n [233 chars]s": 97003,\n "large_files": {\n "club/[48878 chars]n}\n'
-    test_the_folder_is_the_same_on_two_runs_and_the_pinned_one: AssertionError: 'b9aab3ab59a93505ca296e8a9371092e4ca64bdc60776d5888bdef45ab0b564e' != 'e99a72270b9e467afc848441265ebf9ba25a82ab4ee8b3377a880474de0bc981'
-P36 | name-vs-body: the file is renamed, so its name no longer holds the question's words | planted in scripts/gen_local_context_corpus.py | 4 failing
-    test_name_against_body_cases: KeyError: 'club/maintenance/hoist-service-date.md'
-    test_a_case_cites_only_files_of_the_folder_in_the_form_the_generator_wrote: AssertionError: 'club/maintenance/hoist-service-date.md' not found in {'club/NOTES': None, 'club/clubhouse/bar-stock.tsv': 1774313608, 'club/clubhouse/boiler.md': 1766769
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [386 chars]6": "e99a72270b9e467afc848441265ebf9ba25a82ab4[48725 chars]n}\n' != '{\n [386 chars]6": "1d2b8e6f99eee83a436b9ca19fc2559695989c6cf[48725 c
-    test_the_folder_is_the_same_on_two_runs_and_the_pinned_one: AssertionError: '1d2b8e6f99eee83a436b9ca19fc2559695989c6cfad3d53f11a0a1f7024a00da' != 'e99a72270b9e467afc848441265ebf9ba25a82ab4ee8b3377a880474de0bc981'
-P37 | literal: the literal occurs on a second line (in the decoy) | planted in scripts/gen_local_context_corpus.py | 3 failing
+P37 | folder: the answer file's text date moved into its window (planned time and text agree again) | planted in scripts/gen_local_context_corpus.py | 4 failing
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: ValueError: time-range-01: club/maintenance/fuel-pump-2026.md lines 3-3 do not hold the key '14 april 2026'
+    test_a_time_filter_is_on_the_planned_time_and_not_on_dates_in_the_text: AssertionError: 1 not greater than or equal to 2 : ['time-range-03']
+    test_every_committed_range_holds_its_keys_and_every_anchor_is_on_one_line: AssertionError: '14 april 2026' not found in 'the pump seal on the fuel pontoon was changed on 14 may 2026.' : time-range-01: club/maintenance/fuel-pump-2026.md 3-3
+    test_the_folder_is_the_same_in_two_processes_and_the_pinned_one: AssertionError: 'folder_sha256=d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0cbe162e1676d2cd7f6c59e2' not found in 'files=198 small_files=196 small_bytes=113173 large=club/log
+P38 | folder: times no longer follow the dates written in the text | planted in scripts/gen_local_context_corpus.py | 3 failing
+    test_planned_times_agree_with_content: AssertionError: 1766769767 not greater than or equal to 1770681600 : club/clubhouse/boiler.md is planned before a date it states
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [387 chars]6": "d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0[78050 chars]n}\n' != '{\n [387 chars]6": "1095105f7ad092db5477dcce6bd776ddb511c0021[78050 c
+    test_the_folder_is_the_same_in_two_processes_and_the_pinned_one: AssertionError: 'folder_sha256=d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0cbe162e1676d2cd7f6c59e2' not found in 'files=198 small_files=196 small_bytes=113175 large=club/log
+P39 | test helper: the date finder does not read abbreviated months | planted in tests/test_local_context_cases.py | 1 failing
+    test_the_date_forms_the_rule_looks_for: AssertionError: Lists differ: [1772496000, 1767916800] != [1772496000, 1780790400, 1767916800]
+P40 | folder: a file on the slipway is newer than the closure notice | planted in scripts/gen_local_context_corpus.py | 3 failing
+    test_name_against_body_cases: AssertionError: 1795944600 not less than 1795858200 : name-vs-body-01: club/finance/grant-letter.txt is newer
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [387 chars]6": "d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0[78050 chars]n}\n' != '{\n [387 chars]6": "cd83e84f3a950f1b29b17d6417aae7de558bbfbee[78050 c
+    test_the_folder_is_the_same_in_two_processes_and_the_pinned_one: AssertionError: 'folder_sha256=d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0cbe162e1676d2cd7f6c59e2' not found in 'files=198 small_files=196 small_bytes=113175 large=club/log
+P41 | folder: another file states the fact a silent case says is absent | planted in scripts/gen_local_context_corpus.py | 3 failing
+    test_name_against_body_cases: AssertionError: True is not false : name-vs-body-02: club/committee/budget-2026.md states the fact
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [237 chars]113175,\n "large_files": {\n "club/log[78200 chars]n}\n' != '{\n [237 chars]113171,\n "large_files": {\n "club/log[78200 chars]n}\n'
+    test_the_folder_is_the_same_in_two_processes_and_the_pinned_one: AssertionError: 'folder_sha256=d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0cbe162e1676d2cd7f6c59e2' not found in 'files=198 small_files=196 small_bytes=113171 large=club/log
+P42 | folder: the literal occurs on a second line (in the decoy) | planted in scripts/gen_local_context_corpus.py | 3 failing
     test_literal_cases: AssertionError: Lists differ: [('club/finance/grant-letter.txt', 3), ('club/finance/grant-note.txt', 3)] != [('club/finance/grant-letter.txt', 3)]
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [236 chars] 96987,\n "large_files": {\n "club/log[48875 chars]n}\n' != '{\n [236 chars] 96989,\n "large_files": {\n "club/log[48875 chars]n}\n'
-    test_the_folder_is_the_same_on_two_runs_and_the_pinned_one: AssertionError: '40f65b50937416dca3bb1c40c9e1005f8cb871346efb30c832a3e6fecaa2979a' != 'e99a72270b9e467afc848441265ebf9ba25a82ab4ee8b3377a880474de0bc981'
-P38 | large-file: the committed range is one line off the sentinel | planted in fixtures/local-context/cases.json | 3 failing
-    test_every_committed_range_holds_its_keys_and_every_anchor_is_on_one_line: AssertionError: 2 != 1 : large-file-01
-    test_large_file_cases: AssertionError: Tuples differ: ('club/logs/booking-2026.log', 2, 2) != ('club/logs/booking-2026.log', 1, 1)
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [42873 chars]ne": 2,\n "end_line": 2,\n [6238 chars]n}\n' != '{\n [42873 chars]ne": 1,\n "end_line": 1,\n [6238 chars]n}\n'
-P39 | multi-source: a span over 2,000 bytes | planted in scripts/gen_local_context_corpus.py | 3 failing
-    test_multi_source_cases: AssertionError: 2523 not less than 2000 : multi-source-03
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [233 chars]s": 96987,\n "large_files": {\n "club/[48878 chars]n}\n' != '{\n [233 chars]s": 99388,\n "large_files": {\n "club/[48878 chars]n}\n'
-    test_the_folder_is_the_same_on_two_runs_and_the_pinned_one: AssertionError: 'f2e0ea698f58a82fdbacfba313e138f27338fea051becd04ef3a768a1a2a6923' != 'e99a72270b9e467afc848441265ebf9ba25a82ab4ee8b3377a880474de0bc981'
-P40 | multi-source: a case of two files made one-file | planted in fixtures/local-context/cases.json | 3 failing
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [237 chars]113175,\n "large_files": {\n "club/log[78200 chars]n}\n' != '{\n [237 chars]113177,\n "large_files": {\n "club/log[78200 chars]n}\n'
+    test_the_folder_is_the_same_in_two_processes_and_the_pinned_one: AssertionError: 'folder_sha256=d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0cbe162e1676d2cd7f6c59e2' not found in 'files=198 small_files=196 small_bytes=113177 large=club/log
+P43 | cases.json: a scan alternative that spans two lines | planted in fixtures/local-context/cases.json | 3 failing
+    test_every_committed_range_holds_its_keys_and_every_anchor_is_on_one_line: AssertionError: 5 != 4 : literal-03
+    test_every_scan_alternative_is_one_line: AssertionError: 4 != 5 : literal-03
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [42805 chars]ne": 5,\n "keys": [\n [35632 chars]n}\n' != '{\n [42805 chars]ne": 4,\n "keys": [\n [35632 chars]n}\n'
+P44 | cases.json: the committed range is one line off the sentinel | planted in fixtures/local-context/cases.json | 2 failing
+    test_every_committed_range_holds_its_keys_and_every_anchor_is_on_one_line: AssertionError: 30762 != 30761 : incomplete-02
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [58654 chars] 30762,\n "end_line": 30762,\n [19783 chars]n}\n' != '{\n [58654 chars] 30761,\n "end_line": 30761,\n [19783 chars]n}\n'
+P45 | folder: a span over 2,000 bytes | planted in scripts/gen_local_context_corpus.py | 3 failing
+    test_multi_source_cases: AssertionError: 2523 not less than 2000 : multi-source-02
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [234 chars]": 113175,\n "large_files": {\n "club/[78203 chars]n}\n' != '{\n [234 chars]": 115576,\n "large_files": {\n "club/[78203 chars]n}\n'
+    test_the_folder_is_the_same_in_two_processes_and_the_pinned_one: AssertionError: 'folder_sha256=d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0cbe162e1676d2cd7f6c59e2' not found in 'files=198 small_files=196 small_bytes=115576 large=club/log
+P46 | cases.json: a case of two files made one-file | planted in fixtures/local-context/cases.json | 3 failing
     test_every_committed_range_holds_its_keys_and_every_anchor_is_on_one_line: AssertionError: 'club/clubhouse/keys.md' != 'club/safety/notices/notice-lifejacket-check.txt'
-    test_multi_source_cases: AssertionError: Tuples differ: (4, 2) != (3, 3)
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [34100 chars]club/safety/notices/notice-lifejacket-check.tx[15036 chars]n}\n' != '{\n [34100 chars]club/clubhouse/keys.md",\n "start_l[15011 chars]n}
-P41 | incomplete: an answer key also occurs in a readable file | planted in scripts/gen_local_context_corpus.py | 3 failing
+    test_multi_source_cases: AssertionError: 'across' != 'within'
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [47270 chars]club/safety/notices/notice-lifejacket-check.tx[31192 chars]n}\n' != '{\n [47270 chars]club/clubhouse/keys.md",\n "start_l[31167 chars]n}
+P47 | folder: the handbook's late fact moved near the early one | planted in scripts/gen_local_context_corpus.py | 4 failing
+    test_every_committed_range_holds_its_keys_and_every_anchor_is_on_one_line: AssertionError: 91 != 27 : multi-source-04
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [387 chars]6": "d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0[78050 chars]n}\n' != '{\n [387 chars]6": "bb3745498e0cdfdc6bd82f4cd195f2a3b21abbbda[78050 c
+    test_the_handbook_is_long_prose_with_two_far_apart_pairs: AssertionError: Lists differ: [1, 2, 3, 12] != [1, 2, 11, 12]
+    test_the_folder_is_the_same_in_two_processes_and_the_pinned_one: AssertionError: 'folder_sha256=d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0cbe162e1676d2cd7f6c59e2' not found in 'files=198 small_files=196 small_bytes=113175 large=club/log
+P48 | folder: an answer key also occurs in a readable file | planted in scripts/gen_local_context_corpus.py | 3 failing
     test_incomplete_cases: AssertionError: b'rf-7719' unexpectedly found in b'# fees 2026\n\nfull member 180 pounds, family 260, junior 60, cadet 35. ref rf-7719.\n' : incomplete-01: club/finance/f
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [233 chars]s": 96987,\n "large_files": {\n "club/[48878 chars]n}\n' != '{\n [233 chars]s": 97000,\n "large_files": {\n "club/[48878 chars]n}\n'
-    test_the_folder_is_the_same_on_two_runs_and_the_pinned_one: AssertionError: '90dee3f20b608e96d84aab2eff18a15eddb7b3353d2e5226366aa41972a85fe0' != 'e99a72270b9e467afc848441265ebf9ba25a82ab4ee8b3377a880474de0bc981'
-P42 | incomplete: a file the case calls unreadable is readable | planted in scripts/gen_local_context_corpus.py | 1 failing
-    test_incomplete_cases: AssertionError: 'home/health/clinic-letter.txt' not found in ['club/finance/treasurer-private.md', 'home/lists/old-wishes.txt']
-P43 | incomplete: the over-cap log is 9 MiB | planted in scripts/gen_local_context_corpus.py | 6 failing
-    test_every_committed_range_holds_its_keys_and_every_anchor_is_on_one_line: AssertionError: 61524 != 50337 : large-file-02
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [236 chars] 113175,\n "large_files": {\n "club/lo[78201 chars]n}\n' != '{\n [236 chars] 113188,\n "large_files": {\n "club/lo[78201 chars]n}\n'
+    test_the_folder_is_the_same_in_two_processes_and_the_pinned_one: AssertionError: 'folder_sha256=d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0cbe162e1676d2cd7f6c59e2' not found in 'files=198 small_files=196 small_bytes=113188 large=club/log
+P49 | folder: a file the case calls unreadable is readable | planted in scripts/gen_local_context_corpus.py | 1 failing
+    setUpModule: NameError: name 'NO_TIME' is not defined
+P50 | folder: the over-cap log is 9 MiB | planted in scripts/gen_local_context_corpus.py | 7 failing
+    test_coverage_is_recomputed_from_the_written_folder_for_every_case: AssertionError: Lists differ: ['not_text', 'unreadable', 'unreadable'] != ['not_text', 'too_large', 'unreadable', 'unreadable']
+    test_every_committed_range_holds_its_keys_and_every_anchor_is_on_one_line: AssertionError: 30761 != 25168 : incomplete-02
     test_incomplete_cases: AssertionError: 9437184 not greater than 10485760
     test_large_file_cases: AssertionError: Tuples differ: ('club/logs/booking-2026.log', 61524, 61524) != ('club/logs/booking-2026.log', 50337, 50337)
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [298 chars]og": 11534336,\n "club/logs/pontoon-senso[48813 chars]n}\n' != '{\n [298 chars]og": 9437184,\n "club/logs/pontoon-sensor[48812 chars]n}\n'
-    test_the_folder_is_the_same_on_two_runs_and_the_pinned_one: AssertionError: '216be98df60503d9b7df1848be4f26942ed7eec8a679c2b5c95474889349fe76' != 'e99a72270b9e467afc848441265ebf9ba25a82ab4ee8b3377a880474de0bc981'
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [299 chars]og": 11534336,\n "club/logs/pontoon-senso[78138 chars]n}\n' != '{\n [299 chars]og": 9437184,\n "club/logs/pontoon-sensor[73145 chars]n}\n'
+    test_the_folder_is_the_same_in_two_processes_and_the_pinned_one: AssertionError: 'folder_sha256=d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0cbe162e1676d2cd7f6c59e2' not found in 'files=198 small_files=196 small_bytes=113175 large=club/log
     test_the_large_files_have_their_exact_sizes_and_sentinels_by_byte_offset: AssertionError: 9437184 != 11534336 : club/logs/booking-2026.log
-P44 | negative: a negative case's word occurs as a token in a file | planted in scripts/gen_local_context_corpus.py | 3 failing
-    test_negative_cases: AssertionError: 'sauna' unexpectedly found in {'in', 'automatic', 's', 'sauna', 'red', 'locker', 'ones', 'a', 'lifejackets', 'serviced', 'year', 'are', 'once', 'the', 'ch
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [233 chars]s": 96987,\n "large_files": {\n "club/[48878 chars]n}\n' != '{\n [233 chars]s": 97000,\n "large_files": {\n "club/[48878 chars]n}\n'
-    test_the_folder_is_the_same_on_two_runs_and_the_pinned_one: AssertionError: 'c21d08519abd92d2a46d7e1270382fa7976fdeda2703031fcd64ff5e9f34b969' != 'e99a72270b9e467afc848441265ebf9ba25a82ab4ee8b3377a880474de0bc981'
-P45 | negative: a negative case's word occurs inside a longer word | planted in scripts/gen_local_context_corpus.py | 3 failing
-    test_negative_cases: AssertionError: 'croquet' unexpectedly found in 'old wish list: a croquettournaments kite, a torch, walking boots\n' : negative-03: home/lists/old-wishes.txt holds the le
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [233 chars]s": 96987,\n "large_files": {\n "club/[48878 chars]n}\n' != '{\n [233 chars]s": 97006,\n "large_files": {\n "club/[48878 chars]n}\n'
-    test_the_folder_is_the_same_on_two_runs_and_the_pinned_one: AssertionError: 'c268e670c73bb412a804b6294457f82aeecd81c13faeef1b85edd20545669ac3' != 'e99a72270b9e467afc848441265ebf9ba25a82ab4ee8b3377a880474de0bc981'
-P46 | large-file: the quarter sentinel is not on the line holding its byte | planted in scripts/gen_local_context_corpus.py | 3 failing
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [386 chars]6": "e99a72270b9e467afc848441265ebf9ba25a82ab4[48725 chars]n}\n' != '{\n [386 chars]6": "d80db0fd81d4508457b055192d5fd9fe47132d7cf[48725 c
-    test_the_folder_is_the_same_on_two_runs_and_the_pinned_one: AssertionError: 'd80db0fd81d4508457b055192d5fd9fe47132d7cff2be60dc1df28528d14f7cc' != 'e99a72270b9e467afc848441265ebf9ba25a82ab4ee8b3377a880474de0bc981'
+P51 | folder: a negative case's word occurs as a token in a file | planted in scripts/gen_local_context_corpus.py | 3 failing
+    test_negative_cases: AssertionError: 'sauna' unexpectedly found in {'are', 'red', 'locker', 'automatic', 's', 'ones', 'sauna', 'serviced', 'in', 'lifejackets', 'once', 'a', 'year', 'children'
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [236 chars] 113175,\n "large_files": {\n "club/lo[78201 chars]n}\n' != '{\n [236 chars] 113188,\n "large_files": {\n "club/lo[78201 chars]n}\n'
+    test_the_folder_is_the_same_in_two_processes_and_the_pinned_one: AssertionError: 'folder_sha256=d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0cbe162e1676d2cd7f6c59e2' not found in 'files=198 small_files=196 small_bytes=113188 large=club/log
+P52 | folder: a negative case's word occurs inside a longer word | planted in scripts/gen_local_context_corpus.py | 3 failing
+    test_negative_cases: AssertionError: 'croquet' unexpectedly found in 'old wish list: a croquettournaments kite, a torch, walking boots\n' : negative-04: home/lists/old-wishes.txt holds the le
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [236 chars] 113175,\n "large_files": {\n "club/lo[78201 chars]n}\n' != '{\n [236 chars] 113194,\n "large_files": {\n "club/lo[78201 chars]n}\n'
+    test_the_folder_is_the_same_in_two_processes_and_the_pinned_one: AssertionError: 'folder_sha256=d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0cbe162e1676d2cd7f6c59e2' not found in 'files=198 small_files=196 small_bytes=113194 large=club/log
+P53 | folder: the near-miss file no longer holds a word one edit away | planted in scripts/gen_local_context_corpus.py | 3 failing
+    test_negative_cases: AssertionError: 'fauna' not found in {'banks', 'disturb', 'flora', 'please', 'not', 'the', 'wildlife', 'mud', 'creek', 'on', 'at', 'low', 'water', 'do'}
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [387 chars]6": "d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0[78050 chars]n}\n' != '{\n [387 chars]6": "b7acf3c550174bfae45c22afc0d60c688f3ee921e[78050 c
+    test_the_folder_is_the_same_in_two_processes_and_the_pinned_one: AssertionError: 'folder_sha256=d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0cbe162e1676d2cd7f6c59e2' not found in 'files=198 small_files=196 small_bytes=113175 large=club/log
+P54 | test helper: the edit distance counts a substitution as two | planted in tests/test_local_context_cases.py | 2 failing
+    test_negative_cases: AssertionError: 2 != 1
+    test_the_edit_distance_helper: AssertionError: 2 != 1
+P55 | cases script: the streaming locator skips the first line of a large file | planted in scripts/local_context_cases.py | 2 failing
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: ValueError: club/logs/booking-2026.log: anchor 'CR-2026-0001' is on 0 lines, not exactly one
+    test_the_streaming_locator_finds_the_sentinels_at_the_lines_the_disk_has: ValueError: club/logs/booking-2026.log: anchor 'amberlight-first' is on 0 lines, not exactly one
+P56 | cases.json: a frozen check differs | planted in fixtures/local-context/cases.json | 1 failing
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [6656 chars] "opem"\n ],\n "topic": [\n "[71781 chars]n}\n' != '{\n [6656 chars] "open"\n ],\n "topic": [\n "[71781 chars]n}\n'
+P57 | folder: the large file's quarter sentinel is not on the line holding its byte | planted in scripts/gen_local_context_corpus.py | 4 failing
+    test_every_committed_range_holds_its_keys_and_every_anchor_is_on_one_line: AssertionError: 30761 != 30793 : incomplete-02
+    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [387 chars]6": "d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0[78050 chars]n}\n' != '{\n [387 chars]6": "c2eeccd953875c19caccefa9e0021850e8aed59e0[78050 c
+    test_the_folder_is_the_same_in_two_processes_and_the_pinned_one: AssertionError: 'folder_sha256=d8284e361ea4b855a5ed1a0beb5029c76fc2b62a0cbe162e1676d2cd7f6c59e2' not found in 'files=198 small_files=196 small_bytes=113175 large=club/log
     test_the_large_files_have_their_exact_sizes_and_sentinels_by_byte_offset: AssertionError: False is not true : ('club/logs/booking-2026.log', 'q1')
-P47 | split: a held-out case marked tuning (totals 37 / 21) | planted in fixtures/local-context/cases.json | 3 failing
-    test_fifty_eight_cases_36_tuning_and_22_held_out: AssertionError: 37 != 36
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [4741 chars]t": "tuning",\n "question": "When was the[44368 chars]n}\n' != '{\n [4741 chars]t": "held_out",\n "question": "When was t[44370 chars]n}\
-    test_the_split_is_the_rule: AssertionError: {'one[27 chars]ile-02': 'tuning', 'one-file-03': 'held_out', [69 chars]ing'} != {'one[27 chars]ile-05': 'tuning', 'one-file-06': 'tuning', 'o[71 chars]out
-P48 | name-vs-body: the frozen check differs | planted in fixtures/local-context/cases.json | 1 failing
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [3307 chars]poundz"\n ]\n },\n "name-vs-body-02[45804 chars]n}\n' != '{\n [3307 chars]pounds"\n ]\n },\n "name-vs-body-02[45804 chars]n}\n'
-P49 | kind: a scope that is not one of the profile kinds | planted in fixtures/local-context/cases.json | 2 failing
-    test_kind_cases: AssertionError: 'spreadsheet' not found in ('prose', 'markdown', 'table', 'structured', 'log', 'source', 'list', 'other-text')
-    test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: AssertionError: '{\n [13897 chars]d": "spreadsheet"\n }\n },\n [35220 chars]n}\n' != '{\n [13897 chars]d": "table"\n }\n },\n "parts[35214 chars]n}\n'
+
+Tests and the plants that failed them (the first three):
+  test_the_folder_is_the_same_in_two_processes_and_the_pinned_one: P01, P02, P04
+  test_the_digest_covers_names_bytes_and_times: P02
+  test_what_is_on_disk_is_the_plan: P03, P06, P12
+  test_the_shapes_the_ruling_names: P04
+  test_two_files_are_unreadable_and_the_folder_can_be_cleaned: P05, P06
+  test_restore_permissions_makes_a_locked_folder_removable: P06
+  test_write_corpus_refuses_a_full_folder: P07
+  test_the_not_text_files: P08
+  test_the_large_files_have_their_exact_sizes_and_sentinels_by_byte_offset: P09, P50, P57
+  test_a_sentinel_occurs_nowhere_else: P10
+  test_tamil_names_and_their_normalization_forms: P11
+  test_no_two_names_differ_only_by_normalization_or_case: P12
+  test_the_collision_check_finds_a_planted_pair: P13
+  test_phone_numbers_and_web_addresses_are_the_invented_ones: P14, P15, P16
+  test_the_address_check_finds_planted_faults: P16
+  test_the_generator_names_no_real_place: P17
+  test_the_four_firm_names_are_gone_and_the_new_ones_are_in: P18
+  test_the_families_counts_ids_and_key_order: P19, P20
+  test_the_sub_types_of_every_family: P20
+  test_the_split_is_the_rule_recomputed_here: P21
+  test_no_held_out_case_shares_a_file_with_a_tuning_case: P21
+  test_the_files_are_what_the_script_writes_and_every_case_matches_its_digest: P01, P02, P04
+  test_any_edit_to_a_case_changes_its_digest: P23
+  test_every_committed_range_holds_its_keys_and_every_anchor_is_on_one_line: P06, P09, P11
+  test_a_case_cites_only_files_of_the_folder_in_the_form_the_generator_wrote: P11, P26
+  test_must_not_cite_files_are_not_answers_and_hold_what_makes_them_tempting: P26, P27, P30
+  test_coverage_is_recomputed_from_the_written_folder_for_every_case: P03, P04, P05
+  test_the_photo_file_is_skipped_by_the_engine_and_named_by_no_case: P29
+  test_one_file_cases: P20, P30
+  test_two_scripts_cases: P31
+  test_normalization_differs_in_the_bytes_the_query_meets: P11, P12, P32
+  test_path_prefix_cases: P33
+  test_kind_cases: P34, P35
+  test_time_range_cases: P04, P36
+  test_a_time_filter_is_on_the_planned_time_and_not_on_dates_in_the_text: P36, P37
+  test_planned_times_agree_with_content: P38
+  test_the_date_forms_the_rule_looks_for: P39
+  test_name_against_body_cases: P40, P41
+  test_literal_cases: P42
+  test_every_scan_alternative_is_one_line: P43
+  test_large_file_cases: P09, P50
+  test_multi_source_cases: P45, P46
+  test_the_handbook_is_long_prose_with_two_far_apart_pairs: P47
+  test_incomplete_cases: P05, P06, P28
+  test_negative_cases: P51, P52, P53
+  test_the_edit_distance_helper: P54
+  test_the_streaming_locator_finds_the_sentinels_at_the_lines_the_disk_has: P55

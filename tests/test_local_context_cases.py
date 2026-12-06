@@ -1307,7 +1307,7 @@ class CaseTests(unittest.TestCase):
             self.assertNotIn(needle, blob)
         self.assertEqual(sorted(c["subtype"] for c in mine), ["absent", "absent", "near-miss", "near-miss", "unscoped"])
 
-    def test_the_edit_distance_and_phone_helpers(self):
+    def test_the_edit_distance_helper(self):
         self.assertEqual(edit_distance("sauna", "fauna"), 1)
         self.assertEqual(edit_distance("drone", "drove"), 1)
         self.assertEqual(edit_distance("drone", "done"), 1)
