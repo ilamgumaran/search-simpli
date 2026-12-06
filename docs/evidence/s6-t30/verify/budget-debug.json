@@ -1,0 +1,118 @@
+{
+  "label": "debug",
+  "table": {
+    "1": [
+      {
+        "status": 1,
+        "stdout_empty": true,
+        "kind": "ran out reading",
+        "pattern_matches": true
+      },
+      {
+        "status": 1,
+        "stdout_empty": true,
+        "kind": "ran out reading",
+        "pattern_matches": true
+      },
+      {
+        "status": 1,
+        "stdout_empty": true,
+        "kind": "ran out reading",
+        "pattern_matches": true
+      }
+    ],
+    "2": [
+      {
+        "status": 1,
+        "stdout_empty": true,
+        "kind": "ran out reading",
+        "pattern_matches": true
+      },
+      {
+        "status": 1,
+        "stdout_empty": true,
+        "kind": "ran out reading",
+        "pattern_matches": true
+      },
+      {
+        "status": 1,
+        "stdout_empty": true,
+        "kind": "ran out reading",
+        "pattern_matches": true
+      }
+    ],
+    "3": [
+      {
+        "status": 1,
+        "stdout_empty": true,
+        "kind": "outlasts",
+        "pattern_matches": true
+      },
+      {
+        "status": 1,
+        "stdout_empty": true,
+        "kind": "outlasts",
+        "pattern_matches": true
+      },
+      {
+        "status": 1,
+        "stdout_empty": true,
+        "kind": "outlasts",
+        "pattern_matches": true
+      }
+    ],
+    "4": [
+      {
+        "status": 1,
+        "stdout_empty": true,
+        "kind": "outlasts",
+        "pattern_matches": true
+      },
+      {
+        "status": 1,
+        "stdout_empty": true,
+        "kind": "outlasts",
+        "pattern_matches": true
+      },
+      {
+        "status": 1,
+        "stdout_empty": true,
+        "kind": "outlasts",
+        "pattern_matches": true
+      }
+    ],
+    "5": [
+      {
+        "status": 1,
+        "stdout_empty": true,
+        "kind": "outlasts",
+        "pattern_matches": true
+      },
+      {
+        "status": 1,
+        "stdout_empty": true,
+        "kind": "outlasts",
+        "pattern_matches": true
+      },
+      {
+        "status": 1,
+        "stdout_empty": true,
+        "kind": "outlasts",
+        "pattern_matches": true
+      }
+    ]
+  },
+  "pattern_probes": {
+    "outlasts, exact": true,
+    "ran out reading, exact": true,
+    "a third message (capacity, other text)": false,
+    "another code": false,
+    "another budget": false,
+    "another line": false,
+    "no trailing newline": false,
+    "a second line after it": false,
+    "a line before it": false,
+    "an extra empty line after it": true,
+    "empty (an answer, nothing on stderr)": false
+  }
+}

@@ -1,0 +1,15 @@
+ERROR
+
+======================================================================
+ERROR: setUpClass (tests.test_plant.C)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/mini-setupclass/tests/test_plant.py", line 7, in setUpClass
+    raise RuntimeError("planted setUpClass error")
+RuntimeError: planted setUpClass error
+
+----------------------------------------------------------------------
+Ran 0 tests in 0.000s
+
+FAILED (errors=1)
+::error title=ERROR%3A tests.test_plant.C.setUpClass::python3 -m unittest -v tests.test_plant exited 1: Ran 0 tests in 0.000s; FAILED (errors=1)%0ARuntimeError: planted setUpClass error%0Aat File "tests/test_plant.py", line 7, in setUpClass

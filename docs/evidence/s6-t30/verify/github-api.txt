@@ -1,0 +1,199 @@
+GitHub public API, unauthenticated, read 6 Dec 2026 by the S6-T30 verifier (9 requests).
+Fields extracted from the JSON; the raw responses are not kept here.
+
+GET /repos/<repository>/actions/runs?branch=main&per_page=30  (workflow, event, commit, created, conclusion)
+  47669300907  checks  push  636d16b  2026-12-06T15:49:55Z  failure
+  47663332934  checks  push  34b87a1  2026-12-06T14:51:21Z  failure
+  47345503532  checks  push  d3da8ec  2026-12-04T13:36:57Z  failure
+  47234350620  checks  push  faed57a  2026-12-04T00:13:02Z  failure
+  47170448304  checks  push  c9179e7  2026-12-03T18:08:47Z  failure
+  47170161924  checks  push  28592b6  2026-12-03T18:07:17Z  failure
+  46529921208  checks  push  1046936  2026-11-30T22:43:40Z  failure
+  46377079789  checks  push  fc8058c  2026-11-30T07:52:27Z  failure
+  46374552510  checks  push  0e3ec83  2026-11-30T07:32:48Z  failure
+  46358913803  checks  push  da52150  2026-11-30T05:20:22Z  failure
+  46330844080  checks  push  b2ca635  2026-11-30T00:45:52Z  failure
+  46283800333  checks  push  537db1c  2026-11-29T16:24:06Z  failure
+  46283727071  checks  push  e344413  2026-11-29T16:23:19Z  failure
+  45211818721  checks  push  43a308d  2026-11-23T16:01:46Z  failure
+  45209003453  checks  push  85c74bb  2026-11-23T15:46:39Z  success
+  45122935440  checks  push  2307d1f  2026-11-23T06:15:54Z  success
+
+GET /repos/<repository>/actions/runs/45211818721/jobs  (commit 43a308d)
+  job 137822355957  checks: failure
+    Set up Python: success
+    Python behavioral tests (dependency-free base): success
+    J2 judged pack (Python reference) through the gate: success
+    No trailing whitespace in docs/scripts: failure
+    Post Set up Python: skipped
+  job 137822355239  native-linux: success
+    Set up Python: success
+    Filename query access and scratch complexity (no skips): success
+    Python behavioral tests with native CLI: success
+    Folder-knowledge surfaces and MCP (no skips allowed): success
+    Post Set up Python: success
+  job 137822355839  native-linux-release: success
+    Set up Python: success
+    J2 through the ReleaseSmall searchd (content and both, no skips): success
+    Python behavioral tests against the ReleaseSmall searchd: success
+    Folder surfaces, tool schemas and MCP against the ReleaseSmall searchd (no skips allowed): success
+    Post Set up Python: success
+  job 137822355758  unicode-13-goldens: success
+    Set up Python 3.9 (Unicode 13.0.0): success
+    Golden and Unicode table regeneration (no skips allowed): success
+    Post Set up Python 3.9 (Unicode 13.0.0): success
+
+GET /repos/<repository>/actions/runs/46283727071/jobs  (commit e344413)
+  job 141411482687  checks: failure
+    Set up Python: success
+    Python behavioral tests (dependency-free base): success
+    J2 judged pack (Python reference) through the gate: success
+    No trailing whitespace in docs/scripts: failure
+    Post Set up Python: skipped
+  job 141411482315  native-linux: failure
+    Set up Python: success
+    Filename query access and scratch complexity (no skips): success
+    Python behavioral tests with native CLI: failure
+    Folder-knowledge surfaces and MCP (no skips allowed): skipped
+    Post Set up Python: skipped
+  job 141411482511  native-linux-release: success
+    Set up Python: success
+    J2 through the ReleaseSmall searchd (content and both, no skips): success
+    Python behavioral tests against the ReleaseSmall searchd: success
+    Folder surfaces, tool schemas and MCP against the ReleaseSmall searchd (no skips allowed): success
+    Post Set up Python: success
+  job 141411482509  unicode-13-goldens: success
+    Set up Python 3.9 (Unicode 13.0.0): success
+    Golden and Unicode table regeneration (no skips allowed): success
+    Post Set up Python 3.9 (Unicode 13.0.0): success
+
+GET /repos/<repository>/actions/runs/46283800333/jobs  (commit 537db1c)
+  job 141411714943  checks: failure
+    Set up Python: success
+    Python behavioral tests (dependency-free base): success
+    J2 judged pack (Python reference) through the gate: success
+    No trailing whitespace in docs/scripts: failure
+    Post Set up Python: skipped
+  job 141411715018  native-linux: failure
+    Set up Python: success
+    Filename query access and scratch complexity (no skips): success
+    Python behavioral tests with native CLI: failure
+    Folder-knowledge surfaces and MCP (no skips allowed): skipped
+    Post Set up Python: skipped
+  job 141411714900  native-linux-release: success
+    Set up Python: success
+    J2 through the ReleaseSmall searchd (content and both, no skips): success
+    Python behavioral tests against the ReleaseSmall searchd: success
+    Folder surfaces, tool schemas and MCP against the ReleaseSmall searchd (no skips allowed): success
+    Post Set up Python: success
+  job 141411714697  unicode-13-goldens: success
+    Set up Python 3.9 (Unicode 13.0.0): success
+    Golden and Unicode table regeneration (no skips allowed): success
+    Post Set up Python 3.9 (Unicode 13.0.0): success
+
+GET /repos/<repository>/actions/runs/46330844080/jobs  (commit b2ca635)
+  job 141560034057  checks: failure
+    Set up Python: success
+    Python behavioral tests (dependency-free base): success
+    J2 judged pack (Python reference) through the gate: success
+    No trailing whitespace in docs/scripts: failure
+    Post Set up Python: skipped
+  job 141560034572  native-linux: failure
+    Set up Python: success
+    Filename query access and scratch complexity (no skips): success
+    Python behavioral tests with native CLI: failure
+    Folder-knowledge surfaces and MCP (no skips allowed): skipped
+    Post Set up Python: skipped
+  job 141560034399  native-linux-release: failure
+    Set up Python: success
+    J2 through the ReleaseSmall searchd (content and both, no skips): success
+    Python behavioral tests against the ReleaseSmall searchd: failure
+    Folder surfaces, tool schemas and MCP against the ReleaseSmall searchd (no skips allowed): skipped
+    Post Set up Python: skipped
+  job 141560034376  unicode-13-goldens: success
+    Set up Python 3.9 (Unicode 13.0.0): success
+    Golden and Unicode table regeneration (no skips allowed): success
+    Post Set up Python 3.9 (Unicode 13.0.0): success
+
+GET /repos/<repository>/actions/runs/47664891975/jobs  (commit bdcfcf0)
+  job 146130504016  checks: success
+    Set up Python: success
+    Python behavioral tests (dependency-free base): success
+    J2 judged pack (Python reference) through the gate: success
+    No trailing whitespace in docs/scripts: success
+    Post Set up Python: success
+  job 146130503654  native-linux: failure
+    Set up Python: success
+    Filename query access and scratch complexity (no skips): success
+    Python behavioral tests with native CLI: failure
+    Folder-knowledge surfaces and MCP (no skips allowed): skipped
+    Post Set up Python: skipped
+  job 146130503982  native-linux-release: failure
+    Set up Python: success
+    J2 through the ReleaseFast searchd (content and both, no skips): success
+    Python behavioral tests against the ReleaseFast searchd: failure
+    Folder surfaces, tool schemas and MCP against the ReleaseFast searchd (no skips allowed): skipped
+    Post Set up Python: skipped
+  job 146130504085  unicode-13-goldens: success
+    Set up Python 3.9 (Unicode 13.0.0): success
+    Golden and Unicode table regeneration (no skips allowed): success
+    Post Set up Python 3.9 (Unicode 13.0.0): success
+
+GET /repos/<repository>/actions/runs/47667542292/jobs  (commit a147e46)
+  job 146138865162  checks: success
+    Set up Python: success
+    Python behavioral tests (dependency-free base): success
+    J2 judged pack (Python reference) through the gate: success
+    No trailing whitespace in docs/scripts: success
+    Post Set up Python: success
+  job 146138864871  native-linux: success
+    Set up Python: success
+    Filename query access and scratch complexity (no skips): success
+    Python behavioral tests with native CLI: success
+    Folder-knowledge surfaces and MCP (no skips allowed): success
+    Post Set up Python: success
+  job 146138865222  native-linux-release: success
+    Set up Python: success
+    J2 through the ReleaseFast searchd (content and both, no skips): success
+    Python behavioral tests against the ReleaseFast searchd: success
+    Folder surfaces, tool schemas and MCP against the ReleaseFast searchd (no skips allowed): success
+    Post Set up Python: success
+  job 146138865209  unicode-13-goldens: success
+    Set up Python 3.9 (Unicode 13.0.0): success
+    Golden and Unicode table regeneration (no skips allowed): success
+    Post Set up Python 3.9 (Unicode 13.0.0): success
+
+GET /repos/<repository>/check-runs/146130503654/annotations  (4 annotations)
+  [warning] (no title)
+      Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5.
+  [failure] (no title)
+      Process completed with exit code 1.
+  [failure] FAIL: test_scan.BudgetTests.test_ruling_2_listing_matches_is_linear
+      python3 -m unittest discover -s tests -v exited 1: Ran 715 tests in 342.126s; FAILED (failures=2, skipped=15)
+      AssertionError: 'line 1 of r-legacy/x.txt outlasts time_budget_ms (5)' not found in 'searchd: SS_ERR_CAPACITY: time_budget_ms (5) ran out reading r-legacy/x.txt, and line 1 did not finish in the 10 ms after: raise it (at most 30000) or narrow the scope\n'
+      at File "tests/test_scan.py", line 591, in test_ruling_2_listing_matches_is_linear
+  [failure] FAIL: test_cli_path_errors.PathErrorTests.test_apply_names_its_changes_file_and_its_index (args=('apply', 'idx', '--changes', 'file.txt/x.json'))
+      python3 -m unittest discover -s tests -v exited 1: Ran 715 tests in 342.126s; FAILED (failures=2, skipped=15)
+      AssertionError: "error: NotDir: cannot read file 'file.txt/x.json[35 chars]er\n" != "error: FileNotFound: cannot read file 'file.txt/[29 chars]er\n"
+      - error: NotDir: cannot read file 'file.txt/x.json': a part of the path is not a folder
+      + error: FileNotFound: cannot read file 'file.txt/x.json': no such file or folder
+      at File "tests/test_cli_path_errors.py", line 80, in expect
+
+GET /repos/<repository>/check-runs/146130503982/annotations  (6 annotations)
+  [warning] (no title)
+      Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5.
+  [failure] (no title)
+      Process completed with exit code 1.
+  [failure] FAIL: test_cli_path_errors.PathErrorTests.test_apply_names_its_changes_file_and_its_index (args=('apply', 'idx', '--changes', 'file.txt/x.json'))
+      python3 -m unittest discover -s tests -v exited 1: Ran 715 tests in 203.074s; FAILED (failures=1, skipped=15)
+      AssertionError: "error: NotDir: cannot read file 'file.txt/x.json[35 chars]er\n" != "error: FileNotFound: cannot read file 'file.txt/[29 chars]er\n"
+      - error: NotDir: cannot read file 'file.txt/x.json': a part of the path is not a folder
+      + error: FileNotFound: cannot read file 'file.txt/x.json': no such file or folder
+      at File "tests/test_cli_path_errors.py", line 80, in expect
+  [notice] planted regression caught
+      the gate failed the planted native run (exit 1; 441 failures, 46 of them control rank-1 losses)
+  [notice] J2 x86_64 vs baseline
+      no row differs: every first grade-2 rank (452 over both variants), slice metric and negative equals the macOS arm64 baseline
+  [notice] J2 native run
+      290 queries x 2 variants, none skipped. searchd sha256 a03946b17c1b20ceddf7343b6ab03098e6a7733c128f5fb0c4e478603593dd97 (3019736 B, ReleaseFast, zig 0.16.0) built from commit bdcfcf028765817a854bfc12527d3a18393cae02; natives digest 4c0476ce098abb03be9e5ee08485e290ec4b0c708133748f316ae05126421a61 (matches the committed SOURCE-SHA256: True); policies: analyzer_id analyzer-v2, chunkers ['line-window-v1', 'md-section-v1'], filename_policy_id filename-field-v1, title_policy_id title-field-v1, fuzzy_policy_id fuzzy-v1, fold_policy_id fold-groups-v3
+
