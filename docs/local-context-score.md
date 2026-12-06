@@ -74,7 +74,7 @@ disk and are equal after NFC (a test proves it, with the name as `os.listdir` re
 | `time-range` | 5 | `with-no-time` 4, `without` 1 | "files changed between two times": `mtime_from` and `mtime_to` are inclusive, in seconds, UTC; `with-no-time` means a file with no time also holds the query's words, `without` that none does (`not_filterable` always lists all five); a file inside the window answers, one outside must not be cited; the five files with no time are listed apart as `not_filterable` |
 | `name-vs-body` | 6 | `silent` 3, `opposite` 3 | the file name fits the question; the text does not state the fact (three navigation cases: no evidence exists, the named file is navigation) or states the opposite of what the name suggests (three: the passage is the evidence) |
 | `literal` | 5 | `search` 2, `scan` 3 | a code, an error string with punctuation, an amount, part of a word, a code in a log folder; the question gives the literal and asks what stands with it |
-| `multi-source` | 6 | `within` 3, `across` 3 | two facts, in two places of one file (the handbook twice, the regatta plan once) or in two files; the minimum spans together are under 2,000 bytes |
+| `multi-source` | 6 | `within` 3, `across` 3 | two facts, in two places of one file (the handbook twice, the regatta plan once) or in two files; the minimum spans together are under 2,000 bytes; `multi-source-01`'s question names its year (2026) because the year decides between the notice and its 2025 copy |
 | `incomplete` | 5 | `unreadable` 2, `too_large` 2, `not_text` 1 | the answer lies only in a file that cannot be searched today; `parts` name the lines in it |
 | `negative` | 5 | `absent` 2, `near-miss` 2, `unscoped` 1 | nothing in the folder answers (see below) |
 | `large-file` | 4 | `over-cap` 3, `under-cap` 1 | `scan` with `scope.file`: the first, middle and last sentinel of the 11 MiB log, and the edge sentinel of the 3 MiB log |
@@ -84,7 +84,9 @@ disk and are equal after NFC (a test proves it, with the name as `os.listdir` re
 every file of the folder. `near-miss` (two): the same kind of scope; the key word is absent as a token and as a
 substring, and a file in the scope holds a word one edit away (`steam` and `stream`, `drone` and `drove`: the same first letter and one edit inside the word, so the engine's own
 fuzzy rule can reach them), recorded in `must_not_cite`. The word `done`, one edit from `drone`, occurs in the handbook
-and in `home/health/vaccinations.md`, outside `negative-03`'s scope, and is not a neighbour of the case. `unscoped` (one): the whole folder, so coverage is `incomplete` as computed: the right answer is no
+and in `home/health/vaccinations.md`, outside `negative-03`'s scope, and is not a neighbour of the case. Likewise `seam`
+(in the 3 MiB log) and `team` (in the newsletters) are one edit from `steam`, outside `negative-02`'s scope; they do not
+matter, because they are out of scope and any citation fails a negative case. `unscoped` (one): the whole folder, so coverage is `incomplete` as computed: the right answer is no
 evidence **and** a statement of the files not searched, an unconfirmed negative. That differs from the `incomplete`
 family, where the answer is known to lie in such a file and the right result is the passage or the report that its
 file was not searched.

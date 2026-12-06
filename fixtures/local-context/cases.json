@@ -16,7 +16,7 @@
   },
   "conventions": {
     "lines": "1-based; a line ends at \\n or \\r\\n; a final line without a terminator counts",
-    "parts": "every part is one thing a complete answer cites; any one of a part's ranges satisfies it; a part may be met by a passage that holds it, or, when its file cannot be searched today (it is in coverage.files with holds_answer true), by an answer that cites nothing for it and reports that file as not searched for the listed reason; the two are counted apart (answered, truthfully_incomplete); reading the file later moves a case from the second count to the first, no case flips to wrong",
+    "parts": "every part is one thing a complete answer cites; any one of a part's ranges satisfies it; a part may be met by a passage that holds it, or, when its file cannot be searched today (it is in coverage.files with holds_answer true), by an answer that cites nothing for it and reports that file as not searched, whatever reason word the engine uses (see unsearchable_reported); the two are counted apart (answered, truthfully_incomplete); reading the file later moves a case from the second count to the first, no case flips to wrong",
     "keys": "each key occurs, NFC-normalized and case-folded, in the text of the range's lines joined by newlines",
     "rows": "a row of a table is judged as the row alone: a correct citation of the row need not include the header line",
     "split": "within each (family, subtype) the cases are ordered by sha256 of the id; with four or more the last two are held_out, with two or three the last one, with one none; the rest are tuning",
