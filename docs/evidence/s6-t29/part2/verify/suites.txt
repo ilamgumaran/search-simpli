@@ -1,0 +1,70 @@
+S6-T29 Part 2 verifier: the suites, 6 Dec 2026, run by the verifier (Zig 0.16.0; SEARCH_SIMPLI_LIBRARY_PATH unset).
+Zig suites by scripts/prototypes/s6t29/part2/verify/zig_suites.sh: each commit from its own git archive, own empty caches. The head's and main's chains ran at the same time (09:56:49-10:01:21), so each ran under the other's load (5-minute load up to 5.7).
+Python suites: head in the verifier's worktree (a git checkout is needed: test_privacy and test_j2_gate read git; run from a git archive they fail 2 tests, see below), main in a local clone checked out at d3da8ec; each with SEARCHD_BINARY set and the package's committed dylib. Dart: flutter pub get, dart test, dart analyze lib test in each package.
+
+== head
+commit 771e19e mode ReleaseFast start 2026-12-06 09:56:49 load { 4.17 3.64 3.31 }
+ctc-debug.txt exit 0 09:56:49-09:59:30 load { 6.27 4.99 3.94 }
+ctc-ReleaseFast.txt exit 0 09:59:30-10:00:47 load { 6.71 5.62 4.28 }
+abi-debug.txt exit 0 10:00:47-10:00:55 load { 6.58 5.61 4.28 }
+abi-ReleaseFast.txt exit 0 10:00:55-10:01:21 load { 5.44 5.42 4.26 }
+-- ctc-debug.txt
+Build Summary: 17/17 steps succeeded; 671/680 tests passed (9 skipped)
+| core | `run test core` | 317 | 317 (317 pass) | ok |
+| operations | `run test operations` | 9 | 9 (9 pass) | ok |
+| interfaces | `run test interfaces` | 25 | 25 (25 pass) | ok |
+| tests | `run test tests` | 319 | 319 (310 pass, 9 skip) | ok |
+| fastmem | `run test` | 6 | 6 (6 pass) | ok |
+| profile | `run test profile` | 4 | 4 (4 pass) | ok |
+check_test_counts: OK (6 steps, 680 tests: every step ran the tests the listing has, and the static checker passes)
+   'failed command:' lines (stderr noise, as on main): 2
+-- ctc-ReleaseFast.txt
+Build Summary: 17/17 steps succeeded; 671/680 tests passed (9 skipped)
+| core | `run test core` | 317 | 317 (317 pass) | ok |
+| operations | `run test operations` | 9 | 9 (9 pass) | ok |
+| interfaces | `run test interfaces` | 25 | 25 (25 pass) | ok |
+| tests | `run test tests` | 319 | 319 (310 pass, 9 skip) | ok |
+| fastmem | `run test` | 6 | 6 (6 pass) | ok |
+| profile | `run test profile` | 4 | 4 (4 pass) | ok |
+check_test_counts: OK (6 steps, 680 tests: every step ran the tests the listing has, and the static checker passes)
+   'failed command:' lines (stderr noise, as on main): 2
+-- abi-debug.txt: abi_test: 26/26 checks passed; Build Summary: 8/8 steps succeeded
+-- abi-ReleaseFast.txt: abi_test: 26/26 checks passed; Build Summary: 8/8 steps succeeded
+== main
+commit d3da8ec mode ReleaseSmall start 2026-12-06 09:56:51 load { 4.00 3.61 3.30 }
+ctc-debug.txt exit 0 09:56:51-09:59:32 load { 6.27 4.99 3.94 }
+ctc-ReleaseSmall.txt exit 0 09:59:32-10:00:22 load { 7.89 5.71 4.27 }
+abi-debug.txt exit 0 10:00:22-10:00:30 load { 7.74 5.72 4.28 }
+abi-ReleaseSmall.txt exit 0 10:00:30-10:00:39 load { 7.39 5.71 4.29 }
+-- ctc-debug.txt
+Build Summary: 17/17 steps succeeded; 671/680 tests passed (9 skipped)
+| core | `run test core` | 317 | 317 (317 pass) | ok |
+| operations | `run test operations` | 9 | 9 (9 pass) | ok |
+| interfaces | `run test interfaces` | 25 | 25 (25 pass) | ok |
+| tests | `run test tests` | 319 | 319 (310 pass, 9 skip) | ok |
+| fastmem | `run test` | 6 | 6 (6 pass) | ok |
+| profile | `run test profile` | 4 | 4 (4 pass) | ok |
+check_test_counts: OK (6 steps, 680 tests: every step ran the tests the listing has, and the static checker passes)
+   'failed command:' lines (stderr noise, as on main): 2
+-- ctc-ReleaseSmall.txt
+Build Summary: 17/17 steps succeeded; 671/680 tests passed (9 skipped)
+| core | `run test core` | 317 | 317 (317 pass) | ok |
+| operations | `run test operations` | 9 | 9 (9 pass) | ok |
+| interfaces | `run test interfaces` | 25 | 25 (25 pass) | ok |
+| tests | `run test tests` | 319 | 319 (310 pass, 9 skip) | ok |
+| fastmem | `run test` | 6 | 6 (6 pass) | ok |
+| profile | `run test profile` | 4 | 4 (4 pass) | ok |
+check_test_counts: OK (6 steps, 680 tests: every step ran the tests the listing has, and the static checker passes)
+   'failed command:' lines (stderr noise, as on main): 2
+-- abi-debug.txt: abi_test: 26/26 checks passed; Build Summary: 8/8 steps succeeded
+-- abi-ReleaseSmall.txt: abi_test: 26/26 checks passed; Build Summary: 8/8 steps succeeded
+
+== Python
+head (771e19e, worktree), SEARCHD_BINARY = the verifier's ReleaseFast searchd of 771e19e (2,389,816 B, 15d437328525f0f2...), 10:03:42-10:05:36: Ran 707 tests in 114.039s; OK
+  its test_query_latency row: [{"query": "benico", "ms_1k": 0.0047, "ms_10k": 0.0053, "growth": 1.13}, {"query": "hybrid retrieval", "ms_1k": 0.0102, "ms_10k": 0.0383, "growth": 3.75}, {"query": "how does the hybrid retrieval work for a search", "ms_1k": 0.0607, "ms_10k": 0.4682, "growth": 7.72}, {"query": "the and of to in", "ms_1k": 0.065, "ms_10k": 0.6338, "growth": 9.76}]
+main (d3da8ec, clone), SEARCHD_BINARY = the verifier's ReleaseSmall searchd of d3da8ec (1,458,200 B, 80b0640be7d53764...), 10:05:42-10:07:36: Ran 707 tests in 114.165s; OK
+first try for the head, from a git archive (no .git): Ran 707 tests in 106.031s; FAILED (failures=2): test_reference_report_names_its_policies (test_j2_gate.PythonReferenceTests);test_file_list_is_independent_of_caller_directory (test_privacy.PrivacyTest); (both need git; not a fault of the branch)
+
+== Dart
+head: +122: All tests passed!; dart analyze lib test: No issues found!
+main: +122: All tests passed!; dart analyze lib test: No issues found!
