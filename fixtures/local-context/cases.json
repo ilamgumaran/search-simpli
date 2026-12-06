@@ -1,0 +1,439 @@
+{
+  "schema": "local-context-cases-v1",
+  "version": 1,
+  "pack": "local-context",
+  "folder": {
+    "generator": "scripts/gen_local_context_corpus.py",
+    "seed": 4417,
+    "files": 146,
+    "small_files": 144,
+    "small_bytes": 92983,
+    "large_files": {
+      "club/logs/booking-2026.log": 11534336,
+      "club/logs/pontoon-sensor.log": 3145728
+    },
+    "folder_sha256": "3cc28295dfbee989b1d8c25898ec3fc9bb9fcce43711c57d8414c396ff2268f9"
+  },
+  "conventions": {
+    "lines": "1-based; a line ends at \\n or \\r\\n; a final line without a terminator counts",
+    "parts": "every part is one thing a complete answer cites; any one of a part's ranges satisfies it",
+    "keys": "each key occurs, NFC-normalized and case-folded, in the text of the range's lines joined by newlines",
+    "split": "within each family the cases are ordered by sha256 of the id; the last two are held_out, the rest tuning",
+    "coverage": "{status, files}: status is complete (files empty) or incomplete (files is a list of {path, why}; why is one of unreadable, too_large, not_text, no_time)",
+    "navigation": "paths a good answer names without citing them as evidence",
+    "must_not_cite": "files that hold the query's words but are not the answer",
+    "scope": "file, path_prefix, kind, mtime_from, mtime_to; only the ones the case sets are present",
+    "frozen": "fixtures/local-context/case-digests.json holds a sha256 per case; tests fail on any difference, so a change to the yardstick is made on purpose with --freeze"
+  },
+  "families": {
+    "one-file": {
+      "what": "a question about one named file; the same words also occur in a sibling, which must not be cited",
+      "cases": 6
+    },
+    "path-prefix": {
+      "what": "a fact stated in both club/ and home/ with different values; the scope names one",
+      "cases": 0
+    },
+    "kind": {
+      "what": "asks for a file by what it is (table, log, structured data, source, prose)",
+      "cases": 0
+    },
+    "time-range": {
+      "what": "changed between two dates: files inside, outside, and with no time",
+      "cases": 0
+    },
+    "name-vs-body": {
+      "what": "the file name fits the question, the text does not state the fact, or states the opposite",
+      "cases": 0
+    },
+    "literal": {
+      "what": "a code, an error string with punctuation, an amount, part of a word",
+      "cases": 0
+    },
+    "multi-source": {
+      "what": "two facts, in two sections of one file or in two files; the minimum spans together are under 2,000 bytes",
+      "cases": 0
+    },
+    "incomplete": {
+      "what": "the answer is only in an unreadable file, the over-cap log or the not-text file",
+      "cases": 0
+    },
+    "negative": {
+      "what": "nothing in the folder answers; every key word of the query is absent from every file",
+      "cases": 0
+    },
+    "large-file": {
+      "what": "the first, middle and last sentinel of the 11 MiB log, and the edge sentinel of the 3 MiB log",
+      "cases": 0
+    },
+    "two-scripts": {
+      "what": "a Tamil-named file asked for in Tamil or in Latin letters, and an English-named file with a Tamil passage",
+      "cases": 5
+    }
+  },
+  "cases": [
+    {
+      "id": "one-file-01",
+      "family": "one-file",
+      "split": "tuning",
+      "question": "What did the March committee decide to buy for the pontoon gate?",
+      "request": {
+        "op": "search",
+        "query": "pontoon gate latch",
+        "scope": {
+          "file": "club/committee/minutes-2026-03.md"
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "club/committee/minutes-2026-03.md",
+            "start_line": 20,
+            "end_line": 22,
+            "keys": [
+              "pontoon gate",
+              "stainless latch"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "club/committee/minutes-2026-04.md"
+      ],
+      "coverage": {
+        "status": "complete",
+        "files": []
+      },
+      "negative": false
+    },
+    {
+      "id": "one-file-02",
+      "family": "one-file",
+      "split": "held_out",
+      "question": "When was the winch cable replaced on the slipway this year?",
+      "request": {
+        "op": "search",
+        "query": "winch cable replaced",
+        "scope": {
+          "file": "club/maintenance/slipway-log.md"
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "club/maintenance/slipway-log.md",
+            "start_line": 6,
+            "end_line": 6,
+            "keys": [
+              "winch cable replaced",
+              "12 mm"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "club/maintenance/slipway-log-2025.md"
+      ],
+      "coverage": {
+        "status": "complete",
+        "files": []
+      },
+      "negative": false
+    },
+    {
+      "id": "one-file-03",
+      "family": "one-file",
+      "split": "held_out",
+      "question": "When is lifejacket check day this year?",
+      "request": {
+        "op": "search",
+        "query": "lifejacket check day",
+        "scope": {
+          "file": "club/safety/notices/notice-lifejacket-check.txt"
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "club/safety/notices/notice-lifejacket-check.txt",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "18 april",
+              "10:00"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "club/safety/notices/notice-lifejacket-check-2025.txt"
+      ],
+      "coverage": {
+        "status": "complete",
+        "files": []
+      },
+      "negative": false
+    },
+    {
+      "id": "one-file-04",
+      "family": "one-file",
+      "split": "tuning",
+      "question": "Which port does the live booking server listen on?",
+      "request": {
+        "op": "search",
+        "query": "booking server port",
+        "scope": {
+          "file": "club/config/server.yaml"
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "club/config/server.yaml",
+            "start_line": 3,
+            "end_line": 3,
+            "keys": [
+              "port: 8443"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "club/config/server.staging.yaml"
+      ],
+      "coverage": {
+        "status": "complete",
+        "files": []
+      },
+      "negative": false
+    },
+    {
+      "id": "one-file-05",
+      "family": "one-file",
+      "split": "tuning",
+      "question": "Which day is the Year 6 trip?",
+      "request": {
+        "op": "search",
+        "query": "trip date packed lunch",
+        "scope": {
+          "file": "home/notes/school-trip-letter-year6.md"
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "home/notes/school-trip-letter-year6.md",
+            "start_line": 5,
+            "end_line": 5,
+            "keys": [
+              "tuesday 9 june"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "home/notes/school-trip-letter-year4.md"
+      ],
+      "coverage": {
+        "status": "complete",
+        "files": []
+      },
+      "negative": false
+    },
+    {
+      "id": "one-file-06",
+      "family": "one-file",
+      "split": "tuning",
+      "question": "Which berth does Hallam Pryor have this year?",
+      "request": {
+        "op": "search",
+        "query": "Hallam Pryor berth",
+        "scope": {
+          "file": "club/members/members-2026.csv"
+        }
+      },
+      "parts": [
+        [
+          {
+            "path": "club/members/members-2026.csv",
+            "start_line": 15,
+            "end_line": 15,
+            "keys": [
+              "hallam pryor",
+              "b12"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [
+        "club/members/members-2025.csv"
+      ],
+      "coverage": {
+        "status": "complete",
+        "files": []
+      },
+      "negative": false
+    },
+    {
+      "id": "two-scripts-01",
+      "family": "two-scripts",
+      "split": "tuning",
+      "question": "கொள்ளு ரசம் செய்முறை எங்கே?",
+      "request": {
+        "op": "search",
+        "query": "கொள்ளு ரசம்",
+        "scope": {}
+      },
+      "parts": [
+        [
+          {
+            "path": "home/ta/கொள்ளு-ரசம்.md",
+            "start_line": 1,
+            "end_line": 7,
+            "keys": [
+              "கொள்ளு ரசம்",
+              "புளி"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "complete",
+        "files": []
+      },
+      "negative": false
+    },
+    {
+      "id": "two-scripts-02",
+      "family": "two-scripts",
+      "split": "held_out",
+      "question": "கோழி குழம்பு செய்முறை எங்கே?",
+      "request": {
+        "op": "search",
+        "query": "கோழி குழம்பு",
+        "scope": {}
+      },
+      "parts": [
+        [
+          {
+            "path": "home/ta/கோழி-குழம்பு.md",
+            "start_line": 1,
+            "end_line": 7,
+            "keys": [
+              "கோழி குழம்பு",
+              "வெங்காயம்"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "complete",
+        "files": []
+      },
+      "negative": false
+    },
+    {
+      "id": "two-scripts-03",
+      "family": "two-scripts",
+      "split": "tuning",
+      "question": "maligai pattiyal enga irukku?",
+      "request": {
+        "op": "search",
+        "query": "maligai pattiyal",
+        "scope": {}
+      },
+      "parts": [
+        [
+          {
+            "path": "home/ta/மளிகை-பட்டியல்.txt",
+            "start_line": 1,
+            "end_line": 8,
+            "keys": [
+              "மளிகை",
+              "பட்டியல்"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "complete",
+        "files": []
+      },
+      "negative": false
+    },
+    {
+      "id": "two-scripts-04",
+      "family": "two-scripts",
+      "split": "tuning",
+      "question": "பாட்டி எப்போது வருகிறார்?",
+      "request": {
+        "op": "search",
+        "query": "பாட்டி வருகிறார்",
+        "scope": {}
+      },
+      "parts": [
+        [
+          {
+            "path": "home/notes/grandmother-visit.md",
+            "start_line": 5,
+            "end_line": 5,
+            "keys": [
+              "வெள்ளிக்கிழமை",
+              "வருகிறார்"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "complete",
+        "files": []
+      },
+      "negative": false
+    },
+    {
+      "id": "two-scripts-05",
+      "family": "two-scripts",
+      "split": "held_out",
+      "question": "அடுத்த கூட்டம் எப்போது?",
+      "request": {
+        "op": "search",
+        "query": "அடுத்த கூட்டம்",
+        "scope": {}
+      },
+      "parts": [
+        [
+          {
+            "path": "club/committee/minutes-2026-05.md",
+            "start_line": 15,
+            "end_line": 15,
+            "keys": [
+              "அடுத்த கூட்டம்",
+              "ஜூன்"
+            ]
+          }
+        ]
+      ],
+      "navigation": [],
+      "must_not_cite": [],
+      "coverage": {
+        "status": "complete",
+        "files": []
+      },
+      "negative": false
+    }
+  ]
+}

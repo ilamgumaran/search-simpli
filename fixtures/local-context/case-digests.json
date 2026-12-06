@@ -1,0 +1,16 @@
+{
+  "schema": "local-context-case-digests-v1",
+  "cases": {
+    "one-file-01": "8be7089f54b16724635c18ed3ca7413128c858c4c2207d43a6bbeacbcfd72169",
+    "one-file-02": "f307002cedc0c898c73e2d4572670bb7ad959ff5a76e4c0e0ba6ba59d3c65bce",
+    "one-file-03": "e863ffcd27045571b33dc6c5780b5d1bfbf4a9113d6eb0401a89663357cbf2ed",
+    "one-file-04": "800c1b48b41f3742cfc26fd92bd348687853a38d1a0cec3bffee3ed008226d6c",
+    "one-file-05": "ded44d75b896866c58cd27e9f71a56eab0596183b130d1aa800857356e179305",
+    "one-file-06": "3c145e7e5d62fb1d305787012843c5f79b112a593ba8b506bdde1bc894ea5ec8",
+    "two-scripts-01": "ab562b79ff74de369590d341d1db7871f72dfdf0c042bf8d15d6392bc89b0690",
+    "two-scripts-02": "27e5f1296fc3e0b234494a63c7afd86da9e2d27f053c47893d2cc1bb0cb03116",
+    "two-scripts-03": "3016da32b680c9162a006b0eec0fba262f27f8fbb208bf3720fade7c5e4128b1",
+    "two-scripts-04": "c53189df8988a2e13438a5d2f58a86ef18e6e911d833d512a9fca8f7b6a6c59a",
+    "two-scripts-05": "f30af64f42126db88ecaf805cf3114783716b1592f7cc0abfda04e936f2d7096"
+  }
+}
