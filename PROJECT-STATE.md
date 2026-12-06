@@ -43,7 +43,7 @@ nothing in its section 6 is adopted.
   threshold, in one arrangement a byte-identical build (Faa1, the head) was above every other variant in 3 or more of 5 runs on 22 of the 55 timing-10k cells, by +0.0 to +4.9 % against `main`, every one under the threshold T. NFR-12 in
   ReleaseFast: one changed file p50 37.6 ms (filename off) and 45.5 ms (on), against the 200 ms bound.
 - **Open:** the verifier.
-- **For the consumer app (S6-T31):** the app's own server needs nothing; a `searchd mcp` or `searchd serve` that a person started from the Settings row's command line, and that has been running since before a removal, keeps answering the removed file until it is restarted with the build that carries S6-T31, which then follows the published generation by itself.
+- **For the consumer app (S6-T31):** the app's own MCP server is the `searchd` it copies in from its pin: it needs no code change, and carries this fix when the app moves its pin to this merge and copies `searchd` in again (the app's own search, a library handle, is unaffected either way); a `searchd mcp` or `searchd serve` that a person started from the Settings row's command line, and that has been running since before a removal, keeps answering the removed file until it is restarted with the build that carries S6-T31, which then follows the published generation by itself.
 - **For the consumer app:** pin the head of `main` after this task merges (Dart 0.13.1, contracts 2.11.0). The bundle
   gains 749,000 B on iOS and 820,192 B on Android (295,075 B and 312,348 B zipped); macOS 769,584 B. No API,
   answer or index change; no index rebuild; re-centre the dylib-size band if the app checks one. The repin is the

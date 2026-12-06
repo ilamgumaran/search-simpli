@@ -124,14 +124,16 @@ pub const Current = struct {
     opens: usize,
     /// The words of the last `unavailable` answer (`refresh` points into it).
     message_buffer: [192]u8 = undefined,
+    /// The name of the last `stat` error that was not "not found".
+    stat_error: []const u8 = "",
     /// Tests only: called between the steps of `openStable`, so a test can
     /// publish at an exact point (no threads, no sleeps). Never called in a
     /// non-test build.
     hook: ?*const fn (current: *Current, step: Step, attempt: usize) void = null,
 
-    pub const Step = enum { before_open, after_open, before_confirm };
+    pub const Step = enum { before_open, open_failed, after_open };
 
-    const OpenError = error{ ManifestGone, IndexKeptChanging };
+    const OpenError = error{ ManifestGone, ManifestUnreadable, IndexKeptChanging };
 
     pub fn open(gpa: std.mem.Allocator, io: std.Io, path: []const u8) !Current {
         const manifest_path = try std.fs.path.join(gpa, &.{ path, "MANIFEST" });
@@ -140,7 +142,7 @@ pub const Current = struct {
         const opened = current.openStable() catch |err| switch (err) {
             // Start-up tells a missing index as it always did: by the error
             // of the open itself (`cli.writePathFailure`).
-            error.ManifestGone => {
+            error.ManifestGone, error.ManifestUnreadable => {
                 const generation = try Generation.open(gpa, io, path);
                 generation.close(gpa);
                 return err;
@@ -159,7 +161,14 @@ pub const Current = struct {
     }
 
     fn statManifest(current: *Current) OpenError!ManifestIdentity {
-        const stat = std.Io.Dir.cwd().statFile(current.io, current.manifest_path, .{}) catch return error.ManifestGone;
+        const stat = std.Io.Dir.cwd().statFile(current.io, current.manifest_path, .{}) catch |err| switch (err) {
+            error.FileNotFound, error.NotDir => return error.ManifestGone,
+            // Any other failure is not "no MANIFEST": it is told with its name.
+            else => {
+                current.stat_error = @errorName(err);
+                return error.ManifestUnreadable;
+            },
+        };
         return ManifestIdentity.of(stat);
     }
 
@@ -185,14 +194,26 @@ pub const Current = struct {
     /// file, and the server would serve it under the newer file's identity
     /// with no later check to correct it, the fault this task removes. Not
     /// serving is the one choice that cannot answer the wrong generation.)
-    /// Not handled, and named: a second replacement that reuses the inode
-    /// with the same size at the same nanosecond between S1 and S2.
+    /// An open that fails while `MANIFEST` has changed since S1 is retried the
+    /// same way (a publish that pruned the generation under the open). Not
+    /// handled, and named: an identity that repeats (see
+    /// `docs/generation-lifecycle.md`, "A running server").
     fn openStable(current: *Current) !Opened {
         var s1 = try current.statManifest();
         var attempt: usize = 0;
         while (attempt < 3) : (attempt += 1) {
             current.call(.before_open, attempt);
-            const generation = try Generation.open(current.gpa, current.io, current.path);
+            // An open that fails because a publish pruned the generation under it
+            // (the open read the old `MANIFEST`, then found its sections gone) is
+            // the race these tries exist for: if `MANIFEST` is not what S1 saw,
+            // try again; if it is, or cannot be read, the failure is real.
+            const generation = Generation.open(current.gpa, current.io, current.path) catch |err| {
+                current.call(.open_failed, attempt);
+                const now = current.statManifest() catch return err;
+                if (now.eql(s1) or attempt + 1 == 3) return err;
+                s1 = now;
+                continue;
+            };
             current.opens += 1;
             current.call(.after_open, attempt);
             const s2 = current.statManifest() catch |err| {
@@ -249,6 +270,7 @@ pub const Current = struct {
         const words: []const u8 = switch (err) {
             error.ManifestGone => "no MANIFEST in the index folder",
             error.IndexKeptChanging => "the index changed while it was being opened",
+            error.ManifestUnreadable => return std.fmt.bufPrint(&current.message_buffer, prefix ++ "the index could not be read ({s})" ++ suffix, .{current.stat_error}) catch prefix ++ "the index could not be read" ++ suffix,
             else => return std.fmt.bufPrint(&current.message_buffer, prefix ++ "the index could not be opened ({s})" ++ suffix, .{@errorName(err)}) catch prefix ++ "the index could not be opened" ++ suffix,
         };
         return std.fmt.bufPrint(&current.message_buffer, prefix ++ "{s}" ++ suffix, .{words}) catch prefix ++ "unknown" ++ suffix;
@@ -1098,4 +1120,114 @@ test "S6-T31: rpc.Current, three publishes during three opens: not served, the n
     S6T31Hook.publishes = 0;
     try S6T31Rpc.present(try S6T31Rpc.ask(&served, a, "index_status", "{}"), "\"generation\":5,");
     try std.testing.expect(served.current.identity.?.eql(try s6t31StatNow(&served)));
+}
+
+// S6-T31 ruling 23: an open that fails because a publish pruned the
+// generation under it. The hook moves generation 2's documents section away
+// before the open (the open reads `MANIFEST`, then cannot find the section:
+// what a prune does), and moves it back after the failed open, publishing
+// generation 3 first when `publish_after` is set.
+const S6T31Prune = struct {
+    var allocator: std.mem.Allocator = undefined;
+    var dir: std.Io.Dir = undefined;
+    var publish_after: bool = false;
+    var restore: bool = true;
+    var tries: usize = 0;
+
+    fn run(current: *Current, at: Current.Step, attempt: usize) void {
+        if (at == .before_open) tries += 1;
+        if (attempt != 0) return;
+        switch (at) {
+            .before_open => dir.rename("documents-2.hybseg", dir, "documents-2.hold", current.io) catch @panic("hook"),
+            .open_failed => {
+                if (restore) dir.rename("documents-2.hold", dir, "documents-2.hybseg", current.io) catch @panic("hook");
+                if (publish_after) switch (apply.applyChanges(allocator, current.io, dir, s6_t31_add_fourth, .{}) catch @panic("hook publish failed")) {
+                    .ok => {},
+                    .failed => @panic("hook publish failed"),
+                };
+            },
+            .after_open => {},
+        }
+    }
+};
+
+test "S6-T31: rpc.Current, an open that fails while MANIFEST has changed is retried" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const io = std.testing.io;
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    _ = (try apply.applyChanges(a, io, tmp.dir, s6_t31_first, .{})).ok;
+    const path = try std.fmt.allocPrint(a, ".zig-cache/tmp/{s}", .{tmp.sub_path});
+    var served = try Served.open(std.testing.allocator, io, path, .{});
+    defer served.close();
+    _ = (try apply.applyChanges(a, io, tmp.dir, s6_t31_remove_week, .{})).ok;
+    S6T31Prune.allocator = a;
+    S6T31Prune.dir = tmp.dir;
+    S6T31Prune.publish_after = true;
+    S6T31Prune.restore = true;
+    S6T31Prune.tries = 0;
+    served.current.hook = S6T31Prune.run;
+    // The first open fails (generation 2's section is not there); generation 3 was
+    // published meanwhile, so the second try opens it and answers from it.
+    try S6T31Rpc.present(try S6T31Rpc.ask(&served, a, "index_status", "{}"), "\"generation\":3,");
+    try std.testing.expectEqual(@as(usize, 2), S6T31Prune.tries);
+    // Opens counted: the start-up's and the one that succeeded.
+    try std.testing.expectEqual(@as(usize, 2), served.current.opens);
+    try std.testing.expect(served.current.identity.?.eql(try s6t31StatNow(&served)));
+    try S6T31Rpc.present(try S6T31Rpc.ask(&served, a, "list_files", "{}"), "fourth.md");
+}
+
+test "S6-T31: rpc.Current, an open that fails while MANIFEST is unchanged is refused after one try" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const io = std.testing.io;
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    _ = (try apply.applyChanges(a, io, tmp.dir, s6_t31_first, .{})).ok;
+    const path = try std.fmt.allocPrint(a, ".zig-cache/tmp/{s}", .{tmp.sub_path});
+    var served = try Served.open(std.testing.allocator, io, path, .{});
+    defer served.close();
+    _ = (try apply.applyChanges(a, io, tmp.dir, s6_t31_remove_week, .{})).ok;
+    S6T31Prune.allocator = a;
+    S6T31Prune.dir = tmp.dir;
+    S6T31Prune.publish_after = false;
+    S6T31Prune.restore = false;
+    S6T31Prune.tries = 0;
+    served.current.hook = S6T31Prune.run;
+    const refused = try S6T31Rpc.ask(&served, a, "read_span", "{\"root_id\":\"school\",\"path\":\"keep.md\",\"start_line\":1,\"end_line\":3}");
+    try S6T31Rpc.present(refused, "\"code\":-32005");
+    try S6T31Rpc.present(refused, "index not available: the index could not be opened (FileNotFound)");
+    try S6T31Rpc.absent(refused, "tide kept still");
+    try std.testing.expectEqual(@as(usize, 1), S6T31Prune.tries);
+    try std.testing.expect(served.current.generation == null);
+    try std.testing.expectEqual(@as(usize, 1), served.current.opens);
+    // Put the section back: the next request opens generation 2.
+    try tmp.dir.rename("documents-2.hold", tmp.dir, "documents-2.hybseg", io);
+    served.current.hook = null;
+    try S6T31Rpc.present(try S6T31Rpc.ask(&served, a, "index_status", "{}"), "\"generation\":2,");
+}
+
+test "S6-T31: rpc.Current, a stat that fails but not for a missing file is told with its name" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const io = std.testing.io;
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    _ = (try apply.applyChanges(a, io, tmp.dir, s6_t31_first, .{})).ok;
+    const path = try std.fmt.allocPrint(a, ".zig-cache/tmp/{s}", .{tmp.sub_path});
+    var served = try Served.open(std.testing.allocator, io, path, .{});
+    defer served.close();
+    // A name no file system accepts: `stat` fails with NameTooLong, not FileNotFound.
+    const long = try std.testing.allocator.alloc(u8, 5000);
+    @memset(long, 'x');
+    std.testing.allocator.free(served.current.manifest_path);
+    served.current.manifest_path = long;
+    const answer = try S6T31Rpc.ask(&served, a, "index_status", "{}");
+    try S6T31Rpc.present(answer, "index not available: the index could not be read (NameTooLong); publish the index, then ask again");
+    try S6T31Rpc.absent(answer, "no MANIFEST");
+    try std.testing.expect(served.current.generation == null);
 }
