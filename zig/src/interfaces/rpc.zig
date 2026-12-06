@@ -8,6 +8,7 @@ const ops = @import("operations").ops;
 const apply = @import("core").api.apply;
 const scope = @import("core").api.scope;
 const snapshot_open = @import("core").api.snapshot_open;
+const builtin = @import("builtin");
 const std = @import("std");
 
 /// S3-T4: what `searchd serve` was started with. The scope comes from the
@@ -52,13 +53,6 @@ pub const Generation = struct {
     /// Open the current generation in `path`; everything from a new arena
     /// over `gpa`.
     pub fn open(gpa: std.mem.Allocator, io: std.Io, path: []const u8) !Generation {
-        var identity: ManifestIdentity = undefined;
-        return openIdentified(gpa, io, path, &identity);
-    }
-
-    /// `open`, and the identity of the `MANIFEST` handle the open read
-    /// (S6-T31), written to `identity` on success.
-    pub fn openIdentified(gpa: std.mem.Allocator, io: std.Io, path: []const u8, identity: *ManifestIdentity) !Generation {
         const arena = try gpa.create(std.heap.ArenaAllocator);
         arena.* = std.heap.ArenaAllocator.init(gpa);
         errdefer {
@@ -71,7 +65,6 @@ pub const Generation = struct {
         // S4-T9: the exact blocks from `gpa`, freed by `close`.
         const opened = try snapshot_open.openScopedWith(.{ .blocks = gpa, .arena = a }, io, dir);
         errdefer snapshot_open.close(opened.engine, opened.folder);
-        identity.* = ManifestIdentity.of(opened.manifest_stat.?);
         const count = opened.engine.documents.len;
         return .{
             .arena = arena,
@@ -125,25 +118,92 @@ pub const Current = struct {
     manifest_path: []u8,
     path: []const u8,
     generation: ?Generation,
-    /// Of the `MANIFEST` the open read, taken from the handle it read.
+    /// Of the `MANIFEST` the open read (see `openStable`).
     identity: ?ManifestIdentity,
     /// Generation opens since start, the first included; not in any response.
     opens: usize,
     /// The words of the last `unavailable` answer (`refresh` points into it).
     message_buffer: [192]u8 = undefined,
+    /// Tests only: called between the steps of `openStable`, so a test can
+    /// publish at an exact point (no threads, no sleeps). Never called in a
+    /// non-test build.
+    hook: ?*const fn (current: *Current, step: Step, attempt: usize) void = null,
+
+    pub const Step = enum { before_open, after_open, before_confirm };
+
+    const OpenError = error{ ManifestGone, IndexKeptChanging };
 
     pub fn open(gpa: std.mem.Allocator, io: std.Io, path: []const u8) !Current {
         const manifest_path = try std.fs.path.join(gpa, &.{ path, "MANIFEST" });
         errdefer gpa.free(manifest_path);
-        var opened_identity: ManifestIdentity = undefined;
-        const generation = try Generation.openIdentified(gpa, io, path, &opened_identity);
-        return .{ .gpa = gpa, .io = io, .manifest_path = manifest_path, .path = path, .generation = generation, .identity = opened_identity, .opens = 1 };
+        var current = Current{ .gpa = gpa, .io = io, .manifest_path = manifest_path, .path = path, .generation = null, .identity = null, .opens = 0 };
+        const opened = current.openStable() catch |err| switch (err) {
+            // Start-up tells a missing index as it always did: by the error
+            // of the open itself (`cli.writePathFailure`).
+            error.ManifestGone => {
+                const generation = try Generation.open(gpa, io, path);
+                generation.close(gpa);
+                return err;
+            },
+            else => return err,
+        };
+        current.generation = opened.generation;
+        current.identity = opened.identity;
+        return current;
     }
 
     pub fn close(current: *Current) void {
         if (current.generation) |generation| generation.close(current.gpa);
         current.generation = null;
         current.gpa.free(current.manifest_path);
+    }
+
+    fn statManifest(current: *Current) OpenError!ManifestIdentity {
+        const stat = std.Io.Dir.cwd().statFile(current.io, current.manifest_path, .{}) catch return error.ManifestGone;
+        return ManifestIdentity.of(stat);
+    }
+
+    fn call(current: *Current, step: Step, attempt: usize) void {
+        if (comptime builtin.is_test) if (current.hook) |hook| hook(current, step, attempt);
+    }
+
+    const Opened = struct { generation: Generation, identity: ManifestIdentity };
+
+    /// Open the published generation and learn which `MANIFEST` it was read
+    /// from, without reading `MANIFEST` a second time (the library's open
+    /// is not changed). `stat` the path (S1), open, `stat` again (S2). A
+    /// publish replaces `MANIFEST` by rename, so a replaced file has another
+    /// inode; if S1 and S2 are equal in inode, size and modification time,
+    /// no publish landed between them, the open read that file, and S2 is its
+    /// identity. If they differ, a publish landed during the open: what was
+    /// opened is closed, S2 (a `stat` taken before the next open) is the next
+    /// S1, and the open is tried again, three tries in all. If the third
+    /// still differs the generation is not served: the request is answered
+    /// `index not available` and the next request tries again. (The
+    /// orchestrator's ruling 16 would keep the third open and record S2 when
+    /// a fourth `stat` equals it; but the open may then have read the older
+    /// file, and the server would serve it under the newer file's identity
+    /// with no later check to correct it, the fault this task removes. Not
+    /// serving is the one choice that cannot answer the wrong generation.)
+    /// Not handled, and named: a second replacement that reuses the inode
+    /// with the same size at the same nanosecond between S1 and S2.
+    fn openStable(current: *Current) !Opened {
+        var s1 = try current.statManifest();
+        var attempt: usize = 0;
+        while (attempt < 3) : (attempt += 1) {
+            current.call(.before_open, attempt);
+            const generation = try Generation.open(current.gpa, current.io, current.path);
+            current.opens += 1;
+            current.call(.after_open, attempt);
+            const s2 = current.statManifest() catch |err| {
+                generation.close(current.gpa);
+                return err;
+            };
+            if (s1.eql(s2)) return .{ .generation = generation, .identity = s2 };
+            generation.close(current.gpa);
+            s1 = s2;
+        }
+        return error.IndexKeptChanging;
     }
 
     /// Before a request: one `stat` of `MANIFEST` by path; equal to what the
@@ -154,26 +214,15 @@ pub const Current = struct {
     /// of the refusal (`index not available: ...`): the generation is then
     /// closed and `generation` is none, and the next request tries again.
     pub fn refresh(current: *Current) ?[]const u8 {
-        const stat = std.Io.Dir.cwd().statFile(current.io, current.manifest_path, .{}) catch |err| {
+        const seen = current.statManifest() catch |err| {
             current.drop();
-            return current.unavailable(switch (err) {
-                error.FileNotFound, error.NotDir => "no MANIFEST in the index folder",
-                else => null,
-            }, err);
+            return current.unavailable(err);
         };
-        const seen = ManifestIdentity.of(stat);
         if (current.generation != null) if (current.identity) |known| if (known.eql(seen)) return null;
         current.drop();
-        // If a publish lands between the `stat` above and this open, the open
-        // reads the newer `MANIFEST` and records the identity of the handle it
-        // read, not `seen`; the next request then finds no difference. The
-        // generation served is always the one whose identity is recorded.
-        var opened_identity: ManifestIdentity = undefined;
-        current.generation = Generation.openIdentified(current.gpa, current.io, current.path, &opened_identity) catch |err| {
-            return current.unavailable(null, err);
-        };
-        current.identity = opened_identity;
-        current.opens += 1;
+        const opened = current.openStable() catch |err| return current.unavailable(err);
+        current.generation = opened.generation;
+        current.identity = opened.identity;
         return null;
     }
 
@@ -181,12 +230,10 @@ pub const Current = struct {
     /// served until the new one is open; a failed open leaves it served and
     /// returns the error.
     pub fn reload(current: *Current) !void {
-        var opened_identity: ManifestIdentity = undefined;
-        const next = try Generation.openIdentified(current.gpa, current.io, current.path, &opened_identity);
+        const next = try current.openStable();
         if (current.generation) |old| old.close(current.gpa);
-        current.generation = next;
-        current.identity = opened_identity;
-        current.opens += 1;
+        current.generation = next.generation;
+        current.identity = next.identity;
     }
 
     /// Close the served generation: nothing of it is answered again.
@@ -196,11 +243,15 @@ pub const Current = struct {
         current.identity = null;
     }
 
-    fn unavailable(current: *Current, found: ?[]const u8, err: anyerror) []const u8 {
+    fn unavailable(current: *Current, err: anyerror) []const u8 {
         const prefix = "index not available: ";
         const suffix = "; publish the index, then ask again";
-        if (found) |words| return std.fmt.bufPrint(&current.message_buffer, prefix ++ "{s}" ++ suffix, .{words}) catch prefix ++ "unknown" ++ suffix;
-        return std.fmt.bufPrint(&current.message_buffer, prefix ++ "the index could not be opened ({s})" ++ suffix, .{@errorName(err)}) catch prefix ++ "the index could not be opened" ++ suffix;
+        const words: []const u8 = switch (err) {
+            error.ManifestGone => "no MANIFEST in the index folder",
+            error.IndexKeptChanging => "the index changed while it was being opened",
+            else => return std.fmt.bufPrint(&current.message_buffer, prefix ++ "the index could not be opened ({s})" ++ suffix, .{@errorName(err)}) catch prefix ++ "the index could not be opened" ++ suffix,
+        };
+        return std.fmt.bufPrint(&current.message_buffer, prefix ++ "{s}" ++ suffix, .{words}) catch prefix ++ "unknown" ++ suffix;
     }
 };
 
@@ -962,4 +1013,89 @@ test "S6-T31: rpc.Served does not reopen for 1,000 requests with no publish" {
         _ = try S6T31Rpc.ask(&served, request_arena.allocator(), "index_status", "{}");
     }
     try std.testing.expectEqual(@as(usize, 1), served.current.opens);
+}
+
+// S6-T31 ruling 16 and 17: a publish that lands during an open, made exact
+// by `Current.hook` (no threads, no sleeps).
+const S6T31Hook = struct {
+    var allocator: std.mem.Allocator = undefined;
+    var dir: std.Io.Dir = undefined;
+    var step: Current.Step = .before_open;
+    /// Attempts 0 .. publishes - 1 publish a generation at `step`.
+    var publishes: usize = 0;
+
+    fn run(current: *Current, at: Current.Step, attempt: usize) void {
+        if (at != step or attempt >= publishes) return;
+        const request = std.fmt.allocPrint(allocator, "{{\"changes\":[{{\"op\":\"add\",\"root_id\":\"school\",\"path\":\"extra-{d}.md\",\"content_base64\":\"IyBGb3VydGgKCmEgZm91cnRoIHRpZGUK\"}}]}}", .{attempt}) catch @panic("hook");
+        switch (apply.applyChanges(allocator, current.io, dir, request, .{}) catch @panic("hook publish failed")) {
+            .ok => {},
+            .failed => @panic("hook publish failed"),
+        }
+    }
+
+    fn arm(a: std.mem.Allocator, d: std.Io.Dir, at: Current.Step, count: usize, served: *Served) void {
+        allocator = a;
+        dir = d;
+        step = at;
+        publishes = count;
+        served.current.hook = run;
+    }
+};
+
+fn s6t31StatNow(served: *Served) !ManifestIdentity {
+    return ManifestIdentity.of(try std.Io.Dir.cwd().statFile(served.current.io, served.current.manifest_path, .{}));
+}
+
+test "S6-T31: rpc.Current, a publish between the first stat and the open, and between the open and the second stat" {
+    for ([_]Current.Step{ .before_open, .after_open }) |at| {
+        var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+        defer arena_state.deinit();
+        const a = arena_state.allocator();
+        const io = std.testing.io;
+        var tmp = std.testing.tmpDir(.{ .iterate = true });
+        defer tmp.cleanup();
+        _ = (try apply.applyChanges(a, io, tmp.dir, s6_t31_first, .{})).ok;
+        const path = try std.fmt.allocPrint(a, ".zig-cache/tmp/{s}", .{tmp.sub_path});
+        var served = try Served.open(std.testing.allocator, io, path, .{});
+        defer served.close();
+        // Generation 2 is published before the request; generation 3 lands during its open.
+        _ = (try apply.applyChanges(a, io, tmp.dir, s6_t31_remove_week, .{})).ok;
+        S6T31Hook.arm(a, tmp.dir, at, 1, &served);
+        const status = try S6T31Rpc.ask(&served, a, "index_status", "{}");
+        try S6T31Rpc.present(status, "\"generation\":3,");
+        // One extra open: the first (generation 3 read under generation 2's check, or
+        // generation 2 read under generation 3's) was closed and opened again.
+        try std.testing.expectEqual(@as(usize, 3), served.current.opens);
+        // The identity recorded is the published file's, which is the opened generation's.
+        try std.testing.expect(served.current.identity.?.eql(try s6t31StatNow(&served)));
+        // Nothing more to do on the next request: one stat, no open.
+        _ = try S6T31Rpc.ask(&served, a, "index_status", "{}");
+        try std.testing.expectEqual(@as(usize, 3), served.current.opens);
+        try S6T31Rpc.present(try S6T31Rpc.ask(&served, a, "list_files", "{}"), "extra-0.md");
+    }
+}
+
+test "S6-T31: rpc.Current, three publishes during three opens: not served, the next request opens the newest" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const io = std.testing.io;
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    _ = (try apply.applyChanges(a, io, tmp.dir, s6_t31_first, .{})).ok;
+    const path = try std.fmt.allocPrint(a, ".zig-cache/tmp/{s}", .{tmp.sub_path});
+    var served = try Served.open(std.testing.allocator, io, path, .{});
+    defer served.close();
+    _ = (try apply.applyChanges(a, io, tmp.dir, s6_t31_remove_week, .{})).ok;
+    S6T31Hook.arm(a, tmp.dir, .after_open, 3, &served);
+    const refused = try S6T31Rpc.ask(&served, a, "read_span", "{\"root_id\":\"school\",\"path\":\"keep.md\",\"start_line\":1,\"end_line\":3}");
+    try S6T31Rpc.present(refused, "\"code\":-32005");
+    try S6T31Rpc.present(refused, "index not available: the index changed while it was being opened");
+    try S6T31Rpc.absent(refused, "tide kept still");
+    try std.testing.expect(served.current.generation == null);
+    try std.testing.expectEqual(@as(usize, 4), served.current.opens);
+    // The next request tries again (the hook publishes no more) and answers from the newest.
+    S6T31Hook.publishes = 0;
+    try S6T31Rpc.present(try S6T31Rpc.ask(&served, a, "index_status", "{}"), "\"generation\":5,");
+    try std.testing.expect(served.current.identity.?.eql(try s6t31StatNow(&served)));
 }

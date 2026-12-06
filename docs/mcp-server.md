@@ -41,7 +41,7 @@ and exits 1. It exits 0 when the host closes its stdin.
 **It answers from the generation that is published now (S6-T31).** Before each
 message the server asks the file system, with one `stat` of `MANIFEST` by path,
 whether the file it opened is still the one in the folder (inode, size and
-modification time in nanoseconds, recorded from the very handle the open read).
+modification time in nanoseconds; recorded for the generation it opened, checked with a `stat` before and after the open, and the open is repeated, three times in all, if a publish landed during it).
 If another process published a generation, or removed a file by publishing one
 without it, the server opens the published generation before it answers, so
 a removed file is no longer readable through `read_span`, `resources/read`,
@@ -52,10 +52,10 @@ is gone (no `MANIFEST`, no folder) or cannot be opened, the server closes the
 generation it held and answers every `tools/call` with an `isError` result
 holding `{"code":-32005,"message":"index not available: no MANIFEST in the index
 folder; publish the index, then ask again"}` (or `the index could not be opened
-(<error name>)` in place of the first words), and `resources/list` and
+(<error name>)` or `the index changed while it was being opened` in place of the first words), and `resources/list` and
 `resources/read` with the same error as a JSON-RPC error; `initialize`, `ping`,
 `tools/list` and notifications still answer. The next message tries again, so
-publishing the index brings the answers back. `searchd serve` (standard input
+publishing the index brings the answers back. A server never creates an index that was not there when it started: `apply_changes` on a write-enabled server whose index is gone is refused with the same error. `searchd serve` (standard input
 and `--http`) does the same, with the error as its JSON-RPC error. A library
 handle (`ss_open`) is not a server: it keeps the generation it opened and the
 host reopens it ([generation lifecycle](generation-lifecycle.md)).
