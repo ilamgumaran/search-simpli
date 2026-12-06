@@ -274,26 +274,69 @@ class SuiteAnnotationTests(unittest.TestCase):
             self.assertTrue(message.endswith("..."))
 
     def test_a_process_left_holding_the_output_does_not_hold_the_step(self):
-        """S6-T30 Verdict, V1: the command exits at once and leaves a child that sleeps holding its output."""
-        for status in (3, 0):
-            with self.subTest(status=status):
+        """S6-T30 Verdict, V1: the command exits and leaves a child that sleeps holding its output. The wrapper
+        ends GRACE after the last byte arrived: at the command's exit, or at the child's one late line."""
+        grace = 0.5
+        for status, late in ((3, True), (0, False)):
+            with self.subTest(status=status, late=late):
+                child_code = ("import sys, time; time.sleep(0.4); print('late line', flush=True); time.sleep(60)"
+                              if late else "import time; time.sleep(60)")
                 code = ("import subprocess, sys; print('line one', flush=True); "
-                        "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); "
+                        f"child = subprocess.Popen([sys.executable, '-c', {child_code!r}]); "
                         f"print('child', child.pid, flush=True); print('line two', flush=True); sys.exit({status})")
                 start = time.monotonic()
-                got, out, notes = self.through_script([sys.executable, "-c", code], ".")
+                got, out, notes = self.through_script([sys.executable, "-c", code], ".", "--grace", str(grace))
                 took = time.monotonic() - start
                 child = int(next(line for line in out.splitlines() if line.startswith("child ")).split()[1])
                 self.addCleanup(self.end, child)
                 self.assertEqual(got, status)
-                self.assertLess(took, ci_unittest.GRACE_S + 3, out)
+                self.assertGreaterEqual(took, grace + (0.4 if late else 0))
+                self.assertLess(took, grace + (0.4 if late else 0) + 2.5, out)
                 self.assertIn("line one\nchild ", out)
-                self.assertIn("\nline two\n", out)
-                self.assertTrue(notes[-1].startswith("::warning title=output still open after the command ended::"), notes)
+                self.assertIn("\nline two\n" + ("late line\n" if late else ""), out)
                 self.assertEqual(len(notes), 2 if status else 1)
+                warning = unescape(notes[-1])
+                self.assertTrue(warning.startswith("::warning title=output still open after the command ended::"), notes)
+                self.assertIn(f"exited {status}; its output stayed open for more than 0.5 s after that with nothing "
+                              "arriving, so ci_unittest.py stopped waiting for it. A process the command left running "
+                              "may hold it.", warning)
                 if status:
                     self.assertIn("exited 3; no failing test parsed", unescape(notes[0]))
-                    self.assertIn("line two", unescape(notes[0]))
+                    self.assertIn("late line", unescape(notes[0]))
+
+    def test_a_stalled_reader_of_the_wrapper_loses_nothing(self):
+        """S6-T30 second pass, Y1: the command writes 180 KiB ending in a failure report and exits 1 while
+        whoever reads the wrapper's output reads nothing for three times the grace. Time blocked writing is
+        not time without input: every byte passes through, the failing test is annotated, no warning."""
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        exited = Path(folder.name, "exited")
+        code = "\n".join([
+            "import sys",
+            "fill = ('x' * 99 + '\\n') * (180 * 1024 // 100)",
+            "report = '\\n'.join(['test_a (tests.m.C) ... FAIL', '', '=' * 70, 'FAIL: test_a (tests.m.C)', '-' * 70,",
+            "    'Traceback (most recent call last):', '  File \"tests/m.py\", line 3, in test_a', '    self.fail()',",
+            "    'AssertionError: planted', '', '-' * 70, 'Ran 1 test in 0.001s', '', 'FAILED (failures=1)', ''])",
+            "sys.stdout.write(fill + report)",
+            "sys.stdout.flush()",
+            f"open({str(exited)!r}, 'w').close()",
+            "sys.exit(1)",
+        ])
+        expected = subprocess.run([sys.executable, "-c", code], stdout=subprocess.PIPE, timeout=60).stdout
+        exited.unlink()
+        grace = 0.5
+        wrapper = subprocess.Popen([sys.executable, str(self.SCRIPT), "--grace", str(grace), "--", sys.executable, "-c", code],
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        time.sleep(3 * grace)  # the stalled reader
+        self.assertTrue(exited.exists(), "the command must have exited while its output was still being passed on")
+        out, err = wrapper.communicate(timeout=60)
+        self.assertEqual(wrapper.returncode, 1)
+        self.assertEqual(err, b"")
+        self.assertEqual(out[:len(expected)], expected)  # every byte, in order
+        notes = out[len(expected):].decode("utf-8").splitlines()
+        self.assertEqual(len(notes), 1, notes)
+        self.assertTrue(unescape(notes[0]).startswith("::error title=FAIL: tests.m.C.test_a::"), notes[0])
+        self.assertIn("FAILED (failures=1)", unescape(notes[0]))
 
     @staticmethod
     def end(pid):

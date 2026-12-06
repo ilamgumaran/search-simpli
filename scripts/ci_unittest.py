@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run a Python test suite and annotate its failures for GitHub (S6-T30 ruling 1).
 
-  python3 scripts/ci_unittest.py [--no-skips] -- COMMAND [ARGS...]
+  python3 scripts/ci_unittest.py [--no-skips] [--grace SECONDS] -- COMMAND [ARGS...]
 
 A workflow step's log needs a sign-in; its annotations do not (the check-runs
 API of a public repository returns them, scripts/ci_annotations.py). So a step
@@ -21,12 +21,25 @@ that runs a unittest suite runs it through this script, which:
   still decides; this only makes the skip readable);
 - exits with COMMAND's own status (128 + N when a signal N ended it; 127
   when it cannot be started, where a shell gives 126 for a file that is not
-  executable) as soon as COMMAND has exited and its output is drained: a
-  process COMMAND started that still holds the output open is given at most
-  GRACE_S seconds more (S6-T30 Verdict, V1), then the wrapper stops reading,
-  says so in one `::warning`, and ends: the step ends at most GRACE_S
-  after the bare command's would. The output that arrived before is passed through and
-  parsed as usual.
+  executable) once COMMAND has exited and its output is drained. Draining
+  goes on for as long as output keeps arriving; the wrapper stops waiting
+  only when, after COMMAND's exit, nothing has arrived for GRACE_S seconds
+  (`--grace` sets another number), so a process COMMAND left running that
+  holds the output open silently costs the step at most that (S6-T30
+  Verdict, V1; one that keeps writing keeps the step going, as it would the
+  bare command's pipe), and COMMAND's own last output is never cut while it
+  is still being passed on (second pass, Y1). When the wrapper does stop
+  waiting, one `::warning` says the output stayed open with nothing arriving
+  and that it stopped waiting; the output that arrived before is passed
+  through and parsed as usual.
+
+  How "no more input" is told from "blocked writing": the reader thread
+  takes a piece with os.read, then writes it on to this script's standard
+  output outside any lock (a stalled reader downstream can block that write
+  for as long as it likes), and only then marks itself as waiting and notes
+  the time. The idle clock runs only while it is marked waiting, from the
+  later of that time and COMMAND's exit, so time spent blocked writing never
+  counts, and each piece taken restarts the clock.
 
 On Python 3.9 unittest prints no `UNEXPECTED SUCCESS:` line, so a run that
 fails only on an unexpected success is annotated from its last lines.
@@ -46,6 +59,7 @@ import re
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 from typing import List, Optional, Tuple
 
@@ -209,7 +223,9 @@ def run(command: List[str], no_skips: bool, grace: float = GRACE_S) -> int:
     else:
         chunks: List[bytes] = []
         lock = threading.Lock()
-        state = {"cut": False, "broken": False}
+        # `waiting`: the reader is in (or about to enter) os.read, its last piece already written on;
+        # `since`: when it started waiting. Only that time counts as "no input" (see the docstring).
+        state = {"cut": False, "broken": False, "waiting": True, "since": time.monotonic()}
 
         def pump() -> None:
             """Pass the output through as it comes until the pipe closes or the main thread cuts it."""
@@ -218,30 +234,44 @@ def run(command: List[str], no_skips: bool, grace: float = GRACE_S) -> int:
                 try:
                     chunk = os.read(fd, 65536)
                 except OSError:
-                    return
-                if not chunk:
-                    return
+                    chunk = b""
                 with lock:
-                    if state["cut"]:
+                    if state["cut"] or not chunk:
                         return
+                    state["waiting"] = False
                     chunks.append(chunk)
-                    if not state["broken"]:
-                        try:
-                            out.write(chunk)
-                            out.flush()
-                        except OSError:  # keep draining, so the command never blocks on a full pipe
+                    broken = state["broken"]
+                if not broken:
+                    try:  # outside the lock: a write blocked downstream holds nobody up
+                        out.write(chunk)
+                        out.flush()
+                    except OSError:  # keep draining, so the command never blocks on a full pipe
+                        with lock:
                             state["broken"] = True
+                with lock:
+                    state["waiting"] = True
+                    state["since"] = time.monotonic()
 
         reader = threading.Thread(target=pump, name="ci_unittest output", daemon=True)
         reader.start()
         code = process.wait()
         status = 128 - code if code < 0 else code
-        # The command has ended; a process it started may still hold the pipe open. Its output is
-        # drained for at most `grace` seconds more, so the step ends at most that long after the command.
-        reader.join(grace)
+        exited = time.monotonic()
+        # Drain until the pipe closes, or until nothing has arrived for `grace` seconds since the later
+        # of the command's exit and the reader's last return to waiting.
+        still_open = False
+        while True:
+            with lock:
+                if not reader.is_alive():
+                    break
+                idle = time.monotonic() - max(exited, state["since"]) if state["waiting"] else 0.0
+                if state["waiting"] and idle >= grace:
+                    state["cut"] = True
+                    still_open = True
+                    break
+            reader.join(grace - idle)
         with lock:
             state["cut"] = True
-            still_open = reader.is_alive()
             taken = list(chunks)
         output = b"".join(taken).decode("utf-8", errors="replace")
         ended_line = not taken or taken[-1].endswith(b"\n")
@@ -254,29 +284,41 @@ def run(command: List[str], no_skips: bool, grace: float = GRACE_S) -> int:
     if still_open:
         found.append(annotation_line(
             "warning", "output still open after the command ended",
-            f"{cut(' '.join(command), COMMAND_MAX)} exited {status}; a process it started still held "
-            f"its output {grace:g} s later, so the rest of that output is not in the log"))
+            f"{cut(' '.join(command), COMMAND_MAX)} exited {status}; its output stayed open for more than "
+            f"{grace:g} s after that with nothing arriving, so ci_unittest.py stopped waiting for it. A process "
+            f"the command left running may hold it."))
     for text in found:
         out.write((text + "\n").encode("utf-8"))
     out.flush()
     return status
 
 
+USAGE = "usage: ci_unittest.py [--no-skips] [--grace SECONDS] -- COMMAND [ARGS...]"
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
-    no_skips = False
+    no_skips, grace = False, GRACE_S
     while args and args[0] != "--":
         if args[0] == "--no-skips":
             no_skips = True
             args.pop(0)
+        elif args[0] == "--grace" and len(args) > 1:
+            try:
+                grace = float(args[1])
+            except ValueError:
+                grace = -1.0
+            if not grace > 0:
+                print(f"ci_unittest.py: --grace takes a number of seconds above 0; {USAGE}", file=sys.stderr)
+                return 2
+            del args[:2]
         else:
-            print(f"ci_unittest.py: unknown option {args[0]!r}; usage: "
-                  "ci_unittest.py [--no-skips] -- COMMAND [ARGS...]", file=sys.stderr)
+            print(f"ci_unittest.py: unknown option {args[0]!r}; {USAGE}", file=sys.stderr)
             return 2
     if len(args) < 2:
-        print("ci_unittest.py: usage: ci_unittest.py [--no-skips] -- COMMAND [ARGS...]", file=sys.stderr)
+        print(f"ci_unittest.py: {USAGE}", file=sys.stderr)
         return 2
-    return run(args[1:], no_skips)
+    return run(args[1:], no_skips, grace)
 
 
 if __name__ == "__main__":
