@@ -135,6 +135,48 @@ So that a smaller model can build well, a task in this series is cut small:
 one behaviour, its files named, its tests named before the code, its
 acceptance a command and a number.
 
+## The second proposal: a semantic evidence cache (reviewed 6 Dec 2026)
+
+[semantic-evidence-cache](../proposals/semantic-evidence-cache.md) arrived on
+the branch `review/semantic-cache-replay` the same day, with a standalone
+replay (`benchmarks/semantic-cache/replay.zig`). It is merged as a record,
+unchanged, like the first. It asks for nothing to be built on the answer
+path, and this plan schedules nothing from it yet.
+
+**What it proposes, in three lines.** Keep, in memory in a long-running
+host, the references (not the text) of the evidence a request returned; on a
+later request in exactly the same scope, snapshot, policy and versions,
+replay them (same query) or offer them as candidates (a similar query, by a
+local query embedding), always re-read from the current snapshot and always
+measured against a fresh search first. Its first step is a replay harness
+only.
+
+**Verdict: sound and careful; not yet shown to be worth building. Recorded,
+not scheduled.** What is right in it and adopted as standing rules for any
+later cache: evidence references and never answers or text; the hard
+partition before any similarity (snapshot identity, scope, filters, versions,
+budget); never a coverage statement carried from another request; no stale
+fallback when the index cannot be opened ([S6-T31](../tasks/S6-T31.md) is the
+server half of that); a shadow run before any serving; an off switch.
+
+**What it could not know, checked here:**
+
+| # | Point | What is true | Consequence |
+| --- | --- | --- | --- |
+| C1 | Retrieval time is what a cache saves | An indexed search on a 10,000-file index was measured at about 1 ms through the binding (the consumer app's pin task, 6 Dec 2026: 0.88 ms and 1.25 ms on two runs). A local query embedding costs milliseconds to tens of milliseconds | A similarity lookup costs more than the search it would avoid. The proposal says this itself ("if retrieval is already sub-millisecond and embedding dominates, stop after shadow evaluation"); on today's numbers that is where it stops |
+| C2 | Exact replay | The same request on the same snapshot already returns the same bytes (the engine is deterministic, and the tests hold it). Replay must beat about 1 ms including re-reading the cited lines | Unlikely to win for indexed search. The requests that are slow today are the ones the proposal bypasses: direct search of a folder with no index, and `scan` |
+| C3 | A query embedding provider | None exists in the engine; [CAP-21](../requirements/cap-21-host-supplied-vectors.md) (vectors supplied by the host) is still the maintainer's undecided question | Nothing semantic can be measured before that decision; the cache must not become the way it is taken |
+| C4 | The handle a host holds | A library handle is one generation by design; the host reopens it. S6-T31 corrects the servers only | A host-side cache keys on the handle it holds; the proposal's "equivalent guarantee for the app" is the app's own reopen, already there |
+| C5 | The replay file | It is hand-set vectors and judgments (the document says so): it shows the decision rules, not a hit rate or a time | Kept under `benchmarks/` as an illustration. It is in no build step and no check counts its tests; it must not be cited as a measurement |
+| C6 | Where repeated work really is | Not measured. Nobody has counted how often a host repeats a request, or how a request's time divides between search, reading the cited lines back and writing the envelope | One measurement is added to S7-T3 (below). It costs little and decides whether any cache, of any kind, has something to save |
+
+**One addition to the work in order.** S7-T3 (the measured baseline) also
+records, per request on both sets: the time in search, in reading the cited
+lines back, and in writing the envelope; and the same for direct search and
+`scan` on the generated folder. If the two slow paths (direct search, `scan`)
+dominate a caller's time, the cheaper answer is the one already planned
+(an index; block reading of large files in S7-L), not a cache.
+
 ## For the maintainer
 
 - **D1.** May a Rust toolchain and ripgrep be installed on the build machine?
@@ -153,6 +195,10 @@ acceptance a command and a number.
   hold? The proposal's A2 builds on it.
 - **D5.** The capability drafts (S7-T5, S7-B1) will come to you for the
   approval the process requires; an agent may not approve its own.
+- **D6.** The semantic evidence cache: park it after this review (the
+  recommendation: on today's numbers there is no time for it to save, and its
+  semantic half needs CAP-21 decided first), or ask for the shadow replay on
+  real evidence once S7-T3's numbers exist?
 
 ## What this document does not decide
 
