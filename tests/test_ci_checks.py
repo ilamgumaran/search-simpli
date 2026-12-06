@@ -1,11 +1,14 @@
 """S5-T6: the CI checks' own logic, on synthetic input: workflow annotations
 (scripts/ci_annotations.py) and the Unicode 13 golden job's judgement
-(scripts/ci_unicode_goldens.py). The checks themselves run in CI."""
+(scripts/ci_unicode_goldens.py). The checks themselves run in CI.
+S6-T30: the suite steps' annotations (scripts/ci_unittest.py), on planted suites."""
 
 from __future__ import annotations
 
 import io
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -14,6 +17,7 @@ sys.path.insert(0, str(REPO / "scripts"))
 
 import ci_annotations  # noqa: E402
 import ci_unicode_goldens  # noqa: E402
+import ci_unittest  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tests"))
 import unicode_tables_header  # noqa: E402
@@ -155,6 +159,136 @@ class TableHeaderNormalisationTests(unittest.TestCase):
         self.assertEqual(unicode_tables_header.normalise(text).count("X.Y.Z"), 1)
         self.assertFalse(unicode_tables_header.same_table(line + line.replace("3.9.6", "3.9.7"), text))
         self.assertFalse(unicode_tables_header.same_table(" " + line, line))
+
+
+def unescape(text):
+    return text.replace("%0A", "\n").replace("%0D", "\r").replace("%3A", ":").replace("%2C", ",").replace("%25", "%")
+
+
+PLANT = '''import unittest
+
+
+def lookup():
+    return {}["missing key"]
+
+
+class PlantTests(unittest.TestCase):
+    def test_fails(self):
+        """A planted failure, with a docstring and 50% in its message."""
+        self.assertEqual(1, 2, "50% of\\nthe plant")
+
+    def test_errors(self):
+        lookup()
+
+    def test_sub(self):
+        for i in range(3):
+            with self.subTest(i=i):
+                self.assertNotEqual(i, 1)
+
+    def test_passes(self):
+        pass
+'''
+
+
+class SuiteAnnotationTests(unittest.TestCase):
+    """S6-T30 ruling 1: scripts/ci_unittest.py runs a suite as a workflow step does,
+    passes its output through, annotates its failing tests and keeps its exit status."""
+
+    SCRIPT = REPO / "scripts" / "ci_unittest.py"
+
+    def through_script(self, command, cwd, *options):
+        done = subprocess.run([sys.executable, str(self.SCRIPT), *options, "--", *command], cwd=cwd,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
+        out = done.stdout.decode("utf-8")
+        return done.returncode, out, [line for line in out.splitlines() if line.startswith("::")]
+
+    def suite(self, source):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        Path(folder.name, "test_plant.py").write_text(source, encoding="utf-8")
+        return [sys.executable, "-m", "unittest", "discover", "-s", ".", "-v"], folder.name
+
+    def test_a_failing_and_an_erroring_test_are_annotated(self):
+        command, cwd = self.suite(PLANT)
+        status, out, notes = self.through_script(command, cwd)
+        self.assertEqual(status, 1)
+        self.assertIn("FAILED (failures=2, errors=1)", out)  # the suite's own output, passed through
+        self.assertTrue(out.index("FAILED (failures=2, errors=1)") < out.index(notes[0]))
+        self.assertEqual([unescape(line.split("::")[1]) for line in notes], [
+            "error title=ERROR: test_plant.PlantTests.test_errors",
+            "error title=FAIL: test_plant.PlantTests.test_fails",
+            "error title=FAIL: test_plant.PlantTests.test_sub (i=1)",
+        ])
+        errors, fails, sub = (unescape(line.split("::", 2)[2]) for line in notes)
+        self.assertTrue(errors.startswith(" ".join(command) + " exited 1: Ran 4 tests in "), errors)
+        self.assertIn("; FAILED (failures=2, errors=1)\nKeyError: 'missing key'\nat File \"", errors)
+        self.assertIn("in lookup", errors)
+        self.assertIn("AssertionError: 1 != 2 : 50% of\nthe plant\nat File \"", fails)
+        self.assertNotIn(cwd, fails)  # the working directory is cut from the paths
+        self.assertIn("in test_fails", fails)
+        self.assertIn("AssertionError: 1 == 1", sub)
+        self.assertNotIn("\n", "".join(notes))
+
+    def test_a_passing_suite_prints_no_annotation(self):
+        command, cwd = self.suite(PLANT.split("class PlantTests")[0]
+                                  + "class PlantTests(unittest.TestCase):\n    def test_passes(self):\n        pass\n")
+        status, out, notes = self.through_script(command, cwd, "--no-skips")
+        self.assertEqual((status, notes), (0, []))
+        self.assertIn("Ran 1 test in", out)
+
+    def test_a_crash_is_annotated_with_the_last_lines(self):
+        lines = "; ".join(f"print('line {i}')" for i in range(30))
+        status, out, notes = self.through_script(
+            [sys.executable, "-c", f"import sys; {lines}; sys.stdout.write('no newline'); sys.exit(3)"], ".")
+        self.assertEqual(status, 3)
+        self.assertEqual(len(notes), 1, out)
+        self.assertIn("exited 3; no failing test parsed::last lines of the output:", unescape(notes[0]))
+        message = unescape(notes[0]).split("::", 2)[2].split("\n")
+        self.assertEqual(message[1:], [f"line {i}" for i in range(11, 30)] + ["no newline"])
+
+    def test_a_signal_is_128_plus_its_number(self):
+        status, _, notes = self.through_script([sys.executable, "-c", "import os; os.kill(os.getpid(), 9)"], ".")
+        self.assertEqual(status, 137)
+        self.assertEqual(len(notes), 1)
+
+    def test_a_command_that_does_not_start(self):
+        status, _, notes = self.through_script(["no-such-command-s6t30"], ".")
+        self.assertEqual(status, 127)
+        self.assertIn("could not start the command", unescape(notes[0]))
+
+    def test_the_bound_of_a_step_and_the_length_of_a_message(self):
+        block = ["=" * 70, "FAIL: test_{i} (tests.m.C.test_{i})", "-" * 70, "Traceback (most recent call last):",
+                 '  File "tests/m.py", line 3, in test_{i}', "    self.fail()", "AssertionError: " + "x" * 5000, ""]
+        output = "\n".join(line.format(i=i) for i in range(25) for line in block)
+        output += "\n" + "-" * 70 + "\nRan 25 tests in 0.1s\n\nFAILED (failures=25)\n"
+        notes = ci_unittest.annotate(["cmd"], output, 1, cwd="/nowhere")
+        self.assertEqual(len(notes), ci_unittest.PER_LEVEL)
+        self.assertTrue(notes[8].startswith("::error title=FAIL%3A tests.m.C.test_8::cmd exited 1: Ran 25 tests"), notes[8])
+        self.assertTrue(notes[9].startswith("::error title=16 more not annotated::"), notes[9])
+        for line in notes[:9]:
+            title, message = unescape(line).split("::")[1:3]
+            self.assertLessEqual(len(message), ci_unittest.MESSAGE_MAX)
+            self.assertTrue(message.endswith("..."))
+
+    def test_descriptions_of_python_3_9_and_3_11(self):
+        for description, ident in [
+            ("test_x (tests.m.C)", "tests.m.C.test_x"),
+            ("test_x (tests.m.C.test_x)", "tests.m.C.test_x"),
+            ("test_x (tests.m.C.test_x) [a label] (i=1)", "tests.m.C.test_x [a label] (i=1)"),
+            ("setUpClass (tests.m.C)", "tests.m.C.setUpClass"),
+            ("test_m (unittest.loader._FailedTest.test_m)", "unittest.loader._FailedTest.test_m"),
+            ("something else", "something else"),
+        ]:
+            self.assertEqual(ci_unittest.test_id(description), ident)
+
+    def test_a_skip_is_annotated_only_with_no_skips(self):
+        output = "test_a (tests.m.C) ... ok\ntest_b (tests.m.C.test_b) ... skipped 'no zig'\n\nOK (skipped=1)\n"
+        self.assertEqual(ci_unittest.annotate(["cmd"], output, 0, cwd="/nowhere"), [])
+        notes = [unescape(line) for line in ci_unittest.annotate(["cmd"], output, 0, no_skips=True, cwd="/nowhere")]
+        self.assertEqual(notes, [
+            "::error title=skipped in a no-skips step: tests.m.C.test_b::cmd\ntest_b (tests.m.C.test_b) ... skipped 'no zig'",
+            "::error title=skipped in a no-skips step: output line 4::cmd\nOK (skipped=1)",
+        ])
 
 
 if __name__ == "__main__":
