@@ -6,7 +6,8 @@
 # OUT must not exist. Round r runs the libraries in the order given, rotated left by (r - 1), so each library takes
 # each position in turn. Each run: `python3 -I REPO/tests/test_query_latency.py` with SEARCH_SIMPLI_LIBRARY_PATH set
 # to DYLIB; its JSON line (best of five p50s of 40 calls, per query, at 1k and 10k chunks) goes to OUT/NAME.jsonl
-# with the round, the test's verdict and the load averages before the run. OUT/top.txt holds `top`'s eight busiest
+# with the round, the test's verdict, the load averages before the run, its start time, and (rework 1) the test's
+# own AssertionError lines, so which assertion failed for which query is read from the test, not inferred. OUT/top.txt holds `top`'s eight busiest
 # processes before the first and after the last run. Summarise with guard_summary.py OUT.
 set -u
 R="$1"; OUT="$2"; N="$3"; shift 3
@@ -22,11 +23,13 @@ for r in $(seq 1 "$N"); do
   for j in $(seq 0 $((k - 1))); do
     i=$(( (j + r - 1) % k ))
     load="$(sysctl -n vm.loadavg | tr -d '{}' | xargs)"
+    start="$(date '+%Y-%m-%d %H:%M:%S')"
     out="$(SEARCH_SIMPLI_LIBRARY_PATH="${libs[$i]}" python3 -I "$R/tests/test_query_latency.py" 2>&1)"
     verdict="$(printf '%s\n' "$out" | grep -E '^(OK|FAILED)' | tail -1)"
     rows="$(printf '%s\n' "$out" | grep '^\[{' | tail -1)"
-    python3 -I -c 'import json, sys; print(json.dumps({"round": int(sys.argv[1]), "lib": sys.argv[2], "load": sys.argv[3], "verdict": sys.argv[4], "rows": json.loads(sys.argv[5] or "[]")}))' \
-      "$r" "${names[$i]}" "$load" "$verdict" "$rows" >> "$OUT/${names[$i]}.jsonl"
+    fails="$(printf '%s\n' "$out" | grep '^AssertionError: ')"
+    python3 -I -c 'import json, sys; print(json.dumps({"round": int(sys.argv[1]), "lib": sys.argv[2], "load": sys.argv[3], "start": sys.argv[7], "verdict": sys.argv[4], "rows": json.loads(sys.argv[5] or "[]"), "fails": [l for l in sys.argv[6].splitlines() if l]}))' \
+      "$r" "${names[$i]}" "$load" "$verdict" "$rows" "$fails" "$start" >> "$OUT/${names[$i]}.jsonl"
     echo "round $r ${names[$i]} $verdict load [$load]"
   done
 done

@@ -29,7 +29,8 @@ What it changed ([S6-T29](../tasks/S6-T29.md), Part 2):
 - The release suites, CI's release job and the guard loops run ReleaseFast; ReleaseSmall is no longer run by default
   ([`ROLES.md`](../process/ROLES.md)). Builds under the timing rule are made ReleaseFast from this task.
 - `tests/test_query_latency.py`'s `MAX_GROWTH` went from 9.0 to 12.0 (section 7's "If F"; the runs and margin are
-  beside the constant).
+  beside the constant); in rework 1, 6 Dec, `benico` and `hybrid retrieval` got their own growth bounds, 3.0 and 7.0, which the
+  shipped and unfixed code's runs separate widely; the 2 ms bound at 10k separates all four queries.
 
 **Not adopted:** nothing in section 6. Proposals A, B and C stay proposals: the maintainer chose the build, not a
 change to the rule. The recommendation below (section 4) stays as it was written for the choice.
@@ -37,7 +38,8 @@ change to the rule. The recommendation below (section 4) stays as it was written
 **F's own A/A** (section 8): taken in Part 2 on 6 Dec 2026 (set AF, runs 91 to 95, 09:35 to 09:41, 75 gates passed and
 none refused, no sleep inside). **0, 0 and 0 false fails of 166** in its three arrangements, so no cell repeats, and
 every variant answered alike. In F the rule's noise, measured on identical bytes, is as low as O's and below S's 1, 2
-and 0.
+and 0. **Below the threshold it is not quiet:** in one arrangement a byte-identical build (Faa1, the head) was above every other variant in 3 or more of 5 runs on 22 of the 55 timing-10k cells, by +0.0 to +4.9 % against `main`, every one under the threshold T. Band excursions (tabulated, never failing), prose / tamil /
+timing: 0 / 2 / 22, 3 / 1 / 0 and 1 / 0 / 0 in the three arrangements.
 
 ## 1. The question
 
@@ -465,4 +467,6 @@ of one or two failing cells is then read against it.
   - *Part 2 (after the choice of F):* F's A/A is no longer unknown. Set AF
     ([`part2/orders-aa.txt`](../../scripts/prototypes/s6t29/part2/orders-aa.txt);
     [`part2/aa/`](../evidence/s6-t29/part2/aa/)), 6 Dec 2026: 0, 0 and 0 failing cells of 166 in the three
-    arrangements, none repeating. A second F pair set was not taken.
+    arrangements, none repeating. The band clause is noisy in F: in one arrangement a byte-identical build (Faa1, the head) was above every other variant in 3 or more of 5 runs on 22 of the 55 timing-10k cells, by +0.0 to +4.9 % against `main`, every one under the threshold T (band excursions 0 / 2 / 22, 3 / 1 / 0
+    and 1 / 0 / 0, prose / tamil / timing). A verifier tabulating excursions in F should expect this. A second F pair
+    set was not taken.

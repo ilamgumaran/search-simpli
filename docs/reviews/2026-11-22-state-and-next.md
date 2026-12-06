@@ -7,6 +7,23 @@ is what is proposed. `main` is at `8ffc41c` plus the commit that adds these two
 documents. Written by the orchestrator session; every number is measured and
 linked to the task that measured it.
 
+## Update, 6 Dec 2026
+
+**S6-T29 Part 2 is merged** (`617a89f`): the library ships ReleaseFast, the
+maintainer's choice of 4 Dec ([ADR 0008](../decisions/0008-how-the-library-is-built.md),
+Accepted). Each native is about 2.0 MB, from about 1.2 MB; no API, format or
+answer changed; Dart 0.13.1. The fast build's own same-build timing run failed
+0 of 166 cells in each of three arrangements. One latency guard was re-set by
+measurement. For a reviewer: the "Light" row of the objective plan now carries
+the new sizes and still reads "Met"; whether it should is the maintainer's.
+
+**GitHub's `checks` workflow has been red on `main` since 23 Nov**, unnoticed
+through six merges, because the merge pattern read only the build machine's
+runs ([S6-T30](../tasks/S6-T30.md), filed 6 Dec, in hand). The causes found so
+far are trailing whitespace in two documents and two tests that assert what
+macOS does (an error name, and which of two truthful time-out messages a slow
+build gives); no engine fault is among them.
+
 ## Update, 3 Dec 2026
 
 **S6-T28 is merged** (`9f3bb63`): a profile per file, plan step H4's first half
