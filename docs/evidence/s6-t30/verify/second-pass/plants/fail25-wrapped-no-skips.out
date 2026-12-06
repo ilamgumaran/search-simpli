@@ -1,0 +1,240 @@
+test_00 (tests.test_plant.C) ... FAIL
+test_01 (tests.test_plant.C) ... FAIL
+test_02 (tests.test_plant.C) ... FAIL
+test_03 (tests.test_plant.C) ... FAIL
+test_04 (tests.test_plant.C) ... FAIL
+test_05 (tests.test_plant.C) ... FAIL
+test_06 (tests.test_plant.C) ... FAIL
+test_07 (tests.test_plant.C) ... FAIL
+test_08 (tests.test_plant.C) ... FAIL
+test_09 (tests.test_plant.C) ... FAIL
+test_10 (tests.test_plant.C) ... FAIL
+test_11 (tests.test_plant.C) ... FAIL
+test_12 (tests.test_plant.C) ... FAIL
+test_13 (tests.test_plant.C) ... FAIL
+test_14 (tests.test_plant.C) ... FAIL
+test_15 (tests.test_plant.C) ... FAIL
+test_16 (tests.test_plant.C) ... FAIL
+test_17 (tests.test_plant.C) ... FAIL
+test_18 (tests.test_plant.C) ... FAIL
+test_19 (tests.test_plant.C) ... FAIL
+test_20 (tests.test_plant.C) ... FAIL
+test_21 (tests.test_plant.C) ... FAIL
+test_22 (tests.test_plant.C) ... FAIL
+test_23 (tests.test_plant.C) ... FAIL
+test_24 (tests.test_plant.C) ... FAIL
+
+======================================================================
+FAIL: test_00 (tests.test_plant.C)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/mini-fail25/tests/test_plant.py", line 9, in <lambda>
+    setattr(C, "test_%02d" % _i, lambda self, i=_i: self.fail("planted failure %d" % i))
+AssertionError: planted failure 0
+
+======================================================================
+FAIL: test_01 (tests.test_plant.C)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/mini-fail25/tests/test_plant.py", line 9, in <lambda>
+    setattr(C, "test_%02d" % _i, lambda self, i=_i: self.fail("planted failure %d" % i))
+AssertionError: planted failure 1
+
+======================================================================
+FAIL: test_02 (tests.test_plant.C)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/mini-fail25/tests/test_plant.py", line 9, in <lambda>
+    setattr(C, "test_%02d" % _i, lambda self, i=_i: self.fail("planted failure %d" % i))
+AssertionError: planted failure 2
+
+======================================================================
+FAIL: test_03 (tests.test_plant.C)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/mini-fail25/tests/test_plant.py", line 9, in <lambda>
+    setattr(C, "test_%02d" % _i, lambda self, i=_i: self.fail("planted failure %d" % i))
+AssertionError: planted failure 3
+
+======================================================================
+FAIL: test_04 (tests.test_plant.C)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/mini-fail25/tests/test_plant.py", line 9, in <lambda>
+    setattr(C, "test_%02d" % _i, lambda self, i=_i: self.fail("planted failure %d" % i))
+AssertionError: planted failure 4
+
+======================================================================
+FAIL: test_05 (tests.test_plant.C)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/mini-fail25/tests/test_plant.py", line 9, in <lambda>
+    setattr(C, "test_%02d" % _i, lambda self, i=_i: self.fail("planted failure %d" % i))
+AssertionError: planted failure 5
+
+======================================================================
+FAIL: test_06 (tests.test_plant.C)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/mini-fail25/tests/test_plant.py", line 9, in <lambda>
+    setattr(C, "test_%02d" % _i, lambda self, i=_i: self.fail("planted failure %d" % i))
+AssertionError: planted failure 6
+
+======================================================================
+FAIL: test_07 (tests.test_plant.C)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/mini-fail25/tests/test_plant.py", line 9, in <lambda>
+    setattr(C, "test_%02d" % _i, lambda self, i=_i: self.fail("planted failure %d" % i))
+AssertionError: planted failure 7
+
+======================================================================
+FAIL: test_08 (tests.test_plant.C)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/mini-fail25/tests/test_plant.py", line 9, in <lambda>
+    setattr(C, "test_%02d" % _i, lambda self, i=_i: self.fail("planted failure %d" % i))
+AssertionError: planted failure 8
+
+======================================================================
+FAIL: test_09 (tests.test_plant.C)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/mini-fail25/tests/test_plant.py", line 9, in <lambda>
+    setattr(C, "test_%02d" % _i, lambda self, i=_i: self.fail("planted failure %d" % i))
+AssertionError: planted failure 9
+
+======================================================================
+FAIL: test_10 (tests.test_plant.C)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/mini-fail25/tests/test_plant.py", line 9, in <lambda>
+    setattr(C, "test_%02d" % _i, lambda self, i=_i: self.fail("planted failure %d" % i))
+AssertionError: planted failure 10
+
+======================================================================
+FAIL: test_11 (tests.test_plant.C)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/mini-fail25/tests/test_plant.py", line 9, in <lambda>
+    setattr(C, "test_%02d" % _i, lambda self, i=_i: self.fail("planted failure %d" % i))
+AssertionError: planted failure 11
+
+======================================================================
+FAIL: test_12 (tests.test_plant.C)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/mini-fail25/tests/test_plant.py", line 9, in <lambda>
+    setattr(C, "test_%02d" % _i, lambda self, i=_i: self.fail("planted failure %d" % i))
+AssertionError: planted failure 12
+
+======================================================================
+FAIL: test_13 (tests.test_plant.C)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/mini-fail25/tests/test_plant.py", line 9, in <lambda>
+    setattr(C, "test_%02d" % _i, lambda self, i=_i: self.fail("planted failure %d" % i))
+AssertionError: planted failure 13
+
+======================================================================
+FAIL: test_14 (tests.test_plant.C)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/mini-fail25/tests/test_plant.py", line 9, in <lambda>
+    setattr(C, "test_%02d" % _i, lambda self, i=_i: self.fail("planted failure %d" % i))
+AssertionError: planted failure 14
+
+======================================================================
+FAIL: test_15 (tests.test_plant.C)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/mini-fail25/tests/test_plant.py", line 9, in <lambda>
+    setattr(C, "test_%02d" % _i, lambda self, i=_i: self.fail("planted failure %d" % i))
+AssertionError: planted failure 15
+
+======================================================================
+FAIL: test_16 (tests.test_plant.C)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/mini-fail25/tests/test_plant.py", line 9, in <lambda>
+    setattr(C, "test_%02d" % _i, lambda self, i=_i: self.fail("planted failure %d" % i))
+AssertionError: planted failure 16
+
+======================================================================
+FAIL: test_17 (tests.test_plant.C)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/mini-fail25/tests/test_plant.py", line 9, in <lambda>
+    setattr(C, "test_%02d" % _i, lambda self, i=_i: self.fail("planted failure %d" % i))
+AssertionError: planted failure 17
+
+======================================================================
+FAIL: test_18 (tests.test_plant.C)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/mini-fail25/tests/test_plant.py", line 9, in <lambda>
+    setattr(C, "test_%02d" % _i, lambda self, i=_i: self.fail("planted failure %d" % i))
+AssertionError: planted failure 18
+
+======================================================================
+FAIL: test_19 (tests.test_plant.C)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/mini-fail25/tests/test_plant.py", line 9, in <lambda>
+    setattr(C, "test_%02d" % _i, lambda self, i=_i: self.fail("planted failure %d" % i))
+AssertionError: planted failure 19
+
+======================================================================
+FAIL: test_20 (tests.test_plant.C)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/mini-fail25/tests/test_plant.py", line 9, in <lambda>
+    setattr(C, "test_%02d" % _i, lambda self, i=_i: self.fail("planted failure %d" % i))
+AssertionError: planted failure 20
+
+======================================================================
+FAIL: test_21 (tests.test_plant.C)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/mini-fail25/tests/test_plant.py", line 9, in <lambda>
+    setattr(C, "test_%02d" % _i, lambda self, i=_i: self.fail("planted failure %d" % i))
+AssertionError: planted failure 21
+
+======================================================================
+FAIL: test_22 (tests.test_plant.C)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/mini-fail25/tests/test_plant.py", line 9, in <lambda>
+    setattr(C, "test_%02d" % _i, lambda self, i=_i: self.fail("planted failure %d" % i))
+AssertionError: planted failure 22
+
+======================================================================
+FAIL: test_23 (tests.test_plant.C)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/mini-fail25/tests/test_plant.py", line 9, in <lambda>
+    setattr(C, "test_%02d" % _i, lambda self, i=_i: self.fail("planted failure %d" % i))
+AssertionError: planted failure 23
+
+======================================================================
+FAIL: test_24 (tests.test_plant.C)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/mini-fail25/tests/test_plant.py", line 9, in <lambda>
+    setattr(C, "test_%02d" % _i, lambda self, i=_i: self.fail("planted failure %d" % i))
+AssertionError: planted failure 24
+
+----------------------------------------------------------------------
+Ran 25 tests in 0.001s
+
+FAILED (failures=25)
+::error title=FAIL%3A tests.test_plant.C.test_00::python3 -m unittest -v tests.test_plant exited 1: Ran 25 tests in 0.001s; FAILED (failures=25)%0AAssertionError: planted failure 0%0Aat File "tests/test_plant.py", line 9, in <lambda>
+::error title=FAIL%3A tests.test_plant.C.test_01::python3 -m unittest -v tests.test_plant exited 1: Ran 25 tests in 0.001s; FAILED (failures=25)%0AAssertionError: planted failure 1%0Aat File "tests/test_plant.py", line 9, in <lambda>
+::error title=FAIL%3A tests.test_plant.C.test_02::python3 -m unittest -v tests.test_plant exited 1: Ran 25 tests in 0.001s; FAILED (failures=25)%0AAssertionError: planted failure 2%0Aat File "tests/test_plant.py", line 9, in <lambda>
+::error title=FAIL%3A tests.test_plant.C.test_03::python3 -m unittest -v tests.test_plant exited 1: Ran 25 tests in 0.001s; FAILED (failures=25)%0AAssertionError: planted failure 3%0Aat File "tests/test_plant.py", line 9, in <lambda>
+::error title=FAIL%3A tests.test_plant.C.test_04::python3 -m unittest -v tests.test_plant exited 1: Ran 25 tests in 0.001s; FAILED (failures=25)%0AAssertionError: planted failure 4%0Aat File "tests/test_plant.py", line 9, in <lambda>
+::error title=FAIL%3A tests.test_plant.C.test_05::python3 -m unittest -v tests.test_plant exited 1: Ran 25 tests in 0.001s; FAILED (failures=25)%0AAssertionError: planted failure 5%0Aat File "tests/test_plant.py", line 9, in <lambda>
+::error title=FAIL%3A tests.test_plant.C.test_06::python3 -m unittest -v tests.test_plant exited 1: Ran 25 tests in 0.001s; FAILED (failures=25)%0AAssertionError: planted failure 6%0Aat File "tests/test_plant.py", line 9, in <lambda>
+::error title=FAIL%3A tests.test_plant.C.test_07::python3 -m unittest -v tests.test_plant exited 1: Ran 25 tests in 0.001s; FAILED (failures=25)%0AAssertionError: planted failure 7%0Aat File "tests/test_plant.py", line 9, in <lambda>
+::error title=FAIL%3A tests.test_plant.C.test_08::python3 -m unittest -v tests.test_plant exited 1: Ran 25 tests in 0.001s; FAILED (failures=25)%0AAssertionError: planted failure 8%0Aat File "tests/test_plant.py", line 9, in <lambda>
+::error title=16 more not annotated::16 more error rows of this step are not annotated (GitHub keeps 10 of each level a step); the job log lists all 25

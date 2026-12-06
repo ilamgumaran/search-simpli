@@ -1,0 +1,8 @@
+test_ok (tests.test_plant.C) ... ok
+test_unexpected (tests.test_plant.C) ... unexpected success
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.000s
+
+FAILED (unexpected successes=1)
+::error title=python3 -m unittest -v tests.test_plant exited 1; no failing test parsed::last lines of the output:%0Atest_ok (tests.test_plant.C) ... ok%0Atest_unexpected (tests.test_plant.C) ... unexpected success%0A%0A----------------------------------------------------------------------%0ARan 2 tests in 0.000s%0A%0AFAILED (unexpected successes=1)

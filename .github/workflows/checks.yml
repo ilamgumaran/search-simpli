@@ -25,11 +25,15 @@ jobs:
       - name: Layer boundary of zig/src
         run: python3 scripts/check_layers.py
 
+      # S6-T30: every step that runs a Python suite runs it through
+      # scripts/ci_unittest.py, which passes the output through, annotates each
+      # failing test (the annotations are public where the log is not) and exits
+      # with the suite's own status.
       - name: Python behavioral tests (dependency-free base)
         env:
           # This runner has no Zig on purpose; tests/test_cli_process.py skips only on this flag.
           SEARCH_SIMPLI_NO_ZIG: "1"
-        run: python3 -m unittest discover -s tests -v
+        run: python3 scripts/ci_unittest.py -- python3 -m unittest discover -s tests -v
 
       # Strict 1.0 is a mechanical fixture invariant, not a production relevance target.
       - name: Dependency-free relevance mechanics invariant
@@ -154,6 +158,7 @@ jobs:
           env -u SEARCH_SIMPLI_LIBRARY_PATH
           -u SEARCH_SIMPLI_NO_ZIG
           -u SEARCHD_BINARY
+          python3 scripts/ci_unittest.py --
           python3 -m unittest discover -s tests -v
 
       # S3-T8: the tests that skip in the Zig-less job above run here by name, so
@@ -164,6 +169,7 @@ jobs:
         run: |
           set -euo pipefail
           env -u SEARCH_SIMPLI_LIBRARY_PATH -u SEARCH_SIMPLI_NO_ZIG -u SEARCHD_BINARY \
+            python3 scripts/ci_unittest.py --no-skips -- \
             python3 -m unittest -v tests.test_mcp tests.test_folder_surfaces tests.test_cli_process 2>&1 | tee "$RUNNER_TEMP/surfaces.log"
           if grep -Eq '(skipped|OK \(skipped)' "$RUNNER_TEMP/surfaces.log"; then
             echo "A surface or MCP test was skipped in the Zig job."; exit 1
@@ -287,7 +293,7 @@ jobs:
           set -euo pipefail
           env -u SEARCH_SIMPLI_LIBRARY_PATH -u SEARCH_SIMPLI_NO_ZIG \
             SEARCHD_BINARY="$RUNNER_TEMP/release/bin/searchd" \
-            python3 -m unittest discover -s tests -v
+            python3 scripts/ci_unittest.py -- python3 -m unittest discover -s tests -v
 
       - name: Folder surfaces, tool schemas and MCP against the ReleaseFast searchd (no skips allowed)
         shell: bash
@@ -295,6 +301,7 @@ jobs:
           set -euo pipefail
           env -u SEARCH_SIMPLI_LIBRARY_PATH -u SEARCH_SIMPLI_NO_ZIG \
             SEARCHD_BINARY="$RUNNER_TEMP/release/bin/searchd" \
+            python3 scripts/ci_unittest.py --no-skips -- \
             python3 -m unittest -v tests.test_folder_surfaces tests.test_tool_schemas tests.test_mcp 2>&1 | tee "$RUNNER_TEMP/release-surfaces.log"
           if grep -Eq '(skipped|OK \(skipped)' "$RUNNER_TEMP/release-surfaces.log"; then
             echo "A surface, schema or MCP test was skipped against the release searchd."; exit 1

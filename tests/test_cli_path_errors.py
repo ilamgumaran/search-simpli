@@ -13,6 +13,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -236,9 +237,13 @@ class PathErrorTests(unittest.TestCase):
         self.expect(("apply", "idx", "--changes", "missing.json"),
                     "error: FileNotFound: cannot read file 'missing.json': no such file or folder")
         self.expect(("apply", "idx", "--changes", "docs"), "error: IsDir: cannot read file 'docs': a folder, not a file")
-        # A file used as a folder: the system's answer is FileNotFound here (macOS).
-        self.expect(("apply", "idx", "--changes", "file.txt/x.json"),
-                    "error: FileNotFound: cannot read file 'file.txt/x.json': no such file or folder")
+        # A file used as a folder: both kernels answer the stat with ENOTDIR; Zig 0.16 names it NotDir on
+        # Linux (statx) and FileNotFound on macOS (fstatat), and each cause is true (S6-T30, ruling 4).
+        if sys.platform.startswith("linux"):
+            through_a_file = "error: NotDir: cannot read file 'file.txt/x.json': a part of the path is not a folder"
+        else:
+            through_a_file = "error: FileNotFound: cannot read file 'file.txt/x.json': no such file or folder"
+        self.expect(("apply", "idx", "--changes", "file.txt/x.json"), through_a_file)
         self.expect(("apply", "file.txt", "--changes", "changes.json"),
                     "error: NotDir: cannot open or create folder 'file.txt': not a folder")
         shutil.copytree(self.work / "idx", self.work / "ro-apply")

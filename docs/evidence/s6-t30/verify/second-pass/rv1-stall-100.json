@@ -1,0 +1,103 @@
+{
+ "kib": 100,
+ "command bytes": 102824,
+ "stall s": 3.0,
+ "runs": [
+  {
+   "status": 1,
+   "whole": true,
+   "bytes passed": 102824,
+   "FAILED line": true,
+   "errors": 1,
+   "error titles": [
+    "error title=FAIL%3A tests.m.C.test_a"
+   ],
+   "warning": 0,
+   "stderr": ""
+  },
+  {
+   "status": 1,
+   "whole": true,
+   "bytes passed": 102824,
+   "FAILED line": true,
+   "errors": 1,
+   "error titles": [
+    "error title=FAIL%3A tests.m.C.test_a"
+   ],
+   "warning": 0,
+   "stderr": ""
+  },
+  {
+   "status": 1,
+   "whole": true,
+   "bytes passed": 102824,
+   "FAILED line": true,
+   "errors": 1,
+   "error titles": [
+    "error title=FAIL%3A tests.m.C.test_a"
+   ],
+   "warning": 0,
+   "stderr": ""
+  },
+  {
+   "status": 1,
+   "whole": true,
+   "bytes passed": 102824,
+   "FAILED line": true,
+   "errors": 1,
+   "error titles": [
+    "error title=FAIL%3A tests.m.C.test_a"
+   ],
+   "warning": 0,
+   "stderr": ""
+  },
+  {
+   "status": 1,
+   "whole": true,
+   "bytes passed": 102824,
+   "FAILED line": true,
+   "errors": 1,
+   "error titles": [
+    "error title=FAIL%3A tests.m.C.test_a"
+   ],
+   "warning": 0,
+   "stderr": ""
+  },
+  {
+   "status": 1,
+   "whole": true,
+   "bytes passed": 102824,
+   "FAILED line": true,
+   "errors": 1,
+   "error titles": [
+    "error title=FAIL%3A tests.m.C.test_a"
+   ],
+   "warning": 0,
+   "stderr": ""
+  },
+  {
+   "status": 1,
+   "whole": true,
+   "bytes passed": 102824,
+   "FAILED line": true,
+   "errors": 1,
+   "error titles": [
+    "error title=FAIL%3A tests.m.C.test_a"
+   ],
+   "warning": 0,
+   "stderr": ""
+  },
+  {
+   "status": 1,
+   "whole": true,
+   "bytes passed": 102824,
+   "FAILED line": true,
+   "errors": 1,
+   "error titles": [
+    "error title=FAIL%3A tests.m.C.test_a"
+   ],
+   "warning": 0,
+   "stderr": ""
+  }
+ ]
+}

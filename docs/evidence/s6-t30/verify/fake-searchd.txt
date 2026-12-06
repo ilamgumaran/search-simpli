@@ -1,0 +1,10 @@
+path none: OK
+path path-nopath: FAILED (failures=1)
+path path-wrongcause: FAILED (failures=1)
+path path-othername: FAILED (failures=1)
+scan none: OK
+scan scan-third: FAILED (failures=1)
+scan scan-cursor: FAILED (failures=1)
+scan scan-skip: FAILED (failures=1)
+scan scan-stdout: FAILED (failures=1)
+path, Linux branch against the macOS binary: FAILED (failures=1)

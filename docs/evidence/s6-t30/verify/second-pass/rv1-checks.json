@@ -1,0 +1,116 @@
+{
+  "burst": {
+    "4 MiB, sys.stdout, exit": {
+      "bytes": 4194304,
+      "runs": 50,
+      "byte_identical": 50,
+      "statuses": [
+        0
+      ],
+      "warnings": 0
+    },
+    "4 MiB, one os.write, os._exit(1)": {
+      "bytes": 4194304,
+      "runs": 50,
+      "byte_identical": 50,
+      "statuses": [
+        1
+      ],
+      "warnings": 0
+    },
+    "60 KiB, os.write, os._exit(0)": {
+      "bytes": 61440,
+      "runs": 50,
+      "byte_identical": 50,
+      "statuses": [
+        0
+      ],
+      "warnings": 0
+    },
+    "4 MiB through | tee, 5 runs, identical and exit 0": 5
+  },
+  "leak": {
+    "bare, to a file": {
+      "status": 0,
+      "seconds": 0.04,
+      "OK line": true,
+      "warning": false,
+      "traceback": false
+    },
+    "bare, to a pipe (| cat)": {
+      "status": 0,
+      "seconds": 4.04,
+      "OK line": true,
+      "warning": false,
+      "traceback": false
+    },
+    "bare, set -euo pipefail and | tee": {
+      "status": 0,
+      "seconds": 4.07,
+      "OK line": true,
+      "warning": false,
+      "traceback": false
+    },
+    "wrapped, to a file": {
+      "status": 0,
+      "seconds": 2.08,
+      "OK line": true,
+      "warning": true,
+      "traceback": false
+    },
+    "wrapped, to a pipe (| cat)": {
+      "status": 0,
+      "seconds": 2.07,
+      "OK line": true,
+      "warning": true,
+      "traceback": false
+    },
+    "wrapped, set -euo pipefail and | tee": {
+      "status": 0,
+      "seconds": 2.08,
+      "OK line": true,
+      "warning": true,
+      "traceback": false
+    }
+  },
+  "early_close": {
+    "status": 5,
+    "seconds": 2.06,
+    "warning": false,
+    "stderr": ""
+  },
+  "stall": {
+    "status": 1,
+    "command bytes": 110424,
+    "wrapper bytes before annotations": 110423,
+    "passed through whole": true,
+    "FAILED line passed through": true,
+    "annotations": [
+      "::error title=FAIL%3A tests.m.C.test_a::python3 -c import sys%0Afill = (\"x\" * 99 + \"\\n\") * 1100%0Areport = \"\\n\".join([%0"
+    ],
+    "stderr": "",
+    "after": "::error title=FAIL%3A tests.m.C.test_a::python3 -c import sys%0Afill = (\"x\" * 99"
+  },
+  "signals": {
+    "SIGTERM to the wrapper alone": {
+      "wrapper status": -15,
+      "command outlived the wrapper": true,
+      "wrapper stderr": ""
+    },
+    "SIGTERM to the process group": {
+      "wrapper status": -15,
+      "command outlived the wrapper": false,
+      "wrapper stderr": ""
+    },
+    "SIGINT to the wrapper alone": {
+      "wrapper status": -2,
+      "command outlived the wrapper": true,
+      "wrapper stderr": "KeyboardInterrupt"
+    },
+    "SIGINT to the process group": {
+      "wrapper status": -2,
+      "command outlived the wrapper": false,
+      "wrapper stderr": "KeyboardInterrupt"
+    }
+  }
+}
