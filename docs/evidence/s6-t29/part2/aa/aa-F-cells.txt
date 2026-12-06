@@ -1,0 +1,13 @@
+arrangement 1 (aa-F-1.txt): 0 failing of the judged cells
+  prose-10k: 55 cells, 55 pass, 0 fail, 0 band excursions
+  tamil-10k: 56 cells, 56 pass, 0 fail, 2 band excursions
+  timing-10k: 55 cells, 55 pass, 0 fail, 22 band excursions
+arrangement 2 (aa-F-2.txt): 0 failing of the judged cells
+  prose-10k: 55 cells, 55 pass, 0 fail, 3 band excursions
+  tamil-10k: 56 cells, 56 pass, 0 fail, 1 band excursions
+  timing-10k: 55 cells, 55 pass, 0 fail, 0 band excursions
+arrangement 3 (aa-F-3.txt): 0 failing of the judged cells
+  prose-10k: 55 cells, 55 pass, 0 fail, 1 band excursions
+  tamil-10k: 56 cells, 56 pass, 0 fail, 0 band excursions
+  timing-10k: 55 cells, 55 pass, 0 fail, 0 band excursions
+cells failing in more than one arrangement: 0

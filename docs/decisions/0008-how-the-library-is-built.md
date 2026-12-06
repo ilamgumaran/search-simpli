@@ -34,7 +34,10 @@ What it changed ([S6-T29](../tasks/S6-T29.md), Part 2):
 **Not adopted:** nothing in section 6. Proposals A, B and C stay proposals: the maintainer chose the build, not a
 change to the rule. The recommendation below (section 4) stays as it was written for the choice.
 
-**F's own A/A** (section 8): ordered in Part 2 and not yet run; its result is added in section 8 when it is.
+**F's own A/A** (section 8): taken in Part 2 on 6 Dec 2026 (set AF, runs 91 to 95, 09:35 to 09:41, 75 gates passed and
+none refused, no sleep inside). **0, 0 and 0 false fails of 166** in its three arrangements, so no cell repeats, and
+every variant answered alike. In F the rule's noise, measured on identical bytes, is as low as O's and below S's 1, 2
+and 0.
 
 ## 1. The question
 
@@ -98,7 +101,7 @@ The size row is for 28592b6's natives against the committed ones. The speed row 
 | writer, full build vs S | — | −22.5 to −38.6 % | −22.8 to −39.5 % | **+3.1 to +4.5 %** (set WR: +3.5 to +5.3 %) | −0.9 to +0.3 % |
 | writer, one-file update vs S | — | −7.2 to −13.2 % | −10.0 to −12.5 % | −0.4 to −5.4 % | +0.3 to +4.4 % |
 | the rule on the pair, B / C vs A (of 166) | **43 / 6** (S6-T28) | 0 / 1 | 0 / 0 | 3 / **13** | not built |
-| A/A: false fails in each of 3 arrangements (one set each) | 1, 2, 0 | not run | not run | **0, 0, 0** | not run |
+| A/A: false fails in each of 3 arrangements (one set each) | 1, 2, 0 | **0, 0, 0** (Part 2, set AF, 6 Dec) | not run | **0, 0, 0** | not run |
 | suites against the mode's own binaries (rework 1, V4; rework 2, V9) | pass | pass, but for **one Python latency guard** | not run | **pass** | not run |
 | `check_native.sh` | pass | pass | pass | pass | not run |
 | layer rule (`check_layers.py`) | pass | pass | **377 problems** | pass | as O (the same patch; not run) |
@@ -459,5 +462,7 @@ of one or two failing cells is then read against it.
 - **F's own A/A or a second F pair set** (rework 2, V9): not measured. F's case for "a read path the rule can
   judge" rests on one pair set. It would take about 8 to 11 minutes of runs on a quiet machine, if the maintainer
   wants it before choosing.
-  - *Part 2 (after the choice of F):* F's A/A is ordered
-    ([`part2/orders-aa.txt`](../../scripts/prototypes/s6t29/part2/orders-aa.txt)) and not yet run.
+  - *Part 2 (after the choice of F):* F's A/A is no longer unknown. Set AF
+    ([`part2/orders-aa.txt`](../../scripts/prototypes/s6t29/part2/orders-aa.txt);
+    [`part2/aa/`](../evidence/s6-t29/part2/aa/)), 6 Dec 2026: 0, 0 and 0 failing cells of 166 in the three
+    arrangements, none repeating. A second F pair set was not taken.

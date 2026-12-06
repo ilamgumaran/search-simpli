@@ -46,7 +46,11 @@ MAX_GROWTH = 12.0  # ten times the chunks; the unfixed code measured 11x-32x
 # still at 1k, so the ratio rose from 7.25-7.79 to 8.94-10.76 (Part 1: 9.35-
 # 10.41 in four runs). With postings that grow 10x and almost no fixed cost
 # left, about 10 is that query's growth. 12.0 is 1.24 (11.5 %) above the
-# largest ratio seen, as 9.0 was 0.81 (9.9 %) above S4-T1's 8.19.
+# largest ratio seen, as 9.0 was 0.81 (9.9 %) above S4-T1's 8.19. Under
+# deliberate load the margin is thinner: twelve runs beside 12 busy loops and a
+# concurrent build on 18 cores (6 Dec 2026, guard/load2/) gave that query
+# 7.63-11.29, 0.71 (5.9 %) under 12.0; on 4 Dec, 18 loops and a build on a Mac
+# in dark wake that slept inside the set (guard/load1/) gave up to 11.83.
 # At 12.0 the ratio alone no longer separates every unfixed query from a fixed
 # one. The unfixed code (7c65cc6, built ReleaseFast), in the same 24 runs:
 # growth 33.4-34.1 for "benico" and 12.8-13.0 for "the and of to in", over 12.0
