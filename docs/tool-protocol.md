@@ -111,7 +111,7 @@ The model chooses operations; the tool process owns retrieval, scoping, and auth
 
 Responses use JSON-RPC error objects:
 
-- `-32700` malformed JSON;
+- `-32700` malformed JSON; or (S6-T32), from `searchd serve`, over standard input or `--http`, and from `searchd mcp`, a request of 8 MiB (8,388,608 bytes) or more: `id` null, the message gives the limit and says to split the batch or send it another way (`searchd apply`, `file` changes, the library); `--http` answers it with status 413;
 - `-32600` invalid request envelope;
 - `-32601` unknown method;
 - `-32602` invalid or unknown parameters (Zig: "Invalid params: <reason>", including a malformed or stale cursor and a stale `expect_generation`; since S3-T6 the four CAP-13 methods name their reason too);
@@ -119,7 +119,7 @@ Responses use JSON-RPC error objects:
 - `-32005` (2.0.0) over a limit: a span over 400 lines or 256 KiB, a generation without retained source bytes or without positions, a prefix over 1,000 terms, a batch over its caps; or, in a running `searchd mcp` or `searchd serve`, the index cannot serve the request (S6-T31: `index not available: no MANIFEST in the index folder`, `the index could not be opened (<error name>)`, `the index could not be read (<error name>)` (the `stat` failed for a reason other than a missing file) or `the index changed while it was being opened`, each ending `; publish the index, then ask again`);
 - `-32006` (2.0.0) `apply_changes` while another writer holds `WRITER.LOCK`.
 
-The server continues reading after a malformed line.
+The server continues reading after a malformed line, and after one over the limit (it skips to the next newline).
 
 ## Security boundary
 

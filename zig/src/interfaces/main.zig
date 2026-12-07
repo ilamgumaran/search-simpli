@@ -45,7 +45,7 @@ pub fn main(init: std.process.Init) !void {
             return err;
         },
         .serve => |s| (if (s.http) |address|
-            serveHttp(init.io, init.gpa, s, address)
+            serveHttp(init.io, init.gpa, s, address, httpIdleMs(init.environ_map))
         else
             serveSnapshot(init.io, init.gpa, s)) catch |err| {
             try exitIfPathFailure(init.io, err);
@@ -293,19 +293,18 @@ fn serveSnapshot(io: std.Io, allocator: std.mem.Allocator, args: cli.ServeArgs) 
     var served = rpc.Served.open(allocator, io, args.path, try serverOf(io, scope_arena.allocator(), args)) catch |err| return cli.failedAt(.open_index, args.path, "", err);
     defer served.close();
 
-    const request_buffer = try allocator.alloc(u8, 1024 * 1024);
+    // S6-T32: the one limit of `rpc.max_line_bytes`, as `searchd mcp` has had it; the
+    // buffer is untouched until a line fills it, so an idle server holds no more.
+    // One byte more than the limit, so that a line of exactly the limit fits the
+    // buffer and `rpc.serveLines` itself refuses it.
+    const request_buffer = try allocator.alloc(u8, rpc.max_line_bytes + 1);
     defer allocator.free(request_buffer);
     var stdin_reader = std.Io.File.stdin().readerStreaming(io, request_buffer);
     const response_buffer = try allocator.alloc(u8, 16 * 1024);
     defer allocator.free(response_buffer);
     var stdout_writer = std.Io.File.stdout().writerStreaming(io, response_buffer);
 
-    while (try stdin_reader.interface.takeDelimiter('\n')) |line| {
-        if (std.mem.trim(u8, line, " \t\r").len == 0) continue;
-        try served.handle(line, &stdout_writer.interface);
-        try stdout_writer.interface.writeByte('\n');
-        try stdout_writer.flush();
-    }
+    try rpc.serveLines(&served, &stdin_reader.interface, &stdout_writer.interface, rpc.max_line_bytes);
 }
 
 /// `serve <dir> --http 127.0.0.1:<port>`: a minimal, loopback-only HTTP
@@ -316,7 +315,7 @@ fn serveSnapshot(io: std.Io, allocator: std.mem.Allocator, args: cli.ServeArgs) 
 /// server's complexity for a task about indexing, not serving. Only
 /// 127.0.0.1 is accepted (an explicit host check, not just bind-address
 /// discipline), matching the task's "local only" requirement.
-fn serveHttp(io: std.Io, allocator: std.mem.Allocator, args: cli.ServeArgs, address_text: []const u8) !void {
+fn serveHttp(io: std.Io, allocator: std.mem.Allocator, args: cli.ServeArgs, address_text: []const u8, idle_ms: u32) !void {
     // `cli.parseArgs` already judged the address (loopback host, numeric port).
     const colon = std.mem.lastIndexOfScalar(u8, address_text, ':').?;
     const port = cli.parseDigits(u16, address_text[colon + 1 ..]).?;
@@ -339,32 +338,111 @@ fn serveHttp(io: std.Io, allocator: std.mem.Allocator, args: cli.ServeArgs, addr
             continue;
         };
         defer stream.close(io);
-        handleHttpConnection(io, allocator, &served, stream) catch |err| {
+        handleHttpConnection(io, allocator, &served, stream, idle_ms) catch |err| {
             std.debug.print("http connection error: {t}\n", .{err});
         };
     }
 }
 
-fn handleHttpConnection(
-    io: std.Io,
-    allocator: std.mem.Allocator,
-    served: *rpc.Served,
-    stream: std.Io.net.Stream,
-) !void {
-    var read_buffer: [64 * 1024]u8 = undefined;
-    var stream_reader = stream.reader(io, &read_buffer);
-    var write_buffer: [64 * 1024]u8 = undefined;
-    var stream_writer = stream.writer(io, &write_buffer);
+/// S6-T32: how long a connection may send no bytes while the server reads its
+/// headers or its body before it is answered 408 and closed.
+const http_idle_ms_default: u32 = 30_000;
 
-    // Minimal request parse: read the header block, pull Content-Length,
-    // then read exactly that many body bytes. No keep-alive, no chunked
-    // transfer encoding, no routing by path -- any method/path with a
-    // JSON-RPC body works, matching this server's single purpose.
-    const header_end = try stream_reader.interface.takeDelimiterInclusive('\n');
-    _ = header_end; // request line, ignored (method/path/version not inspected)
+/// The idle limit in milliseconds: 30 s, or the environment's
+/// `SEARCH_SIMPLI_HTTP_IDLE_MS` when it is a whole number from 1 to 600,000;
+/// anything else (empty, zero, negative, not a number, larger) means 30 s. A
+/// knob for the tests, which do not wait 30 s; only this front end reads it.
+fn httpIdleMs(environ: *const std.process.Environ.Map) u32 {
+    const text = environ.get("SEARCH_SIMPLI_HTTP_IDLE_MS") orelse return http_idle_ms_default;
+    // Parsed wide and compared before narrowing: no value can overflow `poll`'s i32.
+    const value = std.fmt.parseInt(i64, text, 10) catch return http_idle_ms_default;
+    if (value < 1 or value > http_idle_ms_max) return http_idle_ms_default;
+    return @intCast(value);
+}
+
+const http_idle_ms_max: i64 = 600_000;
+
+/// A reader of an accepted connection that gives up when no byte arrives
+/// within `idle_ms` (the standard library's stream reader has no time limit;
+/// `SO_RCVTIMEO` is not usable with it: its `read` treats `EAGAIN` as a bug
+/// and panics in Debug). Before each read of the socket it waits in `poll`;
+/// on a timeout it fails with `error.ReadFailed` and sets `timed_out`.
+const TimedReader = struct {
+    io: std.Io,
+    handle: std.Io.net.Socket.Handle,
+    idle_ms: u32,
+    timed_out: bool = false,
+    interface: std.Io.Reader,
+
+    fn init(stream: std.Io.net.Stream, io: std.Io, buffer: []u8, idle_ms: u32) TimedReader {
+        return .{
+            .io = io,
+            .handle = stream.socket.handle,
+            .idle_ms = idle_ms,
+            .interface = .{
+                .vtable = &.{ .stream = streamImpl, .readVec = readVec },
+                .buffer = buffer,
+                .seek = 0,
+                .end = 0,
+            },
+        };
+    }
+
+    fn streamImpl(io_r: *std.Io.Reader, io_w: *std.Io.Writer, limit: std.Io.Limit) std.Io.Reader.StreamError!usize {
+        const dest = limit.slice(try io_w.writableSliceGreedy(1));
+        var data: [1][]u8 = .{dest};
+        const n = try readVec(io_r, &data);
+        io_w.advance(n);
+        return n;
+    }
+
+    fn readVec(io_r: *std.Io.Reader, data: [][]u8) std.Io.Reader.Error!usize {
+        const r: *TimedReader = @alignCast(@fieldParentPtr("interface", io_r));
+        var fds = [1]std.posix.pollfd{.{ .fd = r.handle, .events = std.posix.POLL.IN, .revents = 0 }};
+        const ready = std.posix.poll(&fds, @intCast(r.idle_ms)) catch return error.ReadFailed;
+        if (ready == 0) {
+            r.timed_out = true;
+            return error.ReadFailed;
+        }
+        const io = r.io;
+        var iovecs_buffer: [8][]u8 = undefined;
+        const dest_n, const data_size = try io_r.writableVector(&iovecs_buffer, data);
+        const dest = iovecs_buffer[0..dest_n];
+        std.debug.assert(dest[0].len > 0);
+        const n = io.vtable.netRead(io.userdata, r.handle, dest) catch return error.ReadFailed;
+        if (n == 0) return error.EndOfStream;
+        if (n > data_size) {
+            io_r.end += n - data_size;
+            return data_size;
+        }
+        return n;
+    }
+};
+
+fn writeHttp(writer: *std.Io.Writer, status: []const u8, body: []const u8) !void {
+    try writer.print(
+        "HTTP/1.1 {s}\r\nContent-Type: application/json\r\nContent-Length: {d}\r\nConnection: close\r\n\r\n",
+        .{ status, body.len },
+    );
+    try writer.writeAll(body);
+    try writer.flush();
+}
+
+const http_timeout_body = "{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{\"code\":-32700,\"message\":\"Request timeout: the connection sent no bytes within the time limit; it is closed\"}}";
+
+/// Reads the request line and the headers; returns the `Content-Length` (0 when
+/// there is none).
+fn readHttpHead(reader: *std.Io.Reader) !usize {
+    // Minimal request parse: no keep-alive, no chunked transfer encoding, no
+    // routing by path -- any method/path with a JSON-RPC body works, matching
+    // this server's single purpose.
+    _ = try reader.takeDelimiterInclusive('\n'); // the request line, not inspected
     var content_length: usize = 0;
     while (true) {
-        const header_line = stream_reader.interface.takeDelimiterInclusive('\n') catch break;
+        const header_line = reader.takeDelimiterInclusive('\n') catch |err| switch (err) {
+            error.ReadFailed => return err, // a time limit or a broken connection: not the end of the headers
+            else => break,
+        };
         const trimmed = std.mem.trim(u8, header_line, " \t\r\n");
         if (trimmed.len == 0) break;
         if (std.ascii.startsWithIgnoreCase(trimmed, "content-length:")) {
@@ -372,29 +450,70 @@ fn handleHttpConnection(
             content_length = std.fmt.parseInt(usize, value, 10) catch 0;
         }
     }
+    return content_length;
+}
+
+fn handleHttpConnection(
+    io: std.Io,
+    allocator: std.mem.Allocator,
+    served: *rpc.Served,
+    stream: std.Io.net.Stream,
+    idle_ms: u32,
+) !void {
+    var read_buffer: [64 * 1024]u8 = undefined;
+    var stream_reader = TimedReader.init(stream, io, &read_buffer, idle_ms);
+    var write_buffer: [64 * 1024]u8 = undefined;
+    var stream_writer = stream.writer(io, &write_buffer);
+
+    const content_length = readHttpHead(&stream_reader.interface) catch |err| switch (err) {
+        // No byte within the limit (or the connection broke): answer 408 if it can still be written.
+        error.ReadFailed => {
+            if (!stream_reader.timed_out) return err;
+            writeHttp(&stream_writer.interface, "408 Request Timeout", http_timeout_body) catch {};
+            return;
+        },
+        else => return err,
+    };
 
     // S3-T4: a read_span answer can hold 256 KiB of text, so the response
     // grows as needed instead of a fixed 64 KiB buffer.
     var response: std.Io.Writer.Allocating = .init(allocator);
     defer response.deinit();
     const response_writer = &response.writer;
-    if (content_length == 0 or content_length > read_buffer.len) {
+    if (content_length >= rpc.max_line_bytes) {
+        // S6-T32: a body of the one limit's size or more (`rpc.max_line_bytes`,
+        // as the other two servers) is 413, written before any of the body is
+        // read. The body is then read and dropped, up to `http_discard_bytes`,
+        // until the client closes or sends nothing for the time limit; past
+        // that bound the connection is closed with the rest unread (a client
+        // still sending may see a reset).
+        try rpc.writeLineTooLong(response_writer, rpc.max_line_bytes);
+        try writeHttp(&stream_writer.interface, "413 Payload Too Large", response.written());
+        _ = stream_reader.interface.discardShort(@min(content_length, http_discard_bytes)) catch {};
+        return;
+    }
+    if (content_length == 0) {
         try response_writer.writeAll("{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{\"code\":-32700,\"message\":\"Parse error\"}}");
     } else {
+        // Allocated for this request and freed after it: no standing buffer.
         const body = try allocator.alloc(u8, content_length);
         defer allocator.free(body);
-        try stream_reader.interface.readSliceAll(body);
+        stream_reader.interface.readSliceAll(body) catch |err| switch (err) {
+            error.ReadFailed => {
+                if (!stream_reader.timed_out) return err;
+                writeHttp(&stream_writer.interface, "408 Request Timeout", http_timeout_body) catch {};
+                return;
+            },
+            else => return err,
+        };
         try served.handle(body, response_writer);
     }
-    const body_written = response.written();
-
-    try stream_writer.interface.print(
-        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {d}\r\nConnection: close\r\n\r\n",
-        .{body_written.len},
-    );
-    try stream_writer.interface.writeAll(body_written);
-    try stream_writer.interface.flush();
+    try writeHttp(&stream_writer.interface, "200 OK", response.written());
 }
+
+/// How much of an over-long body `serve --http` reads and drops before it
+/// answers 413 and closes (S6-T32).
+const http_discard_bytes: usize = 64 * 1024 * 1024;
 
 fn demoDocuments() [3]hybrid.Document {
     return .{

@@ -24,12 +24,15 @@ from __future__ import annotations
 import base64
 import json
 import os
+import queue
 import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -774,6 +777,340 @@ class McpRunningServerTests(unittest.TestCase):
             os.utime(manifest, ns=(before.st_atime_ns, before.st_mtime_ns))
             self.assertIn(REMOVED_TEXT, structured(client.call_tool("read_span", read))["text"])
             self.assertEqual(client.close(), 0)
+
+
+# S6-T32: `searchd serve` answers a request line over its limit and goes on, as
+# `searchd mcp` does. Every child has a time limit and is waited for.
+LINE_LIMIT = 8 * 1024 * 1024  # `rpc.max_line_bytes`: one limit for serve, serve --http and mcp
+SERVE_LINE_LIMIT = MCP_LINE_LIMIT = LINE_LIMIT
+ANSWER_SECONDS = 60
+HTTP_TEST_IDLE_MS = 1500  # the idle limit of the servers the HTTP tests start (a slow runner may stall a second)
+HTTP_BOUND_SECONDS = 15  # every bound in those tests is at least 10 s
+
+
+def padded_request(length: int, method: str, request_id: int = 1) -> bytes:
+    """One request line of exactly `length` bytes (no newline): a `pad` member holds the rest."""
+    head = '{"jsonrpc":"2.0","id":%d,"method":"%s","params":{},"pad":"' % (request_id, method)
+    tail = '"}'
+    return (head + "x" * (length - len(head) - len(tail)) + tail).encode("ascii")
+
+
+class LineChild:
+    """A server child that speaks one JSON message per line, with time limits on every step."""
+
+    def __init__(self, argv: list[str]) -> None:
+        self.process = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        self.lines: queue.Queue = queue.Queue()
+        self.flooded = False
+        self.reader = threading.Thread(target=self._read, daemon=True)
+        self.reader.start()
+
+    MAX_ANSWER_LINES = 200  # a server that writes more than this is answering without reading its input
+
+    def _read(self) -> None:
+        count = 0
+        for line in self.process.stdout:
+            count += 1
+            if count > self.MAX_ANSWER_LINES:
+                self.flooded = True
+                self.process.kill()
+                break
+            self.lines.put(line)
+        self.lines.put(None)
+
+    def send(self, data: bytes) -> None:
+        def write() -> None:
+            try:
+                self.process.stdin.write(data)
+                self.process.stdin.flush()
+            except (BrokenPipeError, ValueError, OSError):
+                pass  # the child is gone: the next answer() says so
+        writer = threading.Thread(target=write, daemon=True)
+        writer.start()
+        writer.join(ANSWER_SECONDS)
+        if writer.is_alive():
+            raise AssertionError("the server did not read its input within %d s" % ANSWER_SECONDS)
+
+    def answer(self) -> dict:
+        try:
+            line = self.lines.get(timeout=ANSWER_SECONDS)
+        except queue.Empty:
+            raise AssertionError("no answer within %d s" % ANSWER_SECONDS)
+        if line is None:
+            self.process.wait(timeout=30)
+            if self.flooded:
+                raise AssertionError("the server wrote more than %d answer lines: it is answering without reading its input on (the rest of an over-long line is not skipped?)" % self.MAX_ANSWER_LINES)
+            raise AssertionError("the server ended with status %s and no answer" % self.process.returncode)
+        return json.loads(line)
+
+    def finish(self) -> int:
+        """End of input; the child's exit status (it is killed if it does not end)."""
+        try:
+            self.process.stdin.close()
+        except OSError:
+            pass
+        try:
+            return self.process.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            self.process.wait()
+            raise AssertionError("the server did not end at the end of its input")
+        finally:
+            self.reader.join(30)
+            self.process.stdout.close()
+
+    def kill(self) -> None:
+        """Cleanup: whatever happened, no child is left running and no pipe is left open."""
+        if self.process.poll() is None:
+            self.process.kill()
+        self.process.wait()
+        self.reader.join(30)
+        for pipe in (self.process.stdin, self.process.stdout):
+            try:
+                pipe.close()
+            except OSError:
+                pass
+
+
+@unittest.skipIf(NO_ZIG, "SEARCH_SIMPLI_NO_ZIG=1: this environment deliberately has no Zig (CI)")
+class ServeLineLimitTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.scratch_dir = tempfile.TemporaryDirectory()
+        cls.scratch = Path(cls.scratch_dir.name)
+        cls.binary = build_searchd(cls.scratch)
+        cls.index = cls.scratch / "index"
+        changes = cls.scratch / "changes.json"
+        changes.write_text(json.dumps(FIRST_PUBLISH), encoding="utf-8")
+        applied = subprocess.run([str(cls.binary), "apply", str(cls.index), "--changes", str(changes)],
+                                 capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
+        assert applied.returncode == 0, applied.stderr
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.scratch_dir.cleanup()
+
+    ORDINARY = b'{"jsonrpc":"2.0","id":7,"method":"index_status","params":{}}\n'
+
+    def serve(self) -> LineChild:
+        child = LineChild([str(self.binary), "serve", str(self.index)])
+        self.addCleanup(child.kill)
+        return child
+
+    def test_serve_answers_a_line_at_the_limit_with_32700_and_goes_on(self) -> None:
+        child = self.serve()
+        child.send(padded_request(SERVE_LINE_LIMIT - 1, "index_status", 1) + b"\n")
+        under = child.answer()
+        self.assertEqual(under["id"], 1)  # one byte under the limit: answered (whatever the verdict on the padding)
+        child.send(padded_request(SERVE_LINE_LIMIT, "index_status", 2) + b"\n")
+        refused = child.answer()
+        self.assertEqual(refused.get("error", {}).get("code"), -32700, "a line of exactly the limit must be refused: %r" % refused)
+        self.assertIsNone(refused["id"])
+        self.assertIn("split", refused["error"]["message"])
+        self.assertIn(str(SERVE_LINE_LIMIT), refused["error"]["message"])
+        child.send(padded_request(SERVE_LINE_LIMIT * 2 + 5, "index_status", 3) + b"\n")
+        again = child.answer()
+        self.assertEqual(again["error"]["code"], -32700)
+        self.assertIsNone(again["id"])
+        child.send(self.ORDINARY)
+        ordinary = child.answer()
+        self.assertEqual(ordinary.get("id"), 7, "the request after the over-long line was not answered as itself: %r" % ordinary)
+        self.assertTrue(ordinary["result"]["ready"], ordinary)
+        self.assertIsNone(child.process.poll(), "the process is still running")
+        self.assertEqual(child.finish(), 0)
+
+    def test_serve_answers_a_last_line_with_no_newline(self) -> None:
+        # A guard: this holds on main's code too.
+        child = self.serve()
+        child.send(self.ORDINARY.rstrip(b"\n"))
+        child.process.stdin.close()
+        self.assertEqual(child.answer()["id"], 7)
+        self.assertEqual(child.finish(), 0)
+
+    def test_serve_answers_an_over_long_last_line_with_no_newline_and_ends_cleanly(self) -> None:
+        child = self.serve()
+        child.send(padded_request(SERVE_LINE_LIMIT + 10, "index_status", 4))
+        child.process.stdin.close()
+        refused = child.answer()
+        self.assertEqual(refused["error"]["code"], -32700, refused)
+        self.assertEqual(child.finish(), 0)
+
+    def test_mcp_answers_a_line_at_its_limit_with_32700_and_goes_on(self) -> None:
+        # A guard: the model the change follows. It holds on main's code.
+        child = LineChild([str(self.binary), "mcp", str(self.index)])
+        self.addCleanup(child.kill)
+        child.send(b'{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}\n')
+        self.assertIn("result", child.answer())
+        child.send(padded_request(MCP_LINE_LIMIT - 1, "ping", 1) + b"\n")
+        self.assertEqual(child.answer()["id"], 1)
+        child.send(padded_request(MCP_LINE_LIMIT, "ping", 2) + b"\n")
+        refused = child.answer()
+        self.assertEqual(refused["error"]["code"], -32700, refused)
+        self.assertIsNone(refused["id"])
+        child.send(b'{"jsonrpc":"2.0","id":9,"method":"ping"}\n')
+        self.assertEqual(child.answer()["id"], 9)
+        self.assertIsNone(child.process.poll())
+        self.assertEqual(child.finish(), 0)
+
+    def http_server(self, idle_ms: "int | str | None" = None) -> int:
+        """Start `serve --http`; returns the port. The child is stopped and waited for at cleanup.
+        `idle_ms` sets the connection idle limit (`SEARCH_SIMPLI_HTTP_IDLE_MS`; 30 s without it)."""
+        env = dict(os.environ)
+        if idle_ms is not None:
+            env["SEARCH_SIMPLI_HTTP_IDLE_MS"] = str(idle_ms)
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        server = subprocess.Popen([str(self.binary), "serve", str(self.index), "--http", f"127.0.0.1:{port}"],
+                                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, env=env)
+        self.addCleanup(server.stderr.close)
+
+        def stop() -> None:
+            server.terminate()
+            try:
+                server.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                server.kill()
+                server.wait()
+        self.addCleanup(stop)
+        self.assertTrue(server.stderr.readline().startswith(f"serving http://127.0.0.1:{port}"))
+        self.http_process = server
+        return port
+
+    @staticmethod
+    def post(port: int, body: bytes) -> tuple[int, dict]:
+        request = urllib.request.Request(f"http://127.0.0.1:{port}/", data=body)
+        try:
+            with urllib.request.urlopen(request, timeout=ANSWER_SECONDS) as reply:
+                return reply.status, json.loads(reply.read())
+        except urllib.error.HTTPError as error:
+            return error.code, json.loads(error.read())
+
+    def assert_still_serving(self, port: int) -> None:
+        status, body = self.post(port, self.ORDINARY.rstrip(b"\n"))
+        self.assertEqual(status, 200)
+        self.assertEqual(body["id"], 7)
+        self.assertTrue(body["result"]["ready"], body)
+        self.assertIsNone(self.http_process.poll(), "the server is still running")
+
+    def test_serve_http_answers_a_body_one_byte_under_the_limit_with_its_own_answer(self) -> None:
+        port = self.http_server()
+        status, body = self.post(port, padded_request(LINE_LIMIT - 1, "index_status", 1))
+        self.assertEqual(status, 200)
+        self.assertEqual(body["id"], 1, body)
+        self.assertNotEqual(body.get("error", {}).get("code"), -32700, body)
+        self.assert_still_serving(port)
+
+    def test_serve_http_answers_413_for_a_body_of_the_limit_or_more_and_goes_on(self) -> None:
+        port = self.http_server()
+        for length in (LINE_LIMIT, LINE_LIMIT + 1, 16 * 1024 * 1024):
+            status, body = self.post(port, padded_request(length, "index_status", 1))
+            self.assertEqual(status, 413, (length, body))
+            self.assertEqual(body["error"]["code"], -32700, body)
+            self.assertIsNone(body["id"])
+            self.assertIn(str(LINE_LIMIT), body["error"]["message"])
+            self.assertIn("split", body["error"]["message"])
+            self.assert_still_serving(port)
+
+    def raw_http(self, port: int, head: bytes, body: bytes = b"") -> tuple[bytes, bytes]:
+        """One request written as bytes; the status line and the body of the answer (the server closes after it)."""
+        with socket.create_connection(("127.0.0.1", port), timeout=ANSWER_SECONDS) as connection:
+            connection.sendall(head + body)
+            received = b""
+            while True:
+                chunk = connection.recv(65536)
+                if not chunk:
+                    break
+                received += chunk
+        header, _, payload = received.partition(b"\r\n\r\n")
+        return header.split(b"\r\n")[0], payload
+
+    def test_serve_http_a_request_with_no_length_or_a_chunked_body_is_answered_not_hung(self) -> None:
+        # Unchanged by S6-T32: both are read as an empty body and answered 200 `-32700` "Parse error"; the server goes on.
+        port = self.http_server()
+        status, payload = self.raw_http(port, b"POST / HTTP/1.1\r\nHost: x\r\n\r\n")
+        self.assertEqual(status, b"HTTP/1.1 200 OK")
+        self.assertEqual(json.loads(payload)["error"]["code"], -32700)
+        chunked = b"POST / HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n"
+        status, payload = self.raw_http(port, chunked, b"5\r\nhello\r\n0\r\n\r\n")
+        self.assertEqual(status, b"HTTP/1.1 200 OK")
+        self.assertEqual(json.loads(payload)["error"]["code"], -32700)
+        self.assert_still_serving(port)
+
+    def test_serve_http_413_arrives_while_the_client_has_sent_only_its_headers(self) -> None:
+        port = self.http_server()
+        head = b"POST / HTTP/1.1\r\nHost: x\r\nContent-Length: %d\r\n\r\n"
+        for length in (LINE_LIMIT, 100 * 1024 * 1024 * 1024):
+            with socket.create_connection(("127.0.0.1", port), timeout=HTTP_BOUND_SECONDS) as connection:
+                connection.sendall(head % length)  # no body at all, and the connection stays open
+                received = b""
+                while b"\r\n\r\n" not in received or len(received.partition(b"\r\n\r\n")[2]) < 100:
+                    chunk = connection.recv(65536)  # a server that waits for the body fails here, at the bound
+                    if not chunk:
+                        break
+                    received += chunk
+            self.assertTrue(received.startswith(b"HTTP/1.1 413 "), received[:100])
+            self.assertEqual(json.loads(received.partition(b"\r\n\r\n")[2])["error"]["code"], -32700)
+        self.assert_still_serving(port)
+
+    def test_serve_http_a_silent_connection_is_answered_408_and_closed_and_the_next_is_served(self) -> None:
+        port = self.http_server(idle_ms=HTTP_TEST_IDLE_MS)
+        cases = {
+            "nothing sent": b"",
+            "half a request line": b"POST / HT",
+            "headers not finished": b"POST / HTTP/1.1\r\nHost: x\r\n",
+            "Content-Length 1000, 100 bytes sent": b"POST / HTTP/1.1\r\nContent-Length: 1000\r\n\r\n" + b"x" * 100,
+        }
+        for name, sent in cases.items():
+            started = time.monotonic()
+            with socket.create_connection(("127.0.0.1", port), timeout=HTTP_BOUND_SECONDS) as connection:
+                if sent:
+                    connection.sendall(sent)
+                received = b""
+                while True:
+                    chunk = connection.recv(65536)  # the server must answer and close within the idle limit
+                    if not chunk:
+                        break
+                    received += chunk
+            self.assertLess(time.monotonic() - started, HTTP_BOUND_SECONDS, name)
+            self.assertTrue(received.startswith(b"HTTP/1.1 408 "), (name, received[:100]))
+            self.assertEqual(json.loads(received.partition(b"\r\n\r\n")[2])["error"]["code"], -32700, name)
+            self.assert_still_serving(port)
+
+    def test_serve_http_the_idle_limit_applies_while_a_413_body_is_dropped(self) -> None:
+        # The client announces a body over the limit, gets its 413, sends part of the body and stops.
+        port = self.http_server(idle_ms=HTTP_TEST_IDLE_MS)
+        started = time.monotonic()
+        with socket.create_connection(("127.0.0.1", port), timeout=HTTP_BOUND_SECONDS) as connection:
+            connection.sendall(b"POST / HTTP/1.1\r\nContent-Length: %d\r\n\r\n" % LINE_LIMIT + b"x" * 1000)
+            received = b""
+            while True:
+                chunk = connection.recv(65536)  # the close comes after the idle limit, not after the 30 s default
+                if not chunk:
+                    break
+                received += chunk
+        self.assertLess(time.monotonic() - started, HTTP_BOUND_SECONDS)
+        self.assertTrue(received.startswith(b"HTTP/1.1 413 "), received[:100])
+        self.assert_still_serving(port)
+
+    def test_serve_http_the_idle_knob_takes_1_to_600000_and_anything_else_means_the_default(self) -> None:
+        # No value may end the server (a Debug build panicked on 2,147,483,648 to 4,294,967,295 once).
+        for value in ("0", "-5", "abc", "", "600001", "2147483647", "2147483648", "4294967295", "4294967296",
+                      "99999999999999999999999"):
+            with self.subTest(value=value):
+                port = self.http_server(idle_ms=value)
+                self.assert_still_serving(port)
+        port = self.http_server(idle_ms="1000")  # a value in range is used: a silent connection is answered 408
+        started = time.monotonic()
+        with socket.create_connection(("127.0.0.1", port), timeout=HTTP_BOUND_SECONDS) as connection:
+            received = b""
+            while True:
+                chunk = connection.recv(65536)
+                if not chunk:
+                    break
+                received += chunk
+        self.assertTrue(received.startswith(b"HTTP/1.1 408 "), received[:100])
+        self.assertLess(time.monotonic() - started, HTTP_BOUND_SECONDS)
 
 
 if __name__ == "__main__":
