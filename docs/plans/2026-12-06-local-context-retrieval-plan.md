@@ -311,7 +311,13 @@ about 3); sizes, bytes and memory do not depend on that.
   the orchestrator's, not derived from a phone: one peak measured on the
   iPhone is wanted before the target is judged). Any proposal for a delta or
   segment format is judged against the figures measured after S6-T34, not
-  against today's.
+  against today's. **After S6-T34 (merged 7 Dec):** the twelfth slice peaks
+  at 326.5 MiB and each further slice adds about 20 MiB on average (single
+  slices to about 40; 577.7 MiB at 48,000 files), with the same bytes
+  written. Two limits are left for a phone and neither is a write's merge:
+  an open handle holds the whole index decoded (about 348 MiB at 24,000
+  small files; [S6-T35](../tasks/S6-T35.md)), and a fresh build's peak
+  follows the text handed to one call (1,819.5 MiB for about 80 MB of text).
 - **Not answered by these tables:** how often a host repeats a request; a
   cold file cache; Linux; several requests at once; absolute times (the
   rerun on a quiet machine).
