@@ -293,14 +293,16 @@ fn serveSnapshot(io: std.Io, allocator: std.mem.Allocator, args: cli.ServeArgs) 
     var served = rpc.Served.open(allocator, io, args.path, try serverOf(io, scope_arena.allocator(), args)) catch |err| return cli.failedAt(.open_index, args.path, "", err);
     defer served.close();
 
-    const request_buffer = try allocator.alloc(u8, 1024 * 1024);
+    // S6-T32: the one limit of `rpc.max_line_bytes`, as `searchd mcp` has had it; the
+    // buffer is untouched until a line fills it, so an idle server holds no more.
+    const request_buffer = try allocator.alloc(u8, rpc.max_line_bytes);
     defer allocator.free(request_buffer);
     var stdin_reader = std.Io.File.stdin().readerStreaming(io, request_buffer);
     const response_buffer = try allocator.alloc(u8, 16 * 1024);
     defer allocator.free(response_buffer);
     var stdout_writer = std.Io.File.stdout().writerStreaming(io, response_buffer);
 
-    try rpc.serveLines(&served, &stdin_reader.interface, &stdout_writer.interface);
+    try rpc.serveLines(&served, &stdin_reader.interface, &stdout_writer.interface, rpc.max_line_bytes);
 }
 
 /// `serve <dir> --http 127.0.0.1:<port>`: a minimal, loopback-only HTTP
@@ -373,9 +375,19 @@ fn handleHttpConnection(
     var response: std.Io.Writer.Allocating = .init(allocator);
     defer response.deinit();
     const response_writer = &response.writer;
-    if (content_length == 0 or content_length > read_buffer.len) {
+    var status: []const u8 = "200 OK";
+    if (content_length >= rpc.max_line_bytes) {
+        // S6-T32: a body of the one limit's size or more (`rpc.max_line_bytes`,
+        // as the other two servers) is 413. The body is read and dropped, up to
+        // `http_discard_bytes`, so a client still sending reads the answer; a
+        // larger one is cut off at that bound.
+        _ = stream_reader.interface.discardShort(@min(content_length, http_discard_bytes)) catch {};
+        status = "413 Payload Too Large";
+        try rpc.writeLineTooLong(response_writer, rpc.max_line_bytes);
+    } else if (content_length == 0) {
         try response_writer.writeAll("{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{\"code\":-32700,\"message\":\"Parse error\"}}");
     } else {
+        // Allocated for this request and freed after it: no standing buffer.
         const body = try allocator.alloc(u8, content_length);
         defer allocator.free(body);
         try stream_reader.interface.readSliceAll(body);
@@ -384,12 +396,16 @@ fn handleHttpConnection(
     const body_written = response.written();
 
     try stream_writer.interface.print(
-        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {d}\r\nConnection: close\r\n\r\n",
-        .{body_written.len},
+        "HTTP/1.1 {s}\r\nContent-Type: application/json\r\nContent-Length: {d}\r\nConnection: close\r\n\r\n",
+        .{ status, body_written.len },
     );
     try stream_writer.interface.writeAll(body_written);
     try stream_writer.interface.flush();
 }
+
+/// How much of an over-long body `serve --http` reads and drops before it
+/// answers 413 and closes (S6-T32).
+const http_discard_bytes: usize = 64 * 1024 * 1024;
 
 fn demoDocuments() [3]hybrid.Document {
     return .{

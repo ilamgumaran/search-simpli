@@ -781,8 +781,8 @@ class McpRunningServerTests(unittest.TestCase):
 
 # S6-T32: `searchd serve` answers a request line over its limit and goes on, as
 # `searchd mcp` does. Every child has a time limit and is waited for.
-SERVE_LINE_LIMIT = 1024 * 1024  # `serve`'s limit on main: the change names the shared one
-MCP_LINE_LIMIT = 8 * 1024 * 1024
+LINE_LIMIT = 8 * 1024 * 1024  # `rpc.max_line_bytes`: one limit for serve, serve --http and mcp
+SERVE_LINE_LIMIT = MCP_LINE_LIMIT = LINE_LIMIT
 ANSWER_SECONDS = 60
 
 
@@ -884,7 +884,6 @@ class ServeLineLimitTests(unittest.TestCase):
         self.addCleanup(child.kill)
         return child
 
-    @unittest.expectedFailure  # S6-T32: remove when `serve` answers an over-long line (the fault: it exits 1, no answer)
     def test_serve_answers_a_line_at_the_limit_with_32700_and_goes_on(self) -> None:
         child = self.serve()
         child.send(padded_request(SERVE_LINE_LIMIT - 1, "index_status", 1) + b"\n")
@@ -896,8 +895,10 @@ class ServeLineLimitTests(unittest.TestCase):
         self.assertIsNone(refused["id"])
         self.assertIn("split", refused["error"]["message"])
         self.assertIn(str(SERVE_LINE_LIMIT), refused["error"]["message"])
-        child.send(padded_request(SERVE_LINE_LIMIT * 3 + 5, "index_status", 3) + b"\n")
-        self.assertEqual(child.answer()["error"]["code"], -32700)
+        child.send(padded_request(SERVE_LINE_LIMIT * 2 + 5, "index_status", 3) + b"\n")
+        again = child.answer()
+        self.assertEqual(again["error"]["code"], -32700)
+        self.assertIsNone(again["id"])
         child.send(self.ORDINARY)
         ordinary = child.answer()
         self.assertEqual(ordinary["id"], 7)
@@ -913,7 +914,6 @@ class ServeLineLimitTests(unittest.TestCase):
         self.assertEqual(child.answer()["id"], 7)
         self.assertEqual(child.finish(), 0)
 
-    @unittest.expectedFailure  # S6-T32: remove with the change
     def test_serve_answers_an_over_long_last_line_with_no_newline_and_ends_cleanly(self) -> None:
         child = self.serve()
         child.send(padded_request(SERVE_LINE_LIMIT + 10, "index_status", 4))
@@ -939,8 +939,8 @@ class ServeLineLimitTests(unittest.TestCase):
         self.assertIsNone(child.process.poll())
         self.assertEqual(child.finish(), 0)
 
-    @unittest.expectedFailure  # S6-T32: remove with the change
-    def test_serve_http_answers_an_over_long_body_with_an_error_status_and_goes_on(self) -> None:
+    def http_server(self) -> int:
+        """Start `serve --http`; returns the port. The child is stopped and waited for at cleanup."""
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
             port = probe.getsockname()[1]
@@ -956,26 +956,69 @@ class ServeLineLimitTests(unittest.TestCase):
                 server.kill()
                 server.wait()
         self.addCleanup(stop)
-
-        def post(body: bytes) -> tuple[int, dict]:
-            request = urllib.request.Request(f"http://127.0.0.1:{port}/", data=body)
-            try:
-                with urllib.request.urlopen(request, timeout=ANSWER_SECONDS) as reply:
-                    return reply.status, json.loads(reply.read())
-            except urllib.error.HTTPError as error:
-                return error.code, json.loads(error.read())
-
         self.assertTrue(server.stderr.readline().startswith(f"serving http://127.0.0.1:{port}"))
-        # Far over any limit `serve` may choose (16 MiB): an error status and a body that says so.
-        status, body = post(padded_request(16 * 1024 * 1024, "index_status", 1))
-        self.assertGreaterEqual(status, 400, (status, body))
-        self.assertEqual(body["error"]["code"], -32700, body)
-        self.assertIn("limit", body["error"]["message"])
-        # The same process answers the next request.
-        status, body = post(self.ORDINARY.rstrip(b"\n"))
+        self.http_process = server
+        return port
+
+    @staticmethod
+    def post(port: int, body: bytes) -> tuple[int, dict]:
+        request = urllib.request.Request(f"http://127.0.0.1:{port}/", data=body)
+        try:
+            with urllib.request.urlopen(request, timeout=ANSWER_SECONDS) as reply:
+                return reply.status, json.loads(reply.read())
+        except urllib.error.HTTPError as error:
+            return error.code, json.loads(error.read())
+
+    def assert_still_serving(self, port: int) -> None:
+        status, body = self.post(port, self.ORDINARY.rstrip(b"\n"))
         self.assertEqual(status, 200)
         self.assertEqual(body["id"], 7)
-        self.assertIsNone(server.poll(), "the server is still running")
+        self.assertTrue(body["result"]["ready"], body)
+        self.assertIsNone(self.http_process.poll(), "the server is still running")
+
+    def test_serve_http_answers_a_body_one_byte_under_the_limit_with_its_own_answer(self) -> None:
+        port = self.http_server()
+        status, body = self.post(port, padded_request(LINE_LIMIT - 1, "index_status", 1))
+        self.assertEqual(status, 200)
+        self.assertEqual(body["id"], 1, body)
+        self.assertNotEqual(body.get("error", {}).get("code"), -32700, body)
+        self.assert_still_serving(port)
+
+    def test_serve_http_answers_413_for_a_body_of_the_limit_or_more_and_goes_on(self) -> None:
+        port = self.http_server()
+        for length in (LINE_LIMIT, LINE_LIMIT + 1, 16 * 1024 * 1024):
+            status, body = self.post(port, padded_request(length, "index_status", 1))
+            self.assertEqual(status, 413, (length, body))
+            self.assertEqual(body["error"]["code"], -32700, body)
+            self.assertIsNone(body["id"])
+            self.assertIn(str(LINE_LIMIT), body["error"]["message"])
+            self.assertIn("split", body["error"]["message"])
+            self.assert_still_serving(port)
+
+    def raw_http(self, port: int, head: bytes, body: bytes = b"") -> tuple[bytes, bytes]:
+        """One request written as bytes; the status line and the body of the answer (the server closes after it)."""
+        with socket.create_connection(("127.0.0.1", port), timeout=ANSWER_SECONDS) as connection:
+            connection.sendall(head + body)
+            received = b""
+            while True:
+                chunk = connection.recv(65536)
+                if not chunk:
+                    break
+                received += chunk
+        header, _, payload = received.partition(b"\r\n\r\n")
+        return header.split(b"\r\n")[0], payload
+
+    def test_serve_http_a_request_with_no_length_or_a_chunked_body_is_answered_not_hung(self) -> None:
+        # Unchanged by S6-T32: both are read as an empty body and answered 200 `-32700` "Parse error"; the server goes on.
+        port = self.http_server()
+        status, payload = self.raw_http(port, b"POST / HTTP/1.1\r\nHost: x\r\n\r\n")
+        self.assertEqual(status, b"HTTP/1.1 200 OK")
+        self.assertEqual(json.loads(payload)["error"]["code"], -32700)
+        chunked = b"POST / HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n"
+        status, payload = self.raw_http(port, chunked, b"5\r\nhello\r\n0\r\n\r\n")
+        self.assertEqual(status, b"HTTP/1.1 200 OK")
+        self.assertEqual(json.loads(payload)["error"]["code"], -32700)
+        self.assert_still_serving(port)
 
 
 if __name__ == "__main__":

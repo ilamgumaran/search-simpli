@@ -55,8 +55,9 @@ pub const uri_template = "search://{root_id}/{path}";
 /// `resources/list` page size.
 pub const resource_page_size: usize = 100;
 /// The longest message line read from stdin (an `apply_changes` call may
-/// carry file bytes); a longer line is answered `-32700` and skipped.
-pub const max_line_bytes: usize = 8 * 1024 * 1024;
+/// carry file bytes): the one limit of `rpc.max_line_bytes` (S6-T32); a line
+/// of that many bytes or more is answered `-32700` and skipped.
+pub const max_line_bytes: usize = rpc.max_line_bytes;
 
 /// MCP's "resource not found" code (the specification's own example).
 pub const resource_not_found: i32 = -32002;
@@ -782,7 +783,8 @@ pub fn run(io: std.Io, gpa: std.mem.Allocator, args: cli.McpArgs) !u8 {
         const line = reader.takeDelimiter('\n') catch |err| switch (err) {
             error.StreamTooLong => {
                 _ = reader.discardDelimiterInclusive('\n') catch {};
-                try writeError(output, null, -32700, "Parse error: the message is longer than 8 MiB", null);
+                var message_buffer: [512]u8 = undefined;
+                try writeError(output, null, -32700, rpc.lineTooLongMessage(&message_buffer, max_line_bytes), null);
                 try output.writeByte('\n');
                 try output.flush();
                 continue;

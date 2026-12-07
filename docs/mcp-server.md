@@ -78,8 +78,13 @@ exits 2.
   specifies: one message per line, UTF-8, no embedded newline. The server
   writes nothing but protocol messages to stdout; stderr carries only the
   start-up failure above or a fatal I/O error. Blank lines are ignored; a trailing CR
-  is tolerated. A line longer than 8 MiB is answered `-32700` (id null) and
-  skipped. Batches (a JSON array) are not part of MCP: `-32600`.
+  is tolerated. A line of 8 MiB (8,388,608 bytes) or more is answered `-32700` (id null; the
+  message gives the limit in bytes and says to split the batch or send it another
+  way: S6-T32, the same text and limit as `searchd serve`) and skipped. A
+  batch the engine accepts can be larger than a line (file bytes are base64: a
+  line holds about 6 MiB of file content; a line of 7.47 MB made a peak resident
+  size of 147.9 MB, measured): split it, use `searchd apply`, or `file` changes
+  with `--allow-file-reads`. Batches (a JSON array) are not part of MCP: `-32600`.
 - **Protocol revision.** Pinned: **`2025-11-25`** (`mcp.protocol_version`).
   `initialize` answers it whatever revision the client asked for (MCP's
   negotiation: the client disconnects if it cannot use it). The capabilities
