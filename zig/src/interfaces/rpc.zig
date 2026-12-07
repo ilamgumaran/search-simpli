@@ -151,7 +151,7 @@ pub const Current = struct {
 
     pub const Fingerprint = struct { hash: u64, len: usize };
 
-    pub const Step = enum { before_open, open_failed, after_open, before_recheck };
+    pub const Step = enum { before_open, open_failed, after_open, before_recheck, before_confirm };
 
     const OpenError = error{ ManifestGone, ManifestUnreadable, IndexKeptChanging };
 
@@ -318,6 +318,7 @@ pub const Current = struct {
                 return null;
             }
             current.confirms += 1;
+            current.call(.before_confirm, 0);
             if (current.fingerprint != null) {
                 if (current.fingerprintNow()) |now| {
                     const recorded = current.fingerprint.?;
@@ -1229,7 +1230,7 @@ const S6T31Prune = struct {
                     .failed => @panic("hook publish failed"),
                 };
             },
-            .after_open, .before_recheck => {},
+            .after_open, .before_recheck, .before_confirm => {},
         }
     }
 };
@@ -1421,4 +1422,47 @@ test "S6-T31: rpc.Current, a publish between the read of MANIFEST and the last s
     // Start-up, the attempt that met generation 2 (S3 differed), and the one that read generation 3.
     try std.testing.expectEqual(@as(usize, 3), served.current.opens);
     try std.testing.expect(served.current.identity.?.eql(try s6t31StatNow(&served)));
+}
+
+// S6-T31 ruling 30: a read of `MANIFEST` that fails inside the window. The hook
+// makes the file unreadable (mode 0) at the window's read; `stat` still works.
+const S6T31Unreadable = struct {
+    var dir: std.Io.Dir = undefined;
+    var restore_at_open: bool = false;
+
+    fn run(current: *Current, at: Current.Step, attempt: usize) void {
+        _ = attempt;
+        switch (at) {
+            .before_confirm => dir.setFilePermissions(current.io, "MANIFEST", std.Io.File.Permissions.fromMode(0), .{}) catch @panic("hook"),
+            .before_open => if (restore_at_open) dir.setFilePermissions(current.io, "MANIFEST", std.Io.File.Permissions.default_file, .{}) catch @panic("hook"),
+            else => {},
+        }
+    }
+};
+
+test "S6-T31: rpc.Current, a read of MANIFEST that fails inside the window reopens, and answers -32005 if the open fails too" {
+    if (builtin.os.tag == .windows) return error.SkipZigTest;
+    var racy: S6T31Racy = undefined;
+    try racy.init();
+    defer racy.deinit();
+    const a = racy.arena_state.allocator();
+    S6T31Unreadable.dir = racy.tmp.dir;
+    racy.served.current.hook = S6T31Unreadable.run;
+    try racy.clockAt(1 * std.time.ns_per_s);
+    // The read fails, the file is readable again when the open comes: reopened, answered.
+    S6T31Unreadable.restore_at_open = true;
+    try S6T31Rpc.present(try S6T31Rpc.ask(&racy.served, a, "index_status", "{}"), "\"generation\":1,");
+    try std.testing.expectEqual(@as(usize, 2), racy.served.current.opens);
+    try std.testing.expectEqual(@as(usize, 1), racy.served.current.confirms);
+    // The read fails and so does the open: not the old generation, an error.
+    S6T31Unreadable.restore_at_open = false;
+    const refused = try S6T31Rpc.ask(&racy.served, a, "read_span", "{\"root_id\":\"school\",\"path\":\"week.md\",\"start_line\":1,\"end_line\":5}");
+    try S6T31Rpc.present(refused, "\"code\":-32005");
+    try S6T31Rpc.present(refused, "index not available: the index could not be opened (");
+    try S6T31Rpc.absent(refused, s6_t31_text);
+    try std.testing.expect(racy.served.current.generation == null);
+    // Readable again: the next request opens it.
+    try racy.tmp.dir.setFilePermissions(std.testing.io, "MANIFEST", std.Io.File.Permissions.default_file, .{});
+    racy.served.current.hook = null;
+    try S6T31Rpc.present(try S6T31Rpc.ask(&racy.served, a, "index_status", "{}"), "\"generation\":1,");
 }

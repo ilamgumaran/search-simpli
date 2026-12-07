@@ -28,6 +28,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import urllib.request
 from pathlib import Path
@@ -735,6 +736,37 @@ class McpRunningServerTests(unittest.TestCase):
             self.assertEqual(tool_error(client.call_tool("find", {"query": "heron"}))["code"], -32005)
             (self.index / "MANIFEST").unlink()
             self.publish(FIRST_PUBLISH)
+            self.assertIn(REMOVED_TEXT, structured(client.call_tool("read_span", read))["text"])
+            self.assertEqual(client.close(), 0)
+
+    def test_a_manifest_changed_in_place_with_the_same_identity_is_noticed_by_its_bytes_inside_the_window(self) -> None:
+        manifest = self.index / "MANIFEST"
+        with McpClient([str(self.binary), "mcp", str(self.index)]) as client:
+            client.initialize()
+            read = {"root_id": "school", "path": "week.md", "start_line": 1, "end_line": 5}
+            self.assertEqual(self.generation_of(client), 1)
+            before = os.stat(manifest)
+            original = manifest.read_bytes()
+            # The same length, other bytes, written in place (the inode stays), the
+            # modification time set back: the file system "saw nothing".
+            changed = bytearray(original)
+            changed[-1] ^= 0x01
+            with open(manifest, "r+b") as handle:
+                handle.write(bytes(changed))
+            os.utime(manifest, ns=(before.st_atime_ns, before.st_mtime_ns))
+            after = os.stat(manifest)
+            self.assertEqual((after.st_ino, after.st_size, after.st_mtime_ns), (before.st_ino, before.st_size, before.st_mtime_ns))
+            # The server confirms by bytes only while the file is less than 2 s old.
+            if time.time_ns() - before.st_mtime_ns > 1_500_000_000:
+                self.skipTest("more than 1.5 s passed since the publish (a loaded machine): the window may have closed")
+            refused = tool_error(client.call_tool("read_span", read))
+            self.assertEqual(refused["code"], -32005)
+            self.assertTrue(refused["message"].startswith("index not available: the index could not be opened ("), refused)
+            self.assertNotIn(REMOVED_TEXT, json.dumps(refused))
+            # The good bytes back, in place, the same way: the server opens it again.
+            with open(manifest, "r+b") as handle:
+                handle.write(original)
+            os.utime(manifest, ns=(before.st_atime_ns, before.st_mtime_ns))
             self.assertIn(REMOVED_TEXT, structured(client.call_tool("read_span", read))["text"])
             self.assertEqual(client.close(), 0)
 
