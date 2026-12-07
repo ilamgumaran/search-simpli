@@ -33,6 +33,8 @@ pub const Evidence = struct {
 /// the strictest of the decoded tables it holds.
 pub const open_block_alignment: usize = @max(@alignOf(hybrid.Document), @alignOf(postings.TermEntry), @alignOf(postings.Posting), @alignOf(f32), @alignOf(u32));
 pub const OpenBlockBytes = []align(open_block_alignment) u8;
+/// S6-T35: a section file mapped read-only (`snapshot_open.loadEngine`).
+pub const MappedBytes = []align(std.heap.page_size_min) u8;
 
 pub const Engine = struct {
     roots: []const manifest.RootEntry = &.{},
@@ -44,6 +46,13 @@ pub const Engine = struct {
     /// into. Owned by the opened generation and freed by
     /// `snapshot_open.close`; null for an engine not opened from a directory.
     open_block: ?OpenBlockBytes = null,
+    /// S6-T35: the documents and lexical section files, mapped read-only and
+    /// private by a scoped open (`snapshot_open.loadEngine`), or empty where
+    /// the open read the section into `open_block` instead (the mapping was
+    /// refused). The decoded tables and the sections' own bytes the engine
+    /// keeps (document text, positions) point into them. Owned by the opened
+    /// generation and unmapped by `snapshot_open.close`.
+    mapped_sections: [2]MappedBytes = .{ &.{}, &.{} },
     /// The manifest binds the v2.2 filename sections (`index_status`'s
     /// `filename_policy_id`), whether or not they are loaded yet.
     filename_index_enabled: bool = false,
