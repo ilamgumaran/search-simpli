@@ -190,3 +190,193 @@ before this change), and the orchestrator may want that line updated when this m
 - `MANIFEST` and the profile section stay unsplit; say if "every section" was meant to include them.
 
 ## Verdict (reviewer fills in)
+
+**PASS WITH FINDINGS: every current section's split agrees with its Zig writer field by field, and every part total I counted on my own (24) agrees to the byte; damage to a section is refused, naming the file, in 31 of my 35 damaged copies. No finding blocks the merge. One is worth fixing before anyone runs `candidates` on an older index: `candidates` and `duplication` used to refuse an index with `HYBLEX03` and now run on it, printing lexical "savings" that the file does not have (R1).**
+
+Reviewer: Opus 5.5, 7 Dec 2026, on `verify/S7-T3a` at `1823b20b`. `searchd` built with `cd zig && zig build -Doptimize=ReleaseFast`.
+Everything I generated is invented: a 400-file folder of lowercase words with every total counted while the files were
+written (`c1`), and a mixed folder (`c2`) of 1,500 `gen_timing_corpus.py` files plus Markdown with three heading
+levels, a BOM file, CR LF, Tamil, 34-character tokens and an empty file. `c2` was indexed with `--filename-index` and then
+updated (one file changed, one added, one removed).
+
+### 1. Is the split right, not merely summing?
+
+I checked each layout against the writer, not the format document. The documents I read
+(`documents-v5-source-v2-format.md`, `lexical-segment-format-v3.md`, `state-section-format-v3.md`) have the same header
+tables as the code.
+
+| Section | Writer read | Layout | Independent counts (script = mine unless noted) | Parts are what their names say? |
+| --- | --- | --- | --- | --- |
+| documents, record v5 | `segment_v5.zig` `encodeAlloc`, `recordLength`, `writeRecord` | 56-byte header (the checksum is in "header"); file table: shared, suffix length, suffix, chunks<<1\|retained; each record: flags, id (10 raw bytes, or a varint length and the bytes), text length, start, span, chunker, depth, heading back, the section path length only when depth > 0, labels only when flag 4 is set, `4 × dims` only when flag 2 is set, text, section path. Same order and conditions as the script. | `c1`: records 400; chunk text 23,637 = file bytes 24,037 − 400 final newlines; path suffix bytes 2,367 (my front coding); text-length varints 409 = 400 + 9 chunks of 128 bytes or more. `c2`: all 1,507 files rebuilt (from the chunk texts the script decodes, plus a `HYBSRC02` walk of my own) equal their bytes on disk, and the residual is used up exactly (4,483 of 4,483). The section-path lengths of a Markdown file with three heading levels are 12, 18, 23 and 17, which are its heading texts. | Yes |
+| file-name catalog, record v6 | `segment.zig` `writeVersion` (`derived`) | 36-byte header; record v3's 28 fixed bytes; the id and text lengths written as 0 | `c1`: paths 7,200 = my path bytes; records 400; lengths 8,000 = 20 × 400; lines 3,200 = 8 × 400 | Yes. "chunk ids (20 hex)" and "chunk text" are listed as 0, which is true. |
+| `HYBLEX04` | `lexical_segment.zig` `encodeV3AllocMarked`; `postings.zig` `appendOneByteToken` | 88-byte header (6 section lengths, the term-text bytes, the checksum); varint document lengths; front-coded dictionary (shared, suffix length, suffix, df, list bytes); postings `(gap<<1)\|(tf==1)`, then tf when tf is not 1; positions as v2; section 5 a varint count, then one byte per token (gap in the low nibble, length in the high), and escape varints in that order | `c1`: terms 544, postings 3,270, tokens 3,301 (also the engine's own line); dictionary suffix bytes 1,490; posting gap bytes 4,346; tf-not-1 bytes 30; first positions 3,270 = postings; later gaps 31 = tokens − postings; token bytes 3,301 = tokens; escapes 0 (`c2`, which has long tokens and a 40-space gap: 7) | Yes |
+| `HYBLEX03` (file-name lexical) | the same writer, `HYBLEX03` magic | as above; section 5 not present | `c1`: 400 documents; 800 tokens = 2 per stem (`note-0001` gives two tokens); 401 terms = "note" + 400 numbers | Yes |
+| `HYBSRC02` | `source_v2.zig` `encodeMarked` | 48-byte header; per file: sha256 (32), flags, length, line count, then the chunk count and a recipe only when the file is not kept whole; line maps; residual | `c1`: sha256 12,800 = 32 × 400; line maps 1,359 = 959 lines + 400 (one byte per varint); residual 400 = the final newlines. `c2` gen 1: "files kept whole" 22, which is the one CR LF file (22 bytes; the empty file adds 0). My own walk of the records area ends at its declared length (58,764). | Yes, but the boundary between line maps and residual is taken from the header and not walked (R3) |
+| `HYBSTA03` | `incremental_state.zig` `encodePayload`; `state_section.zig` `encodeForm` | 32-byte header; 40-byte payload header; string table; 24-byte roots; per file the 36-byte referring record (root, flags, mtime, chunks, chunker, labels, source ordinal, moved length) when flags bit 6 is set, else v2's 76 bytes; label references; paths and moved-from | `c1`: 400 × 36 = 14,400; no full records | Yes |
+
+The parsers end on each section's last byte and their counts agree with the engine's own report (documents, terms and
+postings) on every index here. Records v1 and v2 are not read right (R5). No engine index has them.
+
+### 2. Damaged input (copies of the `c1` index; `damage.py` in my scratch)
+
+| Damage | What `budget` does |
+| --- | --- |
+| one byte cut or one byte added, each of the six section files (12 cases) | exit 1, one line naming the file ("payload length mismatch", "section lengths do not sum to the file's size", "area lengths do not sum …", "trailing bytes (14560 of 14561)"; a cut state file gives "does not read by its format's layout (error: unpack_from …)") |
+| unknown magic in documents, catalog, lexical, file-name lexical or source | exit 1, "not HYBSEG01" and the like, naming the file |
+| unknown magic in the state section | **exit 0**: the whole file becomes one part named "unknown" (R2; the old script behaved the same) |
+| v5 `records_bytes` + 1; table + 1 and records − 1; chunk count + 1; the first record's text length + 1 | exit 1 each, naming the file (length mismatch, file table mismatch, chunk counts, IndexError caught and named) |
+| catalog payload + 1; the first path length + 1 (alone, or with the second − 1) | exit 1, naming the file |
+| lexical s1 + 1 with s2 − 1; s4 + 1 with s5 − 1; posting count + 1 | exit 1, naming the file |
+| source v2: line-map bytes + 1 and residual − 1 (and ± 5) | **exit 0, wrong split**: the bytes move from "residual" to "line maps" (R3) |
+| source v2 file count + 1 | exit 1 ("records length mismatch") |
+| state: the header's payload length + 1 | exit 0, same split (the script does not read that field; the split is still right) |
+| state: first string length + 1; file count + 1; bit 6 cleared on a referring record | exit 1, naming the file |
+| empty directory; directory without `MANIFEST` | **Python traceback** (`FileNotFoundError: …/MANIFEST`), exit 1 (R4; the same in the old script) |
+| `MANIFEST` alone | exit 0, total 761 (R4) |
+| generation 2 being written: `documents-2` whole, `lexical-2` half written, no manifest naming them | exit 1, "lexical-2.hyblex: section lengths do not sum to the file's size" |
+| generation 2 written whole, `MANIFEST` still binding 1 | exit 0; both generations listed with no word that 2 is not bound (Q3) |
+| a `.tmp` file; a subdirectory | the `.tmp` is one "whole file" part; the subdirectory is skipped (its bytes are not in the total) |
+| generation 10 beside 1 | exit 0; both listed |
+
+Ruling 2 holds: `Budget.check` still raises "parts sum to X, file is Y". In practice each parser stops earlier with a
+message about its own layout.
+
+### 3. Two generations
+
+After the update `c2` holds 17 files: `total_bytes` 4,925,551 = generation 1 2,462,318 + generation 2 2,462,193 + 1,040
+unnumbered (`MANIFEST`, `INDEX-STATE.json`, `WRITER.LOCK`). Each file can be told apart by its name, so the output is not
+wrong. But there is no generation field, and `total_bytes` is the directory's, not the index's. Nothing in the output
+says which generation `MANIFEST` binds, so a reader who wants "the index's size" must parse the file names and still
+cannot tell a bound generation from one left behind or half written. I would ask for a `generation` on each file (null
+for the unnumbered ones), a `generations` object of bytes per generation, and `manifest_generation` (R7). I do not
+require it: the harness only stores `files` from full builds (one generation), and the Report says plainly that both
+generations are counted. The other commands decode the highest-numbered generation present, not the one the manifest
+binds (also R7).
+
+### 4. The older formats: old script against new, all four commands
+
+`old_vs_new.py` ran both on every directory of section files in the repository (the seven under `tests/fixtures/`
+and `bindings/dart/…/demo_snapshot`) and on `c1`. `candidates` was run with `--lz4`; the timing lines were dropped
+before comparing.
+
+| Index | budget | duplication | candidates | codec-blocks |
+| --- | --- | --- | --- | --- |
+| import-filename-98c4a2b | identical | identical | identical | both: KeyError 'source' traceback (R9) |
+| index-292cb568 | identical | identical | identical | identical (output and the three files) |
+| index-98c4a2b | 8 diff lines: the zero part "file records: referring to a source record (36 bytes)" and `"files_referring_to_source": 0` | identical | identical | identical (output and files) |
+| demo_snapshot | identical | identical | identical | both: KeyError 'source' |
+| index-v3-s6t4 | old exit 1, new 0 | old exit 1, **new 0 (R1)** | old exit 1, **new 0 (R1)** | old exit 1, new 0 |
+| index-v5-s6t7, index-lex4-s6t8, index-refs-s6t9, `c1` | old exit 1 ("payload length mismatch"), new 0 | old 1, new 1 with the refusal | same | same |
+
+The builder's claim (equal byte for byte except one zero part and one zero count) is confirmed, and it holds for
+`candidates` and `codec-blocks` too.
+
+### 5. The other commands
+
+The refusal reads them rightly. `duplication` compares chunk text with the source section's copy, `candidates` A, A'
+and B work on the `HYBSRC01` text area, and `codec-blocks` writes that text out. With `HYBSRC02` there is no copy, so
+there is nothing to measure. The message is clear and names the command, the cause and `budget` as the alternative.
+The gate is incomplete, though (R1). `index-v3-s6t4` (record v4, `HYBSRC01`, `HYBLEX03` for both lexical sections) used
+to be refused and now runs, and its lexical figures assume `HYBLEX01`/`02`:
+
+- `candidates` gives C2b postings "before 3,856, saved 3,327", but the file's postings are 529 bytes (482 + 47), already
+  coded that way;
+- C3 gives "before 192", but the lengths are 48 bytes of varints;
+- `duplication`'s `dictionary_redundant` gives 2 × 2,680 bytes of u64 fields that `HYBLEX03` does not store (its whole
+  dictionary is 2,926 bytes).
+
+On the indexes the old script accepted, the output is unchanged (question 4).
+
+### 6. The test
+
+`tests/test_index_size_budget.py`: 7 tests, OK in 6.8 s with an engine (the `zig build` inside it was a cache hit) and
+1.2 s with `SEARCH_SIMPLI_NO_ZIG=1` (3 skipped). With `main`'s script in its place: `FAILED (failures=13)`, which
+confirms the Report. Plants, one at a time, each undone with `git checkout -- scripts/index_size_budget.py`:
+
+| # | Plant | Failing tests |
+| --- | --- | --- |
+| P2 | v5 "chunk text" given the section-path bytes as well, "section paths" set to 0 (one part counted twice, another shortened; sums kept) | **NONE** |
+| P4 | `Budget.check`'s refusal removed | **NONE**. Every parser stops on its own first, and the test checks the sum itself, so this check is a backstop no test reaches. |
+| P5 | newest-generation pick reverted to name order | **NONE**: only `budget` is tested, and it lists every generation |
+| P6 | state v3 referring records named as v2's 44-byte fields (sum kept) | **NONE** |
+| P1 | v5 raw id width 10 → 20 bytes | 11 failures: every reference-index subtest with record v5, the newest-layout test, both engine channel tests, the output-file test, 4 damaged-file subtests |
+| P3 | `source-N.hybsrc` files skipped | 10 failures: all six reference indexes, the newest-layout test, both engine channel tests, the damaged `source-1` subtest |
+| P7 | catalog v6 read with the 44-byte v4 record | 6 failures: `index-refs-s6t9`, the newest-layout test, the engine test with the file-name index, 3 damaged-file subtests |
+
+The test proves every byte is counted once by some part, and that each of the six layouts reads. It does not prove a
+part holds what its name says (R6).
+
+### 7. The harness
+
+`python3 scripts/measured_baseline.py --searchd zig/zig-out/bin/searchd --scratch <scratch> --quick` took 99 s: 204 cells,
+0 errors. All six build cells (`f1000`, `f10000`, `f100000`, `heavy`, `judged-local`, `judged-text`) hold
+`index_size_budget` with `"available": true` and eight files. Every file's parts sum to its bytes, and every cell's total
+equals the harness's own `index_sections_bytes` (for example `heavy`: 71,353,125; chunk text 45,454,428). The documents
+section has 18 parts, as the Report says. Ruling 4 holds: no change was needed.
+
+`docs/measured-baseline.md` says "not measured" in two places: section 9, "Index size by section", and section 11, the
+S7-T3a item. At the merge, section 9's line should read:
+
+> **Index size by section**: measured since S7-T3a: each build cell's JSON (`index_size_budget`) holds every file of
+> the index split into named parts that sum to its size (`scripts/index_size_budget.py budget`); `tables.md` does not
+> print it, and the S7-T3 numbers in section 6 were taken before it.
+
+The S7-T3a item in section 11 should then be dropped, or marked done.
+
+### 8. Hygiene
+
+`python3 -I scripts/check_no_home_paths.py`: exit 0. `check_layers.py`: OK (49 files, 702 tests). `check_requirements.py`:
+OK. `git grep -nP ' +$' -- '*.md' '*.py'`: nothing. Files changed against `origin/main`: `docs/tasks/S7-T3a.md`,
+`scripts/index_size_budget.py`, `tests/test_index_size_budget.py`; nothing under `zig/`, `bindings/`, `contracts/` or
+`fixtures/`. Whole suite as CI runs it (`python3 scripts/ci_unittest.py -- python3 -m unittest discover -s tests`):
+`Ran 877 tests in 330.969s`, `OK`.
+
+### Findings
+
+- **R1 (Medium; does not block, but worth fixing in this branch first, since it is a few lines).** `duplication` and
+  `candidates` run on an index with `HYBLEX03` and `HYBSRC01` (`index-v3-s6t4`), where they used to refuse. Their
+  lexical figures (C1 to C3, C5b, `dictionary_redundant`) are computed as if the section were `HYBLEX01`/`02`, so they
+  print savings the file does not have (section 5). Close by refusing those parts, or the commands, when the lexical
+  magic is `HYBLEX03` or `HYBLEX04`, or by taking "before" from the budget's parts. A test should run `candidates` on
+  `index-v3-s6t4` and assert the refusal.
+- **R2 (Low; does not block).** A state section with an unknown magic is accepted as one part named "unknown" (exit 0).
+  The test forbids that part name, but `budget` itself does not refuse it. This is from before the task. Close by
+  refusing it, naming the file.
+- **R3 (Low; does not block).** In `HYBSRC02` the boundary between line maps and residual comes from the header alone.
+  Moving bytes from one declared length to the other gives a wrong split with exit 0. Close by walking the maps
+  (`lines + 1` varints per file, line counts already read) and checking that they end at the declared length. The
+  state header's payload length is not read either (harmless today).
+- **R4 (Low; does not block; from before the task).** An empty directory, or one without `MANIFEST`, gives a Python
+  traceback. A directory with only `MANIFEST` is accepted with a total of 761. Close with one refusal ("not an index
+  directory: no MANIFEST" or "no documents section") before anything is read.
+- **R5 (Low; does not block).** `parse_segment` lists records v1 and v2 as readable with v3's 28-byte record, but
+  `segment.zig`'s decoder reads 12 bytes for v1 and 24 for v2. Such a file would most likely be refused on a
+  desynchronised parse rather than misread. Close by dropping 1 and 2 from the accepted versions, or reading their
+  widths.
+- **R6 (Low; does not block).** The test pins sums, file lists and part-name prefixes, not values. Plants P2, P4, P5
+  and P6 pass. Close with three additions:
+  - one assertion of independent totals on the engine index (for example chunk text + residual = the folder's bytes,
+    for files that are one chunk each, and postings, terms and tokens against the engine's own report line);
+  - a unit test that `Budget.check` refuses;
+  - a test of the newest-generation pick through `load_index` on a directory holding generations 2 and 10.
+- **R7 (Low; does not block).** Two generations: no generation per file, no total per generation, nothing to show which
+  generation `MANIFEST` binds. The other commands decode the highest-numbered generation present, even one no manifest
+  binds yet (section 3). Ask for `generation`, `generations` and `manifest_generation` in the output.
+- **R8 (Low; the orchestrator's edit at the merge).** `docs/measured-baseline.md` sections 9 and 11 still say "not
+  measured" (wording in section 7).
+- **R9 (Low; does not block; from before the task).** `codec-blocks` on an index with no source section
+  (`import-filename-98c4a2b`, the Dart `demo_snapshot`) ends in `KeyError: 'source'`, as in the old script.
+
+The builder's other notes stand as written: the `index` usage text omits `--filename-index`; `MANIFEST` and the profile
+section stay whole-file parts.
+
+### Not checked
+
+- The CI job itself on GitHub (the suite was run here only).
+- A test run on a machine with an empty `zig` cache (the engine group's time there).
+- `docs/manifest-format-v2.md` and `docs/profile.md` (not split by the script).
+- The Report's 10,000-file table (I built my own indexes instead).
+- `HYBLEX02`'s and `HYBSRC01`'s layouts against their writers (unchanged code; covered by the old-against-new
+  comparison only).
+- The `tables` command.
+- Labels and vectors in record v5 (no engine index here has either; those branches were read against the writer only).
