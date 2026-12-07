@@ -204,6 +204,18 @@ dominate a caller's time, the cheaper answer is the one already planned
   independent review of the pull request is
   [here](../reviews/2026-12-06-pr-26-semantic-evidence-cache.md); its
   follow-ups P3 to P7 are for the proposal's author.
+- **D7.** Query expansion (pull request 27: a new `searchd expand` command
+  and 14 public core names, built as a prototype): does it belong in the work
+  now? The independent review is
+  [here](../reviews/2026-12-06-pr-27-lexical-first-expansion.md) and says do
+  not merge as it stands: the suite is red in four tests, there is no
+  capability document or approval, nothing measures the command, and the
+  reviewer's own run of it on the 181 questions with no alternates scored
+  below `evidence` (file at rank 1: 73 against 97 typed, 96 against 130 as
+  queries). The recommendation: not now. If you want it, it goes through the
+  capability process with the measurement the review names, beside S7-T5,
+  because it drops the title channel that S7-T5 is to decide. The pull
+  request stays open and unmerged until you say.
 
 ## What this document does not decide
 
