@@ -349,13 +349,18 @@ fn serveHttp(io: std.Io, allocator: std.mem.Allocator, args: cli.ServeArgs, addr
 const http_idle_ms_default: u32 = 30_000;
 
 /// The idle limit in milliseconds: 30 s, or the environment's
-/// `SEARCHD_HTTP_IDLE_MS` (a whole number from 1; a knob for the tests, which
-/// do not wait 30 s).
+/// `SEARCH_SIMPLI_HTTP_IDLE_MS` when it is a whole number from 1 to 600,000;
+/// anything else (empty, zero, negative, not a number, larger) means 30 s. A
+/// knob for the tests, which do not wait 30 s; only this front end reads it.
 fn httpIdleMs(environ: *const std.process.Environ.Map) u32 {
-    const text = environ.get("SEARCHD_HTTP_IDLE_MS") orelse return http_idle_ms_default;
-    const value = std.fmt.parseInt(u32, text, 10) catch return http_idle_ms_default;
-    return if (value == 0) http_idle_ms_default else value;
+    const text = environ.get("SEARCH_SIMPLI_HTTP_IDLE_MS") orelse return http_idle_ms_default;
+    // Parsed wide and compared before narrowing: no value can overflow `poll`'s i32.
+    const value = std.fmt.parseInt(i64, text, 10) catch return http_idle_ms_default;
+    if (value < 1 or value > http_idle_ms_max) return http_idle_ms_default;
+    return @intCast(value);
 }
+
+const http_idle_ms_max: i64 = 600_000;
 
 /// A reader of an accepted connection that gives up when no byte arrives
 /// within `idle_ms` (the standard library's stream reader has no time limit;

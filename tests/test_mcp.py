@@ -784,6 +784,8 @@ class McpRunningServerTests(unittest.TestCase):
 LINE_LIMIT = 8 * 1024 * 1024  # `rpc.max_line_bytes`: one limit for serve, serve --http and mcp
 SERVE_LINE_LIMIT = MCP_LINE_LIMIT = LINE_LIMIT
 ANSWER_SECONDS = 60
+HTTP_TEST_IDLE_MS = 1500  # the idle limit of the servers the HTTP tests start (a slow runner may stall a second)
+HTTP_BOUND_SECONDS = 15  # every bound in those tests is at least 10 s
 
 
 def padded_request(length: int, method: str, request_id: int = 1) -> bytes:
@@ -950,12 +952,12 @@ class ServeLineLimitTests(unittest.TestCase):
         self.assertIsNone(child.process.poll())
         self.assertEqual(child.finish(), 0)
 
-    def http_server(self, idle_ms: int | None = None) -> int:
+    def http_server(self, idle_ms: "int | str | None" = None) -> int:
         """Start `serve --http`; returns the port. The child is stopped and waited for at cleanup.
-        `idle_ms` sets the connection idle limit (`SEARCHD_HTTP_IDLE_MS`; 30 s without it)."""
+        `idle_ms` sets the connection idle limit (`SEARCH_SIMPLI_HTTP_IDLE_MS`; 30 s without it)."""
         env = dict(os.environ)
         if idle_ms is not None:
-            env["SEARCHD_HTTP_IDLE_MS"] = str(idle_ms)
+            env["SEARCH_SIMPLI_HTTP_IDLE_MS"] = str(idle_ms)
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
             port = probe.getsockname()[1]
@@ -1039,11 +1041,11 @@ class ServeLineLimitTests(unittest.TestCase):
         port = self.http_server()
         head = b"POST / HTTP/1.1\r\nHost: x\r\nContent-Length: %d\r\n\r\n"
         for length in (LINE_LIMIT, 100 * 1024 * 1024 * 1024):
-            with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
+            with socket.create_connection(("127.0.0.1", port), timeout=HTTP_BOUND_SECONDS) as connection:
                 connection.sendall(head % length)  # no body at all, and the connection stays open
                 received = b""
                 while b"\r\n\r\n" not in received or len(received.partition(b"\r\n\r\n")[2]) < 100:
-                    chunk = connection.recv(65536)  # `timeout=10`: a server that waits for the body fails here
+                    chunk = connection.recv(65536)  # a server that waits for the body fails here, at the bound
                     if not chunk:
                         break
                     received += chunk
@@ -1052,7 +1054,7 @@ class ServeLineLimitTests(unittest.TestCase):
         self.assert_still_serving(port)
 
     def test_serve_http_a_silent_connection_is_answered_408_and_closed_and_the_next_is_served(self) -> None:
-        port = self.http_server(idle_ms=300)
+        port = self.http_server(idle_ms=HTTP_TEST_IDLE_MS)
         cases = {
             "nothing sent": b"",
             "half a request line": b"POST / HT",
@@ -1061,7 +1063,7 @@ class ServeLineLimitTests(unittest.TestCase):
         }
         for name, sent in cases.items():
             started = time.monotonic()
-            with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
+            with socket.create_connection(("127.0.0.1", port), timeout=HTTP_BOUND_SECONDS) as connection:
                 if sent:
                     connection.sendall(sent)
                 received = b""
@@ -1070,10 +1072,45 @@ class ServeLineLimitTests(unittest.TestCase):
                     if not chunk:
                         break
                     received += chunk
-            self.assertLess(time.monotonic() - started, 5, name)
+            self.assertLess(time.monotonic() - started, HTTP_BOUND_SECONDS, name)
             self.assertTrue(received.startswith(b"HTTP/1.1 408 "), (name, received[:100]))
             self.assertEqual(json.loads(received.partition(b"\r\n\r\n")[2])["error"]["code"], -32700, name)
             self.assert_still_serving(port)
+
+    def test_serve_http_the_idle_limit_applies_while_a_413_body_is_dropped(self) -> None:
+        # The client announces a body over the limit, gets its 413, sends part of the body and stops.
+        port = self.http_server(idle_ms=HTTP_TEST_IDLE_MS)
+        started = time.monotonic()
+        with socket.create_connection(("127.0.0.1", port), timeout=HTTP_BOUND_SECONDS) as connection:
+            connection.sendall(b"POST / HTTP/1.1\r\nContent-Length: %d\r\n\r\n" % LINE_LIMIT + b"x" * 1000)
+            received = b""
+            while True:
+                chunk = connection.recv(65536)  # the close comes after the idle limit, not after the 30 s default
+                if not chunk:
+                    break
+                received += chunk
+        self.assertLess(time.monotonic() - started, HTTP_BOUND_SECONDS)
+        self.assertTrue(received.startswith(b"HTTP/1.1 413 "), received[:100])
+        self.assert_still_serving(port)
+
+    def test_serve_http_the_idle_knob_takes_1_to_600000_and_anything_else_means_the_default(self) -> None:
+        # No value may end the server (a Debug build panicked on 2,147,483,648 to 4,294,967,295 once).
+        for value in ("0", "-5", "abc", "", "600001", "2147483647", "2147483648", "4294967295", "4294967296",
+                      "99999999999999999999999"):
+            with self.subTest(value=value):
+                port = self.http_server(idle_ms=value)
+                self.assert_still_serving(port)
+        port = self.http_server(idle_ms="1000")  # a value in range is used: a silent connection is answered 408
+        started = time.monotonic()
+        with socket.create_connection(("127.0.0.1", port), timeout=HTTP_BOUND_SECONDS) as connection:
+            received = b""
+            while True:
+                chunk = connection.recv(65536)
+                if not chunk:
+                    break
+                received += chunk
+        self.assertTrue(received.startswith(b"HTTP/1.1 408 "), received[:100])
+        self.assertLess(time.monotonic() - started, HTTP_BOUND_SECONDS)
 
 
 if __name__ == "__main__":
