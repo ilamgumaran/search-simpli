@@ -137,6 +137,7 @@ imported); they carry no band.
   (the server offers it without a host library); the time is the request's, at the client, the process's own wall
   time is in the cell file as `process_wall_ms`.
   *7 Dec 2026:* the `applyserve` rows (peak memory and wall time), section 7.1's `applyserve` timings and section 7.3's memory of `serve` are `main`'s figures from before [S6-T33](tasks/S6-T33.md), which changed a server's memory and its write time (a write on a 20,002-document index is about 14 ms slower, and memory no longer climbs across writes). No figure here is edited.
+  *7 Dec 2026:* the update memory figures here (peak memory of the `update`, `apply` and `applyserve` rows) are `main`'s from before [S6-T34](tasks/S6-T34.md), which streamed the merge: at 100,000 files the peaks of one changed file fell by about a third (1,010 to 669 MiB, 890 to 549, 1,209 to 867) and the wall times stayed within 6 % of `main`'s. No figure here is edited.
 - `keepgen/f10000/one-small`: `index --update --keep-generations 1`.
 - `answer/<folder>/query/<band>`: `searchd query <index> <text>`, a new process per request, with an index; one unmeasured request, then at least 20
   requests (the band's requests repeated to reach 20).

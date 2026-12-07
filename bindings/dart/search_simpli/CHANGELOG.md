@@ -37,10 +37,10 @@ What a host does not gain:
   about 270 MiB, as before.
 - **An open handle holds the decoded index**, about 348 MiB at 24,000 small
   files (growing by about 25 MiB a slice of 2,000), so a host that keeps one
-  handle open across its writes pays that on top of the write's peak (the
-  twelfth slice peaks at about 1,000 MiB in a Python process, 1,168 MiB in a
-  Dart one, with a handle kept open). A host that must stay small closes the
-  handle before it writes.
+  handle open across its writes pays that on top of the write's peak (with a
+  handle kept open the twelfth slice peaks at 602.7 MiB in a Python process and
+  771.9 MiB in a Dart one, and the process holds 361.8 and 531.2 MiB after it).
+  A host that must stay small closes the handle before it writes.
 - Reads pay nothing (0 of 181 judged questions slower by the five-run rule);
   the update cells of the measured baseline are within 6 % of 0.13.2's in time
   and use a third less memory at 100,000 files.

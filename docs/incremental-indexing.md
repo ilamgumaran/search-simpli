@@ -301,6 +301,33 @@ error and publishes nothing. Dart: `IndexFolderReport.recovered`
 tokens in one lexical index would silently produce incoherent scoring rather
 than a clean error.
 
+### What an update holds in memory (S6-T34)
+
+The design is unchanged: a generation is written whole, so every section is
+produced again on every update, and the previous generation's files are read
+whole into the write's memory. What changed is what is held at once. The
+previous lexical section is no longer decoded into arrays and the merged index
+no longer exists whole: the previous section is read term by term, its carried
+postings are merged with the batch's and written into the encoded section as
+they are merged, and every check the whole-index validation made is made on
+that walk (a damaged previous section is refused with the error it has always
+had; a section older than `HYBLEX04` still takes the decoding path, which stays
+in the code and is tested against the streamed one byte for byte). The files
+written are identical to what the earlier path wrote. What is still held at the
+peak, which is the merge: the previous documents and lexical files (read
+whole), the batch's fresh tokens, the new documents section and the merge's
+buffers. Measured on macOS arm64 (physical footprint, a Python process calling
+the library): 2,000 small files onto 22,000 peak at 326.5 MiB (903.2 before),
+growing by at most 24.4 MiB for each further slice of 2,000 (65 to 77 before);
+one 6 MiB file of random words peaks at 270 MiB, unchanged (its peak is the
+fresh build, which has no previous section). Giving the previous lexical file
+back as soon as the merge ended was tried and lowered the peak by 8 MiB only,
+because the peak is at the merge. What would bring the growth under 10 MiB a
+slice is reading the previous sections in windows (or mapped) and writing the
+outputs as they are produced: not done. Memory goes back when the write ends
+(S6-T33, S6-T34) and, for a handle, when it is closed; an open handle holds the
+decoded index.
+
 ### What this is not
 
 - No delta segments, write-ahead log, background compaction, or query-time
