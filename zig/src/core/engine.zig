@@ -34,7 +34,8 @@ pub const Evidence = struct {
 pub const open_block_alignment: usize = @max(@alignOf(hybrid.Document), @alignOf(postings.TermEntry), @alignOf(postings.Posting), @alignOf(f32), @alignOf(u32));
 pub const OpenBlockBytes = []align(open_block_alignment) u8;
 /// S6-T35: a section file mapped read-only (`snapshot_open.loadEngine`).
-pub const MappedBytes = []align(std.heap.page_size_min) u8;
+/// Read-only in the type (S6-T35 ruling 23): the mapping has no write access.
+pub const MappedBytes = []align(std.heap.page_size_min) const u8;
 
 pub const Engine = struct {
     roots: []const manifest.RootEntry = &.{},

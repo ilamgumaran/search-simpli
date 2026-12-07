@@ -10,14 +10,21 @@
  * Design summary
  * ---------------------------------------------------------------------------
  *
- * Handle:  ss_open() reads one published snapshot directory (as written by
+ * Handle:  ss_open() opens one published snapshot directory (as written by
  *          `searchd init-demo`, `searchd import-json`, or ss_import_json())
- *          into freshly allocated, immutable, in-memory workspaces and
- *          returns an opaque handle. Every later call reads that snapshot;
- *          none of them touch the filesystem again. ss_close() frees it.
- *          There is no engine-wide global mutable state: everything a query
- *          needs lives either in the handle (the decoded snapshot) or in
- *          memory allocated fresh for that one call.
+ *          and returns an opaque handle. It maps the documents and lexical
+ *          section files read-only and private (a section whose mapping the
+ *          system refuses, for any reason, is read into memory instead),
+ *          checks them through the mapping, and decodes the dictionary, the
+ *          posting lists and the document records into freshly allocated,
+ *          immutable memory. Later calls read that memory and the mapped
+ *          pages (the document text and the positions are read from them),
+ *          and the source and file-name sections through files the handle
+ *          keeps open and reads at their first use. ss_close() unmaps and
+ *          frees it. There is no engine-wide global mutable state:
+ *          everything a query needs lives either in the handle (the decoded
+ *          snapshot and its mappings) or in memory allocated fresh for that
+ *          one call.
  *
  * Allocation: every JSON string this library returns comes from the C
  *          allocator (malloc/free), so `ss_free()` is exactly `free()`.
@@ -33,9 +40,18 @@
  *          that holds most; 299.3 before), 29.5 MiB at 24,000 files of
  *          Zipf-weighted words, as in text (91.1 before). A handle still
  *          grows with the number of distinct terms, and a host that writes
- *          while a handle is open pays both. A file under a mapping must
- *          never be changed in place or lost while the handle is open (the
- *          process would fault; see docs/generation-lifecycle.md), and the
+ *          while a handle is open pays both. Never let anything rewrite,
+ *          truncate, restore or sync an index's files in place while a
+ *          handle is open (close it first), and keep the index on storage
+ *          that stays: a truncation can end the process with a bus error on
+ *          Linux and Android (not measured), a rewrite in place may be read
+ *          there unchecked, and a read error of the storage ends the
+ *          process, also inside ss_open, where a read at open used to return
+ *          an error. On macOS a truncation and a same-length rewrite changed
+ *          no answer in the one measurement. Under a file protection class
+ *          that locks with the screen a handle open at the lock may end the
+ *          process at its next read (not measured). See
+ *          docs/generation-lifecycle.md. The
  *          mapped pages are counted in the resident size `ps` shows, not in
  *          the physical footprint.
  *          Never call ss_free() on the result of ss_version() (a static
@@ -257,7 +273,11 @@ const char *ss_last_error(void);
 /*
  * Open the published snapshot directory at `dir_path` (a null-terminated
  * path, absolute or relative to the process's current directory) and decode
- * its current generation into freshly allocated workspaces.
+ * its current generation: the documents and lexical section files are
+ * mapped read-only (read into memory where the system refuses a mapping),
+ * checked through the mapping, and the dictionary, lists and records
+ * decoded into freshly allocated workspaces. Those files must stay
+ * unchanged until ss_close() (docs/generation-lifecycle.md).
  *
  * Returns an opaque handle on success, or NULL on any I/O or validation
  * failure (missing/corrupt MANIFEST, checksum mismatch, cross-section count

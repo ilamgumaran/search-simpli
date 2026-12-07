@@ -6,7 +6,8 @@ The three natives are rebuilt from the source of S6-T35. No Dart API, C ABI,
 contract (`contracts/` stays 2.11.0), index format or answer changed: every
 answer is byte-identical to 0.13.3's on the judged index (543 answers), on nine
 indexes of 6,000 to 48,000 small files and 2,000 large ones (1,143 answers
-each) and on 100 file-name questions in `both` and `filename` over an index
+each, of which 762 are the same error answer on the indexes without file-name
+sections: 381 content answers each) and on 100 file-name questions in `both` and `filename` over an index
 with file-name sections (200 answers). `ss_open` maps the documents and
 lexical section files read-only and private and decodes from the mappings (the
 checksum check still runs, over the mapping, before anything is decoded);
@@ -21,8 +22,13 @@ process, one `ss_open`, 0.13.3 in brackets):
   once, the case that holds most; section files 92.9 MiB): **211.5 MiB**
   (299.3);
 - 24,000 small files of Zipf-weighted words, as in text (section files
-  66.7 MiB): **29.5 MiB** (91.1); 48,000 such files 58.1 MiB (181.3);
+  66.7 MiB): **29.5 MiB** (91.1); 48,000 such files 58.1 MiB (181.2);
 - 2,000 files of 20 to 60 KB (section files 144.5 MiB): **344.4 MiB** (488.5).
+
+A second harness (the validator's, in another Python process) read 1.9 MiB
+higher on every row after the open: 213.3, 31.4 and 346.3 MiB held. The figures
+above are the builder's, and the memory tests of `tests/test_library_memory.py`
+give 211.5 and 29.5.
 
 The process's lifetime maximum over an open, 181 questions, 200 queries and a
 close is lower in every case (313.6 to 225.8 MiB at 24,000 term-heavy files),
@@ -34,9 +40,11 @@ MiB against 600.4 at the twelfth slice of 2,000 term-heavy files (a Python
 process), and holds 271.9 against 359.4 after it. Reads: no cell failed the
 five-run timing rule in two repeated sets of 200 queries on a 24,000-file index
 (one cell failed in a set and a different one in its repeat, at 2 to 5 ms
-where 1 % is 20 to 50 microseconds), and the median query on the 2,000-file large index is 0.9 % faster; the answer
-text is copied from file-backed pages, which costs about 2 to 4 % on a 0.25 ms
-query that returns ten chunks.
+where 1 % is 20 to 50 microseconds), and the median query on the 2,000-file large index is 0.9 % faster. On queries
+that return much text the cost was measured and its cause was not isolated: the
+builder's probe of one query that returns ten chunks (14,086 bytes, 0.25 ms)
+gave +2 to 4 %; the validator's figure for the 20 longest answers of each set
+(15.9 to 387 KB) is between -0.8 % and +0.5 % at the median.
 
 What a host does not gain:
 
@@ -49,8 +57,9 @@ What a host does not gain:
   there was sized in scratch and not built).
 - The resident size `ps` shows does not fall: the open reads every mapped page
   once for the checksum and the system counts them as resident; the physical
-  footprint, which is what the iOS limit is read against on macOS, leaves them
-  out. Not measured on a phone, Linux or Android.
+  footprint leaves them out (measured on macOS). Whether the iOS memory limit
+  counts them was not measured; nothing was measured on a phone, Linux or
+  Android.
 - Under memory pressure the system may drop the mapped pages and a later query
   faults them back: 1 ms on a 31 ms pass of 200 queries with the file cache
   warm (measured by remapping the pages); with a cold file cache it is the
@@ -59,14 +68,27 @@ What a host does not gain:
 The rule that comes with a mapping: the engine never changes a file under one
 (every writer writes a section to a new name and links it, and a prune only
 unlinks; an unlinked file stays readable through its mapping, tested), and a
-host must not either: not copy an index folder over a live one, not truncate or
-edit a section file, not keep the index on storage that can disappear while a
-handle is open; the process would fault where 0.13.3 would have gone on with
-its own copy. **On a phone** the files must be readable for as long as a handle
-is open, so an index kept under a file protection class that locks with the
-screen cannot be searched, or written to, in the background; the engine does
-not set or check the class. `docs/generation-lifecycle.md` says it in one
-paragraph.
+host must not either. **Never let anything rewrite, truncate, restore or sync
+an index's files in place while a handle is open**: close the handle first; a
+sync or backup tool must be pointed away from a live index folder or work on a
+closed one; keep the index on storage that stays. What is known if it happens,
+by platform: on macOS (measured, pages resident from the open's check), after a
+truncation to half or an overwrite in place of the same length the handle went
+on giving the same answers, with no error and no signal; under memory pressure,
+when pages are dropped and read again, the outcome was not measured and may be a
+fault or changed bytes. On Linux and Android (from POSIX and the Linux manual,
+not measured) a truncation can end the process with a bus error on the next
+read of a page past the new end, and an overwrite in place may be read as the
+changed bytes, which are not checked again after the open. A read error of the
+storage after the open ends the process where 0.13.3's read at open returned an
+error; at the open itself it may too, because the check reads through the
+mapping. **On a phone**, under a file protection class that locks with the
+screen, a handle that is open when the device locks may end the process at its
+next read (not measured); the default class on iOS, readable after the first
+unlock, does not lock a file again. The engine does not set or check the class.
+`docs/generation-lifecycle.md` says it in one paragraph. A mapping that the
+system refuses for any reason, whatever its error, takes the fallback above and
+never undefined behaviour; the mapped bytes are read-only in the types.
 
 Measured on macOS arm64 only. The libraries' sizes: macOS 2,045,560 B (0.13.3:
 2,029,144 B), Android 2,061,616 B (2,059,120 B), iOS framework binary 2,006,328 B

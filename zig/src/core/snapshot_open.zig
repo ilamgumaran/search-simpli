@@ -184,9 +184,9 @@ fn loadEngine(allocators: Allocators, io: std.Io, from: From, options: engine.En
     defer blocks.free(manifest_read.buffer);
     const manifest_first = manifest_read.bytes;
     var sized = try manifest.decode(manifest_first);
-    const documents_map: ?engine.MappedBytes = if (map) mapSection(io, dir, sized.documents_file, sized.documents_bytes) else null;
+    const documents_map: ?engine.MappedBytes = if (map) mapSection(io, dir, sized.documents_file, sized.documents_bytes, 0) else null;
     errdefer if (documents_map) |m| unmap(m);
-    const lexical_map: ?engine.MappedBytes = if (map) mapSection(io, dir, sized.lexical_file, sized.lexical_bytes) else null;
+    const lexical_map: ?engine.MappedBytes = if (map) mapSection(io, dir, sized.lexical_file, sized.lexical_bytes, 1) else null;
     errdefer if (lexical_map) |m| unmap(m);
     // A mapped section has no area in the block.
     if (documents_map != null) sized.documents_bytes = 0;
@@ -220,10 +220,11 @@ fn loadEngine(allocators: Allocators, io: std.Io, from: From, options: engine.En
     return loaded;
 }
 
-/// S6-T35, test builds only: every mapping is refused, as a file system that
-/// does not support `mmap` or an exhausted address space would (ruling 12);
-/// the open then reads each section as before.
-pub var test_refuse_map: bool = false;
+/// S6-T35, test builds only: which sections' mappings are refused, as a file
+/// system that does not support `mmap` or an exhausted address space would
+/// (ruling 12; documents, lexical). The open then reads each refused section
+/// as before; one refused and one mapped is a mixed open (ruling 24).
+pub var test_refuse_map: [2]bool = .{ false, false };
 
 const map_supported = switch (@import("builtin").os.tag) {
     .windows, .wasi, .freestanding => false,
@@ -233,18 +234,49 @@ const map_supported = switch (@import("builtin").os.tag) {
 /// S6-T35: `name`'s first `len` bytes mapped read-only and private, or null
 /// when they cannot be (the caller then reads the file, and a file shorter
 /// than the manifest says fails there as it always did). Never an error.
-fn mapSection(io: std.Io, dir: std.Io.Dir, name: []const u8, len: usize) ?engine.MappedBytes {
+/// `which` is 0 for the documents section and 1 for the lexical one.
+fn mapSection(io: std.Io, dir: std.Io.Dir, name: []const u8, len: usize, which: usize) ?engine.MappedBytes {
     if (!map_supported or len == 0) return null;
-    if (@import("builtin").is_test and test_refuse_map) return null;
+    if (@import("builtin").is_test and test_refuse_map[which]) return null;
     const file = dir.openFile(io, name, .{}) catch return null;
     defer file.close(io);
     const stat = file.stat(io) catch return null;
     if (stat.size < len) return null;
-    return std.posix.mmap(null, len, .{ .READ = true }, .{ .TYPE = .PRIVATE }, file.handle, 0) catch null;
+    return mapReadOnly(file.handle, len);
 }
 
+/// S6-T35 (ruling 22): `mmap` through the system's own interface, every
+/// refusal whatever answered with null (the fallback of ruling 12). Zig
+/// 0.16's `std.posix.mmap` returns an error for ACCES, TXTBSY, PERM, AGAIN,
+/// NODEV, MFILE, NFILE, NOMEM and EXIST and for any other value through
+/// `unexpectedErrno`, but marks **BADF, OVERFLOW and INVAL `unreachable`**,
+/// which in a release build is undefined behaviour if a file system or a
+/// kernel ever answers one of them; here no value is special, so none can be.
+/// With the platform's libc a refusal is `MAP_FAILED`; without it, a negative
+/// errno in the result.
+fn mapReadOnly(fd: std.posix.fd_t, len: usize) ?engine.MappedBytes {
+    const posix = std.posix;
+    const prot: posix.PROT = .{ .READ = true };
+    const flags: posix.MAP = .{ .TYPE = .PRIVATE };
+    const mmap_symbol = if (posix.lfs64_abi) posix.system.mmap64 else posix.system.mmap;
+    const result = mmap_symbol(null, len, prot, @bitCast(flags), fd, 0);
+    if (@import("builtin").link_libc) {
+        if (result == std.c.MAP_FAILED) return null;
+        return @as([*]align(std.heap.page_size_min) const u8, @ptrCast(@alignCast(result)))[0..len];
+    }
+    if (posix.errno(result) != .SUCCESS) return null;
+    return @as([*]align(std.heap.page_size_min) const u8, @ptrFromInt(result))[0..len];
+}
+
+/// S6-T35 (ruling 22): `munmap` of a range this open mapped. `std.posix.munmap`
+/// marks EINVAL and ENOMEM `unreachable` and any other value a panic or
+/// `unreachable`; here the result is read and a failure is ignored: the
+/// range then stays mapped (address space and the file's pages held until
+/// the process ends, nothing read or written through it), which is a leak and
+/// not a fault. `close` has no way to report it and nothing a caller could do.
 fn unmap(bytes: engine.MappedBytes) void {
-    if (bytes.len != 0) std.posix.munmap(bytes);
+    if (bytes.len == 0) return;
+    _ = std.posix.system.munmap(bytes.ptr, bytes.len);
 }
 
 /// S6-T13: `MANIFEST` read whole from one open. The buffer is sized by a
@@ -289,14 +321,13 @@ fn loadEngineMemory(allocators: Allocators, sections: Sections, options: engine.
     const manifest_encoded = block[layout.manifest..][0..sections.manifest.len];
     @memcpy(manifest_encoded, sections.manifest);
     // The section lengths are checked against the manifest by `openWith`
-    // (`manifest.validateSnapshotHeaders`). `LoadedSnapshot` holds mutable
-    // slices, but `openWith` only reads them (its checks and both decoders
-    // take `[]const u8`), so the sections are used in place, not copied.
+    // (`manifest.validateSnapshotHeaders`). `LoadedSnapshot` holds read-only
+    // slices (S6-T35), so the sections are used in place, not copied.
     return decodeLoaded(allocators.arena, block, layout, .{
         .metadata = try manifest.decode(manifest_encoded),
         .manifest_encoded = manifest_encoded,
-        .documents_encoded = @constCast(sections.documents),
-        .lexical_encoded = @constCast(sections.lexical),
+        .documents_encoded = sections.documents,
+        .lexical_encoded = sections.lexical,
     }, options);
 }
 
@@ -563,8 +594,8 @@ test "S6-T35: a scoped open maps the documents and lexical sections; a refused m
 
     var answers: [2][]const u8 = undefined;
     for ([_]bool{ false, true }, 0..) |refuse, which| {
-        test_refuse_map = refuse;
-        defer test_refuse_map = false;
+        test_refuse_map = .{ refuse, refuse };
+        defer test_refuse_map = .{ false, false };
         var arena_state = std.heap.ArenaAllocator.init(allocator);
         defer arena_state.deinit();
         const arena = arena_state.allocator();
@@ -612,8 +643,8 @@ test "S6-T35: a documents file shorter than its manifest fails the open the same
 
     var errors: [2]anyerror = undefined;
     for ([_]bool{ false, true }, 0..) |refuse, which| {
-        test_refuse_map = refuse;
-        defer test_refuse_map = false;
+        test_refuse_map = .{ refuse, refuse };
+        defer test_refuse_map = .{ false, false };
         errors[which] = if (openScopedWith(.{ .blocks = allocator, .arena = arena }, io, out_dir)) |opened| blk: {
             close(opened.engine, opened.folder);
             break :blk error.OpenedACutFile;
@@ -621,4 +652,25 @@ test "S6-T35: a documents file shorter than its manifest fails the open the same
     }
     try std.testing.expect(errors[0] != error.OpenedACutFile);
     try std.testing.expectEqual(errors[1], errors[0]);
+}
+
+// S6-T35 rework 1 (ruling 22): refusals that `std.posix.mmap` treats as
+// `unreachable` (BADF, INVAL, OVERFLOW) are answered with null here, in every
+// build mode: a bad descriptor, a length of zero (EINVAL) and a length no
+// address space holds (ENOMEM, or EINVAL where the length is out of range).
+test "S6-T35: a mapping the system refuses, whatever the reason, is null and never undefined behaviour" {
+    if (!map_supported) return error.SkipZigTest;
+    try std.testing.expect(mapReadOnly(-1, 4096) == null);
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const io = std.testing.io;
+    try tmp.dir.writeFile(io, .{ .sub_path = "f", .data = "0123456789" });
+    const file = try tmp.dir.openFile(io, "f", .{});
+    defer file.close(io);
+    try std.testing.expect(mapReadOnly(file.handle, 0) == null);
+    try std.testing.expect(mapReadOnly(file.handle, std.math.maxInt(usize) - 8191) == null);
+    // And it maps when it should.
+    const mapped = mapReadOnly(file.handle, 10) orelse return error.TestUnexpectedResult;
+    defer unmap(mapped);
+    try std.testing.expectEqualStrings("0123456789", mapped);
 }

@@ -48,7 +48,11 @@ pub const api = struct {
         /// `Scoped`. A lazy open: the manifest and the document and lexical
         /// sections are checked and decoded now; the source section, the filename
         /// sections, the statistics and the position tables at their first use.
-        /// Everything is allocated from `allocator`; the source and filename
+        /// Everything but the two mappings is allocated from `allocator`; the
+        /// documents and lexical section files are mapped read-only (S6-T35;
+        /// read into memory where the system refuses a mapping) and stay
+        /// mapped until `close`, which unmaps them (a caller that never calls
+        /// `close` keeps them until its process ends); the source and filename
         /// sections' files are opened now and stay open until `close` (or
         /// `folder.close()`). Errors: `OutOfMemory`,
         /// `std.Io` file errors (`FileNotFound` without a `MANIFEST`), and the
@@ -66,7 +70,8 @@ pub const api = struct {
         /// Errors: as `openScoped`.
         pub const openScopedDetached = internal.snapshot_open.openScopedDetached;
         /// Release what a scoped open keeps outside its arena: the folder's open
-        /// files and the exact blocks, through the allocator the open was given.
+        /// files, the exact blocks (through the allocator the open was given)
+        /// and the two section mappings (S6-T35).
         /// Nothing of the opened generation may be used afterwards; the arena is
         /// still the owner's to release. No errors.
         pub const close = internal.snapshot_open.close;
@@ -651,6 +656,7 @@ pub const indexer = @import("indexer.zig");
 pub const lexical_build = @import("lexical_build.zig");
 pub const lexical_segment = @import("lexical_segment.zig");
 pub const lifecycle = @import("lifecycle.zig");
+pub const mapped_sections_test = @import("mapped_sections_test.zig");
 pub const manifest = @import("manifest.zig");
 pub const manifest_inplace_test = @import("manifest_inplace_test.zig");
 pub const manifest_read_test = @import("manifest_read_test.zig");
@@ -715,6 +721,7 @@ comptime {
         _ = lexical_build;
         _ = lexical_segment;
         _ = lifecycle;
+        _ = mapped_sections_test;
         _ = manifest;
         _ = manifest_inplace_test;
         _ = manifest_read_test;
