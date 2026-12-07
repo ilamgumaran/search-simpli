@@ -40,6 +40,8 @@ BOUND_MIB = 64
 HEAD_MAX_MIB = 10.6  # 20 runs of the head's library: 10.5 to 10.6
 MAIN_MIB = 407.1  # 3 runs of main's library: 407.0 to 407.1
 # `ss_index_folder`, one call on a folder of 10,000 files (20,002 documents):
+FAILED_BOUND_MIB = 16
+FAILED_HEAD_MIB = 6.1  # growth over eight failed writes, head's library; a plant that frees the arena only on success: 25
 INDEX_BOUND_MIB = 32
 INDEX_HEAD_MIB = 1.7  # growth over the call, head's library: 1.6 to 1.7 in 20 runs
 INDEX_MAIN_MIB = 151.0  # main's library (resident 168.2 after, 17.2 before)
@@ -100,6 +102,33 @@ with tempfile.TemporaryDirectory() as tmp:
 print(json.dumps({"before_mib": before, "after_mib": after}))
 """
 
+# Eight FAILED writes: each batch holds one valid 1 MiB file and then a change
+# with an undeclared root, so the request is parsed and the batch is refused
+# after the large content is in the write's arena. Each call must return null.
+FAILED_CHILD = PRELUDE + r"""
+def refused(index, i, rng):
+    changes = [
+        {"op": "add", "root_id": "r1", "path": "file%d.md" % i, "content_base64": base64.b64encode(words(rng, 1048575)).decode()},
+        {"op": "add", "root_id": "nosuch", "path": "x.md", "content_base64": "eA=="},
+    ]
+    result = lib.ss_apply_changes(index.encode(), json.dumps({"changes": changes}).encode(), None)
+    if result:
+        raise SystemExit("a refused batch was applied")
+    if b"undeclared root" not in lib.ss_last_error():
+        raise SystemExit("not the refusal this test makes: " + lib.ss_last_error().decode())
+
+with tempfile.TemporaryDirectory() as tmp:
+    index = os.path.join(tmp, "index")
+    seed = {"roots": [{"root_id": "r1", "label": "r1", "kind": "host"}], "changes": [{"op": "add", "root_id": "r1", "path": "first.md", "content_base64": base64.b64encode(b"harbours and lanterns\n").decode()}]}
+    lib.ss_free(lib.ss_apply_changes(index.encode(), json.dumps(seed).encode(), None))
+    rng = random.Random(7)
+    before = rss_mib()
+    for i in range(8):
+        refused(index, i, rng)
+    after = rss_mib()
+print(json.dumps({"before_mib": before, "after_mib": after}))
+"""
+
 # One `ss_index_folder` call on the folder named in argv[2].
 INDEX_CHILD = PRELUDE + r"""
 with tempfile.TemporaryDirectory() as tmp:
@@ -133,7 +162,8 @@ with tempfile.TemporaryDirectory() as tmp:
 print(json.dumps({"before_mib": before, "after_mib": after, "payload_mib": len(payload) / 1048576}))
 """
 
-# `searchd serve --allow-write`: eight different 1 MiB writes, one request each.
+# `searchd serve|mcp <index> --allow-write` (argv[2]): eight different 1 MiB
+# writes, one request each.
 SERVER_CHILD = r"""
 import base64, json, os, random, subprocess, sys, tempfile
 binary = sys.argv[1]
@@ -157,15 +187,23 @@ with tempfile.TemporaryDirectory() as tmp:
     made = subprocess.run([binary, "apply", index, "--changes", seed], capture_output=True, text=True, timeout=120)
     if made.returncode != 0:
         raise SystemExit("searchd apply failed: " + made.stderr)
-    server = subprocess.Popen([binary, "serve", index, "--allow-write"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    mode = sys.argv[2]
+    server = subprocess.Popen([binary, mode, index, "--allow-write"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     try:
-        def ask(identifier, method, params):
-            server.stdin.write((json.dumps({"jsonrpc": "2.0", "id": identifier, "method": method, "params": params}) + "\n").encode())
+        def send(message):
+            server.stdin.write((json.dumps(message) + "\n").encode())
             server.stdin.flush()
+        def ask(identifier, method, params):
+            if mode == "mcp" and method != "initialize":
+                method, params = "tools/call", {"name": method, "arguments": params}
+            send({"jsonrpc": "2.0", "id": identifier, "method": method, "params": params})
             answer = json.loads(server.stdout.readline())
-            if "result" not in answer:
+            if "result" not in answer or answer["result"].get("isError"):
                 raise SystemExit("request failed: " + json.dumps(answer)[:300])
             return answer
+        if mode == "mcp":
+            ask(100, "initialize", {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "memory-test", "version": "1"}})
+            send({"jsonrpc": "2.0", "method": "notifications/initialized"})
         ask(0, "search_knowledge", {"query": "harbours", "retrieval_mode": "lexical", "top_k": 3})
         before = rss_mib(server.pid)
         rng = random.Random(7)
@@ -208,6 +246,10 @@ class LibraryMemoryTest(unittest.TestCase):
         figures, growth = run_child(APPLY_CHILD, library_path())
         self.assertLess(growth, BOUND_MIB, f"resident size grew {growth:.1f} MiB over eight 1 MiB writes: {figures}")
 
+    def test_eight_failed_writes_of_1_mib_do_not_grow_the_process(self):
+        figures, growth = run_child(FAILED_CHILD, library_path())
+        self.assertLess(growth, FAILED_BOUND_MIB, f"resident size grew {growth:.1f} MiB over eight refused 1 MiB writes: {figures}")
+
     def test_indexing_a_folder_of_10000_files_leaves_the_process_where_it_was(self):
         with tempfile.TemporaryDirectory() as tmp:
             corpus = Path(tmp) / "corpus"
@@ -249,13 +291,19 @@ def release_searchd(scratch):
     "needs macOS arm64 and zig (or SEARCHD_RELEASE_BINARY): the figures are macOS malloc's, and a Debug build's allocator gives memory back anyway",
 )
 class ServerMemoryTest(unittest.TestCase):
-    def test_eight_different_writes_of_1_mib_over_serve_leave_what_the_index_holds(self):
+    def check(self, mode):
         if platform.system() != "Darwin" or platform.machine() != "arm64":
             self.skipTest("the figures are macOS arm64's")
         with tempfile.TemporaryDirectory() as tmp:
             binary = release_searchd(tmp)
-            figures, growth = run_child(SERVER_CHILD, binary, timeout=900)
-        self.assertLess(figures["after_mib"], SERVER_BOUND_MIB, f"resident size after eight 1 MiB writes: {figures}")
+            figures, growth = run_child(SERVER_CHILD, binary, mode, timeout=900)
+        self.assertLess(figures["after_mib"], SERVER_BOUND_MIB, f"resident size of `searchd {mode}` after eight 1 MiB writes: {figures}")
+
+    def test_eight_different_writes_of_1_mib_over_serve_leave_what_the_index_holds(self):
+        self.check("serve")
+
+    def test_eight_different_writes_of_1_mib_over_mcp_leave_what_the_index_holds(self):
+        self.check("mcp")
 
 
 if __name__ == "__main__":

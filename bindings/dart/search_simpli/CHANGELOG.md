@@ -14,7 +14,18 @@ another grew without a level. Measured on macOS arm64 (a Python process calling
 files took the process from 20.6 to 33.5 MiB (0.13.1: 1,794.5 MiB at the
 twentieth call), twenty identical files from 20.8 to
 29.6 MiB (0.13.1: 56.9 MiB); eight different files grew it by 10.3 to 10.4 MiB
-in 20 runs (0.13.1: 407.0 to 407.1 MiB in 3). The libraries' sizes: macOS
+in 20 runs (0.13.1: 407.0 to 407.1 MiB in 3).
+
+What a library host still keeps: the core takes its build scratch from Zig's
+`smp_allocator`, which does not give its slabs back, so a process that scans a
+folder in slices of 2,000 files holds 96 MiB with nothing open after 12,000
+files and 242 MiB after 24,000 (about 15 MiB per slice, rising with the largest
+index written; 0.13.1: 1,786 MiB after 20,000 files). That scratch is not
+changed here (S6-T34). What it costs: the fresh pages the arenas map are new to
+the process, so one small file per `ss_apply_changes` call onto an index of
+20,002 documents takes 43.8 ms against 39.5 ms in 0.13.1 (about +12 %, 6,583
+page faults a call against 76); no call of the growing-slices scan was slower.
+The libraries' sizes: macOS
 2,012,824 B (unchanged), Android 2,045,112 B (+2,960 B over 2,042,152 B), iOS
 framework binary 1,989,984 B (unchanged). `native/SOURCE-SHA256` is restamped;
 `tool/check_native.sh` passes.

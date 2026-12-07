@@ -133,8 +133,6 @@ pub const Session = struct {
     initialized: bool = false,
     /// `notifications/initialized` arrived.
     client_ready: bool = false,
-    /// The protocol revision the client asked for.
-    client_version: ?[]const u8 = null,
     /// Set by a successful `apply_changes`: reopen the index before the
     /// next message.
     reopen: bool = false,
@@ -257,7 +255,6 @@ fn initialize(session: *Session, params: std.json.ObjectMap, id: ?std.json.Value
     const requested = params.get("protocolVersion") orelse return writeError(output, id, -32602, "Invalid params: protocolVersion is required", null);
     if (requested != .string) return writeError(output, id, -32602, "Invalid params: protocolVersion must be a string", null);
     session.initialized = true;
-    session.client_version = requested.string;
     var json = std.json.Stringify{ .writer = output };
     try responseStart(&json, id);
     try json.objectField("result");
