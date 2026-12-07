@@ -1572,6 +1572,7 @@ test "S6-T31: rpc.Current, a MANIFEST of several blocks is confirmed unchanged w
 
 const s6_t32_limit: usize = 4096;
 const s6_t32_buffer: usize = 8192;
+const s6_t32_answers_capacity: usize = 64 * 1024;
 
 const S6T32 = struct {
     /// The answers `serveLines` wrote for `input`, one per line; the error if it returned one.
@@ -1586,9 +1587,12 @@ const S6T32 = struct {
         defer file.close(io);
         var buffer: [s6_t32_buffer]u8 = undefined;
         var reader = file.readerStreaming(io, &buffer);
-        var out: std.Io.Writer.Allocating = .init(a);
-        const result = serveLines(&served, &reader.interface, &out.writer, s6_t32_limit);
-        return .{ .answers = out.written(), .result = result };
+        // A bounded writer: a loop that answers without reading on (a missing
+        // discard) fills it and fails with a message instead of growing for good.
+        var out_buffer: [s6_t32_answers_capacity]u8 = undefined;
+        var out: std.Io.Writer = .fixed(&out_buffer);
+        const result = serveLines(&served, &reader.interface, &out, s6_t32_limit);
+        return .{ .answers = try a.dupe(u8, out.buffered()), .result = result };
     }
 
     fn padded(a: std.mem.Allocator, id: u32, length: usize) ![]u8 {
@@ -1604,7 +1608,11 @@ const S6T32 = struct {
     /// `serveLines` must end by itself at the end of the input, not with an error.
     fn ended(result: anyerror!void) !void {
         result catch |err| {
-            std.debug.print("serveLines returned the error {s}; it should answer and read on\n", .{@errorName(err)});
+            if (err == error.WriteFailed) {
+                std.debug.print("serveLines wrote more than {d} bytes of answers: it answers without reading its input on (the rest of an over-long line is not skipped?)\n", .{s6_t32_answers_capacity});
+            } else {
+                std.debug.print("serveLines returned the error {s}; it should answer and read on\n", .{@errorName(err)});
+            }
             return err;
         };
     }

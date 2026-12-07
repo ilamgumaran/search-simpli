@@ -82,8 +82,7 @@ exits 2.
   message gives the limit in bytes and says to split the batch or send it another
   way: S6-T32, the same text and limit as `searchd serve`) and skipped. A
   batch the engine accepts can be larger than a line (file bytes are base64: a
-  line holds about 6 MiB of file content; a line of 7.47 MB made a peak resident
-  size of 147.9 MB, measured): split it, use `searchd apply`, or `file` changes
+  line holds about 6 MiB of file content). Measured peak resident size depends on the shape of the request, not only on its length: a line of 7,468,330 bytes holding 1,000 files of 5.5 KB peaked at 147.9 MB on `searchd mcp` and 174 MB on `searchd serve`; a line of 8,388,607 bytes holding one 6 MiB file peaked at 151.4 MiB (text of ten words), 285.9 MiB (random words) and, in the validator's run with its own text, 432.6 MiB. A server that answers write requests (`--allow-write`) should be given that much, and more for text of many distinct words; there is no fixed multiple of the line. Split it, use `searchd apply`, or `file` changes
   with `--allow-file-reads`. Batches (a JSON array) are not part of MCP: `-32600`.
 - **Protocol revision.** Pinned: **`2025-11-25`** (`mcp.protocol_version`).
   `initialize` answers it whatever revision the client asked for (MCP's
