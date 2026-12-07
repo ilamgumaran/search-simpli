@@ -77,6 +77,19 @@ HANDLE_BOUND_MIB = 64
 HANDLE_HEAD_MIB = 13.2  # 5 runs of the head's library: 13.0 to 13.2 (footprint 38.8 after the first slice, 52.0 after the eighth)
 HANDLE_MAIN_MIB = 865.8  # 2 runs of main's library: 865.8 (79.6 after the first slice, 945.4 after the eighth)
 
+# S6-T35: what an open handle holds. An index of HOLD_FILES small text files (1 to 3 KB, invented
+# words with a number, so almost every term is new: the case that holds the most), built in
+# slices of 2,000, then one `ss_open`: the footprint after it less the footprint before it. The
+# aim (S6-T35 ruling 5) is under 120 MiB for an open handle on 24,000 such files:
+# HOLD_BOUND_MIB. The test is written at the stop point as an expected failure: `main`'s library
+# holds HOLD_MAIN_MIB (5 runs: 299.3 each; footprint 50.8 before the open, 350.1 after it). The
+# mark comes off with the change that makes it pass. The macOS workflow step that runs this file
+# requires a bare `OK` and counts the `def test_` lines: until the mark is removed that step
+# prints `OK (expected failures=1)`, so the step's check changes with the mark.
+HOLD_FILES = 24000
+HOLD_BOUND_MIB = 120
+HOLD_MAIN_MIB = 299.3
+
 PRELUDE = r"""
 import base64, ctypes, json, os, random, subprocess, sys, tempfile
 lib = ctypes.CDLL(sys.argv[1])
@@ -270,6 +283,26 @@ with tempfile.TemporaryDirectory() as tmp:
 print(json.dumps({"before_mib": sizes[0], "after_mib": sizes[-1], "peak_mib": footprint_mib()[1]}))
 """
 
+# S6-T35: an index of argv[2] files in slices of 2,000, then one ss_open; the footprint before and after it.
+HOLD_CHILD = SLICE_HELPERS + r"""
+lib.ss_open.argtypes = [ctypes.c_char_p]
+lib.ss_open.restype = ctypes.c_void_p
+lib.ss_close.argtypes = [ctypes.c_void_p]
+lib.ss_close.restype = None
+
+with tempfile.TemporaryDirectory() as tmp:
+    index = os.path.join(tmp, "index")
+    for number in range(int(sys.argv[2]) // 2000):
+        apply(index, slice_request(number, first=number == 0))
+    before, _ = footprint_mib()
+    handle = lib.ss_open(index.encode())
+    if not handle:
+        raise SystemExit("ss_open failed: " + lib.ss_last_error().decode())
+    after, peak = footprint_mib()
+    lib.ss_close(handle)
+print(json.dumps({"before_mib": before, "after_mib": after, "peak_mib": peak}))
+"""
+
 # `searchd serve|mcp <index> --allow-write` (argv[2]): eight different 1 MiB
 # writes, one request each.
 SERVER_CHILD = r"""
@@ -367,6 +400,12 @@ class LibraryMemoryTest(unittest.TestCase):
     def test_a_handle_opened_and_closed_after_each_of_eight_slices_leaves_the_process_where_it_was(self):
         figures, growth = run_child(HANDLE_CHILD, library_path(), timeout=600)
         self.assertLess(growth, HANDLE_BOUND_MIB, f"footprint grew {growth:.1f} MiB over seven opens and closes after 2,000-file slices: {figures}")
+
+    @unittest.expectedFailure  # S6-T35: fails on `main` at HOLD_MAIN_MIB; remove the mark with the change
+    @unittest.skipUnless(platform.system() == "Darwin" and platform.machine() == "arm64", "the figure is macOS arm64's physical footprint")
+    def test_an_open_handle_on_24000_small_files_holds_under_the_bound(self):
+        figures, growth = run_child(HOLD_CHILD, library_path(), str(HOLD_FILES), timeout=600)
+        self.assertLess(growth, HOLD_BOUND_MIB, f"an open handle on {HOLD_FILES} files holds {growth:.1f} MiB: {figures}")
 
     def test_indexing_a_folder_of_10000_files_leaves_the_process_where_it_was(self):
         with tempfile.TemporaryDirectory() as tmp:
