@@ -300,12 +300,7 @@ fn serveSnapshot(io: std.Io, allocator: std.mem.Allocator, args: cli.ServeArgs) 
     defer allocator.free(response_buffer);
     var stdout_writer = std.Io.File.stdout().writerStreaming(io, response_buffer);
 
-    while (try stdin_reader.interface.takeDelimiter('\n')) |line| {
-        if (std.mem.trim(u8, line, " \t\r").len == 0) continue;
-        try served.handle(line, &stdout_writer.interface);
-        try stdout_writer.interface.writeByte('\n');
-        try stdout_writer.flush();
-    }
+    try rpc.serveLines(&served, &stdin_reader.interface, &stdout_writer.interface);
 }
 
 /// `serve <dir> --http 127.0.0.1:<port>`: a minimal, loopback-only HTTP

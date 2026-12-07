@@ -406,6 +406,19 @@ pub const Served = struct {
     }
 };
 
+/// S6-T32: `searchd serve`'s loop over standard input, as a function of any
+/// reader and writer so a test can drive it (the loop was in `main.zig`,
+/// which no test build compiles). One request per line; a blank line is
+/// skipped; each answer is written and flushed.
+pub fn serveLines(served: *Served, reader: *std.Io.Reader, output: *std.Io.Writer) !void {
+    while (try reader.takeDelimiter('\n')) |line| {
+        if (std.mem.trim(u8, line, " \t\r").len == 0) continue;
+        try served.handle(line, output);
+        try output.writeByte('\n');
+        try output.flush();
+    }
+}
+
 /// S6-T31: a request while no index is available. The JSON-RPC server has
 /// no method that needs no generation, so a well-formed request is answered
 /// `-32005` "index not available: ..."; a malformed one as always.
@@ -1505,4 +1518,116 @@ test "S6-T31: rpc.Current, a MANIFEST of several blocks is confirmed unchanged w
     try S6T31Rpc.present(refused, "\"code\":-32005");
     try S6T31Rpc.absent(refused, s6_t31_text);
     try std.testing.expectEqual(@as(usize, 6), racy.served.current.confirms);
+}
+
+// ------------------------------------------------------------- S6-T32 ---
+// `serveLines` over a file reader with a small buffer: the buffer is the
+// limit (as `serve`'s 1 MiB buffer is today), so a line of `limit` bytes or
+// more is "over". The tests are skipped until the change makes them true
+// (`s6_t32_fixed`); the change sets it to `true` or deletes the guard.
+
+const s6_t32_fixed = false;
+const s6_t32_limit: usize = 4096;
+
+const S6T32 = struct {
+    /// The answers `serveLines` wrote for `input`, one per line; the error if it returned one.
+    fn run(a: std.mem.Allocator, input: []const u8, tmp: *std.testing.TmpDir) !struct { answers: []const u8, result: anyerror!void } {
+        const io = std.testing.io;
+        _ = (try apply.applyChanges(a, io, tmp.dir, s6_t31_first, .{})).ok;
+        try tmp.dir.writeFile(io, .{ .sub_path = "stdin.txt", .data = input });
+        const path = try std.fmt.allocPrint(a, ".zig-cache/tmp/{s}", .{tmp.sub_path});
+        var served = try Served.open(std.testing.allocator, io, path, .{});
+        defer served.close();
+        const file = try tmp.dir.openFile(io, "stdin.txt", .{});
+        defer file.close(io);
+        var buffer: [s6_t32_limit]u8 = undefined;
+        var reader = file.readerStreaming(io, &buffer);
+        var out: std.Io.Writer.Allocating = .init(a);
+        const result = serveLines(&served, &reader.interface, &out.writer);
+        return .{ .answers = out.written(), .result = result };
+    }
+
+    fn padded(a: std.mem.Allocator, id: u32, length: usize) ![]u8 {
+        const head = try std.fmt.allocPrint(a, "{{\"jsonrpc\":\"2.0\",\"id\":{d},\"method\":\"index_status\",\"params\":{{}},\"pad\":\"", .{id});
+        const tail = "\"}";
+        const line = try a.alloc(u8, length);
+        @memcpy(line[0..head.len], head);
+        @memset(line[head.len .. length - tail.len], 'x');
+        @memcpy(line[length - tail.len ..], tail);
+        return line;
+    }
+
+    /// `serveLines` must end by itself at the end of the input, not with an error.
+    fn ended(result: anyerror!void) !void {
+        result catch |err| {
+            std.debug.print("serveLines returned the error {s}; it should answer and read on\n", .{@errorName(err)});
+            return err;
+        };
+    }
+
+    const ordinary = "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"index_status\",\"params\":{}}";
+};
+
+test "S6-T32: rpc.serveLines answers a line over the limit with -32700 and reads the next request" {
+    if (!s6_t32_fixed) return error.SkipZigTest;
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    // Under the limit (answered), at the limit (-32700), over it by a lot (-32700), then an ordinary request.
+    const input = try std.mem.join(a, "\n", &.{
+        try S6T32.padded(a, 1, s6_t32_limit - 1),
+        try S6T32.padded(a, 2, s6_t32_limit),
+        try S6T32.padded(a, 3, s6_t32_limit * 5 + 11),
+        S6T32.ordinary,
+        "",
+    });
+    const run = try S6T32.run(a, input, &tmp);
+    try S6T32.ended(run.result);
+    var lines = std.mem.splitScalar(u8, run.answers, '\n');
+    const first = lines.next().?;
+    try std.testing.expect(std.mem.indexOf(u8, first, "\"id\":1,\"result\"") != null);
+    for (0..2) |_| {
+        const refused = lines.next().?;
+        try std.testing.expect(std.mem.indexOf(u8, refused, "\"id\":null") != null);
+        try std.testing.expect(std.mem.indexOf(u8, refused, "\"code\":-32700") != null);
+        try std.testing.expect(std.mem.indexOf(u8, refused, "split") != null);
+    }
+    const last = lines.next().?;
+    try std.testing.expect(std.mem.indexOf(u8, last, "\"id\":7,\"result\"") != null);
+    try std.testing.expectEqualStrings("", lines.next().?);
+    try std.testing.expect(lines.next() == null);
+}
+
+test "S6-T32: rpc.serveLines, a last line with no newline: answered if short, -32700 and a clean end if over the limit" {
+    if (!s6_t32_fixed) return error.SkipZigTest;
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    const short = try S6T32.run(a, S6T32.ordinary, &tmp);
+    try S6T32.ended(short.result);
+    try std.testing.expect(std.mem.indexOf(u8, short.answers, "\"id\":7,\"result\"") != null);
+    var tmp_long = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp_long.cleanup();
+    const long = try S6T32.run(a, try S6T32.padded(a, 8, s6_t32_limit * 3), &tmp_long);
+    try S6T32.ended(long.result);
+    try std.testing.expect(std.mem.indexOf(u8, long.answers, "\"code\":-32700") != null);
+    try std.testing.expect(std.mem.indexOf(u8, long.answers, "\"id\":null") != null);
+}
+
+test "S6-T32: rpc.serveLines, a line one byte under the limit is answered whole" {
+    // A guard: it holds on main's code as well.
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    const input = try std.mem.join(a, "\n", &.{ try S6T32.padded(a, 1, s6_t32_limit - 1), S6T32.ordinary, "" });
+    const run = try S6T32.run(a, input, &tmp);
+    try S6T32.ended(run.result);
+    try std.testing.expect(std.mem.indexOf(u8, run.answers, "\"id\":1,") != null);
+    try std.testing.expect(std.mem.indexOf(u8, run.answers, "\"id\":7,\"result\"") != null);
 }

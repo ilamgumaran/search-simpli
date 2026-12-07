@@ -24,12 +24,15 @@ from __future__ import annotations
 import base64
 import json
 import os
+import queue
 import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -774,6 +777,205 @@ class McpRunningServerTests(unittest.TestCase):
             os.utime(manifest, ns=(before.st_atime_ns, before.st_mtime_ns))
             self.assertIn(REMOVED_TEXT, structured(client.call_tool("read_span", read))["text"])
             self.assertEqual(client.close(), 0)
+
+
+# S6-T32: `searchd serve` answers a request line over its limit and goes on, as
+# `searchd mcp` does. Every child has a time limit and is waited for.
+SERVE_LINE_LIMIT = 1024 * 1024  # `serve`'s limit on main: the change names the shared one
+MCP_LINE_LIMIT = 8 * 1024 * 1024
+ANSWER_SECONDS = 60
+
+
+def padded_request(length: int, method: str, request_id: int = 1) -> bytes:
+    """One request line of exactly `length` bytes (no newline): a `pad` member holds the rest."""
+    head = '{"jsonrpc":"2.0","id":%d,"method":"%s","params":{},"pad":"' % (request_id, method)
+    tail = '"}'
+    return (head + "x" * (length - len(head) - len(tail)) + tail).encode("ascii")
+
+
+class LineChild:
+    """A server child that speaks one JSON message per line, with time limits on every step."""
+
+    def __init__(self, argv: list[str]) -> None:
+        self.process = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        self.lines: queue.Queue = queue.Queue()
+        self.reader = threading.Thread(target=self._read, daemon=True)
+        self.reader.start()
+
+    def _read(self) -> None:
+        for line in self.process.stdout:
+            self.lines.put(line)
+        self.lines.put(None)
+
+    def send(self, data: bytes) -> None:
+        def write() -> None:
+            try:
+                self.process.stdin.write(data)
+                self.process.stdin.flush()
+            except (BrokenPipeError, ValueError, OSError):
+                pass  # the child is gone: the next answer() says so
+        writer = threading.Thread(target=write, daemon=True)
+        writer.start()
+        writer.join(ANSWER_SECONDS)
+        if writer.is_alive():
+            raise AssertionError("the server did not read its input within %d s" % ANSWER_SECONDS)
+
+    def answer(self) -> dict:
+        try:
+            line = self.lines.get(timeout=ANSWER_SECONDS)
+        except queue.Empty:
+            raise AssertionError("no answer within %d s" % ANSWER_SECONDS)
+        if line is None:
+            self.process.wait(timeout=30)
+            raise AssertionError("the server ended with status %s and no answer" % self.process.returncode)
+        return json.loads(line)
+
+    def finish(self) -> int:
+        """End of input; the child's exit status (it is killed if it does not end)."""
+        try:
+            self.process.stdin.close()
+        except OSError:
+            pass
+        try:
+            return self.process.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            self.process.wait()
+            raise AssertionError("the server did not end at the end of its input")
+        finally:
+            self.reader.join(30)
+            self.process.stdout.close()
+
+    def kill(self) -> None:
+        """Cleanup: whatever happened, no child is left running and no pipe is left open."""
+        if self.process.poll() is None:
+            self.process.kill()
+        self.process.wait()
+        self.reader.join(30)
+        for pipe in (self.process.stdin, self.process.stdout):
+            try:
+                pipe.close()
+            except OSError:
+                pass
+
+
+@unittest.skipIf(NO_ZIG, "SEARCH_SIMPLI_NO_ZIG=1: this environment deliberately has no Zig (CI)")
+class ServeLineLimitTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.scratch_dir = tempfile.TemporaryDirectory()
+        cls.scratch = Path(cls.scratch_dir.name)
+        cls.binary = build_searchd(cls.scratch)
+        cls.index = cls.scratch / "index"
+        changes = cls.scratch / "changes.json"
+        changes.write_text(json.dumps(FIRST_PUBLISH), encoding="utf-8")
+        applied = subprocess.run([str(cls.binary), "apply", str(cls.index), "--changes", str(changes)],
+                                 capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
+        assert applied.returncode == 0, applied.stderr
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.scratch_dir.cleanup()
+
+    ORDINARY = b'{"jsonrpc":"2.0","id":7,"method":"index_status","params":{}}\n'
+
+    def serve(self) -> LineChild:
+        child = LineChild([str(self.binary), "serve", str(self.index)])
+        self.addCleanup(child.kill)
+        return child
+
+    @unittest.expectedFailure  # S6-T32: remove when `serve` answers an over-long line (the fault: it exits 1, no answer)
+    def test_serve_answers_a_line_at_the_limit_with_32700_and_goes_on(self) -> None:
+        child = self.serve()
+        child.send(padded_request(SERVE_LINE_LIMIT - 1, "index_status", 1) + b"\n")
+        under = child.answer()
+        self.assertEqual(under["id"], 1)  # one byte under the limit: answered (whatever the verdict on the padding)
+        child.send(padded_request(SERVE_LINE_LIMIT, "index_status", 2) + b"\n")
+        refused = child.answer()
+        self.assertEqual(refused["error"]["code"], -32700, refused)
+        self.assertIsNone(refused["id"])
+        self.assertIn("split", refused["error"]["message"])
+        self.assertIn(str(SERVE_LINE_LIMIT), refused["error"]["message"])
+        child.send(padded_request(SERVE_LINE_LIMIT * 3 + 5, "index_status", 3) + b"\n")
+        self.assertEqual(child.answer()["error"]["code"], -32700)
+        child.send(self.ORDINARY)
+        ordinary = child.answer()
+        self.assertEqual(ordinary["id"], 7)
+        self.assertTrue(ordinary["result"]["ready"], ordinary)
+        self.assertIsNone(child.process.poll(), "the process is still running")
+        self.assertEqual(child.finish(), 0)
+
+    def test_serve_answers_a_last_line_with_no_newline(self) -> None:
+        # A guard: this holds on main's code too.
+        child = self.serve()
+        child.send(self.ORDINARY.rstrip(b"\n"))
+        child.process.stdin.close()
+        self.assertEqual(child.answer()["id"], 7)
+        self.assertEqual(child.finish(), 0)
+
+    @unittest.expectedFailure  # S6-T32: remove with the change
+    def test_serve_answers_an_over_long_last_line_with_no_newline_and_ends_cleanly(self) -> None:
+        child = self.serve()
+        child.send(padded_request(SERVE_LINE_LIMIT + 10, "index_status", 4))
+        child.process.stdin.close()
+        refused = child.answer()
+        self.assertEqual(refused["error"]["code"], -32700, refused)
+        self.assertEqual(child.finish(), 0)
+
+    def test_mcp_answers_a_line_at_its_limit_with_32700_and_goes_on(self) -> None:
+        # A guard: the model the change follows. It holds on main's code.
+        child = LineChild([str(self.binary), "mcp", str(self.index)])
+        self.addCleanup(child.kill)
+        child.send(b'{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}\n')
+        self.assertIn("result", child.answer())
+        child.send(padded_request(MCP_LINE_LIMIT - 1, "ping", 1) + b"\n")
+        self.assertEqual(child.answer()["id"], 1)
+        child.send(padded_request(MCP_LINE_LIMIT, "ping", 2) + b"\n")
+        refused = child.answer()
+        self.assertEqual(refused["error"]["code"], -32700, refused)
+        self.assertIsNone(refused["id"])
+        child.send(b'{"jsonrpc":"2.0","id":9,"method":"ping"}\n')
+        self.assertEqual(child.answer()["id"], 9)
+        self.assertIsNone(child.process.poll())
+        self.assertEqual(child.finish(), 0)
+
+    @unittest.expectedFailure  # S6-T32: remove with the change
+    def test_serve_http_answers_an_over_long_body_with_an_error_status_and_goes_on(self) -> None:
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        server = subprocess.Popen([str(self.binary), "serve", str(self.index), "--http", f"127.0.0.1:{port}"],
+                                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        self.addCleanup(server.stderr.close)
+
+        def stop() -> None:
+            server.terminate()
+            try:
+                server.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                server.kill()
+                server.wait()
+        self.addCleanup(stop)
+
+        def post(body: bytes) -> tuple[int, dict]:
+            request = urllib.request.Request(f"http://127.0.0.1:{port}/", data=body)
+            try:
+                with urllib.request.urlopen(request, timeout=ANSWER_SECONDS) as reply:
+                    return reply.status, json.loads(reply.read())
+            except urllib.error.HTTPError as error:
+                return error.code, json.loads(error.read())
+
+        self.assertTrue(server.stderr.readline().startswith(f"serving http://127.0.0.1:{port}"))
+        # Far over any limit `serve` may choose (16 MiB): an error status and a body that says so.
+        status, body = post(padded_request(16 * 1024 * 1024, "index_status", 1))
+        self.assertGreaterEqual(status, 400, (status, body))
+        self.assertEqual(body["error"]["code"], -32700, body)
+        self.assertIn("limit", body["error"]["message"])
+        # The same process answers the next request.
+        status, body = post(self.ORDINARY.rstrip(b"\n"))
+        self.assertEqual(status, 200)
+        self.assertEqual(body["id"], 7)
+        self.assertIsNone(server.poll(), "the server is still running")
 
 
 if __name__ == "__main__":
