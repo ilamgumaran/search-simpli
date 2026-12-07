@@ -1,11 +1,11 @@
-"""S6-T33: a process that calls `ss_apply_changes` again and again does not grow.
+"""S6-T33: a process that calls the library's write entry points again and again does not grow.
 
 Before S6-T33 every call left the memory it had used in the C allocator (on
 macOS `malloc` keeps freed large blocks resident): eight different files of
 1 MiB each, one call each, grew a Python process by about 407 MiB, and the growth had no level. Now a write's working memory comes from
 an arena over `std.heap.page_allocator` that is destroyed when the call
 returns, and the same eight calls leave the process about 10 MiB above where
-it was after the first one (10.3 to 10.4 MiB in 20 runs).
+it was after the first one (10.5 to 10.6 MiB in 20 runs).
 
 The test starts a child Python process (so the parent's own size is not in the
 figure), loads the library with `ctypes`, applies one small file (to create the
@@ -27,22 +27,40 @@ arm64 one (or SEARCH_SIMPLI_LIBRARY_PATH), and the figures are macOS
 import json
 import os
 import platform
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SHIPPED = ROOT / "bindings" / "dart" / "search_simpli" / "native" / "macos-arm64" / "libsearch_simpli.dylib"
 BOUND_MIB = 64
-HEAD_MAX_MIB = 10.4  # 20 runs of the head's library: 10.3 to 10.4
+HEAD_MAX_MIB = 10.6  # 20 runs of the head's library: 10.5 to 10.6
 MAIN_MIB = 407.1  # 3 runs of main's library: 407.0 to 407.1
+# `ss_index_folder`, one call on a folder of 10,000 files (20,002 documents):
+INDEX_BOUND_MIB = 32
+INDEX_HEAD_MIB = 1.7  # growth over the call, head's library: 1.6 to 1.7 in 20 runs
+INDEX_MAIN_MIB = 151.0  # main's library (resident 168.2 after, 17.2 before)
+# `ss_import_json`, one payload of 5,000 documents (about 20 MB of JSON):
+IMPORT_BOUND_MIB = 24
+IMPORT_HEAD_MIB = 0.5  # 0.5 in 20 runs
+IMPORT_MAIN_MIB = 92.8
+# `searchd serve --allow-write`: resident size after eight different 1 MiB writes:
+SERVER_BOUND_MIB = 200
+SERVER_HEAD_MIB = 94.1  # resident after the eighth write, head's ReleaseFast searchd: 86.0 to 94.1 in 20 runs
+SERVER_MAIN_MIB = 863.1  # main's
 
-CHILD = r'''
+PRELUDE = r"""
 import base64, ctypes, json, os, random, subprocess, sys, tempfile
 lib = ctypes.CDLL(sys.argv[1])
 lib.ss_apply_changes.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p]
 lib.ss_apply_changes.restype = ctypes.c_void_p
+lib.ss_index_folder.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p]
+lib.ss_index_folder.restype = ctypes.c_void_p
+lib.ss_import_json.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_size_t]
+lib.ss_import_json.restype = ctypes.c_int64
 lib.ss_free.argtypes = [ctypes.c_void_p]
 lib.ss_free.restype = None
 lib.ss_last_error.restype = ctypes.c_char_p
@@ -59,7 +77,9 @@ def words(rng, size):
         out.append(word)
         total += len(word) + 1
     return " ".join(out).encode()[:size]
+"""
 
+APPLY_CHILD = PRELUDE + r"""
 def apply(index, path, content, roots):
     request = {"changes": [{"op": "add", "root_id": "r1", "path": path, "content_base64": base64.b64encode(content).decode()}]}
     if roots:
@@ -78,7 +98,89 @@ with tempfile.TemporaryDirectory() as tmp:
         apply(index, "file%d.md" % i, words(rng, 1048575), False)
     after = rss_mib()
 print(json.dumps({"before_mib": before, "after_mib": after}))
-'''
+"""
+
+# One `ss_index_folder` call on the folder named in argv[2].
+INDEX_CHILD = PRELUDE + r"""
+with tempfile.TemporaryDirectory() as tmp:
+    before = rss_mib()
+    report = lib.ss_index_folder(os.path.join(tmp, "out").encode(), sys.argv[2].encode(), b"")
+    if not report:
+        raise SystemExit("ss_index_folder failed: " + lib.ss_last_error().decode())
+    lib.ss_free(report)
+    after = rss_mib()
+print(json.dumps({"before_mib": before, "after_mib": after}))
+"""
+
+# One `ss_import_json` call on a payload of 5,000 documents built here and kept
+# alive across the call, so its own size is in both figures.
+IMPORT_CHILD = PRELUDE + r"""
+rng = random.Random(5)
+syllables = ["ka", "lo", "mi", "ra", "tu", "ve", "so", "ni", "pa", "du", "be", "zo", "fi", "gra", "plu", "sten", "dor", "quil", "wam", "hex"]
+vocabulary = ["".join(rng.choice(syllables) for _ in range(rng.randint(2, 4))) + str(i % 9973) for i in range(30000)]
+documents = []
+for i in range(5000):
+    text = " ".join(rng.choice(vocabulary) for _ in range(rng.randint(250, 400)))
+    documents.append({"id": "d%d" % i, "path": "inv/f%d.md" % i, "start_line": 1, "end_line": 1, "text": text, "vector": [], "required_labels": []})
+payload = json.dumps({"format_version": 1, "generation": 1, "analyzer_id": "ascii-alnum-v1", "embedding_model_id": "none", "documents": documents}).encode()
+del documents
+with tempfile.TemporaryDirectory() as tmp:
+    before = rss_mib()
+    generation = lib.ss_import_json(os.path.join(tmp, "out").encode(), payload, len(payload))
+    if generation < 1:
+        raise SystemExit("ss_import_json failed: %d %s" % (generation, lib.ss_last_error().decode()))
+    after = rss_mib()
+print(json.dumps({"before_mib": before, "after_mib": after, "payload_mib": len(payload) / 1048576}))
+"""
+
+# `searchd serve --allow-write`: eight different 1 MiB writes, one request each.
+SERVER_CHILD = r"""
+import base64, json, os, random, subprocess, sys, tempfile
+binary = sys.argv[1]
+def words(rng, size):
+    letters = "abcdefghijklmnopqrstuvwxyz"
+    out, total = [], 0
+    while total < size:
+        word = "".join(rng.choice(letters) for _ in range(rng.randint(4, 9)))
+        out.append(word)
+        total += len(word) + 1
+    return " ".join(out).encode()[:size]
+def rss_mib(pid):
+    out = subprocess.run(["ps", "-o", "rss=", "-p", str(pid)], capture_output=True, text=True, timeout=30).stdout
+    return int(out.strip()) / 1024
+with tempfile.TemporaryDirectory() as tmp:
+    index = os.path.join(tmp, "index")
+    seed = os.path.join(tmp, "seed.json")
+    request = {"roots": [{"root_id": "r1", "label": "r1", "kind": "host"}], "changes": [{"op": "add", "root_id": "r1", "path": "first.md", "content_base64": base64.b64encode(b"harbours and lanterns\n").decode()}]}
+    with open(seed, "w") as handle:
+        json.dump(request, handle)
+    made = subprocess.run([binary, "apply", index, "--changes", seed], capture_output=True, text=True, timeout=120)
+    if made.returncode != 0:
+        raise SystemExit("searchd apply failed: " + made.stderr)
+    server = subprocess.Popen([binary, "serve", index, "--allow-write"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    try:
+        def ask(identifier, method, params):
+            server.stdin.write((json.dumps({"jsonrpc": "2.0", "id": identifier, "method": method, "params": params}) + "\n").encode())
+            server.stdin.flush()
+            answer = json.loads(server.stdout.readline())
+            if "result" not in answer:
+                raise SystemExit("request failed: " + json.dumps(answer)[:300])
+            return answer
+        ask(0, "search_knowledge", {"query": "harbours", "retrieval_mode": "lexical", "top_k": 3})
+        before = rss_mib(server.pid)
+        rng = random.Random(7)
+        for i in range(8):
+            change = {"op": "add", "root_id": "r1", "path": "file%d.md" % i, "content_base64": base64.b64encode(words(rng, 1048575)).decode()}
+            ask(i + 1, "apply_changes", {"changes": [change]})
+        after = rss_mib(server.pid)
+        server.stdin.close()
+        server.wait(timeout=60)
+    finally:
+        if server.poll() is None:
+            server.kill()
+            server.wait(timeout=30)
+print(json.dumps({"before_mib": before, "after_mib": after}))
+"""
 
 
 def library_path():
@@ -90,20 +192,70 @@ def library_path():
     return None
 
 
+def run_child(code, *args, timeout=300):
+    done = subprocess.run([sys.executable, "-I", "-c", code, *args], capture_output=True, text=True, timeout=timeout)
+    if done.returncode != 0:
+        raise AssertionError(done.stderr or done.stdout)
+    figures = json.loads(done.stdout.strip().splitlines()[-1])
+    growth = figures["after_mib"] - figures["before_mib"]
+    print("\n" + json.dumps({k: round(v, 1) for k, v in figures.items()} | {"growth_mib": round(growth, 1)}))
+    return figures, growth
+
+
 @unittest.skipUnless(library_path(), "needs the shipped macOS arm64 library")
 class LibraryMemoryTest(unittest.TestCase):
     def test_eight_different_files_of_1_mib_do_not_grow_the_process(self):
-        done = subprocess.run(
-            [sys.executable, "-I", "-c", CHILD, library_path()],
-            capture_output=True,
-            text=True,
-            timeout=300,
-        )
-        self.assertEqual(done.returncode, 0, done.stderr)
-        figures = json.loads(done.stdout.strip().splitlines()[-1])
-        growth = figures["after_mib"] - figures["before_mib"]
-        print("\n" + json.dumps({k: round(v, 1) for k, v in figures.items()} | {"growth_mib": round(growth, 1)}))
+        figures, growth = run_child(APPLY_CHILD, library_path())
         self.assertLess(growth, BOUND_MIB, f"resident size grew {growth:.1f} MiB over eight 1 MiB writes: {figures}")
+
+    def test_indexing_a_folder_of_10000_files_leaves_the_process_where_it_was(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            corpus = Path(tmp) / "corpus"
+            subprocess.run(
+                [sys.executable, "-I", str(ROOT / "scripts" / "gen_timing_corpus.py"), str(corpus), "10000", "240000"],
+                check=True,
+                stdout=subprocess.DEVNULL,
+            )
+            figures, growth = run_child(INDEX_CHILD, library_path(), str(corpus))
+        self.assertLess(growth, INDEX_BOUND_MIB, f"resident size grew {growth:.1f} MiB over one ss_index_folder call: {figures}")
+
+    def test_importing_5000_documents_leaves_the_process_where_it_was(self):
+        figures, growth = run_child(IMPORT_CHILD, library_path())
+        self.assertLess(growth, IMPORT_BOUND_MIB, f"resident size grew {growth:.1f} MiB over one ss_import_json call: {figures}")
+
+
+def release_searchd(scratch):
+    """A ReleaseFast `searchd`: SEARCHD_RELEASE_BINARY, or built here with zig, or None."""
+    override = os.environ.get("SEARCHD_RELEASE_BINARY")
+    if override:
+        return override
+    if shutil.which("zig") is None:
+        return None
+    prefix = Path(scratch) / "prefix"
+    built = subprocess.run(
+        ["zig", "build", "-Doptimize=ReleaseFast", "--prefix", str(prefix)],
+        cwd=ROOT / "zig",
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )
+    if built.returncode != 0:
+        raise AssertionError("zig build failed:\n" + built.stderr)
+    return str(prefix / "bin" / "searchd")
+
+
+@unittest.skipUnless(
+    platform.system() == "Darwin" and platform.machine() == "arm64" and shutil.which("zig") or os.environ.get("SEARCHD_RELEASE_BINARY"),
+    "needs macOS arm64 and zig (or SEARCHD_RELEASE_BINARY): the figures are macOS malloc's, and a Debug build's allocator gives memory back anyway",
+)
+class ServerMemoryTest(unittest.TestCase):
+    def test_eight_different_writes_of_1_mib_over_serve_leave_what_the_index_holds(self):
+        if platform.system() != "Darwin" or platform.machine() != "arm64":
+            self.skipTest("the figures are macOS arm64's")
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = release_searchd(tmp)
+            figures, growth = run_child(SERVER_CHILD, binary, timeout=900)
+        self.assertLess(figures["after_mib"], SERVER_BOUND_MIB, f"resident size after eight 1 MiB writes: {figures}")
 
 
 if __name__ == "__main__":
