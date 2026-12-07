@@ -31,6 +31,17 @@ file only.
    (check that; if it does, say what).
 5. No engine code changes.
 
+### Rulings 6 to 13 (orchestrator, 7 Dec 2026, after the review)
+
+6. **R1: `candidates` and `duplication` never print savings a file does not have.** On an index whose lexical file is `HYBLEX03` or `HYBLEX04` they refuse with the same clear message as for an index that stores text once (they measure remedies those formats already contain), whatever the source section's version. Test on the committed reference index the reviewer names (`index-v3-s6t4`) and on an engine-built one.
+7. **R2, R3, R4, R9: every input it cannot read is refused in one line naming the file, never accepted and never a traceback.** An unknown magic in any section, the state section included; the source section's line maps are walked record by record so the boundary with the residual is checked, not taken from the header; a state header whose payload length disagrees with the file; an empty directory, a directory with no `MANIFEST`, and a `MANIFEST` with no section files (each its own message); `codec-blocks` on an index with no source section. Tests for each.
+8. **R5:** documents records v1 and v2 are not claimed as readable unless they are read correctly: either read them with the widths the engine's decoder uses (12 and 24 bytes, the reviewer says: check the decoder) with a test on a hand-built record, or refuse them by name. Say which you chose.
+9. **R7: generations are said.** `budget`'s output gives each file its generation (or none for the unnumbered files), a total per generation, the directory's total, and the generation `MANIFEST` binds. The other commands decode the generation the manifest binds, not the highest-numbered one present, and say which. A complete generation that no manifest binds is listed and marked as not bound. Test on an updated index (two generations) and on one where a newer generation's section files exist without a manifest naming them (copy and rename files in the test's temporary directory).
+10. **R6: the test checks values, not only sums.** On a small folder the test writes itself, it counts independently and asserts: the chunk text bytes, the number of records, the path bytes, the section-path bytes of a Markdown file, the number of terms and postings (from the engine's own report or a count the test makes), the source section's digest bytes and line-map bytes, the state section's bytes per file. The reviewer's four plants that passed (section-path bytes moved into chunk text with the sum kept; the sum check removed; the newest-generation pick reverted to name order; the state's referring records given the wrong part name) each fail a test: apply each and record the failing test.
+11. **The harness prints what it holds.** `scripts/measured_baseline.py`'s tables gain one table of index size by section per build cell (file, bytes, share), from the split it already stores; `--quick` shows it. No cell of the committed S7-T3 evidence is retaken; `docs/measured-baseline.md` section 9's "not measured" line and section 11's S7-T3a item are replaced by: "**Index size by section**: measured since S7-T3a: each build cell's JSON (`index_size_budget`) holds every file of the index split into named parts that sum to its size (`scripts/index_size_budget.py budget`); the S7-T3 numbers in section 6 were taken before it, so the split of the six folders is in the rerun.", and the split of the 10,000-file index you measured is added there as one small table, labelled as taken in S7-T3a outside the cell run.
+12. **Not done here:** splitting `MANIFEST` and the profile section into parts (they stay one part each; say so in the script's header).
+13. **Then** "### Rework 1" in the Report: per ruling what changed; the four plants' failing tests; `budget`'s new output on a two-generation index (a short excerpt); old against new on the committed reference indexes again (what differs now and why: the generation fields will); the test's run time with and without an engine.
+
 ## Standing rules
 
 As [S7-T3](S7-T3.md).
@@ -188,6 +199,97 @@ before this change), and the orchestrator may want that line updated when this m
   said it read one generation but it never did.
 - `searchd`'s usage text for `index` does not list `--filename-index` (accepted; see above).
 - `MANIFEST` and the profile section stay unsplit; say if "every section" was meant to include them.
+
+### Rework 1
+
+Rulings 6 to 13, after the review. All done; one thing done differently is marked.
+
+**6 (R1), done.** `duplication`, `candidates` (and `codec-blocks`) refuse an index with a `HYBLEX03` or `HYBLEX04`
+lexical file (either the content or the file-name lexical file), whatever the source section's version, with a message that
+says why; an index that stores text once keeps its own message. Tests: `index-v3-s6t4` (HYBLEX03 with `HYBSRC01`),
+a copy of `index-292cb568` (HYBSRC01) with `index-lex4-s6t8`'s `HYBLEX04` lexical file put in, the three newer reference
+indexes, and an engine-built index. `index-292cb568` (`HYBLEX02`, `HYBSRC01`) still runs both.
+
+**7 (R2, R3, R4, R9), done.** Refused in one line naming the file, with no traceback (tests assert both):
+an unknown magic in the documents, catalog, lexical, file-name lexical, source and state sections, in `MANIFEST` and
+in a profile section (the state section's "unknown" part is gone; `HYBSTA01` JSON stays one part); a state header
+whose payload length disagrees with the file; `HYBSRC02` and `HYBSRC01` line maps walked record by record (a
+line-map length plus one with the residual or text length minus one is refused); an empty directory ("holds no
+files"), a directory with no `MANIFEST`, a `MANIFEST` with no section files ("no section files beside it"), a path that
+is not a directory; `codec-blocks` on an index with no source section ("no source section"). The `MANIFEST` is read
+for its generation, which is also how a manifest alone is told from an index.
+
+**8 (R5), done: read them.** I checked `segment.zig`'s decoder (`decodeInspected`): v1 has the id, text and vector
+lengths (12 bytes), v2 adds the path length and the two line numbers and puts the path length second (24 bytes: id, path,
+text, vector, start, end); neither has labels. The script reads them so, with a test on a hand-built record of each.
+
+**9 (R7), done.** `budget` prints, besides `files` (each with `generation`, null for `MANIFEST`, `INDEX-STATE.json`,
+`WRITER.LOCK` and anything unnumbered), `generations` (bytes, file count, `complete` = has a documents and a lexical
+file, `bound`), `unnumbered_bytes`, `total_bytes` (the directory's) and `manifest_generation` (the N of the documents file
+`MANIFEST` names). The other commands decode that generation and print it as `generation`; a manifest that binds a
+generation with no documents file is refused. Tests: an updated engine-built index (generations 1 unbound, 2 bound); an
+engine-built index with its generation 1 copied to 2 and 10 (both complete, not bound, manifest generation 1, the decoded
+generation 1); a fixture with a different valid generation under the numbers 2 and 10 (`duplication` still reports
+generation 1 and the data of generation 1).
+
+**10 (R6), done.** On a folder of 20 one-chunk files the test writes itself (`test_the_parts_hold_the_values_counted_independently`):
+chunk text = file bytes minus the 20 final newlines, which equal the residual of rebuilt files (and none kept whole);
+records 20; the path-suffix bytes by a front coding written in the test; the catalog's path bytes; sha256 bytes 32 x 20;
+line-map bytes 3 x 20 (and 40 lines); the state's 36 bytes x 20; terms, postings and tokens counted from the words
+written, the first two also equal to the engine's own `--update` report; the dictionary's suffix bytes by a front coding
+written in the test; positions first ordinals = postings; offsets token bytes = tokens; document lengths 20. A second test
+(`test_the_section_path_bytes_of_a_markdown_file_are_its_heading_texts`) writes a Markdown file with four sections and
+asserts 4 records and section-path bytes 6 + 12 + 17 + 11 (the heading texts joined by U+001F). A unit test that
+`Budget.check` refuses; a test of the generation pick (item 9).
+
+The four plants (each applied to the script alone, the module run, then undone; the script was compared with its
+saved copy after):
+
+| Plant | Failing test |
+| --- | --- |
+| P2: section-path bytes moved into chunk text, "section paths" set to 0, sum kept | `EngineIndexes.test_the_section_path_bytes_of_a_markdown_file_are_its_heading_texts` |
+| P4: the sum check removed from `Budget.check` | `Budgets.test_the_budget_class_refuses_parts_that_do_not_sum_to_the_files_size` |
+| P5: the decoded generation picked by name order (`max` of the numbers as text) instead of the manifest's | `Generations.test_a_complete_generation_no_manifest_names_is_listed_and_marked_not_bound` (2 failures: the subtests for generations 2 and 10) |
+| P6: the state's referring records given the 44-byte v2 part name | `EngineIndexes.test_the_parts_hold_the_values_counted_independently` (an error: the part is missing) |
+
+(The "newest-generation pick" of the review is now the manifest-bound pick; P5 is its name-order form.)
+
+**11, done.** `scripts/measured_baseline.py`'s `tables()` gains "Index size by section" (cell, file, bytes, share of the
+directory, and a total row) for the build cells, from the split each cell already stores (a cell without it, or whose
+budget failed, prints "not measured" and the reason). `--quick` prints it (its 6 build cells; the output below).
+`tests/test_measured_baseline.py` asserts it in the quick run, and one existing parser of the tables skips it. No
+committed S7-T3 cell was retaken. `docs/measured-baseline.md`: section 9's line and section 11's item are the ruled
+sentence, section 9 also holds the 10,000-file table (taken in S7-T3a, outside the cell run); section 2's line
+(`Index size by section: not measured`, which said the same as section 9's) now points to section 9.
+
+```
+### Index size by section: the index directory of each build cell, by file (bytes, share of the directory)
+| cell | file | bytes | share of index |
+| build/f1000 | documents-1.hybseg | 39,092 | 55.96 % |
+| build/f1000 | lexical-1.hyblex | 22,703 | 32.50 % |
+| build/f1000 | **total** | **69,856** | 100 % |
+```
+
+**12, done.** The script's header says `MANIFEST` and the profile section stay one part each (their magic is checked).
+
+**13, this section.**
+
+`budget` on the two-generation index of the reproduction (the file-name index on; excerpt):
+
+```
+"total_bytes": 5679, "manifest_generation": 2, "unnumbered_bytes": 1033,
+"generations": [{"generation": 1, "bytes": 2400, "files": 7, "complete": true, "bound": false},
+                {"generation": 2, "bytes": 2246, "files": 7, "complete": true, "bound": true}]
+files: INDEX-STATE.json (generation null), MANIFEST (null), WRITER.LOCK (null), documents-1.hybseg (1), documents-2.hybseg (2), ...
+```
+
+Old (`1823b20b`) against new `budget` on the seven committed reference directories (the six indexes and
+`import-filename-98c4a2b`): every file's bytes, parts and counts are equal; what differs is the new top-level keys
+(`manifest_generation`, `generations`, `unnumbered_bytes`) and each file's `generation` field, 16 to 19 lines of
+output each. `duplication` and `candidates` on `index-v3-s6t4` now refuse (R1); on the others they behave as before.
+
+Test run time, `python3 -m unittest tests.test_index_size_budget`: 24 tests, 5.8 s with an engine (the `zig build`
+inside it a cache hit; a cold build adds the build time), 3.7 s with `SEARCH_SIMPLI_NO_ZIG=1` (8 skipped).
 
 ## Verdict (reviewer fills in)
 

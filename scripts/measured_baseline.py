@@ -1711,6 +1711,27 @@ def read_text(c: dict) -> str:
     return "n/a (serve)" if "request_us" in c else "not measured"
 
 
+def size_by_section_lines(rows: list) -> list:
+    """One table: each build cell's index directory by file (`scripts/index_size_budget.py budget`, stored in the
+    cell as `index_size_budget`): bytes and share of the directory. The parts of each file are in the cell's JSON."""
+    lines = ["", "### Index size by section: the index directory of each build cell, by file (bytes, share of the directory)",
+             "", label_header(rows), "", "| cell | file | bytes | share of index |", "| --- | --- | ---: | ---: |"]
+    for c in rows:
+        budget = c.get("index_size_budget")
+        if not budget:
+            lines.append("| %s | not measured: the cell holds no split (taken before S7-T3a) | - | - |" % c["id"])
+        elif not budget.get("available"):
+            lines.append("| %s | not measured: %s | - | - |" % (c["id"], budget.get("reason", "the budget script failed")))
+        else:
+            total = sum(f["bytes"] for f in budget["files"])
+            for f in budget["files"]:
+                if f["bytes"]:
+                    lines.append("| %s | %s | %s | %.2f %% |" % (c["id"], f["file"], "{:,}".format(f["bytes"]),
+                                                               100.0 * f["bytes"] / total))
+            lines.append("| %s | **total** | **%s** | 100 %% |" % (c["id"], "{:,}".format(total)))
+    return lines
+
+
 def tables(cells: list, planned_ids=None, quick: bool = False) -> str:
     """Markdown tables from the cell files: baseline, loaded and quick cells are printed, each table headed by its
     label counts and load range; the counts of cells still labelled trial, of cells not run and of cells not warm
@@ -1784,6 +1805,9 @@ def tables(cells: list, planned_ids=None, quick: bool = False) -> str:
                     c.get("generations_in_directory_after"), read_text(c),
                     c.get("request_bytes", "none (no request file)"),
                     c["load_average_before"][0], c["load_average_after"][0]))
+    build_rows = [c for c in shown if c["group"] == "build"]
+    if build_rows:
+        lines += size_by_section_lines(build_rows)
     rows = [c for c in shown if c["group"] == "sharing"]
     if rows:
         lines += ["", "### Sharing between generations: after one `index --update`, how much of each new section file the old "

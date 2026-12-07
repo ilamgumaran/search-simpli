@@ -67,9 +67,9 @@ read "not measured on this platform" there.
   64 KiB. `serve` cells have no per-request counter and read "n/a (serve)".
 - **A cell** is p50 and p95 over its n runs or requests with the minimum and maximum beside them (nearest-rank
   percentiles), the load average at its start and end, the time, and the label.
-- **Index size by section**: not measured: the budget script does not read this format. The tables give the index
-  directory's size by file (documents, lexical, profile, source, state, manifest). `scripts/index_size_budget.py`
-  stops on today's index with `documents-1.hybseg: payload length mismatch`; the follow-up is S7-T3a (section 11).
+- **Index size by section**: measured since S7-T3a (section 9). The tables give the index directory's size by file
+  (documents, lexical, profile, source, state, manifest) and, since S7-T3a, one table of it by file and share for each
+  build cell.
 
 ## 3. The folders
 
@@ -576,7 +576,21 @@ apply-stages {"setup":0.000,"parse_committed":0.101,"load_previous":0.010,"chang
 ## 9. What could not be measured
 
 - **Bytes the process asked to read** (not measured; see section 2).
-- **Index size by section**: not measured: the budget script does not read this format (S7-T3a).
+- **Index size by section**: measured since S7-T3a: each build cell's JSON (`index_size_budget`) holds every file of the index split into named parts that sum to its size (`scripts/index_size_budget.py budget`); the S7-T3 numbers in section 6 were taken before it, so the split of the six folders is in the rerun.
+
+  The split of one index, taken in S7-T3a outside the cell run (`gen_timing_corpus.py` with 10,000 files and 240,000
+  terms, `searchd index --filename-index`, then `index_size_budget.py budget`; one generation, 18,422,025 bytes):
+
+  | File | Bytes | Share of the index |
+  | --- | ---: | ---: |
+  | documents-1.hybseg | 9,693,600 | 52.62 % |
+  | lexical-1.hyblex | 6,403,513 | 34.76 % |
+  | profile-1.hybprf | 830,752 | 4.51 % |
+  | source-1.hybsrc | 550,063 | 2.99 % |
+  | filenames-1.hybseg | 490,036 | 2.66 % |
+  | state-1.hybstate | 360,159 | 1.96 % |
+  | filename-lexical-1.hyblex | 92,952 | 0.50 % |
+  | MANIFEST, INDEX-STATE.json, WRITER.LOCK | 950 | 0.01 % |
 - **Linux figures**: not in this task; not measured on this platform for the storage counters.
 - **A cold file cache**: nothing here empties the file cache (that needs the maintainer); cells are warmed as far as plain reads allow and marked NOT WARM where the storage counter says they were not (section 2).
 - **Peak disk use during an update with `--keep-generations 1`**: not measured (only the directory before and after).
@@ -614,7 +628,7 @@ tables are listed in `docs/evidence/s7-t3/commands.txt`; none takes more than ab
 
 ## 11. Follow-ups named here, not done here
 
-- **S7-T3a**: `scripts/index_size_budget.py` does not read the current index format (documents record v5, `HYBSRC02`) and has no test; the split of the index by section is therefore "not measured: the budget script does not read this format".
+- **Index size by section**: measured since S7-T3a: each build cell's JSON (`index_size_budget`) holds every file of the index split into named parts that sum to its size (`scripts/index_size_budget.py budget`); the S7-T3 numbers in section 6 were taken before it, so the split of the six folders is in the rerun.
 - **S6-T32**: the `serve` request limit (1 MiB buffer, exit with `StreamTooLong` and no answer; section 7.1).
 - **Memory pressure per cell**: a harness change for the rerun (compressor size, file-backed pages and swap used, from `vm_stat` and `sysctl vm.swapusage`, recorded with each cell); not done here.
 - **S7-T4** (the second engine): the harness is written to `searchd`'s commands; S7-T4 adds an engine adapter and a start-cost cell per engine, and decides the harness's exit status when cells hold errors (today `main` returns 0).

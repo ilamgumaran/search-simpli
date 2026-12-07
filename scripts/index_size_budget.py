@@ -5,11 +5,20 @@ Reads a `searchd` index directory section by section, by the layouts in the
 format documents, and splits every file into parts. The parts of each file are
 checked to sum to its size (`budget` refuses otherwise), so every byte is
 accounted for. Every file of the directory is in the budget, every
-generation's; the decoded sections the other commands use are the newest
-generation's. S7-T3a: reads what the engine writes today and every older
-format a directory can still hold:
+generation's; each file carries its generation (null for `MANIFEST`,
+`INDEX-STATE.json`, `WRITER.LOCK`), and `budget` also prints the bytes per
+generation (with whether it is complete and whether `MANIFEST` binds it), the
+unnumbered bytes, the directory's total and `manifest_generation`. The other
+commands decode the generation `MANIFEST` binds and print it as `generation`.
+A file it cannot read (unknown magic, a length that disagrees with the file,
+line maps that do not end where the header says, an empty directory, no
+`MANIFEST`) stops the script with one line that names it.
 
-- documents (`documents-N.hybseg`): record v3 and v4 (`docs/segment-format-v4.md`),
+S7-T3a: reads what the engine writes today and every older format a
+directory can still hold:
+
+- documents (`documents-N.hybseg`): record v1 and v2 (read with the widths of
+  `segment.zig`'s decoder: 12 and 24 bytes), v3 and v4 (`docs/segment-format-v4.md`),
   v5 (`docs/documents-v5-source-v2-format.md`);
 - file-name catalog (`filenames-N.hybseg`): record v3, v6 (`docs/filename-catalog-format-v6.md`);
 - lexical (`lexical-N.hyblex`, `filename-lexical-N.hyblex`): `HYBLEX01`, `HYBLEX02`
@@ -18,9 +27,11 @@ format a directory can still hold:
 - source (`source-N.hybsrc`): `HYBSRC01` (`docs/source-section-v1.md`), `HYBSRC02`
   (`docs/documents-v5-source-v2-format.md`);
 - state (`state-N.hybstate`): `HYBSTA01` (JSON, one part), `HYBSTA02`
-  (`docs/state-section-format-v2.md`), `HYBSTA03` (`docs/state-section-format-v3.md`);
-- `MANIFEST` (`docs/manifest-format-v2.md`), the profile section (`docs/profile.md`),
-  `INDEX-STATE.json` and `WRITER.LOCK` are each one part, "whole file".
+  (`docs/state-section-format-v2.md`), `HYBSTA03` (`docs/state-section-format-v3.md`).
+
+Not done here: splitting `MANIFEST` (`docs/manifest-format-v2.md`) and the
+profile section (`docs/profile.md`) into parts. Each is one part, "whole file"
+(its magic is checked), as are `INDEX-STATE.json` and `WRITER.LOCK`.
 
 Commands (each prints a JSON document; `--out FILE` writes it there too):
 
@@ -45,8 +56,10 @@ Commands (each prints a JSON document; `--out FILE` writes it there too):
   encoder here and counted, and the span candidate is decoded back and
   compared with every chunk's stored text.
 
-`duplication`, `candidates` and `codec-blocks` measure text kept twice and refuse
-an index that keeps it once (documents record v5 with `HYBSRC02`).
+`duplication`, `candidates` and `codec-blocks` measure text kept twice and the
+lexical remedies `HYBLEX01`/`02` lack; they refuse an index that keeps text once
+(documents record v5 with `HYBSRC02`) or whose lexical file is `HYBLEX03` or
+`HYBLEX04`.
 
 Invented corpora only; nothing here reads outside the index directory.
 """
@@ -54,6 +67,7 @@ import argparse
 import array
 import hashlib
 import json
+import re
 import struct
 import sys
 import time
@@ -112,8 +126,11 @@ class Budget:
         if total != self.size:
             raise SystemExit(f"{self.name}: parts sum to {total}, file is {self.size}")
 
+    generation = None
+
     def as_json(self) -> dict:
-        return {"file": self.name, "bytes": self.size, "parts": self.parts, "counts": self.counts}
+        return {"file": self.name, "generation": self.generation, "bytes": self.size, "parts": self.parts,
+                "counts": self.counts}
 
 
 def parse_segment(data: bytes, name: str):
@@ -141,7 +158,24 @@ def parse_segment(data: bytes, name: str):
             b.add("record lines (start, end, heading: 3 x u32)", 12)
             b.add("record chunker index and section depth (2 x u16)", 4)
             b.add("record source_doc_index (u32)", 4)
-        elif version in (1, 2, 3, 6):
+        elif version == 1:
+            # The decoder's record: id, text and vector lengths (3 x u32); no path, lines or labels.
+            id_len, text_len, vec_len = struct.unpack_from("<III", data, pos)
+            path_len = start = end = lab_len = 0
+            chunker = depth = heading = 0
+            src_index, sp_len = 0xFFFFFFFF, 0
+            fixed = 12
+            b.add("record lengths (id, text, vector: 3 x u32)", 12)
+        elif version == 2:
+            # id, path, text, vector lengths, start and end line (6 x u32); no labels.
+            id_len, path_len, text_len, vec_len, start, end = struct.unpack_from("<IIIIII", data, pos)
+            lab_len = 0
+            chunker = depth = heading = 0
+            src_index, sp_len = 0xFFFFFFFF, 0
+            fixed = 24
+            b.add("record lengths (id, path, text, vector: 4 x u32)", 16)
+            b.add("record lines (start, end: 2 x u32)", 8)
+        elif version in (3, 6):
             id_len, path_len, text_len, vec_len, start, end, lab_len = struct.unpack_from("<IIIIIII", data, pos)
             chunker = depth = heading = 0
             src_index, sp_len = 0xFFFFFFFF, 0
@@ -424,7 +458,7 @@ def parse_lexical(data: bytes, name: str):
     counts = {"documents": docs, "terms": terms, "postings": postings, "tokens": sum(doc_lengths),
               "term_bytes": term_bytes}
     lex = {"doc_lengths": doc_lengths, "terms": term_list, "dfs": dfs, "doc_ids": pairs_ids,
-           "tfs": pairs_tfs, "positions": b"", "offsets": b"", "offsets_v4": magic == b"HYBLEX04"}
+           "tfs": pairs_tfs, "positions": b"", "offsets": b"", "offsets_v4": magic == b"HYBLEX04", "coded": coded}
     if s4:
         # Per posting, its tf ordinals as varints: the first absolute, the
         # rest gaps. No count is stored; the posting's tf gives it.
@@ -524,6 +558,18 @@ def parse_source(data: bytes, name: str):
     if pos != 48 + table_bytes:
         raise SystemExit(f"{name}: table length mismatch")
     maps = data[pos:pos + map_bytes]; pos += map_bytes
+    walked = 0
+    for f in files:
+        q = f["moff"]
+        if q != walked:
+            raise SystemExit(f"{name}: a file's line map does not start where the previous one ends")
+        for _ in range(f["lines"] + 1):
+            if q >= map_bytes:
+                raise SystemExit(f"{name}: line maps end before the file table's line counts say")
+            _, q = read_varint(maps, q)
+        walked = q
+    if walked != map_bytes:
+        raise SystemExit(f"{name}: line maps do not end where the header says")
     b.add("line maps (varints)", map_bytes)
     text = data[pos:pos + text_bytes]; pos += text_bytes
     b.add("text (original file bytes)", text_bytes)
@@ -543,6 +589,7 @@ def parse_source_v2(data: bytes, name: str):
     pos = 48
     flags_b = len_b = lines_b = chunks_b = recipe_b = 0
     whole_files = whole_bytes = lines_total = recipe_total = 0
+    line_counts = []
     for _ in range(file_count):
         pos += 32
         q = pos
@@ -555,6 +602,7 @@ def parse_source_v2(data: bytes, name: str):
         lines, pos = read_varint(data, pos)
         lines_b += pos - q
         lines_total += lines
+        line_counts.append(lines)
         if flags & 2:
             whole_files += 1
             whole_bytes += text_len
@@ -571,6 +619,15 @@ def parse_source_v2(data: bytes, name: str):
         raise SystemExit(f"{name}: records length mismatch")
     if whole_bytes > residual_bytes:
         raise SystemExit(f"{name}: files kept whole hold more bytes than the residual area")
+    # Line maps, record by record: line count + 1 varints each; the walk must end where the header says the maps end.
+    maps_end = pos + map_bytes
+    for lines in line_counts:
+        for _ in range(lines + 1):
+            if pos >= maps_end:
+                raise SystemExit(f"{name}: line maps end before the records' line counts say")
+            _, pos = read_varint(data, pos)
+    if pos != maps_end:
+        raise SystemExit(f"{name}: line maps do not end where the header says (the boundary with the residual)")
     b.add("file records: sha256 (32 bytes)", 32 * file_count)
     b.add("file records: flags (varint)", flags_b)
     b.add("file records: text length (u64 varint)", len_b)
@@ -590,10 +647,14 @@ def parse_state(data: bytes, name: str):
     """HYBSTA02 (`docs/state-section-format-v2.md`) and HYBSTA03 (`docs/state-section-format-v3.md`: a file whose
     bytes the source section holds may be a 36-byte record that refers to its source record); HYBSTA01 is JSON."""
     b = Budget(name, len(data))
-    if data[:8] not in (b"HYBSTA02", b"HYBSTA03"):
-        b.add("JSON payload (HYBSTA01)" if data[:8] == b"HYBSTA01" else "unknown", len(data))
+    if data[:8] == b"HYBSTA01":
+        b.add("JSON payload (HYBSTA01)", len(data))
         b.check()
         return b, None
+    if data[:8] not in (b"HYBSTA02", b"HYBSTA03"):
+        raise SystemExit(f"{name}: not HYBSTA01, HYBSTA02 or HYBSTA03")
+    if len(data) < 32 or 32 + struct.unpack_from("<Q", data, 16)[0] != len(data):
+        raise SystemExit(f"{name}: the header's payload length disagrees with the file's size")
     b.add("header", 32)
     p = 32
     (_sv, _r, _gen, _an, strings, roots, files, label_refs, _r2) = struct.unpack_from("<IIQIIIIII", data, p)
@@ -639,25 +700,67 @@ def parse_state(data: bytes, name: str):
     return b, {"records": recs, "paths": paths}
 
 
-def generation_of(name: str) -> int:
-    """The generation number in a section file's name (`documents-12.hybseg` is 12)."""
-    stem = name.rsplit(".", 1)[0]
-    tail = stem.rsplit("-", 1)[-1]
-    return int(tail) if tail.isdigit() else 0
+def generation_of(name: str):
+    """The generation number in a section file's name (`documents-12.hybseg` is 12), or None for a file that has no
+    number (`MANIFEST`, `INDEX-STATE.json`, `WRITER.LOCK`, anything else)."""
+    for prefix, suffix in (("documents-", ".hybseg"), ("filenames-", ".hybseg"), ("lexical-", ".hyblex"),
+                           ("filename-lexical-", ".hyblex"), ("source-", ".hybsrc"), ("state-", ".hybstate"),
+                           ("profile-", ".hybprf")):
+        if name.startswith(prefix) and name.endswith(suffix):
+            number = name[len(prefix):-len(suffix)]
+            return int(number) if number.isdigit() else None
+    return None
+
+
+def manifest_generation(data: bytes, name: str) -> int:
+    """The generation `MANIFEST` binds: the N of its documents file name (`docs/manifest-format-v2.md`: a 88-byte
+    header for HYBMAN01; 104 bytes for HYBMAN02, +48 with flag bit 3, +16 with flag bit 4; then length-prefixed
+    strings: analyzer id, model id, the documents file name)."""
+    if data[:8] == b"HYBMAN01":
+        header = 88
+    elif data[:8] == b"HYBMAN02":
+        (flags,) = struct.unpack_from("<H", data, 10)
+        header = 104 + (48 if flags & 0x08 else 0) + (16 if flags & 0x10 else 0)
+    else:
+        raise SystemExit(f"{name}: not HYBMAN01 or HYBMAN02")
+    try:
+        pos = header
+        found = []
+        for _ in range(3):
+            (n,) = struct.unpack_from("<I", data, pos)
+            found.append(data[pos + 4:pos + 4 + n])
+            pos += 4 + n
+        match = re.fullmatch(rb"documents-(\d+)\.hybseg", found[2])
+    except struct.error:
+        match = None
+    if match is None:
+        raise SystemExit(f"{name}: does not name a documents file where the layout says")
+    return int(match.group(1))
+
+
+MAGICS = {"profile-": (".hybprf", b"HYBPRF01")}
 
 
 def load_index(index: Path) -> dict:
     """Every file of the directory, parsed where its kind is known. Every generation's files are in the budget
-    (the directory's bytes); the decoded sections used by the other commands are the newest generation's."""
+    (the directory's bytes). The decoded sections the other commands use are the generation `MANIFEST` binds
+    (`loaded["generation"]`), not the highest-numbered one present."""
+    if not index.is_dir():
+        raise SystemExit(f"{index.name}: not a directory")
+    entries = sorted(p for p in index.iterdir() if p.is_file())
+    if not entries:
+        raise SystemExit(f"{index.name}: not an index directory: it holds no files")
+    if not (index / "MANIFEST").is_file():
+        raise SystemExit(f"{index.name}: not an index directory: no MANIFEST")
     manifest = (index / "MANIFEST").read_bytes()
-    out = {"budgets": [], "files": {}}
-    newest = {}
-    for path in sorted(index.iterdir()):
-        if not path.is_file():
-            continue
+    bound = manifest_generation(manifest, "MANIFEST")
+    out = {"budgets": [], "files": {}, "generation": bound}
+    decoded = {}
+    for path in entries:
         data = path.read_bytes()
         name = path.name
         key = None
+        parsed = None
         try:
             if name.startswith("documents-") and name.endswith(".hybseg"):
                 key = "documents"
@@ -669,33 +772,52 @@ def load_index(index: Path) -> dict:
                 budget = parsed[0]
             elif name.startswith("lexical-") and name.endswith(".hyblex"):
                 key = "lexical"
-                budget, decoded = parse_lexical(data, name)
-                parsed = (budget, decoded)
+                budget, parsed = parse_lexical(data, name)
             elif name.startswith("filename-lexical-") and name.endswith(".hyblex"):
                 key = "filename_lexical"
-                budget, decoded = parse_lexical(data, name)
-                parsed = (budget, decoded)
+                budget, parsed = parse_lexical(data, name)
             elif name.startswith("source-") and name.endswith(".hybsrc"):
                 key = "source"
-                budget, decoded = parse_source(data, name)
-                parsed = (budget, decoded)
+                budget, parsed = parse_source(data, name)
             elif name.startswith("state-") and name.endswith(".hybstate"):
                 key = "state"
-                budget, decoded = parse_state(data, name)
-                parsed = (budget, decoded)
+                budget, parsed = parse_state(data, name)
             else:
+                if name == "MANIFEST":
+                    manifest_generation(data, name)
+                elif name.startswith("profile-") and name.endswith(".hybprf") and data[:8] != b"HYBPRF01":
+                    raise SystemExit(f"{name}: not HYBPRF01")
                 budget = Budget(name, len(data))
                 budget.add("whole file", len(data))
         except (IndexError, struct.error, ValueError) as error:
             raise SystemExit(f"{name}: does not read by its format's layout ({type(error).__name__}: {error})")
-        if key is not None and generation_of(name) >= newest.get(key, -1):
-            newest[key] = generation_of(name)
-            out[key] = parsed if key in ("documents", "catalog") else parsed[1]
+        if key is not None:
+            decoded.setdefault(key, {})[generation_of(name)] = parsed
+        budget.generation = generation_of(name)
         out["budgets"].append(budget)
         out["files"][name] = budget
-    if b"documents-1" not in manifest and not any(n.startswith("documents-") for n in out["files"]):
-        raise SystemExit("no documents section")
+    if bound not in decoded.get("documents", {}):
+        raise SystemExit(f"MANIFEST binds generation {bound}, but documents-{bound}.hybseg is not in the directory"
+                         if decoded.get("documents") else
+                         f"{index.name}: not an index directory: MANIFEST has no section files beside it")
+    for key, by_generation in decoded.items():
+        if bound in by_generation:
+            out[key] = by_generation[bound]
     out["total"] = sum(b.size for b in out["budgets"])
+    # Per generation: the bytes and whether it is complete (has a documents and a lexical file) and bound.
+    generations = {}
+    for b in out["budgets"]:
+        if b.generation is not None:
+            g = generations.setdefault(b.generation, {"generation": b.generation, "bytes": 0, "files": 0,
+                                                      "kinds": set()})
+            g["bytes"] += b.size
+            g["files"] += 1
+            g["kinds"].add(_kind(b.name))
+    for g in generations.values():
+        g["complete"] = {"documents", "lexical"} <= g.pop("kinds")
+        g["bound"] = g["generation"] == bound
+    out["generations"] = [generations[n] for n in sorted(generations)]
+    out["unnumbered_bytes"] = sum(b.size for b in out["budgets"] if b.generation is None)
     return out
 
 
@@ -703,7 +825,8 @@ def load_index(index: Path) -> dict:
 
 def cmd_budget(index: Path) -> dict:
     loaded = load_index(index)
-    return {"index": index.name, "total_bytes": loaded["total"],
+    return {"index": index.name, "total_bytes": loaded["total"], "manifest_generation": loaded["generation"],
+            "generations": loaded["generations"], "unnumbered_bytes": loaded["unnumbered_bytes"],
             "files": [b.as_json() for b in loaded["budgets"]]}
 
 
@@ -747,13 +870,26 @@ def locate_chunks(loaded: dict) -> list:
     return located
 
 
+def bound_file(loaded: dict, prefix: str) -> "Budget":
+    """The budget of the bound generation's file that starts with `prefix` (`source-`, `lexical-`, ...)."""
+    return next(b for b in loaded["budgets"]
+                if b.name.startswith(prefix) and b.generation == loaded["generation"])
+
+
 def require_text_twice(loaded: dict, command: str) -> None:
     """`duplication`, `candidates` and `codec-blocks` measure text stored twice (chunk text and the source section's
-    copy of each file). An index with documents record v5 and `HYBSRC02` stores it once, so they have nothing to
-    measure there and say so; `budget` reads every format."""
+    copy of each file) and the remedies that lexical files of `HYBLEX01` and `HYBLEX02` still lack. An index with
+    documents record v5 and `HYBSRC02` stores the text once; one whose lexical file is `HYBLEX03` or `HYBLEX04`
+    already holds the lexical remedies. Either way there are no savings to print, so they say so; `budget` reads
+    every format."""
+    lexical_files = [loaded[k] for k in ("lexical", "filename_lexical") if k in loaded]
     if loaded["documents"][0].counts.get("record_version") == 5 or loaded.get("source", {}).get("v2"):
         raise SystemExit(f"{command}: this index stores each file's text once (documents record v5, HYBSRC02); "
                          "the command measures an index written before S6-T7 (HYBSRC01). `budget` reads this one.")
+    if any(lex.get("coded") for lex in lexical_files):
+        raise SystemExit(f"{command}: this index's lexical file is HYBLEX03 or HYBLEX04, which already hold the "
+                         "re-encodings the command measures; it would print savings the file does not have. "
+                         "`budget` reads this one.")
 
 
 def cmd_duplication(index: Path) -> dict:
@@ -761,7 +897,7 @@ def cmd_duplication(index: Path) -> dict:
     require_text_twice(loaded, "duplication")
     budget_docs, records = loaded["documents"]
     src = loaded.get("source")
-    out = {"index": index.name, "total_bytes": loaded["total"]}
+    out = {"index": index.name, "generation": loaded["generation"], "total_bytes": loaded["total"]}
     text_bytes = sum(len(r["text"]) for r in records)
     out["chunk_text_bytes"] = text_bytes
     out["source_text_bytes"] = len(src["text"]) if src else 0
@@ -1051,7 +1187,7 @@ def cmd_candidates(index: Path, lz4: bool) -> dict:
     loaded = load_index(index)
     require_text_twice(loaded, "candidates")
     total = loaded["total"]
-    out = {"index": index.name, "total_bytes": total, "candidates": {}}
+    out = {"index": index.name, "generation": loaded["generation"], "total_bytes": total, "candidates": {}}
     cand = out["candidates"]
     docs_budget, records = loaded["documents"]
     src = loaded.get("source")
@@ -1131,7 +1267,7 @@ def cmd_candidates(index: Path, lz4: bool) -> dict:
                 raise SystemExit(f"A' round trip failed for file {i}")
             rebuilt_files += 1
         spanned = sum(1 for loc in located if loc is not None)
-        source_bytes = loaded["files"][next(k for k in loaded["files"] if k.startswith("source-"))].size
+        source_bytes = bound_file(loaded, "source-").size
         after = source_bytes - len(text) + gap_bytes + whole_bytes + 4 * spanned
         # The record coding that goes with it: per-chunk path dropped (the
         # source table's, by source_doc_index), chunk id as 10 raw bytes,
@@ -1174,10 +1310,10 @@ def cmd_candidates(index: Path, lz4: bool) -> dict:
 
     # C. Lexical coding.
     lex = loaded["lexical"]
-    lb = loaded["files"][next(k for k in loaded["files"] if k.startswith("lexical-"))]
+    lb = bound_file(loaded, "lexical-")
     cand["C lexical coding"] = lexical_coding(lex, lb)
     if "filename_lexical" in loaded:
-        fb = loaded["files"][next(k for k in loaded["files"] if k.startswith("filename-lexical-"))]
+        fb = bound_file(loaded, "filename-lexical-")
         cand["F2 filename lexical section, same coding"] = lexical_coding(loaded["filename_lexical"], fb)
 
     # D. State that refers to the source table.
@@ -1190,7 +1326,7 @@ def cmd_candidates(index: Path, lz4: bool) -> dict:
         shared = [(r, p) for r, p in zip(recs, state["paths"])
                   if p in src_by_path and src_by_path[p]["sha"] == r["sha"]]
         saved = sum(32 + len(p) + 8 for _, p in shared)
-        sb = loaded["files"][next(k for k in loaded["files"] if k.startswith("state-"))]
+        sb = bound_file(loaded, "state-")
         cand["D state refers to the source table"] = {
             "state_before": sb.size, "files_shared": len(shared), "files": len(recs),
             "saved (sha256 + path + size per shared file)": saved,
@@ -1215,6 +1351,8 @@ def cmd_codec_blocks(index: Path, out_dir: Path) -> dict:
     length, the raw-deflate bytes (zlib level 6), the LZ4 bytes) for the Zig
     probe in `scripts/prototypes/s6t3/`."""
     loaded = load_index(index)
+    if "source" not in loaded:
+        raise SystemExit("codec-blocks: this index has no source section")
     require_text_twice(loaded, "codec-blocks")
     text = loaded["source"]["text"]
     out_dir.mkdir(parents=True, exist_ok=True)

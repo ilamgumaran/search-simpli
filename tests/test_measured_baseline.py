@@ -421,7 +421,7 @@ class Reviewers(unittest.TestCase):
             cols = [c.strip() for c in line.strip("|").split("|")]
             if cols[0] == "cell":
                 header = cols
-            elif header and "---" not in line:
+            elif header and header[1] != "file" and "---" not in line:  # not the index-size-by-section table
                 seen[cols[0]] = dict(zip(header, cols))
         self.assertEqual(seen["build/a"]["wall p50"], "111.0")
         self.assertEqual(seen["build/a"]["p95"], "222.0")
@@ -648,6 +648,13 @@ class QuickEndToEnd(unittest.TestCase):
                 if c["group"] in ("apply", "applyserve"):
                     self.assertGreater(c["request_bytes"], 0)
             tables = (out / "tables.md").read_text(encoding="utf-8")
+            # S7-T3a: the index size by section, one table, from the split each build cell holds.
+            head, _, rest = tables.partition("### Index size by section")
+            size_table, _, tail = rest.partition("\n### ")
+            self.assertIn("| build/f1000 | documents-1.hybseg |", size_table)
+            self.assertIn("| build/f1000 | **total** |", size_table)
+            self.assertNotIn("not measured", size_table)
+            tables = head + "### " + tail
             rows = [line for line in tables.splitlines() if line.startswith("| ") and "---" not in line
                     and not line.startswith("| cell")]
             self.assertEqual(len(rows), len(cells))
