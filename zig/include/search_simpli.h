@@ -19,9 +19,15 @@
  *          needs lives either in the handle (the decoded snapshot) or in
  *          memory allocated fresh for that one call.
  *
- * Allocation: every byte this library allocates — the handle's internal
- *          buffers and every JSON string it returns — comes from the C
+ * Allocation: every JSON string this library returns comes from the C
  *          allocator (malloc/free), so `ss_free()` is exactly `free()`.
+ *          The handle's decoded snapshot and the working memory of a write
+ *          (ss_apply_changes, ss_index_folder, ss_import_json) do not: they
+ *          are pages the library maps itself and returns to the system at
+ *          ss_close() and when the call returns, so malloc statistics do
+ *          not count them. An open handle holds the decoded index in
+ *          memory (measured: about 348 MiB at 24,000 small text files), so
+ *          a host that writes while a handle is open pays both.
  *          Never call ss_free() on the result of ss_version() (a static
  *          string) or on a NULL pointer combined with any pointer this
  *          library did not return.
@@ -271,7 +277,9 @@ ss_handle *ss_open(const char *dir_path);
 /*
  * Free everything ss_open() allocated for `handle`. `handle` may be NULL
  * (no-op). Do not call any other ss_* function with `handle` afterward, and
- * do not call ss_close() twice on the same handle.
+ * do not call ss_close() twice on the same handle: both are undefined, and
+ * since the handle's memory is returned to the system at ss_close() they
+ * usually fault (they used to abort in free() or read stale memory).
  */
 void ss_close(ss_handle *handle);
 

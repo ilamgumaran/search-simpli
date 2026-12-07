@@ -129,7 +129,7 @@ pub fn publishWithExtrasRecorded(dir: std.Io.Dir, io: std.Io, manifest_encoded: 
 /// like every other section before anything is linked.
 pub fn publishWithProfileRecorded(dir: std.Io.Dir, io: std.Io, manifest_encoded: []const u8, documents_encoded: []const u8, lexical_encoded: []const u8, source_encoded: ?[]const u8, catalog: ?[]const u8, filename_lexical: ?[]const u8, state_encoded: ?[]const u8, profile_encoded: ?[]const u8, recorder: ?*Recorder) !void {
     const metadata = try manifest.decode(manifest_encoded);
-    var meta_arena = std.heap.ArenaAllocator.init(std.heap.smp_allocator);
+    var meta_arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer meta_arena.deinit();
     const profile_binding = manifest.profileBinding(meta_arena.allocator(), metadata.meta) catch return error.InvalidProfileSection;
     try manifest.validateProfile(profile_binding, profile_encoded);

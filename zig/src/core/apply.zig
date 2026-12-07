@@ -145,6 +145,10 @@ pub const Options = struct {
     /// Test hook (ruling 4, crash recovery): fail after the manifest is
     /// published and before `INDEX-STATE.json` is written.
     fail_after_publish: bool = false,
+    /// S6-T34 step 3, test hook: decode a `HYBLEX04` previous lexical section
+    /// whole and merge it with `mergeCarried`, the reference path, instead of
+    /// the streamed merge. Both write the same bytes.
+    decode_previous_lexical: bool = false,
 };
 
 pub const PathRef = struct { root_id: []const u8, path: []const u8 };
@@ -823,9 +827,11 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
     var previous_state_section: ?[]const u8 = null;
     var previous_filename: ?manifest.FilenameMetadata = null;
     var previous_profile: ?profile_section.Section = null;
+    var previous_stream: ?lexical_segment.Stream = null;
+    defer if (previous_stream) |*opened| opened.deinit();
     stages.mark("setup");
     if (!options.fresh) {
-        const opened_previous: ?Previous = openPrevious(allocator, io, dir.?, &stages) catch |err| switch (err) {
+        const opened_previous: ?Previous = openPrevious(allocator, io, dir.?, &stages, options.decode_previous_lexical) catch |err| switch (err) {
             error.FileNotFound, error.AccessDenied, error.InputOutput => blk: {
                 const manifest_present = if (dir.?.statFile(io, publication.current_manifest_file, .{})) |_| true else |_| false;
                 if (!manifest_present) {
@@ -839,6 +845,7 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
         if (opened_previous) |opened| {
             previous_state_section = opened.state;
             previous_engine = opened.engine;
+            previous_stream = opened.stream;
             if (options.filename_index == null) options.filename_index = opened.engine.filename_index_enabled;
             previous_source = opened.source;
             previous_filename = opened.metadata.filename;
@@ -1268,7 +1275,7 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
     const generation = options.generation orelse try generation_alloc.nextFreeGeneration(allocator, io, dir.?);
     stages.mark("next_free_generation");
     const carry_from: ?PreviousFilename = if (previous_filename) |sections| .{ .io = io, .dir = dir.?, .sections = sections } else null;
-    const built = buildGeneration(allocator, &work, previous_engine, previous_meta, previous_source, previous_profile, carry_from, &previous_docs, options, generation, &stages) catch |err| switch (err) {
+    const built = buildGeneration(allocator, &work, previous_engine, if (previous_stream) |*opened| opened else null, previous_meta, previous_source, previous_profile, carry_from, &previous_docs, options, generation, &stages) catch |err| switch (err) {
         error.TooManyLabels => return .{ .failed = try failure(allocator, .invalid_argument, "a file would require more than {d} labels (its root's and its own)", .{max_labels}) },
         else => return err,
     };
@@ -1317,6 +1324,11 @@ const Previous = struct {
     /// or, since S4-T4, `HYBSTA02`), checked against the manifest; null when
     /// it binds none.
     state: ?[]const u8 = null,
+    /// S6-T34 step 3: the previous lexical section read term by term (a
+    /// `HYBLEX04` section, verified at open); `engine.lexical_index` is then
+    /// `Stream.view`: its document lengths and its section 4 and 5 bytes, no
+    /// terms and no postings.
+    stream: ?lexical_segment.Stream = null,
 };
 
 fn readWhole(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, name: []const u8) ![]u8 {
@@ -1335,7 +1347,7 @@ fn readWhole(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, name: []
 /// call, so this is NFR-12's one-changed-file cost. Same errors as
 /// `snapshot_open.open` for a lost file (`error.FileNotFound`: a missing
 /// section, healed by a full re-index).
-fn openPrevious(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, stages: *Stages) !Previous {
+fn openPrevious(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, stages: *Stages, decode_lexical: bool) !Previous {
     const manifest_encoded = try readWhole(allocator, io, dir, publication.current_manifest_file);
     const metadata = try manifest.decode(manifest_encoded);
     stages.sub("open_previous.manifest");
@@ -1401,22 +1413,46 @@ fn openPrevious(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, stage
     }
     const lexical_header = try lexical_segment.inspect(lexical_encoded);
     stages.sub("open_previous.lexical_checksum");
-    const lexical_index = try lexical_segment.decodeWith(lexical_encoded, try allocator.alloc(postings.TermEntry, metadata.term_count), try allocator.alloc(postings.Posting, metadata.posting_count), try allocator.alloc(u32, metadata.document_count), .{ .validate_positions = false, .inspected = lexical_header, .term_text_allocator = allocator });
+    // S6-T34 step 3: a `HYBLEX04` section (every generation since S6-T8) is
+    // not decoded: `Stream.verify` makes every check `decodeV3` makes, in its
+    // order and with its errors, without the arrays, and the merge reads the
+    // section again term by term. Any other section is decoded as before.
+    var stream: ?lexical_segment.Stream = null;
+    errdefer if (stream) |*opened| opened.deinit();
+    const lexical_index = if (lexical_header.version == lexical_segment.version_v4 and !decode_lexical) streamed: {
+        // `decodeWith`'s capacity checks, in its order.
+        if (metadata.term_count < lexical_header.term_count) return error.TermCapacityTooSmall;
+        if (metadata.posting_count < lexical_header.posting_count) return error.PostingCapacityTooSmall;
+        if (metadata.document_count < lexical_header.document_count) return error.DocumentLengthCapacityTooSmall;
+        const lengths = try allocator.alloc(u32, metadata.document_count);
+        var opened = try lexical_segment.Stream.open(lexical_encoded, lexical_header, lengths, std.heap.page_allocator);
+        errdefer opened.deinit();
+        const walk = try std.heap.page_allocator.alloc(postings.Posting, lexical_header.document_count);
+        defer std.heap.page_allocator.free(walk);
+        try opened.verify(walk);
+        stream = opened;
+        break :streamed opened.view(lengths);
+    } else try lexical_segment.decodeWith(lexical_encoded, try allocator.alloc(postings.TermEntry, metadata.term_count), try allocator.alloc(postings.Posting, metadata.posting_count), try allocator.alloc(u32, metadata.document_count), .{ .validate_positions = false, .inspected = lexical_header, .term_text_allocator = allocator });
     // S4-T13 ruling 2: without the walk of sections 4 and 5 (the reader's
     // deferred setting since S4-T1). The bytes' XXH3-64 checksum has just
     // matched the stored value, and the stored value the manifest's, so a
     // damaged section is already refused; what the walk would add is a
     // check of a checksum-valid section that is inconsistent, which only a
     // wrong writer produces. The writer still walks every position it
-    // carries: `mergeCarried` counts each posting's ordinals and each
-    // document's offsets (`skipVarintsChecked`) and refuses a section that
-    // ends early or has bytes left over (`InvalidLexicalSection`), and
-    // `encodeAllocMarked` validates the merged index whole (`validateIndex`:
-    // every ordinal and offset) before anything is published.
+    // carries: the merge (`mergeStreamed` for a `HYBLEX04` section,
+    // `mergeCarried` for an older one) counts each posting's ordinals and each
+    // document's offsets and refuses a section that ends early or has bytes
+    // left over (`InvalidLexicalSection`), and every ordinal and offset of
+    // what it writes is validated before anything is published: by
+    // `encodeV3AllocMarked`'s whole-index walk on the decoding path, by
+    // `mergeStreamed`'s walk of what it writes (S6-T34 step 3) on the other.
     stages.sub("open_previous.lexical_decode");
     if (documents.len != metadata.document_count or lexical_index.document_lengths.len != documents.len) return error.DocumentCountMismatch;
-    if (lexical_index.terms.len != metadata.term_count) return error.TermCountMismatch;
-    if (lexical_index.postings.len != metadata.posting_count) return error.PostingCountMismatch;
+    // The counts the section holds (a streamed section's view has no terms).
+    const lexical_terms = if (stream) |opened| opened.header.term_count else lexical_index.terms.len;
+    const lexical_postings = if (stream) |opened| opened.header.posting_count else lexical_index.postings.len;
+    if (lexical_terms != metadata.term_count) return error.TermCountMismatch;
+    if (lexical_postings != metadata.posting_count) return error.PostingCountMismatch;
     if ((lexical_index.positions != null) != metadata.has_positions) return error.InvalidLexicalSection;
     var labeled = false;
     for (documents) |document| if (document.required_labels.len != 0) {
@@ -1431,7 +1467,7 @@ fn openPrevious(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, stage
         .lexical_index = lexical_index,
         .filename_index_enabled = metadata.filename != null,
         .labeled_documents = labeled,
-    }, .metadata = metadata, .source = section, .state = state_bytes };
+    }, .metadata = metadata, .source = section, .state = state_bytes, .stream = stream };
 }
 
 /// S6-T7: the documents section's header length by its version (record
@@ -2036,20 +2072,59 @@ const DocSource = union(enum) {
 
 /// `lexical_build.buildPositional` over `sources`, byte for byte. A
 /// generation that carries documents of a positional previous generation
-/// merges (`mergeCarried`, S4-T11 ruling 2); one that carries none (a full
+/// merges (S4-T11 ruling 2): streamed (`mergeStreamed`, S6-T34 step 3) when
+/// the previous section is `HYBLEX04` and was opened as a `Stream`, by
+/// `mergeCarried` (decoded) for any other; one that carries none (a full
 /// index, a `HYBLEX01` previous generation, every file changed) builds
 /// fresh, as before.
-fn buildPositionalMerged(allocator: std.mem.Allocator, previous: ?postings.Index, sources: []const DocSource, stages: *Stages) !postings.Index {
+fn buildPositionalMerged(allocator: std.mem.Allocator, previous: ?postings.Index, stream: ?*lexical_segment.Stream, sources: []const DocSource, stages: *Stages) !Merged {
     if (sources.len > std.math.maxInt(u32)) return error.DocumentCountOverflow;
-    for (sources) |item| if (item == .carried) return mergeCarried(allocator, previous orelse return error.InvalidLexicalSection, sources, stages);
-    return buildPositionalFresh(allocator, sources, stages);
+    for (sources) |item| if (item == .carried) {
+        // S6-T34 step 3: a previous section that was verified, not decoded,
+        // is merged as it is read.
+        if (stream) |opened| return .{ .streamed = try mergeStreamed(allocator, opened, (previous orelse return error.InvalidLexicalSection).document_lengths, sources, stages) };
+        return .{ .index = try mergeCarried(allocator, previous orelse return error.InvalidLexicalSection, sources, stages) };
+    };
+    return .{ .index = try buildPositionalFresh(allocator, sources, stages) };
 }
+
+/// What `buildPositionalMerged` made: an index in memory (the fresh build,
+/// and `mergeCarried`'s, the reference), for `encodeV3AllocMarked` to
+/// validate and encode; or a `HYBLEX04` section already written
+/// (`mergeStreamed`).
+const Merged = union(enum) {
+    index: postings.Index,
+    streamed: Streamed,
+
+    fn termCount(merged: Merged) usize {
+        return switch (merged) {
+            .index => |index| index.terms.len,
+            .streamed => |done| done.term_count,
+        };
+    }
+
+    fn postingCount(merged: Merged) usize {
+        return switch (merged) {
+            .index => |index| index.postings.len,
+            .streamed => |done| done.posting_count,
+        };
+    }
+
+    /// Section 5 at one byte per token (manifest `lexical_v4`).
+    fn oneByte(merged: Merged) bool {
+        return switch (merged) {
+            .index => |index| if (index.positions) |p| p.coding == .one_byte else false,
+            .streamed => true,
+        };
+    }
+};
 
 /// The fresh build (every source `.fresh`): the dictionary ranked by bytes,
 /// occurrences laid out term-major, document then ordinal, exactly as
 /// `lexical_build.buildPositional` does.
 fn buildPositionalFresh(allocator: std.mem.Allocator, sources: []const DocSource, stages: *Stages) !postings.Index {
-    const scratch = std.heap.smp_allocator;
+    // S6-T34: the page allocator, not `smp_allocator` (its slabs are never given back).
+    const scratch = std.heap.page_allocator;
     const Occurrence = struct { term: u32, document: u32, ordinal: u32 };
 
     var names = std.ArrayList([]const u8).empty;
@@ -2243,7 +2318,8 @@ fn offsetTableStarts(scratch: std.mem.Allocator, sections: postings.PositionSect
 /// ordinals it must hold, and must end at the end of its section.
 fn mergeCarried(allocator: std.mem.Allocator, previous: postings.Index, sources: []const DocSource, stages: *Stages) !postings.Index {
     const none = std.math.maxInt(u32);
-    const scratch = std.heap.smp_allocator;
+    // S6-T34: the page allocator, not `smp_allocator` (its slabs are never given back).
+    const scratch = std.heap.page_allocator;
     const sections = previous.positions orelse return error.InvalidLexicalSection;
     if (!previous.sorted_terms) return error.InvalidLexicalSection;
     const old_count = previous.document_lengths.len;
@@ -2483,6 +2559,425 @@ fn mergeCarried(allocator: std.mem.Allocator, previous: postings.Index, sources:
     };
 }
 
+/// S6-T34 step 3: a `HYBLEX04` section written by `mergeStreamed`.
+const Streamed = struct {
+    encoded: []u8,
+    term_count: usize,
+    posting_count: usize,
+    /// What `lexical_segment.validateIndexMarked` (and `encodeV3AllocMarked`
+    /// after it) would have refused had the merged index been built whole;
+    /// the build raises it where that call was.
+    refusal: ?lexical_segment.EncodeError,
+};
+
+/// The refusals `validateIndexMarked` makes, by the pass that makes them, in
+/// the order of its passes: the first of each pass is kept, and the earliest
+/// pass's is the one raised, so a section refused for two reasons is refused
+/// with the error the whole-index walk gave.
+const Refusals = struct {
+    average: ?lexical_segment.EncodeError = null,
+    dictionary: ?lexical_segment.EncodeError = null,
+    postings: ?lexical_segment.EncodeError = null,
+    positions: ?lexical_segment.EncodeError = null,
+    /// `encodeV3AllocMarked`'s own checks after the validation.
+    late: ?lexical_segment.EncodeError = null,
+
+    fn first(refusals: Refusals) ?lexical_segment.EncodeError {
+        inline for (.{ "average", "dictionary", "postings", "positions", "late" }) |name| {
+            if (@field(refusals, name)) |err| return err;
+        }
+        return null;
+    }
+
+    fn note(slot: *?lexical_segment.EncodeError, err: lexical_segment.EncodeError) void {
+        if (slot.* == null) slot.* = err;
+    }
+};
+
+/// A byte buffer of a fixed capacity (the bound of what a section part can
+/// hold), written with checks: a write past it is `InvalidLexicalSection`,
+/// never a write past the buffer.
+const FixedBytes = struct {
+    buffer: []u8,
+    used: usize = 0,
+
+    fn varint(out: *FixedBytes, value: u32) error{InvalidLexicalSection}!void {
+        if (out.buffer.len - out.used < 5) return error.InvalidLexicalSection;
+        var remaining = value;
+        while (remaining >= 0x80) {
+            out.buffer[out.used] = @as(u8, @truncate(remaining)) | 0x80;
+            out.used += 1;
+            remaining >>= 7;
+        }
+        out.buffer[out.used] = @truncate(remaining);
+        out.used += 1;
+    }
+
+    fn bytes(out: *FixedBytes, piece: []const u8) error{InvalidLexicalSection}!void {
+        if (piece.len > out.buffer.len - out.used) return error.InvalidLexicalSection;
+        @memcpy(out.buffer[out.used..][0..piece.len], piece);
+        out.used += piece.len;
+    }
+
+    fn written(out: *const FixedBytes) []const u8 {
+        return out.buffer[0..out.used];
+    }
+};
+
+/// `validatePositions`' rule for one posting: `frequency` well-formed
+/// varints, the first an ordinal, each later one a gap of at least 1, every
+/// ordinal below the document's length, and the bytes exactly those varints.
+fn ordinalsValid(bytes: []const u8, frequency: u32, document_length: u32) bool {
+    var at: usize = 0;
+    var ordinal: u64 = 0;
+    for (0..frequency) |k| {
+        const value = postings.readVarint(bytes, &at) orelse return false;
+        if (k == 0) {
+            ordinal = value;
+        } else {
+            if (value == 0) return false;
+            ordinal += value;
+        }
+        if (ordinal >= document_length) return false;
+    }
+    return at == bytes.len;
+}
+
+/// One term's merged postings as they are produced: each is checked as
+/// `validateIndexMarked` checks the whole index (a document inside the index
+/// and a frequency of at least 1; documents strictly increasing within the
+/// term; the ordinals well-formed and inside the document), its ordinal
+/// bytes are copied to section 4 and its entry kept for the term's coded
+/// list.
+const TermWriter = struct {
+    lengths: []const u32,
+    sink: *ByteSink,
+    merged: *std.ArrayList(postings.Posting),
+    scratch: std.mem.Allocator,
+    refusals: *Refusals,
+    last_document: ?u32 = null,
+
+    fn begin(writer: *TermWriter) void {
+        writer.merged.clearRetainingCapacity();
+        writer.last_document = null;
+    }
+
+    fn posting(writer: *TermWriter, document: u32, frequency: u32, ordinals: []const u8) !void {
+        if (document >= writer.lengths.len or frequency == 0) {
+            Refusals.note(&writer.refusals.postings, error.InvalidPosting);
+        } else if (writer.refusals.positions == null and !ordinalsValid(ordinals, frequency, writer.lengths[document])) {
+            writer.refusals.positions = error.InvalidPositions;
+        }
+        if (writer.last_document) |last| if (document <= last) Refusals.note(&writer.refusals.postings, error.InvalidPosting);
+        writer.last_document = document;
+        try writer.sink.append(ordinals);
+        try writer.merged.append(writer.scratch, .{ .document_index = document, .term_frequency = frequency });
+    }
+};
+
+/// S6-T34 step 3, ruling 12: `mergeCarried`'s output, byte for byte, as the
+/// `HYBLEX04` section `encodeV3AllocMarked` would have encoded it, without
+/// the previous section decoded into arrays, the merged index in arrays, or
+/// the encoder's lists. The previous section (`stream`, verified at open) is
+/// read term by term; each term's carried postings are merged with the
+/// fresh documents' and written at once as a front-coded dictionary entry
+/// and a coded list; section 4 is copied as `mergeCarried` copies it
+/// (per-posting here, joined into runs by `ByteSink`), section 5 as it
+/// copies it (the previous and the fresh section are both one byte per
+/// token: the case this takes).
+///
+/// What `validateIndexMarked` walks over the whole merged index is walked
+/// here over what is written, as it is written (`TermWriter`, the dictionary
+/// order and the offsets below); its refusals are held (`Refusals`) and
+/// raised after the build, in its order, where `encodeV3AllocMarked` was
+/// called. `mergeCarried`'s own refusals (`InvalidLexicalSection`) are
+/// raised at once, as `mergeCarried` raises them. The parts are written into
+/// fixed buffers of the page allocator (their bounds; the pages not written
+/// are never touched) and given back before this returns.
+fn mergeStreamed(allocator: std.mem.Allocator, stream: *lexical_segment.Stream, previous_lengths: []const u32, sources: []const DocSource, stages: *Stages) !Streamed {
+    const none = std.math.maxInt(u32);
+    const scratch = std.heap.page_allocator;
+    const header = stream.header;
+    // The merge writes section 5 at one byte per token and the coded lists as
+    // `HYBLEX04` codes them: any other section (a `Stream` also reads
+    // `HYBLEX03`) is refused here, with the error the reader gives for a
+    // version it does not take, whatever the caller checked.
+    if (header.version != lexical_segment.version_v4) return error.UnsupportedVersion;
+    const old_count = previous_lengths.len;
+
+    // (a) The document map, the lengths and the average.
+    const new_of_old = try scratch.alloc(u32, old_count);
+    defer scratch.free(new_of_old);
+    @memset(new_of_old, none);
+    var fresh_count: usize = 0;
+    for (sources) |item| {
+        if (item == .fresh) fresh_count += 1;
+    }
+    const new_of_fresh = try scratch.alloc(u32, fresh_count);
+    defer scratch.free(new_of_fresh);
+    const fresh_sources = try scratch.alloc(DocSource, fresh_count);
+    defer scratch.free(fresh_sources);
+    const document_lengths = try scratch.alloc(u32, sources.len);
+    defer scratch.free(document_lengths);
+    var total_length: usize = 0;
+    var fresh_index: usize = 0;
+    for (sources, 0..) |item, new_index| {
+        switch (item) {
+            .carried => |old| {
+                if (old >= old_count or new_of_old[old] != none) return error.InvalidLexicalSection;
+                new_of_old[old] = @intCast(new_index);
+                document_lengths[new_index] = previous_lengths[old];
+            },
+            .fresh => |tokens| {
+                if (tokens.len > std.math.maxInt(u32)) return error.DocumentCountOverflow;
+                new_of_fresh[fresh_index] = @intCast(new_index);
+                fresh_sources[fresh_index] = item;
+                fresh_index += 1;
+                document_lengths[new_index] = @intCast(tokens.len);
+            },
+        }
+        total_length += document_lengths[new_index];
+    }
+    const average: f32 = if (sources.len == 0) 0 else @as(f32, @floatFromInt(total_length)) / @as(f32, @floatFromInt(sources.len));
+    var refusals = Refusals{};
+    if (!std.math.isFinite(average) or average < 0) refusals.average = error.InvalidAverageDocumentLength;
+    stages.sub("build_lexical.map");
+
+    // (b) The fresh documents' index.
+    var fresh_arena = std.heap.ArenaAllocator.init(scratch);
+    defer fresh_arena.deinit();
+    var no_stages = Stages{};
+    const fresh = try buildPositionalFresh(fresh_arena.allocator(), fresh_sources, &no_stages);
+    const fresh_sections = fresh.positions.?;
+    stages.sub("build_lexical.fresh");
+
+    // (c) The dictionary, the lists and section 4, term by term.
+    var fresh_text: usize = 0;
+    for (fresh.terms) |entry| fresh_text += entry.term.len;
+    // A dictionary entry is at most 17 bytes and its term's suffix; a posting
+    // at most 10; section 4 is the two sections' bytes at most.
+    const dictionary_bound = header.term_text_bytes + fresh_text + 17 * (header.term_count + fresh.terms.len) + 16;
+    const coded_bound = 10 * (header.posting_count + fresh.postings.len) + 16;
+    const positions_bound = stream.positions.len + fresh_sections.positions.len;
+    var dictionary = FixedBytes{ .buffer = try scratch.alloc(u8, dictionary_bound) };
+    defer scratch.free(dictionary.buffer);
+    var coded = FixedBytes{ .buffer = try scratch.alloc(u8, coded_bound) };
+    defer scratch.free(coded.buffer);
+    const positions_buffer = try scratch.alloc(u8, positions_bound);
+    defer scratch.free(positions_buffer);
+    var positions_sink = ByteSink{ .out = positions_buffer };
+    const walk = try scratch.alloc(postings.Posting, header.document_count);
+    defer scratch.free(walk);
+
+    const Kept = struct { document: u32, frequency: u32, bytes: []const u8 };
+    var kept = std.ArrayList(Kept).empty;
+    defer kept.deinit(scratch);
+    var merged = std.ArrayList(postings.Posting).empty;
+    defer merged.deinit(scratch);
+    var last_term = std.ArrayList(u8).empty;
+    defer last_term.deinit(scratch);
+    var writer = TermWriter{ .lengths = document_lengths, .sink = &positions_sink, .merged = &merged, .scratch = scratch, .refusals = &refusals };
+    var term_count: usize = 0;
+    var posting_count: usize = 0;
+    var term_text: usize = 0;
+    var unsorted = false;
+    var cursor: usize = 0;
+    var fresh_cursor: usize = 0;
+    var fresh_term: usize = 0;
+    var current = try stream.next(walk);
+    while (current != null or fresh_term < fresh.terms.len) {
+        const order: std.math.Order = if (current == null)
+            .gt
+        else if (fresh_term == fresh.terms.len)
+            .lt
+        else
+            std.mem.order(u8, current.?.term, fresh.terms[fresh_term].term);
+        writer.begin();
+        var name: []const u8 = undefined;
+        if (order == .gt) {
+            // A term only fresh documents have.
+            const entry = fresh.terms[fresh_term];
+            name = entry.term;
+            for (fresh.postings[entry.postings_start..][0..entry.postings_length]) |posting| {
+                const end = try skipVarintsChecked(fresh_sections.positions, fresh_cursor, posting.term_frequency);
+                try writer.posting(new_of_fresh[posting.document_index], posting.term_frequency, fresh_sections.positions[fresh_cursor..end]);
+                fresh_cursor = end;
+            }
+            fresh_term += 1;
+        } else {
+            const entry = current.?;
+            name = entry.term;
+            const shared = order == .eq;
+            // The kept postings (re-sorted when a moved document changed
+            // their order), merged with the fresh postings by new document
+            // index.
+            kept.clearRetainingCapacity();
+            var in_order = true;
+            for (entry.postings) |posting| {
+                const end = try skipVarintsChecked(stream.positions, cursor, posting.term_frequency);
+                const new = new_of_old[posting.document_index];
+                if (new != none) {
+                    if (kept.items.len != 0 and new < kept.items[kept.items.len - 1].document) in_order = false;
+                    try kept.append(scratch, .{ .document = new, .frequency = posting.term_frequency, .bytes = stream.positions[cursor..end] });
+                }
+                cursor = end;
+            }
+            if (!in_order) std.sort.pdq(Kept, kept.items, {}, struct {
+                fn lessThan(_: void, a: Kept, b: Kept) bool {
+                    return a.document < b.document;
+                }
+            }.lessThan);
+            const fresh_list: []const postings.Posting = if (shared) blk: {
+                const fresh_entry = fresh.terms[fresh_term];
+                break :blk fresh.postings[fresh_entry.postings_start..][0..fresh_entry.postings_length];
+            } else &.{};
+            var a: usize = 0;
+            var b: usize = 0;
+            while (a < kept.items.len or b < fresh_list.len) {
+                const take_fresh = a == kept.items.len or (b < fresh_list.len and new_of_fresh[fresh_list[b].document_index] < kept.items[a].document);
+                if (take_fresh) {
+                    const posting = fresh_list[b];
+                    const end = try skipVarintsChecked(fresh_sections.positions, fresh_cursor, posting.term_frequency);
+                    try writer.posting(new_of_fresh[posting.document_index], posting.term_frequency, fresh_sections.positions[fresh_cursor..end]);
+                    fresh_cursor = end;
+                    b += 1;
+                } else {
+                    const item = kept.items[a];
+                    try writer.posting(item.document, item.frequency, item.bytes);
+                    a += 1;
+                }
+            }
+            if (shared) fresh_term += 1;
+        }
+        if (merged.items.len != 0) {
+            // The dictionary pass: a term is not empty and comes strictly
+            // after the one before it (both inputs are sorted, so a merge
+            // never writes a descending pair; the check is kept).
+            if (name.len == 0 or name.len > std.math.maxInt(u32)) Refusals.note(&refusals.dictionary, error.InvalidTerm);
+            if (term_count != 0) switch (std.mem.order(u8, last_term.items, name)) {
+                .lt => {},
+                .eq => Refusals.note(&refusals.dictionary, error.DuplicateTerm),
+                .gt => unsorted = true,
+            };
+            // `encodeV3AllocMarked`'s entry: the common prefix capped at
+            // `max_shared_v3`, the suffix, the frequency, the coded length.
+            const coded_before = coded.used;
+            var last_document: u32 = 0;
+            for (merged.items, 0..) |posting, k| {
+                const delta: u32 = if (k == 0) posting.document_index else posting.document_index -% last_document;
+                last_document = posting.document_index;
+                const one: u32 = @intFromBool(posting.term_frequency == 1);
+                try coded.varint((delta << 1) | one);
+                if (one == 0) try coded.varint(posting.term_frequency);
+            }
+            var shared_prefix: usize = 0;
+            const limit = @min(last_term.items.len, name.len, lexical_segment.max_shared_v3);
+            while (shared_prefix < limit and last_term.items[shared_prefix] == name[shared_prefix]) shared_prefix += 1;
+            try dictionary.varint(@intCast(shared_prefix));
+            try dictionary.varint(@intCast(name.len - shared_prefix));
+            try dictionary.bytes(name[shared_prefix..]);
+            try dictionary.varint(@intCast(merged.items.len));
+            try dictionary.varint(@intCast(coded.used - coded_before));
+            term_text += name.len;
+            last_term.clearRetainingCapacity();
+            try last_term.appendSlice(scratch, name);
+            term_count += 1;
+            posting_count += merged.items.len;
+        }
+        if (order != .gt) current = try stream.next(walk);
+    }
+    // Every ordinal of both sections read, none left over.
+    if (cursor != stream.positions.len or fresh_cursor != fresh_sections.positions.len) return error.InvalidLexicalSection;
+    const positions_out = try positions_sink.written();
+    stages.sub("build_lexical.merge");
+
+    // (d) Section 5: each document's table, previous or fresh (one byte per
+    // token in both: a copy), straight into the section.
+    const old_starts = try offsetTableStarts(scratch, .{ .positions = stream.positions, .offsets = stream.offsets, .coding = .one_byte }, previous_lengths);
+    defer scratch.free(old_starts);
+    const fresh_starts = try offsetTableStarts(scratch, fresh_sections, fresh.document_lengths);
+    defer scratch.free(fresh_starts);
+    stages.inner("build_lexical.offsets.starts");
+    var offsets_length: usize = 0;
+    fresh_index = 0;
+    for (sources) |item| switch (item) {
+        .carried => |old| offsets_length += old_starts[old + 1] - old_starts[old],
+        .fresh => {
+            offsets_length += fresh_starts[fresh_index + 1] - fresh_starts[fresh_index];
+            fresh_index += 1;
+        },
+    };
+
+    // The header's term count is a `u32`; `validateIndexMarked` refused more
+    // (`CountOverflow`) and so does this. Not reachable: that many distinct
+    // terms do not fit any memory this engine runs in, so no test is asked.
+    _ = std.math.cast(u32, term_count) orelse return error.CountOverflow;
+
+    // The document lengths, the section and its header.
+    var lengths_bytes: usize = 0;
+    for (document_lengths) |length| lengths_bytes += varintLength(length);
+    const parts = lexical_segment.PartsV4{
+        .document_count = sources.len,
+        .term_count = term_count,
+        .posting_count = posting_count,
+        .average_document_length = average,
+        .lengths_bytes = lengths_bytes,
+        .dictionary_bytes = dictionary.used,
+        .coded_bytes = coded.used,
+        .positions_bytes = positions_out.len,
+        .offsets_bytes = offsets_length,
+        .term_text_bytes = term_text,
+    };
+    const output = try allocator.alloc(u8, parts.total());
+    lexical_segment.writeHeaderV4(output, parts);
+    var at: usize = lexical_segment.header_length_v3;
+    for (document_lengths) |length| {
+        var remaining = length;
+        while (remaining >= 0x80) : (remaining >>= 7) {
+            output[at] = @as(u8, @truncate(remaining)) | 0x80;
+            at += 1;
+        }
+        output[at] = @truncate(remaining);
+        at += 1;
+    }
+    for ([_][]const u8{ dictionary.written(), coded.written(), positions_out }) |part| {
+        @memcpy(output[at..][0..part.len], part);
+        at += part.len;
+    }
+    const offsets_start = at;
+    fresh_index = 0;
+    for (sources) |item| {
+        const piece = switch (item) {
+            .carried => |old| stream.offsets[old_starts[old]..old_starts[old + 1]],
+            .fresh => blk: {
+                defer fresh_index += 1;
+                break :blk fresh_sections.offsets[fresh_starts[fresh_index]..fresh_starts[fresh_index + 1]];
+            },
+        };
+        @memcpy(output[at..][0..piece.len], piece);
+        at += piece.len;
+    }
+    std.debug.assert(at == output.len);
+    lexical_segment.sealV4(output);
+    stages.inner("build_lexical.offsets.copy");
+    stages.sub("build_lexical.offsets");
+
+    // The rest of the validation: the offsets walk, and the order and the
+    // size `encodeV3AllocMarked` holds the dictionary and the documents to.
+    postings.validateOneByteOffsets(output[offsets_start..], document_lengths) catch Refusals.note(&refusals.positions, error.InvalidPositions);
+    if (unsorted) refusals.positions = error.UnsortedTerms;
+    if (sources.len > std.math.maxInt(u32) / 2) refusals.late = error.CountOverflow;
+    return .{ .encoded = output, .term_count = term_count, .posting_count = posting_count, .refusal = refusals.first() };
+}
+
+/// The bytes of `value` as a varint.
+fn varintLength(value: u32) usize {
+    var length: usize = 1;
+    var remaining = value;
+    while (remaining >= 0x80) : (remaining >>= 7) length += 1;
+    return length;
+}
+
 test "S4-T12 ruling 4: the merge refuses a previous section 4 or 5 with a byte left over or missing, in every build" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
@@ -2521,6 +3016,37 @@ test "S4-T12 ruling 4: the merge refuses a previous section 4 or 5 with a byte l
         bad.positions = damaged;
         try std.testing.expectError(error.InvalidLexicalSection, mergeCarried(a, bad, &sources, &no_stages));
     }
+}
+
+test "S6-T34 rework 3: the streamed merge refuses a previous section that is not HYBLEX04 itself, with the reader's error for an unknown version" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const documents = [_]hybrid.Document{
+        .{ .id = "a", .text = "count me in, count me in" },
+        .{ .id = "b", .text = "the the dough rests" },
+    };
+    var lists: [documents.len][]const analysis.PositionedToken = undefined;
+    for (documents, 0..) |document, i| lists[i] = try @import("analyzer_v2.zig").tokenizePositioned(a, document.text);
+    var previous = try lexical_build.buildPositional(a, &documents, &lists);
+    var no_stages = Stages{};
+    const sources = [_]DocSource{ .{ .carried = 0 }, .{ .carried = 1 } };
+
+    // The section as HYBLEX04 is merged; the same index without positions is
+    // written as HYBLEX03, which a `Stream` opens and the merge refuses.
+    const v4 = try lexical_segment.encodeV3AllocMarked(a, previous, LexicalMarks{ .stages = &no_stages });
+    try std.testing.expectEqual(lexical_segment.version_v4, (try lexical_segment.inspect(v4)).version);
+    var lengths = try a.alloc(u32, documents.len);
+    var stream = try lexical_segment.Stream.open(v4, try lexical_segment.inspect(v4), lengths, a);
+    _ = try mergeStreamed(a, &stream, lengths, &sources, &no_stages);
+
+    previous.positions = null;
+    const v3 = try lexical_segment.encodeV3AllocMarked(a, previous, LexicalMarks{ .stages = &no_stages });
+    const header = try lexical_segment.inspect(v3);
+    try std.testing.expectEqual(lexical_segment.version_v3, header.version);
+    lengths = try a.alloc(u32, documents.len);
+    var older = try lexical_segment.Stream.open(v3, header, lengths, a);
+    try std.testing.expectError(error.UnsupportedVersion, mergeStreamed(a, &older, lengths, &sources, &no_stages));
 }
 
 // -------------------------------------------------------- rename detection ---
@@ -2856,6 +3382,7 @@ fn buildGeneration(
     allocator: std.mem.Allocator,
     work: *Work,
     prev: ?engine_module.Engine,
+    prev_stream: ?*lexical_segment.Stream,
     prev_meta: ?manifest.Meta,
     prev_source: ?source.Section,
     prev_profile: ?profile_section.Section,
@@ -3112,8 +3639,11 @@ fn buildGeneration(
     }
 
     stages.mark("build_documents");
-    const lexical_index = try buildPositionalMerged(allocator, if (prev) |engine| engine.lexical_index else null, sources.items, stages);
+    const merged_lexical = try buildPositionalMerged(allocator, if (prev) |engine| engine.lexical_index else null, prev_stream, sources.items, stages);
     stages.mark("build_lexical");
+    const lexical_terms = merged_lexical.termCount();
+    const lexical_postings = merged_lexical.postingCount();
+    const lexical_one_byte = merged_lexical.oneByte();
     // S4-T16 ruling 4(a): one validation walk, an exact buffer, the bytes.
     // S6-T7: record v5, its file table built from the records and the
     // retained paths (a record v5 cannot code fails the publish:
@@ -3126,7 +3656,12 @@ fn buildGeneration(
     // the sizes, an exact buffer and the bytes, in one call.
     // S6-T4: the folder writers publish `HYBLEX03` (a v2 previous
     // generation is decoded as today and its successor written as v3).
-    const lexical_encoded = try lexical_segment.encodeV3AllocMarked(allocator, lexical_index, LexicalMarks{ .stages = stages });
+    // S6-T34 step 3: a streamed section was validated as it was written; what
+    // `validateIndexMarked` would have refused is raised here, where it was.
+    const lexical_encoded = switch (merged_lexical) {
+        .index => |lexical_index| try lexical_segment.encodeV3AllocMarked(allocator, lexical_index, LexicalMarks{ .stages = stages }),
+        .streamed => |done| if (done.refusal) |refusal| return refusal else done.encoded,
+    };
     stages.sub("encode_sections.lexical");
     const source_encoded: ?[]const u8 = if (any_retain) try source_v2.encodeMarked(allocator, retained.items, documents.items, SourceMarks{ .stages = stages }) else null;
     stages.mark("encode_sections");
@@ -3206,15 +3741,15 @@ fn buildGeneration(
         .generation = generation,
         .document_count = documents.items.len,
         .vector_dimensions = 0,
-        .term_count = lexical_index.terms.len,
-        .posting_count = lexical_index.postings.len,
+        .term_count = lexical_terms,
+        .posting_count = lexical_postings,
         .documents_bytes = documents_encoded.len,
         .documents_checksum = storedChecksum(documents_encoded, segment_v5.header_length),
         .lexical_bytes = lexical_encoded.len,
         .lexical_checksum = lexicalStoredChecksum(lexical_encoded),
         // S6-T7: manifest v2.4, record v5 documents and `HYBSRC02`.
         .text_once = true,
-        .has_positions = lexical_index.positions != null,
+        .has_positions = true,
         // S4-T1: record v4 documents (and `HYBLEX02`, `HYBSRC01`) carry
         // XXH3-64 checksums (`checksum.zig`, manifest v2.1).
         .xxh3_sections = true,
@@ -3222,7 +3757,7 @@ fn buildGeneration(
         .lexical_v3 = true,
         // S6-T8: manifest v2.5, the content section is `HYBLEX04` (section
         // 5 at one byte per token) whenever it carries positions.
-        .lexical_v4 = if (lexical_index.positions) |p| p.coding == .one_byte else false,
+        .lexical_v4 = lexical_one_byte,
         .analyzer_id = options.analyzer.label(),
         .embedding_model_id = "none",
         .documents_file = documents_file,
@@ -3259,8 +3794,8 @@ fn buildGeneration(
         .state_roots = state_roots,
         .state_files = try state_files.toOwnedSlice(allocator),
         .document_count = documents.items.len,
-        .term_count = lexical_index.terms.len,
-        .posting_count = lexical_index.postings.len,
+        .term_count = lexical_terms,
+        .posting_count = lexical_postings,
     };
 }
 

@@ -142,11 +142,14 @@ pub fn tokenize(allocator: std.mem.Allocator, text: []const u8) Error![][]const 
 /// covers the input it came from. Token bytes and the slice are owned by
 /// `allocator`.
 pub fn tokenizePositioned(allocator: std.mem.Allocator, text: []const u8) Error![]analysis.PositionedToken {
-    // Working buffers come from a general-purpose allocator and are freed
-    // here; only the result (one token array, one byte buffer) is
-    // allocated from `allocator`, at its exact size, so an indexing arena
-    // keeps no per-codepoint garbage.
-    const scratch = std.heap.smp_allocator;
+    // Working buffers are freed here; only the result (one token array,
+    // one byte buffer) is allocated from `allocator`, at its exact size, so
+    // an indexing arena keeps no per-codepoint garbage. S6-T34: the scratch
+    // is a 32 KiB stack buffer, then the page allocator (unmapped on free):
+    // `smp_allocator`'s slabs are never given back, and a library host that
+    // tokenised 2,000 documents a call kept 15 MiB a call.
+    var stack = std.heap.stackFallback(32 * 1024, std.heap.page_allocator);
+    const scratch = stack.get();
     var stream = try nfc.MappedIterator.init(scratch, text);
     defer stream.deinit();
     const Pending = struct { offset: usize, len: usize, start: u32, end: u32 };

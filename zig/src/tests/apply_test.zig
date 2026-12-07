@@ -2399,3 +2399,452 @@ test "S4-T16 ruling 5(c): a previous path the state does not name is rebuilt fro
         }
     }
 }
+
+// ======================================================= S6-T34 step 3 ==
+// The streamed merge (`apply.zig` `mergeStreamed`) against the decoding path
+// (`mergeCarried`, the reference): `Options.decode_previous_lexical` takes a
+// `HYBLEX04` previous section through the decoding path.
+
+const vocabulary_words = [_][]const u8{
+    "ka",    "kal",   "kalo",   "kalon",  "kalonu", "mi",    "mira",  "mirak",  "tu",    "tuve",
+    "tuven", "sol",   "solni",  "pad",    "padu",   "bez",   "bezo",  "fi",     "fig",   "figra",
+    "plu",   "plus",  "plusten", "dor",   "dorq",   "quil",  "quila", "wam",    "wamhex", "hex",
+    "alpha", "alps",  "beta",   "betas",  "canal",  "lock",  "boat",  "harbour", "lantern", "tide",
+};
+
+/// A random text of 4 to 40 words from `vocabulary_words`, some with a number
+/// (new terms), in lines.
+fn randomText(a: std.mem.Allocator, random: std.Random) ![]const u8 {
+    var out = std.ArrayList(u8).empty;
+    const words = random.intRangeAtMost(usize, 4, 40);
+    for (0..words) |i| {
+        try out.appendSlice(a, vocabulary_words[random.uintLessThan(usize, vocabulary_words.len)]);
+        if (random.uintLessThan(u8, 4) == 0) try out.print(a, "{d}", .{random.uintLessThan(u32, 500)});
+        try out.append(a, if (i % 9 == 8) '\n' else ' ');
+    }
+    return out.items;
+}
+
+fn opJson(a: std.mem.Allocator, op: []const u8, path: []const u8, text: []const u8) ![]const u8 {
+    return std.fmt.allocPrint(a, "{{\"op\":\"{s}\",\"root_id\":\"home\",\"path\":\"{s}\",\"content_base64\":\"{s}\"}}", .{ op, path, try b64(a, text) });
+}
+
+const StreamModelFile = struct { path: []const u8, text: []const u8 };
+
+/// One random round over `model`: new files, changes (some to the same text),
+/// removals, moves and pending entries, each path at most once.
+fn randomRound(a: std.mem.Allocator, random: std.Random, model: *std.ArrayList(StreamModelFile), counter: *usize, first: bool) ![]const u8 {
+    var changes = std.ArrayList([]const u8).empty;
+    if (first) {
+        for (0..random.intRangeAtMost(usize, 8, 24)) |_| {
+            counter.* += 1;
+            const file = StreamModelFile{ .path = try std.fmt.allocPrint(a, "d{d}/f{d}.md", .{ counter.* % 3, counter.* }), .text = try randomText(a, random) };
+            try model.append(a, file);
+            try changes.append(a, try opJson(a, "add", file.path, file.text));
+        }
+        return joinChanges(a, "[{\"root_id\":\"home\",\"label\":\"Home\",\"kind\":\"host\"}]", changes.items);
+    }
+    var touched = std.StringHashMap(void).init(a);
+    const existing = model.items.len;
+    for (0..random.uintLessThan(usize, 4)) |_| {
+        if (existing == 0) break;
+        const file = &model.items[random.uintLessThan(usize, existing)];
+        if ((try touched.getOrPut(file.path)).found_existing) continue;
+        // One in four changes writes the same text again.
+        if (random.uintLessThan(u8, 4) != 0) file.text = try randomText(a, random);
+        try changes.append(a, try opJson(a, "change", file.path, file.text));
+    }
+    for (0..random.uintLessThan(usize, 3)) |_| {
+        if (model.items.len <= 4) break;
+        const at = random.uintLessThan(usize, model.items.len);
+        if ((try touched.getOrPut(model.items[at].path)).found_existing) continue;
+        try changes.append(a, try std.fmt.allocPrint(a, "{{\"op\":\"remove\",\"root_id\":\"home\",\"path\":\"{s}\"}}", .{model.items[at].path}));
+        _ = model.orderedRemove(at);
+    }
+    for (0..random.uintLessThan(usize, 3)) |_| {
+        if (model.items.len == 0) break;
+        const at = random.uintLessThan(usize, model.items.len);
+        if ((try touched.getOrPut(model.items[at].path)).found_existing) continue;
+        counter.* += 1;
+        const to = try std.fmt.allocPrint(a, "mv/m{d}.md", .{counter.*});
+        try changes.append(a, try std.fmt.allocPrint(a, "{{\"op\":\"move\",\"root_id\":\"home\",\"path\":\"{s}\",\"moved_from\":\"{s}\"}}", .{ to, model.items[at].path }));
+        _ = try touched.getOrPut(to);
+        model.items[at].path = to;
+    }
+    for (0..random.uintLessThan(usize, 5)) |_| {
+        counter.* += 1;
+        const file = StreamModelFile{ .path = try std.fmt.allocPrint(a, "d{d}/f{d}.md", .{ counter.* % 3, counter.* }), .text = try randomText(a, random) };
+        try model.append(a, file);
+        try changes.append(a, try opJson(a, "add", file.path, file.text));
+    }
+    if (random.uintLessThan(u8, 4) == 0) {
+        counter.* += 1;
+        try changes.append(a, try std.fmt.allocPrint(a, "{{\"op\":\"pending\",\"root_id\":\"home\",\"path\":\"later/p{d}.md\",\"size\":{d},\"mtime_ms\":1000}}", .{ counter.*, 100 + counter.* }));
+    }
+    return joinChanges(a, "[]", changes.items);
+}
+
+test "S6-T34 ruling 12(iii): the streamed merge and the decoding path write the same bytes over random rounds" {
+    var rounds: usize = 0;
+    var files_compared: usize = 0;
+    for (1..9) |seed| {
+        var streamed = try Fixture.init();
+        defer streamed.deinit();
+        var decoded = try Fixture.init();
+        defer decoded.deinit();
+        const a = streamed.arena();
+        var prng = std.Random.DefaultPrng.init(seed);
+        const random = prng.random();
+        var model = std.ArrayList(StreamModelFile).empty;
+        var counter: usize = 0;
+        for (0..10) |round| {
+            const request = try randomRound(a, random, &model, &counter, round == 0);
+            _ = try streamed.applyOk(request, .{});
+            _ = try decoded.applyOk(request, .{ .decode_previous_lexical = true });
+            const listing = try streamed.listing();
+            try std.testing.expectEqualStrings(listing, try decoded.listing());
+            rounds += 1;
+            files_compared += std.mem.count(u8, listing, "\n");
+        }
+        // Every generation after the first was written over a HYBLEX04 section.
+        try std.testing.expect((try currentManifest(&streamed)).lexical_v4);
+    }
+    std.debug.print("S6-T34 two paths: {d} rounds in 8 seeds, {d} files compared, no difference\n", .{ rounds, files_compared });
+}
+
+const WideFile = struct { root: []const u8, path: []const u8, text: []const u8, labels: []const u8 };
+
+fn wideOp(a: std.mem.Allocator, op: []const u8, file: WideFile) ![]const u8 {
+    const labels = if (file.labels.len == 0) "" else try std.fmt.allocPrint(a, ",\"required_labels\":{s}", .{file.labels});
+    return std.fmt.allocPrint(a, "{{\"op\":\"{s}\",\"root_id\":\"{s}\",\"path\":\"{s}\",\"content_base64\":\"{s}\"{s}}}", .{ op, file.root, file.path, try b64(a, file.text), labels });
+}
+
+fn fillerText(a: std.mem.Allocator, random: std.Random, words: usize, extra: []const u8) ![]const u8 {
+    var out = std.ArrayList(u8).empty;
+    for (0..words) |i| {
+        try out.appendSlice(a, vocabulary_words[random.uintLessThan(usize, vocabulary_words.len)]);
+        if (random.uintLessThan(u8, 3) == 0) try out.print(a, "{d}", .{random.uintLessThan(u32, 900)});
+        try out.append(a, if (i % 7 == 6) '\n' else ' ');
+    }
+    try out.appendSlice(a, extra);
+    return out.items;
+}
+
+/// The shapes `randomText` cannot make (S6-T34 rework, R5): terms sharing a
+/// prefix longer than 255 bytes, a word more than 127 times in a file (ordinals
+/// of 128 and above), a term in documents 70 apart, a 400-byte token and runs
+/// of blanks (section 5's escapes), three scripts, files of several chunks, a
+/// file moved to a path that sorts earlier, two roots and a label, and rounds
+/// that change every file.
+fn wideShapes(a: std.mem.Allocator, random: std.Random, long_prefix: usize) !std.ArrayList(WideFile) {
+    var files = std.ArrayList(WideFile).empty;
+    for (0..160) |i| {
+        const extra = if (i % 70 == 0) " widegap" else "";
+        try files.append(a, .{ .root = "home", .path = try std.fmt.allocPrint(a, "d0/f{d:0>3}.md", .{i}), .text = try fillerText(a, random, random.intRangeAtMost(usize, 6, 30), extra), .labels = "" });
+    }
+    const x = try a.alloc(u8, long_prefix);
+    @memset(x, 'x');
+    const prefix_text = try std.fmt.allocPrint(a, "{s}alpha {s}alpine {s}beta {s}q{d} {s}\n", .{ x, x, x, x, long_prefix, x[0 .. long_prefix - 30] });
+    try files.append(a, .{ .root = "home", .path = "p/prefix.md", .text = prefix_text, .labels = "" });
+    var many = std.ArrayList(u8).empty;
+    for (0..200) |_| try many.appendSlice(a, "repeat ");
+    try many.appendSlice(a, "\n");
+    for (0..131) |_| try many.appendSlice(a, "echo ");
+    try files.append(a, .{ .root = "home", .path = "p/many.md", .text = many.items, .labels = "" });
+    try files.append(a, .{ .root = "home", .path = "p/scripts.md", .text = "பள்ளி விடுமுறை நாள் 学校的假期 很长 مدرسة العطلة الصيف школа каникулы лето\nschool holiday\n", .labels = "" });
+    const token = try a.alloc(u8, 400);
+    @memset(token, 'k');
+    const blanks = try a.alloc(u8, 200);
+    @memset(blanks, ' ');
+    try files.append(a, .{ .root = "home", .path = "p/escapes.md", .text = try std.mem.concat(a, u8, &.{ "before ", token, blanks, "after\t\t\t\tlast\n" }), .labels = "" });
+    var chunks = std.ArrayList(u8).empty;
+    for (0..60) |line| try chunks.print(a, "line {d} harbour lantern {s}\n", .{ line, vocabulary_words[line % vocabulary_words.len] });
+    try files.append(a, .{ .root = "home", .path = "p/chunks.md", .text = chunks.items, .labels = "" });
+    for (0..12) |i| {
+        try files.append(a, .{ .root = "school", .path = try std.fmt.allocPrint(a, "s/s{d:0>2}.md", .{i}), .text = try fillerText(a, random, 12, " tide"), .labels = "[\"kids\"]" });
+    }
+    return files;
+}
+
+test "S6-T34 rework 5: the streamed merge and the decoding path write the same bytes over the shapes the random rounds cannot make" {
+    var rounds: usize = 0;
+    var files_compared: usize = 0;
+    for ([_]usize{ 1, 2, 3 }, [_]usize{ 280, 300, 330 }) |seed, prefix| {
+        var streamed = try Fixture.init();
+        defer streamed.deinit();
+        var decoded = try Fixture.init();
+        defer decoded.deinit();
+        const a = streamed.arena();
+        var prng = std.Random.DefaultPrng.init(seed);
+        const random = prng.random();
+        var model = try wideShapes(a, random, prefix);
+        const roots = "[{\"root_id\":\"home\",\"label\":\"Home\",\"kind\":\"host\"},{\"root_id\":\"school\",\"label\":\"School\",\"kind\":\"icloud\"}]";
+        var requests = std.ArrayList([]const u8).empty;
+
+        var adds = std.ArrayList([]const u8).empty;
+        for (model.items) |file| try adds.append(a, try wideOp(a, "add", file));
+        try requests.append(a, try joinChanges(a, roots, adds.items));
+
+        // Round 1: changes (a chunked file among them), removals from the
+        // middle, files that sort before everything, a move to an earlier
+        // path, a pending entry.
+        var round = std.ArrayList([]const u8).empty;
+        for ([_]usize{ 3, 71, 140, 164, 166 }) |at| {
+            model.items[at].text = try fillerText(a, random, 20, " widegap");
+            try round.append(a, try wideOp(a, "change", model.items[at]));
+        }
+        for ([_]usize{ 100, 99, 40 }) |at| {
+            try round.append(a, try std.fmt.allocPrint(a, "{{\"op\":\"remove\",\"root_id\":\"home\",\"path\":\"{s}\"}}", .{model.items[at].path}));
+            _ = model.orderedRemove(at);
+        }
+        for (0..6) |i| {
+            const file = WideFile{ .root = "home", .path = try std.fmt.allocPrint(a, "a0/n{d}.md", .{i}), .text = try fillerText(a, random, 15, " alpha"), .labels = "" };
+            try model.append(a, file);
+            try round.append(a, try wideOp(a, "add", file));
+        }
+        const moved_from = model.items[110].path;
+        model.items[110].path = "a/early.md";
+        try round.append(a, try std.fmt.allocPrint(a, "{{\"op\":\"move\",\"root_id\":\"home\",\"path\":\"a/early.md\",\"moved_from\":\"{s}\"}}", .{moved_from}));
+        try round.append(a, "{\"op\":\"pending\",\"root_id\":\"home\",\"path\":\"later/p.md\",\"size\":100,\"mtime_ms\":1000}");
+        try requests.append(a, try joinChanges(a, "[]", round.items));
+
+        // Round 2: every file changed.
+        round = std.ArrayList([]const u8).empty;
+        for (model.items) |*file| {
+            file.text = try std.mem.concat(a, u8, &.{ file.text, " harbour" });
+            try round.append(a, try wideOp(a, "change", file.*));
+        }
+        try requests.append(a, try joinChanges(a, "[]", round.items));
+
+        // Round 3: five files written again unchanged, the prefix file and
+        // the repeat file removed (their terms vanish), one file added in
+        // the middle of the widegap run.
+        round = std.ArrayList([]const u8).empty;
+        for ([_]usize{ 0, 10, 50, 90, 120 }) |at| try round.append(a, try wideOp(a, "change", model.items[at]));
+        for ([_][]const u8{ "p/prefix.md", "p/many.md" }) |path| {
+            try round.append(a, try std.fmt.allocPrint(a, "{{\"op\":\"remove\",\"root_id\":\"home\",\"path\":\"{s}\"}}", .{path}));
+        }
+        try round.append(a, try wideOp(a, "add", .{ .root = "home", .path = "d0/f070a.md", .text = "widegap middle", .labels = "" }));
+        try requests.append(a, try joinChanges(a, "[]", round.items));
+
+        for (requests.items) |request| {
+            _ = try streamed.applyOk(request, .{});
+            _ = try decoded.applyOk(request, .{ .decode_previous_lexical = true });
+            const listing = try streamed.listing();
+            try std.testing.expectEqualStrings(listing, try decoded.listing());
+            rounds += 1;
+            files_compared += std.mem.count(u8, listing, "\n");
+        }
+        try std.testing.expect((try currentManifest(&streamed)).lexical_v4);
+    }
+    std.debug.print("S6-T34 rework: {d} rounds of wide shapes in 3 seeds, {d} files compared, no difference\n", .{ rounds, files_compared });
+}
+
+/// What `applyChanges` came to, as text: "ok", the refusal's message, or the
+/// error's name.
+fn outcomeText(f: *Fixture, request: []const u8, options: apply.Options) ![]const u8 {
+    const outcome = apply.applyChanges(f.arena(), io, f.out, request, options) catch |err| return std.fmt.allocPrint(f.arena(), "error.{s}", .{@errorName(err)});
+    return switch (outcome) {
+        .ok => "ok",
+        .failed => |failure| std.fmt.allocPrint(f.arena(), "refused: {s}", .{failure.message}),
+    };
+}
+
+const Damage = struct { name: []const u8, expected: []const u8 };
+
+/// Header fields of a `HYBLEX03`/`04` section (`lexical_segment.zig`).
+const lex_terms_at: usize = 16;
+const lex_positions_len_at: usize = 56;
+const lex_offsets_len_at: usize = 64;
+
+fn setLexical(f: *Fixture, bytes: []u8, reseal: bool, sync_manifest: bool, good_manifest: manifest.Manifest) !void {
+    // A flipped magic has no header length: nothing to re-seal, the manifest keeps its checksum.
+    const header_length = lexical_segment_module.headerLengthOfBytes(bytes);
+    if (reseal and header_length != 0) resealSection(bytes, header_length);
+    var metadata = good_manifest;
+    if (sync_manifest) {
+        metadata.lexical_bytes = bytes.len;
+        if (header_length != 0) metadata.lexical_checksum = storedSectionChecksum(bytes, header_length);
+    }
+    try f.out.writeFile(io, .{ .sub_path = good_manifest.lexical_file, .data = bytes });
+    try writeManifest(f, metadata);
+}
+
+/// A base of 14 random files and one more round, so the previous section has
+/// many terms with shared prefixes, then the update that merges over it.
+fn damageFixture(f: *Fixture, random: std.Random, model: *std.ArrayList(StreamModelFile), counter: *usize) ![]const u8 {
+    const a = f.arena();
+    _ = try f.applyOk(try randomRound(a, random, model, counter, true), .{});
+    _ = try f.applyOk(try randomRound(a, random, model, counter, false), .{});
+    return joinChanges(a, "[]", &.{try opJson(a, "change", model.items[0].path, "alpha canal harbour fresh words only")});
+}
+
+test "S6-T34 ruling 12(ii): a damaged previous section is refused by the streamed merge with the error the decoding path gives, planted and truncated" {
+    var streamed = try Fixture.init();
+    defer streamed.deinit();
+    var decoded = try Fixture.init();
+    defer decoded.deinit();
+    var model_s = std.ArrayList(StreamModelFile).empty;
+    var model_d = std.ArrayList(StreamModelFile).empty;
+    var counter_s: usize = 0;
+    var counter_d: usize = 0;
+    var prng_s = std.Random.DefaultPrng.init(77);
+    var prng_d = std.Random.DefaultPrng.init(77);
+    const request = try damageFixture(&streamed, prng_s.random(), &model_s, &counter_s);
+    _ = try damageFixture(&decoded, prng_d.random(), &model_d, &counter_d);
+    const a = streamed.arena();
+    const good_manifest = try currentManifest(&streamed);
+    const good_manifest_bytes = try streamed.out.readFileAlloc(io, "MANIFEST", a, .unlimited);
+    const good = try streamed.out.readFileAlloc(io, good_manifest.lexical_file, a, .unlimited);
+    try std.testing.expect(good_manifest.lexical_v4);
+    const header = try lexical_segment_module.inspect(good);
+    const range = positionsRange(good);
+
+    // The planted corruptions of S4-T13's tests and a truncated section, each
+    // run over both paths: the same outcome, and the one the test of its kind
+    // expects.
+    const planted = [_]struct { name: []const u8, expected: []const u8 }{
+        .{ .name = "a flipped byte of section 4, not re-sealed", .expected = "error.ChecksumMismatch" },
+        .{ .name = "the same byte re-sealed in the section, not in the manifest", .expected = "error.LexicalSectionChecksumMismatch" },
+        .{ .name = "a re-sealed zero gap in a carried posting", .expected = "error.InvalidPositions" },
+        .{ .name = "a re-sealed byte appended to section 4", .expected = "error.InvalidLexicalSection" },
+        .{ .name = "section 4 one byte short, re-sealed", .expected = "error.InvalidLexicalSection" },
+        .{ .name = "a re-sealed byte appended to section 5", .expected = "error.InvalidLexicalSection" },
+        .{ .name = "section 5 one byte short, re-sealed", .expected = "error.InvalidLexicalSection" },
+        .{ .name = "truncated by 7 bytes, manifest unchanged", .expected = "error.LexicalSectionSizeMismatch" },
+        .{ .name = "truncated by 7 bytes, manifest follows", .expected = "error.Truncated" },
+        .{ .name = "one term more than the manifest holds, re-sealed", .expected = "error.TermCapacityTooSmall" },
+        .{ .name = "one term fewer than the section holds, re-sealed", .expected = "error.InvalidSectionLength" },
+    };
+    for (planted, 0..) |case, which| {
+        const bytes = try a.dupe(u8, good);
+        var reseal = true;
+        var sync = true;
+        var shaped: []u8 = bytes;
+        switch (which) {
+            0 => {
+                bytes[range.start] ^= 0x01;
+                reseal = false;
+                sync = false;
+            },
+            1 => {
+                bytes[range.start] ^= 0x01;
+                sync = false;
+            },
+            2 => {
+                // The second ordinal of a posting, a one-byte gap set to zero (S4-T13 ruling 2(b)).
+                const index = try lexical_segment_module.decodeWith(good, try a.alloc(@import("core").postings.TermEntry, header.term_count), try a.alloc(@import("core").postings.Posting, header.posting_count), try a.alloc(u32, header.document_count), .{ .inspected = header, .term_text_allocator = a });
+                var at: usize = 0;
+                var target: ?usize = null;
+                for (index.postings) |posting| {
+                    for (0..posting.term_frequency) |k| {
+                        const here = at;
+                        const value = @import("core").postings.readVarint(index.positions.?.positions, &at).?;
+                        if (target == null and k == 1 and at == here + 1 and value != 0) target = here;
+                    }
+                }
+                bytes[range.start + target.?] = 0;
+            },
+            3, 4, 5, 6 => {
+                const in_positions = which < 5;
+                const grow = which == 3 or which == 5;
+                const section_start = if (in_positions) range.start else range.start + range.len;
+                const section_len = if (in_positions) range.len else header.offsets_bytes;
+                const end = section_start + section_len;
+                const field = if (in_positions) lex_positions_len_at else lex_offsets_len_at;
+                shaped = if (grow)
+                    try std.mem.concat(a, u8, &.{ good[0..end], &.{0x00}, good[end..] })
+                else
+                    try std.mem.concat(a, u8, &.{ good[0 .. end - 1], good[end..] });
+                std.mem.writeInt(u64, shaped[field..][0..8], if (grow) section_len + 1 else section_len - 1, .little);
+            },
+            7 => {
+                shaped = bytes[0 .. bytes.len - 7];
+                reseal = false;
+                sync = false;
+            },
+            8 => {
+                shaped = bytes[0 .. bytes.len - 7];
+                reseal = false;
+            },
+            9 => {
+                std.mem.writeInt(u32, bytes[lex_terms_at..][0..4], @as(u32, @intCast(header.term_count + 1)), .little);
+            },
+            10 => {
+                std.mem.writeInt(u32, bytes[lex_terms_at..][0..4], @as(u32, @intCast(header.term_count - 1)), .little);
+            },
+            else => unreachable,
+        }
+        try setLexical(&streamed, shaped, reseal, sync, good_manifest);
+        try setLexical(&decoded, shaped, reseal, sync, good_manifest);
+        const via_stream = try outcomeText(&streamed, request, .{});
+        const via_decode = try outcomeText(&decoded, request, .{ .decode_previous_lexical = true });
+        std.debug.print("S6-T34 planted: {s}: streamed {s}, decoding path {s}\n", .{ case.name, via_stream, via_decode });
+        try std.testing.expectEqualStrings(via_decode, via_stream);
+        try std.testing.expectEqualStrings(case.expected, via_stream);
+        // Nothing was published, and the good section put back, the update runs.
+        try streamed.out.writeFile(io, .{ .sub_path = good_manifest.lexical_file, .data = good });
+        try streamed.out.writeFile(io, .{ .sub_path = "MANIFEST", .data = good_manifest_bytes });
+        try decoded.out.writeFile(io, .{ .sub_path = good_manifest.lexical_file, .data = good });
+        try decoded.out.writeFile(io, .{ .sub_path = "MANIFEST", .data = good_manifest_bytes });
+    }
+    try std.testing.expectEqualStrings(try decoded.listing(), try streamed.listing());
+}
+
+test "S6-T34 ruling 12(ii): any one byte of a previous section changed and re-sealed is refused alike by both paths, or merged to the same bytes" {
+    var streamed = try Fixture.init();
+    defer streamed.deinit();
+    var decoded = try Fixture.init();
+    defer decoded.deinit();
+    var model_s = std.ArrayList(StreamModelFile).empty;
+    var model_d = std.ArrayList(StreamModelFile).empty;
+    var counter_s: usize = 0;
+    var counter_d: usize = 0;
+    var prng_s = std.Random.DefaultPrng.init(91);
+    var prng_d = std.Random.DefaultPrng.init(91);
+    const request = try damageFixture(&streamed, prng_s.random(), &model_s, &counter_s);
+    _ = try damageFixture(&decoded, prng_d.random(), &model_d, &counter_d);
+    var flips = std.Random.DefaultPrng.init(5);
+    const random = flips.random();
+    var refused: usize = 0;
+    var accepted: usize = 0;
+    var by_name = std.StringHashMap(usize).init(streamed.arena());
+    const a = streamed.arena();
+    const masks = [_]u8{ 0x01, 0x02, 0x04, 0x10, 0x80, 0xff };
+    for (0..600) |_| {
+        const good_manifest = try currentManifest(&streamed);
+        const good_manifest_bytes = try streamed.out.readFileAlloc(io, "MANIFEST", a, .unlimited);
+        const good = try streamed.out.readFileAlloc(io, good_manifest.lexical_file, a, .unlimited);
+        const bytes = try a.dupe(u8, good);
+        // Anywhere in the section but the checksum itself (re-sealed below).
+        var at = random.uintLessThan(usize, bytes.len);
+        while (at >= 80 and at < 88) at = random.uintLessThan(usize, bytes.len);
+        bytes[at] ^= masks[random.uintLessThan(usize, masks.len)];
+        try setLexical(&streamed, bytes, true, true, good_manifest);
+        try setLexical(&decoded, bytes, true, true, good_manifest);
+        const via_stream = try outcomeText(&streamed, request, .{});
+        const via_decode = try outcomeText(&decoded, request, .{ .decode_previous_lexical = true });
+        if (!std.mem.eql(u8, via_decode, via_stream)) {
+            std.debug.print("S6-T34 flip at {d}: streamed {s}, decoding path {s}\n", .{ at, via_stream, via_decode });
+            return error.TestUnexpectedResult;
+        }
+        if (std.mem.eql(u8, via_stream, "ok")) {
+            // Another well-formed section: both published, the same bytes.
+            try std.testing.expectEqualStrings(try decoded.listing(), try streamed.listing());
+            accepted += 1;
+        } else {
+            refused += 1;
+            const entry = try by_name.getOrPut(via_stream);
+            if (!entry.found_existing) entry.value_ptr.* = 0;
+            entry.value_ptr.* += 1;
+            try streamed.out.writeFile(io, .{ .sub_path = good_manifest.lexical_file, .data = good });
+            try streamed.out.writeFile(io, .{ .sub_path = "MANIFEST", .data = good_manifest_bytes });
+            try decoded.out.writeFile(io, .{ .sub_path = good_manifest.lexical_file, .data = good });
+            try decoded.out.writeFile(io, .{ .sub_path = "MANIFEST", .data = good_manifest_bytes });
+        }
+    }
+    std.debug.print("S6-T34 flips: 600 re-sealed one-byte changes, {d} refused alike, {d} merged to the same bytes\n", .{ refused, accepted });
+    var it = by_name.iterator();
+    while (it.next()) |entry| std.debug.print("  {s}: {d}\n", .{ entry.key_ptr.*, entry.value_ptr.* });
+    try std.testing.expect(refused > 0);
+}

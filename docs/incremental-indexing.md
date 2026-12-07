@@ -301,6 +301,51 @@ error and publishes nothing. Dart: `IndexFolderReport.recovered`
 tokens in one lexical index would silently produce incoherent scoring rather
 than a clean error.
 
+### What an update holds in memory (S6-T34)
+
+The design is unchanged: a generation is written whole, so every section is
+produced again on every update, and the previous generation's files are read
+whole into the write's memory. What changed is what is held at once. The
+previous lexical section is no longer decoded into arrays and the merged index
+no longer exists whole: the previous section is read term by term, its carried
+postings are merged with the batch's and written into the encoded section as
+they are merged, and the checks the whole-index validation made are made on
+that walk (a damaged previous section is refused with the error it has always
+had; two of the checks, that a term's frequency equals the length of its list
+and that the lists are contiguous, hold by construction of the writer and are
+not walked; a section older than `HYBLEX04` still takes the decoding path,
+which stays in the code and is tested against the streamed one byte for byte).
+The files written are identical to what the earlier path wrote.
+
+Where the peak falls, by the footprint read at each stage boundary of the
+twelfth slice (22,000 files, 2,000 added; `SEARCH_SIMPLI_APPLY_STAGES` marks
+with a counter of the footprint added in a scratch build): the previous files
+are read whole (the footprint goes from 65 to 157 MiB with the request and
+decoded documents), the batch's tokens are built (224.6 MiB), then the merge
+runs with its own buffers and the encoded section (high-water mark 318.5 MiB
+at the end of the merge, 277 to 318 MiB), and when the merge returns its
+buffers are given back (266.2 MiB). Only then are the new documents section
+(313.5 MiB), the source, the profile and the state encoded: the highest mark of
+the call, **326.5 MiB, is after the merge, at the state section**, where the
+previous files (read whole, still held), the new sections and the batch are all
+live. The merge's buffers and the new documents section are never live
+together. The merge's own mark is 8 MiB lower, which is why giving the
+previous lexical file back after the merge lowered the peak by 8 MiB only (326.4
+to 318.5 MiB: the merge's mark): the file is dead after the merge, so the
+late marks fall by its size, and the merge's own mark becomes the highest. Measured on macOS arm64, a Python process
+calling the library (physical footprint): 2,000 small files onto 22,000 peak at
+326.5 MiB (903.2 before). The peak grows by about 20 MiB per further slice of
+2,000 small files on average (17.3 over slices 2 to 12, 21.5 over slices 13 to
+24 of one run; before, 65 to 77), single slices by up to about 40, and was
+577.7 MiB at 48,000 files. One 6 MiB file of random words peaks at 270 MiB,
+unchanged (its peak is the fresh build, which has no previous section), and
+the first write of 2,000 files of 20 to 60 KB each (about 80 MB of text in
+one call) peaks at 1,819.5 MiB for the same reason. What would bring the
+growth under 10 MiB a slice, and lower the late marks, is reading the previous
+sections in windows (or mapped) and writing the outputs as they are produced:
+not done. Memory goes back when the write ends (S6-T33, S6-T34) and, for a
+handle, when it is closed; an open handle holds the decoded index.
+
 ### What this is not
 
 - No delta segments, write-ahead log, background compaction, or query-time
