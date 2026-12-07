@@ -1,5 +1,55 @@
 # Changelog
 
+## 0.13.3 (S6-T34; contract 2.11.0; patch: a write peaks lower and a closed handle gives its memory back, no API change)
+
+The three natives are rebuilt from the source of S6-T34. No Dart API, C ABI,
+contract (`contracts/` stays 2.11.0), index format or answer changed: the
+generation files a write produces are byte-identical to 0.13.2's (checked over
+twelve slices of 2,000 files, updates, deletions, renames, an update that
+changes nothing and a batch of pending entries only: 0 differences in 1,161
+files). Three changes, each its own step of the task:
+
+- The core's build scratch no longer comes from Zig's `smp_allocator` (which
+  keeps its slabs), so a library host that applies a folder in slices keeps
+  nothing: 22.9 MiB above where it began after twelve slices of 2,000 files
+  (0.13.2: 202 MiB above).
+- `ss_open`'s handle takes what it loads from memory that is unmapped at
+  `ss_close`. A host that opens and closes a handle after each write held
+  954.7 MiB after eight slices in a Python process (0.13.2: the same, it was
+  not covered); it now holds 61.0 MiB (the start: 14.0 MiB). The same loop in a
+  Dart process went 996.8 to 224.4 MiB after eight slices.
+- The merge is streamed: the previous lexical section is read term by term and
+  the merged section is written as it is merged, so the previous index is never
+  decoded whole and the merged one never exists whole. The peak of one write of
+  2,000 small files onto 22,000 files (the twelfth slice) goes from 903 to
+  about 326 MiB of physical footprint, and the write takes 11 % less time over
+  the twelve slices. Every check the whole-index validation made is kept, as a
+  walk; a damaged previous section is refused with the error it was.
+  A previous section older than `HYBLEX04` goes through the earlier path.
+
+What a host does not gain:
+
+- The peak still grows with the index, by up to about 24 MiB for each further
+  slice of 2,000 files (0.13.2: 65 to 77 MiB): the previous generation's files
+  are read whole and the new ones are held beside them. Under 10 MiB a slice
+  would need those read in windows; it is not done.
+- A fresh build's peak is unchanged: one 6 MiB file of random words peaks at
+  about 270 MiB, as before.
+- **An open handle holds the decoded index**, about 348 MiB at 24,000 small
+  files (growing by about 25 MiB a slice of 2,000), so a host that keeps one
+  handle open across its writes pays that on top of the write's peak (the
+  twelfth slice peaks at about 1,000 MiB in a Python process, 1,168 MiB in a
+  Dart one, with a handle kept open). A host that must stay small closes the
+  handle before it writes.
+- Reads pay nothing (0 of 181 judged questions slower by the five-run rule);
+  the update cells of the measured baseline are within 6 % of 0.13.2's in time
+  and use a third less memory at 100,000 files.
+
+Measured on macOS arm64 only; Linux and the phone are not measured. The
+libraries' sizes: macOS 2,045,560 B (0.13.2: 2,012,824 B), Android 2,060,608 B
+(2,045,112 B), iOS framework binary 2,006,320 B (1,989,984 B).
+`native/SOURCE-SHA256` is restamped; `tool/check_native.sh` passes.
+
 ## 0.13.2 (S6-T33; contract 2.11.0; patch: the natives give a write's memory back, no API change)
 
 The three natives are rebuilt from the source of S6-T33. No Dart API, C ABI,
