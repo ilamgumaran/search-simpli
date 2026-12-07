@@ -130,8 +130,28 @@ pub const Current = struct {
     /// publish at an exact point (no threads, no sleeps). Never called in a
     /// non-test build.
     hook: ?*const fn (current: *Current, step: Step, attempt: usize) void = null,
+    /// Tests only: the wall clock in nanoseconds since 1970, when set.
+    clock: ?*const fn () i96 = null,
+    /// A hash and the length of the `MANIFEST` bytes read when the identity was
+    /// recorded; none when the file was larger than `max_fingerprinted`.
+    fingerprint: ?Fingerprint = null,
+    /// Set by the first request that finds the clock 2 s or more past the
+    /// recorded file's modification time: from then on the unchanged path is
+    /// one `stat` (no clock, no read) until the next record.
+    trusted: bool = false,
+    /// Reads of `MANIFEST` made to confirm an unchanged identity inside the
+    /// window (`refresh`); not in any response.
+    confirms: usize = 0,
 
-    pub const Step = enum { before_open, open_failed, after_open };
+    /// A `MANIFEST` larger than this is not fingerprinted (it is small).
+    pub const max_fingerprinted: usize = 64 * 1024;
+    /// git's "racily clean" window: an identity whose file was modified less
+    /// than this long ago cannot be trusted by its time.
+    pub const racy_window_ns: i96 = 2 * std.time.ns_per_s;
+
+    pub const Fingerprint = struct { hash: u64, len: usize };
+
+    pub const Step = enum { before_open, open_failed, after_open, before_recheck };
 
     const OpenError = error{ ManifestGone, ManifestUnreadable, IndexKeptChanging };
 
@@ -149,9 +169,32 @@ pub const Current = struct {
             },
             else => return err,
         };
+        current.adopt(opened);
+        return current;
+    }
+
+    fn adopt(current: *Current, opened: Opened) void {
         current.generation = opened.generation;
         current.identity = opened.identity;
-        return current;
+        current.fingerprint = opened.fingerprint;
+        current.trusted = false;
+    }
+
+    fn nowNs(current: *Current) i96 {
+        if (comptime builtin.is_test) if (current.clock) |clock| return clock();
+        return std.Io.Timestamp.now(current.io, .real).nanoseconds;
+    }
+
+    /// Read `MANIFEST` into a stack buffer (no allocation) and hash it. Null
+    /// when it cannot be read or is larger than `max_fingerprinted`.
+    fn fingerprintNow(current: *Current) ?Fingerprint {
+        var buffer: [max_fingerprinted]u8 = undefined;
+        const file = std.Io.Dir.cwd().openFile(current.io, current.manifest_path, .{}) catch return null;
+        defer file.close(current.io);
+        var reader = file.reader(current.io, &.{});
+        const length = reader.interface.readSliceShort(&buffer) catch return null;
+        if (length == buffer.len) return null;
+        return .{ .hash = std.hash.Wyhash.hash(0, buffer[0..length]), .len = length };
     }
 
     pub fn close(current: *Current) void {
@@ -176,7 +219,7 @@ pub const Current = struct {
         if (comptime builtin.is_test) if (current.hook) |hook| hook(current, step, attempt);
     }
 
-    const Opened = struct { generation: Generation, identity: ManifestIdentity };
+    const Opened = struct { generation: Generation, identity: ManifestIdentity, fingerprint: ?Fingerprint };
 
     /// Open the published generation and learn which `MANIFEST` it was read
     /// from, without reading `MANIFEST` a second time (the library's open
@@ -196,8 +239,8 @@ pub const Current = struct {
     /// serving is the one choice that cannot answer the wrong generation.)
     /// An open that fails while `MANIFEST` has changed since S1 is retried the
     /// same way (a publish that pruned the generation under the open). Not
-    /// handled, and named: an identity that repeats (see
-    /// `docs/generation-lifecycle.md`, "A running server").
+    /// handled, and named: an identity that repeats after the racy window
+    /// (`refresh`; `docs/generation-lifecycle.md`, "A running server").
     fn openStable(current: *Current) !Opened {
         var s1 = try current.statManifest();
         var attempt: usize = 0;
@@ -220,15 +263,41 @@ pub const Current = struct {
                 generation.close(current.gpa);
                 return err;
             };
-            if (s1.eql(s2)) return .{ .generation = generation, .identity = s2 };
-            generation.close(current.gpa);
-            s1 = s2;
+            if (!s1.eql(s2)) {
+                generation.close(current.gpa);
+                s1 = s2;
+                continue;
+            }
+            // S1 equals S2: the open read that file. Fingerprint its bytes
+            // (the window rule in `refresh` compares them) and `stat` once
+            // more (S3): a publish landing between S2 and the read is a
+            // mismatch, and the tries go round again.
+            const fingerprint = current.fingerprintNow();
+            current.call(.before_recheck, attempt);
+            const s3 = current.statManifest() catch |err| {
+                generation.close(current.gpa);
+                return err;
+            };
+            if (!s2.eql(s3)) {
+                generation.close(current.gpa);
+                s1 = s3;
+                continue;
+            }
+            return .{ .generation = generation, .identity = s2, .fingerprint = fingerprint };
         }
         return error.IndexKeptChanging;
     }
 
     /// Before a request: one `stat` of `MANIFEST` by path; equal to what the
-    /// open recorded means nothing changed, and nothing is read or allocated.
+    /// open recorded means nothing changed, and nothing is read or allocated,
+    /// except inside the racy window (less than 2 s past the recorded file's
+    /// modification time), where the file's bytes are read into a stack
+    /// buffer and their fingerprint compared. Covered: any replacement whose
+    /// identity differs, and any replacement within the window. Not covered:
+    /// a replacement with an identical inode, size and modification time
+    /// after the window (only where a later write can carry an earlier or
+    /// equal timestamp), and a file system whose `stat` or read is stale (a
+    /// network share's attribute cache).
     /// Otherwise another process published (or removed) the index: the old
     /// generation is closed and the published one opened before the request
     /// is answered. Returns null when a generation is served, else the words
@@ -239,11 +308,26 @@ pub const Current = struct {
             current.drop();
             return current.unavailable(err);
         };
-        if (current.generation != null) if (current.identity) |known| if (known.eql(seen)) return null;
+        if (current.generation != null and current.identity != null and current.identity.?.eql(seen)) {
+            if (current.trusted) return null;
+            // Racily clean (git's rule): a file modified within the window
+            // cannot be trusted by its time, since a later write in the same
+            // time unit can carry the same identity. Confirm by the bytes.
+            if (current.nowNs() - seen.mtime_ns >= racy_window_ns) {
+                current.trusted = true;
+                return null;
+            }
+            current.confirms += 1;
+            if (current.fingerprint != null) {
+                if (current.fingerprintNow()) |now| {
+                    const recorded = current.fingerprint.?;
+                    if (now.hash == recorded.hash and now.len == recorded.len) return null;
+                }
+            }
+        }
         current.drop();
         const opened = current.openStable() catch |err| return current.unavailable(err);
-        current.generation = opened.generation;
-        current.identity = opened.identity;
+        current.adopt(opened);
         return null;
     }
 
@@ -253,8 +337,7 @@ pub const Current = struct {
     pub fn reload(current: *Current) !void {
         const next = try current.openStable();
         if (current.generation) |old| old.close(current.gpa);
-        current.generation = next.generation;
-        current.identity = next.identity;
+        current.adopt(next);
     }
 
     /// Close the served generation: nothing of it is answered again.
@@ -1146,7 +1229,7 @@ const S6T31Prune = struct {
                     .failed => @panic("hook publish failed"),
                 };
             },
-            .after_open => {},
+            .after_open, .before_recheck => {},
         }
     }
 };
@@ -1230,4 +1313,112 @@ test "S6-T31: rpc.Current, a stat that fails but not for a missing file is told 
     try S6T31Rpc.present(answer, "index not available: the index could not be read (NameTooLong); publish the index, then ask again");
     try S6T31Rpc.absent(answer, "no MANIFEST");
     try std.testing.expect(served.current.generation == null);
+}
+
+// S6-T31 ruling 29: the racy window. The clock is the test's (`Current.clock`).
+const S6T31Clock = struct {
+    var now_ns: i96 = 0;
+    fn read() i96 {
+        return now_ns;
+    }
+};
+
+const S6T31Racy = struct {
+    served: Served,
+    tmp: std.testing.TmpDir,
+    arena_state: std.heap.ArenaAllocator,
+
+    fn init(self: *S6T31Racy) !void {
+        self.arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+        self.tmp = std.testing.tmpDir(.{ .iterate = true });
+        const a = self.arena_state.allocator();
+        _ = (try apply.applyChanges(a, std.testing.io, self.tmp.dir, s6_t31_first, .{})).ok;
+        const path = try std.fmt.allocPrint(a, ".zig-cache/tmp/{s}", .{self.tmp.sub_path});
+        self.served = try Served.open(std.testing.allocator, std.testing.io, path, .{});
+        self.served.current.clock = S6T31Clock.read;
+    }
+
+    fn deinit(self: *S6T31Racy) void {
+        self.served.close();
+        self.tmp.cleanup();
+        self.arena_state.deinit();
+    }
+
+    /// The test's clock reads `offset_ns` after the modification time of the
+    /// `MANIFEST` now in the folder.
+    fn clockAt(self: *S6T31Racy, offset_ns: i96) !void {
+        S6T31Clock.now_ns = (try s6t31StatNow(&self.served)).mtime_ns + offset_ns;
+    }
+
+    /// Publish generation 2 without week.md, then overwrite what the server
+    /// recorded with the new file's identity: the file system "reused everything".
+    fn publishAndReuse(self: *S6T31Racy) !void {
+        const a = self.arena_state.allocator();
+        _ = (try apply.applyChanges(a, std.testing.io, self.tmp.dir, s6_t31_remove_week, .{})).ok;
+        self.served.current.identity = try s6t31StatNow(&self.served);
+        self.served.current.trusted = false;
+    }
+};
+
+test "S6-T31: rpc.Current, inside the racy window an identity that repeats is confirmed by the bytes and the server reopens" {
+    var racy: S6T31Racy = undefined;
+    try racy.init();
+    defer racy.deinit();
+    const a = racy.arena_state.allocator();
+    try racy.publishAndReuse();
+    try racy.clockAt(1 * std.time.ns_per_s);
+    const status = try S6T31Rpc.ask(&racy.served, a, "index_status", "{}");
+    try S6T31Rpc.present(status, "\"generation\":2,");
+    try std.testing.expectEqual(@as(usize, 2), racy.served.current.opens);
+    try std.testing.expectEqual(@as(usize, 1), racy.served.current.confirms);
+    try S6T31Rpc.absent(try S6T31Rpc.ask(&racy.served, a, "find", "{\"query\":\"heron\"}"), s6_t31_name);
+}
+
+test "S6-T31: rpc.Current, past the window nothing is confirmed, and an identity that repeats is the documented residual" {
+    var racy: S6T31Racy = undefined;
+    try racy.init();
+    defer racy.deinit();
+    const a = racy.arena_state.allocator();
+    try racy.publishAndReuse();
+    try racy.clockAt(10 * std.time.ns_per_s);
+    // The first request finds the clock past the window and trusts the record;
+    // the file system said "unchanged", so the old generation is what answers.
+    const stale = try S6T31Rpc.ask(&racy.served, a, "read_span", "{\"root_id\":\"school\",\"path\":\"week.md\",\"start_line\":1,\"end_line\":5}");
+    try S6T31Rpc.present(stale, s6_t31_text);
+    var request: usize = 0;
+    while (request < 1000) : (request += 1) _ = try S6T31Rpc.ask(&racy.served, a, "index_status", "{}");
+    try std.testing.expectEqual(@as(usize, 0), racy.served.current.confirms);
+    try std.testing.expectEqual(@as(usize, 1), racy.served.current.opens);
+    try std.testing.expect(racy.served.current.trusted);
+}
+
+test "S6-T31: rpc.Current, inside the window with nothing published: confirmations, no reopen" {
+    var racy: S6T31Racy = undefined;
+    try racy.init();
+    defer racy.deinit();
+    const a = racy.arena_state.allocator();
+    try racy.clockAt(1 * std.time.ns_per_s);
+    var request: usize = 0;
+    while (request < 10) : (request += 1) try S6T31Rpc.present(try S6T31Rpc.ask(&racy.served, a, "index_status", "{}"), "\"generation\":1,");
+    try std.testing.expectEqual(@as(usize, 10), racy.served.current.confirms);
+    try std.testing.expectEqual(@as(usize, 1), racy.served.current.opens);
+}
+
+test "S6-T31: rpc.Current, a publish between the read of MANIFEST and the last stat is retried" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const io = std.testing.io;
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    _ = (try apply.applyChanges(a, io, tmp.dir, s6_t31_first, .{})).ok;
+    const path = try std.fmt.allocPrint(a, ".zig-cache/tmp/{s}", .{tmp.sub_path});
+    var served = try Served.open(std.testing.allocator, io, path, .{});
+    defer served.close();
+    _ = (try apply.applyChanges(a, io, tmp.dir, s6_t31_remove_week, .{})).ok;
+    S6T31Hook.arm(a, tmp.dir, .before_recheck, 1, &served);
+    try S6T31Rpc.present(try S6T31Rpc.ask(&served, a, "index_status", "{}"), "\"generation\":3,");
+    // Start-up, the attempt that met generation 2 (S3 differed), and the one that read generation 3.
+    try std.testing.expectEqual(@as(usize, 3), served.current.opens);
+    try std.testing.expect(served.current.identity.?.eql(try s6t31StatNow(&served)));
 }
