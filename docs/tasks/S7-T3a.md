@@ -1,6 +1,6 @@
 # S7-T3a: the index size budget script reads today's index, and a test keeps it so
 
-**State:** filed by the orchestrator, 7 Dec 2026, from `main` at `1b98fe64`, on a finding of [S7-T3](S7-T3.md)'s builder; branch `task/S7-T3a`; built, awaiting review · **Depends on:** nothing ([S7-T3](S7-T3.md)'s harness calls the script and records its failure until this is merged) · **Size:** S · **Builder:** Sonnet 5.5 · **Validator and reviewer:** one Opus 5.5 look (documents and a script; no engine code)
+**State:** merged 7 Dec 2026 (built, one Opus review: PASS WITH FINDINGS; rework 1 under rulings 6 to 13; filed from `main` at `1b98fe64`) · **Depends on:** nothing ([S7-T3](S7-T3.md)'s harness calls the script and records its failure until this is merged) · **Size:** S · **Builder:** Sonnet 5.5 · **Validator and reviewer:** one Opus 5.5 look (documents and a script; no engine code)
 
 ## Why
 
@@ -482,3 +482,15 @@ section stay whole-file parts.
   comparison only).
 - The `tables` command.
 - Labels and vectors in record v5 (no engine index here has either; those branches were read against the writer only).
+
+## Merge (orchestrator, 7 Dec 2026)
+
+Merged to `main` from `task/S7-T3a` at `3a656a19` (the reviewer's verdict at `fb40e493`, then rework 1).
+
+- **The verdict at the merge.** PASS WITH FINDINGS, nothing blocking; R1 to R9 are closed by rework 1 (rulings 6 to 11), which the
+  reviewer did not see: the four plants that had passed each fail a named test now, by the builder's run.
+- **Checked on the merged tree before the push:** the home-path, layer and requirements checkers; no trailing whitespace; the whole Python
+  suite as CI runs it (894 tests, OK); GitHub's `checks` on the task head `3a656a19` (run 47799852289): success. No file under `zig/`, `bindings/`, `contracts/` or `fixtures/` changes.
+- **Left:** the split by section of the six measured-baseline folders comes with that baseline's rerun on a quiet machine;
+  `MANIFEST` and the profile section stay one part each.
+
