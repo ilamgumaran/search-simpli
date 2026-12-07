@@ -419,3 +419,79 @@ reference honest as the code moves. Optional.
   past its 32 KiB.
 - A term in more than 65,535 documents, more than 2^31 positions or a document number over 2^24 at
   run time: by reading only.
+
+## Second look (reviewer, 7 Dec 2026, at `d9cfc3d6`)
+
+**May merge with follow-ups:** R8 (carried, named in the task's follow-ups) and S1 (one figure of
+the Report to correct); neither touches the code or the bytes.
+
+Read: "Rulings 21 to 30", "Rework 1", the validator's V1 to V6, and `git diff 57bcf36f..d9cfc3d6`
+whole (the branch fast-forwarded from my review commit to `d9cfc3d6`). Not reread: the libraries'
+bytes (only the stamp against the digest) and the byte comparison (the builder reran it).
+
+1. **The code** (`apply.zig`). The guard is the first statement of `mergeStreamed` after reading
+   the header (`if (header.version != lexical_segment.version_v4) return error.UnsupportedVersion`),
+   before any allocation, so nothing can leak on that path; `UnsupportedVersion` is the reader's
+   error for a version it does not take (`inspect`); it cannot fire on a section the caller admitted,
+   since `openPrevious` opens a `Stream` only for `HYBLEX04`. The term count goes through
+   `std.math.cast(u32, ...)` and returns `CountOverflow` before the output is allocated; it is raised
+   at once rather than after the documents section, as the old validation did, which matters only in
+   a case nobody can reach. Nothing else in the merge changed (the rest of the code diff is the two
+   comments and the new test "S6-T34 rework 3", which hands the merge a `HYBLEX03` section directly).
+   No byte written can differ from the head I reviewed: the guard passes every admitted section and
+   the cast does not change a value that fits.
+2. **The new two-path test** ("S6-T34 rework 5") reaches every shape I listed: prefixes of 280, 300
+   and 330 bytes, a word 200 and another 131 times in one file, `widegap` 70 documents apart, a
+   400-byte token with 200 blanks and tabs, four scripts, a 60-line file (two chunks at the default
+   1,600 characters), a move to a path that sorts first, two roots and a label. Still missing, as
+   expected: counts beyond 65,535 documents or 2^24. Its "every file changed" round carries nothing,
+   so it runs the fresh build on both sides, not the streamed merge; harmless, and the other three
+   rounds of each seed do merge. **Plant 1** (`if (!shared and kept.items.len > 1) kept.items.len
+   -= 1;` before the interleave, scratch copy, Debug): **19 tests fail** (1 core, 18 tests), the new
+   rework-5 test among them with the two-path random test and the flip test. **NONE**: the head
+   passes all 712 (item 5).
+3. **R1, where the peak is.** True now. The rewritten section of `docs/incremental-indexing.md` and
+   the corrected step-4 paragraph agree with the code order (the merge's buffers are freed when
+   `mergeStreamed` returns; the documents section is encoded after `buildPositionalMerged`) and with
+   the builder's stage-boundary figures: 318.5 MiB at the end of the merge, 266.2 after it returns,
+   the call's highest 326.5 at the state section; the 8 MiB of step 4 is now explained the right way
+   round (the late marks fall by the file's size and the merge's mark becomes the highest). What
+   each part weighs at that mark is said to be unknown, which is honest.
+4. **The other sentences.** The header (`search_simpli.h`, the allocation paragraph and `ss_close`)
+   and `docs/zig-engine-api.md`: returned strings from `malloc`, a handle's snapshot and a write's
+   memory from the library's own pages, returned at `ss_close` and when the call returns (true for
+   all three writing functions: each builds its arena over `write_allocator`, `abi.zig:530`, `591`,
+   `815`), the 348 MiB an open handle holds, double close and use after close undefined and now
+   usually a fault. The Dart `open` doc says the same. The `openPrevious` comment and
+   `buildPositionalMerged`'s doc name both merges correctly. The changelog's 0.13.3 entry: the two
+   checks held by construction are named (a term's frequency equals its list's length; the lists are
+   contiguous); reads read "no cell failed ... not a proof that reads cost nothing"; 13 %; growth
+   "about 20 on average ..., single slices by up to about 40", 577.7 MiB at 48,000 files; the
+   large-file shape (1,819.5 MiB) with "a host bounds the text it hands to one call"; V3's two
+   starts. The two server documents carry the same growth, large-file and double-close sentences.
+   I found no sentence in the rework that claims more than was measured, except S1.
+5. **Checks.** `check_layers.py` OK (83 files hold 712 tests); `check_requirements.py` OK;
+   `check_no_home_paths.py` exit 0; `check_test_counts.py --run` (Debug) OK, 6 steps, **712 tests**
+   (core 319, operations 9, interfaces 51, tests 323 with 9 skips, fastmem 6, profile 4), the
+   rework-5 test printing "12 rounds of wide shapes in 3 seeds, 174 files compared, no difference";
+   `source_digest.py` prints `902a0648…3da82b`, equal to `native/SOURCE-SHA256`.
+
+| finding | status |
+| --- | --- |
+| R1 where the peak is | closed |
+| R2 the header and API document's allocation sentences; what a handle holds | closed |
+| R3 stale comments; the `HYBLEX04` guard | closed |
+| R4 the changelog's two claims | closed |
+| R5 the shapes the random test missed | closed |
+| R6 double close and use after close | closed |
+| R7 the term count cast | closed |
+| R8 a Debug-only cross-check of the two merges | carried (task follow-ups) |
+
+**S1 (Low; may follow).** "Rework 1" says the reviewer's first plant makes **87** tests fail (1 core,
+86 tests). Rerun here on `d9cfc3d6` with the same line it quotes, `zig build test`, Debug: **19**
+(1 core, 18 tests); 18 at `c0cf7609` in my first look. The conclusion stands (the new test fails), the
+figure does not; closed by correcting it or saying how 87 was counted.
+
+**Not checked in this look:** the rebuilt libraries' bytes and `check_native.sh`; the Dart package's
+analyze and tests; the builder's stage-boundary measurement itself (read, not rerun); the twelve-slice
+peak and time after the rework; GitHub's checks; any platform but macOS arm64.
