@@ -133,7 +133,7 @@ pub const Current = struct {
     /// Tests only: the wall clock in nanoseconds since 1970, when set.
     clock: ?*const fn () i96 = null,
     /// A hash and the length of the `MANIFEST` bytes read when the identity was
-    /// recorded; none when the file was larger than `max_fingerprinted`.
+    /// recorded; none when the file could not be read.
     fingerprint: ?Fingerprint = null,
     /// Set by the first request that finds the clock 2 s or more past the
     /// recorded file's modification time: from then on the unchanged path is
@@ -143,8 +143,10 @@ pub const Current = struct {
     /// window (`refresh`); not in any response.
     confirms: usize = 0,
 
-    /// A `MANIFEST` larger than this is not fingerprinted (it is small).
-    pub const max_fingerprinted: usize = 64 * 1024;
+    /// The `MANIFEST` is hashed in pieces of this size through one stack buffer,
+    /// so there is no size limit. Tests use a small piece so that a small file
+    /// has several.
+    pub const fingerprint_block: usize = if (builtin.is_test) 64 else 64 * 1024;
     /// git's "racily clean" window: an identity whose file was modified less
     /// than this long ago cannot be trusted by its time.
     pub const racy_window_ns: i96 = 2 * std.time.ns_per_s;
@@ -185,16 +187,22 @@ pub const Current = struct {
         return std.Io.Timestamp.now(current.io, .real).nanoseconds;
     }
 
-    /// Read `MANIFEST` into a stack buffer (no allocation) and hash it. Null
-    /// when it cannot be read or is larger than `max_fingerprinted`.
+    /// Hash `MANIFEST` in pieces of `fingerprint_block` through one stack buffer
+    /// (no allocation, no size limit). Null when it cannot be read.
     fn fingerprintNow(current: *Current) ?Fingerprint {
-        var buffer: [max_fingerprinted]u8 = undefined;
+        var buffer: [fingerprint_block]u8 = undefined;
         const file = std.Io.Dir.cwd().openFile(current.io, current.manifest_path, .{}) catch return null;
         defer file.close(current.io);
         var reader = file.reader(current.io, &.{});
-        const length = reader.interface.readSliceShort(&buffer) catch return null;
-        if (length == buffer.len) return null;
-        return .{ .hash = std.hash.Wyhash.hash(0, buffer[0..length]), .len = length };
+        var hasher = std.hash.Wyhash.init(0);
+        var total: usize = 0;
+        while (true) {
+            const length = reader.interface.readSliceShort(&buffer) catch return null;
+            hasher.update(buffer[0..length]);
+            total += length;
+            if (length < buffer.len) break;
+        }
+        return .{ .hash = hasher.final(), .len = total };
     }
 
     pub fn close(current: *Current) void {
@@ -1442,6 +1450,8 @@ const S6T31Unreadable = struct {
 
 test "S6-T31: rpc.Current, a read of MANIFEST that fails inside the window reopens, and answers -32005 if the open fails too" {
     if (builtin.os.tag == .windows) return error.SkipZigTest;
+    // A mode-0 file is still readable by root: nothing to show then.
+    if (builtin.os.tag != .windows and std.c.geteuid() == 0) return error.SkipZigTest;
     var racy: S6T31Racy = undefined;
     try racy.init();
     defer racy.deinit();
@@ -1465,4 +1475,34 @@ test "S6-T31: rpc.Current, a read of MANIFEST that fails inside the window reope
     try racy.tmp.dir.setFilePermissions(std.testing.io, "MANIFEST", std.Io.File.Permissions.default_file, .{});
     racy.served.current.hook = null;
     try S6T31Rpc.present(try S6T31Rpc.ask(&racy.served, a, "index_status", "{}"), "\"generation\":1,");
+}
+
+test "S6-T31: rpc.Current, a MANIFEST of several blocks is confirmed unchanged without a reopen, and reopened when a byte past the first block differs" {
+    var racy: S6T31Racy = undefined;
+    try racy.init();
+    defer racy.deinit();
+    const a = racy.arena_state.allocator();
+    // The test build hashes in blocks of 64 bytes (the real one, 64 KiB, is the
+    // same loop); the MANIFEST is several blocks long.
+    const manifest = try racy.tmp.dir.statFile(std.testing.io, "MANIFEST", .{});
+    try std.testing.expect(manifest.size > 2 * Current.fingerprint_block);
+    try racy.clockAt(1 * std.time.ns_per_s);
+    var request: usize = 0;
+    while (request < 5) : (request += 1) try S6T31Rpc.present(try S6T31Rpc.ask(&racy.served, a, "index_status", "{}"), "\"generation\":1,");
+    try std.testing.expectEqual(@as(usize, 5), racy.served.current.confirms);
+    try std.testing.expectEqual(@as(usize, 1), racy.served.current.opens);
+    // Flip the last byte in place (far past the first block), and make the
+    // recorded identity equal to the file's: only the bytes tell.
+    var file = try racy.tmp.dir.openFile(std.testing.io, "MANIFEST", .{ .mode = .read_write });
+    defer file.close(std.testing.io);
+    var last: [1]u8 = undefined;
+    _ = try file.readPositionalAll(std.testing.io, &last, manifest.size - 1);
+    last[0] ^= 0x01;
+    try file.writePositionalAll(std.testing.io, &last, manifest.size - 1);
+    racy.served.current.identity = try s6t31StatNow(&racy.served);
+    try racy.clockAt(1 * std.time.ns_per_s);
+    const refused = try S6T31Rpc.ask(&racy.served, a, "read_span", "{\"root_id\":\"school\",\"path\":\"week.md\",\"start_line\":1,\"end_line\":5}");
+    try S6T31Rpc.present(refused, "\"code\":-32005");
+    try S6T31Rpc.absent(refused, s6_t31_text);
+    try std.testing.expectEqual(@as(usize, 6), racy.served.current.confirms);
 }

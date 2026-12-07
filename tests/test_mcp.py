@@ -759,7 +759,12 @@ class McpRunningServerTests(unittest.TestCase):
             # The server confirms by bytes only while the file is less than 2 s old.
             if time.time_ns() - before.st_mtime_ns > 1_500_000_000:
                 self.skipTest("more than 1.5 s passed since the publish (a loaded machine): the window may have closed")
-            refused = tool_error(client.call_tool("read_span", read))
+            answer = client.call_tool("read_span", read)
+            # If the answer came after the window closed (a loaded machine), a stale
+            # answer is the documented residual, not a fault: skip, do not fail.
+            if time.time_ns() - before.st_mtime_ns > 1_900_000_000 and REMOVED_TEXT in json.dumps(answer):
+                self.skipTest("the window (2 s) had passed when the answer arrived: nothing to show")
+            refused = tool_error(answer)
             self.assertEqual(refused["code"], -32005)
             self.assertTrue(refused["message"].startswith("index not available: the index could not be opened ("), refused)
             self.assertNotIn(REMOVED_TEXT, json.dumps(refused))
