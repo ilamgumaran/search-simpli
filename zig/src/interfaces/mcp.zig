@@ -120,6 +120,10 @@ pub const Options = struct {
     /// The served index directory (`apply_changes` publishes into it).
     dir_path: ?[]const u8 = null,
     io: ?std.Io = null,
+    /// S6-T33: as `rpc.Server.write_allocator`: where a write's working
+    /// memory comes from (`run` passes `std.heap.page_allocator`); null: the
+    /// request's own allocator.
+    write_allocator: ?std.mem.Allocator = null,
 };
 
 /// One client's session (one stdio stream).
@@ -129,8 +133,6 @@ pub const Session = struct {
     initialized: bool = false,
     /// `notifications/initialized` arrived.
     client_ready: bool = false,
-    /// The protocol revision the client asked for.
-    client_version: ?[]const u8 = null,
     /// Set by a successful `apply_changes`: reopen the index before the
     /// next message.
     reopen: bool = false,
@@ -253,7 +255,6 @@ fn initialize(session: *Session, params: std.json.ObjectMap, id: ?std.json.Value
     const requested = params.get("protocolVersion") orelse return writeError(output, id, -32602, "Invalid params: protocolVersion is required", null);
     if (requested != .string) return writeError(output, id, -32602, "Invalid params: protocolVersion must be a string", null);
     session.initialized = true;
-    session.client_version = requested.string;
     var json = std.json.Stringify{ .writer = output };
     try responseStart(&json, id);
     try json.objectField("result");
@@ -450,16 +451,27 @@ fn applyChanges(session: *Session, arguments: std.json.ObjectMap, allocator: std
         }
     }
     const io = session.options.io orelse return refusal(-32603, "Internal error");
-    const request_json = try std.json.Stringify.valueAlloc(allocator, std.json.Value{ .object = arguments }, .{});
+    // S6-T33: the copy of the request and the build's working memory come
+    // from an allocator that unmaps on free; the answer is copied into
+    // `allocator` before the arena goes.
+    var write_arena: ?std.heap.ArenaAllocator = if (session.options.write_allocator) |w| std.heap.ArenaAllocator.init(w) else null;
+    defer if (write_arena) |*w| w.deinit();
+    const work = if (write_arena) |*w| w.allocator() else allocator;
+    const request_json = try std.json.Stringify.valueAlloc(work, std.json.Value{ .object = arguments }, .{});
     var dir = std.Io.Dir.cwd().openDir(io, session.options.dir_path orelse ".", .{ .iterate = true }) catch return refusal(-32603, "Internal error");
     defer dir.close(io);
-    const result = ops.applyChanges(allocator, io, dir, request_json, .{ .allow_file_reads = session.options.allow_file_reads, .write_roots = session.options.caller.roots, .write_labels = if (session.options.caller.roots != null or session.options.caller.labels.len != 0) session.options.caller.labels else null }) catch |err| {
+    const result = ops.applyChanges(work, io, dir, request_json, .{ .allow_file_reads = session.options.allow_file_reads, .write_roots = session.options.caller.roots, .write_labels = if (session.options.caller.roots != null or session.options.caller.labels.len != 0) session.options.caller.labels else null }) catch |err| {
         if (err == error.OutOfMemory) return err;
         if (err == error.WriterBusy) return refusal(-32006, "Writer busy: another writer holds WRITER.LOCK");
         return refusal(-32603, try std.fmt.allocPrint(allocator, "Internal error: {s}", .{@errorName(err)}));
     };
     if (result == .ok) session.reopen = true;
-    return outcomeOf(result, allocator);
+    const outcome = try outcomeOf(result, allocator);
+    if (write_arena == null) return outcome;
+    return switch (outcome) {
+        .ok => |text| .{ .ok = try allocator.dupe(u8, text) },
+        .refused => |refused| .{ .refused = .{ .code = refused.code, .message = try allocator.dupe(u8, refused.message) } },
+    };
 }
 
 fn writeToolResult(output: *std.Io.Writer, id: ?std.json.Value, outcome: Outcome, allocator: std.mem.Allocator) !void {
@@ -741,6 +753,7 @@ pub fn optionsOf(allocator: std.mem.Allocator, io: std.Io, args: cli.McpArgs) !O
         .allow_file_reads = args.allow_file_reads,
         .dir_path = args.path,
         .io = io,
+        .write_allocator = std.heap.page_allocator,
     };
     if (args.roots) |text| options.caller.roots = try splitList(allocator, text);
     if (args.labels) |text| options.caller.labels = try splitList(allocator, text);
@@ -758,7 +771,7 @@ pub fn run(io: std.Io, gpa: std.mem.Allocator, args: cli.McpArgs) !u8 {
     // the lazy loads allocate through; a reload closes the old one.
     // S6-T31: `rpc.Current` also finds out, before each line, whether
     // another process published.
-    var current = rpc.Current.open(gpa, io, args.path) catch |err| {
+    var current = rpc.Current.open(std.heap.page_allocator, io, args.path) catch |err| {
         var buffer: [512]u8 = undefined;
         var stderr = std.Io.File.stderr().writerStreaming(io, &buffer);
         // S6-T25 (S1): a file-system error is told as every command tells
@@ -792,9 +805,17 @@ pub fn run(io: std.Io, gpa: std.mem.Allocator, args: cli.McpArgs) !u8 {
             else => return err,
         } orelse break;
         if (std.mem.trim(u8, line, " \t\r").len == 0) continue;
-        var request_arena = std.heap.ArenaAllocator.init(gpa);
-        defer request_arena.deinit();
-        if (try serveLine(&current, &session, line, request_arena.allocator(), output)) {
+        // S6-T33: a long line is a write: its parse tree goes back to the
+        // system too; and the request's arena is freed before the reload.
+        const backing = if (line.len >= rpc.large_request_bytes) (session.options.write_allocator orelse gpa) else gpa;
+        var request_arena = std.heap.ArenaAllocator.init(backing);
+        const wrote = answerLine(&current, &session, line, request_arena.allocator(), output) catch |err| {
+            request_arena.deinit();
+            return err;
+        };
+        request_arena.deinit();
+        if (session.reopen) try current.reload();
+        if (wrote) {
             try output.writeByte('\n');
             try output.flush();
         }
@@ -815,13 +836,26 @@ pub fn serveLine(
     allocator: std.mem.Allocator,
     output: *std.Io.Writer,
 ) !bool {
+    const wrote = try answerLine(current, session, line, allocator, output);
+    if (session.reopen) try current.reload();
+    return wrote;
+}
+
+/// `serveLine` without the reload: `run` frees the request's arena first
+/// (S6-T33), then reloads when `session.reopen` is set.
+fn answerLine(
+    current: *rpc.Current,
+    session: *Session,
+    line: []const u8,
+    allocator: std.mem.Allocator,
+    output: *std.Io.Writer,
+) !bool {
     session.unavailable = current.refresh();
     session.reopen = false;
     const wrote = if (current.generation) |generation|
         try handleLine(session, generation.service, generation.workspaces, line, allocator, output)
     else
         try handleLine(session, null, null, line, allocator, output);
-    if (session.reopen) try current.reload();
     return wrote;
 }
 

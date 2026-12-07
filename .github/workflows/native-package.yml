@@ -5,6 +5,7 @@ on:
       - 'zig/**'
       - 'contracts/**'
       - 'bindings/dart/search_simpli/tool/**'
+      - 'tests/test_library_memory.py'
       - '.github/workflows/native-package.yml'
 permissions:
   contents: read
@@ -57,6 +58,20 @@ jobs:
             bindings/dart/search_simpli/native \
             bindings/dart/search_simpli/example/android/app/src/main/jniLibs \
             native-source-commit.txt
+      - name: Memory of the write entry points and of the servers (macOS arm64, none may skip)
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The library is the one the previous step built; `zig` is on PATH from the Zig step,
+          # and the server tests build a ReleaseFast searchd with it (about 25 s).
+          export SEARCH_SIMPLI_LIBRARY_PATH="$GITHUB_WORKSPACE/bindings/dart/search_simpli/native/macos-arm64/libsearch_simpli.dylib"
+          test -f "$SEARCH_SIMPLI_LIBRARY_PATH"
+          unset SEARCHD_RELEASE_BINARY
+          python3 -m unittest -v tests.test_library_memory 2>&1 | tee "$RUNNER_TEMP/library-memory.log"
+          # -v names every test that ran; a skip ends the summary "OK (skipped=N)", which is a failure here.
+          grep -E '^Ran [0-9]+ tests' "$RUNNER_TEMP/library-memory.log"
+          grep -qx 'Ran 6 tests in .*' <(grep -E '^Ran ' "$RUNNER_TEMP/library-memory.log") || { echo 'expected 6 tests'; exit 1; }
+          grep -qx 'OK' "$RUNNER_TEMP/library-memory.log" || { echo 'a memory test skipped or failed'; exit 1; }
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: stable
