@@ -440,3 +440,159 @@ words, at the next rebuild (the header is in the source digest).
   servers' figures, the timing and the pressure measurements (the validator's).
 - ReleaseFast runs of the Zig suites and of the plants (Debug only here).
 - `serve --http` under a reload with a client still sending (read only).
+
+## Second look (reviewer, 7 Dec 2026, at `6faa3d38`)
+
+**Not yet, and only for the timing (item 5): nothing in the branch must change.** The code and the
+documents of rework 1 may merge with the follow-ups S1 to S3. The orchestrator's ruling on the
+timing is sound engineering but a deviation from `docs/process/ROLES.md`'s rule as written, so it
+is the maintainer's to accept. If he accepts it: **may merge with follow-ups** (S1 to S3).
+
+Read: "### Rulings 20 to 31", "### Rework 1", "#### The orchestrator's ruling on the timing",
+the validator's V1 to V7, and `git diff d0c2efc8..6faa3d38` in full. My worktree fast-forwarded
+to `6faa3d38`. Plants and a library build in a detached copy of the head with fresh Zig caches,
+removed afterwards.
+
+### What was run
+
+| Command | Outcome |
+| --- | --- |
+| `check_layers.py`, `check_requirements.py`, `check_no_home_paths.py` | OK (84 files hold 719 tests); OK; exit 0 |
+| `check_test_counts.py --run` (Debug) | OK: 719 tests; core 325, operations 9, interfaces 52, tests 323 (314 pass, 9 skip), fastmem 6, profile 4 |
+| `source_digest.py` against `native/SOURCE-SHA256` | equal, `a5e6b154…e4927e` |
+| `zig build lib -Doptimize=ReleaseFast -j1` from the head (NDK set; the diff touches target-specific code: `mmap64` where `lfs64_abi`, the `link_libc` branch) | compiles for `aarch64-macos`, `aarch64-linux-android`, `aarch64-ios.17.0`, `x86_64-linux-gnu`; the macOS `.dylib` and the Android `.so` byte-identical to the committed ones (the iOS framework not reassembled) |
+| Plant 1 of the first look (`close` unmaps the documents mapping only) | 2 fail: "close unmaps the two mapped ranges" and "a mixed open, one section mapped and one read, … closes both kinds" (708 pass, 9 skip) |
+| Plant 3 of the first look (the checksum comparison skipped while a scoped open decodes from a mapping, in `segment.zig`, `segment_v5.zig` and both comparisons of `lexical_segment.zig`) | 1 fails: "a damaged section is refused through the mapped open with the read path's error" (709 pass, 9 skip) |
+| NONE (the head) | 719: all pass, 9 skip as before |
+
+### 1. Ruling 22 (R4): the mapping and the unmap
+
+`mapReadOnly` (`snapshot_open.zig:257-270`) calls `std.posix.system.mmap`, or `mmap64` where
+`std.posix.lfs64_abi` (Linux with libc and a GNU or Android ABI: so `mmap64` on Android, as the
+`.so`'s import shows). With libc (every library target links it) failure is recognised only by
+`MAP_FAILED` (`264`); without libc (a test binary on Linux, if it links none) by
+`std.posix.errno(result) != .SUCCESS`. Every failure value is `null`, so the fallback; nothing in
+`mapSection` (`opens`, `stat`, `mapReadOnly`) is `unreachable` or panics on a refusal. On success
+the `@alignCast` holds (the system returns a page-aligned address). The test "a mapping the
+system refuses, whatever the reason, is null" (`661-680`) gives a bad descriptor, a length of
+zero and an impossible length (the three classes `std.posix.mmap` would have made undefined or
+an error) and maps a real file: it holds the refusal path for the call itself.
+
+`unmap` (`277-280`) calls `std.posix.system.munmap` and ignores the result. A real failure can
+only be `EINVAL` (a wrong address or length): a bug of ours, which would leave the range mapped
+(a leak, not a fault). No assertion catches it, in Debug or otherwise; the two `msync` tests
+would see an ineffective unmap of the ranges they check, on the systems they run on. S1.
+
+### 2. Ruling 23 (R5): the types
+
+`LoadedSnapshot`'s three slices are `[]const u8` (`publication.zig:15-20`), `MappedBytes` is
+`[]align(page_size_min) const u8` (`engine.zig:38`), and `loadEngineMemory`'s two `@constCast`
+are gone. A search of the rework's code finds no `@constCast`, no `@ptrCast` and no mutable alias
+on section bytes; the one `@ptrCast` added is in `mapReadOnly`, to a `const` many-pointer. A write
+through a mapping now needs a cast. Closed.
+
+### 3. The new tests
+
+- **"a damaged section is refused through the mapped open with the read path's error"**
+  (`mapped_sections_test.zig:58-103`): requires the undamaged index to open with both sections
+  mapped; then for each section file, one bit flipped at nine positions (first byte, 9, 40, an
+  eighth, a quarter, a half, three quarters, the last two bytes), the scoped open (mapped) must
+  fail with the same error as the same open with both mappings refused; restored, it opens again.
+  Holds the checksum (and header checks) over a mapping. It does not assert that the damaged
+  open mapped, but `mapSection` maps whenever the file is long enough, which a flipped byte keeps.
+- **"close unmaps the two mapped ranges"** (`105-130`): 50 opens; each range must be mapped
+  while open (`msync` succeeds) and not after `close`.
+- **"a mixed open, …"** (`132-170`): the four combinations of the two-flag test option;
+  `mapped_sections` empty exactly where refused; mapped ranges mapped while open and not after
+  `close`; the block from the testing allocator freed; the answers (ids, scores, text) equal.
+- **The refusal test** (`snapshot_open.zig:661-680`): above.
+
+**Is the `msync` check sound?** On an unmapped range `msync` answers `ENOMEM`: POSIX ("one or more
+pages that are not mapped"), the Linux manual ("the indicated memory (or part of it) was not
+mapped"; Android uses the same kernel) and macOS; the ranges are page-aligned, so Linux's
+`EINVAL` for an unaligned address cannot arise. Within one test nothing can take the address in
+between: the checks follow `close` directly on the one thread, `close` frees the block before it
+unmaps and allocates nothing after, and the arena is released only after the checks. Sound on all
+three. It ran on macOS here; Linux runs it in CI (not read by me). **The "test-only accessor"** is
+`Engine.mapped_sections`, an ordinary field of the Zig `Engine` that `close` needs anyway: it is in
+production builds as a field, but not in the C interface, the header or the Dart package, so no
+host can reach it. `test_refuse_map` is still read only under `builtin.is_test`.
+
+### 4. Rulings 25 and 26 (R1, R7, R8, R11): what a host is told
+
+`docs/generation-lifecycle.md` ("Files under a mapping"), the header (design summary and
+`ss_open`), the changelog's 0.13.4 entry, `docs/zig-engine-api.md`, `docs/zig-rpc-service.md` and
+`docs/mcp-server.md` now give the rule in words a host can act on (never let anything rewrite,
+truncate, restore or sync an index's files in place while a handle is open; close first; point
+sync and backup tools away; storage that stays), then by platform: macOS measured (no fault, same
+answers, pages resident; pressure not measured), Linux and Android from POSIX and the manual (not
+measured), the read error at open and after, the refused mapping, the phone. "The process
+faults" as a flat promise is gone everywhere. Measured and sourced are kept apart. My list of
+untrue sentences: 181.2 (fixed); "1,143 answers each, of which 762 are the same error answer …
+381 content answers each" (fixed); the 2 to 4 % now "measured and its cause was not isolated",
+with the validator's -0.8 % to +0.5 % (fixed); the iOS-limit sentence (fixed: "whether the iOS
+memory limit counts them was not measured"); the header's design summary and `ss_open` comment
+(fixed); `zig-engine-api.md` now has the pressure and read costs and "a scoped open maps, and must
+be closed" (fixed); `core.zig`'s `openScoped` and `close` comments name the mappings (fixed).
+Two sentences are still stated as fact without a source or a measurement: "a read error of the
+storage ends the process" (expected from how a mapping is read, not measured on any system; my
+first look said it as fact too), and "the default class on iOS, readable after the first unlock,
+does not lock a file again" (Apple's documentation, not cited). S3.
+
+### 5. The timing ruling
+
+**A deviation that the maintainer must decide.** By ROLES' rule as written (2026-11-17), cell 9
+of `small-24000` fails in both of the validator's gated sets, against the controls the rule names
+("builds of `main` plus never-run code, … `main2`"), fixed before the first run. The ruling
+reaches "does not fail" by two steps the rule does not have: a new control chosen after the
+failure (the head's source with the mapping always refused: code that runs, not `main` plus
+never-run code), and the cell judged on the medians of six further sets rather than on one
+five-run set. Both are reasonable, and the evidence supports them: the no-mapping build is as slow
+or slower on cells 9, 107, 198 and 152; a second build of `main` moves a cell by up to 0.037 ms;
+over the 23 cells the head (+0.057 ms) equals `main2` (+0.058) and beats the no-mapping build
+(+0.132); and the validator's 20 longest answers per set show nothing (-0.8 % to +0.5 %). I would
+accept it. But each earlier change to what the timing rule compares against was the maintainer's
+decision (2026-11-16, 2026-11-17), so this one is his too.
+
+### 6. Checks
+
+All pass: the table above.
+
+### The first look's findings
+
+| | Status |
+| --- | --- |
+| R1 | **Closed** (item 4; S3 for two sentences) |
+| R2 | **Closed**: the damaged-section test fails with my plant 3 |
+| R3 | **Closed**: two tests fail with my plant 1 |
+| R4 | **Closed** (item 1; S1 for the unmap's ignored result) |
+| R5 | **Closed** (item 2) |
+| R6 | **Closed** in the documents and `core.zig`; the CLI still does not call `close` (documented; one-shot processes) |
+| R7 | **Closed** |
+| R8 | **Closed** |
+| R9 | **Carried** into item 5: the maintainer's decision |
+| R10 | **Closed**: the mixed open is tested; the system's refusal is tested at `mapReadOnly`, not through a whole open (enough) |
+| R11 | **Closed** (the header was rebuilt into the natives; the digest matches) |
+
+### New
+
+**S1 (Low). `unmap` ignores a failure with no check at all.** `snapshot_open.zig:279`. A wrong
+address or length (a bug of ours) would leave the range mapped silently. **Closes with:** an
+assertion in Debug builds only (`if (builtin.mode == .Debug) std.debug.assert(errno == .SUCCESS)`),
+since the shipped build must not turn it into undefined behaviour.
+
+**S2 (Low). The `msync` tests' Linux run is unread.** The reasoning holds for Linux and Android
+(item 3), but the tests ran on macOS only here. **Closes with:** the `checks` workflow's run for
+`6faa3d38` read before the merge, as ROLES requires anyway.
+
+**S3 (Low). Two sentences without a source or a measurement** (item 4): the read error that "ends
+the process", and the iOS default protection class. **Closes with:** "(not measured)" on the first
+and a citation of Apple's documentation for the second, at the next document change; neither is a
+promise the code makes.
+
+### Not checked (second look)
+
+The whole Python suite, `tests/test_library_memory.py`, the answers, the footprints, the `ss_open`
+times and the timing sets (the builder's and the validator's); ReleaseFast runs of the Zig suites
+and of the plants; the iOS framework reassembled; the `checks` workflow on GitHub; Linux, Android
+and iOS behaviour of `msync`, truncation and rewrite (read only).
