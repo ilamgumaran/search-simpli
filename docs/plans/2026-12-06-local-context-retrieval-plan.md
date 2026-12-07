@@ -121,8 +121,8 @@ time range, large file): that is what a baseline is for.
 | S7-T1 | The new folder, the 58 cases, the freeze and their tests | no | nothing |
 | S7-T2 | The scorer for them and the baseline on `main`; the 181 rerun as the control | no | S7-T1 |
 | S7-T3 | The measured baseline: process and query time, peak memory, bytes read and written per update, index size at 1k, 10k and 100k files and a heavy-tailed mix; one changed file, 1 % churn, delete, rename | no (measured from outside) | a quiet, awake Mac |
-| S7-T4 | SQLite FTS5 comparator with the same passages and payload. First step: an engine adapter in the S7-T3 harness (it is written to `searchd`'s commands today), and a start-cost cell per engine | no | S7-T3's corpora |
-| S7-T5 | Capability draft: one given file, the `auto` mode, kind and time filters, navigation labelled apart from evidence, one coverage vocabulary (the proposal's A1 to A3) | documents only | S7-T2's baseline; the maintainer's approval (step 6b) before S7-T6 |
+| S7-T4 | SQLite FTS5 comparator with the same passages and payload. First step: an engine adapter in the S7-T3 harness (it is written to `searchd`'s commands today), and a start-cost cell per engine. Also measured, from the review of 7 Dec (LC-02): the consumer app's shape, twelve slices of 2,000 new small files handed in one after another, with time, bytes written and peak memory per slice | no | S7-T3's corpora |
+| S7-T5 | Capability draft: one given file, the `auto` mode, kind and time filters, navigation labelled apart from evidence, one coverage vocabulary (the proposal's A1 to A3). From the review of 7 Dec (LC-01): navigation results sit outside the evidence budget; a byte budget is a request field; "changed during the read" is reported beside the answer, so CAP-20's parity holds; coverage includes what only the host knows for an index fed by `apply_changes` (files not downloaded from a synced folder, unreadable, skipped by kind), reported by the host in a stated vocabulary; the same evidence through the command line and the agent tools (17 against 23 of 38 today) is a gate | documents only | S7-T2's baseline; the maintainer's approval (step 6b) before S7-T6 |
 | S7-T6 onward | The capability built, one behaviour per task, each scored on the suite and the control | yes | S7-T5 approved; D4 for the passage parts |
 | S7-L | Large files read in blocks (A3a): a note with measurements, then the build | yes | S7-T3 |
 | S7-B1 | Capability draft: typed locators and text units in `apply_changes` (the data contract of E7), with the consumer app's extractor as the first producer | documents only | the maintainer's approval |
@@ -253,7 +253,12 @@ dominate a caller's time, the cheaper answer is the one already planned
   change writes nothing and reports the generation it kept. The
   recommendation: (b), through the capability process, because a host that
   rescans on every launch otherwise rewrites the whole index each time
-  (166.9 MB at 100,000 small files).
+  (166.9 MB at 100,000 small files). Added 7 Dec from the review of
+  pull request 28: "changes nothing" must be defined in the capability (a
+  change in searchable metadata, a name or a time a filter reads, is a
+  change; whether a changed modification time alone is one is not checked
+  today). Put to the maintainer again on 7 Dec: [S6-T34](../tasks/S6-T34.md)
+  does not take it.
 - **D10.** Retention when the changes are handed in. `searchd apply` and the
   `apply_changes` tool of `serve` and `mcp` have no way to drop old
   generations: ten one-file updates took a 17.8 MB index to 196 MB. The
@@ -262,7 +267,8 @@ dominate a caller's time, the cheaper answer is the one already planned
   approved) asks the retention question for the command line only. The
   recommendation: widen CAP-23's question to these two callers before it is
   approved, and approve it; it is the smallest change with the largest
-  effect on disk that these tables show.
+  effect on disk that these tables show. Put to the maintainer again on 7 Dec
+  with D9.
 
 ## What the measured baseline says, 7 Dec
 
@@ -294,6 +300,18 @@ about 3); sizes, bytes and memory do not depend on that.
   by path. A phone cannot give that. The consumer app's own figure is the
   one to watch there (its scan prints it; its 60,000-file scan peaked at 0.6
   to 0.95 GB on the Mac, phone not yet measured).
+- **On a phone the update's memory decides before its disk** (added 7 Dec,
+  after [S6-T33](../tasks/S6-T33.md) and the review of pull request 28). The
+  consumer app hands in one slice of about 2,000 files per call while it
+  reads a shared folder. After S6-T33 what stays after a call no longer
+  climbs, but the peak of a call is about ten times the index's files:
+  904.7 MiB at the twelfth slice (22,000 files indexed), 65 to 76 MiB more
+  per slice, on a Mac. [S6-T34](../tasks/S6-T34.md) sets the first memory
+  target for the present format (under 300 MiB at that point; that figure is
+  the orchestrator's, not derived from a phone: one peak measured on the
+  iPhone is wanted before the target is judged). Any proposal for a delta or
+  segment format is judged against the figures measured after S6-T34, not
+  against today's.
 - **Not answered by these tables:** how often a host repeats a request; a
   cold file cache; Linux; several requests at once; absolute times (the
   rerun on a quiet machine).

@@ -2,6 +2,9 @@
 
 **Status:** proposed for review, 7 Dec 2026. This note supplements the
 [S7 work order](../plans/2026-12-06-local-context-retrieval-plan.md) at `34de1c4c`.
+Merged 7 Dec 2026 onto `c2e34f40` after an [independent review](2026-12-07-pr-28-search-outcomes-and-todos.md),
+with three corrections by the orchestrator (each marked "corrected at the merge") and a
+[disposition](#disposition-orchestrator-7-dec-2026) of the four items at the end.
 It does not claim a task, approve a capability, change the queue, or supersede the S7 gates.
 The numbers below are from repository reports, not new benchmark runs.
 
@@ -23,12 +26,17 @@ on the default path.
 
 ### What current evidence changes
 
-- The [scale baseline](../measured-baseline.md) found a build cost of about 1.1–1.3 direct
-  searches across its generated workloads. It also measured **166.9 MB rewritten for one small
+- The scale baseline found a build cost of about 1.1–1.3 direct searches across its generated
+  workloads (corrected at the merge: the figure is the reviewer's, in
+  [S7-T3](../tasks/S7-T3.md)'s Verdict and the plan's "What the measured baseline says"; the
+  [baseline document](../measured-baseline.md) holds the cells it is computed from). It also measured **166.9 MB rewritten for one small
   edit** at 100,000 small files and **17.8 MB growing to 196 MB** after ten writes without
   retention on one 10,000-file path. Use those sizes as evidence; timings came from a loaded
-  Mac and are not product thresholds. [S6-T33](../tasks/S6-T33.md) separately owns resident-memory
-  growth across writes.
+  Mac and are not product thresholds. Corrected at the merge:
+  [S6-T33](../tasks/S6-T33.md), merged 7 Dec, stopped resident memory growing across writes; the
+  peak of one write (904.7 MiB at the twelfth 2,000-file slice of a library host, about ten
+  times the index's files) and what a library host keeps are [S6-T34](../tasks/S6-T34.md)'s.
+  Update cost is memory as well as disk, and on a phone memory decides first.
 - The [independent PR #27 review](2026-12-06-pr-27-lexical-first-expansion.md) found that the
   strict pass filled all ten slots on **154/181 typed questions**, including **10/10** typed
   synonym cases. With no alternatives, `expand` got **73 vs 97** file-at-rank-one hits on typed
@@ -124,3 +132,22 @@ Keep [semantic evidence caching](../proposals/semantic-evidence-cache.md) in sha
 future proposal must reauthorize and retrieve fresh evidence against the pinned generation,
 never reuse a previous answer or its coverage statement. Do not change default ranking or
 approve CAP-21 through this task.
+
+## Disposition (orchestrator, 7 Dec 2026)
+
+The maintainer asked that this review be read by an independent reviewer and that the
+orchestrator decide what to adopt. The S7 plan and `docs/journey/03-next.md` stay the one queue;
+none of the four items is open for claiming as a separate piece of work.
+
+| Item | Where it went |
+| --- | --- |
+| LC-01 | Folded into S7-T5 (the capability draft) and S7-B1: navigation results outside the evidence budget, a byte budget as a request field, "changed during the read" reported beside the answer so that CAP-20's parity holds, and coverage the host reports (not downloaded, unreadable, skipped by kind). Already met and not asked again: direct and indexed parity (CAP-20), citation read-back (0 invalid of 1,404). |
+| LC-02 | Folded into D9 and D10 (still the maintainer's, put to him again), [S6-T34](../tasks/S6-T34.md) (the memory target for the present format) and S7-T4 (FTS5 measured on the consumer app's 2,000-file slices as well). No delta or segment format before S6-T34's figures exist. |
+| LC-03 | The maintainer's (D7). The orchestrator's recommendation stays "not now", until S7-T5 is approved; if he wants it sooner, the four arms are the gate with thresholds set before any run, alternates from a fixed source, the no-rewrite arm returning what `evidence` returns, and held-out gains judged on blind cases (D8). |
+| LC-04 | The maintainer's (D6, D7, CAP-21). Behind LC-03; the cache stays parked, not run in shadow; no managed (cloud) adapter. The one part that can be done without a decision, measuring a local query embedding's cost offline, is noted under D6. |
+
+Not acted on, with the reason: a shadow run of the semantic cache (the measured baseline shows
+a running server has no time for a cache to save); float against int8 vector comparisons (before
+D7 and CAP-21 there is nothing to compare for); read latency during write bursts in S7-T4's
+first cut (S7-T4 starts with the adapter and one-request cells).
+
