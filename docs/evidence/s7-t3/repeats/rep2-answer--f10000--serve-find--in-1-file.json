@@ -1,0 +1,71 @@
+{
+ "n": 200,
+ "way": "serve-find",
+ "kind": "in-1-file",
+ "distinct_requests": 5,
+ "rounds": 40,
+ "minimum_requests": 200,
+ "unmeasured_first_request": 1,
+ "errors": 0,
+ "timed_out": 0,
+ "request_us": {
+  "n": 200,
+  "p50": 7.375,
+  "p95": 9.042,
+  "min": 7.042,
+  "max": 31.042
+ },
+ "response_bytes": {
+  "n": 200,
+  "p50": 938,
+  "p95": 942,
+  "min": 933,
+  "max": 942
+ },
+ "resident_bytes_after_last_request": 46350336,
+ "peak_rss_bytes_at_exit": 46383104,
+ "process": {
+  "user_ms": 16.557,
+  "sys_ms": 5.235,
+  "maxrss_bytes": 46383104,
+  "inblock": 0,
+  "oublock": 0,
+  "returncode": 0,
+  "disk_read_bytes": 0,
+  "disk_written_bytes": 0,
+  "logical_written_bytes": 0,
+  "pageins": 0,
+  "timed_out": false
+ },
+ "warm": {
+  "warm": null,
+  "reason": "not applicable: no per-run storage counter for this kind of cell"
+ },
+ "schema": "measured-baseline-v1",
+ "id": "answer/f10000/serve-find/in-1-file",
+ "group": "answer",
+ "folder": "f10000",
+ "label": "loaded",
+ "busiest_processes_at_start": [
+  {
+   "name": "fseventsd",
+   "cpu_percent": 100.8
+  },
+  {
+   "name": "other",
+   "cpu_percent": 4.0
+  }
+ ],
+ "load_average_before": [
+  2.8,
+  3.05,
+  2.99
+ ],
+ "load_average_after": [
+  2.8,
+  3.05,
+  2.99
+ ],
+ "started_utc": "2026-12-07T08:09:59Z",
+ "cell_seconds": 0.03
+}

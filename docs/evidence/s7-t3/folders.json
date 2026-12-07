@@ -1,0 +1,67 @@
+{
+ "f1000": {
+  "files": 1000,
+  "bytes": 916353,
+  "largest_file_bytes": 1629,
+  "name": "f1000",
+  "generation_seconds": 0.11,
+  "generator": "gen_timing_corpus.py",
+  "arguments": [
+   "1000",
+   "24000"
+  ]
+ },
+ "f10000": {
+  "files": 10000,
+  "bytes": 8932167,
+  "largest_file_bytes": 1751,
+  "name": "f10000",
+  "generation_seconds": 1.01,
+  "generator": "gen_timing_corpus.py",
+  "arguments": [
+   "10000",
+   "240000"
+  ]
+ },
+ "f100000": {
+  "files": 100000,
+  "bytes": 82786726,
+  "largest_file_bytes": 1743,
+  "name": "f100000",
+  "generation_seconds": 10.52,
+  "generator": "gen_timing_corpus.py",
+  "arguments": [
+   "100000",
+   "1331000"
+  ]
+ },
+ "heavy": {
+  "files": 10000,
+  "bytes": 111587601,
+  "largest_file_bytes": 10489856,
+  "name": "heavy",
+  "generation_seconds": 3.16,
+  "generator": "gen_heavy_tail_corpus.py",
+  "arguments": [
+   "10000"
+  ]
+ },
+ "judged-text": {
+  "files": 270,
+  "bytes": 141870,
+  "largest_file_bytes": 28338,
+  "name": "judged-text",
+  "generation_seconds": 0.04,
+  "generator": "gen_text_search_corpus.py",
+  "arguments": []
+ },
+ "judged-local": {
+  "files": 198,
+  "bytes": 14793227,
+  "largest_file_bytes": 11534336,
+  "name": "judged-local",
+  "generation_seconds": 0.48,
+  "generator": "gen_local_context_corpus.py",
+  "arguments": []
+ }
+}

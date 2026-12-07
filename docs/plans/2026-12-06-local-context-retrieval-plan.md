@@ -121,7 +121,7 @@ time range, large file): that is what a baseline is for.
 | S7-T1 | The new folder, the 58 cases, the freeze and their tests | no | nothing |
 | S7-T2 | The scorer for them and the baseline on `main`; the 181 rerun as the control | no | S7-T1 |
 | S7-T3 | The measured baseline: process and query time, peak memory, bytes read and written per update, index size at 1k, 10k and 100k files and a heavy-tailed mix; one changed file, 1 % churn, delete, rename | no (measured from outside) | a quiet, awake Mac |
-| S7-T4 | SQLite FTS5 comparator with the same passages and payload | no | S7-T3's corpora |
+| S7-T4 | SQLite FTS5 comparator with the same passages and payload. First step: an engine adapter in the S7-T3 harness (it is written to `searchd`'s commands today), and a start-cost cell per engine | no | S7-T3's corpora |
 | S7-T5 | Capability draft: one given file, the `auto` mode, kind and time filters, navigation labelled apart from evidence, one coverage vocabulary (the proposal's A1 to A3) | documents only | S7-T2's baseline; the maintainer's approval (step 6b) before S7-T6 |
 | S7-T6 onward | The capability built, one behaviour per task, each scored on the suite and the control | yes | S7-T5 approved; D4 for the passage parts |
 | S7-L | Large files read in blocks (A3a): a note with measurements, then the build | yes | S7-T3 |
@@ -244,6 +244,59 @@ dominate a caller's time, the cheaper answer is the one already planned
   the same folder, never scored in the open, before S7-T5's gate is judged.
   The recommendation: (a) now, and (b) before the first task whose merge
   depends on a held-out gain.
+- **D9.** Should an update that changes nothing publish a generation? Today
+  every update path writes a whole new generation, and so does an update
+  that finds every file unchanged (four of its five section files come out
+  byte-identical to the ones they replace:
+  [the measured baseline](../measured-baseline.md), 7.1). No document decides
+  it either way. Options: (a) leave it; (b) an update that finds nothing to
+  change writes nothing and reports the generation it kept. The
+  recommendation: (b), through the capability process, because a host that
+  rescans on every launch otherwise rewrites the whole index each time
+  (166.9 MB at 100,000 small files).
+- **D10.** Retention when the changes are handed in. `searchd apply` and the
+  `apply_changes` tool of `serve` and `mcp` have no way to drop old
+  generations: ten one-file updates took a 17.8 MB index to 196 MB. The
+  library call and `searchd index` can be told how many to keep.
+  [CAP-23](../requirements/cap-23-cli-generation-retention.md) (proposed, not
+  approved) asks the retention question for the command line only. The
+  recommendation: widen CAP-23's question to these two callers before it is
+  approved, and approve it; it is the smallest change with the largest
+  effect on disk that these tables show.
+
+## What the measured baseline says, 7 Dec
+
+From [S7-T3](../tasks/S7-T3.md) ([the document](../measured-baseline.md)).
+Every time is a "loaded" figure (the machine's own services held the load at
+about 3); sizes, bytes and memory do not depend on that.
+
+- **An index pays for itself by about the second request.** On all six
+  folders one build costs 1.1 to 1.3 searches without an index; a search
+  without an index is 95 % building one in memory.
+- **A running server has nothing for a cache to save** (the plan's C6). A
+  request takes microseconds (about 8 for a word in one file at 100,000
+  files, of which about 3.3 are the harness's own pipe round trip); there is
+  no step that reads cited lines back; finding and building the answer are
+  each about a third of the busy time. The slow paths are search without an
+  index and `scan`, by hundreds to hundreds of thousands of times. So D6 (a
+  semantic evidence cache) has no time to win on the text path as measured;
+  what it could win is an embedding's cost, which these tables do not hold.
+- **The cost that stands out is the update.** One changed file rewrites the
+  whole index: 166.9 MB written at 100,000 small files, in 0.5 s when the
+  changes are handed in and about 2 s when the folder is walked, with a peak
+  of 0.9 to 1.6 GB of memory. This is the design
+  ([incremental-indexing](../incremental-indexing.md)), and no write target
+  exists yet to say it is missed. It is the number a write target should be
+  set against (S7-T5's gate), and the reason for D9 and D10.
+- **Memory follows the index, not the change.** A build peaks at 1.4 GB at
+  100,000 small files and at 1.3 GB at 10,000 files with a heavy tail (111 MB
+  of text); a one-file update peaks at 0.6 to 1.6 GB on those two folders,
+  by path. A phone cannot give that. The consumer app's own figure is the
+  one to watch there (its scan prints it; its 60,000-file scan peaked at 0.6
+  to 0.95 GB on the Mac, phone not yet measured).
+- **Not answered by these tables:** how often a host repeats a request; a
+  cold file cache; Linux; several requests at once; absolute times (the
+  rerun on a quiet machine).
 
 ## What this document does not decide
 
