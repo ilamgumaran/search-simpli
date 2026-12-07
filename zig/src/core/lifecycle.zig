@@ -379,7 +379,7 @@ pub fn publishSerialized(
 ) !void {
     var lease = (try tryAcquireWriter(dir, io)) orelse return error.WriterBusy;
     defer lease.release(io);
-    try requireCallerNumberAboveFloor(std.heap.smp_allocator, dir, io, manifest_encoded);
+    try requireCallerNumberAboveFloor(std.heap.page_allocator, dir, io, manifest_encoded);
     try publication.publish(dir, io, manifest_encoded, documents_encoded, lexical_encoded);
 }
 

@@ -577,7 +577,7 @@ pub const api = struct {
         /// as the current generation of `dir`, under the directory's writer lock. The
         /// manifest's generation must be above the highest generation `dir` has any
         /// trace of (S6-T21). Allocates only for that check (the `MANIFEST` and
-        /// `INDEX-STATE.json` reads), from `std.heap.smp_allocator`, and frees it
+        /// `INDEX-STATE.json` reads), from `std.heap.page_allocator`, and frees it
         /// before it returns. Errors: `WriterBusy` when another writer holds the lock,
         /// `StaleGeneration`, `std.Io` file errors, and the core's checks of the manifest.
         pub const publishSerialized = internal.lifecycle.publishSerialized;

@@ -2049,7 +2049,8 @@ fn buildPositionalMerged(allocator: std.mem.Allocator, previous: ?postings.Index
 /// occurrences laid out term-major, document then ordinal, exactly as
 /// `lexical_build.buildPositional` does.
 fn buildPositionalFresh(allocator: std.mem.Allocator, sources: []const DocSource, stages: *Stages) !postings.Index {
-    const scratch = std.heap.smp_allocator;
+    // S6-T34: the page allocator, not `smp_allocator` (its slabs are never given back).
+    const scratch = std.heap.page_allocator;
     const Occurrence = struct { term: u32, document: u32, ordinal: u32 };
 
     var names = std.ArrayList([]const u8).empty;
@@ -2243,7 +2244,8 @@ fn offsetTableStarts(scratch: std.mem.Allocator, sections: postings.PositionSect
 /// ordinals it must hold, and must end at the end of its section.
 fn mergeCarried(allocator: std.mem.Allocator, previous: postings.Index, sources: []const DocSource, stages: *Stages) !postings.Index {
     const none = std.math.maxInt(u32);
-    const scratch = std.heap.smp_allocator;
+    // S6-T34: the page allocator, not `smp_allocator` (its slabs are never given back).
+    const scratch = std.heap.page_allocator;
     const sections = previous.positions orelse return error.InvalidLexicalSection;
     if (!previous.sorted_terms) return error.InvalidLexicalSection;
     const old_count = previous.document_lengths.len;
