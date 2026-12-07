@@ -1281,6 +1281,212 @@ fn decodeV3(
     return index;
 }
 
+/// S6-T34 step 3: a `HYBLEX03` or `HYBLEX04` section read term by term, never
+/// decoded whole. `decodeV3` turns the section into three arrays (a term
+/// entry of 40 bytes and a posting of 8 for every one in the index); a writer
+/// that merges the section with a batch walks it once, in order, so it needs
+/// one term and its list at a time. `next` makes exactly the checks
+/// `decodeV3` makes for a term, in its order and with its errors, and `finish`
+/// the checks it makes after the last one, so a section `decodeV3` refuses is
+/// refused here with the same error: `verify` is the whole of it, with no
+/// array. `decodeV3` stays as the reference (the decoding path of every
+/// reader, and of a writer over a section this does not take).
+pub const Stream = struct {
+    header: Header,
+    document_count: u32,
+    dictionary: []const u8,
+    coded: []const u8,
+    positions: []const u8,
+    offsets: []const u8,
+    at: usize = 0,
+    text_at: usize = 0,
+    posting_start: usize = 0,
+    coded_start: usize = 0,
+    term_index: usize = 0,
+    previous: std.ArrayList(u8) = .empty,
+    current: std.ArrayList(u8) = .empty,
+    scratch: std.mem.Allocator,
+
+    pub const Entry = struct {
+        /// The term; valid until the next call of `next`.
+        term: []const u8,
+        document_frequency: u32,
+        /// The term's decoded list: a slice of the `out` passed to `next`.
+        postings: []const postings.Posting,
+    };
+
+    /// `decodeV3`'s work before its loops: the section's parts, and the
+    /// document lengths decoded into `document_length_output` (at least
+    /// `header.document_count` long). `header` is `inspect`'s.
+    pub fn open(encoded: []const u8, header: Header, document_length_output: []u32, scratch: std.mem.Allocator) DecodeError!Stream {
+        std.debug.assert(header.version == version_v3 or header.version == version_v4);
+        if (document_length_output.len < header.document_count) return error.DocumentLengthCapacityTooSmall;
+        var payload = Cursor{ .bytes = encoded, .offset = header_length_v3 };
+        const document_length_bytes = try payload.take(header.document_lengths_bytes);
+        const dictionary_bytes = try payload.take(header.dictionary_bytes);
+        const posting_bytes = try payload.take(header.postings_bytes);
+        const positions_bytes = try payload.take(header.positions_bytes);
+        const offsets_bytes = try payload.take(header.offsets_bytes);
+        if (payload.offset != encoded.len) return error.TrailingData;
+        var at: usize = 0;
+        for (document_length_output[0..header.document_count]) |*length| {
+            length.* = postings.readVarint(document_length_bytes, &at) orelse return error.InvalidSectionLength;
+        }
+        if (at != document_length_bytes.len) return error.InvalidSectionLength;
+        return .{
+            .header = header,
+            .document_count = @intCast(header.document_count),
+            .dictionary = dictionary_bytes,
+            .coded = posting_bytes,
+            .positions = positions_bytes,
+            .offsets = offsets_bytes,
+            .scratch = scratch,
+        };
+    }
+
+    pub fn deinit(stream: *Stream) void {
+        stream.previous.deinit(stream.scratch);
+        stream.current.deinit(stream.scratch);
+    }
+
+    /// Back to the first term.
+    pub fn rewind(stream: *Stream) void {
+        stream.at = 0;
+        stream.text_at = 0;
+        stream.posting_start = 0;
+        stream.coded_start = 0;
+        stream.term_index = 0;
+        stream.previous.clearRetainingCapacity();
+        stream.current.clearRetainingCapacity();
+    }
+
+    /// The next term and its list decoded into `out` (at least
+    /// `header.document_count` long: a list is never longer), or null after
+    /// the last term (call `finish`).
+    pub fn next(stream: *Stream, out: []postings.Posting) DecodeError!?Entry {
+        const header = stream.header;
+        if (stream.term_index == header.term_count) return null;
+        const dictionary_bytes = stream.dictionary;
+        const previous = stream.previous.items;
+        const shared = postings.readVarint(dictionary_bytes, &stream.at) orelse return error.InvalidTerm;
+        const suffix_length = postings.readVarint(dictionary_bytes, &stream.at) orelse return error.InvalidTerm;
+        if (shared > previous.len or shared > max_shared_v3 or suffix_length == 0) return error.InvalidTerm;
+        if (dictionary_bytes.len - stream.at < suffix_length) return error.InvalidTerm;
+        const suffix = dictionary_bytes[stream.at..][0..suffix_length];
+        stream.at += suffix_length;
+        const term_length = @as(usize, shared) + suffix_length;
+        if (header.term_text_bytes - stream.text_at < term_length) return error.InvalidSectionLength;
+        stream.current.clearRetainingCapacity();
+        stream.current.appendSlice(stream.scratch, previous[0..shared]) catch return error.OutOfMemory;
+        stream.current.appendSlice(stream.scratch, suffix) catch return error.OutOfMemory;
+        const term = stream.current.items;
+        stream.text_at += term_length;
+        if (stream.term_index != 0) {
+            if (shared < previous.len and shared < max_shared_v3) {
+                if (suffix[0] <= previous[shared]) return error.UnsortedTerms;
+            } else if (shared == max_shared_v3 and shared < previous.len) {
+                if (std.mem.order(u8, previous, term) != .lt) return error.UnsortedTerms;
+            }
+        }
+        const document_frequency = postings.readVarint(dictionary_bytes, &stream.at) orelse return error.InvalidTerm;
+        const coded_length = postings.readVarint(dictionary_bytes, &stream.at) orelse return error.InvalidTerm;
+        if (document_frequency == 0 or document_frequency > stream.document_count) return error.DocumentFrequencyMismatch;
+        if (coded_length < document_frequency) return error.InvalidPostingRange;
+        if (header.posting_count - stream.posting_start < document_frequency) return error.InvalidPostingRange;
+        if (stream.coded.len - stream.coded_start < coded_length) return error.InvalidPostingRange;
+        postings.decodeList(stream.coded[stream.coded_start..][0..coded_length], document_frequency, stream.document_count, out[0..document_frequency]) catch return error.InvalidPosting;
+        stream.posting_start += document_frequency;
+        stream.coded_start += coded_length;
+        stream.term_index += 1;
+        std.mem.swap(std.ArrayList(u8), &stream.previous, &stream.current);
+        return .{ .term = stream.previous.items, .document_frequency = document_frequency, .postings = out[0..document_frequency] };
+    }
+
+    /// `decodeV3`'s checks after its last term.
+    pub fn finish(stream: *Stream) DecodeError!void {
+        if (stream.at != stream.dictionary.len or stream.text_at != stream.header.term_text_bytes) return error.InvalidSectionLength;
+        if (stream.posting_start != stream.header.posting_count or stream.coded_start != stream.coded.len) return error.InvalidPostingRange;
+    }
+
+    /// Every check `decodeV3` makes of the dictionary and the lists
+    /// (`validate_positions = false`, as a writer opens its previous
+    /// generation), walked without an array; then back to the first term.
+    pub fn verify(stream: *Stream, out: []postings.Posting) DecodeError!void {
+        while (try stream.next(out)) |_| {}
+        try stream.finish();
+        stream.rewind();
+    }
+
+    /// The index `decodeV3` would return, but for its terms and postings,
+    /// which stay empty: the document lengths, the average and the
+    /// section-4 and 5 bytes.
+    pub fn view(stream: *const Stream, document_lengths: []const u32) postings.Index {
+        return .{
+            .terms = &.{},
+            .postings = &.{},
+            .document_lengths = document_lengths[0..stream.header.document_count],
+            .average_document_length = stream.header.average_document_length,
+            .positions = if (stream.header.positions_flag) .{
+                .positions = stream.positions,
+                .offsets = stream.offsets,
+                .coding = if (stream.header.version == version_v4) .one_byte else .pairs,
+            } else null,
+            .sorted_terms = true,
+        };
+    }
+};
+
+/// S6-T34 step 3: the sizes of a `HYBLEX04` section a writer has produced in
+/// parts (`apply.zig`, the streamed merge), for `writeHeaderV4`.
+pub const PartsV4 = struct {
+    document_count: usize,
+    term_count: usize,
+    posting_count: usize,
+    average_document_length: f32,
+    lengths_bytes: usize,
+    dictionary_bytes: usize,
+    coded_bytes: usize,
+    positions_bytes: usize,
+    offsets_bytes: usize,
+    term_text_bytes: usize,
+
+    /// The section's whole length.
+    pub fn total(parts: PartsV4) usize {
+        return header_length_v3 + parts.lengths_bytes + parts.dictionary_bytes + parts.coded_bytes + parts.positions_bytes + parts.offsets_bytes;
+    }
+};
+
+/// The 88-byte header `encodeV3AllocMarked` writes for an index with
+/// positions at one byte per token, the checksum field zero; `sealV4` fills
+/// it once the payload is in place.
+pub fn writeHeaderV4(output: []u8, parts: PartsV4) void {
+    var o: usize = 0;
+    @memcpy(output[0..8], magic_v4);
+    o = 8;
+    writeU16(output, &o, version_v4);
+    writeU16(output, &o, checksum.flag_xxh3 | flag_positions_v3);
+    writeU32(output, &o, @intCast(parts.document_count));
+    writeU32(output, &o, @intCast(parts.term_count));
+    writeU64(output, &o, @intCast(parts.posting_count));
+    writeU32(output, &o, @bitCast(parts.average_document_length));
+    writeU64(output, &o, @intCast(parts.lengths_bytes));
+    writeU64(output, &o, @intCast(parts.dictionary_bytes));
+    writeU64(output, &o, @intCast(parts.coded_bytes));
+    writeU64(output, &o, @intCast(parts.positions_bytes));
+    writeU64(output, &o, @intCast(parts.offsets_bytes));
+    writeU64(output, &o, @intCast(parts.term_text_bytes));
+    writeU64(output, &o, 0);
+    std.debug.assert(o == header_length_v3);
+}
+
+/// The checksum of a section whose header `writeHeaderV4` wrote and whose
+/// payload is in place.
+pub fn sealV4(output: []u8) void {
+    const checksum_at = header_length_v3 - 8;
+    var c: usize = checksum_at;
+    writeU64(output, &c, checksum.compute(.xxh3_64, output[0..checksum_at], output[header_length_v3..]));
+}
+
 const ByteList = std.ArrayList(u8);
 
 /// Write `index` as `HYBLEX03` (positions when it carries them). Needs a
@@ -1587,6 +1793,70 @@ test "S6-T4: flipping any byte of a small HYBLEX03 section never crashes the rea
         }
     }
     std.debug.print("S6-T4 byte flips: {d} sections with a byte after the last offsets, all refused\n", .{leftover});
+}
+
+/// The decoding path's checks of a writer's previous section
+/// (`validate_positions = false`), as an error or nothing.
+fn decodedForWriter(encoded: []const u8, buffers: *V3Buffers) DecodeError!postings.Index {
+    const header = try inspect(encoded);
+    if (header.term_text_bytes > buffers.text.len or header.term_count > buffers.terms.len or header.posting_count > buffers.values.len or header.document_count > buffers.lengths.len) return error.TermCapacityTooSmall;
+    return decodeWith(encoded, &buffers.terms, &buffers.values, &buffers.lengths, .{ .validate_positions = false, .inspected = header, .term_text = &buffers.text });
+}
+
+/// `Stream`'s: open, walk every term, the checks after the last.
+fn streamedForWriter(encoded: []const u8, buffers: *V3Buffers) DecodeError!void {
+    const header = try inspect(encoded);
+    if (header.term_text_bytes > buffers.text.len or header.term_count > buffers.terms.len or header.posting_count > buffers.values.len or header.document_count > buffers.lengths.len) return error.TermCapacityTooSmall;
+    var stream = try Stream.open(encoded, header, &buffers.lengths, std.testing.allocator);
+    defer stream.deinit();
+    try stream.verify(&buffers.values);
+}
+
+test "S6-T34: a streamed section is refused with the error the decoding path gives, and a section both accept gives the same terms and lists" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var refused: usize = 0;
+    var accepted: usize = 0;
+    var terms_read: usize = 0;
+    for ([_]postings.Index{ try v3Fixture(arena), try positionalFixture(arena), try sharedPrefixFixture(arena, 300), try lastListSmallFixture(arena), try lastListPositionalFixture(arena) }) |index| {
+        const good = try encodeV3Alloc(arena, index);
+        const bytes = try arena.dupe(u8, good);
+        for (0..good.len) |at| {
+            for ([_]u8{ 0x01, 0x02, 0x10, 0x80, 0xff }) |mask| {
+                @memcpy(bytes, good);
+                bytes[at] ^= mask;
+                // Re-sealed (a flip inside the checksum itself is left as it is, refused by both).
+                if (at < header_length_v3 - 8 or at >= header_length_v3) rechecksumV3(bytes);
+                var decode_buffers: V3Buffers = .{};
+                var stream_buffers: V3Buffers = .{};
+                const decoded = decodedForWriter(bytes, &decode_buffers);
+                if (decoded) |index_read| {
+                    try streamedForWriter(bytes, &stream_buffers);
+                    // The same terms and lists, term by term.
+                    const header = try inspect(bytes);
+                    var stream = try Stream.open(bytes, header, &stream_buffers.lengths, std.testing.allocator);
+                    defer stream.deinit();
+                    var k: usize = 0;
+                    while (try stream.next(&stream_buffers.values)) |entry| : (k += 1) {
+                        try std.testing.expectEqualStrings(index_read.terms[k].term, entry.term);
+                        try std.testing.expectEqual(index_read.terms[k].document_frequency, entry.document_frequency);
+                        try std.testing.expectEqualSlices(postings.Posting, index_read.postings[index_read.terms[k].postings_start..][0..index_read.terms[k].postings_length], entry.postings);
+                    }
+                    try std.testing.expectEqual(index_read.terms.len, k);
+                    try stream.finish();
+                    try std.testing.expectEqualSlices(u32, index_read.document_lengths, stream_buffers.lengths[0..header.document_count]);
+                    terms_read += k;
+                    accepted += 1;
+                } else |expected| {
+                    try std.testing.expectError(expected, streamedForWriter(bytes, &stream_buffers));
+                    refused += 1;
+                }
+            }
+        }
+    }
+    try std.testing.expect(refused > 0 and accepted > 0);
+    std.debug.print("S6-T34 Stream against decodeV3: {d} re-sealed flips, {d} refused with the same error, {d} accepted with the same {d} terms and lists\n", .{ refused + accepted, refused, accepted, terms_read });
 }
 
 // ---- S6-T4 rework: the last element of each section (the verifier's P3) --

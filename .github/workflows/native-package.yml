@@ -68,10 +68,13 @@ jobs:
           test -f "$SEARCH_SIMPLI_LIBRARY_PATH"
           unset SEARCHD_RELEASE_BINARY
           python3 -m unittest -v tests.test_library_memory 2>&1 | tee "$RUNNER_TEMP/library-memory.log"
-          # -v names every test that ran; a skip ends the summary "OK (skipped=N)", which is a failure here.
+          # -v names every test that ran; a skip ends the summary "OK (skipped=N)" and an expected failure
+          # "OK (expected failures=N)", which are failures here: the summary line must be exactly `OK`, and
+          # the number of tests run must be the number of `def test_` lines in the file (no count to keep in step).
           grep -E '^Ran [0-9]+ tests' "$RUNNER_TEMP/library-memory.log"
-          grep -qx 'Ran 6 tests in .*' <(grep -E '^Ran ' "$RUNNER_TEMP/library-memory.log") || { echo 'expected 6 tests'; exit 1; }
-          grep -qx 'OK' "$RUNNER_TEMP/library-memory.log" || { echo 'a memory test skipped or failed'; exit 1; }
+          expected_tests=$(grep -c '^    def test_' tests/test_library_memory.py)
+          grep -qx "Ran ${expected_tests} tests in .*" <(grep -E '^Ran ' "$RUNNER_TEMP/library-memory.log") || { echo "expected ${expected_tests} tests"; exit 1; }
+          grep -qx 'OK' "$RUNNER_TEMP/library-memory.log" || { echo 'a memory test skipped, was expected to fail, or failed'; exit 1; }
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: stable

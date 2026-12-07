@@ -63,11 +63,12 @@ SERVER_MAIN_MIB = 863.1  # main's
 # SLICE_BOUND_MIB is S6-T34 ruling 4 scaled to this size: under 300 MiB at the twelfth slice
 # (22,000 files already indexed) and less than 10 MiB more for each further slice, so
 # 300 - 10 * (12 - 5) = 230 MiB at the fifth slice (8,000 files already indexed).
-# Today the figure is SLICE_HEAD_MIB (the whole child process, about 50 MiB of which is its own once the
-# library keeps nothing), so this test fails; it is marked as an expected failure until the change of S6-T34 lands.
+# The figure is SLICE_HEAD_MIB (the whole child process, about 50 MiB of which is its own once the
+# library keeps nothing); `main`'s library gave SLICE_MAIN_MIB, so the test fails on it.
 SLICE_PRE_FILES = 8000
 SLICE_BOUND_MIB = 230
-SLICE_HEAD_MIB = 410.0  # 5 runs of the head's library: 409.9 to 410.1 (footprint 111.2 before the slice, 126.0 after it)
+SLICE_HEAD_MIB = 183.8  # 5 runs of the head's library: 183.8 to 183.9 (footprint 50.4 before the slice, 50.4 after it)
+SLICE_MAIN_MIB = 410.0  # 5 runs of main's library: 409.9 to 410.1 (footprint 111.2 before the slice, 126.0 after it)
 
 # S6-T34 ruling 11: a handle opened after each write and closed again gives its memory back.
 # Eight slices of 2,000 files with an open, a status, a query and a close after each: the
@@ -357,17 +358,11 @@ class LibraryMemoryTest(unittest.TestCase):
         figures, growth = run_child(FAILED_CHILD, library_path())
         self.assertLess(growth, FAILED_BOUND_MIB, f"resident size grew {growth:.1f} MiB over eight refused 1 MiB writes: {figures}")
 
-    # S6-T34: fails today (the peak of the fifth slice is SLICE_HEAD_MIB, the bound 230): the task that
-    # changes the write path removes this marker. `expectedFailure` keeps the suite green until then.
-    @unittest.expectedFailure
     @unittest.skipUnless(platform.system() == "Darwin" and platform.machine() == "arm64", "the figure is macOS arm64's physical footprint")
     def test_one_slice_of_2000_files_onto_8000_peaks_under_the_scaled_bound(self):
         figures, _ = run_child(SLICE_CHILD, library_path(), str(SLICE_PRE_FILES), timeout=600)
         self.assertLess(figures["peak_mib"], SLICE_BOUND_MIB, f"peak footprint of one 2,000-file slice onto {SLICE_PRE_FILES} files: {figures}")
 
-    # S6-T34 step 2: passes with a library built from this source (13.0 to 13.2 MiB), fails with the
-    # committed one until the natives are rebuilt at the end of the task (ruling 16), which removes this marker.
-    @unittest.expectedFailure
     @unittest.skipUnless(platform.system() == "Darwin" and platform.machine() == "arm64", "the figure is macOS arm64's physical footprint")
     def test_a_handle_opened_and_closed_after_each_of_eight_slices_leaves_the_process_where_it_was(self):
         figures, growth = run_child(HANDLE_CHILD, library_path(), timeout=600)
