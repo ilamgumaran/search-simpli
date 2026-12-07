@@ -58,6 +58,14 @@ pub const SS_ERR_NOT_FOUND: i64 = -6;
 pub const SS_ERR_INTERNAL: i64 = -7;
 
 const allocator = std.heap.c_allocator;
+/// S6-T33: the working memory of a write (`ss_apply_changes`,
+/// `ss_index_folder`, `ss_import_json`: the parsed request and the index being
+/// built) comes from an arena over this allocator, which unmaps on free, so it
+/// goes back to the system when the call returns. `malloc` keeps freed large
+/// blocks resident (macOS: the large-block cache), and a host that applies
+/// changes one call after another would grow without a level. Small results
+/// handed to the host (`ss_free`) and handles (`ss_open`) keep `allocator`.
+const write_allocator = std.heap.page_allocator;
 /// Supplied by `build.zig` (`contractsVersionOptions`), which reads
 /// `contracts/CONTRACTS_VERSION` at configure time — `@embedFile` cannot
 /// reach outside `zig/`'s own module package boundary.
@@ -511,7 +519,7 @@ pub export fn ss_apply_changes(dir_path: ?[*:0]const u8, changes_json: ?[*:0]con
         setLastError("ss_apply_changes: SS_ERR_INVALID_ARGUMENT: null changes_json", .{});
         return null;
     };
-    var arena = std.heap.ArenaAllocator.init(allocator);
+    var arena = std.heap.ArenaAllocator.init(write_allocator);
     defer arena.deinit();
     const result = applyImpl(arena.allocator(), dir_text, changes_text, if (opts_json) |ptr| std.mem.span(ptr) else "") catch |err| {
         if (err == error.NoFreeGeneration) {
@@ -572,7 +580,9 @@ fn importImpl(dir_path: []const u8, bytes: []const u8) !u64 {
     const gio = io();
     var dir = try std.Io.Dir.cwd().createDirPathOpen(gio, dir_path, .{});
     defer dir.close(gio);
-    const report = try importer.importJson(dir, gio, allocator, bytes);
+    var arena = std.heap.ArenaAllocator.init(write_allocator);
+    defer arena.deinit();
+    const report = try importer.importJson(dir, gio, arena.allocator(), bytes);
     return report.generation;
 }
 
@@ -794,7 +804,7 @@ pub export fn ss_index_folder(
 }
 
 fn indexFolderImpl(dir_path: []const u8, folder_path: []const u8, opts_json: []const u8) ![*:0]u8 {
-    var arena = std.heap.ArenaAllocator.init(allocator);
+    var arena = std.heap.ArenaAllocator.init(write_allocator);
     defer arena.deinit();
     const arena_allocator = arena.allocator();
 

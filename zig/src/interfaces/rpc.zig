@@ -24,6 +24,12 @@ pub const Server = struct {
     /// The served index directory (`apply_changes` publishes into it).
     dir_path: ?[]const u8 = null,
     io: ?std.Io = null,
+    /// S6-T33: where a write's working memory (the parsed request, the copy
+    /// of it, the index being built) comes from, when the process wants it
+    /// back at once: an allocator that unmaps on free (`main.zig` passes
+    /// `std.heap.page_allocator`). Null: the request's own allocator, as
+    /// before (the unit tests' testing allocator).
+    write_allocator: ?std.mem.Allocator = null,
     /// Set by a successful `apply_changes`: the caller reopens the index so
     /// the next request reads the new generation.
     reopen: bool = false,
@@ -384,27 +390,47 @@ pub const Served = struct {
     current: Current,
 
     pub fn open(gpa: std.mem.Allocator, io: std.Io, path: []const u8, server: Server) !Served {
-        return .{ .gpa = gpa, .server = server, .current = try Current.open(gpa, io, path) };
+        return openWith(gpa, gpa, io, path, server);
+    }
+
+    /// S6-T33: `generation_gpa` is where the served generation's memory comes
+    /// from (`main.zig` passes `std.heap.page_allocator`, so a reload gives
+    /// the old generation's memory back to the system); `gpa` is the
+    /// per-request allocator of the read path.
+    pub fn openWith(gpa: std.mem.Allocator, generation_gpa: std.mem.Allocator, io: std.Io, path: []const u8, server: Server) !Served {
+        return .{ .gpa = gpa, .server = server, .current = try Current.open(generation_gpa, io, path) };
     }
 
     /// Answer one request line; reload after a successful `apply_changes`.
+    /// S6-T33: the request's arena is freed before the reload, so the peak of
+    /// a write never holds the request and two generations at once.
     pub fn handle(served: *Served, line: []const u8, output: *std.Io.Writer) !void {
-        var request_arena = std.heap.ArenaAllocator.init(served.gpa);
+        try served.answer(line, output);
+        if (served.server.reopen) try served.current.reload();
+    }
+
+    fn answer(served: *Served, line: []const u8, output: *std.Io.Writer) !void {
+        served.server.reopen = false;
+        // A long line is a write: its parse tree goes back to the system too.
+        const backing = if (line.len >= large_request_bytes) (served.server.write_allocator orelse served.gpa) else served.gpa;
+        var request_arena = std.heap.ArenaAllocator.init(backing);
         defer request_arena.deinit();
         if (served.current.refresh()) |message| {
             try handleUnavailable(line, message, request_arena.allocator(), output);
             return;
         }
         const generation = served.current.generation.?;
-        served.server.reopen = false;
         try handleLineWith(generation.service, &served.server, line, request_arena.allocator(), generation.workspaces, output);
-        if (served.server.reopen) try served.current.reload();
     }
 
     pub fn close(served: *Served) void {
         served.current.close();
     }
 };
+
+/// S6-T33: a request line of this many bytes or more is taken to be a write:
+/// its arena is backed by `Server.write_allocator`.
+pub const large_request_bytes: usize = 64 * 1024;
 
 /// S6-T32: the longest request line a server reads: a line (or an HTTP body)
 /// of this many bytes or more is refused (one byte less is answered). One
@@ -652,7 +678,13 @@ fn handleApply(server: *Server, allocator: std.mem.Allocator, id: ?std.json.Valu
         try writeError(output, id, -32602, "Invalid params: apply_changes needs the change request as params");
         return;
     };
-    const request_json = try std.json.Stringify.valueAlloc(allocator, value, .{});
+    // S6-T33: the copy of the request and the build's working memory come
+    // from an allocator that unmaps on free; the answer is written before
+    // the arena goes.
+    var write_arena: ?std.heap.ArenaAllocator = if (server.write_allocator) |w| std.heap.ArenaAllocator.init(w) else null;
+    defer if (write_arena) |*w| w.deinit();
+    const work = if (write_arena) |*w| w.allocator() else allocator;
+    const request_json = try std.json.Stringify.valueAlloc(work, value, .{});
     const gio = server.io orelse {
         try writeError(output, id, -32603, "Internal error");
         return;
@@ -662,7 +694,7 @@ fn handleApply(server: *Server, allocator: std.mem.Allocator, id: ?std.json.Valu
         return;
     };
     defer dir.close(gio);
-    const result = ops.applyChanges(allocator, gio, dir, request_json, .{ .allow_file_reads = server.allow_file_reads, .write_roots = server.caller.roots, .write_labels = if (server.caller.roots != null or server.caller.labels.len != 0) server.caller.labels else null }) catch |err| {
+    const result = ops.applyChanges(work, gio, dir, request_json, .{ .allow_file_reads = server.allow_file_reads, .write_roots = server.caller.roots, .write_labels = if (server.caller.roots != null or server.caller.labels.len != 0) server.caller.labels else null }) catch |err| {
         var buffer: [256]u8 = undefined;
         const message = std.fmt.bufPrint(&buffer, "Internal error: {s}", .{@errorName(err)}) catch "Internal error";
         try writeError(output, id, if (err == error.WriterBusy) -32006 else -32603, if (err == error.WriterBusy) "Writer busy: another writer holds WRITER.LOCK" else message);

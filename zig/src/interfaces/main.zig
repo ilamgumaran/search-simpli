@@ -269,6 +269,9 @@ fn serverOf(io: std.Io, allocator: std.mem.Allocator, args: cli.ServeArgs) !rpc.
         .allow_file_reads = args.allow_file_reads,
         .dir_path = args.path,
         .io = io,
+        // S6-T33: a write's working memory and the served generation's
+        // memory unmap when freed (see `rpc.Served.openWith`).
+        .write_allocator = std.heap.page_allocator,
     };
     if (args.roots) |text| server.caller.roots = try splitList(allocator, text);
     if (args.labels) |text| {
@@ -290,7 +293,7 @@ fn serveSnapshot(io: std.Io, allocator: std.mem.Allocator, args: cli.ServeArgs) 
     defer scope_arena.deinit();
     // S4-T6: the served generation owns its arena (`rpc.Generation`); a
     // successful `apply_changes` reloads it (`rpc.Served.handle`).
-    var served = rpc.Served.open(allocator, io, args.path, try serverOf(io, scope_arena.allocator(), args)) catch |err| return cli.failedAt(.open_index, args.path, "", err);
+    var served = rpc.Served.openWith(allocator, std.heap.page_allocator, io, args.path, try serverOf(io, scope_arena.allocator(), args)) catch |err| return cli.failedAt(.open_index, args.path, "", err);
     defer served.close();
 
     // S6-T32: the one limit of `rpc.max_line_bytes`, as `searchd mcp` has had it; the
@@ -324,7 +327,7 @@ fn serveHttp(io: std.Io, allocator: std.mem.Allocator, args: cli.ServeArgs, addr
     defer scope_arena.deinit();
     // S4-T6: the served generation owns its arena (`rpc.Generation`); a
     // successful `apply_changes` reloads it (`rpc.Served.handle`).
-    var served = rpc.Served.open(allocator, io, args.path, try serverOf(io, scope_arena.allocator(), args)) catch |err| return cli.failedAt(.open_index, args.path, "", err);
+    var served = rpc.Served.openWith(allocator, std.heap.page_allocator, io, args.path, try serverOf(io, scope_arena.allocator(), args)) catch |err| return cli.failedAt(.open_index, args.path, "", err);
     defer served.close();
 
     var loopback = std.Io.net.IpAddress.fromIp6(std.Io.net.Ip6Address.fromIp4(std.Io.net.Ip4Address.loopback(port)));

@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.13.2 (S6-T33; contract 2.11.0; patch: the natives give a write's memory back, no API change)
+
+The three natives are rebuilt from the source of S6-T33. No Dart API, C ABI,
+contract (`contracts/` stays 2.11.0) or index format changed. `ss_apply_changes`,
+`ss_index_folder` and `ss_import_json` now take the memory they need to parse
+the request and build the generation from an arena over
+`std.heap.page_allocator` and destroy it when the call returns, so it goes back
+to the system; before, the C allocator kept it (on macOS `malloc` keeps freed
+large blocks resident) and a host process that applied changes one call after
+another grew without a level. Measured on macOS arm64 (a Python process calling
+`ss_apply_changes` through `ctypes`, one 1 MiB file per call): twenty different
+files took the process from 20.6 to 33.5 MiB (0.13.1: 1,794.5 MiB at the
+twentieth call), twenty identical files from 20.8 to
+29.6 MiB (0.13.1: 56.9 MiB); eight different files grew it by 10.3 to 10.4 MiB
+in 20 runs (0.13.1: 407.0 to 407.1 MiB in 3). The libraries' sizes: macOS
+2,012,824 B (unchanged), Android 2,045,112 B (+2,960 B over 2,042,152 B), iOS
+framework binary 1,989,984 B (unchanged). `native/SOURCE-SHA256` is restamped;
+`tool/check_native.sh` passes.
+
 ## 0.13.1 (S6-T29; contract 2.11.0; patch: the natives are built ReleaseFast, no API change)
 
 The three natives are built `ReleaseFast`, stripped, instead of `ReleaseSmall`

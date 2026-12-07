@@ -1,0 +1,110 @@
+"""S6-T33: a process that calls `ss_apply_changes` again and again does not grow.
+
+Before S6-T33 every call left the memory it had used in the C allocator (on
+macOS `malloc` keeps freed large blocks resident): eight different files of
+1 MiB each, one call each, grew a Python process by about 407 MiB, and the growth had no level. Now a write's working memory comes from
+an arena over `std.heap.page_allocator` that is destroyed when the call
+returns, and the same eight calls leave the process about 10 MiB above where
+it was after the first one (10.3 to 10.4 MiB in 20 runs).
+
+The test starts a child Python process (so the parent's own size is not in the
+figure), loads the library with `ctypes`, applies one small file (to create the
+index and settle the process), reads the resident size (`ps -o rss=`), applies
+eight different files of 1 MiB each (random words of 4 to 9 letters) and reads
+the resident size again. It asserts the growth over those eight calls is under
+BOUND_MIB.
+
+BOUND_MIB = 64. Figures (macOS arm64, ReleaseFast library, 20 runs of the
+head, and the library of `main` before this task, 3 runs): see the S6-T33 task
+file; the head's growth is at most HEAD_MAX_MIB, `main`'s was MAIN_MIB, so the
+bound is more than twice the first and far below the second.
+
+macOS only, as `test_query_latency.py` is: the library is the shipped macOS
+arm64 one (or SEARCH_SIMPLI_LIBRARY_PATH), and the figures are macOS
+`malloc`'s; Linux's glibc was not measured, so no Linux figure is asserted.
+"""
+
+import json
+import os
+import platform
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SHIPPED = ROOT / "bindings" / "dart" / "search_simpli" / "native" / "macos-arm64" / "libsearch_simpli.dylib"
+BOUND_MIB = 64
+HEAD_MAX_MIB = 10.4  # 20 runs of the head's library: 10.3 to 10.4
+MAIN_MIB = 407.1  # 3 runs of main's library: 407.0 to 407.1
+
+CHILD = r'''
+import base64, ctypes, json, os, random, subprocess, sys, tempfile
+lib = ctypes.CDLL(sys.argv[1])
+lib.ss_apply_changes.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p]
+lib.ss_apply_changes.restype = ctypes.c_void_p
+lib.ss_free.argtypes = [ctypes.c_void_p]
+lib.ss_free.restype = None
+lib.ss_last_error.restype = ctypes.c_char_p
+
+def rss_mib():
+    out = subprocess.run(["ps", "-o", "rss=", "-p", str(os.getpid())], capture_output=True, text=True, timeout=30).stdout
+    return int(out.strip()) / 1024
+
+def words(rng, size):
+    letters = "abcdefghijklmnopqrstuvwxyz"
+    out, total = [], 0
+    while total < size:
+        word = "".join(rng.choice(letters) for _ in range(rng.randint(4, 9)))
+        out.append(word)
+        total += len(word) + 1
+    return " ".join(out).encode()[:size]
+
+def apply(index, path, content, roots):
+    request = {"changes": [{"op": "add", "root_id": "r1", "path": path, "content_base64": base64.b64encode(content).decode()}]}
+    if roots:
+        request["roots"] = [{"root_id": "r1", "label": "r1", "kind": "host"}]
+    result = lib.ss_apply_changes(index.encode(), json.dumps(request).encode(), None)
+    if not result:
+        raise SystemExit("ss_apply_changes failed: " + lib.ss_last_error().decode())
+    lib.ss_free(result)
+
+with tempfile.TemporaryDirectory() as tmp:
+    index = os.path.join(tmp, "index")
+    rng = random.Random(7)
+    apply(index, "first.md", b"harbours and lanterns\n", True)
+    before = rss_mib()
+    for i in range(8):
+        apply(index, "file%d.md" % i, words(rng, 1048575), False)
+    after = rss_mib()
+print(json.dumps({"before_mib": before, "after_mib": after}))
+'''
+
+
+def library_path():
+    override = os.environ.get("SEARCH_SIMPLI_LIBRARY_PATH")
+    if override:
+        return override
+    if platform.system() == "Darwin" and platform.machine() == "arm64" and SHIPPED.exists():
+        return str(SHIPPED)
+    return None
+
+
+@unittest.skipUnless(library_path(), "needs the shipped macOS arm64 library")
+class LibraryMemoryTest(unittest.TestCase):
+    def test_eight_different_files_of_1_mib_do_not_grow_the_process(self):
+        done = subprocess.run(
+            [sys.executable, "-I", "-c", CHILD, library_path()],
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        figures = json.loads(done.stdout.strip().splitlines()[-1])
+        growth = figures["after_mib"] - figures["before_mib"]
+        print("\n" + json.dumps({k: round(v, 1) for k, v in figures.items()} | {"growth_mib": round(growth, 1)}))
+        self.assertLess(growth, BOUND_MIB, f"resident size grew {growth:.1f} MiB over eight 1 MiB writes: {figures}")
+
+
+if __name__ == "__main__":
+    unittest.main()
