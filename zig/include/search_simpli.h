@@ -25,9 +25,19 @@
  *          (ss_apply_changes, ss_index_folder, ss_import_json) do not: they
  *          are pages the library maps itself and returns to the system at
  *          ss_close() and when the call returns, so malloc statistics do
- *          not count them. An open handle holds the decoded index in
- *          memory (measured: about 348 MiB at 24,000 small text files), so
- *          a host that writes while a handle is open pays both.
+ *          not count them. An open handle holds the decoded dictionary and
+ *          posting lists, and maps the documents and lexical section
+ *          files read-only instead of reading them (S6-T35; macOS arm64,
+ *          physical footprint): 211.5 MiB at 24,000 small text files of
+ *          invented words with a number (almost every term new: the case
+ *          that holds most; 299.3 before), 29.5 MiB at 24,000 files of
+ *          Zipf-weighted words, as in text (91.1 before). A handle still
+ *          grows with the number of distinct terms, and a host that writes
+ *          while a handle is open pays both. A file under a mapping must
+ *          never be changed in place or lost while the handle is open (the
+ *          process would fault; see docs/generation-lifecycle.md), and the
+ *          mapped pages are counted in the resident size `ps` shows, not in
+ *          the physical footprint.
  *          Never call ss_free() on the result of ss_version() (a static
  *          string) or on a NULL pointer combined with any pointer this
  *          library did not return.

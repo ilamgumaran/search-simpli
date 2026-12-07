@@ -1,5 +1,78 @@
 # Changelog
 
+## 0.13.4 (S6-T35; contract 2.11.0; patch: an open handle maps the two large section files instead of reading them, no API change)
+
+The three natives are rebuilt from the source of S6-T35. No Dart API, C ABI,
+contract (`contracts/` stays 2.11.0), index format or answer changed: every
+answer is byte-identical to 0.13.3's on the judged index (543 answers), on nine
+indexes of 6,000 to 48,000 small files and 2,000 large ones (1,143 answers
+each) and on 100 file-name questions in `both` and `filename` over an index
+with file-name sections (200 answers). `ss_open` maps the documents and
+lexical section files read-only and private and decodes from the mappings (the
+checksum check still runs, over the mapping, before anything is decoded);
+`ss_close` unmaps them. If a mapping is refused (the call fails, the file
+system does not support it, the address space is short) the open reads the
+section whole, as 0.13.3 did, and answers the same.
+
+What a host gains, by corpus (macOS arm64, physical footprint of a fresh
+process, one `ss_open`, 0.13.3 in brackets):
+
+- 24,000 small files of invented words with a number (almost every term occurs
+  once, the case that holds most; section files 92.9 MiB): **211.5 MiB**
+  (299.3);
+- 24,000 small files of Zipf-weighted words, as in text (section files
+  66.7 MiB): **29.5 MiB** (91.1); 48,000 such files 58.1 MiB (181.3);
+- 2,000 files of 20 to 60 KB (section files 144.5 MiB): **344.4 MiB** (488.5).
+
+The process's lifetime maximum over an open, 181 questions, 200 queries and a
+close is lower in every case (313.6 to 225.8 MiB at 24,000 term-heavy files),
+`ss_open` is faster (five-run medians: 83.3 against 90.7 ms at 24,000
+term-heavy files, 13.3 against 20.3 ms at 24,000 text-like ones), and the
+servers gain the same (`searchd serve` and `mcp`: 302.0 to 214.2 MiB, 93.8 to
+32.2 MiB). A host that keeps one handle open while it writes peaks at 520.2
+MiB against 600.4 at the twelfth slice of 2,000 term-heavy files (a Python
+process), and holds 271.9 against 359.4 after it. Reads: no cell failed the
+five-run timing rule in two repeated sets of 200 queries on a 24,000-file index
+(one cell failed in a set and a different one in its repeat, at 2 to 5 ms
+where 1 % is 20 to 50 microseconds), and the median query on the 2,000-file large index is 0.9 % faster; the answer
+text is copied from file-backed pages, which costs about 2 to 4 % on a 0.25 ms
+query that returns ten chunks.
+
+What a host does not gain:
+
+- A handle still grows with the number of distinct terms: the dictionary and
+  the posting lists are decoded at open (2.3 MiB for each MiB of section files
+  on the term-heavy corpus, 0.43 on the text-like one; 421 MiB at 48,000
+  term-heavy files). Keeping them encoded is a task of its own.
+- The fresh build's peak and a write's reads of the previous generation are
+  unchanged (a write still reads the previous sections whole; mapping them
+  there was sized in scratch and not built).
+- The resident size `ps` shows does not fall: the open reads every mapped page
+  once for the checksum and the system counts them as resident; the physical
+  footprint, which is what the iOS limit is read against on macOS, leaves them
+  out. Not measured on a phone, Linux or Android.
+- Under memory pressure the system may drop the mapped pages and a later query
+  faults them back: 1 ms on a 31 ms pass of 200 queries with the file cache
+  warm (measured by remapping the pages); with a cold file cache it is the
+  storage's read time for the pages the queries touch, not measured.
+
+The rule that comes with a mapping: the engine never changes a file under one
+(every writer writes a section to a new name and links it, and a prune only
+unlinks; an unlinked file stays readable through its mapping, tested), and a
+host must not either: not copy an index folder over a live one, not truncate or
+edit a section file, not keep the index on storage that can disappear while a
+handle is open; the process would fault where 0.13.3 would have gone on with
+its own copy. **On a phone** the files must be readable for as long as a handle
+is open, so an index kept under a file protection class that locks with the
+screen cannot be searched, or written to, in the background; the engine does
+not set or check the class. `docs/generation-lifecycle.md` says it in one
+paragraph.
+
+Measured on macOS arm64 only. The libraries' sizes: macOS 2,045,560 B (0.13.3:
+2,029,144 B), Android 2,061,616 B (2,059,120 B), iOS framework binary 2,006,328 B
+(2,006,320 B). `native/SOURCE-SHA256` is restamped; `tool/check_native.sh`
+passes.
+
 ## 0.13.3 (S6-T34; contract 2.11.0; patch: a write peaks lower and a closed handle gives its memory back, no API change)
 
 The three natives are rebuilt from the source of S6-T34. No Dart API, C ABI,
