@@ -64,8 +64,15 @@ const allocator = std.heap.c_allocator;
 /// goes back to the system when the call returns. `malloc` keeps freed large
 /// blocks resident (macOS: the large-block cache), and a host that applies
 /// changes one call after another would grow without a level. Small results
-/// handed to the host (`ss_free`) and handles (`ss_open`) keep `allocator`.
+/// handed to the host (`ss_free`) keep `allocator`.
 const write_allocator = std.heap.page_allocator;
+/// S6-T34: what a handle loads (`ss_open`: the open's exact blocks, the
+/// source and filename blocks of their first use, and the handle's arena)
+/// comes from this allocator, which unmaps on free, so `ss_close` gives it
+/// back to the system. A host that opens a handle after each write (the
+/// generations grow) otherwise kept each freed block in `malloc`'s cache.
+/// Same choice as `Served.openWith`'s generation allocator.
+const handle_allocator = std.heap.page_allocator;
 /// Supplied by `build.zig` (`contractsVersionOptions`), which reads
 /// `contracts/CONTRACTS_VERSION` at configure time — `@embedFile` cannot
 /// reach outside `zig/`'s own module package boundary.
@@ -105,10 +112,11 @@ pub export fn ss_version() callconv(.c) [*:0]const u8 {
 
 /// Opaque handle to one opened, immutable, published snapshot generation.
 /// The sections it reads and the tables decoded from them are exact blocks
-/// from the C allocator (S4-T9, `snapshot_open.Allocators`); everything else
-/// it holds (the S3-T4 scope data: roots, pending files, statistics groups,
-/// the source section's path and sparse line indexes, the position tables)
-/// lives in one arena over the C allocator. `ss_close` frees both.
+/// from `handle_allocator` (S4-T9, `snapshot_open.Allocators`; S6-T34: the
+/// page allocator, which unmaps on free); everything else it holds (the S3-T4
+/// scope data: roots, pending files, statistics groups, the source section's
+/// path and sparse line indexes, the position tables) lives in one arena over
+/// the same allocator. `ss_close` frees both.
 pub const Handle = struct {
     arena: std.heap.ArenaAllocator,
     engine: engine_module.Engine,
@@ -125,13 +133,13 @@ pub const Handle = struct {
 /// any I/O or validation failure; see `ss_last_error()`.
 pub export fn ss_open(dir_path: [*:0]const u8) callconv(.c) ?*Handle {
     clearLastError();
-    return openImpl(allocator, std.mem.span(dir_path)) catch |err| {
+    return openImpl(handle_allocator, std.mem.span(dir_path)) catch |err| {
         setLastError("ss_open: {s}", .{@errorName(err)});
         return null;
     };
 }
 
-/// `parent`: the C allocator for `ss_open`; a test passes the testing
+/// `parent`: `handle_allocator` for `ss_open`; a test passes the testing
 /// allocator so that a block `closeWith` does not free fails it as a leak.
 fn openImpl(parent: std.mem.Allocator, path: []const u8) !*Handle {
     const gio = io();
@@ -158,7 +166,7 @@ fn openImpl(parent: std.mem.Allocator, path: []const u8) !*Handle {
 /// Free everything opened by `ss_open`. `NULL` is a safe no-op.
 pub export fn ss_close(handle: ?*Handle) callconv(.c) void {
     const h = handle orelse return;
-    closeWith(allocator, h);
+    closeWith(handle_allocator, h);
 }
 
 /// `ss_close` for a handle `openImpl` opened over `parent`: the files and the
