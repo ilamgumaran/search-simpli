@@ -2512,6 +2512,134 @@ test "S6-T34 ruling 12(iii): the streamed merge and the decoding path write the 
     std.debug.print("S6-T34 two paths: {d} rounds in 8 seeds, {d} files compared, no difference\n", .{ rounds, files_compared });
 }
 
+const WideFile = struct { root: []const u8, path: []const u8, text: []const u8, labels: []const u8 };
+
+fn wideOp(a: std.mem.Allocator, op: []const u8, file: WideFile) ![]const u8 {
+    const labels = if (file.labels.len == 0) "" else try std.fmt.allocPrint(a, ",\"required_labels\":{s}", .{file.labels});
+    return std.fmt.allocPrint(a, "{{\"op\":\"{s}\",\"root_id\":\"{s}\",\"path\":\"{s}\",\"content_base64\":\"{s}\"{s}}}", .{ op, file.root, file.path, try b64(a, file.text), labels });
+}
+
+fn fillerText(a: std.mem.Allocator, random: std.Random, words: usize, extra: []const u8) ![]const u8 {
+    var out = std.ArrayList(u8).empty;
+    for (0..words) |i| {
+        try out.appendSlice(a, vocabulary_words[random.uintLessThan(usize, vocabulary_words.len)]);
+        if (random.uintLessThan(u8, 3) == 0) try out.print(a, "{d}", .{random.uintLessThan(u32, 900)});
+        try out.append(a, if (i % 7 == 6) '\n' else ' ');
+    }
+    try out.appendSlice(a, extra);
+    return out.items;
+}
+
+/// The shapes `randomText` cannot make (S6-T34 rework, R5): terms sharing a
+/// prefix longer than 255 bytes, a word more than 127 times in a file (ordinals
+/// of 128 and above), a term in documents 70 apart, a 400-byte token and runs
+/// of blanks (section 5's escapes), three scripts, files of several chunks, a
+/// file moved to a path that sorts earlier, two roots and a label, and rounds
+/// that change every file.
+fn wideShapes(a: std.mem.Allocator, random: std.Random, long_prefix: usize) !std.ArrayList(WideFile) {
+    var files = std.ArrayList(WideFile).empty;
+    for (0..160) |i| {
+        const extra = if (i % 70 == 0) " widegap" else "";
+        try files.append(a, .{ .root = "home", .path = try std.fmt.allocPrint(a, "d0/f{d:0>3}.md", .{i}), .text = try fillerText(a, random, random.intRangeAtMost(usize, 6, 30), extra), .labels = "" });
+    }
+    const x = try a.alloc(u8, long_prefix);
+    @memset(x, 'x');
+    const prefix_text = try std.fmt.allocPrint(a, "{s}alpha {s}alpine {s}beta {s}q{d} {s}\n", .{ x, x, x, x, long_prefix, x[0 .. long_prefix - 30] });
+    try files.append(a, .{ .root = "home", .path = "p/prefix.md", .text = prefix_text, .labels = "" });
+    var many = std.ArrayList(u8).empty;
+    for (0..200) |_| try many.appendSlice(a, "repeat ");
+    try many.appendSlice(a, "\n");
+    for (0..131) |_| try many.appendSlice(a, "echo ");
+    try files.append(a, .{ .root = "home", .path = "p/many.md", .text = many.items, .labels = "" });
+    try files.append(a, .{ .root = "home", .path = "p/scripts.md", .text = "பள்ளி விடுமுறை நாள் 学校的假期 很长 مدرسة العطلة الصيف школа каникулы лето\nschool holiday\n", .labels = "" });
+    const token = try a.alloc(u8, 400);
+    @memset(token, 'k');
+    const blanks = try a.alloc(u8, 200);
+    @memset(blanks, ' ');
+    try files.append(a, .{ .root = "home", .path = "p/escapes.md", .text = try std.mem.concat(a, u8, &.{ "before ", token, blanks, "after\t\t\t\tlast\n" }), .labels = "" });
+    var chunks = std.ArrayList(u8).empty;
+    for (0..60) |line| try chunks.print(a, "line {d} harbour lantern {s}\n", .{ line, vocabulary_words[line % vocabulary_words.len] });
+    try files.append(a, .{ .root = "home", .path = "p/chunks.md", .text = chunks.items, .labels = "" });
+    for (0..12) |i| {
+        try files.append(a, .{ .root = "school", .path = try std.fmt.allocPrint(a, "s/s{d:0>2}.md", .{i}), .text = try fillerText(a, random, 12, " tide"), .labels = "[\"kids\"]" });
+    }
+    return files;
+}
+
+test "S6-T34 rework 5: the streamed merge and the decoding path write the same bytes over the shapes the random rounds cannot make" {
+    var rounds: usize = 0;
+    var files_compared: usize = 0;
+    for ([_]usize{ 1, 2, 3 }, [_]usize{ 280, 300, 330 }) |seed, prefix| {
+        var streamed = try Fixture.init();
+        defer streamed.deinit();
+        var decoded = try Fixture.init();
+        defer decoded.deinit();
+        const a = streamed.arena();
+        var prng = std.Random.DefaultPrng.init(seed);
+        const random = prng.random();
+        var model = try wideShapes(a, random, prefix);
+        const roots = "[{\"root_id\":\"home\",\"label\":\"Home\",\"kind\":\"host\"},{\"root_id\":\"school\",\"label\":\"School\",\"kind\":\"icloud\"}]";
+        var requests = std.ArrayList([]const u8).empty;
+
+        var adds = std.ArrayList([]const u8).empty;
+        for (model.items) |file| try adds.append(a, try wideOp(a, "add", file));
+        try requests.append(a, try joinChanges(a, roots, adds.items));
+
+        // Round 1: changes (a chunked file among them), removals from the
+        // middle, files that sort before everything, a move to an earlier
+        // path, a pending entry.
+        var round = std.ArrayList([]const u8).empty;
+        for ([_]usize{ 3, 71, 140, 164, 166 }) |at| {
+            model.items[at].text = try fillerText(a, random, 20, " widegap");
+            try round.append(a, try wideOp(a, "change", model.items[at]));
+        }
+        for ([_]usize{ 100, 99, 40 }) |at| {
+            try round.append(a, try std.fmt.allocPrint(a, "{{\"op\":\"remove\",\"root_id\":\"home\",\"path\":\"{s}\"}}", .{model.items[at].path}));
+            _ = model.orderedRemove(at);
+        }
+        for (0..6) |i| {
+            const file = WideFile{ .root = "home", .path = try std.fmt.allocPrint(a, "a0/n{d}.md", .{i}), .text = try fillerText(a, random, 15, " alpha"), .labels = "" };
+            try model.append(a, file);
+            try round.append(a, try wideOp(a, "add", file));
+        }
+        const moved_from = model.items[110].path;
+        model.items[110].path = "a/early.md";
+        try round.append(a, try std.fmt.allocPrint(a, "{{\"op\":\"move\",\"root_id\":\"home\",\"path\":\"a/early.md\",\"moved_from\":\"{s}\"}}", .{moved_from}));
+        try round.append(a, "{\"op\":\"pending\",\"root_id\":\"home\",\"path\":\"later/p.md\",\"size\":100,\"mtime_ms\":1000}");
+        try requests.append(a, try joinChanges(a, "[]", round.items));
+
+        // Round 2: every file changed.
+        round = std.ArrayList([]const u8).empty;
+        for (model.items) |*file| {
+            file.text = try std.mem.concat(a, u8, &.{ file.text, " harbour" });
+            try round.append(a, try wideOp(a, "change", file.*));
+        }
+        try requests.append(a, try joinChanges(a, "[]", round.items));
+
+        // Round 3: five files written again unchanged, the prefix file and
+        // the repeat file removed (their terms vanish), one file added in
+        // the middle of the widegap run.
+        round = std.ArrayList([]const u8).empty;
+        for ([_]usize{ 0, 10, 50, 90, 120 }) |at| try round.append(a, try wideOp(a, "change", model.items[at]));
+        for ([_][]const u8{ "p/prefix.md", "p/many.md" }) |path| {
+            try round.append(a, try std.fmt.allocPrint(a, "{{\"op\":\"remove\",\"root_id\":\"home\",\"path\":\"{s}\"}}", .{path}));
+        }
+        try round.append(a, try wideOp(a, "add", .{ .root = "home", .path = "d0/f070a.md", .text = "widegap middle", .labels = "" }));
+        try requests.append(a, try joinChanges(a, "[]", round.items));
+
+        for (requests.items) |request| {
+            _ = try streamed.applyOk(request, .{});
+            _ = try decoded.applyOk(request, .{ .decode_previous_lexical = true });
+            const listing = try streamed.listing();
+            try std.testing.expectEqualStrings(listing, try decoded.listing());
+            rounds += 1;
+            files_compared += std.mem.count(u8, listing, "\n");
+        }
+        try std.testing.expect((try currentManifest(&streamed)).lexical_v4);
+    }
+    std.debug.print("S6-T34 rework: {d} rounds of wide shapes in 3 seeds, {d} files compared, no difference\n", .{ rounds, files_compared });
+}
+
 /// What `applyChanges` came to, as text: "ok", the refusal's message, or the
 /// error's name.
 fn outcomeText(f: *Fixture, request: []const u8, options: apply.Options) ![]const u8 {

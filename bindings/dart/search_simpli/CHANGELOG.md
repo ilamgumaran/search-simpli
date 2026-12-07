@@ -12,7 +12,9 @@ files). Three changes, each its own step of the task:
 - The core's build scratch no longer comes from Zig's `smp_allocator` (which
   keeps its slabs), so a library host that applies a folder in slices keeps
   nothing: 22.9 MiB above where it began after twelve slices of 2,000 files
-  (0.13.2: 202 MiB above).
+  (0.13.2: up to 202 MiB above in a host that starts with a slice of 2,000
+  files, 25 above in one that starts with two small notes: what `smp_allocator`
+  kept depended on how the host started).
 - `ss_open`'s handle takes what it loads from memory that is unmapped at
   `ss_close`. A host that opens and closes a handle after each write held
   954.7 MiB after eight slices in a Python process (0.13.2: the same, it was
@@ -22,31 +24,48 @@ files). Three changes, each its own step of the task:
   the merged section is written as it is merged, so the previous index is never
   decoded whole and the merged one never exists whole. The peak of one write of
   2,000 small files onto 22,000 files (the twelfth slice) goes from 903 to
-  about 326 MiB of physical footprint, and the write takes 11 % less time over
-  the twelve slices. Every check the whole-index validation made is kept, as a
-  walk; a damaged previous section is refused with the error it was.
+  about 326 MiB of physical footprint (725 to 325 in a host that starts with
+  two small notes), and the write takes 13 % less time over the twelve
+  slices. Every check the whole-index validation made is kept; all but two as
+  a walk of what is written (that a term's frequency equals the length of its
+  list, and that the lists are contiguous, hold by the construction of the
+  writer and are not walked); a damaged previous section is refused with the
+  error it was.
   A previous section older than `HYBLEX04` goes through the earlier path.
 
 What a host does not gain:
 
-- The peak still grows with the index, by up to about 24 MiB for each further
-  slice of 2,000 files (0.13.2: 65 to 77 MiB): the previous generation's files
+- The peak still grows with the index, by about 20 MiB for each further slice
+  of 2,000 small files on average (17.3 MiB over slices 2 to 12 and 21.5 over
+  slices 13 to 24 of one run; 0.13.2: 65 to 77 MiB), single slices by up to
+  about 40; it was 577.7 MiB at 48,000 files. The previous generation's files
   are read whole and the new ones are held beside them. Under 10 MiB a slice
   would need those read in windows; it is not done.
 - A fresh build's peak is unchanged: one 6 MiB file of random words peaks at
-  about 270 MiB, as before.
+  about 270 MiB, as before, and the first write of 2,000 files of 20 to 60 KB
+  each (about 80 MB of text in one call) peaked at 1,819.5 MiB (the same files
+  at 500 a call over six calls: 805.8 MiB, 1,738.7 on 0.13.2). A host bounds
+  the text it hands to one call.
 - **An open handle holds the decoded index**, about 348 MiB at 24,000 small
   files (growing by about 25 MiB a slice of 2,000), so a host that keeps one
   handle open across its writes pays that on top of the write's peak (with a
   handle kept open the twelfth slice peaks at 602.7 MiB in a Python process and
   771.9 MiB in a Dart one, and the process holds 361.8 and 531.2 MiB after it).
   A host that must stay small closes the handle before it writes.
-- Reads pay nothing (0 of 181 judged questions slower by the five-run rule);
-  the update cells of the measured baseline are within 6 % of 0.13.2's in time
-  and use a third less memory at 100,000 files.
+- Reads: no cell failed the five-run timing rule against 0.13.2, on a 340 KB
+  index (181 questions) and on a 24,000-file index (182 queries); that is what
+  was measured, not a proof that reads cost nothing. The update cells of the
+  measured baseline are within 6 % of 0.13.2's in time (one validator cell at
+  10,000 files read +5.0 %, inside its own spread) and use a third less memory
+  at 100,000 files.
+- `ss_close` twice on one handle, or a call on a handle after `ss_close`, is
+  undefined, as before; the handle's pages are now unmapped at close, so it
+  usually faults where it used to abort in `free`. The header and the engine
+  API document say that a handle's memory and a write's no longer come from
+  `malloc`.
 
 Measured on macOS arm64 only; Linux and the phone are not measured. The
-libraries' sizes: macOS 2,045,560 B (0.13.2: 2,012,824 B), Android 2,060,608 B
+libraries' sizes: macOS 2,029,144 B (0.13.2: 2,012,824 B), Android 2,059,120 B
 (2,045,112 B), iOS framework binary 2,006,320 B (1,989,984 B).
 `native/SOURCE-SHA256` is restamped; `tool/check_native.sh` passes.
 

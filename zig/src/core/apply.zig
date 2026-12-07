@@ -1439,11 +1439,13 @@ fn openPrevious(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, stage
     // damaged section is already refused; what the walk would add is a
     // check of a checksum-valid section that is inconsistent, which only a
     // wrong writer produces. The writer still walks every position it
-    // carries: `mergeCarried` counts each posting's ordinals and each
-    // document's offsets (`skipVarintsChecked`) and refuses a section that
-    // ends early or has bytes left over (`InvalidLexicalSection`), and
-    // `encodeAllocMarked` validates the merged index whole (`validateIndex`:
-    // every ordinal and offset) before anything is published.
+    // carries: the merge (`mergeStreamed` for a `HYBLEX04` section,
+    // `mergeCarried` for an older one) counts each posting's ordinals and each
+    // document's offsets and refuses a section that ends early or has bytes
+    // left over (`InvalidLexicalSection`), and every ordinal and offset of
+    // what it writes is validated before anything is published: by
+    // `encodeV3AllocMarked`'s whole-index walk on the decoding path, by
+    // `mergeStreamed`'s walk of what it writes (S6-T34 step 3) on the other.
     stages.sub("open_previous.lexical_decode");
     if (documents.len != metadata.document_count or lexical_index.document_lengths.len != documents.len) return error.DocumentCountMismatch;
     // The counts the section holds (a streamed section's view has no terms).
@@ -2070,7 +2072,9 @@ const DocSource = union(enum) {
 
 /// `lexical_build.buildPositional` over `sources`, byte for byte. A
 /// generation that carries documents of a positional previous generation
-/// merges (`mergeCarried`, S4-T11 ruling 2); one that carries none (a full
+/// merges (S4-T11 ruling 2): streamed (`mergeStreamed`, S6-T34 step 3) when
+/// the previous section is `HYBLEX04` and was opened as a `Stream`, by
+/// `mergeCarried` (decoded) for any other; one that carries none (a full
 /// index, a `HYBLEX01` previous generation, every file changed) builds
 /// fresh, as before.
 fn buildPositionalMerged(allocator: std.mem.Allocator, previous: ?postings.Index, stream: ?*lexical_segment.Stream, sources: []const DocSource, stages: *Stages) !Merged {
@@ -2694,6 +2698,11 @@ fn mergeStreamed(allocator: std.mem.Allocator, stream: *lexical_segment.Stream, 
     const none = std.math.maxInt(u32);
     const scratch = std.heap.page_allocator;
     const header = stream.header;
+    // The merge writes section 5 at one byte per token and the coded lists as
+    // `HYBLEX04` codes them: any other section (a `Stream` also reads
+    // `HYBLEX03`) is refused here, with the error the reader gives for a
+    // version it does not take, whatever the caller checked.
+    if (header.version != lexical_segment.version_v4) return error.UnsupportedVersion;
     const old_count = previous_lengths.len;
 
     // (a) The document map, the lengths and the average.
@@ -2899,6 +2908,11 @@ fn mergeStreamed(allocator: std.mem.Allocator, stream: *lexical_segment.Stream, 
         },
     };
 
+    // The header's term count is a `u32`; `validateIndexMarked` refused more
+    // (`CountOverflow`) and so does this. Not reachable: that many distinct
+    // terms do not fit any memory this engine runs in, so no test is asked.
+    _ = std.math.cast(u32, term_count) orelse return error.CountOverflow;
+
     // The document lengths, the section and its header.
     var lengths_bytes: usize = 0;
     for (document_lengths) |length| lengths_bytes += varintLength(length);
@@ -3002,6 +3016,37 @@ test "S4-T12 ruling 4: the merge refuses a previous section 4 or 5 with a byte l
         bad.positions = damaged;
         try std.testing.expectError(error.InvalidLexicalSection, mergeCarried(a, bad, &sources, &no_stages));
     }
+}
+
+test "S6-T34 rework 3: the streamed merge refuses a previous section that is not HYBLEX04 itself, with the reader's error for an unknown version" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const documents = [_]hybrid.Document{
+        .{ .id = "a", .text = "count me in, count me in" },
+        .{ .id = "b", .text = "the the dough rests" },
+    };
+    var lists: [documents.len][]const analysis.PositionedToken = undefined;
+    for (documents, 0..) |document, i| lists[i] = try @import("analyzer_v2.zig").tokenizePositioned(a, document.text);
+    var previous = try lexical_build.buildPositional(a, &documents, &lists);
+    var no_stages = Stages{};
+    const sources = [_]DocSource{ .{ .carried = 0 }, .{ .carried = 1 } };
+
+    // The section as HYBLEX04 is merged; the same index without positions is
+    // written as HYBLEX03, which a `Stream` opens and the merge refuses.
+    const v4 = try lexical_segment.encodeV3AllocMarked(a, previous, LexicalMarks{ .stages = &no_stages });
+    try std.testing.expectEqual(lexical_segment.version_v4, (try lexical_segment.inspect(v4)).version);
+    var lengths = try a.alloc(u32, documents.len);
+    var stream = try lexical_segment.Stream.open(v4, try lexical_segment.inspect(v4), lengths, a);
+    _ = try mergeStreamed(a, &stream, lengths, &sources, &no_stages);
+
+    previous.positions = null;
+    const v3 = try lexical_segment.encodeV3AllocMarked(a, previous, LexicalMarks{ .stages = &no_stages });
+    const header = try lexical_segment.inspect(v3);
+    try std.testing.expectEqual(lexical_segment.version_v3, header.version);
+    lengths = try a.alloc(u32, documents.len);
+    var older = try lexical_segment.Stream.open(v3, header, lengths, a);
+    try std.testing.expectError(error.UnsupportedVersion, mergeStreamed(a, &older, lengths, &sources, &no_stages));
 }
 
 // -------------------------------------------------------- rename detection ---

@@ -106,6 +106,11 @@ class SearchSimpli {
   /// [ContractsVersionMismatchException] on a mismatch, without touching
   /// [snapshotDir] at all.
   ///
+  /// The handle holds the generation's decoded index in memory until [close]
+  /// (about 348 MiB at 24,000 small text files, measured), and gives it back
+  /// to the system at [close]; a host that writes while a handle is open pays
+  /// both.
+  ///
   /// Throws [SearchSimpliException] if `ss_open` fails (missing/corrupt
   /// snapshot, I/O error, out of memory — see `ss_last_error()`).
   factory SearchSimpli.open(String snapshotDir, {DynamicLibrary? library}) {
