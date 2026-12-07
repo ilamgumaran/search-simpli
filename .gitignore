@@ -21,3 +21,6 @@ bindings/dart/search_simpli/example/.flutter-plugins-dependencies
 bindings/dart/search_simpli/example/android/.gradle/
 bindings/dart/search_simpli/example/android/local.properties
 .DS_Store
+
+# Rows of held-out cases, written only by local_context_score.py --reveal-held-out (never inside the tree)
+*.held-out-rows-REVEALED.json

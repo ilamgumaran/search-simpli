@@ -60,6 +60,21 @@ Smaller points:
 - "At least five more fully supported held-out cases" is a threshold on a
   suite that does not exist yet. It is restated when the suite's held-out part
   has a baseline (step 6 of the capability process: no fabricated number).
+  **Restated 6 Dec 2026, from the [S7-T2](../tasks/S7-T2.md) baseline:** the
+  held-out part is 14 cases (seven of the 21 were exposed while the scorer
+  was built and are scored with tuning). Of its 12 cases with an answer to
+  find, every one the engine can be asked about today is already answered
+  (8 of 8 as asked, 12 of 12 with the scope dropped or widened), so
+  "answered" can only rise by making the 4 that cannot be asked askable, and
+  "five more" cannot be met. The held-out judgement is therefore stated on
+  two published numbers: **answered as asked over all 12, counting a case
+  that cannot be asked as not answered (8 of 12 today)**, and **must-not-cite
+  failures over the 10 cases that have such a path, each sent the nearest way
+  the engine can say it (7 of 10 today)**. The thresholds on them are set in
+  S7-T5's gate, which is the maintainer's to approve. Coverage, navigation,
+  false support and the time measures are judged on the 44 tuning cases only;
+  a held-out coverage number ("files named: all", under the same publishing
+  rule) is to be added to the scorer before S7-T5's coverage work is judged.
 - The proposal's A2 (several passages, exact copies) and A3 (zero evidence in
   a complete scope against an incomplete one) overlap H5 items 1, 3, 5 and 6
   of the 22 Nov specification. They are one piece of work, not two:
@@ -91,7 +106,9 @@ answer must carry.
 
 58 cases, split 60 / 40 by family into a **tuning** part and a **held-out**
 part. The scorer prints the held-out part as counts only; a builder who changes
-ranking never sees which held-out case failed. Measures: required-span recall
+ranking never sees which held-out case failed. (As merged, 6 Dec 2026: 44
+tuning and 14 held out, and three held-out numbers per configuration; see
+[the score's document](../local-context-score.md), "Seen at the baseline".) Measures: required-span recall
 within the budget, a named file within the first three, false support on
 negatives, and citation validity (every returned citation read back from the
 file). The baseline on `main` will fail whole families (one given file, kind,
@@ -216,6 +233,17 @@ dominate a caller's time, the cheaper answer is the one already planned
   capability process with the measurement the review names, beside S7-T5,
   because it drops the title channel that S7-T5 is to decide. The pull
   request stays open and unmerged until you say.
+- **D8.** A held-out set that is blind to everyone. The 14 held-out cases
+  of the local-context score are blind to later builders, but the agents
+  that built and checked the scorer, and the orchestrator, saw draft tables
+  from which baseline outcomes of 13 of them could be worked out
+  ([S7-T2](../tasks/S7-T2.md), ruling 52). Options: (a) accept that, since
+  the cases and their judgments are public anyway and what is protected is a
+  later builder tuning against a known failure; (b) have a fresh agent that
+  has read none of S7-T2's history write about 20 new held-out cases over
+  the same folder, never scored in the open, before S7-T5's gate is judged.
+  The recommendation: (a) now, and (b) before the first task whose merge
+  depends on a held-out gain.
 
 ## What this document does not decide
 
