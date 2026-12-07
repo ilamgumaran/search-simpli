@@ -116,7 +116,7 @@ Responses use JSON-RPC error objects:
 - `-32601` unknown method;
 - `-32602` invalid or unknown parameters (Zig: "Invalid params: <reason>", including a malformed or stale cursor and a stale `expect_generation`; since S3-T6 the four CAP-13 methods name their reason too);
 - `-32004` unknown chunk id; since 2.0.0 also an unknown, hidden or not retained file (`outline`, `read_span`; since 2.11.0 `profile`), with the same message for all three;
-- `-32005` (2.0.0) over a limit: a span over 400 lines or 256 KiB, a generation without retained source bytes or without positions, a prefix over 1,000 terms, a batch over its caps;
+- `-32005` (2.0.0) over a limit: a span over 400 lines or 256 KiB, a generation without retained source bytes or without positions, a prefix over 1,000 terms, a batch over its caps; or, in a running `searchd mcp` or `searchd serve`, the index cannot serve the request (S6-T31: `index not available: no MANIFEST in the index folder`, `the index could not be opened (<error name>)`, `the index could not be read (<error name>)` (the `stat` failed for a reason other than a missing file) or `the index changed while it was being opened`, each ending `; publish the index, then ask again`);
 - `-32006` (2.0.0) `apply_changes` while another writer holds `WRITER.LOCK`.
 
 The server continues reading after a malformed line.

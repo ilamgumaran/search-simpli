@@ -46,7 +46,7 @@ printf '%s\n' \
 
 ### Writes
 
-`apply_changes` publishes one new generation into the served directory under `WRITER.LOCK` and, when it succeeds, the server reopens the index before the next request, so reads see the new generation. Another writer holding the lock answers `-32006`; a stale `expect_generation` `-32602` "Invalid params: stale: generation is M"; `file` changes need `--allow-file-reads`.
+`apply_changes` publishes one new generation into the served directory under `WRITER.LOCK` and, when it succeeds, the server reopens the index before the next request, so reads see the new generation. A generation published by another process is followed too: before each request the server checks `MANIFEST` and reopens when it was replaced, and answers `-32005` "index not available" while the index is gone ([mcp-server](mcp-server.md), [generation lifecycle](generation-lifecycle.md)). Another writer holding the lock answers `-32006`; a stale `expect_generation` `-32602` "Invalid params: stale: generation is M"; `file` changes need `--allow-file-reads`.
 
 Responses preserve the common evidence contract: chunk id, path/line citation, content, fused score, component ranks/scores, index generation/analyzer/model metadata, and the grounding policy.
 

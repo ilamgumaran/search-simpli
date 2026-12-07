@@ -519,7 +519,7 @@ refused rather than overridden. RPC: `apply_changes` exists only under
 `--allow-file-reads`; a stale generation is `-32602` "Invalid params:
 stale: generation is M", another writer holding `WRITER.LOCK` is `-32006`;
 after a successful call the server reopens the index, so the next request
-reads the new generation. Dart: `SearchSimpli.applyChanges(dir, changes,
+reads the new generation; a generation another process published is followed too (S6-T31, [mcp-server](mcp-server.md)). Dart: `SearchSimpli.applyChanges(dir, changes,
 options:)`, static.
 
 **S5-T11 amendment (review R08): `searchd apply … --filename-index`.** The

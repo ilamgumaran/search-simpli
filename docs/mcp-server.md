@@ -38,6 +38,28 @@ The index is any directory `searchd index` or `searchd apply` published
 the current generation at start; if it cannot, it prints one line on stderr
 and exits 1. It exits 0 when the host closes its stdin.
 
+**It answers from the generation that is published now (S6-T31).** Before each
+message the server asks the file system, with one `stat` of `MANIFEST` by path,
+whether the file it opened is still the one in the folder (inode, size and
+modification time in nanoseconds; recorded for the generation it opened, checked with a `stat` before and after the open, and the open is repeated, three times in all, if a publish landed during it).
+If another process published a generation, or removed a file by publishing one
+without it, the server opens the published generation before it answers, so
+a removed file is no longer readable through `read_span`, `resources/read`,
+`find`, `scan`, `search_knowledge` or `profile`, and a cursor or resource page
+taken from the earlier generation is refused as stale. A response is answered
+from one generation, the one current when its request was taken. When the index
+is gone (no `MANIFEST`, no folder) or cannot be opened, the server closes the
+generation it held and answers every `tools/call` with an `isError` result
+holding `{"code":-32005,"message":"index not available: no MANIFEST in the index
+folder; publish the index, then ask again"}` (or `the index could not be opened
+(<error name>)`, `the index could not be read (<error name>)` (the `stat` failed for a reason other than a missing file) or `the index changed while it was being opened` in place of the first words), and `resources/list` and
+`resources/read` with the same error as a JSON-RPC error; `initialize`, `ping`,
+`tools/list` and notifications still answer. A `MANIFEST` whose `stat` is unchanged is trusted once it is more than 2 seconds old; within 2 seconds of its modification time the server also compares its bytes with those it recorded, so within 2 seconds of the published file's modification time a change of the file's bytes is noticed at the next request (what is not covered, including a same-identity swap during one open and a server clock ahead of the file system's timestamps, is in [generation lifecycle](generation-lifecycle.md)). While the index is not available `searchd mcp` still answers `-32601` for a method it does not know, as it does with the index there, and `index_status` answers the error rather than `ready: false`; `searchd serve` (standard input and `--http`) has no method that needs no index, so it answers every well-formed request, `ping` and an unknown method included, `-32005` first. The server sends no `notifications/resources/list_changed` when the published generation changes (`listChanged` is false): a client that cached `resources/list` keeps its copy. The next message tries again, so
+publishing the index brings the answers back. For an index made by `searchd index`, "publish the index" means running `searchd index <folder> --out <index>` into the same index folder again; `searchd apply` onto a folder whose `MANIFEST` is gone is refused (`changes[0] names an undeclared root`). A server never creates an index that was not there when it started: `apply_changes` on a write-enabled server whose index is gone is refused with the same error. `searchd serve` (standard input
+and `--http`) does the same, with the error as its JSON-RPC error. A library
+handle (`ss_open`) is not a server: it keeps the generation it opened and the
+host reopens it ([generation lifecycle](generation-lifecycle.md)).
+
 | Flag | Effect |
 | --- | --- |
 | `--roots a,b` | Only these roots are visible, to every tool and resource. A call's own `roots` may narrow this, never widen it. Without it, every root. |
@@ -103,7 +125,7 @@ into the binary at compile time), `outputSchema` (its `result` schema) and
   result with `isError: true` and one `text` block holding the RPC server's
   error object for the same request, for example
   `{"code":-32602,"message":"Invalid params: unknown field \"bogus\""}`
-  (`-32602` invalid, `-32004` not found, `-32005` over a limit, `-32006`
+  (`-32602` invalid, `-32004` not found, `-32005` over a limit, or the index cannot serve the request, `-32006`
   writer busy, `-32603` internal). No `structuredContent` then.
 - **A protocol error** is a JSON-RPC error: an unknown tool, or one the mode
   does not list (`apply_changes` without `--allow-write`, `find` under

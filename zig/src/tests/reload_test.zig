@@ -95,8 +95,8 @@ fn expectLacks(haystack: []const u8, needle: []const u8) !void {
 
 /// The served generation's lazy loads allocate through its own arena.
 fn expectOwnArena(served: *const rpc.Served) !void {
-    const loads = served.generation.service.folder.?.loads;
-    try std.testing.expect(loads.allocator.ptr == @as(*anyopaque, served.generation.arena));
+    const loads = served.current.generation.?.service.folder.?.loads;
+    try std.testing.expect(loads.allocator.ptr == @as(*anyopaque, served.current.generation.?.arena));
 }
 
 /// Open a published folder, read from generation 1 (its lazy loads run),
@@ -145,7 +145,7 @@ fn readsAfterApply(gpa: std.mem.Allocator, warm: bool) !void {
     const listed = try call(&served, a, "list_files", "{}");
     try expectHas(listed, "\"total\":2");
     try expectHas(try call(&served, a, "index_status", "{}"), "\"source\":\"verified\"");
-    const loads = served.generation.service.folder.?.loads;
+    const loads = served.current.generation.?.service.folder.?.loads;
     try std.testing.expectEqual(@as(u32, 1), loads.source_loads);
     try std.testing.expectEqual(@as(u32, 1), loads.statistics_loads);
     try std.testing.expectEqual(@as(u32, 1), loads.positions_loads);
@@ -184,10 +184,10 @@ test "S4-T6: a failed reload leaves the old generation served" {
     const path = try std.fmt.allocPrint(a, ".zig-cache/tmp/{s}", .{tmp.sub_path});
     var served = try rpc.Served.open(gpa, io, path, .{ .allow_write = true, .dir_path = path, .io = io });
     defer served.close();
-    const before = served.generation.arena;
+    const before = served.current.generation.?.arena;
     // The directory is gone: the reload cannot open it.
-    served.path = try std.fmt.allocPrint(a, "{s}-missing", .{path});
-    try std.testing.expectError(error.FileNotFound, served.reload());
-    try std.testing.expect(served.generation.arena == before);
+    served.current.path = try std.fmt.allocPrint(a, "{s}-missing", .{path});
+    try std.testing.expectError(error.FileNotFound, served.current.reload());
+    try std.testing.expect(served.current.generation.?.arena == before);
     try expectHas(try call(&served, a, "read_span", "{\"root_id\":\"school\",\"path\":\"week.md\",\"start_line\":5,\"end_line\":5}"), "\"text\":\"tide table on Monday\\n\"");
 }

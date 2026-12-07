@@ -24,10 +24,13 @@ from __future__ import annotations
 import base64
 import json
 import os
+import socket
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
+import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -543,6 +546,234 @@ class McpServerTests(unittest.TestCase):
         self.assertEqual(missing.returncode, 1)
         self.assertEqual(missing.stdout, "")
         self.assertEqual(len(missing.stderr.splitlines()), 1, missing.stderr)
+
+
+# S6-T31: a running `searchd mcp` answers from the generation another process
+# published, and with an error (nothing of the old generation) when the index is gone.
+REMOVED_TEXT = "ledger: the tide"
+REMOVED_NAME = "week.md"
+FIRST_PUBLISH = {
+    "roots": [{"root_id": "school", "kind": "host"}],
+    "changes": [
+        {"op": "add", "root_id": "school", "path": "week.md",
+         "content_base64": base64.b64encode(b"# Week\n\nheron ledger: the tide table.\n").decode("ascii")},
+        {"op": "add", "root_id": "school", "path": "keep.md",
+         "content_base64": base64.b64encode(b"# Keep\n\ntide kept still\n").decode("ascii")},
+        {"op": "add", "root_id": "school", "path": "third.md",
+         "content_base64": base64.b64encode(b"# Third\n\na third tide\n").decode("ascii")},
+    ],
+}
+REMOVE_WEEK = {"changes": [{"op": "remove", "root_id": "school", "path": "week.md"}]}
+ADD_FOURTH = {"changes": [{"op": "add", "root_id": "school", "path": "fourth.md",
+                           "content_base64": base64.b64encode(b"# Fourth\n\na fourth tide\n").decode("ascii")}]}
+
+
+@unittest.skipIf(NO_ZIG, "SEARCH_SIMPLI_NO_ZIG=1: this environment deliberately has no Zig (CI)")
+class McpRunningServerTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.scratch_dir = tempfile.TemporaryDirectory()
+        cls.scratch = Path(cls.scratch_dir.name)
+        cls.binary = build_searchd(cls.scratch)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.scratch_dir.cleanup()
+
+    def setUp(self) -> None:
+        self.index = self.scratch / f"index-{self.id().rsplit('.', 1)[-1]}"
+        self.publish(FIRST_PUBLISH)
+
+    def publish(self, request: dict) -> None:
+        """Another process publishes a generation, as the consumer app does."""
+        changes = self.scratch / "changes.json"
+        changes.write_text(json.dumps(request), encoding="utf-8")
+        applied = subprocess.run([str(self.binary), "apply", str(self.index), "--changes", str(changes)],
+                                 capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
+        self.assertEqual(applied.returncode, 0, applied.stderr)
+
+    def every_read(self, client: McpClient) -> dict[str, str]:
+        """What each read answers about the file, as the text of its whole response."""
+        calls = {
+            "read_span": {"root_id": "school", "path": "week.md", "start_line": 1, "end_line": 5},
+            "profile": {"root_id": "school", "path": "week.md"},
+            "find": {"query": "heron"},
+            "scan": {"pattern": "heron"},
+            "search_knowledge": {"query": "heron ledger", "retrieval_mode": "lexical"},
+            "list_files": {},
+        }
+        answers = {name: json.dumps(client.request("tools/call", {"name": name, "arguments": arguments}))
+                   for name, arguments in calls.items()}
+        answers["resources/read"] = json.dumps(client.request("resources/read", {"uri": "search://school/week.md"}))
+        answers["resources/list"] = json.dumps(client.request("resources/list", {}))
+        return answers
+
+    def stale(self, answers: dict[str, str]) -> list[str]:
+        """The reads that still hold the removed file: its text anywhere, its name where the
+        answer lists names (a refusal of a read names the path the caller asked for)."""
+        names_in = ("find", "scan", "search_knowledge", "list_files", "resources/list")
+        return [f"{read} answers {answer[:160]!r}" for read, answer in answers.items()
+                if REMOVED_TEXT in answer or (read in names_in and REMOVED_NAME in answer)]
+
+    def generation_of(self, client: McpClient) -> int:
+        return structured(client.call_tool("index_status", {}))["generation"]
+
+    def test_a_running_server_answers_from_the_generation_another_process_published(self) -> None:
+        with McpClient([str(self.binary), "mcp", str(self.index)]) as client:
+            client.initialize()
+            self.assertIn(REMOVED_TEXT, structured(client.call_tool(
+                "read_span", {"root_id": "school", "path": "week.md", "start_line": 1, "end_line": 5}))["text"])
+            self.assertEqual(self.generation_of(client), 1)
+            self.publish(REMOVE_WEEK)
+            self.assertEqual(self.stale(self.every_read(client)), [])
+            self.assertEqual(self.generation_of(client), 2)
+            self.assertEqual(client.close(), 0)
+            self.assertEqual(client.protocol_errors, [])
+
+    def test_a_running_server_after_two_publishes_with_no_request_between(self) -> None:
+        with McpClient([str(self.binary), "mcp", str(self.index)]) as client:
+            client.initialize()
+            self.assertEqual(self.generation_of(client), 1)
+            self.publish(REMOVE_WEEK)
+            self.publish(ADD_FOURTH)
+            self.assertEqual(self.stale(self.every_read(client)), [])
+            self.assertEqual(self.generation_of(client), 3)
+            listed = structured(client.call_tool("list_files", {}))
+            self.assertIn("fourth.md", json.dumps(listed))
+            self.assertEqual(client.close(), 0)
+
+    def test_a_running_server_answers_an_error_when_the_index_is_gone_and_recovers(self) -> None:
+        with McpClient([str(self.binary), "mcp", str(self.index)]) as client:
+            client.initialize()
+            read = {"root_id": "school", "path": "week.md", "start_line": 1, "end_line": 5}
+            self.assertEqual(self.generation_of(client), 1)
+            (self.index / "MANIFEST").unlink()
+            words = "index not available: no MANIFEST in the index folder; publish the index, then ask again"
+            refused = tool_error(client.call_tool("read_span", read))
+            self.assertEqual(refused, {"code": -32005, "message": words}, "MANIFEST removed")
+            for name, arguments in (("find", {"query": "heron"}), ("list_files", {}), ("scan", {"pattern": "heron"})):
+                self.assertEqual(tool_error(client.call_tool(name, arguments))["code"], -32005, name)
+            resource = client.request("resources/read", {"uri": "search://school/week.md"})
+            self.assertEqual(resource["error"], {"code": -32005, "message": words})
+            self.assertEqual(client.request("resources/list", {})["error"]["code"], -32005)
+            self.assertEqual(client.request("ping")["result"], {})
+            self.index.rename(self.scratch / "moved-away")
+            refused = tool_error(client.call_tool("read_span", read))
+            self.assertEqual(refused, {"code": -32005, "message": words}, "the folder removed")
+            self.publish(FIRST_PUBLISH)
+            back = structured(client.call_tool("read_span", read))
+            self.assertIn(REMOVED_TEXT, back["text"])
+            self.assertEqual(client.close(), 0)
+
+    def test_searchd_serve_over_standard_input_follows_the_published_index_too(self) -> None:
+        rpc = Rpc(self.binary, self.index)
+        read = {"root_id": "school", "path": "week.md", "start_line": 1, "end_line": 5}
+        try:
+            self.assertIn(REMOVED_TEXT, rpc.raw("read_span", read))
+            self.publish(REMOVE_WEEK)
+            self.assertNotIn(REMOVED_TEXT, rpc.raw("read_span", read))
+            self.assertNotIn(REMOVED_TEXT, rpc.raw("find", {"query": "heron"}))
+            self.assertEqual(rpc.call("index_status", {})["result"]["generation"], 2)
+            (self.index / "MANIFEST").unlink()
+            gone = rpc.call("list_files", {})
+            self.assertEqual(gone["error"]["code"], -32005)
+            self.assertTrue(gone["error"]["message"].startswith("index not available: no MANIFEST"))
+            self.publish(FIRST_PUBLISH)
+            self.assertIn(REMOVED_TEXT, rpc.raw("read_span", read))
+        finally:
+            rpc.close()
+
+    def test_searchd_serve_http_follows_the_published_index_too(self) -> None:
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        server = subprocess.Popen([str(self.binary), "serve", str(self.index), "--http", f"127.0.0.1:{port}"],
+                                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+
+        def post(method: str, params: dict) -> dict:
+            body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
+            with urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}/", data=body), timeout=60) as reply:
+                return json.loads(reply.read())
+
+        read = {"root_id": "school", "path": "week.md", "start_line": 1, "end_line": 5}
+        try:
+            # The server names its address on stderr once it listens.
+            self.assertTrue(server.stderr.readline().startswith(f"serving http://127.0.0.1:{port}"))
+            self.assertIn(REMOVED_TEXT, json.dumps(post("read_span", read)))
+            self.publish(REMOVE_WEEK)
+            after = json.dumps([post("read_span", read), post("find", {"query": "heron"})])
+            self.assertNotIn(REMOVED_TEXT, after)
+            self.assertEqual(post("index_status", {})["result"]["generation"], 2)
+            (self.index / "MANIFEST").unlink()
+            gone = post("list_files", {})
+            self.assertEqual(gone["error"]["code"], -32005)
+            self.assertTrue(gone["error"]["message"].startswith("index not available: no MANIFEST"))
+            self.assertNotIn(REMOVED_TEXT, json.dumps([gone, post("read_span", read)]))
+            self.publish(FIRST_PUBLISH)
+            self.assertIn(REMOVED_TEXT, json.dumps(post("read_span", read)))
+        finally:
+            server.terminate()
+            try:
+                server.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                server.kill()
+                server.wait()
+            server.stderr.close()
+
+    def test_a_running_server_answers_an_error_when_a_replaced_manifest_cannot_be_opened(self) -> None:
+        with McpClient([str(self.binary), "mcp", str(self.index)]) as client:
+            client.initialize()
+            read = {"root_id": "school", "path": "week.md", "start_line": 1, "end_line": 5}
+            self.assertEqual(self.generation_of(client), 1)
+            # A name that is not a manifest, renamed over MANIFEST: the file's identity changes.
+            junk = self.index / "MANIFEST.junk"
+            junk.write_bytes(b"not a manifest")
+            os.replace(junk, self.index / "MANIFEST")
+            refused = tool_error(client.call_tool("read_span", read))
+            self.assertEqual(refused["code"], -32005)
+            self.assertTrue(refused["message"].startswith("index not available: the index could not be opened ("), refused)
+            self.assertNotIn(REMOVED_TEXT, json.dumps(refused))
+            self.assertEqual(tool_error(client.call_tool("find", {"query": "heron"}))["code"], -32005)
+            (self.index / "MANIFEST").unlink()
+            self.publish(FIRST_PUBLISH)
+            self.assertIn(REMOVED_TEXT, structured(client.call_tool("read_span", read))["text"])
+            self.assertEqual(client.close(), 0)
+
+    def test_a_manifest_changed_in_place_with_the_same_identity_is_noticed_by_its_bytes_inside_the_window(self) -> None:
+        manifest = self.index / "MANIFEST"
+        with McpClient([str(self.binary), "mcp", str(self.index)]) as client:
+            client.initialize()
+            read = {"root_id": "school", "path": "week.md", "start_line": 1, "end_line": 5}
+            self.assertEqual(self.generation_of(client), 1)
+            before = os.stat(manifest)
+            original = manifest.read_bytes()
+            # The same length, other bytes, written in place (the inode stays), the
+            # modification time set back: the file system "saw nothing".
+            changed = bytearray(original)
+            changed[-1] ^= 0x01
+            with open(manifest, "r+b") as handle:
+                handle.write(bytes(changed))
+            os.utime(manifest, ns=(before.st_atime_ns, before.st_mtime_ns))
+            after = os.stat(manifest)
+            self.assertEqual((after.st_ino, after.st_size, after.st_mtime_ns), (before.st_ino, before.st_size, before.st_mtime_ns))
+            # The server confirms by bytes only while the file is less than 2 s old.
+            if time.time_ns() - before.st_mtime_ns > 1_500_000_000:
+                self.skipTest("more than 1.5 s passed since the publish (a loaded machine): the window may have closed")
+            answer = client.call_tool("read_span", read)
+            # If the answer came after the window closed (a loaded machine), a stale
+            # answer is the documented residual, not a fault: skip, do not fail.
+            if time.time_ns() - before.st_mtime_ns > 1_900_000_000 and REMOVED_TEXT in json.dumps(answer):
+                self.skipTest("the window (2 s) had passed when the answer arrived: nothing to show")
+            refused = tool_error(answer)
+            self.assertEqual(refused["code"], -32005)
+            self.assertTrue(refused["message"].startswith("index not available: the index could not be opened ("), refused)
+            self.assertNotIn(REMOVED_TEXT, json.dumps(refused))
+            # The good bytes back, in place, the same way: the server opens it again.
+            with open(manifest, "r+b") as handle:
+                handle.write(original)
+            os.utime(manifest, ns=(before.st_atime_ns, before.st_mtime_ns))
+            self.assertIn(REMOVED_TEXT, structured(client.call_tool("read_span", read))["text"])
+            self.assertEqual(client.close(), 0)
 
 
 if __name__ == "__main__":
