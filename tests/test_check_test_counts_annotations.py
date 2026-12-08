@@ -79,7 +79,7 @@ LEAK = """\
 test
 +- run test 4 pass (4 total); 1 leaks
 error: 'plant.test.keeps a buffer' leaked 1 allocations:
-       [DebugAllocator] (err): memory address 0x1033a0000 leaked: 
+       [DebugAllocator] (err): memory address 0x1033a0000 leaked:
        /work/zig/plant.zig:15:46: 0x102e49843 in test.keeps a buffer (test)
            const p = try std.testing.allocator.alloc(u8, 16);
                                                     ^
