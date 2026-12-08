@@ -1,0 +1,1550 @@
+{
+ "schema": "fts5-overlap-v1",
+ "top_k": 10,
+ "folders": {
+  "judged-text": {
+   "requests": 181,
+   "engine_passages_returned": 1158,
+   "configurations": {
+    "unicode61": {
+     "comparator_passages": 454,
+     "all": {
+      "requests": 181,
+      "searchd_returned_nothing": 11,
+      "comparator_returned_nothing": 44,
+      "both_returned_nothing": 11,
+      "at_1": {
+       "overlap": 101,
+       "of": 170,
+       "share": 0.5941,
+       "requests_with_any_overlap": 101,
+       "requests_identical_first_k": 112
+      },
+      "at_3": {
+       "overlap": 309,
+       "of": 439,
+       "share": 0.7039,
+       "requests_with_any_overlap": 134,
+       "requests_identical_first_k": 80
+      },
+      "at_10": {
+       "overlap": 863,
+       "of": 1158,
+       "share": 0.7453,
+       "requests_with_any_overlap": 136,
+       "requests_identical_first_k": 55
+      }
+     },
+     "per_band": {
+      "about": {
+       "requests": 11,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 1,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 10,
+        "of": 11,
+        "share": 0.9091,
+        "requests_with_any_overlap": 10,
+        "requests_identical_first_k": 10
+       },
+       "at_3": {
+        "overlap": 27,
+        "of": 31,
+        "share": 0.871,
+        "requests_with_any_overlap": 10,
+        "requests_identical_first_k": 6
+       },
+       "at_10": {
+        "overlap": 65,
+        "of": 75,
+        "share": 0.8667,
+        "requests_with_any_overlap": 10,
+        "requests_identical_first_k": 4
+       }
+      },
+      "current-copy": {
+       "requests": 9,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 7,
+        "of": 9,
+        "share": 0.7778,
+        "requests_with_any_overlap": 7,
+        "requests_identical_first_k": 7
+       },
+       "at_3": {
+        "overlap": 20,
+        "of": 27,
+        "share": 0.7407,
+        "requests_with_any_overlap": 8,
+        "requests_identical_first_k": 5
+       },
+       "at_10": {
+        "overlap": 69,
+        "of": 84,
+        "share": 0.8214,
+        "requests_with_any_overlap": 9,
+        "requests_identical_first_k": 3
+       }
+      },
+      "file-content": {
+       "requests": 11,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 1,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 4,
+        "of": 11,
+        "share": 0.3636,
+        "requests_with_any_overlap": 4,
+        "requests_identical_first_k": 4
+       },
+       "at_3": {
+        "overlap": 19,
+        "of": 30,
+        "share": 0.6333,
+        "requests_with_any_overlap": 9,
+        "requests_identical_first_k": 2
+       },
+       "at_10": {
+        "overlap": 48,
+        "of": 82,
+        "share": 0.5854,
+        "requests_with_any_overlap": 9,
+        "requests_identical_first_k": 2
+       }
+      },
+      "filename": {
+       "requests": 12,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 4,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 1,
+        "of": 12,
+        "share": 0.0833,
+        "requests_with_any_overlap": 1,
+        "requests_identical_first_k": 1
+       },
+       "at_3": {
+        "overlap": 15,
+        "of": 29,
+        "share": 0.5172,
+        "requests_with_any_overlap": 8,
+        "requests_identical_first_k": 0
+       },
+       "at_10": {
+        "overlap": 48,
+        "of": 73,
+        "share": 0.6575,
+        "requests_with_any_overlap": 8,
+        "requests_identical_first_k": 0
+       }
+      },
+      "misspelt": {
+       "requests": 12,
+       "searchd_returned_nothing": 1,
+       "comparator_returned_nothing": 12,
+       "both_returned_nothing": 1,
+       "at_1": {
+        "overlap": 0,
+        "of": 11,
+        "share": 0.0,
+        "requests_with_any_overlap": 0,
+        "requests_identical_first_k": 1
+       },
+       "at_3": {
+        "overlap": 0,
+        "of": 21,
+        "share": 0.0,
+        "requests_with_any_overlap": 0,
+        "requests_identical_first_k": 1
+       },
+       "at_10": {
+        "overlap": 0,
+        "of": 25,
+        "share": 0.0,
+        "requests_with_any_overlap": 0,
+        "requests_identical_first_k": 1
+       }
+      },
+      "no-answer": {
+       "requests": 12,
+       "searchd_returned_nothing": 4,
+       "comparator_returned_nothing": 5,
+       "both_returned_nothing": 4,
+       "at_1": {
+        "overlap": 7,
+        "of": 8,
+        "share": 0.875,
+        "requests_with_any_overlap": 7,
+        "requests_identical_first_k": 11
+       },
+       "at_3": {
+        "overlap": 19,
+        "of": 22,
+        "share": 0.8636,
+        "requests_with_any_overlap": 7,
+        "requests_identical_first_k": 11
+       },
+       "at_10": {
+        "overlap": 45,
+        "of": 56,
+        "share": 0.8036,
+        "requests_with_any_overlap": 7,
+        "requests_identical_first_k": 10
+       }
+      },
+      "number": {
+       "requests": 12,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 10,
+        "of": 12,
+        "share": 0.8333,
+        "requests_with_any_overlap": 10,
+        "requests_identical_first_k": 10
+       },
+       "at_3": {
+        "overlap": 24,
+        "of": 31,
+        "share": 0.7742,
+        "requests_with_any_overlap": 12,
+        "requests_identical_first_k": 8
+       },
+       "at_10": {
+        "overlap": 66,
+        "of": 81,
+        "share": 0.8148,
+        "requests_with_any_overlap": 12,
+        "requests_identical_first_k": 6
+       }
+      },
+      "phrase": {
+       "requests": 12,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 12,
+        "of": 12,
+        "share": 1.0,
+        "requests_with_any_overlap": 12,
+        "requests_identical_first_k": 12
+       },
+       "at_3": {
+        "overlap": 23,
+        "of": 33,
+        "share": 0.697,
+        "requests_with_any_overlap": 12,
+        "requests_identical_first_k": 6
+       },
+       "at_10": {
+        "overlap": 79,
+        "of": 103,
+        "share": 0.767,
+        "requests_with_any_overlap": 12,
+        "requests_identical_first_k": 3
+       }
+      },
+      "synonym": {
+       "requests": 10,
+       "searchd_returned_nothing": 1,
+       "comparator_returned_nothing": 1,
+       "both_returned_nothing": 1,
+       "at_1": {
+        "overlap": 4,
+        "of": 9,
+        "share": 0.4444,
+        "requests_with_any_overlap": 4,
+        "requests_identical_first_k": 5
+       },
+       "at_3": {
+        "overlap": 22,
+        "of": 27,
+        "share": 0.8148,
+        "requests_with_any_overlap": 9,
+        "requests_identical_first_k": 5
+       },
+       "at_10": {
+        "overlap": 76,
+        "of": 90,
+        "share": 0.8444,
+        "requests_with_any_overlap": 9,
+        "requests_identical_first_k": 2
+       }
+      },
+      "table": {
+       "requests": 10,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 8,
+        "of": 10,
+        "share": 0.8,
+        "requests_with_any_overlap": 8,
+        "requests_identical_first_k": 8
+       },
+       "at_3": {
+        "overlap": 27,
+        "of": 30,
+        "share": 0.9,
+        "requests_with_any_overlap": 10,
+        "requests_identical_first_k": 6
+       },
+       "at_10": {
+        "overlap": 71,
+        "of": 82,
+        "share": 0.8659,
+        "requests_with_any_overlap": 10,
+        "requests_identical_first_k": 2
+       }
+      },
+      "tamil-latin": {
+       "requests": 10,
+       "searchd_returned_nothing": 3,
+       "comparator_returned_nothing": 8,
+       "both_returned_nothing": 3,
+       "at_1": {
+        "overlap": 0,
+        "of": 7,
+        "share": 0.0,
+        "requests_with_any_overlap": 0,
+        "requests_identical_first_k": 3
+       },
+       "at_3": {
+        "overlap": 3,
+        "of": 13,
+        "share": 0.2308,
+        "requests_with_any_overlap": 1,
+        "requests_identical_first_k": 3
+       },
+       "at_10": {
+        "overlap": 5,
+        "of": 28,
+        "share": 0.1786,
+        "requests_with_any_overlap": 2,
+        "requests_identical_first_k": 3
+       }
+      },
+      "two-files": {
+       "requests": 11,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 9,
+        "of": 11,
+        "share": 0.8182,
+        "requests_with_any_overlap": 9,
+        "requests_identical_first_k": 9
+       },
+       "at_3": {
+        "overlap": 30,
+        "of": 33,
+        "share": 0.9091,
+        "requests_with_any_overlap": 11,
+        "requests_identical_first_k": 6
+       },
+       "at_10": {
+        "overlap": 88,
+        "of": 104,
+        "share": 0.8462,
+        "requests_with_any_overlap": 11,
+        "requests_identical_first_k": 3
+       }
+      },
+      "two-passages": {
+       "requests": 11,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 10,
+        "of": 11,
+        "share": 0.9091,
+        "requests_with_any_overlap": 10,
+        "requests_identical_first_k": 10
+       },
+       "at_3": {
+        "overlap": 28,
+        "of": 33,
+        "share": 0.8485,
+        "requests_with_any_overlap": 11,
+        "requests_identical_first_k": 6
+       },
+       "at_10": {
+        "overlap": 85,
+        "of": 98,
+        "share": 0.8673,
+        "requests_with_any_overlap": 11,
+        "requests_identical_first_k": 4
+       }
+      },
+      "where-is-it": {
+       "requests": 10,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 2,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 5,
+        "of": 10,
+        "share": 0.5,
+        "requests_with_any_overlap": 5,
+        "requests_identical_first_k": 5
+       },
+       "at_3": {
+        "overlap": 17,
+        "of": 28,
+        "share": 0.6071,
+        "requests_with_any_overlap": 8,
+        "requests_identical_first_k": 2
+       },
+       "at_10": {
+        "overlap": 38,
+        "of": 74,
+        "share": 0.5135,
+        "requests_with_any_overlap": 8,
+        "requests_identical_first_k": 1
+       }
+      },
+      "word": {
+       "requests": 15,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 12,
+        "of": 15,
+        "share": 0.8,
+        "requests_with_any_overlap": 12,
+        "requests_identical_first_k": 12
+       },
+       "at_3": {
+        "overlap": 32,
+        "of": 37,
+        "share": 0.8649,
+        "requests_with_any_overlap": 15,
+        "requests_identical_first_k": 10
+       },
+       "at_10": {
+        "overlap": 77,
+        "of": 89,
+        "share": 0.8652,
+        "requests_with_any_overlap": 15,
+        "requests_identical_first_k": 8
+       }
+      },
+      "word-form": {
+       "requests": 13,
+       "searchd_returned_nothing": 2,
+       "comparator_returned_nothing": 10,
+       "both_returned_nothing": 2,
+       "at_1": {
+        "overlap": 2,
+        "of": 11,
+        "share": 0.1818,
+        "requests_with_any_overlap": 2,
+        "requests_identical_first_k": 4
+       },
+       "at_3": {
+        "overlap": 3,
+        "of": 14,
+        "share": 0.2143,
+        "requests_with_any_overlap": 3,
+        "requests_identical_first_k": 3
+       },
+       "at_10": {
+        "overlap": 3,
+        "of": 14,
+        "share": 0.2143,
+        "requests_with_any_overlap": 3,
+        "requests_identical_first_k": 3
+       }
+      }
+     }
+    },
+    "tamil-marks": {
+     "comparator_passages": 454,
+     "all": {
+      "requests": 181,
+      "searchd_returned_nothing": 11,
+      "comparator_returned_nothing": 45,
+      "both_returned_nothing": 11,
+      "at_1": {
+       "overlap": 102,
+       "of": 170,
+       "share": 0.6,
+       "requests_with_any_overlap": 102,
+       "requests_identical_first_k": 113
+      },
+      "at_3": {
+       "overlap": 309,
+       "of": 439,
+       "share": 0.7039,
+       "requests_with_any_overlap": 133,
+       "requests_identical_first_k": 81
+      },
+      "at_10": {
+       "overlap": 862,
+       "of": 1158,
+       "share": 0.7444,
+       "requests_with_any_overlap": 135,
+       "requests_identical_first_k": 56
+      }
+     },
+     "per_band": {
+      "about": {
+       "requests": 11,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 1,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 10,
+        "of": 11,
+        "share": 0.9091,
+        "requests_with_any_overlap": 10,
+        "requests_identical_first_k": 10
+       },
+       "at_3": {
+        "overlap": 27,
+        "of": 31,
+        "share": 0.871,
+        "requests_with_any_overlap": 10,
+        "requests_identical_first_k": 6
+       },
+       "at_10": {
+        "overlap": 65,
+        "of": 75,
+        "share": 0.8667,
+        "requests_with_any_overlap": 10,
+        "requests_identical_first_k": 4
+       }
+      },
+      "current-copy": {
+       "requests": 9,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 7,
+        "of": 9,
+        "share": 0.7778,
+        "requests_with_any_overlap": 7,
+        "requests_identical_first_k": 7
+       },
+       "at_3": {
+        "overlap": 20,
+        "of": 27,
+        "share": 0.7407,
+        "requests_with_any_overlap": 8,
+        "requests_identical_first_k": 5
+       },
+       "at_10": {
+        "overlap": 69,
+        "of": 84,
+        "share": 0.8214,
+        "requests_with_any_overlap": 9,
+        "requests_identical_first_k": 3
+       }
+      },
+      "file-content": {
+       "requests": 11,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 1,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 4,
+        "of": 11,
+        "share": 0.3636,
+        "requests_with_any_overlap": 4,
+        "requests_identical_first_k": 4
+       },
+       "at_3": {
+        "overlap": 19,
+        "of": 30,
+        "share": 0.6333,
+        "requests_with_any_overlap": 9,
+        "requests_identical_first_k": 2
+       },
+       "at_10": {
+        "overlap": 48,
+        "of": 82,
+        "share": 0.5854,
+        "requests_with_any_overlap": 9,
+        "requests_identical_first_k": 2
+       }
+      },
+      "filename": {
+       "requests": 12,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 4,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 1,
+        "of": 12,
+        "share": 0.0833,
+        "requests_with_any_overlap": 1,
+        "requests_identical_first_k": 1
+       },
+       "at_3": {
+        "overlap": 15,
+        "of": 29,
+        "share": 0.5172,
+        "requests_with_any_overlap": 8,
+        "requests_identical_first_k": 0
+       },
+       "at_10": {
+        "overlap": 48,
+        "of": 73,
+        "share": 0.6575,
+        "requests_with_any_overlap": 8,
+        "requests_identical_first_k": 0
+       }
+      },
+      "misspelt": {
+       "requests": 12,
+       "searchd_returned_nothing": 1,
+       "comparator_returned_nothing": 12,
+       "both_returned_nothing": 1,
+       "at_1": {
+        "overlap": 0,
+        "of": 11,
+        "share": 0.0,
+        "requests_with_any_overlap": 0,
+        "requests_identical_first_k": 1
+       },
+       "at_3": {
+        "overlap": 0,
+        "of": 21,
+        "share": 0.0,
+        "requests_with_any_overlap": 0,
+        "requests_identical_first_k": 1
+       },
+       "at_10": {
+        "overlap": 0,
+        "of": 25,
+        "share": 0.0,
+        "requests_with_any_overlap": 0,
+        "requests_identical_first_k": 1
+       }
+      },
+      "no-answer": {
+       "requests": 12,
+       "searchd_returned_nothing": 4,
+       "comparator_returned_nothing": 5,
+       "both_returned_nothing": 4,
+       "at_1": {
+        "overlap": 7,
+        "of": 8,
+        "share": 0.875,
+        "requests_with_any_overlap": 7,
+        "requests_identical_first_k": 11
+       },
+       "at_3": {
+        "overlap": 19,
+        "of": 22,
+        "share": 0.8636,
+        "requests_with_any_overlap": 7,
+        "requests_identical_first_k": 11
+       },
+       "at_10": {
+        "overlap": 45,
+        "of": 56,
+        "share": 0.8036,
+        "requests_with_any_overlap": 7,
+        "requests_identical_first_k": 10
+       }
+      },
+      "number": {
+       "requests": 12,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 10,
+        "of": 12,
+        "share": 0.8333,
+        "requests_with_any_overlap": 10,
+        "requests_identical_first_k": 10
+       },
+       "at_3": {
+        "overlap": 24,
+        "of": 31,
+        "share": 0.7742,
+        "requests_with_any_overlap": 12,
+        "requests_identical_first_k": 8
+       },
+       "at_10": {
+        "overlap": 66,
+        "of": 81,
+        "share": 0.8148,
+        "requests_with_any_overlap": 12,
+        "requests_identical_first_k": 6
+       }
+      },
+      "phrase": {
+       "requests": 12,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 12,
+        "of": 12,
+        "share": 1.0,
+        "requests_with_any_overlap": 12,
+        "requests_identical_first_k": 12
+       },
+       "at_3": {
+        "overlap": 23,
+        "of": 33,
+        "share": 0.697,
+        "requests_with_any_overlap": 12,
+        "requests_identical_first_k": 6
+       },
+       "at_10": {
+        "overlap": 79,
+        "of": 103,
+        "share": 0.767,
+        "requests_with_any_overlap": 12,
+        "requests_identical_first_k": 3
+       }
+      },
+      "synonym": {
+       "requests": 10,
+       "searchd_returned_nothing": 1,
+       "comparator_returned_nothing": 1,
+       "both_returned_nothing": 1,
+       "at_1": {
+        "overlap": 4,
+        "of": 9,
+        "share": 0.4444,
+        "requests_with_any_overlap": 4,
+        "requests_identical_first_k": 5
+       },
+       "at_3": {
+        "overlap": 22,
+        "of": 27,
+        "share": 0.8148,
+        "requests_with_any_overlap": 9,
+        "requests_identical_first_k": 5
+       },
+       "at_10": {
+        "overlap": 76,
+        "of": 90,
+        "share": 0.8444,
+        "requests_with_any_overlap": 9,
+        "requests_identical_first_k": 2
+       }
+      },
+      "table": {
+       "requests": 10,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 8,
+        "of": 10,
+        "share": 0.8,
+        "requests_with_any_overlap": 8,
+        "requests_identical_first_k": 8
+       },
+       "at_3": {
+        "overlap": 27,
+        "of": 30,
+        "share": 0.9,
+        "requests_with_any_overlap": 10,
+        "requests_identical_first_k": 6
+       },
+       "at_10": {
+        "overlap": 71,
+        "of": 82,
+        "share": 0.8659,
+        "requests_with_any_overlap": 10,
+        "requests_identical_first_k": 2
+       }
+      },
+      "tamil-latin": {
+       "requests": 10,
+       "searchd_returned_nothing": 3,
+       "comparator_returned_nothing": 8,
+       "both_returned_nothing": 3,
+       "at_1": {
+        "overlap": 1,
+        "of": 7,
+        "share": 0.1429,
+        "requests_with_any_overlap": 1,
+        "requests_identical_first_k": 4
+       },
+       "at_3": {
+        "overlap": 3,
+        "of": 13,
+        "share": 0.2308,
+        "requests_with_any_overlap": 1,
+        "requests_identical_first_k": 4
+       },
+       "at_10": {
+        "overlap": 5,
+        "of": 28,
+        "share": 0.1786,
+        "requests_with_any_overlap": 2,
+        "requests_identical_first_k": 4
+       }
+      },
+      "two-files": {
+       "requests": 11,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 9,
+        "of": 11,
+        "share": 0.8182,
+        "requests_with_any_overlap": 9,
+        "requests_identical_first_k": 9
+       },
+       "at_3": {
+        "overlap": 30,
+        "of": 33,
+        "share": 0.9091,
+        "requests_with_any_overlap": 11,
+        "requests_identical_first_k": 6
+       },
+       "at_10": {
+        "overlap": 88,
+        "of": 104,
+        "share": 0.8462,
+        "requests_with_any_overlap": 11,
+        "requests_identical_first_k": 3
+       }
+      },
+      "two-passages": {
+       "requests": 11,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 11,
+        "of": 11,
+        "share": 1.0,
+        "requests_with_any_overlap": 11,
+        "requests_identical_first_k": 11
+       },
+       "at_3": {
+        "overlap": 29,
+        "of": 33,
+        "share": 0.8788,
+        "requests_with_any_overlap": 11,
+        "requests_identical_first_k": 7
+       },
+       "at_10": {
+        "overlap": 85,
+        "of": 98,
+        "share": 0.8673,
+        "requests_with_any_overlap": 11,
+        "requests_identical_first_k": 5
+       }
+      },
+      "where-is-it": {
+       "requests": 10,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 2,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 5,
+        "of": 10,
+        "share": 0.5,
+        "requests_with_any_overlap": 5,
+        "requests_identical_first_k": 5
+       },
+       "at_3": {
+        "overlap": 17,
+        "of": 28,
+        "share": 0.6071,
+        "requests_with_any_overlap": 8,
+        "requests_identical_first_k": 2
+       },
+       "at_10": {
+        "overlap": 38,
+        "of": 74,
+        "share": 0.5135,
+        "requests_with_any_overlap": 8,
+        "requests_identical_first_k": 1
+       }
+      },
+      "word": {
+       "requests": 15,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 12,
+        "of": 15,
+        "share": 0.8,
+        "requests_with_any_overlap": 12,
+        "requests_identical_first_k": 12
+       },
+       "at_3": {
+        "overlap": 32,
+        "of": 37,
+        "share": 0.8649,
+        "requests_with_any_overlap": 15,
+        "requests_identical_first_k": 10
+       },
+       "at_10": {
+        "overlap": 77,
+        "of": 89,
+        "share": 0.8652,
+        "requests_with_any_overlap": 15,
+        "requests_identical_first_k": 8
+       }
+      },
+      "word-form": {
+       "requests": 13,
+       "searchd_returned_nothing": 2,
+       "comparator_returned_nothing": 11,
+       "both_returned_nothing": 2,
+       "at_1": {
+        "overlap": 1,
+        "of": 11,
+        "share": 0.0909,
+        "requests_with_any_overlap": 1,
+        "requests_identical_first_k": 3
+       },
+       "at_3": {
+        "overlap": 2,
+        "of": 14,
+        "share": 0.1429,
+        "requests_with_any_overlap": 2,
+        "requests_identical_first_k": 2
+       },
+       "at_10": {
+        "overlap": 2,
+        "of": 14,
+        "share": 0.1429,
+        "requests_with_any_overlap": 2,
+        "requests_identical_first_k": 2
+       }
+      }
+     }
+    }
+   }
+  },
+  "judged-local": {
+   "requests": 51,
+   "engine_passages_returned": 274,
+   "configurations": {
+    "unicode61": {
+     "comparator_passages": 2578,
+     "all": {
+      "requests": 51,
+      "searchd_returned_nothing": 4,
+      "comparator_returned_nothing": 6,
+      "both_returned_nothing": 4,
+      "at_1": {
+       "overlap": 30,
+       "of": 47,
+       "share": 0.6383,
+       "requests_with_any_overlap": 30,
+       "requests_identical_first_k": 34
+      },
+      "at_3": {
+       "overlap": 86,
+       "of": 109,
+       "share": 0.789,
+       "requests_with_any_overlap": 42,
+       "requests_identical_first_k": 19
+      },
+      "at_10": {
+       "overlap": 227,
+       "of": 274,
+       "share": 0.8285,
+       "requests_with_any_overlap": 44,
+       "requests_identical_first_k": 13
+      }
+     },
+     "per_band": {
+      "incomplete": {
+       "requests": 5,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 3,
+        "of": 5,
+        "share": 0.6,
+        "requests_with_any_overlap": 3,
+        "requests_identical_first_k": 3
+       },
+       "at_3": {
+        "overlap": 8,
+        "of": 15,
+        "share": 0.5333,
+        "requests_with_any_overlap": 3,
+        "requests_identical_first_k": 1
+       },
+       "at_10": {
+        "overlap": 39,
+        "of": 47,
+        "share": 0.8298,
+        "requests_with_any_overlap": 5,
+        "requests_identical_first_k": 1
+       }
+      },
+      "kind": {
+       "requests": 5,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 5,
+        "of": 5,
+        "share": 1.0,
+        "requests_with_any_overlap": 5,
+        "requests_identical_first_k": 5
+       },
+       "at_3": {
+        "overlap": 12,
+        "of": 15,
+        "share": 0.8,
+        "requests_with_any_overlap": 5,
+        "requests_identical_first_k": 2
+       },
+       "at_10": {
+        "overlap": 37,
+        "of": 47,
+        "share": 0.7872,
+        "requests_with_any_overlap": 5,
+        "requests_identical_first_k": 2
+       }
+      },
+      "literal": {
+       "requests": 2,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 2,
+        "of": 2,
+        "share": 1.0,
+        "requests_with_any_overlap": 2,
+        "requests_identical_first_k": 2
+       },
+       "at_3": {
+        "overlap": 5,
+        "of": 6,
+        "share": 0.8333,
+        "requests_with_any_overlap": 2,
+        "requests_identical_first_k": 1
+       },
+       "at_10": {
+        "overlap": 17,
+        "of": 20,
+        "share": 0.85,
+        "requests_with_any_overlap": 2,
+        "requests_identical_first_k": 1
+       }
+      },
+      "multi-source": {
+       "requests": 6,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 4,
+        "of": 6,
+        "share": 0.6667,
+        "requests_with_any_overlap": 4,
+        "requests_identical_first_k": 4
+       },
+       "at_3": {
+        "overlap": 13,
+        "of": 18,
+        "share": 0.7222,
+        "requests_with_any_overlap": 6,
+        "requests_identical_first_k": 1
+       },
+       "at_10": {
+        "overlap": 43,
+        "of": 56,
+        "share": 0.7679,
+        "requests_with_any_overlap": 6,
+        "requests_identical_first_k": 0
+       }
+      },
+      "name-vs-body": {
+       "requests": 6,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 4,
+        "of": 6,
+        "share": 0.6667,
+        "requests_with_any_overlap": 4,
+        "requests_identical_first_k": 4
+       },
+       "at_3": {
+        "overlap": 15,
+        "of": 15,
+        "share": 1.0,
+        "requests_with_any_overlap": 6,
+        "requests_identical_first_k": 2
+       },
+       "at_10": {
+        "overlap": 28,
+        "of": 31,
+        "share": 0.9032,
+        "requests_with_any_overlap": 6,
+        "requests_identical_first_k": 1
+       }
+      },
+      "negative": {
+       "requests": 5,
+       "searchd_returned_nothing": 3,
+       "comparator_returned_nothing": 5,
+       "both_returned_nothing": 3,
+       "at_1": {
+        "overlap": 0,
+        "of": 2,
+        "share": 0.0,
+        "requests_with_any_overlap": 0,
+        "requests_identical_first_k": 3
+       },
+       "at_3": {
+        "overlap": 0,
+        "of": 2,
+        "share": 0.0,
+        "requests_with_any_overlap": 0,
+        "requests_identical_first_k": 3
+       },
+       "at_10": {
+        "overlap": 0,
+        "of": 2,
+        "share": 0.0,
+        "requests_with_any_overlap": 0,
+        "requests_identical_first_k": 3
+       }
+      },
+      "one-file": {
+       "requests": 6,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 2,
+        "of": 6,
+        "share": 0.3333,
+        "requests_with_any_overlap": 2,
+        "requests_identical_first_k": 2
+       },
+       "at_3": {
+        "overlap": 5,
+        "of": 7,
+        "share": 0.7143,
+        "requests_with_any_overlap": 5,
+        "requests_identical_first_k": 0
+       },
+       "at_10": {
+        "overlap": 6,
+        "of": 7,
+        "share": 0.8571,
+        "requests_with_any_overlap": 5,
+        "requests_identical_first_k": 0
+       }
+      },
+      "path-prefix": {
+       "requests": 6,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 1,
+        "of": 6,
+        "share": 0.1667,
+        "requests_with_any_overlap": 1,
+        "requests_identical_first_k": 1
+       },
+       "at_3": {
+        "overlap": 9,
+        "of": 12,
+        "share": 0.75,
+        "requests_with_any_overlap": 6,
+        "requests_identical_first_k": 0
+       },
+       "at_10": {
+        "overlap": 16,
+        "of": 19,
+        "share": 0.8421,
+        "requests_with_any_overlap": 6,
+        "requests_identical_first_k": 0
+       }
+      },
+      "time-range": {
+       "requests": 5,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 5,
+        "of": 5,
+        "share": 1.0,
+        "requests_with_any_overlap": 5,
+        "requests_identical_first_k": 5
+       },
+       "at_3": {
+        "overlap": 15,
+        "of": 15,
+        "share": 1.0,
+        "requests_with_any_overlap": 5,
+        "requests_identical_first_k": 5
+       },
+       "at_10": {
+        "overlap": 37,
+        "of": 41,
+        "share": 0.9024,
+        "requests_with_any_overlap": 5,
+        "requests_identical_first_k": 1
+       }
+      },
+      "two-scripts": {
+       "requests": 5,
+       "searchd_returned_nothing": 1,
+       "comparator_returned_nothing": 1,
+       "both_returned_nothing": 1,
+       "at_1": {
+        "overlap": 4,
+        "of": 4,
+        "share": 1.0,
+        "requests_with_any_overlap": 4,
+        "requests_identical_first_k": 5
+       },
+       "at_3": {
+        "overlap": 4,
+        "of": 4,
+        "share": 1.0,
+        "requests_with_any_overlap": 4,
+        "requests_identical_first_k": 4
+       },
+       "at_10": {
+        "overlap": 4,
+        "of": 4,
+        "share": 1.0,
+        "requests_with_any_overlap": 4,
+        "requests_identical_first_k": 4
+       }
+      }
+     }
+    },
+    "tamil-marks": {
+     "comparator_passages": 2578,
+     "all": {
+      "requests": 51,
+      "searchd_returned_nothing": 4,
+      "comparator_returned_nothing": 6,
+      "both_returned_nothing": 4,
+      "at_1": {
+       "overlap": 30,
+       "of": 47,
+       "share": 0.6383,
+       "requests_with_any_overlap": 30,
+       "requests_identical_first_k": 34
+      },
+      "at_3": {
+       "overlap": 86,
+       "of": 109,
+       "share": 0.789,
+       "requests_with_any_overlap": 42,
+       "requests_identical_first_k": 20
+      },
+      "at_10": {
+       "overlap": 227,
+       "of": 274,
+       "share": 0.8285,
+       "requests_with_any_overlap": 44,
+       "requests_identical_first_k": 14
+      }
+     },
+     "per_band": {
+      "incomplete": {
+       "requests": 5,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 3,
+        "of": 5,
+        "share": 0.6,
+        "requests_with_any_overlap": 3,
+        "requests_identical_first_k": 3
+       },
+       "at_3": {
+        "overlap": 8,
+        "of": 15,
+        "share": 0.5333,
+        "requests_with_any_overlap": 3,
+        "requests_identical_first_k": 1
+       },
+       "at_10": {
+        "overlap": 39,
+        "of": 47,
+        "share": 0.8298,
+        "requests_with_any_overlap": 5,
+        "requests_identical_first_k": 1
+       }
+      },
+      "kind": {
+       "requests": 5,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 5,
+        "of": 5,
+        "share": 1.0,
+        "requests_with_any_overlap": 5,
+        "requests_identical_first_k": 5
+       },
+       "at_3": {
+        "overlap": 12,
+        "of": 15,
+        "share": 0.8,
+        "requests_with_any_overlap": 5,
+        "requests_identical_first_k": 2
+       },
+       "at_10": {
+        "overlap": 37,
+        "of": 47,
+        "share": 0.7872,
+        "requests_with_any_overlap": 5,
+        "requests_identical_first_k": 2
+       }
+      },
+      "literal": {
+       "requests": 2,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 2,
+        "of": 2,
+        "share": 1.0,
+        "requests_with_any_overlap": 2,
+        "requests_identical_first_k": 2
+       },
+       "at_3": {
+        "overlap": 5,
+        "of": 6,
+        "share": 0.8333,
+        "requests_with_any_overlap": 2,
+        "requests_identical_first_k": 1
+       },
+       "at_10": {
+        "overlap": 17,
+        "of": 20,
+        "share": 0.85,
+        "requests_with_any_overlap": 2,
+        "requests_identical_first_k": 1
+       }
+      },
+      "multi-source": {
+       "requests": 6,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 4,
+        "of": 6,
+        "share": 0.6667,
+        "requests_with_any_overlap": 4,
+        "requests_identical_first_k": 4
+       },
+       "at_3": {
+        "overlap": 13,
+        "of": 18,
+        "share": 0.7222,
+        "requests_with_any_overlap": 6,
+        "requests_identical_first_k": 1
+       },
+       "at_10": {
+        "overlap": 43,
+        "of": 56,
+        "share": 0.7679,
+        "requests_with_any_overlap": 6,
+        "requests_identical_first_k": 0
+       }
+      },
+      "name-vs-body": {
+       "requests": 6,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 4,
+        "of": 6,
+        "share": 0.6667,
+        "requests_with_any_overlap": 4,
+        "requests_identical_first_k": 4
+       },
+       "at_3": {
+        "overlap": 15,
+        "of": 15,
+        "share": 1.0,
+        "requests_with_any_overlap": 6,
+        "requests_identical_first_k": 2
+       },
+       "at_10": {
+        "overlap": 28,
+        "of": 31,
+        "share": 0.9032,
+        "requests_with_any_overlap": 6,
+        "requests_identical_first_k": 1
+       }
+      },
+      "negative": {
+       "requests": 5,
+       "searchd_returned_nothing": 3,
+       "comparator_returned_nothing": 5,
+       "both_returned_nothing": 3,
+       "at_1": {
+        "overlap": 0,
+        "of": 2,
+        "share": 0.0,
+        "requests_with_any_overlap": 0,
+        "requests_identical_first_k": 3
+       },
+       "at_3": {
+        "overlap": 0,
+        "of": 2,
+        "share": 0.0,
+        "requests_with_any_overlap": 0,
+        "requests_identical_first_k": 3
+       },
+       "at_10": {
+        "overlap": 0,
+        "of": 2,
+        "share": 0.0,
+        "requests_with_any_overlap": 0,
+        "requests_identical_first_k": 3
+       }
+      },
+      "one-file": {
+       "requests": 6,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 2,
+        "of": 6,
+        "share": 0.3333,
+        "requests_with_any_overlap": 2,
+        "requests_identical_first_k": 2
+       },
+       "at_3": {
+        "overlap": 5,
+        "of": 7,
+        "share": 0.7143,
+        "requests_with_any_overlap": 5,
+        "requests_identical_first_k": 0
+       },
+       "at_10": {
+        "overlap": 6,
+        "of": 7,
+        "share": 0.8571,
+        "requests_with_any_overlap": 5,
+        "requests_identical_first_k": 0
+       }
+      },
+      "path-prefix": {
+       "requests": 6,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 1,
+        "of": 6,
+        "share": 0.1667,
+        "requests_with_any_overlap": 1,
+        "requests_identical_first_k": 1
+       },
+       "at_3": {
+        "overlap": 9,
+        "of": 12,
+        "share": 0.75,
+        "requests_with_any_overlap": 6,
+        "requests_identical_first_k": 0
+       },
+       "at_10": {
+        "overlap": 16,
+        "of": 19,
+        "share": 0.8421,
+        "requests_with_any_overlap": 6,
+        "requests_identical_first_k": 0
+       }
+      },
+      "time-range": {
+       "requests": 5,
+       "searchd_returned_nothing": 0,
+       "comparator_returned_nothing": 0,
+       "both_returned_nothing": 0,
+       "at_1": {
+        "overlap": 5,
+        "of": 5,
+        "share": 1.0,
+        "requests_with_any_overlap": 5,
+        "requests_identical_first_k": 5
+       },
+       "at_3": {
+        "overlap": 15,
+        "of": 15,
+        "share": 1.0,
+        "requests_with_any_overlap": 5,
+        "requests_identical_first_k": 5
+       },
+       "at_10": {
+        "overlap": 37,
+        "of": 41,
+        "share": 0.9024,
+        "requests_with_any_overlap": 5,
+        "requests_identical_first_k": 1
+       }
+      },
+      "two-scripts": {
+       "requests": 5,
+       "searchd_returned_nothing": 1,
+       "comparator_returned_nothing": 1,
+       "both_returned_nothing": 1,
+       "at_1": {
+        "overlap": 4,
+        "of": 4,
+        "share": 1.0,
+        "requests_with_any_overlap": 4,
+        "requests_identical_first_k": 5
+       },
+       "at_3": {
+        "overlap": 4,
+        "of": 4,
+        "share": 1.0,
+        "requests_with_any_overlap": 4,
+        "requests_identical_first_k": 5
+       },
+       "at_10": {
+        "overlap": 4,
+        "of": 4,
+        "share": 1.0,
+        "requests_with_any_overlap": 4,
+        "requests_identical_first_k": 5
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

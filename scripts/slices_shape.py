@@ -74,6 +74,9 @@ def footprint():
     return fields[7], fields[28], fields[17]  # ri_phys_footprint, ri_lifetime_max_phys_footprint, ri_diskio_byteswritten
 
 
+FOOTPRINT_LIMIT = 2 * 1024 ** 3  # the 2 GB rule (S7-T4 ruling 31): a run whose footprint passes this is stopped
+
+
 def listing(path: Path) -> dict:
     out = {}
     for directory, _dirs, names in os.walk(str(path)):
@@ -144,6 +147,7 @@ def run(mode: str, work: Path, slices: int, files: int, library: str | None) -> 
         comparator.create(conn, "unicode61", "full")
     handle = None
     out = []
+    stopped = False
     for number in range(slices):
         request = source.request(number, files, first=number == 0)
         payload = json.dumps(request).encode()
@@ -179,11 +183,14 @@ def run(mode: str, work: Path, slices: int, files: int, library: str | None) -> 
             row.update({"storage_written_bytes": counters[2] - counters_before[2], "footprint_bytes": counters[0],
                         "peak_footprint_bytes": counters[1]})
         out.append(row)
+        if row.get("peak_footprint_bytes", 0) > FOOTPRINT_LIMIT:
+            stopped = True  # the run stops here and says which slice it reached
+            break
     if handle is not None:
         lib.close(handle)
     if conn is not None:
         comparator.close_index(conn, index)
-    return {"mode": mode, "slices": out}
+    return {"mode": mode, "slices": out, "stopped_over_2gb": stopped}
 
 
 def main(argv=None) -> int:

@@ -784,6 +784,12 @@ def comparison_cells(cells: list, quick: bool, runs, process_min, serve_min, com
             for op in ops:
                 out.append({"id": "%s/%s/%s" % (group, folder, op), "group": group, "folder": folder, "op": op,
                             "runs": runs, "children": runs, "note": what})
+    if "fts5" in compared:  # ruling 27: the engine's session write, taken on a session that has answered one request
+        for folder in UPDATE_FOLDERS + COMPARED_UPDATE_FOLDERS:
+            for op in HOST_OPS:
+                out.append({"id": "applyserve-open/%s/%s" % (folder, op), "group": "applyserve", "folder": folder,
+                            "op": op, "runs": runs, "children": runs, "first_request": True,
+                            "note": "serve --allow-write after one unmeasured search, one apply_changes request"})
     shape = SLICE_SHAPE["quick" if quick else "full"]
     for label, mode in SLICE_MODES:
         if label == "fts5" and "fts5" not in compared:
@@ -795,7 +801,7 @@ def comparison_cells(cells: list, quick: bool, runs, process_min, serve_min, com
     pool = cells + out
     for engine in compared:
         for c in pool:
-            if c["group"] in ("sample", "sharing", "growth", "floor", "keepgen", "slices", "sharing"):
+            if c["group"] in ("sample", "sharing", "growth", "floor", "keepgen", "slices", "sharing") or c.get("first_request"):
                 continue
             if c["group"] == "answer" and (c["way"] not in ("query", "serve-search_knowledge") or c["kind"] == "scan"):
                 continue
@@ -1020,13 +1026,17 @@ class SearchdAdapter:
             r.pop("stderr", None)
         return r
 
-    def apply_changes_in_session(self, index: Path, request: dict) -> dict:
-        """One `searchd serve --allow-write` on the index, one `apply_changes` request timed at the client."""
+    def apply_changes_in_session(self, index: Path, request: dict, first_request: bool = False) -> dict:
+        """One `searchd serve --allow-write` on the index, one `apply_changes` request timed at the client. With
+        `first_request` (S7-T4 ruling 27: the comparison's shape) the session answers one unmeasured search first, so
+        that the change is timed on a session that is open and has answered a request, as the comparator's is."""
         session = self.open_session(index, TIME_LIMITS["update"], extra_args=("--allow-write",))
         failed = False
         report = {}
-        elapsed = 0.0
+        elapsed = first = 0.0
         try:
+            if first_request:
+                first, _ = session.call("search_knowledge", {"query": "warm", "top_k": 1})
             elapsed, response = session.call("apply_changes", request)
             document = json.loads(response) if response else {}
             if "result" in document:
@@ -1037,6 +1047,8 @@ class SearchdAdapter:
             usage = session.close()
         usage["process_wall_ms"] = usage["wall_ms"]
         usage["wall_ms"] = elapsed / 1000.0
+        if first_request:
+            usage["unmeasured_first_request_ms"] = first / 1000.0
         usage["engine_report"] = report
         if failed:
             usage["returncode"] = usage["returncode"] or 1
@@ -1466,7 +1478,8 @@ class Runner:
                     if group == "apply":
                         r = self.engine.apply_changes(copy, request_file, self.ws.tmp)
                     else:
-                        r = self.engine.apply_changes_in_session(copy, request)
+                        r = (self.engine.apply_changes_in_session(copy, request, first_request=True)
+                             if cell.get("first_request") else self.engine.apply_changes_in_session(copy, request))
                     r["request_bytes"] = request_file.stat().st_size
                     r["request_changes"] = len(request["changes"])
             finally:
@@ -1502,6 +1515,8 @@ class Runner:
         if group == "applyserve" and runs[0]["returncode"] != 0:
             out["not_measured"] = ("not measured: the `serve` process exited on this request (%s bytes, %s changes) "
                                    "without an answer" % (out["request_bytes"], out["request_changes"]))
+        if cell.get("first_request"):
+            out["first_request"] = "one unmeasured search_knowledge request before the change (S7-T4 ruling 27)"
         if group == "applyserve":
             out["wall_ms_is"] = "the apply_changes request at the client (the process's own wall is process_wall_ms)"
         if group == "keepgen":
@@ -1655,12 +1670,18 @@ class Runner:
                 r = run_child(argv, TIME_LIMITS["slices"], keep_stdout=True, tmp_dir=self.ws.tmp)
             finally:
                 self.ws.remove(work)
+            stopped = False
             try:
-                r["slices"] = json.loads(r.pop("stdout", "").strip().splitlines()[-1])["slices"]
+                document = json.loads(r.pop("stdout", "").strip().splitlines()[-1])
+                r["slices"] = document["slices"]
+                stopped = bool(document.get("stopped_over_2gb"))
             except (ValueError, IndexError, KeyError):
                 r["slices"] = []
+            r["stopped_over_2gb_at_slice"] = len(r["slices"]) if stopped else None
             r.pop("stderr", None)
             runs.append(r)
+            if stopped:
+                break  # ruling 31: reported with the slice it reached, not retried
             if r["returncode"] != 0 or r["timed_out"] or len(r["slices"]) != cell["slices"]:
                 r["returncode"] = r["returncode"] or 1
                 break
@@ -1677,6 +1698,7 @@ class Runner:
         out = {"n": len(runs), "mode": cell["mode"], "slices_planned": cell["slices"], "files_per_slice": cell["files"],
                "errors": sum(1 for r in runs if r["returncode"] != 0 or r["timed_out"]),
                "timed_out": sum(1 for r in runs if r["timed_out"]), "per_slice": per_slice, "runs": runs,
+               "stopped_over_2gb_at_slice": [r.get("stopped_over_2gb_at_slice") for r in runs],
                "what": cell["note"]}
         out.update(self.per_run(runs))
         return out
