@@ -109,6 +109,22 @@ fn anyMapped() bool {
     return false;
 }
 
+/// What the `test_before_publish` hook saw. The hook runs after the write released its mappings and before
+/// anything else is allocated, so the system's answer there cannot be a new mapping at a released address
+/// (a question asked after the write returned could be: the write allocates after its release).
+var hook_calls: usize = 0;
+var hook_saw_mapped = false;
+
+fn recordMapped() void {
+    hook_calls += 1;
+    if (anyMapped()) hook_saw_mapped = true;
+}
+
+fn resetHook() void {
+    hook_calls = 0;
+    hook_saw_mapped = false;
+}
+
 fn okReport(outcome: apply.Outcome) !apply.Report {
     switch (outcome) {
         .ok => |report| return report,
@@ -137,16 +153,20 @@ fn runSequence(allocator: std.mem.Allocator, mask: usize, options: apply.Options
     var text = std.ArrayList(u8).empty;
     apply.test_refuse_write_map = refusal(mask);
     defer apply.test_refuse_write_map = .{ false, false, false, false };
+    apply.test_before_publish = recordMapped;
+    defer apply.test_before_publish = null;
     for (all, 0..) |one, step| {
+        resetHook();
         _ = try okReport(try apply.applyChanges(allocator, io, out, one, options));
-        // Before the listing is built: the listing's reads and allocations map pages of their own, and a
-        // new mapping at a released range's address would read as that range still mapped.
+        // Before the listing is built: the listing's reads and allocations map pages of their own.
+        try std.testing.expectEqual(@as(usize, 1), hook_calls);
         if (step > 0) { // the first write maps nothing: there is no previous generation
             for (apply.test_write_ranges, 0..) |range, which| {
                 // The state section is bound whenever a source section is written, and both are here.
                 try std.testing.expectEqual(!refusal(mask)[which], range.len != 0);
             }
-            try std.testing.expect(!anyMapped());
+            // Asked in the hook, after the release and before the publish.
+            try std.testing.expect(!hook_saw_mapped);
         }
         try text.print(allocator, "step {d}\n{s}", .{ step, try listing(allocator, out) });
     }
@@ -232,15 +252,21 @@ test "S6-T37 ruling 17: two hundred writes that fail after the mappings are made
         }
     }
     try std.testing.expectEqualStrings(before, try listing(arena, prepared.out));
-    // The write that follows the failures succeeds.
+    // The write that follows the failures succeeds, and nothing is mapped when it publishes.
+    apply.test_before_publish = recordMapped;
+    defer apply.test_before_publish = null;
+    resetHook();
     _ = try okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
-    try std.testing.expect(!anyMapped());
+    try std.testing.expectEqual(@as(usize, 1), hook_calls);
+    try std.testing.expect(!hook_saw_mapped);
 }
 
 var reached_publish = false;
+var mapped_at_publish = false;
 
 fn noteReachedPublish() void {
     reached_publish = true;
+    if (anyMapped()) mapped_at_publish = true;
 }
 
 test "S6-T37 ruling 17: a write whose allocation fails at each point in turn leaves the previous generation whole and nothing mapped" {
@@ -260,10 +286,13 @@ test "S6-T37 ruling 17: a write whose allocation fails at each point in turn lea
         defer attempt.deinit();
         var failing = std.testing.FailingAllocator.init(attempt.allocator(), .{ .fail_index = index });
         reached_publish = false;
+        mapped_at_publish = false;
         const outcome = apply.applyChanges(failing.allocator(), io, prepared.out, third, .{ .keep_generations = 2 });
         if (outcome) |_| {
-            // The allocation that was to fail was never asked for: the write is done.
-            try std.testing.expect(!anyMapped());
+            // The allocation that was to fail was never asked for: the write is done. Asked in the hook,
+            // after the release (the write allocates after it).
+            try std.testing.expect(reached_publish);
+            try std.testing.expect(!mapped_at_publish);
             break;
         } else |err| {
             // A refused allocation reaches the caller as `OutOfMemory`, or as `WriteFailed` where a writer met it.
@@ -273,6 +302,8 @@ test "S6-T37 ruling 17: a write whose allocation fails at each point in turn lea
                 break;
             };
             try std.testing.expect(!anyMapped());
+            // Whenever the write got as far as the hook, its answer there was: nothing mapped.
+            if (reached_publish) try std.testing.expect(!mapped_at_publish);
             // `reached_publish` is set by the hook, just before the publish starts. A failure from there on
             // (the manifest, the state pointer) may or may not have published the generation, so the sweep
             // ends at the first one. Every point before the hook leaves the previous generation as it was.
@@ -309,7 +340,6 @@ test "S6-T37 ruling 17: the ranges are unmapped before the publish, whose prune 
         const report = try okReport(try apply.applyChanges(arena, io, prepared.out, one, .{ .keep_generations = 1 }));
         try std.testing.expect(report.pruned_files > 0);
         try std.testing.expectEqual(@as(usize, 0), report.prune_failures);
-        try std.testing.expect(!anyMapped());
     }
     try std.testing.expectEqual(@as(usize, 3), at_publish_checks);
     try std.testing.expectEqual(@as(usize, 0), at_publish_mapped);
@@ -332,13 +362,17 @@ test "S6-T37 ruling 10: an ambiguous move's paths are readable after the write r
         try change(arena, "add", "a/other.md", "# Other\n\nnothing alike\n"),
     }), .{}));
     // Both files are removed and two files with the same bytes are added: two sources, two targets, ambiguous.
+    apply.test_before_publish = recordMapped;
+    defer apply.test_before_publish = null;
+    resetHook();
     const report = try okReport(try apply.applyChanges(arena, io, out, try request(arena, false, &.{
         "{\"op\":\"remove\",\"root_id\":\"home\",\"path\":\"a/one.md\"}",
         "{\"op\":\"remove\",\"root_id\":\"home\",\"path\":\"a/two.md\"}",
         try change(arena, "add", "b/one.md", same),
         try change(arena, "add", "b/two.md", same),
     }), .{ .keep_generations = 1 }));
-    try std.testing.expect(!anyMapped());
+    try std.testing.expectEqual(@as(usize, 1), hook_calls);
+    try std.testing.expect(!hook_saw_mapped);
     for (apply.test_write_ranges) |range| try std.testing.expect(range.len != 0);
     try std.testing.expectEqual(@as(usize, 1), report.ambiguous_moves.len);
     const move = report.ambiguous_moves[0];
@@ -466,6 +500,9 @@ test "S6-T37 ruling 25: nothing the report holds lies inside a section the write
         try change(arena, "add", "b/one.md", same),
         try change(arena, "add", "b/two.md", same),
     }) });
+    apply.test_before_publish = recordMapped;
+    defer apply.test_before_publish = null;
+    resetHook();
     const report = try okReport(try apply.applyChanges(arena, io, out, update, .{
         .allow_file_reads = true,
         .budget = .exhaust,
@@ -475,7 +512,8 @@ test "S6-T37 ruling 25: nothing the report holds lies inside a section the write
     }));
     // The scenario still fills every list (else the walk would pass over empty ones), and all four sections were mapped.
     for (apply.test_write_ranges) |range| try std.testing.expect(range.len != 0);
-    try std.testing.expect(!anyMapped());
+    try std.testing.expectEqual(@as(usize, 1), hook_calls);
+    try std.testing.expect(!hook_saw_mapped);
     try std.testing.expectEqual(@as(usize, 2), report.too_large_paths.len);
     try std.testing.expectEqual(@as(usize, 1), report.unreadable_paths.len);
     try std.testing.expectEqual(@as(usize, 1), report.budget_exhausted_paths.len);
