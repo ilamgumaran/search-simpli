@@ -2969,7 +2969,11 @@ test "S6-T36 ruling 27 (a): a fresh build, finished or refused partway, leaves n
         try std.testing.expect(tally.allocations > 6);
         try std.testing.expectEqual(@as(usize, 0), tally.live);
     }
-    const finished_allocations = tally.allocations;
+    // The counters are read afresh for the refused build: what they say
+    // from here on was allocated by it alone (nothing is alive between the two).
+    try std.testing.expectEqual(@as(usize, 0), tally.live);
+    tally.allocations = 0;
+    tally.peak = 0;
     {
         var f = try Fixture.init();
         defer f.deinit();
@@ -2977,7 +2981,7 @@ test "S6-T36 ruling 27 (a): a fresh build, finished or refused partway, leaves n
         const refused = try f.applyFail(try refusedBatch(a, 12), .{});
         try std.testing.expect(std.mem.indexOf(u8, refused.message, "more than 64 labels") != null);
         // The twelve files before the refused one were interned and chunked.
-        try std.testing.expect(tally.allocations > finished_allocations / 2);
+        try std.testing.expect(tally.allocations > 6);
         try std.testing.expect(tally.peak > 4096);
         try std.testing.expectEqual(@as(usize, 0), tally.live);
     }

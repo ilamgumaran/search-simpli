@@ -345,7 +345,8 @@ token is a new term, the worst case for an index): 10,000 small files
 (19.1 MiB of text) 241 to 253 MiB (384 to 399 before); one 6 MiB file 76 to 86
 MiB (130 to 151 before); one file just under 10 MiB 129 to 144 MiB (194 to 219
 before); 2,000 files of 20 to 60 KB each (75.5 MiB of text in one call) 878 to
-897 MiB (1,454 to 1,464 before); "before" is the library of 0.13.4, and the
+898 MiB (1,450 to 1,464 before); "before" is the library's runs on 0.13.4 and the
+earlier runs on 0.13.3 (the same fresh-build code), and the
 ranges hold every run taken (the builders', the validator's and the rework's). It still follows the size of everything handed in, at about 13 times
 the text on that vocabulary (the text was 24.5 times before) and 8 times on
 text with natural word frequencies: a host still bounds the text it hands to

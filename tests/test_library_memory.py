@@ -494,6 +494,7 @@ class LibraryMemoryTest(unittest.TestCase):
         figures, _ = run_child(FRESH_CHILD, library_path(), "1", str(ONE_FILE_BYTES), "lines", timeout=600)
         self.assertLess(figures["during_call_mib"], ONE_FILE_LINES_BOUND_MIB, f"peak of one fresh build of {ONE_FILE_BYTES} bytes in lines of about 77: {figures}")
 
+    @unittest.skipUnless(platform.system() == "Darwin" and platform.machine() == "arm64", "the figure is macOS arm64's physical footprint")
     def test_an_open_handle_on_24000_small_files_holds_under_the_bound(self):
         figures, growth = run_child(HOLD_CHILD, library_path(), str(HOLD_FILES), timeout=600)
         self.assertLess(growth, HOLD_BOUND_MIB, f"an open handle on {HOLD_FILES} files of invented words with numbers holds {growth:.1f} MiB: {figures}")

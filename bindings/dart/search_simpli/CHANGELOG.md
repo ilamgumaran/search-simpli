@@ -21,23 +21,25 @@ not change: the files' text is still held beside the passages cut from it, and
 the lexical build's other scratch is freed when it returns. Figures: macOS
 arm64, a Python host calling `ss_apply_changes` once on an empty index, the
 highest footprint over the footprint at the start of the call, a range where
-more than one run was taken (the builders', the validator's and the rework's);
+more than one run was taken (the builders', the validator's and the rework's;
+"before" holds the runs on 0.13.4 and the earlier runs on 0.13.3, whose fresh
+build is the same code);
 the text is words of a 40,000-word vocabulary each followed by a number, so that
 nearly every token is a new term (the worst case for an index):
 
-| one call on an empty index | 0.13.4 | 0.13.5 |
+| one call on an empty index | before: runs on 0.13.4 and on 0.13.3 | 0.13.5 |
 | --- | --- | --- |
 | 10,000 files of 1 to 3 KB (19.1 MiB of text) | 384 to 399 MiB | 241 to 253 MiB |
 | 24,000 files of 1 to 3 KB (45.8 MiB; the call cap raised in a scratch build) | 1,117 to 1,125 MiB | 593 to 596 MiB |
-| 2,000 files of 20 to 60 KB (75.5 MiB) | 1,454 to 1,464 MiB | 878 to 897 MiB |
+| 2,000 files of 20 to 60 KB (75.5 MiB) | 1,450 to 1,464 MiB | 878 to 898 MiB |
 | one file of 10,484,736 bytes, one line | 194 to 219 MiB | 129 to 144 MiB |
-| the same with line breaks | 184 to 210 MiB | 119 to 131 MiB |
+| the same with line breaks | 184 to 210 MiB | 119 to 133 MiB |
 
 `searchd index` peaks lower in the same proportion (24,000 small files 1,122 to
 599 MiB, 2,000 files of 20 to 60 KB 1,476 to 899, 48,000 small files 1,198 on
 0.13.5, not run on 0.13.4: it would pass this machine's limit), and on text with
 natural word frequencies by 14 % (24,000 files 435 to 373 MiB, 48,000 files 866
-to 745). The build takes the same time (median of seven interleaved runs of
+to 745; the 435 and 866 were measured on 0.13.3 only). The build takes the same time (median of seven interleaved runs of
 `searchd index`, 0.13.5 against 0.13.4: 1.01 at 1,000 and 1.03 at 2,000 files of 20 to 60
 KB, 1.00 at 24,000 small files) and writes the same bytes. The twelfth slice of 2,000 files onto
 22,000 peaks at 240 MiB over the start of its call (265 on 0.13.4): the highest
