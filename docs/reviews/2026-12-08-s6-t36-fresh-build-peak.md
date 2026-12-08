@@ -117,3 +117,190 @@ None of these makes the peak independent of the folder; together they would lowe
 - The merged tree with S6-T35 (R1).
 - An update over a real `HYBLEX01` generation against `main` by sha256 (only the Zig test's parity).
 - The five-run timing rule (not run, as asked).
+
+## Second look (8 Dec 2026, at `35c07e67`)
+
+**NOT YET.** The rework is sound where I could test it: the seam is test-only, every block is freed with the allocator it was made with, the new tests catch the plants they were written for and one of my two, and the merge keeps S6-T35's tests, sentences and changelog entry (except one decorator line, S2). But GitHub's `native-linux` job (Linux x86_64, Debug) fails its Zig step on this head (S1, High) and `main` is green. That must be found and fixed first, whatever its cause. S2 and S3 are one line and a few figures each, and can go with that fix.
+
+Reviewer: Opus 5.5, second look. Branch `verify/S6-T36-review` fast-forwarded from `e1c7bed1` to `35c07e67` (`origin/task/S6-T36`; `origin/main` `3932c652` is its ancestor). Zig 0.16.0, `SEARCH_SIMPLI_LIBRARY_PATH` unset. macOS arm64, 1-minute load 2.6 to 3.9, swap 26.1 to 26.2 GB used of 27.6. The plants ran in a detached scratch worktree of the head, each with its own empty `--cache-dir` and `--global-cache-dir`, through `python3 -I scripts/check_test_counts.py --run -- --cache-dir … --global-cache-dir …` (Debug). That is about 157 s a run, and the largest process was 1.19 GB maximum resident (the compiler). No corpus was built. The CI facts are from GitHub's public API: job and step names, conclusions and times. The step's log cannot be read without signing in.
+
+### 1. The seam
+
+- **Test builds only. By reading:** `buildBlocksAllocator()` (`apply.zig` 3540) and `encoderListsAllocator()` (`lexical_segment.zig` 1497) are `inline fn`s whose read of the `pub var` sits inside `if (@import("builtin").is_test)`. That condition is known at compile time, and Zig does not analyse the branch it rules out, so outside a test build the variable is never referenced and never emitted.
+- **Test builds only. By build:**
+  - I built `zig build lib -Doptimize=ReleaseFast` from this tree, and again from a scratch copy with both seams deleted and the two call sites naming `std.heap.page_allocator`.
+  - The macOS dylib, the iOS dylib and the x86_64-linux `.so` are byte-identical (`cmp`) with and without the seams. **So the builder's claim is confirmed for those three; Android was not checked (no NDK here).**
+  - The static archives differ. They carry debug information, and the line numbers moved; I did not examine this further.
+  - The unstripped macOS static archive has no symbol named `test_build_blocks_allocator` or `test_encoder_lists_allocator`, against 107 symbols of `apply.`.
+  - The macOS library I built is byte-identical to the committed `native/macos-arm64/libsearch_simpli.dylib`.
+- **Reachable from outside?** The variables are `pub` in the core module's internal namespace (`core.apply`, `core.lexical_segment`, which `core.zig` 630 and 657 make public for the tests). They are not in the curated `api` (`core.zig` 370 to 385 names `applyChanges` and `Options` only), not `export`ed, not in the header, and named in no document but the task file. A Zig program that imported the core and set one in a non-test build would change nothing, because the read is not compiled.
+- **Every block named goes through the seam, and is freed with the allocator it was made with.**
+  - `blocks` is computed once (`apply.zig` 3611) and used for every `getOrPut` (3727), the `defer interned.deinit(blocks)` (3613) and the explicit release (3819).
+  - `build_arena` is `ArenaAllocator.init(blocks)`, so its nodes, its `reset(.free_all)` (3849) and its `deinit` all go to that child.
+  - The interned keys and the token lists are allocated in `build_arena` and never freed one by one.
+  - `tmp` is computed once (`lexical_segment.zig` 1525) and used for every `ensureTotalCapacity`, append and `deinit` of `lengths`, `coded` and `dictionary`. Only `output` comes from `allocator`, and it is copied into before the return.
+  - I found no free through another allocator. My plant 3 (below) shows that the tests turn such a mismatch into failures and a crash.
+- **Not behind the seam** (not this task's ruling, but named in R2): `buildPositionalFresh`'s `ids`, `id_by_name`, `names`, `rank`, `bucket_start`, `fill`, `sorted` and `positions` still name `std.heap.page_allocator` (`scratch`) directly. Of these, `ids` and the early release of `id_by_name` are new in this task (S5).
+- **Restore.** (a) and (c) call `BlockSeams.set` and then immediately `defer saved.restore()`. (b) does the same inside the loop body, so the restore runs at every iteration's end, at the `break` and on every error return. One test cannot leave its allocator to the next.
+
+### 2. The new tests, and the plants
+
+**What each asserts.**
+
+- **(a)** (`apply_test.zig` 2959). Both seams are set to a tallying allocator over a `DebugAllocator`. A build of 12 files finishes, and then a build refused at a 13th file (40 + 40 labels) runs.
+  - After each build, the live bytes through the seam must be 0, and the `DebugAllocator` must report no leak.
+  - The refused half's two other assertions, `tally.allocations > finished_allocations / 2` and `tally.peak > 4096`, read counters that keep counting across both builds. The finished build already satisfies them, so they do not show that the refused build reached the interner (S4).
+  - Plant 1 shows that it does reach it: the table leaks there when the `defer` is removed.
+- **(b)** (2987). A `FailingAllocator` over a `DebugAllocator` is set as both seams. `fail_index` goes 0, 1, 2 … over a build of 3 files of 12 distinct words. Each run must end in `OutOfMemory` with allocated bytes equal to freed bytes.
+  - **It knows when it has failed every allocation** because the loop ends only at the first run in which no failure was induced (`!has_induced_failure`). At that point `fail_index` has passed the number of allocations made through the seam, so each index below that number was failed once.
+  - The count is found, not assumed: 9 here, with `failed_runs >= 6` asserted and a guard of 10,000.
+  - Resizes and remaps are never failed (`resize_fail_index` is left at its default). A refused grow falls back to an allocation, so it adds no error path.
+  - At this shape the 9 cover the table's growths (to 64 slots), the arena's node or nodes and the three encoder lists. Paths that only a large build takes, such as an arena node grown in place, are not reached.
+- **(c)** (3022). The same tally, over 6 files of 5,000 distinct terms. The most bytes alive at once through the seams must be under 5,600,000. I measured 2,998,206 over 20 allocations, as the Report says.
+  - **What it can see.** The figure counts requested bytes, not pages, and the corpus is fixed. A plant that keeps every outgrown table (the builder's 8,260,395) is caught with 2.6 MB to spare. A plant that keeps only one outgrown table (at most half the final table, about 0.55 MB at 65,536 slots) would pass. So the test holds "the tables are not all kept", not "each one is freed".
+  - **What could make it flap.** Nothing random or timed goes into it. It does depend on which in-place resizes the backing allocator grants: under my Linux-like imitation it read 2,977,726 (−0.7 %). So the Report's "the figures do not depend on the machine" is not exact (S6), but the margin is about 100 times that movement.
+- **Ruling 28** (`apply.zig` 3058). 30 documents of 65 to 200 tokens and one of 70,500, from a 300-word vocabulary, are built by `buildPositionalFresh`. Every term's (document, ordinal) list is computed from the token sequence. The test then compares the dictionary order, the document lengths, each posting's document and frequency, and every decoded position, consumes section 4 exactly, and asserts that an ordinal above 65,535 was read.
+
+**Plants** (Zig suite, Debug, 724 tests):
+
+| plant | result | the tests that fail |
+| --- | --- | --- |
+| NONE, the head | 715 pass, 9 skip, OK; (b) prints 9 allocations, (c) 2,998,206 over 20 | none |
+| 1. `defer interned.deinit(blocks)` removed (the first look's plant 3, which failed nothing then) | 713 pass, 2 fail | **ruling 27 (a) and (b)**, by name |
+| 2. ordinals reversed in documents over 64 tokens (the first look's plant 2, which the then-new test missed) | 664 pass, 51 crash (core 6, operations 5, tests 40) | **ruling 28 crashes by name** (abort, integer overflow) with 50 others |
+| 3 (mine). the explicit release frees with `std.heap.page_allocator` named directly, not `blocks` (an allocator mismatch that release builds would never show) | 712 pass, 2 fail, 1 crash | **ruling 27 (a) and (c) fail, (b) crashes** (`panic: incorrect alignment`) |
+| 4 (mine). `_ = build_arena.reset(.free_all)` removed (the tokens and terms kept until the call ends) | 715 pass, OK; (c) still 2,998,206 | **none**: no Zig test holds the reset (S5); the Python bounds were not run with it |
+| imitation (not a plant): the three seam tests' `DebugAllocator` backed by a Linux-like page allocator (4 KiB rounding; `resize` never moves; `remap` always succeeds, moving the block when it grows) | 715 pass, OK; (c) 2,977,726; no block was moved | none |
+
+The Report's own plant counts are one short in two rows. With the defer removed it says "712 pass, 2 fail" (my run: 713 + 2 + 9 = 724), and with the encoder's defer removed "711 pass, 3 fail" (S6).
+
+### 3. The merge with S6-T35
+
+- **The changelog.** `git diff origin/main HEAD -- bindings/dart/search_simpli/CHANGELOG.md` shows only the added 0.13.5 entry. The 0.13.4 entry is word for word `main`'s.
+- **The version.** `pubspec.yaml` says 0.13.5. No 0.13.4 remains for this task's entry (the only "about 348 MiB" left is in an older entry).
+- **`docs/mcp-server.md`.** The diff against `main` is the one paragraph. Every S6-T35 sentence (the open handle's 211.5, 29.5 and 344.4 MiB, the mapping cautions, the server footprints since S6-T35) is still there. Only this task's two clauses changed (the 6 MiB file and the 2,000-file first write).
+- **`tests/test_library_memory.py`.** S6-T35's constants and tests are all present. **One line of S6-T35 is lost:**
+  - On `main`, `test_an_open_handle_on_24000_small_files_holds_under_the_bound` carries `@unittest.skipUnless(platform.system() == "Darwin" and platform.machine() == "arm64", …)` (`main`'s line 426).
+  - On the head (line 497) it has none. The resolution gave that decorator to the first of this task's three tests, which then has it once, correctly, but the S6-T35 test lost it.
+  - `git diff origin/main HEAD` hides this, because it reads as pure additions.
+  - It changes nothing on CI today, because the class is skipped wherever `library_path()` is None, that is off macOS arm64 without `SEARCH_SIMPLI_LIBRARY_PATH`. But it is S6-T35's line (S2).
+- **The write path after a fresh build through a handle.** The merge touched no line of `apply.zig` or `lexical_segment.zig` (`git diff --name-only 5c772770 c0fb5102 -- zig`: the header, `core.zig`, `engine.zig`, `mapped_sections_test.zig`, `publication.zig`, `snapshot_open.zig`, `abi.zig`, `nfr13_arena_test.zig`).
+  - The writer reads the previous generation through `openPrevious` (`apply.zig` 1350 to 1360), not through a mapping. This task's diff changes no open function.
+  - The previous generation's data and this task's `build_arena` never alias. The carried tokens come from `allocator`, and the fresh ones from `build_arena`.
+  - So this change does not reach the mapped path. Not run: an update through a library host that keeps a handle open, on the merged tree.
+
+### 4. The findings, one by one
+
+- **R1:** closed in part.
+  - Done: `main` merged; renumbered to 0.13.5; natives rebuilt. My macOS build equals the committed one (`cmp`); the stamp `a6adf9c8…3fbf` equals `source_digest.py`; the example's Android copy equals the package's (`cmp`).
+  - The builder ran the suites and ruling 26 on the merged tree (not rerun by me, beyond the Debug Zig suite).
+  - Not closed: GitHub's Linux Debug job is red on the merged tree (S1), and one S6-T35 line was lost (S2).
+- **R2:** closed for ruling 27's three blocks. Plants 1 and 3 fail named tests, and the builder's plants A and the encoder defer do too (not rerun by me). Closed in part against R2's own text: `ids` and `id_by_name` are not behind the seam, and the arena's reset is held by no test (S5).
+- **R3:** closed. Ruling 28's test crashes by name under plant 2 in Debug (mine). The builder's ReleaseFast "fails by name" was not checked.
+- **R4:** closed. The Report's ruling 13 note and "What was not done" now say the option is in `ss_apply_changes` and `ss_index_folder`, and cite the 23 scenarios.
+- **R5:** closed. `INDEX-STATE.json` (ruling 13) and `PROJECT-STATE.md` (ruling 20) read as names again.
+- **R6:** closed.
+  - The 10,000-file head figure is "241 to 253" in the changelog and all three documents.
+  - The twelfth slice says how it is measured, and that 0.13.3's 326 was measured differently.
+  - "Freed when the phase ends" is replaced by the list of blocks and what is not freed.
+  - "96 MB".
+  - The cost paragraph sits under "### Allocation and errors" (`docs/zig-engine-api.md` 106). It quotes "N changes is over the 10000-change batch cap", which is the code's `"{d} changes is over the {d}-change batch cap"` (`apply.zig` 402) with the cap filled in.
+- **V1:** closed on what is shown. The retake gives 1.011, 1.025 and 1.003 at load 3.17, 3.03 and 2.95, all at most 1.05, and the medians are within each set's spread. **The validator's 1.059 at load 8 is outweighed, not explained:** nothing isolates its cause, no allocation count was needed or taken, and the retake is one set per corpus at a lower load. I did not time anything.
+- **V2:** closed. Ruling 27 (c) fails under the validator's plant A (the builder's run; not rerun by me). My plants 1 and 3 show the leak and mismatch checks work.
+- **V3:** closed. Ruling 28's test holds a document of 70,500 tokens and asserts an ordinal above 65,535. Plant C was not rerun by me.
+- **V4:** closed in part (S3).
+- **V5:** closed. My NONE run prints the two `failed command … --listen=-` lines, for `core` and `tests`, whose tests write to standard error, and ends `17/17 steps succeeded; 715/724 tests passed (9 skipped)`. That `main` prints them too is the builder's run (not checked by me).
+
+### 5. The documents on the merged tree
+
+- **Every figure has its corpus and its source in the Report.** The library table matches the Report's runs as follows.
+  - 10,000 files: 384 to 399 against 241 to 253.
+  - 24,000 files: 1,117 to 1,125 against 593 to 596.
+  - One file in one line: 194 to 219 against 129 to 144.
+  - With line breaks, the 0.13.4 side: 184 to 210.
+  - The `searchd` figures: 1,122 to 599, 1,476 to 899, and 1,198 at 48,000.
+  - Times 1.01, 1.03 and 1.00: ruling 29.
+  - The twelfth slice, 240 against 265: ruling 25.
+  - The open-handle bullet gives S6-T35's 211.5 and 29.5 MiB and says they are S6-T35's. They match its 0.13.4 entry and test constants.
+- **Three ranges are narrower than "every run taken"**, which the changelog and the three documents now claim (S3):
+  - 2,000 files of 20 to 60 KB on 0.13.5 is "878 to 897", but the validator measured 898.4.
+  - The same on 0.13.4 is "1,454 to 1,464", but the validator measured 1,450.0.
+  - One file with line breaks on 0.13.5 is "119 to 131", but the validator measured 132.4 and 133.3 (V4 named this one).
+- **The "0.13.4" column is not all measured on today's `main`.** Ruling 31 asked for the ranges to hold the builders', the validator's and the rework's runs together, and the first two sets were taken on `19fc0859` (0.13.3).
+  - From there come the low ends 384 (10,000 files) and 184 (line breaks), and the 6 MiB file's 130.
+  - The Zipf figures (435 to 373 and 866 to 745, `searchd`) were not taken again at all.
+  - S6-T35 did not move a fresh build's peak: ruling 25's `searchd` figures reproduce to 0.1 MiB. So nothing is wrong in substance, but the column's label says more than was measured (S3).
+- **Ruling 15's two aims are not claimed.** The entry says plainly that 48,000 small or 2,000 larger files do not fit 400 MiB and that the peak grows with the text.
+- **The moved paragraph** is under "Allocation and errors", and its quotation is the code's (section 4, R6).
+- **Not checked:** the slope sentences ("13 times", "8 times") were not recomputed on the merged tree.
+
+### 6. Hygiene and checks
+
+- `check_no_home_paths.py`: nothing.
+- `check_layers.py`: OK (84 files, 724 tests).
+- `check_requirements.py`: OK.
+- `source_digest.py`: `a6adf9c81a78f6bcfb01d40a7d70978e4d40de81daf119003e82e365a0143fbf`, equal to `native/SOURCE-SHA256`.
+- `git grep -nP ' +$' -- '*.md' '*.py' '*.zig'`: nothing.
+- `check_test_counts.py --run` (Debug, on the head's content in the scratch copy, the plant table's NONE): OK, 724 tests, 715 pass, 9 skip.
+- `git diff origin/main HEAD -- contracts tests/fixtures fixtures zig/include zig/tests zig/src/interfaces`: empty.
+- No instrumentation in the engine source. No `SNAP`, `memtag`, `SS_EXP`, `getenv`, counter, `stages` mark or print was added under `zig/src/core`. The only prints added are the two report lines of tests (b) and (c), in `apply_test.zig`, as other tests there print.
+
+### 7. Answer
+
+**This head may not merge to `main` as it is.** First, S1 must be found and fixed, with GitHub's checks green on the new head. S2 and S3 should go with that fix: one line and a few figures. S4 to S6 may follow in their own task. They belong with ruling 33's follow-ups and the first look's section 9 (the bounded build, `rank` and `fill` freed early).
+
+### 8. Why GitHub's Linux Debug job fails (by reading and by imitation; not found)
+
+**The facts I could read** (public API):
+
+- Run 48085265699, job `native-linux` (ubuntu-24.04): the step "Zig engine tests, each step's total against the listing" (`check_test_counts.py --run -- -j2`) failed after 209 s.
+- `native-linux-release` (the same Zig suites in ReleaseFast on the same target), `checks` and `unicode-13-goldens` passed.
+- The same Debug step took 345 s on `3932c652` (`main`) and on `5f83cf80`, and 375 s on `dd0dcf44`.
+- The ReleaseFast step varied from 272 to 530 s over those four heads, **so 209 s is not by itself proof that the step stopped partway.**
+- In the eight failed runs before this one that I listed (S6-T32 to S6-T35, 7 Dec), every failing step was a Python step, never this Zig step, so it is not a known flake in that sample.
+- The rework's only engine changes are the two seams and the four tests (`dd0dcf44` was green in all jobs). So the failure is Debug-only, Linux-x86_64-only, and in or reached by those.
+
+**Each candidate:**
+
+- **A compile error on x86_64-linux in Debug.** Ruled out. I cross-compiled all six test binaries in Debug for `x86_64-linux-gnu` here, in the scratch copy with the run steps replaced by installs: all succeed. Each took 2 to 3 s and 223 to 306 MB, against about 5 s and 975 MB for the LLVM compile of `core` on macOS. That points to Zig's self-hosted x86_64 backend there, which is not proven. The ReleaseFast job also compiled the same sources.
+- **Page size.** Ruled out as far as imitated. The tests' `DebugAllocator` uses its own 128 KiB page (`max(page_size_max, 128 KiB)`) on both targets, so its size classes, and which blocks are "large", are the same on both.
+- **`mremap` behind `remap` and `resize`.** Ruled out as far as imitated. My Linux-like backing allocator (4 KiB rounding; `remap` that always succeeds and moves; `resize` that never moves) passed all 724 tests, and no seam block was ever moved. The engine's own use of the page allocator on Linux (outside the seam) is unchanged from `dd0dcf44`, which was green.
+- **Test (b)'s allocation count by target.** Ruled out in practice. The count is found by the loop, not fixed, and the 9 allocations of its shape are all in the `DebugAllocator`'s small classes, which are identical on both targets. `failed_runs >= 6` holds with room.
+- **Test (c)'s bound.** Possible but unlikely. The figure depends only on which in-place resizes are granted (−0.7 % under the imitation) against a margin of 2.6 MB.
+- **A Debug-only check: overflow, `unreachable`, or a leak report.** Possible, but I found no path. The tally's `live -= …` would overflow only on a free of a block not made through it, and plant 3 shows that this ends as a crash. I found no path in the diff that branches on the target, so no Linux-only mismatch between the seam and the page allocator.
+- **Stack depth.** Ruled out as a change of this rework. It adds no stack array; `decodeStrictBase64`'s 1 KiB buffer was already in `dd0dcf44`.
+- **Time.** Ruled out. No test asserts a time, and the four tests take well under a second here.
+- **S6-T35's Debug panic on a failed `munmap`.** Ruled out by reading. It fires only for ranges `snapshot_open` mapped. This change never frees those, and the writer reads the previous generation through `openPrevious` (section 3).
+- **The self-hosted x86_64 backend.** **Possible, and the only difference I could not imitate.** It compiles Debug on x86_64-linux only, while ReleaseFast and every macOS build use LLVM. The new constructs it compiles are where I would look first: a global `?std.mem.Allocator` read inside an `inline fn` under `builtin.is_test`, and a hand-written allocator vtable in a test.
+- **A flake in an existing test.** Possible, but not seen in the sample above.
+
+**What would settle it:**
+
+- The failing step's log, read by someone signed in. `check_test_counts.py` prints the whole `zig build test` output unbuffered, and Zig names every failed or crashed test with its message. That one read decides the case.
+- Failing that, one CI run of a scratch branch whose `build.zig` sets `.use_llvm = true` on the test compiles. If it is green, it is the backend; if it is red, it is the code.
+- Tests (b) and (c) already print their count and figure, so the log will also show whether Linux's figures differ.
+
+### New findings
+
+**S1 (High, before the merge).** GitHub's `native-linux` job fails on `35c07e67`: the Zig Debug step, after 209 s. Every other job passes, `main` is green, and `dd0dcf44` (before the rework) was green. By reading and by imitation (section 8) I could not find the cause: compile, page size, `mremap`, the allocation count, stack depth, time and S6-T35's unmap are ruled out as far as described, and the self-hosted x86_64 Debug backend or an undetected Debug-only check remain. To close: read the step's log, fix what it names (in a test or in the seam), and get GitHub's checks green on the new head. If it is the backend, a workaround in the test, or `use_llvm`, needs the orchestrator's ruling.
+
+**S2 (Low, before the merge).** The merge dropped S6-T35's `@unittest.skipUnless(platform.system() == "Darwin" and platform.machine() == "arm64", …)` from `test_an_open_handle_on_24000_small_files_holds_under_the_bound` (`tests/test_library_memory.py` 497; `main` 426). The diff against `main` reads as pure additions and does not show it. To close: put the line back above that test.
+
+**S3 (Low, before the merge, with S1's fix).** The library ranges claim "every run taken" but leave out three of the validator's runs. 2,000 larger files on 0.13.5 should read 878 to 898, and on 0.13.4 1,450 to 1,464; one file with line breaks on 0.13.5 should read 119 to 133. These appear in the changelog and in `docs/incremental-indexing.md`, `docs/zig-engine-api.md` and `docs/mcp-server.md` wherever they appear. Separately, the column headed "0.13.4" ("before is the library of 0.13.4") holds runs of 0.13.3 (`19fc0859`): the low ends 384 and 184, and the 6 MiB file's 130. The Zipf `searchd` figures were taken only on 0.13.3. To close: widen the three ranges, and say "0.13.4, with runs of 0.13.3 (whose fresh build is the same code)", or give only ruling 25's runs in that column.
+
+**S4 (Low, may follow).** Ruling 27 (a)'s refused half asserts `tally.allocations > finished_allocations / 2` and `tally.peak > 4096` (`apply_test.zig` 2980 and 2981). Both counters keep counting across the two builds, and the finished build already satisfies them, so neither shows that the refused build allocated through the seam. Plant 1 shows that it does. To close: take a fresh `Tally` (or the counts at that point) for the refused build and assert on its own figures.
+
+**S5 (Low, may follow).** Two things are not held by any Zig test. First, the release of `build_arena` at the encoded lexical section: plant 4 removes the reset and every test passes, because test (c)'s peak comes before it; whether the Python bounds would see it was not run. Second, `buildPositionalFresh`'s `ids` (new in this task) and `id_by_name` (released early by this task) take `std.heap.page_allocator` directly, so their leaks and allocation failures are still invisible to tests, as R2 said of them. To close: put `buildPositionalFresh`'s scratch behind the same seam, and in test (c) assert the seam's live bytes just after the lexical encode (or count the arena's bytes freed by the reset).
+
+**S6 (Low, may follow: the Report's words).** In the rework's plant table, "712 pass, 2 fail" should read 713 (with the 9 skips, 724), and "711 pass, 3 fail" should read 712. "The figures do not depend on the machine" for test (c) should read "depend only on which in-place resizes the allocator grants: 2,977,726 under a Linux-like page allocator, 2,998,206 here".
+
+### Not checked
+
+- Why the Linux Debug job fails (S1): the step's log could not be read without signing in; there is no Linux and no Rosetta on this machine, so no x86_64 binary was run.
+- The Android library built with and without the seams (no NDK); the iOS framework's binary; `check_native.sh`; `dart analyze` and `dart test`.
+- `zig build test-abi`, the ReleaseFast Zig suite, `tests/test_library_memory.py` and the whole Python suite: not run, as asked. Plant 4 was not tried against the Python memory bounds.
+- The builder's plants A, C and the encoder's `defer`, and plant 2 in ReleaseFast: not rerun.
+- Ruling 26's byte comparisons, ruling 25's peaks and ruling 29's times: not rerun. No corpus was built.
+- That `origin/main` prints the two `failed command` lines (V5): the builder's run.
+- An update through a library host that keeps a handle open, on the merged tree.
+- The slope sentences ("13 times", "8 times") on the merged tree.
