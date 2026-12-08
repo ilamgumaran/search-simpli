@@ -2848,3 +2848,199 @@ test "S6-T34 ruling 12(ii): any one byte of a previous section changed and re-se
     while (it.next()) |entry| std.debug.print("  {s}: {d}\n", .{ entry.key_ptr.*, entry.value_ptr.* });
     try std.testing.expect(refused > 0);
 }
+
+// S6-T36 ruling 27: the blocks a fresh build takes out of the call's arena (the
+// interner's table, the build's child arena, the encoder's three lists) come
+// from one allocator each, which a test build lets a test set.
+
+/// An allocator that forwards to `parent` and counts: the bytes alive now, the
+/// most that were alive at once, and the number of allocations.
+const Tally = struct {
+    parent: std.mem.Allocator,
+    live: usize = 0,
+    peak: usize = 0,
+    allocations: usize = 0,
+
+    fn allocator(t: *Tally) std.mem.Allocator {
+        return .{ .ptr = t, .vtable = &.{ .alloc = alloc, .resize = resize, .remap = remap, .free = free } };
+    }
+
+    fn grow(t: *Tally, by: usize) void {
+        t.live += by;
+        t.peak = @max(t.peak, t.live);
+    }
+
+    fn alloc(ctx: *anyopaque, len: usize, alignment: std.mem.Alignment, ra: usize) ?[*]u8 {
+        const t: *Tally = @ptrCast(@alignCast(ctx));
+        const result = t.parent.rawAlloc(len, alignment, ra) orelse return null;
+        t.allocations += 1;
+        t.grow(len);
+        return result;
+    }
+
+    fn resize(ctx: *anyopaque, memory: []u8, alignment: std.mem.Alignment, new_len: usize, ra: usize) bool {
+        const t: *Tally = @ptrCast(@alignCast(ctx));
+        if (!t.parent.rawResize(memory, alignment, new_len, ra)) return false;
+        if (new_len > memory.len) t.grow(new_len - memory.len) else t.live -= memory.len - new_len;
+        return true;
+    }
+
+    fn remap(ctx: *anyopaque, memory: []u8, alignment: std.mem.Alignment, new_len: usize, ra: usize) ?[*]u8 {
+        const t: *Tally = @ptrCast(@alignCast(ctx));
+        const result = t.parent.rawRemap(memory, alignment, new_len, ra) orelse return null;
+        if (new_len > memory.len) t.grow(new_len - memory.len) else t.live -= memory.len - new_len;
+        return result;
+    }
+
+    fn free(ctx: *anyopaque, memory: []u8, alignment: std.mem.Alignment, ra: usize) void {
+        const t: *Tally = @ptrCast(@alignCast(ctx));
+        t.parent.rawFree(memory, alignment, ra);
+        t.live -= memory.len;
+    }
+};
+
+/// Both seams set to `allocator` for the rest of the scope; `restore` puts them back.
+const BlockSeams = struct {
+    build: ?std.mem.Allocator,
+    encoder: ?std.mem.Allocator,
+
+    fn set(allocator: std.mem.Allocator) BlockSeams {
+        const saved = BlockSeams{ .build = apply.test_build_blocks_allocator, .encoder = @import("core").lexical_segment.test_encoder_lists_allocator };
+        apply.test_build_blocks_allocator = allocator;
+        @import("core").lexical_segment.test_encoder_lists_allocator = allocator;
+        return saved;
+    }
+
+    fn restore(saved: BlockSeams) void {
+        apply.test_build_blocks_allocator = saved.build;
+        @import("core").lexical_segment.test_encoder_lists_allocator = saved.encoder;
+    }
+};
+
+const seam_roots = "[{\"root_id\":\"home\",\"label\":\"Home\",\"kind\":\"host\"}]";
+
+/// A batch of `count` files of invented words, `words` of them each, all
+/// different from file to file when `distinct`.
+fn seamFiles(a: std.mem.Allocator, count: usize, words: usize, distinct: bool) ![]const []const u8 {
+    const changes = try a.alloc([]const u8, count);
+    for (changes, 0..) |*change, i| {
+        var text = std.ArrayList(u8).empty;
+        for (0..words) |k| {
+            const n = if (distinct) i * words + k else k;
+            try text.print(a, "w{d}x{d} ", .{ n, n % 7 });
+        }
+        change.* = try add(a, "home", try std.fmt.allocPrint(a, "d{d}.txt", .{i}), text.items, "");
+    }
+    return changes;
+}
+
+/// The same files in a root that requires 40 labels, and one last file that
+/// brings 40 more: the build refuses it (a record holds at most 64 labels)
+/// after the files before it are chunked, tokenized and interned.
+fn refusedBatch(a: std.mem.Allocator, count: usize) ![]const u8 {
+    var roots = std.ArrayList(u8).empty;
+    try roots.appendSlice(a, "[{\"root_id\":\"home\",\"label\":\"Home\",\"kind\":\"host\",\"required_labels\":[");
+    for (0..40) |i| try roots.print(a, "{s}\"r{d}\"", .{ if (i == 0) "" else ",", i });
+    try roots.appendSlice(a, "]}]");
+    var more = std.ArrayList(u8).empty;
+    try more.appendSlice(a, "[");
+    for (0..40) |i| try more.print(a, "{s}\"f{d}\"", .{ if (i == 0) "" else ",", i });
+    try more.appendSlice(a, "]");
+    const changes = try a.alloc([]const u8, count + 1);
+    for (changes[0..count], 0..) |*change, i| {
+        var text = std.ArrayList(u8).empty;
+        for (0..50) |k| try text.print(a, "t{d}y{d} ", .{ i * 50 + k, k });
+        change.* = try add(a, "home", try std.fmt.allocPrint(a, "a{d:0>3}.txt", .{i}), text.items, "");
+    }
+    changes[count] = try add(a, "home", "zzz-last.txt", "the file that brings too many labels", more.items);
+    return joinChanges(a, roots.items, changes);
+}
+
+test "S6-T36 ruling 27 (a): a fresh build, finished or refused partway, leaves nothing allocated in the blocks it moved" {
+    var checked = std.heap.DebugAllocator(.{}){};
+    var tally = Tally{ .parent = checked.allocator() };
+    const saved = BlockSeams.set(tally.allocator());
+    defer saved.restore();
+    {
+        var f = try Fixture.init();
+        defer f.deinit();
+        const a = f.arena();
+        _ = try f.applyOk(try joinChanges(a, seam_roots, try seamFiles(a, 12, 40, true)), .{});
+        try std.testing.expect(tally.allocations > 6);
+        try std.testing.expectEqual(@as(usize, 0), tally.live);
+    }
+    // The counters are read afresh for the refused build: what they say
+    // from here on was allocated by it alone (nothing is alive between the two).
+    try std.testing.expectEqual(@as(usize, 0), tally.live);
+    tally.allocations = 0;
+    tally.peak = 0;
+    {
+        var f = try Fixture.init();
+        defer f.deinit();
+        const a = f.arena();
+        const refused = try f.applyFail(try refusedBatch(a, 12), .{});
+        try std.testing.expect(std.mem.indexOf(u8, refused.message, "more than 64 labels") != null);
+        // The twelve files before the refused one were interned and chunked.
+        try std.testing.expect(tally.allocations > 6);
+        try std.testing.expect(tally.peak > 4096);
+        try std.testing.expectEqual(@as(usize, 0), tally.live);
+    }
+    try std.testing.expectEqual(std.heap.Check.ok, checked.deinit());
+}
+
+test "S6-T36 ruling 27 (b): each allocation of a small fresh build fails in turn: OutOfMemory, and nothing is left allocated" {
+    var checked = std.heap.DebugAllocator(.{}){};
+    var failed_runs: usize = 0;
+    var fail_index: usize = 0;
+    while (true) : (fail_index += 1) {
+        var failing = std.testing.FailingAllocator.init(checked.allocator(), .{ .fail_index = fail_index });
+        const saved = BlockSeams.set(failing.allocator());
+        defer saved.restore();
+        var f = try Fixture.init();
+        defer f.deinit();
+        const a = f.arena();
+        const request = try joinChanges(a, seam_roots, try seamFiles(a, 3, 12, true));
+        if (apply.applyChanges(a, io, f.out, request, .{})) |result| {
+            switch (result) {
+                .ok => {},
+                .failed => return error.TestUnexpectedResult,
+            }
+            // The index is built: no allocation was refused in this run.
+            try std.testing.expect(!failing.has_induced_failure);
+            try std.testing.expectEqual(failing.allocated_bytes, failing.freed_bytes);
+            break;
+        } else |err| {
+            try std.testing.expectEqual(error.OutOfMemory, err);
+            try std.testing.expect(failing.has_induced_failure);
+            try std.testing.expectEqual(failing.allocated_bytes, failing.freed_bytes);
+            failed_runs += 1;
+        }
+        try std.testing.expect(fail_index < 10_000);
+    }
+    std.debug.print("S6-T36 ruling 27 (b): {d} allocations refused in turn, each run ended in OutOfMemory with nothing left\n", .{failed_runs});
+    // The interner's table, the arena's nodes and the encoder's three lists.
+    try std.testing.expect(failed_runs >= 6);
+    try std.testing.expectEqual(std.heap.Check.ok, checked.deinit());
+}
+
+test "S6-T36 ruling 27 (c): the interner's table is freed at each doubling, so the blocks alive at once stay under the bound" {
+    var checked = std.heap.DebugAllocator(.{}){};
+    var tally = Tally{ .parent = checked.allocator() };
+    const saved = BlockSeams.set(tally.allocator());
+    defer saved.restore();
+    {
+        var f = try Fixture.init();
+        defer f.deinit();
+        const a = f.arena();
+        // About 30,000 distinct terms: a table of 65,536 slots at the end.
+        _ = try f.applyOk(try joinChanges(a, seam_roots, try seamFiles(a, 6, 5000, true)), .{});
+    }
+    std.debug.print("S6-T36 ruling 27 (c): the most bytes alive at once in the moved blocks: {d} over {d} allocations\n", .{ tally.peak, tally.allocations });
+    try std.testing.expectEqual(@as(usize, 0), tally.live);
+    // Measured on this corpus (6 files of 5,000 distinct terms; the numbers do not depend on
+    // the machine): 2,998,206 bytes at most alive at once as the code stands, 8,260,395 with
+    // the interner's tables kept until the end (a plant: the table on an arena, every table a
+    // doubling outgrew alive with it). The bound is halfway.
+    try std.testing.expect(tally.peak < 5_600_000);
+    try std.testing.expectEqual(std.heap.Check.ok, checked.deinit());
+}

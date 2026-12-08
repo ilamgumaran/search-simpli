@@ -328,11 +328,21 @@ pub fn decodeStrictBase64(allocator: std.mem.Allocator, text: []const u8) !?[]u8
         allocator.free(out);
         return null;
     };
-    const again = try allocator.alloc(u8, std.base64.standard.Encoder.calcSize(size));
-    defer allocator.free(again);
-    if (!std.mem.eql(u8, std.base64.standard.Encoder.encode(again, out), text)) {
-        allocator.free(out);
-        return null;
+    // S6-T36: the re-encoding is compared a block at a time on the stack, so
+    // no second block of the encoded size is asked of `allocator` (an arena
+    // keeps it to the end of the call). A block is a multiple of three input
+    // bytes, so only the last one is padded, as the whole encoding is.
+    const block_in = 3 * 256;
+    var again: [4 * 256]u8 = undefined;
+    var at: usize = 0;
+    while (at < out.len) {
+        const piece = out[at..@min(at + block_in, out.len)];
+        const encoded = std.base64.standard.Encoder.encode(&again, piece);
+        if (!std.mem.eql(u8, encoded, text[at / 3 * 4 ..][0..encoded.len])) {
+            allocator.free(out);
+            return null;
+        }
+        at += piece.len;
     }
     return out;
 }
@@ -2122,21 +2132,38 @@ const Merged = union(enum) {
 /// The fresh build (every source `.fresh`): the dictionary ranked by bytes,
 /// occurrences laid out term-major, document then ordinal, exactly as
 /// `lexical_build.buildPositional` does.
+///
+/// S6-T36: the same bytes from a smaller working set, and each piece of it
+/// released where its last reader is. The tokens are read once, to give each
+/// token a `u32` term id (one flat array, 4 bytes per token, where the
+/// occurrences were 12) and to fill the dictionary; the dictionary's map is
+/// freed as soon as that pass ends. The counting sort reads the ids again and
+/// writes one (document, ordinal) pair per token (8 bytes, where the sorted
+/// occurrences were 12), after which the ids are freed. Both counts are `u32`:
+/// a build of more than 2^32 tokens is refused, as a term count past it
+/// already was.
 fn buildPositionalFresh(allocator: std.mem.Allocator, sources: []const DocSource, stages: *Stages) !postings.Index {
     // S6-T34: the page allocator, not `smp_allocator` (its slabs are never given back).
     const scratch = std.heap.page_allocator;
-    const Occurrence = struct { term: u32, document: u32, ordinal: u32 };
+    const Pair = struct { document: u32, ordinal: u32 };
 
     var names = std.ArrayList([]const u8).empty;
     defer names.deinit(scratch);
-    var occurrences = std.ArrayList(Occurrence).empty;
-    defer occurrences.deinit(scratch);
+    var ids = std.ArrayList(u32).empty;
+    defer ids.deinit(scratch);
     var offsets = std.ArrayList(u8).empty;
     defer offsets.deinit(scratch);
     var id_by_name = std.StringHashMap(u32).init(scratch);
     defer id_by_name.deinit();
     const document_lengths = try allocator.alloc(u32, sources.len);
     var total_length: usize = 0;
+    var token_total: usize = 0;
+    for (sources) |item| switch (item) {
+        .carried => unreachable,
+        .fresh => |tokens| token_total += tokens.len,
+    };
+    if (token_total > std.math.maxInt(u32)) return error.TermCountOverflow;
+    try ids.ensureTotalCapacityPrecise(scratch, token_total);
 
     for (sources, 0..) |item, document_index| {
         switch (item) {
@@ -2146,19 +2173,23 @@ fn buildPositionalFresh(allocator: std.mem.Allocator, sources: []const DocSource
                 document_lengths[document_index] = @intCast(tokens.len);
                 // S6-T8: section 5 at one byte per token (`HYBLEX04`).
                 try postings.appendOffsetsTable(&offsets, scratch, .one_byte, tokens);
-                for (tokens, 0..) |token, ordinal| {
+                for (tokens) |token| {
                     const gop = try id_by_name.getOrPut(token.bytes);
                     if (!gop.found_existing) {
                         if (names.items.len >= std.math.maxInt(u32)) return error.TermCountOverflow;
                         gop.value_ptr.* = @intCast(names.items.len);
                         try names.append(scratch, token.bytes);
                     }
-                    try occurrences.append(scratch, .{ .term = gop.value_ptr.*, .document = @intCast(document_index), .ordinal = @intCast(ordinal) });
+                    ids.appendAssumeCapacity(gop.value_ptr.*);
                 }
             },
         }
         total_length += document_lengths[document_index];
     }
+    // The map is read nowhere after this loop: `names` and `ids` carry what
+    // the later phases need.
+    id_by_name.deinit();
+    id_by_name = std.StringHashMap(u32).init(scratch);
     stages.sub("build_lexical.occurrences");
 
     // As `buildPositional`: rank terms by bytes, lay occurrences out
@@ -2175,31 +2206,41 @@ fn buildPositionalFresh(allocator: std.mem.Allocator, sources: []const DocSource
     const rank = try scratch.alloc(u32, names.items.len);
     defer scratch.free(rank);
     for (order, 0..) |term, r| rank[term] = @intCast(r);
-    const bucket_start = try scratch.alloc(usize, names.items.len + 1);
+    const bucket_start = try scratch.alloc(u32, names.items.len + 1);
     defer scratch.free(bucket_start);
     @memset(bucket_start, 0);
-    for (occurrences.items) |occurrence| bucket_start[rank[occurrence.term] + 1] += 1;
+    for (ids.items) |id| bucket_start[rank[id] + 1] += 1;
     for (1..bucket_start.len) |i| bucket_start[i] += bucket_start[i - 1];
-    const fill = try scratch.dupe(usize, bucket_start[0..names.items.len]);
+    const fill = try scratch.dupe(u32, bucket_start[0..names.items.len]);
     defer scratch.free(fill);
-    const sorted = try scratch.alloc(Occurrence, occurrences.items.len);
+    const sorted = try scratch.alloc(Pair, token_total);
     defer scratch.free(sorted);
-    for (occurrences.items) |occurrence| {
-        const r = rank[occurrence.term];
-        sorted[fill[r]] = occurrence;
-        fill[r] += 1;
+    var at: usize = 0;
+    for (document_lengths, 0..) |length, document_index| {
+        for (0..length) |ordinal| {
+            const r = rank[ids.items[at]];
+            at += 1;
+            sorted[fill[r]] = .{ .document = @intCast(document_index), .ordinal = @intCast(ordinal) };
+            fill[r] += 1;
+        }
     }
+    // Nothing reads the ids after the sort.
+    ids.deinit(scratch);
+    ids = .empty;
     stages.sub("build_lexical.layout");
     var posting_total: usize = 0;
-    for (sorted, 0..) |occurrence, i| {
-        if (i == 0 or sorted[i - 1].term != occurrence.term or sorted[i - 1].document != occurrence.document) posting_total += 1;
+    for (0..names.items.len) |r| {
+        const group = sorted[bucket_start[r]..bucket_start[r + 1]];
+        for (group, 0..) |pair, i| {
+            if (i == 0 or group[i - 1].document != pair.document) posting_total += 1;
+        }
     }
     const terms = try allocator.alloc(postings.TermEntry, names.items.len);
     const all_postings = try allocator.alloc(postings.Posting, posting_total);
     var posting_count: usize = 0;
     var positions = std.ArrayList(u8).empty;
     defer positions.deinit(scratch);
-    try positions.ensureTotalCapacity(scratch, sorted.len + sorted.len / 4);
+    try positions.ensureTotalCapacity(scratch, token_total + token_total / 4);
     for (order, 0..) |term, r| {
         const group = sorted[bucket_start[r]..bucket_start[r + 1]];
         const postings_start = posting_count;
@@ -2210,9 +2251,9 @@ fn buildPositionalFresh(allocator: std.mem.Allocator, sources: []const DocSource
             all_postings[posting_count] = .{ .document_index = group[i].document, .term_frequency = @intCast(j - i) };
             posting_count += 1;
             var last: u32 = 0;
-            for (group[i..j], 0..) |occurrence, k| {
-                try postings.appendVarint(&positions, scratch, if (k == 0) occurrence.ordinal else occurrence.ordinal - last);
-                last = occurrence.ordinal;
+            for (group[i..j], 0..) |pair, k| {
+                try postings.appendVarint(&positions, scratch, if (k == 0) pair.ordinal else pair.ordinal - last);
+                last = pair.ordinal;
             }
             i = j;
         }
@@ -2231,7 +2272,6 @@ fn buildPositionalFresh(allocator: std.mem.Allocator, sources: []const DocSource
         .sorted_terms = true,
     };
 }
-
 
 /// S4-T11 ruling 2: section bytes that are copied in order, joined into one
 /// copy while each piece starts where the previous one ended in memory.
@@ -2978,6 +3018,119 @@ fn varintLength(value: u32) usize {
     return length;
 }
 
+test "S6-T36: the fresh build, with its ids and pairs and its early frees, equals lexical_build.buildPositional byte for byte" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var prng = std.Random.DefaultPrng.init(36);
+    const random = prng.random();
+    const words = [_][]const u8{ "alpha", "beta", "gamma", "delta", "dough", "rests", "count", "me", "in", "பள்ளி", "விடுமுறை", "x" };
+    var round: usize = 0;
+    while (round < 40) : (round += 1) {
+        const count = if (round == 0) 0 else random.intRangeAtMost(usize, 1, 60);
+        const documents = try a.alloc(hybrid.Document, count);
+        const lists = try a.alloc([]const analysis.PositionedToken, count);
+        const sources = try a.alloc(DocSource, count);
+        for (documents, lists, sources, 0..) |*document, *list, *item, i| {
+            var text = std.ArrayList(u8).empty;
+            const length = if (i % 7 == 3) 0 else random.intRangeAtMost(usize, 1, 40);
+            for (0..length) |k| {
+                if (k != 0) try text.append(a, ' ');
+                try text.appendSlice(a, words[random.uintLessThan(usize, if (round % 2 == 0) words.len else 3)]);
+                // Mostly repeated words, now and then a term of its own.
+                if (random.uintLessThan(u8, 5) == 0) try text.print(a, "{d}", .{random.uintLessThan(u32, 1000)});
+            }
+            document.* = .{ .id = "d", .text = text.items };
+            list.* = try @import("analyzer_v2.zig").tokenizePositioned(a, text.items);
+            item.* = .{ .fresh = list.* };
+        }
+        const reference = try lexical_build.buildPositional(a, documents, lists);
+        var no_stages = Stages{};
+        const built = try buildPositionalFresh(a, sources, &no_stages);
+        const expected = try lexical_segment.encodeV3Alloc(a, reference);
+        const actual = try lexical_segment.encodeV3Alloc(a, built);
+        try std.testing.expectEqualSlices(u8, expected, actual);
+        try std.testing.expectEqual(reference.postings.len, built.postings.len);
+        try std.testing.expectEqual(reference.terms.len, built.terms.len);
+    }
+}
+
+test "S6-T36 ruling 28: the fresh build over documents of 65 to 200 tokens and one of more than 70,000 holds each term's positions as the token sequence gives them" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var prng = std.Random.DefaultPrng.init(28);
+    const random = prng.random();
+    // Thirty documents of 65 to 200 tokens, then one of 70,500 (past the 16 bits
+    // an ordinal could be cut to). Words of an invented vocabulary of 300, so
+    // that terms repeat inside a document and across them.
+    const long_tokens: usize = 70_500;
+    const count: usize = 31;
+    const sources = try a.alloc(DocSource, count);
+    for (sources, 0..) |*item, i| {
+        const tokens: usize = if (i == count - 1) long_tokens else random.intRangeAtMost(usize, 65, 200);
+        var text = std.ArrayList(u8).empty;
+        for (0..tokens) |k| {
+            if (k != 0) try text.append(a, ' ');
+            try text.print(a, "wq{d}", .{random.uintLessThan(u32, 300)});
+        }
+        const list = try @import("analyzer_v2.zig").tokenizePositioned(a, text.items);
+        try std.testing.expectEqual(tokens, list.len);
+        item.* = .{ .fresh = list };
+    }
+
+    // What the index must hold, from the token sequence itself: for each term,
+    // its (document, ordinal) pairs in document order, then ordinal order.
+    const Pair = struct { document: u32, ordinal: u32 };
+    var expected = std.StringHashMap(std.ArrayList(Pair)).init(a);
+    for (sources, 0..) |item, document| {
+        for (item.fresh, 0..) |token, ordinal| {
+            const entry = try expected.getOrPut(token.bytes);
+            if (!entry.found_existing) entry.value_ptr.* = .empty;
+            try entry.value_ptr.append(a, .{ .document = @intCast(document), .ordinal = @intCast(ordinal) });
+        }
+    }
+    var names = std.ArrayList([]const u8).empty;
+    var keys = expected.keyIterator();
+    while (keys.next()) |key| try names.append(a, key.*);
+    std.mem.sort([]const u8, names.items, {}, struct {
+        fn less(_: void, x: []const u8, y: []const u8) bool {
+            return std.mem.lessThan(u8, x, y);
+        }
+    }.less);
+
+    var no_stages = Stages{};
+    const built = try buildPositionalFresh(a, sources, &no_stages);
+    try std.testing.expectEqual(names.items.len, built.terms.len);
+    try std.testing.expectEqual(count, built.document_lengths.len);
+    for (sources, built.document_lengths) |item, length| try std.testing.expectEqual(item.fresh.len, length);
+    const sections = built.positions.?;
+    var at: usize = 0;
+    var longest_ordinal: u32 = 0;
+    for (names.items, built.terms) |name, entry| {
+        try std.testing.expectEqualStrings(name, entry.term);
+        const wanted = expected.get(name).?.items;
+        var seen: usize = 0;
+        for (built.postings[entry.postings_start..][0..entry.postings_length]) |posting| {
+            // The posting's positions: the first absolute, every later one a gap.
+            var last: u32 = 0;
+            for (0..posting.term_frequency) |k| {
+                const value = postings.readVarint(sections.positions, &at) orelse return error.TestUnexpectedResult;
+                const ordinal = if (k == 0) value else last + value;
+                last = ordinal;
+                try std.testing.expect(seen < wanted.len);
+                try std.testing.expectEqual(wanted[seen].document, posting.document_index);
+                try std.testing.expectEqual(wanted[seen].ordinal, ordinal);
+                longest_ordinal = @max(longest_ordinal, ordinal);
+                seen += 1;
+            }
+        }
+        try std.testing.expectEqual(wanted.len, seen);
+    }
+    try std.testing.expectEqual(sections.positions.len, at);
+    try std.testing.expect(longest_ordinal > 65_535);
+}
+
 test "S4-T12 ruling 4: the merge refuses a previous section 4 or 5 with a byte left over or missing, in every build" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
@@ -3378,6 +3531,19 @@ const PreviousFilename = struct {
     sections: manifest.FilenameMetadata,
 };
 
+/// S6-T36 ruling 27, test builds only: the allocator the blocks this task took
+/// out of the call's arena come from (the interner's table, the build's child
+/// arena), so that a test can see them leak or fail. Null (and not read at all
+/// outside a test build) means the page allocator.
+pub var test_build_blocks_allocator: ?std.mem.Allocator = null;
+
+inline fn buildBlocksAllocator() std.mem.Allocator {
+    if (@import("builtin").is_test) {
+        if (test_build_blocks_allocator) |allocator| return allocator;
+    }
+    return std.heap.page_allocator;
+}
+
 fn buildGeneration(
     allocator: std.mem.Allocator,
     work: *Work,
@@ -3436,7 +3602,18 @@ fn buildGeneration(
     // lexical build needs hold slices, not a copy of every token.
     var scratch = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer scratch.deinit();
+    // S6-T36: the interner's table lives in the page allocator, not in the
+    // call's arena (an arena keeps every table a doubling outgrew: half of
+    // the final size again), and is freed when the chunk loop ends, its last
+    // reader. The tokens and the one copy of each distinct term, which the
+    // lexical build reads, live in `build_arena`, over the page allocator,
+    // reset once the lexical section is encoded (their last reader).
+    const blocks = buildBlocksAllocator();
     var interned = std.StringHashMapUnmanaged(void).empty;
+    defer interned.deinit(blocks);
+    var build_arena = std.heap.ArenaAllocator.init(blocks);
+    defer build_arena.deinit();
+    const build_allocator = build_arena.allocator();
     // S6-T28 (CAP-27, FR-49): a profile record per indexed file, retained or
     // not: computed from bytes read this run, carried from the previous
     // section when the bytes and the base name are the same, else computed
@@ -3545,10 +3722,10 @@ fn buildGeneration(
                 });
                 _ = scratch.reset(.retain_capacity);
                 const raw = try indexer.tokenizePositioned(scratch.allocator(), options.analyzer, span.text);
-                const tokens = try allocator.alloc(analysis.PositionedToken, raw.len);
+                const tokens = try build_allocator.alloc(analysis.PositionedToken, raw.len);
                 for (raw, tokens) |token, *slot| {
-                    const gop = try interned.getOrPut(allocator, token.bytes);
-                    if (!gop.found_existing) gop.key_ptr.* = try allocator.dupe(u8, token.bytes);
+                    const gop = try interned.getOrPut(blocks, token.bytes);
+                    if (!gop.found_existing) gop.key_ptr.* = try build_allocator.dupe(u8, token.bytes);
                     slot.* = .{ .bytes = gop.key_ptr.*, .start = token.start, .length = token.length };
                 }
                 try sources.append(allocator, .{ .fresh = tokens });
@@ -3638,6 +3815,9 @@ fn buildGeneration(
         try state_slots.append(allocator, if (retained_slot) |slot| @intCast(slot) else null);
     }
 
+    // The chunk loop was the interner's only reader.
+    interned.deinit(blocks);
+    interned = .empty;
     stages.mark("build_documents");
     const merged_lexical = try buildPositionalMerged(allocator, if (prev) |engine| engine.lexical_index else null, prev_stream, sources.items, stages);
     stages.mark("build_lexical");
@@ -3663,6 +3843,10 @@ fn buildGeneration(
         .streamed => |done| if (done.refusal) |refusal| return refusal else done.encoded,
     };
     stages.sub("encode_sections.lexical");
+    // The tokens and the terms' bytes are read by the lexical build (the
+    // merged index's `terms` point into them) and by nothing after its
+    // section is encoded: `merged_lexical` is not used below.
+    _ = build_arena.reset(.free_all);
     const source_encoded: ?[]const u8 = if (any_retain) try source_v2.encodeMarked(allocator, retained.items, documents.items, SourceMarks{ .stages = stages }) else null;
     stages.mark("encode_sections");
 

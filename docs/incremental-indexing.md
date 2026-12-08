@@ -337,10 +337,20 @@ calling the library (physical footprint): 2,000 small files onto 22,000 peak at
 326.5 MiB (903.2 before). The peak grows by about 20 MiB per further slice of
 2,000 small files on average (17.3 over slices 2 to 12, 21.5 over slices 13 to
 24 of one run; before, 65 to 77), single slices by up to about 40, and was
-577.7 MiB at 48,000 files. One 6 MiB file of random words peaks at 270 MiB,
-unchanged (its peak is the fresh build, which has no previous section), and
-the first write of 2,000 files of 20 to 60 KB each (about 80 MB of text in
-one call) peaks at 1,819.5 MiB for the same reason. What would bring the
+577.7 MiB at 48,000 files. The peak of a fresh build (no previous section) was
+brought down by S6-T36 (macOS arm64, a Python host, the figure
+is the highest footprint over the footprint at the start of the call; words
+of a 40,000-word vocabulary each followed by a number, so that nearly every
+token is a new term, the worst case for an index): 10,000 small files
+(19.1 MiB of text) 241 to 253 MiB (384 to 399 before); one 6 MiB file 76 to 86
+MiB (130 to 151 before); one file just under 10 MiB 129 to 144 MiB (194 to 219
+before); 2,000 files of 20 to 60 KB each (75.5 MiB of text in one call) 878 to
+898 MiB (1,450 to 1,464 before); "before" is the library's runs on 0.13.4 and the
+earlier runs on 0.13.3 (the same fresh-build code), and the
+ranges hold every run taken (the builders', the validator's and the rework's). It still follows the size of everything handed in, at about 13 times
+the text on that vocabulary (the text was 24.5 times before) and 8 times on
+text with natural word frequencies: a host still bounds the text it hands to
+one call. What would bring the
 growth under 10 MiB a slice, and lower the late marks, is reading the previous
 sections in windows (or mapped) and writing the outputs as they are produced:
 not done. Memory goes back when the write ends (S6-T33, S6-T34) and, for a
