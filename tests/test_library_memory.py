@@ -77,6 +77,24 @@ HANDLE_BOUND_MIB = 64
 HANDLE_HEAD_MIB = 13.2  # 5 runs of the head's library: 13.0 to 13.2 (footprint 38.8 after the first slice, 52.0 after the eighth)
 HANDLE_MAIN_MIB = 865.8  # 2 runs of main's library: 865.8 (79.6 after the first slice, 945.4 after the eighth)
 
+# S6-T36: the peak of one fresh build (`ss_apply_changes` on an empty index, one call). The library
+# refuses more than 10,000 changes in a call, so the largest shape one call can carry is 10,000
+# small files (1 to 3 KB, about 19 MiB of text). The figure is the highest footprint sample (5 ms)
+# during the call less the footprint before it, so the host's own copy of the request is not in it.
+# Each bound is halfway between the head's figure and `main`'s (macOS arm64, ReleaseFast, the
+# machine's load 3 to 5, the head's worst run against `main`'s best: see the S6-T36 task file).
+FRESH_FILES = 10000
+FRESH_BOUND_MIB = 318
+FRESH_HEAD_MIB = 253.3  # 5 runs of the head's library: 240.8 to 253.3 (52.7 MiB before the call; 19.1 MiB of text)
+FRESH_MAIN_MIB = 383.8  # 4 runs of main's library: 383.8 to 391.8
+ONE_FILE_BYTES = 10 * 1024 * 1024 - 1024
+ONE_FILE_BOUND_MIB = 168
+ONE_FILE_HEAD_MIB = 138.8  # one line; 5 runs of the head's library: 128.8 to 138.8 (84 MiB before the call)
+ONE_FILE_MAIN_MIB = 197.9  # 4 runs of main's library: 197.9 to 217.3
+ONE_FILE_LINES_BOUND_MIB = 158
+ONE_FILE_LINES_HEAD_MIB = 131.0  # lines of about 77 bytes; 5 runs of the head's library: 120.2 to 131.0
+ONE_FILE_LINES_MAIN_MIB = 184.3  # 4 runs of main's library: 184.3 to 203.1
+
 PRELUDE = r"""
 import base64, ctypes, json, os, random, subprocess, sys, tempfile
 lib = ctypes.CDLL(sys.argv[1])
@@ -328,6 +346,44 @@ with tempfile.TemporaryDirectory() as tmp:
 print(json.dumps({"before_mib": before, "after_mib": after}))
 """
 
+# S6-T36: one fresh build, as above. argv[2] files of 1 to 3 KB, or (argv[3] bytes, not 0) one file of that
+# size: a single line, or with a line break in place of every seventh space (argv[4] "lines").
+FRESH_CHILD = SLICE_HELPERS + r"""
+import threading, time
+count, size, shape = int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
+if size:
+    body = text(size)
+    if shape == "lines":
+        words = body.split(b" ")
+        body = b"".join(word + (b"\n" if (k + 1) % 7 == 0 else b" ") for k, word in enumerate(words)).rstrip()
+    request = json.dumps({"roots": [{"root_id": "r1", "label": "r1", "kind": "host"}], "changes": [{"op": "add", "root_id": "r1", "path": "one.md", "content_base64": base64.b64encode(body).decode()}]}).encode()
+    text_bytes = len(body)
+    del body
+else:
+    changes, text_bytes = [], 0
+    for number in range(count):
+        content = text(rng.randint(1000, 3000))
+        text_bytes += len(content)
+        changes.append({"op": "add", "root_id": "r1", "path": "dir%d/f%d.md" % (number // 1000, number), "content_base64": base64.b64encode(content).decode()})
+    request = json.dumps({"roots": [{"root_id": "r1", "label": "r1", "kind": "host"}], "changes": changes}).encode()
+    del changes
+with tempfile.TemporaryDirectory() as tmp:
+    index = os.path.join(tmp, "index")
+    before, _ = footprint_mib()
+    peak, stop = [before], [False]
+    def sample():
+        while not stop[0]:
+            peak[0] = max(peak[0], footprint_mib()[0])
+            time.sleep(0.005)
+    sampler = threading.Thread(target=sample, daemon=True)
+    sampler.start()
+    apply(index, request)
+    stop[0] = True
+    sampler.join()
+    after, _ = footprint_mib()
+print(json.dumps({"before_mib": before, "after_mib": after, "peak_mib": peak[0], "text_mib": text_bytes / 1048576, "during_call_mib": peak[0] - before}))
+"""
+
 
 def library_path():
     override = os.environ.get("SEARCH_SIMPLI_LIBRARY_PATH")
@@ -367,6 +423,21 @@ class LibraryMemoryTest(unittest.TestCase):
     def test_a_handle_opened_and_closed_after_each_of_eight_slices_leaves_the_process_where_it_was(self):
         figures, growth = run_child(HANDLE_CHILD, library_path(), timeout=600)
         self.assertLess(growth, HANDLE_BOUND_MIB, f"footprint grew {growth:.1f} MiB over seven opens and closes after 2,000-file slices: {figures}")
+
+    @unittest.skipUnless(platform.system() == "Darwin" and platform.machine() == "arm64", "the figure is macOS arm64's physical footprint")
+    def test_a_fresh_build_of_10000_small_files_peaks_under_the_bound(self):
+        figures, _ = run_child(FRESH_CHILD, library_path(), str(FRESH_FILES), "0", "one_line", timeout=600)
+        self.assertLess(figures["during_call_mib"], FRESH_BOUND_MIB, f"peak of one fresh build of {FRESH_FILES} files of 1 to 3 KB: {figures}")
+
+    @unittest.skipUnless(platform.system() == "Darwin" and platform.machine() == "arm64", "the figure is macOS arm64's physical footprint")
+    def test_a_fresh_build_of_one_file_just_under_10_mib_peaks_under_the_bound(self):
+        figures, _ = run_child(FRESH_CHILD, library_path(), "1", str(ONE_FILE_BYTES), "one_line", timeout=600)
+        self.assertLess(figures["during_call_mib"], ONE_FILE_BOUND_MIB, f"peak of one fresh build of one line of {ONE_FILE_BYTES} bytes: {figures}")
+
+    @unittest.skipUnless(platform.system() == "Darwin" and platform.machine() == "arm64", "the figure is macOS arm64's physical footprint")
+    def test_a_fresh_build_of_one_file_just_under_10_mib_with_line_breaks_peaks_under_the_bound(self):
+        figures, _ = run_child(FRESH_CHILD, library_path(), "1", str(ONE_FILE_BYTES), "lines", timeout=600)
+        self.assertLess(figures["during_call_mib"], ONE_FILE_LINES_BOUND_MIB, f"peak of one fresh build of {ONE_FILE_BYTES} bytes in lines of about 77: {figures}")
 
     def test_indexing_a_folder_of_10000_files_leaves_the_process_where_it_was(self):
         with tempfile.TemporaryDirectory() as tmp:

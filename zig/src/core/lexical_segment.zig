@@ -1507,17 +1507,21 @@ pub fn encodeV3AllocMarked(allocator: std.mem.Allocator, index: postings.Index, 
     }
     if (expected_start != index.postings.len) return error.UnsortedTerms;
 
+    // S6-T36: the three working lists are freed when this returns, which an
+    // arena caller cannot do for blocks that are not its last: they come from
+    // the page allocator, and only `output` from `allocator`.
+    const tmp = std.heap.page_allocator;
     var lengths = ByteList.empty;
-    defer lengths.deinit(allocator);
-    try lengths.ensureTotalCapacity(allocator, index.document_lengths.len + 16);
-    for (index.document_lengths) |length| try postings.appendVarint(&lengths, allocator, length);
+    defer lengths.deinit(tmp);
+    try lengths.ensureTotalCapacity(tmp, index.document_lengths.len + 16);
+    for (index.document_lengths) |length| try postings.appendVarint(&lengths, tmp, length);
 
     var coded = ByteList.empty;
-    defer coded.deinit(allocator);
-    try coded.ensureTotalCapacity(allocator, index.postings.len * 2 + 16);
+    defer coded.deinit(tmp);
+    try coded.ensureTotalCapacity(tmp, index.postings.len * 2 + 16);
     var dictionary = ByteList.empty;
-    defer dictionary.deinit(allocator);
-    try dictionary.ensureTotalCapacity(allocator, index.terms.len * 8 + 16);
+    defer dictionary.deinit(tmp);
+    try dictionary.ensureTotalCapacity(tmp, index.terms.len * 8 + 16);
     var previous: []const u8 = &.{};
     var term_text: usize = 0;
     for (index.terms) |entry| {
@@ -1527,19 +1531,19 @@ pub fn encodeV3AllocMarked(allocator: std.mem.Allocator, index: postings.Index, 
             const delta: u32 = if (k == 0) posting.document_index else posting.document_index - last;
             last = posting.document_index;
             const one: u32 = @intFromBool(posting.term_frequency == 1);
-            try postings.appendVarint(&coded, allocator, (delta << 1) | one);
-            if (one == 0) try postings.appendVarint(&coded, allocator, posting.term_frequency);
+            try postings.appendVarint(&coded, tmp, (delta << 1) | one);
+            if (one == 0) try postings.appendVarint(&coded, tmp, posting.term_frequency);
         }
         // The common prefix, capped at `max_shared_v3` (the suffix then
         // carries the rest of the term; nothing is truncated).
         var shared: usize = 0;
         const limit = @min(previous.len, entry.term.len, max_shared_v3);
         while (shared < limit and previous[shared] == entry.term[shared]) shared += 1;
-        try postings.appendVarint(&dictionary, allocator, @intCast(shared));
-        try postings.appendVarint(&dictionary, allocator, @intCast(entry.term.len - shared));
-        try dictionary.appendSlice(allocator, entry.term[shared..]);
-        try postings.appendVarint(&dictionary, allocator, entry.document_frequency);
-        try postings.appendVarint(&dictionary, allocator, @intCast(coded.items.len - before));
+        try postings.appendVarint(&dictionary, tmp, @intCast(shared));
+        try postings.appendVarint(&dictionary, tmp, @intCast(entry.term.len - shared));
+        try dictionary.appendSlice(tmp, entry.term[shared..]);
+        try postings.appendVarint(&dictionary, tmp, entry.document_frequency);
+        try postings.appendVarint(&dictionary, tmp, @intCast(coded.items.len - before));
         term_text += entry.term.len;
         previous = entry.term;
     }
