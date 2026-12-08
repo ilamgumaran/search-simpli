@@ -304,3 +304,115 @@ The Report's own plant counts are one short in two rows. With the defer removed 
 - That `origin/main` prints the two `failed command` lines (V5): the builder's run.
 - An update through a library host that keeps a handle open, on the merged tree.
 - The slope sentences ("13 times", "8 times") on the merged tree.
+
+## Third look (8 Dec 2026, at `133525c7`)
+
+**MAY MERGE WITH FOLLOW-UPS**, on one condition: GitHub's checks must be green on `133525c7`. I did not read that run; the orchestrator does. The follow-ups are S5 (carried by ruling 39) and T1 to T3 below, all Low.
+
+Reviewer: Opus 5.5, third look. `verify/S6-T36-review` was fast-forwarded from `f7d40da2` to `133525c7` (`origin/task/S6-T36`); `origin/main` `3932c652` is its ancestor. I read only what changed since `35c07e67`: rulings 34 to 39, the Report's "Rework 2" and "Rework 3", and the diff of `scripts`, `tests`, `zig`, `bindings` and the four documents. Zig 0.16.0, `SEARCH_SIMPLI_LIBRARY_PATH` unset, macOS arm64, load 2 to 3. I made 12 unauthenticated requests to GitHub's public API, with no token.
+
+### 1. S1 as recorded (ruling 35)
+
+- **The facts are as stated.**
+  - `git diff 35c07e67 a35fc276 -- zig` is empty.
+  - Each run's `head_sha` and `conclusion` from the API:
+    - 48085265699: `35c07e67`, failure.
+    - 48089646228: `a35fc276`, success.
+    - 48093599276, 48093607657, 48093614185, 48093625081, 48093629615 and 48093637320: `a35fc276`, on branches `task/S6-T36-repeat-1` to `-6`, all success.
+    - 48093697929: `ce6d5c31`, success.
+  - In three of the green runs I read the jobs (48089646228, 48093637320 and 48093697929). In each, `native-linux` ran its Zig step "Zig engine tests, each step's total against the listing", and the step succeeded, so these runs did not pass by skipping it.
+  - That step took 312 s, 211 s and 305 s in those runs. A green run took 211 s, so the failed run's 209 s does not show the step stopped partway.
+  - Every pseudo-random generator in `zig/src` takes a fixed seed (grep). So the test runner's per-run `--seed` does not explain one failure in nine.
+- **What the record establishes.** On byte-identical Zig sources, one run failed and the next eight passed. That makes a deterministic failure of this code on GitHub's Linux x86_64 Debug runner very unlikely.
+- **What the record does not establish.**
+  - Why the run failed.
+  - That the failure is not this change's doing. An intermittent failure in one of the four new tests, or one reached through the two seams, would look exactly like this.
+  - That the failure was a test failure rather than a Debug safety check catching a real defect. ROLES.md's own Debug/ReleaseFast rule records that a Debug check can catch what release builds hide.
+  - Also, the six repeat runs started within ten seconds of one another, so they are less independent than six runs on six days.
+- **Ruling 35 is true and, with ruling 34, sufficient.** It does not soften any of this ("not explained, and is not excused"). It also names the mechanism that will settle the question: the next occurrence on any branch annotates its test.
+- **The rule of 6 Dec 2026.** That rule asks for the run on the head to be green, or for the merge message to say which step failed and why that is not the change's doing.
+  - A green run on `133525c7` meets its letter.
+  - The earlier red run is not on the head, so the rule does not require it to be explained. It also cannot be explained as "not the change's doing", because the record does not show that.
+  - **I would merge on a green `133525c7`.** I would also have the merge message say, in one line, that run 48085265699 on `35c07e67` failed the Linux Debug Zig step, that the cause is unknown, and that ruling 35 records it. That is not required, but it keeps the record where whoever reads `main`'s history will find it.
+
+### 2. Ruling 34's script change
+
+- **Outside GitHub Actions the output is unchanged.**
+  - By reading: every new line in `main()` runs only when `GITHUB_ACTIONS == "true"`. The only other changes are an `import os` and an import of `ci_annotations`, which already existed.
+  - `python3 -I scripts/check_test_counts.py --run` (Debug) gives `OK (6 steps, 724 tests …)` and exits 0. Its output contains no `::` line.
+  - I saved that real log and ran `--log` on it with `GITHUB_ACTIONS=true` and without. The two outputs are byte-identical (`cmp`), with no annotation.
+  - I made a failing variant of the log: one test failure inserted, and the summary set to `1 fail`. On that variant, the script at `35c07e67` and the head's script give byte-identical output and the same exit code.
+- **The exit code depends on what it did before.**
+  - `failed` is the old condition word for word, and it alone decides `return 1`.
+  - `build_failed` and the annotations only decide whether `::` lines are printed.
+  - `annotate` runs inside `try … except Exception`, which prints a `::warning` instead.
+  - The new parsing therefore cannot turn a pass into a failure or a failure into a pass.
+  - One consequence (T2): under `--log`, a log whose totals match but which shows a failed test exits 0, as before, and still prints its `::error` annotations.
+- **The messages are escaped.**
+  - Every annotation goes through `ci_annotations.line`. The message passes through `escape_data` (`%`, CR and LF become `%25`, `%0D` and `%0A`). The title passes through `escape_property` (`:` and `,` escaped as well).
+  - So a test's output cannot start a new line, and so cannot start a new workflow command. A `::` inside the message is data, after the command's own `::`.
+  - By hand I passed a test named `x.test.evil%0A::warning::y`, with body lines carrying CR, `::add-mask::` and `%0A`. Each came out as a single line with `%25`, `%0A` and `%3A` in place.
+  - `MESSAGE_MAX` cuts before escaping, so an escaped message can run past 3,000 characters (each line break becomes three). The tests measure the unescaped message, as ruling 34 asked. This is harmless.
+  - The zig output that `--run` passes through unescaped (it may itself contain `::` lines) is older than this task and is not changed here.
+- **The tests bite.**
+  - Plant: in a scratch copy of the head (`git archive`), `annotate` returns `[]` at its first line. The tests import the script from their own repository's `scripts/`, so I ran them from the copy.
+  - Result: 10 of 13 fail (9 failures, 1 error). The three that pass are the negative tests (no `GITHUB_ACTIONS`, the same output either way, and a passing run). They should pass under this plant.
+- **Runs on the head.**
+  - `python3 -m unittest tests.test_check_test_counts_annotations tests.test_check_test_counts`: 28 tests, OK.
+  - The new file alone: 13 tests, OK.
+  - With `-I` the `tests.` module path does not resolve, so these ran as the workflow runs them, without `-I`.
+
+### 3. S2, S3, S4 and S6
+
+- **S2: closed.**
+  - `git diff origin/main HEAD -- tests/test_library_memory.py` adds lines only: `--numstat` gives 71 added, 0 removed.
+  - The decorator sits above `test_an_open_handle_on_24000_small_files_holds_under_the_bound` (line 497), as on `main` (line 426).
+  - The Report says 70 added (T1).
+- **S3: closed.** I checked each changed number against the validator's items 3 and 5 and ruling 25's runs, rounded to the MiB:
+  - 2,000 larger files, head: 878 to 898. The validator's highest is 898.4 and ruling 25's lowest is 877.6.
+  - 2,000 larger files, before: 1,450 to 1,464. The validator's lowest is 1,450.0 and ruling 25's highest is 1,463.9.
+  - Line breaks, head: 119 to 133. The validator's highest is 133.3 and ruling 25's lowest is 118.8.
+  - The same three figures are in the changelog, `docs/incremental-indexing.md`, `docs/zig-engine-api.md` and `docs/mcp-server.md`, and no old figure remains.
+  - The other ranges also hold every run: 10,000 files 241 to 253 against 384 to 399, one line 129 to 144 against 194 to 219, line breaks before 184 to 210, and 6 MiB 76 to 86 against 130 to 151.
+  - **The wording is now true as written.**
+    - The column reads "before: runs on 0.13.4 and on 0.13.3", and the documents say the same.
+    - The validator's "before" was `19fc0859`, which is 0.13.3, and ruling 25's was `main`, which is 0.13.4.
+    - The Zipf 435 and 866 are named as 0.13.3 only.
+    - The remaining "0.13.4" mentions in the 0.13.5 entry are true of 0.13.4: the twelfth slice's 265 (ruling 25: 264.7 on `main`), the times (ruling 29, against `main`) and "48,000 … not run on 0.13.4".
+  - One line of the changelog is now unwrapped (cosmetic).
+- **S4: closed, by reading.**
+  - Test (a) asserts `tally.live == 0` between the two builds, then zeroes `allocations` and `peak`.
+  - The refused half then asserts `allocations > 6`, `peak > 4096` and `live == 0`. All three are the refused build's own counts, since nothing is alive at the reset.
+  - I did not rerun the builder's plant of the interner's `defer`. Its report (fails at the refused half's `live` assertion, line 2986) is consistent with the code.
+- **S6: closed.**
+  - The plant rows now read 713 and 712. With the fails and the 9 skips, each makes 724.
+  - Test (c)'s sentence now gives 2,977,726 under the Linux-like allocator and 2,998,206 on macOS, as in my predecessor's section 2.
+  - The encoder row's "(the second look's count)" is the second look's arithmetic, not its run (T3).
+
+### 4. Nothing else moved
+
+- **`git diff 35c07e67..HEAD --stat`** touches 11 files:
+  - The Zig change is `zig/src/tests/apply_test.zig` only.
+  - Under `bindings/`, only `CHANGELOG.md` changed (ruling 37 asked for it). No native, no stamp, no Dart code.
+  - Nothing under `contracts/`, `fixtures/`, `zig/include`, `zig/src/core` or `.github/`.
+- **The source digest:** `source_digest.py` gives `a6adf9c81a78f6bcfb01d40a7d70978e4d40de81daf119003e82e365a0143fbf`, equal to `native/SOURCE-SHA256`.
+- **The checkers:**
+  - `check_no_home_paths.py` (after `git add`): nothing.
+  - `check_layers.py`: OK (84 files, 724 tests).
+  - `check_requirements.py`: OK.
+  - The trailing-space `git grep`: nothing.
+
+### New findings
+
+- **T1 (Low, may follow; the Report's words).** Ruling 36's paragraph in "Rework 3" says the diff against `main` of `tests/test_library_memory.py` is "70 lines added, 0 removed". It is 71 added and 0 removed. The point of the check (no removed line) holds.
+- **T2 (Low, may follow; no action needed).** Under `GITHUB_ACTIONS=true`, `--log` on a log that records a failing test but whose totals match prints `::error` annotations while the script exits 0. The exit code is unchanged from before, and the workflow uses `--run`, where the annotations follow the exit status of `zig build test`. Recorded so that nobody reads an annotation on a green `--log` step as a contradiction.
+- **T3 (Low, may follow; the Report's words).** The plant row for the encoder's `defer` says "712 pass, 3 fail (the second look's count)". The second look did not run that plant: it corrected the count by arithmetic (724 − 9 − 3). The figure is right, but the attribution is not.
+
+### Not checked
+
+- GitHub's checks on `133525c7`: the orchestrator reads them.
+- The failing step's log of run 48085265699 (needs a sign-in), and the cause of S1.
+- The jobs of the five other repeat runs: I read their run conclusions only.
+- The interner-`defer` plant against the new test (a), rerun by me: not done (by reading only).
+- The ReleaseFast Zig suite, `tests/test_library_memory.py` and the whole Python suite: not run, as asked.
+- The documents' unchanged figures beyond the ranges named in section 3.
