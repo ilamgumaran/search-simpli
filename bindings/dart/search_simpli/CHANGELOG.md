@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.13.6 (S6-T37; contract 2.11.0; patch: an update over an existing index peaks about 35 to 44 % lower, no API change)
+## 0.13.6 (S6-T37; contract 2.11.0; patch: an update over an existing index rises about 31 to 44 % less over its level before the call, no API change)
 
 The three natives are rebuilt from the source of S6-T37 on 0.13.5. No Dart API,
 C ABI, contract (`contracts/` stays 2.11.0), index format or answer changed: the
@@ -18,8 +18,10 @@ read, as before, for that section). The merge also gives each of its three parts
 back as it copies it into the lexical section. What does not change: the new
 generation's bytes are still held whole before they are written, and about
 2.3 MiB per 1,000 files of per-file and per-document tables are still built, so the
-rise of a write still grows with the number of files in the index (about three
-times the second slice's at the twelfth, where it was about four times);
+rise of a write still grows with the number of files in the index (the twelfth
+slice's rise over the second's is about 3.1, 3.7 to 4.0 and 2.5 to 2.7 times on the
+three series below, where on 0.13.5 it was about 3.8 to 4.2, 4.3 to 4.8 and 3.5
+to 3.7; four runs each, the builder's two and the validator's two);
 `searchd`'s own copy of each file it walks is still kept. Figures: macOS arm64, a
 Python host calling `ss_apply_changes` in slices (`keep_generations` 2, a handle
 opened and closed after each), the highest footprint during the twelfth call over the

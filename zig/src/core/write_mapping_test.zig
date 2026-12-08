@@ -17,6 +17,8 @@
 //!    is where the prune of `keep_generations` 1 unlinks the files they map.
 //!    A report's strings outlive the mappings: an ambiguous move names its
 //!    paths after the write returned.
+//! 25. After one update that fills every list the report can carry, no string
+//!    or slice of the report lies inside a range the write mapped.
 const std = @import("std");
 const apply = @import("apply.zig");
 const engine = @import("engine.zig");
@@ -122,8 +124,9 @@ fn refusal(mask: usize) [4]bool {
 }
 
 /// The sequence under one combination of refused mappings; the listing after
-/// each write, joined. Also checks, after each update, that a refused section
-/// was read, a section not refused was mapped, and nothing is mapped now.
+/// each write, joined. Also checks, after each update and before the listing
+/// is built, that a refused section was read, a section not refused was
+/// mapped, and nothing is mapped now.
 fn runSequence(allocator: std.mem.Allocator, mask: usize, options: apply.Options) ![]const u8 {
     var tmp = std.testing.tmpDir(.{ .iterate = true });
     defer tmp.cleanup();
@@ -136,13 +139,16 @@ fn runSequence(allocator: std.mem.Allocator, mask: usize, options: apply.Options
     defer apply.test_refuse_write_map = .{ false, false, false, false };
     for (all, 0..) |one, step| {
         _ = try okReport(try apply.applyChanges(allocator, io, out, one, options));
-        try text.print(allocator, "step {d}\n{s}", .{ step, try listing(allocator, out) });
-        if (step == 0) continue; // the first write maps nothing: there is no previous generation
-        for (apply.test_write_ranges, 0..) |range, which| {
-            // The state section is bound whenever a source section is written, and both are here.
-            try std.testing.expectEqual(!refusal(mask)[which], range.len != 0);
+        // Before the listing is built: the listing's reads and allocations map pages of their own, and a
+        // new mapping at a released range's address would read as that range still mapped.
+        if (step > 0) { // the first write maps nothing: there is no previous generation
+            for (apply.test_write_ranges, 0..) |range, which| {
+                // The state section is bound whenever a source section is written, and both are here.
+                try std.testing.expectEqual(!refusal(mask)[which], range.len != 0);
+            }
+            try std.testing.expect(!anyMapped());
         }
-        try std.testing.expect(!anyMapped());
+        try text.print(allocator, "step {d}\n{s}", .{ step, try listing(allocator, out) });
     }
     return text.toOwnedSlice(allocator);
 }
@@ -267,8 +273,9 @@ test "S6-T37 ruling 17: a write whose allocation fails at each point in turn lea
                 break;
             };
             try std.testing.expect(!anyMapped());
-            // A failure after the publish (the state pointer's write) has published the generation: the
-            // sweep ends there. Every point before it leaves the previous generation as it was.
+            // `reached_publish` is set by the hook, just before the publish starts. A failure from there on
+            // (the manifest, the state pointer) may or may not have published the generation, so the sweep
+            // ends at the first one. Every point before the hook leaves the previous generation as it was.
             if (reached_publish) break;
             try std.testing.expectEqualStrings(before, try listing(prepared_arena.allocator(), prepared.out));
         }
@@ -345,4 +352,142 @@ test "S6-T37 ruling 10: an ambiguous move's paths are readable after the write r
     try std.testing.expectEqual(@as(usize, 2), move.pairs.len);
     try std.testing.expectEqualStrings("a/one.md", move.pairs[0].from);
     try std.testing.expectEqualStrings("b/two.md", move.pairs[1].to);
+}
+
+/// Which recorded range (0 documents, 1 lexical, 2 source, 3 state) the bytes of `text` overlap, if any. Only
+/// addresses are compared: nothing is read through them.
+fn insideRange(text: []const u8) ?usize {
+    if (text.len == 0) return null;
+    const start = @intFromPtr(text.ptr);
+    for (apply.test_write_ranges, 0..) |range, which| {
+        if (range.len == 0) continue;
+        const from = @intFromPtr(range.ptr);
+        if (start < from + range.len and from < start + text.len) return which;
+    }
+    return null;
+}
+
+/// Every string of `value`, wherever it sits, must lie outside the recorded ranges. The walk goes over the
+/// structure's own fields with `inline for` over `@typeInfo`, so a list or a field added to `Report` (or to
+/// anything it holds) later is walked without anyone remembering to add it here; a kind of field this does
+/// not know stops the test's build instead of being skipped. Returns how many strings it looked at.
+fn walkStrings(allocator: std.mem.Allocator, comptime T: type, value: T, path: []const u8) !usize {
+    switch (@typeInfo(T)) {
+        .int, .float, .bool, .@"enum", .void, .comptime_int => return 0,
+        .optional => |o| return if (value) |inner| try walkStrings(allocator, o.child, inner, path) else 0,
+        .pointer => |p| {
+            comptime std.debug.assert(p.size == .slice);
+            if (p.child == u8) {
+                if (insideRange(value)) |which| {
+                    std.debug.print("`{s}` is a string of the previous generation: it lies inside the range of section {d} (0 documents, 1 lexical, 2 source, 3 state) the write mapped and released\n", .{ path, which });
+                    return error.TestUnexpectedResult;
+                }
+                return 1;
+            }
+            var count: usize = 0;
+            for (value, 0..) |item, i| count += try walkStrings(allocator, p.child, item, try std.fmt.allocPrint(allocator, "{s}[{d}]", .{ path, i }));
+            return count;
+        },
+        .@"struct" => |s| {
+            var count: usize = 0;
+            inline for (s.fields) |field| {
+                count += try walkStrings(allocator, field.type, @field(value, field.name), try std.fmt.allocPrint(allocator, "{s}.{s}", .{ path, field.name }));
+            }
+            return count;
+        },
+        .@"union" => switch (value) {
+            inline else => |payload, tag| return try walkStrings(allocator, @TypeOf(payload), payload, try std.fmt.allocPrint(allocator, "{s}.{s}", .{ path, @tagName(tag) })),
+        },
+        else => @compileError("walkStrings does not know the kind of " ++ @typeName(T)),
+    }
+}
+
+fn withFile(allocator: std.mem.Allocator, root_id: []const u8, path: []const u8, file: []const u8, text: []const u8) ![]const u8 {
+    return std.fmt.allocPrint(allocator, "{{\"op\":\"add\",\"root_id\":\"{s}\",\"path\":\"{s}\",\"file\":\"{s}\",\"sha256\":\"{x}\"}}", .{ root_id, path, file, hashOf(text) });
+}
+
+fn hashOf(text: []const u8) [32]u8 {
+    var digest: [32]u8 = undefined;
+    std.crypto.hash.sha2.Sha256.hash(text, &digest, .{});
+    return digest;
+}
+
+// Beside this test, for `apply.zig` (a comment there would move the source digest, which the
+// libraries are stamped with, so it is written here instead): `Built.state_roots` and
+// `Built.state_files` still hold strings that point into the mapped state section after the
+// write has released the mappings. Nothing reads them after the release (only `buildDetached`
+// returns a `Built`, and it maps nothing). They must not be read once `previous_maps.release()`
+// has run; this test does not see them, since they are not part of what the call returns.
+test "S6-T37 ruling 25: nothing the report holds lies inside a section the write mapped, whichever list holds it" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    try tmp.dir.createDir(io, "out", .default_dir);
+    try tmp.dir.createDir(io, "desk", .default_dir);
+    var out = try tmp.dir.openDir(io, "out", .{ .iterate = true });
+    defer out.close(io);
+    const first_file = "# First\n\n" ++ "a" ** 240 ++ "\n";
+    const second_file = "# Second\n\n" ++ "b" ** 239 ++ "\n";
+    try tmp.dir.writeFile(io, .{ .sub_path = "desk/first.md", .data = first_file });
+    try tmp.dir.writeFile(io, .{ .sub_path = "desk/second.md", .data = second_file });
+    const base = try tmp.dir.realPathFileAlloc(io, ".", arena);
+    const desk = try std.fmt.allocPrint(arena, "{s}/desk", .{base});
+    const both = try std.fmt.allocPrint(arena, "[{{\"root_id\":\"home\",\"label\":\"Home\",\"kind\":\"host\"}},{{\"root_id\":\"desk\",\"label\":\"Desk\",\"kind\":\"local\",\"path\":\"{s}\"}}]", .{desk});
+    const same = "# Same\n\nthe same words in two files for the harbour\n";
+    // The previous generation: files the update will grow, remove and re-add, with every section written.
+    const built = try std.fmt.allocPrint(arena, "{{\"roots\":{s},\"changes\":[{s}]}}", .{ both, try std.mem.join(arena, ",", &.{
+        try change(arena, "add", "n/note-3.md", try body(arena, 3)),
+        try change(arena, "add", "a/one.md", same),
+        try change(arena, "add", "a/two.md", same),
+        try change(arena, "add", "a/other.md", "# Other\n\nnothing alike\n"),
+    }) });
+    _ = try okReport(try apply.applyChanges(arena, io, out, built, .{}));
+    // One update that fills every list the report can carry: a file grown past the cap that was indexed
+    // before and one that is new (too large), a file that is not there (unreadable), a second file read
+    // past the byte budget (budget exhausted), a path touched twice (conflict), three refusals (rejected),
+    // two removed files whose bytes come back in two new ones (an ambiguous move). One call holds them
+    // all: the engine allows each of these together, so there is no second call.
+    const too_big = "x" ** 400;
+    const update = try std.fmt.allocPrint(arena, "{{\"roots\":{s},\"changes\":[{s}]}}", .{ both, try std.mem.join(arena, ",", &.{
+        try change(arena, "change", "n/note-3.md", too_big),
+        try change(arena, "add", "n/note-new.md", too_big),
+        try withFile(arena, "desk", "missing.md", try std.fmt.allocPrint(arena, "{s}/missing.md", .{desk}), "missing"),
+        try withFile(arena, "desk", "first.md", try std.fmt.allocPrint(arena, "{s}/first.md", .{desk}), first_file),
+        try withFile(arena, "desk", "second.md", try std.fmt.allocPrint(arena, "{s}/second.md", .{desk}), second_file),
+        try change(arena, "add", "n/twice.md", "# Twice\n\nthe first words\n"),
+        try change(arena, "change", "n/twice.md", "# Twice\n\nthe second words\n"),
+        "{\"op\":\"move\",\"root_id\":\"home\",\"path\":\"n/moved.md\",\"moved_from\":\"n/nothing.md\"}",
+        try change(arena, "add", "n/not-text.md", "\xff\xfe"),
+        try std.fmt.allocPrint(arena, "{{\"op\":\"add\",\"root_id\":\"home\",\"path\":\"n/claimed.md\",\"content_base64\":\"{s}\",\"sha256\":\"{x}\"}}", .{ try b64(arena, "# Claimed\n"), hashOf("other bytes") }),
+        "{\"op\":\"remove\",\"root_id\":\"home\",\"path\":\"a/one.md\"}",
+        "{\"op\":\"remove\",\"root_id\":\"home\",\"path\":\"a/two.md\"}",
+        try change(arena, "add", "b/one.md", same),
+        try change(arena, "add", "b/two.md", same),
+    }) });
+    const report = try okReport(try apply.applyChanges(arena, io, out, update, .{
+        .allow_file_reads = true,
+        .budget = .exhaust,
+        .max_file_bytes = 300,
+        .max_total_bytes = 400,
+        .keep_generations = 2,
+    }));
+    // The scenario still fills every list (else the walk would pass over empty ones), and all four sections were mapped.
+    for (apply.test_write_ranges) |range| try std.testing.expect(range.len != 0);
+    try std.testing.expect(!anyMapped());
+    try std.testing.expectEqual(@as(usize, 2), report.too_large_paths.len);
+    try std.testing.expectEqual(@as(usize, 1), report.unreadable_paths.len);
+    try std.testing.expectEqual(@as(usize, 1), report.budget_exhausted_paths.len);
+    try std.testing.expectEqual(@as(usize, 3), report.rejected.len);
+    try std.testing.expectEqual(@as(usize, 1), report.conflicts.len);
+    try std.testing.expectEqual(@as(usize, 1), report.ambiguous_moves.len);
+    // The control: a string inside a recorded range is seen by the check.
+    const state_range = apply.test_write_ranges[3];
+    try std.testing.expectEqual(@as(?usize, 3), insideRange(state_range.ptr[0..4]));
+    // Every string of what the call returned, the report and anything else in the outcome.
+    const walked = try walkStrings(arena, apply.Outcome, .{ .ok = report }, "outcome");
+    // Two too-large, one unreadable, one exhausted (root and path each), three refusals (and a reason each),
+    // a conflict, an ambiguous move and the analyzer: 30 strings today.
+    try std.testing.expect(walked >= 25);
 }
