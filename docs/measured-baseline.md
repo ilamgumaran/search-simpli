@@ -27,6 +27,8 @@ again, `growth/f10000/ten-apply`, `floor/serve`) by commit `04bef8a3` (`docs/evi
 records the two busiest other processes (system processes by name, anything else as `other`, with the CPU share from
 `ps`) at its start.
 
+S7-T4 puts SQLite FTS5 beside the engine on the same folders, with the same harness: [`engine-comparison-fts5.md`](engine-comparison-fts5.md).
+
 ## 1. The machine and the build
 
 | | |
