@@ -274,3 +274,169 @@ failure path. Close: accept as stated, or read the footprint in a Python test ov
 - A failure combined with a refused mapping (a fallback read whose allocation fails).
 - Whether `searchd`'s CLI JSON or the RPC and MCP replies read any report string other than those
   listed in section 1 (read for `ops.applyChanges` and `indexer.reportOf` only).
+
+## Second look (8 Dec 2026, at `763974d4`)
+
+**MAY MERGE WITH FOLLOW-UPS**, on the condition that GitHub's checks are green on `763974d4` (the
+orchestrator reads them; not read here). The new test cannot fail on a correct build because of a
+reused address; R1, R2, R3, R6 and R7 are closed; two Low findings may follow (S1, S2).
+
+Read: rulings 23 to 29 and the Report's "### Rework 1"; R1 to R8 above and the Validation's V1 to
+V6; `git diff 0fad544b..HEAD -- zig bindings docs ':!docs/tasks' ':!docs/reviews'` in full; the new
+test in `zig/src/core/write_mapping_test.zig` (lines 356 to 493) with `anyMapped`, `okReport`,
+`change`, `b64`, `body`; in `zig/src/core/apply.zig` `applyParsed` from 830 to 1342, `PreviousMaps`,
+`mapOrRead`, `keep`, `tombstone`, `noteTouch`, `detectRenames`, `Built`; Zig 0.16.0's
+`ArenaAllocator` (`alloc`, `resize`, `remap`) and `PageAllocator.map` (its address hint). Worktree
+fast-forwarded from `cd5f1ee7` to `763974d4`. macOS arm64, Zig 0.16.0,
+`SEARCH_SIMPLI_LIBRARY_PATH` unset; scratch runs in a detached worktree under
+`S6-T37-review-scratch.noindex/second` with its own empty `--cache-dir` and `--global-cache-dir`,
+removed afterwards. Written by the reviewer (Opus 5.5).
+
+### 1. Can the new test fail when nothing is wrong?
+
+**No: the walk is deterministic.** It compares addresses only (`insideRange`, 359 to 368: nothing is
+read through them), and every string it visits was allocated before the explicit release at
+`apply.zig:1305`, or is a constant of the program:
+
+| string the walk visits | allocated | by |
+| --- | --- | --- |
+| `analyzer_id` | constant (`options.analyzer.label()`, 1263) | none (the program's data) |
+| `recovered` | constant (`"missing_manifest"`, `"missing_section"`, 857 to 858) or null | none |
+| `rejected[].reason` | constants (`"root_removed"`, `"move_source_unknown"`, `"invalid_utf8"`, `"hash_mismatch"`, ...: 1046 to 1198) | none |
+| `root_id` and `path` of `too_large_paths` (`tombstone`, 1598), `unreadable_paths` (1065, 1157), `budget_exhausted_paths` (1168), `rejected` (1046 to 1198), `conflicts` (`noteTouch`, 1593) | at the parse, before `openPrevious` maps anything: the request's strings copied out of the JSON tree by `keep` (287 to 288) | the call's allocator (the test's arena) |
+| `ambiguous_moves[]`: `root_id`, `sha256`, `from[]`, `pairs[].from` | in `detectRenames` (3374 to 3376), called at 1260 | the call's allocator, copies |
+| `ambiguous_moves[]`: `to[]`, `pairs[].to` | the request's paths, at the parse | the call's allocator |
+
+Between the release (1305) and the return (1341) the call allocates only the publish's own memory
+(`lifecycle.publishLeasedKeepingWithProfile` with the arena, `lifecycle.zig:382` with the page
+allocator, `savePointer`) and the six `toOwnedSlice` of the lists (1324 to 1330), which give back
+the **outer** arrays of `PathRef`, `Rejected`, `Conflict` and `AmbiguousMove`; the walk does not
+compare an outer array's address, only each `[]const u8` (378 to 386). So the arena **can** grow
+after the release (a new node from `std.testing.allocator`, whose large blocks come from the page
+allocator; or a node grown in place by `rawResize`, Zig's `ArenaAllocator.zig:397`, possibly into a
+freed range) and a new block may sit at a released range's address on either system, but no
+visited string can be in it: the arena never moves an allocation it has handed out (`remap` is
+`resize` in place, 604 to 606), and while the ranges were mapped nothing else could occupy their
+addresses. A string allocated before the mapping lives in an arena node that stays allocated until
+the test's `deinit`, so the mapping could not have been placed over it either. A visited string
+inside a recorded range is therefore either a slice of the mapping or a string in freed memory: a
+defect either way. The deferred release (845) is a no-op on the success path (`release` set every
+range to empty at 1305); on a failure path the test is not reached. Nothing of this depends on the
+system's address reuse, so macOS and Linux behave alike for the walk.
+
+**Shown, not only argued (scratch copy, macOS arm64, Debug, the test alone by a build filter).**
+The test as committed: **200 runs of 200 passed**. A probe added after the update and before the
+walk: for each of the four released ranges (460, 433, 223 and 345 bytes, one 16 KiB page each)
+sixteen anonymous `mmap(NULL)` of its page size, sixteen `page_allocator` blocks and sixteen
+`std.testing.allocator` blocks of four times it, all kept until the walk ends. Five runs: the first
+`mmap(NULL)` for each range landed **exactly on it** every time (4 of 64), the page allocator and the
+testing allocator never did (0 of 64: the page allocator hints its next block below its last one,
+`PageAllocator.zig:113` to 155), and `anyMapped()` then answered **true**. The walk passed in all
+five runs with the four ranges re-occupied, and with the plant below it still failed by its
+assertion. Address reuse cannot make this test's walk fail, and cannot hide a planted string from it.
+
+**Recommendation for the walk: none needed.** Candidates (a), (b) and (c) answer a problem the walk
+does not have. They bear on the `anyMapped()` checks instead: S1.
+
+### 2. What the test proves otherwise
+
+- **The walk's coverage.** `inline for` over `@typeInfo` (374 to 403): an optional is entered when
+  set; a nested struct field by field; a slice of structs item by item; a tagged union through its
+  active arm (`inline else`, so both of `Outcome`'s arms are compiled); integers, floats, booleans,
+  enums and `void` count nothing; a pointer that is not a slice fails a `comptime` assertion (379),
+  and any other kind (an array, an error union, an untagged union, which `switch (value)` refuses)
+  stops the build (401). Each `[]const u8` is one string; a slice of another element type is
+  entered but its own address is not compared (none exists in `Report` today; noted, no finding).
+  30 strings today, by my count of the scenario: 4 + 2 + 2 (three path lists), 9 (three refusals),
+  2 (a conflict), 10 (an ambiguous move of two to two), 1 (the analyzer); the bound is `>= 25` and
+  each list's count is asserted (479 to 484), so the scenario cannot shrink unseen. All four ranges
+  are asserted mapped (477).
+- **The control** (486 to 487): a slice of the state range is seen as section 3. Sound.
+- **Plants (rerun, scratch, the test alone).** `detectRenames`' copy of `root_id` removed: the test
+  fails **by its assertion**, "`outcome.ok.ambiguous_moves[0].root_id` is a string of the previous
+  generation: it lies inside the range of section 3 ...", as the builder reported. Two more I tried
+  (the copy of `pairs[].from`, and of `sha256`, removed) **pass**, correctly: on this format the
+  state decoder builds `rel` and the hash text in memory of its own, so those strings are not slices
+  of the mapping (the copies are a guard for a format where they are). The builder's plant C is
+  accepted as reported.
+
+### 3. R1, R2, V2, V6, R6, R7, ruling 27, the Dart comment
+
+- **R1, V2 closed.** The changelog heading says the update "rises about 31 to 44 % less over its level
+  before the call": the Report's and the Validation's 35.4, 31.1 and 44.1 %.
+- **V6 closed.** The ratios against the tables: head term-heavy 3.14, 3.11 (Report, ruling 15
+  table) and 3.12, 3.11 (Validation 3): "about 3.1"; Zipf 3.71, 3.97 and 3.89, 3.84: "3.7 to 4.0";
+  larger files 2.51, 2.66 and 2.62, 2.62: "2.5 to 2.7"; `main` 4.18, 3.84, 3.96, 4.01: "3.8 to 4.2";
+  4.83, 4.27, 4.84, 4.84: "4.3 to 4.8"; 3.71, 3.64, 3.49, 3.50: "3.5 to 3.7". The same figures in the
+  changelog, `docs/zig-engine-api.md` and `docs/incremental-indexing.md` (which said "3.6 to 3.7"
+  before: now right). No "about three times", "once, early" or "35 to 44" is left in a tracked
+  document outside the task and review files.
+- **R2 closed.** `docs/generation-lifecycle.md:89` now says the write reads the mapped sections
+  until the new generation is built and releases them before it publishes: true of `apply.zig`,
+  where the ranges are mapped in `openPrevious` (850) and released at 1305, right after
+  `buildGeneration` returns (1296), whose last part is the file-name build (4048). "From its start"
+  is loose by the parse that precedes the mapping; not worth a finding.
+- **R6 closed as asked.** `runSequence` (142 to 150) asks `anyMapped()` before the listing. The
+  check still follows the publish, which allocates after the release: S1.
+- **R7 closed.** The comment (276 to 278) now matches the stop condition: the hook runs just before
+  the publish, a failure from there on may or may not have published, and the sweep ends at the
+  first one.
+- **Ruling 27 (R5).** The note on `Built.state_roots` and `state_files` sits in the test file (415
+  to 420) because a comment in `apply.zig` would move the source digest: right for this patch.
+  The hazard is latent, not live (nothing reads the two fields after 1305; `buildDetached`, the only
+  path that hands a `Built` out, maps nothing), but the note is where a maintainer of `apply.zig`
+  will not see it: S2.
+- **The Dart comment** (`search_simpli_base.dart`, `applyChanges`): accurate. The write maps the
+  four sections read-only (when there is a previous generation and the system allows it) and
+  unmaps them before it publishes; the duty "while a write is running" and the reference to "The
+  rule for a host" agree with the documents. "For as long as it runs" is slightly wide (the parse
+  comes first); acceptable.
+
+### 4. Nothing else moved
+
+`git diff 0fad544b..HEAD --stat -- zig contracts fixtures .github bindings/dart/search_simpli/native
+':!zig/src/core/write_mapping_test.zig'` prints nothing: no engine source outside the test file, no
+contract, fixture, header, workflow or library. The whole range touches the changelog, the Dart
+comment, three documents, the task file, this review and the test file. `source_digest.py` =
+`native/SOURCE-SHA256` = `e596bd26...febc6db`. `check_no_home_paths.py` rc 0; `check_layers.py`
+OK (85 files hold 731 tests); `check_requirements.py` OK; the trailing-space grep prints nothing;
+`check_test_counts.py --run` (Debug): OK, 731 tests in 6 steps (core 334, operations 9, interfaces
+52, tests 326 of which 9 skip as before, fastmem 6, profile 4).
+
+### Findings
+
+**S1 (Low, may follow). The `anyMapped()` checks made after a successful write returns rest on
+an allocator's habit, not on the code.** `write_mapping_test.zig:149, 237, 266, 312, 341` and the
+new test's 478 ask `msync` about the released ranges after the call returned, and the call
+allocates after its release (the publish). The probe above shows that on macOS an anonymous
+`mmap(NULL)` of a range's size lands exactly on the released range, first time, every time, and
+`anyMapped()` then answers true; the allocations the write makes today go through the arena, the
+testing allocator and the page allocator, which hints below its last block and did not land on a
+range in 64 tries. So the checks hold today (200 of 200 runs; the suite green in both modes), but
+anything that maps with no hint between the release and the check (a C `malloc` of a large block,
+a thread's stack, an allocator change) can make one fail on a correct build; on Linux the
+page allocator's hint and top-down placement were not measured. The release itself is already
+proved deterministically by the hook test (297 to 317), which asks with nothing allocated between
+the release and the question (`apply.zig:1305` to 1306); the checks after a failing write (228,
+275) have no allocation after the deferred release either. Close, if one of these ever fails
+unexplained: move the success-path questions into `test_before_publish` (no product change), or
+take candidate (b) at the next task that may restamp the libraries. If this morning's Linux Debug
+failure named one of these lines, this is the likely cause (not checked: I did not read it).
+
+**S2 (Low, may follow). The note on `Built.state_roots` and `state_files` belongs at their
+declaration** (`apply.zig:3396` to 3397). Move it there, or drop the two fields from `Built` if
+nothing outside needs them, at the next task that changes `apply.zig` and restamps the libraries.
+
+R4's header half (the C header's duty) and V3 remain the follow-up already named; R8 is recorded in
+the Report (ruling 28) and accepted.
+
+### Not checked
+
+- GitHub's checks on `763974d4` and this morning's Linux Debug failure (the orchestrator's).
+- Linux, Android, iOS: the address-reuse probe and the 200 runs are macOS arm64 only; the walk's
+  argument does not depend on the system, S1's likelihood on Linux does and is not measured.
+- The ReleaseFast suite and the whole Python suite (left to GitHub's checks, as asked).
+- `dart analyze` on the changed Dart comment (the builder reports no issues).
+- The builder's plant C and NONE run (accepted as reported; one `detectRenames` plant rerun).
+- An older state format in which `rel` or the hash text are slices of the mapping (the test covers
+  the current format only).
