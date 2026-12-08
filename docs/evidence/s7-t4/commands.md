@@ -46,4 +46,3 @@ is the sum of the cells' own times as the harness prints them (the second and th
 | R3 | `$COMMON --cells 'update/f100000/nothing,fts5/update/f100000/nothing'` (the 100,000-file folder generated again; removed after) | 114.1 s | 2.50 | 18,926.69 MB |
 
 After R3 `pgrep -l searchd` printed nothing and no comparator `serve` process was left.
-

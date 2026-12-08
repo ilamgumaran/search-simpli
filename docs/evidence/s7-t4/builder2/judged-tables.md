@@ -295,4 +295,3 @@ Cells in this table: 2 loaded; 1-minute load from 3.34 to 3.46 at the cells' sta
 | fts5-tamil/build/judged-local | 2578 | 2578 | yes | load_index | 85.6 | 358.3 |
 
 The comparator's own two clocks inside a build (p50 ms): fts5-tamil/build/judged-local: cut 57.9, SQLite 59.6, inside the child 119.7
-

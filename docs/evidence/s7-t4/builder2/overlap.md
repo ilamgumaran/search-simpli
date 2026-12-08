@@ -85,4 +85,3 @@ variant: the Tamil marks are token characters (words whole; composed and decompo
 | path-prefix | 6 | 0 | 0 | 1 of 6 (16.7 %) | 9 of 12 (75.0 %) | 16 of 19 (84.2 %) |
 | time-range | 5 | 0 | 0 | 5 of 5 (100.0 %) | 15 of 15 (100.0 %) | 37 of 41 (90.2 %) |
 | two-scripts | 5 | 1 | 1 | 4 of 4 (100.0 %) | 4 of 4 (100.0 %) | 4 of 4 (100.0 %) |
-
