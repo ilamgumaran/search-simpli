@@ -269,6 +269,59 @@ class Updates(WithFts5):
             os.kill(pid, 0)
 
 
+    def serve_lines(self, lines):
+        """Start `serve`, send each line, read one answer per line; returns (answers, the exit code after closing)."""
+        proc = subprocess.Popen([sys.executable, "-I", str(ROOT / "scripts" / "fts5_comparator.py"), "serve", str(self.index)],
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            out = []
+            for line in lines:
+                proc.stdin.write(line + b"\n")
+                proc.stdin.flush()
+                out.append(json.loads(proc.stdout.readline()))
+            proc.stdin.close()
+            code = proc.wait(timeout=30)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+            proc.stdout.close()
+            proc.stderr.close()
+        return out, code
+
+    def test_serve_answers_an_error_line_to_a_bad_request_and_goes_on(self):
+        search = lambda top_k: json.dumps({"id": 7, "method": "search_knowledge",
+                                           "params": {"query": "lantern", "top_k": top_k}}).encode()
+        answers_, code = self.serve_lines([
+            b"not json", b"[1, 2]", b'{"id": 1, "method": "nonsense"}', search(0), search(-1), b'{"id": 2, "method": "search_knowledge"}',
+            search(3)])
+        for answer in answers_[:6]:
+            self.assertIn("error", answer, answer)
+            self.assertNotIn("result", answer)
+        self.assertEqual(answers_[2]["id"], 1)
+        self.assertIn("top_k", answers_[3]["error"]["message"])
+        self.assertEqual(answers_[6]["result"]["results"][0]["citation"]["path"], "notes/harbour.txt")
+        self.assertEqual(code, 0)  # the session went on to the end of its input and left one file
+        self.assertEqual(sorted(os.listdir(self.index)), ["passages.sqlite"])
+
+    def test_a_database_is_ready_only_when_its_build_finished(self):
+        self.assertTrue(mb.Fts5Adapter.ready(self.index))
+        self.assertFalse(mb.Fts5Adapter.ready(self.tmp / "none"))
+        # a build killed part way leaves a valid database without the row a finished build writes last
+        half = self.tmp / "half"
+        half.mkdir()
+        conn = sqlite3.connect(str(fc.db_path(half)), isolation_level=None)
+        fc.tune(conn, "full")
+        fc.create(conn, "unicode61", "full")
+        conn.close()
+        self.assertTrue(fc.db_path(half).is_file())
+        self.assertFalse(mb.Fts5Adapter.ready(half))
+        with self.assertRaises(SystemExit):
+            fc.open_index(half)
+        fc.build(make_folder(self.tmp / "other"), self.tmp / "whole")
+        self.assertTrue(mb.Fts5Adapter.ready(self.tmp / "whole"))
+
+
 class SlicesShape(WithFts5):
     def test_the_comparator_slices_child_writes_every_file(self):
         out = slices_shape.run("fts5", self.tmp / "work", slices=2, files=5, library=None)
@@ -336,6 +389,30 @@ class PassageCheck(WithEngine):
             self.assertFalse(report["equal"], limit)
             self.assertGreater(report["differ"] + report["only_in_engine"], 0, limit)
 
+    def test_the_serve_way_finds_a_passage_whose_text_alone_differs(self):
+        conn = fc.open_index(self.index)
+        before = conn.execute("SELECT COUNT(*) FROM passages").fetchone()[0]
+        conn.execute("UPDATE passages SET text = text || ' extra' WHERE path = 'notes/garden.txt'")
+        conn.close()
+        report = fc.run_check(self.index, self.engine_index, self.binary, 1)
+        self.assertEqual(report["way"], "list_sources+read_chunk")
+        self.assertEqual(report["comparator_passages"], before)
+        self.assertFalse(report["equal"], report)
+        self.assertGreater(report["differ"], 0, report)
+
+    def test_the_serve_way_finds_one_passage_held_twice_and_another_missing(self):
+        conn = fc.open_index(self.index)
+        conn.execute("INSERT INTO passages(rowid, text, chunk_id, path, start_line, end_line) "
+                     "SELECT (SELECT MAX(rowid) + 1 FROM passages), text, chunk_id, path, start_line, end_line FROM passages "
+                     "WHERE path = 'notes/garden.txt'")
+        conn.execute("DELETE FROM passages WHERE path = 'deep/er/quarry.txt'")  # one passage: the counts are equal again
+        conn.close()
+        report = fc.run_check(self.index, self.engine_index, self.binary, 1)
+        self.assertEqual(report["comparator_passages"], report["engine_passages"], report)
+        self.assertFalse(report["equal"], report)
+        self.assertGreater(report["duplicates"], 0, report)
+        self.assertGreater(report["only_in_engine"], 0, report)
+
     def test_a_comparator_build_whose_passages_differ_is_an_error_not_a_measurement(self):
         class Corrupting(mb.Fts5Adapter):
             def build(self, folder, index, tmp_dir):
@@ -373,7 +450,7 @@ class QuickBothEngines(WithEngine):
                 "apply/f10000/pct-delete,fts5/apply/f10000/pct-delete,applyserve/f10000/one-small,fts5/applyserve/f10000/one-small,"
                 "answer/f1000/query/in-1-file,fts5/answer/f1000/query/in-1-file,"
                 "answer/f1000/serve-search_knowledge/in-1-file,fts5/answer/f1000/serve-search_knowledge/in-1-file,"
-                "fts5-nosync/build/judged-text,fts5-tamil/build/judged-local,slices/*")
+                "applyserve-open/f10000/one-small,fts5-nosync/build/judged-text,fts5-tamil/build/judged-local,slices/*")
 
     def test_the_default_engine_list_is_the_engine_alone_and_ids_are_the_same(self):
         default = mb.all_cells(quick=True)
@@ -419,6 +496,11 @@ class QuickBothEngines(WithEngine):
                         self.fail("the comparator's slices need no library")
                     continue
                 self.assertGreater(c["n"], 0, c["id"])
+                if c["id"].startswith(("applyserve-open/", "fts5/applyserve/")):
+                    # ruling 27: both session-write cells send one search before the timed change
+                    self.assertTrue(c.get("first_request") or engine != "searchd", c["id"])
+                    for run in c["runs"]:
+                        self.assertGreater(run["unmeasured_first_request_ms"], 0, c["id"])
                 stat = c["request_us"] if "request_us" in c else c["wall_ms"]
                 for key in ("n", "p50", "p95", "min", "max"):
                     self.assertIn(key, stat, c["id"])

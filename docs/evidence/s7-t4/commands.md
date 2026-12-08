@@ -29,3 +29,21 @@ commands 11 to 13 (the scorer's per-question rows are not kept; the file holds i
 was edited after the second builder's commit (`ff93105c`) in the commit that holds this file: the engine's session-write
 cells `applyserve-open/*` (ruling 27) and the 2 GB stop of `slices_shape.py` (ruling 31); `environment.json` records the
 parent commit and `tracked_tree_changed: true` because the run was taken before that commit was made.
+
+## Rework 1 (7 Dec 2026, after the validation and the review)
+
+The same rules: every command in the foreground, from the repository root, `PATH` holding the Zig 0.16 binary directory,
+`SEARCH_SIMPLI_LIBRARY_PATH` unset, `SEARCHD` the same binary (sha256 `99ed6938...a6dccb0`). The rework's cells went into an
+`--out` directory of their own (`rework1/results.json` is their summary form); `results.json` above holds the first run's cells with
+`fts5/start/splitter` and the two `keep_generations` 2 slices cells added and `slices/fts5` replaced, merged by cell id. `uptime` and
+`sysctl vm.swapusage` (used, of 20,480 MB) were read just before each command; no command waited for a quieter machine. The wall column
+is the sum of the cells' own times as the harness prints them (the second and third commands also generated a folder, built indexes and checked passages, which it does not count).
+
+| # | Command (cells) | Cells' time | Load before | Swap used before |
+| --- | --- | ---: | ---: | ---: |
+| R1 | `$COMMON --cells 'fts5/start/process,fts5/start/splitter'` | 5.7 s | 2.44 | 18,926.69 MB |
+| R2 | `$COMMON --cells 'slices/searchd-kept-keep2,slices/searchd-reopened-keep2,slices/fts5'` (12 slices of 2,000 files, 3 runs, `keep_generations` 2 for the library) | 61.6 s | 2.55 | 18,926.69 MB |
+| R3 | `$COMMON --cells 'update/f100000/nothing,fts5/update/f100000/nothing'` (the 100,000-file folder generated again; removed after) | 114.1 s | 2.50 | 18,926.69 MB |
+
+After R3 `pgrep -l searchd` printed nothing and no comparator `serve` process was left.
+

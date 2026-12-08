@@ -117,7 +117,11 @@ ENGINES = ("searchd", "fts5", "fts5-nosync", "fts5-tamil")  # S7-T4 ruling 22: `
 COMPARED_UPDATE_FOLDERS = ("judged-text", "judged-local")  # the comparison also updates the two judged folders
 COMPARED_UPDATE_OPS = ("nothing", "one-small", "pct-change", "pct-delete", "one-rename")
 JUDGED_FOLDERS = ("judged-text", "judged-local")
-SLICE_MODES = (("searchd-kept", "library-kept"), ("searchd-reopened", "library-reopened"), ("fts5", "fts5"))
+# (label, mode, keep_generations): the library keeps every generation unless told how many to keep; the `-keep2` cells
+# tell it to keep 2, as the consumer application does (S7-T4 ruling 37)
+SLICE_MODES = (("searchd-kept", "library-kept", None), ("searchd-reopened", "library-reopened", None),
+               ("searchd-kept-keep2", "library-kept", 2), ("searchd-reopened-keep2", "library-reopened", 2),
+               ("fts5", "fts5", None))
 SLICE_SHAPE = {"full": {"slices": 12, "files": 2000, "runs": 3}, "quick": {"slices": 3, "files": 50, "runs": 2}}
 LIBRARY_DEFAULT = ROOT / "bindings" / "dart" / "search_simpli" / "native" / "macos-arm64" / "libsearch_simpli.dylib"
 TAMIL_NOTES = {"fts5": "Tamil requests: `unicode61` cuts Tamil words at their marks, so a Tamil request matches fragments",
@@ -791,12 +795,15 @@ def comparison_cells(cells: list, quick: bool, runs, process_min, serve_min, com
                             "op": op, "runs": runs, "children": runs, "first_request": True,
                             "note": "serve --allow-write after one unmeasured search, one apply_changes request"})
     shape = SLICE_SHAPE["quick" if quick else "full"]
-    for label, mode in SLICE_MODES:
+    for label, mode, keep in SLICE_MODES:
         if label == "fts5" and "fts5" not in compared:
             continue
         out.append({"id": "slices/%s" % label, "group": "slices", "folder": "none", "mode": mode,
                     "runs": shape["runs"], "children": shape["runs"], "slices": shape["slices"], "files": shape["files"],
-                    "note": "%d slices of %d new files (1 to 3 KB) onto an index that starts empty" % (shape["slices"], shape["files"]),
+                    "note": "%d slices of %d new files (1 to 3 KB) onto an index that starts empty%s" % (
+                        shape["slices"], shape["files"],
+                        "; keep_generations %d" % keep if keep else "" if mode == "fts5" else "; every generation kept (the library's default)"),
+                    **({"keep_generations": keep} if keep else {}),
                     **({"engine": "fts5"} if label == "fts5" else {})})
     pool = cells + out
     for engine in compared:
@@ -824,6 +831,10 @@ def comparison_cells(cells: list, quick: bool, runs, process_min, serve_min, com
             if c["group"] == "update":
                 copy["note"] = "fts5_comparator.py update --folder"
             out.append(copy)
+    if "fts5" in compared:  # S7-T4 ruling 39: what the start cell does not hold, the splitter's import
+        out.append({"id": "fts5/start/splitter", "group": "start", "folder": "none", "runs": START_RUNS, "children": START_RUNS,
+                    "engine": "fts5", "splitter": True,
+                    "note": "fts5_comparator.py start --splitter: the start cell, with the splitter (`search_platform.core`) imported"})
     return out
 
 
@@ -1190,7 +1201,13 @@ class Fts5Adapter:
 
     @staticmethod
     def ready(index: Path) -> bool:
-        return (index / "passages.sqlite").is_file()
+        """The database is there and its build finished (the row a build writes last; S7-T4 ruling 42)."""
+        sys.path.insert(0, str(SCRIPTS))
+        try:
+            import fts5_comparator
+        finally:
+            sys.path.remove(str(SCRIPTS))
+        return fts5_comparator.is_complete(index)
 
     def process_argv(self, name: str, way: str, request: dict, index: Path, folder: Path, tmp_dir) -> list:
         return self.command("query", index, request["text"])
@@ -1206,8 +1223,8 @@ class Fts5Adapter:
     def session_call(self, name: str, tool: str, request: dict):
         return "search_knowledge", {"query": request["text"], "top_k": SERVE_TOP_K}
 
-    def start_cost(self, tmp_dir) -> dict:
-        return run_child(self.command("start"), TIME_LIMITS["request"], tmp_dir=tmp_dir)
+    def start_cost(self, tmp_dir, splitter: bool = False) -> dict:
+        return run_child(self.command("start", *(("--splitter",) if splitter else ())), TIME_LIMITS["request"], tmp_dir=tmp_dir)
 
     def check_argv(self, index: Path, engine_index: Path, searchd: Path) -> list:
         return self.command("check", index, "--engine-index", engine_index, "--searchd", searchd,
@@ -1529,12 +1546,13 @@ class Runner:
         """The cost of starting a process: `searchd --help` (prints and exits), START_RUNS runs; ruling 28."""
         runs = []
         for _ in range(cell["runs"]):
-            r = self.engine.start_cost(self.ws.tmp)
+            r = self.engine.start_cost(self.ws.tmp, splitter=True) if cell.get("splitter") else self.engine.start_cost(self.ws.tmp)
             runs.append(r)
         out = {"n": len(runs), "errors": sum(1 for r in runs if r["returncode"] != 0 or r["timed_out"]),
                "timed_out": sum(1 for r in runs if r["timed_out"]), "runs": runs,
                "what": "searchd --help: the process starts, prints its usage and exits" if self.engine.name == "searchd"
-               else "fts5_comparator.py start: the interpreter starts, imports what a request needs, and exits"}
+               else "fts5_comparator.py start --splitter: the start cell, then the splitter (`search_platform.core`) imported"
+               if cell.get("splitter") else "fts5_comparator.py start: the interpreter starts, imports what a request needs, and exits"}
         out.update(self.per_run(runs))
         return out
 
@@ -1666,6 +1684,8 @@ class Runner:
                     "--slices", cell["slices"], "--files", cell["files"]]
             if cell["mode"].startswith("library"):
                 argv += ["--library", self.library]
+                if cell.get("keep_generations"):
+                    argv += ["--keep-generations", cell["keep_generations"]]
             try:
                 r = run_child(argv, TIME_LIMITS["slices"], keep_stdout=True, tmp_dir=self.ws.tmp)
             finally:
@@ -2171,20 +2191,21 @@ def passages_table(rows: list) -> str:
 def slices_table(rows: list) -> str:
     lines = ["### The consumer application's shape: slices of new small files onto an index that starts empty (per slice, p50 over the runs)", "",
              label_header(rows), "",
-             "| cell | label | slice | files | write ms (p50) | p95 | open, ask, close ms (p50) | storage written MB (p50) | index dir bytes | peak footprint MB (lifetime high-water) | load start -> end |",
-             "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |"]
+             "| cell | label | slice | files | write ms (p50) | p95 | open, ask, close ms (p50) | storage written MB (p50) | bytes changed in the index dir (the newest generation; the whole database file for the comparator) | index dir bytes (the whole directory) | peak footprint MB (lifetime high-water) | load start -> end |",
+             "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |"]
     for c in rows:
         if c.get("not_measured"):
-            lines.append("| %s | %s | - | - | %s | - | - | - | - | - | %s -> %s |" % (
+            lines.append("| %s | %s | - | - | %s | - | - | - | - | - | - | %s -> %s |" % (
                 c["id"], c["label"], c["not_measured"], c["load_average_before"][0], c["load_average_after"][0]))
             continue
         for e in c["per_slice"]:
             def p50(key):
                 return (e.get(key) or {}).get("p50")
-            lines.append("| %s | %s | %d | %d | %s | %s | %s | %s | %s | %s | %s -> %s |" % (
+            lines.append("| %s | %s | %d | %d | %s | %s | %s | %s | %s | %s | %s | %s -> %s |" % (
                 c["id"], c["label"], e["slice"], e["files"], fmt(p50("wall_ms"), 1, 2),
                 fmt((e.get("wall_ms") or {}).get("p95"), 1, 2), fmt(p50("after_write_open_ask_close_ms"), 1, 2),
-                mb(p50("storage_written_bytes")), "{:,}".format(int(p50("index_dir_bytes") or 0)),
+                mb(p50("storage_written_bytes")), "{:,}".format(int(p50("index_dir_changed_bytes") or 0)),
+                "{:,}".format(int(p50("index_dir_bytes") or 0)),
                 mb(p50("peak_footprint_bytes")), c["load_average_before"][0], c["load_average_after"][0]))
     return "\n".join(lines) + "\n"
 
@@ -2208,16 +2229,17 @@ def engine_tables(cells: list, planned_ids=None, quick: bool = False, engine: st
     start = [c for c in shown if c["group"] == "start"]
     start_title, groups = group_titles(engine)
     if start:
-        c = start[0]
-        w = c["wall_ms"]
         lines += ["", "### " + start_title, "",
                   label_header(start), "",
                   "| cell | label | n | wall p50 | p95 | min | max | peak memory MB (p50) | storage read MB (p50) | load start -> end |",
-                  "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
-                  "| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s -> %s |" % (
-                      c["id"], c["label"], c["n"], fmt(w["p50"], 1, 2), fmt(w["p95"], 1, 2), fmt(w["min"], 1, 2),
-                      fmt(w["max"], 1, 2), mb(c["peak_rss_bytes"]["p50"]), read_text(c), c["load_average_before"][0],
-                      c["load_average_after"][0]), "",
+                  "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |"]
+        for c in start:
+            w = c["wall_ms"]
+            lines.append("| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s -> %s |" % (
+                c["id"], c["label"], c["n"], fmt(w["p50"], 1, 2), fmt(w["p95"], 1, 2), fmt(w["min"], 1, 2),
+                fmt(w["max"], 1, 2), mb(c["peak_rss_bytes"]["p50"]), read_text(c), c["load_average_before"][0],
+                c["load_average_after"][0]))
+        lines += ["",
                   "The cells of the one-process-per-request ways (`query` and `search`, in the answering table) include "
                   "this cost: a reader can take its p50 off theirs."]
     for group, title in groups:

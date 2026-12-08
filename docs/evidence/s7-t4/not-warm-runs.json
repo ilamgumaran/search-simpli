@@ -1,0 +1,151 @@
+{
+ "note": "Per-run wall time and storage read of the cells the harness marks NOT WARM, from the first run (docs/evidence/s7-t4/results.json holds their summaries), and of the rework's retake of update/f100000/nothing for both engines (rework1/results.json). The full per-run records of every cell are not committed (the summary form is: docs/evidence/s7-t4 results.json).",
+ "first_run": {
+  "update/f100000/nothing": {
+   "wall_ms": [
+    6334.8,
+    5841.8,
+    5917.3,
+    2988.7,
+    2098.0
+   ],
+   "storage_read_bytes": [
+    328450048,
+    327335936,
+    324456448,
+    70631424,
+    2228224
+   ],
+   "warm": {
+    "warm": false,
+    "storage_read_median_bytes": 324456448,
+    "reference": "index directory",
+    "reference_bytes": 166922903,
+    "limit_bytes": 8346145,
+    "share_of_reference": 1.9438
+   }
+  },
+  "build/f100000": {
+   "wall_ms": [
+    9140.7,
+    9363.8,
+    10940.0,
+    9391.3,
+    9433.8
+   ],
+   "storage_read_bytes": [
+    278913024,
+    291151872,
+    319889408,
+    265908224,
+    292134912
+   ],
+   "warm": {
+    "warm": false,
+    "storage_read_median_bytes": 291151872,
+    "reference": "source folder",
+    "reference_bytes": 82786726,
+    "limit_bytes": 4139336,
+    "share_of_reference": 3.5169
+   }
+  },
+  "fts5/build/f100000": {
+   "wall_ms": [
+    13902.4,
+    15317.5,
+    14392.3,
+    15040.7,
+    15076.8
+   ],
+   "storage_read_bytes": [
+    348626944,
+    419782656,
+    417763328,
+    419659776,
+    417730560
+   ],
+   "warm": {
+    "warm": false,
+    "storage_read_median_bytes": 417763328,
+    "reference": "source folder",
+    "reference_bytes": 82786726,
+    "limit_bytes": 4139336,
+    "share_of_reference": 5.0463
+   }
+  },
+  "fts5/build/f1000": {
+   "wall_ms": [
+    192.1,
+    190.1,
+    188.8,
+    187.3,
+    185.4
+   ],
+   "storage_read_bytes": [
+    528384,
+    94208,
+    65536,
+    86016,
+    94208
+   ],
+   "warm": {
+    "warm": false,
+    "storage_read_median_bytes": 94208,
+    "reference": "source folder",
+    "reference_bytes": 916353,
+    "limit_bytes": 65536,
+    "share_of_reference": 0.1028
+   }
+  }
+ },
+ "rework1": {
+  "update/f100000/nothing": {
+   "wall_ms": [
+    7643.5,
+    6494.4,
+    6600.8,
+    6409.5,
+    7031.2
+   ],
+   "storage_read_bytes": [
+    335278080,
+    331546624,
+    331362304,
+    331370496,
+    331362304
+   ],
+   "warm": {
+    "warm": false,
+    "storage_read_median_bytes": 331370496,
+    "reference": "index directory",
+    "reference_bytes": 166922903,
+    "limit_bytes": 8346145,
+    "share_of_reference": 1.9852
+   }
+  },
+  "fts5/update/f100000/nothing": {
+   "wall_ms": [
+    1629.9,
+    1491.0,
+    1535.0,
+    1510.5,
+    1521.8
+   ],
+   "storage_read_bytes": [
+    1175552,
+    8192,
+    0,
+    0,
+    0
+   ],
+   "warm": {
+    "warm": true,
+    "storage_read_median_bytes": 0,
+    "reference": "index directory",
+    "reference_bytes": 176881664,
+    "limit_bytes": 8844083,
+    "share_of_reference": 0.0
+   }
+  }
+ }
+}

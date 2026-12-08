@@ -1,4 +1,4 @@
-Labels in the cell files: loaded. 287 cells on disk.
+Labels in the cell files: loaded. 290 cells on disk.
 
 0 baseline and 147 loaded cells printed; 0 cells still labelled trial (kept, rerun with `--rerun-trials`, not printed); 98 planned cells not run; 2 printed cells marked NOT WARM (median storage read above 5 % of the index directory or source folder and above 64 KiB).
 
@@ -250,15 +250,16 @@ Cells in this table: 66 loaded; 1-minute load from 2.03 to 3.38 at the cells' st
 
 ## fts5 (a comparator: its cells carry its name)
 
-0 baseline and 126 loaded cells printed; 0 cells still labelled trial (kept, rerun with `--rerun-trials`, not printed); 0 planned cells not run; 2 printed cells marked NOT WARM (median storage read above 5 % of the index directory or source folder and above 64 KiB).
+0 baseline and 127 loaded cells printed; 0 cells still labelled trial (kept, rerun with `--rerun-trials`, not printed); 0 planned cells not run; 2 printed cells marked NOT WARM (median storage read above 5 % of the index directory or source folder and above 64 KiB).
 
 ### Process start: `fts5_comparator.py start`, a call that does no work (wall ms)
 
-Cells in this table: 1 loaded; 1-minute load from 3.10 to 3.10 at the cells' starts and ends.
+Cells in this table: 2 loaded; 1-minute load from 2.56 to 3.10 at the cells' starts and ends.
 
 | cell | label | n | wall p50 | p95 | min | max | peak memory MB (p50) | storage read MB (p50) | load start -> end |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | fts5/start/process | loaded | 30 | 75.06 | 81.78 | 73.06 | 82.05 | 21.9 | 0.0 | 3.1 -> 3.1 |
+| fts5/start/splitter | loaded | 30 | 112.63 | 118.96 | 107.19 | 120.00 | 25.4 | 0.0 | 2.56 -> 2.6 |
 
 The cells of the one-process-per-request ways (`query` and `search`, in the answering table) include this cost: a reader can take its p50 off theirs.
 
@@ -557,43 +558,67 @@ The comparator's own two clocks inside a build (p50 ms): fts5-tamil/build/judged
 
 ### The consumer application's shape: slices of new small files onto an index that starts empty (per slice, p50 over the runs)
 
-Cells in this table: 3 loaded; 1-minute load from 2.63 to 3.17 at the cells' starts and ends.
+Cells in this table: 5 loaded; 1-minute load from 2.45 to 2.94 at the cells' starts and ends.
 
-| cell | label | slice | files | write ms (p50) | p95 | open, ask, close ms (p50) | storage written MB (p50) | index dir bytes | peak footprint MB (lifetime high-water) | load start -> end |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| slices/fts5 | loaded | 1 | 2000 | 156.73 | 158.52 | 0.00 | 20.3 | 10,141,696 | 61.5 | 2.94 -> 3.17 |
-| slices/fts5 | loaded | 2 | 2000 | 147.45 | 154.56 | 0.00 | 26.8 | 19,988,480 | 76.7 | 2.94 -> 3.17 |
-| slices/fts5 | loaded | 3 | 2000 | 128.30 | 143.33 | 0.00 | 23.5 | 28,590,080 | 80.4 | 2.94 -> 3.17 |
-| slices/fts5 | loaded | 4 | 2000 | 144.48 | 155.84 | 0.00 | 27.0 | 38,940,672 | 83.0 | 2.94 -> 3.17 |
-| slices/fts5 | loaded | 5 | 2000 | 193.88 | 211.56 | 0.00 | 43.8 | 47,452,160 | 92.0 | 2.94 -> 3.17 |
-| slices/fts5 | loaded | 6 | 2000 | 134.71 | 137.23 | 0.00 | 25.7 | 56,655,872 | 92.0 | 2.94 -> 3.17 |
-| slices/fts5 | loaded | 7 | 2000 | 127.67 | 127.85 | 0.00 | 25.4 | 65,867,776 | 92.0 | 2.94 -> 3.17 |
-| slices/fts5 | loaded | 8 | 2000 | 187.95 | 191.62 | 0.00 | 38.6 | 75,259,904 | 95.3 | 2.94 -> 3.17 |
-| slices/fts5 | loaded | 9 | 2000 | 174.93 | 177.97 | 0.00 | 38.4 | 84,725,760 | 95.3 | 2.94 -> 3.17 |
-| slices/fts5 | loaded | 10 | 2000 | 134.94 | 138.33 | 0.00 | 24.0 | 93,650,944 | 95.3 | 2.94 -> 3.17 |
-| slices/fts5 | loaded | 11 | 2000 | 152.83 | 186.31 | 0.00 | 30.9 | 104,390,656 | 95.3 | 2.94 -> 3.17 |
-| slices/fts5 | loaded | 12 | 2000 | 201.96 | 202.11 | 0.00 | 45.4 | 113,373,184 | 98.9 | 2.94 -> 3.17 |
-| slices/searchd-kept | loaded | 1 | 2000 | 230.95 | 266.70 | 0.00 | 8.3 | 8,246,362 | 132.7 | 2.63 -> 2.73 |
-| slices/searchd-kept | loaded | 2 | 2000 | 263.95 | 264.07 | 0.00 | 16.4 | 24,604,067 | 184.5 | 2.63 -> 2.73 |
-| slices/searchd-kept | loaded | 3 | 2000 | 293.61 | 704.96 | 0.00 | 24.4 | 48,958,811 | 198.8 | 2.63 -> 2.73 |
-| slices/searchd-kept | loaded | 4 | 2000 | 319.52 | 335.18 | 0.00 | 32.3 | 81,254,293 | 213.2 | 2.63 -> 2.73 |
-| slices/searchd-kept | loaded | 5 | 2000 | 347.90 | 376.80 | 0.00 | 40.5 | 121,778,966 | 227.4 | 2.63 -> 2.73 |
-| slices/searchd-kept | loaded | 6 | 2000 | 374.74 | 404.88 | 0.00 | 48.8 | 170,540,274 | 250.3 | 2.63 -> 2.73 |
-| slices/searchd-kept | loaded | 7 | 2000 | 407.57 | 417.36 | 0.00 | 57.0 | 227,517,884 | 277.6 | 2.63 -> 2.73 |
-| slices/searchd-kept | loaded | 8 | 2000 | 439.19 | 447.85 | 0.00 | 65.0 | 292,519,726 | 291.3 | 2.63 -> 2.73 |
-| slices/searchd-kept | loaded | 9 | 2000 | 491.82 | 628.68 | 0.00 | 73.2 | 365,645,806 | 311.1 | 2.63 -> 2.73 |
-| slices/searchd-kept | loaded | 10 | 2000 | 521.18 | 588.91 | 0.00 | 81.3 | 446,938,625 | 333.9 | 2.63 -> 2.73 |
-| slices/searchd-kept | loaded | 11 | 2000 | 522.53 | 632.95 | 0.00 | 89.4 | 536,342,663 | 352.8 | 2.63 -> 2.73 |
-| slices/searchd-kept | loaded | 12 | 2000 | 576.14 | 686.36 | 0.00 | 97.5 | 633,781,005 | 371.1 | 2.63 -> 2.73 |
-| slices/searchd-reopened | loaded | 1 | 2000 | 234.31 | 250.97 | 18.38 | 8.3 | 8,246,362 | 132.7 | 2.73 -> 2.94 |
-| slices/searchd-reopened | loaded | 2 | 2000 | 284.17 | 287.84 | 36.16 | 16.4 | 24,604,067 | 158.2 | 2.73 -> 2.94 |
-| slices/searchd-reopened | loaded | 3 | 2000 | 310.03 | 312.12 | 53.29 | 24.4 | 48,958,811 | 172.6 | 2.73 -> 2.94 |
-| slices/searchd-reopened | loaded | 4 | 2000 | 341.34 | 367.95 | 68.98 | 32.3 | 81,254,293 | 186.9 | 2.73 -> 2.94 |
-| slices/searchd-reopened | loaded | 5 | 2000 | 363.32 | 799.79 | 87.85 | 40.5 | 121,778,966 | 201.5 | 2.73 -> 2.94 |
-| slices/searchd-reopened | loaded | 6 | 2000 | 390.34 | 404.05 | 110.45 | 48.8 | 170,540,274 | 226.6 | 2.73 -> 2.94 |
-| slices/searchd-reopened | loaded | 7 | 2000 | 421.30 | 441.24 | 127.94 | 57.0 | 227,517,884 | 253.7 | 2.73 -> 2.94 |
-| slices/searchd-reopened | loaded | 8 | 2000 | 441.44 | 460.91 | 150.53 | 65.0 | 292,519,726 | 279.7 | 2.73 -> 2.94 |
-| slices/searchd-reopened | loaded | 9 | 2000 | 468.84 | 566.92 | 161.81 | 73.2 | 365,645,806 | 306.0 | 2.73 -> 2.94 |
-| slices/searchd-reopened | loaded | 10 | 2000 | 493.12 | 599.54 | 179.69 | 81.3 | 446,938,625 | 332.5 | 2.73 -> 2.94 |
-| slices/searchd-reopened | loaded | 11 | 2000 | 523.22 | 540.80 | 209.56 | 89.4 | 536,342,663 | 358.9 | 2.73 -> 2.94 |
-| slices/searchd-reopened | loaded | 12 | 2000 | 584.16 | 585.49 | 250.20 | 97.5 | 633,781,005 | 384.8 | 2.73 -> 2.94 |
+| cell | label | slice | files | write ms (p50) | p95 | open, ask, close ms (p50) | storage written MB (p50) | bytes changed in the index dir (the newest generation; the whole database file for the comparator) | index dir bytes (the whole directory) | peak footprint MB (lifetime high-water) | load start -> end |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| slices/fts5 | loaded | 1 | 2000 | 159.32 | 167.27 | 0.00 | 20.3 | 10,108,928 | 10,141,696 | 62.5 | 2.82 -> 2.64 |
+| slices/fts5 | loaded | 2 | 2000 | 151.69 | 158.21 | 0.00 | 26.8 | 19,955,712 | 19,988,480 | 77.0 | 2.82 -> 2.64 |
+| slices/fts5 | loaded | 3 | 2000 | 128.49 | 146.89 | 0.00 | 23.5 | 28,557,312 | 28,590,080 | 81.0 | 2.82 -> 2.64 |
+| slices/fts5 | loaded | 4 | 2000 | 149.95 | 150.19 | 0.00 | 27.0 | 38,907,904 | 38,940,672 | 83.4 | 2.82 -> 2.64 |
+| slices/fts5 | loaded | 5 | 2000 | 204.17 | 217.74 | 0.00 | 43.8 | 47,452,160 | 47,452,160 | 92.4 | 2.82 -> 2.64 |
+| slices/fts5 | loaded | 6 | 2000 | 142.61 | 161.45 | 0.00 | 25.7 | 56,590,336 | 56,655,872 | 92.4 | 2.82 -> 2.64 |
+| slices/fts5 | loaded | 7 | 2000 | 134.07 | 136.19 | 0.00 | 25.4 | 65,802,240 | 65,867,776 | 92.4 | 2.82 -> 2.64 |
+| slices/fts5 | loaded | 8 | 2000 | 189.96 | 192.20 | 0.00 | 38.6 | 75,194,368 | 75,259,904 | 95.6 | 2.82 -> 2.64 |
+| slices/fts5 | loaded | 9 | 2000 | 182.72 | 184.80 | 0.00 | 38.4 | 84,660,224 | 84,725,760 | 95.6 | 2.82 -> 2.64 |
+| slices/fts5 | loaded | 10 | 2000 | 136.50 | 143.42 | 0.00 | 24.0 | 93,585,408 | 93,650,944 | 95.6 | 2.82 -> 2.64 |
+| slices/fts5 | loaded | 11 | 2000 | 168.30 | 170.70 | 0.00 | 30.9 | 104,325,120 | 104,390,656 | 95.6 | 2.82 -> 2.64 |
+| slices/fts5 | loaded | 12 | 2000 | 210.63 | 212.62 | 0.00 | 45.4 | 113,307,648 | 113,373,184 | 99.3 | 2.82 -> 2.64 |
+| slices/searchd-kept | loaded | 1 | 2000 | 230.95 | 266.70 | 0.00 | 8.3 | 8,246,362 | 8,246,362 | 132.7 | 2.63 -> 2.73 |
+| slices/searchd-kept | loaded | 2 | 2000 | 263.95 | 264.07 | 0.00 | 16.4 | 16,358,445 | 24,604,067 | 184.5 | 2.63 -> 2.73 |
+| slices/searchd-kept | loaded | 3 | 2000 | 293.61 | 704.96 | 0.00 | 24.4 | 24,355,484 | 48,958,811 | 198.8 | 2.63 -> 2.73 |
+| slices/searchd-kept | loaded | 4 | 2000 | 319.52 | 335.18 | 0.00 | 32.3 | 32,296,222 | 81,254,293 | 213.2 | 2.63 -> 2.73 |
+| slices/searchd-kept | loaded | 5 | 2000 | 347.90 | 376.80 | 0.00 | 40.5 | 40,525,414 | 121,778,966 | 227.4 | 2.63 -> 2.73 |
+| slices/searchd-kept | loaded | 6 | 2000 | 374.74 | 404.88 | 0.00 | 48.8 | 48,762,049 | 170,540,274 | 250.3 | 2.63 -> 2.73 |
+| slices/searchd-kept | loaded | 7 | 2000 | 407.57 | 417.36 | 0.00 | 57.0 | 56,978,351 | 227,517,884 | 277.6 | 2.63 -> 2.73 |
+| slices/searchd-kept | loaded | 8 | 2000 | 439.19 | 447.85 | 0.00 | 65.0 | 65,002,583 | 292,519,726 | 291.3 | 2.63 -> 2.73 |
+| slices/searchd-kept | loaded | 9 | 2000 | 491.82 | 628.68 | 0.00 | 73.2 | 73,126,821 | 365,645,806 | 311.1 | 2.63 -> 2.73 |
+| slices/searchd-kept | loaded | 10 | 2000 | 521.18 | 588.91 | 0.00 | 81.3 | 81,293,560 | 446,938,625 | 333.9 | 2.63 -> 2.73 |
+| slices/searchd-kept | loaded | 11 | 2000 | 522.53 | 632.95 | 0.00 | 89.4 | 89,404,786 | 536,342,663 | 352.8 | 2.63 -> 2.73 |
+| slices/searchd-kept | loaded | 12 | 2000 | 576.14 | 686.36 | 0.00 | 97.5 | 97,439,090 | 633,781,005 | 371.1 | 2.63 -> 2.73 |
+| slices/searchd-reopened | loaded | 1 | 2000 | 234.31 | 250.97 | 18.38 | 8.3 | 8,246,362 | 8,246,362 | 132.7 | 2.73 -> 2.94 |
+| slices/searchd-reopened | loaded | 2 | 2000 | 284.17 | 287.84 | 36.16 | 16.4 | 16,358,445 | 24,604,067 | 158.2 | 2.73 -> 2.94 |
+| slices/searchd-reopened | loaded | 3 | 2000 | 310.03 | 312.12 | 53.29 | 24.4 | 24,355,484 | 48,958,811 | 172.6 | 2.73 -> 2.94 |
+| slices/searchd-reopened | loaded | 4 | 2000 | 341.34 | 367.95 | 68.98 | 32.3 | 32,296,222 | 81,254,293 | 186.9 | 2.73 -> 2.94 |
+| slices/searchd-reopened | loaded | 5 | 2000 | 363.32 | 799.79 | 87.85 | 40.5 | 40,525,414 | 121,778,966 | 201.5 | 2.73 -> 2.94 |
+| slices/searchd-reopened | loaded | 6 | 2000 | 390.34 | 404.05 | 110.45 | 48.8 | 48,762,049 | 170,540,274 | 226.6 | 2.73 -> 2.94 |
+| slices/searchd-reopened | loaded | 7 | 2000 | 421.30 | 441.24 | 127.94 | 57.0 | 56,978,351 | 227,517,884 | 253.7 | 2.73 -> 2.94 |
+| slices/searchd-reopened | loaded | 8 | 2000 | 441.44 | 460.91 | 150.53 | 65.0 | 65,002,583 | 292,519,726 | 279.7 | 2.73 -> 2.94 |
+| slices/searchd-reopened | loaded | 9 | 2000 | 468.84 | 566.92 | 161.81 | 73.2 | 73,126,821 | 365,645,806 | 306.0 | 2.73 -> 2.94 |
+| slices/searchd-reopened | loaded | 10 | 2000 | 493.12 | 599.54 | 179.69 | 81.3 | 81,293,560 | 446,938,625 | 332.5 | 2.73 -> 2.94 |
+| slices/searchd-reopened | loaded | 11 | 2000 | 523.22 | 540.80 | 209.56 | 89.4 | 89,404,786 | 536,342,663 | 358.9 | 2.73 -> 2.94 |
+| slices/searchd-reopened | loaded | 12 | 2000 | 584.16 | 585.49 | 250.20 | 97.5 | 97,439,090 | 633,781,005 | 384.8 | 2.73 -> 2.94 |
+| slices/searchd-kept-keep2 | loaded | 1 | 2000 | 224.10 | 244.06 | 0.00 | 8.3 | 8,246,362 | 8,246,362 | 132.7 | 2.55 -> 2.45 |
+| slices/searchd-kept-keep2 | loaded | 2 | 2000 | 259.67 | 279.25 | 0.00 | 16.4 | 16,358,445 | 24,604,067 | 184.5 | 2.55 -> 2.45 |
+| slices/searchd-kept-keep2 | loaded | 3 | 2000 | 281.44 | 321.98 | 0.00 | 24.4 | 24,355,484 | 40,713,189 | 198.9 | 2.55 -> 2.45 |
+| slices/searchd-kept-keep2 | loaded | 4 | 2000 | 309.62 | 321.14 | 0.00 | 32.3 | 32,296,222 | 56,650,966 | 213.2 | 2.55 -> 2.45 |
+| slices/searchd-kept-keep2 | loaded | 5 | 2000 | 355.24 | 357.44 | 0.00 | 40.5 | 40,525,414 | 72,820,895 | 227.4 | 2.55 -> 2.45 |
+| slices/searchd-kept-keep2 | loaded | 6 | 2000 | 386.22 | 420.90 | 0.00 | 48.8 | 48,762,049 | 89,286,722 | 250.4 | 2.55 -> 2.45 |
+| slices/searchd-kept-keep2 | loaded | 7 | 2000 | 431.77 | 456.10 | 0.00 | 57.0 | 56,978,351 | 105,739,659 | 277.6 | 2.55 -> 2.45 |
+| slices/searchd-kept-keep2 | loaded | 8 | 2000 | 438.13 | 468.47 | 0.00 | 65.0 | 65,002,583 | 121,980,193 | 291.4 | 2.55 -> 2.45 |
+| slices/searchd-kept-keep2 | loaded | 9 | 2000 | 466.28 | 506.71 | 0.00 | 73.2 | 73,126,821 | 138,128,663 | 311.1 | 2.55 -> 2.45 |
+| slices/searchd-kept-keep2 | loaded | 10 | 2000 | 505.45 | 546.97 | 0.00 | 81.3 | 81,293,560 | 154,419,640 | 333.9 | 2.55 -> 2.45 |
+| slices/searchd-kept-keep2 | loaded | 11 | 2000 | 528.09 | 566.01 | 0.00 | 89.4 | 89,404,786 | 170,697,598 | 352.8 | 2.55 -> 2.45 |
+| slices/searchd-kept-keep2 | loaded | 12 | 2000 | 565.80 | 586.48 | 0.00 | 97.5 | 97,439,090 | 186,843,128 | 371.1 | 2.55 -> 2.45 |
+| slices/searchd-reopened-keep2 | loaded | 1 | 2000 | 222.69 | 224.61 | 17.48 | 8.3 | 8,246,362 | 8,246,362 | 132.7 | 2.45 -> 2.82 |
+| slices/searchd-reopened-keep2 | loaded | 2 | 2000 | 257.41 | 263.31 | 33.19 | 16.4 | 16,358,445 | 24,604,067 | 158.1 | 2.45 -> 2.82 |
+| slices/searchd-reopened-keep2 | loaded | 3 | 2000 | 286.17 | 303.23 | 51.36 | 24.4 | 24,355,484 | 40,713,189 | 172.5 | 2.45 -> 2.82 |
+| slices/searchd-reopened-keep2 | loaded | 4 | 2000 | 337.97 | 339.56 | 73.23 | 32.3 | 32,296,222 | 56,650,966 | 186.8 | 2.45 -> 2.82 |
+| slices/searchd-reopened-keep2 | loaded | 5 | 2000 | 365.74 | 368.27 | 89.11 | 40.5 | 40,525,414 | 72,820,895 | 201.4 | 2.45 -> 2.82 |
+| slices/searchd-reopened-keep2 | loaded | 6 | 2000 | 383.92 | 385.21 | 111.15 | 48.8 | 48,762,049 | 89,286,722 | 226.4 | 2.45 -> 2.82 |
+| slices/searchd-reopened-keep2 | loaded | 7 | 2000 | 410.24 | 426.89 | 135.03 | 57.0 | 56,978,351 | 105,739,659 | 253.6 | 2.45 -> 2.82 |
+| slices/searchd-reopened-keep2 | loaded | 8 | 2000 | 463.06 | 465.09 | 153.08 | 65.0 | 65,002,583 | 121,980,193 | 279.6 | 2.45 -> 2.82 |
+| slices/searchd-reopened-keep2 | loaded | 9 | 2000 | 476.12 | 482.60 | 161.14 | 73.2 | 73,126,821 | 138,128,663 | 305.9 | 2.45 -> 2.82 |
+| slices/searchd-reopened-keep2 | loaded | 10 | 2000 | 494.12 | 514.89 | 177.23 | 81.3 | 81,293,560 | 154,419,640 | 332.4 | 2.45 -> 2.82 |
+| slices/searchd-reopened-keep2 | loaded | 11 | 2000 | 519.95 | 529.03 | 197.70 | 89.4 | 89,404,786 | 170,697,598 | 358.7 | 2.45 -> 2.82 |
+| slices/searchd-reopened-keep2 | loaded | 12 | 2000 | 546.92 | 557.33 | 217.03 | 97.5 | 97,439,090 | 186,843,128 | 384.7 | 2.45 -> 2.82 |

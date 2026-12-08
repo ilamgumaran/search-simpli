@@ -5,7 +5,7 @@
     fts5_comparator.py update INDEX (--folder FOLDER | --changes FILE)
     fts5_comparator.py query  INDEX TEXT [--top-k 10]
     fts5_comparator.py serve  INDEX [--allow-write]     one JSON-RPC request per line on standard input
-    fts5_comparator.py start                            starts, imports what `query` imports, does nothing
+    fts5_comparator.py start [--splitter]               starts, imports what `query` imports (with --splitter, the splitter too), does nothing
     fts5_comparator.py check  INDEX --engine-index DIR [--searchd PATH] [--reader-limit-bytes N]
 
 and, so that a scorer written for `searchd`'s command line can ask it (nothing in a scorer changes: `--searchd
@@ -52,6 +52,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 DB_NAME = "passages.sqlite"
 TOP_K = 10
+COMPLETE_KEY = "complete"  # the row a build writes in its last transaction; every open checks it
 BATCH_FILES = 2000  # a build commits after this many files (a bound on the WAL, not a tuning)
 TAMIL_MARKS = "".join(chr(c) for c in (0x0B82, *range(0x0BBE, 0x0BC3), *range(0x0BC6, 0x0BC9), *range(0x0BCA, 0x0BCE),
                                        0x0BD7))
@@ -97,9 +98,29 @@ def open_index(index: Path, must_exist: bool = True) -> sqlite3.Connection:
     if must_exist and not path.is_file():
         raise SystemExit("fts5_comparator: no index at %s" % index)
     conn = sqlite3.connect(str(path), isolation_level=None)
-    sync = dict(conn.execute("SELECT key, value FROM meta")).get("sync", "full") if must_exist else "full"
-    tune(conn, sync)
+    meta = dict(conn.execute("SELECT key, value FROM meta")) if must_exist else {}
+    if must_exist and meta.get(COMPLETE_KEY) != "1":
+        conn.close()
+        raise SystemExit("fts5_comparator: the index at %s is not complete (its build did not finish)" % index)
+    tune(conn, meta.get("sync", "full"))
     return conn
+
+
+def is_complete(index: Path) -> bool:
+    """True when the database at `index` holds the row a finished build writes last (S7-T4 ruling 42)."""
+    path = db_path(index)
+    if not path.is_file():
+        return False
+    try:
+        conn = sqlite3.connect(str(path), isolation_level=None)
+    except sqlite3.Error:
+        return False
+    try:
+        return conn.execute("SELECT value FROM meta WHERE key = ?", (COMPLETE_KEY,)).fetchone() == ("1",)
+    except sqlite3.Error:
+        return False
+    finally:
+        close_index(conn, index)
 
 
 def close_index(conn: sqlite3.Connection, index: Path) -> None:
@@ -242,6 +263,7 @@ def build_into(conn, root: Path, clocks: Clocks) -> dict:
         if files % BATCH_FILES == 0:
             sql(conn, clocks, "COMMIT")
             sql(conn, clocks, "BEGIN")
+    sql(conn, clocks, "INSERT OR REPLACE INTO meta VALUES(?, ?)", (COMPLETE_KEY, "1"))  # the last row of the last transaction
     finish(conn, clocks)
     return {"files": files, "files_with_passages": read, "passages": next_row - 1}
 
@@ -401,6 +423,8 @@ def match_expression(text: str):
 def search(conn, text: str, top_k: int = TOP_K) -> dict:
     """The answer to a request, from the text stored in the index: up to `top_k` passages in rank order, each with the
     chunk id, the citation (path, first and last line), the text and a score (the negated bm25: larger is better)."""
+    if top_k < 1:
+        raise ValueError("top_k must be at least 1, not %d" % top_k)
     expression = match_expression(text)
     results = []
     if expression is not None:
@@ -416,11 +440,15 @@ def search(conn, text: str, top_k: int = TOP_K) -> dict:
 # ----------------------------------------------------------------------------------------------------------------
 
 def handle(conn, line: bytes, allow_write: bool, index: Path):
-    """One request line to one response document (a dict)."""
-    request = json.loads(line)
-    identifier = request.get("id")
-    method, params = request.get("method"), request.get("params") or {}
+    """One request line to one response document (a dict). A line that is not a JSON object, an unknown method and a
+    request that fails each get an error answer; the session goes on (S7-T4 ruling 42)."""
+    identifier = None
     try:
+        request = json.loads(line)
+        if not isinstance(request, dict):
+            raise ValueError("a request is a JSON object")
+        identifier = request.get("id")
+        method, params = request.get("method"), request.get("params") or {}
         if method == "search_knowledge":
             result = search(conn, params["query"], int(params.get("top_k", TOP_K)))
         elif method == "apply_changes":
@@ -512,7 +540,8 @@ def check_by_serve(index: Path, engine_index: Path, searchd: Path) -> dict:
         proc.stdin.flush()
         return json.loads(proc.stdout.readline())
 
-    mine = differ = missing = 0
+    mine = differ = missing = duplicates = 0
+    seen = set()
     examples = []
     try:
         engine_count, cursor = 0, None
@@ -524,6 +553,11 @@ def check_by_serve(index: Path, engine_index: Path, searchd: Path) -> dict:
                 break
         for cid, path, start, end, text in comparator_rows(index):
             mine += 1
+            if cid in seen:  # one passage held twice (counts per id, S7-T4 ruling 42)
+                duplicates += 1
+                examples.append({"id": cid, "problem": "held more than once"})
+                continue
+            seen.add(cid)
             answer = call("read_chunk", {"chunk_id": cid})
             result = answer.get("result")
             if not result:
@@ -546,8 +580,10 @@ def check_by_serve(index: Path, engine_index: Path, searchd: Path) -> dict:
             proc.wait()
         proc.stdout.close()
     return {"way": "list_sources+read_chunk", "comparator_passages": mine, "engine_passages": engine_count,
-            "only_in_comparator": missing, "only_in_engine": max(0, engine_count - mine + missing), "differ": differ,
-            "equal": mine == engine_count and not missing and not differ, "examples": examples[:5]}
+            "only_in_comparator": missing, "only_in_engine": max(0, engine_count - len(seen) + missing), "differ": differ,
+            "duplicates": duplicates, "distinct_ids": len(seen),
+            "equal": len(seen) == engine_count and mine == engine_count and not missing and not differ and not duplicates,
+            "examples": examples[:5]}
 
 
 def run_check(index: Path, engine_index: Path, searchd, reader_limit: int) -> dict:
@@ -579,6 +615,8 @@ def main(argv=None) -> int:
     command, rest = argv[0], argv[1:]
     parser = argparse.ArgumentParser(prog="fts5_comparator.py " + command)
     if command == "start":
+        if "--splitter" in rest:  # the start cell with the splitter imported (S7-T4 ruling 39)
+            core()
         return 0
     if command in ("build", "index"):
         parser.add_argument("folder", type=Path)

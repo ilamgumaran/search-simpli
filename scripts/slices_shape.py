@@ -3,7 +3,7 @@
 index that starts empty. One process, one run; the harness (`measured_baseline.py --cells 'slices/*'`) starts it as a
 child, with a time limit, once per run.
 
-    slices_shape.py MODE --work DIR --slices N --files M [--library PATH]
+    slices_shape.py MODE --work DIR --slices N --files M [--library PATH] [--keep-generations N]
 
 MODE `library-kept`, `library-reopened` (the engine through `ss_apply_changes` of the shipped library: a handle opened
 after the first slice is kept open through the later writes, or closed before each write and opened, asked a status and a
@@ -110,8 +110,8 @@ class Library:
         lib.ss_query.restype = ctypes.c_void_p
         self.lib = lib
 
-    def apply(self, index: str, request: bytes) -> None:
-        result = self.lib.ss_apply_changes(index.encode(), request, None)
+    def apply(self, index: str, request: bytes, options: bytes | None = None) -> None:
+        result = self.lib.ss_apply_changes(index.encode(), request, options)
         if not result:
             raise SystemExit("ss_apply_changes failed: " + self.lib.ss_last_error().decode())
         self.lib.ss_free(result)
@@ -133,7 +133,8 @@ class Library:
         self.lib.ss_close(handle)
 
 
-def run(mode: str, work: Path, slices: int, files: int, library: str | None) -> dict:
+def run(mode: str, work: Path, slices: int, files: int, library: str | None, keep_generations: int | None = None) -> dict:
+    options = json.dumps({"keep_generations": keep_generations}).encode() if keep_generations else None
     source = Source()
     index = work / "index"
     lib = Library(library) if mode.startswith("library") else None
@@ -145,6 +146,7 @@ def run(mode: str, work: Path, slices: int, files: int, library: str | None) -> 
         conn = comparator.sqlite3.connect(str(comparator.db_path(index)), isolation_level=None)
         comparator.tune(conn, "full")
         comparator.create(conn, "unicode61", "full")
+        conn.execute("INSERT INTO meta VALUES(?, ?)", (comparator.COMPLETE_KEY, "1"))  # an empty index is the start, not a build
     handle = None
     out = []
     stopped = False
@@ -159,7 +161,7 @@ def run(mode: str, work: Path, slices: int, files: int, library: str | None) -> 
                 lib.close(handle)
                 handle = None
             started = time.perf_counter_ns()
-            lib.apply(str(index), payload)
+            lib.apply(str(index), payload, options)
             elapsed = time.perf_counter_ns() - started
             if mode == "library-kept" and handle is None:
                 handle = lib.open(str(index))
@@ -172,7 +174,8 @@ def run(mode: str, work: Path, slices: int, files: int, library: str | None) -> 
                 extra = (time.perf_counter_ns() - started) / 1e6
         else:
             started = time.perf_counter_ns()
-            comparator.apply_changes(conn, request, comparator.Clocks())
+            # the same span as the library's: the request's JSON is parsed inside the clock (S7-T4 ruling 45)
+            comparator.apply_changes(conn, json.loads(payload), comparator.Clocks())
             elapsed = time.perf_counter_ns() - started
         after = listing(index)
         counters = footprint()
@@ -200,11 +203,13 @@ def main(argv=None) -> int:
     parser.add_argument("--slices", type=int, required=True)
     parser.add_argument("--files", type=int, required=True)
     parser.add_argument("--library", default=None)
+    parser.add_argument("--keep-generations", type=int, default=None,
+                        help="the library's `keep_generations` option (absent: every generation is kept, the library's default)")
     args = parser.parse_args(argv)
     if args.mode.startswith("library") and not args.library:
         parser.error("the library modes need --library")
     args.work.mkdir(parents=True, exist_ok=True)
-    print(json.dumps(run(args.mode, args.work, args.slices, args.files, args.library)))
+    print(json.dumps(run(args.mode, args.work, args.slices, args.files, args.library, args.keep_generations)))
     return 0
 
 
