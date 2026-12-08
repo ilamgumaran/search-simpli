@@ -888,16 +888,136 @@ def label_header(rows: list) -> str:
     return "Cells in this table: %s." % text
 
 
+class SearchdAdapter:
+    """The engine adapter (S7-T4, ruling 2): every operation a cell needs from an engine, in one place. `searchd` is
+    the first implementation; its command lines and JSON-RPC methods are written here and nowhere else in the
+    harness. An adapter has `name`, `binary` and these operations (a second engine implements the same):
+
+    - `build(folder, index, tmp_dir)`                      build an index of a folder in a new process (keeps stdout)
+    - `update_from_folder(folder, index, tmp_dir, extra)`  bring an index up to date by rescanning the folder
+    - `apply_changes(index, request_file, tmp_dir)`        update an index from a change list in a file, new process
+    - `apply_changes_in_session(index, request, limit_s)`  the same through a held-open session, one request
+    - `process_argv(...)` and `run_request(...)`           answer one request in a new process
+    - `open_session(index, limit_s, extra_args)`           a held-open session: `ServeSession`
+    - `session_call(folder_name, tool, request)`           the (method, params) a session is sent for a request
+    - `start_cost(tmp_dir)`                                a process that starts and does nothing
+    - `index_listing(index)` and `index_bytes(listing)`    the index's files (name -> size, mtime) and their bytes
+    Each process operation returns `run_child`'s result (wall_ms, CPU, peak memory, storage counters, returncode,
+    timed_out, stdout_bytes); those that keep stdout carry the engine's own report as `engine_report`."""
+
+    name = "searchd"
+
+    def __init__(self, binary: Path):
+        self.binary = Path(binary).resolve()
+
+    def build(self, folder: Path, index: Path, tmp_dir) -> dict:
+        r = run_child([self.binary, "index", folder, "--out", index], TIME_LIMITS["build"], keep_stdout=True,
+                      tmp_dir=tmp_dir)
+        r["engine_report"] = key_values(r.pop("stdout", ""))
+        r.pop("stderr", None)
+        return r
+
+    def update_from_folder(self, folder: Path, index: Path, tmp_dir, extra=()) -> dict:
+        r = run_child([self.binary, "index", folder, "--out", index, "--update", *extra], TIME_LIMITS["update"],
+                      keep_stdout=True, tmp_dir=tmp_dir)
+        r["engine_report"] = counts_only(r.pop("stdout", ""))
+        r.pop("stderr", None)
+        return r
+
+    def apply_changes(self, index: Path, request_file: Path, tmp_dir, report: bool = True) -> dict:
+        r = run_child([self.binary, "apply", index, "--changes", request_file, "--json"], TIME_LIMITS["update"],
+                      keep_stdout=report, tmp_dir=tmp_dir)
+        if report:
+            r["engine_report"] = counts_only(r.pop("stdout", ""))
+            r.pop("stderr", None)
+        return r
+
+    def apply_changes_in_session(self, index: Path, request: dict) -> dict:
+        """One `searchd serve --allow-write` on the index, one `apply_changes` request timed at the client."""
+        session = self.open_session(index, TIME_LIMITS["update"], extra_args=("--allow-write",))
+        failed = False
+        report = {}
+        elapsed = 0.0
+        try:
+            elapsed, response = session.call("apply_changes", request)
+            document = json.loads(response) if response else {}
+            if "result" in document:
+                report = {k: v for k, v in document["result"].items() if isinstance(v, int) and not isinstance(v, bool)}
+            else:
+                failed = True
+        finally:
+            usage = session.close()
+        usage["process_wall_ms"] = usage["wall_ms"]
+        usage["wall_ms"] = elapsed / 1000.0
+        usage["engine_report"] = report
+        if failed:
+            usage["returncode"] = usage["returncode"] or 1
+        return usage
+
+    def process_argv(self, name: str, way: str, request: dict, index: Path, folder: Path, tmp_dir) -> list:
+        text = request["text"]
+        if name == "judged-local":
+            import local_context_score as scorer
+            case = request["case"]
+            plan = scorer.plan_request("direct", case["request"], "nearest")
+            if way == "search":
+                ctx = {"folder": folder, "top_k": SERVE_TOP_K, "field": None, "scratch": tmp_dir}
+                return [self.binary] + scorer.direct_args(case, plan, ctx)
+            if request["kind"] == "scan":
+                argv = [self.binary, "scan", index, text, "--json", "--page-size", "100", "--time-ms", "30000"]
+                if plan["prefix"]:
+                    argv += ["--path-prefix", plan["prefix"]]
+                return argv
+            return [self.binary, "query", index, text]
+        if way == "query":
+            return [self.binary, "query", index, text]
+        return [self.binary, "search", folder, text]
+
+    def run_request(self, name: str, way: str, request: dict, index: Path, folder: Path, tmp_dir) -> dict:
+        return run_child(self.process_argv(name, way, request, index, folder, tmp_dir), TIME_LIMITS["request"],
+                         tmp_dir=tmp_dir)
+
+    def open_session(self, index: Path, limit_s: float, extra_args=()) -> "ServeSession":
+        return ServeSession(self.binary, index, limit_s, extra_args)
+
+    def session_call(self, name: str, tool: str, request: dict):
+        text = request["text"]
+        if name == "judged-local":
+            import local_context_score as scorer
+            case = request["case"]
+            plan = scorer.plan_request("walk", case["request"], "nearest")
+            return scorer.tool_call(case, plan, "", {"top_k": SERVE_TOP_K, "field": None})
+        if tool == "search_knowledge":
+            return "search_knowledge", {"query": text, "top_k": SERVE_TOP_K}
+        if tool == "find":
+            return "find", {"query": text, "mode": "phrase" if request["kind"] == "phrase" else "words",
+                            "page_size": 20}
+        return "scan", {"pattern": text}
+
+    def start_cost(self, tmp_dir) -> dict:
+        return run_child([self.binary, "--help"], TIME_LIMITS["request"], tmp_dir=tmp_dir)
+
+    @staticmethod
+    def index_listing(index: Path) -> dict:
+        return dir_listing(index)
+
+    @staticmethod
+    def index_bytes(listing: dict) -> int:
+        return dir_bytes(listing)
+
+
 class Runner:
     def __init__(self, searchd: Path, ws: Workspace, out_dir: Path, force: bool = False, rerun_trials: bool = False,
                  sample_searchd=None, load_limit: float = LOAD_LIMIT, rerun_loaded: bool = False):
         self.rerun_loaded = rerun_loaded
         self.searchd = Path(searchd).resolve()
+        self.engine = SearchdAdapter(self.searchd)
         self.ws = ws
         self.out = Path(out_dir)
         self.force = force
         self.rerun_trials = rerun_trials
         self.sample_searchd = None if sample_searchd is None else Path(sample_searchd).resolve()
+        self.sample_engine = None if self.sample_searchd is None else SearchdAdapter(self.sample_searchd)
         self.load_limit = load_limit
         self.requests_cache = {}
         self.stats = {}
@@ -913,8 +1033,7 @@ class Runner:
         index = self.ws.index(name)
         if not (index / "MANIFEST").exists():
             self.ws.remove(index)
-            done = run_child([self.searchd, "index", self.ws.folder(name), "--out", index], TIME_LIMITS["build"],
-                             tmp_dir=self.ws.tmp)
+            done = self.engine.build(self.ws.folder(name), index, self.ws.tmp)
             if done["returncode"] != 0 or done["timed_out"]:
                 raise SystemExit("index build failed for %s (exit %s)" % (name, done["returncode"]))
         return index
@@ -1003,7 +1122,7 @@ class Runner:
         if group in ("update", "apply", "applyserve", "keepgen"):
             return warm_status(median, record["index_bytes_before"]["p50"], "index directory")
         if cell.get("way") == "query":
-            return warm_status(median, dir_bytes(dir_listing(self.ws.index(cell["folder"]))), "index directory")
+            return warm_status(median, self.engine.index_bytes(self.engine.index_listing(self.ws.index(cell["folder"]))), "index directory")
         return warm_status(median, self.folder_stats(cell["folder"])["bytes"], "source folder")
 
     @staticmethod
@@ -1032,12 +1151,9 @@ class Runner:
         read_tree(folder)  # ruling 22: the source folder is read once, unmeasured, before the timed runs
         for i in range(planned):
             self.ws.remove(index)
-            r = run_child([self.searchd, "index", folder, "--out", index], TIME_LIMITS["build"], keep_stdout=True,
-                          tmp_dir=self.ws.tmp)
-            listing = dir_listing(index)
-            r["index_bytes"] = dir_bytes(listing)
-            r["engine_report"] = key_values(r.pop("stdout", ""))
-            r.pop("stderr", None)
+            r = self.engine.build(folder, index, self.ws.tmp)
+            listing = self.engine.index_listing(index)
+            r["index_bytes"] = self.engine.index_bytes(listing)
             runs.append(r)
             if r["returncode"] != 0 or r["timed_out"]:
                 break
@@ -1054,7 +1170,7 @@ class Runner:
                "bytes_written_to_index_dir": summarize(r["index_bytes"] for r in runs),
                "engine_report": runs[-1]["engine_report"], "runs": runs}
         out.update(self.per_run(runs))
-        listing = dir_listing(index)
+        listing = self.engine.index_listing(index)
         out["index_sections_bytes"] = sections_of(listing)
         out["index_size_budget"] = self.size_budget(index)
         return out
@@ -1080,7 +1196,7 @@ class Runner:
         for _ in range(cell["runs"]):
             self.ws.remove(copy)
             clone_directory(base, copy)
-            before = dir_listing(copy)
+            before = self.engine.index_listing(copy)
             mutation.apply()
             read_tree(copy)
             for relative in mutation.targets:
@@ -1088,26 +1204,22 @@ class Runner:
                     read_tree(mutation.full(relative))
             try:
                 if group in ("update", "keepgen"):
-                    r = run_child([self.searchd, "index", folder, "--out", copy, "--update", *cell.get("extra", [])],
-                                  TIME_LIMITS["update"], keep_stdout=True, tmp_dir=self.ws.tmp)
-                    r["engine_report"] = counts_only(r.pop("stdout", ""))
+                    r = self.engine.update_from_folder(folder, copy, self.ws.tmp, cell.get("extra", []))
                 else:
                     request = mutation.request()
                     request_file.write_text(json.dumps(request, separators=(",", ":")), encoding="utf-8")
                     if group == "apply":
-                        r = run_child([self.searchd, "apply", copy, "--changes", request_file, "--json"],
-                                      TIME_LIMITS["update"], keep_stdout=True, tmp_dir=self.ws.tmp)
-                        r["engine_report"] = counts_only(r.pop("stdout", ""))
+                        r = self.engine.apply_changes(copy, request_file, self.ws.tmp)
                     else:
-                        r = self.apply_over_serve(copy, request)
+                        r = self.engine.apply_changes_in_session(copy, request)
                     r["request_bytes"] = request_file.stat().st_size
                     r["request_changes"] = len(request["changes"])
             finally:
                 mutation.revert()
             r.pop("stderr", None)
-            after = dir_listing(copy)
-            r["index_bytes_before"] = dir_bytes(before)
-            r["index_bytes_after"] = dir_bytes(after)
+            after = self.engine.index_listing(copy)
+            r["index_bytes_before"] = self.engine.index_bytes(before)
+            r["index_bytes_after"] = self.engine.index_bytes(after)
             r["index_dir_written"] = changed_bytes(before, after)
             r["generations_after"] = generations_in(after)
             r["files_removed_from_index_dir"] = sorted(n for n in before if n not in after)
@@ -1146,7 +1258,7 @@ class Runner:
         """The cost of starting a process: `searchd --help` (prints and exits), START_RUNS runs; ruling 28."""
         runs = []
         for _ in range(cell["runs"]):
-            r = run_child([self.searchd, "--help"], TIME_LIMITS["request"], tmp_dir=self.ws.tmp)
+            r = self.engine.start_cost(self.ws.tmp)
             runs.append(r)
         out = {"n": len(runs), "errors": sum(1 for r in runs if r["returncode"] != 0 or r["timed_out"]),
                "timed_out": sum(1 for r in runs if r["timed_out"]), "runs": runs,
@@ -1164,15 +1276,14 @@ class Runner:
         copy = self.ws.work / ("sharing-" + name)
         self.ws.remove(copy)
         clone_directory(base, copy)
-        before = dir_listing(copy)
+        before = self.engine.index_listing(copy)
         mutation.apply()
         try:
-            r = run_child([self.searchd, "index", folder, "--out", copy, "--update"], TIME_LIMITS["update"],
-                          keep_stdout=True, tmp_dir=self.ws.tmp)
-            report = counts_only(r.pop("stdout", ""))
+            r = self.engine.update_from_folder(folder, copy, self.ws.tmp)
+            report = r["engine_report"]
         finally:
             mutation.revert()
-        after = dir_listing(copy)
+        after = self.engine.index_listing(copy)
         old_generation, new_generation = generations_in(before)[-1], generations_in(after)[-1]
         sections = {}
         for name_new in sorted(after):
@@ -1211,8 +1322,8 @@ class Runner:
         self.ws.remove(copy)
         clone_directory(base, copy)
         read_tree(copy)
-        listing = dir_listing(copy)
-        steps = [{"update": 0, "index_dir_bytes": dir_bytes(listing), "files": len(listing),
+        listing = self.engine.index_listing(copy)
+        steps = [{"update": 0, "index_dir_bytes": self.engine.index_bytes(listing), "files": len(listing),
                   "generations": generations_in(listing)}]
         runs, errors = [], 0
         for i in range(1, cell["runs"] + 1):
@@ -1220,14 +1331,13 @@ class Runner:
             request = {"changes": [{"op": "change", "root_id": "r-legacy", "path": relative,
                                     "content_base64": base64.b64encode(content).decode("ascii")}]}
             request_file.write_text(json.dumps(request, separators=(",", ":")), encoding="utf-8")
-            r = run_child([self.searchd, "apply", copy, "--changes", request_file, "--json"], TIME_LIMITS["update"],
-                          tmp_dir=self.ws.tmp)
+            r = self.engine.apply_changes(copy, request_file, self.ws.tmp, report=False)
             runs.append(r)
             if r["returncode"] != 0 or r["timed_out"]:
                 errors += 1
                 break
-            listing = dir_listing(copy)
-            steps.append({"update": i, "index_dir_bytes": dir_bytes(listing), "files": len(listing),
+            listing = self.engine.index_listing(copy)
+            steps.append({"update": i, "index_dir_bytes": self.engine.index_bytes(listing), "files": len(listing),
                           "generations": generations_in(listing)})
         self.ws.remove(copy)
         if request_file.exists():
@@ -1269,28 +1379,6 @@ class Runner:
                 "request_us_all": [round(t, 1) for t in times], "response_bytes": 939, "unmeasured_first_request": 1,
                 "what": "ServeSession against a stand-in server that answers each line at once with 939 bytes"}
 
-    def apply_over_serve(self, index: Path, request: dict) -> dict:
-        """One `searchd serve --allow-write` on the index, one `apply_changes` request timed at the client."""
-        session = ServeSession(self.searchd, index, TIME_LIMITS["update"], extra_args=("--allow-write",))
-        failed = False
-        report = {}
-        elapsed = 0.0
-        try:
-            elapsed, response = session.call("apply_changes", request)
-            document = json.loads(response) if response else {}
-            if "result" in document:
-                report = {k: v for k, v in document["result"].items() if isinstance(v, int) and not isinstance(v, bool)}
-            else:
-                failed = True
-        finally:
-            usage = session.close()
-        usage["process_wall_ms"] = usage["wall_ms"]
-        usage["wall_ms"] = elapsed / 1000.0
-        usage["engine_report"] = report
-        if failed:
-            usage["returncode"] = usage["returncode"] or 1
-        return usage
-
     # ---- sampling cells
     def sample_cell(self, cell: dict) -> dict:
         name, case = cell["folder"], cell["case"]
@@ -1304,7 +1392,7 @@ class Runner:
             for i in range(cell["runs"]):
                 out = self.ws.tmp / ("sample-%d.txt" % i)
                 CHILD_STARTS[0] += 1
-                target = subprocess.Popen([self.sample_searchd, "search", folder, requests[0]["text"]],
+                target = subprocess.Popen([self.sample_engine.binary, "search", folder, requests[0]["text"]],
                                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                           stderr=subprocess.DEVNULL, env=clean_env(), start_new_session=True)
                 text, code = self.run_sample(target.pid, out, SAMPLE_SECONDS + 5)
@@ -1312,9 +1400,9 @@ class Runner:
                 samples.append(dict(parse_sample(text, groups), sample_exit=code))
                 errors += 1 if code != 0 else 0
         else:
-            session = ServeSession(self.sample_searchd, index, TIME_LIMITS["serve"])
+            session = self.sample_engine.open_session(index, TIME_LIMITS["serve"])
             try:
-                calls = [self.serve_call(name, "scan" if case == "serve-scan" else "search_knowledge", r)
+                calls = [self.engine.session_call(name, "scan" if case == "serve-scan" else "search_knowledge", r)
                          for r in requests]
                 for method, params in calls * 3:
                     session.call(method, params)  # warm-up, not sampled
@@ -1372,25 +1460,6 @@ class Runner:
             return self.serve_requests(name, way[len("serve-"):], kind, requests, rounds, index, minimum)
         return self.process_requests(name, way, kind, requests, rounds, index, folder, cell.get("cap_requests"))
 
-    def process_argv(self, name: str, way: str, request: dict, index: Path, folder: Path) -> list:
-        text = request["text"]
-        if name == "judged-local":
-            import local_context_score as scorer
-            case = request["case"]
-            plan = scorer.plan_request("direct", case["request"], "nearest")
-            if way == "search":
-                ctx = {"folder": folder, "top_k": SERVE_TOP_K, "field": None, "scratch": self.ws.tmp}
-                return [self.searchd] + scorer.direct_args(case, plan, ctx)
-            if request["kind"] == "scan":
-                argv = [self.searchd, "scan", index, text, "--json", "--page-size", "100", "--time-ms", "30000"]
-                if plan["prefix"]:
-                    argv += ["--path-prefix", plan["prefix"]]
-                return argv
-            return [self.searchd, "query", index, text]
-        if way == "query":
-            return [self.searchd, "query", index, text]
-        return [self.searchd, "search", folder, text]
-
     def process_requests(self, name, way, kind, requests, rounds, index, folder, cap=None) -> dict:
         runs, errors = [], 0
         if cap:  # ruling 14: this many requests, the band's requests in turn
@@ -1398,10 +1467,9 @@ class Runner:
         else:
             order = [(rnd, r) for rnd in range(rounds) for r in requests]
         # ruling 22: one unmeasured request of the same kind before the timed ones (reads the index or folder in)
-        run_child(self.process_argv(name, way, order[0][1], index, folder), TIME_LIMITS["request"], tmp_dir=self.ws.tmp)
+        self.engine.run_request(name, way, order[0][1], index, folder, self.ws.tmp)
         for position, (rnd, request) in enumerate(order):
-            r = run_child(self.process_argv(name, way, request, index, folder), TIME_LIMITS["request"],
-                          tmp_dir=self.ws.tmp)
+            r = self.engine.run_request(name, way, request, index, folder, self.ws.tmp)
             r["request"] = request["id"]
             runs.append(r)
             if r["returncode"] != 0 or r["timed_out"]:
@@ -1412,31 +1480,17 @@ class Runner:
         out.update(self.per_run(runs))
         return out
 
-    def serve_call(self, name: str, tool: str, request: dict):
-        text = request["text"]
-        if name == "judged-local":
-            import local_context_score as scorer
-            case = request["case"]
-            plan = scorer.plan_request("walk", case["request"], "nearest")
-            return scorer.tool_call(case, plan, "", {"top_k": SERVE_TOP_K, "field": None})
-        if tool == "search_knowledge":
-            return "search_knowledge", {"query": text, "top_k": SERVE_TOP_K}
-        if tool == "find":
-            return "find", {"query": text, "mode": "phrase" if request["kind"] == "phrase" else "words",
-                            "page_size": 20}
-        return "scan", {"pattern": text}
-
     def serve_requests(self, name, tool, kind, requests, rounds, index, minimum=None) -> dict:
         limit = TIME_LIMITS["serve"]
-        session = ServeSession(self.searchd, index, limit)
+        session = self.engine.open_session(index, limit)
         times, errors, bytes_out = [], 0, []
         resident = None
         try:
-            method, params = self.serve_call(name, tool, requests[0])
+            method, params = self.engine.session_call(name, tool, requests[0])
             session.call(method, params)  # the unmeasured request
             for _ in range(rounds):
                 for request in requests:
-                    method, params = self.serve_call(name, tool, request)
+                    method, params = self.engine.session_call(name, tool, request)
                     elapsed, response = session.call(method, params)
                     if not response:
                         errors += 1
