@@ -321,8 +321,11 @@ about 3); sizes, bytes and memory do not depend on that.
   **After S6-T35 (merged 8 Dec):** an open handle maps its two section
   files; it holds 29.5 MiB at 24,000 files of text with natural word
   frequencies (91.2 before) and 211.4 at 24,000 term-heavy files (299.3):
-  what is left is the dictionary decoded at open. The fresh build's peak
-  is S6-T36 (on its branch `task/S6-T36`).
+  what is left is the dictionary decoded at open. **After
+  [S6-T36](../tasks/S6-T36.md) (merged 8 Dec):** a fresh build peaks at
+  598.8 MiB where it peaked at 1,122.0 (24,000 small files) and at 899.2
+  where it peaked at 1,475.9 (2,000 larger files); the peak still grows
+  with the text handed to one call.
 - **Not answered by these tables:** how often a host repeats a request; a
   cold file cache; Linux; several requests at once; absolute times (the
   rerun on a quiet machine).
