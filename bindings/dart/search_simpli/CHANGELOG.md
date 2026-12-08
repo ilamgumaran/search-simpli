@@ -1,5 +1,54 @@
 # Changelog
 
+## 0.13.4 (S6-T36; contract 2.11.0; patch: a fresh build peaks about 33 to 47 % lower, no API change)
+
+The three natives are rebuilt from the source of S6-T36. No Dart API, C ABI,
+contract (`contracts/` stays 2.11.0), index format or answer changed: the
+generation files a write produces are byte-identical to 0.13.3's, by sha256 of
+every file of every generation (fresh builds from 1 MiB to 80 MB of text through
+the library and `searchd`, the twelve slices of 2,000 files, and updates,
+deletions, renames, an update that changes nothing and a batch of additions
+over 6,000 files, over indexes with older lexical sections, and over the two
+judged folders: 0 differences). The build holds less at its peak: what a phase
+no longer needs is freed when the phase ends (the interner's tables, the
+dictionary's map, the occurrences, the base64 re-check of each file), and an
+occurrence is a 4-byte term number and then an 8-byte pair where it was 12
+bytes. Figures: macOS arm64, a Python host calling `ss_apply_changes` once on
+an empty index, the highest footprint over the footprint at the start of the
+call, one run unless a range is given; the text is words of a 40,000-word
+vocabulary each followed by a number, so that nearly every token is a new term
+(the worst case for an index):
+
+| one call on an empty index | 0.13.3 | 0.13.4 |
+| --- | --- | --- |
+| 10,000 files of 1 to 3 KB (19.1 MiB of text) | 384 to 392 MiB | 241 to 253 MiB |
+| 24,000 files of 1 to 3 KB (45.8 MiB; the call cap raised in a scratch build) | 1,123 MiB | 593 MiB |
+| 2,000 files of 20 to 60 KB (75.5 MiB) | 1,454 MiB | 897 MiB |
+| one file of 10,484,736 bytes, one line | 198 to 217 MiB | 129 to 143 MiB |
+| the same with line breaks | 184 to 203 MiB | 119 to 131 MiB |
+
+`searchd index` peaks lower in the same proportion (24,000 small files 1,122 to
+599 MiB, 2,000 files of 20 to 60 KB 1,476 to 899, 48,000 small files 1,198 on
+0.13.4, not run on 0.13.3), and on text with natural word frequencies by 14 %
+(24,000 files 435 to 373 MiB, 48,000 files 866 to 745). The build takes the same
+time (median of five interleaved runs of `searchd index`: 0.99, 0.98 and 1.02
+times the time of 0.13.3 at 6,000 and 24,000 small files and 1,000 larger
+files) and writes the same bytes. The twelfth slice of 2,000 files onto 22,000
+peaks at 240 MiB over the start of its call (265 on 0.13.3).
+
+What a host does not gain:
+
+- The peak still follows the folder: about 13 times the text handed in on that
+  vocabulary (24.5 times before) and 8 times on text with natural word
+  frequencies; a host still bounds the text it hands to one call. A fresh build
+  of 48,000 small files or of 2,000 files of 20 to 60 KB does not fit 400 MiB,
+  and the peak grows with the text. Both are for a later task (a build that
+  flushes sorted runs to scratch files and merges them).
+- One call still takes at most 10,000 changes (`SS_ERR_CAPACITY`).
+- An open handle still holds the decoded index (about 348 MiB at 24,000 small
+  files), and an update still writes a whole generation.
+- Reads: nothing on the read path changed.
+
 ## 0.13.3 (S6-T34; contract 2.11.0; patch: a write peaks lower and a closed handle gives its memory back, no API change)
 
 The three natives are rebuilt from the source of S6-T34. No Dart API, C ABI,
