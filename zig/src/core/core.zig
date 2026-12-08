@@ -684,6 +684,7 @@ pub const unicode_tables = @import("unicode_tables.zig");
 pub const verb_form_groups_test = @import("verb_form_groups_test.zig");
 pub const verb_forms = @import("verb_forms.zig");
 pub const verb_forms_test = @import("verb_forms_test.zig");
+pub const write_mapping_test = @import("write_mapping_test.zig");
 
 // `zig build test` runs this module's tests in a step of their own (zig/build.zig):
 // a test build only collects the tests of its root module's files. The reference
@@ -749,5 +750,6 @@ comptime {
         _ = verb_form_groups_test;
         _ = verb_forms;
         _ = verb_forms_test;
+        _ = write_mapping_test;
     }
 }

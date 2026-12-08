@@ -254,7 +254,7 @@ fn mapSection(io: std.Io, dir: std.Io.Dir, name: []const u8, len: usize, which: 
 /// kernel ever answers one of them; here no value is special, so none can be.
 /// With the platform's libc a refusal is `MAP_FAILED`; without it, a negative
 /// errno in the result.
-fn mapReadOnly(fd: std.posix.fd_t, len: usize) ?engine.MappedBytes {
+pub fn mapReadOnly(fd: std.posix.fd_t, len: usize) ?engine.MappedBytes {
     const posix = std.posix;
     const prot: posix.PROT = .{ .READ = true };
     const flags: posix.MAP = .{ .TYPE = .PRIVATE };
@@ -278,7 +278,7 @@ fn mapReadOnly(fd: std.posix.fd_t, len: usize) ?engine.MappedBytes {
 /// failed unmap is a panic, because the range is one this code mapped, so a
 /// failure can only mean a wrong address or length of ours; in a release build
 /// the branch is not compiled (`comptime`), so the shipped `close` is as before.
-fn unmap(bytes: engine.MappedBytes) void {
+pub fn unmap(bytes: engine.MappedBytes) void {
     if (bytes.len == 0) return;
     const result = std.posix.system.munmap(bytes.ptr, bytes.len);
     if (comptime (@import("builtin").mode == .Debug or @import("builtin").is_test)) {
