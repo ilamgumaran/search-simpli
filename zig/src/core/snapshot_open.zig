@@ -274,9 +274,16 @@ fn mapReadOnly(fd: std.posix.fd_t, len: usize) ?engine.MappedBytes {
 /// range then stays mapped (address space and the file's pages held until
 /// the process ends, nothing read or written through it), which is a leak and
 /// not a fault. `close` has no way to report it and nothing a caller could do.
+/// S6-T35 rework 2 (ruling 32): in a Debug build and in the test builds a
+/// failed unmap is a panic, because the range is one this code mapped, so a
+/// failure can only mean a wrong address or length of ours; in a release build
+/// the branch is not compiled (`comptime`), so the shipped `close` is as before.
 fn unmap(bytes: engine.MappedBytes) void {
     if (bytes.len == 0) return;
-    _ = std.posix.system.munmap(bytes.ptr, bytes.len);
+    const result = std.posix.system.munmap(bytes.ptr, bytes.len);
+    if (comptime (@import("builtin").mode == .Debug or @import("builtin").is_test)) {
+        if (std.posix.errno(result) != .SUCCESS) @panic("snapshot_open.unmap: munmap failed on a range this open mapped");
+    }
 }
 
 /// S6-T13: `MANIFEST` read whole from one open. The buffer is sized by a

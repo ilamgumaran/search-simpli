@@ -46,8 +46,8 @@
  *          that stays: a truncation can end the process with a bus error on
  *          Linux and Android (not measured), a rewrite in place may be read
  *          there unchecked, and a read error of the storage ends the
- *          process, also inside ss_open, where a read at open used to return
- *          an error. On macOS a truncation and a same-length rewrite changed
+ *          process (from the mapping's semantics; not measured), also inside
+ *          ss_open, where a read at open used to return an error. On macOS a truncation and a same-length rewrite changed
  *          no answer in the one measurement. Under a file protection class
  *          that locks with the screen a handle open at the lock may end the
  *          process at its next read (not measured). See

@@ -80,12 +80,14 @@ fault or changed bytes. On Linux and Android (from POSIX and the Linux manual,
 not measured) a truncation can end the process with a bus error on the next
 read of a page past the new end, and an overwrite in place may be read as the
 changed bytes, which are not checked again after the open. A read error of the
-storage after the open ends the process where 0.13.3's read at open returned an
-error; at the open itself it may too, because the check reads through the
+storage after the open ends the process (from the mapping's semantics; not
+measured) where 0.13.3's read at open returned an error; at the open itself it may too, because the check reads through the
 mapping. **On a phone**, under a file protection class that locks with the
 screen, a handle that is open when the device locks may end the process at its
-next read (not measured); the default class on iOS, readable after the first
-unlock, does not lock a file again. The engine does not set or check the class.
+next read (not measured); the default class on iOS, which Apple names Protected Until First User
+Authentication (`NSFileProtectionCompleteUntilFirstUserAuthentication`), keeps
+a file readable after the first unlock until the device restarts, as Apple
+documents it, so it does not lock a file again (not measured on a device). The engine does not set or check the class.
 `docs/generation-lifecycle.md` says it in one paragraph. A mapping that the
 system refuses for any reason, whatever its error, takes the fallback above and
 never undefined behaviour; the mapped bytes are read-only in the types.
