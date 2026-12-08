@@ -134,3 +134,136 @@ Decisions that belong to the maintainer: whether a labelled second FTS5 configur
 - The engine's `evidence` command's content windows against the comparator's whole passages in the scorer (the passage-byte means differ; not traced).
 - The whole Python suite as CI runs it; the Zig tests (nothing under `zig/` changed).
 - The table writer's output (`tables.md`) against the document beyond the numbers above.
+
+## Second look (reviewer, 7 Dec 2026, at `91371d38`)
+
+**May merge with follow-ups:** S1 to S6 below, all Low and all wording or hygiene. The two that bear on what the document asserts are S1, a cause given for one NOT WARM cell that the retake does not show, and S2, "most" said of Python's share where two rows show less than half. Neither changes a number.
+
+I checked the rework only: `git diff bbe82f16..91371d38` read in full, the evidence JSON by its shape, and small runs. I took no harness cell.
+
+### The items of the brief
+
+1. **Slices with `keep_generations` 2 (R1, ruling 37).**
+   - The new cells pass `{"keep_generations": 2}` as the options of every `ss_apply_changes`. The twelfth slice's directory is 186,843,128 bytes against 633,781,005 with every generation kept, so the option took effect.
+   - The disk table has newest generation, directory and the comparator's database for each way. Its one ratio is database over newest generation (1.2), and the text says no ratio is printed between a directory and a database.
+   - The library's default and the application's 2 are said at the head of section 9.
+   - `slices_shape.py` now times the same span for all three ways. The library is handed the request bytes inside the clock. The comparator runs `json.loads(payload)` inside its clock. The options bytes are built before the clock for both.
+2. **The NOT WARM marks (R2, ruling 38).**
+   - Every citation of the four cells carries the mark, in tables, in section 12 and in section 13. The one bare `build/f100000` is the sentence that defines the four.
+   - Section 12 lists the engine's runs and reads for both takes and gives the comparator's warm retake (1,522 ms).
+   - Section 2 states the retake's reads: 331.4 to 335.3 MB on every run against a 166.9 MB index. The tables keep the first run's cell with its mark.
+   - That is fair to both, with one exception, S1. Section 2's line 69 still says the folder and its index "did not stay in the file cache between runs" for all three 100,000-file cells. The retake does not show that for the engine's update: a constant 331 MB on five runs in a row fits eviction under swap and fits reads the engine always makes.
+3. **Python's share (R3, ruling 39).**
+   - The build tables carry both clocks at every folder: Python cut and SQLite.
+   - The update-from-folder rows carry the share column. The change-list head gives 37.8 of 41.2 ms at judged-text.
+   - `fts5/start/splitter` was measured. Section 4 gives 112.6 ms against 76.5 ms for `fts5/start/process` in the same command, an import of 36.1 ms.
+   - The splitter is imported by every comparator update, including nothing-changed: `walk_files` calls `core()`. So subtracting the splitter start cell is right on those rows.
+   - Residual, S3: the "splitter imported" columns at the two judged folders and the small change lists are remainders of 3 to 14 ms. The start cell's own spread is 13 ms (107 to 120), and section 4 says so, but those rows still print a two-figure ratio.
+4. **Tamil and what was not tried (R4, R5, rulings 40, 41).**
+   - Sections 1, 3, 10 and 13 now say the `tamil-latin` band holds no Tamil script and give it as counts without a cause. They say the judged-text folder holds Tamil script in 7 of 270 files. The variant's scope is stated the same way in sections 1 and 3.
+   - The "What was not tried" paragraph in section 8 and the item in section 13 name the cache, `mmap_size` and `optimize`, with my probe's 12.1 to 4.9 ms marked as unmeasured in the harness.
+   - `overlap.md` (the copy in the evidence root and the one in `builder2/` are the same file) says, of `unicode61`, "on Tamil requests it matches fragments". It says "requests of the folder include Tamil ones" only for judged-local. That is a general statement that stays true and does not claim the `tamil-latin` band is Tamil. It is acceptable as evidence of its time and need not change.
+5. **`serve`, `ready`, the passage check, the tests (R6 to R9, rulings 42, 43).**
+   - `handle` now parses inside its `try`. A non-object line, an unknown method, a failing request and `top_k` below 1 each get an error line, and the session goes on. A new test sends seven lines and checks all of that.
+   - `ready` and every `open_index` require the `complete` row, which a build writes last.
+   - `check_by_serve` counts distinct ids and duplicates. `equal` needs all of: distinct ids equal to the engine's count, rows equal to the engine's count, and no missing, differing or duplicate passage.
+   - I re-planted both faults in a detached scratch worktree, since removed:
+     - **A** (`check_by_serve` ignores the text) fails `test_the_serve_way_finds_a_passage_whose_text_alone_differs`.
+     - **B** (the engine's same-shape session write skips its search) fails `test_quick_run_both_engines_and_a_rerun_starts_no_child` with `0.0 not greater than 0 : applyserve-open/f10000/one-small`.
+     - Each plant gave 60 tests, 1 failure. With no plant: **Ran 60 tests, OK** (18.0 s, peak 125 MB), with the `searchd` whose sha256 is the evidence's.
+   - A note, not a finding: `is_complete` closes through `close_index`, which removes `-shm`. That is harmless where the harness calls it (`ensure_index`, before a build, with no other connection open). It would not be harmless beside a live session.
+6. **Ratios, the split row, `one-large`, peaks, evidence (R10 to R15, V1 to V5, rulings 44 to 46).**
+   - Ratios are given to two figures with 110 and 150. "n/c" appears in the directory-bytes columns and the split judged-local session rows, which are given apart.
+   - The `update/heavy/one-large` pair is in both section 6 tables and in section 12.
+   - "How the peaks were read" names `wait4`'s `ru_maxrss` and `proc_pid_rusage`. It says that swapping may hold a resident set down and that how much is not shown.
+   - The evidence directory is 1,683,811 bytes, as the rework says, with `results.json` in summary form.
+   - I looked up 23 numbers and recomputed 11 ratios from `results.json`, `rework1/results.json` and `not-warm-runs.json`. Thirteen numbers and five ratios are from the new section 9 tables, the splitter cell, the `one-large` pair and the retake. All agree at the precision printed.
+7. **The document from the top.**
+   - I found no target and no recommendation. Apart from the opening disclaimer, I found no sentence saying which engine is better.
+   - One adjective on a number remains, S4: "both are far below the engine's figures" in the note on the session-write table (section 6).
+   - Two sentences the tables now contradict: S2, and S5, the newest-generation wording.
+8. **Checks.**
+   - `check_no_home_paths` printed nothing (exit 0). `check_layers` OK. `check_requirements` OK. The two modules ran 60 tests, OK.
+   - Nothing under `zig/`, `bindings/`, `contracts/` or `fixtures/` differs from `origin/main`.
+   - `git diff --check` flags one blank line at the end of `commands.md` (S6).
+   - The rework commit ends with one trailer.
+   - `pgrep -l searchd` printed nothing after my runs.
+
+### R1 to R15
+
+| finding | status | by |
+| --- | --- | --- |
+| R1 slices directory | closed | `-keep2` cells; three-column disk table; no directory-to-database ratio |
+| R2 NOT WARM in "what stands out" | closed (S1 on one clause) | marks everywhere; retake; runs listed |
+| R3 Python's share at the rows | closed (S3 on small rows) | two clocks, share column, splitter start cell |
+| R4 Tamil statements | closed | sections 1, 3, 10, 13; dated note in the task file |
+| R5 untried configuration | closed | section 8 paragraph, section 13 item |
+| R6 two untested properties | closed | both plants now fail a test |
+| R7 `serve` on bad input | closed | error answer and the session goes on; test |
+| R8 `ready` on a partial build | closed | `complete` row checked by `ready` and every open; test |
+| R9 duplicates in the `serve` check | closed | distinct ids and duplicates counted; test |
+| R10 evidence size | closed | 1,683,811 bytes; summary form; how to make the full form said |
+| R11 judged-local session row | closed | split into two rows, n/c |
+| R12 `one-large` pair | closed | rows in section 6 and an item in section 12 |
+| R13 ratios | closed (S3, S4 adjacent) | two figures; n/c where not comparable |
+| R14 slices' clock | closed | same span for the three ways (ruling 45 asked no Python/SQLite split for slices) |
+| R15 peaks | closed | the call named; "how much is not shown" |
+
+### New
+
+**S1 (Low). Section 2 gives a cause the retake does not show.** Line 69 says that the folder and its index "did not stay in the file cache between runs" for `build/f100000`, `fts5/build/f100000` and `update/f100000/nothing`. For the engine's update, the retake read 331.4 to 335.3 MB on each of five runs in a row, about twice the index. Nothing in the evidence separates eviction from reads the engine always makes. **Close:** state what was read and drop the cause for that cell, or say "not shown".
+
+**S2 (Low). "Most" is untrue on two rows.** Section 13 says Python's walk, read and cut are "most of the comparator's time inside the child in the build and update cells". The heavy-tailed build's cut is 1,058 of 2,937 ms (36 %), and `update/heavy/one-large`'s share is 41 % (250.5 cut, 313.3 SQLite, 604.6 inside). **Close:** "most, except the heavy-tailed build and the one-large update", or give the range.
+
+**S3 (Low). Ratios on remainders inside the subtracted cell's spread.** The "splitter imported" columns print two-figure ratios on remainders of 3.39 to 13.9 ms:
+- the judged-text and judged-local update rows;
+- the change-list rows at 3.60, 8.32, 6.65, 12.6 and 13.9 ms.
+
+The subtracted `fts5/start/splitter` spans 107 to 120 ms, and its sibling start cell moved 1.4 ms between commands (75.1 and 76.5). Section 4 says this in general. **Close:** n/c or a mark on those rows.
+
+**S4 (Low). An adjective on a number.** "both are far below the engine's figures" (the session-write note, section 6), against ruling 47. **Close:** give the engine's figures (15.5 to 15.8 ms after one search at judged-local) or drop the clause.
+
+**S5 (Low). "Newest generation" is a little more than the files the write created.** The evidence key is `index_dir_changed_bytes`, and the slices table header says "bytes changed". Slice 12's 97,439,090 plus slice 11's 89,404,786 is 748 bytes more than the two-generation directory (186,843,128). The figure therefore also counts files every write rewrites, presumably `MANIFEST` and state. **Close:** "the files the write created or changed".
+
+**S6 (Low). Hygiene.** `docs/evidence/s7-t4/commands.md` ends with a blank line, which `git diff --check` reports.
+
+### Section 9, final: what the maintainer can and cannot take from this
+
+**The tables support:**
+- **The run itself.** What each operation took, held and wrote on this machine, loaded, for one configuration of each side: `searchd` at `5815da0b` before S6-T35, and FTS5 at SQLite's defaults driven from Python with the repository's splitter.
+- **Passages.** The comparator indexes the same passages as the engine on all six folders, checked whole.
+- **Index size.** The comparator's index is 1.1 times the engine's on all six folders. That does not depend on load.
+- **Storage written per update.** The engine writes a whole generation, about its index's size, on every update, including nothing-changed. The comparator writes changed pages: 0.3 MB for one file at 100,000 files against 166.9 MB. Load-independent.
+- **The application's shape with `keep_generations` 2.** Per-slice write times, storage written, the newest generation against the database (1.2) and footprints. Every-generation directories (633.8 MB after twelve slices) are given apart.
+- **What each returns.** Overlap counts and the text scorer's counts, as what each returns. They are not a ruling on which ranking is right.
+
+**The tables do not support:**
+- Any figure for a quiet machine. All 290 cells are `loaded`, and the run on a restarted machine is owed.
+- Any time from the four NOT WARM cells as a warm time.
+- The engine's start and session-memory figures after S6-T35.
+- FTS5's own cost apart from Python, except where the two clocks split it (builds and updates). Session and request times hold Python's `json` work.
+- FTS5 tuned: cache size, `mmap_size`, `optimize`. My synthetic probe is a hint, not a measurement.
+- Peaks free of swap. They are resident sets read while 19 of 20 GB of swap was in use.
+- The tokenizer on Tamil-script questions in the text set. The `tamil-latin` band is transliteration.
+- Comparator quality on the local-context scorer. It cannot take the comparator.
+- Why the engine read about 331 MB on every nothing-changed update at 100,000 files.
+- The "splitter imported" ratios on the small folders' rows (S3).
+- The phone. Every figure is macOS.
+
+**The questions that are his:**
+1. Whether and when the run on a restarted machine is taken, and whether it waits for S6-T35 so that the engine's start and session cells are taken once.
+2. Whether a second FTS5 configuration is measured (cache, `mmap_size`, `optimize`), or the comparison stays at the defaults.
+3. Whether the engine's behaviour on a nothing-changed update at 100,000 files is looked into, as an engine question: about 331 MB read on every retake run, and a whole 166.9 MB generation written.
+4. Whether the library's default of keeping every generation stays, given 633.8 MB against 186.8 MB after twelve slices, or remains for the caller to set.
+5. Whether the Python share is acceptable for what he wants the comparison to inform, or whether a comparator outside Python is a task of its own.
+6. Whether a local-context scorer for the comparator is wanted, at the cost of copying the engine's command surface.
+7. What, if anything, this comparison is to decide. The document makes no recommendation by design.
+8. Whether S1 to S6 land before the merge or follow it.
+
+### Not checked (second look)
+
+- Any harness cell. The rework's new cells and the retake were not re-taken. Their numbers were checked only against the committed JSON.
+- The whole Python suite (the rework reports Ran 937, OK) and the GitHub checks of the branch head.
+- `tables.md` against the document beyond the numbers above.
+- Whether the consumer application passes `keep_generations` 2 (stated by ruling 37; I did not read the application).
+- The dated notes under the second builder's report beyond reading them in the diff.
