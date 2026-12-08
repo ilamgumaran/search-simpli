@@ -3055,6 +3055,82 @@ test "S6-T36: the fresh build, with its ids and pairs and its early frees, equal
     }
 }
 
+test "S6-T36 ruling 28: the fresh build over documents of 65 to 200 tokens and one of more than 70,000 holds each term's positions as the token sequence gives them" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var prng = std.Random.DefaultPrng.init(28);
+    const random = prng.random();
+    // Thirty documents of 65 to 200 tokens, then one of 70,500 (past the 16 bits
+    // an ordinal could be cut to). Words of an invented vocabulary of 300, so
+    // that terms repeat inside a document and across them.
+    const long_tokens: usize = 70_500;
+    const count: usize = 31;
+    const sources = try a.alloc(DocSource, count);
+    for (sources, 0..) |*item, i| {
+        const tokens: usize = if (i == count - 1) long_tokens else random.intRangeAtMost(usize, 65, 200);
+        var text = std.ArrayList(u8).empty;
+        for (0..tokens) |k| {
+            if (k != 0) try text.append(a, ' ');
+            try text.print(a, "wq{d}", .{random.uintLessThan(u32, 300)});
+        }
+        const list = try @import("analyzer_v2.zig").tokenizePositioned(a, text.items);
+        try std.testing.expectEqual(tokens, list.len);
+        item.* = .{ .fresh = list };
+    }
+
+    // What the index must hold, from the token sequence itself: for each term,
+    // its (document, ordinal) pairs in document order, then ordinal order.
+    const Pair = struct { document: u32, ordinal: u32 };
+    var expected = std.StringHashMap(std.ArrayList(Pair)).init(a);
+    for (sources, 0..) |item, document| {
+        for (item.fresh, 0..) |token, ordinal| {
+            const entry = try expected.getOrPut(token.bytes);
+            if (!entry.found_existing) entry.value_ptr.* = .empty;
+            try entry.value_ptr.append(a, .{ .document = @intCast(document), .ordinal = @intCast(ordinal) });
+        }
+    }
+    var names = std.ArrayList([]const u8).empty;
+    var keys = expected.keyIterator();
+    while (keys.next()) |key| try names.append(a, key.*);
+    std.mem.sort([]const u8, names.items, {}, struct {
+        fn less(_: void, x: []const u8, y: []const u8) bool {
+            return std.mem.lessThan(u8, x, y);
+        }
+    }.less);
+
+    var no_stages = Stages{};
+    const built = try buildPositionalFresh(a, sources, &no_stages);
+    try std.testing.expectEqual(names.items.len, built.terms.len);
+    try std.testing.expectEqual(count, built.document_lengths.len);
+    for (sources, built.document_lengths) |item, length| try std.testing.expectEqual(item.fresh.len, length);
+    const sections = built.positions.?;
+    var at: usize = 0;
+    var longest_ordinal: u32 = 0;
+    for (names.items, built.terms) |name, entry| {
+        try std.testing.expectEqualStrings(name, entry.term);
+        const wanted = expected.get(name).?.items;
+        var seen: usize = 0;
+        for (built.postings[entry.postings_start..][0..entry.postings_length]) |posting| {
+            // The posting's positions: the first absolute, every later one a gap.
+            var last: u32 = 0;
+            for (0..posting.term_frequency) |k| {
+                const value = postings.readVarint(sections.positions, &at) orelse return error.TestUnexpectedResult;
+                const ordinal = if (k == 0) value else last + value;
+                last = ordinal;
+                try std.testing.expect(seen < wanted.len);
+                try std.testing.expectEqual(wanted[seen].document, posting.document_index);
+                try std.testing.expectEqual(wanted[seen].ordinal, ordinal);
+                longest_ordinal = @max(longest_ordinal, ordinal);
+                seen += 1;
+            }
+        }
+        try std.testing.expectEqual(wanted.len, seen);
+    }
+    try std.testing.expectEqual(sections.positions.len, at);
+    try std.testing.expect(longest_ordinal > 65_535);
+}
+
 test "S4-T12 ruling 4: the merge refuses a previous section 4 or 5 with a byte left over or missing, in every build" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
@@ -3455,6 +3531,19 @@ const PreviousFilename = struct {
     sections: manifest.FilenameMetadata,
 };
 
+/// S6-T36 ruling 27, test builds only: the allocator the blocks this task took
+/// out of the call's arena come from (the interner's table, the build's child
+/// arena), so that a test can see them leak or fail. Null (and not read at all
+/// outside a test build) means the page allocator.
+pub var test_build_blocks_allocator: ?std.mem.Allocator = null;
+
+fn buildBlocksAllocator() std.mem.Allocator {
+    if (@import("builtin").is_test) {
+        if (test_build_blocks_allocator) |allocator| return allocator;
+    }
+    return std.heap.page_allocator;
+}
+
 fn buildGeneration(
     allocator: std.mem.Allocator,
     work: *Work,
@@ -3519,9 +3608,10 @@ fn buildGeneration(
     // reader. The tokens and the one copy of each distinct term, which the
     // lexical build reads, live in `build_arena`, over the page allocator,
     // reset once the lexical section is encoded (their last reader).
+    const blocks = buildBlocksAllocator();
     var interned = std.StringHashMapUnmanaged(void).empty;
-    defer interned.deinit(std.heap.page_allocator);
-    var build_arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+    defer interned.deinit(blocks);
+    var build_arena = std.heap.ArenaAllocator.init(blocks);
     defer build_arena.deinit();
     const build_allocator = build_arena.allocator();
     // S6-T28 (CAP-27, FR-49): a profile record per indexed file, retained or
@@ -3634,7 +3724,7 @@ fn buildGeneration(
                 const raw = try indexer.tokenizePositioned(scratch.allocator(), options.analyzer, span.text);
                 const tokens = try build_allocator.alloc(analysis.PositionedToken, raw.len);
                 for (raw, tokens) |token, *slot| {
-                    const gop = try interned.getOrPut(std.heap.page_allocator, token.bytes);
+                    const gop = try interned.getOrPut(blocks, token.bytes);
                     if (!gop.found_existing) gop.key_ptr.* = try build_allocator.dupe(u8, token.bytes);
                     slot.* = .{ .bytes = gop.key_ptr.*, .start = token.start, .length = token.length };
                 }
@@ -3726,7 +3816,7 @@ fn buildGeneration(
     }
 
     // The chunk loop was the interner's only reader.
-    interned.deinit(std.heap.page_allocator);
+    interned.deinit(blocks);
     interned = .empty;
     stages.mark("build_documents");
     const merged_lexical = try buildPositionalMerged(allocator, if (prev) |engine| engine.lexical_index else null, prev_stream, sources.items, stages);

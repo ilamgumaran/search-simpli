@@ -1489,6 +1489,18 @@ pub fn sealV4(output: []u8) void {
 
 const ByteList = std.ArrayList(u8);
 
+/// S6-T36 ruling 27, test builds only: the allocator the encoder's working
+/// lists come from, so that a test can see them leak or fail. Null (and not
+/// read at all outside a test build) means the page allocator.
+pub var test_encoder_lists_allocator: ?std.mem.Allocator = null;
+
+fn encoderListsAllocator() std.mem.Allocator {
+    if (@import("builtin").is_test) {
+        if (test_encoder_lists_allocator) |allocator| return allocator;
+    }
+    return std.heap.page_allocator;
+}
+
 /// Write `index` as `HYBLEX03` (positions when it carries them). Needs a
 /// strictly sorted dictionary with term ranges contiguous in dictionary
 /// order, every df >= 1 and fewer than 2^31 documents.
@@ -1510,7 +1522,7 @@ pub fn encodeV3AllocMarked(allocator: std.mem.Allocator, index: postings.Index, 
     // S6-T36: the three working lists are freed when this returns, which an
     // arena caller cannot do for blocks that are not its last: they come from
     // the page allocator, and only `output` from `allocator`.
-    const tmp = std.heap.page_allocator;
+    const tmp = encoderListsAllocator();
     var lengths = ByteList.empty;
     defer lengths.deinit(tmp);
     try lengths.ensureTotalCapacity(tmp, index.document_lengths.len + 16);
