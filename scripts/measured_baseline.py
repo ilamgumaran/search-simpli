@@ -82,7 +82,7 @@ sys.path.insert(0, str(SCRIPTS))
 SCHEMA = "measured-baseline-v1"
 CAP_BYTES = 10 * 1024 * 1024
 SERVE_TOP_K = 10
-TIME_LIMITS = {"build": 1800, "update": 900, "request": 300, "serve": 1800}
+TIME_LIMITS = {"build": 1800, "update": 900, "request": 300, "serve": 1800, "slices": 1800, "check": 3600}
 
 FOLDERS = ("f1000", "f10000", "f100000", "heavy", "judged-text", "judged-local")
 GENERATED = ("f1000", "f10000", "f100000", "heavy")
@@ -113,6 +113,18 @@ SHARING_POSITION_OPS = ("first-file", "middle-file", "last-file")  # ruling 32: 
 GROWTH_UPDATES = 10  # ruling 33: one-file updates through `searchd apply`, one after the other
 FLOOR_REQUESTS = 400
 SHARING_FOLDERS = ("f10000", "f100000")
+ENGINES = ("searchd", "fts5", "fts5-nosync", "fts5-tamil")  # S7-T4 ruling 22: `--engines`; the default is `searchd` alone
+COMPARED_UPDATE_FOLDERS = ("judged-text", "judged-local")  # the comparison also updates the two judged folders
+COMPARED_UPDATE_OPS = ("nothing", "one-small", "pct-change", "pct-delete", "one-rename")
+JUDGED_FOLDERS = ("judged-text", "judged-local")
+SLICE_MODES = (("searchd-kept", "library-kept"), ("searchd-reopened", "library-reopened"), ("fts5", "fts5"))
+SLICE_SHAPE = {"full": {"slices": 12, "files": 2000, "runs": 3}, "quick": {"slices": 3, "files": 50, "runs": 2}}
+LIBRARY_DEFAULT = ROOT / "bindings" / "dart" / "search_simpli" / "native" / "macos-arm64" / "libsearch_simpli.dylib"
+TAMIL_NOTES = {"fts5": "Tamil requests: `unicode61` cuts Tamil words at their marks, so a Tamil request matches fragments",
+               "fts5-nosync": "Tamil requests: `unicode61` cuts Tamil words at their marks, so a Tamil request matches fragments",
+               "fts5-tamil": "Tamil marks are token characters here: words whole, composed and decomposed forms differ"}
+PASSAGE_CHECK_LIMIT = 2 * 1024 ** 3  # a check child whose peak passes this is flagged in its cell (the 2 GB rule)
+READER_LIMIT_BYTES = 96 * 1024 * 1024  # the documents and source sections' bytes above which the reader is not used
 SHARING_OPS = ("one-small", "nothing")
 
 CHILD_STARTS = [0]  # every child process this module starts counts here (a test reads it)
@@ -297,10 +309,11 @@ class ServeSession:
     """One `searchd serve INDEX`: newline-delimited JSON-RPC on pipes. `call` returns (microseconds, response line).
     The whole session has one time limit; `close` ends it and returns the child's usage."""
 
-    def __init__(self, searchd: Path, index: Path, limit_s: float, extra_args=()):
+    def __init__(self, searchd: Path, index: Path, limit_s: float, extra_args=(), command=None):
         CHILD_STARTS[0] += 1
         self.started = time.perf_counter()
-        self.proc = subprocess.Popen([str(searchd), "serve", str(index), *extra_args], stdin=subprocess.PIPE,
+        argv = [str(a) for a in command] if command else [str(searchd), "serve", str(index), *extra_args]
+        self.proc = subprocess.Popen(argv, stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=clean_env(),
                                      start_new_session=True)
         self.timed_out = {"timed_out": False}
@@ -387,8 +400,8 @@ class Workspace:
     def stats_file(self, name: str) -> Path:
         return self.folders / (name + ".stats.json")
 
-    def index(self, name: str) -> Path:
-        return self.indexes / name
+    def index(self, name: str, engine: str = "searchd") -> Path:
+        return self.indexes / (name if engine == "searchd" else "%s-%s" % (engine, name))
 
     def inside(self, path: Path) -> Path:
         path = Path(path).resolve()
@@ -651,6 +664,9 @@ def sections_of(listing: dict) -> dict:
 # Cells
 # ----------------------------------------------------------------------------------------------------------------
 
+ENGINE_PREFIXES = tuple(e + "/" for e in ENGINES[1:])
+
+
 def cell_file(out_dir: Path, cell_id: str) -> Path:
     return Path(out_dir) / "cells" / (cell_id.replace("/", "--") + ".json")
 
@@ -685,9 +701,12 @@ def kinds_of(folder: str) -> tuple:
     return {"judged-text": ("judged",), "judged-local": ("search", "scan")}.get(folder, BANDS)
 
 
-def all_cells(quick: bool, runs=None, process_min=None, serve_min=None) -> list:
+def all_cells(quick: bool, runs=None, process_min=None, serve_min=None, engines=("searchd",)) -> list:
     """Every cell the full run holds: dicts with id, group, folder, op/way/kind, runs and planned children.
-    The three overrides are for trials only (a trial's cells say how many runs they had)."""
+    The three overrides are for trials only (a trial's cells say how many runs they had). `engines` (S7-T4): the
+    default is `searchd` alone, whose cells and ids are those of S7-T3; naming the comparator adds the engine's own
+    cells on the two judged folders and the consumer application's shape (`slices/*`), then the comparator's cells,
+    each id headed by the comparator's name (`comparison_cells`)."""
     runs = runs or (2 if quick else 5)
     process_min = process_min or (4 if quick else 20)
     serve_min = serve_min or (20 if quick else 200)
@@ -747,7 +766,76 @@ def all_cells(quick: bool, runs=None, process_min=None, serve_min=None) -> list:
         for folder, case in SAMPLE_CASES:
             cells.append({"id": "sample/%s/%s" % (folder, case), "group": "sample", "folder": folder, "case": case,
                           "runs": 3, "children": None, "note": "3 samples of 3 s on a ReleaseSafe build"})
+    compared = [e for e in engines if e != "searchd"]
+    if compared:
+        cells += comparison_cells(cells, quick, runs, process_min, serve_min, compared)
     return cells
+
+
+def comparison_cells(cells: list, quick: bool, runs, process_min, serve_min, compared: list) -> list:
+    """S7-T4 rulings 22 and 24: the engine's update cells on the judged folders, the slices cells, and the comparator's
+    cells (a comparator has no counterpart of the engine's no-index `search`, `scan`, `find`, keep-generations, sharing,
+    growth, floor and sampling cells; `NO_COUNTERPART` lists them)."""
+    runs = runs or (2 if quick else 5)
+    out = []
+    for group, ops, what in (("update", COMPARED_UPDATE_OPS, ""), ("apply", HOST_OPS, "searchd apply, changes handed over as a request file"),
+                             ("applyserve", HOST_OPS, "serve --allow-write, one apply_changes request")):
+        for folder in COMPARED_UPDATE_FOLDERS:
+            for op in ops:
+                out.append({"id": "%s/%s/%s" % (group, folder, op), "group": group, "folder": folder, "op": op,
+                            "runs": runs, "children": runs, "note": what})
+    shape = SLICE_SHAPE["quick" if quick else "full"]
+    for label, mode in SLICE_MODES:
+        if label == "fts5" and "fts5" not in compared:
+            continue
+        out.append({"id": "slices/%s" % label, "group": "slices", "folder": "none", "mode": mode,
+                    "runs": shape["runs"], "children": shape["runs"], "slices": shape["slices"], "files": shape["files"],
+                    "note": "%d slices of %d new files (1 to 3 KB) onto an index that starts empty" % (shape["slices"], shape["files"]),
+                    **({"engine": "fts5"} if label == "fts5" else {})})
+    pool = cells + out
+    for engine in compared:
+        for c in pool:
+            if c["group"] in ("sample", "sharing", "growth", "floor", "keepgen", "slices", "sharing"):
+                continue
+            if c["group"] == "answer" and (c["way"] not in ("query", "serve-search_knowledge") or c["kind"] == "scan"):
+                continue
+            if engine == "fts5-nosync" and not (c["folder"] in JUDGED_FOLDERS and (
+                    c["group"] == "build" or c.get("op") == "one-small")):
+                continue
+            if engine == "fts5-tamil" and not (c["folder"] == "judged-local" and c["group"] in ("build", "answer")):
+                continue
+            if c["group"] in ("update", "apply", "applyserve") and c["op"] == "one-large" and c["folder"] != "heavy":
+                continue
+            copy = dict(c, id="%s/%s" % (engine, c["id"]), engine=engine)
+            if c["group"] == "start":
+                if engine != "fts5":
+                    continue
+                copy["note"] = "fts5_comparator.py start: a process that does nothing"
+            if c["group"] == "answer" and c["folder"] == "judged-local":
+                copy["note"] = TAMIL_NOTES[engine]
+            if c["group"] in ("apply", "applyserve"):
+                copy["note"] = "fts5_comparator.py update --changes (a new process)" if c["group"] == "apply" else "serve --allow-write, one apply_changes request"
+            if c["group"] == "update":
+                copy["note"] = "fts5_comparator.py update --folder"
+            out.append(copy)
+    return out
+
+
+NO_COUNTERPART = (
+    "the engine's no-index `search` way (`answer/*/search/*`): a comparator has no index-less path",
+    "the engine's `scan` way and tool (`answer/*/serve-scan/*`, the `scan` cases of the judged-local folder): FTS5 has no counterpart",
+    "the engine's `find` tool (`answer/*/serve-find/*`)",
+    "`keepgen/*` (`--keep-generations`): one database file keeps no generations",
+    "`sharing/*` (what a new generation shares with the old): there is no generation",
+    "`growth/*` (ten updates through `searchd apply`, generations accumulating): not run for the comparator",
+    "`floor/serve`: the harness's own floor for a session; the comparator's session is read by the same client",
+    "`sample/*`: macOS `sample` on a ReleaseSafe `searchd` build",
+)
+
+
+def select_engines(cells: list, engines) -> list:
+    """The cells of the engines named (`searchd`'s cells carry no `engine` key)."""
+    return [c for c in cells if c.get("engine", "searchd") in engines]
 
 
 def select_cells(cells: list, patterns: str) -> list:
@@ -1005,13 +1093,127 @@ class SearchdAdapter:
     def index_bytes(listing: dict) -> int:
         return dir_bytes(listing)
 
+    @staticmethod
+    def ready(index: Path) -> bool:
+        return (index / "MANIFEST").exists()
+
+
+def numbers_only(text: str) -> dict:
+    """The numbers of a JSON object printed by the comparator (counts and its two clocks)."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return {}
+    return {k: v for k, v in data.items() if isinstance(v, (int, float)) and not isinstance(v, bool)} \
+        if isinstance(data, dict) else {}
+
+
+class Fts5Adapter:
+    """The comparator (S7-T4 ruling 22): the same operations as `SearchdAdapter`, each a child of `fts5_comparator.py`.
+    `name` is `fts5` (the measured configuration), `fts5-nosync` (synchronous OFF) or `fts5-tamil` (the Tamil marks as
+    token characters); the last two are labelled variants on the judged folders only."""
+
+    SCRIPT = SCRIPTS / "fts5_comparator.py"
+    FLAGS = {"fts5": (), "fts5-nosync": ("--sync", "off"), "fts5-tamil": ("--tokenizer", "tamil-marks")}
+
+    def __init__(self, name: str = "fts5", python=None):
+        self.name = name
+        self.python = Path(python or sys.executable)
+        self.binary = self.python
+
+    def command(self, *args) -> list:
+        return [self.python, "-I", self.SCRIPT, *args]
+
+    def build(self, folder: Path, index: Path, tmp_dir) -> dict:
+        r = run_child(self.command("build", folder, index, *self.FLAGS[self.name]), TIME_LIMITS["build"],
+                      keep_stdout=True, tmp_dir=tmp_dir)
+        r["engine_report"] = numbers_only(r.pop("stdout", ""))
+        r.pop("stderr", None)
+        return r
+
+    def update_from_folder(self, folder: Path, index: Path, tmp_dir, extra=()) -> dict:
+        r = run_child(self.command("update", index, "--folder", folder), TIME_LIMITS["update"], keep_stdout=True,
+                      tmp_dir=tmp_dir)
+        r["engine_report"] = numbers_only(r.pop("stdout", ""))
+        r.pop("stderr", None)
+        return r
+
+    def apply_changes(self, index: Path, request_file: Path, tmp_dir, report: bool = True) -> dict:
+        r = run_child(self.command("update", index, "--changes", request_file), TIME_LIMITS["update"],
+                      keep_stdout=report, tmp_dir=tmp_dir)
+        if report:
+            r["engine_report"] = numbers_only(r.pop("stdout", ""))
+            r.pop("stderr", None)
+        return r
+
+    def apply_changes_in_session(self, index: Path, request: dict) -> dict:
+        """One `serve --allow-write` on the index, one `apply_changes` request timed at the client. The interpreter takes
+        about 150 ms to start and load what a write needs, which is not a request's time in a held-open session (ruling 6):
+        the session answers one unmeasured search first (its time is in the run as `unmeasured_first_request_ms`). The
+        engine's cell of S7-T3 has no such request (its process starts in about 2 ms: `start/process`)."""
+        session = self.open_session(index, TIME_LIMITS["update"], extra_args=("--allow-write",))
+        failed = False
+        report = {}
+        elapsed = first = 0.0
+        try:
+            first, _ = session.call("search_knowledge", {"query": "warm", "top_k": 1})
+            elapsed, response = session.call("apply_changes", request)
+            document = json.loads(response) if response else {}
+            if "result" in document:
+                report = numbers_only(json.dumps(document["result"]))
+            else:
+                failed = True
+        finally:
+            usage = session.close()
+        usage["process_wall_ms"] = usage["wall_ms"]
+        usage["wall_ms"] = elapsed / 1000.0
+        usage["unmeasured_first_request_ms"] = first / 1000.0
+        usage["engine_report"] = report
+        if failed:
+            usage["returncode"] = usage["returncode"] or 1
+        return usage
+
+    index_listing = staticmethod(SearchdAdapter.index_listing)
+    index_bytes = staticmethod(SearchdAdapter.index_bytes)
+
+    @staticmethod
+    def ready(index: Path) -> bool:
+        return (index / "passages.sqlite").is_file()
+
+    def process_argv(self, name: str, way: str, request: dict, index: Path, folder: Path, tmp_dir) -> list:
+        return self.command("query", index, request["text"])
+
+    def run_request(self, name: str, way: str, request: dict, index: Path, folder: Path, tmp_dir) -> dict:
+        return run_child(self.process_argv(name, way, request, index, folder, tmp_dir), TIME_LIMITS["request"],
+                         tmp_dir=tmp_dir)
+
+    def open_session(self, index: Path, limit_s: float, extra_args=()) -> "ServeSession":
+        return ServeSession(self.python, index, limit_s, extra_args,
+                            command=self.command("serve", index, *extra_args))
+
+    def session_call(self, name: str, tool: str, request: dict):
+        return "search_knowledge", {"query": request["text"], "top_k": SERVE_TOP_K}
+
+    def start_cost(self, tmp_dir) -> dict:
+        return run_child(self.command("start"), TIME_LIMITS["request"], tmp_dir=tmp_dir)
+
+    def check_argv(self, index: Path, engine_index: Path, searchd: Path) -> list:
+        return self.command("check", index, "--engine-index", engine_index, "--searchd", searchd,
+                            "--reader-limit-bytes", READER_LIMIT_BYTES)
+
 
 class Runner:
     def __init__(self, searchd: Path, ws: Workspace, out_dir: Path, force: bool = False, rerun_trials: bool = False,
-                 sample_searchd=None, load_limit: float = LOAD_LIMIT, rerun_loaded: bool = False):
+                 sample_searchd=None, load_limit: float = LOAD_LIMIT, rerun_loaded: bool = False,
+                 engines=("searchd",), library=None):
         self.rerun_loaded = rerun_loaded
         self.searchd = Path(searchd).resolve()
         self.engine = SearchdAdapter(self.searchd)
+        self.adapters = {"searchd": self.engine}
+        for engine_name in engines:
+            if engine_name != "searchd":
+                self.adapters[engine_name] = Fts5Adapter(engine_name)
+        self.library = Path(library).resolve() if library else LIBRARY_DEFAULT
         self.ws = ws
         self.out = Path(out_dir)
         self.force = force
@@ -1028,15 +1230,55 @@ class Runner:
             self.stats[name] = make_folder(self.ws, name)
         return self.stats[name]
 
+    def index_path(self, name: str) -> Path:
+        return self.ws.index(name, self.engine.name)
+
     def ensure_index(self, name: str) -> Path:
         self.folder_stats(name)
-        index = self.ws.index(name)
-        if not (index / "MANIFEST").exists():
+        index = self.index_path(name)
+        if not self.engine.ready(index):
             self.ws.remove(index)
             done = self.engine.build(self.ws.folder(name), index, self.ws.tmp)
             if done["returncode"] != 0 or done["timed_out"]:
                 raise SystemExit("index build failed for %s (exit %s)" % (name, done["returncode"]))
+            if self.engine.name != "searchd":
+                check = self.passage_check(name, index)
+                if not check.get("equal"):
+                    raise SystemExit("the comparator's passages of %s differ from the engine's: %s" % (name, check))
         return index
+
+    def searchd_index(self, name: str) -> Path:
+        """The engine's own index of a folder (the reference of the passage check), made if it is not there."""
+        keep = self.engine
+        self.engine = self.adapters["searchd"]
+        try:
+            return self.ensure_index(name)
+        finally:
+            self.engine = keep
+
+    def passage_check(self, name: str, index: Path) -> dict:
+        """Ruling 15: every passage of the comparator's index against the engine's index of the same folder, in a child of
+        its own (outside any timed part); its wall time and peak memory are recorded with the result."""
+        engine_index = self.searchd_index(name)
+        r = run_child(self.engine.check_argv(index, engine_index, self.adapters["searchd"].binary),
+                      TIME_LIMITS["check"], keep_stdout=True, tmp_dir=self.ws.tmp)
+        try:
+            report = json.loads(r.get("stdout", "").strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            report = {"equal": False, "error": "the check printed no result: " + r.get("stderr", "")[-200:]}
+        if r["returncode"] != 0 or r["timed_out"]:
+            report["equal"] = False
+        report.update({"check_wall_ms": r["wall_ms"], "check_peak_rss_bytes": r["maxrss_bytes"],
+                       "check_returncode": r["returncode"], "check_timed_out": r["timed_out"],
+                       "check_passed_2gb": r["maxrss_bytes"] > PASSAGE_CHECK_LIMIT})
+        return report
+
+    def clock_fields(self, runs: list) -> dict:
+        """The comparator's two clocks (ruling 16), for a build or an update cell; nothing for the engine."""
+        if self.engine.name == "searchd":
+            return {}
+        return {"comparator_clocks_ms": {k: summarize(r["engine_report"][k] for r in runs if k in r.get("engine_report", {}))
+                                         for k in ("python_cut_ms", "sqlite_ms", "inside_ms")}}
 
     def requests(self, name: str) -> list:
         if name not in self.requests_cache:
@@ -1075,7 +1317,10 @@ class Runner:
         load_before = os.getloadavg()
         started = time.time()
         wall = time.perf_counter()
-        if cell["group"] == "build":
+        self.engine = self.adapters.get(cell.get("engine", "searchd"), self.adapters["searchd"])
+        if cell["group"] == "slices":
+            record = self.slices_cell(cell)
+        elif cell["group"] == "build":
             record = self.build_cell(cell)
         elif cell["group"] in ("update", "apply", "applyserve", "keepgen"):
             record = self.update_cell(cell)
@@ -1094,6 +1339,8 @@ class Runner:
         record["warm"] = self.warm_of(cell, record)
         load_after = os.getloadavg()
         label = label_for(load_before[0], load_after[0], self.load_limit, self.ws.quick)
+        if cell.get("engine", "searchd") != "searchd":
+            record["engine"] = cell["engine"]
         record.update({"schema": SCHEMA, "id": cell["id"], "group": cell["group"], "folder": cell["folder"],
                        "label": label, "busiest_processes_at_start": busiest,
                        "load_average_before": [round(x, 2) for x in load_before],
@@ -1114,7 +1361,7 @@ class Runner:
         keep-generations, `query`) or the source folder (build, no-index `search`)."""
         group = cell["group"]
         none = {"warm": None, "reason": "not applicable: no per-run storage counter for this kind of cell"}
-        if record.get("empty") or group in ("start", "sharing", "sample", "growth", "floor") or "disk_read_bytes" not in record:
+        if record.get("empty") or group in ("start", "sharing", "sample", "growth", "floor", "slices") or "disk_read_bytes" not in record:
             return none
         median = record["disk_read_bytes"]["p50"]
         if group == "build":
@@ -1122,7 +1369,7 @@ class Runner:
         if group in ("update", "apply", "applyserve", "keepgen"):
             return warm_status(median, record["index_bytes_before"]["p50"], "index directory")
         if cell.get("way") == "query":
-            return warm_status(median, self.engine.index_bytes(self.engine.index_listing(self.ws.index(cell["folder"]))), "index directory")
+            return warm_status(median, self.engine.index_bytes(self.engine.index_listing(self.index_path(cell["folder"]))), "index directory")
         return warm_status(median, self.folder_stats(cell["folder"])["bytes"], "source folder")
 
     @staticmethod
@@ -1144,7 +1391,7 @@ class Runner:
     def build_cell(self, cell: dict) -> dict:
         name = cell["folder"]
         stats = self.folder_stats(name)
-        folder, index = self.ws.folder(name), self.ws.index(name)
+        folder, index = self.ws.folder(name), self.index_path(name)
         planned = cell["runs"]
         runs = []
         reduced = False
@@ -1170,12 +1417,20 @@ class Runner:
                "bytes_written_to_index_dir": summarize(r["index_bytes"] for r in runs),
                "engine_report": runs[-1]["engine_report"], "runs": runs}
         out.update(self.per_run(runs))
+        out.update(self.clock_fields(runs))
         listing = self.engine.index_listing(index)
         out["index_sections_bytes"] = sections_of(listing)
         out["index_size_budget"] = self.size_budget(index)
+        if self.engine.name != "searchd" and not out["errors"]:
+            out["passages_check"] = self.passage_check(name, index)  # ruling 15: not in any timed run
+            if not out["passages_check"].get("equal"):
+                out["errors"] += 1  # a build whose passages differ is an error, not a measurement
         return out
 
     def size_budget(self, index: Path) -> dict:
+        if self.engine.name != "searchd":  # the budget script reads the engine's format: here, the files of the directory
+            return {"available": True, "files": [{"file": n, "bytes": size} for n, (size, _) in
+                                                 sorted(self.engine.index_listing(index).items())]}
         target = self.ws.tmp / "budget.json"
         done = run_plain([sys.executable, "-I", SCRIPTS / "index_size_budget.py", "budget", index, "--out", target])
         if done.returncode != 0:
@@ -1252,6 +1507,7 @@ class Runner:
         if group == "keepgen":
             out["extra_arguments"] = cell.get("extra", [])
         out.update(self.per_run(runs))
+        out.update(self.clock_fields(runs))
         return out
 
     def start_cell(self, cell: dict) -> dict:
@@ -1262,7 +1518,8 @@ class Runner:
             runs.append(r)
         out = {"n": len(runs), "errors": sum(1 for r in runs if r["returncode"] != 0 or r["timed_out"]),
                "timed_out": sum(1 for r in runs if r["timed_out"]), "runs": runs,
-               "what": "searchd --help: the process starts, prints its usage and exits"}
+               "what": "searchd --help: the process starts, prints its usage and exits" if self.engine.name == "searchd"
+               else "fts5_comparator.py start: the interpreter starts, imports what a request needs, and exits"}
         out.update(self.per_run(runs))
         return out
 
@@ -1379,6 +1636,51 @@ class Runner:
                 "request_us_all": [round(t, 1) for t in times], "response_bytes": 939, "unmeasured_first_request": 1,
                 "what": "ServeSession against a stand-in server that answers each line at once with 939 bytes"}
 
+    # ---- the consumer application's shape (ruling 9, 24)
+    def slices_cell(self, cell: dict) -> dict:
+        """`slices_shape.py` once per run in a child of its own: `cell["slices"]` slices of `cell["files"]` new small files
+        onto an index that starts empty. Per slice and per run: wall time, bytes written, index bytes, footprint."""
+        if cell["mode"].startswith("library") and (sys.platform != "darwin" or not self.library.exists()):
+            return {"n": 0, "errors": 0, "not_measured": "not measured: the macOS library is not at %s (or this is not macOS)" % (
+                "the committed path" if self.library == LIBRARY_DEFAULT else "the path given")}
+        runs = []
+        work = self.ws.work / "slices"
+        for _ in range(cell["runs"]):
+            self.ws.remove(work)
+            argv = [sys.executable, "-I", SCRIPTS / "slices_shape.py", cell["mode"], "--work", work,
+                    "--slices", cell["slices"], "--files", cell["files"]]
+            if cell["mode"].startswith("library"):
+                argv += ["--library", self.library]
+            try:
+                r = run_child(argv, TIME_LIMITS["slices"], keep_stdout=True, tmp_dir=self.ws.tmp)
+            finally:
+                self.ws.remove(work)
+            try:
+                r["slices"] = json.loads(r.pop("stdout", "").strip().splitlines()[-1])["slices"]
+            except (ValueError, IndexError, KeyError):
+                r["slices"] = []
+            r.pop("stderr", None)
+            runs.append(r)
+            if r["returncode"] != 0 or r["timed_out"] or len(r["slices"]) != cell["slices"]:
+                r["returncode"] = r["returncode"] or 1
+                break
+        per_slice = []
+        for i in range(cell["slices"]):
+            rows = [r["slices"][i] for r in runs if len(r["slices"]) > i]
+            entry = {"slice": i + 1, "files": cell["files"]}
+            for key in ("wall_ms", "after_write_open_ask_close_ms", "storage_written_bytes", "index_dir_changed_bytes",
+                        "index_dir_bytes", "footprint_bytes", "peak_footprint_bytes"):
+                values = [row[key] for row in rows if key in row]
+                if values:
+                    entry[key] = summarize(values)
+            per_slice.append(entry)
+        out = {"n": len(runs), "mode": cell["mode"], "slices_planned": cell["slices"], "files_per_slice": cell["files"],
+               "errors": sum(1 for r in runs if r["returncode"] != 0 or r["timed_out"]),
+               "timed_out": sum(1 for r in runs if r["timed_out"]), "per_slice": per_slice, "runs": runs,
+               "what": cell["note"]}
+        out.update(self.per_run(runs))
+        return out
+
     # ---- sampling cells
     def sample_cell(self, cell: dict) -> dict:
         name, case = cell["folder"], cell["case"]
@@ -1457,8 +1759,12 @@ class Runner:
         minimum = cell["min_requests"]
         rounds = max(1, math.ceil(minimum / len(requests)))
         if way.startswith("serve-"):
-            return self.serve_requests(name, way[len("serve-"):], kind, requests, rounds, index, minimum)
-        return self.process_requests(name, way, kind, requests, rounds, index, folder, cell.get("cap_requests"))
+            out = self.serve_requests(name, way[len("serve-"):], kind, requests, rounds, index, minimum)
+        else:
+            out = self.process_requests(name, way, kind, requests, rounds, index, folder, cell.get("cap_requests"))
+        if self.engine.name != "searchd" and name == "judged-local":
+            out["tamil_note"] = TAMIL_NOTES[self.engine.name]  # ruling 21
+        return out
 
     def process_requests(self, name, way, kind, requests, rounds, index, folder, cap=None) -> dict:
         runs, errors = [], 0
@@ -1604,7 +1910,7 @@ class Mutation:
         self.op = op
         self.saved = []  # (path, bytes, mtime_ns) for changed and deleted files
         self.renamed = []
-        paths = readable_files(self.folder)
+        paths = [p for p in readable_files(self.folder) if os.access(os.path.join(str(folder), p), os.R_OK)]
         self.paths = paths
         step = 100
         picks = [paths[i] for i in range(7, len(paths), step)]
@@ -1786,7 +2092,82 @@ def size_by_section_lines(rows: list) -> list:
     return lines
 
 
+def group_titles(engine: str):
+    """The table titles of an engine: (start title, ((group, title), ...))."""
+    if engine == "searchd":
+        return ("Process start: `searchd --help`, a call that does no work (wall ms)",
+                (("build", "Build: `searchd index <folder> --out <new dir>` (wall ms)"),
+                 ("update", "Update: `searchd index <folder> --out <copy of the starting index> --update` (wall ms)"),
+                 ("apply", "Update: `searchd apply <copy> --changes <request file>`, the changes handed over (wall ms)"),
+                 ("applyserve", "Update: one `apply_changes` request to `searchd serve --allow-write` (request time at the client, ms)"),
+                 ("keepgen", "Update with `--keep-generations 1` (wall ms)")))
+    return ("Process start: `fts5_comparator.py start`, a call that does no work (wall ms)",
+            (("build", "Build: `fts5_comparator.py build <folder> <new dir>` (wall ms)"),
+             ("update", "Update: `fts5_comparator.py update <copy of the starting index> --folder <folder>` (wall ms)"),
+             ("apply", "Update: `fts5_comparator.py update <copy> --changes <request file>`, the changes handed over (wall ms)"),
+             ("applyserve", "Update: one `apply_changes` request to `fts5_comparator.py serve --allow-write` (request time at the client, ms)")))
+
+
 def tables(cells: list, planned_ids=None, quick: bool = False) -> str:
+    """Markdown tables from the cell files: the engine's, then one block for each comparator, then the slices (S7-T4).
+    A cell with no `engine` key is the engine's (`searchd`)."""
+    own = [c for c in cells if c.get("engine", "searchd") == "searchd" and c.get("group") != "slices"]
+    text = engine_tables(own, [i for i in (planned_ids or []) if not i.startswith(ENGINE_PREFIXES + ("slices/",))], quick)
+    for engine in ENGINES[1:]:
+        mine = [c for c in cells if c.get("engine") == engine and c.get("group") != "slices"]
+        if not mine:
+            continue
+        text += "\n## %s (a comparator: its cells carry its name)\n\n" % engine
+        text += engine_tables(mine, [i for i in (planned_ids or []) if i.startswith(engine + "/")], quick, engine)
+        text += passages_table(mine)
+    sliced = [c for c in cells if c.get("group") == "slices"]
+    if sliced:
+        text += "\n" + slices_table(sliced)
+    return text
+
+
+def passages_table(rows: list) -> str:
+    rows = [c for c in rows if c["group"] == "build" and c.get("passages_check")]
+    if not rows:
+        return ""
+    lines = ["", "### Passages: each comparator build against the engine's index of the same folder (every id, path, lines and text)", "",
+             "| cell | passages | the engine's | equal to the engine's | read by | the check's peak memory MB | wall ms |",
+             "| --- | ---: | ---: | --- | --- | ---: | ---: |"]
+    for c in rows:
+        k = c["passages_check"]
+        lines.append("| %s | %s | %s | %s | %s | %s | %s |" % (
+            c["id"], k.get("comparator_passages"), k.get("engine_passages"), "yes" if k.get("equal") else "NO",
+            k.get("way"), mb(k.get("check_peak_rss_bytes")), fmt(k.get("check_wall_ms"))))
+    lines += ["", "The comparator's own two clocks inside a build (p50 ms): " + "; ".join(
+        "%s: cut %s, SQLite %s, inside the child %s" % (c["id"], fmt(c["comparator_clocks_ms"]["python_cut_ms"].get("p50")),
+                                                      fmt(c["comparator_clocks_ms"]["sqlite_ms"].get("p50")),
+                                                      fmt(c["comparator_clocks_ms"]["inside_ms"].get("p50")))
+        for c in rows if c.get("comparator_clocks_ms")), ""]
+    return "\n".join(lines) + "\n"
+
+
+def slices_table(rows: list) -> str:
+    lines = ["### The consumer application's shape: slices of new small files onto an index that starts empty (per slice, p50 over the runs)", "",
+             label_header(rows), "",
+             "| cell | label | slice | files | write ms (p50) | p95 | open, ask, close ms (p50) | storage written MB (p50) | index dir bytes | peak footprint MB (lifetime high-water) | load start -> end |",
+             "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |"]
+    for c in rows:
+        if c.get("not_measured"):
+            lines.append("| %s | %s | - | - | %s | - | - | - | - | - | %s -> %s |" % (
+                c["id"], c["label"], c["not_measured"], c["load_average_before"][0], c["load_average_after"][0]))
+            continue
+        for e in c["per_slice"]:
+            def p50(key):
+                return (e.get(key) or {}).get("p50")
+            lines.append("| %s | %s | %d | %d | %s | %s | %s | %s | %s | %s | %s -> %s |" % (
+                c["id"], c["label"], e["slice"], e["files"], fmt(p50("wall_ms"), 1, 2),
+                fmt((e.get("wall_ms") or {}).get("p95"), 1, 2), fmt(p50("after_write_open_ask_close_ms"), 1, 2),
+                mb(p50("storage_written_bytes")), "{:,}".format(int(p50("index_dir_bytes") or 0)),
+                mb(p50("peak_footprint_bytes")), c["load_average_before"][0], c["load_average_after"][0]))
+    return "\n".join(lines) + "\n"
+
+
+def engine_tables(cells: list, planned_ids=None, quick: bool = False, engine: str = "searchd") -> str:
     """Markdown tables from the cell files: baseline, loaded and quick cells are printed, each table headed by its
     label counts and load range; the counts of cells still labelled trial, of cells not run and of cells not warm
     are said first."""
@@ -1803,15 +2184,11 @@ def tables(cells: list, planned_ids=None, quick: bool = False) -> str:
                  if any(c["label"] == "quick" for c in shown) else "", len(trial), len(missing), len(not_warm),
                  int(WARM_SHARE * 100), WARM_FLOOR // 1024)]
     start = [c for c in shown if c["group"] == "start"]
-    groups = (("build", "Build: `searchd index <folder> --out <new dir>` (wall ms)"),
-              ("update", "Update: `searchd index <folder> --out <copy of the starting index> --update` (wall ms)"),
-              ("apply", "Update: `searchd apply <copy> --changes <request file>`, the changes handed over (wall ms)"),
-              ("applyserve", "Update: one `apply_changes` request to `searchd serve --allow-write` (request time at the client, ms)"),
-              ("keepgen", "Update with `--keep-generations 1` (wall ms)"))
+    start_title, groups = group_titles(engine)
     if start:
         c = start[0]
         w = c["wall_ms"]
-        lines += ["", "### Process start: `searchd --help`, a call that does no work (wall ms)", "",
+        lines += ["", "### " + start_title, "",
                   label_header(start), "",
                   "| cell | label | n | wall p50 | p95 | min | max | peak memory MB (p50) | storage read MB (p50) | load start -> end |",
                   "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
@@ -1923,6 +2300,8 @@ def tables(cells: list, planned_ids=None, quick: bool = False) -> str:
                 s, unit, memory, resident = c["wall_ms"], "ms", mb(c["peak_rss_bytes"]["p50"]), "-"
                 note = "%d distinct requests%s" % (c["distinct_requests"], ", capped at %d requests" % c["capped_requests"]
                                                     if c.get("capped_requests") else "")
+            if c.get("tamil_note"):
+                note += "; " + c["tamil_note"]
             lines.append("| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s -> %s |" % (
                 c["id"], c["label"], warm_text(c), c["n"], unit, fmt(s["p50"]), fmt(s["p95"]), fmt(s["min"]),
                 fmt(s["max"]), memory, resident, read_text(c), note, c["load_average_before"][0],
@@ -1976,6 +2355,11 @@ def main(argv=None) -> int:
     parser.add_argument("--rerun-trials", action="store_true", help="rerun the cells whose label is trial")
     parser.add_argument("--rerun-loaded", action="store_true",
                         help="rerun the cells labelled loaded (and trial): the rerun owed on a restarted machine")
+    parser.add_argument("--engines", default="searchd",
+                        help="comma-separated: searchd (the default: S7-T3's cells, unchanged), fts5, and the labelled "
+                             "variants fts5-nosync and fts5-tamil (judged folders only); the comparison names searchd,fts5")
+    parser.add_argument("--library", type=Path, default=None,
+                        help="the macOS library the slices cells use (default: the committed one)")
     parser.add_argument("--sample-searchd", type=Path, default=None,
                         help="a ReleaseSafe searchd made only for sampling (the sample cells need it, and macOS)")
     parser.add_argument("--load-limit", type=float, default=LOAD_LIMIT, help="baseline needs the 1-minute load below this")
@@ -1991,7 +2375,13 @@ def main(argv=None) -> int:
         print("measured_baseline: --scratch must be outside the repository", file=sys.stderr)
         return 2
     ws = Workspace(args.scratch, args.quick)
-    cells = select_cells(all_cells(args.quick, args.runs, args.min_process, args.min_serve), args.cells)
+    engines = tuple(e for e in args.engines.split(",") if e)
+    unknown = [e for e in engines if e not in ENGINES]
+    if unknown or not engines:
+        print("measured_baseline: --engines names %s; known: %s" % (unknown or "nothing", ", ".join(ENGINES)), file=sys.stderr)
+        return 2
+    planned = select_engines(all_cells(args.quick, args.runs, args.min_process, args.min_serve, engines), engines)
+    cells = select_cells(planned, args.cells)
     if args.list:
         print(list_cells(cells, args.quick))
         return 0
@@ -2005,7 +2395,7 @@ def main(argv=None) -> int:
     ws.prepare()
     out_dir = args.out or (Path(args.scratch).resolve() / ("results-quick" if args.quick else "results"))
     runner = Runner(searchd, ws, out_dir, args.force, args.rerun_trials, args.sample_searchd, args.load_limit,
-                    args.rerun_loaded)
+                    args.rerun_loaded, engines, args.library)
     env = environment(searchd, ws.root, args.quick)
     if args.make_folders:
         for name in FOLDERS:
@@ -2016,8 +2406,7 @@ def main(argv=None) -> int:
     failed = 0
     for cell in cells:
         runner.run_cell(cell)
-    write_results(out_dir, env, [c["id"] for c in all_cells(args.quick, args.runs, args.min_process, args.min_serve)],
-                  args.quick)
+    write_results(out_dir, env, [c["id"] for c in planned], args.quick)
     for c in load_cells(out_dir):
         failed += c["errors"]
     print("cells in %s: %d; errors in them: %d" % (out_dir.name if hasattr(out_dir, "name") else out_dir,
