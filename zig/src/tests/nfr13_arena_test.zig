@@ -651,8 +651,9 @@ const Counting = struct {
 /// manifest's bytes, read once into a buffer of their own from the blocks
 /// allocator (its counts size the block); the one exact block from the same
 /// allocator (`snapshot_open.OpenBlock`: the decoded documents, terms,
-/// vectors, postings and document lengths, the manifest's copy, the
-/// documents and lexical sections as read); the decode into it (nothing
+/// vectors, postings and document lengths, the manifest's copy; S6-T35: not
+/// the documents and lexical sections, which are mapped read-only and so are
+/// not in the capped allocator at all); the decode into it (nothing
 /// allocated); the manifest's buffer freed; then, in the arena, the parsed
 /// meta and the folder (`scope.Loads`, `scope.Folder`, the per-document
 /// roots). Nothing is reserved for the source or the filename sections.
@@ -668,7 +669,8 @@ pub const OpenParts = struct {
     peak: usize = 0,
     /// Live bytes when the open's steps are done.
     live: usize = 0,
-    /// The block's parts (bytes) and its length.
+    /// The block's parts (bytes) and its length. S6-T35: the two sections'
+    /// sizes are the bytes mapped, not part of the block.
     manifest_bytes: usize = 0,
     documents_section: usize = 0,
     lexical_section: usize = 0,
@@ -695,13 +697,16 @@ pub const OpenParts = struct {
     /// per record (at most); 0 for v4, whose fields are slices.
     documents_text: usize = 0,
 
-    /// S4-T9 ruling 3, the formula bar: the manifest's bytes, the two
-    /// sections the open reads and the tables decoded from them (from the
-    /// manifest's counts and the struct sizes, and since S6-T4 the term
-    /// text a v3 section decodes, and since S6-T7 the paths and ids a
-    /// record v5 section decodes), plus 1 MiB.
+    /// S4-T9 ruling 3, the formula bar: the manifest's bytes and the tables
+    /// decoded from the two sections (from the manifest's counts and the
+    /// struct sizes, and since S6-T4 the term text a v3 section decodes, and
+    /// since S6-T7 the paths and ids a record v5 section decodes), plus
+    /// 1 MiB. S6-T35: the two sections are no longer in it, because the open
+    /// maps them instead of reading them into the block (the bar was 25.7 MB
+    /// on the 10,000-file index and the open peaks at 13.0 MB: the 12.3 MB
+    /// of the two sections).
     pub fn bar(parts: OpenParts) usize {
-        return parts.manifest_bytes + parts.documents_section + parts.lexical_section + parts.tableBytes() + bar_slack_bytes;
+        return parts.manifest_bytes + parts.tableBytes() + bar_slack_bytes;
     }
 
     pub fn tableBytes(parts: OpenParts) usize {
@@ -711,6 +716,13 @@ pub const OpenParts = struct {
 };
 
 pub const bar_slack_bytes: usize = 1024 * 1024;
+
+/// A section file mapped read-only and private (`snapshot_open.mapSection`).
+fn mapReplay(dir: std.Io.Dir, name: []const u8, len: usize) !engine_module.MappedBytes {
+    const file = try dir.openFile(io, name, .{});
+    defer file.close(io);
+    return std.posix.mmap(null, len, .{ .READ = true }, .{ .TYPE = .PRIVATE }, file.handle, 0);
+}
 
 /// `snapshot_open.openScopedWith`'s allocations replayed one step at a time
 /// over the same `Capped` and arena as `measure`, recording after each. Its
@@ -743,7 +755,16 @@ fn attributeOpen(dir: std.Io.Dir) !OpenParts {
     manifest_file.close(io);
     const manifest_read = try blocks.alloc(u8, @intCast(manifest_stat.size));
     const manifest_first = try dir.readFile(io, publication.current_manifest_file, manifest_read);
-    const layout = try snapshot_open.OpenBlock.of(try manifest.decode(manifest_first), manifest_first.len);
+    // S6-T35: the two sections are mapped, as `snapshot_open.loadEngine`
+    // does, and have no area in the block.
+    var sized = try manifest.decode(manifest_first);
+    const documents_map = try mapReplay(dir, sized.documents_file, sized.documents_bytes);
+    defer std.posix.munmap(documents_map);
+    const lexical_map = try mapReplay(dir, sized.lexical_file, sized.lexical_bytes);
+    defer std.posix.munmap(lexical_map);
+    sized.documents_bytes = 0;
+    sized.lexical_bytes = 0;
+    const layout = try snapshot_open.OpenBlock.of(sized, manifest_first.len);
     Mark.at(&parts, &counting_blocks, &counting_arena, &capped, .manifest, &last_requested, &last_held);
 
     const block = try blocks.alignedAlloc(u8, .fromByteUnits(engine_module.open_block_alignment), layout.total);
@@ -754,8 +775,8 @@ fn attributeOpen(dir: std.Io.Dir) !OpenParts {
     const snapshot = publication.LoadedSnapshot{
         .metadata = metadata,
         .manifest_encoded = manifest_encoded,
-        .documents_encoded = try dir.readFile(io, metadata.documents_file, block[layout.documents_section..][0..metadata.documents_bytes]),
-        .lexical_encoded = try dir.readFile(io, metadata.lexical_file, block[layout.lexical_section..][0..metadata.lexical_bytes]),
+        .documents_encoded = documents_map,
+        .lexical_encoded = lexical_map,
     };
     Mark.at(&parts, &counting_blocks, &counting_arena, &capped, .block, &last_requested, &last_held);
     parts.manifest_bytes = manifest_first.len;
@@ -820,7 +841,7 @@ fn printOpenParts(dir: std.Io.Dir, label: []const u8, open_peak: usize) !void {
         std.debug.print(" {s} {d}/{d}", .{ @tagName(part), requested, held });
         held_sum += held;
     }
-    std.debug.print("; block {d}: documents {d}, terms {d}, vectors {d}, postings {d}, document lengths {d}, manifest {d}, documents section {d}, lexical section {d}; not in the open: source section {d}, filename block {d}; documents {d}, terms {d}, postings {d}, vector dimensions {d}; sizes Document {d}, TermEntry {d}, Posting {d}; held {d}, peak {d}, measured open {d}\n", .{
+    std.debug.print("; block {d}: documents {d}, terms {d}, vectors {d}, postings {d}, document lengths {d}, manifest {d}; mapped, not in the block: documents section {d}, lexical section {d}; not in the open: source section {d}, filename block {d}; documents {d}, terms {d}, postings {d}, vector dimensions {d}; sizes Document {d}, TermEntry {d}, Posting {d}; held {d}, peak {d}, measured open {d}\n", .{
         parts.block_total,        parts.documents,             parts.terms,               parts.vectors,         parts.postings,
         parts.document_lengths,   parts.manifest_bytes,        parts.documents_section,   parts.lexical_section, parts.source_section,
         parts.filename_block,     parts.document_count,        parts.term_count,          parts.posting_count,   parts.vector_dimensions,
@@ -828,8 +849,8 @@ fn printOpenParts(dir: std.Io.Dir, label: []const u8, open_peak: usize) !void {
         open_peak,
     });
     const bar = parts.bar();
-    std.debug.print("S4-T9 NFR-13 formula bar, {s}: open peak {d} <= manifest {d} + documents section {d} + lexical section {d} + decoded tables {d} + {d} = {d} (margin {d})\n", .{
-        label, open_peak, parts.manifest_bytes, parts.documents_section, parts.lexical_section, parts.tableBytes(), bar_slack_bytes, bar, @as(i64, @intCast(bar)) - @as(i64, @intCast(open_peak)),
+    std.debug.print("S4-T9 NFR-13 formula bar, {s}: open peak {d} <= manifest {d} + decoded tables {d} + {d} = {d} (margin {d}); the sections, mapped and not counted: documents {d}, lexical {d}\n", .{
+        label, open_peak, parts.manifest_bytes, parts.tableBytes(), bar_slack_bytes, bar, @as(i64, @intCast(bar)) - @as(i64, @intCast(open_peak)), parts.documents_section, parts.lexical_section,
     });
     try std.testing.expect(open_peak <= bar);
     try std.testing.expectEqual(open_peak, parts.peak);
