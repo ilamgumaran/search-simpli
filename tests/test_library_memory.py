@@ -95,6 +95,27 @@ ONE_FILE_LINES_BOUND_MIB = 158
 ONE_FILE_LINES_HEAD_MIB = 131.0  # lines of about 77 bytes; 5 runs of the head's library: 120.2 to 131.0
 ONE_FILE_LINES_MAIN_MIB = 184.3  # 4 runs of main's library: 184.3 to 203.1
 
+# S6-T35: what an open handle holds, on two corpora of HOLD_FILES small text files (1 to 3 KB), each
+# built in slices of 2,000, then one `ss_open`: the footprint after it less the footprint before
+# it. The documents and lexical section files are mapped (not read into memory), so the handle
+# holds the decoded dictionary and lists and little else.
+# (1) Invented words with a number, so almost every term is new: the corpus that holds the most.
+#     HOLD_HEAD_MIB is the head's figure (211.5 in each of five runs; footprint 51.1 before the open, 262.6 after it);
+#     `main`'s library holds HOLD_MAIN_MIB (299.3, one run). HOLD_BOUND_MIB is 250, 1.18 times the
+#     head's figure and 49 MiB under `main`'s. (The aim of 120 MiB belongs to a change that keeps
+#     the dictionary encoded, a task of its own: S6-T35 ruling 18.)
+# (2) Words drawn Zipf-weighted from 30,000 invented words with no number, as in text: the corpus
+#     of ordinary prose. ZIPF_HEAD_MIB is the head's figure (29.5 in each of five runs; footprint 75.4 before
+#     the open); `main`'s library holds ZIPF_MAIN_MIB (91.1, one run).
+#     ZIPF_BOUND_MIB is at least 1.5 times the head's figure and under `main`'s.
+HOLD_FILES = 24000
+HOLD_BOUND_MIB = 250
+HOLD_HEAD_MIB = 211.5
+HOLD_MAIN_MIB = 299.3
+ZIPF_BOUND_MIB = 50
+ZIPF_HEAD_MIB = 29.5
+ZIPF_MAIN_MIB = 91.1
+
 PRELUDE = r"""
 import base64, ctypes, json, os, random, subprocess, sys, tempfile
 lib = ctypes.CDLL(sys.argv[1])
@@ -288,6 +309,40 @@ with tempfile.TemporaryDirectory() as tmp:
 print(json.dumps({"before_mib": sizes[0], "after_mib": sizes[-1], "peak_mib": footprint_mib()[1]}))
 """
 
+# S6-T35: an index of argv[2] files in slices of 2,000 (argv[3] "zipf": words drawn Zipf-weighted from
+# 30,000 invented words, with no number), then one ss_open; the footprint before and after it.
+HOLD_CHILD = SLICE_HELPERS + r"""
+import itertools
+lib.ss_open.argtypes = [ctypes.c_char_p]
+lib.ss_open.restype = ctypes.c_void_p
+lib.ss_close.argtypes = [ctypes.c_void_p]
+lib.ss_close.restype = None
+
+if len(sys.argv) > 3 and sys.argv[3] == "zipf":
+    zipf_words = ["".join(rng.choice(syllables) for _ in range(rng.randint(2, 5))) for _ in range(30000)]
+    cumulative = list(itertools.accumulate(1.0 / (rank + 1) ** 1.05 for rank in range(30000)))
+
+    def text(size):
+        out, total = [], 0
+        while total < size:
+            word = rng.choices(zipf_words, cum_weights=cumulative)[0]
+            out.append(word)
+            total += len(word) + 1
+        return " ".join(out).encode()[:size]
+
+with tempfile.TemporaryDirectory() as tmp:
+    index = os.path.join(tmp, "index")
+    for number in range(int(sys.argv[2]) // 2000):
+        apply(index, slice_request(number, first=number == 0))
+    before, _ = footprint_mib()
+    handle = lib.ss_open(index.encode())
+    if not handle:
+        raise SystemExit("ss_open failed: " + lib.ss_last_error().decode())
+    after, peak = footprint_mib()
+    lib.ss_close(handle)
+print(json.dumps({"before_mib": before, "after_mib": after, "peak_mib": peak}))
+"""
+
 # `searchd serve|mcp <index> --allow-write` (argv[2]): eight different 1 MiB
 # writes, one request each.
 SERVER_CHILD = r"""
@@ -438,6 +493,15 @@ class LibraryMemoryTest(unittest.TestCase):
     def test_a_fresh_build_of_one_file_just_under_10_mib_with_line_breaks_peaks_under_the_bound(self):
         figures, _ = run_child(FRESH_CHILD, library_path(), "1", str(ONE_FILE_BYTES), "lines", timeout=600)
         self.assertLess(figures["during_call_mib"], ONE_FILE_LINES_BOUND_MIB, f"peak of one fresh build of {ONE_FILE_BYTES} bytes in lines of about 77: {figures}")
+
+    def test_an_open_handle_on_24000_small_files_holds_under_the_bound(self):
+        figures, growth = run_child(HOLD_CHILD, library_path(), str(HOLD_FILES), timeout=600)
+        self.assertLess(growth, HOLD_BOUND_MIB, f"an open handle on {HOLD_FILES} files of invented words with numbers holds {growth:.1f} MiB: {figures}")
+
+    @unittest.skipUnless(platform.system() == "Darwin" and platform.machine() == "arm64", "the figure is macOS arm64's physical footprint")
+    def test_an_open_handle_on_24000_files_of_text_like_words_holds_under_the_bound(self):
+        figures, growth = run_child(HOLD_CHILD, library_path(), str(HOLD_FILES), "zipf", timeout=600)
+        self.assertLess(growth, ZIPF_BOUND_MIB, f"an open handle on {HOLD_FILES} files of Zipf-weighted words holds {growth:.1f} MiB: {figures}")
 
     def test_indexing_a_folder_of_10000_files_leaves_the_process_where_it_was(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -1320,3 +1320,57 @@ test "S4-T9: ss_close frees the open's block and the source and filename blocks 
     try std.testing.expect(handle.folder.loads.source_block != null);
     try std.testing.expect(handle.folder.loads.filename_block != null);
 }
+
+// === S6-T35: a handle's mapped sections survive a prune ======================
+test "S6-T35: a handle that maps its sections answers the same after its generation is pruned and after a later write, and ss_close leaves no file behind" {
+    const io_impl = io();
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    try tmp.dir.createDir(io_impl, "notes", .default_dir);
+    try tmp.dir.writeFile(io_impl, .{ .sub_path = "notes/tide-table.md", .data = "# Tide table\n\nhybrid retrieval combines lexical and semantic ranks\n" });
+    const notes_z = try std.fmt.allocPrintSentinel(std.testing.allocator, ".zig-cache/tmp/{s}/notes", .{tmp.sub_path}, 0);
+    defer std.testing.allocator.free(notes_z);
+    const out_z = try std.fmt.allocPrintSentinel(std.testing.allocator, ".zig-cache/tmp/{s}/out", .{tmp.sub_path}, 0);
+    defer std.testing.allocator.free(out_z);
+    ss_free(ss_index_folder(out_z, notes_z, null) orelse return error.IndexFailed);
+    var out_dir = try tmp.dir.openDir(io_impl, "out", .{ .iterate = true });
+    defer out_dir.close(io_impl);
+
+    const handle = try openImpl(std.testing.allocator, out_z);
+    var closed = false;
+    defer if (!closed) closeWith(std.testing.allocator, handle);
+    // Both sections are mapped, not read into the block.
+    try std.testing.expect(handle.engine.mapped_sections[0].len != 0);
+    try std.testing.expect(handle.engine.mapped_sections[1].len != 0);
+    const options = "{\"retrieval_mode\":\"lexical\"}";
+    const before = ss_query(handle, "retrieval ranks", null, 0, 5, options) orelse return error.QueryFailed;
+    defer ss_free(before);
+    try std.testing.expect(std.mem.indexOf(u8, std.mem.span(before), "tide-table.md") != null);
+
+    // Two writes with keep_generations 1: generation 1's section files are
+    // unlinked under the open handle (`lifecycle.pruneSuperseded`), then a
+    // later write replaces the next generation too.
+    inline for (.{ "tide chart", "harbour log" }) |title| {
+        try tmp.dir.writeFile(io_impl, .{ .sub_path = "notes/tide-table.md", .data = "# " ++ title ++ "\n\nsomething else entirely about boats\n" });
+        ss_free(ss_index_folder(out_z, notes_z, "{\"keep_generations\":1}") orelse return error.IndexFailed);
+        try std.testing.expectError(error.FileNotFound, out_dir.openFile(io_impl, "documents-1.hybseg", .{}));
+        try std.testing.expectError(error.FileNotFound, out_dir.openFile(io_impl, "lexical-1.hyblex", .{}));
+        const after = ss_query(handle, "retrieval ranks", null, 0, 5, options) orelse return error.QueryFailed;
+        defer ss_free(after);
+        try std.testing.expectEqualStrings(std.mem.span(before), std.mem.span(after));
+    }
+    // A fresh open sees the newest generation, not the handle's.
+    const fresh = try openImpl(std.testing.allocator, out_z);
+    defer closeWith(std.testing.allocator, fresh);
+    const newest = ss_query(fresh, "retrieval ranks", null, 0, 5, options) orelse return error.QueryFailed;
+    defer ss_free(newest);
+    try std.testing.expect(!std.mem.eql(u8, std.mem.span(before), std.mem.span(newest)));
+
+    // Closing the handle leaves nothing of generation 1 (nor anything new).
+    closeWith(std.testing.allocator, handle);
+    closed = true;
+    try std.testing.expectError(error.FileNotFound, out_dir.openFile(io_impl, "documents-1.hybseg", .{}));
+    try std.testing.expectError(error.FileNotFound, out_dir.openFile(io_impl, "lexical-1.hyblex", .{}));
+    try std.testing.expectEqual(@as(usize, 1), try countSections(io_impl, out_dir, ".hybseg"));
+    try std.testing.expectEqual(@as(usize, 1), try countSections(io_impl, out_dir, ".hyblex"));
+}

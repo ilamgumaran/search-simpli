@@ -318,6 +318,11 @@ about 3); sizes, bytes and memory do not depend on that.
   an open handle holds the whole index decoded (about 348 MiB at 24,000
   small files; [S6-T35](../tasks/S6-T35.md)), and a fresh build's peak
   follows the text handed to one call (1,819.5 MiB for about 80 MB of text).
+  **After S6-T35 (merged 8 Dec):** an open handle maps its two section
+  files; it holds 29.5 MiB at 24,000 files of text with natural word
+  frequencies (91.2 before) and 211.4 at 24,000 term-heavy files (299.3):
+  what is left is the dictionary decoded at open. The fresh build's peak
+  is S6-T36 (on its branch `task/S6-T36`).
 - **Not answered by these tables:** how often a host repeats a request; a
   cold file cache; Linux; several requests at once; absolute times (the
   rerun on a quiet machine).

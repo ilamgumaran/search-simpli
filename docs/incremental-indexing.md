@@ -352,7 +352,7 @@ one call. What would bring the
 growth under 10 MiB a slice, and lower the late marks, is reading the previous
 sections in windows (or mapped) and writing the outputs as they are produced:
 not done. Memory goes back when the write ends (S6-T33, S6-T34) and, for a
-handle, when it is closed; an open handle holds the decoded index.
+handle, when it is closed; an open handle holds the decoded dictionary and posting lists and maps its two large section files (S6-T35: 211.5 MiB at 24,000 small files of invented words with a number, 29.5 MiB at 24,000 files of Zipf-weighted words).
 
 ### What this is not
 

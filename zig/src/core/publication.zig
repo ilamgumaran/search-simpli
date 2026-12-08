@@ -8,11 +8,15 @@ const std = @import("std");
 
 pub const current_manifest_file = "MANIFEST";
 
+/// S6-T35 (ruling 23): the encoded bytes are read-only, whether they were
+/// read into a buffer or are a file mapped read-only: no reader of them
+/// writes, and the type says so, so no code can write through a mapping
+/// without a cast.
 pub const LoadedSnapshot = struct {
     metadata: manifest.Manifest,
-    manifest_encoded: []u8,
-    documents_encoded: []u8,
-    lexical_encoded: []u8,
+    manifest_encoded: []const u8,
+    documents_encoded: []const u8,
+    lexical_encoded: []const u8,
 };
 
 /// Ordered record of the durability-relevant steps of one publish, for the
