@@ -350,9 +350,8 @@ earlier runs on 0.13.3 (the same fresh-build code), and the
 ranges hold every run taken (the builders', the validator's and the rework's). It still follows the size of everything handed in, at about 13 times
 the text on that vocabulary (the text was 24.5 times before) and 8 times on
 text with natural word frequencies: a host still bounds the text it hands to
-one call. What would bring the
-growth under 10 MiB a slice, and lower the late marks, is reading the previous
-sections in windows (or mapped) and writing the outputs as they are produced:
+one call. **S6-T37 changed the update** (macOS arm64, the twelfth slice of 2,000 files onto 22,000, the highest footprint over the footprint before the call, a Python host calling the library): the previous generation's documents, lexical, source and state files are mapped read-only for the write instead of read whole (`apply.mapOrRead`; a mapping the system refuses is read), they are released before the new generation is published, and the merge gives each of its three parts back as it copies it. The rise is 155 MiB (240 before) on term-heavy text, 129 (187) on text with natural word frequencies and 225 (403) on files of 20 to 60 KB; `searchd index --update` peaks at 205, 179 and 316 MiB where it peaked at 290, 237 and 493 (the same three corpora, twelve steps of a growing folder; one run). Every generation file is byte-identical to the one written before. The rise still grows with the index, about 3.1, 3.7 to 4.0 and 2.5 to 2.7 times the second slice's at the twelfth on the three series (four runs each; before: 3.8 to 4.2, 4.3 to 4.8 and 3.5 to 3.7), because the new generation's bytes are held whole before they are written and about 2.3 MiB per 1,000 files of per-file and per-document tables are built; a host that must not grow at all would need the sections carried in ranges and written as they are produced: not done. What would bring the
+growth under 10 MiB a slice, and lower the late marks, is (also) writing the outputs as they are produced:
 not done. Memory goes back when the write ends (S6-T33, S6-T34) and, for a
 handle, when it is closed; an open handle holds the decoded dictionary and posting lists and maps its two large section files (S6-T35: 211.5 MiB at 24,000 small files of invented words with a number, 29.5 MiB at 24,000 files of Zipf-weighted words).
 

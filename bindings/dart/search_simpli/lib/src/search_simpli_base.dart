@@ -499,6 +499,13 @@ class SearchSimpli {
   /// [indexFolder]: it writes a directory, not an open handle; close and
   /// reopen a [SearchSimpli] on [dirPath] to read the new generation.
   ///
+  /// The write maps the previous generation's four section files read-only
+  /// for as long as it runs and unmaps them before it publishes. So, as
+  /// while a handle is open, nothing may rewrite, truncate, restore or sync
+  /// those files in place **while a write is running**; a host that closes
+  /// its handle around every write and leaves the folder alone meets this
+  /// already (`docs/generation-lifecycle.md`, "The rule for a host").
+  ///
   /// Throws [ContractsVersionMismatchException] for a library without the
   /// 2.0.0 symbols, and [SearchSimpliException] for a refused request
   /// (`SS_ERR_INVALID_ARGUMENT`, nothing published: e.g. "stale: generation

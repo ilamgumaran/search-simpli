@@ -70,6 +70,18 @@ SLICE_BOUND_MIB = 230
 SLICE_HEAD_MIB = 183.8  # 5 runs of the head's library: 183.8 to 183.9 (footprint 50.4 before the slice, 50.4 after it)
 SLICE_MAIN_MIB = 410.0  # 5 runs of main's library: 409.9 to 410.1 (footprint 111.2 before the slice, 126.0 after it)
 
+# S6-T37: the rise of one write over the level before it, at the twelfth slice. The first eleven
+# slices (22,000 files) are built with the same generator, the twelfth is measured: the child's
+# highest footprint after it, less its footprint before the call (the request already built, so the
+# host's copy of the slice is in both). The rise grows with the index (S6-T37: about 9 MiB per
+# 1,000 files already indexed on `main`): a write that read the previous generation's four section
+# files whole held them with the new generation; since S6-T37 it maps them (`apply.zig`,
+# `mapOrRead`) and the merge gives its parts back as it copies them.
+SLICE_RISE_PRE_FILES = 22000
+SLICE_RISE_BOUND_MIB = 180
+SLICE_RISE_HEAD_MIB = 155.1  # 3 runs of the head's library: 155.1, 155.1, 155.1 (footprint 50.7 before the call, 205.8 after)
+SLICE_RISE_MAIN_MIB = 239.8  # 2 runs of main's library: 239.8, 239.8 (footprint 50.8 and 50.7 before the call)
+
 # S6-T34 ruling 11: a handle opened after each write and closed again gives its memory back.
 # Eight slices of 2,000 files with an open, a status, a query and a close after each: the
 # footprint after the eighth slice less the footprint after the first.
@@ -473,6 +485,12 @@ class LibraryMemoryTest(unittest.TestCase):
     def test_one_slice_of_2000_files_onto_8000_peaks_under_the_scaled_bound(self):
         figures, _ = run_child(SLICE_CHILD, library_path(), str(SLICE_PRE_FILES), timeout=600)
         self.assertLess(figures["peak_mib"], SLICE_BOUND_MIB, f"peak footprint of one 2,000-file slice onto {SLICE_PRE_FILES} files: {figures}")
+
+    @unittest.skipUnless(platform.system() == "Darwin" and platform.machine() == "arm64", "the figure is macOS arm64's physical footprint")
+    def test_the_twelfth_slice_of_2000_files_onto_22000_rises_under_the_bound(self):
+        figures, _ = run_child(SLICE_CHILD, library_path(), str(SLICE_RISE_PRE_FILES), timeout=600)
+        rise = figures["peak_mib"] - figures["before_mib"]
+        self.assertLess(rise, SLICE_RISE_BOUND_MIB, f"rise of the twelfth 2,000-file slice onto {SLICE_RISE_PRE_FILES} files: {rise:.1f} MiB: {figures}")
 
     @unittest.skipUnless(platform.system() == "Darwin" and platform.machine() == "arm64", "the figure is macOS arm64's physical footprint")
     def test_a_handle_opened_and_closed_after_each_of_eight_slices_leaves_the_process_where_it_was(self):

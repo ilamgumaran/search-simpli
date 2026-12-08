@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.13.6 (S6-T37; contract 2.11.0; patch: an update over an existing index rises about 31 to 44 % less over its level before the call, no API change)
+
+The three natives are rebuilt from the source of S6-T37 on 0.13.5. No Dart API,
+C ABI, contract (`contracts/` stays 2.11.0), index format or answer changed: the
+generation files a write produces are byte-identical to 0.13.5's, by sha256 of
+every file after every call (the twelve slices of the three series through the
+library and `searchd`, updates over 6,000 small files through the library and
+`searchd` with `keep_generations` 1, 2 and unlimited and the file-name sections
+on and off, and two fresh builds), and, in the Zig suite, with each combination
+of the four previous sections' mappings refused.
+What changed: a write that updates an index no longer reads the previous
+generation's documents, lexical, source and state files whole into memory; it maps
+them read-only and private, decodes from the mappings, and unmaps them when the
+new generation is built and before it publishes (a mapping the system refuses is
+read, as before, for that section). The merge also gives each of its three parts
+back as it copies it into the lexical section. What does not change: the new
+generation's bytes are still held whole before they are written, and about
+2.3 MiB per 1,000 files of per-file and per-document tables are still built, so the
+rise of a write still grows with the number of files in the index (the twelfth
+slice's rise over the second's is about 3.1, 3.7 to 4.0 and 2.5 to 2.7 times on the
+three series below, where on 0.13.5 it was about 3.8 to 4.2, 4.3 to 4.8 and 3.5
+to 3.7; four runs each, the builder's two and the validator's two);
+`searchd`'s own copy of each file it walks is still kept. Figures: macOS arm64, a
+Python host calling `ss_apply_changes` in slices (`keep_generations` 2, a handle
+opened and closed after each), the highest footprint during the twelfth call over the
+footprint before it, two runs each (the same in both):
+
+| the twelfth slice | 0.13.5 | 0.13.6 |
+| --- | --- | --- |
+| 2,000 files of 1 to 3 KB onto 22,000, words of a 40,000-word vocabulary each followed by a number | 240.3 MiB | 155.2 MiB |
+| the same size, words drawn with natural frequencies | 187.0 MiB | 128.9 MiB |
+| about 8 MiB in 210 files of 20 to 60 KB onto 2,318 files | 403.0 MiB | 225.4 MiB |
+
+and the committed test (`tests/test_library_memory.py`, the first row's slice: 155.1 MiB
+in three runs against 239.8 on 0.13.5) holds it under 180 MiB. `searchd index --update`, twelve steps of a
+growing folder of the same three corpora, peaked at 205, 179 and 316 MiB where
+it peaked at 290, 237 and 493 (one run). **The duty of a host grows by a sentence:**
+never let anything rewrite, truncate, restore or sync an index's files in place
+**while a handle is open or while a write is running** (`docs/generation-lifecycle.md`;
+the header's wording, which cannot change in a patch, still names the handle). A
+storage read error on a previous section during a write now ends the process where the read
+returned an error before; the write is still atomic.
+
 ## 0.13.5 (S6-T36; contract 2.11.0; patch: a fresh build peaks about 33 to 47 % lower, no API change)
 
 The three natives are rebuilt from the source of S6-T36 merged with S6-T35

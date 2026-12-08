@@ -43,6 +43,7 @@ const profile_section = @import("profile_section.zig");
 const publication = @import("publication.zig");
 const scope = @import("scope.zig");
 const segment = @import("segment.zig");
+const snapshot_open = @import("snapshot_open.zig");
 const source = @import("source.zig");
 const segment_v5 = @import("segment_v5.zig");
 const source_v2 = @import("source_v2.zig");
@@ -838,11 +839,18 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
     var previous_filename: ?manifest.FilenameMetadata = null;
     var previous_profile: ?profile_section.Section = null;
     var previous_stream: ?lexical_segment.Stream = null;
+    // S6-T37: declared before the stream's `defer` so that on every way out
+    // the stream is dropped first and the mappings after it.
+    var previous_maps = PreviousMaps{};
+    defer previous_maps.release();
     defer if (previous_stream) |*opened| opened.deinit();
+    if (@import("builtin").is_test) test_write_ranges = .{ &.{}, &.{}, &.{}, &.{} };
     stages.mark("setup");
     if (!options.fresh) {
-        const opened_previous: ?Previous = openPrevious(allocator, io, dir.?, &stages, options.decode_previous_lexical) catch |err| switch (err) {
+        const opened_previous: ?Previous = openPrevious(allocator, io, dir.?, &stages, options.decode_previous_lexical, &previous_maps) catch |err| switch (err) {
             error.FileNotFound, error.AccessDenied, error.InputOutput => blk: {
+                // Nothing of what was mapped is used: the write goes on without a previous generation.
+                previous_maps.release();
                 const manifest_present = if (dir.?.statFile(io, publication.current_manifest_file, .{})) |_| true else |_| false;
                 if (!manifest_present) {
                     const state_present = if (dir.?.statFile(io, incremental_state.state_file, .{})) |_| true else |_| false;
@@ -1289,6 +1297,13 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
         error.TooManyLabels => return .{ .failed = try failure(allocator, .invalid_argument, "a file would require more than {d} labels (its root's and its own)", .{max_labels}) },
         else => return err,
     };
+    // S6-T37: `buildGeneration` was the last reader of the mapped sections
+    // (the generation it built is in memory of its own, and so are the
+    // report's strings: `detectRenames` copies the ones it keeps). They are
+    // released here, before the publish, whose prune may unlink a file one
+    // of them maps.
+    previous_maps.release();
+    if (@import("builtin").is_test) if (test_before_publish) |hook| hook();
     var prune: lifecycle.PruneReport = .{};
     if (dir) |d| {
         prune = try lifecycle.publishLeasedKeepingWithProfile(allocator, d, io, built.manifest, built.documents, built.lexical, built.source, built.catalog, built.filename_lexical, built.state, built.profile, options.keep_generations);
@@ -1341,6 +1356,66 @@ const Previous = struct {
     stream: ?lexical_segment.Stream = null,
 };
 
+/// S6-T37: the previous generation's four section files, mapped for the
+/// write instead of read whole (documents, lexical, source, state: the order
+/// of `PreviousSection`). A range is never written through (`PROT_READ`,
+/// `MAP_PRIVATE`). The write releases them with `release`, in two places: right
+/// after `buildGeneration` returns (its last reader, and before the publish,
+/// whose prune may unlink the file a range maps), and by a `defer` on every
+/// other way out of `applyParsed`; `release` is idempotent.
+const PreviousMaps = struct {
+    ranges: [4]engine_module.MappedBytes = .{ &.{}, &.{}, &.{}, &.{} },
+
+    fn release(maps: *PreviousMaps) void {
+        for (&maps.ranges) |*range| {
+            if (range.len != 0) snapshot_open.unmap(range.*);
+            range.* = &.{};
+        }
+    }
+};
+
+const PreviousSection = enum(usize) { documents, lexical, source, state };
+
+const map_supported = switch (@import("builtin").os.tag) {
+    .windows, .wasi, .freestanding => false,
+    else => true,
+};
+
+/// S6-T37, test builds only: which previous sections' mappings are refused
+/// (documents, lexical, source, state), as a file system without `mmap` or an
+/// exhausted address space would; the write then reads each refused section.
+pub var test_refuse_write_map: [4]bool = .{ false, false, false, false };
+
+/// S6-T37, test builds only: the ranges the last write mapped, so a test can
+/// ask the system whether they are still mapped after it returned.
+pub var test_write_ranges: [4]engine_module.MappedBytes = .{ &.{}, &.{}, &.{}, &.{} };
+
+/// S6-T37, test builds only: called when the write is about to publish, after
+/// its mappings are released, so a test can ask the system whether they are.
+pub var test_before_publish: ?*const fn () void = null;
+
+/// `name` mapped read-only and private for its whole length (the length the
+/// opened handle reports, so a section longer or shorter than the manifest
+/// says is refused by the size checks as when it was read), or read whole
+/// into `allocator` when it cannot be mapped (the call is refused, the file
+/// is empty, the platform has no `mmap`). A file that cannot be opened or
+/// stat-ed is read, which fails with the error it always did. The range is
+/// recorded in `maps` for `release`.
+fn mapOrRead(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, name: []const u8, which: PreviousSection, maps: *PreviousMaps) ![]const u8 {
+    if (map_supported and !(@import("builtin").is_test and test_refuse_write_map[@intFromEnum(which)])) mapped: {
+        const file = dir.openFile(io, name, .{}) catch break :mapped;
+        defer file.close(io);
+        const stat = file.stat(io) catch break :mapped;
+        const size = std.math.cast(usize, stat.size) orelse break :mapped;
+        if (size == 0) break :mapped;
+        const range = snapshot_open.mapReadOnly(file.handle, size) orelse break :mapped;
+        maps.ranges[@intFromEnum(which)] = range;
+        if (@import("builtin").is_test) test_write_ranges[@intFromEnum(which)] = range;
+        return range;
+    }
+    return readWhole(allocator, io, dir, name);
+}
+
 fn readWhole(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, name: []const u8) ![]u8 {
     const stat = try dir.statFile(io, name, .{});
     const size = std.math.cast(usize, stat.size) orelse return error.IndexTooLarge;
@@ -1357,19 +1432,19 @@ fn readWhole(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, name: []
 /// call, so this is NFR-12's one-changed-file cost. Same errors as
 /// `snapshot_open.open` for a lost file (`error.FileNotFound`: a missing
 /// section, healed by a full re-index).
-fn openPrevious(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, stages: *Stages, decode_lexical: bool) !Previous {
+fn openPrevious(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, stages: *Stages, decode_lexical: bool, maps: *PreviousMaps) !Previous {
     const manifest_encoded = try readWhole(allocator, io, dir, publication.current_manifest_file);
     const metadata = try manifest.decode(manifest_encoded);
     stages.sub("open_previous.manifest");
-    const documents_encoded = try readWhole(allocator, io, dir, metadata.documents_file);
+    const documents_encoded = try mapOrRead(allocator, io, dir, metadata.documents_file, .documents, maps);
     stages.sub("open_previous.documents_read");
-    const lexical_encoded = try readWhole(allocator, io, dir, metadata.lexical_file);
+    const lexical_encoded = try mapOrRead(allocator, io, dir, metadata.lexical_file, .lexical, maps);
     stages.sub("open_previous.lexical_read");
     var section: ?source.Section = null;
     var source_header: ?source.Header = null;
     var source_bytes: []const u8 = &.{};
     if (metadata.hasSource()) {
-        const bytes = try readWhole(allocator, io, dir, metadata.source_file);
+        const bytes = try mapOrRead(allocator, io, dir, metadata.source_file, .source, maps);
         stages.sub("open_previous.source_read");
         if (bytes.len != metadata.source_bytes) return error.SourceSectionSizeMismatch;
         // S4-T13 ruling 3: the checksum once (`openIndexed` computed it
@@ -1395,7 +1470,7 @@ fn openPrevious(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, stage
     // read the section, so the generation stays queryable.
     var state_bytes: ?[]const u8 = null;
     if (metadata.state) |bound| {
-        const bytes = try readWhole(allocator, io, dir, bound.file);
+        const bytes = try mapOrRead(allocator, io, dir, bound.file, .state, maps);
         try manifest.validateState(metadata, bytes);
         state_bytes = bytes;
     }
@@ -2803,7 +2878,7 @@ fn mergeStreamed(allocator: std.mem.Allocator, stream: *lexical_segment.Stream, 
     defer scratch.free(dictionary.buffer);
     var coded = FixedBytes{ .buffer = try scratch.alloc(u8, coded_bound) };
     defer scratch.free(coded.buffer);
-    const positions_buffer = try scratch.alloc(u8, positions_bound);
+    var positions_buffer = try scratch.alloc(u8, positions_bound);
     defer scratch.free(positions_buffer);
     var positions_sink = ByteSink{ .out = positions_buffer };
     const walk = try scratch.alloc(postings.Posting, header.document_count);
@@ -2980,10 +3055,24 @@ fn mergeStreamed(allocator: std.mem.Allocator, stream: *lexical_segment.Stream, 
         output[at] = @truncate(remaining);
         at += 1;
     }
-    for ([_][]const u8{ dictionary.written(), coded.written(), positions_out }) |part| {
-        @memcpy(output[at..][0..part.len], part);
-        at += part.len;
-    }
+    // S6-T37 (e): each part is given back as soon as it is copied (nothing
+    // reads the dictionary, the coded lists or section 4 after this), freed
+    // with the allocator that made it. The `defer`s above then free an empty
+    // slice, which is nothing.
+    const dictionary_part = dictionary.written();
+    @memcpy(output[at..][0..dictionary_part.len], dictionary_part);
+    at += dictionary_part.len;
+    scratch.free(dictionary.buffer);
+    dictionary.buffer = &.{};
+    const coded_part = coded.written();
+    @memcpy(output[at..][0..coded_part.len], coded_part);
+    at += coded_part.len;
+    scratch.free(coded.buffer);
+    coded.buffer = &.{};
+    @memcpy(output[at..][0..positions_out.len], positions_out);
+    at += positions_out.len;
+    scratch.free(positions_buffer);
+    positions_buffer = &.{};
     const offsets_start = at;
     fresh_index = 0;
     for (sources) |item| {
@@ -3279,7 +3368,12 @@ fn detectRenames(
             for (from, from_rel) |record, *rel| rel.* = work.initial.get(record).?.rel;
             const to_rel = try allocator.alloc([]const u8, to.len);
             for (to, to_rel) |record, *rel| rel.* = work.files.get(record).?.rel;
-            try ambiguous.append(allocator, .{ .root_id = key.root_id, .sha256 = key.hash, .from = from_rel, .to = to_rel, .pairs = pairs });
+            // S6-T37: the report outlives the write, and `initial`'s strings can be
+            // slices of the previous sections, which are mapped during the write
+            // and unmapped before it ends: the strings this keeps are copied.
+            for (from_rel) |*rel| rel.* = try allocator.dupe(u8, rel.*);
+            for (pairs) |*pair| pair.from = try allocator.dupe(u8, pair.from);
+            try ambiguous.append(allocator, .{ .root_id = try allocator.dupe(u8, key.root_id), .sha256 = try allocator.dupe(u8, key.hash), .from = from_rel, .to = to_rel, .pairs = pairs });
         }
     }
 }
