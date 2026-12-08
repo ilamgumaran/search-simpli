@@ -3537,7 +3537,7 @@ const PreviousFilename = struct {
 /// outside a test build) means the page allocator.
 pub var test_build_blocks_allocator: ?std.mem.Allocator = null;
 
-fn buildBlocksAllocator() std.mem.Allocator {
+inline fn buildBlocksAllocator() std.mem.Allocator {
     if (@import("builtin").is_test) {
         if (test_build_blocks_allocator) |allocator| return allocator;
     }

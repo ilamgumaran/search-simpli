@@ -1494,7 +1494,7 @@ const ByteList = std.ArrayList(u8);
 /// read at all outside a test build) means the page allocator.
 pub var test_encoder_lists_allocator: ?std.mem.Allocator = null;
 
-fn encoderListsAllocator() std.mem.Allocator {
+inline fn encoderListsAllocator() std.mem.Allocator {
     if (@import("builtin").is_test) {
         if (test_encoder_lists_allocator) |allocator| return allocator;
     }
