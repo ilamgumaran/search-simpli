@@ -325,7 +325,12 @@ about 3); sizes, bytes and memory do not depend on that.
   [S6-T36](../tasks/S6-T36.md) (merged 8 Dec):** a fresh build peaks at
   598.8 MiB where it peaked at 1,122.0 (24,000 small files) and at 899.2
   where it peaked at 1,475.9 (2,000 larger files); the peak still grows
-  with the text handed to one call.
+  with the text handed to one call. **After
+  [S6-T37](../tasks/S6-T37.md) (merged 8 Dec):** a write over an existing
+  index maps the previous generation; at the twelfth slice of 2,000
+  files it rises 155.2 MiB where it rose 240.3 (term-heavy), 128.9 where
+  it rose 187.0 (natural word frequencies); the rise still grows with
+  the number of files.
 - **Not answered by these tables:** how often a host repeats a request; a
   cold file cache; Linux; several requests at once; absolute times (the
   rerun on a quiet machine).
