@@ -3,6 +3,7 @@ const incremental_state = @import("incremental_state.zig");
 const manifest = @import("manifest.zig");
 const publication = @import("publication.zig");
 const std = @import("std");
+const write_scratch = @import("write_scratch.zig");
 
 pub const writer_lock_file = "WRITER.LOCK";
 
@@ -321,7 +322,7 @@ pub fn publishSerializedKeepingWithSource(
     keep_generations: ?usize,
 ) !PruneReport {
     if (keep_generations) |keep| if (keep == 0) return error.InvalidKeepGenerations;
-    var lease = (try tryAcquireWriter(dir, io)) orelse return error.WriterBusy;
+    var lease = (try acquireWriter(dir, io)) orelse return error.WriterBusy;
     defer lease.release(io);
     try requireCallerNumberAboveFloor(allocator, dir, io, manifest_encoded);
     return publishLeasedKeepingWithSource(allocator, dir, io, manifest_encoded, documents_encoded, lexical_encoded, source_encoded, keep_generations);
@@ -353,11 +354,105 @@ pub fn publishLeasedKeepingWithExtras(allocator: std.mem.Allocator, dir: std.Io.
 /// S6-T28: `publishLeasedKeepingWithExtras` for a generation that may also
 /// bind the profile section (`profile-N.hybprf`, by its meta key).
 pub fn publishLeasedKeepingWithProfile(allocator: std.mem.Allocator, dir: std.Io.Dir, io: std.Io, manifest_encoded: []const u8, documents_encoded: []const u8, lexical_encoded: []const u8, source_encoded: ?[]const u8, catalog: ?[]const u8, filename_lexical: ?[]const u8, state_encoded: ?[]const u8, profile_encoded: ?[]const u8, keep_generations: ?usize) !PruneReport {
+    return publishLeasedKeepingWithScratch(allocator, dir, io, manifest_encoded, documents_encoded, lexical_encoded, source_encoded, catalog, filename_lexical, state_encoded, profile_encoded, null, keep_generations);
+}
+
+/// S6-T39: `publishLeasedKeepingWithProfile` for a write whose two large
+/// sections may be named scratch files the publish renames into place.
+pub fn publishLeasedKeepingWithScratch(allocator: std.mem.Allocator, dir: std.Io.Dir, io: std.Io, manifest_encoded: []const u8, documents_encoded: []const u8, lexical_encoded: []const u8, source_encoded: ?[]const u8, catalog: ?[]const u8, filename_lexical: ?[]const u8, state_encoded: ?[]const u8, profile_encoded: ?[]const u8, scratch: ?*write_scratch.Scratch, keep_generations: ?usize) !PruneReport {
     if (keep_generations) |keep| if (keep == 0) return error.InvalidKeepGenerations;
-    try publication.publishWithProfileRecorded(dir, io, manifest_encoded, documents_encoded, lexical_encoded, source_encoded, catalog, filename_lexical, state_encoded, profile_encoded, null);
+    try publication.publishWithScratchRecorded(dir, io, manifest_encoded, documents_encoded, lexical_encoded, source_encoded, catalog, filename_lexical, state_encoded, profile_encoded, scratch, null);
     const keep = keep_generations orelse return .{};
     const metadata = manifest.decode(manifest_encoded) catch return .{ .failed = 1 };
     return pruneSupersededWithSource(allocator, dir, io, keep, metadata.generation, metadata.documents_file, metadata.lexical_file, metadata.source_file);
+}
+
+/// Test builds only: the sweep's unlink of a name fails (as a read-only folder).
+pub var test_sweep_unlink_fails: bool = false;
+
+pub const SweepReport = struct { removed: usize = 0, failed: usize = 0 };
+
+/// S6-T39 ruling 12: remove the engine's own temporaries left by a write that
+/// was killed (names of `write_scratch.isTempName`'s shape, whole name only).
+/// Called with the writer lease held, before anything is created. A name is
+/// unlinked if and only if it is a regular file by a lookup that does not follow
+/// links and the current `MANIFEST` binds no section to it (a caller's own
+/// manifest may name anything safe). Nothing is opened, read or truncated (a
+/// leftover can be a second link to a published file: only the name goes); no
+/// recursion; a failed unlink is counted and ignored; a folder that cannot be
+/// listed, or a `MANIFEST` that cannot be read or decoded, sweeps nothing.
+/// Bare 16-hexadecimal-digit names of older versions are not touched.
+pub fn sweepTemporaries(dir: std.Io.Dir, io: std.Io) SweepReport {
+    var report = SweepReport{};
+    var iterable = dir.openDir(io, ".", .{ .iterate = true }) catch return report;
+    defer iterable.close(io);
+    var found: [64][write_scratch.temp_name_len]u8 = undefined;
+    var count: usize = 0;
+    var it = iterable.iterate();
+    while (it.next(io) catch return report) |entry| {
+        if (!write_scratch.isTempName(entry.name)) continue;
+        if (entry.kind != .file) {
+            if (entry.kind != .unknown) continue;
+            const stat = iterable.statFile(io, entry.name, .{ .follow_symlinks = false }) catch continue;
+            if (stat.kind != .file) continue;
+        }
+        if (count == found.len) break; // the rest at the next write
+        @memcpy(&found[count], entry.name);
+        count += 1;
+    }
+    if (count == 0) return report;
+    const page = std.heap.page_allocator;
+    var arena = std.heap.ArenaAllocator.init(page);
+    defer arena.deinit();
+    const allocator = arena.allocator();
+    var bound: [8][]const u8 = undefined;
+    var bound_count: usize = 0;
+    if (dir.statFile(io, publication.current_manifest_file, .{})) |stat| {
+        const bytes = allocator.alloc(u8, @intCast(stat.size)) catch return report;
+        const read = dir.readFile(io, publication.current_manifest_file, bytes) catch return report;
+        const metadata = manifest.decode(read) catch return report;
+        bound[0] = metadata.documents_file;
+        bound[1] = metadata.lexical_file;
+        bound[2] = metadata.source_file;
+        bound_count = 3;
+        if (metadata.filename) |f| {
+            bound[3] = f.catalog_file;
+            bound[4] = f.lexical_file;
+            bound_count = 5;
+        }
+        if (metadata.state) |state| {
+            bound[bound_count] = state.file;
+            bound_count += 1;
+        }
+        const profile = manifest.profileBinding(allocator, metadata.meta) catch return report;
+        if (profile) |binding| {
+            bound[bound_count] = binding.file;
+            bound_count += 1;
+        }
+    } else |_| {}
+    for (found[0..count]) |*name| {
+        var is_bound = false;
+        for (bound[0..bound_count]) |one| if (std.mem.eql(u8, one, name)) {
+            is_bound = true;
+        };
+        if (is_bound) continue;
+        // A lookup that does not follow links, again, right before the unlink.
+        const stat = dir.statFile(io, name, .{ .follow_symlinks = false }) catch continue;
+        if (stat.kind != .file) continue;
+        if (@import("builtin").is_test and test_sweep_unlink_fails) {
+            report.failed += 1;
+            continue;
+        }
+        if (dir.deleteFile(io, name)) |_| report.removed += 1 else |_| report.failed += 1;
+    }
+    return report;
+}
+
+/// The writer lease, and with it the sweep of the engine's leftover temporaries.
+pub fn acquireWriter(dir: std.Io.Dir, io: std.Io) !?WriterLease {
+    const lease = (try tryAcquireWriter(dir, io)) orelse return null;
+    _ = sweepTemporaries(dir, io);
+    return lease;
 }
 
 pub fn tryAcquireWriter(dir: std.Io.Dir, io: std.Io) !?WriterLease {
@@ -377,7 +472,7 @@ pub fn publishSerialized(
     documents_encoded: []const u8,
     lexical_encoded: []const u8,
 ) !void {
-    var lease = (try tryAcquireWriter(dir, io)) orelse return error.WriterBusy;
+    var lease = (try acquireWriter(dir, io)) orelse return error.WriterBusy;
     defer lease.release(io);
     try requireCallerNumberAboveFloor(std.heap.page_allocator, dir, io, manifest_encoded);
     try publication.publish(dir, io, manifest_encoded, documents_encoded, lexical_encoded);
@@ -623,7 +718,7 @@ test "pruning removes superseded source sections and scan counts them apart (S3-
 }
 
 pub fn publishSerializedWithFilenameKeeping(allocator: std.mem.Allocator, dir: std.Io.Dir, io: std.Io, manifest_encoded: []const u8, documents_encoded: []const u8, lexical_encoded: []const u8, catalog: []const u8, filename_lexical: []const u8, keep: ?usize) !PruneReport {
-    var lease = (try tryAcquireWriter(dir, io)) orelse return error.WriterBusy;
+    var lease = (try acquireWriter(dir, io)) orelse return error.WriterBusy;
     defer lease.release(io);
     try requireCallerNumberAboveFloor(allocator, dir, io, manifest_encoded);
     return publishLeasedKeepingWithExtras(allocator, dir, io, manifest_encoded, documents_encoded, lexical_encoded, null, catalog, filename_lexical, null, keep);

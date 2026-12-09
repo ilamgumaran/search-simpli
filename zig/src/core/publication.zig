@@ -5,6 +5,7 @@ const manifest = @import("manifest.zig");
 const postings = @import("postings.zig");
 const segment = @import("segment.zig");
 const std = @import("std");
+const write_scratch = @import("write_scratch.zig");
 
 pub const current_manifest_file = "MANIFEST";
 
@@ -25,6 +26,10 @@ pub const LoadedSnapshot = struct {
 /// which files were synced, renamed into place, and the directory synced.
 /// The recorder observes the real calls (they still run against the real
 /// filesystem); it does not replace them.
+/// Test builds only: the recorder a publish uses when its caller passes none
+/// (a real write through `apply` passes none), so a test can read the order.
+pub var test_recorder: ?*Recorder = null;
+
 pub const Recorder = struct {
     pub const Kind = enum { file_sync, rename, dir_sync };
     pub const Entry = struct {
@@ -132,6 +137,14 @@ pub fn publishWithExtrasRecorded(dir: std.Io.Dir, io: std.Io, manifest_encoded: 
 /// `profile` key (file, length, checksum), checked here against the bytes
 /// like every other section before anything is linked.
 pub fn publishWithProfileRecorded(dir: std.Io.Dir, io: std.Io, manifest_encoded: []const u8, documents_encoded: []const u8, lexical_encoded: []const u8, source_encoded: ?[]const u8, catalog: ?[]const u8, filename_lexical: ?[]const u8, state_encoded: ?[]const u8, profile_encoded: ?[]const u8, recorder: ?*Recorder) !void {
+    return publishWithScratchRecorded(dir, io, manifest_encoded, documents_encoded, lexical_encoded, source_encoded, catalog, filename_lexical, state_encoded, profile_encoded, null, recorder);
+}
+
+/// S6-T39: `publishWithProfileRecorded` for a write whose documents and lexical
+/// sections may be named scratch files (`scratch`): such a section is not
+/// written again; the file the merge wrote is synced and renamed into place.
+pub fn publishWithScratchRecorded(dir: std.Io.Dir, io: std.Io, manifest_encoded: []const u8, documents_encoded: []const u8, lexical_encoded: []const u8, source_encoded: ?[]const u8, catalog: ?[]const u8, filename_lexical: ?[]const u8, state_encoded: ?[]const u8, profile_encoded: ?[]const u8, scratch: ?*write_scratch.Scratch, recorder_given: ?*Recorder) !void {
+    const recorder = recorder_given orelse if (builtin.is_test) test_recorder else null;
     const metadata = try manifest.decode(manifest_encoded);
     var meta_arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer meta_arena.deinit();
@@ -148,9 +161,9 @@ pub fn publishWithProfileRecorded(dir: std.Io.Dir, io: std.Io, manifest_encoded:
     // visible and these files are what it names: nothing may be deleted
     // after that point, whatever happens (S2-T5 rework).
     var manifest_visible = false;
-    try writeAtomicFileRecorded(dir, io, metadata.documents_file, documents_encoded, false, recorder);
+    try writeSectionRecorded(dir, io, metadata.documents_file, documents_encoded, scratch, recorder);
     errdefer if (!manifest_visible) dir.deleteFile(io, metadata.documents_file) catch {};
-    try writeAtomicFileRecorded(dir, io, metadata.lexical_file, lexical_encoded, false, recorder);
+    try writeSectionRecorded(dir, io, metadata.lexical_file, lexical_encoded, scratch, recorder);
     errdefer if (!manifest_visible) dir.deleteFile(io, metadata.lexical_file) catch {};
     if (source_encoded) |bytes| {
         try writeAtomicFileRecorded(dir, io, metadata.source_file, bytes, false, recorder);
@@ -310,6 +323,38 @@ pub fn writeAtomicFile(
     try writeAtomicFileRecorded(dir, io, filename, bytes, replace_existing, null);
 }
 
+/// A section that may be a named scratch file (S6-T39 ruling 7 and 9). The
+/// file is known by identity: the name is looked up without following a link
+/// and must be a regular file with the inode and size of the descriptor the
+/// write holds; then that descriptor is synced and the name renamed into place
+/// (no replacing, as every section). If the name is gone or names another
+/// file, the section is copied from the mapping into the publish's own
+/// temporary exactly as 0.13.7 does, and the wrong file is never renamed.
+/// What happens between the check and the rename is a host's own doing (it
+/// deleted or swapped the engine's temporary during a write): the rename then
+/// fails and so does the publish, as any failed rename does.
+fn writeSectionRecorded(dir: std.Io.Dir, io: std.Io, filename: []const u8, bytes: []const u8, scratch: ?*write_scratch.Scratch, recorder: ?*Recorder) !void {
+    if (scratch) |held| if (held.takeNamed(bytes)) |entry| {
+        if (try renameNamed(dir, io, entry, filename, recorder)) return;
+    };
+    return writeAtomicFileRecorded(dir, io, filename, bytes, false, recorder);
+}
+
+fn renameNamed(dir: std.Io.Dir, io: std.Io, entry: *write_scratch.Named, filename: []const u8, recorder: ?*Recorder) !bool {
+    const file = entry.file orelse return false;
+    const found = dir.statFile(io, &entry.name, .{ .follow_symlinks = false }) catch return false;
+    if (found.kind != .file or found.inode != entry.inode or found.size != entry.size) return false;
+    if (builtin.is_test and write_scratch.test_refuse_named_sync) return error.NoSpaceLeft;
+    try file.sync(io);
+    Recorder.note(recorder, .file_sync, &entry.name);
+    if (builtin.is_test) if (write_scratch.test_at_point) |hook| hook(.synced, entry.name);
+    try dir.renamePreserve(&entry.name, dir, filename, io);
+    Recorder.note(recorder, .rename, filename);
+    entry.state = .renamed;
+    if (builtin.is_test) if (write_scratch.test_at_point) |hook| hook(.renamed, entry.name);
+    return true;
+}
+
 fn writeAtomicFileRecorded(
     dir: std.Io.Dir,
     io: std.Io,
@@ -319,9 +364,7 @@ fn writeAtomicFileRecorded(
     recorder: ?*Recorder,
 ) !void {
     while (true) {
-        var random_integer: u64 = undefined;
-        io.random(std.mem.asBytes(&random_integer));
-        const tmp_name = std.fmt.hex(random_integer);
+        const tmp_name = write_scratch.makeTempName(io);
 
         var file = dir.createFile(io, &tmp_name, .{ .exclusive = true }) catch |err| switch (err) {
             error.PathAlreadyExists => continue,
@@ -335,6 +378,7 @@ fn writeAtomicFileRecorded(
         }
 
         try file.writeStreamingAll(io, bytes);
+        if (builtin.is_test) write_scratch.test_publish_bytes += bytes.len;
         try file.sync(io);
         Recorder.note(recorder, .file_sync, "");
         file.close(io);

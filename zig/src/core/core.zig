@@ -684,6 +684,7 @@ pub const unicode_tables = @import("unicode_tables.zig");
 pub const verb_form_groups_test = @import("verb_form_groups_test.zig");
 pub const verb_forms = @import("verb_forms.zig");
 pub const verb_forms_test = @import("verb_forms_test.zig");
+pub const named_scratch_test = @import("named_scratch_test.zig");
 pub const write_mapping_test = @import("write_mapping_test.zig");
 pub const write_scratch = @import("write_scratch.zig");
 pub const write_scratch_test = @import("write_scratch_test.zig");
@@ -752,6 +753,7 @@ comptime {
         _ = verb_form_groups_test;
         _ = verb_forms;
         _ = verb_forms_test;
+        _ = named_scratch_test;
         _ = write_mapping_test;
         _ = write_scratch;
         _ = write_scratch_test;

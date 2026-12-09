@@ -293,7 +293,7 @@ pub fn encodeStreamed(
     }
     std.debug.assert(at == plan.table_bytes);
 
-    var section = try write_scratch.Writer.create(scratch);
+    var section = try write_scratch.Writer.createNamed(scratch);
     defer section.deinit();
     try section.put(&header);
     try section.flush();

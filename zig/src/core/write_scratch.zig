@@ -3,30 +3,65 @@
 //! A write over an existing index builds the new generation's large sections
 //! (the merged lexical section, the documents section) and used to hold each
 //! whole in memory until the publish copied it into the index folder. Here a
-//! section is written, as it is produced, into a file of the folder that is
-//! **unlinked as soon as it is open** (the descriptor, then the mapping, keep
-//! it alive: a writer that is killed leaves no file and no name that a reader,
-//! a prune or a host can see), and the finished file is handed to the
-//! **unchanged** publish as a read-only mapping, which checksums and copies it
-//! exactly as it does a byte string. The mapping is of clean file pages: it is
-//! not the process's footprint.
+//! section is written, as it is produced, into a file of the folder.
+//!
+//! **The merge's three parts are unlinked as soon as they are open** (the
+//! descriptor, then the mapping, keep them alive: a writer that is killed
+//! leaves no file and no name that a reader, a prune or a host can see).
+//!
+//! **The two sections keep a name** (S6-T39): each is created `exclusive` under
+//! a temporary name of `ss-tmp-<16 hex>.part`, written once with its checksum
+//! last, mapped read-only (the mapping is made while the descriptor is open;
+//! the descriptor is then kept, not closed), and handed to the publish, which
+//! checks the mapping like a byte string, syncs the file through the held
+//! descriptor and renames it into place: the bytes are written to storage once
+//! and the space is needed once. The mapping is of clean file pages: it is not
+//! the process's footprint. A kill can leave such a name (the next write's
+//! sweep removes it, `lifecycle.sweepTemporaries`).
 //!
 //! Nothing here is an error to the write. A scratch that cannot be created,
 //! written (no space) or mapped is `error.ScratchUnavailable`, and the caller
-//! builds the section in memory as before. The mappings the write keeps for
-//! the publish are released by `Scratch.release`, which the write calls right
-//! after the publish and on every other way out; every descriptor is closed
-//! before the file's mapping is made, or by `Writer.deinit`.
+//! builds the section in memory as before. The mappings, the held descriptors
+//! and any name the publish did not rename are released by `Scratch.release`,
+//! which the write calls right after the publish and on every other way out; a
+//! writer that did not hand its file over removes its own name in `deinit`.
 //!
-//! The scratch files are the writer's own and private to the call: the folder
-//! is the one directory the engine knows it may write, created under the
-//! writer's lock, and no host duty grows (a host keeps nothing of its own at
-//! these names; the names are random and live for microseconds).
+//! The files are the writer's own and private to the call: the folder is the
+//! one directory the engine knows it may write, created under the writer's lock.
 const std = @import("std");
 const engine_module = @import("engine.zig");
 const snapshot_open = @import("snapshot_open.zig");
 
 pub const Error = error{ScratchUnavailable};
+
+/// S6-T39 ruling 8: the one shape of every temporary file the engine creates
+/// in an index folder: `ss-tmp-`, 16 lower-case hexadecimal digits, `.part`.
+/// The publish's temporaries, the merge parts (before their unlink) and the
+/// two named section files all take it; no bare 16-digit name is made any more
+/// (0.13.7 and earlier made those and the engine never removes them).
+pub const temp_prefix = "ss-tmp-";
+pub const temp_suffix = ".part";
+pub const temp_name_len = temp_prefix.len + 16 + temp_suffix.len;
+
+pub fn makeTempName(io: std.Io) [temp_name_len]u8 {
+    var random_integer: u64 = undefined;
+    io.random(std.mem.asBytes(&random_integer));
+    var name: [temp_name_len]u8 = undefined;
+    @memcpy(name[0..temp_prefix.len], temp_prefix);
+    @memcpy(name[temp_prefix.len..][0..16], &std.fmt.hex(random_integer));
+    @memcpy(name[temp_prefix.len + 16 ..], temp_suffix);
+    return name;
+}
+
+/// Whether the **whole** name has the shape (byte for byte, lower case only).
+pub fn isTempName(name: []const u8) bool {
+    if (name.len != temp_name_len) return false;
+    if (!std.mem.startsWith(u8, name, temp_prefix) or !std.mem.endsWith(u8, name, temp_suffix)) return false;
+    for (name[temp_prefix.len..][0..16]) |c| {
+        if (!((c >= '0' and c <= '9') or (c >= 'a' and c <= 'f'))) return false;
+    }
+    return true;
+}
 
 /// A platform with neither `mmap` nor an unlink of an open file has no scratch
 /// (the write holds its sections in memory there).
@@ -74,6 +109,21 @@ pub var test_files_open: usize = 0;
 /// test can ask the system whether it is still mapped.
 pub var test_ranges: [16]engine_module.MappedBytes = @splat(&.{});
 pub var test_range_count: usize = 0;
+/// Test builds only (S6-T39 ruling 14): bytes written into the folder by named
+/// section files (the merge's output, once), by the publish's own temporaries
+/// (what it copies), and by the unlinked merge parts.
+pub var test_named_bytes: u64 = 0;
+pub var test_publish_bytes: u64 = 0;
+pub var test_part_bytes: u64 = 0;
+/// Test builds only: the publish's `fsync` of a named section is refused as a
+/// full disk would (error.NoSpaceLeft).
+pub var test_refuse_named_sync: bool = false;
+/// Test builds only (S6-T39 ruling 13): the steps of a named section file's
+/// life, each reported with the file's name right after it: made, written
+/// (sealed and mapped), synced and renamed (the last two by the publish), so a
+/// test can place a failure or a kill at each.
+pub const Point = enum { created, written, synced, renamed };
+pub var test_at_point: ?*const fn (Point, [temp_name_len]u8) void = null;
 
 fn refused(step: Step, file_index: usize) bool {
     if (!@import("builtin").is_test) return false;
@@ -82,10 +132,27 @@ fn refused(step: Step, file_index: usize) bool {
 
 /// One write's scratch: the directory the files are made in, and the mappings
 /// the write keeps until its publish has read them.
+/// S6-T39 ruling 7 and 9: a section file that keeps its name from its creation
+/// to the publish, which syncs it through `file` (the descriptor the write
+/// holds) and renames it into place. Known by identity (the inode and the size
+/// of the open descriptor; the name is a regular file of the index folder, so
+/// the device is the folder's): if the name no longer names that file the
+/// publish copies from `range` instead.
+pub const Named = struct {
+    pub const State = enum { free, pending, renamed };
+    name: [temp_name_len]u8 = undefined,
+    file: ?std.Io.File = null,
+    inode: std.Io.File.INode = 0,
+    size: u64 = 0,
+    range: engine_module.MappedBytes = &.{},
+    state: State = .free,
+};
+
 pub const Scratch = struct {
     io: std.Io,
     dir: std.Io.Dir,
     kept: [4]engine_module.MappedBytes = .{ &.{}, &.{}, &.{}, &.{} },
+    named: [2]Named = .{ .{}, .{} },
 
     pub fn init(io: std.Io, dir: std.Io.Dir) Scratch {
         if (@import("builtin").is_test) {
@@ -95,9 +162,42 @@ pub const Scratch = struct {
         return .{ .io = io, .dir = dir };
     }
 
-    /// Unmap everything kept. Idempotent.
+    /// The pending named file whose mapping is exactly `bytes`.
+    pub fn takeNamed(scratch: *Scratch, bytes: []const u8) ?*Named {
+        if (bytes.len == 0) return null;
+        for (&scratch.named) |*entry| {
+            if (entry.state == .pending and entry.range.ptr == bytes.ptr and entry.range.len == bytes.len) return entry;
+        }
+        return null;
+    }
+
+    fn keepNamed(scratch: *Scratch, entry: Named) void {
+        for (&scratch.named) |*slot| {
+            if (slot.state == .free) {
+                slot.* = entry;
+                return;
+            }
+        }
+        unreachable; // a write keeps its two sections
+    }
+
+    /// Unmap everything kept, unlink every named file the publish did not
+    /// rename and close the descriptors held. Idempotent.
     pub fn release(scratch: *Scratch) void {
         var unmapped = false;
+        for (&scratch.named) |*entry| {
+            if (entry.state == .free) continue;
+            if (entry.state == .pending) scratch.dir.deleteFile(scratch.io, &entry.name) catch {};
+            if (entry.file) |file| {
+                file.close(scratch.io);
+                if (@import("builtin").is_test) test_files_open -= 1;
+            }
+            if (entry.range.len != 0) {
+                snapshot_open.unmap(entry.range);
+                unmapped = true;
+            }
+            entry.* = .{};
+        }
         for (&scratch.kept) |*range| {
             if (range.len != 0) {
                 snapshot_open.unmap(range.*);
@@ -133,9 +233,22 @@ pub const Writer = struct {
     written_out: u64 = 0,
     index: usize,
     hash: ?std.hash.XxHash3 = null,
+    named: bool = false,
+    handed: bool = false,
+    name: [temp_name_len]u8 = undefined,
 
     /// A new scratch file in the folder, unlinked at once.
     pub fn create(scratch: *Scratch) Error!Writer {
+        return createMode(scratch, false);
+    }
+
+    /// S6-T39: a scratch file that keeps its name until the publish renames it
+    /// (or the write releases the scratch).
+    pub fn createNamed(scratch: *Scratch) Error!Writer {
+        return createMode(scratch, true);
+    }
+
+    fn createMode(scratch: *Scratch, named: bool) Error!Writer {
         if (!supported) return error.ScratchUnavailable;
         const index = if (@import("builtin").is_test) blk: {
             defer test_files_made += 1;
@@ -143,36 +256,45 @@ pub const Writer = struct {
         } else 0;
         if (refused(.create, index)) return error.ScratchUnavailable;
         var tries: usize = 0;
+        var created_name: [temp_name_len]u8 = undefined;
         const file = while (true) : (tries += 1) {
             if (tries == 8) return error.ScratchUnavailable;
-            var random_integer: u64 = undefined;
-            scratch.io.random(std.mem.asBytes(&random_integer));
-            const name = std.fmt.hex(random_integer);
+            const name = makeTempName(scratch.io);
             const created = scratch.dir.createFile(scratch.io, &name, .{ .exclusive = true, .read = true }) catch |err| switch (err) {
                 error.PathAlreadyExists => continue,
                 else => return error.ScratchUnavailable,
             };
             if (@import("builtin").is_test) if (test_before_unlink) |hook| hook(scratch.dir);
-            // Unlinked as soon as it is open: from here on it has no name.
-            scratch.dir.deleteFile(scratch.io, &name) catch {
+            // Unlinked as soon as it is open: from here on it has no name
+            // (a named section file keeps it).
+            if (!named) scratch.dir.deleteFile(scratch.io, &name) catch {
                 created.close(scratch.io);
                 return error.ScratchUnavailable;
             };
+            created_name = name;
             break created;
         };
         const buffer = std.heap.page_allocator.alloc(u8, piece_bytes) catch {
             file.close(scratch.io);
+            if (named) scratch.dir.deleteFile(scratch.io, &created_name) catch {};
             return error.ScratchUnavailable;
         };
         if (@import("builtin").is_test) {
             test_files_open += 1;
             if (test_after_create) |hook| hook();
+            if (named) if (test_at_point) |hook| hook(.created, created_name);
         }
-        return .{ .scratch = scratch, .file = file, .buffer = buffer, .index = index };
+        return .{ .scratch = scratch, .file = file, .buffer = buffer, .index = index, .named = named, .name = created_name };
     }
 
     /// Close the file and free the buffer, if `finish` has not. Idempotent.
     pub fn deinit(w: *Writer) void {
+        // A named file that was not handed to the scratch is the writer's to
+        // remove (every way out of the write that built it).
+        if (w.named and !w.handed) {
+            w.scratch.dir.deleteFile(w.scratch.io, &w.name) catch {};
+            w.handed = true;
+        }
         if (w.file) |file| {
             file.close(w.scratch.io);
             w.file = null;
@@ -202,6 +324,9 @@ pub const Writer = struct {
         if (w.hash) |*state| state.update(bytes);
         file.writeStreamingAll(w.scratch.io, bytes) catch return error.ScratchUnavailable;
         w.written_out += bytes.len;
+        if (@import("builtin").is_test) {
+            if (w.named) test_named_bytes += bytes.len else test_part_bytes += bytes.len;
+        }
     }
 
     pub fn flush(w: *Writer) Error!void {
@@ -264,7 +389,18 @@ pub const Writer = struct {
             test_ranges[test_range_count] = range;
             test_range_count += 1;
         }
-        if (keep) w.scratch.keep(range);
+        if (w.named) {
+            // Mapped; the descriptor stays open (the publish syncs it) and the
+            // file keeps its name. Handed to the scratch from here.
+            const stat = file.stat(w.scratch.io) catch {
+                snapshot_open.unmap(range);
+                return error.ScratchUnavailable;
+            };
+            w.scratch.keepNamed(.{ .name = w.name, .file = file, .inode = stat.inode, .size = w.total, .range = range, .state = .pending });
+            w.file = null; // the scratch closes it (and counts it) at the release
+            w.handed = true;
+            if (@import("builtin").is_test) if (test_at_point) |hook| hook(.written, w.name);
+        } else if (keep) w.scratch.keep(range);
         return range;
     }
 };

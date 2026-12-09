@@ -8,9 +8,11 @@
 //!    every file of every generation byte for byte as a write without any
 //!    scratch does: the scratch is never an error. The scratch is used where
 //!    it can be (a file count is asserted).
-//! 10 and 16. A scratch file has no name from the moment it exists (the folder
-//!    is listed right after each is created, and at the publish, and after
-//!    every write); nothing of it is mapped when the write releases it (asked
+//! 10 and 16. The merge's parts have no name from the moment they exist; the
+//!    two section files (S6-T39) have a name of the new shape (`ss-tmp-<16 hex>.part`)
+//!    only during the write, two at the publish, and none after it, renamed into
+//!    place or removed (the folder is listed right after each is created, and at
+//!    the publish, and after every write); nothing of it is mapped when the write releases it (asked
 //!    inside the hooks that run at the release itself, never by probing
 //!    addresses after the write has allocated again: a released range can be
 //!    handed out again, so the question is only sound where nothing has been
@@ -22,6 +24,7 @@
 const std = @import("std");
 const apply = @import("apply.zig");
 const engine = @import("engine.zig");
+const lifecycle = @import("lifecycle.zig");
 const write_scratch = @import("write_scratch.zig");
 const wm = @import("write_mapping_test.zig");
 
@@ -37,6 +40,9 @@ fn resetSeams() void {
     write_scratch.test_refuse_write_after = 0;
     write_scratch.test_after_create = null;
     write_scratch.test_before_unlink = null;
+    write_scratch.test_at_point = null;
+    write_scratch.test_refuse_named_sync = false;
+    lifecycle.test_sweep_unlink_fails = false;
     write_scratch.test_after_release = null;
     apply.test_refuse_scratch = false;
     apply.test_after_scratch_release = null;
@@ -214,17 +220,40 @@ var names_before: usize = 0;
 var hook_listings: usize = 0;
 var stray_names: usize = 0;
 
+/// Names of the temporary shape seen by the last listing at the publish.
+var temp_names_at_publish: usize = 0;
+
 fn countStrays() void {
     const dir = folder_for_hooks orelse return;
     hook_listings += 1;
     var it = dir.iterate();
     while (it.next(io) catch return) |entry| {
         if (entry.kind != .file) continue;
-        if (!isIndexName(entry.name)) stray_names += 1;
+        // The two section files have a name of the new shape while the write runs.
+        if (!isIndexName(entry.name) and !write_scratch.isTempName(entry.name)) stray_names += 1;
     }
 }
 
-test "S6-T38 rulings 10 and 16: a scratch file has no name, nothing of it is mapped after the release and no descriptor is left open, over two hundred writes good and failing" {
+fn countAtPublish() void {
+    countStrays();
+    const dir = folder_for_hooks orelse return;
+    temp_names_at_publish = 0;
+    var it = dir.iterate();
+    while (it.next(io) catch return) |entry| {
+        if (write_scratch.isTempName(entry.name)) temp_names_at_publish += 1;
+    }
+}
+
+fn tempNamesIn(dir: std.Io.Dir) usize {
+    var count: usize = 0;
+    var it = dir.iterate();
+    while (it.next(io) catch return count) |entry| {
+        if (write_scratch.isTempName(entry.name)) count += 1;
+    }
+    return count;
+}
+
+test "S6-T38 rulings 10 and 16 (S6-T39): the merge parts have no name, a section file has the temporary shape for the length of the write and none after it, nothing of it is mapped after the release and no descriptor is left open, over two hundred writes good and failing" {
     defer resetSeams();
     defer folder_for_hooks = null;
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
@@ -237,7 +266,7 @@ test "S6-T38 rulings 10 and 16: a scratch file has no name, nothing of it is map
     // The folder is listed right after each scratch file is created (its name is gone by then) and at the publish
     // (every scratch file of the write is made and mapped).
     write_scratch.test_after_create = countStrays;
-    apply.test_before_publish = countStrays;
+    apply.test_before_publish = countAtPublish;
     apply.test_after_scratch_release = recordAfterRelease;
     write_scratch.test_after_release = recordScratchRelease;
     hook_listings = 0;
@@ -257,8 +286,12 @@ test "S6-T38 rulings 10 and 16: a scratch file has no name, nothing of it is map
         // The release that unmapped the ranges is the one after the publish, and it was asked at the release.
         try std.testing.expectEqual(@as(usize, 1), scratch_release_calls);
         try std.testing.expect(!scratch_release_mapped);
+        // Two section files had the temporary shape at the publish; none is left after it.
+        try std.testing.expectEqual(@as(usize, 2), temp_names_at_publish);
+        try std.testing.expectEqual(@as(usize, 0), tempNamesIn(prepared.out));
     }
-    // The folder the hooks listed never held a name that is not an index file's.
+    // The folder the hooks listed never held a name that is not an index file's
+    // or of the temporary shape.
     try std.testing.expectEqual(@as(usize, 0), stray_names);
     // 5 scratch files per write, each listed once on creation, and one listing at the publish.
     try std.testing.expectEqual(good * 6, hook_listings);
@@ -295,6 +328,7 @@ test "S6-T38 rulings 10 and 16: a scratch file has no name, nothing of it is map
                 break;
             }
             try std.testing.expectEqualStrings(before, try wm.listing(arena, prepared.out));
+            try std.testing.expectEqual(@as(usize, 0), tempNamesIn(prepared.out));
         }
     } else return error.TestUnexpectedResult;
     try std.testing.expect(failed_with_scratch > 50);
@@ -344,8 +378,9 @@ var creation_strays: usize = 0;
 var creation_bad_names: usize = 0;
 
 /// Called with the directory a scratch file was just created in, before its
-/// unlink: the index folder must show exactly one name that is not an index
-/// file's, and that name is sixteen hexadecimal digits.
+/// unlink: every name of the index folder that is not an index file's is of
+/// the temporary shape (the part itself, and the lexical section's file when
+/// the documents' is made).
 fn listAtCreation(made_in: std.Io.Dir) void {
     _ = made_in;
     const dir = folder_for_hooks orelse return;
@@ -355,16 +390,12 @@ fn listAtCreation(made_in: std.Io.Dir) void {
     while (it.next(io) catch return) |entry| {
         if (entry.kind != .file or isIndexName(entry.name)) continue;
         strays += 1;
-        var hex = entry.name.len == 16;
-        for (entry.name) |c| {
-            if (!std.ascii.isHex(c) or std.ascii.isUpper(c)) hex = false;
-        }
-        if (!hex) creation_bad_names += 1;
+        if (!write_scratch.isTempName(entry.name)) creation_bad_names += 1;
     }
     creation_strays += strays;
 }
 
-test "S6-T38 ruling 36: every scratch file is made in the index folder, where it has its name for the moment before its unlink" {
+test "S6-T38 ruling 36 (S6-T39): every scratch file is made in the index folder under the temporary shape, a part for the moment before its unlink, a section file until the publish" {
     defer resetSeams();
     defer folder_for_hooks = null;
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
@@ -381,11 +412,13 @@ test "S6-T38 ruling 36: every scratch file is made in the index folder, where it
     const third = (try wm.requests(arena))[2];
     write_scratch.test_files_made = 0;
     _ = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
-    // Five scratch files in this write (the lexical section's four, the documents'), each seen in the folder once,
-    // alone, under a name of sixteen hexadecimal digits; none of them is left.
+    // Five scratch files in this write (the lexical section's four, the documents'), each listed once at its
+    // creation: the three parts alone, the lexical section's file alone (it keeps its name), the documents' with
+    // the lexical's beside it: six names in all, every one of the temporary shape; none of them is left.
     try std.testing.expectEqual(@as(usize, 5), write_scratch.test_files_made);
     try std.testing.expectEqual(@as(usize, 5), creation_listings);
-    try std.testing.expectEqual(@as(usize, 5), creation_strays);
+    try std.testing.expectEqual(@as(usize, 6), creation_strays);
+    try std.testing.expectEqual(@as(usize, 0), tempNamesIn(prepared.out));
     try std.testing.expectEqual(@as(usize, 0), creation_bad_names);
     // The write that makes no scratch calls nothing.
     const fourth = (try wm.requests(arena))[3];
