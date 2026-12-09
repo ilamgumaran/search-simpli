@@ -206,17 +206,23 @@ pub const Writer = struct {
         w.fill += bytes.len;
     }
 
-    pub fn varint(w: *Writer, value: u32) Error!void {
-        var tmp: [5]u8 = undefined;
+    /// The varint's bytes are written straight into the buffer when it has
+    /// room (the common case: one call per posting), else through `put`.
+    /// Returns the number of bytes written.
+    pub fn varint(w: *Writer, value: u32) Error!usize {
+        if (w.buffer.len - w.fill < 5) try w.flush();
         var n: usize = 0;
         var remaining = value;
+        const out = w.buffer[w.fill..];
         while (remaining >= 0x80) : (remaining >>= 7) {
-            tmp[n] = @as(u8, @truncate(remaining)) | 0x80;
+            out[n] = @as(u8, @truncate(remaining)) | 0x80;
             n += 1;
         }
-        tmp[n] = @truncate(remaining);
+        out[n] = @truncate(remaining);
         n += 1;
-        return w.put(tmp[0..n]);
+        w.fill += n;
+        w.total += n;
+        return n;
     }
 
     /// Write what is held, optionally write the checksum (`seal_at`: where in

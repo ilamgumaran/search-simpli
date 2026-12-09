@@ -1770,6 +1770,43 @@ test "S6-T38 ruling 12: a re-sealed byte flip anywhere in a carried previous sec
     _ = try f.applyOk(request, .{});
 }
 
+test "S6-T38 ruling 27: a damaged previous lexical section that is also refused earlier for another reason reports the other reason, and nothing is published" {
+    // The pair: a dictionary or list error the old open gave (its `verify`
+    // ran first) and `AnalyzerMismatch` (the write asked for the other
+    // analyzer). Since ruling 12 the open no longer walks the section before the
+    // analyzer check, so the write says `AnalyzerMismatch`.
+    var f = try Fixture.init();
+    defer f.deinit();
+    const a = f.arena();
+    try writerOpenFixture(&f);
+    var metadata = try currentManifest(&f);
+    const original = try f.out.readFileAlloc(io, metadata.lexical_file, a, .unlimited);
+    const request = try changeB(&f);
+    var pairs: usize = 0;
+    for (8..original.len) |at| {
+        if (at >= 80 and at < 88) continue;
+        var round = std.heap.ArenaAllocator.init(std.testing.allocator);
+        defer round.deinit();
+        const bytes = try round.allocator().dupe(u8, original);
+        bytes[at] ^= 0x10;
+        try installLexical(round.allocator(), &f, &metadata, bytes);
+        // Only a section whose header the open accepts: a refusal of the header
+        // itself came first before ruling 12 and comes first now.
+        _ = lexical_segment_module.inspect(bytes) catch continue;
+        const old = if (oldOpenOrder(bytes, metadata)) |_| continue else |err| err;
+        switch (old) {
+            error.InvalidTerm, error.UnsortedTerms, error.DocumentFrequencyMismatch, error.InvalidPostingRange, error.InvalidPosting, error.InvalidSectionLength => {},
+            else => continue,
+        }
+        const before = try listingIn(round.allocator(), &f);
+        try std.testing.expectError(error.AnalyzerMismatch, apply.applyChanges(round.allocator(), io, f.out, request, .{ .analyzer = .v1 }));
+        try std.testing.expectEqualStrings(before, try listingIn(round.allocator(), &f));
+        pairs += 1;
+        if (pairs == 20) break;
+    }
+    try std.testing.expect(pairs >= 5);
+}
+
 /// `original` with bytes added to or cut from the end of the dictionary or of
 /// the lists, the header's lengths following (the shapes of
 /// `lexical_segment.zig`'s `V3Edit`).

@@ -2513,8 +2513,7 @@ const SpillBytes = struct {
     used: usize = 0,
 
     fn varint(part: *SpillBytes, value: u32) error{ScratchUnavailable}!void {
-        try part.out.varint(value);
-        part.used += varintLength(value);
+        part.used += try part.out.varint(value);
     }
 
     fn bytes(part: *SpillBytes, piece: []const u8) error{ScratchUnavailable}!void {
@@ -3239,7 +3238,7 @@ fn mergeStreamedMode(comptime spilled: bool, scratch_files: if (spilled) *write_
         section.startHash(header_bytes[0 .. header_bytes.len - 8]);
         var written: usize = lexical_segment.header_length_v3;
         for (document_lengths) |length| {
-            try section.varint(length);
+            _ = try section.varint(length);
             written += varintLength(length);
         }
         // Each part is given back (its mapping, then the file with it) as soon
