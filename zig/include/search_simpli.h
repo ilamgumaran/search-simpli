@@ -884,6 +884,23 @@ char *ss_roots(ss_handle *handle, const char *options_json);
  * its section files from ss_open and its lazy loads read those bytes
  * (S4-T6; zig/tests/abi_test.c).
  *
+ * While a write runs it maps the previous generation's section files
+ * read-only (S6-T37) and, over an existing index, writes the new
+ * generation's lexical and documents sections to unlinked scratch files in
+ * the index folder and maps those (S6-T38). So nothing may rewrite,
+ * truncate, restore or sync an index's files in place while a write is
+ * running, and a read error of the storage on a mapped file ends the
+ * process (from the mapping's semantics; not measured). Free space: such a
+ * write needs room in the index folder for the two new sections twice (the
+ * scratch, and the publish's own temporary), where 0.13.6 needed it once;
+ * measured on a Mac, the extra is about 92 MB at the twelfth call of 2,000
+ * small files of a term-heavy series and about 190 MB for the same call of
+ * larger files (20 to 60 KB each). On a disk with less room the publish
+ * can fail with "SS_ERR_INTERNAL: NoSpaceLeft" where 0.13.6 succeeded;
+ * nothing is published and the previous generation is whole, and a later
+ * write may succeed once space is freed. A host on a small disk should check
+ * the free space of the folder before a large write.
+ *
  *   changes_json  {"expect_generation"?: N, "roots"?: [{"root_id","label"?,
  *                  "kind"?,"required_labels"?,"retain_source"?,"path"?}],
  *                  "changes": [{"op": "add"|"change"|"remove"|"move"|
