@@ -59,7 +59,7 @@ Readers that already hold an older manifest and section handles can continue usi
 | while replacing `MANIFEST` | old or new complete manifest, never partial |
 | after manifest replacement | new complete generation |
 
-The implementation uses error cleanup for newly linked files when later publication steps fail normally. Process/power interruption may leave unreferenced immutable files; readers ignore them because only `MANIFEST` grants visibility.
+The implementation uses error cleanup for newly linked files when later publication steps fail normally. Process/power interruption may leave unreferenced immutable files; readers ignore them because only `MANIFEST` grants visibility. The names a kill can leave that belong to no generation (a publish's own temporary, an empty scratch name) are described once, in [generation lifecycle](generation-lifecycle.md), "Names that belong to no generation".
 
 ## Tested invariants
 

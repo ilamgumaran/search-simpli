@@ -1,5 +1,90 @@
 # Changelog
 
+## 0.13.7 (S6-T38; contract 2.11.0; patch: an update over an existing index rises 41 to 55 % less over its level before the call, no API change)
+
+The three natives are rebuilt from the source of S6-T38 on 0.13.6. No Dart API,
+C ABI, contract (`contracts/` stays 2.11.0), index format or answer changed: the
+generation files a write produces are byte-identical to 0.13.6's, by sha256 of
+every file after every call (the three series through the library and `searchd`,
+updates over 6,000 small files through both with `keep_generations` 1, 2 and
+unlimited and the file-name sections on and off, Tamil text composed and
+decomposed, an update that removes every file, and the six older-format index
+fixtures).
+What changed: a write that updates an index no longer holds the new
+generation's two large sections (the merged lexical section and the documents
+section) whole in memory before it publishes. They are written, as they are
+produced, to scratch files in the index folder that are unlinked as soon as
+they are open (a writer that is killed leaves none) and mapped read-only for the
+publish, which is unchanged; the mappings are released as soon as the publish
+has read them. The write also walks the previous lexical section once, not
+twice.
+**A write over an existing index needs more free space than before.** While it
+runs, the index folder holds the new generation's lexical and documents sections
+twice (in the scratch files, and in the publish's own temporary file) where
+0.13.6 held them once, so the write needs free space for those two sections
+twice where 0.13.6 needed it once. The extra, measured on a Mac (macOS arm64,
+the write's own count of the bytes it wrote to scratch): 92.2 MB at the twelfth
+call of 2,000 small files of the term-heavy series (lexical section 43.6 MB,
+documents 48.6 MB), about 190 MB at the twelfth call of the larger-files series
+(89.0 and 100.9 MB), 183.3 MB at the twenty-fourth call of the term-heavy series.
+On a disk with less free space than that, the publish can fail with
+`NoSpaceLeft` where 0.13.6 succeeded; the C library reports it as
+`SS_ERR_INTERNAL` with the error's name in the message (read from the code; not
+run through the ABI on a full disk). Nothing is lost when it does: the previous
+generation is whole, nothing is published, and no scratch file is left (it has no
+name), so the next write may succeed once space is freed. The write does not
+redo itself in memory after such a failure. **A host on a small disk should check
+the free space of the index folder before a large write.** If a scratch cannot be
+made, written (a full disk) or mapped, the section is built in memory as in
+0.13.6 and the write succeeds; that fallback is separate from the failure above,
+which comes at the publish, after the scratch was made.
+The scratch mappings are covered by the warning of 0.13.6: nothing may rewrite,
+truncate, restore or sync the index's files in place while a write is running,
+and a read error of the storage on a mapped file ends the process. A kill, or
+a failed unlink, between a scratch file's creation and its unlink can leave
+one empty file with a 16-hexadecimal-digit name in the index folder; it never
+holds data (`docs/generation-lifecycle.md`, "The files of a generation").
+Which error a previous generation that is damaged **and** refused earlier for
+another reason (for example, the other analyzer asked for) reports may differ from
+0.13.6's; nothing is published in either case.
+What does not change: the rise still grows with the number of files in the
+index (the twelfth slice's rise over the second's is 1.63, 1.98 and 1.04 times
+on the three series below, 2.79, 3.36 and 2.32 before; the twenty-fourth over the
+twelfth 1.53 times on term-heavy text), and about 2.3 MiB per 1,000 files of
+per-file bookkeeping is still built. Figures: macOS arm64, a Python host calling
+`ss_apply_changes` in slices (`keep_generations` 2, a handle opened and closed
+after each), the kernel's per-call footprint maximum over the footprint before
+the call, two runs each:
+
+| the rise of the call | 0.13.6 | 0.13.7 |
+| --- | --- | --- |
+| twelfth slice, term-heavy text | 155.3 MiB | 91.0 MiB |
+| twelfth slice, natural word frequencies | 129.0 MiB | 72.0 MiB |
+| twelfth slice, files of 20 to 60 KB | 225.4 MiB | 101.2 MiB |
+| twenty-fourth slice, term-heavy text | 305.0 MiB | 139.3 MiB |
+
+**The write's time against 0.13.6's** (the median wall time of a call over seven
+runs, 0.13.6's library and 0.13.7's interleaved in one set; the same calls as
+the table above; macOS arm64, ReleaseFast; three sets, each started at a
+one-minute load average under 6, which rose to 8.4 during each set; the swap was
+nearly full, 40.7 to 42.6 of 42 to 43 GB used, other work was running on the
+machine). The ratio of 0.13.7's median to 0.13.6's, set by set:
+
+| the call | set 1 | set 2 | set 3 | all 21 runs pooled |
+| --- | --- | --- | --- | --- |
+| twelfth slice, term-heavy text (0.13.6: 560 to 580 ms) | 0.958 | 0.957 | 1.172 | 0.989 |
+| twenty-fourth slice, term-heavy text (0.13.6: 899 to 1,011 ms) | 0.908 | 0.989 | 0.894 | 0.959 |
+| twelfth slice, natural word frequencies (0.13.6: 274 to 338 ms) | 1.108 | 0.990 | 0.811 | 0.979 |
+| twelfth slice, files of 20 to 60 KB (0.13.6: 1,068 to 1,114 ms) | 0.976 | 1.009 | 1.044 | 1.009 |
+
+Each ratio moved by 0.1 to 0.3 from one set to the next on this machine, and a
+single call ran up to 1.5 to 2 times the median in both libraries, so the sets
+are read together: no series is slower than 0.13.6 by more than its limit in
+two of the three sets (limits: 1.10 for the twelfth term-heavy slice, 1.05 for
+the others), the pooled medians are 0.96 to 1.01, and no systematic slowdown
+was seen. Measured by an independent run (the validator of S6-T38) on the
+branch's libraries; not measured on a phone, Linux or Android.
+
 ## 0.13.6 (S6-T37; contract 2.11.0; patch: an update over an existing index rises about 31 to 44 % less over its level before the call, no API change)
 
 The three natives are rebuilt from the source of S6-T37 on 0.13.5. No Dart API,

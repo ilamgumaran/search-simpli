@@ -140,6 +140,7 @@ FILES = {
     "core/segment.zig": ("core", "the documents section format (`HYBSEG`)"),
     "core/segment_v5.zig": ("core", "documents record v5: the file table and compact records (`HYBSEG01` version 5)"),
     "core/snapshot_open.zig": ("core", "opens a published generation for querying"),
+    "core/write_scratch.zig": ("core", "the unlinked scratch files a write spills its large sections to (S6-T38)"),
     "core/source.zig": ("core", "the source section (`HYBSRC`): file bytes and line maps"),
     "core/source_v2.zig": ("core", "the source section v2 (`HYBSRC02`): files rebuilt from chunks and residual bytes"),
     "core/state_section.zig": ("core", "the recovery-state section (`HYBSTATE`)"),
