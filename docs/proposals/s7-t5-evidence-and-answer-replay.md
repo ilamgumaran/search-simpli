@@ -117,7 +117,7 @@ for the tokens and CPU used, with the absolute counts alongside it.
   Allow both supported coated and stainless variants; don't infer an
   unstated 316 requirement. Fill the lexical list with decoys and measure
   which cited spans the alternate lane recovers. Keep this example outside
-  the frozen suites. The [#27 review](2026-12-06-pr-27-lexical-first-expansion.md)
+  the frozen suites. The [#27 review](../reviews/2026-12-06-pr-27-lexical-first-expansion.md)
   shows why merely filling top-k is not evidence of success.
 - **Opt-in reuse:** First shadow-test a byte-bounded cache of validated
   rewrite plans, not answers or stale passages. Match in an authorized
