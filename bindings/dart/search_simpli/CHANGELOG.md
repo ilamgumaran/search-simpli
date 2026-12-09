@@ -1,5 +1,49 @@
 # Changelog
 
+## 0.13.7 (S6-T38; contract 2.11.0; patch: an update over an existing index rises 41 to 55 % less over its level before the call, no API change)
+
+The three natives are rebuilt from the source of S6-T38 on 0.13.6. No Dart API,
+C ABI, contract (`contracts/` stays 2.11.0), index format or answer changed: the
+generation files a write produces are byte-identical to 0.13.6's, by sha256 of
+every file after every call (the three series through the library and `searchd`,
+updates over 6,000 small files through both with `keep_generations` 1, 2 and
+unlimited and the file-name sections on and off, Tamil text composed and
+decomposed, an update that removes every file, and the six older-format index
+fixtures).
+What changed: a write that updates an index no longer holds the new
+generation's two large sections (the merged lexical section and the documents
+section) whole in memory before it publishes. They are written, as they are
+produced, to scratch files in the index folder that are unlinked as soon as
+they are open (a writer that is killed leaves none) and mapped read-only for the
+publish, which is unchanged; the mappings are released as soon as the publish
+has read them. The write also walks the previous lexical section once, not
+twice. **The index folder needs room for those two sections twice for the length
+of a write** (measured, the twelfth call of 2,000 small files of the term-heavy
+series: 92.2 MB of scratch, and as much again for the publish; the twenty-fourth:
+183.3 MB and about 367 MB). If a scratch cannot be made, written (a full disk)
+or mapped, the section is built in memory as in 0.13.6 and the write succeeds.
+Which error a previous generation that is damaged **and** refused earlier for
+another reason (for example, the other analyzer asked for) reports may differ from
+0.13.6's; nothing is published in either case.
+What does not change: the rise still grows with the number of files in the
+index (the twelfth slice's rise over the second's is 1.63, 1.98 and 1.04 times
+on the three series below, 2.79, 3.36 and 2.32 before; the twenty-fourth over the
+twelfth 1.53 times on term-heavy text), and about 2.3 MiB per 1,000 files of
+per-file bookkeeping is still built. Figures: macOS arm64, a Python host calling
+`ss_apply_changes` in slices (`keep_generations` 2, a handle opened and closed
+after each), the kernel's per-call footprint maximum over the footprint before
+the call, two runs each:
+
+| the rise of the call | 0.13.6 | 0.13.7 |
+| --- | --- | --- |
+| twelfth slice, term-heavy text | 155.3 MiB | 91.0 MiB |
+| twelfth slice, natural word frequencies | 129.0 MiB | 72.0 MiB |
+| twelfth slice, files of 20 to 60 KB | 225.4 MiB | 101.2 MiB |
+| twenty-fourth slice, term-heavy text | 305.0 MiB | 139.3 MiB |
+
+The write's time against 0.13.6's, seven interleaved runs each, is in the task
+file (`docs/tasks/S6-T38.md`, ruling 26).
+
 ## 0.13.6 (S6-T37; contract 2.11.0; patch: an update over an existing index rises about 31 to 44 % less over its level before the call, no API change)
 
 The three natives are rebuilt from the source of S6-T37 on 0.13.5. No Dart API,
