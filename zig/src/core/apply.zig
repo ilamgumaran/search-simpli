@@ -1350,7 +1350,7 @@ const Previous = struct {
     /// it binds none.
     state: ?[]const u8 = null,
     /// S6-T34 step 3: the previous lexical section read term by term (a
-    /// `HYBLEX04` section, verified at open); `engine.lexical_index` is then
+    /// `HYBLEX04` section, checked as the merge reads it); `engine.lexical_index` is then
     /// `Stream.view`: its document lengths and its section 4 and 5 bytes, no
     /// terms and no postings.
     stream: ?lexical_segment.Stream = null,
@@ -1499,9 +1499,12 @@ fn openPrevious(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, stage
     const lexical_header = try lexical_segment.inspect(lexical_encoded);
     stages.sub("open_previous.lexical_checksum");
     // S6-T34 step 3: a `HYBLEX04` section (every generation since S6-T8) is
-    // not decoded: `Stream.verify` makes every check `decodeV3` makes, in its
-    // order and with its errors, without the arrays, and the merge reads the
-    // section again term by term. Any other section is decoded as before.
+    // not decoded: the merge reads it term by term, and `Stream.next` and
+    // `finish` make every check `decodeV3` makes, in its order and with its
+    // errors, without the arrays (S6-T38 ruling 12: the pass that did this
+    // before the merge is gone, the merge's is the only one; see
+    // `buildPositionalMerged` for a write that merges nothing). Any other
+    // section is decoded as before.
     var stream: ?lexical_segment.Stream = null;
     errdefer if (stream) |*opened| opened.deinit();
     const lexical_index = if (lexical_header.version == lexical_segment.version_v4 and !decode_lexical) streamed: {
@@ -1510,11 +1513,12 @@ fn openPrevious(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, stage
         if (metadata.posting_count < lexical_header.posting_count) return error.PostingCapacityTooSmall;
         if (metadata.document_count < lexical_header.document_count) return error.DocumentLengthCapacityTooSmall;
         const lengths = try allocator.alloc(u32, metadata.document_count);
+        // S6-T38 ruling 12: no `verify` walk here. The merge's own pass over
+        // the section (`mergeStreamed`, then `finish`) makes the same checks
+        // with the same errors, and a write that merges nothing
+        // (`buildPositionalMerged`'s fresh branch) verifies there.
         var opened = try lexical_segment.Stream.open(lexical_encoded, lexical_header, lengths, std.heap.page_allocator);
         errdefer opened.deinit();
-        const walk = try std.heap.page_allocator.alloc(postings.Posting, lexical_header.document_count);
-        defer std.heap.page_allocator.free(walk);
-        try opened.verify(walk);
         stream = opened;
         break :streamed opened.view(lengths);
     } else try lexical_segment.decodeWith(lexical_encoded, try allocator.alloc(postings.TermEntry, metadata.term_count), try allocator.alloc(postings.Posting, metadata.posting_count), try allocator.alloc(u32, metadata.document_count), .{ .validate_positions = false, .inspected = lexical_header, .term_text_allocator = allocator });
@@ -1532,13 +1536,19 @@ fn openPrevious(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, stage
     // `encodeV3AllocMarked`'s whole-index walk on the decoding path, by
     // `mergeStreamed`'s walk of what it writes (S6-T34 step 3) on the other.
     stages.sub("open_previous.lexical_decode");
-    if (documents.len != metadata.document_count or lexical_index.document_lengths.len != documents.len) return error.DocumentCountMismatch;
+    // S6-T38 ruling 12: these checks used to follow the stream's verify, so a
+    // section the stream refuses was refused with the stream's error before
+    // any of them. The verify is gone from the open (the merge reads the
+    // section once), so a refusal here walks the section first (`streamFirst`)
+    // and gives the stream's error if there is one: the same error as before,
+    // and no cost on a write that goes on.
+    if (documents.len != metadata.document_count or lexical_index.document_lengths.len != documents.len) return streamFirst(&stream, error.DocumentCountMismatch);
     // The counts the section holds (a streamed section's view has no terms).
     const lexical_terms = if (stream) |opened| opened.header.term_count else lexical_index.terms.len;
     const lexical_postings = if (stream) |opened| opened.header.posting_count else lexical_index.postings.len;
-    if (lexical_terms != metadata.term_count) return error.TermCountMismatch;
-    if (lexical_postings != metadata.posting_count) return error.PostingCountMismatch;
-    if ((lexical_index.positions != null) != metadata.has_positions) return error.InvalidLexicalSection;
+    if (lexical_terms != metadata.term_count) return streamFirst(&stream, error.TermCountMismatch);
+    if (lexical_postings != metadata.posting_count) return streamFirst(&stream, error.PostingCountMismatch);
+    if ((lexical_index.positions != null) != metadata.has_positions) return streamFirst(&stream, error.InvalidLexicalSection);
     var labeled = false;
     for (documents) |document| if (document.required_labels.len != 0) {
         labeled = true;
@@ -1553,6 +1563,20 @@ fn openPrevious(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, stage
         .filename_index_enabled = metadata.filename != null,
         .labeled_documents = labeled,
     }, .metadata = metadata, .source = section, .state = state_bytes, .stream = stream };
+}
+
+/// S6-T38 ruling 12: `err`, unless the previous lexical section, read as a
+/// `Stream`, is itself refused: then the stream's error, as when the open
+/// verified it before these checks. A section read by the decoding path
+/// (`stream` null) was checked whole already, so `err` stands.
+fn streamFirst(stream: *?lexical_segment.Stream, err: anytype) (@TypeOf(err) || lexical_segment.DecodeError) {
+    if (@import("builtin").is_test) test_verify_fallbacks += 1;
+    if (stream.*) |*opened| {
+        const walk = std.heap.page_allocator.alloc(postings.Posting, opened.header.document_count) catch return err;
+        defer std.heap.page_allocator.free(walk);
+        opened.verify(walk) catch |found| return found;
+    }
+    return err;
 }
 
 /// S6-T7: the documents section's header length by its version (record
@@ -2167,11 +2191,45 @@ fn buildPositionalMerged(allocator: std.mem.Allocator, previous: ?postings.Index
     for (sources) |item| if (item == .carried) {
         // S6-T34 step 3: a previous section that was verified, not decoded,
         // is merged as it is read.
-        if (stream) |opened| return .{ .streamed = try mergeStreamed(allocator, opened, (previous orelse return error.InvalidLexicalSection).document_lengths, sources, stages) };
+        if (stream) |opened| return .{ .streamed = mergeStreamed(allocator, opened, (previous orelse return error.InvalidLexicalSection).document_lengths, sources, stages) catch |err| return verifiedFirst(opened, err) };
         return .{ .index = try mergeCarried(allocator, previous orelse return error.InvalidLexicalSection, sources, stages) };
     };
+    // S6-T38 ruling 12: this write reads nothing of the previous lexical
+    // section, so nothing else would walk it: it is verified here, as the open
+    // did, and a malformed one is refused with the same error (later in the
+    // write, and still before anything is published).
+    if (stream) |opened| {
+        const walk = try std.heap.page_allocator.alloc(postings.Posting, opened.header.document_count);
+        defer std.heap.page_allocator.free(walk);
+        try opened.verify(walk);
+    }
     return .{ .index = try buildPositionalFresh(allocator, sources, stages) };
 }
+
+/// S6-T38 ruling 12: the open used to verify the previous lexical section
+/// (`Stream.verify`) before the merge, so a section the stream's checks refuse
+/// was refused with the stream's error even when the merge, reading an earlier
+/// term wrongly, would first have met an error of its own. The merge now makes
+/// those checks itself, as it reads; when it fails with one of its own errors
+/// (`InvalidLexicalSection`: its walk of section 4, its buffers) the section is
+/// verified then, and the stream's error, if there is one, is the one raised:
+/// the same error as before, at no cost on a write that succeeds. Any other
+/// error, or a section that verifies, keeps the merge's error.
+const MergeError = @typeInfo(@typeInfo(@TypeOf(mergeStreamed)).@"fn".return_type.?).error_union.error_set;
+
+fn verifiedFirst(stream: *lexical_segment.Stream, err: MergeError) MergeError {
+    if (err != error.InvalidLexicalSection) return err;
+    if (@import("builtin").is_test) test_verify_fallbacks += 1;
+    const walk = std.heap.page_allocator.alloc(postings.Posting, stream.header.document_count) catch return err;
+    defer std.heap.page_allocator.free(walk);
+    stream.rewind();
+    stream.verify(walk) catch |found| return found;
+    return err;
+}
+
+/// S6-T38, test builds only: how many times `verifiedFirst` re-verified a
+/// section after the merge failed with its own error.
+pub var test_verify_fallbacks: usize = 0;
 
 /// What `buildPositionalMerged` made: an index in memory (the fresh build,
 /// and `mergeCarried`'s, the reference), for `encodeV3AllocMarked` to
@@ -2793,7 +2851,7 @@ const TermWriter = struct {
 /// S6-T34 step 3, ruling 12: `mergeCarried`'s output, byte for byte, as the
 /// `HYBLEX04` section `encodeV3AllocMarked` would have encoded it, without
 /// the previous section decoded into arrays, the merged index in arrays, or
-/// the encoder's lists. The previous section (`stream`, verified at open) is
+/// the encoder's lists. The previous section (`stream`, checked as it is read) is
 /// read term by term; each term's carried postings are merged with the
 /// fresh documents' and written at once as a front-coded dictionary entry
 /// and a coded list; section 4 is copied as `mergeCarried` copies it
@@ -3001,6 +3059,9 @@ fn mergeStreamed(allocator: std.mem.Allocator, stream: *lexical_segment.Stream, 
         }
         if (order != .gt) current = try stream.next(walk);
     }
+    // S6-T38 ruling 12: `decodeV3`'s checks after the last term (they ran in
+    // the `verify` that preceded this merge), before the merge's own.
+    try stream.finish();
     // Every ordinal of both sections read, none left over.
     if (cursor != stream.positions.len or fresh_cursor != fresh_sections.positions.len) return error.InvalidLexicalSection;
     const positions_out = try positions_sink.written();
