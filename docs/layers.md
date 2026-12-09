@@ -117,7 +117,7 @@ from its tables.
 
 | Layer | Folder (`zig/src/`) | Module | Files | May import |
 |---|---|---|---:|---|
-| core | `core/` | `core` (`core/core.zig`) | 40 | core only |
+| core | `core/` | `core` (`core/core.zig`) | 41 | core only |
 | operations | `ops/` | `operations` (`ops/operations.zig`) | 4 | core and operations |
 | interfaces | `interfaces/` | `interfaces` (`interfaces/interfaces.zig`) | 5 | core and operations; another interface only as an allowed pair |
 
@@ -163,6 +163,7 @@ from its tables.
 | `core/title_field.zig` | core | `title-field-v1`: folder and file names as a title |
 | `core/unicode_tables.zig` | core | generated Unicode 13.0.0 tables (`scripts/gen_unicode_tables.py`) |
 | `core/verb_forms.zig` | core | the verb-form rule of the fold groups |
+| `core/write_scratch.zig` | core | the unlinked scratch files a write spills its large sections to (S6-T38) |
 | `ops/filename_response.zig` | operations | the result object of `filename` and `both` searches, for JSON-RPC, the CLI and the C ABI |
 | `ops/ops.zig` | operations | the folder-knowledge operations as canonical JSON (`find`, `outline`, `read_span`, `list_files`, `index_status`, `evidence`, `apply_changes`) |
 | `ops/report.zig` | operations | the tail of a query report: `warnings`, `request`, `profile` |
