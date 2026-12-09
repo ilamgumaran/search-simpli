@@ -218,8 +218,11 @@ pub const DirSyncError = error{ InputOutput, NoSpaceLeft, DiskQuota, Unexpected 
 /// macOS: `fsync` there does not force the drive's write cache (that needs
 /// `fcntl(F_FULLFSYNC)`). This code uses plain `fsync` for directories, the
 /// same call `File.sync` already uses for the section files, so the two
-/// stay consistent; macOS is a development host here, the target is
-/// Linux/Android where `fsync` is the full barrier.
+/// stay consistent. The engine runs in an app on iPhones as well as on
+/// Android and in tools; it uses `fsync` and never `F_FULLFSYNC` anywhere
+/// (S6-T39 keeps that strength exactly). On Linux/Android `fsync` is the full
+/// barrier; on Apple platforms it is not, and whether the phone needs
+/// `F_FULLFSYNC` is the maintainer's question (docs/tasks/S6-T39.md, "Not done").
 pub fn syncDirectory(dir: std.Io.Dir, io: std.Io, recorder: ?*Recorder) DirSyncError!void {
     Recorder.note(recorder, .dir_sync, "");
     if (recorder) |r| {
