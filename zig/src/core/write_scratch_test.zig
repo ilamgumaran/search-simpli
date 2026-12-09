@@ -11,8 +11,10 @@
 //! 10 and 16. A scratch file has no name from the moment it exists (the folder
 //!    is listed right after each is created, and at the publish, and after
 //!    every write); nothing of it is mapped when the write releases it (asked
-//!    inside the hook that runs right after the release); no descriptor is left
-//!    open (counted from `/dev/fd` or `/proc/self/fd`, before and after two
+//!    inside the hooks that run at the release itself, never by probing
+//!    addresses after the write has allocated again: a released range can be
+//!    handed out again, so the question is only sound where nothing has been
+//!    allocated since); no descriptor is left open (counted from `/dev/fd` or `/proc/self/fd`, before and after two
 //!    hundred writes, good and failing).
 //! 17. A write whose allocation fails at each point in turn leaves the previous
 //!    generation whole and satisfies the same, and a full disk during the
@@ -34,6 +36,8 @@ fn resetSeams() void {
     write_scratch.test_refuse_from_file = 0;
     write_scratch.test_refuse_write_after = 0;
     write_scratch.test_after_create = null;
+    write_scratch.test_before_unlink = null;
+    write_scratch.test_after_release = null;
     apply.test_refuse_scratch = false;
     apply.test_after_scratch_release = null;
     apply.test_before_publish = null;
@@ -52,6 +56,16 @@ fn anyScratchMapped() bool {
 
 var after_release_calls: usize = 0;
 var after_release_mapped = false;
+/// What `write_scratch.test_after_release` saw: it runs at the end of every
+/// `Scratch.release` that unmapped something (the one after the publish, the
+/// one a failure runs on its way out), before anything is allocated.
+var scratch_release_calls: usize = 0;
+var scratch_release_mapped = false;
+
+fn recordScratchRelease() void {
+    scratch_release_calls += 1;
+    if (anyScratchMapped()) scratch_release_mapped = true;
+}
 
 fn recordAfterRelease() void {
     after_release_calls += 1;
@@ -61,6 +75,8 @@ fn recordAfterRelease() void {
 fn resetRelease() void {
     after_release_calls = 0;
     after_release_mapped = false;
+    scratch_release_calls = 0;
+    scratch_release_mapped = false;
 }
 
 /// One write of the sequence under the scratch seams as they are set; the
@@ -223,6 +239,7 @@ test "S6-T38 rulings 10 and 16: a scratch file has no name, nothing of it is map
     write_scratch.test_after_create = countStrays;
     apply.test_before_publish = countStrays;
     apply.test_after_scratch_release = recordAfterRelease;
+    write_scratch.test_after_release = recordScratchRelease;
     hook_listings = 0;
     stray_names = 0;
     const descriptors_before = try countDescriptors(arena);
@@ -237,7 +254,9 @@ test "S6-T38 rulings 10 and 16: a scratch file has no name, nothing of it is map
         good += 1;
         try std.testing.expectEqual(@as(usize, 1), after_release_calls);
         try std.testing.expect(!after_release_mapped);
-        try std.testing.expect(!anyScratchMapped());
+        // The release that unmapped the ranges is the one after the publish, and it was asked at the release.
+        try std.testing.expectEqual(@as(usize, 1), scratch_release_calls);
+        try std.testing.expect(!scratch_release_mapped);
     }
     // The folder the hooks listed never held a name that is not an index file's.
     try std.testing.expectEqual(@as(usize, 0), stray_names);
@@ -266,9 +285,11 @@ test "S6-T38 rulings 10 and 16: a scratch file has no name, nothing of it is map
             try std.testing.expect(err == error.OutOfMemory or err == error.WriteFailed);
             failing += 1;
             if (write_scratch.test_files_made != 0) failed_with_scratch += 1;
-            // After a failure nothing is allocated once the deferred release has run.
-            try std.testing.expect(!anyScratchMapped());
+            // Asked at the release itself (the failure's own, or the one after the publish), not after the return.
+            try std.testing.expect(!scratch_release_mapped);
+            if (scratch_release_calls != 0) try std.testing.expectEqual(@as(usize, 1), scratch_release_calls);
             if (after_release_calls != 0) {
+                try std.testing.expectEqual(@as(usize, 1), scratch_release_calls);
                 try std.testing.expect(!after_release_mapped);
                 // A failure at or after the publish may have published: the sweep ends at the first.
                 break;
@@ -299,11 +320,13 @@ test "S6-T38 ruling 10: a write whose scratch is made, written and mapped and th
     // `fail_after_publish` ends the write after its publish with an error: the mappings were released before
     // it, by the publish's own return, and the write that follows succeeds.
     apply.test_after_scratch_release = recordAfterRelease;
+    write_scratch.test_after_release = recordScratchRelease;
     resetRelease();
     try std.testing.expectError(error.SimulatedCrash, apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2, .fail_after_publish = true }));
     try std.testing.expectEqual(@as(usize, 1), after_release_calls);
     try std.testing.expect(!after_release_mapped);
-    try std.testing.expect(!anyScratchMapped());
+    try std.testing.expectEqual(@as(usize, 1), scratch_release_calls);
+    try std.testing.expect(!scratch_release_mapped);
     try std.testing.expect(!std.mem.eql(u8, before, try wm.listing(arena, prepared.out)));
     try std.testing.expectEqual(descriptors_before, try countDescriptors(arena));
     const fourth = (try wm.requests(arena))[4];
@@ -311,5 +334,63 @@ test "S6-T38 ruling 10: a write whose scratch is made, written and mapped and th
     _ = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, fourth, .{ .keep_generations = 2 }));
     try std.testing.expectEqual(@as(usize, 1), after_release_calls);
     try std.testing.expect(!after_release_mapped);
+    try std.testing.expectEqual(@as(usize, 1), scratch_release_calls);
+    try std.testing.expect(!scratch_release_mapped);
     try std.testing.expectEqual(descriptors_before, try countDescriptors(arena));
+}
+
+var creation_listings: usize = 0;
+var creation_strays: usize = 0;
+var creation_bad_names: usize = 0;
+
+/// Called with the directory a scratch file was just created in, before its
+/// unlink: the index folder must show exactly one name that is not an index
+/// file's, and that name is sixteen hexadecimal digits.
+fn listAtCreation(made_in: std.Io.Dir) void {
+    _ = made_in;
+    const dir = folder_for_hooks orelse return;
+    creation_listings += 1;
+    var strays: usize = 0;
+    var it = dir.iterate();
+    while (it.next(io) catch return) |entry| {
+        if (entry.kind != .file or isIndexName(entry.name)) continue;
+        strays += 1;
+        var hex = entry.name.len == 16;
+        for (entry.name) |c| {
+            if (!std.ascii.isHex(c) or std.ascii.isUpper(c)) hex = false;
+        }
+        if (!hex) creation_bad_names += 1;
+    }
+    creation_strays += strays;
+}
+
+test "S6-T38 ruling 36: every scratch file is made in the index folder, where it has its name for the moment before its unlink" {
+    defer resetSeams();
+    defer folder_for_hooks = null;
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var prepared = try wm.Prepared.init(arena, 2);
+    defer prepared.deinit();
+    folder_for_hooks = prepared.out;
+    resetSeams();
+    write_scratch.test_before_unlink = listAtCreation;
+    creation_listings = 0;
+    creation_strays = 0;
+    creation_bad_names = 0;
+    const third = (try wm.requests(arena))[2];
+    write_scratch.test_files_made = 0;
+    _ = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+    // Five scratch files in this write (the lexical section's four, the documents'), each seen in the folder once,
+    // alone, under a name of sixteen hexadecimal digits; none of them is left.
+    try std.testing.expectEqual(@as(usize, 5), write_scratch.test_files_made);
+    try std.testing.expectEqual(@as(usize, 5), creation_listings);
+    try std.testing.expectEqual(@as(usize, 5), creation_strays);
+    try std.testing.expectEqual(@as(usize, 0), creation_bad_names);
+    // The write that makes no scratch calls nothing.
+    const fourth = (try wm.requests(arena))[3];
+    apply.test_refuse_scratch = true;
+    creation_listings = 0;
+    _ = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, fourth, .{ .keep_generations = 2 }));
+    try std.testing.expectEqual(@as(usize, 0), creation_listings);
 }

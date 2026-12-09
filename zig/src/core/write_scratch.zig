@@ -56,6 +56,16 @@ pub var test_refuse_write_after: u64 = 0;
 /// unlinked, so a test can list the folder where the file would be visible if
 /// it had a name.
 pub var test_after_create: ?*const fn () void = null;
+/// Test builds only: called after a scratch file was created and before it is
+/// unlinked, with the directory the file was made in, so a test can list the
+/// index folder at the one moment the file has a name there (S6-T38 ruling 36:
+/// the scratch is made in the index folder and nowhere else).
+pub var test_before_unlink: ?*const fn (std.Io.Dir) void = null;
+/// Test builds only: called at the end of a `Scratch.release` that unmapped
+/// something, with nothing allocated since the unmaps, so a test can ask the
+/// system whether the ranges are still mapped where the answer cannot be
+/// disturbed by a later mapping (S6-T38 ruling 31).
+pub var test_after_release: ?*const fn () void = null;
 /// Test builds only: scratch files made since the last `Scratch.init`.
 pub var test_files_made: usize = 0;
 /// Test builds only: scratch files created and not yet closed.
@@ -87,10 +97,15 @@ pub const Scratch = struct {
 
     /// Unmap everything kept. Idempotent.
     pub fn release(scratch: *Scratch) void {
+        var unmapped = false;
         for (&scratch.kept) |*range| {
-            if (range.len != 0) snapshot_open.unmap(range.*);
+            if (range.len != 0) {
+                snapshot_open.unmap(range.*);
+                unmapped = true;
+            }
             range.* = &.{};
         }
+        if (@import("builtin").is_test) if (unmapped) if (test_after_release) |hook| hook();
     }
 
     fn keep(scratch: *Scratch, range: engine_module.MappedBytes) void {
@@ -137,6 +152,7 @@ pub const Writer = struct {
                 error.PathAlreadyExists => continue,
                 else => return error.ScratchUnavailable,
             };
+            if (@import("builtin").is_test) if (test_before_unlink) |hook| hook(scratch.dir);
             // Unlinked as soon as it is open: from here on it has no name.
             scratch.dir.deleteFile(scratch.io, &name) catch {
                 created.close(scratch.io);

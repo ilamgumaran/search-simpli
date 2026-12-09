@@ -1720,7 +1720,13 @@ fn expectRefusedAs(allocator: std.mem.Allocator, f: *Fixture, request: []const u
 
 const lexical_errors_required = [_][]const u8{ "InvalidTerm", "UnsortedTerms", "DocumentFrequencyMismatch", "InvalidPostingRange", "InvalidPosting", "InvalidSectionLength" };
 
-test "S6-T38 ruling 12: a re-sealed byte flip anywhere in a carried previous section is refused with the error the verify gave, and nothing is published" {
+/// S6-T38 R4: the damaged-previous-section tests run on both paths of the
+/// write: with the scratch (the spilled merge) and with `test_refuse_scratch`
+/// (every section in memory, as on a platform with no scratch and as every
+/// fallback), under the same expectations.
+fn flipBody(refuse_scratch: bool) !void {
+    apply.test_refuse_scratch = refuse_scratch;
+    defer apply.test_refuse_scratch = false;
     var f = try Fixture.init();
     defer f.deinit();
     const a = f.arena();
@@ -1761,7 +1767,7 @@ test "S6-T38 ruling 12: a re-sealed byte flip anywhere in a carried previous sec
             return error.TestUnexpectedResult;
         }
     }
-    std.debug.print("S6-T38 ruling 12: {d} flips refused with the old open's error ({d} kinds; {d} by the merge's own error first, then the verify), {d} accepted by the verify and not written\n", .{ refused, seen.count(), apply.test_verify_fallbacks - fallbacks_before, accepted });
+    std.debug.print("S6-T38 ruling 12 ({s}): {d} flips refused with the old open's error ({d} kinds; {d} by the merge's own error first, then the verify), {d} accepted by the verify and not written\n", .{ if (refuse_scratch) "in memory" else "scratch", refused, seen.count(), apply.test_verify_fallbacks - fallbacks_before, accepted });
     // Put back: the same update publishes.
     var round = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer round.deinit();
@@ -1770,7 +1776,14 @@ test "S6-T38 ruling 12: a re-sealed byte flip anywhere in a carried previous sec
     _ = try f.applyOk(request, .{});
 }
 
-test "S6-T38 ruling 27: a damaged previous lexical section that is also refused earlier for another reason reports the other reason, and nothing is published" {
+test "S6-T38 ruling 12: a re-sealed byte flip anywhere in a carried previous section is refused with the error the verify gave, and nothing is published, with the scratch and in memory" {
+    try flipBody(false);
+    try flipBody(true);
+}
+
+fn anotherReasonBody(refuse_scratch: bool) !void {
+    apply.test_refuse_scratch = refuse_scratch;
+    defer apply.test_refuse_scratch = false;
     // The pair: a dictionary or list error the old open gave (its `verify`
     // ran first) and `AnalyzerMismatch` (the write asked for the other
     // analyzer). Since ruling 12 the open no longer walks the section before the
@@ -1805,6 +1818,11 @@ test "S6-T38 ruling 27: a damaged previous lexical section that is also refused 
         if (pairs == 20) break;
     }
     try std.testing.expect(pairs >= 5);
+}
+
+test "S6-T38 ruling 27: a damaged previous lexical section that is also refused earlier for another reason reports the other reason, and nothing is published, with the scratch and in memory" {
+    try anotherReasonBody(false);
+    try anotherReasonBody(true);
 }
 
 /// `original` with bytes added to or cut from the end of the dictionary or of
@@ -1844,7 +1862,9 @@ fn removeAllThree(f: *Fixture) ![]const u8 {
     });
 }
 
-test "S6-T38 ruling 12: bytes added to or cut from the dictionary or the lists are refused with the verify's error, by an update that carries documents and by one that carries none" {
+fn cutAndAddedBody(refuse_scratch: bool) !void {
+    apply.test_refuse_scratch = refuse_scratch;
+    defer apply.test_refuse_scratch = false;
     var f = try Fixture.init();
     defer f.deinit();
     const a = f.arena();
@@ -1871,6 +1891,11 @@ test "S6-T38 ruling 12: bytes added to or cut from the dictionary or the lists a
     try installLexical(round.allocator(), &f, &metadata, try round.allocator().dupe(u8, original));
     _ = try f.applyOk(requests[0], .{});
     try std.testing.expectEqual(@as(usize, 15), checked);
+}
+
+test "S6-T38 ruling 12: bytes added to or cut from the dictionary or the lists are refused with the verify's error, by an update that carries documents and by one that carries none, with the scratch and in memory" {
+    try cutAndAddedBody(false);
+    try cutAndAddedBody(true);
 }
 
 test "S4-T13 ruling 2(d) (and 3(c)): an untouched previous generation gives a fresh index's sections" {
