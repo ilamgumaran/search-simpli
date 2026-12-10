@@ -20,6 +20,10 @@
 //!     the shape remains. The real full folder is the opt-in Python test
 //!     `tests/test_write_scratch_full_folder.py` (macOS, a disk image in a
 //!     scratch folder, no privilege).
+//!
+//! S6-T41 (rulings 1 to 3): the identity check is after the sync and there is a
+//! check after the rename (a file put at a temporary's name after the first
+//! check is never published), and the tests the reviews of S6-T39 found missing.
 const std = @import("std");
 const apply = @import("apply.zig");
 const lifecycle = @import("lifecycle.zig");
@@ -40,6 +44,7 @@ fn resetSeams() void {
     write_scratch.test_refuse_named_sync = false;
     lifecycle.test_sweep_unlink_fails = false;
     publication.test_recorder = null;
+    swap_active = false;
     apply.test_refuse_scratch = false;
     apply.test_before_publish = null;
 }
@@ -121,16 +126,23 @@ test "S6-T39 ruling 9: a section file deleted, replaced by another file or by a 
         // The same bytes as a write with no scratch; no name of the shape left (what a host put at it is removed too).
         try std.testing.expectEqualStrings(expected.listing, try wm.listing(arena, prepared.out));
         try std.testing.expectEqual(@as(usize, 0), (try tempNames(arena, prepared.out)).len);
-        // The documents' file was renamed (a file_sync that carries its name); the lexical section was written by the
-        // publish's own temporary, so no sync carries the lexical file's name.
+        // The documents' file was synced and renamed (a file_sync that carries its name). The lexical section's
+        // descriptor was synced too (S6-T41: the check is after the sync), then the name failed the check and the
+        // section was written by the publish's own temporary (a sync that carries no name): three named-or-not
+        // syncs for the two sections, and one rename fewer than syncs.
         var synced_named: usize = 0;
+        var syncs: usize = 0;
+        var renames: usize = 0;
         for (recorder.slice()) |entry| {
+            if (entry.kind == .file_sync) syncs += 1;
+            if (entry.kind == .rename) renames += 1;
             if (entry.kind == .file_sync and write_scratch.isTempName(entry.nameSlice())) {
                 synced_named += 1;
-                try std.testing.expectEqualSlices(u8, &recorded[1], entry.nameSlice());
+                try std.testing.expect(std.mem.eql(u8, &recorded[1], entry.nameSlice()) or std.mem.eql(u8, &recorded[0], entry.nameSlice()));
             }
         }
-        try std.testing.expectEqual(@as(usize, 1), synced_named);
+        try std.testing.expectEqual(@as(usize, 2), synced_named);
+        try std.testing.expectEqual(renames + 1, syncs);
     }
 }
 
@@ -332,7 +344,7 @@ test "S6-T39 ruling 15: a refused sync of a named section (a full disk) fails th
 
 var kill_point: write_scratch.Point = .created;
 var kill_occurrence: usize = 1;
-var seen_points: [4]usize = .{ 0, 0, 0, 0 };
+var seen_points: [@typeInfo(write_scratch.Point).@"enum".fields.len]usize = @splat(0);
 
 /// In the forked child: the process ends (`_exit`, no cleanup of any kind)
 /// when the chosen step of the chosen occurrence is reached.
@@ -346,7 +358,7 @@ const Left = struct { count: usize, bytes: u64, generation_before: u64 };
 
 fn killedAt(arena: std.mem.Allocator, point: write_scratch.Point, occurrence: usize, prepared: *wm.Prepared) !Left {
     const third = (try wm.requests(arena))[2];
-    seen_points = .{ 0, 0, 0, 0 };
+    seen_points = @splat(0);
     kill_point = point;
     kill_occurrence = occurrence;
     write_scratch.test_at_point = killHere;
@@ -364,7 +376,8 @@ fn killedAt(arena: std.mem.Allocator, point: write_scratch.Point, occurrence: us
     // What a reader opens: the previous generation (2), whole.
     const opened = try snapshot_open.openScopedWith(.{ .blocks = std.testing.allocator, .arena = arena }, io, prepared.out);
     defer snapshot_open.close(opened.engine, opened.folder);
-    var left = Left{ .count = 0, .bytes = 0, .generation_before = 2 };
+    // Which generation the reader opened (S6-T41, V4).
+    var left = Left{ .count = 0, .bytes = 0, .generation_before = opened.engine.generation };
     for (try tempNames(arena, prepared.out)) |name| {
         left.count += 1;
         left.bytes += (try prepared.out.statFile(io, name, .{})).size;
@@ -397,7 +410,9 @@ test "S6-T39 ruling 13: a kill placed at each step of a named file's life leaves
         var prepared = try wm.Prepared.init(arena, 2);
         defer prepared.deinit();
         const left = try killedAt(arena, step.point, step.occurrence, &prepared);
-        std.debug.print("  left {d} names, {d} bytes\n", .{ left.count, left.bytes });
+        std.debug.print("  left {d} names, {d} bytes, generation {d} current\n", .{ left.count, left.bytes, left.generation_before });
+        // A kill at any step leaves generation 2 to a reader: the one `killedAt`'s reader opened.
+        try std.testing.expectEqual(@as(u64, 2), left.generation_before);
         try std.testing.expectEqual(step.names, left.count);
         // A file just made holds no byte yet.
         if (step.names != 0 and !(step.point == .created and step.occurrence == 1)) try std.testing.expect(left.bytes > 0);
@@ -417,5 +432,127 @@ test "S6-T39 ruling 13: a kill placed at each step of a named file's life leaves
         } else {
             try std.testing.expect(report.generation > expected.generation);
         }
+    }
+}
+
+// --- S6-T41 ruling 1 and 2: a file swapped in at a temporary's name ---------
+
+/// What the hook does at a point of a named file's life, to the chosen
+/// occurrence (1 = the documents section, which the publish does first, 2 = the
+/// lexical section).
+const Swap = enum { replace, delete };
+var swap_active = false;
+var swap_point: write_scratch.Point = .synced;
+var swap_occurrence: usize = 1;
+var swap_mode: Swap = .replace;
+var swap_seen: [@typeInfo(write_scratch.Point).@"enum".fields.len]usize = @splat(0);
+var swap_done: usize = 0;
+var swap_dir: ?std.Io.Dir = null;
+
+fn swapHere(point: write_scratch.Point, name: Name) void {
+    swap_seen[@intFromEnum(point)] += 1;
+    if (!swap_active or point != swap_point or swap_seen[@intFromEnum(point)] != swap_occurrence) return;
+    const dir = swap_dir orelse return;
+    dir.deleteFile(io, &name) catch return;
+    if (swap_mode == .replace) dir.writeFile(io, .{ .sub_path = &name, .data = "a file of another host, of other bytes than the section" }) catch return;
+    swap_done += 1;
+}
+
+fn armSwap(point: write_scratch.Point, occurrence: usize, mode: Swap, dir: std.Io.Dir) void {
+    swap_active = true;
+    swap_point = point;
+    swap_occurrence = occurrence;
+    swap_mode = mode;
+    swap_seen = @splat(0);
+    swap_done = 0;
+    swap_dir = dir;
+    write_scratch.test_at_point = swapHere;
+}
+
+fn readerGeneration(arena: std.mem.Allocator, dir: std.Io.Dir) !u64 {
+    const opened = try snapshot_open.openScopedWith(.{ .blocks = std.testing.allocator, .arena = arena }, io, dir);
+    defer snapshot_open.close(opened.engine, opened.folder);
+    return opened.engine.generation;
+}
+
+fn expectFails(result: anytype) !void {
+    if (result) |_| return error.TestExpectedAFailedWrite else |_| {}
+}
+
+test "S6-T41 ruling 2 (i): a file swapped in at the temporary's name after the sync and before the check is not published: the copy from the mapping is, byte for byte as with no swap" {
+    defer resetSeams();
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const expected = try reference(arena);
+    // 1 = the documents section, 2 = the lexical section.
+    for ([_]usize{ 1, 2 }) |occurrence| {
+        resetSeams();
+        var prepared = try wm.Prepared.init(arena, 2);
+        defer prepared.deinit();
+        armSwap(.synced, occurrence, .replace, prepared.out);
+        const third = (try wm.requests(arena))[2];
+        const report = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+        try std.testing.expectEqual(@as(usize, 1), swap_done);
+        try std.testing.expectEqual(expected.generation, report.generation);
+        try std.testing.expectEqualStrings(expected.listing, try wm.listing(arena, prepared.out));
+        try std.testing.expectEqual(@as(usize, 0), (try tempNames(arena, prepared.out)).len);
+        try std.testing.expectEqual(expected.generation, try readerGeneration(arena, prepared.out));
+    }
+}
+
+test "S6-T41 ruling 2 (ii): a file swapped in at the temporary's name after the check and before the rename is never published: the write succeeds with its own bytes, a reader opens the new generation and the next write succeeds" {
+    defer resetSeams();
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const expected = try reference(arena);
+    for ([_]usize{ 1, 2 }) |occurrence| {
+        resetSeams();
+        var prepared = try wm.Prepared.init(arena, 2);
+        defer prepared.deinit();
+        armSwap(.checked, occurrence, .replace, prepared.out);
+        const third = (try wm.requests(arena))[2];
+        const report = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+        try std.testing.expectEqual(@as(usize, 1), swap_done);
+        try std.testing.expectEqual(expected.generation, report.generation);
+        // The published generation files are the bytes of a write with no swap (and of no file of the host's).
+        try std.testing.expectEqualStrings(expected.listing, try wm.listing(arena, prepared.out));
+        try std.testing.expectEqual(@as(usize, 0), (try tempNames(arena, prepared.out)).len);
+        try std.testing.expectEqual(expected.generation, try readerGeneration(arena, prepared.out));
+        write_scratch.test_at_point = null;
+        swap_active = false;
+        const fourth = (try wm.requests(arena))[4];
+        const next = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, fourth, .{ .keep_generations = 2 }));
+        try std.testing.expect(next.generation > report.generation);
+        try std.testing.expectEqual(next.generation, try readerGeneration(arena, prepared.out));
+    }
+}
+
+test "S6-T41 ruling 2 (iii): the temporary's name deleted after the check and before the rename fails the write cleanly: the folder as before, the previous generation to a reader, the next write publishes" {
+    defer resetSeams();
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const expected = try reference(arena);
+    for ([_]usize{ 1, 2 }) |occurrence| {
+        resetSeams();
+        var prepared = try wm.Prepared.init(arena, 2);
+        defer prepared.deinit();
+        const before = try wm.listing(arena, prepared.out);
+        armSwap(.checked, occurrence, .delete, prepared.out);
+        const third = (try wm.requests(arena))[2];
+        try expectFails(apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+        try std.testing.expectEqual(@as(usize, 1), swap_done);
+        write_scratch.test_at_point = null;
+        swap_active = false;
+        try std.testing.expectEqualStrings(before, try wm.listing(arena, prepared.out));
+        try std.testing.expectEqual(@as(usize, 0), (try tempNames(arena, prepared.out)).len);
+        try std.testing.expectEqual(@as(usize, 0), write_scratch.test_files_open);
+        try std.testing.expectEqual(@as(u64, 2), try readerGeneration(arena, prepared.out));
+        const again = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+        try std.testing.expectEqual(expected.generation, again.generation);
+        try std.testing.expectEqualStrings(expected.listing, try wm.listing(arena, prepared.out));
+        try std.testing.expectEqual(expected.generation, try readerGeneration(arena, prepared.out));
     }
 }

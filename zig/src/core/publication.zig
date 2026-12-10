@@ -326,35 +326,65 @@ pub fn writeAtomicFile(
     try writeAtomicFileRecorded(dir, io, filename, bytes, replace_existing, null);
 }
 
-/// A section that may be a named scratch file (S6-T39 ruling 7 and 9). The
-/// file is known by identity: the name is looked up without following a link
-/// and must be a regular file with the inode and size of the descriptor the
-/// write holds; then that descriptor is synced and the name renamed into place
-/// (no replacing, as every section). If the name is gone or names another
-/// file, the section is copied from the mapping into the publish's own
-/// temporary exactly as 0.13.7 does, and the wrong file is never renamed.
-/// What happens between the check and the rename is a host's own doing (it
-/// deleted or swapped the engine's temporary during a write): the rename then
-/// fails and so does the publish, as any failed rename does.
+/// A section that may be a named scratch file (S6-T39 ruling 7 and 9, S6-T41
+/// ruling 1). The file is known by identity: the descriptor the write holds is
+/// synced, then the name is looked up without following a link and must be a
+/// regular file with the inode and size of that descriptor, then the name is
+/// renamed into place (no replacing, as every section), then the final name is
+/// looked up the same way and must hold that file. If the name is gone or names
+/// another file before the rename, the section is copied from the mapping into
+/// the publish's own temporary exactly as 0.13.7 does and the wrong file is
+/// never renamed. If a file was put at the name between the check and the
+/// rename (a host's own doing: nothing may replace the engine's temporary while
+/// a write may run), the check after the rename finds another file at the final
+/// name: it is unlinked and the section is written from the mapping, so what is
+/// published is the write's own bytes. A name deleted in that window makes the
+/// rename fail and so the publish, as any failed rename does.
 fn writeSectionRecorded(dir: std.Io.Dir, io: std.Io, filename: []const u8, bytes: []const u8, scratch: ?*write_scratch.Scratch, recorder: ?*Recorder) !void {
     if (scratch) |held| if (held.takeNamed(bytes)) |entry| {
-        if (try renameNamed(dir, io, entry, filename, recorder)) return;
+        if (try renameNamed(dir, io, entry, filename, bytes, recorder)) return;
     };
     return writeAtomicFileRecorded(dir, io, filename, bytes, false, recorder);
 }
 
-fn renameNamed(dir: std.Io.Dir, io: std.Io, entry: *write_scratch.Named, filename: []const u8, recorder: ?*Recorder) !bool {
-    const file = entry.file orelse return false;
-    const found = dir.statFile(io, &entry.name, .{ .follow_symlinks = false }) catch return false;
-    if (found.kind != .file or found.inode != entry.inode or found.size != entry.size) return false;
-    if (builtin.is_test and write_scratch.test_refuse_named_sync) return error.NoSpaceLeft;
+/// Whether `name` is, by a lookup that does not follow links, the regular file
+/// of this inode and size.
+fn holdsFile(dir: std.Io.Dir, io: std.Io, name: []const u8, entry: *const write_scratch.Named) bool {
+    const found = dir.statFile(io, name, .{ .follow_symlinks = false }) catch return false;
+    return found.kind == .file and found.inode == entry.inode and found.size == entry.size;
+}
+
+/// The one place a file is synced: the call and the recorder's note of it are
+/// one function, so no call site can sync without the note or note without the
+/// sync (S6-T41 ruling 3, plant P8).
+fn syncFileNoted(file: std.Io.File, io: std.Io, recorder: ?*Recorder, name: []const u8) !void {
     try file.sync(io);
-    Recorder.note(recorder, .file_sync, &entry.name);
+    Recorder.note(recorder, .file_sync, name);
+}
+
+fn renameNamed(dir: std.Io.Dir, io: std.Io, entry: *write_scratch.Named, filename: []const u8, bytes: []const u8, recorder: ?*Recorder) !bool {
+    const file = entry.file orelse return false;
+    if (builtin.is_test and write_scratch.test_refuse_named_sync) return error.NoSpaceLeft;
+    try syncFileNoted(file, io, recorder, &entry.name);
     if (builtin.is_test) if (write_scratch.test_at_point) |hook| hook(.synced, entry.name);
+    // The check is after the sync (S6-T41): a file put at the name while the
+    // sync ran is seen here.
+    if (!holdsFile(dir, io, &entry.name, entry)) return false;
+    if (builtin.is_test) if (write_scratch.test_at_point) |hook| hook(.checked, entry.name);
     try dir.renamePreserve(&entry.name, dir, filename, io);
     Recorder.note(recorder, .rename, filename);
+    // Whatever the rename moved, the temporary's name is no longer in the folder.
     entry.state = .renamed;
     if (builtin.is_test) if (write_scratch.test_at_point) |hook| hook(.renamed, entry.name);
+    // The final name must hold the file this write made. If it holds another
+    // (one put at the temporary's name after the check), it is unlinked and the
+    // section is written from the mapping: the write's own bytes.
+    if (holdsFile(dir, io, filename, entry)) return true;
+    dir.deleteFile(io, filename) catch |err| switch (err) {
+        error.FileNotFound => {},
+        else => |e| return e,
+    };
+    try writeAtomicFileRecorded(dir, io, filename, bytes, false, recorder);
     return true;
 }
 
@@ -382,8 +412,7 @@ fn writeAtomicFileRecorded(
 
         try file.writeStreamingAll(io, bytes);
         if (builtin.is_test) write_scratch.test_publish_bytes += bytes.len;
-        try file.sync(io);
-        Recorder.note(recorder, .file_sync, "");
+        try syncFileNoted(file, io, recorder, "");
         file.close(io);
         file_open = false;
 
