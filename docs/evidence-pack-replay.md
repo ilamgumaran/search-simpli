@@ -1,9 +1,13 @@
 # Evidence pack replay (offline prototype)
 
-This is the retrieval-only first slice of the S7-T5 answer-replay proposal
-([PR #29](https://github.com/ilamgumaran/search-simpli/pull/29)). It gives the
-implementer a baseline before changing the contract or running a model.
-It changes no Zig behavior or frozen fixtures. The Python driver uses the
+This is a retrieval-only measurement on the S7 tuning cases, and it stands by
+itself. It was written beside the S7-T5 answer-replay proposal
+([PR #29](https://github.com/ilamgumaran/search-simpli/pull/29)), which is
+open: whether a model replay belongs in the plan at all, with which model, at
+whose cost, and whether tokens may gate anything are the maintainer's
+questions, and nothing here answers them. (Framing corrected at the merge,
+9 Dec 2026, after [the review](reviews/2026-12-09-pr-30-offline-evidence-pack-replay.md),
+findings 1 to 3.) It changes no Zig behavior or frozen fixtures. The Python driver uses the
 repo's existing standard-library scorer; the retrieved passages come from
 the real Zig `searchd`.
 
@@ -51,9 +55,10 @@ and navigation grading in the existing scorer.
 
 **Limit:** this is not an LLM answer, abstention, security, performance or
 production-readiness benchmark. A tuning result cannot approve a new default.
-Next, use a held-out set and a pinned model to compare correct answers with
-valid support, qualified abstentions and actual prompt tokens. Scope and model
-work stay outside this slice.
+A later step with a held-out set and a pinned model (correct answers with
+valid support, qualified abstentions, actual prompt tokens) is only possible
+if the maintainer decides the open questions of PR #29 that way; it is not
+planned by this document. Scope and model work stay outside it.
 
 ## Initial Linux run (Zig 0.16.0, ReleaseFast, engine `f0ff5023`)
 
@@ -65,11 +70,27 @@ on each surface; unsupported requests remain in that denominator):
 | Direct CLI | 15 | 17 | 17 | 132, none invalid |
 | Indexed tool | 21 | 23 | 23 | 139, none invalid |
 
-Backfill and dedup + backfill recovered **no additional complete cases or
-required parts** at any budget and used more content bytes than prefix.
+Backfill recovered **no additional complete cases or required parts** at any
+budget and used more content bytes than prefix. Dedup + backfill equals
+backfill in every cell, and that says nothing about dedup: the 70 answers
+hold no exact-citation duplicate and no repeated text at any locator, so the
+dedup arm had nothing to remove. Testing it needs a workload with repeats.
+
 At 4,096 vs 6,000, prefix preserved the observed complete-case and part
 counts and sent 24.7% fewer content bytes on the CLI and 23.3% fewer through
-the indexed tool in aggregate. Each surface still had six cases with known
-forbidden support at 4,096 bytes. These results support taking prefix at
-4,096 bytes as a **candidate for a pinned-model replay**, not changing the
-runtime default or treating a retrieval count as an answer result.
+the indexed tool in aggregate. **These data do not single out 4,096.** For
+every case that is complete at all, the shortest complete prefix is at most
+2,266 bytes, so any budget from 2,266 bytes up keeps 17 and 23; the equality
+of 4,096 and 6,000 is already in the S7-T2 baseline. Of the 32 and 38
+answers, the top-10 passages exceed 2,048 bytes in 9, 4,096 in 6 and 6,000 in
+5 per surface, so the byte saving is what any lower cap gives on those few
+answers, and packing changes nothing in the others. The 2,048 column shows
+where the cap first binds (two multi-source cases). Each surface still had
+six cases with known forbidden support at 4,096 bytes. Nothing here changes
+the runtime default, favours one budget, or is an answer result. (The second
+and third paragraphs were corrected at the merge, as above; the figures added
+are the review's, measured on macOS arm64 with byte-identical reports.)
+
+**Open after the merge (the review's finding 4):** no test runs `replay()`,
+so its two safety properties (only tuning cases are sent; an invalid citation
+fails the run) are not pinned by a test.

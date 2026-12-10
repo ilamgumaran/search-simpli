@@ -338,6 +338,18 @@ about 3); sizes, bytes and memory do not depend on that.
 - **Not answered by these tables:** how often a host repeats a request; a
   cold file cache; Linux; several requests at once; absolute times (the
   rerun on a quiet machine).
+- **Packing decides no case on the tuning cases above 2,266 bytes** (added
+  9 Dec, pull request 30, merged with three text corrections after
+  [its review](../reviews/2026-12-09-pr-30-offline-evidence-pack-replay.md);
+  [the note](../evidence-pack-replay.md), `scripts/evidence_pack_replay.py`).
+  On the 44 tuning cases as asked, prefix packing gives 15 / 17 / 17 complete
+  on the command line and 21 / 23 / 23 through `serve`'s tools at 2,048 /
+  4,096 / 6,000 content bytes; in-order backfill adds nothing; the
+  exact-citation dedup arm had nothing to remove on this workload. It is a
+  measurement and a script, not a gate, a default or a step of S7-T5; the
+  questions of pull request 29 (a model replay at all, which model, who
+  pays, whether tokens may gate, D8) stay with the maintainer. Owed: a test
+  that runs `replay()` end to end (the review's finding 4).
 
 ## What this document does not decide
 
