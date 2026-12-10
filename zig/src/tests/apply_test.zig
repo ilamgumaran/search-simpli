@@ -1944,17 +1944,28 @@ fn syntheticEntries(allocator: std.mem.Allocator, original: []const u8) ![]DictE
 /// up, unless `term_text_bytes` is given) and, when given, posting count
 /// follow. Nothing else of the section changes.
 fn withDictionary(allocator: std.mem.Allocator, original: []const u8, entries: []const DictEntry, term_text_bytes: ?usize, posting_count: ?usize) ![]u8 {
+    return withDictionaryJunk(allocator, original, entries, term_text_bytes, posting_count, null);
+}
+
+/// The varint `readVarint` cannot read (a sixth byte): five 0xff bytes, then 0x0f.
+const unreadable_varint = [_]u8{ 0xff, 0xff, 0xff, 0xff, 0xff, 0x0f };
+
+/// `withDictionary`, with the six bytes of `unreadable_varint` standing in
+/// place of one varint of entry 1: its shared-prefix length (`field` 0), its
+/// suffix length (1) or its document frequency (2).
+fn withDictionaryJunk(allocator: std.mem.Allocator, original: []const u8, entries: []const DictEntry, term_text_bytes: ?usize, posting_count: ?usize, junk_field: ?usize) ![]u8 {
     const header = try lexical_segment_module.inspect(original);
     const dictionary_at = lexical_segment_module.headerLengthOfBytes(original) + header.document_lengths_bytes;
     const lists_at = dictionary_at + header.dictionary_bytes;
     var dictionary = std.ArrayList(u8).empty;
     var text: usize = 0;
     const core_postings = @import("core").postings;
-    for (entries) |entry| {
-        try core_postings.appendVarint(&dictionary, allocator, entry.shared);
-        try core_postings.appendVarint(&dictionary, allocator, @intCast(entry.suffix.len));
+    for (entries, 0..) |entry, i| {
+        const here: ?usize = if (i == 1) junk_field else null;
+        if (here == 0) try dictionary.appendSlice(allocator, &unreadable_varint) else try core_postings.appendVarint(&dictionary, allocator, entry.shared);
+        if (here == 1) try dictionary.appendSlice(allocator, &unreadable_varint) else try core_postings.appendVarint(&dictionary, allocator, @intCast(entry.suffix.len));
         try dictionary.appendSlice(allocator, entry.suffix);
-        try core_postings.appendVarint(&dictionary, allocator, entry.df);
+        if (here == 2) try dictionary.appendSlice(allocator, &unreadable_varint) else try core_postings.appendVarint(&dictionary, allocator, entry.df);
         try core_postings.appendVarint(&dictionary, allocator, entry.coded);
         text += entry.shared + entry.suffix.len;
     }
@@ -1983,6 +1994,12 @@ const GapRow = enum {
     /// it may be, so a term's postings overrun it early; a later term has
     /// another fault.
     postings_over_header,
+    /// Rows 2 (and, as pairs, 1 and 10): entry 1's suffix length, shared-prefix
+    /// length or document frequency is the six bytes `ff ff ff ff ff 0f`,
+    /// which `readVarint` refuses.
+    unreadable_suffix_length,
+    unreadable_shared_length,
+    unreadable_document_frequency,
 };
 
 /// The crafted section of `row`; for `postings_over_header` also `metadata`'s
@@ -2022,6 +2039,9 @@ fn craftGapRow(allocator: std.mem.Allocator, original: []const u8, row: GapRow, 
             metadata.posting_count = entries.len;
             return withDictionary(allocator, original, entries, null, entries.len);
         },
+        .unreadable_shared_length => return withDictionaryJunk(allocator, original, entries, null, null, 0),
+        .unreadable_suffix_length => return withDictionaryJunk(allocator, original, entries, null, null, 1),
+        .unreadable_document_frequency => return withDictionaryJunk(allocator, original, entries, null, null, 2),
     }
 }
 
@@ -2078,6 +2098,21 @@ test "S6-T44 row 7 (ruling 35): a previous section whose term text overruns the 
 test "S6-T44 row 15 (ruling 35): a previous section whose postings overrun the header's posting count before a later term's own fault is refused with InvalidPostingRange, and nothing is published, with the scratch and in memory" {
     try gapRowBody(.postings_over_header, error.InvalidPostingRange, false);
     try gapRowBody(.postings_over_header, error.InvalidPostingRange, true);
+}
+
+test "S6-T44 row 2 (ruling 35): a previous section whose second term's suffix length is an unreadable varint is refused with InvalidTerm, and nothing is published, with the scratch and in memory" {
+    try gapRowBody(.unreadable_suffix_length, error.InvalidTerm, false);
+    try gapRowBody(.unreadable_suffix_length, error.InvalidTerm, true);
+}
+
+test "S6-T44 row 1, with row 2 (ruling 35): a previous section whose second term's shared-prefix length is an unreadable varint is refused with InvalidTerm, and nothing is published, with the scratch and in memory" {
+    try gapRowBody(.unreadable_shared_length, error.InvalidTerm, false);
+    try gapRowBody(.unreadable_shared_length, error.InvalidTerm, true);
+}
+
+test "S6-T44 row 10, with row 11 (ruling 35): a previous section whose second term's document frequency is an unreadable varint is refused with InvalidTerm, and nothing is published, with the scratch and in memory" {
+    try gapRowBody(.unreadable_document_frequency, error.InvalidTerm, false);
+    try gapRowBody(.unreadable_document_frequency, error.InvalidTerm, true);
 }
 
 test "S4-T13 ruling 2(d) (and 3(c)): an untouched previous generation gives a fresh index's sections" {
