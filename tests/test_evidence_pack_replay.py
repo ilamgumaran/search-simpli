@@ -286,41 +286,49 @@ class EndToEnd(unittest.TestCase):
             report = replay.replay(cls.binary, scratch)
         return report, ids, strings
 
+    # Every assertion below that reads a figure of the run is a plain truth test with a fixed message: when a run
+    # has scored cases outside the tuning split (a plant, or a regression), nothing of them may reach the output.
+
     def test_only_the_44_tuning_ids_are_sent_and_scored_never_a_held_out_one(self):
         self.assertEqual(len(self.tuning), 44)
         for report, ids, strings in self.runs:
             for surface in ("direct", "index"):
-                sent = ids[surface]
+                sent, row = ids[surface], report["surfaces"][surface]
                 self.assertEqual(sorted(set(sent) - self.tuning), [], f"{surface}: ids sent that are not tuning")
-                self.assertEqual(len(sent), len(set(sent)), surface)
-                self.assertEqual(report["surfaces"][surface]["tuning_cases"], 44)
-                self.assertEqual(len(sent), report["surfaces"][surface]["paired_cases"]
-                                 + report["surfaces"][surface]["request_errors"])
-                self.assertEqual(len(sent) + report["surfaces"][surface]["not_expressible"], 44)
+                self.assertTrue(len(sent) == len(set(sent)), f"{surface}: a case id was sent twice")
+                self.assertTrue(row["tuning_cases"] == 44, f"{surface}: the scored cases are not the 44")
+                self.assertTrue(len(sent) == row["paired_cases"] + row["request_errors"],
+                                f"{surface}: sent cases and scored cases differ")
+                self.assertTrue(len(sent) + row["not_expressible"] == 44,
+                                f"{surface}: sent and not-expressible cases are not the 44")
             self.assertTrue(self.outside)  # the comparison below has something to find
-            self.assertGreater(len(strings), 44)  # and the recorder saw the queries leave
+            self.assertTrue(len(strings) > 44)  # and the recorder saw the queries leave
             leaked = sorted(i for i, query in self.outside if query in set(strings))
             self.assertEqual(leaked, [], "ids of cases outside the tuning split whose query was sent")
 
     def test_no_request_error_and_every_citation_checked_is_valid(self):
         for report, _, _ in self.runs:
             for surface in ("direct", "index"):
-                self.assertEqual(report["surfaces"][surface]["request_errors"], 0, surface)
-                self.assertEqual(report["surfaces"][surface]["citations_invalid"], 0, surface)
+                row = report["surfaces"][surface]
+                self.assertTrue(row["request_errors"] == 0, f"{surface}: a request failed")
+                self.assertTrue(row["citations_invalid"] == 0, f"{surface}: a citation is invalid")
 
     def test_the_counts_of_the_note_table(self):
         report = self.runs[0][0]
         complete = {s: [report["surfaces"][s]["budgets"][b]["prefix"]["complete_evidence"]
                         for b in ("2048", "4096", "6000")] for s in ("direct", "index")}
-        self.assertEqual(complete, {"direct": [15, 17, 17], "index": [21, 23, 23]})
-        self.assertEqual(report["surfaces"]["direct"]["citations_checked"], 132)
-        self.assertEqual(report["surfaces"]["index"]["citations_checked"], 139)
+        self.assertTrue(complete == {"direct": [15, 17, 17], "index": [21, 23, 23]},
+                        "the complete-evidence counts differ from the note's table")
+        self.assertTrue(report["surfaces"]["direct"]["citations_checked"] == 132, "direct citations checked")
+        self.assertTrue(report["surfaces"]["index"]["citations_checked"] == 139, "indexed citations checked")
         for surface in ("direct", "index"):
-            self.assertEqual(report["surfaces"][surface]["cases_with_required_parts"], 38, surface)
+            self.assertTrue(report["surfaces"][surface]["cases_with_required_parts"] == 38,
+                            f"{surface}: cases with required parts")
 
     def test_two_runs_in_two_empty_folders_give_the_same_report(self):
-        self.assertEqual(json.dumps(self.runs[0][0], sort_keys=True), json.dumps(self.runs[1][0], sort_keys=True))
-        self.assertNotIn(self.binary_dir.name, json.dumps(self.runs[0][0]))
+        self.assertTrue(json.dumps(self.runs[0][0], sort_keys=True) == json.dumps(self.runs[1][0], sort_keys=True),
+                        "the two reports differ")
+        self.assertTrue(self.binary_dir.name not in json.dumps(self.runs[0][0]), "the report holds a path")
 
 
 if __name__ == "__main__":
