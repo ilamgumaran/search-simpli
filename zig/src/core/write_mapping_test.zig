@@ -33,22 +33,22 @@ fn b64(allocator: std.mem.Allocator, text: []const u8) ![]const u8 {
     return std.base64.standard.Encoder.encode(out, text);
 }
 
-fn change(allocator: std.mem.Allocator, op: []const u8, path: []const u8, text: []const u8) ![]const u8 {
+pub fn change(allocator: std.mem.Allocator, op: []const u8, path: []const u8, text: []const u8) ![]const u8 {
     return std.fmt.allocPrint(allocator, "{{\"op\":\"{s}\",\"root_id\":\"home\",\"path\":\"{s}\",\"content_base64\":\"{s}\"}}", .{ op, path, try b64(allocator, text) });
 }
 
-fn body(allocator: std.mem.Allocator, index: usize) ![]const u8 {
+pub fn body(allocator: std.mem.Allocator, index: usize) ![]const u8 {
     return std.fmt.allocPrint(allocator, "# Note {d}\n\nharbour lantern {d} evidence for the tide table, entry {d}\n\n## Part {d}\n\nflour eggs and the blue folder {d}\n", .{ index, index * 7, index * 13, index, index });
 }
 
-fn request(allocator: std.mem.Allocator, with_roots: bool, changes: []const []const u8) ![]const u8 {
+pub fn request(allocator: std.mem.Allocator, with_roots: bool, changes: []const []const u8) ![]const u8 {
     const joined = try std.mem.join(allocator, ",", changes);
     if (with_roots) return std.fmt.allocPrint(allocator, "{{\"roots\":{s},\"changes\":[{s}]}}", .{ roots, joined });
     return std.fmt.allocPrint(allocator, "{{\"changes\":[{s}]}}", .{joined});
 }
 
 /// The five requests of the sequence, the first of which builds the index.
-fn requests(allocator: std.mem.Allocator) ![5][]const u8 {
+pub fn requests(allocator: std.mem.Allocator) ![5][]const u8 {
     var first: [12][]const u8 = undefined;
     for (&first, 0..) |*slot, i| slot.* = try change(allocator, "add", try std.fmt.allocPrint(allocator, "n/note-{d}.md", .{i}), try body(allocator, i));
     return .{
@@ -74,7 +74,7 @@ fn requests(allocator: std.mem.Allocator) ![5][]const u8 {
 
 /// Every file of the index folder with its bytes' hash (the writer's lock
 /// aside), as text: equal text is equal bytes.
-fn listing(allocator: std.mem.Allocator, dir: std.Io.Dir) ![]const u8 {
+pub fn listing(allocator: std.mem.Allocator, dir: std.Io.Dir) ![]const u8 {
     var names = std.ArrayList([]const u8).empty;
     var it = dir.iterate();
     while (try it.next(io)) |entry| {
@@ -125,7 +125,7 @@ fn resetHook() void {
     hook_saw_mapped = false;
 }
 
-fn okReport(outcome: apply.Outcome) !apply.Report {
+pub fn okReport(outcome: apply.Outcome) !apply.Report {
     switch (outcome) {
         .ok => |report| return report,
         .failed => |failure| {
@@ -204,11 +204,11 @@ test "S6-T37 ruling 14: the file-name sections on and off write the same files m
 }
 
 /// A folder with two generations, ready for a third write.
-const Prepared = struct {
+pub const Prepared = struct {
     tmp: std.testing.TmpDir,
     out: std.Io.Dir,
 
-    fn init(allocator: std.mem.Allocator, keep: ?usize) !Prepared {
+    pub fn init(allocator: std.mem.Allocator, keep: ?usize) !Prepared {
         var tmp = std.testing.tmpDir(.{ .iterate = true });
         errdefer tmp.cleanup();
         try tmp.dir.createDir(io, "out", .default_dir);
@@ -219,7 +219,7 @@ const Prepared = struct {
         return .{ .tmp = tmp, .out = out };
     }
 
-    fn deinit(p: *Prepared) void {
+    pub fn deinit(p: *Prepared) void {
         p.out.close(io);
         p.tmp.cleanup();
     }
