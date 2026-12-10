@@ -10,8 +10,10 @@ task, do it, and record the outcome.
 > how we work, the live next-task queue, and how the project evolved. Then
 > [`PROJECT-STATE.md`](PROJECT-STATE.md) for exactly where it stands and
 > [`docs/learning-loop.md`](docs/learning-loop.md) for the adaptive-learning
-> vision that most of the top items serve. This board is the full *what next*
-> with a why and an exit check per item.
+> vision that most of the top items serve. The plans order the work (the
+> [objective plan](docs/plans/2026-11-16-objective-plan.md) and the
+> [S7 plan](docs/plans/2026-12-06-local-context-retrieval-plan.md), "the one queue");
+> this board holds the unscheduled candidates, each with a why and an exit check.
 
 The [2026-10 quality review](docs/search-quality-plan-2026-10.md) gives the
 evidence, designs and [SQ task split](docs/tasks/search-quality-follow-ups.md)

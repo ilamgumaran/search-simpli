@@ -1,6 +1,6 @@
 # Tool schemas: one request schema, three provider shapes
 
-S3-T5, contract 2.0.0 (nine tools; `scan` since 2.10.0, `profile` and
+S3-T5; twelve tools at contract 2.11.0 (nine at 2.0.0; `scan` since 2.10.0, `profile` and
 `folder_profile` since 2.11.0). Each of the twelve folder-knowledge tools has two JSON
 Schema 2020-12 files in `contracts/tools/`:
 
