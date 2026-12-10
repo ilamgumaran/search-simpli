@@ -6,9 +6,19 @@ Status: implemented over standard input/output by both the Python reference (`sr
 
 The process turns one immutable local index into a narrow read-only capability that an LLM wrapper, skill, or agent can call. It does not give the model arbitrary filesystem access.
 
-Transport is newline-delimited JSON-RPC 2.0: one request object per input line and one response object per output line. Standard input/output keeps the first integration local and dependency-free. An MCP or HTTP adapter can map to the same methods later.
+Transport is newline-delimited JSON-RPC 2.0: one request object per input line and one response object per output line. Standard input/output keeps the first integration local and dependency-free.
 
 ## Start
+
+The product's server is the Zig one, `searchd serve` (JSON-RPC over standard input/output, or loopback HTTP with `--http`), and `searchd mcp` for MCP clients. Build it and serve an index ([README, five-minute start](../README.md#five-minute-start)):
+
+```sh
+cd zig && zig build -Doptimize=ReleaseFast && cd ..
+./zig/zig-out/bin/searchd index fixtures/knowledge --out .search/demo
+./zig/zig-out/bin/searchd serve .search/demo
+```
+
+The Python process is the reference implementation of the first four methods, kept to check the Zig server against (it needs no Zig):
 
 ```sh
 python3 search.py index fixtures/knowledge --out .search/index.json

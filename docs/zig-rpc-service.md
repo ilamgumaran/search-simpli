@@ -30,7 +30,7 @@ The first four match the Python reference:
 - `list_sources`
 - `index_status`
 
-Contract 2.0.0 (S3-T4) adds the folder-knowledge methods `find`, `outline`, `read_span`, `list_files`, `roots`, and `apply_changes` only under `serve --allow-write` (`docs/tool-protocol.md` has every parameter; `contracts/tool-request.schema.json` version 2 every request shape). Their results are produced by `zig/src/ops/ops.zig`, the same code the C ABI and `searchd <command> --json` use, so the three are byte-identical (the parity tests: `tests/test_folder_surfaces.py` for the CLI and the server, `bindings/dart/search_simpli/test/parity_test.dart` for all three with the Dart binding).
+Contract 2.0.0 (S3-T4) adds the folder-knowledge methods `find`, `outline`, `read_span`, `list_files`, `roots`, and `apply_changes` only under `serve --allow-write` (`docs/tool-protocol.md` has every parameter; `contracts/tool-request.schema.json` version 2 every request shape). Contract 2.10.0 (S6-T24) adds `scan` ([scan](scan.md)), and contract 2.11.0 (S6-T28) adds `profile` and `folder_profile` ([profile](profile.md)); all three are read-only, take the same scope as the other reads, and are dispatched in `rpc.zig` to the same `ops.zig` functions the C ABI's `ss_scan`, `ss_profile` and `ss_folder_profile` call. Their results are produced by `zig/src/ops/ops.zig`, the same code the C ABI and `searchd <command> --json` use, so the three are byte-identical (the parity tests: `tests/test_folder_surfaces.py` for the CLI and the server, `bindings/dart/search_simpli/test/parity_test.dart` for all three with the Dart binding).
 
 ```sh
 searchd apply /tmp/folders --changes changes.json
@@ -83,7 +83,7 @@ Path prefix remains a caller-selected scope rather than authorization. Persisted
 
 ## Runtime ownership
 
-The process allocates section bytes and engine workspaces once from manifest-declared counts. Each request uses those fixed arrays plus a short-lived parsing arena. The current loop is single-threaded, which avoids workspace races and creates a clear baseline for later reader pools.
+The server opens the generation with `snapshot_open.openScopedWith` (`rpc.zig`): the decoded dictionary, posting lists and workspaces are allocated from the manifest-declared counts, and since S6-T35 the two large section files (documents and lexical) are mapped read-only instead of read into memory; the mappings are released when the generation is closed, on a reload and at the end of the process. A mapping the system refuses is not an error: that section is read as before. Each request uses those structures plus a short-lived parsing arena. Since S6-T31 the server follows the index: before each request it checks `MANIFEST` and reopens on a newer generation (see "Writes" above). The mapped files must not change while the server runs ([generation lifecycle](generation-lifecycle.md); the memory figures are under "Scope and security" above). The current loop is single-threaded, which avoids workspace races and creates a clear baseline for later reader pools.
 
 ## Remaining production work
 
@@ -91,8 +91,9 @@ The process allocates section bytes and engine workspaces once from manifest-dec
 - authenticated identity-to-label derivation and filter-aware statistics or tenant isolation;
 - request/result size and deadline policy beyond the line limit;
 - structured logs, metrics, and tracing;
-- concurrent read workers with snapshot-safe workspaces;
-- MCP or HTTP framing if stdin/stdout is not the chosen deployment surface.
+- concurrent read workers with snapshot-safe workspaces.
+
+Done since this list was written: MCP framing (`searchd mcp`, S3-T6, [MCP server](mcp-server.md)), HTTP framing (`searchd serve --http`, loopback only), and the visible-scope statistics (S3-T3, [authorization](authorization.md)).
 
 
 ## Opt-in filename field (source contract 1.3.0)

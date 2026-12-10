@@ -90,6 +90,9 @@ A query vector or a stored document vector is valid when every component is fini
 | `ss_list_files(handle, request)` | 2.0.0: the visible indexed and pending files, paged. |
 | `ss_roots(handle, options)` | 2.0.0: the visible roots and their file, document and pending counts. |
 | `ss_apply_changes(dir, changes, opts)` | 2.0.0: publishes one generation from host-fed changes (implementation §6), exactly like `searchd apply`; returns the report. |
+| `ss_scan(handle, request)` | 2.10.0 (S6-T24): every line holding an exact string or matching a pattern (a regex subset), read-only, over the handle's index; request `pattern`, `mode`, `case`, `whole_word`, `name_glob`, `context_lines`, paging and `time_budget_ms`; see [scan](scan.md) and the header (`ss_scan`). |
+| `ss_profile(handle, request)` | 2.11.0 (S6-T28): one file's `profile-v1` record (kind, size, lines, scripts, title, headings, terms, dates, numbers, table shape, modified time, content hash, exact copies), or `null` with the warning `not_profiled`; request `root_id`, `path`, `roots`, `principal_labels`; see [profile](profile.md). |
+| `ss_folder_profile(handle, request)` | 2.11.0 (S6-T28): the same counts over the files in scope (`files`, `not_profiled`, `kinds`, `scripts`, `folders`, `dates`, `terms`, `copies`); request `roots`, `path_prefix`, `principal_labels`. |
 | `ss_free(ptr)` | Frees a pointer returned by any function above that returns JSON. |
 | `ss_last_error()` | Thread-local diagnostic string for the most recent failure on the calling thread. |
 
@@ -111,7 +114,7 @@ Every returned JSON string comes from the C allocator (`malloc`/`free`); `ss_fre
 
 ### Library builds (`zig build lib`)
 
-Static and shared `search_simpli` libraries for `aarch64-macos`, `aarch64-linux-android`, and `x86_64-linux`, installed under `zig-out/lib/<target>/`. `aarch64-macos` and `x86_64-linux` link against Zig's own bundled libc; `aarch64-linux-android` has none, so it needs the Android NDK's sysroot, wired in through the `SS_ANDROID_NDK` environment variable (`build.zig`'s `androidLibcFile` writes a `--libc` paths file pointing at `$SS_ANDROID_NDK/toolchains/llvm/prebuilt/<host>/sysroot`, API level 29). Without `SS_ANDROID_NDK` set, the Android artifacts are skipped (with a warning) and the other two targets still build. Measured sizes are in `docs/tasks/S1-T0.md`'s Report.
+Static and shared `search_simpli` libraries for `aarch64-macos`, `aarch64-ios` (minimum iOS 17.0), `aarch64-linux-android`, and `x86_64-linux`, installed under `zig-out/lib/<target>/` (`abi_targets` in `zig/build.zig`). `aarch64-macos` and `x86_64-linux` link against Zig's own bundled libc; `aarch64-ios` needs the iPhoneOS SDK from Xcode (`xcrun --sdk iphoneos`) and is skipped with a message where it is not found; `aarch64-linux-android` has none, so it needs the Android NDK's sysroot, wired in through the `SS_ANDROID_NDK` environment variable (`build.zig`'s `androidLibcFile` writes a `--libc` paths file pointing at `$SS_ANDROID_NDK/toolchains/llvm/prebuilt/<host>/sysroot`, API level 29). Without `SS_ANDROID_NDK` set, the Android artifacts are skipped (with a warning) and the other targets still build. Measured sizes are in `docs/tasks/S1-T0.md`'s Report.
 
 ### C ABI conformance harness (`zig build test-abi`)
 

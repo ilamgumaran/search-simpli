@@ -20,7 +20,7 @@ The core is one Zig module, `core` (root `zig/src/core/core.zig`; see
   under its own name, `pub const Engine = internal.engine.Engine;`, so it is the same
   type or function and adds no code. Every namespace and name has a doc comment: what
   it does, who owns the memory it returns, and which errors come back.
-- **The rest, every core file by name** (`@import("core").engine`, 55 files). It is
+- **The rest, every core file by name** (`@import("core").engine`, 63 names in `zig/src/core/core.zig`: 40 files and 23 tests). It is
   internal: the core's own files and tests reach each other by path inside `core/`,
   and the tests in `zig/src/tests/` reach a core file through the module.
 
