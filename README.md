@@ -88,7 +88,7 @@ compares them). "Run on" names where this repository's suites or recorded tasks 
 
 | Interface | Entry | Run on | Read |
 |---|---|---|---|
-| Command line | `searchd index`, `query`, `evidence`, `find`, `scan`, `outline`, `read-span`, `profile`, `folder-profile`, `list-files`, `roots`, `apply`, `import-json`; also `demo`, `init-demo` and `benchmark` (the full list: `searchd --help`) | macOS arm64; Linux x86_64 (CI) | `searchd --help`, [zig/README.md](zig/README.md) |
+| Command line | among them `searchd index`, `query`, `evidence`, `find`, `scan`, `outline`, `read-span`, `profile`, `folder-profile`, `list-files`, `roots`, `apply`, `import-json`; `searchd --help` lists every command | macOS arm64; Linux x86_64 (CI) | `searchd --help`, [zig/README.md](zig/README.md) |
 | Command line, no index | `searchd search <folder> "<query>"`: built in memory, writes nothing, the same answers as `index` then `query` | macOS arm64; Linux x86_64 (CI) | [docs/direct-search.md](docs/direct-search.md) |
 | JSON-RPC over stdio | `searchd serve <dir>` | macOS arm64; Linux x86_64 (CI) | [docs/zig-rpc-service.md](docs/zig-rpc-service.md) |
 | JSON-RPC over loopback HTTP | `searchd serve <dir> --http 127.0.0.1:<port>` | macOS arm64, by hand ([S1-T1](docs/tasks/S1-T1.md)); no suite starts it | [docs/zig-rpc-service.md](docs/zig-rpc-service.md) |
@@ -126,11 +126,11 @@ Measured, macOS arm64 unless stated (each number is linked to its record):
   `ReleaseSmall` build of 0.13.0 (1,221,960 to 1,243,240 B), 60 to 67 % larger, chosen by the
   maintainer for speed (warm queries and finds 24.8 to 62.3 % faster on macOS arm64) and for a read path
   that unrelated code moves far less. `searchd` (macOS arm64, `ReleaseFast`) is 2,455,512 B
-  (measured 10 Dec 2026 from `main`'s code, in S6-T46's Report; it was 2,389,816 B on 4 Dec 2026,
-  [S6-T29](docs/tasks/S6-T29.md)).
+  (measured 10 Dec 2026 from `main`'s code at `4befaf4c`, in S6-T46's Report); the same build was 2,389,816 B on 4 Dec 2026
+  ([S6-T29](docs/tasks/S6-T29.md)), and the difference is the code merged between the two dates.
 - **Reading a 10,000-file index.** A whole `searchd query` process takes about 0.02 s;
   a warm query 0.1–0.2 ms ([objective plan](docs/plans/2026-11-16-objective-plan.md#where-the-engine-stands-against-it),
-  16 Nov 2026). The newer [measured baseline](docs/measured-baseline.md) (S7-T3, taken on a loaded
+  16 Nov 2026, `ReleaseSmall`). The newer [measured baseline](docs/measured-baseline.md) (S7-T3, a `ReleaseFast` build on another generated folder, taken on a loaded
   machine, its rerun on a quiet one still owed) puts a whole `searchd query` process at 27 to 30 ms on
   10,000 files and 196 to 214 ms on 100,000 (its section 7.3).
 - **Searching a folder directly.** One `searchd search` answers within 100 ms up to about
@@ -141,7 +141,7 @@ Measured, macOS arm64 unless stated (each number is linked to its record):
 - **What an update costs.** One changed file publishes a whole new generation: at 100,000 files
   `index --update` wrote 166,922,971 B for one small file, and `apply` and `apply_changes` wrote
   166,922,888 B, because every section is written again (the
-  [measured baseline](docs/measured-baseline.md), section 7.1; 10 Dec 2026). The memory and free
+  [measured baseline](docs/measured-baseline.md), section 7.1: measured on 7 Dec 2026 with a `ReleaseFast` `searchd` at `c1ef0eb4`, on a loaded machine, which does not change bytes written; S6-T34 to S6-T39 changed the write path afterwards and left the published files byte-identical). The memory and free
   space a write needs, and what a host must not do to an index folder (mapped files, `ss-tmp-*.part`
   names, a synced folder), are in [generation lifecycle](docs/generation-lifecycle.md) ("The rule
   for a host", "Names that belong to no generation"); the figures are in S6-T34 to S6-T39.

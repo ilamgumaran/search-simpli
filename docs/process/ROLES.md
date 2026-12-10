@@ -1,7 +1,7 @@
 # Process for Search Simpli tasks
 
-This is the loop as it runs today (from series S7, 6 Dec 2026). The dated rules below it are the
-history of how each part came to be and stay as written; where an older rule names a role
+This is the loop as it runs today (from series S7, 6 Dec 2026). The dated rules below stay in force and
+say why each was added; where an older rule names a role
 differently (a "tester", a "verifier", an "Opus 5 tester merges"), the opening here and the
 [rule of 2026-12-06 (series S7)](#rule-added-2026-12-06-series-s7-the-maintainers-decision) win for
 a task filed after that date. A task filed before it keeps the roles its task file names.
@@ -12,12 +12,13 @@ a task filed after that date. A task filed before it keeps the roles its task fi
 2. **A builder** (Sonnet 5.5) implements one task in its own git worktree on `task/<id>`, fills in the
    task file's Report from real output and runs the checks after writing it.
 3. **A validator** (a different Sonnet 5.5 agent) reruns every suite and check from a clean tree,
-   plants faults and recomputes every number in the Report; it fills in "Validation".
+   plants faults and recomputes every number in the Report; it fills in "Validation" (each task file names its roles; for a small task without engine code the orchestrator has joined validation and review in one look, as for S7-T3a).
 4. **A reviewer** (Opus 5.5) reads the diff, the rulings and the validation, and writes the Verdict.
 5. The check commands are those of [CONTRIBUTING.md](../../CONTRIBUTING.md) (the suites, in Debug and in
    ReleaseFast, `scripts/check_layers.py`, `scripts/check_test_counts.py --run`,
    `scripts/check_requirements.py` and `scripts/check_no_home_paths.py`), with the pinned Zig 0.16.0 on
    `PATH` and `SEARCH_SIMPLI_LIBRARY_PATH` unset.
+6. **Before the merge**, whoever merges reads GitHub's `checks` workflow on the task branch's head and merges only when it is green, or says in the merge message which step failed and why that is not the change's doing ([rule of 2026-12-06 (S6-T30)](#rule-added-2026-12-06-s6-t30)).
 
 Measured numbers only; no `Claude-Session:` trailers (public repository); no home paths or device
 identifiers in tracked files; invented names only.

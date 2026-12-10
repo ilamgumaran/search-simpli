@@ -976,7 +976,7 @@ D11) found the ledger ending at S5-T12; this entry says where the later ones are
 - Build mode: the library ships `ReleaseFast`, stripped, from Dart 0.13.1; warm queries and finds 24.8 to 62.3 % faster
   by group median on macOS arm64, the natives 60 to 67 % larger ([ADR 0008](docs/decisions/0008-how-the-library-is-built.md),
   [S6-T29](docs/tasks/S6-T29.md)).
-- Index size: 4.44 times the corpus at lexical format v3 to 1.89 times after state and catalog stopped repeating the
+- Index size: 4.44 times the corpus before lexical format v3 (16 Nov 2026) to 1.89 times after state and catalog stopped repeating the
   source table ([index size](docs/index-size.md#landed), [S6-T4](docs/tasks/S6-T4.md) to [S6-T9](docs/tasks/S6-T9.md)).
 - A write's memory and disk, 0.13.3 to 0.13.8: the free space an update needs fell from about twice the new
   generation's sections (0.13.7) to once (0.13.8) ([S6-T34](docs/tasks/S6-T34.md) to [S6-T39](docs/tasks/S6-T39.md);

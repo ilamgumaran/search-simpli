@@ -1,6 +1,6 @@
 # Project state and continuation handoff
 
-Last updated: 2026-12-10 ([S6-T42](docs/tasks/S6-T42.md) merged, the newest entry; each merged task since 16 Nov 2026 has a dated entry under "Recent changes, newest first" below)
+Last updated: 2026-12-10 ([S6-T42](docs/tasks/S6-T42.md) merged, the newest entry under "Recent changes, newest first" below, where the merges recorded on this line since 16 Nov 2026 are kept)
 
 Project: **Search Simpli** (`search-simpli`)
 
@@ -17,19 +17,19 @@ or implementation tasks; current search behavior and native artifacts are unchan
 
 ## Recent changes, newest first (6 Dec to 10 Dec 2026 and the weeks before)
 
-Until 10 Dec 2026 these entries were one paragraph on the "Last updated" line above; they were moved here, sentence for sentence, into one dated entry per merged task, and keep the words they had, so "Earlier the same day" and "Before it" refer to the entry below them. The older dated sections that follow (from "How the library is built") are unchanged. **To add the next merge:** put a new `### <date> — <task>: <what it did>` entry directly below this paragraph (above the first `###` entry), and change the parenthesis of the "Last updated" line to the date and the task.
+Until 10 Dec 2026 these entries were one paragraph on the "Last updated" line above; they were moved here, sentence for sentence, into 29 dated entries, one per merge or per day where the paragraph ran several together, and keep the words they had, so "Earlier the same day", "Before it" and "The day before" at the start of an entry compare it with the entry above it (the later one). The older dated sections that follow (from "How the library is built") are unchanged. **To add the next merge:** put a new `### <date> — <task>: <what it did>` entry directly below this paragraph (above the first `###` entry), and change the parenthesis of the "Last updated" line to the date and the task.
 
 ### 2026-12-10 — S6-T42: the two NFC timing tests read the thread's own processor time
 
 [S6-T42](docs/tasks/S6-T42.md) merged: the two NFC timing tests read the thread's own processor time, best of five, bounds unchanged, so a loaded runner no longer fails them: on a Mac under load the old tests passed 1 of 20 runs and the new 20 of 20, and GitHub's checks were green on three heads of the branch; test file only, no new package version.
 
-### 2026-12-09 — S6-T40: the evidence-pack measurement's two safety properties get tests
-
-[S6-T40](docs/tasks/S6-T40.md) merged on 9 Dec 2026, tests only: `scripts/evidence_pack_replay.py` (added by pull request 30, merged the same day) had no test that runs `replay()` or `main()`, so the two guarantees [the note](docs/evidence-pack-replay.md) leans on were pinned by nothing: only tuning cases are sent and scored (nothing held out), and an invalid citation or a request error makes the run fail; the task adds tests for both (the module has 16 tests, which pass with the engine; the whole Python suite was run on the task's head: 973 tests, OK), with no change to the script, the engine, a contract or a figure. The review of pull request 31 ran its own version of these tests and this task's against fifteen planted faults and found this task's pin the two guarantees better. The same day the `native-linux` job's time limit was raised from 20 to 30 minutes (commit `4a77cc35`). Source: [the task file](docs/tasks/S6-T40.md), "Merge"; `git log` of `main`, 9 Dec 2026.
-
 ### 2026-12-09 — S6-T39: the publish takes the merge's own file (package 0.13.8)
 
 Before it, 9 Dec: [S6-T39](docs/tasks/S6-T39.md) merged: the publish takes the merge's own file, so a write over an existing index writes the new generation's two large sections once and needs free space for them once, not twice (97.5 MB at the twelfth call of 2,000 small files of the term-heavy series against 189.7 MB on 0.13.7, the generation's size; the builder's sampler saw 92.2 MB in one run; every generation file byte-identical); the two files keep a name of the shape `ss-tmp-<16 hex>.part` while a write runs, a kill can leave them and the next write removes them; package 0.13.8.
+
+### 2026-12-09 — S6-T40: the evidence-pack measurement's two safety properties get tests
+
+Earlier the same day [S6-T40](docs/tasks/S6-T40.md) merged, tests only: `scripts/evidence_pack_replay.py` (added by pull request 30, merged the same day) had no test that runs `replay()` or `main()`, so the two guarantees [the note](docs/evidence-pack-replay.md) leans on were pinned by nothing: only tuning cases are sent and scored (nothing held out), and an invalid citation or a request error makes the run fail; the task adds tests for both (the module has 16 tests, which pass with the engine; the whole Python suite was run on the task's head: 973 tests, OK), with no change to the script, the engine, a contract or a figure. The review of pull request 31 ran its own version of these tests and this task's against fifteen planted faults and found this task's pin the two guarantees better. The same day the `native-linux` job's time limit was raised from 20 to 30 minutes (commit `4a77cc35`). Source: [the task file](docs/tasks/S6-T40.md), "Merge"; `git log` of `main`, 9 Dec 2026.
 
 ### 2026-12-09 — S6-T38: scratch files for a write's two large sections (package 0.13.7)
 

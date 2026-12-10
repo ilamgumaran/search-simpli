@@ -60,7 +60,7 @@ stay in force.
 
 ## Where the engine stands against it
 
-**As of 16 Nov 2026; this table is not today's state.** What has changed since is in the row "Since 16 Nov" below the table and in [PROJECT-STATE.md](../../PROJECT-STATE.md); the figures and file paths in the rows are those of 16 Nov (the path `zig/src/abi.zig` is now `zig/src/interfaces/abi.zig`).
+**As of 16 Nov 2026; this table is not today's state.** What has changed since is in the block "Since 16 Nov 2026" after the table and in [PROJECT-STATE.md](../../PROJECT-STATE.md); the figures and file paths in the rows are those of 16 Nov (the path `zig/src/abi.zig` is now `zig/src/interfaces/abi.zig`).
 
 Measured on `main` at `efbdd0e`, 16 Nov 2026, macOS arm64, `ReleaseSmall`, on the
 generated timing corpus (`scripts/gen_timing_corpus.py`, invented high-vocabulary
@@ -252,7 +252,7 @@ content only; 9 and 36 complete within 4,096 bytes with file names and content,
 [testing](../testing/scenarios-engine-2026-11-22.md) (81 pass, 25 surprise,
 7 fail).
 
-**The pause of 22 Nov 2026 is closed.** H3 to H6 are specified in detail in the
+**The pause of 22 Nov 2026 has no recorded end; work went on from the specification step by step:** on 23 Nov 2026 the maintainer said to build H3 and then pause ([S6-T24](../tasks/S6-T24.md), "Why"), and since then: H3 to H6 are specified in detail in the
 [implementation specification](2026-11-22-text-search-implementation-spec.md), and work went on from it:
 H2 ([S6-T23](../tasks/S6-T23.md)), H3 ([S6-T24](../tasks/S6-T24.md)), H4's first half
 ([S6-T28](../tasks/S6-T28.md)) and H5 item 6 (a) ([S6-T26](../tasks/S6-T26.md)) are merged;

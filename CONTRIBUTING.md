@@ -111,13 +111,14 @@ dart test                           # all passed; needs Zig on PATH (it builds s
 **The `native-package` workflow** (`.github/workflows/native-package.yml`, one job on `macos-14`,
 a separate file from `checks.yml`). It runs on every pull request that touches `zig/**`,
 `contracts/**`, `bindings/dart/search_simpli/tool/**`, `tests/test_library_memory.py` or the
-workflow file itself (not on a push to `main`). It runs the filename-complexity guard on macOS in
+workflow file itself (not on a push to `main`, nor on a push to a `task/**` branch, so a task merged without a pull request is not checked by it). It runs the filename-complexity guard on macOS in
 Debug and ReleaseFast, rebuilds the three natives with `tool/build_native.sh` and checks them with
 `tool/check_native.sh` and `tests.test_native_freshness`, runs `tests.test_library_memory` against
 the rebuilt macOS library (**a skip, an expected failure or a wrong test count fails the step**),
 then `dart analyze lib test` and `dart test` on the package, and uploads the rebuilt natives as an
-artifact for seven days. The memory step was added on 7 Dec 2026 in `ce8cc81a` (S6-T33) and the
-Dart steps in `658d03da` (S6-T34). Whether a green run of it is required before a
+artifact for seven days. The workflow and its Dart steps have run since 1 Nov 2026
+(`be795423`); the memory step was added on 7 Dec 2026 in `ce8cc81a` (S6-T33), and `658d03da`
+(S6-T34) made an expected failure or a test count other than the file's fail it. Whether a green run of it is required before a
 merge is not written in this repository.
 
 **Before every commit:**
@@ -131,15 +132,15 @@ git grep -nP ' +$' -- '*.md' '*.py'   # no output: no trailing whitespace
 
 Work in this repository is done as tasks. A task file, `docs/tasks/<id>.md`, states the
 source of the work, numbered **Rulings** (what must be true at the end) and notes for the
-builder. Since series S7 (6 Dec 2026) four roles take part, and none checks its own work:
+builder. Since series S7 (6 Dec 2026) four roles take part, and none checks its own work (each task file names its roles; for a small task without engine code the orchestrator has joined validation and review in one look, as for S7-T3a):
 the **builder** (Sonnet 5.5) works on its own branch `task/<id>`, fills in the task file's
 **Report** from real output (commands, counts, measured numbers, every deviation) and pushes;
 a **validator** (a different agent) reruns every suite and check from a clean tree and
 recomputes the Report's numbers, filling in **Validation**; a **reviewer** (Opus 5.5) reads the
 diff and writes the **Verdict**; the **orchestrator** (Fable 5.2) writes the plan, the task files
 and the rulings on deviations, and **merges to `main` with `--no-ff`**. The maintainer decides what the
-plans leave open. A task filed before series S7 names its own roles (a builder and a verifier who
-merged). The full rules, with the lessons that added each one, are in
+plans leave open. A task filed before series S7 names its own roles (a builder and a verifier; its
+State line says who merged). The full rules, with the lessons that added each one, are in
 [docs/process/ROLES.md](docs/process/ROLES.md). The order of work is the
 [objective plan](docs/plans/2026-11-16-objective-plan.md), the
 [S7 plan](docs/plans/2026-12-06-local-context-retrieval-plan.md) and

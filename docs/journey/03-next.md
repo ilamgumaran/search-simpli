@@ -22,7 +22,7 @@ files and the merges show on 10 Dec 2026; it sets no priority. The detail is in 
 - **Open, the owner's:** D1 to D10 of the S7 plan (among them D4, whether to merge [S6-T27](../tasks/S6-T27.md) with its
   acceptance shortfall, and D9 and D10, whether an update that changes nothing should publish and retention); CAP-21
   (host-supplied vectors, O-1 to O-10); CAP-23 (retention, Proposed); the held S4 of
-  [S6-T25](../tasks/S6-T25.md); CAP-13's *Validated*; the 11 Nov review's R09 and R10.
+  [S6-T25](../tasks/S6-T25.md); CAP-13's *Validated*; the 11 Nov review's R09 and R10; whether the pause of 22 Nov is over; the step-6b approvals of E-01A ([judgment packs](../requirements/cap-11-e01a-judgment-packs.md), §12) and of SQ-02 (E-02, [the board](../../IMPROVEMENT-BOARD.md)); and the questions of pull request 29's review (a model stage, which model, who pays, whether tokens may gate), on which pull request 31's model smoke waits.
 - **Owed, not decided:** the rerun of [the measured baseline](../measured-baseline.md) and of
   [the FTS5 comparison](../engine-comparison-fts5.md) on a quiet machine.
 
@@ -288,8 +288,8 @@ Still open from round A and unchanged: `analyzer-v2`'s case folding is simple ra
 
 # Next — the live queue
 
-Updated: 2026-12-10 (it read 2026-07-31 before; the rows for merged tasks moved to "Done"
-below, and "What is next" at the top of this file says where the work stands). Keep this short and current. The full backlog with *why* and
+Updated: 2026-12-10 for "Ready to build now" only (it read 2026-07-31 before; the rows for merged tasks moved to "Done"
+below, and "What is next" at the top of this file says where the work stands). "The one thing that unblocks the most" below is as written on 2026-07-31; the plans order the work. Keep this short and current. The full backlog with *why* and
 exit checks is [`IMPROVEMENT-BOARD.md`](../../IMPROVEMENT-BOARD.md); the exact
 implementation state is [`PROJECT-STATE.md`](../../PROJECT-STATE.md).
 

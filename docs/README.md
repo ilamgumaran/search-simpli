@@ -31,7 +31,7 @@ This directory is the durable knowledge base for Search Simpli. It separates why
 | See completed and failed experiments | [Experiment ledger](../EXPERIMENTS.md) |
 | Continue current implementation work | [Project state](../PROJECT-STATE.md) |
 | Pick up the next improvement (human or agent) | [Improvement board](../IMPROVEMENT-BOARD.md) |
-| Read the October 2026 quality plan (history: its work was done as series S5 and S6) | [October quality plan](search-quality-plan-2026-10.md) · [Task breakdown](tasks/search-quality-follow-ups.md) |
+| Read the October 2026 quality plan (19 Oct 2026; its tasks SQ-01 to SQ-10 are proposed and unclaimed, and the order of work is the plans above) | [October quality plan](search-quality-plan-2026-10.md) · [Task breakdown](tasks/search-quality-follow-ups.md) |
 | Review the next evaluator design before implementation | [SQ-01 / E-02 negative-query evaluation](requirements/cap-11-e02-negative-evaluation.md) |
 | Understand how search should learn from use | [The learning loop](learning-loop.md) |
 
