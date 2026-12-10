@@ -125,8 +125,9 @@ Measured, macOS arm64 unless stated (each number is linked to its record):
   they were 1,989,984 B, 2,012,824 B and 2,042,152 B, 749,000 to 820,192 B more per library than the
   `ReleaseSmall` build of 0.13.0 (1,221,960 to 1,243,240 B), 60 to 67 % larger, chosen by the
   maintainer for speed (warm queries and finds 24.8 to 62.3 % faster on macOS arm64) and for a read path
-  that unrelated code moves far less. `searchd` is 2,389,816 B
-  ([S6-T29](docs/tasks/S6-T29.md); a figure of 4 Dec 2026, not re-read since).
+  that unrelated code moves far less. `searchd` (macOS arm64, `ReleaseFast`) is 2,455,512 B
+  (measured 10 Dec 2026 from `main`'s code, in S6-T46's Report; it was 2,389,816 B on 4 Dec 2026,
+  [S6-T29](docs/tasks/S6-T29.md)).
 - **Reading a 10,000-file index.** A whole `searchd query` process takes about 0.02 s;
   a warm query 0.1–0.2 ms ([objective plan](docs/plans/2026-11-16-objective-plan.md#where-the-engine-stands-against-it),
   16 Nov 2026). The newer [measured baseline](docs/measured-baseline.md) (S7-T3, taken on a loaded
