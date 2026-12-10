@@ -31,8 +31,9 @@ const runs = 5;
 
 /// The clock the tests read: this thread's processor time on Linux and macOS
 /// (the per-thread CPU-time clock; the work is done on the test's own thread),
-/// the wall clock (`awake`) elsewhere, where the standard library has no such
-/// clock to offer us with the same meaning.
+/// the wall clock (`awake`) elsewhere. Other systems have a per-thread clock
+/// too, some of them coarse; the wall clock is kept there because these tests
+/// are not run there and that clock's resolution there is not known to us.
 const clock: std.Io.Clock = switch (builtin.os.tag) {
     .linux, .macos => .cpu_thread,
     else => .awake,
@@ -92,6 +93,12 @@ fn nanoseconds(io: std.Io, text: []const u8) !i96 {
     return finished - start;
 }
 
+/// A clock that fails reads zero and would make every ratio pass: each best
+/// time compared must be greater than zero (S6-T42 ruling 8).
+fn expectMoved(bests: []const i96) !void {
+    for (bests) |best| try std.testing.expect(best > 0);
+}
+
 fn ms(ns: i96) f64 {
     return @as(f64, @floatFromInt(ns)) / 1e6;
 }
@@ -126,6 +133,7 @@ test "NFC time grows linearly with the length of one line (S1-T16)" {
         best_small_plain = @min(best_small_plain, try nanoseconds(io, small_plain));
         best_large_plain = @min(best_large_plain, try nanoseconds(io, large_plain));
     }
+    try expectMoved(&.{ best_small_mark, best_large_mark, best_small_plain, best_large_plain });
     const growth = @as(f64, @floatFromInt(best_large_mark)) / @as(f64, @floatFromInt(@max(best_small_mark, 1)));
     std.debug.print(
         "\nnfc best-of-{d}: 256 KB mark {d:.2} ms plain {d:.2} ms; 1 MB mark {d:.2} ms plain {d:.2} ms; growth {d:.2}x\n",
@@ -172,6 +180,7 @@ test "NFC time grows linearly across one long mark region (S1-T17)" {
         best_small_twin = @min(best_small_twin, try nanoseconds(io, small_twin));
         best_large_twin = @min(best_large_twin, try nanoseconds(io, large_twin));
     }
+    try expectMoved(&.{ best_small_jamo, best_large_jamo, best_small_twin, best_large_twin });
     const growth = @as(f64, @floatFromInt(best_large_jamo)) / @as(f64, @floatFromInt(@max(best_small_jamo, 1)));
     std.debug.print(
         "\nnfc jamo best-of-{d}: 256 KB jamo {d:.2} ms twin {d:.2} ms; 1 MB jamo {d:.2} ms twin {d:.2} ms; growth {d:.2}x\n",
