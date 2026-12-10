@@ -47,6 +47,7 @@ const snapshot_open = @import("snapshot_open.zig");
 const source = @import("source.zig");
 const segment_v5 = @import("segment_v5.zig");
 const source_v2 = @import("source_v2.zig");
+const write_scratch = @import("write_scratch.zig");
 
 pub const max_changes: usize = 10_000;
 pub const default_max_file_bytes: u64 = 10 * 1024 * 1024;
@@ -843,6 +844,12 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
     // the stream is dropped first and the mappings after it.
     var previous_maps = PreviousMaps{};
     defer previous_maps.release();
+    // S6-T38 ruling 9 and 10: the scratch of an update (a write over an
+    // existing generation, with a folder): its mappings are kept for the
+    // publish and released right after it, and by this `defer` on every other
+    // way out. No file of it has a name (`write_scratch`).
+    var scratch: ?write_scratch.Scratch = null;
+    defer if (scratch) |*held| held.release();
     defer if (previous_stream) |*opened| opened.deinit();
     if (@import("builtin").is_test) test_write_ranges = .{ &.{}, &.{}, &.{}, &.{} };
     stages.mark("setup");
@@ -1293,7 +1300,10 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
     const generation = options.generation orelse try generation_alloc.nextFreeGeneration(allocator, io, dir.?);
     stages.mark("next_free_generation");
     const carry_from: ?PreviousFilename = if (previous_filename) |sections| .{ .io = io, .dir = dir.?, .sections = sections } else null;
-    const built = buildGeneration(allocator, &work, previous_engine, if (previous_stream) |*opened| opened else null, previous_meta, previous_source, previous_profile, carry_from, &previous_docs, options, generation, &stages) catch |err| switch (err) {
+    if (dir) |d| if (previous_engine != null and !test_refuse_scratch) {
+        scratch = write_scratch.Scratch.init(io, d);
+    };
+    const built = buildGeneration(allocator, &work, previous_engine, if (previous_stream) |*opened| opened else null, previous_meta, previous_source, previous_profile, carry_from, &previous_docs, options, generation, &stages, if (scratch) |*held| held else null) catch |err| switch (err) {
         error.TooManyLabels => return .{ .failed = try failure(allocator, .invalid_argument, "a file would require more than {d} labels (its root's and its own)", .{max_labels}) },
         else => return err,
     };
@@ -1306,7 +1316,13 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
     if (@import("builtin").is_test) if (test_before_publish) |hook| hook();
     var prune: lifecycle.PruneReport = .{};
     if (dir) |d| {
-        prune = try lifecycle.publishLeasedKeepingWithProfile(allocator, d, io, built.manifest, built.documents, built.lexical, built.source, built.catalog, built.filename_lexical, built.state, built.profile, options.keep_generations);
+        const published = lifecycle.publishLeasedKeepingWithProfile(allocator, d, io, built.manifest, built.documents, built.lexical, built.source, built.catalog, built.filename_lexical, built.state, built.profile, options.keep_generations);
+        // S6-T38: the publish has read the scratch mappings (or has failed
+        // having read them): released here, before anything else is done, and
+        // `built.documents` and `built.lexical` are not read again.
+        if (scratch) |*held| held.release();
+        if (@import("builtin").is_test) if (test_after_scratch_release) |hook| hook();
+        prune = try published;
         stages.mark("publish");
         if (options.fail_after_publish) return error.SimulatedCrash;
         // Only after the generation is published (`docs/publication-recovery.md`).
@@ -1350,7 +1366,7 @@ const Previous = struct {
     /// it binds none.
     state: ?[]const u8 = null,
     /// S6-T34 step 3: the previous lexical section read term by term (a
-    /// `HYBLEX04` section, verified at open); `engine.lexical_index` is then
+    /// `HYBLEX04` section, checked as the merge reads it); `engine.lexical_index` is then
     /// `Stream.view`: its document lengths and its section 4 and 5 bytes, no
     /// terms and no postings.
     stream: ?lexical_segment.Stream = null,
@@ -1389,6 +1405,15 @@ pub var test_refuse_write_map: [4]bool = .{ false, false, false, false };
 /// S6-T37, test builds only: the ranges the last write mapped, so a test can
 /// ask the system whether they are still mapped after it returned.
 pub var test_write_ranges: [4]engine_module.MappedBytes = .{ &.{}, &.{}, &.{}, &.{} };
+
+/// S6-T38, test builds only: the write makes no scratch (as a platform without
+/// one would), so it holds every section in memory.
+pub var test_refuse_scratch: bool = false;
+
+/// S6-T38, test builds only: called right after the scratch mappings are
+/// released, which is right after the publish (or its failure), where the
+/// write has allocated nothing since the release.
+pub var test_after_scratch_release: ?*const fn () void = null;
 
 /// S6-T37, test builds only: called when the write is about to publish, after
 /// its mappings are released, so a test can ask the system whether they are.
@@ -1499,9 +1524,12 @@ fn openPrevious(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, stage
     const lexical_header = try lexical_segment.inspect(lexical_encoded);
     stages.sub("open_previous.lexical_checksum");
     // S6-T34 step 3: a `HYBLEX04` section (every generation since S6-T8) is
-    // not decoded: `Stream.verify` makes every check `decodeV3` makes, in its
-    // order and with its errors, without the arrays, and the merge reads the
-    // section again term by term. Any other section is decoded as before.
+    // not decoded: the merge reads it term by term, and `Stream.next` and
+    // `finish` make every check `decodeV3` makes, in its order and with its
+    // errors, without the arrays (S6-T38 ruling 12: the pass that did this
+    // before the merge is gone, the merge's is the only one; see
+    // `buildPositionalMerged` for a write that merges nothing). Any other
+    // section is decoded as before.
     var stream: ?lexical_segment.Stream = null;
     errdefer if (stream) |*opened| opened.deinit();
     const lexical_index = if (lexical_header.version == lexical_segment.version_v4 and !decode_lexical) streamed: {
@@ -1510,11 +1538,12 @@ fn openPrevious(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, stage
         if (metadata.posting_count < lexical_header.posting_count) return error.PostingCapacityTooSmall;
         if (metadata.document_count < lexical_header.document_count) return error.DocumentLengthCapacityTooSmall;
         const lengths = try allocator.alloc(u32, metadata.document_count);
+        // S6-T38 ruling 12: no `verify` walk here. The merge's own pass over
+        // the section (`mergeStreamed`, then `finish`) makes the same checks
+        // with the same errors, and a write that merges nothing
+        // (`buildPositionalMerged`'s fresh branch) verifies there.
         var opened = try lexical_segment.Stream.open(lexical_encoded, lexical_header, lengths, std.heap.page_allocator);
         errdefer opened.deinit();
-        const walk = try std.heap.page_allocator.alloc(postings.Posting, lexical_header.document_count);
-        defer std.heap.page_allocator.free(walk);
-        try opened.verify(walk);
         stream = opened;
         break :streamed opened.view(lengths);
     } else try lexical_segment.decodeWith(lexical_encoded, try allocator.alloc(postings.TermEntry, metadata.term_count), try allocator.alloc(postings.Posting, metadata.posting_count), try allocator.alloc(u32, metadata.document_count), .{ .validate_positions = false, .inspected = lexical_header, .term_text_allocator = allocator });
@@ -1532,13 +1561,19 @@ fn openPrevious(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, stage
     // `encodeV3AllocMarked`'s whole-index walk on the decoding path, by
     // `mergeStreamed`'s walk of what it writes (S6-T34 step 3) on the other.
     stages.sub("open_previous.lexical_decode");
-    if (documents.len != metadata.document_count or lexical_index.document_lengths.len != documents.len) return error.DocumentCountMismatch;
+    // S6-T38 ruling 12: these checks used to follow the stream's verify, so a
+    // section the stream refuses was refused with the stream's error before
+    // any of them. The verify is gone from the open (the merge reads the
+    // section once), so a refusal here walks the section first (`streamFirst`)
+    // and gives the stream's error if there is one: the same error as before,
+    // and no cost on a write that goes on.
+    if (documents.len != metadata.document_count or lexical_index.document_lengths.len != documents.len) return streamFirst(&stream, error.DocumentCountMismatch);
     // The counts the section holds (a streamed section's view has no terms).
     const lexical_terms = if (stream) |opened| opened.header.term_count else lexical_index.terms.len;
     const lexical_postings = if (stream) |opened| opened.header.posting_count else lexical_index.postings.len;
-    if (lexical_terms != metadata.term_count) return error.TermCountMismatch;
-    if (lexical_postings != metadata.posting_count) return error.PostingCountMismatch;
-    if ((lexical_index.positions != null) != metadata.has_positions) return error.InvalidLexicalSection;
+    if (lexical_terms != metadata.term_count) return streamFirst(&stream, error.TermCountMismatch);
+    if (lexical_postings != metadata.posting_count) return streamFirst(&stream, error.PostingCountMismatch);
+    if ((lexical_index.positions != null) != metadata.has_positions) return streamFirst(&stream, error.InvalidLexicalSection);
     var labeled = false;
     for (documents) |document| if (document.required_labels.len != 0) {
         labeled = true;
@@ -1553,6 +1588,20 @@ fn openPrevious(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, stage
         .filename_index_enabled = metadata.filename != null,
         .labeled_documents = labeled,
     }, .metadata = metadata, .source = section, .state = state_bytes, .stream = stream };
+}
+
+/// S6-T38 ruling 12: `err`, unless the previous lexical section, read as a
+/// `Stream`, is itself refused: then the stream's error, as when the open
+/// verified it before these checks. A section read by the decoding path
+/// (`stream` null) was checked whole already, so `err` stands.
+fn streamFirst(stream: *?lexical_segment.Stream, err: anytype) (@TypeOf(err) || lexical_segment.DecodeError) {
+    if (@import("builtin").is_test) test_verify_fallbacks += 1;
+    if (stream.*) |*opened| {
+        const walk = std.heap.page_allocator.alloc(postings.Posting, opened.header.document_count) catch return err;
+        defer std.heap.page_allocator.free(walk);
+        opened.verify(walk) catch |found| return found;
+    }
+    return err;
 }
 
 /// S6-T7: the documents section's header length by its version (record
@@ -2162,16 +2211,63 @@ const DocSource = union(enum) {
 /// `mergeCarried` (decoded) for any other; one that carries none (a full
 /// index, a `HYBLEX01` previous generation, every file changed) builds
 /// fresh, as before.
-fn buildPositionalMerged(allocator: std.mem.Allocator, previous: ?postings.Index, stream: ?*lexical_segment.Stream, sources: []const DocSource, stages: *Stages) !Merged {
+fn buildPositionalMerged(allocator: std.mem.Allocator, previous: ?postings.Index, stream: ?*lexical_segment.Stream, sources: []const DocSource, stages: *Stages, scratch_files: ?*write_scratch.Scratch) !Merged {
     if (sources.len > std.math.maxInt(u32)) return error.DocumentCountOverflow;
     for (sources) |item| if (item == .carried) {
         // S6-T34 step 3: a previous section that was verified, not decoded,
         // is merged as it is read.
-        if (stream) |opened| return .{ .streamed = try mergeStreamed(allocator, opened, (previous orelse return error.InvalidLexicalSection).document_lengths, sources, stages) };
+        if (stream) |opened| {
+            const lengths = (previous orelse return error.InvalidLexicalSection).document_lengths;
+            // S6-T38 ruling 9 and 11: into scratch files where one can be had;
+            // where one cannot (created, written or mapped), the section is
+            // merged again in memory, as it was before: a write that succeeds
+            // without the scratch never fails with it.
+            if (scratch_files) |files| {
+                if (mergeStreamedMode(true, files, allocator, opened, lengths, sources, stages)) |done| {
+                    return .{ .streamed = done };
+                } else |err| {
+                    if (err != error.ScratchUnavailable) return verifiedFirst(opened, err);
+                    opened.rewind();
+                }
+            }
+            return .{ .streamed = mergeStreamed(allocator, opened, lengths, sources, stages) catch |err| return verifiedFirst(opened, err) };
+        }
         return .{ .index = try mergeCarried(allocator, previous orelse return error.InvalidLexicalSection, sources, stages) };
     };
+    // S6-T38 ruling 12: this write reads nothing of the previous lexical
+    // section, so nothing else would walk it: it is verified here, as the open
+    // did, and a malformed one is refused with the same error (later in the
+    // write, and still before anything is published).
+    if (stream) |opened| {
+        const walk = try std.heap.page_allocator.alloc(postings.Posting, opened.header.document_count);
+        defer std.heap.page_allocator.free(walk);
+        try opened.verify(walk);
+    }
     return .{ .index = try buildPositionalFresh(allocator, sources, stages) };
 }
+
+/// S6-T38 ruling 12: the open used to verify the previous lexical section
+/// (`Stream.verify`) before the merge, so a section the stream's checks refuse
+/// was refused with the stream's error even when the merge, reading an earlier
+/// term wrongly, would first have met an error of its own. The merge now makes
+/// those checks itself, as it reads; when it fails with one of its own errors
+/// (`InvalidLexicalSection`: its walk of section 4, its buffers) the section is
+/// verified then, and the stream's error, if there is one, is the one raised:
+/// the same error as before, at no cost on a write that succeeds. Any other
+/// error, or a section that verifies, keeps the merge's error.
+fn verifiedFirst(stream: *lexical_segment.Stream, err: anytype) @TypeOf(err) {
+    if (err != error.InvalidLexicalSection) return err;
+    if (@import("builtin").is_test) test_verify_fallbacks += 1;
+    const walk = std.heap.page_allocator.alloc(postings.Posting, stream.header.document_count) catch return err;
+    defer std.heap.page_allocator.free(walk);
+    stream.rewind();
+    stream.verify(walk) catch |found| return found;
+    return err;
+}
+
+/// S6-T38, test builds only: how many times `verifiedFirst` re-verified a
+/// section after the merge failed with its own error.
+pub var test_verify_fallbacks: usize = 0;
 
 /// What `buildPositionalMerged` made: an index in memory (the fresh build,
 /// and `mergeCarried`'s, the reference), for `encodeV3AllocMarked` to
@@ -2375,6 +2471,59 @@ const ByteSink = struct {
     fn written(sink: *ByteSink) error{InvalidLexicalSection}![]u8 {
         try sink.flush();
         return sink.out[0..sink.used];
+    }
+};
+
+/// S6-T38 ruling 9: `ByteSink`'s counterpart for a section part written to a
+/// scratch file as it is produced (`write_scratch`): the same joining of runs
+/// that are contiguous in memory, then one `put` of each.
+const SpillSink = struct {
+    out: write_scratch.Writer,
+    used: usize = 0,
+    pending: []const u8 = &.{},
+
+    fn append(sink: *SpillSink, bytes: []const u8) error{ScratchUnavailable}!void {
+        if (bytes.len == 0) return;
+        if (sink.pending.len != 0 and sink.pending.ptr + sink.pending.len == bytes.ptr) {
+            sink.pending = sink.pending.ptr[0 .. sink.pending.len + bytes.len];
+            return;
+        }
+        try sink.flush();
+        sink.pending = bytes;
+    }
+
+    fn flush(sink: *SpillSink) error{ScratchUnavailable}!void {
+        const pending = sink.pending;
+        sink.pending = &.{};
+        try sink.out.put(pending);
+        sink.used += pending.len;
+    }
+
+    /// Everything written, mapped read-only (the caller unmaps it).
+    fn finish(sink: *SpillSink) error{ScratchUnavailable}!engine_module.MappedBytes {
+        try sink.flush();
+        return sink.out.finish(null, false);
+    }
+};
+
+/// S6-T38 ruling 9: `FixedBytes`' counterpart for a part written to a scratch
+/// file: `used` counts what was written.
+const SpillBytes = struct {
+    out: write_scratch.Writer,
+    used: usize = 0,
+
+    fn varint(part: *SpillBytes, value: u32) error{ScratchUnavailable}!void {
+        part.used += try part.out.varint(value);
+    }
+
+    fn bytes(part: *SpillBytes, piece: []const u8) error{ScratchUnavailable}!void {
+        try part.out.put(piece);
+        part.used += piece.len;
+    }
+
+    /// Everything written, mapped read-only (the caller unmaps it).
+    fn finish(part: *SpillBytes) error{ScratchUnavailable}!engine_module.MappedBytes {
+        return part.out.finish(null, false);
     }
 };
 
@@ -2676,7 +2825,10 @@ fn mergeCarried(allocator: std.mem.Allocator, previous: postings.Index, sources:
 
 /// S6-T34 step 3: a `HYBLEX04` section written by `mergeStreamed`.
 const Streamed = struct {
-    encoded: []u8,
+    /// In memory, or (S6-T38, spilled) a read-only mapping of an unlinked
+    /// scratch file that `write_scratch.Scratch` keeps until the write has
+    /// published.
+    encoded: []const u8,
     term_count: usize,
     posting_count: usize,
     /// What `lexical_segment.validateIndexMarked` (and `encodeV3AllocMarked`
@@ -2764,20 +2916,22 @@ fn ordinalsValid(bytes: []const u8, frequency: u32, document_length: u32) bool {
 /// term; the ordinals well-formed and inside the document), its ordinal
 /// bytes are copied to section 4 and its entry kept for the term's coded
 /// list.
-const TermWriter = struct {
+fn TermWriter(comptime Sink: type) type {
+    return struct {
+    const Self = @This();
     lengths: []const u32,
-    sink: *ByteSink,
+    sink: *Sink,
     merged: *std.ArrayList(postings.Posting),
     scratch: std.mem.Allocator,
     refusals: *Refusals,
     last_document: ?u32 = null,
 
-    fn begin(writer: *TermWriter) void {
+    fn begin(writer: *Self) void {
         writer.merged.clearRetainingCapacity();
         writer.last_document = null;
     }
 
-    fn posting(writer: *TermWriter, document: u32, frequency: u32, ordinals: []const u8) !void {
+    fn posting(writer: *Self, document: u32, frequency: u32, ordinals: []const u8) !void {
         if (document >= writer.lengths.len or frequency == 0) {
             Refusals.note(&writer.refusals.postings, error.InvalidPosting);
         } else if (writer.refusals.positions == null and !ordinalsValid(ordinals, frequency, writer.lengths[document])) {
@@ -2788,12 +2942,13 @@ const TermWriter = struct {
         try writer.sink.append(ordinals);
         try writer.merged.append(writer.scratch, .{ .document_index = document, .term_frequency = frequency });
     }
-};
+    };
+}
 
 /// S6-T34 step 3, ruling 12: `mergeCarried`'s output, byte for byte, as the
 /// `HYBLEX04` section `encodeV3AllocMarked` would have encoded it, without
 /// the previous section decoded into arrays, the merged index in arrays, or
-/// the encoder's lists. The previous section (`stream`, verified at open) is
+/// the encoder's lists. The previous section (`stream`, checked as it is read) is
 /// read term by term; each term's carried postings are merged with the
 /// fresh documents' and written at once as a front-coded dictionary entry
 /// and a coded list; section 4 is copied as `mergeCarried` copies it
@@ -2810,6 +2965,21 @@ const TermWriter = struct {
 /// fixed buffers of the page allocator (their bounds; the pages not written
 /// are never touched) and given back before this returns.
 fn mergeStreamed(allocator: std.mem.Allocator, stream: *lexical_segment.Stream, previous_lengths: []const u32, sources: []const DocSource, stages: *Stages) !Streamed {
+    return mergeStreamedMode(false, {}, allocator, stream, previous_lengths, sources, stages);
+}
+
+/// S6-T38 ruling 9: `mergeStreamed`, in either of two modes that write the same
+/// bytes. `spilled == false` is as it was: the three parts in fixed buffers of
+/// the page allocator, the section built whole in `allocator`'s memory.
+/// `spilled == true`: each part goes to its own scratch file as it is produced
+/// (`write_scratch`), the section is assembled in one more scratch file (the
+/// parts read back through read-only mappings, each given back as it is
+/// copied) with its checksum computed as the bytes go out and written last,
+/// and `Streamed.encoded` is a read-only mapping of that file, kept by
+/// `scratch_files` until the write has published. Any scratch that cannot be
+/// had is `error.ScratchUnavailable`, and nothing of it is left: the caller
+/// merges again in memory.
+fn mergeStreamedMode(comptime spilled: bool, scratch_files: if (spilled) *write_scratch.Scratch else void, allocator: std.mem.Allocator, stream: *lexical_segment.Stream, previous_lengths: []const u32, sources: []const DocSource, stages: *Stages) !Streamed {
     const none = std.math.maxInt(u32);
     const scratch = std.heap.page_allocator;
     const header = stream.header;
@@ -2874,13 +3044,14 @@ fn mergeStreamed(allocator: std.mem.Allocator, stream: *lexical_segment.Stream, 
     const dictionary_bound = header.term_text_bytes + fresh_text + 17 * (header.term_count + fresh.terms.len) + 16;
     const coded_bound = 10 * (header.posting_count + fresh.postings.len) + 16;
     const positions_bound = stream.positions.len + fresh_sections.positions.len;
-    var dictionary = FixedBytes{ .buffer = try scratch.alloc(u8, dictionary_bound) };
-    defer scratch.free(dictionary.buffer);
-    var coded = FixedBytes{ .buffer = try scratch.alloc(u8, coded_bound) };
-    defer scratch.free(coded.buffer);
-    var positions_buffer = try scratch.alloc(u8, positions_bound);
+    var dictionary = if (spilled) SpillBytes{ .out = try write_scratch.Writer.create(scratch_files) } else FixedBytes{ .buffer = try scratch.alloc(u8, dictionary_bound) };
+    defer if (spilled) dictionary.out.deinit() else scratch.free(dictionary.buffer);
+    var coded = if (spilled) SpillBytes{ .out = try write_scratch.Writer.create(scratch_files) } else FixedBytes{ .buffer = try scratch.alloc(u8, coded_bound) };
+    defer if (spilled) coded.out.deinit() else scratch.free(coded.buffer);
+    var positions_buffer: []u8 = if (spilled) &.{} else try scratch.alloc(u8, positions_bound);
     defer scratch.free(positions_buffer);
-    var positions_sink = ByteSink{ .out = positions_buffer };
+    var positions_sink = if (spilled) SpillSink{ .out = try write_scratch.Writer.create(scratch_files) } else ByteSink{ .out = positions_buffer };
+    defer if (spilled) positions_sink.out.deinit();
     const walk = try scratch.alloc(postings.Posting, header.document_count);
     defer scratch.free(walk);
 
@@ -2891,7 +3062,7 @@ fn mergeStreamed(allocator: std.mem.Allocator, stream: *lexical_segment.Stream, 
     defer merged.deinit(scratch);
     var last_term = std.ArrayList(u8).empty;
     defer last_term.deinit(scratch);
-    var writer = TermWriter{ .lengths = document_lengths, .sink = &positions_sink, .merged = &merged, .scratch = scratch, .refusals = &refusals };
+    var writer = TermWriter(@TypeOf(positions_sink)){ .lengths = document_lengths, .sink = &positions_sink, .merged = &merged, .scratch = scratch, .refusals = &refusals };
     var term_count: usize = 0;
     var posting_count: usize = 0;
     var term_text: usize = 0;
@@ -3001,9 +3172,19 @@ fn mergeStreamed(allocator: std.mem.Allocator, stream: *lexical_segment.Stream, 
         }
         if (order != .gt) current = try stream.next(walk);
     }
+    // S6-T38 ruling 12: `decodeV3`'s checks after the last term (they ran in
+    // the `verify` that preceded this merge), before the merge's own.
+    try stream.finish();
     // Every ordinal of both sections read, none left over.
     if (cursor != stream.positions.len or fresh_cursor != fresh_sections.positions.len) return error.InvalidLexicalSection;
-    const positions_out = try positions_sink.written();
+    // Spilled: the positions part's mapping, unmapped when it is copied (or
+    // here, on a way out before that).
+    var positions_map: engine_module.MappedBytes = &.{};
+    defer snapshot_open.unmap(positions_map);
+    const positions_out: []const u8 = if (spilled) blk: {
+        positions_map = try positions_sink.finish();
+        break :blk positions_map;
+    } else try positions_sink.written();
     stages.sub("build_lexical.merge");
 
     // (d) Section 5: each document's table, previous or fresh (one byte per
@@ -3043,51 +3224,104 @@ fn mergeStreamed(allocator: std.mem.Allocator, stream: *lexical_segment.Stream, 
         .offsets_bytes = offsets_length,
         .term_text_bytes = term_text,
     };
-    const output = try allocator.alloc(u8, parts.total());
-    lexical_segment.writeHeaderV4(output, parts);
-    var at: usize = lexical_segment.header_length_v3;
-    for (document_lengths) |length| {
-        var remaining = length;
-        while (remaining >= 0x80) : (remaining >>= 7) {
-            output[at] = @as(u8, @truncate(remaining)) | 0x80;
+    var offsets_start: usize = undefined;
+    const output: []const u8 = if (spilled) spilled_output: {
+        // The section goes to its own scratch file: the header (its checksum
+        // field zero) and then the lengths, the three parts and section 5,
+        // hashed as they go out; the checksum is written last, at its place.
+        var section = try write_scratch.Writer.create(scratch_files);
+        defer section.deinit();
+        var header_bytes: [lexical_segment.header_length_v3]u8 = undefined;
+        lexical_segment.writeHeaderV4(&header_bytes, parts);
+        try section.put(&header_bytes);
+        try section.flush();
+        section.startHash(header_bytes[0 .. header_bytes.len - 8]);
+        var written: usize = lexical_segment.header_length_v3;
+        for (document_lengths) |length| {
+            _ = try section.varint(length);
+            written += varintLength(length);
+        }
+        // Each part is given back (its mapping, then the file with it) as soon
+        // as it is copied.
+        var dictionary_map = try dictionary.finish();
+        defer snapshot_open.unmap(dictionary_map);
+        try section.put(dictionary_map);
+        written += dictionary_map.len;
+        snapshot_open.unmap(dictionary_map);
+        dictionary_map = &.{};
+        var coded_map = try coded.finish();
+        defer snapshot_open.unmap(coded_map);
+        try section.put(coded_map);
+        written += coded_map.len;
+        snapshot_open.unmap(coded_map);
+        coded_map = &.{};
+        try section.put(positions_out);
+        written += positions_out.len;
+        snapshot_open.unmap(positions_map);
+        positions_map = &.{};
+        offsets_start = written;
+        fresh_index = 0;
+        for (sources) |item| {
+            const piece = switch (item) {
+                .carried => |old| stream.offsets[old_starts[old]..old_starts[old + 1]],
+                .fresh => blk: {
+                    defer fresh_index += 1;
+                    break :blk fresh_sections.offsets[fresh_starts[fresh_index]..fresh_starts[fresh_index + 1]];
+                },
+            };
+            try section.put(piece);
+            written += piece.len;
+        }
+        std.debug.assert(written == parts.total());
+        break :spilled_output try section.finish(lexical_segment.header_length_v3 - 8, true);
+    } else memory_output: {
+        const buffer = try allocator.alloc(u8, parts.total());
+        lexical_segment.writeHeaderV4(buffer, parts);
+        var at: usize = lexical_segment.header_length_v3;
+        for (document_lengths) |length| {
+            var remaining = length;
+            while (remaining >= 0x80) : (remaining >>= 7) {
+                buffer[at] = @as(u8, @truncate(remaining)) | 0x80;
+                at += 1;
+            }
+            buffer[at] = @truncate(remaining);
             at += 1;
         }
-        output[at] = @truncate(remaining);
-        at += 1;
-    }
-    // S6-T37 (e): each part is given back as soon as it is copied (nothing
-    // reads the dictionary, the coded lists or section 4 after this), freed
-    // with the allocator that made it. The `defer`s above then free an empty
-    // slice, which is nothing.
-    const dictionary_part = dictionary.written();
-    @memcpy(output[at..][0..dictionary_part.len], dictionary_part);
-    at += dictionary_part.len;
-    scratch.free(dictionary.buffer);
-    dictionary.buffer = &.{};
-    const coded_part = coded.written();
-    @memcpy(output[at..][0..coded_part.len], coded_part);
-    at += coded_part.len;
-    scratch.free(coded.buffer);
-    coded.buffer = &.{};
-    @memcpy(output[at..][0..positions_out.len], positions_out);
-    at += positions_out.len;
-    scratch.free(positions_buffer);
-    positions_buffer = &.{};
-    const offsets_start = at;
-    fresh_index = 0;
-    for (sources) |item| {
-        const piece = switch (item) {
-            .carried => |old| stream.offsets[old_starts[old]..old_starts[old + 1]],
-            .fresh => blk: {
-                defer fresh_index += 1;
-                break :blk fresh_sections.offsets[fresh_starts[fresh_index]..fresh_starts[fresh_index + 1]];
-            },
-        };
-        @memcpy(output[at..][0..piece.len], piece);
-        at += piece.len;
-    }
-    std.debug.assert(at == output.len);
-    lexical_segment.sealV4(output);
+        // S6-T37 (e): each part is given back as soon as it is copied (nothing
+        // reads the dictionary, the coded lists or section 4 after this), freed
+        // with the allocator that made it. The `defer`s above then free an empty
+        // slice, which is nothing.
+        const dictionary_part = dictionary.written();
+        @memcpy(buffer[at..][0..dictionary_part.len], dictionary_part);
+        at += dictionary_part.len;
+        scratch.free(dictionary.buffer);
+        dictionary.buffer = &.{};
+        const coded_part = coded.written();
+        @memcpy(buffer[at..][0..coded_part.len], coded_part);
+        at += coded_part.len;
+        scratch.free(coded.buffer);
+        coded.buffer = &.{};
+        @memcpy(buffer[at..][0..positions_out.len], positions_out);
+        at += positions_out.len;
+        scratch.free(positions_buffer);
+        positions_buffer = &.{};
+        offsets_start = at;
+        fresh_index = 0;
+        for (sources) |item| {
+            const piece = switch (item) {
+                .carried => |old| stream.offsets[old_starts[old]..old_starts[old + 1]],
+                .fresh => blk: {
+                    defer fresh_index += 1;
+                    break :blk fresh_sections.offsets[fresh_starts[fresh_index]..fresh_starts[fresh_index + 1]];
+                },
+            };
+            @memcpy(buffer[at..][0..piece.len], piece);
+            at += piece.len;
+        }
+        std.debug.assert(at == buffer.len);
+        lexical_segment.sealV4(buffer);
+        break :memory_output buffer;
+    };
     stages.inner("build_lexical.offsets.copy");
     stages.sub("build_lexical.offsets");
 
@@ -3651,6 +3885,7 @@ fn buildGeneration(
     options: Options,
     generation: u64,
     stages: *Stages,
+    scratch_files: ?*write_scratch.Scratch,
 ) !Built {
     // In record-path order (S4-T16 ruling 3: the previous state's order with
     // the batch's files merged in, `orderedFiles`).
@@ -3913,7 +4148,7 @@ fn buildGeneration(
     interned.deinit(blocks);
     interned = .empty;
     stages.mark("build_documents");
-    const merged_lexical = try buildPositionalMerged(allocator, if (prev) |engine| engine.lexical_index else null, prev_stream, sources.items, stages);
+    const merged_lexical = try buildPositionalMerged(allocator, if (prev) |engine| engine.lexical_index else null, prev_stream, sources.items, stages, scratch_files);
     stages.mark("build_lexical");
     const lexical_terms = merged_lexical.termCount();
     const lexical_postings = merged_lexical.postingCount();
@@ -3924,7 +4159,14 @@ fn buildGeneration(
     // `error.RecordNotEncodableV5`).
     const retained_paths = try allocator.alloc([]const u8, retained.items.len);
     for (retained.items, retained_paths) |input, *path| path.* = input.path;
-    const documents_encoded = try segment_v5.encodeAlloc(allocator, documents.items, retained_paths);
+    // S6-T38 ruling 9: into a scratch file where one can be had, and read back
+    // by the publish through its mapping; else in memory as before.
+    const documents_encoded: []const u8 = if (scratch_files) |held_files| spilled: {
+        break :spilled segment_v5.encodeStreamed(allocator, documents.items, retained_paths, held_files) catch |err| switch (err) {
+            error.ScratchUnavailable => break :spilled try segment_v5.encodeAlloc(allocator, documents.items, retained_paths),
+            else => |other| return other,
+        };
+    } else try segment_v5.encodeAlloc(allocator, documents.items, retained_paths);
     stages.sub("encode_sections.documents");
     // S4-T12 ruling 2: one `validateIndex` (its passes timed as inner parts),
     // the sizes, an exact buffer and the bytes, in one call.

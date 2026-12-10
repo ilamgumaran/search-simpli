@@ -504,7 +504,23 @@ class SearchSimpli {
   /// while a handle is open, nothing may rewrite, truncate, restore or sync
   /// those files in place **while a write is running**; a host that closes
   /// its handle around every write and leaves the folder alone meets this
-  /// already (`docs/generation-lifecycle.md`, "The rule for a host").
+  /// already (`docs/generation-lifecycle.md`, "The rule for a host"). The
+  /// scratch files of a write over an existing index (below) are mapped the
+  /// same way, and a read error of the storage on any mapped file ends the
+  /// process.
+  ///
+  /// A write over an existing index writes the new generation's lexical and
+  /// documents sections to unlinked scratch files in [dirPath] and then
+  /// publishes them, so it needs free space in that folder for those two
+  /// sections twice (the scratch, and the publish's own temporary) where
+  /// package 0.13.6 needed it once. Measured on a Mac, the extra is about
+  /// 92 MB at the twelfth call of 2,000 small files of a term-heavy series
+  /// and about 190 MB for the same call of larger files (20 to 60 KB each).
+  /// On a disk with less free space the publish can fail with a
+  /// [SearchSimpliException] whose message names `NoSpaceLeft`, where 0.13.6
+  /// succeeded; nothing is published, the previous generation is whole, and
+  /// a later write may succeed once space is freed. A host on a small disk
+  /// should check the free space of [dirPath] before a large write.
   ///
   /// Throws [ContractsVersionMismatchException] for a library without the
   /// 2.0.0 symbols, and [SearchSimpliException] for a refused request

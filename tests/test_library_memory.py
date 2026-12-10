@@ -77,10 +77,20 @@ SLICE_MAIN_MIB = 410.0  # 5 runs of main's library: 409.9 to 410.1 (footprint 11
 # 1,000 files already indexed on `main`): a write that read the previous generation's four section
 # files whole held them with the new generation; since S6-T37 it maps them (`apply.zig`,
 # `mapOrRead`) and the merge gives its parts back as it copies them.
+# S6-T38 (rulings 9 to 11, 19): since S6-T38 the new generation's large sections are written to
+# unlinked scratch files in the index folder and mapped for the publish (`write_scratch.zig`), so
+# they are not held in memory with the previous generation's mapped sections. The figure is the
+# kernel's own: `ri_lifetime_max_phys_footprint` of the child (the twelfth call is the highest of
+# the twelve, so it is that call's peak; read after the call, less the footprint before it). The
+# kernel's per-call interval maximum (`RLIMIT_FOOTPRINT_INTERVAL`) gave 91.0 MiB for the same call in
+# the S6-T38 measurements, 0.3 MiB over this test's reading (the footprint before the call differs
+# by the request already built); the lifetime figure is kept because it needs no reset call. The
+# bound is the head's rise times 1.16, the margin the bound of S6-T37 had (180 over 155.1).
 SLICE_RISE_PRE_FILES = 22000
-SLICE_RISE_BOUND_MIB = 180
-SLICE_RISE_HEAD_MIB = 155.1  # 3 runs of the head's library: 155.1, 155.1, 155.1 (footprint 50.7 before the call, 205.8 after)
-SLICE_RISE_MAIN_MIB = 239.8  # 2 runs of main's library: 239.8, 239.8 (footprint 50.8 and 50.7 before the call)
+SLICE_RISE_BOUND_MIB = 106
+SLICE_RISE_HEAD_MIB = 90.7  # 2 runs of the head's library: 90.6, 90.7 (footprint 51.1 before the call, 141.7 and 141.8 at the peak)
+SLICE_RISE_MAIN_MIB = 155.1  # 2 runs of main's library: 155.1, 155.1 (footprint 51.1 and 51.0 before the call); the S6-T37 bound of 180 no longer holds the head
+SLICE_RISE_BEFORE_S6T38_MIB = 239.8  # S6-T36's library (S6-T37's figure before its change)
 
 # S6-T34 ruling 11: a handle opened after each write and closed again gives its memory back.
 # Eight slices of 2,000 files with an open, a status, a query and a close after each: the

@@ -10,6 +10,7 @@ const std = @import("std");
 const checksum = @import("checksum.zig");
 const hybrid = @import("hybrid.zig");
 const segment = @import("segment.zig");
+const write_scratch = @import("write_scratch.zig");
 
 pub const version: u16 = 5;
 pub const header_length: usize = 56;
@@ -133,10 +134,66 @@ pub fn encodeAlloc(
     documents: []const hybrid.Document,
     retained_paths: []const []const u8,
 ) EncodeError![]u8 {
+    var plan = try planSection(allocator, documents, retained_paths);
+    defer plan.files.deinit(allocator);
+    const files = plan.files;
+    const dimensions = plan.dimensions;
+    const table_bytes = plan.table_bytes;
+    const path_bytes = plan.path_bytes;
+    const records_bytes = plan.records_bytes;
+    const total = plan.total;
+    const out = try allocator.alloc(u8, total);
+
+    // Header.
+    @memcpy(out[0..8], segment.magic);
+    std.mem.writeInt(u16, out[8..10], version, .little);
+    std.mem.writeInt(u16, out[10..12], checksum.flag_xxh3, .little);
+    std.mem.writeInt(u32, out[12..16], @intCast(documents.len), .little);
+    std.mem.writeInt(u32, out[16..20], @intCast(dimensions), .little);
+    std.mem.writeInt(u32, out[20..24], @intCast(files.items.len), .little);
+    std.mem.writeInt(u64, out[24..32], table_bytes, .little);
+    std.mem.writeInt(u64, out[32..40], records_bytes, .little);
+    std.mem.writeInt(u64, out[40..48], path_bytes, .little);
+    var at: usize = header_length;
+    var previous: []const u8 = "";
+    for (files.items) |f| {
+        const shared = @min(commonPrefix(previous, f.path), shared_cap);
+        putVarint(out, &at, shared);
+        putVarint(out, &at, f.path.len - shared);
+        @memcpy(out[at..][0 .. f.path.len - shared], f.path[shared..]);
+        at += f.path.len - shared;
+        putVarint(out, &at, (@as(u64, f.chunks) << 1) | @intFromBool(f.retained));
+        previous = f.path;
+    }
+    std.debug.assert(at == header_length + table_bytes);
+    for (documents) |d| writeRecord(out, &at, d);
+    std.debug.assert(at == total);
+    std.mem.writeInt(u64, out[48..56], checksum.compute(.xxh3_64, out[0..48], out[header_length..]), .little);
+    return out;
+}
+
+/// What `encodeAlloc` and `encodeStreamed` both need before they write a byte
+/// (S6-T38): the file table's entries, the header's counts and the section's
+/// length, after every check the section's records must pass. The caller frees
+/// `files`.
+const Plan = struct {
+    files: std.ArrayList(File),
+    dimensions: usize,
+    table_bytes: usize,
+    path_bytes: usize,
+    records_bytes: usize,
+    total: usize,
+};
+
+fn planSection(
+    allocator: std.mem.Allocator,
+    documents: []const hybrid.Document,
+    retained_paths: []const []const u8,
+) EncodeError!Plan {
     if (documents.len > std.math.maxInt(u32)) return error.DocumentCountOverflow;
     // The files: a merge of the records' runs and the retained paths.
     var files = std.ArrayList(File).empty;
-    defer files.deinit(allocator);
+    errdefer files.deinit(allocator);
     var dimensions: usize = 0;
     {
         var doc: usize = 0;
@@ -190,34 +247,76 @@ pub fn encodeAlloc(
     var records_bytes: usize = 0;
     for (documents) |d| records_bytes = try add(records_bytes, recordLength(d));
     const total = try add(try add(header_length, table_bytes), records_bytes);
-    const out = try allocator.alloc(u8, total);
+    return .{ .files = files, .dimensions = dimensions, .table_bytes = table_bytes, .path_bytes = path_bytes, .records_bytes = records_bytes, .total = total };
+}
 
-    // Header.
-    @memcpy(out[0..8], segment.magic);
-    std.mem.writeInt(u16, out[8..10], version, .little);
-    std.mem.writeInt(u16, out[10..12], checksum.flag_xxh3, .little);
-    std.mem.writeInt(u32, out[12..16], @intCast(documents.len), .little);
-    std.mem.writeInt(u32, out[16..20], @intCast(dimensions), .little);
-    std.mem.writeInt(u32, out[20..24], @intCast(files.items.len), .little);
-    std.mem.writeInt(u64, out[24..32], table_bytes, .little);
-    std.mem.writeInt(u64, out[32..40], records_bytes, .little);
-    std.mem.writeInt(u64, out[40..48], path_bytes, .little);
-    var at: usize = header_length;
-    previous = "";
-    for (files.items) |f| {
+/// S6-T38 ruling 9: `encodeAlloc`'s section, byte for byte, written to a
+/// scratch file (`write_scratch`) as it is produced and returned as a
+/// read-only mapping that the scratch keeps until the write has published:
+/// the header, the file table and the records are each written through the
+/// writer's bounded buffer (a record is encoded into one reusable block), the
+/// checksum is computed as they go and written last. Every check is
+/// `encodeAlloc`'s (`planSection`), made before the first scratch file;
+/// `error.ScratchUnavailable` means no scratch could be had and nothing of it
+/// remains, so the caller encodes in memory.
+pub fn encodeStreamed(
+    allocator: std.mem.Allocator,
+    documents: []const hybrid.Document,
+    retained_paths: []const []const u8,
+    scratch: *write_scratch.Scratch,
+) (EncodeError || write_scratch.Error)![]const u8 {
+    var plan = try planSection(allocator, documents, retained_paths);
+    defer plan.files.deinit(allocator);
+    var header: [header_length]u8 = [_]u8{0} ** header_length;
+    @memcpy(header[0..8], segment.magic);
+    std.mem.writeInt(u16, header[8..10], version, .little);
+    std.mem.writeInt(u16, header[10..12], checksum.flag_xxh3, .little);
+    std.mem.writeInt(u32, header[12..16], @intCast(documents.len), .little);
+    std.mem.writeInt(u32, header[16..20], @intCast(plan.dimensions), .little);
+    std.mem.writeInt(u32, header[20..24], @intCast(plan.files.items.len), .little);
+    std.mem.writeInt(u64, header[24..32], plan.table_bytes, .little);
+    std.mem.writeInt(u64, header[32..40], plan.records_bytes, .little);
+    std.mem.writeInt(u64, header[40..48], plan.path_bytes, .little);
+    // The file table is small (the paths once each): built whole, then written.
+    const table = try allocator.alloc(u8, plan.table_bytes);
+    defer allocator.free(table);
+    var at: usize = 0;
+    var previous: []const u8 = "";
+    for (plan.files.items) |f| {
         const shared = @min(commonPrefix(previous, f.path), shared_cap);
-        putVarint(out, &at, shared);
-        putVarint(out, &at, f.path.len - shared);
-        @memcpy(out[at..][0 .. f.path.len - shared], f.path[shared..]);
+        putVarint(table, &at, shared);
+        putVarint(table, &at, f.path.len - shared);
+        @memcpy(table[at..][0 .. f.path.len - shared], f.path[shared..]);
         at += f.path.len - shared;
-        putVarint(out, &at, (@as(u64, f.chunks) << 1) | @intFromBool(f.retained));
+        putVarint(table, &at, (@as(u64, f.chunks) << 1) | @intFromBool(f.retained));
         previous = f.path;
     }
-    std.debug.assert(at == header_length + table_bytes);
-    for (documents) |d| writeRecord(out, &at, d);
-    std.debug.assert(at == total);
-    std.mem.writeInt(u64, out[48..56], checksum.compute(.xxh3_64, out[0..48], out[header_length..]), .little);
-    return out;
+    std.debug.assert(at == plan.table_bytes);
+
+    var section = try write_scratch.Writer.create(scratch);
+    defer section.deinit();
+    try section.put(&header);
+    try section.flush();
+    section.startHash(header[0..48]);
+    try section.put(table);
+    var block: []u8 = &.{};
+    defer std.heap.page_allocator.free(block);
+    var written: usize = header_length + plan.table_bytes;
+    for (documents) |d| {
+        const length = recordLength(d);
+        if (length > block.len) {
+            std.heap.page_allocator.free(block);
+            block = &.{};
+            block = try std.heap.page_allocator.alloc(u8, length);
+        }
+        var w: usize = 0;
+        writeRecord(block, &w, d);
+        std.debug.assert(w == length);
+        try section.put(block[0..length]);
+        written += length;
+    }
+    std.debug.assert(written == plan.total);
+    return section.finish(48, true);
 }
 
 fn add(a: usize, b: usize) error{SizeOverflow}!usize {

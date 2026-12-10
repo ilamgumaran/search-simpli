@@ -1646,6 +1646,258 @@ test "S4-T13 ruling 2(c): a re-sealed byte appended to section 4 is refused by t
     try std.testing.expectEqualStrings(before, try f.listing());
 }
 
+// ---- S6-T38 ruling 12: the verify pass before the merge is gone -----------
+
+/// What the write said of a previous lexical section before ruling 12 took the
+/// verify out of the open (`openPrevious`'s order): the header, the capacity
+/// checks against the manifest, the stream's open and `verify`, then the counts
+/// and the positions flag against the manifest. An independent statement of
+/// that order; the write is held to it.
+fn oldOpenOrder(bytes: []const u8, metadata: manifest.Manifest) anyerror!void {
+    const header = try lexical_segment_module.inspect(bytes);
+    if (metadata.term_count < header.term_count) return error.TermCapacityTooSmall;
+    if (metadata.posting_count < header.posting_count) return error.PostingCapacityTooSmall;
+    if (metadata.document_count < header.document_count) return error.DocumentLengthCapacityTooSmall;
+    const lengths = try std.testing.allocator.alloc(u32, metadata.document_count);
+    defer std.testing.allocator.free(lengths);
+    var stream = try lexical_segment_module.Stream.open(bytes, header, lengths, std.testing.allocator);
+    defer stream.deinit();
+    const walk = try std.testing.allocator.alloc(@import("core").postings.Posting, header.document_count);
+    defer std.testing.allocator.free(walk);
+    try stream.verify(walk);
+    if (header.document_count != metadata.document_count) return error.DocumentCountMismatch;
+    if (header.term_count != metadata.term_count) return error.TermCountMismatch;
+    if (header.posting_count != metadata.posting_count) return error.PostingCountMismatch;
+    if (header.positions_flag != metadata.has_positions) return error.InvalidLexicalSection;
+}
+
+/// A damaged previous lexical section, re-sealed in its own header and in the
+/// manifest, so that only the stream's and the merge's checks can refuse it.
+fn installLexical(allocator: std.mem.Allocator, f: *Fixture, metadata: *manifest.Manifest, bytes: []u8) !void {
+    const header_length = lexical_segment_module.headerLengthOfBytes(bytes);
+    resealSection(bytes, header_length);
+    try f.out.writeFile(io, .{ .sub_path = metadata.lexical_file, .data = bytes });
+    metadata.lexical_bytes = bytes.len;
+    metadata.lexical_checksum = storedSectionChecksum(bytes, header_length);
+    const buffer = try allocator.alloc(u8, try manifest.encodedLength(metadata.*));
+    try f.out.writeFile(io, .{ .sub_path = "MANIFEST", .data = try manifest.encode(metadata.*, buffer) });
+}
+
+/// The listing of the folder as `Fixture.listing`, in `allocator`.
+fn listingIn(allocator: std.mem.Allocator, f: *Fixture) ![]const u8 {
+    var names = std.ArrayList([]const u8).empty;
+    var it = f.out.iterate();
+    while (try it.next(io)) |entry| {
+        if (entry.kind != .file or std.mem.eql(u8, entry.name, "WRITER.LOCK")) continue;
+        try names.append(allocator, try allocator.dupe(u8, entry.name));
+    }
+    std.mem.sort([]const u8, names.items, {}, lessThan);
+    var out = std.ArrayList(u8).empty;
+    for (names.items) |name| {
+        const bytes = try f.out.readFileAlloc(io, name, allocator, .unlimited);
+        var digest: [32]u8 = undefined;
+        std.crypto.hash.sha2.Sha256.hash(bytes, &digest, .{});
+        try out.print(allocator, "{s} {x}\n", .{ name, digest });
+    }
+    return out.toOwnedSlice(allocator);
+}
+
+/// A write over the damaged section: the error it gives, which must be
+/// `expected`'s by name, with the folder as it was.
+fn expectRefusedAs(allocator: std.mem.Allocator, f: *Fixture, request: []const u8, expected: anyerror) !void {
+    const before = try listingIn(allocator, f);
+    if (apply.applyChanges(allocator, io, f.out, request, .{})) |_| {
+        std.debug.print("S6-T38: a write over a section the verify refused with {s} did not fail\n", .{@errorName(expected)});
+        return error.TestUnexpectedResult;
+    } else |err| {
+        std.testing.expectEqualStrings(@errorName(expected), @errorName(err)) catch |mismatch| {
+            std.debug.print("S6-T38: the old open said {s}, the write said {s}\n", .{ @errorName(expected), @errorName(err) });
+            return mismatch;
+        };
+    }
+    try std.testing.expectEqualStrings(before, try listingIn(allocator, f));
+}
+
+const lexical_errors_required = [_][]const u8{ "InvalidTerm", "UnsortedTerms", "DocumentFrequencyMismatch", "InvalidPostingRange", "InvalidPosting", "InvalidSectionLength" };
+
+/// S6-T38 R4: the damaged-previous-section tests run on both paths of the
+/// write: with the scratch (the spilled merge) and with `test_refuse_scratch`
+/// (every section in memory, as on a platform with no scratch and as every
+/// fallback), under the same expectations.
+fn flipBody(refuse_scratch: bool) !void {
+    apply.test_refuse_scratch = refuse_scratch;
+    defer apply.test_refuse_scratch = false;
+    var f = try Fixture.init();
+    defer f.deinit();
+    const a = f.arena();
+    try writerOpenFixture(&f);
+    var metadata = try currentManifest(&f);
+    const original = try f.out.readFileAlloc(io, metadata.lexical_file, a, .unlimited);
+    const request = try changeB(&f);
+    const before = try f.listing();
+    var seen = std.StringHashMap(usize).init(a);
+    var refused: usize = 0;
+    var accepted: usize = 0;
+    const fallbacks_before = apply.test_verify_fallbacks;
+    // Every byte of the section but its magic and its own checksum (re-sealed
+    // below): the header's counts and lengths, the lengths, the dictionary,
+    // the lists, sections 4 and 5.
+    for (8..original.len) |at| {
+        if (at >= 80 and at < 88) continue;
+        for ([_]u8{ 0x01, 0x02, 0x10, 0x80, 0xff }) |mask| {
+            var round = std.heap.ArenaAllocator.init(std.testing.allocator);
+            defer round.deinit();
+            const bytes = try round.allocator().dupe(u8, original);
+            bytes[at] ^= mask;
+            try installLexical(round.allocator(), &f, &metadata, bytes);
+            oldOpenOrder(bytes, metadata) catch |expected| {
+                try expectRefusedAs(round.allocator(), &f, request, expected);
+                refused += 1;
+                const slot = try seen.getOrPut(@errorName(expected));
+                if (!slot.found_existing) slot.value_ptr.* = 0;
+                slot.value_ptr.* += 1;
+                continue;
+            };
+            accepted += 1;
+        }
+    }
+    for (lexical_errors_required) |name| {
+        if (!seen.contains(name)) {
+            std.debug.print("S6-T38 ruling 12: no flip was refused with {s}\n", .{name});
+            return error.TestUnexpectedResult;
+        }
+    }
+    std.debug.print("S6-T38 ruling 12 ({s}): {d} flips refused with the old open's error ({d} kinds; {d} by the merge's own error first, then the verify), {d} accepted by the verify and not written\n", .{ if (refuse_scratch) "in memory" else "scratch", refused, seen.count(), apply.test_verify_fallbacks - fallbacks_before, accepted });
+    // Put back: the same update publishes.
+    var round = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer round.deinit();
+    try installLexical(round.allocator(), &f, &metadata, try round.allocator().dupe(u8, original));
+    try std.testing.expectEqualStrings(before, try f.listing());
+    _ = try f.applyOk(request, .{});
+}
+
+test "S6-T38 ruling 12: a re-sealed byte flip anywhere in a carried previous section is refused with the error the verify gave, and nothing is published, with the scratch and in memory" {
+    try flipBody(false);
+    try flipBody(true);
+}
+
+fn anotherReasonBody(refuse_scratch: bool) !void {
+    apply.test_refuse_scratch = refuse_scratch;
+    defer apply.test_refuse_scratch = false;
+    // The pair: a dictionary or list error the old open gave (its `verify`
+    // ran first) and `AnalyzerMismatch` (the write asked for the other
+    // analyzer). Since ruling 12 the open no longer walks the section before the
+    // analyzer check, so the write says `AnalyzerMismatch`.
+    var f = try Fixture.init();
+    defer f.deinit();
+    const a = f.arena();
+    try writerOpenFixture(&f);
+    var metadata = try currentManifest(&f);
+    const original = try f.out.readFileAlloc(io, metadata.lexical_file, a, .unlimited);
+    const request = try changeB(&f);
+    var pairs: usize = 0;
+    for (8..original.len) |at| {
+        if (at >= 80 and at < 88) continue;
+        var round = std.heap.ArenaAllocator.init(std.testing.allocator);
+        defer round.deinit();
+        const bytes = try round.allocator().dupe(u8, original);
+        bytes[at] ^= 0x10;
+        try installLexical(round.allocator(), &f, &metadata, bytes);
+        // Only a section whose header the open accepts: a refusal of the header
+        // itself came first before ruling 12 and comes first now.
+        _ = lexical_segment_module.inspect(bytes) catch continue;
+        const old = if (oldOpenOrder(bytes, metadata)) |_| continue else |err| err;
+        switch (old) {
+            error.InvalidTerm, error.UnsortedTerms, error.DocumentFrequencyMismatch, error.InvalidPostingRange, error.InvalidPosting, error.InvalidSectionLength => {},
+            else => continue,
+        }
+        const before = try listingIn(round.allocator(), &f);
+        try std.testing.expectError(error.AnalyzerMismatch, apply.applyChanges(round.allocator(), io, f.out, request, .{ .analyzer = .v1 }));
+        try std.testing.expectEqualStrings(before, try listingIn(round.allocator(), &f));
+        pairs += 1;
+        if (pairs == 20) break;
+    }
+    try std.testing.expect(pairs >= 5);
+}
+
+test "S6-T38 ruling 27: a damaged previous lexical section that is also refused earlier for another reason reports the other reason, and nothing is published, with the scratch and in memory" {
+    try anotherReasonBody(false);
+    try anotherReasonBody(true);
+}
+
+/// `original` with bytes added to or cut from the end of the dictionary or of
+/// the lists, the header's lengths following (the shapes of
+/// `lexical_segment.zig`'s `V3Edit`).
+fn editLexicalParts(allocator: std.mem.Allocator, original: []const u8, dictionary_extra: usize, dictionary_cut: usize, lists_extra: usize) ![]u8 {
+    const header = try lexical_segment_module.inspect(original);
+    const dictionary_at = lexical_segment_module.headerLengthOfBytes(original) + header.document_lengths_bytes;
+    const lists_at = dictionary_at + header.dictionary_bytes;
+    const rest_at = lists_at + header.postings_bytes;
+    var out = std.ArrayList(u8).empty;
+    try out.appendSlice(allocator, original[0 .. lists_at - dictionary_cut]);
+    try out.appendNTimes(allocator, 0, dictionary_extra);
+    try out.appendSlice(allocator, original[lists_at..rest_at]);
+    try out.appendNTimes(allocator, 1, lists_extra);
+    try out.appendSlice(allocator, original[rest_at..]);
+    std.mem.writeInt(u64, out.items[40..48], header.dictionary_bytes + dictionary_extra - dictionary_cut, .little);
+    std.mem.writeInt(u64, out.items[48..56], header.postings_bytes + lists_extra, .little);
+    return out.items;
+}
+
+fn changeAllThree(f: *Fixture) ![]const u8 {
+    const a = f.arena();
+    return joinChanges(a, "[]", &.{
+        try add(a, "home", "a.md", "# A\n\nnothing of the old text\n", ""),
+        try add(a, "home", "b.txt", "second text entirely\n", ""),
+        try add(a, "school", "c.md", "# C\n\nanother text\n", ""),
+    });
+}
+
+fn removeAllThree(f: *Fixture) ![]const u8 {
+    const a = f.arena();
+    return joinChanges(a, "[]", &.{
+        "{\"op\":\"remove\",\"root_id\":\"home\",\"path\":\"a.md\"}",
+        "{\"op\":\"remove\",\"root_id\":\"home\",\"path\":\"b.txt\"}",
+        "{\"op\":\"remove\",\"root_id\":\"school\",\"path\":\"c.md\"}",
+    });
+}
+
+fn cutAndAddedBody(refuse_scratch: bool) !void {
+    apply.test_refuse_scratch = refuse_scratch;
+    defer apply.test_refuse_scratch = false;
+    var f = try Fixture.init();
+    defer f.deinit();
+    const a = f.arena();
+    try writerOpenFixture(&f);
+    var metadata = try currentManifest(&f);
+    const original = try f.out.readFileAlloc(io, metadata.lexical_file, a, .unlimited);
+    const requests = [_][]const u8{ try changeB(&f), try changeAllThree(&f), try removeAllThree(&f) };
+    const edits = [_][3]usize{ .{ 1, 0, 0 }, .{ 0, 1, 0 }, .{ 0, 0, 1 }, .{ 2, 0, 3 }, .{ 0, 2, 0 } };
+    var checked: usize = 0;
+    for (edits) |edit| {
+        for (requests) |request| {
+            var round = std.heap.ArenaAllocator.init(std.testing.allocator);
+            defer round.deinit();
+            const bytes = try editLexicalParts(round.allocator(), original, edit[0], edit[1], edit[2]);
+            try installLexical(round.allocator(), &f, &metadata, bytes);
+            const expected = if (oldOpenOrder(bytes, metadata)) |_| return error.TestUnexpectedResult else |err| err;
+            try expectRefusedAs(round.allocator(), &f, request, expected);
+            checked += 1;
+        }
+    }
+    // The untouched section: the update publishes.
+    var round = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer round.deinit();
+    try installLexical(round.allocator(), &f, &metadata, try round.allocator().dupe(u8, original));
+    _ = try f.applyOk(requests[0], .{});
+    try std.testing.expectEqual(@as(usize, 15), checked);
+}
+
+test "S6-T38 ruling 12: bytes added to or cut from the dictionary or the lists are refused with the verify's error, by an update that carries documents and by one that carries none, with the scratch and in memory" {
+    try cutAndAddedBody(false);
+    try cutAndAddedBody(true);
+}
+
 test "S4-T13 ruling 2(d) (and 3(c)): an untouched previous generation gives a fresh index's sections" {
     var f = try Fixture.init();
     defer f.deinit();
