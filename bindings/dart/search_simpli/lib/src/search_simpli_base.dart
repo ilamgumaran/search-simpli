@@ -516,9 +516,12 @@ class SearchSimpli {
   /// folder holds up to two files named `ss-tmp-<16 hex digits>.part`, each up
   /// to the size of one section (92 MB together at the twelfth call of 2,000
   /// small files of a term-heavy series, 190 MB for larger files, on a Mac);
-  /// a kill or a power loss can leave them and the next write removes every
-  /// name of exactly that shape, so never give a file of your own such a
-  /// name, and never delete, move or sync one while a write may be running.
+  /// a kill or a power loss can leave them and the next write removes up to
+  /// 64 names of exactly that shape a write (a kill leaves at most two), so
+  /// never give a file of your own such a name, and never delete, move,
+  /// replace or sync one while a write may be running (from 0.13.9 a file
+  /// swapped in at such a name is not published: the engine publishes its own
+  /// bytes; the rule stands unchanged).
   /// Keep [dirPath] out of iCloud Drive and out of any folder a tool syncs or
   /// backs up while a write runs. Names of exactly 16 hexadecimal digits left
   /// by 0.13.7 and earlier are not removed by the engine; delete them while

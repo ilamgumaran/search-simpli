@@ -899,9 +899,11 @@ char *ss_roots(ss_handle *handle, const char *options_json);
  * sections (measured on a Mac, 92 MB together at the twelfth call of 2,000
  * small files of a term-heavy series, 190 MB for the same call of larger
  * files); a kill or a power loss can leave them, and the next write removes
- * every name of exactly that shape, so a host must never give a file of its
- * own such a name, and must not delete, move or sync one while a write may
- * be running. The index folder must not be in iCloud Drive or any folder a
+ * up to 64 names of exactly that shape a write (a kill leaves at most two),
+ * so a host must never give a file of its own such a name, and must not
+ * delete, move, replace or sync one while a write may be running (from
+ * 0.13.9 a file swapped in at such a name is not published: the engine
+ * publishes its own bytes; the rule for hosts stands unchanged). The index folder must not be in iCloud Drive or any folder a
  * tool syncs or backs up while a write runs. Names of exactly 16
  * hexadecimal digits left by 0.13.7 and earlier are not removed by the
  * engine; a host may delete them while no write runs. On a disk with less
