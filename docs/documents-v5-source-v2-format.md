@@ -41,7 +41,7 @@ for the content documents section and [source section v1](source-section-v1.md)
   - It accepts an overlong form (for example `0x80 0x00` for 0), as
     `postings.readVarint` does today. No writer emits one.
 - Line maps keep v1's coding exactly: `line_count + 1` u64 varints, the first
-  absolute, each later one a delta ([source-section-v1](source-section-v1.md#line-maps)).
+  absolute, each later one a delta ([source-section-v1](source-section-v1.md#lines)).
 - "Bytes" means bytes. A path is compared bytewise (`std.mem.order`).
 - An **area** is a byte range named by the header. "No byte left over" means
   that, once the area's last element is read, the cursor is exactly at the

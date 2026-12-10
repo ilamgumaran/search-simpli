@@ -261,6 +261,13 @@ function bodies.
   detached build; the indexer could do it.~~ Done by [S6-T20](tasks/S6-T20.md): the
   interfaces pass no number, the core chooses it under the writer lock, and
   `nextFreeGeneration` left `api`.
+- **The contract's JSON in the core.** The core parses and writes some of the wire
+  JSON itself, not operations: `apply.parseRequest` parses the `apply_changes` request,
+  and the answer's per-item fields are written by `find.writeFields`, `scan.writeJson`,
+  `source.writeSpanFields`, `source.writeOutlineFields`, `profile.writeRecord` and
+  `apply.writeReportJson`. Operations (`ops/ops.zig`) read each request's parameters and
+  write the envelope (`request`, `generation`, `scope`, `warnings`) around them. This
+  is how it is built today; the document does not ask for it to move.
 - **Record paths.** `scope.recordPath`, `scope.relativePath`, `scope.rootOfPath`,
   `scope.isLegacy`, `scope.legacy_root_id` are the record-path convention
   (`root_id/relative`, bare in the legacy root), which every answer carries; they may be
