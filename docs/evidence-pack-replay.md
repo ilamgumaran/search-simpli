@@ -25,7 +25,7 @@ python3 -m unittest discover -s tests -p test_evidence_pack_replay.py
 
 Scratch must be empty or absent. It holds the existing invented local-context
 corpus and a fresh index. The report hashes the fixture, generated corpus and
-binary and contains only aggregates and, in the comparison below, the ids of tuning cases. Repeating against the same binary in a
+binary and contains only aggregates and, in the comparison below, a tuning case's id and its results at the two budgets (never a query or an expected answer). Repeating against the same binary in a
 different empty directory should produce identical JSON. Nonzero exit on
 request errors or invalid citations. An unsupported scope is instead counted
 as not expressible, never retried at a wider scope.
@@ -108,8 +108,7 @@ The report's `paired_prefix` block (schema `evidence-pack-replay-v2`) packs
 each answer's passages twice by prefix, at 6,000 and at 4,096 content bytes,
 and puts every case in exactly one of four cells: complete at both, at
 neither, only at the larger, only at the smaller. It also counts required
-parts lost, and forbidden support dropped or added, and lists the ids of
-tuning cases whose result differs (`changed_cases`). It is a measurement, not
+parts lost, and forbidden support dropped or added, and lists the tuning cases whose result differs (`changed_cases`: each case's id and its results at the two budgets, no query and no expected answer). It is a measurement, not
 a gate, and it sends nothing new: the same retrievals, tuning cases only
 (a case outside the tuning split makes the comparison refuse). The design is
 [pull request 31](https://github.com/ilamgumaran/search-simpli/pull/31)'s,
@@ -119,8 +118,10 @@ the search and not the pack.
 
 What it can show is limited by construction. The smaller pack is always a
 prefix of the larger, so "only at the smaller" and "forbidden support added"
-are zero whatever the data, and "lost nothing" follows from the equal totals
-in the table above. Like those totals it does not single out 4,096: any cap
+are zero whatever the data. That nothing was lost is a measurement: the
+required parts found by prefix packing are 21 on the direct surface and 27
+through the tool at 4,096 and at 6,000 alike (the report's `budgets` block;
+the complete-case counts above do not show it). Like those totals it does not single out 4,096: any cap
 from 2,266 bytes up keeps every case that is complete at all. "At neither"
 holds every case that is not complete, including negative cases and cases
 with no required part.

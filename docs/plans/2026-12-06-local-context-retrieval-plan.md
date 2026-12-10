@@ -362,7 +362,7 @@ about 3); sizes, bytes and memory do not depend on that.
   model smoke waits for the maintainer's answer to pull request 29's
   questions. The comparison was taken in
   [S6-T43](../tasks/S6-T43.md) (the model smoke was not): 17 and 23 cases
-  complete at both budgets, none only at one of them, on the two surfaces.
+  complete at both budgets, none only at the larger (measured) and none only at the smaller (which cannot happen: the packs are nested), on the two surfaces.
 - **Pull request 29 is merged as a record** (10 Dec, on the maintainer's
   word to merge what was ready):
   [the S7-T5 companion proposal](../proposals/s7-t5-evidence-and-answer-replay.md),

@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import evidence_pack_replay as replay
 
 
-# The comparison's counts on the 44 tuning cases (both, neither, only larger, only smaller), direct then indexed.
+# The comparison's counts on the paired tuning cases, 32 direct and 38 indexed (both, neither, only larger, only smaller), direct then indexed.
 EXPECTED_CELLS = [17, 15, 0, 0, 23, 15, 0, 0]
 
 
@@ -162,6 +162,19 @@ class EvidencePackTests(unittest.TestCase):
         with self.assertRaises(ValueError) as caught:
             replay.paired_prefix([(case("answer.md"), {"units": []}), (outside, {"units": []})])
         self.assertNotIn("answer.md", str(caught.exception))
+        # The guard stands before the skip of rows with no answer or an error.
+        for answer in (None, {"units": [], "error": "example"}):
+            with self.assertRaises(ValueError):
+                replay.paired_prefix([(outside, answer)])
+
+    def test_a_lost_part_in_an_incomplete_case_is_listed_and_a_forbidden_case_at_both_is_not_dropped(self):
+        table = {"loses": {6000: self.outcome(False, parts=1), 4096: self.outcome(False, parts=0)},
+                 "decoy": {6000: self.outcome(False, forbidden=True), 4096: self.outcome(False, forbidden=True)}}
+        result = self.paired_by_stub(table)
+        self.assertEqual([c["id"] for c in result["changed_cases"]], ["loses"])
+        self.assertEqual(result["lost_required_parts"], 1)
+        self.assertEqual((result["forbidden_support_dropped"], result["forbidden_support_added"]), (0, 0))
+        self.assertEqual(result["complete_at_neither"], 2)
 
     def test_all_required_parts_must_fit(self):
         one = passage("a.md", "first")
@@ -427,6 +440,9 @@ class EndToEnd(unittest.TestCase):
                             f"{surface}: complete at both differs from the 6,000 count")
             self.assertTrue(pair["complete_only_at_smaller"] == 0 and pair["forbidden_support_added"] == 0,
                             f"{surface}: a gain at the smaller budget")
+            self.assertTrue(pair["lost_required_parts"] == 0, f"{surface}: required parts lost")
+            self.assertTrue(pair["forbidden_support_dropped"] == 0, f"{surface}: forbidden support dropped")
+            self.assertTrue(pair["changed_cases"] == [], f"{surface}: a case changed between the budgets")
             self.assertEqual(sorted({c["id"] for c in pair["changed_cases"]} - self.tuning), [])
         self.assertTrue([report["surfaces"][s]["paired_prefix"][k] for s in ("direct", "index") for k in cells]
                         == EXPECTED_CELLS, "the comparison's four counts differ from the note's")
