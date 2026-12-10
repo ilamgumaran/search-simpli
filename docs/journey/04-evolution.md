@@ -230,3 +230,21 @@ Distilled from the entries above. These are why the rules look the way they do.
 ## 2026-10-13 — Exercise the native platform in CI
 
 **Decision.** Add a checksum-pinned Zig/Linux job alongside the dependency-free reference checks. The old native opt-out concealed a real platform mismatch: Zig's `O_PATH` directory handles cannot be synced on Linux, although the publication path had passed on the macOS development host. A C harness declaration gap also prevented execution. The lesson is to run the existing contracts on the target platform, then verify real syscalls and error paths when durability is claimed. [S1-T19](../tasks/S1-T19.md) records the compatibility fixes and measured limits; this decision adds no retrieval capability or contract.
+
+## 2026-12-10 — Four changes of direction since 13 October
+
+Recorded late, from the repository's own documents (the audit of 10 Dec 2026, D12), each with its source.
+
+- **The objective plan (16 Nov 2026).** The project's six objectives were restated as a measured plan with an
+  order of work and a contributor front door (`CONTRIBUTING.md`, S6-T1), and the engine's gaps were listed against them
+  ([objective plan](../plans/2026-11-16-objective-plan.md)).
+- **Text search first (22 Nov 2026).** The maintainer put one outcome ahead of the rest: search the files on the
+  device and in synced folders for text, find the files relevant to a question and answer from the relevant parts; other
+  formats (images, PDFs, word-processor documents) come after text is done well (section H of the objective plan; the
+  steps H1 to H5 became series S6's tasks).
+- **The release mode (4 Dec 2026).** The maintainer chose the whole library ReleaseFast, stripped, for speed, at the
+  price of natives 60 to 67 % larger ([ADR 0008](../decisions/0008-how-the-library-is-built.md), candidate F;
+  S6-T29). The suites, the CI release job and the timing rule moved with it.
+- **Who does what (6 Dec 2026).** Smaller agents implement and validate, a larger one reviews, the orchestrator writes
+  the plans and task files and merges ([process and roles](../process/ROLES.md), the rule of 6 Dec 2026), with the S7
+  plan as the one queue ([local context retrieval plan](../plans/2026-12-06-local-context-retrieval-plan.md)).
