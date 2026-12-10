@@ -1,10 +1,10 @@
 # Generation lifecycle
 
-Status: writer serialization, conservative recovery scanning and opt-in retention pruning (`keep_generations`, S2-T5) are implemented in `zig/src/core/lifecycle.zig`. Nothing is deleted unless the caller asks, apart from a failed publish removing the section files it had itself just written before its `MANIFEST` rename (`publication.publishWithExtrasRecorded`).
+Status: writer serialization, conservative recovery scanning and opt-in retention pruning (`keep_generations`, S2-T5) are implemented in `zig/src/core/lifecycle.zig`. Nothing is deleted unless the caller asks, apart from two things: a failed publish removing the section files it had itself just written before its `MANIFEST` rename (`publication.publishWithExtrasRecorded`), and, since 0.13.8, the sweep of leftover `ss-tmp-<16 hex>.part` names that the current `MANIFEST` binds to no section, up to 64 a write, by the next write that takes the writer lease (`lifecycle.sweepTemporaries`; see "Names that belong to no generation").
 
 ## The files of a generation
 
-A generation `N` is up to six section files, named with `N` in plain decimal, plus the directory's control files (`MANIFEST`, which names the current generation's sections, `WRITER.LOCK` and `INDEX-STATE.json`), which belong to no generation. What a reader does with each file when it opens a generation through `ss_open` (`snapshot_open.openScopedWith`, `abi.zig`; `serve` and `mcp` open the same way, `rpc.zig`):
+A generation `N` is up to seven section files, named with `N` in plain decimal, plus the directory's control files (`MANIFEST`, which names the current generation's sections, `WRITER.LOCK` and `INDEX-STATE.json`), which belong to no generation. What a reader does with each file when it opens a generation through `ss_open` (`snapshot_open.openScopedWith`, `abi.zig`; `serve` and `mcp` open the same way, `rpc.zig`):
 
 | File | Written when | Read by a reader opening the generation | Removed by pruning | Counted in `pruned_files` |
 | --- | --- | --- | --- | --- |
@@ -122,7 +122,7 @@ Production cleanup needs one of:
 - conservative time/generation retention large enough for the maximum query lifetime;
 - object-store lifecycle rules combined with snapshot retention guarantees.
 
-The scanner itself still performs no destructive action. The one deletion policy that exists is the explicit, opt-in retention above, which is generation-number based and never deletes by "unreferenced".
+The scanner itself still performs no destructive action. The one deletion policy that exists for generations is the explicit, opt-in retention above, which is generation-number based and never deletes by "unreferenced". The other deletion is the writer's sweep of its own `ss-tmp-<16 hex>.part` leftovers (above, 0.13.8): names of that exact shape that the current `MANIFEST` binds to no section, never a canonical section name.
 
 ## Remaining recovery decisions
 

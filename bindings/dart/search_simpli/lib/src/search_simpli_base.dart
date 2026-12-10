@@ -593,6 +593,21 @@ class SearchSimpli {
   /// `docs/tasks/S1-T3.md` criterion 1, and `ss_index_folder`'s doc comment
   /// in `zig/include/search_simpli.h`).
   ///
+  /// **What the call does to [dirPath], and what the host must do.** With
+  /// `update: true` it takes the path of [applyChanges], and every duty
+  /// stated on that method's comment holds for [dirPath] the same way (read
+  /// it: it is not repeated). In short: the call maps the previous
+  /// generation's section files read-only and writes the new generation's two
+  /// large sections to files named `ss-tmp-<16 hex digits>.part` in
+  /// [dirPath] that it renames into place, so it needs free space for the new
+  /// generation once; nothing else may write, delete, move, replace or sync a
+  /// file in [dirPath] while a write may run; never give a file of your own
+  /// a name of that shape; a kill can leave such names and the next write that
+  /// takes the writer lease (this call with `update: true`, and
+  /// [applyChanges]) removes up to 64 of them; keep [dirPath] out of iCloud
+  /// Drive and any folder a tool syncs or backs up. A full rebuild makes
+  /// temporaries of the same name shape too, so the same duties hold.
+  ///
   /// [options.update] (default `false`) selects a full rebuild (always
   /// publishing the next free generation) or an incremental update
   /// (content-hash reuse, tombstoned deletions) — see

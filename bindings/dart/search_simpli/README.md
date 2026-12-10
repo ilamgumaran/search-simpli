@@ -172,6 +172,17 @@ human-readable `ss_last_error()` message; since 2.0.0 its `code` getter gives
 the `SS_ERR_*` name the message carries (`SS_ERR_INVALID_ARGUMENT`,
 `SS_ERR_NOT_FOUND`, `SS_ERR_CAPACITY`, …).
 
+## What the host must do
+
+The index folder (`dirPath` of `indexFolder`, `applyChanges`, `importSnapshotJson`) is the engine's. These are the duties; the full reasons and measured figures are in [`docs/generation-lifecycle.md`](../../../docs/generation-lifecycle.md) ("The rule for a host", "Names that belong to no generation") and `CHANGELOG.md` 0.13.8 and 0.13.9.
+
+- **Nothing else writes in it.** While a write may run (also while a handle is open, which maps the generation's files read-only) nothing may write, delete, move, replace or sync a file in the folder. A write maps the previous generation's files, and a read error of the storage on a mapped file ends the process.
+- **Names of the shape `ss-tmp-<16 lower-case hex digits>.part` are the engine's.** Never give a file of your own such a name, and never delete or replace one while a write may run. For the two section files of a write over an existing index, a file put at the temporary's name up to the rename is not published (the engine publishes its own bytes, and a deleted one is written again); the engine's other temporaries of that shape are renamed by name without that check. The engine checks a file's identity, not its bytes.
+- **Free space for one generation.** A write over an existing index needs room in the folder for the new generation's sections once. On a full disk it fails with `NoSpaceLeft` (`SS_ERR_INTERNAL`), nothing is published and the previous generation is whole.
+- **A killed write leaves temporaries.** Up to two `ss-tmp-*.part` files, each up to a section's size, plus perhaps the canonical names of a generation that was never published. No reader reads them; the next write that takes the writer lease removes up to 64 such names. Names of exactly 16 hex digits left by 0.13.7 and earlier are not removed; delete them while no write runs.
+- **Not in a synced folder.** Keep the folder out of iCloud Drive and any folder a tool syncs or backs up while a write runs: a named file of up to a section's size exists for the length of a write.
+- **A failed open means a changed or damaged file.** A checksum, size or bad-magic error at `open` means a file of the current generation differs from what the engine published (changed in place or replaced afterwards, or damaged by the disk). The engine serves no answer from it, and a write onto it fails the same way (the write may have reported success when the file was changed after the publish). Treat the index as lost: delete the folder and rebuild it.
+
 ## Native library packaging
 
 This package ships prebuilt libraries for exactly three targets (ADR 0002):
