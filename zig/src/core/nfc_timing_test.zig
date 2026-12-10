@@ -5,10 +5,13 @@
 //! recomposed) with a single combining mark took 17 s at 1 MB against 48 ms
 //! before Hangul was composed. The test normalizes a 256 KB and a 1 MB
 //! line holding one mark, plus their mark-free twins, interleaved, best of
-//! three each, and asserts (1) the growth between sizes stays at most 5x
+//! five each, and asserts (1) the growth between sizes stays at most 5x
 //! (4x for linear, plus 25 %; quadratic is 16x) and (2) the line with the
 //! mark takes at most twice what its mark-free twin takes, plus a small
 //! slack for timer granularity. Nothing is a single wall-clock threshold.
+//! S6-T42: the time is the calling thread's own processor time (`clock`
+//! below) where the platform has that clock, so a loaded machine that takes
+//! the processor away mid-run does not count against the code; best of five.
 //! A second family guards `compose` itself (S1-T17): one line of decomposed
 //! jamo with no spaces (L V T triples), so the whole line is a single mark
 //! region of 256 KB or 1 MB; the line with one mark never makes a region
@@ -21,9 +24,19 @@
 //! Kept in its own file so restoring the old `nfc.zig` leaves it in place
 //! and makes it fail.
 const std = @import("std");
+const builtin = @import("builtin");
 const nfc = @import("nfc.zig");
 
-const runs = 3;
+const runs = 5;
+
+/// The clock the tests read: this thread's processor time on Linux and macOS
+/// (the per-thread CPU-time clock; the work is done on the test's own thread),
+/// the wall clock (`awake`) elsewhere, where the standard library has no such
+/// clock to offer us with the same meaning.
+const clock: std.Io.Clock = switch (builtin.os.tag) {
+    .linux, .macos => .cpu_thread,
+    else => .awake,
+};
 const small_bytes: usize = 256 * 1024;
 const large_bytes: usize = 1024 * 1024;
 
@@ -72,9 +85,9 @@ fn jamoLine(allocator: std.mem.Allocator, triples: usize, form: Form) ![]u8 {
 }
 
 fn nanoseconds(io: std.Io, text: []const u8) !i96 {
-    const start = std.Io.Clock.awake.now(io).nanoseconds;
+    const start = clock.now(io).nanoseconds;
     const out = try nfc.normalize(std.testing.allocator, text);
-    const finished = std.Io.Clock.awake.now(io).nanoseconds;
+    const finished = clock.now(io).nanoseconds;
     std.testing.allocator.free(out);
     return finished - start;
 }
