@@ -699,6 +699,21 @@ void ss_free(char *ptr);
  * is now not read is "removed". Not-read files are not in the manifest's
  * skipped list and do not make a scope "truncated".
  *
+ * What the call does to dir_path, and what the host must and must not do:
+ * with "update": true it takes the path of ss_apply_changes, and every duty
+ * stated there under "While a write runs" holds for dir_path the same way
+ * (read that comment: it is not repeated). In short: it maps the previous
+ * generation's section files read-only and writes the new generation's two
+ * large sections to files named "ss-tmp-<16 hex digits>.part" in dir_path
+ * that it renames into place, so it needs free space for the new generation
+ * once; nothing else may write, delete, move, replace or sync a file in
+ * dir_path while a write may run; a host never gives a file of its own a name
+ * of that shape; a kill can leave such names and the next write that takes
+ * the writer lease (this call with "update": true, and ss_apply_changes)
+ * removes up to 64 of them; dir_path must not be in iCloud Drive or a folder
+ * a tool syncs or backs up. A full rebuild (no "update") makes temporaries of
+ * the same name shape too, so the same duties hold for it.
+ *
  * Returns NULL on failure — a missing/unreadable folder_path, an
  * unrecognized "analyzer", or (with "update": true) `dir_path` already
  * holding a snapshot published with a different analyzer — see
@@ -886,8 +901,10 @@ char *ss_roots(ss_handle *handle, const char *options_json);
  *
  * While a write runs it maps the previous generation's section files
  * read-only (S6-T37) and, over an existing index, writes the new
- * generation's lexical and documents sections to unlinked scratch files in
- * the index folder and maps those (S6-T38). So nothing may rewrite,
+ * generation's lexical and documents sections to files in the index folder
+ * and maps those (S6-T38; the merge's three parts are the only files it
+ * unlinks as soon as they are open, the two sections keep a name, below).
+ * So nothing may rewrite,
  * truncate, restore or sync an index's files in place while a write is
  * running, and a read error of the storage on a mapped file ends the
  * process (from the mapping's semantics; not measured). Free space: such a
@@ -899,9 +916,18 @@ char *ss_roots(ss_handle *handle, const char *options_json);
  * sections (measured on a Mac, 92 MB together at the twelfth call of 2,000
  * small files of a term-heavy series, 190 MB for the same call of larger
  * files); a kill or a power loss can leave them, and the next write removes
- * every name of exactly that shape, so a host must never give a file of its
- * own such a name, and must not delete, move or sync one while a write may
- * be running. The index folder must not be in iCloud Drive or any folder a
+ * up to 64 names of exactly that shape a write (a kill leaves at most two),
+ * so a host must never give a file of its own such a name, and must not
+ * delete, move, replace or sync one while a write may be running. From
+ * 0.13.9, for the two section files of a write over an existing index, a
+ * file put at the temporary's name up to the rename is never published (the
+ * engine publishes its own bytes, and a temporary deleted there is written
+ * again from its mapping); the publish's other temporaries of that name shape
+ * (the manifest's, the copy's own) are renamed by name without that check.
+ * The file's identity is checked, not its bytes: a published file or the
+ * manifest changed in place or replaced afterwards is found by the next
+ * open's checksums, and the write may have reported success. The rule for
+ * hosts is unchanged for every such name. The index folder must not be in iCloud Drive or any folder a
  * tool syncs or backs up while a write runs. Names of exactly 16
  * hexadecimal digits left by 0.13.7 and earlier are not removed by the
  * engine; a host may delete them while no write runs. On a disk with less
