@@ -7,9 +7,12 @@ This directory is the durable knowledge base for Search Simpli. It separates why
 | Need | Read |
 |---|---|
 | **Start or resume a session (CLI or web)** | [**The journey**](journey/README.md) |
-| **See the current order of work (objective plan, 16 Nov 2026)** | [Objective plan](plans/2026-11-16-objective-plan.md) |
+| **See the current order of work** | [Objective plan](plans/2026-11-16-objective-plan.md) (16 Nov 2026), [local context retrieval plan](plans/2026-12-06-local-context-retrieval-plan.md) (series S7, 6 Dec 2026, "the one queue"), then [Next](journey/03-next.md) |
+| **Know who does what in a task (builder, validator, reviewer, orchestrator)** | [Process and roles](process/ROLES.md) |
 | **Contribute: build, run the suites, propose a change** | [Contributor guide](../CONTRIBUTING.md) |
 | See how the Zig code is divided: core, operations, interfaces | [Layers](layers.md) (checked by `scripts/check_layers.py`) |
+| See the names the core offers the other layers | [Core API](core-api.md) |
+| See what `searchd` costs from outside the process, and what an update writes | [Measured baseline](measured-baseline.md) (S7-T3) · [SQLite FTS5 beside the engine](engine-comparison-fts5.md) (S7-T4) |
 | Read what the root README said up to 16 Nov 2026 | [Status history](status-history.md) |
 | Understand the vision, principles, and objective | [Vision](journey/01-vision.md) |
 | Know how we work (evidence, governance, protocol) | [Approach](journey/02-approach.md) |
@@ -28,7 +31,7 @@ This directory is the durable knowledge base for Search Simpli. It separates why
 | See completed and failed experiments | [Experiment ledger](../EXPERIMENTS.md) |
 | Continue current implementation work | [Project state](../PROJECT-STATE.md) |
 | Pick up the next improvement (human or agent) | [Improvement board](../IMPROVEMENT-BOARD.md) |
-| Review the next quality improvements and bounded tasks | [October quality plan](search-quality-plan-2026-10.md) · [Task breakdown](tasks/search-quality-follow-ups.md) |
+| Read the October 2026 quality plan (history: its work was done as series S5 and S6) | [October quality plan](search-quality-plan-2026-10.md) · [Task breakdown](tasks/search-quality-follow-ups.md) |
 | Review the next evaluator design before implementation | [SQ-01 / E-02 negative-query evaluation](requirements/cap-11-e02-negative-evaluation.md) |
 | Understand how search should learn from use | [The learning loop](learning-loop.md) |
 
@@ -63,11 +66,16 @@ This directory is the durable knowledge base for Search Simpli. It separates why
 
 ## Persistence
 
-- [Document/vector segment v1](segment-format-v1.md), [v2](segment-format-v2.md), and [v3](segment-format-v3.md)
-- [Lexical segment v1](lexical-segment-format-v1.md)
-- [Lexical segment v2](lexical-segment-format-v2.md)
-- [Lexical segment v3](lexical-segment-format-v3.md) (S6-T4, plan item D2 step 1)
-- [Generation manifest](manifest-format-v1.md)
+What `searchd index` and `apply` write today is marked **current**; the older formats are still read.
+
+- [Documents record v5 and source section v2](documents-v5-source-v2-format.md) (**current**, S6-T7)
+- [Document/vector segment v4](segment-format-v4.md) (records v4, still read; the folder writer writes v5 above; older: [v1](segment-format-v1.md), [v2](segment-format-v2.md), [v3](segment-format-v3.md))
+- [Source section v1](source-section-v1.md) (older than source v2)
+- [Lexical segment v4](lexical-segment-format-v4.md) (**current**, S6-T8; older: [v1](lexical-segment-format-v1.md), [v2](lexical-segment-format-v2.md), [v3](lexical-segment-format-v3.md), S6-T4)
+- [Generation manifest v2](manifest-format-v2.md) (**current**, minor 2.6; older: [v1](manifest-format-v1.md))
+- [State section v3](state-section-format-v3.md) (**current**, S6-T9; older: [v2](state-section-format-v2.md))
+- [File-name catalog record v6](filename-catalog-format-v6.md) (**current**, S6-T9) and the [file-name field](filename-field-format-v1.md)
+- [A profile per file](profile.md) (the profile section, `HYBPRF01`, S6-T28)
 - [Atomic publication and recovery](publication-recovery.md)
 - [Generation lifecycle](generation-lifecycle.md)
 - [Postings design](postings-design.md)
