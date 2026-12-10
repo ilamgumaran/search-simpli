@@ -42,6 +42,8 @@ fn resetSeams() void {
     write_scratch.test_refuse_write_after = 0;
     write_scratch.test_at_point = null;
     write_scratch.test_refuse_named_sync = false;
+    write_scratch.test_file_syncs = 0;
+    write_scratch.test_fail_file_sync_at = 0;
     lifecycle.test_sweep_unlink_fails = false;
     publication.test_recorder = null;
     swap_active = false;
@@ -440,7 +442,8 @@ test "S6-T39 ruling 13: a kill placed at each step of a named file's life leaves
 /// What the hook does at a point of a named file's life, to the chosen
 /// occurrence (1 = the documents section, which the publish does first, 2 = the
 /// lexical section).
-const Swap = enum { replace, delete };
+const Swap = enum { replace, same_size, delete, dir_at_canonical };
+var same_size_bytes: [65536]u8 = @splat(0xAB);
 var swap_active = false;
 var swap_point: write_scratch.Point = .synced;
 var swap_occurrence: usize = 1;
@@ -453,8 +456,21 @@ fn swapHere(point: write_scratch.Point, name: Name) void {
     swap_seen[@intFromEnum(point)] += 1;
     if (!swap_active or point != swap_point or swap_seen[@intFromEnum(point)] != swap_occurrence) return;
     const dir = swap_dir orelse return;
+    if (swap_mode == .dir_at_canonical) {
+        // A directory at the section's canonical name (generation 3 is the third write's).
+        const canonical = if (swap_occurrence == 1) "documents-3.hybseg" else "lexical-3.hyblex";
+        dir.createDir(io, canonical, .default_dir) catch return;
+        swap_done += 1;
+        return;
+    }
+    const size = (dir.statFile(io, &name, .{}) catch return).size;
     dir.deleteFile(io, &name) catch return;
-    if (swap_mode == .replace) dir.writeFile(io, .{ .sub_path = &name, .data = "a file of another host, of other bytes than the section" }) catch return;
+    switch (swap_mode) {
+        .replace => dir.writeFile(io, .{ .sub_path = &name, .data = "a file of another host, of other bytes than the section" }) catch return,
+        // Exactly the section's size, another inode: only the inode tells it from the write's file.
+        .same_size => dir.writeFile(io, .{ .sub_path = &name, .data = same_size_bytes[0..@min(size, same_size_bytes.len)] }) catch return,
+        else => {},
+    }
     swap_done += 1;
 }
 
@@ -485,12 +501,13 @@ test "S6-T41 ruling 2 (i): a file swapped in at the temporary's name after the s
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     const expected = try reference(arena);
-    // 1 = the documents section, 2 = the lexical section.
-    for ([_]usize{ 1, 2 }) |occurrence| {
+    // 1 = the documents section, 2 = the lexical section; a file of other bytes and size, and one of the
+    // section's own size (S6-T41 ruling 13: only the inode tells it from the write's file).
+    for ([_]Swap{ .replace, .same_size }) |mode| for ([_]usize{ 1, 2 }) |occurrence| {
         resetSeams();
         var prepared = try wm.Prepared.init(arena, 2);
         defer prepared.deinit();
-        armSwap(.synced, occurrence, .replace, prepared.out);
+        armSwap(.synced, occurrence, mode, prepared.out);
         var recorder = publication.Recorder{};
         publication.test_recorder = &recorder;
         const third = (try wm.requests(arena))[2];
@@ -510,7 +527,7 @@ test "S6-T41 ruling 2 (i): a file swapped in at the temporary's name after the s
         try std.testing.expectEqualStrings(expected.listing, try wm.listing(arena, prepared.out));
         try std.testing.expectEqual(@as(usize, 0), (try tempNames(arena, prepared.out)).len);
         try std.testing.expectEqual(expected.generation, try readerGeneration(arena, prepared.out));
-    }
+    };
 }
 
 test "S6-T41 ruling 2 (ii): a file swapped in at the temporary's name after the check and before the rename is never published: the write succeeds with its own bytes, a reader opens the new generation and the next write succeeds" {
@@ -519,11 +536,11 @@ test "S6-T41 ruling 2 (ii): a file swapped in at the temporary's name after the 
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     const expected = try reference(arena);
-    for ([_]usize{ 1, 2 }) |occurrence| {
+    for ([_]Swap{ .replace, .same_size }) |mode| for ([_]usize{ 1, 2 }) |occurrence| {
         resetSeams();
         var prepared = try wm.Prepared.init(arena, 2);
         defer prepared.deinit();
-        armSwap(.checked, occurrence, .replace, prepared.out);
+        armSwap(.checked, occurrence, mode, prepared.out);
         const third = (try wm.requests(arena))[2];
         const report = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
         try std.testing.expectEqual(@as(usize, 1), swap_done);
@@ -538,10 +555,37 @@ test "S6-T41 ruling 2 (ii): a file swapped in at the temporary's name after the 
         const next = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, fourth, .{ .keep_generations = 2 }));
         try std.testing.expect(next.generation > report.generation);
         try std.testing.expectEqual(next.generation, try readerGeneration(arena, prepared.out));
+    };
+}
+
+test "S6-T41 ruling 2 and 15 (iii): the temporary's name deleted after the check and before the rename takes the copy from the mapping: the write publishes the bytes of a write with no deletion" {
+    defer resetSeams();
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const expected = try reference(arena);
+    for ([_]usize{ 1, 2 }) |occurrence| {
+        resetSeams();
+        var prepared = try wm.Prepared.init(arena, 2);
+        defer prepared.deinit();
+        armSwap(.checked, occurrence, .delete, prepared.out);
+        const third = (try wm.requests(arena))[2];
+        const report = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+        try std.testing.expectEqual(@as(usize, 1), swap_done);
+        write_scratch.test_at_point = null;
+        swap_active = false;
+        try std.testing.expectEqual(expected.generation, report.generation);
+        try std.testing.expectEqualStrings(expected.listing, try wm.listing(arena, prepared.out));
+        try std.testing.expectEqual(@as(usize, 0), (try tempNames(arena, prepared.out)).len);
+        try std.testing.expectEqual(@as(usize, 0), write_scratch.test_files_open);
+        try std.testing.expectEqual(expected.generation, try readerGeneration(arena, prepared.out));
+        const fourth = (try wm.requests(arena))[4];
+        const next = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, fourth, .{ .keep_generations = 2 }));
+        try std.testing.expectEqual(next.generation, try readerGeneration(arena, prepared.out));
     }
 }
 
-test "S6-T41 ruling 2 (iii): the temporary's name deleted after the check and before the rename fails the write cleanly: the folder as before, the previous generation to a reader, the next write publishes" {
+test "S6-T41 ruling 15: any other error of the rename (a directory at the canonical name: PathAlreadyExists) fails the write cleanly: the folder as before, the previous generation to a reader, the next write publishes" {
     defer resetSeams();
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
@@ -552,20 +596,68 @@ test "S6-T41 ruling 2 (iii): the temporary's name deleted after the check and be
         var prepared = try wm.Prepared.init(arena, 2);
         defer prepared.deinit();
         const before = try wm.listing(arena, prepared.out);
-        armSwap(.checked, occurrence, .delete, prepared.out);
+        armSwap(.checked, occurrence, .dir_at_canonical, prepared.out);
         const third = (try wm.requests(arena))[2];
-        try expectFails(apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+        try std.testing.expectError(error.PathAlreadyExists, apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
         try std.testing.expectEqual(@as(usize, 1), swap_done);
         write_scratch.test_at_point = null;
         swap_active = false;
+        // The listing holds regular files: the planted directory is not one, and nothing of the write is.
         try std.testing.expectEqualStrings(before, try wm.listing(arena, prepared.out));
         try std.testing.expectEqual(@as(usize, 0), (try tempNames(arena, prepared.out)).len);
         try std.testing.expectEqual(@as(usize, 0), write_scratch.test_files_open);
         try std.testing.expectEqual(@as(u64, 2), try readerGeneration(arena, prepared.out));
+        try prepared.out.deleteDir(io, if (occurrence == 1) "documents-3.hybseg" else "lexical-3.hyblex");
         const again = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
         try std.testing.expectEqual(expected.generation, again.generation);
         try std.testing.expectEqualStrings(expected.listing, try wm.listing(arena, prepared.out));
-        try std.testing.expectEqual(expected.generation, try readerGeneration(arena, prepared.out));
+    }
+}
+
+test "S6-T41 ruling 14: a file sync that fails fails the write cleanly, whichever sync it is, and a write that passes no recorder makes every sync one that passes it makes" {
+    defer resetSeams();
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const expected = try reference(arena);
+    // With a recorder: the number of real syncs a write makes, and the recorder's own count of them.
+    var prepared = try wm.Prepared.init(arena, 2);
+    defer prepared.deinit();
+    var recorder = publication.Recorder{};
+    publication.test_recorder = &recorder;
+    write_scratch.test_file_syncs = 0;
+    const third = (try wm.requests(arena))[2];
+    _ = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+    const total = write_scratch.test_file_syncs;
+    var noted: usize = 0;
+    for (recorder.slice()) |entry| if (entry.kind == .file_sync) {
+        noted += 1;
+    };
+    // The recorder sees the publish's syncs; the pointer file written after the publish is one more, unrecorded.
+    try std.testing.expect(noted >= 5 and noted <= total);
+    // Without a recorder (as a release build runs): the same number of real syncs.
+    resetSeams();
+    var bare = try wm.Prepared.init(arena, 2);
+    defer bare.deinit();
+    write_scratch.test_file_syncs = 0;
+    _ = try wm.okReport(try apply.applyChanges(arena, io, bare.out, third, .{ .keep_generations = 2 }));
+    try std.testing.expectEqual(total, write_scratch.test_file_syncs);
+    // Each sync in turn fails: the write fails, the folder is as before, and the next write publishes.
+    var at: usize = 1;
+    while (at <= noted) : (at += 1) {
+        resetSeams();
+        var again = try wm.Prepared.init(arena, 2);
+        defer again.deinit();
+        const before = try wm.listing(arena, again.out);
+        write_scratch.test_file_syncs = 0;
+        write_scratch.test_fail_file_sync_at = at;
+        try std.testing.expectError(error.InputOutput, apply.applyChanges(arena, io, again.out, third, .{ .keep_generations = 2 }));
+        write_scratch.test_fail_file_sync_at = 0;
+        try std.testing.expectEqualStrings(before, try wm.listing(arena, again.out));
+        try std.testing.expectEqual(@as(usize, 0), (try tempNames(arena, again.out)).len);
+        try std.testing.expectEqual(@as(u64, 2), try readerGeneration(arena, again.out));
+        const retry = try wm.okReport(try apply.applyChanges(arena, io, again.out, third, .{ .keep_generations = 2 }));
+        try std.testing.expectEqual(expected.generation, retry.generation);
     }
 }
 
@@ -735,10 +827,11 @@ test "S6-T41 ruling 3 (P5): a leftover temporary is gone at the first `created` 
     try std.testing.expect(first_created_gone);
 }
 
-test "S6-T41 ruling 3 (P8): the sync and the recorder's note of it are one function, and every file sync of the publish goes through it" {
-    // The source of the publish, read as text: the one call of `File.sync` is inside `syncFileNoted`, which notes
-    // it, and no other call site syncs a file or notes a file sync. A call site cannot sync without the note, nor
-    // note without the sync, so the recorder's order is the order of the real calls.
+test "S6-T41 ruling 3 (P8): the sync and the recorder's note of it are one function, and every file sync of the publish goes through them" {
+    // The source of the publish, read as text. It holds only where the call and the note sit: the one call of
+    // `File.sync` is in `syncFileReal`, the one note of a file sync is in `syncFileNoted` right after its call of
+    // `syncFileReal`, and the two sites call `syncFileNoted`. It does not hold that the real sync runs: that is the
+    // test "S6-T41 ruling 14", which counts the real syncs of a write with no recorder and fails each in turn.
     const source = @embedFile("publication.zig");
     const sync_call = "file." ++ "sync(io)";
     const note_call = "Recorder.note(recorder, ." ++ "file_sync";
@@ -746,8 +839,11 @@ test "S6-T41 ruling 3 (P8): the sync and the recorder's note of it are one funct
     try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, source, note_call));
     const sync_at = std.mem.indexOf(u8, source, sync_call).?;
     const note_at = std.mem.indexOf(u8, source, note_call).?;
-    const function_at = std.mem.indexOf(u8, source, "fn syncFileNoted(").?;
-    try std.testing.expect(function_at < sync_at and sync_at < note_at and note_at - function_at < 200);
+    const real_at = std.mem.indexOf(u8, source, "fn syncFileReal(").?;
+    const noted_at = std.mem.indexOf(u8, source, "fn syncFileNoted(").?;
+    const real_call = std.mem.indexOf(u8, source, "try syncFileReal(file, io);").?;
+    try std.testing.expect(noted_at < real_call and real_call < note_at and note_at - noted_at < 200);
+    try std.testing.expect(real_at < sync_at and sync_at - real_at < 600);
     // And the calls of it: the two sites (a named section's sync, an atomic file's sync).
     try std.testing.expectEqual(@as(usize, 2), std.mem.count(u8, source, "try syncFileNoted(file, io, recorder"));
 }

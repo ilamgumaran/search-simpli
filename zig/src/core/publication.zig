@@ -334,12 +334,15 @@ pub fn writeAtomicFile(
 /// looked up the same way and must hold that file. If the name is gone or names
 /// another file before the rename, the section is copied from the mapping into
 /// the publish's own temporary exactly as 0.13.7 does and the wrong file is
-/// never renamed. If a file was put at the name between the check and the
+/// never renamed. A name deleted after the check makes the rename fail with
+/// `FileNotFound`, which takes the same copy. If a file was put at the name between the check and the
 /// rename (a host's own doing: nothing may replace the engine's temporary while
 /// a write may run), the check after the rename finds another file at the final
 /// name: it is unlinked and the section is written from the mapping, so what is
-/// published is the write's own bytes. A name deleted in that window makes the
-/// rename fail and so the publish, as any failed rename does.
+/// published is the write's own bytes. Any other error of
+/// the rename fails the publish, as any failed rename does. This is the identity
+/// of the two section files of a write over an existing index; the publish's
+/// other temporaries are renamed by name without it.
 fn writeSectionRecorded(dir: std.Io.Dir, io: std.Io, filename: []const u8, bytes: []const u8, scratch: ?*write_scratch.Scratch, recorder: ?*Recorder) !void {
     if (scratch) |held| if (held.takeNamed(bytes)) |entry| {
         if (try renameNamed(dir, io, entry, filename, bytes, recorder)) return;
@@ -358,8 +361,21 @@ fn holdsFile(dir: std.Io.Dir, io: std.Io, name: []const u8, entry: *const write_
 /// one function, so no call site can sync without the note or note without the
 /// sync (S6-T41 ruling 3, plant P8).
 fn syncFileNoted(file: std.Io.File, io: std.Io, recorder: ?*Recorder, name: []const u8) !void {
-    try file.sync(io);
+    try syncFileReal(file, io);
     Recorder.note(recorder, .file_sync, name);
+}
+
+/// The real `fsync` of a file. Test builds only (S6-T41 ruling 14): the calls
+/// are counted, so a test can show a write that passes no recorder syncs as
+/// often as one that does, and the N-th call can be made to fail with
+/// `InputOutput`, so a test can show that a failing sync fails the write. Both
+/// lines are compiled out of a release build.
+fn syncFileReal(file: std.Io.File, io: std.Io) !void {
+    if (builtin.is_test) {
+        write_scratch.test_file_syncs += 1;
+        if (write_scratch.test_fail_file_sync_at == write_scratch.test_file_syncs) return error.InputOutput;
+    }
+    try file.sync(io);
 }
 
 fn renameNamed(dir: std.Io.Dir, io: std.Io, entry: *write_scratch.Named, filename: []const u8, bytes: []const u8, recorder: ?*Recorder) !bool {
@@ -371,7 +387,13 @@ fn renameNamed(dir: std.Io.Dir, io: std.Io, entry: *write_scratch.Named, filenam
     // sync ran is seen here.
     if (!holdsFile(dir, io, &entry.name, entry)) return false;
     if (builtin.is_test) if (write_scratch.test_at_point) |hook| hook(.checked, entry.name);
-    try dir.renamePreserve(&entry.name, dir, filename, io);
+    // A name deleted after the check is the same deletion as one a moment
+    // earlier: the section is written from the mapping (S6-T41 ruling 15).
+    // Any other error of the rename fails the publish.
+    dir.renamePreserve(&entry.name, dir, filename, io) catch |err| switch (err) {
+        error.FileNotFound => return false,
+        else => |e| return e,
+    };
     Recorder.note(recorder, .rename, filename);
     // Whatever the rename moved, the temporary's name is no longer in the folder.
     entry.state = .renamed;
