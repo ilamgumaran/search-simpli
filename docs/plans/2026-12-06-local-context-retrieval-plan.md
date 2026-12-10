@@ -351,6 +351,12 @@ about 3); sizes, bytes and memory do not depend on that.
   pays, whether tokens may gate, D8) stay with the maintainer. The test that
   runs `replay()` end to end and the stubbed-answer tests of its exit status
   exist (S6-T40; the review's finding 4).
+  Pull request 31 (a per-case comparison of the 4,096 and 6,000 byte
+  budgets, its own safety tests, and a local-model smoke) was reviewed
+  9 Dec: [do not merge as one change](../reviews/2026-12-09-pr-31-evidence-budget-pairs-and-model-smoke.md);
+  the per-case comparison could be taken after S6-T40 with follow-ups; the
+  model smoke waits for the maintainer's answer to pull request 29's
+  questions.
 
 ## What this document does not decide
 
