@@ -1,6 +1,6 @@
 # Inverted postings design
 
-Status: allocation-free in-memory implementation in `zig/src/core/postings.zig`, with exact persistence in `zig/src/core/lexical_segment.zig`; compression and top-k pruning remain.
+Status: allocation-free in-memory implementation in `zig/src/core/postings.zig`, with exact persistence in `zig/src/core/lexical_segment.zig`; the postings are gap-coded varints since `HYBLEX03` ([format v3](lexical-segment-format-v3.md), S6-T4). What remains is top-k pruning and block maxima, which v3 deliberately leaves out ("No skip data, block maxima or per-block offsets inside a list", [format v3](lexical-segment-format-v3.md#deliberate-limitations)).
 
 ## Why postings replace document scans
 

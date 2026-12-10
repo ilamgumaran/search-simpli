@@ -2,8 +2,9 @@
 
 This is a retrieval-only measurement on the S7 tuning cases, and it stands by
 itself. It was written beside the S7-T5 answer-replay proposal
-([PR #29](https://github.com/ilamgumaran/search-simpli/pull/29)), which is
-open: whether a model replay belongs in the plan at all, with which model, at
+([PR #29](https://github.com/ilamgumaran/search-simpli/pull/29)), which
+merged as a record on 10 Dec 2026 (`11c9dfaa`, as
+[the proposal file](proposals/s7-t5-evidence-and-answer-replay.md)): whether a model replay belongs in the plan at all, with which model, at
 whose cost, and whether tokens may gate anything are the maintainer's
 questions, and nothing here answers them. (Framing corrected at the merge,
 9 Dec 2026, after [the review](reviews/2026-12-09-pr-30-offline-evidence-pack-replay.md),
