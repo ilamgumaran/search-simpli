@@ -1898,6 +1898,188 @@ test "S6-T38 ruling 12: bytes added to or cut from the dictionary or the lists a
     try cutAndAddedBody(true);
 }
 
+// ---- S6-T44: one write-level test for each of the merge's unpinned checks -----
+//
+// S6-T38 ruling 35 named seven checks of `Stream.next` and `Stream.finish`
+// that no write-level test failed without: rows 1, 2, 4, 7, 9, 10 and 15. A
+// section that breaks only one of them is crafted here from the fixture's own
+// section: its dictionary is rebuilt entry by entry (the document-frequency
+// and coded-length varints of every term kept, so the lists, sections 4 and 5
+// stay what the merge expects), the header's lengths follow, and
+// `installLexical` re-seals it in its own header and in the manifest.
+
+/// One dictionary entry as the writer lays it out: the shared prefix length,
+/// the suffix text (its length is written before it), the document frequency
+/// and the coded length of the term's list.
+const DictEntry = struct { shared: u32, suffix: []const u8, df: u32, coded: u32 };
+
+/// The (document frequency, coded length) pair of every term of `original`'s
+/// dictionary, with a synthetic ascending term `c000`, `c001`, ... in its
+/// place: terms whose text the crafted sections choose.
+fn syntheticEntries(allocator: std.mem.Allocator, original: []const u8) ![]DictEntry {
+    const header = try lexical_segment_module.inspect(original);
+    const at0 = lexical_segment_module.headerLengthOfBytes(original) + header.document_lengths_bytes;
+    const dictionary = original[at0..][0..header.dictionary_bytes];
+    const entries = try allocator.alloc(DictEntry, header.term_count);
+    var at: usize = 0;
+    const core_postings = @import("core").postings;
+    for (entries, 0..) |*entry, i| {
+        _ = core_postings.readVarint(dictionary, &at).?;
+        const suffix_length = core_postings.readVarint(dictionary, &at).?;
+        at += suffix_length;
+        const df = core_postings.readVarint(dictionary, &at).?;
+        const coded = core_postings.readVarint(dictionary, &at).?;
+        // Front-coded as the writer does: the shared prefix with the term
+        // before, and a suffix whose first byte is above that term's.
+        const text = try std.fmt.allocPrint(allocator, "c{d:0>3}", .{i});
+        const shared: usize = if (i == 0) 0 else std.mem.indexOfDiff(u8, text, try std.fmt.allocPrint(allocator, "c{d:0>3}", .{i - 1})).?;
+        entry.* = .{ .shared = @intCast(shared), .suffix = text[shared..], .df = df, .coded = coded };
+    }
+    try std.testing.expectEqual(dictionary.len, at);
+    return entries;
+}
+
+/// `original` with its dictionary replaced by `entries`; the header's
+/// dictionary length, term-text length (the entries' terms' lengths added
+/// up, unless `term_text_bytes` is given) and, when given, posting count
+/// follow. Nothing else of the section changes.
+fn withDictionary(allocator: std.mem.Allocator, original: []const u8, entries: []const DictEntry, term_text_bytes: ?usize, posting_count: ?usize) ![]u8 {
+    const header = try lexical_segment_module.inspect(original);
+    const dictionary_at = lexical_segment_module.headerLengthOfBytes(original) + header.document_lengths_bytes;
+    const lists_at = dictionary_at + header.dictionary_bytes;
+    var dictionary = std.ArrayList(u8).empty;
+    var text: usize = 0;
+    const core_postings = @import("core").postings;
+    for (entries) |entry| {
+        try core_postings.appendVarint(&dictionary, allocator, entry.shared);
+        try core_postings.appendVarint(&dictionary, allocator, @intCast(entry.suffix.len));
+        try dictionary.appendSlice(allocator, entry.suffix);
+        try core_postings.appendVarint(&dictionary, allocator, entry.df);
+        try core_postings.appendVarint(&dictionary, allocator, entry.coded);
+        text += entry.shared + entry.suffix.len;
+    }
+    var out = std.ArrayList(u8).empty;
+    try out.appendSlice(allocator, original[0..dictionary_at]);
+    try out.appendSlice(allocator, dictionary.items);
+    try out.appendSlice(allocator, original[lists_at..]);
+    std.mem.writeInt(u64, out.items[40..48], dictionary.items.len, .little);
+    std.mem.writeInt(u64, out.items[72..80], term_text_bytes orelse text, .little);
+    if (posting_count) |count| std.mem.writeInt(u64, out.items[20..28], count, .little);
+    return out.items;
+}
+
+/// The crafted sections, one for each row of ruling 35 that a write can tell
+/// from a later check (its numbering).
+const GapRow = enum {
+    /// Row 4: the second term shares 256 bytes with a first term of 300.
+    shared_over_maximum,
+    /// Row 9: the second term shares exactly 255 bytes with the first, and
+    /// sorts before it.
+    unsorted_at_maximum,
+    /// Row 7: the header's term-text length is the least it may be, so a
+    /// term's text overruns it early; a later term has another fault.
+    text_over_header,
+    /// Row 15: the header's posting count (and the manifest's) is the least
+    /// it may be, so a term's postings overrun it early; a later term has
+    /// another fault.
+    postings_over_header,
+};
+
+/// The crafted section of `row`; for `postings_over_header` also `metadata`'s
+/// posting count follows the header's.
+fn craftGapRow(allocator: std.mem.Allocator, original: []const u8, row: GapRow, metadata: *manifest.Manifest) ![]u8 {
+    const entries = try syntheticEntries(allocator, original);
+    try std.testing.expect(entries.len >= 4);
+    switch (row) {
+        .shared_over_maximum, .unsorted_at_maximum => {
+            entries[0].suffix = try allocator.dupe(u8, "a" ** 300);
+            entries[1].shared = if (row == .shared_over_maximum) 256 else 255;
+            entries[1].suffix = if (row == .shared_over_maximum) "b" else "A";
+            // The third term shares nothing with the second.
+            entries[2].shared = 0;
+            entries[2].suffix = "c002";
+            return withDictionary(allocator, original, entries, null, null);
+        },
+        .text_over_header => {
+            // Four bytes of text a term, room for one a term: the overrun is
+            // before the last term, which has a fault of its own.
+            entries[entries.len - 1].df = 0;
+            return withDictionary(allocator, original, entries, entries.len, null);
+        },
+        .postings_over_header => {
+            entries[entries.len - 1].df = 0;
+            // The list the overrun is found at must not be the last term's.
+            var sum: usize = 0;
+            var at: usize = entries.len;
+            for (entries, 0..) |entry, i| {
+                sum += entry.df;
+                if (sum > entries.len) {
+                    at = i;
+                    break;
+                }
+            }
+            try std.testing.expect(at < entries.len - 1);
+            metadata.posting_count = entries.len;
+            return withDictionary(allocator, original, entries, null, entries.len);
+        },
+    }
+}
+
+fn gapRowBody(row: GapRow, expected: anyerror, refuse_scratch: bool) !void {
+    apply.test_refuse_scratch = refuse_scratch;
+    defer apply.test_refuse_scratch = false;
+    var f = try Fixture.init();
+    defer f.deinit();
+    const a = f.arena();
+    try writerOpenFixture(&f);
+    var metadata = try currentManifest(&f);
+    const original = try f.out.readFileAlloc(io, metadata.lexical_file, a, .unlimited);
+    const posting_count = metadata.posting_count;
+    const generation = metadata.generation;
+    const lexical_file = metadata.lexical_file;
+    const request = try changeB(&f);
+    const bytes = try craftGapRow(a, original, row, &metadata);
+    try installLexical(a, &f, &metadata, bytes);
+    // The section breaks the row's check and no other: the stream alone, which
+    // the open used to walk first, gives the row's error.
+    if (oldOpenOrder(bytes, metadata)) |_| return error.TestUnexpectedResult else |err| try std.testing.expectEqualStrings(@errorName(expected), @errorName(err));
+    // The write over it: the row's error, nothing written or renamed; by an
+    // update that carries documents (the merge reads the section, and its own
+    // checks of what it writes could refuse a disordered one anyway) and by
+    // one that carries none (nothing but the walk of the section refuses it).
+    try expectRefusedAs(a, &f, request, expected);
+    try expectRefusedAs(a, &f, try changeAllThree(&f), expected);
+    const after = try currentManifest(&f);
+    try std.testing.expectEqual(generation, after.generation);
+    try std.testing.expectEqualStrings(lexical_file, after.lexical_file);
+    // The section put back (its manifest too): the same update publishes the
+    // next generation, which the manifest then names.
+    metadata.posting_count = posting_count;
+    try installLexical(a, &f, &metadata, try a.dupe(u8, original));
+    _ = try f.applyOk(request, .{});
+    try std.testing.expectEqual(generation + 1, (try currentManifest(&f)).generation);
+}
+
+test "S6-T44 row 4 (ruling 35): a previous section whose second term shares more than 255 bytes with a first term of 300 is refused with InvalidTerm, and nothing is published, with the scratch and in memory" {
+    try gapRowBody(.shared_over_maximum, error.InvalidTerm, false);
+    try gapRowBody(.shared_over_maximum, error.InvalidTerm, true);
+}
+
+test "S6-T44 row 9 (ruling 35): a previous section whose second term shares exactly 255 bytes with a first term of 300 and sorts before it is refused with UnsortedTerms, and nothing is published, with the scratch and in memory" {
+    try gapRowBody(.unsorted_at_maximum, error.UnsortedTerms, false);
+    try gapRowBody(.unsorted_at_maximum, error.UnsortedTerms, true);
+}
+
+test "S6-T44 row 7 (ruling 35): a previous section whose term text overruns the header's term-text length before a later term's own fault is refused with InvalidSectionLength, and nothing is published, with the scratch and in memory" {
+    try gapRowBody(.text_over_header, error.InvalidSectionLength, false);
+    try gapRowBody(.text_over_header, error.InvalidSectionLength, true);
+}
+
+test "S6-T44 row 15 (ruling 35): a previous section whose postings overrun the header's posting count before a later term's own fault is refused with InvalidPostingRange, and nothing is published, with the scratch and in memory" {
+    try gapRowBody(.postings_over_header, error.InvalidPostingRange, false);
+    try gapRowBody(.postings_over_header, error.InvalidPostingRange, true);
+}
+
 test "S4-T13 ruling 2(d) (and 3(c)): an untouched previous generation gives a fresh index's sections" {
     var f = try Fixture.init();
     defer f.deinit();
