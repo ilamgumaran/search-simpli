@@ -3,13 +3,17 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
 import evidence_pack_replay as replay
 
 
@@ -219,6 +223,104 @@ class StubbedRunTests(unittest.TestCase):
             self.assertEqual(result["required_parts_found"], 0)
         self.assertTrue(replay.measure(with_part, [passage("answer.md", "answer")])["complete_evidence"])
         self.assertTrue(replay.measure(with_part, [decoy])["forbidden_support"])
+
+
+@unittest.skipIf(os.environ.get("SEARCH_SIMPLI_NO_ZIG") == "1", "SEARCH_SIMPLI_NO_ZIG=1")
+class EndToEnd(unittest.TestCase):
+    """replay() once against the real searchd (found as test_local_context_score finds it: SEARCHD_BINARY names
+    one, else zig builds one; SEARCH_SIMPLI_NO_ZIG=1 skips). Held-out cases are compared by id only: nothing of
+    them (query, answer, outcome) is printed or put in a message."""
+
+    @classmethod
+    def setUpClass(cls):
+        override = os.environ.get("SEARCHD_BINARY")
+        cls.binary_dir = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.binary_dir.cleanup)
+        if override:
+            cls.binary = Path(override)
+        else:
+            if shutil.which("zig") is None:
+                raise AssertionError("zig is not on PATH and SEARCHD_BINARY is not set")
+            prefix = Path(cls.binary_dir.name) / "prefix"
+            built = subprocess.run(["zig", "build", "--prefix", str(prefix)], cwd=ROOT / "zig",
+                                   capture_output=True, text=True, timeout=540)
+            if built.returncode != 0:
+                raise AssertionError("zig build failed:\n" + built.stderr)
+            cls.binary = prefix / "bin" / "searchd"
+        doc = json.loads(replay.score.DEFAULT_CASES.read_text(encoding="utf-8"))
+        cases = replay.score.mark_seen(doc["cases"])
+        cls.tuning = {c["id"] for c in cases if c["split"] == "tuning"}
+        tuning_queries = {c["request"]["query"] for c in cases if c["split"] == "tuning"}
+        # (id, query) of every case outside the tuning split whose query is not also a tuning case's.
+        cls.outside = [(c["id"], c["request"]["query"]) for c in cases
+                       if c["split"] != "tuning" and c["request"]["query"] not in tuning_queries]
+        cls.runs = []
+        for name in ("one", "two"):
+            cls.runs.append(cls.observed_run(Path(cls.binary_dir.name) / name))
+
+    @classmethod
+    def observed_run(cls, scratch):
+        """replay() with every call that leaves the script recorded: case ids asked, strings sent."""
+        score = replay.score
+        ids, strings = {"direct": [], "index": []}, []
+        real = {name: getattr(score, name) for name in ("ask", "tool_call", "run", "serve_batch")}
+
+        def ask(binary, case, rp, ctx):
+            ids["direct"].append(case["id"])
+            return real["ask"](binary, case, rp, ctx)
+
+        def tool_call(case, rp, root, ctx):
+            ids["index"].append(case["id"])
+            return real["tool_call"](case, rp, root, ctx)
+
+        def run(binary, args, cwd, check=True):
+            strings.extend(args)
+            return real["run"](binary, args, cwd, check)
+
+        def serve_batch(binary, index, calls, cwd):
+            for _, params in calls:
+                strings.extend(v for v in params.values() if isinstance(v, str))
+            return real["serve_batch"](binary, index, calls, cwd)
+
+        with mock.patch.multiple(score, ask=ask, tool_call=tool_call, run=run, serve_batch=serve_batch):
+            report = replay.replay(cls.binary, scratch)
+        return report, ids, strings
+
+    def test_only_the_44_tuning_ids_are_sent_and_scored_never_a_held_out_one(self):
+        self.assertEqual(len(self.tuning), 44)
+        for report, ids, strings in self.runs:
+            for surface in ("direct", "index"):
+                sent = ids[surface]
+                self.assertEqual(sorted(set(sent) - self.tuning), [], f"{surface}: ids sent that are not tuning")
+                self.assertEqual(len(sent), len(set(sent)), surface)
+                self.assertEqual(report["surfaces"][surface]["tuning_cases"], 44)
+                self.assertEqual(len(sent), report["surfaces"][surface]["paired_cases"]
+                                 + report["surfaces"][surface]["request_errors"])
+                self.assertEqual(len(sent) + report["surfaces"][surface]["not_expressible"], 44)
+            self.assertTrue(self.outside)  # the comparison below has something to find
+            self.assertGreater(len(strings), 44)  # and the recorder saw the queries leave
+            leaked = sorted(i for i, query in self.outside if query in set(strings))
+            self.assertEqual(leaked, [], "ids of cases outside the tuning split whose query was sent")
+
+    def test_no_request_error_and_every_citation_checked_is_valid(self):
+        for report, _, _ in self.runs:
+            for surface in ("direct", "index"):
+                self.assertEqual(report["surfaces"][surface]["request_errors"], 0, surface)
+                self.assertEqual(report["surfaces"][surface]["citations_invalid"], 0, surface)
+
+    def test_the_counts_of_the_note_table(self):
+        report = self.runs[0][0]
+        complete = {s: [report["surfaces"][s]["budgets"][b]["prefix"]["complete_evidence"]
+                        for b in ("2048", "4096", "6000")] for s in ("direct", "index")}
+        self.assertEqual(complete, {"direct": [15, 17, 17], "index": [21, 23, 23]})
+        self.assertEqual(report["surfaces"]["direct"]["citations_checked"], 132)
+        self.assertEqual(report["surfaces"]["index"]["citations_checked"], 139)
+        for surface in ("direct", "index"):
+            self.assertEqual(report["surfaces"][surface]["cases_with_required_parts"], 38, surface)
+
+    def test_two_runs_in_two_empty_folders_give_the_same_report(self):
+        self.assertEqual(json.dumps(self.runs[0][0], sort_keys=True), json.dumps(self.runs[1][0], sort_keys=True))
+        self.assertNotIn(self.binary_dir.name, json.dumps(self.runs[0][0]))
 
 
 if __name__ == "__main__":
