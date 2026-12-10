@@ -335,6 +335,10 @@ about 3); sizes, bytes and memory do not depend on that.
   the kernel's per-call maximum the same call rises 91.0 MiB where it
   rose 155.3 (term-heavy) and 72.0 where it rose 129.0 (natural word
   frequencies), and needs that space on disk twice while it runs.
+  **After [S6-T39](../tasks/S6-T39.md) (merged 9 Dec):** the publish
+  takes the merge's own file, so the write needs that space once (97.5
+  MB against 189.7 at that call on term-heavy small files) and writes
+  136.7 MB where it wrote 228.9; memory unchanged.
 - **Not answered by these tables:** how often a host repeats a request; a
   cold file cache; Linux; several requests at once; absolute times (the
   rerun on a quiet machine).
