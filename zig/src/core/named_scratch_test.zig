@@ -491,10 +491,22 @@ test "S6-T41 ruling 2 (i): a file swapped in at the temporary's name after the s
         var prepared = try wm.Prepared.init(arena, 2);
         defer prepared.deinit();
         armSwap(.synced, occurrence, .replace, prepared.out);
+        var recorder = publication.Recorder{};
+        publication.test_recorder = &recorder;
         const third = (try wm.requests(arena))[2];
         const report = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
         try std.testing.expectEqual(@as(usize, 1), swap_done);
         try std.testing.expectEqual(expected.generation, report.generation);
+        // The swapped file was synced as the descriptor's file, then failed the check and was not renamed: the
+        // section was copied (one more sync than renames; had the swapped file been renamed, they would be equal).
+        var syncs: usize = 0;
+        var renames: usize = 0;
+        for (recorder.slice()) |entry| switch (entry.kind) {
+            .file_sync => syncs += 1,
+            .rename => renames += 1,
+            .dir_sync => {},
+        };
+        try std.testing.expectEqual(renames + 1, syncs);
         try std.testing.expectEqualStrings(expected.listing, try wm.listing(arena, prepared.out));
         try std.testing.expectEqual(@as(usize, 0), (try tempNames(arena, prepared.out)).len);
         try std.testing.expectEqual(expected.generation, try readerGeneration(arena, prepared.out));
