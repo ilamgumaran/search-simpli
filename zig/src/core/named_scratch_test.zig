@@ -556,3 +556,209 @@ test "S6-T41 ruling 2 (iii): the temporary's name deleted after the check and be
         try std.testing.expectEqual(expected.generation, try readerGeneration(arena, prepared.out));
     }
 }
+
+// --- S6-T41 ruling 3: the tests the reviews found missing -------------------
+
+test "S6-T41 ruling 3 (P2): a MANIFEST that cannot be decoded, or read, and a leftover temporary: the sweep removes nothing" {
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    const dir = tmp.dir;
+    try plant(dir, "ss-tmp-0123456789abcdef.part", "leftover");
+    try plant(dir, "MANIFEST", "these bytes are no manifest");
+    const report = lifecycle.sweepTemporaries(dir, io);
+    try std.testing.expectEqual(@as(usize, 0), report.removed);
+    try std.testing.expectEqual(@as(usize, 0), report.failed);
+    try std.testing.expect(exists(dir, "ss-tmp-0123456789abcdef.part"));
+    // A MANIFEST that is empty is no manifest either.
+    try plant(dir, "MANIFEST", "");
+    try std.testing.expectEqual(@as(usize, 0), lifecycle.sweepTemporaries(dir, io).removed);
+    try std.testing.expect(exists(dir, "ss-tmp-0123456789abcdef.part"));
+    // A MANIFEST that is a directory cannot be read: nothing goes.
+    try dir.deleteFile(io, "MANIFEST");
+    try dir.createDir(io, "MANIFEST", .default_dir);
+    try std.testing.expectEqual(@as(usize, 0), lifecycle.sweepTemporaries(dir, io).removed);
+    try std.testing.expect(exists(dir, "ss-tmp-0123456789abcdef.part"));
+}
+
+/// The current MANIFEST of `dir` rewritten by `rewrite`, with a leftover and the
+/// bound file both of the temporary's shape: the sweep removes the leftover only.
+fn sweepSpares(arena: std.mem.Allocator, comptime kind: []const u8) !void {
+    var prepared = try wm.Prepared.init(arena, 2);
+    defer prepared.deinit();
+    const dir = prepared.out;
+    const encoded = try dir.readFileAlloc(io, "MANIFEST", arena, .unlimited);
+    var metadata = try manifest.decode(encoded);
+    const bound = "ss-tmp-" ++ "b0b0b0b0b0b0b0b0" ++ ".part";
+    if (comptime std.mem.eql(u8, kind, "source")) {
+        try std.testing.expect(metadata.hasSource());
+        metadata.source_file = bound;
+    } else if (comptime std.mem.eql(u8, kind, "state")) {
+        var state = metadata.state.?;
+        state.file = bound;
+        metadata.state = state;
+    } else if (comptime std.mem.eql(u8, kind, "catalog") or std.mem.eql(u8, kind, "filename_lexical")) {
+        metadata.filename = .{
+            .file_count = 1,
+            .term_count = 1,
+            .posting_count = 1,
+            .catalog_bytes = 64,
+            .catalog_checksum = 1,
+            .lexical_bytes = 64,
+            .lexical_checksum = 1,
+            .catalog_file = if (comptime std.mem.eql(u8, kind, "catalog")) bound else "filenames-2.hybcat",
+            .lexical_file = if (comptime std.mem.eql(u8, kind, "catalog")) "filenames-2.hyblex" else bound,
+            .policy_id = "filename-field-v1",
+        };
+    }
+    const output = try arena.alloc(u8, encoded.len + 1024);
+    try dir.writeFile(io, .{ .sub_path = "MANIFEST", .data = try manifest.encode(metadata, output) });
+    try plant(dir, bound, "the file the manifest binds");
+    try plant(dir, "ss-tmp-cccccccccccccccc.part", "a leftover");
+    const report = lifecycle.sweepTemporaries(dir, io);
+    try std.testing.expectEqual(@as(usize, 1), report.removed);
+    try std.testing.expect(exists(dir, bound));
+    try std.testing.expect(!exists(dir, "ss-tmp-cccccccccccccccc.part"));
+    var buffer: [64]u8 = undefined;
+    try std.testing.expectEqualStrings("the file the manifest binds", try dir.readFile(io, bound, &buffer));
+}
+
+test "S6-T41 ruling 3 (P3): a manifest that binds a temporary-shaped name as the source, the state, or either file-name section: the sweep spares each" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    try sweepSpares(arena, "source");
+    try sweepSpares(arena, "state");
+    try sweepSpares(arena, "catalog");
+    try sweepSpares(arena, "filename_lexical");
+}
+
+test "S6-T41 ruling 3 (P3): a profile binding that names a temporary-shaped name is no binding (a profile is `profile-N.hybprf`): the MANIFEST is refused and the sweep removes nothing" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var prepared = try wm.Prepared.init(arena, 2);
+    defer prepared.deinit();
+    const dir = prepared.out;
+    const encoded = try dir.readFileAlloc(io, "MANIFEST", arena, .unlimited);
+    var metadata = try manifest.decode(encoded);
+    const at = std.mem.indexOf(u8, metadata.meta, "profile-2.hybprf") orelse return error.TestProfileNotBound;
+    const bound = "ss-tmp-b1b1b1b1b1b1b1b1.part";
+    const meta = try std.mem.concat(arena, u8, &.{ metadata.meta[0..at], bound, metadata.meta[at + "profile-2.hybprf".len ..] });
+    metadata.meta = meta;
+    const output = try arena.alloc(u8, encoded.len + 1024);
+    try dir.writeFile(io, .{ .sub_path = "MANIFEST", .data = try manifest.encode(metadata, output) });
+    try plant(dir, bound, "named by the profile binding");
+    try plant(dir, "ss-tmp-cccccccccccccccc.part", "a leftover");
+    try std.testing.expectEqual(@as(usize, 0), lifecycle.sweepTemporaries(dir, io).removed);
+    try std.testing.expect(exists(dir, bound));
+    try std.testing.expect(exists(dir, "ss-tmp-cccccccccccccccc.part"));
+}
+
+var plant_dir: ?std.Io.Dir = null;
+var plant_names: [2][]const u8 = .{ "documents-3.hybseg", "lexical-3.hyblex" };
+var plant_which: usize = 0;
+
+fn plantCanonical() void {
+    const dir = plant_dir orelse return;
+    dir.writeFile(io, .{ .sub_path = plant_names[plant_which], .data = "bytes of a file another host made" }) catch return;
+}
+
+test "S6-T41 ruling 3 (P4): a canonical section name created just before the publish is not replaced by the named rename: the publish fails and the file keeps its bytes" {
+    defer resetSeams();
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const expected = try reference(arena);
+    try std.testing.expectEqual(@as(u64, 3), expected.generation);
+    for ([_]usize{ 0, 1 }) |which| {
+        resetSeams();
+        var prepared = try wm.Prepared.init(arena, 2);
+        defer prepared.deinit();
+        plant_dir = prepared.out;
+        plant_which = which;
+        defer plant_dir = null;
+        apply.test_before_publish = plantCanonical;
+        const third = (try wm.requests(arena))[2];
+        try expectFails(apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+        var buffer: [64]u8 = undefined;
+        try std.testing.expectEqualStrings("bytes of a file another host made", try prepared.out.readFile(io, plant_names[which], &buffer));
+        // The other canonical name was not left, no temporary was, and a reader opens the previous generation.
+        try std.testing.expect(!exists(prepared.out, plant_names[1 - which]));
+        try std.testing.expectEqual(@as(usize, 0), (try tempNames(arena, prepared.out)).len);
+        try std.testing.expectEqual(@as(u64, 2), try readerGeneration(arena, prepared.out));
+    }
+}
+
+var first_created_leftover: ?[]const u8 = null;
+var first_created_seen: bool = false;
+var first_created_gone: bool = false;
+var first_created_dir: ?std.Io.Dir = null;
+
+fn atFirstCreated(point: write_scratch.Point, name: Name) void {
+    _ = name;
+    if (point != .created or first_created_seen) return;
+    first_created_seen = true;
+    const dir = first_created_dir orelse return;
+    first_created_gone = !exists(dir, first_created_leftover.?);
+}
+
+test "S6-T41 ruling 3 (P5): a leftover temporary is gone at the first `created` point of the next write: the sweep runs before the build" {
+    defer resetSeams();
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var prepared = try wm.Prepared.init(arena, 2);
+    defer prepared.deinit();
+    const leftover = "ss-tmp-f0f0f0f0f0f0f0f0.part";
+    try plant(prepared.out, leftover, "left by a killed write");
+    first_created_leftover = leftover;
+    first_created_seen = false;
+    first_created_gone = false;
+    first_created_dir = prepared.out;
+    defer first_created_dir = null;
+    write_scratch.test_at_point = atFirstCreated;
+    const third = (try wm.requests(arena))[2];
+    _ = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+    try std.testing.expect(first_created_seen);
+    try std.testing.expect(first_created_gone);
+}
+
+test "S6-T41 ruling 3 (P8): the sync and the recorder's note of it are one function, and every file sync of the publish goes through it" {
+    // The source of the publish, read as text: the one call of `File.sync` is inside `syncFileNoted`, which notes
+    // it, and no other call site syncs a file or notes a file sync. A call site cannot sync without the note, nor
+    // note without the sync, so the recorder's order is the order of the real calls.
+    const source = @embedFile("publication.zig");
+    const sync_call = "file." ++ "sync(io)";
+    const note_call = "Recorder.note(recorder, ." ++ "file_sync";
+    try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, source, sync_call));
+    try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, source, note_call));
+    const sync_at = std.mem.indexOf(u8, source, sync_call).?;
+    const note_at = std.mem.indexOf(u8, source, note_call).?;
+    const function_at = std.mem.indexOf(u8, source, "fn syncFileNoted(").?;
+    try std.testing.expect(function_at < sync_at and sync_at < note_at and note_at - function_at < 200);
+    // And the calls of it: the two sites (a named section's sync, an atomic file's sync).
+    try std.testing.expectEqual(@as(usize, 2), std.mem.count(u8, source, "try syncFileNoted(file, io, recorder"));
+}
+
+test "S6-T41 ruling 3 (V5): more than 64 leftovers: the next write removes 64, the one after removes the rest, and both publish" {
+    defer resetSeams();
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var prepared = try wm.Prepared.init(arena, 2);
+    defer prepared.deinit();
+    var i: usize = 0;
+    while (i < 70) : (i += 1) {
+        const name = try std.fmt.allocPrint(arena, "ss-tmp-{x:0>16}.part", .{0xa000 + i});
+        try plant(prepared.out, name, "left by killed writes");
+    }
+    try std.testing.expectEqual(@as(usize, 70), (try tempNames(arena, prepared.out)).len);
+    const all = try wm.requests(arena);
+    const first = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, all[2], .{ .keep_generations = 2 }));
+    try std.testing.expectEqual(@as(usize, 6), (try tempNames(arena, prepared.out)).len);
+    try std.testing.expectEqual(first.generation, try readerGeneration(arena, prepared.out));
+    const second = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, all[4], .{ .keep_generations = 2 }));
+    try std.testing.expectEqual(@as(usize, 0), (try tempNames(arena, prepared.out)).len);
+    try std.testing.expect(second.generation > first.generation);
+    try std.testing.expectEqual(second.generation, try readerGeneration(arena, prepared.out));
+}
