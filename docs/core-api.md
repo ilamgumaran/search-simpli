@@ -20,7 +20,7 @@ The core is one Zig module, `core` (root `zig/src/core/core.zig`; see
   under its own name, `pub const Engine = internal.engine.Engine;`, so it is the same
   type or function and adds no code. Every namespace and name has a doc comment: what
   it does, who owns the memory it returns, and which errors come back.
-- **The rest, every core file by name** (`@import("core").engine`, 55 files). It is
+- **The rest, every core file by name** (`@import("core").engine`, 63 names in `zig/src/core/core.zig`: 40 files and 23 tests). It is
   internal: the core's own files and tests reach each other by path inside `core/`,
   and the tests in `zig/src/tests/` reach a core file through the module.
 
@@ -261,6 +261,13 @@ function bodies.
   detached build; the indexer could do it.~~ Done by [S6-T20](tasks/S6-T20.md): the
   interfaces pass no number, the core chooses it under the writer lock, and
   `nextFreeGeneration` left `api`.
+- **The contract's JSON in the core.** The core parses and writes some of the wire
+  JSON itself, not operations: `apply.parseRequest` parses the `apply_changes` request,
+  and the answer's per-item fields are written by `find.writeFields`, `scan.writeJson`,
+  `source.writeSpanFields`, `source.writeOutlineFields`, `profile.writeRecord` and
+  `apply.writeReportJson`. Operations (`ops/ops.zig`) read each request's parameters and
+  write the envelope (`request`, `generation`, `scope`, `warnings`) around them. This
+  is how it is built today; the document does not ask for it to move.
 - **Record paths.** `scope.recordPath`, `scope.relativePath`, `scope.rootOfPath`,
   `scope.isLegacy`, `scope.legacy_root_id` are the record-path convention
   (`root_id/relative`, bare in the legacy root), which every answer carries; they may be

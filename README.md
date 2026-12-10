@@ -88,7 +88,7 @@ compares them). "Run on" names where this repository's suites or recorded tasks 
 
 | Interface | Entry | Run on | Read |
 |---|---|---|---|
-| Command line | among them `searchd index`, `query`, `evidence`, `find`, `scan`, `outline`, `read-span`, `profile`, `folder-profile`, `list-files`, `roots`, `apply`, `import-json`; `searchd --help` lists every command | macOS arm64; Linux x86_64 (CI) | `searchd --help`, [zig/README.md](zig/README.md) |
+| Command line | among them `searchd index`, `query`, `evidence`, `find`, `scan`, `outline`, `read-span`, `profile`, `folder-profile`, `list-files`, `roots`, `apply`, `import-json`; `searchd --help` lists every command | macOS arm64; Linux x86_64 (CI) | `searchd --help`, [zig/README.md](zig/README.md) (it lists every command) |
 | Command line, no index | `searchd search <folder> "<query>"`: built in memory, writes nothing, the same answers as `index` then `query` | macOS arm64; Linux x86_64 (CI) | [docs/direct-search.md](docs/direct-search.md) |
 | JSON-RPC over stdio | `searchd serve <dir>` | macOS arm64; Linux x86_64 (CI) | [docs/zig-rpc-service.md](docs/zig-rpc-service.md) |
 | JSON-RPC over loopback HTTP | `searchd serve <dir> --http 127.0.0.1:<port>` | macOS arm64, by hand ([S1-T1](docs/tasks/S1-T1.md)); no suite starts it | [docs/zig-rpc-service.md](docs/zig-rpc-service.md) |
@@ -119,14 +119,15 @@ Measured, macOS arm64 unless stated (each number is linked to its record):
 
 - **Size.** The library ships `ReleaseFast` from Dart 0.13.1
   ([ADR 0008](docs/decisions/0008-how-the-library-is-built.md)). The arm64 libraries committed
-  in [`native/`](bindings/dart/search_simpli/native/), which are those of package 0.13.8, are
-  2,055,552 B (the iOS framework binary), 2,094,840 B (macOS) and 2,104,928 B (Android) (read with
-  `stat -f %z` on 10 Dec 2026; they change with each package version). At 0.13.1, when the mode changed,
+  in [`native/`](bindings/dart/search_simpli/native/), which are those of package 0.13.9, are
+  2,055,552 B (the iOS framework binary), 2,094,840 B (macOS) and 2,105,152 B (Android) (read with
+  `stat -f %z` on 10 Dec 2026; they change with each package version; at 0.13.8 the Android library was
+  2,104,928 B and the other two the same as now). At 0.13.1, when the mode changed,
   they were 1,989,984 B, 2,012,824 B and 2,042,152 B, 749,000 to 820,192 B more per library than the
   `ReleaseSmall` build of 0.13.0 (1,221,960 to 1,243,240 B), 60 to 67 % larger, chosen by the
   maintainer for speed (warm queries and finds 24.8 to 62.3 % faster on macOS arm64) and for a read path
   that unrelated code moves far less. `searchd` (macOS arm64, `ReleaseFast`) is 2,455,512 B
-  (measured 10 Dec 2026 from `main`'s code at `4befaf4c`, in S6-T46's Report); the same build was 2,389,816 B on 4 Dec 2026
+  (measured 10 Dec 2026 from `main`'s code at `4befaf4c`, in S6-T46's Report, before S6-T41 changed the library's source; not read again since); the same build was 2,389,816 B on 4 Dec 2026
   ([S6-T29](docs/tasks/S6-T29.md)), and the difference is the code merged between the two dates.
 - **Reading a 10,000-file index.** A whole `searchd query` process takes about 0.02 s;
   a warm query 0.1–0.2 ms ([objective plan](docs/plans/2026-11-16-objective-plan.md#where-the-engine-stands-against-it),

@@ -1,6 +1,6 @@
 # Project state and continuation handoff
 
-Last updated: 2026-12-10 ([S6-T42](docs/tasks/S6-T42.md) merged, the newest entry under "Recent changes, newest first" below, where the merges recorded on this line since 16 Nov 2026 are kept)
+Last updated: 2026-12-10 ([S6-T46](docs/tasks/S6-T46.md) merged, the newest entry under "Recent changes, newest first" below, where the merges recorded on this line since 16 Nov 2026 are kept)
 
 Project: **Search Simpli** (`search-simpli`)
 
@@ -17,11 +17,27 @@ or implementation tasks; current search behavior and native artifacts are unchan
 
 ## Recent changes, newest first (6 Dec to 10 Dec 2026 and the weeks before)
 
-Until 10 Dec 2026 these entries were one paragraph on the "Last updated" line above; they were moved here, sentence for sentence, into 29 dated entries, one per merge or per day where the paragraph ran several together, and keep the words they had, so "Earlier the same day", "Before it" and "The day before" at the start of an entry compare it with the entry above it (the later one). The older dated sections that follow (from "How the library is built") are unchanged. **To add the next merge:** put a new `### <date> — <task>: <what it did>` entry directly below this paragraph (above the first `###` entry), and change the parenthesis of the "Last updated" line to the date and the task.
+Until 10 Dec 2026 these entries were one paragraph on the "Last updated" line above; they were moved here, sentence for sentence, into 33 dated entries, one per merge or per day where the paragraph ran several together, and keep the words they had, so "Earlier the same day", "Before it" and "The day before" at the start of an entry compare it with the entry above it (the later one). The older dated sections that follow (from "How the library is built") are unchanged. **To add the next merge:** put a new `### <date> — <task>: <what it did>` entry directly below this paragraph (above the first `###` entry), and change the parenthesis of the "Last updated" line to the date and the task.
+
+### 2026-12-10 — S6-T46: fourteen reference and architecture documents brought up to the code
+
+[S6-T46](docs/tasks/S6-T46.md) merged: fourteen reference and architecture documents brought up to the code, from the documentation audit of 10 Dec (sixteen of its findings closed; `zig/README.md` lists all nineteen commands); documents only.
+
+### 2026-12-10 — S6-T41: a write no longer publishes a file put at a temporary's name before the rename (package 0.13.9)
+
+Before it, the same day: [S6-T41](docs/tasks/S6-T41.md) merged as package 0.13.9: for the two section files of a write over an existing index, a file put at a temporary's name before the rename is no longer published: the name is looked up again after the sync and must still be the write's own file (its identity, not its bytes), a name that is gone or changed takes the copy from the mapping, and a second writer no longer sweeps the first writer's temporaries before it holds the lease; the header, the Dart binding and its README say what a host must do; 768 tests; the published files byte-identical to 0.13.8's.
+
+### 2026-12-10 — S6-T43: the evidence-pack measurement pairs each tuning case's two budgets
+
+Before it, the same day: [S6-T43](docs/tasks/S6-T43.md) merged: the evidence-pack measurement pairs each tuning case's result at 6,000 bytes with its result at 4,096 and reports four counts a surface (direct CLI 32 paired: 17 at both, 15 at neither, 0, 0; indexed tool 38: 23, 15, 0, 0), with the ids of changed cases and a refusal of any case that is not a tuning case; the comparison's design is pull request 31's; a script, its tests and documents, no engine code, no new package version.
+
+### 2026-12-10 — S6-T44: a write-level test for each of the merge's seven unpinned checks
+
+Before it, the same day: [S6-T44](docs/tasks/S6-T44.md) merged: the seven checks of the merge that no write-level test held (the inventory of S6-T38's ruling 35) are each held by a test now, four alone and three as a pair with the read that follows, each failing under a plant that removes its check; 754 tests; test file only, no new package version.
 
 ### 2026-12-10 — S6-T42: the two NFC timing tests read the thread's own processor time
 
-[S6-T42](docs/tasks/S6-T42.md) merged: the two NFC timing tests read the thread's own processor time, best of five, bounds unchanged, so a loaded runner no longer fails them: on a Mac under load the old tests passed 1 of 20 runs and the new 20 of 20, and GitHub's checks were green on three heads of the branch; test file only, no new package version.
+Before it, the same day: [S6-T42](docs/tasks/S6-T42.md) merged: the two NFC timing tests read the thread's own processor time, best of five, bounds unchanged, so a loaded runner no longer fails them: on a Mac under load the old tests passed 1 of 20 runs and the new 20 of 20, and GitHub's checks were green on three heads of the branch; test file only, no new package version.
 
 ### 2026-12-09 — S6-T39: the publish takes the merge's own file (package 0.13.8)
 

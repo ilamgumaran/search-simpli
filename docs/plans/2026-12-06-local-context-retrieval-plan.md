@@ -360,7 +360,9 @@ about 3); sizes, bytes and memory do not depend on that.
   9 Dec: [do not merge as one change](../reviews/2026-12-09-pr-31-evidence-budget-pairs-and-model-smoke.md);
   the per-case comparison could be taken after S6-T40 with follow-ups; the
   model smoke waits for the maintainer's answer to pull request 29's
-  questions.
+  questions. The comparison was taken in
+  [S6-T43](../tasks/S6-T43.md) (the model smoke was not): 17 and 23 cases
+  complete at both budgets, none only at the larger (measured) and none only at the smaller (which cannot happen: the packs are nested), on the two surfaces.
 - **`main`'s checks (10 Dec):** red from the documents-only merge of pull
   request 29 (`7cec7d9a`) on a wall-clock timing test that a loaded runner
   fails; [S6-T42](../tasks/S6-T42.md), merged the same day, makes the two

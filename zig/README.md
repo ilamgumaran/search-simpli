@@ -1,47 +1,50 @@
-# Zig engine seed
+# The Zig engine
 
-This directory begins the production engine path without pretending the durable engine already exists. The current allocation-free, in-memory core includes:
+This folder holds the search engine: `searchd`, a command line that also serves JSON-RPC and MCP, and the C ABI library `search_simpli` that the Dart package and other hosts load. What it does, as of contract 2.11.0 (10 Dec 2026): it indexes a folder of text, Markdown and source files into immutable, checksummed generations, and answers lexical (BM25) queries, with a vector channel and reciprocal-rank fusion for an index that holds vectors, with cited evidence. [The architecture document](../docs/architecture.md), "As built", is the overview.
 
-- versioned ASCII and Unicode-aware analysis (native folder indexing defaults to analyzer-v2);
-- corpus-level BM25 scoring;
-- exact cosine scoring for supplied vectors;
-- independent lexical and semantic ranks;
-- reciprocal-rank fusion with component explanations;
-- deterministic top-k results and explicit dimension/workspace errors.
-- a versioned, checksummed immutable document/vector segment codec;
-- golden tests proving hybrid results survive a segment round trip.
-- an in-memory inverted term dictionary and postings index whose BM25 and hybrid results match the scan oracle;
-- an integrated segment → decode → postings → hybrid golden test.
-- a versioned checksummed `HYBLEX01` lexical segment whose decoded postings preserve BM25 and hybrid results without re-tokenizing text.
-- a `HYBMAN01` generation manifest that cross-validates both immutable sections and pins analyzer/model ids;
-- filesystem-backed atomic publication and load: synced immutable generation files become visible only through replacement of `MANIFEST`.
-- advisory single-writer leasing plus conservative current/orphan generation scanning.
-- backward-readable v3 document records with persisted source path/line citations and required access labels;
-- a loaded `Engine` API that queries persisted postings/vectors and returns cited evidence.
-- a live newline-delimited JSON-RPC tool service with search/read/list/status and an explicit query-vector boundary.
-- a validated neutral-JSON importer that constructs and atomically publishes document/vector and lexical sections produced from the Python file indexer.
-- pre-rank lexical/vector authorization, filtered source/read operations, and bounded allocation-free principal parsing.
+| Folder | Holds |
+|---|---|
+| `src/core/` | The core: formats, indexing, search, the writer. It knows no interface (module `core`). |
+| `src/ops/` | Operations every interface calls (module `operations`, imports `core`). |
+| `src/interfaces/` | The interfaces: `main.zig` and `cli.zig` are `searchd`, `rpc.zig` is `serve`, `mcp.zig` is `mcp`, `abi.zig` is the C ABI library. |
+| `src/tests/` | Tests, benchmarks and tools that cross layers. |
+| `include/` | `search_simpli.h`, the C ABI header. |
+| `tests/` | `abi_test.c`, the C conformance harness. |
 
-Pinned validation toolchain: Zig 0.16.0.
+The layer rules are in [layers](../docs/layers.md); `scripts/check_layers.py` enforces them.
+
+## Build and test
+
+Use Zig 0.16.0, exactly.
 
 ```sh
 cd zig
-zig build test
-zig build run -- --help
-zig build run -- demo
-zig build -Doptimize=ReleaseFast
-./zig-out/bin/searchd benchmark 8000 32 51 hybrid
-# into a fresh directory: a number at or below the directory's highest
-# generation is refused (StaleGeneration, S6-T21)
-zig build run -- import-json /tmp/search-snapshot /tmp/zig-snapshot.json
-zig build run -- serve /tmp/search-snapshot
+zig build test                       # the unit tests: one step each for core, operations, interfaces, tests, profile and fastmem
+zig build test-abi                   # the C ABI conformance harness (tests/abi_test.c)
+zig build -Doptimize=ReleaseFast     # searchd, in zig-out/bin/
+zig build lib                        # the static and shared C libraries for macOS arm64, iOS arm64, Android arm64 and Linux x86_64, under zig-out/lib/<target>/
+zig build run -- --help              # every command
 ```
 
-The sources sit in one folder per layer ([docs/layers.md](../docs/layers.md)):
-`src/core/` (the module `core`), `src/ops/` (the module `operations`, which imports
-`core`), `src/interfaces/` (`main.zig` is `searchd`, `abi.zig` the C ABI libraries) and
-`src/tests/` (the tests, benchmarks and tools that cross layers). `zig build test` runs
-one step per folder and the `fastmem` step.
+`zig build lib` needs the iPhoneOS SDK (macOS with Xcode) for the iOS target and `SS_ANDROID_NDK` for the Android one; without them it skips those and says so. Shipped Dart libraries are built by `bindings/dart/search_simpli/tool/build_native.sh`. [CONTRIBUTING](../CONTRIBUTING.md) lists the checks to run before a change; CI runs `.github/workflows/checks.yml` and `.github/workflows/native-package.yml`.
+
+## Use it
+
+From the repository root, after a `ReleaseFast` build:
+
+```sh
+./zig/zig-out/bin/searchd index fixtures/knowledge --out .search/demo
+./zig/zig-out/bin/searchd query .search/demo "how does hybrid search combine results" --top-k 2
+./zig/zig-out/bin/searchd serve .search/demo     # JSON-RPC on standard input and output
+```
+
+`searchd --help` lists the commands: `index`, `query`, `evidence`, `find`, `scan`, `outline`, `read-span`, `profile`, `folder-profile`, `list-files`, `roots`, `apply`, `search` (no index), `import-json`, `serve`, `mcp`, `init-demo`, `demo` and `benchmark`. The references:
+
+- C ABI: [zig-engine-api](../docs/zig-engine-api.md) and the header's comments.
+- JSON-RPC: [zig-rpc-service](../docs/zig-rpc-service.md), [tool-protocol](../docs/tool-protocol.md); MCP: [mcp-server](../docs/mcp-server.md).
+- Searching a folder with no index: [direct-search](../docs/direct-search.md).
+- What a host must do about an index folder: [generation-lifecycle](../docs/generation-lifecycle.md).
+- Formats: [docs/README.md](../docs/README.md), "Persistence".
 
 A benchmark or tool of `src/core/` runs on its own, from the repository root:
 
@@ -51,28 +54,20 @@ zig run -OReleaseFast zig/src/core/nfc_bench.zig -- FILE [RUNS]
 zig run -OReleaseFast zig/src/core/nfc_dump.zig -- IN OUT
 ```
 
-A benchmark of `src/tests/` imports the modules, so name them (`-lc` where the
-benchmark's own usage line has it; `scripts/mcp_overhead.py` builds this command):
+A benchmark of `src/tests/` imports the modules, so name them (`-lc` where the benchmark's own usage line has it; `scripts/mcp_overhead.py` builds this command):
 
 ```sh
 zig run -lc -OReleaseFast --dep core --dep operations -Mroot=zig/src/tests/fold_bench.zig \
   --dep core -Moperations=zig/src/ops/operations.zig -Mcore=zig/src/core/core.zig -- INDEX
 ```
 
-The same form runs `filename_bench.zig`, `fuzzy_bench.zig`, `title_field_bench.zig` and
-`mcp_bench.zig` (without `-lc`) with their own arguments.
+The same form runs `filename_bench.zig`, `fuzzy_bench.zig`, `title_field_bench.zig` and `mcp_bench.zig` (without `-lc`) with their own arguments.
 
-Use the pinned Zig 0.16.0 toolchain. Native Linux CI runs the engine, ABI and Python CLI suites; macOS/iOS shipped-library verification remains a separate platform step. The Python behavioral tests remain the cross-language baseline.
+## Limits that are still true
 
-The search core uses caller-owned slices rather than allocating. Channel ranks and final RRF ordering use deterministic in-place `O(n log n)` sorts; the persistent postings path avoids scanning non-matching lexical documents while exhaustive vectors remain the correctness baseline. `benchmark` measures the real postings + vector + fusion path and reports total plus lexical/ranking stage percentiles.
-
-Opt-in `--filename-index` and `--search-field filename|both` add separate filename and content match sections with actual terms and source citations. See the [implementation handoff](../docs/tasks/directory-filename-implementation.md). Body-only defaults remain unchanged. Source contract is 1.3.0; bundled libraries await the genuine Mac/iOS rebuild.
-
-Current limitations: quoted queries do not enforce phrase order, and the raw Zig service expects query embeddings from its caller. `zig_gateway.py` provides the intended text-only tool surface with exact model-fingerprint validation. Both dependency-free PPMI and local FastEmbed/BGE 384-dimensional snapshots have been imported and queried, but the neural evidence is still diagnostic rather than production-ready.
-
-Next modules should be introduced in this order:
-
-1. preserve versioned analyzer compatibility; evaluate full-casefold parity separately from the already implemented analyzer-v2 NFC/simple-fold path;
-2. add platform-specific directory sync, reader leases/epochs, rollback policy, and generation-safe garbage collection;
-3. connect gateway labels to authenticated identities and decide label-aware BM25 versus separate tenant indexes;
-4. evolve `postings.zig` into a sorted dictionary, compressed posting blocks, and BM25 top-k pruning.
+- **Quoted queries do not enforce phrase order in `query`, `evidence`, `search` (no index) or `search_knowledge` (JSON-RPC, MCP, and `ss_query` by reading).** The quotes are ignored: on a two-file test (one file with "quiet river", one with "river quiet") each returned both files, exactly as the unquoted query did. For an exact phrase use `find` (the command, the JSON-RPC method, the MCP tool or `ss_find`): a query in double quotes is a phrase there (`zig/src/core/find.zig`, line 17), and it returned only the file holding the words in order.
+- An index that `searchd index` or `ss_index_folder` builds holds no vectors, so it answers lexically. A vector query needs a snapshot with vectors (from `import-json`) and a query vector that the caller supplies: the raw service never embeds text. `zig_gateway.py` at the repository root is the reference's text-only gateway ([query-embedding-gateway](../docs/query-embedding-gateway.md)); the neural evidence is diagnostic, not production-ready.
+- Every write publishes a whole new generation: there is no write-ahead log or delta segment ([incremental-indexing](../docs/incremental-indexing.md)). The postings carry no skip data or block maxima ([postings-design](../docs/postings-design.md)).
+- Nothing may change an index's files in place while a handle is open or a write runs: keep the index out of a folder a tool syncs, and let a backup tool read it only while no handle is open and no write runs ([generation-lifecycle](../docs/generation-lifecycle.md)).
+- Path scope, roots and labels narrow what a caller sees; they are not authentication ([authorization](../docs/authorization.md)).
+- Measured on macOS arm64; Linux x86_64 runs the suites in CI; Android and iOS are built, not measured ([measured-baseline](../docs/measured-baseline.md)).

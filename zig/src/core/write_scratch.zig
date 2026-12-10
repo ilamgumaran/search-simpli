@@ -118,11 +118,16 @@ pub var test_part_bytes: u64 = 0;
 /// Test builds only: the publish's `fsync` of a named section is refused as a
 /// full disk would (error.NoSpaceLeft).
 pub var test_refuse_named_sync: bool = false;
+/// Test builds only (S6-T41 ruling 14): the real file syncs of the publish,
+/// counted, and the N-th (1-based, 0 = none) made to fail with `InputOutput`.
+pub var test_file_syncs: usize = 0;
+pub var test_fail_file_sync_at: usize = 0;
 /// Test builds only (S6-T39 ruling 13): the steps of a named section file's
 /// life, each reported with the file's name right after it: made, written
 /// (sealed and mapped), synced and renamed (the last two by the publish), so a
-/// test can place a failure or a kill at each.
-pub const Point = enum { created, written, synced, renamed };
+/// test can place a failure or a kill at each. `checked` (S6-T41) is the
+/// moment after the publish's identity check of the name and before its rename.
+pub const Point = enum { created, written, synced, renamed, checked };
 pub var test_at_point: ?*const fn (Point, [temp_name_len]u8) void = null;
 
 fn refused(step: Step, file_index: usize) bool {

@@ -516,9 +516,19 @@ class SearchSimpli {
   /// folder holds up to two files named `ss-tmp-<16 hex digits>.part`, each up
   /// to the size of one section (92 MB together at the twelfth call of 2,000
   /// small files of a term-heavy series, 190 MB for larger files, on a Mac);
-  /// a kill or a power loss can leave them and the next write removes every
-  /// name of exactly that shape, so never give a file of your own such a
-  /// name, and never delete, move or sync one while a write may be running.
+  /// a kill or a power loss can leave them and the next write removes up to
+  /// 64 names of exactly that shape a write (a kill leaves at most two), so
+  /// never give a file of your own such a name, and never delete, move,
+  /// replace or sync one while a write may be running. From 0.13.9, for the
+  /// two section files of a write over an existing index, a file put at the
+  /// temporary's name up to the rename is never published (the engine
+  /// publishes its own bytes; a temporary deleted there is written again);
+  /// the publish's other temporaries of that name shape (the manifest's, the
+  /// copy's own) are renamed by name without that check. The file's identity
+  /// is checked, not its bytes: a published file or the manifest changed in
+  /// place or replaced afterwards is found by the next open's checksums, and
+  /// the write may have reported success. The rule is unchanged for every
+  /// such name.
   /// Keep [dirPath] out of iCloud Drive and out of any folder a tool syncs or
   /// backs up while a write runs. Names of exactly 16 hexadecimal digits left
   /// by 0.13.7 and earlier are not removed by the engine; delete them while
@@ -582,6 +592,21 @@ class SearchSimpli {
   /// to contribute to publishing a new one (see the S1-T3 tester's verdict,
   /// `docs/tasks/S1-T3.md` criterion 1, and `ss_index_folder`'s doc comment
   /// in `zig/include/search_simpli.h`).
+  ///
+  /// **What the call does to [dirPath], and what the host must do.** With
+  /// `update: true` it takes the path of [applyChanges], and every duty
+  /// stated on that method's comment holds for [dirPath] the same way (read
+  /// it: it is not repeated). In short: the call maps the previous
+  /// generation's section files read-only and writes the new generation's two
+  /// large sections to files named `ss-tmp-<16 hex digits>.part` in
+  /// [dirPath] that it renames into place, so it needs free space for the new
+  /// generation once; nothing else may write, delete, move, replace or sync a
+  /// file in [dirPath] while a write may run; never give a file of your own
+  /// a name of that shape; a kill can leave such names and the next write that
+  /// takes the writer lease (this call with `update: true`, and
+  /// [applyChanges]) removes up to 64 of them; keep [dirPath] out of iCloud
+  /// Drive and any folder a tool syncs or backs up. A full rebuild makes
+  /// temporaries of the same name shape too, so the same duties hold.
   ///
   /// [options.update] (default `false`) selects a full rebuild (always
   /// publishing the next free generation) or an incremental update

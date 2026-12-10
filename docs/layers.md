@@ -69,8 +69,13 @@ python3 scripts/check_test_counts.py --run      # needs Zig 0.16 on PATH; also r
   module `operations`, the module `interfaces` or a path outside `core/`.
 - **Operations** (`ops/`) imports the module `core` and operations files. It is the
   one seam every interface calls: the scoped service, the folder-knowledge operations
-  as canonical JSON (so every surface answers the same request with the same bytes),
-  and the shared parts of a query report.
+  (they read each request's parameters and write the envelope of the answer, `request`,
+  `generation`, `scope` and `warnings`, in `ops/ops.zig`, so every surface answers the
+  same request with the same bytes), and the shared parts of a query report. Not all of
+  the contract's JSON is written there: the core writes the per-item fields
+  (`find.writeFields`, `scan.writeJson`, `source.writeSpanFields`,
+  `source.writeOutlineFields`, `profile.writeRecord`, `apply.writeReportJson`) and
+  parses the `apply_changes` request itself (`apply.parseRequest`, inside `apply.applyChanges`, which operations call); operations call those writers; see [core-api](core-api.md), "Names that look like internals".
 - **Interfaces** (`interfaces/`) import the modules `core` and `operations`. An
   interface importing another interface fails the check unless the pair is listed as
   allowed (below).
@@ -87,7 +92,7 @@ python3 scripts/check_test_counts.py --run      # needs Zig 0.16 on PATH; also r
   Kotlin, Python) does the same.
 - **The Python reference** (`src/search_platform/`, `search.py` and the scripts
   beside it) is a separate implementation that pins behaviour. It talks to the
-  engine only as a process (`searchd`) and is not part of this check.
+  engine as a process (`searchd`), except that measurement scripts and some tests call the C ABI of the built library through `ctypes` (for example `scripts/capture_query_outputs.py`, `scripts/capture_find_pages.py`, `scripts/measured_baseline.py`; `git grep -l 'import ctypes' -- scripts tests` lists them). It is not part of this check.
 
 ## Imports between interfaces, today
 
