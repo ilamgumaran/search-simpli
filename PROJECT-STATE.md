@@ -1,6 +1,6 @@
 # Project state and continuation handoff
 
-Last updated: 2026-12-10 ([S6-T46](docs/tasks/S6-T46.md) merged, the newest entry under "Recent changes, newest first" below, where the merges recorded on this line since 16 Nov 2026 are kept)
+Last updated: 2026-12-10 ([S6-T47](docs/tasks/S6-T47.md) merged, the newest entry under "Recent changes, newest first" below, where the merges recorded on this line since 16 Nov 2026 are kept)
 
 Project: **Search Simpli** (`search-simpli`)
 
@@ -19,9 +19,13 @@ or implementation tasks; current search behavior and native artifacts are unchan
 
 Until 10 Dec 2026 these entries were one paragraph on the "Last updated" line above; they were moved here, sentence for sentence, into 33 dated entries, one per merge or per day where the paragraph ran several together, and keep the words they had, so "Earlier the same day", "Before it" and "The day before" at the start of an entry compare it with the entry above it (the later one). The older dated sections that follow (from "How the library is built") are unchanged. **To add the next merge:** put a new `### <date> — <task>: <what it did>` entry directly below this paragraph (above the first `###` entry), and change the parenthesis of the "Last updated" line to the date and the task.
 
+### 2026-12-10 — S6-T47: the front door, the contributor's process and "what is next" brought up to the repository
+
+[S6-T47](docs/tasks/S6-T47.md) merged: the README, `CONTRIBUTING.md`, the roles, the journey pages, the plans' state lines and the decision records brought up to the repository as it is, from the documentation audit of 10 Dec; this file's "Last updated" paragraph became the dated entries of this section; the plans no longer say the pause of 22 Nov is closed (it has no recorded end, and whether it is over is the maintainer's to say); documents only.
+
 ### 2026-12-10 — S6-T46: fourteen reference and architecture documents brought up to the code
 
-[S6-T46](docs/tasks/S6-T46.md) merged: fourteen reference and architecture documents brought up to the code, from the documentation audit of 10 Dec (sixteen of its findings closed; `zig/README.md` lists all nineteen commands); documents only.
+Before it, the same day: [S6-T46](docs/tasks/S6-T46.md) merged: fourteen reference and architecture documents brought up to the code, from the documentation audit of 10 Dec (sixteen of its findings closed; `zig/README.md` lists all nineteen commands); documents only.
 
 ### 2026-12-10 — S6-T41: a write no longer publishes a file put at a temporary's name before the rename (package 0.13.9)
 
