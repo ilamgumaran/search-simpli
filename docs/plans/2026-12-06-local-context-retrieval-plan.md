@@ -348,8 +348,9 @@ about 3); sizes, bytes and memory do not depend on that.
   exact-citation dedup arm had nothing to remove on this workload. It is a
   measurement and a script, not a gate, a default or a step of S7-T5; the
   questions of pull request 29 (a model replay at all, which model, who
-  pays, whether tokens may gate, D8) stay with the maintainer. Owed: a test
-  that runs `replay()` end to end (the review's finding 4).
+  pays, whether tokens may gate, D8) stay with the maintainer. The test that
+  runs `replay()` end to end and the stubbed-answer tests of its exit status
+  exist (S6-T40; the review's finding 4).
 
 ## What this document does not decide
 

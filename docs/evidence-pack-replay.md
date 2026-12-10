@@ -91,6 +91,13 @@ the runtime default, favours one budget, or is an answer result. (The second
 and third paragraphs were corrected at the merge, as above; the figures added
 are the review's, measured on macOS arm64 with byte-identical reports.)
 
-**Open after the merge (the review's finding 4):** no test runs `replay()`,
-so its two safety properties (only tuning cases are sent; an invalid citation
-fails the run) are not pinned by a test.
+**Tests (S6-T40, closing the review's finding 4):** `replay()` and `main()`
+are run by tests. An end-to-end test against the real `searchd` observes every
+request and asserts that only the 44 tuning ids are sent (no other case id,
+and no query of a case outside the tuning split), no request error, no invalid
+citation, the counts of the table above and equal reports from two empty
+folders; it is skipped when `SEARCH_SIMPLI_NO_ZIG=1`. Unit tests with stubbed
+answers (no `searchd`) assert that an invalid citation or a request error makes
+the exit status nonzero, that only tuning ids are asked for, that a non-empty
+or existing-file `--scratch` is refused before anything is written, and that a
+case with a must-not-cite path and no required part found is not complete.
