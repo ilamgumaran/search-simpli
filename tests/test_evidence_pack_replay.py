@@ -1,8 +1,13 @@
 from __future__ import annotations
 
+import contextlib
+import io
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import evidence_pack_replay as replay
@@ -78,6 +83,142 @@ class EvidencePackTests(unittest.TestCase):
         for budget, policy in [(-1, "prefix"), (6000, "unknown")]:
             with self.assertRaises(ValueError):
                 replay.pack([], budget, policy)
+
+
+class StubbedAnswers:
+    """The engine replaced by canned answers, so replay() and main() run with no searchd.
+
+    Exactly one answer, the first on the faulty surface whose case has a required part, is replaced by `fault`:
+    "valid" (a citation that matches the written file), "bad_text" (a citation whose text is not the file's),
+    "bad_locator" (lines outside the file) or "error" (a request error). Every other answer is empty."""
+
+    def __init__(self, surface, fault):
+        self.surface, self.fault = surface, fault
+        self.folder = None
+        self.used = False
+        self.run = mock.Mock()
+        self.sent = {"direct": [], "index": []}
+
+    def answer(self, surface, case):
+        empty = {"units": [], "reported": replay.score.empty_reported(), "error": None}
+        self.sent[surface].append(case["id"])
+        if surface != self.surface or self.used or not case["parts"]:
+            return empty
+        self.used = True
+        if self.fault == "error":
+            return replay.score.error_answer("stub")
+        path = case["parts"][0][0]["path"]
+        lines = replay.score.split_lines((self.folder / path).read_text(encoding="utf-8"))
+        unit = {"path": path, "start_line": 1, "end_line": 1, "line": None, "text": lines[0],
+                "bytes": len(lines[0].encode("utf-8"))}
+        if self.fault == "bad_text":
+            unit["text"] = "text that the file does not hold"
+        elif self.fault == "bad_locator":
+            unit["end_line"] = unit["start_line"] = len(lines) + 5
+        return dict(empty, units=[unit])
+
+    def ask(self, binary, case, rp, ctx):
+        self.folder = ctx["folder"]
+        return self.answer("direct", case)
+
+    def answer_from_tool(self, case, response, root):
+        return self.answer("index", case)
+
+    def patches(self):
+        return mock.patch.multiple(
+            replay.score, run=self.run, ask=self.ask,
+            serve_batch=lambda binary, index, calls, cwd: [None] * len(calls),
+            answer_from_tool=self.answer_from_tool)
+
+
+class StubbedRunTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.binary = Path(self.tmp.name) / "searchd"
+        self.binary.write_bytes(b"not an engine")
+        self.scratch = Path(self.tmp.name) / "scratch"
+
+    def run_main(self, stub, scratch=None):
+        out, err = io.StringIO(), io.StringIO()
+        with stub.patches(), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            status = replay.main(["--searchd", str(self.binary), "--scratch", str(scratch or self.scratch)])
+        return status, out.getvalue(), err.getvalue()
+
+    def test_a_matching_citation_is_counted_and_the_run_succeeds(self):
+        status, out, _ = self.run_main(StubbedAnswers("direct", "valid"))
+        self.assertEqual(status, 0)
+        surfaces = json.loads(out)["surfaces"]
+        self.assertEqual((surfaces["direct"]["citations_checked"], surfaces["direct"]["citations_invalid"]), (1, 0))
+        self.assertEqual(surfaces["index"]["citations_checked"], 0)
+
+    def test_a_citation_that_does_not_match_the_file_is_invalid_and_fails_the_run(self):
+        for surface in ("direct", "index"):
+            for fault in ("bad_text", "bad_locator"):
+                with self.subTest(surface=surface, fault=fault):
+                    with tempfile.TemporaryDirectory() as tmp:
+                        status, out, _ = self.run_main(StubbedAnswers(surface, fault), Path(tmp) / "s")
+                    self.assertEqual(status, 1)
+                    surfaces = json.loads(out)["surfaces"]
+                    self.assertEqual(surfaces[surface]["citations_invalid"], 1)
+                    self.assertEqual(surfaces[surface]["citations_checked"], 1)
+                    other = "index" if surface == "direct" else "direct"
+                    self.assertEqual(surfaces[other]["citations_invalid"], 0)
+
+    def test_a_request_error_is_counted_and_fails_the_run(self):
+        for surface in ("direct", "index"):
+            with self.subTest(surface=surface):
+                with tempfile.TemporaryDirectory() as tmp:
+                    status, out, _ = self.run_main(StubbedAnswers(surface, "error"), Path(tmp) / "s")
+                self.assertEqual(status, 1)
+                report = json.loads(out)["surfaces"]
+                self.assertEqual(report[surface]["request_errors"], 1)
+                self.assertEqual(report[surface]["citations_invalid"], 0)
+
+    def test_only_tuning_cases_reach_the_engine_stubs(self):
+        stub = StubbedAnswers("direct", "valid")
+        _, out, _ = self.run_main(stub)
+        doc = json.loads(replay.score.DEFAULT_CASES.read_text(encoding="utf-8"))
+        tuning = {c["id"] for c in replay.score.mark_seen(doc["cases"]) if c["split"] == "tuning"}
+        every = {c["id"] for c in doc["cases"]}
+        self.assertEqual(len(tuning), 44)
+        for surface, ids in stub.sent.items():
+            # A case that cannot be said on a surface is not sent there, so the sent ids are inside the 44.
+            self.assertEqual(sorted(set(ids) - tuning), [], surface)
+            self.assertEqual(len(ids), len(set(ids)), surface)
+            self.assertEqual(len(ids), json.loads(out)["surfaces"][surface]["paired_cases"], surface)
+            self.assertEqual(json.loads(out)["surfaces"][surface]["tuning_cases"], 44, surface)
+        self.assertEqual(sorted((set(stub.sent["direct"]) | set(stub.sent["index"])) & (every - tuning)), [])
+
+    def test_a_non_empty_or_existing_file_scratch_is_refused_before_anything_is_written(self):
+        folder = Path(self.tmp.name) / "occupied"
+        folder.mkdir()
+        (folder / "keep.txt").write_text("mine", encoding="utf-8")
+        file_scratch = Path(self.tmp.name) / "a-file"
+        file_scratch.write_text("mine", encoding="utf-8")
+        for target in (folder, file_scratch):
+            with self.subTest(target=target.name):
+                stub = StubbedAnswers("direct", "valid")
+                status, out, err = self.run_main(stub, target)
+                self.assertEqual(status, 1)
+                self.assertEqual(out, "")
+                self.assertIn("evidence pack replay:", err)
+                self.assertEqual(stub.sent, {"direct": [], "index": []})
+                stub.run.assert_not_called()
+        self.assertEqual([p.name for p in folder.iterdir()], ["keep.txt"])
+        self.assertEqual((folder / "keep.txt").read_text(encoding="utf-8"), "mine")
+        self.assertEqual(file_scratch.read_text(encoding="utf-8"), "mine")
+
+    def test_a_case_with_a_must_not_cite_path_and_no_required_part_found_is_not_complete(self):
+        decoy = passage("decoy.md", "decoy")
+        with_part = case("answer.md", forbidden=["decoy.md"])
+        no_part = case(forbidden=["decoy.md"])
+        for question, units in ((with_part, [decoy]), (with_part, []), (no_part, [decoy]), (no_part, [])):
+            result = replay.measure(question, units)
+            self.assertFalse(result["complete_evidence"])
+            self.assertEqual(result["required_parts_found"], 0)
+        self.assertTrue(replay.measure(with_part, [passage("answer.md", "answer")])["complete_evidence"])
+        self.assertTrue(replay.measure(with_part, [decoy])["forbidden_support"])
 
 
 if __name__ == "__main__":
