@@ -1,14 +1,27 @@
-# Process for Search Simpli tasks (from 2026-09-13)
+# Process for Search Simpli tasks
 
-Same loop as `simpli-helper/docs/process/ROLES.md` (read it): the orchestrator
-writes a task file with acceptance criteria; a Sonnet 5 builder implements it in
-its own git worktree (`task/<id>`), fills the Report from real output, runs the
-check after writing the Report; an Opus 5 tester verifies every criterion from
-its own output, writes the Verdict, merges to `main` with `--no-ff`.
-Check command here: `python3 -m unittest discover -s tests` plus `zig build test`
-in `zig/` with the pinned toolchain (`~/development/zig/zig-0.16.0-macos-aarch64/zig` (Zig 0.16.0)).
-Measured numbers only; no `Claude-Session:` trailers (public repo); no home
-paths or device identifiers in tracked files.
+This is the loop as it runs today (from series S7, 6 Dec 2026). The dated rules below stay in force and
+say why each was added; where an older rule names a role
+differently (a "tester", a "verifier", an "Opus 5 tester merges"), the opening here and the
+[rule of 2026-12-06 (series S7)](#rule-added-2026-12-06-series-s7-the-maintainers-decision) win for
+a task filed after that date. A task filed before it keeps the roles its task file names.
+
+1. **The orchestrator** (Fable 5.2) reviews the specification, writes the plan, the task file (its
+   acceptance criteria and numbered rulings) and the rulings on a builder's deviations, and **merges
+   to `main` with `--no-ff`**. The maintainer decides what the plans leave open.
+2. **A builder** (Sonnet 5.5) implements one task in its own git worktree on `task/<id>`, fills in the
+   task file's Report from real output and runs the checks after writing it.
+3. **A validator** (a different Sonnet 5.5 agent) reruns every suite and check from a clean tree,
+   plants faults and recomputes every number in the Report; it fills in "Validation" (each task file names its roles; for a small task without engine code the orchestrator has joined validation and review in one look, as for S7-T3a).
+4. **A reviewer** (Opus 5.5) reads the diff, the rulings and the validation, and writes the Verdict.
+5. The check commands are those of [CONTRIBUTING.md](../../CONTRIBUTING.md) (the suites, in Debug and in
+   ReleaseFast, `scripts/check_layers.py`, `scripts/check_test_counts.py --run`,
+   `scripts/check_requirements.py` and `scripts/check_no_home_paths.py`), with the pinned Zig 0.16.0 on
+   `PATH` and `SEARCH_SIMPLI_LIBRARY_PATH` unset.
+6. **Before the merge**, whoever merges reads GitHub's `checks` workflow on the task branch's head and merges only when it is green, or says in the merge message which step failed and why that is not the change's doing ([rule of 2026-12-06 (S6-T30)](#rule-added-2026-12-06-s6-t30)).
+
+Measured numbers only; no `Claude-Session:` trailers (public repository); no home paths or device
+identifiers in tracked files; invented names only.
 
 ## Rule added 2026-09-30 (S1-T6)
 Run this repository's suites with `SEARCH_SIMPLI_LIBRARY_PATH` **unset**. `simpli-helper/tools/env.sh` exports it (pointing at the app's pinned copy in the pub cache), and it outranks the package's own `native/` libraries, so a shell that sourced that file tests an older library and reports failures that are not in this repository. Source it for the Dart/Flutter PATH if needed, then `unset SEARCH_SIMPLI_LIBRARY_PATH`.

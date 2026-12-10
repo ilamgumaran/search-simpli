@@ -55,6 +55,11 @@ PYTHONHASHSEED=0 python3 scripts/relevance_smoke.py --pack j2 --output .search/j
 python3 scripts/j2_gate.py .search/j2.json
 ```
 
+The two `relevance_smoke.py` are one program: the root file is the runner, and
+`scripts/relevance_smoke.py` is a wrapper that forwards its arguments to it (its docstring says
+so). Both take the same arguments and run the same `main`; the commands above call the root file
+with a corpus and judgments, and the wrapper with `--pack`.
+
 (The tests that need Zig are skipped here, and the run says how many.)
 
 **Zig engine and C ABI** (the `native-linux` job):
@@ -94,13 +99,27 @@ python3 scripts/ci_unicode_goldens.py --check-version
 python3 scripts/ci_unicode_goldens.py
 ```
 
-**Dart binding** (not in CI; run on a Mac):
+**Dart binding** (run on a Mac by hand, and in CI by the `native-package` workflow, below):
 
 ```sh
 cd bindings/dart/search_simpli
 dart pub get
+dart analyze lib test
 dart test                           # all passed; needs Zig on PATH (it builds searchd)
 ```
+
+**The `native-package` workflow** (`.github/workflows/native-package.yml`, one job on `macos-14`,
+a separate file from `checks.yml`). It runs on every pull request that touches `zig/**`,
+`contracts/**`, `bindings/dart/search_simpli/tool/**`, `tests/test_library_memory.py` or the
+workflow file itself (not on a push to `main`, nor on a push to a `task/**` branch, so a task merged without a pull request is not checked by it). It runs the filename-complexity guard on macOS in
+Debug and ReleaseFast, rebuilds the three natives with `tool/build_native.sh` and checks them with
+`tool/check_native.sh` and `tests.test_native_freshness`, runs `tests.test_library_memory` against
+the rebuilt macOS library (**a skip, an expected failure or a wrong test count fails the step**),
+then `dart analyze lib test` and `dart test` on the package, and uploads the rebuilt natives as an
+artifact for seven days. The workflow and its Dart steps have run since 1 Nov 2026
+(`be795423`); the memory step was added on 7 Dec 2026 in `ce8cc81a` (S6-T33), and `658d03da`
+(S6-T34) made an expected failure or a test count other than the file's fail it. Whether a green run of it is required before a
+merge is not written in this repository.
 
 **Before every commit:**
 
@@ -109,18 +128,22 @@ python3 -I scripts/check_no_home_paths.py
 git grep -nP ' +$' -- '*.md' '*.py'   # no output: no trailing whitespace
 ```
 
-## Task files, builders and verifiers
+## Task files and the four roles
 
 Work in this repository is done as tasks. A task file, `docs/tasks/<id>.md`, states the
 source of the work, numbered **Rulings** (what must be true at the end) and notes for the
-builder. The builder works on its own branch `task/<id>`, fills in the task file's
-**Report** from real output (commands, counts, measured numbers, every deviation), and
-pushes. A **different** agent or person, the verifier, reproduces every claim from its own
-runs, writes the **Verdict** and merges to `main` with `--no-ff`; a builder never verifies
-its own work. Deviations are ruled on by the orchestrator in the task file before
-verification. The full rules, with the lessons that added each one, are in
+builder. Since series S7 (6 Dec 2026) four roles take part, and none checks its own work (each task file names its roles; for a small task without engine code the orchestrator has joined validation and review in one look, as for S7-T3a):
+the **builder** (Sonnet 5.5) works on its own branch `task/<id>`, fills in the task file's
+**Report** from real output (commands, counts, measured numbers, every deviation) and pushes;
+a **validator** (a different agent) reruns every suite and check from a clean tree and
+recomputes the Report's numbers, filling in **Validation**; a **reviewer** (Opus 5.5) reads the
+diff and writes the **Verdict**; the **orchestrator** (Fable 5.2) writes the plan, the task files
+and the rulings on deviations, and **merges to `main` with `--no-ff`**. The maintainer decides what the
+plans leave open. A task filed before series S7 names its own roles (a builder and a verifier; its
+State line says who merged). The full rules, with the lessons that added each one, are in
 [docs/process/ROLES.md](docs/process/ROLES.md). The order of work is the
-[objective plan](docs/plans/2026-11-16-objective-plan.md) and
+[objective plan](docs/plans/2026-11-16-objective-plan.md), the
+[S7 plan](docs/plans/2026-12-06-local-context-retrieval-plan.md) and
 [docs/journey/03-next.md](docs/journey/03-next.md).
 
 ## The evidence rule
@@ -130,7 +153,10 @@ Every document says which of these a statement is: **implemented and verified**,
 a **future option**. Numbers are measured, never estimated, and come with the command,
 the build mode, the corpus and the machine. A speed regression test asserts a growth ratio
 across sizes, never a single wall-clock threshold. An experiment that changes a decision
-is recorded in [EXPERIMENTS.md](EXPERIMENTS.md) and [PROJECT-STATE.md](PROJECT-STATE.md).
+is recorded in its task file (setup, commands, numbers and the verdict), with a dated
+entry in [PROJECT-STATE.md](PROJECT-STATE.md); [EXPERIMENTS.md](EXPERIMENTS.md) holds the
+long entries up to 14 Nov 2026 and, since 10 Dec 2026, a pointer to the task files that
+followed (series S6 and S7), which are the ledger now.
 See [docs/README.md](docs/README.md#evidence-rule).
 
 ## Privacy: invented names only

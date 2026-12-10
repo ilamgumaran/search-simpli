@@ -4,7 +4,7 @@ Search Simpli is a local search engine written in Zig with no third-party depend
 One binary (`searchd`) and one C library index a folder of text, Markdown and source files
 and answer keyword queries with cited passages: a path and a line range for every hit.
 The same index serves people (`query`, `find`), apps (a C ABI and a Dart binding) and LLM agents
-(a JSON evidence envelope, nine tools, an MCP server); search cites, a model may only answer from it.
+(a JSON evidence envelope, twelve tools, an MCP server); search cites, a model may only answer from it.
 
 A dependency-free Python implementation (`search.py`, `src/search_platform/`) is the
 behavioural reference the engine is tested against. The project is MIT-licensed; the
@@ -88,7 +88,7 @@ compares them). "Run on" names where this repository's suites or recorded tasks 
 
 | Interface | Entry | Run on | Read |
 |---|---|---|---|
-| Command line | `searchd index`, `query`, `evidence`, `find`, `outline`, `read-span`, `list-files`, `apply` | macOS arm64; Linux x86_64 (CI) | `searchd --help`, [zig/README.md](zig/README.md) |
+| Command line | among them `searchd index`, `query`, `evidence`, `find`, `scan`, `outline`, `read-span`, `profile`, `folder-profile`, `list-files`, `roots`, `apply`, `import-json`; `searchd --help` lists every command | macOS arm64; Linux x86_64 (CI) | `searchd --help`, [zig/README.md](zig/README.md) (it lists every command) |
 | Command line, no index | `searchd search <folder> "<query>"`: built in memory, writes nothing, the same answers as `index` then `query` | macOS arm64; Linux x86_64 (CI) | [docs/direct-search.md](docs/direct-search.md) |
 | JSON-RPC over stdio | `searchd serve <dir>` | macOS arm64; Linux x86_64 (CI) | [docs/zig-rpc-service.md](docs/zig-rpc-service.md) |
 | JSON-RPC over loopback HTTP | `searchd serve <dir> --http 127.0.0.1:<port>` | macOS arm64, by hand ([S1-T1](docs/tasks/S1-T1.md)); no suite starts it | [docs/zig-rpc-service.md](docs/zig-rpc-service.md) |
@@ -118,18 +118,34 @@ feature; `scripts/check_layers.py` checks it in CI.
 Measured, macOS arm64 unless stated (each number is linked to its record):
 
 - **Size.** The library ships `ReleaseFast` from Dart 0.13.1
-  ([ADR 0008](docs/decisions/0008-how-the-library-is-built.md)): the arm64 libraries are
-  1,989,984 B (the iOS framework binary), 2,012,824 B (macOS) and 2,042,152 B (Android)
-  ([`native/`](bindings/dart/search_simpli/native/)), and `searchd` is 2,389,816 B
-  ([S6-T29](docs/tasks/S6-T29.md)). That is 749,000 to 820,192 B more per library than the
+  ([ADR 0008](docs/decisions/0008-how-the-library-is-built.md)). The arm64 libraries committed
+  in [`native/`](bindings/dart/search_simpli/native/), which are those of package 0.13.9, are
+  2,055,552 B (the iOS framework binary), 2,094,840 B (macOS) and 2,105,152 B (Android) (read with
+  `stat -f %z` on 10 Dec 2026; they change with each package version; at 0.13.8 the Android library was
+  2,104,928 B and the other two the same as now). At 0.13.1, when the mode changed,
+  they were 1,989,984 B, 2,012,824 B and 2,042,152 B, 749,000 to 820,192 B more per library than the
   `ReleaseSmall` build of 0.13.0 (1,221,960 to 1,243,240 B), 60 to 67 % larger, chosen by the
   maintainer for speed (warm queries and finds 24.8 to 62.3 % faster on macOS arm64) and for a read path
-  that unrelated code moves far less.
+  that unrelated code moves far less. `searchd` (macOS arm64, `ReleaseFast`) is 2,455,512 B
+  (measured 10 Dec 2026 from `main`'s code at `4befaf4c`, in S6-T46's Report, before S6-T41 changed the library's source; not read again since); the same build was 2,389,816 B on 4 Dec 2026
+  ([S6-T29](docs/tasks/S6-T29.md)), and the difference is the code merged between the two dates.
 - **Reading a 10,000-file index.** A whole `searchd query` process takes about 0.02 s;
-  a warm query 0.1–0.2 ms ([objective plan](docs/plans/2026-11-16-objective-plan.md#where-the-engine-stands-against-it)).
+  a warm query 0.1–0.2 ms ([objective plan](docs/plans/2026-11-16-objective-plan.md#where-the-engine-stands-against-it),
+  16 Nov 2026, `ReleaseSmall`). The newer [measured baseline](docs/measured-baseline.md) (S7-T3, a `ReleaseFast` build on another generated folder, taken on a loaded
+  machine, its rerun on a quiet one still owed) puts a whole `searchd query` process at 27 to 30 ms on
+  10,000 files and 196 to 214 ms on 100,000 (its section 7.3).
 - **Searching a folder directly.** One `searchd search` answers within 100 ms up to about
   1,000 files and within 1 s up to about 10,000 (149 MiB); past that, or for a second
   question, build an index ([direct search](docs/direct-search.md#when-to-use-it-and-when-to-build-an-index)).
+  These limits were measured on 16 Nov 2026 with a `ReleaseSmall` build (S6-T2); they have not been
+  measured again on the `ReleaseFast` build that ships.
+- **What an update costs.** One changed file publishes a whole new generation: at 100,000 files
+  `index --update` wrote 166,922,971 B for one small file, and `apply` and `apply_changes` wrote
+  166,922,888 B, because every section is written again (the
+  [measured baseline](docs/measured-baseline.md), section 7.1: measured on 7 Dec 2026 with a `ReleaseFast` `searchd` at `c1ef0eb4`, on a loaded machine, which does not change bytes written; S6-T34 to S6-T39 changed the write path afterwards and left the published files byte-identical). The memory and free
+  space a write needs, and what a host must not do to an index folder (mapped files, `ss-tmp-*.part`
+  names, a synced folder), are in [generation lifecycle](docs/generation-lifecycle.md) ("The rule
+  for a host", "Names that belong to no generation"); the figures are in S6-T34 to S6-T39.
 - **Disk.** That index is 1.89 times its corpus (2.01 before the
   state and the file-name catalog stopped repeating the source table, 2.17 before the highlight offsets
   took one byte per token, 3.41 before each file's text was stored once, 4.44 before lexical format

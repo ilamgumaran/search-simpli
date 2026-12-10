@@ -1,5 +1,7 @@
 # ADR 0006 · Pattern search: `scan`, a line-by-line search for exact strings and a small pattern language
 
+**Later status (10 Dec 2026):** accepted 23 Nov 2026 and implemented by [S6-T24](../tasks/S6-T24.md) (merged 29 Nov 2026).
+
 **Status:** design note of [S6-T24](../tasks/S6-T24.md), Part 1, written from `main` at `43a308d` before any engine
 code (23 Nov 2026). Plan step [H3](../plans/2026-11-22-text-search-implementation-spec.md#h3-pattern-search-scan).
 Line numbers are `main`'s at `43a308d`. Each claim says how it is known: *read* (from the code), *shown* (a run, with
