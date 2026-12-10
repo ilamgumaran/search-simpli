@@ -98,7 +98,11 @@ jobs:
 
   native-linux:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # 30, not 20 (S6-T40): this job took 17 to 20 minutes on main before the
+    # replay's end-to-end tests were added and was cancelled at the limit twice
+    # with them (the Debug engine tests about 6 to 9 minutes, the Python tests
+    # with the native CLI about 10 to 12).
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
