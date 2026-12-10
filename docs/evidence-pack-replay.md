@@ -25,7 +25,7 @@ python3 -m unittest discover -s tests -p test_evidence_pack_replay.py
 
 Scratch must be empty or absent. It holds the existing invented local-context
 corpus and a fresh index. The report hashes the fixture, generated corpus and
-binary and contains only aggregates. Repeating against the same binary in a
+binary. It contains aggregates and IDs of public tuning cases only, never passage text. Repeating against the same binary in a
 different empty directory should produce identical JSON. Nonzero exit on
 request errors or invalid citations. An unsupported scope is instead counted
 as not expressible, never retried at a wider scope.
@@ -91,6 +91,52 @@ the runtime default, favours one budget, or is an answer result. (The second
 and third paragraphs were corrected at the merge, as above; the figures added
 are the review's, measured on macOS arm64 with byte-identical reports.)
 
-**Open after the merge (the review's finding 4):** no test runs `replay()`,
-so its two safety properties (only tuning cases are sent; an invalid citation
-fails the run) are not pinned by a test.
+## Paired budgets and local-model smoke
+
+The v2 report adds `paired_prefix` for the 4,096 vs. 6,000-byte prefix packs.
+Both use the same retrieved units and coverage envelope. The report counts
+retained/lost required parts, complete cases lost, and forbidden support
+added/dropped; it lists affected public tuning IDs. Known incomplete searches
+and those without any coverage disclosure are counted separately, not inferred
+from trimmed passages. A generic incomplete flag counts as disclosure, not as
+a verified reason or proof of complete coverage. Tests exercise the replay
+entry point with a blind held-out case and a planted invalid citation.
+
+On the same 44 tuning cases at engine `c71d54bd` (Linux x86-64, Zig 0.16.0
+ReleaseFast), two runs produced byte-identical reports. Across 32 direct and
+38 indexed paired requests, the smaller prefix lost zero required parts and
+changed no forbidden-support cases. Both surfaces disclosed something on all
+25 expressible cases known to be incomplete; that says nothing about the
+correctness or specificity of each disclosure. All 271 citations read back.
+
+The optional model smoke uses six invented cases outside the frozen suites,
+three each in Tamil and English. Each pair has the same question, retrieval
+order, coverage label and prompt template. A whole-passage boundary is
+deliberately placed between the budgets. The fixture tests a supported early
+answer, a tail answer that needs the larger pack, and a qualified incomplete
+answer. This diagnoses the pipeline; it does not grade the actual 44-case
+tuning suite or establish broad answer-quality equivalence.
+
+Use the official [Qwen2.5-0.5B-Instruct Q4_K_M GGUF](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/9217f5db79a29953eb74d5343926648285ec7e67)
+and [llama.cpp b12977](https://github.com/ggml-org/llama.cpp/releases/tag/b12977).
+The script verifies the GGUF SHA-256, launches the supplied server on loopback
+only, records the executable digest, and records the server's actual
+`usage.prompt_tokens`. No model or download is needed for default tests.
+```sh
+python3 scripts/evidence_model_smoke.py --server /path/to/llama-server \
+  --model /path/to/model.gguf --log /tmp/simpli-model-server.log
+python3 -m unittest tests.test_evidence_pack_replay tests.test_evidence_model_smoke
+```
+
+One CPU-only smoke run (b12977, x86-64, temperature 0, seed 7):
+
+| Fixture language | 4,096 / 6,000 total prompt tokens | Correct raw values, 4,096 / 6,000 | Grounded answers | Correct abstentions |
+| --- | ---: | ---: | ---: | ---: |
+| English | 2,122 / 2,707 | 1 / 2 | 0 / 0 | 0 / 0 |
+| Tamil | 4,721 / 6,152 | 0 / 0 | 0 / 0 | 0 / 0 |
+
+The smaller pack saved tokens on this invented workload, but on English it
+excluded the later evidence and lost one correct raw value. This model never
+produced a correct value with a valid citation or a correct abstention.
+That is not evidence for changing a default or a general judgment about
+the model's Tamil performance.
