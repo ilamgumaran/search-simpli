@@ -17,15 +17,19 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import evidence_pack_replay as replay
 
 
+# The comparison's counts on the paired tuning cases, 32 direct and 38 indexed (both, neither, only larger, only smaller), direct then indexed.
+EXPECTED_CELLS = [17, 15, 0, 0, 23, 15, 0, 0]
+
+
 def passage(path, text, start=1, end=1):
     return {"path": path, "start_line": start, "end_line": end, "line": None,
             "text": text, "bytes": len(text.encode("utf-8"))}
 
 
 def case(path=None, *, forbidden=(), negative=False):
-    return {"id": "synthetic", "request": {"op": "search"}, "negative": negative,
+    return {"id": "synthetic", "split": "tuning", "request": {"op": "search"}, "negative": negative,
             "parts": [] if path is None else [[{"path": path, "start_line": 1, "end_line": 1}]],
-            "must_not_cite": list(forbidden), "coverage": {"not_filterable": []}}
+            "must_not_cite": list(forbidden), "coverage": {"not_filterable": [], "files": []}}
 
 
 class EvidencePackTests(unittest.TestCase):
@@ -74,6 +78,124 @@ class EvidencePackTests(unittest.TestCase):
         self.assertEqual(result["complete_losses_vs_prefix"], 0)
         self.assertEqual(result["new_forbidden_vs_prefix"], 1)
         self.assertEqual(result["new_negatives_with_passages_vs_prefix"], 1)
+
+    def test_paired_prefix_reports_a_lost_part_and_dropped_forbidden_case(self):
+        early = passage("long.md", "x" * 4096)
+        tail = passage("answer.md", "answer")
+        q = case("answer.md", forbidden=["answer.md"])
+        result = replay.paired_prefix([(q, {"units": [early, tail]})])
+        self.assertEqual(result["lost_required_parts"], 1)
+        self.assertEqual(result["complete_only_at_larger"], 1)
+        self.assertEqual(result["forbidden_support_dropped"], 1)
+        self.assertEqual(result["forbidden_support_added"], 0)
+        self.assertEqual(result["changed_cases"][0]["id"], "synthetic")
+        self.assertEqual((result["larger_bytes"], result["smaller_bytes"]), (6000, 4096))
+
+    def paired_by_stub(self, table):
+        """paired_prefix on cases whose measure() result at each budget is given: {id: {budget: measure result}}."""
+        rows = [(dict(case(), id=name), {"units": []}) for name in table]
+        with mock.patch.object(replay, "pack", lambda units, budget, policy: [budget]), \
+                mock.patch.object(replay, "measure", lambda c, units: table[c["id"]][units[0]]):
+            return replay.paired_prefix(rows)
+
+    @staticmethod
+    def outcome(complete, *, parts=0, forbidden=False, negative=False):
+        return {"required_parts_found": parts, "complete_evidence": complete,
+                "forbidden_support": forbidden, "negative_with_passages": negative}
+
+    def test_a_case_complete_at_both_budgets_is_counted_at_both_only(self):
+        both = self.outcome(True, parts=1)
+        result = self.paired_by_stub({"a": {6000: both, 4096: both}})
+        self.assertEqual([result[k] for k in ("complete_at_both", "complete_at_neither",
+                                              "complete_only_at_larger", "complete_only_at_smaller")], [1, 0, 0, 0])
+        self.assertEqual(result["changed_cases"], [])
+
+    def test_a_case_complete_at_neither_budget_is_counted_at_neither_only(self):
+        neither = self.outcome(False)
+        result = self.paired_by_stub({"a": {6000: neither, 4096: neither}})
+        self.assertEqual([result[k] for k in ("complete_at_both", "complete_at_neither",
+                                              "complete_only_at_larger", "complete_only_at_smaller")], [0, 1, 0, 0])
+
+    def test_a_case_complete_only_at_the_larger_budget_is_counted_there_only(self):
+        result = self.paired_by_stub({"a": {6000: self.outcome(True, parts=1), 4096: self.outcome(False)}})
+        self.assertEqual([result[k] for k in ("complete_at_both", "complete_at_neither",
+                                              "complete_only_at_larger", "complete_only_at_smaller")], [0, 0, 1, 0])
+        self.assertEqual(result["lost_required_parts"], 1)
+        self.assertEqual([c["id"] for c in result["changed_cases"]], ["a"])
+
+    def test_a_case_complete_only_at_the_smaller_budget_is_counted_there_only(self):
+        # Impossible with real nested packs; the stub shows the count is not tied to the larger side.
+        result = self.paired_by_stub({"a": {6000: self.outcome(False), 4096: self.outcome(True, parts=1)}})
+        self.assertEqual([result[k] for k in ("complete_at_both", "complete_at_neither",
+                                              "complete_only_at_larger", "complete_only_at_smaller")], [0, 0, 0, 1])
+        self.assertEqual(result["lost_required_parts"], -1)
+
+    def test_the_four_cells_hold_every_paired_case_once(self):
+        done, none = self.outcome(True, parts=1), self.outcome(False)
+        table = {"a": {6000: done, 4096: done}, "b": {6000: none, 4096: none}, "c": {6000: done, 4096: none},
+                 "d": {6000: none, 4096: done}, "e": {6000: done, 4096: done}}
+        result = self.paired_by_stub(table)
+        cells = ("complete_at_both", "complete_at_neither", "complete_only_at_larger", "complete_only_at_smaller")
+        self.assertEqual(result["paired_cases"], 5)
+        self.assertEqual([result[k] for k in cells], [2, 1, 1, 1])
+        self.assertEqual(sum(result[k] for k in cells), result["paired_cases"])
+
+    def test_changed_cases_lists_a_forbidden_or_negative_change_with_no_part_lost(self):
+        same = self.outcome(False)
+        table = {"forbidden": {6000: same, 4096: dict(same, forbidden_support=True)},
+                 "negative": {6000: dict(same, negative_with_passages=True), 4096: same},
+                 "still": {6000: same, 4096: same}}
+        result = self.paired_by_stub(table)
+        self.assertEqual([c["id"] for c in result["changed_cases"]], ["forbidden", "negative"])
+        self.assertEqual((result["forbidden_support_added"], result["forbidden_support_dropped"]), (1, 0))
+        self.assertEqual(result["lost_required_parts"], 0)
+
+    def test_a_request_error_or_a_case_not_expressible_is_not_a_paired_case(self):
+        good = passage("answer.md", "answer")
+        rows = [(case("answer.md"), {"units": [good]}), (case("answer.md"), None),
+                (case("answer.md"), {"units": [good], "error": "example"})]
+        result = replay.paired_prefix(rows)
+        self.assertEqual((result["paired_cases"], result["complete_at_both"]), (1, 1))
+
+    def test_a_case_outside_the_tuning_split_is_refused_by_the_comparison(self):
+        outside = dict(case("answer.md"), id="outside", split="held_out")
+        with self.assertRaises(ValueError) as caught:
+            replay.paired_prefix([(case("answer.md"), {"units": []}), (outside, {"units": []})])
+        self.assertNotIn("answer.md", str(caught.exception))
+        # The guard stands before the skip of rows with no answer or an error.
+        for answer in (None, {"units": [], "error": "example"}):
+            with self.assertRaises(ValueError):
+                replay.paired_prefix([(outside, answer)])
+
+    def test_a_lost_part_in_an_incomplete_case_is_listed_and_a_forbidden_case_at_both_is_not_dropped(self):
+        table = {"loses": {6000: self.outcome(False, parts=1), 4096: self.outcome(False, parts=0)},
+                 "decoy": {6000: self.outcome(False, forbidden=True), 4096: self.outcome(False, forbidden=True)}}
+        result = self.paired_by_stub(table)
+        self.assertEqual([c["id"] for c in result["changed_cases"]], ["loses"])
+        self.assertEqual(result["lost_required_parts"], 1)
+        self.assertEqual((result["forbidden_support_dropped"], result["forbidden_support_added"]), (0, 0))
+        self.assertEqual(result["complete_at_neither"], 2)
+
+    def test_every_changed_case_entry_holds_exactly_the_documented_keys_and_nothing_of_the_case(self):
+        none = self.outcome(False)
+        table = {"lost": {6000: self.outcome(False, parts=1), 4096: none},
+                 "forbidden": {6000: none, 4096: dict(none, forbidden_support=True)},
+                 "negative": {6000: dict(none, negative_with_passages=True), 4096: none}}
+        rows = []
+        for name in table:
+            q = dict(case("invented-answer.md"), id=name)
+            q["request"] = {"op": "search", "query": "invented query words"}
+            rows.append((q, {"units": []}))
+        with mock.patch.object(replay, "pack", lambda units, budget, policy: [budget]), \
+                mock.patch.object(replay, "measure", lambda c, units: table[c["id"]][units[0]]):
+            result = replay.paired_prefix(rows)
+        self.assertEqual([c["id"] for c in result["changed_cases"]], ["lost", "forbidden", "negative"])
+        for entry in result["changed_cases"]:
+            self.assertEqual(sorted(entry), ["complete", "forbidden_support", "id",
+                                             "negative_with_passages", "required_parts_lost"])
+        text = json.dumps(result)
+        self.assertNotIn("invented query words", text)
+        self.assertNotIn("invented-answer.md", text)
 
     def test_all_required_parts_must_fit(self):
         one = passage("a.md", "first")
@@ -324,6 +446,27 @@ class EndToEnd(unittest.TestCase):
         for surface in ("direct", "index"):
             self.assertTrue(report["surfaces"][surface]["cases_with_required_parts"] == 38,
                             f"{surface}: cases with required parts")
+
+    def test_the_budget_comparison_counts_on_each_surface_and_names_only_tuning_ids(self):
+        report = self.runs[0][0]
+        cells = ("complete_at_both", "complete_at_neither", "complete_only_at_larger", "complete_only_at_smaller")
+        for surface in ("direct", "index"):
+            row = report["surfaces"][surface]
+            pair = row["paired_prefix"]
+            self.assertTrue(pair["paired_cases"] == row["paired_cases"], f"{surface}: paired cases")
+            self.assertTrue(sum(pair[k] for k in cells) == pair["paired_cases"], f"{surface}: a case in two cells")
+            self.assertTrue(pair["complete_at_both"] == row["budgets"]["4096"]["prefix"]["complete_evidence"],
+                            f"{surface}: complete at both differs from the 4,096 count")
+            self.assertTrue(pair["complete_at_both"] == row["budgets"]["6000"]["prefix"]["complete_evidence"],
+                            f"{surface}: complete at both differs from the 6,000 count")
+            self.assertTrue(pair["complete_only_at_smaller"] == 0 and pair["forbidden_support_added"] == 0,
+                            f"{surface}: a gain at the smaller budget")
+            self.assertTrue(pair["lost_required_parts"] == 0, f"{surface}: required parts lost")
+            self.assertTrue(pair["forbidden_support_dropped"] == 0, f"{surface}: forbidden support dropped")
+            self.assertTrue(pair["changed_cases"] == [], f"{surface}: a case changed between the budgets")
+            self.assertEqual(sorted({c["id"] for c in pair["changed_cases"]} - self.tuning), [])
+        self.assertTrue([report["surfaces"][s]["paired_prefix"][k] for s in ("direct", "index") for k in cells]
+                        == EXPECTED_CELLS, "the comparison's four counts differ from the note's")
 
     def test_two_runs_in_two_empty_folders_give_the_same_report(self):
         self.assertTrue(json.dumps(self.runs[0][0], sort_keys=True) == json.dumps(self.runs[1][0], sort_keys=True),

@@ -25,7 +25,7 @@ python3 -m unittest discover -s tests -p test_evidence_pack_replay.py
 
 Scratch must be empty or absent. It holds the existing invented local-context
 corpus and a fresh index. The report hashes the fixture, generated corpus and
-binary and contains only aggregates. Repeating against the same binary in a
+binary and contains only aggregates and, in the comparison below, a tuning case's id and its results at the two budgets (never a query or an expected answer). Repeating against the same binary in a
 different empty directory should produce identical JSON. Nonzero exit on
 request errors or invalid citations. An unsupported scope is instead counted
 as not expressible, never retried at a wider scope.
@@ -101,3 +101,42 @@ answers (no `searchd`) assert that an invalid citation or a request error makes
 the exit status nonzero, that only tuning ids are asked for, that a non-empty
 or existing-file `--scratch` is refused before anything is written, and that a
 case with a must-not-cite path and no required part found is not complete.
+
+## Case-by-case comparison of 6,000 and 4,096 bytes (S6-T43)
+
+The report's `paired_prefix` block (schema `evidence-pack-replay-v2`) packs
+each answer's passages twice by prefix, at 6,000 and at 4,096 content bytes,
+and puts every case in exactly one of four cells: complete at both, at
+neither, only at the larger, only at the smaller. It also counts required
+parts lost, and forbidden support dropped or added, and lists the tuning cases whose result differs (`changed_cases`: each case's id and its results at the two budgets, no query and no expected answer). It is a measurement, not
+a gate, and it sends nothing new: the same retrievals, tuning cases only
+(a case outside the tuning split makes the comparison refuse). The design is
+[pull request 31](https://github.com/ilamgumaran/search-simpli/pull/31)'s,
+taken as [its review](reviews/2026-12-09-pr-31-evidence-budget-pairs-and-model-smoke.md)
+set (findings 5, 6 and 8): its coverage counters are not taken, they describe
+the search and not the pack.
+
+What it can show is limited by construction. The smaller pack is always a
+prefix of the larger, so "only at the smaller" and "forbidden support added"
+are zero whatever the data. That nothing was lost is a measurement: the
+required parts found by prefix packing are 21 on the direct surface and 27
+through the tool at 4,096 and at 6,000 alike (the report's `budgets` block;
+the complete-case counts above do not show it). Like those totals it does not single out 4,096: any cap
+from 2,266 bytes up keeps every case that is complete at all. "At neither"
+holds every case that is not complete, including negative cases and cases
+with no required part.
+
+Measured here (macOS arm64, Zig 0.16.0, ReleaseFast, engine at `7cec7d9a`;
+two reports are compared by the end-to-end test), tuning cases only:
+
+| Surface | Paired cases | At both | At neither | Only at 6,000 | Only at 4,096 | Parts lost | Changed ids |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Direct CLI | 32 | 17 | 15 | 0 | 0 | 0 | none |
+| Indexed tool | 38 | 23 | 15 | 0 | 0 | 0 | none |
+
+Forbidden support dropped 0 and added 0 on both surfaces. The pull request's
+and the review's figures for these cells (32 and 38 paired cases, nothing
+lost, no changed case) are the same; the pull request's coverage-disclosure
+counts are not reproduced because that part is not taken, and its
+`retained_required_parts` is not reported. The counts are pinned by the
+end-to-end test of this section, and by stubbed tests of each cell.
