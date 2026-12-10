@@ -363,6 +363,11 @@ about 3); sizes, bytes and memory do not depend on that.
   questions. The comparison was taken in
   [S6-T43](../tasks/S6-T43.md) (the model smoke was not): 17 and 23 cases
   complete at both budgets, none only at the larger (measured) and none only at the smaller (which cannot happen: the packs are nested), on the two surfaces.
+- **`main`'s checks (10 Dec):** red from the documents-only merge of pull
+  request 29 (`7cec7d9a`) on a wall-clock timing test that a loaded runner
+  fails; [S6-T42](../tasks/S6-T42.md), merged the same day, makes the two
+  tests read the thread's own processor time. The rule of 6 Dec stands:
+  GitHub's checks are read before every merge.
 - **Pull request 29 is merged as a record** (10 Dec, on the maintainer's
   word to merge what was ready):
   [the S7-T5 companion proposal](../proposals/s7-t5-evidence-and-answer-replay.md),
