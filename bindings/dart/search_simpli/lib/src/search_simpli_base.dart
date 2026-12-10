@@ -510,17 +510,22 @@ class SearchSimpli {
   /// process.
   ///
   /// A write over an existing index writes the new generation's lexical and
-  /// documents sections to unlinked scratch files in [dirPath] and then
-  /// publishes them, so it needs free space in that folder for those two
-  /// sections twice (the scratch, and the publish's own temporary) where
-  /// package 0.13.6 needed it once. Measured on a Mac, the extra is about
-  /// 92 MB at the twelfth call of 2,000 small files of a term-heavy series
-  /// and about 190 MB for the same call of larger files (20 to 60 KB each).
-  /// On a disk with less free space the publish can fail with a
-  /// [SearchSimpliException] whose message names `NoSpaceLeft`, where 0.13.6
-  /// succeeded; nothing is published, the previous generation is whole, and
-  /// a later write may succeed once space is freed. A host on a small disk
-  /// should check the free space of [dirPath] before a large write.
+  /// documents sections once, each to a file in [dirPath] that it then renames
+  /// into place, so it needs free space in that folder for the new generation
+  /// once, as package 0.13.6 did (0.13.7 needed it twice). While it runs the
+  /// folder holds up to two files named `ss-tmp-<16 hex digits>.part`, each up
+  /// to the size of one section (92 MB together at the twelfth call of 2,000
+  /// small files of a term-heavy series, 190 MB for larger files, on a Mac);
+  /// a kill or a power loss can leave them and the next write removes every
+  /// name of exactly that shape, so never give a file of your own such a
+  /// name, and never delete, move or sync one while a write may be running.
+  /// Keep [dirPath] out of iCloud Drive and out of any folder a tool syncs or
+  /// backs up while a write runs. Names of exactly 16 hexadecimal digits left
+  /// by 0.13.7 and earlier are not removed by the engine; delete them while
+  /// no write runs. On a disk with less free space the write can fail with a
+  /// [SearchSimpliException] whose message names `NoSpaceLeft`; nothing is
+  /// published, the previous generation is whole, and a later write may
+  /// succeed once space is freed.
   ///
   /// Throws [ContractsVersionMismatchException] for a library without the
   /// 2.0.0 symbols, and [SearchSimpliException] for a refused request

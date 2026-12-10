@@ -1,10 +1,13 @@
-"""S6-T38 ruling 16: a writer killed while its scratch files are mapped leaves nothing behind.
+"""S6-T38 ruling 16, S6-T39 ruling 13: a writer killed during a write leaves only names the
+next write removes.
 
-An update over an existing generation writes the new generation's large sections to
-unlinked scratch files in the index folder and maps them (`zig/src/core/write_scratch.zig`).
-The files are unlinked as soon as they are open, so a process that dies at any moment (a
-signal that cannot be caught) leaves no name for them: the system frees the pages with the
-process. This test shows it on the real library:
+An update over an existing generation writes the new generation's two large sections to
+files in the index folder and maps them (`zig/src/core/write_scratch.zig`). The merge's
+parts are unlinked as soon as they are open; each of the two sections keeps a name of the
+shape `ss-tmp-<16 hex>.part` until the publish renames it into place. A process that dies
+at any moment (a signal that cannot be caught) leaves at most those names. This test shows
+it on the real library (timed kills; the placed ones, one at each step, are the Zig test
+`named_scratch_test.zig`):
 
 1. A child process builds an index of 1,500 small files, then applies updates (60 changed
    and 20 added files each, a pure function of the update's number) in a loop, until the
@@ -12,13 +15,11 @@ process. This test shows it on the real library:
 2. The parent lists the folder: only the names a generation, the lease and the state may
    have (`documents-N.hybseg`, `lexical-N.hyblex`, `filenames-N.hybseg`, `filename-lexical-N.hyblex`,
    `source-N.hybsrc`, `state-N.hybstate`, `profile-N.hybprf`, `MANIFEST`, `WRITER.LOCK`,
-   `INDEX-STATE.json`), and at most one temporary of the publish itself (a hexadecimal name
-   it had already created when it was killed: the publish is S6-T37's and is not changed; the
-   next write leaves it as it was and adds none). A scratch file cannot be such a name for
-   longer than the instant between its creation and its unlink.
-3. A second child applies the next update to that folder; the parent applies the same
-   updates, uninterrupted, to a fresh folder up to the generation the killed run reached,
-   then the same next update, and compares the bytes of every file of the new generation
+   `INDEX-STATE.json`), and at most two temporaries of the shape (the two sections, or a
+   publish's own); never a bare 16-hexadecimal-digit name, which this engine no longer makes.
+3. A second child applies the next update to that folder, which removes every name of the
+   shape; the parent applies the same updates, uninterrupted, to a fresh folder up to the
+   generation the killed run reached, then the same next update, and compares the bytes of every file of the new generation
    (and `MANIFEST`) of the two folders: they are identical.
 
 macOS and Linux (the library is the shipped macOS arm64 one, or SEARCH_SIMPLI_LIBRARY_PATH).
@@ -46,7 +47,7 @@ ALLOWED = re.compile(
     r"^(documents-\d+\.hybseg|lexical-\d+\.hyblex|filenames-\d+\.hybseg|filename-lexical-\d+\.hyblex"
     r"|source-\d+\.hybsrc|state-\d+\.hybstate|profile-\d+\.hybprf|MANIFEST|WRITER\.LOCK|INDEX-STATE\.json)$"
 )
-TEMPORARY = re.compile(r"^[0-9a-f]{8,}(\..*)?$")
+TEMPORARY = re.compile(r"^ss-tmp-[0-9a-f]{16}\.part$")
 
 CHILD = r"""
 import base64, ctypes, json, os, random, sys
@@ -159,18 +160,16 @@ class KilledWriterTest(unittest.TestCase):
                         child.wait()
                 self.assertEqual(child.returncode, -signal.SIGKILL)
                 strays = [name for name in os.listdir(index) if not ALLOWED.match(name)]
-                self.assertTrue(all(TEMPORARY.match(name) for name in strays) and len(strays) <= 1, f"names left in the folder: {strays}")
+                self.assertTrue(all(TEMPORARY.match(name) for name in strays) and len(strays) <= 2, f"names left in the folder: {strays}")
                 reached = generation(index)
                 self.assertGreaterEqual(reached, 1)
                 # the next write succeeds on the folder the kill left
                 self.run_child(index, reached, reached)  # update number `reached` is generation reached + 1
                 after = generation(index)
                 self.assertGreaterEqual(after, reached + 1)
-                # a temporary the killed publish had made (the publish is S6-T37's and does not remove it: the same
-                # happens on `main`) stays as it was; the next write adds none
-                self.assertEqual(sorted(name for name in os.listdir(index) if not ALLOWED.match(name)), sorted(strays))
-                for name in strays:
-                    print(f"\nround {round_number}: stray {name}, {os.path.getsize(os.path.join(index, name))} bytes (the publish's own temporary)")
+                # the next write removed every name of the shape the kill left, and left none of its own
+                self.assertEqual([name for name in os.listdir(index) if not ALLOWED.match(name)], [])
+                print(f"\nround {round_number}: the kill left {len(strays)} temporaries ({strays}), the next write removed them")
                 if after != reached + 1:
                     # the kill came inside the publish, after it had linked a section of generation reached + 1: that
                     # name is a trace, and the next write numbers above every trace (`generation_alloc`), so its

@@ -891,15 +891,25 @@ char *ss_roots(ss_handle *handle, const char *options_json);
  * truncate, restore or sync an index's files in place while a write is
  * running, and a read error of the storage on a mapped file ends the
  * process (from the mapping's semantics; not measured). Free space: such a
- * write needs room in the index folder for the two new sections twice (the
- * scratch, and the publish's own temporary), where 0.13.6 needed it once;
- * measured on a Mac, the extra is about 92 MB at the twelfth call of 2,000
- * small files of a term-heavy series and about 190 MB for the same call of
- * larger files (20 to 60 KB each). On a disk with less room the publish
- * can fail with "SS_ERR_INTERNAL: NoSpaceLeft" where 0.13.6 succeeded;
- * nothing is published and the previous generation is whole, and a later
- * write may succeed once space is freed. A host on a small disk should check
- * the free space of the folder before a large write.
+ * write needs room in the index folder for the new generation's sections
+ * once, as 0.13.6 did (0.13.7 needed them twice: since 0.13.8 each of the two
+ * large sections is written once, to a file that is then renamed into
+ * place). While it runs the folder holds up to two files named
+ * "ss-tmp-<16 hex digits>.part", each up to the size of one of those
+ * sections (measured on a Mac, 92 MB together at the twelfth call of 2,000
+ * small files of a term-heavy series, 190 MB for the same call of larger
+ * files); a kill or a power loss can leave them, and the next write removes
+ * every name of exactly that shape, so a host must never give a file of its
+ * own such a name, and must not delete, move or sync one while a write may
+ * be running. The index folder must not be in iCloud Drive or any folder a
+ * tool syncs or backs up while a write runs. Names of exactly 16
+ * hexadecimal digits left by 0.13.7 and earlier are not removed by the
+ * engine; a host may delete them while no write runs. On a disk with less
+ * room the write can fail with "SS_ERR_INTERNAL: NoSpaceLeft"; nothing is
+ * published and the previous generation is whole, and a later write may
+ * succeed once space is freed. Durability is as before: fsync of each file
+ * before its rename, of the folder after the section renames, MANIFEST
+ * last (on Apple platforms fsync does not force the drive's cache).
  *
  *   changes_json  {"expect_generation"?: N, "roots"?: [{"root_id","label"?,
  *                  "kind"?,"required_labels"?,"retain_source"?,"path"?}],

@@ -803,7 +803,7 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
     if (options.keep_generations) |count| if (count == 0) return error.InvalidKeepGenerations;
     // One writer: the lease is held from the generation check through the
     // publication, so no other writer can publish in between.
-    var lease: ?lifecycle.WriterLease = if (dir) |d| (try lifecycle.tryAcquireWriter(d, io)) orelse return error.WriterBusy else null;
+    var lease: ?lifecycle.WriterLease = if (dir) |d| (try lifecycle.acquireWriter(d, io)) orelse return error.WriterBusy else null;
     defer if (lease) |*held| held.release(io);
 
     const current = if (dir) |d| try generation_alloc.currentGeneration(allocator, io, d) else 0;
@@ -1316,7 +1316,7 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
     if (@import("builtin").is_test) if (test_before_publish) |hook| hook();
     var prune: lifecycle.PruneReport = .{};
     if (dir) |d| {
-        const published = lifecycle.publishLeasedKeepingWithProfile(allocator, d, io, built.manifest, built.documents, built.lexical, built.source, built.catalog, built.filename_lexical, built.state, built.profile, options.keep_generations);
+        const published = lifecycle.publishLeasedKeepingWithScratch(allocator, d, io, built.manifest, built.documents, built.lexical, built.source, built.catalog, built.filename_lexical, built.state, built.profile, if (scratch) |*held| held else null, options.keep_generations);
         // S6-T38: the publish has read the scratch mappings (or has failed
         // having read them): released here, before anything else is done, and
         // `built.documents` and `built.lexical` are not read again.
@@ -3229,7 +3229,7 @@ fn mergeStreamedMode(comptime spilled: bool, scratch_files: if (spilled) *write_
         // The section goes to its own scratch file: the header (its checksum
         // field zero) and then the lengths, the three parts and section 5,
         // hashed as they go out; the checksum is written last, at its place.
-        var section = try write_scratch.Writer.create(scratch_files);
+        var section = try write_scratch.Writer.createNamed(scratch_files);
         defer section.deinit();
         var header_bytes: [lexical_segment.header_length_v3]u8 = undefined;
         lexical_segment.writeHeaderV4(&header_bytes, parts);
