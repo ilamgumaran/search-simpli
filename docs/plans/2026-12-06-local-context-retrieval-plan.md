@@ -338,6 +338,25 @@ about 3); sizes, bytes and memory do not depend on that.
 - **Not answered by these tables:** how often a host repeats a request; a
   cold file cache; Linux; several requests at once; absolute times (the
   rerun on a quiet machine).
+- **Packing decides no case on the tuning cases above 2,266 bytes** (added
+  9 Dec, pull request 30, merged with three text corrections after
+  [its review](../reviews/2026-12-09-pr-30-offline-evidence-pack-replay.md);
+  [the note](../evidence-pack-replay.md), `scripts/evidence_pack_replay.py`).
+  On the 44 tuning cases as asked, prefix packing gives 15 / 17 / 17 complete
+  on the command line and 21 / 23 / 23 through `serve`'s tools at 2,048 /
+  4,096 / 6,000 content bytes; in-order backfill adds nothing; the
+  exact-citation dedup arm had nothing to remove on this workload. It is a
+  measurement and a script, not a gate, a default or a step of S7-T5; the
+  questions of pull request 29 (a model replay at all, which model, who
+  pays, whether tokens may gate, D8) stay with the maintainer. The test that
+  runs `replay()` end to end and the stubbed-answer tests of its exit status
+  exist (S6-T40; the review's finding 4).
+  Pull request 31 (a per-case comparison of the 4,096 and 6,000 byte
+  budgets, its own safety tests, and a local-model smoke) was reviewed
+  9 Dec: [do not merge as one change](../reviews/2026-12-09-pr-31-evidence-budget-pairs-and-model-smoke.md);
+  the per-case comparison could be taken after S6-T40 with follow-ups; the
+  model smoke waits for the maintainer's answer to pull request 29's
+  questions.
 
 ## What this document does not decide
 
