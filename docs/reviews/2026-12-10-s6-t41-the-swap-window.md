@@ -1,6 +1,6 @@
-RESULT_LINE
+**MAY MERGE WITH FOLLOW-UPS.** The code does what ruling 1 asked: for the two section files of a write over an existing index, a file put at the temporary's name at any point up to the rename is never published (the write's own bytes are, byte for byte), a deletion there fails the write cleanly, and the durability order, the format and every byte written are unchanged. **Before the merge (words only):** the header, the Dart comment, the changelog and `generation-lifecycle.md` say this of every `ss-tmp-*.part` name, and it is false for the engine's other temporaries of that shape, the `MANIFEST`'s among them (R1: my RV-T3, write success then `BadMagic`); the header is inside the source digest, so its correction either rebuilds the natives now or waits for the next rebuild, the orchestrator's choice. **May follow:** R1's code for the publish's own temporaries, R2's sentence, the tests of R3 and R4 (the inode half and the real `fsync` are pinned by no test: my plants A, B and J survived), R5 to R7.
 
-# Review of S6-T41: a swapped temporary is never published (10 Dec 2026)
+# Review of S6-T41's build: the swap window of the named sections (10 Dec 2026)
 
 **What was reviewed.** Branch `verify/S6-T41-review1`, made from the builder's head `fdf2601f` on
 `task/S6-T41`, against `main` at `7cec7d9a`. Read whole: [the task file](../tasks/S6-T41.md) (rulings 1 to 11,
@@ -22,11 +22,28 @@ cache folders, through the machine's gate for heavy runs; removed at the end). T
 one extra step that runs the core module's tests with a name filter, and its `publication.zig` one test-only hook
 in `writeAtomicFileRecorded` (after the publish's own temporary is synced and closed, before its rename), both for
 throwaway tests only. Each plant run: the filters `S6-T41`, `S6-T39`, `S6-T38`, `RV-T1` and `publish` (every test
-of `named_scratch_test.zig` and `write_scratch_test.zig`, the publication tests, and my RV-T1). Not run: the whole
+of `named_scratch_test.zig` and `write_scratch_test.zig`, the publication tests, my RV-T1 and RV-T3; 45 tests). Not run: the whole
 suites, the Python suite, ReleaseFast, `test-abi`, `check_native.sh`, the byte-identity series, timing, memory
 (the validator's, and the task's).
 
-RUNS_HERE
+- **NONE:** 45 of 45 tests passed (the filters above). RV-T2 and RV-T4 ran in runs of their own on the unplanted tree.
+- **Throwaway tests** (in the scratch tree only, never committed):
+  - **RV-T1:** at `checked`, the temporary replaced (rename-over) by a file of 0xAB bytes **of exactly the
+    section's size** and another inode, for the documents and the lexical section: the write succeeds and the
+    folder's listing (every file's size and SHA-256) equals the write with no scratch; a reader opens generation 3.
+    Passed: the inode half of the identity works.
+  - **RV-T2:** at the lexical section's `synced` point (after the documents section's check after its rename),
+    `documents-3.hybseg` replaced by a same-size file: **the write reports success** (generation 3), a reader's open
+    fails `InvalidDocumentSection`, the next write fails `DocumentSectionChecksumMismatch`.
+  - **RV-T3:** with the scratch-only hook in `writeAtomicFileRecorded`, the temporary of `MANIFEST` replaced by a
+    same-size file after its sync and before its rename: **the write reports success** (generation 3), a reader's
+    open fails `BadMagic`, the next write fails `BadMagic`.
+  - **RV-T4:** in a forked child, at `checked`, the write's own temporary (same inode) truncated to 0 bytes
+    through its name: the child printed that it truncated, the write returned (exit 3), a reader in the parent
+    opened generation 3 (whose checksums the open verifies), no temporary left. macOS only.
+- **Five plants of my own**, each alone (table below).
+- `nm` on the branch's macOS library (no `test_*` symbol), `cmp` of the example app's Android library with
+  `native/android-arm64` (equal), the stamp `bea3499c…` read.
 
 ## The deciding questions
 
@@ -60,7 +77,7 @@ One section's life in a write over an existing index (`publication.zig` 365 to 3
 | Gap (between) | Interposed action | Outcome |
 | --- | --- | --- |
 | create and the publish's sync | delete; replace (other inode, any size); rename-over; symlink | the check sees another inode or no file: copy from the mapping; generation correct (ruling 9 test, test (i) for replace) |
-| create and the publish's sync | write into the file through its name (same inode), truncate, append | **not detectable by identity**. Before the validation at 153: a changed byte fails the validation (the write fails cleanly); a truncation makes the mapping's pages past the end fault (by reading: `SIGBUS` on a read in the process). After 153: a changed byte is published; a reader's open refuses it by checksum. Size changed by truncate/append: check fails, copy from the mapping (RV-T4, below) |
+| create and the publish's sync | write into the file through its name (same inode), truncate, append | **not detectable by identity**. Before the validation at 153: a changed byte fails the validation (the write fails cleanly); a truncation makes the mapping's pages past the end fault (by reading: `SIGBUS` on a read in the process). After 153: a changed byte is published; a reader's open refuses it by checksum. Size changed by truncate/append: a check fails and the section is copied from the mapping (RV-T4 truncated at `checked`: the check after the rename caught it, macOS) |
 | sync and check | delete, replace, rename-over, symlink | check fails, copy: generation correct (test (i), measured) |
 | check and rename | replace or rename-over (other inode) | the rename moves the foreign file to the final name; the check after the rename sees another inode, unlinks it, copies: **generation correct** (test (ii), measured; RV-T1 with a file of the same size, measured) |
 | check and rename | delete | the rename fails `FileNotFound` (both platforms); the write fails cleanly, previous generation whole (test (iii), measured) |
@@ -101,7 +118,7 @@ the two section files only, which is exact.
   after the publish returns (`apply.zig` 1314); so the inode and its pages survive any unlink or rename of a name.
   A swap at a name cannot touch it. Only an in-place write or truncation of that same inode can (a row of the
   table above): a truncation is the one way to make the mapping fault. RV-T4 truncated the file at the `checked`
-  point in a forked child: RV4_RESULT.
+  point in a forked child: the write completed and a reader opened generation 3 whole on macOS (APFS kept the private mapping's pages readable after the truncation; RV-T4 above). On Linux and Android a truncation drops the pages from the mapping (by reading), so the copy would fail or the process take a `SIGBUS` (R7); never a wrong section published.
 - **The copy is synced** (`writeAtomicFileRecorded` 415, through `syncFileNoted`) before its no-replace rename;
   **the unlink and the rename are made durable by the folder sync** that precedes `MANIFEST` (192): no separate
   sync is needed, and none was before for the section renames.
@@ -169,9 +186,9 @@ macOS library contains no `test_*` symbol, by `nm`; the example app's Android co
   change is made.
 - **The P8 source-text test** (738 to 753) holds what it says: one `file.sync(io)` in the file, inside
   `syncFileNoted`, before its one note, and two call sites. It does not hold that the real sync runs whenever the
-  note is made: PLANT_J_SENTENCE (R3).
+  note is made: my plant J (the `fsync` made only when a recorder is given, so a release build would never sync) and plant B (the `fsync`'s error swallowed) both pass every test (R3).
 - **Every swap test uses a file of another size** (56 bytes against a section of 1,204 or 3,235 bytes), so the
-  inode half of the identity is pinned by no committed test: PLANT_A_SENTENCE (R2).
+  inode half of the identity is pinned by no committed test: my plant A (`holdsFile` comparing the kind and the size, not the inode) passes every committed test and fails only my RV-T1 (R2).
 - Plants: below.
 
 ### 6. Ruling 5: can a host learn that leftovers were removed or a fallback happened?
@@ -192,7 +209,7 @@ which cost nothing, and the app's own rule that nothing but the engine touches t
 
 ### 7. For the consumer app
 
-See the list near the end.
+The list is under "For the consumer app" below.
 
 ## Findings
 
@@ -232,11 +249,11 @@ engine checks a file's identity, not its bytes after its own validation; a file 
 canonical name or at `MANIFEST`, is found only by the next open's checksums, which then refuse the index".
 
 **R3 (Low; tests later).** No committed test pins the inode half of the identity: every swap puts a 56-byte file
-where the section is 1,204 or 3,235 bytes, so the size alone tells them apart. PLANT_A_FINDING Add a swap with a
+where the section is 1,204 or 3,235 bytes, so the size alone tells them apart. My plant A (the inode comparison removed from `holdsFile`, so both checks compare kind and size only) passes all 43 committed tests of the run; my RV-T1 (same size, other inode) fails it: a file of the section's size put at the name is then published. Add a swap with a
 file of exactly the section's size to tests (i) and (ii) (my RV-T1 is such a test and catches it).
 
 **R4 (Low; tests later).** The P8 source-text test (`named_scratch_test.zig` 738 to 753) pins where the call and
-the note are, not that the real `fsync` runs and its error is returned. PLANT_J_FINDING Nothing inside the process
+the note are, not that the real `fsync` runs and its error is returned. My plant J (`if (recorder != null) try file.sync(io)`: the tests that read a recorder sync, a release build never does) and plant B (`file.sync(io) catch {}`) pass every test of the run, the P8 test included. Nothing inside the process
 can observe an `fsync`; the honest wording is "the one function makes the note and the call inseparable at a call
 site; the function's own body is held by review", which the Report's last paragraph nearly says. Also pin
 `error.FileNotFound` in test (iii) (480: any error passes).
@@ -254,7 +271,7 @@ when the copy fallback runs and when the sweep removes or fails to remove names,
 does not reach the phone app. A host-visible count is a report field, a contract change: put to the maintainer as
 in question 6. Not before the merge.
 
-**R7 (Low; record).** A truncation of the write's own file (same inode) is outside identity: RV4_FINDING On Linux
+**R7 (Low; record).** A truncation of the write's own file (same inode) is outside identity: on macOS (RV-T4) the write completed with the right bytes and a reader opened the new generation. On Linux
 and Android truncation removes the pages from every mapping (by reading), so the copy's `write` from the mapping
 would get `EFAULT` (Zig's `errnoBug`: a panic in Debug, `error.Unexpected` in a release build) and a read of the
 mapping a `SIGBUS`: a failed write or a crashed host process, never a published wrong section. Present since
@@ -262,7 +279,19 @@ mapping a `SIGBUS`: a failed write or a crashed host process, never a published 
 
 ## Plants
 
-PLANTS_HERE
+In one detached worktree of `fdf2601f` with its own cache folders; each plant alone on `publication.zig`, the
+file restored between plants; the core tests filtered on `S6-T41`, `S6-T39`, `S6-T38`, `RV-T1` and `publish` (45
+tests: every test of `named_scratch_test.zig` and `write_scratch_test.zig`, the publication tests, my RV-T1 and
+RV-T3; 43 of them committed). Different from the builder's eleven and the validator's eight.
+
+| # | Plant | Where | Result |
+| --- | --- | --- | --- |
+| NONE | none | | 45 of 45 pass |
+| A | `holdsFile` compares kind and size, not the inode (both checks) | `publication.zig` 354 | **survived** every committed test (43 of 43); only my RV-T1 fails (the listing differs: a same-size foreign file published) (R3) |
+| B | the real `fsync`'s error swallowed (`file.sync(io) catch {}`) in `syncFileNoted` | 361 | **survived**: 45 of 45 pass (R4) |
+| C | the first identity check removed (only the check after the rename remains) | 372 | **caught**: `S6-T39 ruling 9` and `S6-T41 ruling 2 (i)` fail |
+| D | the check after the rename looks up the temporary's name instead of the final name (so every section is copied a second time) | 382 | **caught**: `S6-T39 ruling 14` (the sections written once) fails; `S6-T41 ruling 2 (ii)` passes, as it should (the bytes are right) |
+| J | the `fsync` made only when a recorder is given (`if (recorder != null) try file.sync(io)`) | 361 | **survived**: 45 of 45 pass, the P8 source-text test included (R4) |
 
 ## For the consumer app (0.13.9 pin task)
 
