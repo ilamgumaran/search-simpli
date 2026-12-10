@@ -176,6 +176,27 @@ class EvidencePackTests(unittest.TestCase):
         self.assertEqual((result["forbidden_support_dropped"], result["forbidden_support_added"]), (0, 0))
         self.assertEqual(result["complete_at_neither"], 2)
 
+    def test_every_changed_case_entry_holds_exactly_the_documented_keys_and_nothing_of_the_case(self):
+        none = self.outcome(False)
+        table = {"lost": {6000: self.outcome(False, parts=1), 4096: none},
+                 "forbidden": {6000: none, 4096: dict(none, forbidden_support=True)},
+                 "negative": {6000: dict(none, negative_with_passages=True), 4096: none}}
+        rows = []
+        for name in table:
+            q = dict(case("invented-answer.md"), id=name)
+            q["request"] = {"op": "search", "query": "invented query words"}
+            rows.append((q, {"units": []}))
+        with mock.patch.object(replay, "pack", lambda units, budget, policy: [budget]), \
+                mock.patch.object(replay, "measure", lambda c, units: table[c["id"]][units[0]]):
+            result = replay.paired_prefix(rows)
+        self.assertEqual([c["id"] for c in result["changed_cases"]], ["lost", "forbidden", "negative"])
+        for entry in result["changed_cases"]:
+            self.assertEqual(sorted(entry), ["complete", "forbidden_support", "id",
+                                             "negative_with_passages", "required_parts_lost"])
+        text = json.dumps(result)
+        self.assertNotIn("invented query words", text)
+        self.assertNotIn("invented-answer.md", text)
+
     def test_all_required_parts_must_fit(self):
         one = passage("a.md", "first")
         two = passage("b.md", "second")
