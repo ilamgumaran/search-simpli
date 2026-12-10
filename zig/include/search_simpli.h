@@ -901,9 +901,16 @@ char *ss_roots(ss_handle *handle, const char *options_json);
  * files); a kill or a power loss can leave them, and the next write removes
  * up to 64 names of exactly that shape a write (a kill leaves at most two),
  * so a host must never give a file of its own such a name, and must not
- * delete, move, replace or sync one while a write may be running (from
- * 0.13.9 a file swapped in at such a name is not published: the engine
- * publishes its own bytes; the rule for hosts stands unchanged). The index folder must not be in iCloud Drive or any folder a
+ * delete, move, replace or sync one while a write may be running. From
+ * 0.13.9, for the two section files of a write over an existing index, a
+ * file put at the temporary's name up to the rename is never published (the
+ * engine publishes its own bytes, and a temporary deleted there is written
+ * again from memory); the publish's other temporaries of that name shape
+ * (the manifest's, the copy's own) are renamed by name without that check.
+ * The file's identity is checked, not its bytes: a published file or the
+ * manifest changed in place or replaced afterwards is found by the next
+ * open's checksums, and the write may have reported success. The rule for
+ * hosts is unchanged for every such name. The index folder must not be in iCloud Drive or any folder a
  * tool syncs or backs up while a write runs. Names of exactly 16
  * hexadecimal digits left by 0.13.7 and earlier are not removed by the
  * engine; a host may delete them while no write runs. On a disk with less
