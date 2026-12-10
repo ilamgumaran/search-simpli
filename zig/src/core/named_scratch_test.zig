@@ -442,7 +442,7 @@ test "S6-T39 ruling 13: a kill placed at each step of a named file's life leaves
 /// What the hook does at a point of a named file's life, to the chosen
 /// occurrence (1 = the documents section, which the publish does first, 2 = the
 /// lexical section).
-const Swap = enum { replace, same_size, delete, dir_at_canonical };
+const Swap = enum { replace, same_size, delete, dir_at_canonical, grow_in_place };
 var same_size_bytes: [65536]u8 = @splat(0xAB);
 var swap_active = false;
 var swap_point: write_scratch.Point = .synced;
@@ -460,6 +460,17 @@ fn swapHere(point: write_scratch.Point, name: Name) void {
         // A directory at the section's canonical name (generation 3 is the third write's).
         const canonical = if (swap_occurrence == 1) "documents-3.hybseg" else "lexical-3.hyblex";
         dir.createDir(io, canonical, .default_dir) catch return;
+        swap_done += 1;
+        return;
+    }
+    if (swap_mode == .grow_in_place) {
+        // The engine's own file, through its final name, one byte longer: same inode, another size.
+        const canonical = if (swap_occurrence == 1) "documents-3.hybseg" else "lexical-3.hyblex";
+        const stat = dir.statFile(io, canonical, .{}) catch return;
+        var f = dir.openFile(io, canonical, .{ .mode = .read_write }) catch return;
+        defer f.close(io);
+        const one = [_]u8{0x5A};
+        f.writePositionalAll(io, &one, stat.size) catch return;
         swap_done += 1;
         return;
     }
@@ -536,14 +547,18 @@ test "S6-T41 ruling 2 (ii): a file swapped in at the temporary's name after the 
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     const expected = try reference(arena);
+    const plain_syncs = try namedWriteSyncs(arena);
     for ([_]Swap{ .replace, .same_size }) |mode| for ([_]usize{ 1, 2 }) |occurrence| {
         resetSeams();
         var prepared = try wm.Prepared.init(arena, 2);
         defer prepared.deinit();
         armSwap(.checked, occurrence, mode, prepared.out);
         const third = (try wm.requests(arena))[2];
+        const syncs_before = write_scratch.test_file_syncs;
         const report = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
         try std.testing.expectEqual(@as(usize, 1), swap_done);
+        // The copy from the mapping is synced too (one more real file sync than a write with no swap).
+        try std.testing.expectEqual(plain_syncs + 1, write_scratch.test_file_syncs - syncs_before);
         try std.testing.expectEqual(expected.generation, report.generation);
         // The published generation files are the bytes of a write with no swap (and of no file of the host's).
         try std.testing.expectEqualStrings(expected.listing, try wm.listing(arena, prepared.out));
@@ -556,6 +571,83 @@ test "S6-T41 ruling 2 (ii): a file swapped in at the temporary's name after the 
         try std.testing.expect(next.generation > report.generation);
         try std.testing.expectEqual(next.generation, try readerGeneration(arena, prepared.out));
     };
+}
+
+/// The real file syncs of the third write of the named-section path with nothing swapped.
+fn namedWriteSyncs(arena: std.mem.Allocator) !usize {
+    resetSeams();
+    defer resetSeams();
+    var prepared = try wm.Prepared.init(arena, 2);
+    defer prepared.deinit();
+    const third = (try wm.requests(arena))[2];
+    const before = write_scratch.test_file_syncs;
+    _ = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+    return write_scratch.test_file_syncs - before;
+}
+
+test "S6-T41 ruling 18 (V2): the engine's own file made longer in place after the rename (same inode, another size) is not published: the copy from the mapping is, byte for byte as with no change" {
+    defer resetSeams();
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const expected = try reference(arena);
+    for ([_]usize{ 1, 2 }) |occurrence| {
+        resetSeams();
+        var prepared = try wm.Prepared.init(arena, 2);
+        defer prepared.deinit();
+        armSwap(.renamed, occurrence, .grow_in_place, prepared.out);
+        const third = (try wm.requests(arena))[2];
+        const report = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+        try std.testing.expectEqual(@as(usize, 1), swap_done);
+        try std.testing.expectEqual(expected.generation, report.generation);
+        try std.testing.expectEqualStrings(expected.listing, try wm.listing(arena, prepared.out));
+        try std.testing.expectEqual(@as(usize, 0), (try tempNames(arena, prepared.out)).len);
+        try std.testing.expectEqual(expected.generation, try readerGeneration(arena, prepared.out));
+    }
+}
+
+var probe_dir: ?std.Io.Dir = null;
+var probe_ran = false;
+var probe_got_lease = false;
+var probe_temp_kept = false;
+
+fn leaseProbe(point: write_scratch.Point, name: Name) void {
+    if (point != .synced or probe_ran) return;
+    const dir = probe_dir orelse return;
+    probe_ran = true;
+    // A second writer while the first holds the lease and its two large files stand under their temporary names.
+    if (lifecycle.acquireWriter(dir, io) catch null) |lease| {
+        var l = lease;
+        l.release(io);
+        probe_got_lease = true;
+    }
+    probe_temp_kept = exists(dir, &name);
+}
+
+test "S6-T41 ruling 18 (V5): a second writer that cannot take the lease sweeps nothing: the first writer's temporaries stand and its write publishes" {
+    defer resetSeams();
+    defer {
+        probe_dir = null;
+        probe_ran = false;
+        probe_got_lease = false;
+        probe_temp_kept = false;
+    }
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const expected = try reference(arena);
+    resetSeams();
+    var prepared = try wm.Prepared.init(arena, 2);
+    defer prepared.deinit();
+    probe_dir = prepared.out;
+    write_scratch.test_at_point = leaseProbe;
+    const third = (try wm.requests(arena))[2];
+    const report = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+    try std.testing.expect(probe_ran);
+    try std.testing.expect(!probe_got_lease);
+    try std.testing.expect(probe_temp_kept);
+    try std.testing.expectEqual(expected.generation, report.generation);
+    try std.testing.expectEqualStrings(expected.listing, try wm.listing(arena, prepared.out));
 }
 
 test "S6-T41 ruling 2 and 15 (iii): the temporary's name deleted after the check and before the rename takes the copy from the mapping: the write publishes the bytes of a write with no deletion" {
