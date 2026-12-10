@@ -23,6 +23,37 @@
 /// count mismatches) or a refusal named where it is listed. A refused request
 /// that is not an error is a `.failed` value (`source.Failure`).
 pub const api = struct {
+    /// Lexical-first expansion and a bounded local rewrite-vector lookup.
+    pub const query_expansion = struct {
+        /// Largest number of additional lexical queries.
+        pub const max_alternatives = internal.query_expansion.max_alternatives;
+        /// Maximum result count on the experimental path.
+        pub const max_top_k = internal.query_expansion.max_top_k;
+        /// Maximum UTF-8 bytes in a query or alternate.
+        pub const max_text_bytes = internal.query_expansion.max_text_bytes;
+        /// Maximum number of components in a rewrite vector.
+        pub const max_dimensions = internal.query_expansion.max_dimensions;
+        /// Maximum number of rows in a miniature rewrite table.
+        pub const max_rows = internal.query_expansion.max_rows;
+        /// An approved alternate query and its provenance.
+        pub const Alternative = internal.query_expansion.Alternative;
+        /// Optional bounded alternate-term supplier, called only if the original pass leaves room.
+        pub const Fallback = internal.query_expansion.Fallback;
+        /// A ranked lexical result tagged with the matching query.
+        pub const Hit = internal.query_expansion.Hit;
+        /// How a query was selected for the lexical pass.
+        pub const Origin = internal.query_expansion.Origin;
+        /// An intent partition and a compact signed-byte vector.
+        pub const PackedRow = internal.query_expansion.PackedRow;
+        /// Checks the length, content and encoding of experimental query text.
+        pub const validText = internal.query_expansion.validText;
+        /// Runs strict lexical retrieval first; only fills remaining result slots.
+        pub const run = internal.query_expansion.run;
+        /// Normalizes and packs a finite nonzero vector. Invalid inputs are refused.
+        pub const quantize = internal.query_expansion.quantize;
+        /// Returns a sufficiently distinct, intent-compatible local neighbor.
+        pub const nearest = internal.query_expansion.nearest;
+    };
     // ---------------------------------------------------------- open a generation
 
     /// Opening the current published generation of an index directory, or one
@@ -668,6 +699,7 @@ pub const profile = @import("profile");
 pub const profile_section = @import("profile_section.zig");
 pub const profile_test = @import("profile_test.zig");
 pub const publication = @import("publication.zig");
+pub const query_expansion = @import("query_expansion.zig");
 pub const query_one_shot_test = @import("query_one_shot_test.zig");
 pub const scan = @import("scan.zig");
 pub const scan_test = @import("scan_test.zig");
@@ -705,6 +737,7 @@ comptime {
         _ = chunker_md_test;
         _ = chunker_test;
         _ = engine;
+        _ = query_expansion;
         _ = filename_complexity_test;
         _ = filename_field;
         _ = filename_field_test;

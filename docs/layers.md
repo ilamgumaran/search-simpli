@@ -151,6 +151,7 @@ from its tables.
 | `core/profile.zig` | core | `profile-v1`: a file's kind, scripts, title, headings, dates, numbers and table |
 | `core/profile_section.zig` | core | the profile section (`HYBPRF01`): the stored `profile-v1` fields of every indexed file |
 | `core/publication.zig` | core | atomic publication and recovery |
+| `core/query_expansion.zig` | core | lexical-first query expansion and compact local rewrite vectors |
 | `core/scan.zig` | core | `scan`: lines matching a literal or a pattern, over an index or a folder, paged and budgeted |
 | `core/scope.zig` | core | roots, request scope and visible-scope statistics |
 | `core/scoring.zig` | core | BM25, cosine similarity and reciprocal-rank fusion |

@@ -120,6 +120,7 @@ FILES = {
     "core/fold.zig": ("core", "word-form groups: the fold key and the key map"),
     "core/fuzzy.zig": ("core", "`fuzzy-v1`, misspelling tolerance at query time"),
     "core/generation_alloc.zig": ("core", "the next free generation number of a directory"),
+    "core/query_expansion.zig": ("core", "lexical-first query expansion and compact local rewrite vectors"),
     "core/hybrid.zig": ("core", "documents, search options, scope masks, lexical and vector fusion"),
     "core/importer.zig": ("core", "imports an interchange snapshot written by the Python reference"),
     "core/incremental_state.zig": ("core", "`INDEX-STATE.json`, the per-file state of updates"),
