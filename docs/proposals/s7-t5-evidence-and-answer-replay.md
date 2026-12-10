@@ -1,12 +1,20 @@
 # S7-T5 companion proposal: one evidence contract and a grounded-answer replay
 
-**Proposed, 9 Dec 2026; reviewed baseline `f0ff5023`.** This is a handoff to the
-S7-T5 agent, not a capability approval or a second task queue. Follow the
-[S7 work order](../plans/2026-12-06-local-context-retrieval-plan.md) and the
-[capability process](../capability-process.md), including step 6b before
-changing runtime behavior. Wire field names below are illustrative. Do not
-change existing defaults, freeze new thresholds by implication, or edit the
-existing judged fixtures.
+**Proposed, 8 Dec 2026; reviewed baseline `f0ff5023`.** This is an outside
+proposal recorded for the orchestrator, not a capability approval, a task file
+or a second task queue. Nothing in it binds S7-T5 until the
+[S7 work order](../plans/2026-12-06-local-context-retrieval-plan.md) or S7-T5's
+task file adopts it, and the [capability process](../capability-process.md),
+including step 6b before any change to runtime behavior, applies to whatever is
+adopted. Wire field names below are illustrative. The proposal changes no
+existing default, freezes no new threshold by implication, and edits no
+existing judged fixture.
+
+*Corrected at the merge (orchestrator, 10 Dec 2026), as the
+[independent review](../reviews/2026-12-08-pr-29-s7-t5-evidence-and-answer-replay.md)
+set before it: this header (it addressed the S7-T5 builder), the date (the
+commits are of 8 Dec), and the budget row's unit (it now names its scorer).
+The rest is the author's text, unchanged; the review's findings on it stand.*
 
 ## Outcome and why this comes first
 
@@ -32,7 +40,7 @@ tokens is not evidence it reduces index cost.
 | Request | Explicit file or directory/root scope; canonical root-relative, component-aware path prefix; optional kind and inclusive mtime bounds (missing time is unknown, not a match). Resolve the caller's effective authorization first; the query and filters only narrow it. An unsupported requested restriction is an error, not permission to widen. |
 | Mode | Keep explicit direct and indexed modes. Opt-in auto may reuse a compatible published snapshot or attempt bounded read-only direct search; return the selection/reason and a clear status if the work limit is reached. No automatic persistent index or global file-count cutoff. Direct and indexed modes agree when eligible corpus, analysis and configuration match. |
 | Evidence | Ordered, deduplicated body passages; stable tie-breaks, source identity and exact locator, scoped to the pinned generation in indexed mode. Navigation is distinct and bounded separately, outside the evidence budget. Keep literal lookup behavior; don't treat fuzzy neighbors, path matches or metadata as support. Cite original text, not an LLM summary. |
-| Budget | Count UTF-8 passage-content bytes under the existing scorer's rule, not characters or model tokens. Default experimental comparison at 6,000 and historical 4,096 bytes; add 2,048 in the replay only. No breaking a citation at the cap. Report packing omissions independently of whether the sources were searched. Bound envelope metadata separately; record the full serialized bytes/tokens actually sent to the model. |
+| Budget | Count UTF-8 passage-content bytes under the rule of the 58-case local-context scorer ([local-context score](../local-context-score.md)), not characters or model tokens. Default experimental comparison at 6,000 and 4,096 bytes of passage content (4,096 is also the budget of the 181-case [text-search score](../text-search-score.md), which counts the whole envelope's bytes: a different unit); add 2,048 in the replay only. No breaking a citation at the cap. Report packing omissions independently of whether the sources were searched. Bound envelope metadata separately; record the full serialized bytes/tokens actually sent to the model. |
 | Coverage and freshness | Distinguish complete no-evidence from no evidence found under incomplete coverage, and permit partial coverage even when some evidence is present. Include scope-safe dispositions for unreadable, pending/unavailable, unsupported/oversized and changed-during-read sources; never leak excluded paths or counts. Report which snapshot answered and whether ingestion coverage is known; opening the newest published manifest does not prove it includes all disk/host changes. Retain host-reported coverage provenance rather than guessing. |
 
 Prove one authorization snapshot governs every ranking lane, passage lookup

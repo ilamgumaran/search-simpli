@@ -361,6 +361,19 @@ about 3); sizes, bytes and memory do not depend on that.
   the per-case comparison could be taken after S6-T40 with follow-ups; the
   model smoke waits for the maintainer's answer to pull request 29's
   questions.
+- **Pull request 29 is merged as a record** (10 Dec, on the maintainer's
+  word to merge what was ready):
+  [the S7-T5 companion proposal](../proposals/s7-t5-evidence-and-answer-replay.md),
+  with the three text corrections
+  [its review](../reviews/2026-12-08-pr-29-s7-t5-evidence-and-answer-replay.md)
+  set before the merge (the header, the date, the budget's unit). Nothing in
+  it is adopted by the merge. Not adopted, and why: the "compact pack" arm
+  and the baseline's budget are undefined (the review's finding 1); a model
+  stage and gates on model tokens or answers (findings 3 and 4) wait for the
+  maintainer's answers to the review's six questions; its section 3 restates
+  D6 and D7, whose recommendations here are unchanged. What section 1 adds
+  to the evidence contract is folded into S7-T5's task file when that task
+  is filed (the review's section 3 lists it).
 
 ## What this document does not decide
 
