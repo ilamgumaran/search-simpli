@@ -1,5 +1,7 @@
 # ADR 0004 · A caller's own generation number at or below the current one is refused
 
+**Later status (10 Dec 2026):** implemented by [S6-T21](../tasks/S6-T21.md) (merged 22 Nov 2026).
+
 **Status:** design note of [S6-T21](../tasks/S6-T21.md), Part 1, written from `main` at `a8fc2a2` before any code
 (21 Nov 2026). The maintainer chose the direction on 21 Nov 2026 ("refuse a caller's number at or below the current
 generation, as a documented new refusal"). Line numbers are `main`'s. Everything is read from the code unless it says

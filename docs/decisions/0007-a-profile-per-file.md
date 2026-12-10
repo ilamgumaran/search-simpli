@@ -1,5 +1,7 @@
 # ADR 0007 · A profile per file: what each file holds, stored or computed
 
+**Later status (10 Dec 2026):** accepted 30 Nov 2026 and implemented by [S6-T28](../tasks/S6-T28.md) (merged 3 Dec 2026).
+
 **Status:** design note of [S6-T28](../tasks/S6-T28.md), Part 1. Written from `main` at `1046936` before any engine
 code, on 30 Nov 2026. Plan step [H4](../plans/2026-11-22-text-search-implementation-spec.md#h4-a-profile-per-file).
 
