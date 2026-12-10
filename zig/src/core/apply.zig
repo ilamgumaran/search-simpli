@@ -652,6 +652,8 @@ pub const Stages = struct {
     last_inner: u64 = 0,
     names: [max][]const u8 = undefined,
     ns: [max]u64 = undefined,
+    /// S6-T45 ruling 7: an entry that holds a count, not milliseconds.
+    is_count: [max]bool = @splat(false),
     count: usize = 0,
 
     /// S4-T16 (finding 14): 48 slots were all taken on the longest path
@@ -725,6 +727,18 @@ pub const Stages = struct {
         stages.last_inner = now;
     }
 
+    /// S6-T45 ruling 7: a count `n` under `name` (a number of files, never a
+    /// path), recorded only when it is not zero and the stages are on. It does
+    /// not move any clock.
+    pub fn count_of(stages: *Stages, name: []const u8, n: usize) void {
+        if (!stages.on or n == 0) return;
+        if (stages.count == max) return dropped();
+        stages.names[stages.count] = name;
+        stages.ns[stages.count] = n;
+        stages.is_count[stages.count] = true;
+        stages.count += 1;
+    }
+
     fn dropped() void {
         if (@import("builtin").is_test) test_dropped += 1;
     }
@@ -737,8 +751,11 @@ pub const Stages = struct {
         }
         var buffer: [4096]u8 = undefined;
         var used: usize = 0;
-        for (stages.names[0..stages.count], stages.ns[0..stages.count]) |name, ns| {
-            const piece = std.fmt.bufPrint(buffer[used..], "\"{s}\":{d:.3},", .{ name, @as(f64, @floatFromInt(ns)) / 1e6 }) catch break;
+        for (stages.names[0..stages.count], stages.ns[0..stages.count], stages.is_count[0..stages.count]) |name, ns, is_count| {
+            const piece = if (is_count)
+                std.fmt.bufPrint(buffer[used..], "\"{s}\":{d},", .{ name, ns }) catch break
+            else
+                std.fmt.bufPrint(buffer[used..], "\"{s}\":{d:.3},", .{ name, @as(f64, @floatFromInt(ns)) / 1e6 }) catch break;
             used += piece.len;
         }
         const total = @as(f64, @floatFromInt(stages.last - stages.started)) / 1e6;
@@ -803,7 +820,9 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
     if (options.keep_generations) |count| if (count == 0) return error.InvalidKeepGenerations;
     // One writer: the lease is held from the generation check through the
     // publication, so no other writer can publish in between.
-    var lease: ?lifecycle.WriterLease = if (dir) |d| (try lifecycle.acquireWriter(d, io)) orelse return error.WriterBusy else null;
+    var sweep: lifecycle.SweepReport = .{};
+    publication.copies_taken = 0;
+    var lease: ?lifecycle.WriterLease = if (dir) |d| (try lifecycle.acquireWriterReporting(d, io, &sweep)) orelse return error.WriterBusy else null;
     defer if (lease) |*held| held.release(io);
 
     const current = if (dir) |d| try generation_alloc.currentGeneration(allocator, io, d) else 0;
@@ -853,6 +872,9 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
     defer if (previous_stream) |*opened| opened.deinit();
     if (@import("builtin").is_test) test_write_ranges = .{ &.{}, &.{}, &.{}, &.{} };
     stages.mark("setup");
+    // S6-T45 ruling 7: counts, never a path, and only when there is something to say.
+    stages.count_of("sweep_removed", sweep.removed);
+    stages.count_of("sweep_failed", sweep.failed);
     if (!options.fresh) {
         const opened_previous: ?Previous = openPrevious(allocator, io, dir.?, &stages, options.decode_previous_lexical, &previous_maps) catch |err| switch (err) {
             error.FileNotFound, error.AccessDenied, error.InputOutput => blk: {
@@ -1324,6 +1346,7 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
         if (@import("builtin").is_test) if (test_after_scratch_release) |hook| hook();
         prune = try published;
         stages.mark("publish");
+        stages.count_of("publish_copies", publication.copies_taken);
         if (options.fail_after_publish) return error.SimulatedCrash;
         // Only after the generation is published (`docs/publication-recovery.md`).
         // S4-T4 ruling 2: the generation binds its state (`state-N.hybstate`), so

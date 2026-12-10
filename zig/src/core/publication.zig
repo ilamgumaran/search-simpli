@@ -161,18 +161,27 @@ pub fn publishWithScratchRecorded(dir: std.Io.Dir, io: std.Io, manifest_encoded:
     // visible and these files are what it names: nothing may be deleted
     // after that point, whatever happens (S2-T5 rework).
     var manifest_visible = false;
-    try writeSectionRecorded(dir, io, metadata.documents_file, documents_encoded, scratch, recorder);
+    // S6-T45 ruling 3: every file the publish has renamed into place, with the
+    // identity it had when it landed, looked at again just before `MANIFEST`.
+    var landed: [8]Landed = undefined;
+    var landed_count: usize = 0;
+    landed[landed_count] = .{ .name = metadata.documents_file, .bytes = documents_encoded, .identity = try writeSectionRecorded(dir, io, metadata.documents_file, documents_encoded, scratch, recorder) };
+    landed_count += 1;
     errdefer if (!manifest_visible) dir.deleteFile(io, metadata.documents_file) catch {};
-    try writeSectionRecorded(dir, io, metadata.lexical_file, lexical_encoded, scratch, recorder);
+    landed[landed_count] = .{ .name = metadata.lexical_file, .bytes = lexical_encoded, .identity = try writeSectionRecorded(dir, io, metadata.lexical_file, lexical_encoded, scratch, recorder) };
+    landed_count += 1;
     errdefer if (!manifest_visible) dir.deleteFile(io, metadata.lexical_file) catch {};
     if (source_encoded) |bytes| {
-        try writeAtomicFileRecorded(dir, io, metadata.source_file, bytes, false, recorder);
+        landed[landed_count] = .{ .name = metadata.source_file, .bytes = bytes, .identity = try writeAtomicIdentified(dir, io, metadata.source_file, bytes, false, recorder) };
+        landed_count += 1;
     }
     errdefer if (!manifest_visible and source_encoded != null) dir.deleteFile(io, metadata.source_file) catch {};
     if (metadata.filename) |f| {
-        try writeAtomicFileRecorded(dir, io, f.catalog_file, catalog.?, false, recorder);
+        landed[landed_count] = .{ .name = f.catalog_file, .bytes = catalog.?, .identity = try writeAtomicIdentified(dir, io, f.catalog_file, catalog.?, false, recorder) };
+        landed_count += 1;
         errdefer if (!manifest_visible) dir.deleteFile(io, f.catalog_file) catch {};
-        try writeAtomicFileRecorded(dir, io, f.lexical_file, filename_lexical.?, false, recorder);
+        landed[landed_count] = .{ .name = f.lexical_file, .bytes = filename_lexical.?, .identity = try writeAtomicIdentified(dir, io, f.lexical_file, filename_lexical.?, false, recorder) };
+        landed_count += 1;
     }
     errdefer if (!manifest_visible) {
         if (metadata.filename) |f| {
@@ -180,14 +189,33 @@ pub fn publishWithScratchRecorded(dir: std.Io.Dir, io: std.Io, manifest_encoded:
             dir.deleteFile(io, f.lexical_file) catch {};
         }
     };
-    if (metadata.state) |state| try writeAtomicFileRecorded(dir, io, state.file, state_encoded.?, false, recorder);
+    if (metadata.state) |state| {
+        landed[landed_count] = .{ .name = state.file, .bytes = state_encoded.?, .identity = try writeAtomicIdentified(dir, io, state.file, state_encoded.?, false, recorder) };
+        landed_count += 1;
+    }
     errdefer if (!manifest_visible) {
         if (metadata.state) |state| dir.deleteFile(io, state.file) catch {};
     };
-    if (profile_binding) |binding| try writeAtomicFileRecorded(dir, io, binding.file, profile_encoded.?, false, recorder);
+    if (profile_binding) |binding| {
+        landed[landed_count] = .{ .name = binding.file, .bytes = profile_encoded.?, .identity = try writeAtomicIdentified(dir, io, binding.file, profile_encoded.?, false, recorder) };
+        landed_count += 1;
+    }
     errdefer if (!manifest_visible) {
         if (profile_binding) |binding| dir.deleteFile(io, binding.file) catch {};
     };
+    // S6-T45 ruling 3 (the review's RV-T2): a file replaced at its final name
+    // after its own rename and before `MANIFEST` is written is not named by
+    // `MANIFEST`: its name is unlinked and the file is written again from
+    // memory (one `stat` a file when nothing was touched).
+    for (landed[0..landed_count]) |*one| {
+        if (holdsIdentity(dir, io, one.name, one.identity)) continue;
+        dir.deleteFile(io, one.name) catch |err| switch (err) {
+            error.FileNotFound => {},
+            else => |e| return e,
+        };
+        copies_taken += 1;
+        one.identity = try writeAtomicIdentified(dir, io, one.name, one.bytes, false, recorder);
+    }
     // Make both section renames durable before MANIFEST can name them.
     try syncDirectory(dir, io, recorder);
     try writeAtomicFileRecorded(dir, io, current_manifest_file, manifest_encoded, true, recorder);
@@ -343,18 +371,46 @@ pub fn writeAtomicFile(
 /// the rename fails the publish, as any failed rename does. This is the identity
 /// of the two section files of a write over an existing index; the publish's
 /// other temporaries are renamed by name without it.
-fn writeSectionRecorded(dir: std.Io.Dir, io: std.Io, filename: []const u8, bytes: []const u8, scratch: ?*write_scratch.Scratch, recorder: ?*Recorder) !void {
+fn writeSectionRecorded(dir: std.Io.Dir, io: std.Io, filename: []const u8, bytes: []const u8, scratch: ?*write_scratch.Scratch, recorder: ?*Recorder) !Identity {
     if (scratch) |held| if (held.takeNamed(bytes)) |entry| {
-        if (try renameNamed(dir, io, entry, filename, bytes, recorder)) return;
+        if (try renameNamed(dir, io, entry, filename, bytes, recorder)) |identity| return identity;
     };
-    return writeAtomicFileRecorded(dir, io, filename, bytes, false, recorder);
+    return writeAtomicIdentified(dir, io, filename, bytes, false, recorder);
 }
 
+/// The inode and size of a file the publish made: how the publish knows it
+/// again by name (the device is not compared: a regular file at a name of the
+/// folder is on the folder's device).
+const Identity = struct { inode: std.Io.File.INode, size: u64 };
+
+/// A file the publish renamed into place, kept to be looked at again before
+/// `MANIFEST` is written.
+const Landed = struct { name: []const u8, bytes: []const u8, identity: Identity };
+
+/// How many times this thread's publish wrote a file again from memory because
+/// the file at a name was not the one it had made (S6-T45 ruling 7): the stage
+/// output reads and zeroes it. A thread-local, as a write is one thread's.
+pub threadlocal var copies_taken: usize = 0;
+
+/// Test-only point of `writeAtomicIdentified`: after the file is synced, after
+/// the look at the temporary's name, after the rename (the final name is not yet
+/// looked at). It is read only in a test build.
+pub const AtomicPoint = enum { synced, checked, renamed };
+pub var test_atomic_hook: ?*const fn (AtomicPoint, []const u8, []const u8) void = null;
+
 /// Whether `name` is, by a lookup that does not follow links, the regular file
-/// of this inode and size.
-fn holdsFile(dir: std.Io.Dir, io: std.Io, name: []const u8, entry: *const write_scratch.Named) bool {
+/// of this inode and size, and the name is its only one. A second name of the
+/// file (a hard link kept by another process, or a link at the temporary's name
+/// that points to a hard link of the engine's file) is a way to write into it
+/// later: the name is then no longer the engine's own entry (S6-T45 ruling 6,
+/// the validation's V4), and the file is written again from memory.
+fn holdsIdentity(dir: std.Io.Dir, io: std.Io, name: []const u8, identity: Identity) bool {
     const found = dir.statFile(io, name, .{ .follow_symlinks = false }) catch return false;
-    return found.kind == .file and found.inode == entry.inode and found.size == entry.size;
+    return found.kind == .file and found.inode == identity.inode and found.size == identity.size and found.nlink == 1;
+}
+
+fn holdsFile(dir: std.Io.Dir, io: std.Io, name: []const u8, entry: *const write_scratch.Named) bool {
+    return holdsIdentity(dir, io, name, .{ .inode = entry.inode, .size = entry.size });
 }
 
 /// The one place a file is synced: the call and the recorder's note of it are
@@ -378,20 +434,22 @@ fn syncFileReal(file: std.Io.File, io: std.Io) !void {
     try file.sync(io);
 }
 
-fn renameNamed(dir: std.Io.Dir, io: std.Io, entry: *write_scratch.Named, filename: []const u8, bytes: []const u8, recorder: ?*Recorder) !bool {
-    const file = entry.file orelse return false;
+/// The identity of the section's file once it is at `filename`, or null when the
+/// section is to be written from the mapping instead.
+fn renameNamed(dir: std.Io.Dir, io: std.Io, entry: *write_scratch.Named, filename: []const u8, bytes: []const u8, recorder: ?*Recorder) !?Identity {
+    const file = entry.file orelse return null;
     if (builtin.is_test and write_scratch.test_refuse_named_sync) return error.NoSpaceLeft;
     try syncFileNoted(file, io, recorder, &entry.name);
     if (builtin.is_test) if (write_scratch.test_at_point) |hook| hook(.synced, entry.name);
     // The check is after the sync (S6-T41): a file put at the name while the
     // sync ran is seen here.
-    if (!holdsFile(dir, io, &entry.name, entry)) return false;
+    if (!holdsFile(dir, io, &entry.name, entry)) return null;
     if (builtin.is_test) if (write_scratch.test_at_point) |hook| hook(.checked, entry.name);
     // A name deleted after the check is the same deletion as one a moment
     // earlier: the section is written from the mapping (S6-T41 ruling 15).
     // Any other error of the rename fails the publish.
     dir.renamePreserve(&entry.name, dir, filename, io) catch |err| switch (err) {
-        error.FileNotFound => return false,
+        error.FileNotFound => return null,
         else => |e| return e,
     };
     Recorder.note(recorder, .rename, filename);
@@ -401,13 +459,14 @@ fn renameNamed(dir: std.Io.Dir, io: std.Io, entry: *write_scratch.Named, filenam
     // The final name must hold the file this write made. If it holds another
     // (one put at the temporary's name after the check), it is unlinked and the
     // section is written from the mapping: the write's own bytes.
-    if (holdsFile(dir, io, filename, entry)) return true;
+    const own = Identity{ .inode = entry.inode, .size = entry.size };
+    if (holdsIdentity(dir, io, filename, own)) return own;
     dir.deleteFile(io, filename) catch |err| switch (err) {
         error.FileNotFound => {},
         else => |e| return e,
     };
-    try writeAtomicFileRecorded(dir, io, filename, bytes, false, recorder);
-    return true;
+    copies_taken += 1;
+    return try writeAtomicIdentified(dir, io, filename, bytes, false, recorder);
 }
 
 fn writeAtomicFileRecorded(
@@ -418,6 +477,33 @@ fn writeAtomicFileRecorded(
     replace_existing: bool,
     recorder: ?*Recorder,
 ) !void {
+    _ = try writeAtomicIdentified(dir, io, filename, bytes, replace_existing, recorder);
+}
+
+/// S6-T45 ruling 2: every temporary the publish renames is known by identity,
+/// as the two section files are. The file is written and synced, and kept open
+/// until its rename; its inode and size are read from the descriptor. Before
+/// the rename the temporary's name, looked up without following links, must be
+/// that file; after the rename the final name must be that file. A mismatch
+/// before the rename leaves the foreign file where it is (the release or the
+/// next sweep removes it) and the bytes are written again, once, to a new
+/// temporary. A mismatch after a no-replace rename unlinks the final name (a
+/// file that is not the engine's) and writes the bytes again once; after a
+/// replacing rename (`MANIFEST`) the second write replaces the foreign file
+/// atomically, so the name is never unlinked while it is the only copy of a
+/// generation in force. A second mismatch fails the publish: `FileNotFound` (the
+/// temporary was not the file, as a rename of a vanished name fails) or
+/// `PathAlreadyExists` (the final name did not hold the file), and a file that
+/// is not the engine's is not left at the final name.
+fn writeAtomicIdentified(
+    dir: std.Io.Dir,
+    io: std.Io,
+    filename: []const u8,
+    bytes: []const u8,
+    replace_existing: bool,
+    recorder: ?*Recorder,
+) !Identity {
+    var mismatches: usize = 0;
     while (true) {
         const tmp_name = write_scratch.makeTempName(io);
 
@@ -435,17 +521,44 @@ fn writeAtomicFileRecorded(
         try file.writeStreamingAll(io, bytes);
         if (builtin.is_test) write_scratch.test_publish_bytes += bytes.len;
         try syncFileNoted(file, io, recorder, "");
-        file.close(io);
-        file_open = false;
+        const stat = try file.stat(io);
+        const own = Identity{ .inode = stat.inode, .size = stat.size };
+        if (builtin.is_test) if (test_atomic_hook) |hook| hook(.synced, &tmp_name, filename);
 
-        if (replace_existing) {
-            try dir.rename(&tmp_name, dir, filename, io);
-        } else {
-            try dir.renamePreserve(&tmp_name, dir, filename, io);
+        var renamed = false;
+        if (holdsIdentity(dir, io, &tmp_name, own)) {
+            if (builtin.is_test) if (test_atomic_hook) |hook| hook(.checked, &tmp_name, filename);
+            const moved = if (replace_existing) dir.rename(&tmp_name, dir, filename, io) else dir.renamePreserve(&tmp_name, dir, filename, io);
+            if (moved) |_| {
+                renamed = true;
+            } else |err| switch (err) {
+                error.FileNotFound => {},
+                else => |e| return e,
+            }
         }
-        Recorder.note(recorder, .rename, filename);
+        if (!renamed) {
+            mismatches += 1;
+            if (mismatches >= 2) return error.FileNotFound;
+            copies_taken += 1;
+            continue;
+        }
         temp_exists = false;
-        return;
+        Recorder.note(recorder, .rename, filename);
+        if (builtin.is_test) if (test_atomic_hook) |hook| hook(.renamed, &tmp_name, filename);
+        if (holdsIdentity(dir, io, filename, own)) {
+            file.close(io);
+            file_open = false;
+            return own;
+        }
+        mismatches += 1;
+        if (mismatches >= 2 or !replace_existing) {
+            dir.deleteFile(io, filename) catch |err| switch (err) {
+                error.FileNotFound => {},
+                else => |e| return e,
+            };
+        }
+        if (mismatches >= 2) return error.PathAlreadyExists;
+        copies_taken += 1;
     }
 }
 

@@ -46,6 +46,9 @@ fn resetSeams() void {
     write_scratch.test_fail_file_sync_at = 0;
     lifecycle.test_sweep_unlink_fails = false;
     publication.test_recorder = null;
+    publication.test_atomic_hook = null;
+    at_armed = false;
+    at_done = 0;
     swap_active = false;
     apply.test_refuse_scratch = false;
     apply.test_before_publish = null;
@@ -961,4 +964,400 @@ test "S6-T41 ruling 3 (V5): more than 64 leftovers: the next write removes 64, t
     try std.testing.expectEqual(@as(usize, 0), (try tempNames(arena, prepared.out)).len);
     try std.testing.expect(second.generation > first.generation);
     try std.testing.expectEqual(second.generation, try readerGeneration(arena, prepared.out));
+}
+
+// --- S6-T45: the publish's other temporaries --------------------------------
+
+/// What the hook does to a name: the file removed and, for `replace` and
+/// `same_size`, another file put at the name (same size: only the inode tells
+/// it from the engine's file), or nothing for `delete`.
+const Act = enum { replace, same_size, delete };
+var at_armed = false;
+var at_victim: [64]u8 = undefined;
+var at_victim_len: usize = 0;
+var at_point: publication.AtomicPoint = .checked;
+var at_mode: Act = .replace;
+var at_times: usize = 1;
+var at_done: usize = 0;
+var at_dir: ?std.Io.Dir = null;
+/// When set, the name swapped is this one (a file already in place), not the
+/// temporary or the final name of the write the hook was called for.
+var at_other: [64]u8 = undefined;
+var at_other_len: usize = 0;
+var at_finals: [32][64]u8 = undefined;
+var at_final_lens: [32]usize = undefined;
+var at_final_count: usize = 0;
+
+fn atomicHook(point: publication.AtomicPoint, tmp: []const u8, final: []const u8) void {
+    if (point == .synced and at_final_count < at_finals.len) {
+        @memcpy(at_finals[at_final_count][0..final.len], final);
+        at_final_lens[at_final_count] = final.len;
+        at_final_count += 1;
+    }
+    if (!at_armed or at_done >= at_times or point != at_point) return;
+    if (!std.mem.eql(u8, final, at_victim[0..at_victim_len])) return;
+    const dir = at_dir orelse return;
+    const target = if (at_other_len != 0) at_other[0..at_other_len] else if (point == .renamed) final else tmp;
+    swapName(dir, target, at_mode);
+    at_done += 1;
+}
+
+fn swapName(dir: std.Io.Dir, name: []const u8, mode: Act) void {
+    const size = (dir.statFile(io, name, .{}) catch return).size;
+    dir.deleteFile(io, name) catch return;
+    switch (mode) {
+        .replace => dir.writeFile(io, .{ .sub_path = name, .data = "a file of another host, of other bytes" }) catch return,
+        .same_size => dir.writeFile(io, .{ .sub_path = name, .data = same_size_bytes[0..@min(size, same_size_bytes.len)] }) catch return,
+        .delete => {},
+    }
+}
+
+fn armAtomic(dir: std.Io.Dir, victim: []const u8, point: publication.AtomicPoint, mode: Act, times: usize) void {
+    at_armed = true;
+    @memcpy(at_victim[0..victim.len], victim);
+    at_victim_len = victim.len;
+    at_point = point;
+    at_mode = mode;
+    at_times = times;
+    at_done = 0;
+    at_dir = dir;
+    at_other_len = 0;
+    publication.test_atomic_hook = atomicHook;
+}
+
+/// The final names the third write's atomic writes carry, in order, for a write
+/// with or without the named sections.
+fn finalsOf(arena: std.mem.Allocator, with_scratch: bool) ![]const []const u8 {
+    resetSeams();
+    defer resetSeams();
+    apply.test_refuse_scratch = !with_scratch;
+    var prepared = try wm.Prepared.init(arena, 2);
+    defer prepared.deinit();
+    at_final_count = 0;
+    publication.test_atomic_hook = atomicHook;
+    const third = (try wm.requests(arena))[2];
+    _ = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+    var names = std.ArrayList([]const u8).empty;
+    for (0..at_final_count) |i| try names.append(arena, try arena.dupe(u8, at_finals[i][0..at_final_lens[i]]));
+    return names.toOwnedSlice(arena);
+}
+
+test "S6-T45 rulings 2 and 5: a file put at the name of any temporary the publish renames, at any point up to the rename or after it, is never published: the write publishes its own bytes, a reader opens the new generation, the next write publishes" {
+    defer resetSeams();
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const expected = try reference(arena);
+    var swaps: usize = 0;
+    for ([_]bool{ false, true }) |with_scratch| {
+        const finals = try finalsOf(arena, with_scratch);
+        // MANIFEST, the pointer file and (with no scratch) the two sections are among them.
+        try std.testing.expect(finals.len >= 4);
+        var has_manifest = false;
+        for (finals) |one| if (std.mem.eql(u8, one, "MANIFEST")) {
+            has_manifest = true;
+        };
+        try std.testing.expect(has_manifest);
+        for (finals) |victim| for ([_]publication.AtomicPoint{ .synced, .checked, .renamed }) |point| for ([_]Act{ .replace, .same_size, .delete }) |mode| {
+            resetSeams();
+            apply.test_refuse_scratch = !with_scratch;
+            var prepared = try wm.Prepared.init(arena, 2);
+            defer prepared.deinit();
+            armAtomic(prepared.out, victim, point, mode, 1);
+            const third = (try wm.requests(arena))[2];
+            const report = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+            try std.testing.expectEqual(@as(usize, 1), at_done);
+            swaps += 1;
+            publication.test_atomic_hook = null;
+            at_armed = false;
+            try std.testing.expectEqual(expected.generation, report.generation);
+            try std.testing.expectEqualStrings(expected.listing, try wm.listing(arena, prepared.out));
+            try std.testing.expectEqual(@as(usize, 0), (try tempNames(arena, prepared.out)).len);
+            try std.testing.expectEqual(expected.generation, try readerGeneration(arena, prepared.out));
+            const fourth = (try wm.requests(arena))[4];
+            const next = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, fourth, .{ .keep_generations = 2 }));
+            try std.testing.expectEqual(next.generation, try readerGeneration(arena, prepared.out));
+        };
+    }
+    try std.testing.expect(swaps >= 4 * 9);
+}
+
+test "S6-T45 ruling 5 (RV-T3): MANIFEST's own temporary replaced by a file of its size between its sync and its rename: the write publishes its own MANIFEST and a reader opens it" {
+    defer resetSeams();
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const expected = try reference(arena);
+    resetSeams();
+    var prepared = try wm.Prepared.init(arena, 2);
+    defer prepared.deinit();
+    armAtomic(prepared.out, "MANIFEST", .synced, .same_size, 1);
+    const third = (try wm.requests(arena))[2];
+    const report = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+    try std.testing.expectEqual(@as(usize, 1), at_done);
+    try std.testing.expectEqual(expected.generation, report.generation);
+    try std.testing.expectEqualStrings(expected.listing, try wm.listing(arena, prepared.out));
+    try std.testing.expectEqual(expected.generation, try readerGeneration(arena, prepared.out));
+}
+
+test "S6-T45 ruling 5: a second mismatch fails the publish cleanly: the error is the rename's, the folder as before, no foreign file at a final name, the previous generation to a reader, the next write publishes" {
+    defer resetSeams();
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const expected = try reference(arena);
+    const finals = try finalsOf(arena, false);
+    for (finals) |victim| {
+        // The pointer file is written after the publish: not part of what a publish fails on.
+        if (std.mem.eql(u8, victim, "INDEX-STATE.json")) continue;
+        for ([_]publication.AtomicPoint{ .synced, .renamed }) |point| {
+            resetSeams();
+            apply.test_refuse_scratch = true;
+            var prepared = try wm.Prepared.init(arena, 2);
+            defer prepared.deinit();
+            const before = try wm.listing(arena, prepared.out);
+            armAtomic(prepared.out, victim, point, .replace, 2);
+            const third = (try wm.requests(arena))[2];
+            const want = if (point == .synced) error.FileNotFound else error.PathAlreadyExists;
+            try std.testing.expectError(want, apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+            try std.testing.expectEqual(@as(usize, 2), at_done);
+            publication.test_atomic_hook = null;
+            at_armed = false;
+            try std.testing.expectEqual(@as(usize, 0), (try tempNames(arena, prepared.out)).len);
+            if (std.mem.eql(u8, victim, "MANIFEST") and point == .renamed) {
+                // Two foreign files after two renames over the one MANIFEST: nothing foreign is left at its name, so
+                // there is no index (the generation in force was replaced by the first foreign file).
+                try std.testing.expect(!exists(prepared.out, "MANIFEST"));
+                continue;
+            }
+            try std.testing.expectEqualStrings(before, try wm.listing(arena, prepared.out));
+            try std.testing.expectEqual(@as(u64, 2), try readerGeneration(arena, prepared.out));
+            const again = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+            try std.testing.expectEqual(expected.generation, again.generation);
+            try std.testing.expectEqualStrings(expected.listing, try wm.listing(arena, prepared.out));
+        }
+    }
+}
+
+test "S6-T45 ruling 5: the section's copy from the mapping (the fallback) is checked as every temporary is: its own temporary swapped once is written again, swapped twice fails the write cleanly" {
+    defer resetSeams();
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const expected = try reference(arena);
+    for ([_]usize{ 1, 2 }) |times| for ([_]usize{ 1, 2 }) |occurrence| {
+        resetSeams();
+        var prepared = try wm.Prepared.init(arena, 2);
+        defer prepared.deinit();
+        const before = try wm.listing(arena, prepared.out);
+        // The named file is swapped after its check: the final name holds the foreign file, which is unlinked and the
+        // section is copied from the mapping through the atomic write, whose own temporary is swapped.
+        armSwap(.checked, occurrence, .replace, prepared.out);
+        const victim = if (occurrence == 1) "documents-3.hybseg" else "lexical-3.hyblex";
+        armAtomic(prepared.out, victim, .synced, .replace, times);
+        const third = (try wm.requests(arena))[2];
+        if (times == 1) {
+            const report = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+            try std.testing.expectEqual(expected.generation, report.generation);
+            try std.testing.expectEqualStrings(expected.listing, try wm.listing(arena, prepared.out));
+            try std.testing.expectEqual(expected.generation, try readerGeneration(arena, prepared.out));
+        } else {
+            try std.testing.expectError(error.FileNotFound, apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+            write_scratch.test_at_point = null;
+            publication.test_atomic_hook = null;
+            try std.testing.expectEqualStrings(before, try wm.listing(arena, prepared.out));
+            try std.testing.expectEqual(@as(u64, 2), try readerGeneration(arena, prepared.out));
+        }
+        try std.testing.expectEqual(@as(usize, times), at_done);
+        try std.testing.expectEqual(@as(usize, 0), (try tempNames(arena, prepared.out)).len);
+    };
+}
+
+/// RV-T2: after a section has been renamed into place and before `MANIFEST`,
+/// the section's final name is replaced.
+var rv2_dir: ?std.Io.Dir = null;
+var rv2_mode: Act = .same_size;
+var rv2_done: usize = 0;
+
+fn rv2Scratch(point: write_scratch.Point, name: Name) void {
+    _ = name;
+    swap_seen[@intFromEnum(point)] += 1;
+    // The lexical section's sync is after the documents section's rename.
+    if (point != .synced or swap_seen[@intFromEnum(point)] != 2) return;
+    const dir = rv2_dir orelse return;
+    swapName(dir, "documents-3.hybseg", rv2_mode);
+    rv2_done += 1;
+}
+
+test "S6-T45 ruling 3 (RV-T2): a section replaced at its final name after its own rename and before MANIFEST is written is written again: the write publishes its own bytes and a reader opens the new generation" {
+    defer resetSeams();
+    defer rv2_dir = null;
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const expected = try reference(arena);
+    for ([_]Act{ .same_size, .replace, .delete }) |mode| for ([_]bool{ true, false }) |with_scratch| {
+        resetSeams();
+        apply.test_refuse_scratch = !with_scratch;
+        var prepared = try wm.Prepared.init(arena, 2);
+        defer prepared.deinit();
+        rv2_dir = prepared.out;
+        rv2_mode = mode;
+        rv2_done = 0;
+        swap_seen = @splat(0);
+        if (with_scratch) {
+            write_scratch.test_at_point = rv2Scratch;
+        } else {
+            // No scratch: the documents section is the first atomic write, the lexical section the second.
+            const finals = try finalsOf(arena, false);
+            try std.testing.expect(finals.len >= 2);
+            resetSeams();
+            apply.test_refuse_scratch = true;
+            armAtomic(prepared.out, finals[1], .synced, mode, 1);
+            @memcpy(at_other[0..finals[0].len], finals[0]);
+            at_other_len = finals[0].len;
+        }
+        const third = (try wm.requests(arena))[2];
+        const report = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+        try std.testing.expectEqual(@as(usize, 1), rv2_done + at_done);
+        try std.testing.expectEqual(expected.generation, report.generation);
+        try std.testing.expectEqualStrings(expected.listing, try wm.listing(arena, prepared.out));
+        try std.testing.expectEqual(expected.generation, try readerGeneration(arena, prepared.out));
+    };
+}
+
+/// V4: at the sync of a named section, the temporary's name is made a second
+/// name of the engine's own file, or a symbolic link to such a second name.
+var link_mode: enum { hard_link, symlink_to_hard_link } = .hard_link;
+var link_dir: ?std.Io.Dir = null;
+var link_done: usize = 0;
+
+fn linkHere(point: write_scratch.Point, name: Name) void {
+    if (point != .synced or link_done != 0) return;
+    const dir = link_dir orelse return;
+    switch (link_mode) {
+        .hard_link => dir.hardLink(&name, dir, "kept.link", io, .{}) catch return,
+        .symlink_to_hard_link => {
+            dir.hardLink(&name, dir, "kept.link", io, .{}) catch return;
+            dir.deleteFile(io, &name) catch return;
+            dir.symLink(io, "kept.link", &name, .{}) catch return;
+        },
+    }
+    link_done += 1;
+}
+
+test "S6-T45 ruling 6 (V4): a second name of the write's own file at the temporary's name, or a link to such a name, is not the engine's own entry: the section is copied from the mapping and published, and the other name is the host's" {
+    defer resetSeams();
+    defer link_dir = null;
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const expected = try reference(arena);
+    for ([_]@TypeOf(link_mode){ .hard_link, .symlink_to_hard_link }) |mode| {
+        resetSeams();
+        var prepared = try wm.Prepared.init(arena, 2);
+        defer prepared.deinit();
+        link_mode = mode;
+        link_dir = prepared.out;
+        link_done = 0;
+        write_scratch.test_at_point = linkHere;
+        var recorder = publication.Recorder{};
+        publication.test_recorder = &recorder;
+        const third = (try wm.requests(arena))[2];
+        const report = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+        try std.testing.expectEqual(@as(usize, 1), link_done);
+        try std.testing.expectEqual(expected.generation, report.generation);
+        // One section was copied (a sync of the copy that carries no name, and its rename).
+        var syncs: usize = 0;
+        var renames: usize = 0;
+        for (recorder.slice()) |entry| switch (entry.kind) {
+            .file_sync => syncs += 1,
+            .rename => renames += 1,
+            .dir_sync => {},
+        };
+        try std.testing.expectEqual(renames + 1, syncs);
+        try prepared.out.deleteFile(io, "kept.link");
+        try std.testing.expectEqualStrings(expected.listing, try wm.listing(arena, prepared.out));
+        try std.testing.expectEqual(@as(usize, 0), (try tempNames(arena, prepared.out)).len);
+        try std.testing.expectEqual(expected.generation, try readerGeneration(arena, prepared.out));
+    }
+}
+
+test "S6-T45 ruling 6 (V6): a swallowed sync error is seen on every route that syncs: the named section's, the atomic write's of each file, the copy's" {
+    defer resetSeams();
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    // Both routes: the named sections (two syncs) and the atomic writes (the rest), then the same with no scratch (every file by the atomic route).
+    for ([_]bool{ true, false }) |with_scratch| {
+        resetSeams();
+        apply.test_refuse_scratch = !with_scratch;
+        var prepared = try wm.Prepared.init(arena, 2);
+        defer prepared.deinit();
+        const third = (try wm.requests(arena))[2];
+        write_scratch.test_file_syncs = 0;
+        _ = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+        const total = write_scratch.test_file_syncs;
+        try std.testing.expect(total >= 5);
+        var at: usize = 1;
+        while (at <= total) : (at += 1) {
+            resetSeams();
+            apply.test_refuse_scratch = !with_scratch;
+            var again = try wm.Prepared.init(arena, 2);
+            defer again.deinit();
+            const before = try wm.listing(arena, again.out);
+            write_scratch.test_file_syncs = 0;
+            write_scratch.test_fail_file_sync_at = at;
+            const result = apply.applyChanges(arena, io, again.out, third, .{ .keep_generations = 2 });
+            write_scratch.test_fail_file_sync_at = 0;
+            if (result) |_| {
+                // Only the pointer file's sync, after the publish, may be the failing one that is reported late;
+                // the generation is then published whole.
+                try std.testing.expect(at == total);
+            } else |err| {
+                try std.testing.expectEqual(error.InputOutput, err);
+                if (at < total) try std.testing.expectEqualStrings(before, try wm.listing(arena, again.out));
+            }
+            try std.testing.expectEqual(@as(usize, 0), (try tempNames(arena, again.out)).len);
+        }
+    }
+}
+
+test "S6-T45 ruling 7: the stage output names the copy fallback and the sweep with a count and no path, and only when there is something to say" {
+    defer resetSeams();
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var prepared = try wm.Prepared.init(arena, 2);
+    defer prepared.deinit();
+    var stages = apply.Stages{ .on = true, .io = io };
+    stages.count_of("a", 0);
+    try std.testing.expectEqual(@as(usize, 0), stages.count);
+    stages.count_of("sweep_removed", 3);
+    try std.testing.expectEqual(@as(usize, 1), stages.count);
+    try std.testing.expect(stages.is_count[0]);
+    try std.testing.expectEqual(@as(u64, 3), stages.ns[0]);
+    // The copy counter: one swapped named section is one copy.
+    resetSeams();
+    armSwap(.checked, 1, .replace, prepared.out);
+    publication.copies_taken = 0;
+    const third = (try wm.requests(arena))[2];
+    _ = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+    try std.testing.expectEqual(@as(usize, 1), publication.copies_taken);
+    // The sweep's counts: two leftovers removed, one that cannot be.
+    resetSeams();
+    var swept = try wm.Prepared.init(arena, 2);
+    defer swept.deinit();
+    try plant(swept.out, "ss-tmp-0123456789abcdef.part", "x");
+    try plant(swept.out, "ss-tmp-0123456789abcde0.part", "y");
+    var report: lifecycle.SweepReport = .{};
+    var lease = (try lifecycle.acquireWriterReporting(swept.out, io, &report)).?;
+    lease.release(io);
+    try std.testing.expectEqual(@as(usize, 2), report.removed);
+    try std.testing.expectEqual(@as(usize, 0), report.failed);
+    try plant(swept.out, "ss-tmp-0123456789abcdef.part", "x");
+    lifecycle.test_sweep_unlink_fails = true;
+    var lease2 = (try lifecycle.acquireWriterReporting(swept.out, io, &report)).?;
+    lease2.release(io);
+    try std.testing.expectEqual(@as(usize, 1), report.failed);
 }
