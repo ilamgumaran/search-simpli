@@ -26,7 +26,7 @@ zig build lib                        # the static and shared C libraries for mac
 zig build run -- --help              # every command
 ```
 
-`zig build lib` needs the iPhoneOS SDK (macOS with Xcode) for the iOS target and `SS_ANDROID_NDK` for the Android one; without them it skips those and says so. Shipped Dart libraries are built by `bindings/dart/search_simpli/tool/build_native.sh`. [CONTRIBUTING](../CONTRIBUTING.md) lists every check the repository runs.
+`zig build lib` needs the iPhoneOS SDK (macOS with Xcode) for the iOS target and `SS_ANDROID_NDK` for the Android one; without them it skips those and says so. Shipped Dart libraries are built by `bindings/dart/search_simpli/tool/build_native.sh`. [CONTRIBUTING](../CONTRIBUTING.md) lists the checks to run before a change; CI runs `.github/workflows/checks.yml` and `.github/workflows/native-package.yml`.
 
 ## Use it
 
@@ -65,9 +65,9 @@ The same form runs `filename_bench.zig`, `fuzzy_bench.zig`, `title_field_bench.z
 
 ## Limits that are still true
 
-- **Quoted queries to `query`, `evidence` and `search_knowledge` do not enforce phrase order.** The quotes are ignored: on a two-file test (one file with "quiet river", one with "river quiet") `query '"quiet river"'` returned both files, exactly as the unquoted query did. For an exact phrase use `find` (or the `find` method), which returned only the file holding the words in order.
+- **Quoted queries do not enforce phrase order in `query`, `evidence`, `search` (no index) or `search_knowledge` (JSON-RPC, MCP, and `ss_query` by reading).** The quotes are ignored: on a two-file test (one file with "quiet river", one with "river quiet") each returned both files, exactly as the unquoted query did. For an exact phrase use `find` (the command, the JSON-RPC method, the MCP tool or `ss_find`): a query in double quotes is a phrase there (`zig/src/core/find.zig`, line 17), and it returned only the file holding the words in order.
 - An index that `searchd index` or `ss_index_folder` builds holds no vectors, so it answers lexically. A vector query needs a snapshot with vectors (from `import-json`) and a query vector that the caller supplies: the raw service never embeds text. `zig_gateway.py` at the repository root is the reference's text-only gateway ([query-embedding-gateway](../docs/query-embedding-gateway.md)); the neural evidence is diagnostic, not production-ready.
 - Every write publishes a whole new generation: there is no write-ahead log or delta segment ([incremental-indexing](../docs/incremental-indexing.md)). The postings carry no skip data or block maxima ([postings-design](../docs/postings-design.md)).
-- Nothing may change an index's files in place while a handle is open or a write runs; the index must not live in a synced or backed-up folder ([generation-lifecycle](../docs/generation-lifecycle.md)).
+- Nothing may change an index's files in place while a handle is open or a write runs: keep the index out of a folder a tool syncs, and let a backup tool read it only while no handle is open and no write runs ([generation-lifecycle](../docs/generation-lifecycle.md)).
 - Path scope, roots and labels narrow what a caller sees; they are not authentication ([authorization](../docs/authorization.md)).
 - Measured on macOS arm64; Linux x86_64 runs the suites in CI; Android and iOS are built, not measured ([measured-baseline](../docs/measured-baseline.md)).

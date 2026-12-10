@@ -1,6 +1,6 @@
 # Local knowledge tool protocol
 
-Status: implemented over standard input/output by both the Python reference (`src/search_platform/tool_server.py`) and persisted Zig engine (`zig/src/interfaces/rpc.zig`, launched with `searchd serve`), and over MCP by `searchd mcp` (S3-T6, [MCP server](mcp-server.md)). Contract 2.0.0 (S3-T4) adds the folder-knowledge methods `find`, `outline`, `read_span`, `list_files`, `roots` and the write method `apply_changes` to the Zig server only, and contract 2.10.0 (S6-T24) adds `scan`; the Python reference keeps the four methods below. Every request shape is in `contracts/tool-request.schema.json` (version 2).
+Status: implemented over standard input/output by both the Python reference (`src/search_platform/tool_server.py`) and persisted Zig engine (`zig/src/interfaces/rpc.zig`, launched with `searchd serve`), and over MCP by `searchd mcp` (S3-T6, [MCP server](mcp-server.md)). Contract 2.0.0 (S3-T4) adds the folder-knowledge methods `find`, `outline`, `read_span`, `list_files`, `roots` and the write method `apply_changes` to the Zig server only, and contract 2.10.0 (S6-T24) adds `scan` and 2.11.0 (S6-T28) `profile` and `folder_profile`; the Python reference keeps the four methods below. The request shapes of the methods to 2.0.0 are in `contracts/tool-request.schema.json` (version 2); every method's request and result schema is in `contracts/tools/`.
 
 ## Purpose
 
