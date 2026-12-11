@@ -1654,3 +1654,70 @@ test "s6t45_v1_ a kill at each new look (the temporary synced, checked, renamed,
     }
     try std.testing.expect(kills >= 2 * 4 * 3);
 }
+
+// --- S6-T45 review (r1): what the builder's and the validator's tests leave ----
+
+var r1_dir: ?std.Io.Dir = null;
+var r1_stage: usize = 0;
+var r1_previous: [262144]u8 = undefined;
+var r1_previous_len: usize = 0;
+var r1_foreign_valid = true;
+
+/// At the first attempt's `checked` point of `MANIFEST`, its temporary is
+/// replaced by a copy of the previous generation's `MANIFEST` (a host that
+/// restores a file) or by bytes that are no manifest, so the replacing rename
+/// moves that file over the generation in force; at the second attempt's
+/// `synced` point the process ends.
+fn r1KillAfterForeignManifest(point: publication.AtomicPoint, tmp: []const u8, final: []const u8) void {
+    if (!std.mem.eql(u8, final, "MANIFEST")) return;
+    const dir = r1_dir orelse return;
+    if (r1_stage == 0 and point == .checked) {
+        dir.deleteFile(io, tmp) catch return;
+        const data: []const u8 = if (r1_foreign_valid) r1_previous[0..r1_previous_len] else "a file of another host, of other bytes";
+        dir.writeFile(io, .{ .sub_path = tmp, .data = data }) catch return;
+        r1_stage = 1;
+        return;
+    }
+    if (r1_stage == 1 and point == .synced) std.c._exit(0);
+}
+
+/// Runs the third write in a child that the hook ends; returns once it has.
+fn r1KilledThird(arena: std.mem.Allocator, prepared: *wm.Prepared, valid: bool) !void {
+    r1_previous_len = (try prepared.out.readFile(io, "MANIFEST", &r1_previous)).len;
+    r1_dir = prepared.out;
+    r1_stage = 0;
+    r1_foreign_valid = valid;
+    publication.test_atomic_hook = r1KillAfterForeignManifest;
+    const third = (try wm.requests(arena))[2];
+    const pid = std.c.fork();
+    if (pid == 0) {
+        _ = apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }) catch std.c._exit(2);
+        std.c._exit(3);
+    }
+    try std.testing.expect(pid > 0);
+    var status: c_int = 0;
+    _ = std.c.waitpid(pid, &status, 0);
+    publication.test_atomic_hook = null;
+    try std.testing.expect(std.c.W.IFEXITED(@bitCast(status)) and std.c.W.EXITSTATUS(@bitCast(status)) == 0);
+}
+
+test "s6t45_r1_ a kill after a restored MANIFEST took the name by the replacing rename and before the second write's rename: the name is not unlinked, a reader opens the restored generation, the next write publishes" {
+    defer resetSeams();
+    defer r1_dir = null;
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    resetSeams();
+    var prepared = try wm.Prepared.init(arena, 2);
+    defer prepared.deinit();
+    try r1KilledThird(arena, &prepared, true);
+    // The name holds the copy of generation 2's MANIFEST that the host put there: a reader opens generation 2. Had the
+    // first mismatch unlinked the name (the validation's plant P17), there would be no MANIFEST here.
+    try std.testing.expectEqual(@as(u64, 2), try readerGeneration(arena, prepared.out));
+    resetSeams();
+    const third = (try wm.requests(arena))[2];
+    const next = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+    try std.testing.expect(next.generation > 3);
+    try std.testing.expectEqual(next.generation, try readerGeneration(arena, prepared.out));
+    try std.testing.expectEqual(@as(usize, 0), (try tempNames(arena, prepared.out)).len);
+}
