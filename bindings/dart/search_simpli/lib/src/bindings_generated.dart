@@ -898,16 +898,36 @@ class SearchSimpliBindings {
   /// up to 64 names of exactly that shape a write (a kill leaves at most two),
   /// so a host must never give a file of its own such a name, and must not
   /// delete, move, replace or sync one while a write may be running. From
-  /// 0.13.9, for the two section files of a write over an existing index, a
-  /// file put at the temporary's name up to the rename is never published (the
-  /// engine publishes its own bytes, and a temporary deleted there is written
-  /// again from its mapping); the publish's other temporaries of that name shape
-  /// (the manifest's, the copy's own) are renamed by name without that check.
-  /// The file's identity is checked, not its bytes: a published file or the
-  /// manifest changed in place or replaced afterwards is found by the next
-  /// open's checksums, and the write may have reported success. The rule for
-  /// hosts is unchanged for every such name. The index folder must not be in iCloud Drive or any folder a
-  /// tool syncs or backs up while a write runs. Names of exactly 16
+  /// 0.13.10, every temporary the publish renames (a section's, the manifest's,
+  /// the source, state, profile and file-name files', the copy's own) is known
+  /// by identity: the file is kept open from its sync until the look before the
+  /// manifest is written (a descriptor that holds a file keeps its inode number
+  /// from any other file, which some Linux file systems otherwise give to the
+  /// next file at once), the temporary's name must hold it just before the
+  /// rename and the final name just after it, and each file renamed into place
+  /// is looked at once more just before the manifest is written. A file whose
+  /// size after the write is not the bytes written is another file. A file put
+  /// at one of those names by anyone else is never published when the write
+  /// succeeds: the engine publishes its own bytes, written again from memory
+  /// once, and a second mismatch fails the write cleanly (for a file other than
+  /// the manifest, the previous generation whole; once a foreign file has taken
+  /// the manifest's name by its replacing rename, a write that then fails leaves
+  /// that file at the name, or none, and the index must be rebuilt). The pointer
+  /// file is always a replacing rename, written after the manifest, so a second
+  /// mismatch there fails a write whose generation is already published. A
+  /// second name of the engine's file (a hard link) counts as another file. The
+  /// identity is checked, not the bytes: a file changed in place, or put at a
+  /// canonical name or at the manifest after the last look, is found by the
+  /// checksum the manifest records for it when that file is next read: the
+  /// documents and lexical sections at the next open (which fails), the file-
+  /// name sections at the open or the first file-name query, the source section
+  /// at its first read (read_span and outline answer CAPACITY) and at the next
+  /// write (which fails), the state section only at the next write (which
+  /// fails), and the profile section at each use (a damaged one is ignored and
+  /// the next write writes it anew); the write may have reported success. A host
+  /// that replaces files is still breaking the rule, which is unchanged for
+  /// every such name. The index folder must not be in iCloud Drive or any folder
+  /// a tool syncs or backs up while a write runs. Names of exactly 16
   /// hexadecimal digits left by 0.13.7 and earlier are not removed by the
   /// engine; a host may delete them while no write runs. On a disk with less
   /// room the write can fail with "SS_ERR_INTERNAL: NoSpaceLeft"; nothing is

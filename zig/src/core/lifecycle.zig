@@ -450,8 +450,16 @@ pub fn sweepTemporaries(dir: std.Io.Dir, io: std.Io) SweepReport {
 
 /// The writer lease, and with it the sweep of the engine's leftover temporaries.
 pub fn acquireWriter(dir: std.Io.Dir, io: std.Io) !?WriterLease {
+    var report: SweepReport = .{};
+    return acquireWriterReporting(dir, io, &report);
+}
+
+/// `acquireWriter`, with the sweep's counts left in `report` (S6-T45 ruling 7:
+/// the opt-in stage output says how many leftovers were removed and how many
+/// could not be).
+pub fn acquireWriterReporting(dir: std.Io.Dir, io: std.Io, report: *SweepReport) !?WriterLease {
     const lease = (try tryAcquireWriter(dir, io)) orelse return null;
-    _ = sweepTemporaries(dir, io);
+    report.* = sweepTemporaries(dir, io);
     return lease;
 }
 
