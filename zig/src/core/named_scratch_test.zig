@@ -1408,3 +1408,249 @@ test "S6-T45 inode reuse (found by GitHub's Linux jobs): the publish holds the d
         try std.testing.expect((try tmp.dir.statFile(io, label, .{})).inode != inode);
     }
 }
+
+// --- S6-T45 validation (v1): what the builder's tests leave --------------------
+
+/// The look before `MANIFEST`: at the hook, the files renamed into place are
+/// held open and not yet looked at again. The victim name is replaced (or
+/// deleted) here; `bc_twice` also arms the atomic hook so the rewrite's own
+/// temporary is replaced twice.
+var bc_dir: ?std.Io.Dir = null;
+var bc_victim: [64]u8 = undefined;
+var bc_victim_len: usize = 0;
+var bc_mode: Act = .same_size;
+var bc_twice = false;
+var bc_done: usize = 0;
+
+fn beforeRecheckSwap(landed: usize) void {
+    _ = landed;
+    const dir = bc_dir orelse return;
+    const victim = bc_victim[0..bc_victim_len];
+    swapName(dir, victim, bc_mode);
+    bc_done += 1;
+    if (bc_twice) armAtomic(dir, victim, .synced, .replace, 2);
+}
+
+/// Every file the publish writes other than `MANIFEST` and the pointer: the two
+/// sections (generation 3's names) and the atomic writes' finals.
+fn recheckVictims(arena: std.mem.Allocator, with_scratch: bool) ![]const []const u8 {
+    var out = std.ArrayList([]const u8).empty;
+    for ([_][]const u8{ "documents-3.hybseg", "lexical-3.hyblex" }) |one| try out.append(arena, one);
+    for (try finalsOf(arena, with_scratch)) |one| {
+        if (std.mem.eql(u8, one, "MANIFEST") or std.mem.eql(u8, one, "INDEX-STATE.json")) continue;
+        var seen = false;
+        for (out.items) |have| if (std.mem.eql(u8, have, one)) {
+            seen = true;
+        };
+        if (!seen) try out.append(arena, one);
+    }
+    return out.toOwnedSlice(arena);
+}
+
+fn armRecheck(dir: std.Io.Dir, victim: []const u8, mode: Act, twice: bool) void {
+    bc_dir = dir;
+    @memcpy(bc_victim[0..victim.len], victim);
+    bc_victim_len = victim.len;
+    bc_mode = mode;
+    bc_twice = twice;
+    bc_done = 0;
+    publication.test_before_recheck = beforeRecheckSwap;
+}
+
+test "s6t45_v1_ the look before MANIFEST sees a swap (same size, other size, deleted) of every file the publish wrote, whichever kind: the write publishes its own bytes" {
+    defer resetSeams();
+    defer bc_dir = null;
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const expected = try reference(arena);
+    var swaps: usize = 0;
+    for ([_]bool{ true, false }) |with_scratch| {
+        const victims = try recheckVictims(arena, with_scratch);
+        // Documents, lexical, and at least the source, the state and the profile or file-name files.
+        try std.testing.expect(victims.len >= 4);
+        for (victims) |victim| for ([_]Act{ .same_size, .replace, .delete }) |mode| {
+            resetSeams();
+            apply.test_refuse_scratch = !with_scratch;
+            var prepared = try wm.Prepared.init(arena, 2);
+            defer prepared.deinit();
+            armRecheck(prepared.out, victim, mode, false);
+            const third = (try wm.requests(arena))[2];
+            const report = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+            publication.test_before_recheck = null;
+            try std.testing.expectEqual(@as(usize, 1), bc_done);
+            swaps += 1;
+            try std.testing.expectEqual(expected.generation, report.generation);
+            // The listing holds each file's bytes by digest: the victim holds the write's own.
+            try std.testing.expectEqualStrings(expected.listing, try wm.listing(arena, prepared.out));
+            try std.testing.expectEqual(@as(usize, 0), (try tempNames(arena, prepared.out)).len);
+            try std.testing.expectEqual(expected.generation, try readerGeneration(arena, prepared.out));
+        };
+    }
+    try std.testing.expect(swaps >= 2 * 4 * 3);
+}
+
+test "s6t45_v1_ a file replaced before MANIFEST whose rewrite is itself replaced twice fails the write with the rename's error: the folder as before, the previous generation to a reader, the next write publishes" {
+    defer resetSeams();
+    defer bc_dir = null;
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const expected = try reference(arena);
+    for ([_]bool{ true, false }) |with_scratch| {
+        for (try recheckVictims(arena, with_scratch)) |victim| {
+            resetSeams();
+            apply.test_refuse_scratch = !with_scratch;
+            var prepared = try wm.Prepared.init(arena, 2);
+            defer prepared.deinit();
+            const before = try wm.listing(arena, prepared.out);
+            armRecheck(prepared.out, victim, .replace, true);
+            const third = (try wm.requests(arena))[2];
+            try std.testing.expectError(error.FileNotFound, apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+            publication.test_before_recheck = null;
+            publication.test_atomic_hook = null;
+            at_armed = false;
+            try std.testing.expectEqual(@as(usize, 2), at_done);
+            try std.testing.expectEqualStrings(before, try wm.listing(arena, prepared.out));
+            try std.testing.expectEqual(@as(usize, 0), (try tempNames(arena, prepared.out)).len);
+            try std.testing.expectEqual(@as(u64, 2), try readerGeneration(arena, prepared.out));
+            try std.testing.expectEqual(@as(usize, 0), publication.test_held_files);
+            const again = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+            try std.testing.expectEqual(expected.generation, again.generation);
+            try std.testing.expectEqualStrings(expected.listing, try wm.listing(arena, prepared.out));
+        }
+    }
+}
+
+/// The descriptors this process holds open (0 to 1023).
+fn openDescriptors() usize {
+    var count: usize = 0;
+    var fd: c_int = 0;
+    while (fd < 1024) : (fd += 1) {
+        if (std.c.fcntl(fd, std.c.F.GETFD) != -1) count += 1;
+    }
+    return count;
+}
+
+test "s6t45_v1_ no descriptor is left open by a write that succeeds, that rewrites a file, or that fails after a second mismatch" {
+    defer resetSeams();
+    defer bc_dir = null;
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    for ([_]bool{ true, false }) |with_scratch| {
+        for ([_]u8{ 0, 1, 2, 3 }) |scenario| {
+            resetSeams();
+            apply.test_refuse_scratch = !with_scratch;
+            var prepared = try wm.Prepared.init(arena, 2);
+            defer prepared.deinit();
+            const victims = try recheckVictims(arena, with_scratch);
+            const third = (try wm.requests(arena))[2];
+            resetSeams();
+            apply.test_refuse_scratch = !with_scratch;
+            const before = openDescriptors();
+            switch (scenario) {
+                0 => {},
+                // one file rewritten at the look before MANIFEST (the last, then the first)
+                1 => armRecheck(prepared.out, victims[victims.len - 1], .same_size, false),
+                2 => armRecheck(prepared.out, victims[0], .replace, false),
+                // the rewrite replaced twice: the write fails
+                else => armRecheck(prepared.out, victims[victims.len - 1], .replace, true),
+            }
+            const result = apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 });
+            if (scenario == 3) try expectFails(result) else _ = try wm.okReport(try result);
+            publication.test_before_recheck = null;
+            publication.test_atomic_hook = null;
+            at_armed = false;
+            try std.testing.expectEqual(before, openDescriptors());
+            try std.testing.expectEqual(@as(usize, 0), publication.test_held_files);
+        }
+    }
+    // A failing publish at every atomic point and every name (the second mismatch before the rename and after it).
+    for (try finalsOf(arena, false)) |victim| {
+        if (std.mem.eql(u8, victim, "INDEX-STATE.json")) continue;
+        for ([_]publication.AtomicPoint{ .synced, .renamed }) |point| {
+            resetSeams();
+            apply.test_refuse_scratch = true;
+            var prepared = try wm.Prepared.init(arena, 2);
+            defer prepared.deinit();
+            const third = (try wm.requests(arena))[2];
+            const before = openDescriptors();
+            armAtomic(prepared.out, victim, point, .replace, 2);
+            try expectFails(apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+            publication.test_atomic_hook = null;
+            at_armed = false;
+            try std.testing.expectEqual(before, openDescriptors());
+            try std.testing.expectEqual(@as(usize, 0), publication.test_held_files);
+        }
+    }
+}
+
+var kv_victim: [64]u8 = undefined;
+var kv_victim_len: usize = 0;
+var kv_point: ?publication.AtomicPoint = null;
+
+fn killAtomic(point: publication.AtomicPoint, tmp: []const u8, final: []const u8) void {
+    _ = tmp;
+    if (kv_point) |want| if (point == want and std.mem.eql(u8, final, kv_victim[0..kv_victim_len])) std.c._exit(0);
+}
+
+fn killBeforeRecheck(landed: usize) void {
+    _ = landed;
+    std.c._exit(0);
+}
+
+test "s6t45_v1_ a kill at each new look (the temporary synced, checked, renamed, for every file; just before the look before MANIFEST): a reader opens a whole generation, the previous one unless MANIFEST had landed, and the next write sweeps and publishes" {
+    defer resetSeams();
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const expected = try reference(arena);
+    var kills: usize = 0;
+    for ([_]bool{ true, false }) |with_scratch| {
+        const finals = try finalsOf(arena, with_scratch);
+        // The last entry is a kill just before the look (null name): the "point" after every file landed.
+        for (0..finals.len + 1) |which| for ([_]publication.AtomicPoint{ .synced, .checked, .renamed }) |point| {
+            if (which == finals.len and point != .synced) continue;
+            resetSeams();
+            apply.test_refuse_scratch = !with_scratch;
+            var prepared = try wm.Prepared.init(arena, 2);
+            defer prepared.deinit();
+            const third = (try wm.requests(arena))[2];
+            if (which == finals.len) {
+                publication.test_before_recheck = killBeforeRecheck;
+            } else {
+                @memcpy(kv_victim[0..finals[which].len], finals[which]);
+                kv_victim_len = finals[which].len;
+                kv_point = point;
+                publication.test_atomic_hook = killAtomic;
+            }
+            const pid = std.c.fork();
+            if (pid == 0) {
+                _ = apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }) catch std.c._exit(2);
+                std.c._exit(3);
+            }
+            try std.testing.expect(pid > 0);
+            var status: c_int = 0;
+            _ = std.c.waitpid(pid, &status, 0);
+            publication.test_atomic_hook = null;
+            publication.test_before_recheck = null;
+            kv_point = null;
+            try std.testing.expect(std.c.W.IFEXITED(@bitCast(status)) and std.c.W.EXITSTATUS(@bitCast(status)) == 0);
+            kills += 1;
+            // MANIFEST renamed (or the pointer, written after it): generation 3 is in force; otherwise generation 2.
+            const landed = which < finals.len and point == .renamed and (std.mem.eql(u8, finals[which], "MANIFEST") or std.mem.eql(u8, finals[which], "INDEX-STATE.json"));
+            const after_pointer = which < finals.len and std.mem.eql(u8, finals[which], "INDEX-STATE.json");
+            const want: u64 = if (landed or after_pointer) expected.generation else 2;
+            try std.testing.expectEqual(want, try readerGeneration(arena, prepared.out));
+            // The next write sweeps, publishes, and leaves no temporary.
+            resetSeams();
+            apply.test_refuse_scratch = !with_scratch;
+            const next = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+            try std.testing.expect(next.generation >= expected.generation);
+            try std.testing.expectEqual(next.generation, try readerGeneration(arena, prepared.out));
+            try std.testing.expectEqual(@as(usize, 0), (try tempNames(arena, prepared.out)).len);
+        };
+    }
+    try std.testing.expect(kills >= 2 * 4 * 3);
+}
