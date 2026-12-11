@@ -519,16 +519,21 @@ class SearchSimpli {
   /// a kill or a power loss can leave them and the next write removes up to
   /// 64 names of exactly that shape a write (a kill leaves at most two), so
   /// never give a file of your own such a name, and never delete, move,
-  /// replace or sync one while a write may be running. From 0.13.9, for the
-  /// two section files of a write over an existing index, a file put at the
-  /// temporary's name up to the rename is never published (the engine
-  /// publishes its own bytes; a temporary deleted there is written again);
-  /// the publish's other temporaries of that name shape (the manifest's, the
-  /// copy's own) are renamed by name without that check. The file's identity
-  /// is checked, not its bytes: a published file or the manifest changed in
-  /// place or replaced afterwards is found by the next open's checksums, and
-  /// the write may have reported success. The rule is unchanged for every
-  /// such name.
+  /// replace or sync one while a write may be running. From 0.13.10, every
+  /// temporary the publish renames (a section's, the manifest's, the source,
+  /// state, profile and file-name files', the copy's own) is known by
+  /// identity: it is kept open until its rename, the temporary's name must
+  /// hold it just before and the final name just after, and each file
+  /// renamed into place is looked at once more just before the manifest is
+  /// written. A file put at one of those names by anyone else is never
+  /// published: the engine publishes its own bytes, written again from
+  /// memory once, and a second mismatch fails the write cleanly. A second
+  /// name of the engine's file (a hard link) counts as another file. The
+  /// identity is checked, not the bytes: a file changed in place, or put at
+  /// a canonical name or at the manifest after the last look, is found by
+  /// the next open's checksums, and the write may have reported success. A
+  /// host that replaces files is still breaking the rule, which is unchanged
+  /// for every such name.
   /// Keep [dirPath] out of iCloud Drive and out of any folder a tool syncs or
   /// backs up while a write runs. Names of exactly 16 hexadecimal digits left
   /// by 0.13.7 and earlier are not removed by the engine; delete them while

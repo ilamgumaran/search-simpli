@@ -174,10 +174,10 @@ the `SS_ERR_*` name the message carries (`SS_ERR_INVALID_ARGUMENT`,
 
 ## What the host must do
 
-The index folder (`dirPath` of `indexFolder`, `applyChanges`, `importSnapshotJson`) is the engine's. These are the duties; the full reasons and measured figures are in [`docs/generation-lifecycle.md`](../../../docs/generation-lifecycle.md) ("The rule for a host", "Names that belong to no generation") and `CHANGELOG.md` 0.13.8 and 0.13.9.
+The index folder (`dirPath` of `indexFolder`, `applyChanges`, `importSnapshotJson`) is the engine's. These are the duties; the full reasons and measured figures are in [`docs/generation-lifecycle.md`](../../../docs/generation-lifecycle.md) ("The rule for a host", "Names that belong to no generation") and `CHANGELOG.md` 0.13.8, 0.13.9 and 0.13.10.
 
 - **Nothing else writes in it.** While a write may run (also while a handle is open, which maps the generation's files read-only) nothing may write, delete, move, replace or sync a file in the folder. A write maps the previous generation's files, and a read error of the storage on a mapped file ends the process.
-- **Names of the shape `ss-tmp-<16 lower-case hex digits>.part` are the engine's.** Never give a file of your own such a name, and never delete or replace one while a write may run. For the two section files of a write over an existing index, a file put at the temporary's name up to the rename is not published (the engine publishes its own bytes, and a deleted one is written again); the engine's other temporaries of that shape are renamed by name without that check. The engine checks a file's identity, not its bytes.
+- **Names of the shape `ss-tmp-<16 lower-case hex digits>.part` are the engine's.** Never give a file of your own such a name, and never delete or replace one while a write may run. Since 0.13.10 every temporary the publish renames (a section's, the manifest's, the other files') is checked by identity, before and after its rename, and each file renamed into place is looked at again before the manifest is written: a file put there by anyone else is not published (the engine publishes its own bytes, written again from memory; a second mismatch fails the write cleanly). The engine checks a file's identity, not its bytes, and a host that replaces files is still breaking the rule.
 - **Free space for one generation.** A write over an existing index needs room in the folder for the new generation's sections once. On a full disk it fails with `NoSpaceLeft` (`SS_ERR_INTERNAL`), nothing is published and the previous generation is whole.
 - **A killed write leaves temporaries.** Up to two `ss-tmp-*.part` files, each up to a section's size, plus perhaps the canonical names of a generation that was never published. No reader reads them; the next write that takes the writer lease removes up to 64 such names. Names of exactly 16 hex digits left by 0.13.7 and earlier are not removed; delete them while no write runs.
 - **Not in a synced folder.** Keep the folder out of iCloud Drive and any folder a tool syncs or backs up while a write runs: a named file of up to a section's size exists for the length of a write.
@@ -356,9 +356,8 @@ flutter pub get
 flutter test integration_test/app_test.dart -d <device-or-emulator-id>
 ```
 
-One agent on the emulator at a time — see `~/workspace/simpli-helper/tools/
-emulator-lock.sh` (`take S1-T2` / `release S1-T2`) if you're running this
-inside that workspace's shared emulator lock convention.
+Only one agent should use the emulator at a time; if you share one, take a
+lock of your own (a file or a script) before the run and release it after.
 
 **Why the example publishes nothing on-device.** An earlier version of this
 example called `importSnapshotJson` (`ss_import_json`) directly on the
