@@ -47,6 +47,7 @@ fn resetSeams() void {
     lifecycle.test_sweep_unlink_fails = false;
     publication.test_recorder = null;
     publication.test_atomic_hook = null;
+    publication.test_before_recheck = null;
     at_armed = false;
     at_done = 0;
     swap_active = false;
@@ -1360,4 +1361,50 @@ test "S6-T45 ruling 7: the stage output names the copy fallback and the sweep wi
     var lease2 = (try lifecycle.acquireWriterReporting(swept.out, io, &report)).?;
     lease2.release(io);
     try std.testing.expectEqual(@as(usize, 1), report.failed);
+}
+
+var held_seen: usize = 0;
+var landed_seen: usize = 0;
+
+fn recheckProbe(landed: usize) void {
+    held_seen = publication.test_held_files;
+    landed_seen = landed;
+}
+
+test "S6-T45 inode reuse (found by GitHub's Linux jobs): the publish holds the descriptor of every file it wrote until the look before MANIFEST is done, so an inode cannot be given to a file put at a name, and none is held after the write" {
+    defer resetSeams();
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    for ([_]bool{ false, true }) |with_scratch| {
+        resetSeams();
+        apply.test_refuse_scratch = !with_scratch;
+        var prepared = try wm.Prepared.init(arena, 2);
+        defer prepared.deinit();
+        held_seen = 0;
+        landed_seen = 0;
+        publication.test_before_recheck = recheckProbe;
+        const third = (try wm.requests(arena))[2];
+        _ = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+        // Every file but the two named sections (whose descriptors the scratch holds to the release) is held.
+        try std.testing.expect(landed_seen >= 4);
+        try std.testing.expectEqual(if (with_scratch) landed_seen - 2 else landed_seen, held_seen);
+        try std.testing.expectEqual(@as(usize, 0), publication.test_held_files);
+    }
+    // The premise, on this file system: while a descriptor holds a file, the name's file unlinked and another of the
+    // same size created, the new file has another inode.
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var first = try tmp.dir.createFile(io, "held", .{ .read = true });
+    defer first.close(io);
+    try first.writeStreamingAll(io, "0123456789");
+    const inode = (try first.stat(io)).inode;
+    try tmp.dir.deleteFile(io, "held");
+    var n: usize = 0;
+    while (n < 50) : (n += 1) {
+        var name: [8]u8 = undefined;
+        const label = try std.fmt.bufPrint(&name, "f{d}", .{n});
+        try tmp.dir.writeFile(io, .{ .sub_path = label, .data = "9876543210" });
+        try std.testing.expect((try tmp.dir.statFile(io, label, .{})).inode != inode);
+    }
 }

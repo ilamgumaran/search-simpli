@@ -165,6 +165,12 @@ pub fn publishWithScratchRecorded(dir: std.Io.Dir, io: std.Io, manifest_encoded:
     // identity it had when it landed, looked at again just before `MANIFEST`.
     var landed: [8]Landed = undefined;
     var landed_count: usize = 0;
+    // S6-T45 (found by GitHub's Linux jobs): the descriptor of each file the
+    // publish wrote stays open until the look before `MANIFEST` is done. An
+    // inode that a descriptor holds is not given to another file, so on ext4 or
+    // tmpfs (where a file created just after another was unlinked often gets
+    // its number) "the same inode and size" at that look means the same file.
+    defer for (landed[0..landed_count]) |*one| releaseIdentity(io, &one.identity);
     landed[landed_count] = .{ .name = metadata.documents_file, .bytes = documents_encoded, .identity = try writeSectionRecorded(dir, io, metadata.documents_file, documents_encoded, scratch, recorder) };
     landed_count += 1;
     errdefer if (!manifest_visible) dir.deleteFile(io, metadata.documents_file) catch {};
@@ -207,8 +213,10 @@ pub fn publishWithScratchRecorded(dir: std.Io.Dir, io: std.Io, manifest_encoded:
     // after its own rename and before `MANIFEST` is written is not named by
     // `MANIFEST`: its name is unlinked and the file is written again from
     // memory (one `stat` a file when nothing was touched).
+    if (builtin.is_test) if (test_before_recheck) |hook| hook(landed_count);
     for (landed[0..landed_count]) |*one| {
         if (holdsIdentity(dir, io, one.name, one.identity)) continue;
+        releaseIdentity(io, &one.identity);
         dir.deleteFile(io, one.name) catch |err| switch (err) {
             error.FileNotFound => {},
             else => |e| return e,
@@ -216,6 +224,7 @@ pub fn publishWithScratchRecorded(dir: std.Io.Dir, io: std.Io, manifest_encoded:
         copies_taken += 1;
         one.identity = try writeAtomicIdentified(dir, io, one.name, one.bytes, false, recorder);
     }
+    for (landed[0..landed_count]) |*one| releaseIdentity(io, &one.identity);
     // Make both section renames durable before MANIFEST can name them.
     try syncDirectory(dir, io, recorder);
     try writeAtomicFileRecorded(dir, io, current_manifest_file, manifest_encoded, true, recorder);
@@ -381,7 +390,29 @@ fn writeSectionRecorded(dir: std.Io.Dir, io: std.Io, filename: []const u8, bytes
 /// The inode and size of a file the publish made: how the publish knows it
 /// again by name (the device is not compared: a regular file at a name of the
 /// folder is on the folder's device).
-const Identity = struct { inode: std.Io.File.INode, size: u64 };
+const Identity = struct {
+    inode: std.Io.File.INode,
+    size: u64,
+    /// The descriptor of the file, open, when the publish made it and still
+    /// holds it (see `releaseIdentity`); null for a named section, whose
+    /// descriptor the write's scratch holds until the publish is over.
+    file: ?std.Io.File = null,
+};
+
+/// Close the descriptor an identity holds, once.
+fn releaseIdentity(io: std.Io, identity: *Identity) void {
+    if (identity.file) |held| {
+        held.close(io);
+        identity.file = null;
+        if (builtin.is_test) test_held_files -= 1;
+    }
+}
+
+/// Test-only: the descriptors the publish holds for the look before `MANIFEST`
+/// (read by the tests; compiled out of a release build), and a hook that runs
+/// just before that look with the number of files renamed into place.
+pub var test_held_files: usize = 0;
+pub var test_before_recheck: ?*const fn (usize) void = null;
 
 /// A file the publish renamed into place, kept to be looked at again before
 /// `MANIFEST` is written.
@@ -477,7 +508,8 @@ fn writeAtomicFileRecorded(
     replace_existing: bool,
     recorder: ?*Recorder,
 ) !void {
-    _ = try writeAtomicIdentified(dir, io, filename, bytes, replace_existing, recorder);
+    var identity = try writeAtomicIdentified(dir, io, filename, bytes, replace_existing, recorder);
+    releaseIdentity(io, &identity);
 }
 
 /// S6-T45 ruling 2: every temporary the publish renames is known by identity,
@@ -546,9 +578,10 @@ fn writeAtomicIdentified(
         Recorder.note(recorder, .rename, filename);
         if (builtin.is_test) if (test_atomic_hook) |hook| hook(.renamed, &tmp_name, filename);
         if (holdsIdentity(dir, io, filename, own)) {
-            file.close(io);
+            // The descriptor goes to the caller, which holds it until its own look is done.
             file_open = false;
-            return own;
+            if (builtin.is_test) test_held_files += 1;
+            return .{ .inode = own.inode, .size = own.size, .file = file };
         }
         mismatches += 1;
         if (mismatches >= 2 or !replace_existing) {
