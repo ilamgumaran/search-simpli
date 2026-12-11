@@ -696,6 +696,13 @@ pub const OpenParts = struct {
     /// (`segment_v5.decode`): its paths (`path_bytes`) and a 20-byte hex id
     /// per record (at most); 0 for v4, whose fields are slices.
     documents_text: usize = 0,
+    /// S6-T48: an encoded handle holds no term or posting arrays; its
+    /// dictionary table is at most one 24-byte block record and one first
+    /// term per 64 terms (the bound the bar allows; `dictionary_resident` is
+    /// what it holds).
+    encoded: bool = false,
+    dictionary_bound: usize = 0,
+    dictionary_resident: usize = 0,
 
     /// S4-T9 ruling 3, the formula bar: the manifest's bytes and the tables
     /// decoded from the two sections (from the manifest's counts and the
@@ -711,7 +718,8 @@ pub const OpenParts = struct {
 
     pub fn tableBytes(parts: OpenParts) usize {
         return parts.document_count * @sizeOf(hybrid.Document) + parts.document_count * parts.vector_dimensions * @sizeOf(f32) +
-            parts.term_count * @sizeOf(postings.TermEntry) + parts.posting_count * @sizeOf(postings.Posting) + parts.document_count * @sizeOf(u32) + parts.term_text + parts.documents_text;
+            (if (parts.encoded) parts.dictionary_bound else parts.term_count * @sizeOf(postings.TermEntry) + parts.posting_count * @sizeOf(postings.Posting) + parts.term_text) +
+            parts.document_count * @sizeOf(u32) + parts.documents_text;
     }
 };
 
@@ -764,6 +772,11 @@ fn attributeOpen(dir: std.Io.Dir) !OpenParts {
     defer std.posix.munmap(lexical_map);
     sized.documents_bytes = 0;
     sized.lexical_bytes = 0;
+    const encoded = snapshot_open.encodedLayout(sized);
+    if (encoded) {
+        sized.term_count = 0;
+        sized.posting_count = 0;
+    }
     const layout = try snapshot_open.OpenBlock.of(sized, manifest_first.len);
     Mark.at(&parts, &counting_blocks, &counting_arena, &capped, .manifest, &last_requested, &last_held);
 
@@ -794,7 +807,8 @@ fn attributeOpen(dir: std.Io.Dir) !OpenParts {
     parts.term_count = metadata.term_count;
     parts.posting_count = metadata.posting_count;
     parts.vector_dimensions = metadata.vector_dimensions;
-    parts.term_text = (try lexical_segment.inspect(snapshot.lexical_encoded)).term_text_bytes;
+    parts.encoded = encoded;
+    parts.term_text = if (encoded) 0 else (try lexical_segment.inspect(snapshot.lexical_encoded)).term_text_bytes;
     const documents_header = try @import("core").segment.inspect(snapshot.documents_encoded);
     if (documents_header.format_version == @import("core").segment.version_v5) parts.documents_text = documents_header.v5.path_bytes + 20 * documents_header.document_count;
 
@@ -809,11 +823,15 @@ fn attributeOpen(dir: std.Io.Dir) !OpenParts {
         snapshot,
         Slice.of(hybrid.Document, block, layout.documents, metadata.document_count),
         Slice.of(f32, block, layout.vectors, metadata.document_count * metadata.vector_dimensions),
-        Slice.of(postings.TermEntry, block, layout.terms, metadata.term_count),
-        Slice.of(postings.Posting, block, layout.postings, metadata.posting_count),
+        Slice.of(postings.TermEntry, block, layout.terms, if (encoded) 0 else metadata.term_count),
+        Slice.of(postings.Posting, block, layout.postings, if (encoded) 0 else metadata.posting_count),
         Slice.of(u32, block, layout.document_lengths, metadata.document_count),
-        .{ .validate_positions = false, .term_text_allocator = allocator, .documents_allocator = allocator },
+        .{ .validate_positions = false, .term_text_allocator = allocator, .documents_allocator = allocator, .encoded = if (encoded) .{ .io = io, .allocator = blocks } else null },
     );
+    if (opened.lexical_index.dictionary) |d| {
+        parts.dictionary_resident = d.residentBytes();
+        parts.dictionary_bound = (metadata.term_count / 64 + 1) * (@sizeOf(@TypeOf(d.blocks[0])) + d.max_term);
+    }
     Mark.at(&parts, &counting_blocks, &counting_arena, &capped, .decode, &last_requested, &last_held);
     blocks.free(manifest_read);
     Mark.at(&parts, &counting_blocks, &counting_arena, &capped, .manifest_freed, &last_requested, &last_held);
@@ -865,8 +883,11 @@ const fuzzy = @import("core").fuzzy;
 /// and 4) is in neither the dictionary nor the title field: typed, it
 /// triggers and expands back to the word.
 fn triggeringWord(a: std.mem.Allocator, index: postings.Index, field: *const title_field.Field) ![]const u8 {
-    for (index.terms) |entry| {
-        const term = entry.term;
+    const text = try a.alloc(u8, index.termBufferLength());
+    const probe_text = try a.alloc(u8, index.termBufferLength());
+    var cursor = try index.cursorFrom(0, text);
+    while (try cursor.next()) |found| {
+        const term = found.term;
         if (term.len < 7) continue;
         const letters = for (term) |c| {
             if (c < 'a' or c > 'z') break false;
@@ -874,7 +895,7 @@ fn triggeringWord(a: std.mem.Allocator, index: postings.Index, field: *const tit
         if (!letters or term[2] == term[3]) continue;
         const typed = try a.dupe(u8, term);
         std.mem.swap(u8, &typed[2], &typed[3]);
-        if (postings.lookupExact(index, typed) != null or field.lookup(typed) != null) continue;
+        if ((try index.lookup(typed, probe_text)) != null or field.lookup(typed) != null) continue;
         return typed;
     }
     return error.NoTriggeringWord;
@@ -889,6 +910,9 @@ fn fuzzyPeaks(a: std.mem.Allocator, dir: std.Io.Dir, cap: usize) !FuzzyPeaks {
     defer engine_arena.deinit();
     const opened = try snapshot_open.openScopedWith(.{ .blocks = capped.allocator(), .arena = engine_arena.allocator() }, io, dir);
     defer snapshot_open.close(opened.engine, opened.folder);
+    // S6-T48: "nothing kept" is about the query's own memory; the handle's
+    // list cache (bounded, tested on its own) is held at nothing here.
+    if (opened.engine.lexical_index.dictionary) |d| d.setCeilingForTest(0);
     const scoped = service_module.ScopedService{ .service = .{ .engine = opened.engine, .folder = opened.folder } };
     // Warm: the title field and every lazily read table, through queries
     // that do not trigger, so the triggering ones below add only their own.
@@ -1021,6 +1045,9 @@ fn foldPeaks(dir: std.Io.Dir, cap: usize, typed: []const u8) !FoldPeaks {
     defer engine_arena.deinit();
     const opened = try snapshot_open.openScopedWith(.{ .blocks = capped.allocator(), .arena = engine_arena.allocator() }, io, dir);
     defer snapshot_open.close(opened.engine, opened.folder);
+    // S6-T48: what these figures count is the key map, so the handle's list
+    // cache (bounded and measured by its own tests) is held at nothing.
+    if (opened.engine.lexical_index.dictionary) |d| d.setCeilingForTest(0);
     const scoped = service_module.ScopedService{ .service = .{ .engine = opened.engine, .folder = opened.folder } };
     const off = hybrid.SearchOptions{ .retrieval_mode = .lexical, .fold = false };
     for (0..2) |i| {

@@ -349,7 +349,27 @@ pub const DecodeOptions = struct {
     /// use neither.
     term_text: ?[]u8 = null,
     term_text_allocator: ?std.mem.Allocator = null,
+    /// S6-T48: keep a `HYBLEX03`/`HYBLEX04` dictionary encoded (the handle's
+    /// form): `term_output`, `posting_output` and `term_text` are not used
+    /// and the returned index's `terms` and `postings` are empty; its
+    /// `dictionary` holds the table. Every check `decodeV3` makes is made
+    /// here, by the one walk that builds the table.
+    encoded: ?EncodedTarget = null,
 };
+
+/// Where an encoded dictionary's table and cache are allocated. The
+/// allocator is used at open and, under the cache's lock, by queries.
+pub const EncodedTarget = struct {
+    io: std.Io,
+    allocator: std.mem.Allocator,
+};
+
+/// Whether handles keep the dictionary encoded. Temporary (S6-T48): the
+/// default is encoded; `SS_DECODED_HANDLE` keeps the decoded form as the
+/// timing sets' control, until the last commit before the natives removes it.
+pub fn encodedHandles() bool {
+    return std.c.getenv("SS_DECODED_HANDLE") == null;
+}
 
 pub fn decodeWith(
     encoded: []const u8,
@@ -359,7 +379,10 @@ pub fn decodeWith(
     options: DecodeOptions,
 ) DecodeError!postings.Index {
     const header = options.inspected orelse try inspect(encoded);
-    if (header.version == version_v3 or header.version == version_v4) return decodeV3(encoded, header, term_output, posting_output, document_length_output, options);
+    if (header.version == version_v3 or header.version == version_v4) {
+        if (options.encoded) |target| return openEncoded(encoded, header, document_length_output, options, target);
+        return decodeV3(encoded, header, term_output, posting_output, document_length_output, options);
+    }
     if (term_output.len < header.term_count) return error.TermCapacityTooSmall;
     if (posting_output.len < header.posting_count) return error.PostingCapacityTooSmall;
     if (document_length_output.len < header.document_count) return error.DocumentLengthCapacityTooSmall;
@@ -458,6 +481,23 @@ fn validateTermRanges(terms: []const postings.TermEntry, values: []const posting
 /// postings and document lengths. A no-op without positions.
 pub fn validatePositionSections(index: postings.Index) DecodeError!void {
     const sections = index.positions orelse return;
+    if (index.dictionary) |dictionary| {
+        // S6-T48: the same rules over an encoded dictionary: each list
+        // decoded once into one buffer. Term ranges are contiguous by
+        // construction (a term's ordinals follow the previous term's).
+        const allocator = dictionary.allocator;
+        const text = allocator.alloc(u8, dictionary.max_term) catch return error.OutOfMemory;
+        defer allocator.free(text);
+        const out = allocator.alloc(postings.Posting, dictionary.document_count) catch return error.OutOfMemory;
+        defer allocator.free(out);
+        var cursor = dictionary.cursor(0, text) catch return error.InvalidTerm;
+        var at: usize = 0;
+        while (cursor.next() catch return error.InvalidTerm) |entry| {
+            const values = dictionary.listInto(entry, out) catch return error.InvalidPosting;
+            try checkOrdinals(values, index.document_lengths, sections, &at);
+        }
+        return validateOffsets(index.document_lengths, sections, at);
+    }
     return validatePositions(index.terms, index.postings, index.document_lengths, sections);
 }
 
@@ -476,11 +516,18 @@ fn validatePositions(
 ) DecodeError!void {
     try validateTermRanges(terms, values);
     var at: usize = 0;
+    try checkOrdinals(values, document_lengths, sections, &at);
+    return validateOffsets(document_lengths, sections, at);
+}
+
+/// Per posting exactly `term_frequency` well-formed varints whose ordinals
+/// strictly increase and stay below the document's length, from `at` on.
+fn checkOrdinals(values: []const postings.Posting, document_lengths: []const u32, sections: postings.PositionSections, at: *usize) DecodeError!void {
     for (values) |posting| {
         const length = document_lengths[posting.document_index];
         var ordinal: u64 = 0;
         for (0..posting.term_frequency) |k| {
-            const value = postings.readVarint(sections.positions, &at) orelse return error.InvalidPositions;
+            const value = postings.readVarint(sections.positions, at) orelse return error.InvalidPositions;
             if (k == 0) {
                 ordinal = value;
             } else {
@@ -490,11 +537,16 @@ fn validatePositions(
             if (ordinal >= length) return error.InvalidPositions;
         }
     }
-    if (at != sections.positions.len) return error.InvalidPositions;
+}
+
+/// Section 4 used exactly (`at` is where its last ordinal ended), then
+/// section 5's rules.
+fn validateOffsets(document_lengths: []const u32, sections: postings.PositionSections, positions_end: usize) DecodeError!void {
+    if (positions_end != sections.positions.len) return error.InvalidPositions;
 
     // S6-T8: section 5 at one byte per token, each rule with its own error.
     if (sections.coding == .one_byte) return postings.validateOneByteOffsets(sections.offsets, document_lengths);
-    at = 0;
+    var at: usize = 0;
     for (document_lengths) |length| {
         if (sections.offsets.len - at < 4) return error.InvalidPositions;
         const count = std.mem.readInt(u32, sections.offsets[at..][0..4], .little);
@@ -1278,6 +1330,72 @@ fn decodeV3(
         .sorted_terms = true,
     };
     if (header.positions_flag and options.validate_positions) try validatePositions(index.terms, index.postings, index.document_lengths, index.positions.?);
+    return index;
+}
+
+/// S6-T48: `decodeV3` without the arrays. The same walk (`Stream.next` is
+/// `decodeV3`'s loop body, `Stream.finish` its checks after it) runs every
+/// check at open and records, every `dictionary_block_terms` terms, where the
+/// block starts and its first term in full; each list is decoded into one
+/// reusable buffer and dropped.
+fn openEncoded(
+    encoded: []const u8,
+    header: Header,
+    document_length_output: []u32,
+    options: DecodeOptions,
+    target: EncodedTarget,
+) DecodeError!postings.Index {
+    const allocator = target.allocator;
+    var stream = try Stream.open(encoded, header, document_length_output, allocator);
+    defer stream.deinit();
+    const out = allocator.alloc(postings.Posting, header.document_count) catch return error.OutOfMemory;
+    defer allocator.free(out);
+    var blocks = std.ArrayList(postings.Dictionary.Block).empty;
+    errdefer blocks.deinit(allocator);
+    var texts = std.ArrayList(u8).empty;
+    errdefer texts.deinit(allocator);
+    var max_term: usize = 0;
+    while (true) {
+        const entry_at = stream.at;
+        const coded_at = stream.coded_start;
+        const ordinal = stream.term_index;
+        const entry = (try stream.next(out)) orelse break;
+        max_term = @max(max_term, entry.term.len);
+        if (ordinal % postings.dictionary_block_terms == 0) {
+            if (texts.items.len + entry.term.len > std.math.maxInt(u32)) return error.InvalidSectionLength;
+            blocks.append(allocator, .{
+                .entry_at = entry_at,
+                .coded_at = coded_at,
+                .text_at = @intCast(texts.items.len),
+                .text_len = @intCast(entry.term.len),
+            }) catch return error.OutOfMemory;
+            texts.appendSlice(allocator, entry.term) catch return error.OutOfMemory;
+        }
+    }
+    try stream.finish();
+    const block_slice = blocks.toOwnedSlice(allocator) catch return error.OutOfMemory;
+    errdefer allocator.free(block_slice);
+    const text_slice = texts.toOwnedSlice(allocator) catch return error.OutOfMemory;
+    errdefer allocator.free(text_slice);
+    const dictionary = allocator.create(postings.Dictionary) catch return error.OutOfMemory;
+    dictionary.* = .{
+        .io = target.io,
+        .allocator = allocator,
+        .entries = stream.dictionary,
+        .coded = stream.coded,
+        .document_count = stream.document_count,
+        .term_count = header.term_count,
+        .posting_count = header.posting_count,
+        .max_term = max_term,
+        .blocks = block_slice,
+        .first_text = text_slice,
+    };
+    var index = stream.view(document_length_output);
+    index.dictionary = dictionary;
+    if (header.positions_flag and options.validate_positions) validatePositionSections(index) catch |err| {
+        dictionary.destroy();
+        return err;
+    };
     return index;
 }
 
@@ -2164,4 +2282,269 @@ test "S6-T4 ruling 3: the reader refuses a shared length above 255 or above the 
     writeU64(bytes, &offset, 2 * max_shared_v3 + header.dictionary_bytes + 1);
     rechecksumV3(bytes);
     try std.testing.expectError(error.InvalidSectionLength, inspect(bytes));
+}
+
+// ====================================================== S6-T48 tests ==
+
+fn samePostings(a: []const postings.Posting, b: []const postings.Posting) bool {
+    if (a.len != b.len) return false;
+    for (a, b) |x, y| if (x.document_index != y.document_index or x.term_frequency != y.term_frequency) return false;
+    return true;
+}
+
+/// A sorted index of invented terms (`wq0001x`, `wq0004x`, ...: gaps, so
+/// absent neighbours exist, and shared prefixes) over `document_count`
+/// documents: lists of 1 to 45 postings, tf 1 to 3, so some lists are above
+/// the cache's smallest and some below.
+fn dictionaryFixture(arena: std.mem.Allocator, term_count: usize, document_count: u32) !postings.Index {
+    const terms = try arena.alloc(postings.TermEntry, term_count);
+    var values = std.ArrayList(postings.Posting).empty;
+    for (terms, 0..) |*entry, i| {
+        const text = try std.fmt.allocPrint(arena, "wq{d:0>4}x", .{i * 3 + 1});
+        const df: u32 = @min(@as(u32, @intCast(1 + (i * 7) % 45)), document_count);
+        const step = document_count / df;
+        const start: u32 = @intCast(i % step);
+        const first = values.items.len;
+        for (0..df) |j| try values.append(arena, .{ .document_index = start + @as(u32, @intCast(j)) * step, .term_frequency = @intCast(1 + (i + j) % 3) });
+        entry.* = .{ .term = text, .document_frequency = df, .postings_start = first, .postings_length = df };
+    }
+    const lengths = try arena.alloc(u32, document_count);
+    @memset(lengths, 6);
+    return .{ .terms = terms, .postings = values.items, .document_lengths = lengths, .average_document_length = 6.0, .sorted_terms = true };
+}
+
+fn openEncodedForTest(bytes: []const u8, lengths: []u32) DecodeError!postings.Index {
+    var no_terms: [0]postings.TermEntry = .{};
+    var no_postings: [0]postings.Posting = .{};
+    return decodeWith(bytes, &no_terms, &no_postings, lengths, .{ .encoded = .{ .io = std.testing.io, .allocator = std.testing.allocator } });
+}
+
+test "S6-T48: an encoded dictionary answers every lookup, range, cursor and list as the decoded arrays do" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const index = try dictionaryFixture(arena, 700, 60);
+    const bytes = try encodeV3Alloc(arena, index);
+    const lengths = try arena.alloc(u32, 60);
+    const opened = try openEncodedForTest(bytes, lengths);
+    defer opened.dictionary.?.destroy();
+    try std.testing.expectEqual(@as(usize, 0), opened.terms.len);
+    try std.testing.expectEqual(@as(usize, 0), opened.postings.len);
+    try std.testing.expectEqual(index.terms.len, opened.termCount());
+    try std.testing.expectEqual(index.postings.len, opened.postingCount());
+    try std.testing.expectEqualSlices(u32, index.document_lengths, opened.document_lengths);
+    const text = try opened.allocTermBuffer(arena);
+    for (index.terms, 0..) |want, i| {
+        const entry = try opened.entryAt(i, text);
+        try std.testing.expectEqualStrings(want.term, entry.term);
+        try std.testing.expectEqual(want.document_frequency, entry.document_frequency);
+        try std.testing.expectEqual(@as(u32, @intCast(i)), entry.ordinal);
+        var lease = try opened.listOf(entry, arena);
+        defer lease.release();
+        try std.testing.expectEqualSlices(postings.Posting, index.postings[want.postings_start..][0..want.postings_length], lease.items);
+    }
+    // Every term and 1,400 absent neighbours: the entry or null, and the
+    // lower bound, as the array's binary search gives them.
+    var probe_buffer: [16]u8 = undefined;
+    var found: usize = 0;
+    for (0..2200) |n| {
+        const probe = std.fmt.bufPrint(&probe_buffer, "wq{d:0>4}x", .{n}) catch unreachable;
+        const want = postings.lookupExact(index, probe);
+        const got = try opened.lookup(probe, text);
+        try std.testing.expectEqual(want != null, got != null);
+        if (got) |entry| {
+            found += 1;
+            try std.testing.expectEqual(@as(u32, @intCast(want.?)), entry.ordinal);
+            try std.testing.expectEqualStrings(probe, entry.term);
+        }
+        try std.testing.expectEqual(postings.lowerBound(index.terms, probe), try opened.lowerBoundOf(probe, text));
+    }
+    try std.testing.expectEqual(index.terms.len, found);
+    for ([_][]const u8{ "", "w", "wq", "wq00", "wq0", "wq9", "wr", "zz", "wq2098x", "wq2098y", "wq2098xa" }) |probe| {
+        try std.testing.expectEqual(postings.lowerBound(index.terms, probe), try opened.lowerBoundOf(probe, text));
+        try std.testing.expectEqual(postings.lookupExact(index, probe) != null, (try opened.lookup(probe, text)) != null);
+    }
+    // A term longer than any the dictionary holds is not found, and does not read past anything.
+    try std.testing.expect((try opened.lookup("wq0001x" ** 40, text)) == null);
+    // Cursors from the block starts, their neighbours and the end.
+    for ([_]usize{ 0, 1, 63, 64, 65, 127, 128, 640, 699 }) |from| {
+        var cursor = try opened.cursorFrom(from, text);
+        var at = from;
+        while (try cursor.next()) |entry| : (at += 1) {
+            try std.testing.expectEqualStrings(index.terms[at].term, entry.term);
+            try std.testing.expectEqual(@as(u32, @intCast(at)), entry.ordinal);
+        }
+        try std.testing.expectEqual(index.terms.len, at);
+    }
+    // The reads that need every list: positions need none here (no positions); the statistics walk's listInto.
+    const out = try arena.alloc(postings.Posting, 60);
+    var cursor = try opened.cursorFrom(0, text);
+    var sum: usize = 0;
+    while (try cursor.next()) |entry| sum += (try opened.dictionary.?.listInto(entry, out)).len;
+    try std.testing.expectEqual(index.postings.len, sum);
+}
+
+test "S6-T48: reads past what the open checked answer the section's errors and never index out of bounds" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const index = try dictionaryFixture(arena, 130, 60);
+    const bytes = try encodeV3Alloc(arena, index);
+    const opened = try openEncodedForTest(bytes, try arena.alloc(u32, 60));
+    defer opened.dictionary.?.destroy();
+    const d = opened.dictionary.?;
+    const text = try opened.allocTermBuffer(arena);
+    const good = try opened.entryAt(70, text);
+    // An entry whose list lies outside the coded part, or whose length is under its df, or whose df is wrong.
+    var bad = good;
+    bad.postings_start = d.coded.len;
+    try std.testing.expectError(error.InvalidPostingRange, opened.listOf(bad, arena));
+    bad = good;
+    bad.postings_length = d.coded.len;
+    try std.testing.expectError(error.InvalidPostingRange, opened.listOf(bad, arena));
+    bad = good;
+    bad.postings_length = bad.document_frequency - 1;
+    try std.testing.expectError(error.InvalidPostingRange, opened.listOf(bad, arena));
+    bad = good;
+    bad.document_frequency = 0;
+    try std.testing.expectError(error.InvalidPostingRange, opened.listOf(bad, arena));
+    bad = good;
+    bad.document_frequency += 1; // the coded bytes then do not decode to that many postings
+    try std.testing.expectError(error.InvalidPosting, opened.listOf(bad, arena));
+    try std.testing.expectError(error.InvalidTerm, opened.entryAt(130, text));
+    // A buffer shorter than the longest term is refused, not overrun.
+    try std.testing.expectError(error.InvalidTerm, d.cursor(0, text[0 .. d.max_term - 1]));
+    // A table or entries slice cut short after the open (a damaged mapping) ends the walk with an error.
+    var cut = d.*;
+    cut.entries = d.entries[0 .. d.entries.len / 2];
+    var cursor = try cut.cursor(0, text);
+    var failed = false;
+    while (cursor.next() catch blk: {
+        failed = true;
+        break :blk null;
+    }) |_| {}
+    try std.testing.expect(failed);
+    cut = d.*;
+    cut.coded = d.coded[0 .. d.coded.len / 2];
+    cursor = try cut.cursor(0, text);
+    failed = false;
+    while (cursor.next() catch blk: {
+        failed = true;
+        break :blk null;
+    }) |_| {}
+    try std.testing.expect(failed);
+}
+
+/// One run of the cache's rules, with one of them left out (`plant`): the
+/// first list a query pins is held while every other list passes through a
+/// ceiling that holds three of them; the ceiling is never passed, the held
+/// list survives whole, and every pin is back at zero.
+fn cacheRules(plant: postings.Cache.Plant) !void {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const index = try dictionaryFixture(arena, 700, 60);
+    const bytes = try encodeV3Alloc(arena, index);
+    const opened = try openEncodedForTest(bytes, try arena.alloc(u32, 60));
+    defer opened.dictionary.?.destroy();
+    const d = opened.dictionary.?;
+    d.cache.plant = plant;
+    d.setCeilingForTest(1300);
+    const text = try opened.allocTermBuffer(arena);
+    var first_cacheable: ?usize = null;
+    for (index.terms, 0..) |want, i| if (want.document_frequency >= postings.cache_min_postings) {
+        first_cacheable = i;
+        break;
+    };
+    const held_at = first_cacheable.?;
+    var held = try d.list(try opened.entryAt(held_at, text), arena);
+    if (held.pinned == null) return error.NotCached;
+    if (held.pinned.?.pins != 1) return error.PinNotTaken;
+    const held_want = index.postings[index.terms[held_at].postings_start..][0..index.terms[held_at].postings_length];
+    var cached: usize = 0;
+    for (index.terms, 0..) |want, i| {
+        var lease = try d.list(try opened.entryAt(i, text), arena);
+        if (!samePostings(index.postings[want.postings_start..][0..want.postings_length], lease.items)) return error.WrongList;
+        if (lease.pinned != null) cached += 1;
+        if (d.cache.bytes > d.cache.ceiling) return error.CeilingPassed;
+        lease.release();
+        if (!samePostings(held_want, held.items)) return error.PinnedListChanged;
+    }
+    if (cached == 0) return error.NothingCached;
+    held.release();
+    for (d.cache.ring.items) |entry| if (entry.pins != 0) return error.PinLeaked;
+    if (d.cache.map.count() != d.cache.ring.items.len) return error.TableAndRingDisagree;
+}
+
+test "S6-T48 ruling 12: the cache holds its ceiling under a query set that would pass it, a pinned list is never evicted, every pin comes back; the plants are caught (NONE first)" {
+    try cacheRules(.none);
+    for ([_]postings.Cache.Plant{ .no_pin, .no_unpin, .no_ceiling }) |plant| {
+        if (cacheRules(plant)) |_| {
+            std.debug.print("S6-T48: the plant {s} was not caught\n", .{@tagName(plant)});
+            return error.PlantNotCaught;
+        } else |_| {}
+    }
+}
+
+const CacheRacer = struct {
+    dictionary: *postings.Dictionary,
+    index: postings.Index,
+    seed: u64,
+    failed: bool = false,
+
+    fn run(racer: *CacheRacer) void {
+        racer.body() catch {
+            racer.failed = true;
+        };
+    }
+
+    fn body(racer: *CacheRacer) !void {
+        var arena_state = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+        defer arena_state.deinit();
+        const arena = arena_state.allocator();
+        var prng = std.Random.DefaultPrng.init(racer.seed);
+        const random = prng.random();
+        const text = try arena.alloc(u8, racer.dictionary.max_term);
+        var held: [3]?postings.ListLease = .{ null, null, null };
+        var held_want: [3][]const postings.Posting = undefined;
+        for (0..3000) |round| {
+            const i = random.uintLessThan(usize, racer.index.terms.len);
+            const want = racer.index.terms[i];
+            const entry = try racer.dictionary.entryAt(i, text);
+            const lease = try racer.dictionary.list(entry, arena);
+            const expected = racer.index.postings[want.postings_start..][0..want.postings_length];
+            if (!samePostings(expected, lease.items)) return error.WrongList;
+            const slot = round % 3;
+            if (held[slot]) |*old| {
+                // A list held across other queries' evictions is still whole.
+                if (!samePostings(held_want[slot], old.items)) return error.PinnedListChanged;
+                old.release();
+            }
+            held[slot] = lease;
+            held_want[slot] = expected;
+        }
+        for (&held) |*maybe| if (maybe.*) |*lease| lease.release();
+    }
+};
+
+test "S6-T48 ruling 12: four threads read one handle's lists while the ceiling forces eviction; every list is the single-thread answer, the ceiling holds and every pin comes back" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const index = try dictionaryFixture(arena, 700, 60);
+    const bytes = try encodeV3Alloc(arena, index);
+    const opened = try openEncodedForTest(bytes, try arena.alloc(u32, 60));
+    defer opened.dictionary.?.destroy();
+    const d = opened.dictionary.?;
+    d.setCeilingForTest(1300);
+    var racers: [4]CacheRacer = undefined;
+    var threads: [4]std.Thread = undefined;
+    for (&racers, &threads, 0..) |*racer, *thread, n| {
+        racer.* = .{ .dictionary = d, .index = index, .seed = 0x5eed + n };
+        thread.* = try std.Thread.spawn(.{}, CacheRacer.run, .{racer});
+    }
+    for (&threads) |*thread| thread.join();
+    for (racers) |racer| try std.testing.expect(!racer.failed);
+    try std.testing.expect(d.cache.bytes <= d.cache.ceiling);
+    for (d.cache.ring.items) |entry| try std.testing.expectEqual(@as(u32, 0), entry.pins);
 }

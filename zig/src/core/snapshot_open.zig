@@ -13,6 +13,7 @@ const scope = @import("scope.zig");
 const segment = @import("segment.zig");
 const source_section = @import("source.zig");
 const filename_field = @import("filename_field.zig");
+const lexical_segment = @import("lexical_segment.zig");
 
 /// S4-T9: the two allocators of an open. `blocks` gives the exact blocks a
 /// handle keeps (the open's, `OpenBlock`; later the source section's and the
@@ -100,6 +101,13 @@ const Loaded = struct {
     documents_encoded: []const u8,
 };
 
+/// S6-T48: whether this generation's lexical section is opened with its
+/// dictionary encoded (`HYBLEX03`/`HYBLEX04`, which the manifest's flag names
+/// and `validateSnapshotHeaders` checks against the section's header).
+pub fn encodedLayout(metadata: manifest.Manifest) bool {
+    return metadata.lexical_v3 and lexical_segment.encodedHandles();
+}
+
 /// S4-T9: where each part of the open's one block lies, from the manifest's
 /// counts: the decoded tables (`hybrid.Document` × `document_count`, the
 /// vectors, `postings.TermEntry` × `term_count`, `postings.Posting` ×
@@ -177,7 +185,7 @@ pub const OpenBlock = struct {
 fn loadEngine(allocators: Allocators, io: std.Io, from: From, options: engine.Engine.OpenOptions, map: bool) !Loaded {
     const dir = switch (from) {
         .dir => |dir| dir,
-        .memory => |sections| return loadEngineMemory(allocators, sections, options),
+        .memory => |sections| return loadEngineMemory(allocators, io, sections, options),
     };
     const blocks = allocators.blocks;
     const manifest_read = try readManifest(blocks, io, dir);
@@ -191,6 +199,11 @@ fn loadEngine(allocators: Allocators, io: std.Io, from: From, options: engine.En
     // A mapped section has no area in the block.
     if (documents_map != null) sized.documents_bytes = 0;
     if (lexical_map != null) sized.lexical_bytes = 0;
+    // S6-T48: an encoded dictionary has no term or posting arrays.
+    if (encodedLayout(sized)) {
+        sized.term_count = 0;
+        sized.posting_count = 0;
+    }
     const layout = try OpenBlock.of(sized, manifest_first.len);
 
     const block = try blocks.alignedAlloc(u8, .fromByteUnits(engine.open_block_alignment), layout.total);
@@ -214,7 +227,7 @@ fn loadEngine(allocators: Allocators, io: std.Io, from: From, options: engine.En
     // source-reading operations (`read_span`, `outline`) answer `CAPACITY`
     // (`openSource` reports why). A writer still treats it as a missing
     // section and heals it (`index --update`, `apply_changes`).
-    var loaded = try decodeLoaded(allocators.arena, block, layout, snapshot, options);
+    var loaded = try decodeLoaded(allocators, io, block, layout, snapshot, options);
     if (documents_map) |m| loaded.engine.mapped_sections[0] = m;
     if (lexical_map) |m| loaded.engine.mapped_sections[1] = m;
     return loaded;
@@ -318,10 +331,14 @@ pub fn readManifest(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir) !
 /// used in place, so the block holds the decoded tables and the manifest
 /// (`OpenBlock`'s layout with the two section areas empty). Then the same
 /// checks and decode (`decodeLoaded`).
-fn loadEngineMemory(allocators: Allocators, sections: Sections, options: engine.Engine.OpenOptions) !Loaded {
+fn loadEngineMemory(allocators: Allocators, io: std.Io, sections: Sections, options: engine.Engine.OpenOptions) !Loaded {
     var tables_only = try manifest.decode(sections.manifest);
     tables_only.documents_bytes = 0;
     tables_only.lexical_bytes = 0;
+    if (encodedLayout(tables_only)) {
+        tables_only.term_count = 0;
+        tables_only.posting_count = 0;
+    }
     const layout = try OpenBlock.of(tables_only, sections.manifest.len);
     const block = try allocators.blocks.alignedAlloc(u8, .fromByteUnits(engine.open_block_alignment), layout.total);
     errdefer allocators.blocks.free(block);
@@ -330,7 +347,7 @@ fn loadEngineMemory(allocators: Allocators, sections: Sections, options: engine.
     // The section lengths are checked against the manifest by `openWith`
     // (`manifest.validateSnapshotHeaders`). `LoadedSnapshot` holds read-only
     // slices (S6-T35), so the sections are used in place, not copied.
-    return decodeLoaded(allocators.arena, block, layout, .{
+    return decodeLoaded(allocators, io, block, layout, .{
         .metadata = try manifest.decode(manifest_encoded),
         .manifest_encoded = manifest_encoded,
         .documents_encoded = sections.documents,
@@ -342,12 +359,14 @@ fn loadEngineMemory(allocators: Allocators, sections: Sections, options: engine.
 /// S6-T4: a `HYBLEX03` section's decoded term text (its header's
 /// `term_text_bytes`, unknown until the section is read, so not in the
 /// block) comes from `arena`; v1 and v2 terms stay slices of the section.
-fn decodeLoaded(arena: std.mem.Allocator, block: engine.OpenBlockBytes, layout: OpenBlock, snapshot: publication.LoadedSnapshot, initial_options: engine.Engine.OpenOptions) !Loaded {
+fn decodeLoaded(allocators: Allocators, io: std.Io, block: engine.OpenBlockBytes, layout: OpenBlock, snapshot: publication.LoadedSnapshot, initial_options: engine.Engine.OpenOptions) !Loaded {
     const metadata = snapshot.metadata;
     const vector_count = metadata.document_count * metadata.vector_dimensions; // checked by `OpenBlock.of`
     var options = initial_options;
+    const arena = allocators.arena;
     options.term_text_allocator = arena;
     options.documents_allocator = arena;
+    if (encodedLayout(metadata)) options.encoded = .{ .io = io, .allocator = allocators.blocks };
     var opened = try engine.Engine.openWith(
         snapshot,
         OpenBlock.slice(hybrid.Document, block, layout.documents, metadata.document_count),
@@ -547,6 +566,7 @@ pub fn close(opened_engine: engine.Engine, folder: *const scope.Folder) void {
 /// The open's block, then (S6-T35) the section mappings the decoded engine
 /// pointed into: nothing of the engine may be used afterwards.
 fn releaseOpen(opened_engine: engine.Engine, blocks: std.mem.Allocator) void {
+    if (opened_engine.lexical_index.dictionary) |dictionary| dictionary.destroy();
     if (opened_engine.open_block) |block| blocks.free(block);
     for (opened_engine.mapped_sections) |mapped| unmap(mapped);
 }

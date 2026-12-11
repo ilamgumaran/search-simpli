@@ -147,7 +147,7 @@ pub const Outcome = union(enum) {
 
 /// S6-T8: `OffsetsPastText` is rule 11 of `docs/lexical-segment-format-v4.md`
 /// (a token's end past its chunk's text), a corrupt snapshot.
-pub const Error = std.mem.Allocator.Error || analyzer_v2.Error || error{OffsetsPastText};
+pub const Error = std.mem.Allocator.Error || analyzer_v2.Error || postings.ListLookupError || error{OffsetsPastText};
 
 /// One match inside a chunk: token ordinals `first..last` (inclusive) and a
 /// key naming what matched (a query term for words/prefix; 0 for a phrase).
@@ -191,8 +191,11 @@ pub fn find(allocator: std.mem.Allocator, engine: engine_module.Engine, request:
     if (parsed.mode == .phrase and index.positions == null)
         return .{ .failed = .{ .code = .capacity, .message = positions_absent_message } };
 
+    var memo = Memo{};
+    defer memo.deinit(allocator);
     var context = Context{
         .allocator = allocator,
+        .memo = &memo,
         .engine = engine,
         .index = index,
         .request = request,
@@ -291,10 +294,19 @@ pub fn documentInScope(engine: *const engine_module.Engine, request: *const Requ
 /// scope (`documentInScope`), so a term held only by hidden chunks, or only
 /// outside `path_prefix`, never expands and never counts toward the
 /// 1,000-term cap. S4-T17: by pointer, as `documentInScope`.
-pub fn termInScope(engine: *const engine_module.Engine, request: *const Request, term_index: usize) bool {
+pub fn termInScope(allocator: std.mem.Allocator, engine: *const engine_module.Engine, request: *const Request, term_index: usize) Error!bool {
     const index = engine.lexical_index;
-    const entry = index.terms[term_index];
-    for (index.postings[entry.postings_start .. entry.postings_start + entry.postings_length]) |posting| {
+    const text = try index.allocTermBuffer(allocator);
+    defer allocator.free(text);
+    return entryInScope(allocator, engine, request, try index.entryAt(term_index, text));
+}
+
+/// `termInScope` for an entry in hand (S6-T48: an encoded dictionary's
+/// cursor yields entries, not indexes).
+pub fn entryInScope(allocator: std.mem.Allocator, engine: *const engine_module.Engine, request: *const Request, entry: postings.TermEntry) Error!bool {
+    var lease = try engine.lexical_index.listOf(entry, allocator);
+    defer lease.release();
+    for (lease.items) |posting| {
         if (documentInScope(engine, request, posting.document_index)) return true;
     }
     return false;
@@ -363,8 +375,27 @@ const Resolved = struct {
 
 const Expansion = union(enum) { terms: []const usize, over };
 
+/// S6-T48: what an encoded dictionary's reads memoize for one request: the
+/// entries by ordinal (a term is read by ordinal many times, once per
+/// posting for its df) and the lists held for the request (released by
+/// `deinit`, which unpins the cache's). A decoded index memoizes nothing.
+const Memo = struct {
+    entries: std.AutoHashMapUnmanaged(u32, postings.TermEntry) = .empty,
+    lists: std.AutoHashMapUnmanaged(u32, postings.ListLease) = .empty,
+    text: []u8 = &.{},
+
+    fn deinit(memo: *Memo, allocator: std.mem.Allocator) void {
+        var it = memo.lists.valueIterator();
+        while (it.next()) |lease| lease.release();
+        memo.lists.deinit(allocator);
+        memo.entries.deinit(allocator);
+        allocator.free(memo.text);
+    }
+};
+
 const Context = struct {
     allocator: std.mem.Allocator,
+    memo: *Memo,
     engine: engine_module.Engine,
     index: postings.Index,
     request: Request,
@@ -375,8 +406,13 @@ const Context = struct {
     /// match's key is the term's slot here.
     highlight_terms: []const usize = &.{},
 
-    fn lookup(context: *const Context, term: []const u8) ?usize {
-        if (context.index.sorted_terms) return postings.lookupExact(context.index, term);
+    fn lookup(context: *const Context, term: []const u8) Error!?usize {
+        if (context.index.sorted_terms) {
+            if (context.index.dictionary != null and context.memo.text.len == 0)
+                context.memo.text = try context.index.allocTermBuffer(context.allocator);
+            const entry = (try context.index.lookup(term, context.memo.text)) orelse return null;
+            return entry.ordinal;
+        }
         return postings.findTerm(context.index.terms, term);
     }
 
@@ -385,7 +421,7 @@ const Context = struct {
         var unique = std.ArrayList(usize).empty;
         const slots = try context.allocator.alloc(u32, tokens.len);
         for (tokens, slots) |token, *slot| {
-            const term_index = context.lookup(token) orelse return null;
+            const term_index = (try context.lookup(token)) orelse return null;
             const existing = std.mem.indexOfScalar(usize, unique.items, term_index);
             slot.* = @intCast(existing orelse unique.items.len);
             if (existing == null) try unique.append(context.allocator, term_index);
@@ -393,21 +429,49 @@ const Context = struct {
         return .{ .unique = unique.items, .slots = slots };
     }
 
-    fn postingsOf(context: *const Context, term_index: usize) []const postings.Posting {
-        const entry = context.index.terms[term_index];
-        return context.index.postings[entry.postings_start .. entry.postings_start + entry.postings_length];
+    /// Entry `term_index`; an encoded one carries no text (see `termText`).
+    fn entryOf(context: *const Context, term_index: usize) Error!postings.TermEntry {
+        if (context.index.dictionary == null) return context.index.terms[term_index];
+        const memo = context.memo;
+        if (memo.entries.get(@intCast(term_index))) |found| return found;
+        if (memo.text.len == 0) memo.text = try context.index.allocTermBuffer(context.allocator);
+        var entry = try context.index.entryAt(term_index, memo.text);
+        entry.term = &.{};
+        try memo.entries.put(context.allocator, @intCast(term_index), entry);
+        return entry;
+    }
+
+    /// The text of term `term_index` (valid until the next call, encoded).
+    fn termText(context: *const Context, term_index: usize) Error![]const u8 {
+        if (context.index.dictionary == null) return context.index.terms[term_index].term;
+        if (context.memo.text.len == 0) context.memo.text = try context.index.allocTermBuffer(context.allocator);
+        return (try context.index.entryAt(term_index, context.memo.text)).term;
+    }
+
+    fn postingsOf(context: *const Context, term_index: usize) Error![]const postings.Posting {
+        const entry = try context.entryOf(term_index);
+        if (context.index.dictionary == null) return context.index.postings[entry.postings_start .. entry.postings_start + entry.postings_length];
+        const memo = context.memo;
+        if (memo.lists.get(@intCast(term_index))) |lease| return lease.items;
+        const lease = try context.index.listOf(entry, context.allocator);
+        errdefer {
+            var l = lease;
+            l.release();
+        }
+        try memo.lists.put(context.allocator, @intCast(term_index), lease);
+        return lease.items;
     }
 
     fn visible(context: *const Context, document_index: usize) bool {
         return documentInScope(&context.engine, &context.request, document_index);
     }
 
-    fn contribution(context: *const Context, term_index: usize, posting: postings.Posting) f32 {
+    fn contribution(context: *const Context, term_index: usize, posting: postings.Posting) Error!f32 {
         return context.statistics.contribution(
             posting.term_frequency,
             context.index.document_lengths[posting.document_index],
             term_index,
-            context.index.terms[term_index].document_frequency,
+            (try context.entryOf(term_index)).document_frequency,
             context.request.bm25,
         );
     }
@@ -416,18 +480,22 @@ const Context = struct {
     /// chunk, in dictionary order, or `.over` past the cap.
     fn expand(context: *const Context, prefix: []const u8) Error!Expansion {
         var found = std.ArrayList(usize).empty;
-        const terms = context.index.terms;
-        if (context.index.sorted_terms) {
-            var at = postings.lowerBound(terms, prefix);
-            while (at < terms.len and std.mem.startsWith(u8, terms[at].term, prefix)) : (at += 1) {
-                if (!context.hasVisiblePosting(at)) continue;
+        const index = context.index;
+        if (index.sorted_terms) {
+            const text = try index.allocTermBuffer(context.allocator);
+            defer context.allocator.free(text);
+            const at = try index.lowerBoundOf(prefix, text);
+            var cursor = try index.cursorFrom(at, text);
+            while (try cursor.next()) |entry| {
+                if (!std.mem.startsWith(u8, entry.term, prefix)) break;
+                if (!try context.hasVisiblePosting(entry)) continue;
                 if (found.items.len == max_prefix_expansions) return .over;
-                try found.append(context.allocator, at);
+                try found.append(context.allocator, entry.ordinal);
             }
         } else {
-            for (terms, 0..) |entry, at| {
+            for (index.terms, 0..) |entry, at| {
                 if (entry.term.len < prefix.len or !analysis.eqlCaseFoldAscii(entry.term[0..prefix.len], prefix)) continue;
-                if (!context.hasVisiblePosting(at)) continue;
+                if (!try context.hasVisiblePosting(entry)) continue;
                 if (found.items.len == max_prefix_expansions) return .over;
                 try found.append(context.allocator, at);
             }
@@ -435,8 +503,8 @@ const Context = struct {
         return .{ .terms = found.items };
     }
 
-    fn hasVisiblePosting(context: *const Context, term_index: usize) bool {
-        return termInScope(&context.engine, &context.request, term_index);
+    fn hasVisiblePosting(context: *const Context, entry: postings.TermEntry) Error!bool {
+        return entryInScope(context.allocator, &context.engine, &context.request, entry);
     }
 
     /// Visible chunks holding every term of `required` and, when
@@ -453,8 +521,8 @@ const Context = struct {
             @memset(union_score, 0);
             @memset(union_present, false);
             for (terms) |term_index| {
-                for (context.postingsOf(term_index)) |posting| {
-                    union_score[posting.document_index] += context.contribution(term_index, posting);
+                for (try context.postingsOf(term_index)) |posting| {
+                    union_score[posting.document_index] += try context.contribution(term_index, posting);
                     union_present[posting.document_index] = true;
                 }
             }
@@ -473,12 +541,12 @@ const Context = struct {
         // moving binary search (every list is ascending by document).
         var driver: usize = 0;
         for (required, 0..) |term_index, slot| {
-            if (context.postingsOf(term_index).len < context.postingsOf(required[driver]).len) driver = slot;
+            if ((try context.postingsOf(term_index)).len < (try context.postingsOf(required[driver])).len) driver = slot;
         }
         const lows = try allocator.alloc(usize, required.len);
         @memset(lows, 0);
         const found_postings = try allocator.alloc(postings.Posting, required.len);
-        outer: for (context.postingsOf(required[driver])) |driver_posting| {
+        outer: for (try context.postingsOf(required[driver])) |driver_posting| {
             const document_index = driver_posting.document_index;
             if (any_of != null and !union_present[document_index]) continue;
             for (required, 0..) |term_index, slot| {
@@ -486,7 +554,7 @@ const Context = struct {
                     found_postings[slot] = driver_posting;
                     continue;
                 }
-                const list = context.postingsOf(term_index);
+                const list = try context.postingsOf(term_index);
                 var low = lows[slot];
                 var high = list.len;
                 while (low < high) {
@@ -500,7 +568,7 @@ const Context = struct {
             }
             if (!context.visible(document_index)) continue;
             var score: f32 = 0;
-            for (required, found_postings) |term_index, posting| score += context.contribution(term_index, posting);
+            for (required, found_postings) |term_index, posting| score += try context.contribution(term_index, posting);
             if (any_of != null) score += union_score[document_index];
             try found.append(allocator, .{ .document_index = document_index, .score = score });
         }
@@ -517,7 +585,7 @@ const Context = struct {
         const lists = try allocator.alloc(std.ArrayList(Match), sorted_documents.len);
         for (lists) |*list| list.* = .empty;
         for (terms, 0..) |term_index, key| {
-            const list = context.postingsOf(term_index);
+            const list = try context.postingsOf(term_index);
             var at = tables.term_starts[term_index];
             var next: usize = 0;
             for (list) |posting| {
@@ -608,10 +676,9 @@ const Context = struct {
     fn recomputedMatches(context: *const Context, document_index: u32) Error![]Match {
         const tokens = try context.contentTokens(document_index);
         var matches = std.ArrayList(Match).empty;
-        const terms = context.index.terms;
         for (tokens, 0..) |token, ordinal| {
             for (context.highlight_terms, 0..) |term_index, slot| {
-                if (!analysis.eqlCaseFoldAscii(terms[term_index].term, token.bytes)) continue;
+                if (!analysis.eqlCaseFoldAscii(try context.termText(term_index), token.bytes)) continue;
                 try matches.append(context.allocator, .{ .first = @intCast(ordinal), .last = @intCast(ordinal), .key = @intCast(slot) });
                 break;
             }

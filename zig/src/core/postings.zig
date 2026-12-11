@@ -9,9 +9,16 @@ pub const Posting = struct {
     term_frequency: u32,
 };
 
+/// A dictionary entry. In a decoded index `postings_start` and
+/// `postings_length` are the list's place in `Index.postings`; in an encoded
+/// one (`Index.dictionary`, S6-T48) they are its place in the coded section
+/// 3 (offset and bytes), `ordinal` is the term's position and `term` points
+/// into the buffer the entry was read with.
 pub const TermEntry = struct {
     term: []const u8,
     document_frequency: u32,
+    /// Fits the padding after `document_frequency`: the entry stays 40 bytes.
+    ordinal: u32 = no_ordinal,
     postings_start: usize,
     postings_length: usize,
 };
@@ -28,6 +35,188 @@ pub const Index = struct {
     /// True when `terms` is sorted by bytes (every `HYBLEX02` dictionary):
     /// lookups binary-search and a prefix is one contiguous range.
     sorted_terms: bool = false,
+    /// S6-T48: a handle's encoded dictionary. When set, `terms` and
+    /// `postings` are empty and every reader goes through the functions
+    /// below (`termCount`, `entryAt`, `lookup`, `listOf`, `cursor`).
+    dictionary: ?*Dictionary = null,
+
+    /// The decoded arrays of an encoded handle's dictionary, all in
+    /// `allocator` (an arena): what a test or a tool that wants the whole
+    /// index at once reads. A decoded index is returned as it is.
+    pub fn decodedCopy(index: Index, allocator: std.mem.Allocator) ListLookupError!Index {
+        const d = index.dictionary orelse return index;
+        const terms = try allocator.alloc(TermEntry, d.term_count);
+        const values = try allocator.alloc(Posting, d.posting_count);
+        const text = try allocator.alloc(u8, d.max_term);
+        var cursor = try d.cursor(0, text);
+        var at: usize = 0;
+        var made: usize = 0;
+        while (try cursor.next()) |entry| : (made += 1) {
+            const list = try d.listInto(entry, values[at..]);
+            terms[made] = .{ .term = try allocator.dupe(u8, entry.term), .document_frequency = entry.document_frequency, .postings_start = at, .postings_length = list.len };
+            at += list.len;
+        }
+        var copy = index;
+        copy.dictionary = null;
+        copy.terms = terms;
+        copy.postings = values[0..at];
+        return copy;
+    }
+
+    pub fn termCount(index: Index) usize {
+        return if (index.dictionary) |d| d.term_count else index.terms.len;
+    }
+
+    /// The postings in all: the header's count when the dictionary is encoded.
+    pub fn postingCount(index: Index) usize {
+        return if (index.dictionary) |d| d.posting_count else index.postings.len;
+    }
+
+    /// The buffer length a reader of term text needs (0: none, decoded).
+    pub fn termBufferLength(index: Index) usize {
+        return if (index.dictionary) |d| d.max_term else 0;
+    }
+
+    /// Entry `ordinal`, its text (encoded) in `text`.
+    pub fn entryAt(index: Index, ordinal: usize, text: []u8) DictionaryError!TermEntry {
+        if (index.dictionary) |d| return d.entryAt(ordinal, text);
+        if (ordinal >= index.terms.len) return error.InvalidTerm;
+        var entry = index.terms[ordinal];
+        entry.ordinal = @intCast(ordinal);
+        return entry;
+    }
+
+    /// The ordinal of `entry`: carried by an encoded entry, found by its
+    /// list's place in a decoded one.
+    pub fn ordinalOf(index: Index, entry: TermEntry) ?usize {
+        if (entry.ordinal != no_ordinal) return entry.ordinal;
+        var low: usize = 0;
+        var high: usize = index.terms.len;
+        while (low < high) {
+            const middle = low + (high - low) / 2;
+            const start = index.terms[middle].postings_start;
+            if (start == entry.postings_start) {
+                return if (index.terms[middle].postings_length == entry.postings_length) middle else null;
+            }
+            if (start < entry.postings_start) low = middle + 1 else high = middle;
+        }
+        return null;
+    }
+
+    /// The entry of exactly `term`; its text (encoded) in `text`.
+    pub fn lookup(index: Index, term: []const u8, text: []u8) DictionaryError!?TermEntry {
+        if (index.dictionary) |d| return d.find(term, text);
+        const at = lookupExact(index, term) orelse return null;
+        var entry = index.terms[at];
+        entry.ordinal = @intCast(at);
+        return entry;
+    }
+
+    /// The entry whose term equals `token` ignoring ASCII case: the legacy
+    /// analyzers' lookup (`findTerm`). An encoded dictionary (a `HYBLEX03`/04
+    /// one, written lowercased) is searched for the lowercased token.
+    pub fn lookupFolded(index: Index, token: []const u8, text: []u8) DictionaryError!?TermEntry {
+        const d = index.dictionary orelse {
+            const at = findTerm(index.terms, token) orelse return null;
+            var entry = index.terms[at];
+            entry.ordinal = @intCast(at);
+            return entry;
+        };
+        var stack: [256]u8 = undefined;
+        if (token.len > stack.len) {
+            const heap = std.heap.page_allocator.alloc(u8, token.len) catch return null;
+            defer std.heap.page_allocator.free(heap);
+            for (heap, token) |*to, from| to.* = std.ascii.toLower(from);
+            return d.find(heap, text);
+        }
+        for (stack[0..token.len], token) |*to, from| to.* = std.ascii.toLower(from);
+        return d.find(stack[0..token.len], text);
+    }
+
+    /// `entry`'s list; `release` the lease after use.
+    pub fn listOf(index: Index, entry: TermEntry, allocator: std.mem.Allocator) ListLookupError!ListLease {
+        if (index.dictionary) |d| return d.list(entry, allocator);
+        return .{ .items = index.postings[entry.postings_start .. entry.postings_start + entry.postings_length] };
+    }
+
+    /// A buffer for term text, from `allocator` (a decoded index needs none).
+    pub fn allocTermBuffer(index: Index, allocator: std.mem.Allocator) std.mem.Allocator.Error![]u8 {
+        const length = index.termBufferLength();
+        if (length == 0) return &.{};
+        return allocator.alloc(u8, length);
+    }
+
+    /// The first ordinal whose term is not less than `term` (bytes); the
+    /// dictionary must be sorted. The text (encoded) uses `text`.
+    pub fn lowerBoundOf(index: Index, term: []const u8, text: []u8) DictionaryError!usize {
+        if (index.dictionary) |d| return d.lowerBound(term, text);
+        return lowerBound(index.terms, term);
+    }
+
+    /// The terms from `ordinal` in order (see `IndexCursor`).
+    pub fn cursorFrom(index: Index, ordinal: usize, text: []u8) DictionaryError!IndexCursor {
+        if (index.dictionary) |d| return .{ .encoded = try d.cursor(ordinal, text) };
+        return .{ .decoded = .{ .terms = index.terms, .ordinal = ordinal } };
+    }
+};
+
+/// A walk over an index's terms in order, in either form; an encoded
+/// term's text is valid until the next call.
+pub const IndexCursor = union(enum) {
+    encoded: TermCursor,
+    decoded: struct { terms: []const TermEntry, ordinal: usize, current: usize = 0 },
+
+    pub fn next(c: *IndexCursor) DictionaryError!?TermEntry {
+        switch (c.*) {
+            .encoded => |*e| return e.next(),
+            .decoded => |*d| {
+                if (d.ordinal >= d.terms.len) return null;
+                var found = d.terms[d.ordinal];
+                found.ordinal = @intCast(d.ordinal);
+                d.ordinal += 1;
+                return found;
+            },
+        }
+    }
+
+    /// Step to the next term; false at the end. `term` and `entry` then
+    /// describe it.
+    pub fn advance(c: *IndexCursor) DictionaryError!bool {
+        switch (c.*) {
+            .encoded => |*e| return e.advance(),
+            .decoded => |*d| {
+                if (d.ordinal >= d.terms.len) return false;
+                d.current = d.ordinal;
+                d.ordinal += 1;
+                return true;
+            },
+        }
+    }
+
+    pub fn term(c: *const IndexCursor) []const u8 {
+        return switch (c.*) {
+            .encoded => |*e| e.term(),
+            .decoded => |d| d.terms[d.current].term,
+        };
+    }
+
+    pub fn entry(c: *const IndexCursor) TermEntry {
+        switch (c.*) {
+            .encoded => |*e| return e.entry(),
+            .decoded => |d| {
+                var found = d.terms[d.current];
+                found.ordinal = @intCast(d.current);
+                return found;
+            },
+        }
+    }
+
+    pub fn ordinal(c: IndexCursor) usize {
+        return switch (c) {
+            .encoded => |e| e.ordinal,
+            .decoded => |d| d.ordinal,
+        };
+    }
 };
 
 /// Section 4: for each posting in posting order, `term_frequency` unsigned
@@ -413,12 +602,26 @@ pub fn skipVarints(bytes: []const u8, offset: *usize, count: usize) void {
 /// `lexical_segment.decode`, which checks every rule this walk relies on:
 /// term ranges contiguous in dictionary order, well-formed varints, token
 /// counts equal to document lengths). Owned by `allocator`.
-pub fn buildPositionTables(allocator: std.mem.Allocator, index: Index) std.mem.Allocator.Error!PositionTables {
+pub fn buildPositionTables(allocator: std.mem.Allocator, index: Index) ListLookupError!PositionTables {
     const sections = index.positions.?;
-    const term_starts = try allocator.alloc(usize, index.terms.len);
+    const term_starts = try allocator.alloc(usize, index.termCount());
     errdefer allocator.free(term_starts);
     var at: usize = 0;
-    for (index.terms, 0..) |entry, term_index| {
+    if (index.dictionary) |dictionary| {
+        // S6-T48: one walk over the encoded dictionary, each list decoded
+        // into one buffer and dropped.
+        const text = try allocator.alloc(u8, dictionary.max_term);
+        defer allocator.free(text);
+        const out = try allocator.alloc(Posting, dictionary.document_count);
+        defer allocator.free(out);
+        var cursor = try dictionary.cursor(0, text);
+        while (try cursor.next()) |entry| {
+            term_starts[entry.ordinal] = at;
+            var ordinals: usize = 0;
+            for (try dictionary.listInto(entry, out)) |posting| ordinals += posting.term_frequency;
+            skipVarints(sections.positions, &at, ordinals);
+        }
+    } else for (index.terms, 0..) |entry, term_index| {
         term_starts[term_index] = at;
         var ordinals: usize = 0;
         for (index.postings[entry.postings_start .. entry.postings_start + entry.postings_length]) |posting| ordinals += posting.term_frequency;
@@ -523,6 +726,433 @@ pub fn lowerBound(terms: []const TermEntry, term: []const u8) usize {
     return low;
 }
 
+
+// ============================================================ S6-T48 ======
+//
+// The encoded dictionary. A handle opened over a `HYBLEX03`/`HYBLEX04`
+// section keeps the section's dictionary and lists as they are on disk (in
+// the mapping) plus a table over them: every `dictionary_block_terms`-th
+// term's offsets and its text in full. A term is found by a binary search
+// over the table and a front-decode of at most one block; a list is decoded
+// when a query asks, into the query's own memory or into the handle's
+// bounded cache (`Dictionary.list`). Every check `decodeV3` makes is made at
+// open, in the one walk that builds the table (`lexical_segment.openEncoded`,
+// through `Stream.next` and `Stream.finish`); the readers below trust the
+// bytes only as far as bounds: every offset is checked against its slice and
+// a violation answers the section's own error, in every build mode.
+
+pub const DictionaryError = error{ InvalidTerm, InvalidSectionLength, InvalidPostingRange, InvalidPosting };
+pub const ListLookupError = DictionaryError || std.mem.Allocator.Error;
+
+/// A `TermEntry.ordinal` that is not known (a decoded dictionary's entry:
+/// `scope.termIndex` finds it by `postings_start`).
+pub const no_ordinal: u32 = std.math.maxInt(u32);
+
+/// Terms per block of the table: 64 holds 1.35 MiB of table at 24,000
+/// term-heavy files against 5.4 MiB at 16 (S6-T35's prototype), and a lookup
+/// decodes at most 64 terms (about 300 ns).
+pub const dictionary_block_terms: usize = 64;
+
+/// The ceiling of a handle's cache of decoded lists, in bytes: the posting
+/// bytes plus `cache_entry_overhead` for each list kept. The largest list of
+/// a 100,000-chunk index holds one posting per chunk, 800 KB, so 8 MiB keeps
+/// the few dozen commonest words of a natural-text index whole and costs a
+/// handle at most 8 MiB more than its table. A constant, not a setting.
+pub const cache_ceiling_bytes: usize = 8 * 1024 * 1024;
+/// A list of fewer postings than this is decoded into the query's memory and
+/// never cached: decoding 32 postings costs about 1.5 microseconds, less than
+/// taking the cache's lock and finding the list in it.
+pub const cache_min_postings: usize = 32;
+const cache_entry_overhead: usize = 64;
+
+pub const Dictionary = struct {
+    io: std.Io,
+    /// The allocator of the table, the first-term text and the cache; used
+    /// only under `cache.mutex` after the open (so it need not be thread
+    /// safe) and by `deinit`.
+    allocator: std.mem.Allocator,
+    /// Section 2 (front-coded terms with their df and coded length) and 3
+    /// (the coded lists): slices of the mapping or of the open block.
+    entries: []const u8,
+    coded: []const u8,
+    document_count: u32,
+    term_count: usize,
+    posting_count: usize,
+    max_term: usize,
+    blocks: []const Block,
+    first_text: []const u8,
+    cache: Cache = .{},
+
+    pub const Block = struct {
+        /// Where the block's first entry starts in `entries`, and its first
+        /// list in `coded`.
+        entry_at: usize,
+        coded_at: usize,
+        /// The block's first term, in full, in `first_text`.
+        text_at: u32,
+        text_len: u32,
+    };
+
+    pub fn deinit(dictionary: *Dictionary) void {
+        const allocator = dictionary.allocator;
+        for (dictionary.cache.ring.items) |entry| {
+            allocator.free(entry.postings);
+            allocator.destroy(entry);
+        }
+        dictionary.cache.ring.deinit(allocator);
+        dictionary.cache.map.deinit(allocator);
+        allocator.free(dictionary.blocks);
+        allocator.free(dictionary.first_text);
+    }
+
+    /// Free the table, the cache and the dictionary itself (through the
+    /// allocator it was created with).
+    pub fn destroy(dictionary: *Dictionary) void {
+        const allocator = dictionary.allocator;
+        dictionary.deinit();
+        allocator.destroy(dictionary);
+    }
+
+    fn firstText(dictionary: *const Dictionary, block: usize) []const u8 {
+        const b = dictionary.blocks[block];
+        return dictionary.first_text[b.text_at..][0..b.text_len];
+    }
+
+    /// A cursor over the terms from `ordinal` (a multiple of the block size
+    /// is free; any other costs up to one block's decoding). `text` holds
+    /// the current term and must be `dictionary.max_term` long.
+    pub fn cursor(dictionary: *const Dictionary, ordinal: usize, text: []u8) DictionaryError!TermCursor {
+        if (text.len < dictionary.max_term) return error.InvalidTerm;
+        var c = TermCursor{ .dictionary = dictionary, .text = text, .ordinal = ordinal - ordinal % dictionary_block_terms };
+        if (c.ordinal < dictionary.term_count) {
+            const block = dictionary.blocks[c.ordinal / dictionary_block_terms];
+            c.at = block.entry_at;
+            c.coded_at = block.coded_at;
+        }
+        while (c.ordinal < ordinal) {
+            _ = try c.next() orelse return error.InvalidTerm;
+        }
+        return c;
+    }
+
+    /// The first ordinal whose term is not less than `term` (bytes).
+    pub fn lowerBound(dictionary: *const Dictionary, term: []const u8, text: []u8) DictionaryError!usize {
+        var low: usize = 0;
+        var high: usize = dictionary.blocks.len;
+        while (low < high) {
+            const middle = low + (high - low) / 2;
+            if (std.mem.order(u8, dictionary.firstText(middle), term) == .lt) low = middle + 1 else high = middle;
+        }
+        if (low == 0) return 0;
+        const block = low - 1;
+        var c = try dictionary.cursor(block * dictionary_block_terms, text);
+        const end = @min(dictionary.term_count, (block + 1) * dictionary_block_terms);
+        while (c.ordinal < end) {
+            const entry = (try c.next()).?;
+            if (std.mem.order(u8, entry.term, term) != .lt) return entry.ordinal;
+        }
+        return end;
+    }
+
+    /// The entry of exactly `term`, its text in `text`, or null.
+    pub fn find(dictionary: *const Dictionary, term: []const u8, text: []u8) DictionaryError!?TermEntry {
+        if (term.len > dictionary.max_term or dictionary.term_count == 0) return null;
+        var low: usize = 0;
+        var high: usize = dictionary.blocks.len;
+        while (low < high) {
+            const middle = low + (high - low) / 2;
+            if (std.mem.order(u8, dictionary.firstText(middle), term) == .gt) high = middle else low = middle + 1;
+        }
+        if (low == 0) return null;
+        const block = low - 1;
+        var c = try dictionary.cursor(block * dictionary_block_terms, text);
+        const end = @min(dictionary.term_count, (block + 1) * dictionary_block_terms);
+        while (c.ordinal < end) {
+            const entry = (try c.next()).?;
+            switch (std.mem.order(u8, entry.term, term)) {
+                .lt => {},
+                .eq => return entry,
+                .gt => return null,
+            }
+        }
+        return null;
+    }
+
+    pub fn entryAt(dictionary: *const Dictionary, ordinal: usize, text: []u8) DictionaryError!TermEntry {
+        if (ordinal >= dictionary.term_count) return error.InvalidTerm;
+        var c = try dictionary.cursor(ordinal, text);
+        return (try c.next()).?;
+    }
+
+    /// `entry`'s list, decoded: a cached list pinned for the caller, or a
+    /// copy in `allocator`'s memory (a list below `cache_min_postings`, one
+    /// that does not fit under the ceiling without evicting a pinned list,
+    /// or one another query decoded first). `release` hands it back.
+    pub fn list(dictionary: *Dictionary, entry: TermEntry, allocator: std.mem.Allocator) ListLookupError!ListLease {
+        const df: usize = entry.document_frequency;
+        const coded_at = entry.postings_start;
+        if (coded_at > dictionary.coded.len or entry.postings_length > dictionary.coded.len - coded_at or
+            entry.postings_length < df or df == 0 or df > dictionary.document_count) return error.InvalidPostingRange;
+        const bytes = dictionary.coded[coded_at..][0..entry.postings_length];
+        if (df < cache_min_postings) return dictionary.decodeOwned(bytes, df, allocator);
+        const cache = &dictionary.cache;
+        {
+            cache.lock(dictionary.io);
+            defer cache.unlock(dictionary.io);
+            if (cache.map.get(coded_at)) |hit| {
+                if (cache.plant != .no_pin) hit.pins += 1;
+                hit.referenced = true;
+                return .{ .items = hit.postings, .pinned = hit, .dictionary = dictionary };
+            }
+        }
+        var lease = try dictionary.decodeOwned(bytes, df, allocator);
+        errdefer lease.release();
+        const size = df * @sizeOf(Posting) + cache_entry_overhead;
+        cache.lock(dictionary.io);
+        defer cache.unlock(dictionary.io);
+        if (cache.map.get(coded_at)) |hit| {
+            // Another query decoded the same list first: its copy stays and
+            // this query keeps its own.
+            _ = hit;
+            return lease;
+        }
+        if (!cache.makeRoom(dictionary.allocator, size)) return lease;
+        const kept = dictionary.allocator.alloc(Posting, df) catch return lease;
+        const entry_slot = dictionary.allocator.create(Cache.Entry) catch {
+            dictionary.allocator.free(kept);
+            return lease;
+        };
+        @memcpy(kept, lease.items);
+        entry_slot.* = .{ .key = coded_at, .postings = kept, .pins = if (cache.plant == .no_pin) 0 else 1, .referenced = true };
+        cache.map.put(dictionary.allocator, coded_at, entry_slot) catch {
+            dictionary.allocator.free(kept);
+            dictionary.allocator.destroy(entry_slot);
+            return lease;
+        };
+        cache.ring.append(dictionary.allocator, entry_slot) catch {
+            _ = cache.map.remove(coded_at);
+            dictionary.allocator.free(kept);
+            dictionary.allocator.destroy(entry_slot);
+            return lease;
+        };
+        cache.bytes += size;
+        lease.release();
+        return .{ .items = kept, .pinned = entry_slot, .dictionary = dictionary };
+    }
+
+    fn decodeOwned(dictionary: *const Dictionary, bytes: []const u8, df: usize, allocator: std.mem.Allocator) ListLookupError!ListLease {
+        const out = try allocator.alloc(Posting, df);
+        errdefer allocator.free(out);
+        decodeList(bytes, df, dictionary.document_count, out) catch return error.InvalidPosting;
+        return .{ .items = out, .owned = out, .owner = allocator };
+    }
+
+    /// Decode `entry`'s list into `out` (at least its df long), for a walk
+    /// that reads every list once and keeps none.
+    pub fn listInto(dictionary: *const Dictionary, entry: TermEntry, out: []Posting) DictionaryError![]const Posting {
+        const df: usize = entry.document_frequency;
+        const coded_at = entry.postings_start;
+        if (coded_at > dictionary.coded.len or entry.postings_length > dictionary.coded.len - coded_at or
+            entry.postings_length < df or df == 0 or df > dictionary.document_count or out.len < df) return error.InvalidPostingRange;
+        decodeList(dictionary.coded[coded_at..][0..entry.postings_length], df, dictionary.document_count, out[0..df]) catch return error.InvalidPosting;
+        return out[0..df];
+    }
+
+    /// The bytes the handle holds for the dictionary now: the table, the
+    /// first-term text and the cached lists (a test's and the report's view).
+    pub fn residentBytes(dictionary: *Dictionary) usize {
+        dictionary.cache.lock(dictionary.io);
+        defer dictionary.cache.unlock(dictionary.io);
+        return dictionary.blocks.len * @sizeOf(Block) + dictionary.first_text.len + dictionary.cache.bytes;
+    }
+
+    /// Test seam (S6-T48 ruling 12): lower the cache's ceiling.
+    pub fn setCeilingForTest(dictionary: *Dictionary, bytes: usize) void {
+        dictionary.cache.lock(dictionary.io);
+        defer dictionary.cache.unlock(dictionary.io);
+        dictionary.cache.ceiling = bytes;
+    }
+};
+
+/// A handle's cache of decoded lists (S6-T48 ruling 12). One lock covers the
+/// table; a list is decoded outside it. A query pins each cached list it
+/// uses for as long as it holds the lease; eviction (a clock over the ring)
+/// passes over pinned lists, and a list that cannot be kept without evicting
+/// a pinned one is used from the query's own copy, so `bytes` never passes
+/// `ceiling`.
+pub const Cache = struct {
+    mutex: std.Io.Mutex = .init,
+    map: std.AutoHashMapUnmanaged(usize, *Entry) = .empty,
+    ring: std.ArrayList(*Entry) = .empty,
+    hand: usize = 0,
+    bytes: usize = 0,
+    ceiling: usize = cache_ceiling_bytes,
+    /// Test plants (NONE first): each leaves one rule of ruling 12 out.
+    plant: Plant = .none,
+
+    pub const Plant = enum { none, no_pin, no_unpin, no_ceiling };
+
+    pub const Entry = struct {
+        key: usize,
+        postings: []Posting,
+        pins: u32,
+        referenced: bool,
+    };
+
+    fn lock(cache: *Cache, io: std.Io) void {
+        cache.mutex.lockUncancelable(io);
+    }
+
+    fn unlock(cache: *Cache, io: std.Io) void {
+        cache.mutex.unlock(io);
+    }
+
+    /// Evict unpinned lists until `size` more bytes fit under the ceiling;
+    /// false (nothing more evicted than needed is not promised) when they do
+    /// not.
+    fn makeRoom(cache: *Cache, allocator: std.mem.Allocator, size: usize) bool {
+        if (cache.plant == .no_ceiling) return true;
+        if (size > cache.ceiling) return false;
+        var steps: usize = 0;
+        while (cache.bytes + size > cache.ceiling) {
+            if (cache.ring.items.len == 0 or steps > 2 * cache.ring.items.len + 2) return false;
+            steps += 1;
+            if (cache.hand >= cache.ring.items.len) cache.hand = 0;
+            const candidate = cache.ring.items[cache.hand];
+            if (candidate.pins != 0) {
+                cache.hand += 1;
+                continue;
+            }
+            if (candidate.referenced) {
+                candidate.referenced = false;
+                cache.hand += 1;
+                continue;
+            }
+            _ = cache.map.remove(candidate.key);
+            _ = cache.ring.swapRemove(cache.hand);
+            cache.bytes -= candidate.postings.len * @sizeOf(Posting) + cache_entry_overhead;
+            allocator.free(candidate.postings);
+            allocator.destroy(candidate);
+        }
+        return true;
+    }
+};
+
+/// One list for as long as a reader needs it; `release` after use.
+pub const ListLease = struct {
+    items: []const Posting,
+    owned: []Posting = &.{},
+    owner: ?std.mem.Allocator = null,
+    pinned: ?*Cache.Entry = null,
+    dictionary: ?*Dictionary = null,
+
+    pub fn release(lease: *ListLease) void {
+        if (lease.pinned) |entry| {
+            const dictionary = lease.dictionary.?;
+            const cache = &dictionary.cache;
+            if (cache.plant != .no_unpin) {
+                cache.lock(dictionary.io);
+                defer cache.unlock(dictionary.io);
+                entry.pins -= 1;
+            }
+            lease.pinned = null;
+        }
+        if (lease.owner) |owner| owner.free(lease.owned);
+        lease.owner = null;
+        lease.owned = &.{};
+        lease.items = &.{};
+    }
+};
+
+/// A varint of at most five bytes: the one-byte case inline (almost every
+/// term's lengths), else `readVarint`.
+inline fn varintAt(bytes: []const u8, at: *usize) ?u32 {
+    const i = at.*;
+    if (i < bytes.len and bytes[i] < 0x80) {
+        at.* = i + 1;
+        return bytes[i];
+    }
+    return readVarint(bytes, at);
+}
+
+/// The terms of a dictionary in order, each with its text in the cursor's
+/// buffer (valid until the next call). `advance` reads one term's fields
+/// without building an entry (a scan that rejects most terms by their text
+/// builds one for the survivors); `next` is `advance` and `entry`.
+pub const TermCursor = struct {
+    dictionary: *const Dictionary,
+    text: []u8,
+    text_len: usize = 0,
+    ordinal: usize,
+    at: usize = 0,
+    coded_at: usize = 0,
+    /// The term `advance` last read.
+    current: usize = 0,
+    current_coded_at: usize = 0,
+    document_frequency: u32 = 0,
+    coded_length: u32 = 0,
+    /// Bytes it shares with the term before it.
+    shared: u32 = 0,
+
+    pub fn advance(c: *TermCursor) DictionaryError!bool {
+        const dictionary = c.dictionary;
+        if (c.ordinal >= dictionary.term_count) return false;
+        const bytes = dictionary.entries;
+        var at = c.at;
+        const shared = varintAt(bytes, &at) orelse return error.InvalidTerm;
+        const suffix_length = varintAt(bytes, &at) orelse return error.InvalidTerm;
+        if (suffix_length == 0 or bytes.len - at < suffix_length) return error.InvalidTerm;
+        const suffix = bytes[at..][0..suffix_length];
+        at += suffix_length;
+        if (c.ordinal % dictionary_block_terms == 0) {
+            const first = dictionary.firstText(c.ordinal / dictionary_block_terms);
+            if (first.len > c.text.len) return error.InvalidTerm;
+            @memcpy(c.text[0..first.len], first);
+            c.text_len = first.len;
+            c.shared = 0;
+        } else {
+            if (shared > c.text_len or c.text.len - shared < suffix_length) return error.InvalidTerm;
+            const to = c.text[shared..][0..suffix_length];
+            if (suffix_length <= 16) {
+                for (suffix, to) |from, *out| out.* = from;
+            } else @memcpy(to, suffix);
+            c.text_len = shared + suffix_length;
+            c.shared = shared;
+        }
+        const document_frequency = varintAt(bytes, &at) orelse return error.InvalidTerm;
+        const coded_length = varintAt(bytes, &at) orelse return error.InvalidTerm;
+        if (document_frequency == 0 or coded_length < document_frequency or
+            c.coded_at > dictionary.coded.len or coded_length > dictionary.coded.len - c.coded_at) return error.InvalidPostingRange;
+        c.at = at;
+        c.current = c.ordinal;
+        c.current_coded_at = c.coded_at;
+        c.document_frequency = document_frequency;
+        c.coded_length = coded_length;
+        c.coded_at += coded_length;
+        c.ordinal += 1;
+        return true;
+    }
+
+    pub fn term(c: *const TermCursor) []const u8 {
+        return c.text[0..c.text_len];
+    }
+
+    pub fn entry(c: *const TermCursor) TermEntry {
+        return .{
+            .term = c.text[0..c.text_len],
+            .document_frequency = c.document_frequency,
+            .ordinal = @intCast(c.current),
+            .postings_start = c.current_coded_at,
+            .postings_length = c.coded_length,
+        };
+    }
+
+    pub fn next(c: *TermCursor) DictionaryError!?TermEntry {
+        if (!try c.advance()) return null;
+        return c.entry();
+    }
+};
+
 pub const BuildError = error{
     DocumentCountOverflow,
     DocumentLengthOverflow,
@@ -533,7 +1163,7 @@ pub const BuildError = error{
     PostingCountOverflow,
 };
 
-pub const QueryError = error{ScoreCapacityTooSmall};
+pub const QueryError = error{ScoreCapacityTooSmall} || ListLookupError;
 
 /// Build an allocation-free inverted index whose term slices borrow document
 /// text. Terms are kept in first-seen order for now; a persistent dictionary
@@ -625,12 +1255,17 @@ pub fn scoreQuery(
     const scores = score_output[0..index.document_lengths.len];
     @memset(scores, 0);
 
+    // The dense reference path: an encoded dictionary is read through the
+    // page allocator (nothing on a handle's query path uses this).
+    const text = try index.allocTermBuffer(std.heap.page_allocator);
+    defer std.heap.page_allocator.free(text);
     var query_tokens = analysis.TokenIterator.init(query);
     while (query_tokens.next()) |query_token| {
         if (!analysis.isFirstOccurrence(query, query_token)) continue;
-        const term_index = findTerm(index.terms, query_token.bytes) orelse continue;
-        const entry = index.terms[term_index];
-        for (index.postings[entry.postings_start .. entry.postings_start + entry.postings_length]) |posting| {
+        const entry = (try index.lookupFolded(query_token.bytes, text)) orelse continue;
+        var lease = try index.listOf(entry, std.heap.page_allocator);
+        defer lease.release();
+        for (lease.items) |posting| {
             const document_index: usize = posting.document_index;
             scores[document_index] += scoring.bm25Contribution(
                 @floatFromInt(posting.term_frequency),
@@ -648,7 +1283,7 @@ pub fn scoreQuery(
 /// The dictionary entries of a query's unique terms, in first-occurrence
 /// order -- exactly the terms (and the order) `scoreQuery` accumulates over.
 /// Caller frees the slice.
-pub fn resolveQuery(allocator: std.mem.Allocator, index: Index, query: []const u8) std.mem.Allocator.Error![]TermEntry {
+pub fn resolveQuery(allocator: std.mem.Allocator, index: Index, query: []const u8) ListLookupError![]TermEntry {
     return resolveQueryTraced(allocator, index, query, null, true);
 }
 
@@ -664,22 +1299,27 @@ pub fn resolveQueryTraced(
     query: []const u8,
     trace: ?*hybrid.Trace,
     lookup: bool,
-) std.mem.Allocator.Error![]TermEntry {
+) ListLookupError![]TermEntry {
     var resolved = std.ArrayList(TermEntry).empty;
     errdefer resolved.deinit(allocator);
+    const text = try index.allocTermBuffer(allocator);
+    defer allocator.free(text);
     var query_tokens = analysis.TokenIterator.init(query);
     while (query_tokens.next()) |query_token| {
         if (!analysis.isFirstOccurrence(query, query_token)) continue;
         if (trace) |t| t.unique_terms += 1;
         if (!lookup) continue;
-        const term_index = findTerm(index.terms, query_token.bytes) orelse {
+        var entry = (try index.lookupFolded(query_token.bytes, text)) orelse {
             if (trace) |t| try noteUnmatched(t, query_token.bytes, true);
             continue;
         };
+        // An encoded entry's text is the lookup buffer's: the query's own
+        // token (the same word, ignoring case) outlives the resolved list.
+        if (index.dictionary != null) entry.term = query_token.bytes;
         if (trace) |t| {
-            if (!hasInScopePosting(index, index.terms[term_index], t)) try noteUnmatched(t, query_token.bytes, true);
+            if (!try hasInScopePosting(index, entry, t)) try noteUnmatched(t, query_token.bytes, true);
         }
-        try resolved.append(allocator, index.terms[term_index]);
+        try resolved.append(allocator, entry);
     }
     return resolved.toOwnedSlice(allocator);
 }
@@ -696,9 +1336,10 @@ pub fn noteUnmatched(trace: *hybrid.Trace, term: []const u8, lower: bool) std.me
 /// Whether `entry` occurs in any chunk inside `trace`'s path prefix and label
 /// scope. Stops at the first such chunk, so an unscoped query reads one
 /// posting per term.
-pub fn hasInScopePosting(index: Index, entry: TermEntry, trace: *const hybrid.Trace) bool {
-    const list = index.postings[entry.postings_start .. entry.postings_start + entry.postings_length];
-    for (list) |posting| {
+pub fn hasInScopePosting(index: Index, entry: TermEntry, trace: *const hybrid.Trace) ListLookupError!bool {
+    var lease = try index.listOf(entry, trace.allocator);
+    defer lease.release();
+    for (lease.items) |posting| {
         const document = trace.scope_documents[posting.document_index];
         if (trace.scope_roots) |mask| if (!mask.allows(posting.document_index)) continue; // S3-T3
         if (hybrid.matchesPath(document.path, trace.scope_prefix) and
@@ -739,6 +1380,9 @@ pub const SparseScorer = struct {
     /// S5-T3: the fuzzy-v1 groups among `terms`; null scores every term as
     /// before (the code path of before S5-T3).
     grouping: ?Grouping = null,
+    /// S6-T48: each term's decoded list, in `terms` order (`Gathered`),
+    /// when the index's dictionary is encoded; null reads `index.postings`.
+    lists: ?[]const []const Posting = null,
 
     /// `cursors` must hold `terms.len` entries.
     pub fn init(index: Index, terms: []const TermEntry, cursors: []usize, parameters: scoring.Bm25Parameters) SparseScorer {
@@ -764,14 +1408,15 @@ pub const SparseScorer = struct {
         );
     }
 
-    fn postingsOf(scorer: *const SparseScorer, entry: TermEntry) []const Posting {
+    fn postingsOf(scorer: *const SparseScorer, term_index: usize, entry: TermEntry) []const Posting {
+        if (scorer.lists) |lists| return lists[term_index];
         return scorer.index.postings[entry.postings_start .. entry.postings_start + entry.postings_length];
     }
 
     pub fn next(scorer: *SparseScorer) ?hybrid.LexicalMatch {
         var smallest: ?u32 = null;
-        for (scorer.terms, scorer.cursors) |entry, cursor| {
-            const list = scorer.postingsOf(entry);
+        for (scorer.terms, scorer.cursors, 0..) |entry, cursor, term_index| {
+            const list = scorer.postingsOf(term_index, entry);
             if (cursor >= list.len) continue;
             const candidate = list[cursor].document_index;
             if (smallest == null or candidate < smallest.?) smallest = candidate;
@@ -780,7 +1425,7 @@ pub const SparseScorer = struct {
         if (scorer.grouping) |grouping| return .{ .document_index = document_index, .score = scorer.groupedAt(grouping, document_index, true) };
         var score: f32 = 0;
         for (scorer.terms, scorer.cursors, 0..) |entry, *cursor, term_index| {
-            const list = scorer.postingsOf(entry);
+            const list = scorer.postingsOf(term_index, entry);
             if (cursor.* >= list.len or list[cursor.*].document_index != document_index) continue;
             score += scorer.contribution(term_index, entry, list[cursor.*]);
             cursor.* += 1;
@@ -801,7 +1446,7 @@ pub const SparseScorer = struct {
                 score += best.?;
                 best = null;
             }
-            const list = scorer.postingsOf(entry);
+            const list = scorer.postingsOf(term_index, entry);
             const at: usize = if (advance) scorer.cursors[term_index] else lowerPosting(list, document_index);
             if (at >= list.len or list[at].document_index != document_index) continue;
             if (advance) scorer.cursors[term_index] += 1;
@@ -833,7 +1478,7 @@ pub const SparseScorer = struct {
         if (scorer.grouping) |grouping| return @constCast(scorer).groupedAt(grouping, @intCast(document_index), false);
         var score: f32 = 0;
         for (scorer.terms, 0..) |entry, term_index| {
-            const list = scorer.postingsOf(entry);
+            const list = scorer.postingsOf(term_index, entry);
             var low: usize = 0;
             var high: usize = list.len;
             while (low < high) {
@@ -845,6 +1490,36 @@ pub const SparseScorer = struct {
             }
         }
         return score;
+    }
+};
+
+/// S6-T48: the lists of a query's resolved terms, held for the query's run
+/// (pinned in the cache, or decoded into `allocator`'s memory): what the
+/// scorer reads when the dictionary is encoded. `deinit` after the query.
+pub const Gathered = struct {
+    allocator: std.mem.Allocator,
+    lists: [][]const Posting,
+    leases: []ListLease,
+
+    pub fn init(allocator: std.mem.Allocator, index: Index, terms: []const TermEntry) ListLookupError!Gathered {
+        const lists = try allocator.alloc([]const Posting, terms.len);
+        errdefer allocator.free(lists);
+        const leases = try allocator.alloc(ListLease, terms.len);
+        errdefer allocator.free(leases);
+        var done: usize = 0;
+        errdefer for (leases[0..done]) |*lease| lease.release();
+        for (terms, lists, leases) |entry, *list, *lease| {
+            lease.* = try index.listOf(entry, allocator);
+            list.* = lease.items;
+            done += 1;
+        }
+        return .{ .allocator = allocator, .lists = lists, .leases = leases };
+    }
+
+    pub fn deinit(gathered: *Gathered) void {
+        for (gathered.leases) |*lease| lease.release();
+        gathered.allocator.free(gathered.leases);
+        gathered.allocator.free(gathered.lists);
     }
 };
 

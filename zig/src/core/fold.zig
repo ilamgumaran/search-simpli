@@ -53,7 +53,7 @@ pub const key_policy_id = "fold-groups-v1";
 pub const verb_form_held_weight: f32 = 0.5;
 pub const verb_form_unheld_weight: f32 = 1.0;
 
-pub const Error = nfc.Error;
+pub const Error = nfc.Error || postings.ListLookupError;
 
 // ------------------------------------------------------- character classes --
 
@@ -614,7 +614,7 @@ pub const KeyMap = struct {
     pub fn derive(allocator: std.mem.Allocator, scratch: std.mem.Allocator, terms: []const []const u8) Error!KeyMap {
         const Terms = struct {
             terms: []const []const u8,
-            fn at(s: @This(), i: usize) ?[]const u8 {
+            fn at(s: @This(), i: usize) Error!?[]const u8 {
                 return s.terms[i];
             }
         };
@@ -625,26 +625,34 @@ pub const KeyMap = struct {
     /// the title field's terms the body does not hold, numbered body first.
     /// No term list is built: each term is read where it lies.
     pub fn deriveIndexed(allocator: std.mem.Allocator, scratch: std.mem.Allocator, index: postings.Index, field: ?*const title_field.Field) Error!KeyMap {
+        // S6-T48: the body terms are read in order, once each, by a cursor
+        // (an encoded dictionary has no array to index); the title terms
+        // after them are looked up one by one in the same buffer.
         const Terms = struct {
             index: postings.Index,
             field: ?*const title_field.Field,
-            fn at(s: @This(), i: usize) ?[]const u8 {
-                if (i < s.index.terms.len) return s.index.terms[i].term;
+            cursor: postings.IndexCursor,
+            text: []u8,
+            fn at(s: *@This(), i: usize) Error!?[]const u8 {
+                if (i < s.index.termCount()) return (try s.cursor.next()).?.term;
                 const f = s.field.?;
-                const bytes = f.termBytes(f.terms[i - s.index.terms.len]);
-                if (postings.lookupExact(s.index, bytes) != null) return null;
+                const bytes = f.termBytes(f.terms[i - s.index.termCount()]);
+                if ((try s.index.lookup(bytes, s.text)) != null) return null;
                 return bytes;
             }
         };
         const titles = if (field) |f| f.terms.len else 0;
-        var map = try deriveWith(allocator, scratch, index.terms.len + titles, Terms{ .index = index, .field = field }, Terms.at);
-        map.body_terms = @intCast(index.terms.len);
+        const text = try index.allocTermBuffer(scratch);
+        defer scratch.free(text);
+        var terms = Terms{ .index = index, .field = field, .cursor = try index.cursorFrom(0, text), .text = text };
+        var map = try deriveWith(allocator, scratch, index.termCount() + titles, &terms, Terms.at);
+        map.body_terms = @intCast(index.termCount());
         map.field = field;
         return map;
     }
 
     /// `derive` over `n` terms read by `termAt` (null: skip that number).
-    pub fn deriveWith(allocator: std.mem.Allocator, scratch: std.mem.Allocator, n_terms: usize, source: anytype, comptime termAt: fn (@TypeOf(source), usize) ?[]const u8) Error!KeyMap {
+    pub fn deriveWith(allocator: std.mem.Allocator, scratch: std.mem.Allocator, n_terms: usize, source: anytype, comptime termAt: fn (@TypeOf(source), usize) Error!?[]const u8) Error!KeyMap {
         var keyer = Keyer.init(scratch);
         defer keyer.deinit();
         var buffer = std.ArrayList(u8).empty;
@@ -655,7 +663,7 @@ pub const KeyMap = struct {
         var pool = std.ArrayList(u8).empty;
         defer pool.deinit(scratch);
         for (0..n_terms) |i| {
-            const term = termAt(source, i) orelse continue;
+            const term = (try termAt(source, i)) orelse continue;
             buffer.clearRetainingCapacity();
             try keyer.appendKey(term, &buffer);
             if (std.mem.eql(u8, buffer.items, term)) continue;
@@ -702,9 +710,9 @@ pub const KeyMap = struct {
 /// a title-only term.
 const Numbered = struct { body: ?postings.TermEntry, bytes: []const u8 };
 
-fn numbered(context: fuzzy.Context, map: *const KeyMap, i: u32) Numbered {
+fn numbered(context: fuzzy.Context, map: *const KeyMap, i: u32, text: []u8) Error!Numbered {
     if (i < map.body_terms) {
-        const entry = context.index.terms[i];
+        const entry = try context.index.entryAt(i, text);
         return .{ .body = entry, .bytes = entry.term };
     }
     const field = map.field.?;
@@ -716,11 +724,14 @@ fn numbered(context: fuzzy.Context, map: *const KeyMap, i: u32) Numbered {
 /// member; otherwise a term a visible title under the prefix holds is a
 /// title member (no body postings). The order's key df is the term's body df
 /// over the roots and labels (a prefix does not narrow it), 0 for a term the
-/// body does not hold.
-fn member(context: fuzzy.Context, candidate: Numbered) ?fuzzy.Member {
-    const key_df: u32 = if (candidate.body) |entry| context.keyFrequency(entry) else 0;
-    if (candidate.body) |entry| if (context.heldInScope(entry)) {
-        return .{ .term = entry.term, .distance = 0, .weight = 1, .key_df = key_df, .body = entry };
+/// body does not hold. S6-T48: an encoded body term's text is copied into
+/// `pool` (the candidate's bytes are a cursor's or a lookup's buffer).
+fn member(context: fuzzy.Context, candidate: Numbered, pool: std.mem.Allocator) Error!?fuzzy.Member {
+    const key_df: u32 = if (candidate.body) |entry| try context.keyFrequency(entry) else 0;
+    if (candidate.body) |entry| if (try context.heldInScope(entry)) {
+        var kept = entry;
+        if (context.index.dictionary != null) kept.term = try pool.dupe(u8, entry.term);
+        return .{ .term = kept.term, .distance = 0, .weight = 1, .key_df = key_df, .body = kept };
     };
     const field = context.title orelse return null;
     const term = field.lookup(candidate.bytes) orelse return null;
@@ -739,8 +750,8 @@ fn memberBefore(typed: []const u8, a: fuzzy.Member, b: fuzzy.Member) bool {
 
 /// The term of `bytes` in the body dictionary, else in the title field, for
 /// `member` (null: neither holds it).
-fn exact(context: fuzzy.Context, bytes: []const u8) ?Numbered {
-    if (postings.lookupExact(context.index, bytes)) |i| return .{ .body = context.index.terms[i], .bytes = context.index.terms[i].term };
+fn exact(context: fuzzy.Context, bytes: []const u8, text: []u8) Error!?Numbered {
+    if (try context.index.lookup(bytes, text)) |entry| return .{ .body = entry, .bytes = entry.term };
     const field = context.title orelse return null;
     const term = field.lookup(bytes) orelse return null;
     return .{ .body = null, .bytes = field.termBytes(term) };
@@ -751,12 +762,11 @@ fn exact(context: fuzzy.Context, bytes: []const u8) ?Numbered {
 /// when the body does not hold it).
 const Held = struct { held: bool, key_df: u32 };
 
-fn heldOf(context: fuzzy.Context, token: []const u8) Held {
+fn heldOf(context: fuzzy.Context, token: []const u8, text: []u8) Error!Held {
     var out = Held{ .held = false, .key_df = 0 };
-    if (postings.lookupExact(context.index, token)) |i| {
-        const entry = context.index.terms[i];
-        out.key_df = context.keyFrequency(entry);
-        if (context.heldInScope(entry)) out.held = true;
+    if (try context.index.lookup(token, text)) |entry| {
+        out.key_df = try context.keyFrequency(entry);
+        if (try context.heldInScope(entry)) out.held = true;
     }
     if (!out.held) if (context.title) |field| if (field.lookup(token)) |t| {
         if (context.titleHeld(field, t, false)) out.held = true;
@@ -775,17 +785,17 @@ fn listed(members: []const fuzzy.Member, bytes: []const u8) bool {
 /// A token no chunk in scope and no visible title holds takes them at 1.0; a
 /// held token takes one at 0.5 only when its key df is no higher than the
 /// token's own, so the group's df never rises above the token's through R.
-fn appendVerbForms(allocator: std.mem.Allocator, context: fuzzy.Context, keyer: *Keyer, word: *std.ArrayList(u8), token: []const u8, members: *std.ArrayList(fuzzy.Member)) !void {
+fn appendVerbForms(allocator: std.mem.Allocator, pool: std.mem.Allocator, text: []u8, context: fuzzy.Context, keyer: *Keyer, word: *std.ArrayList(u8), token: []const u8, members: *std.ArrayList(fuzzy.Member)) !void {
     const u = (try keyer.appendWord(token, word)) orelse return;
     var found = verb_forms.Words{};
     verb_forms.eligibleForms(u, token, &found);
     var held: ?Held = null;
     for (0..found.len) |i| {
         const form = found.get(i);
-        const candidate = exact(context, form) orelse continue;
+        const candidate = (try exact(context, form, text)) orelse continue;
         if (listed(members.items, candidate.bytes)) continue;
-        var m = member(context, candidate) orelse continue;
-        if (held == null) held = heldOf(context, token);
+        var m = (try member(context, candidate, pool)) orelse continue;
+        if (held == null) held = try heldOf(context, token, text);
         if (held.?.held) {
             if (m.key_df > held.?.key_df) continue;
             m.weight = verb_form_held_weight;
@@ -814,11 +824,18 @@ pub fn compute(allocator: std.mem.Allocator, context: fuzzy.Context, map: *const
     defer word.deinit(allocator);
     var members = std.ArrayList(fuzzy.Member).empty;
     defer members.deinit(allocator);
+    // S6-T48: an encoded body term's text lives in `pool` while the members
+    // are collected (`member`), then in the group (`fuzzy.ownTerms`).
+    var pool_state = std.heap.ArenaAllocator.init(allocator);
+    defer pool_state.deinit();
+    const pool = pool_state.allocator();
+    const text = try context.index.allocTermBuffer(pool);
     var items = std.ArrayList(fuzzy.Group).empty;
     errdefer {
         for (items.items) |g| {
             allocator.free(g.typed);
             allocator.free(g.members);
+            allocator.free(g.text);
         }
         items.deinit(allocator);
     }
@@ -833,25 +850,27 @@ pub fn compute(allocator: std.mem.Allocator, context: fuzzy.Context, map: *const
         try keyer.appendKey(token, &k);
         members.clearRetainingCapacity();
         // The term equal to the key, when its own key is itself.
-        const self: ?Numbered = if (postings.lookupExact(context.index, k.items)) |i|
-            .{ .body = context.index.terms[i], .bytes = context.index.terms[i].term }
+        const self: ?Numbered = if (try context.index.lookup(k.items, text)) |entry|
+            .{ .body = entry, .bytes = entry.term }
         else if (context.title) |field| (if (field.lookup(k.items)) |term| Numbered{ .body = null, .bytes = field.termBytes(term) } else null) else null;
         if (self) |candidate| {
             kk.clearRetainingCapacity();
             try keyer.appendKey(candidate.bytes, &kk);
-            if (std.mem.eql(u8, kk.items, k.items)) if (member(context, candidate)) |m| try members.append(allocator, m);
+            if (std.mem.eql(u8, kk.items, k.items)) if (try member(context, candidate, pool)) |m| try members.append(allocator, m);
         }
         const r = map.range(k.items);
-        for (map.term_of[r.start..r.end]) |i| if (member(context, numbered(context, map, i))) |m| try members.append(allocator, m);
-        try appendVerbForms(allocator, context, &keyer, &word, token, &members);
+        for (map.term_of[r.start..r.end]) |i| if (try member(context, try numbered(context, map, i, text), pool)) |m| try members.append(allocator, m);
+        try appendVerbForms(allocator, pool, text, context, &keyer, &word, token, &members);
         if (members.items.len == 0) continue;
         if (members.items.len == 1 and std.mem.eql(u8, members.items[0].term, token)) continue;
         std.sort.heap(fuzzy.Member, members.items, token, memberBefore);
         const owned = try allocator.dupe(fuzzy.Member, members.items);
         errdefer allocator.free(owned);
+        const owned_text = try fuzzy.ownTerms(allocator, context.index, owned);
+        errdefer allocator.free(owned_text);
         const typed = try allocator.dupe(u8, token);
         errdefer allocator.free(typed);
-        try items.append(allocator, .{ .typed = typed, .members = owned });
+        try items.append(allocator, .{ .typed = typed, .members = owned, .text = owned_text });
     }
     if (items.items.len == 0) {
         items.deinit(allocator);

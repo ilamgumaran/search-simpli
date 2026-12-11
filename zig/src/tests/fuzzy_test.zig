@@ -151,7 +151,7 @@ fn context(corpus: *const Corpus, options: hybrid.SearchOptions) fuzzy.Context {
 }
 
 fn expectMembers(a: std.mem.Allocator, ctx: fuzzy.Context, typed: []const u8, expected: []const []const u8) !void {
-    const members = try fuzzy.scan(a, ctx, typed);
+    const members = (try fuzzy.scan(a, ctx, typed)).members;
     if (members.len != expected.len) {
         std.debug.print("{s}: got", .{typed});
         for (members) |m| std.debug.print(" {s}({d},{d})", .{ m.term, m.distance, m.key_df });
@@ -168,14 +168,14 @@ test "trigger: 5 code points and Latin script; never below, never Tamil or mixed
     defer arena.deinit();
     const corpus = try sortedCorpus(arena.allocator(), &docs);
     const ctx = context(&corpus, .{});
-    try std.testing.expect(!ctx.triggers("dino")); // 4 code points
-    try std.testing.expect(ctx.triggers("dinox")); // 5
-    try std.testing.expect(ctx.triggers("fruhling"));
-    try std.testing.expect(ctx.triggers("naïve")); // accented Latin, df 0
-    try std.testing.expect(!ctx.triggers("naive")); // held
-    try std.testing.expect(!ctx.triggers("பழங்கல்")); // Tamil
-    try std.testing.expect(!ctx.triggers("caféபழ")); // mixed script
-    try std.testing.expect(!ctx.triggers("dinosaur")); // held in scope
+    try std.testing.expect(!(try ctx.triggers("dino"))); // 4 code points
+    try std.testing.expect((try ctx.triggers("dinox"))); // 5
+    try std.testing.expect((try ctx.triggers("fruhling")));
+    try std.testing.expect((try ctx.triggers("naïve"))); // accented Latin, df 0
+    try std.testing.expect(!(try ctx.triggers("naive"))); // held
+    try std.testing.expect(!(try ctx.triggers("பழங்கல்"))); // Tamil
+    try std.testing.expect(!(try ctx.triggers("caféபழ"))); // mixed script
+    try std.testing.expect(!(try ctx.triggers("dinosaur"))); // held in scope
 }
 
 test "trigger: a term held only outside the scope triggers; a visible title guards, a hidden one does not" {
@@ -185,15 +185,15 @@ test "trigger: a term held only outside the scope triggers; a visible title guar
     // `bones` is only under school/ (and in no file's name): outside the
     // prefix it is unmatched. `fossils` is also a visible file's name, so
     // the title guard (roots and labels, no prefix) holds it.
-    try std.testing.expect(!context(&corpus, .{}).triggers("bones"));
-    try std.testing.expect(context(&corpus, .{ .path_prefix = "r-home/home/" }).triggers("bones"));
-    try std.testing.expect(!context(&corpus, .{ .path_prefix = "r-home/home/" }).triggers("fossils"));
+    try std.testing.expect(!(try context(&corpus, .{}).triggers("bones")));
+    try std.testing.expect((try context(&corpus, .{ .path_prefix = "r-home/home/" }).triggers("bones")));
+    try std.testing.expect(!(try context(&corpus, .{ .path_prefix = "r-home/home/" }).triggers("fossils")));
     // `health` is only a visible file's folder name: the title guard holds.
-    try std.testing.expect(!context(&corpus, .{}).triggers("health"));
+    try std.testing.expect(!(try context(&corpus, .{}).triggers("health")));
     // `helicopter` is only in a label-hidden file's name: it triggers
     // without the label, and is guarded with it.
-    try std.testing.expect(context(&corpus, .{}).triggers("helicopter"));
-    try std.testing.expect(!context(&corpus, .{ .principal_labels = &.{"private"} }).triggers("helicopter"));
+    try std.testing.expect((try context(&corpus, .{}).triggers("helicopter")));
+    try std.testing.expect(!(try context(&corpus, .{ .principal_labels = &.{"private"} }).triggers("helicopter")));
 }
 
 // --------------------------------------------------------------- the scan
@@ -212,11 +212,11 @@ test "scan: the first-letter range, the order (distance, key df, bytes) and N = 
         try expectMembers(a, ctx, "ecolz", &.{});
         // baker (df 3) first, then df 1 by bytes: baked, bakel; bakes is cut.
         try expectMembers(a, ctx, "bakex", &.{ "baker", "baked", "bakel" });
-        const members = try fuzzy.scan(a, ctx, "bakex");
+        const members = (try fuzzy.scan(a, ctx, "bakex")).members;
         try std.testing.expectEqual(@as(u32, 3), members[0].key_df);
         for (members) |m| try std.testing.expectEqual(@as(f32, 1.0), m.weight);
         // Distance 2 weighs 0.5.
-        const two = try fuzzy.scan(a, ctx, "dinosuar");
+        const two = (try fuzzy.scan(a, ctx, "dinosuar")).members;
         try std.testing.expectEqual(@as(f32, 0.5), two[1].weight);
     }
 }
@@ -253,7 +253,7 @@ test "scan: a title-only candidate at key df 1, after a body word at a higher df
     defer arena.deinit();
     const a = arena.allocator();
     const corpus = try sortedCorpus(a, &docs);
-    const members = try fuzzy.scan(a, context(&corpus, .{}), "helth");
+    const members = (try fuzzy.scan(a, context(&corpus, .{}), "helth")).members;
     try std.testing.expectEqual(@as(usize, 2), members.len);
     try std.testing.expectEqualStrings("heath", members[0].term);
     try std.testing.expectEqual(@as(u32, 2), members[0].key_df);

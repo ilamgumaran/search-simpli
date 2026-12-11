@@ -108,6 +108,9 @@ pub const Engine = struct {
         /// one is `error.DocumentsAllocatorRequired`. v4 records stay slices
         /// of the section.
         documents_allocator: ?std.mem.Allocator = null,
+        /// S6-T48: keep a `HYBLEX03`/`HYBLEX04` dictionary encoded
+        /// (`lexical_segment.DecodeOptions.encoded`).
+        encoded: ?lexical_segment.EncodedTarget = null,
     };
 
     /// `open`, computing each section's checksum once (S4-T1): the manifest
@@ -131,8 +134,9 @@ pub const Engine = struct {
             term_output,
             posting_output,
             document_length_output,
-            .{ .validate_positions = options.validate_positions, .inspected = headers.lexical, .term_text_allocator = options.term_text_allocator },
+            .{ .validate_positions = options.validate_positions, .inspected = headers.lexical, .term_text_allocator = options.term_text_allocator, .encoded = options.encoded },
         );
+        errdefer if (lexical_index.dictionary) |dictionary| dictionary.destroy();
         if (documents.len != lexical_index.document_lengths.len) return error.DocumentCountMismatch;
         var labeled = false;
         for (documents) |document| {
@@ -298,7 +302,7 @@ pub const Engine = struct {
             if (try scope.visibleCollection(allocator, engine.lexical_index, engine.documents, engine.statistics, engine.labeled_documents, options.visible_roots, options.principal_labels)) |found| {
                 view = found;
                 frequencies = try allocator.alloc(u32, terms.len);
-                for (terms, frequencies) |entry, *frequency| frequency.* = scope.documentFrequency(found, engine.lexical_index, engine.documents, entry);
+                for (terms, frequencies) |entry, *frequency| frequency.* = try scope.documentFrequency(allocator, found, engine.lexical_index, engine.documents, entry);
                 scorer.collection = found.collection;
                 scorer.document_frequencies = frequencies;
             }
@@ -322,7 +326,7 @@ pub const Engine = struct {
         var plain_frequencies: []u32 = &.{};
         defer allocator.free(plain_frequencies);
         if (lookup and (options.fuzzy or options.fold)) if (v2_tokens) |tokens| {
-            const computed = try engine.computeGroups(allocator, .{ .index = engine.lexical_index, .documents = engine.documents, .title = options.title, .view = view, .options = options }, tokens, options);
+            const computed = try engine.computeGroups(allocator, .{ .allocator = allocator, .index = engine.lexical_index, .documents = engine.documents, .title = options.title, .view = view, .options = options }, tokens, options);
             if (trace) |t| {
                 if (computed.folded) |g| try noteGrouped(t, g);
                 if (computed.expanded) |g| try noteExpanded(t, g);
@@ -352,6 +356,15 @@ pub const Engine = struct {
                 scored_options.fuzzy_groups = found;
             }
         };
+        // S6-T48: an encoded dictionary's lists for the terms the scorer
+        // reads (the plain terms, or the groups' members with them), held
+        // until the query ends.
+        var gathered: ?postings.Gathered = null;
+        defer if (gathered) |*g| g.deinit();
+        if (engine.lexical_index.dictionary != null) {
+            gathered = try postings.Gathered.init(allocator, engine.lexical_index, scorer.terms);
+            scorer.lists = gathered.?.lists;
+        }
         // S5-T2 (ruling 3): with the opened generation's title field, the
         // title part joins the lexical channel before it is ranked or cut.
         if (lookup) if (options.title) |field| {
@@ -437,7 +450,7 @@ pub const Engine = struct {
         }
         var view = try scope.visibleCollection(allocator, engine.lexical_index, engine.documents, engine.statistics, engine.labeled_documents, options.visible_roots, options.principal_labels);
         defer if (view) |*v| v.deinit(allocator);
-        const computed = try engine.computeGroups(allocator, .{ .index = engine.lexical_index, .documents = engine.documents, .title = options.title, .view = view, .options = options }, tokens, options);
+        const computed = try engine.computeGroups(allocator, .{ .allocator = allocator, .index = engine.lexical_index, .documents = engine.documents, .title = options.title, .view = view, .options = options }, tokens, options);
         if (trace) |t| {
             if (computed.folded) |g| try noteGrouped(t, g);
             if (computed.expanded) |g| try noteExpanded(t, g);

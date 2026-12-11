@@ -204,10 +204,24 @@ pub const Statistics = struct {
             group.total_length += index.document_lengths[document_index];
             document_groups[document_index] = slot.*;
         }
-        const term_count = index.terms.len;
+        const term_count = index.termCount();
         const frequencies = try allocator.alloc(u32, groups.items.len * term_count);
         @memset(frequencies, 0);
-        for (index.terms, 0..) |entry, term_index| {
+        if (index.dictionary) |dictionary| {
+            // S6-T48: one walk over the encoded dictionary, each list
+            // decoded into one buffer and dropped.
+            const text = try allocator.alloc(u8, dictionary.max_term);
+            defer allocator.free(text);
+            const out = try allocator.alloc(postings.Posting, dictionary.document_count);
+            defer allocator.free(out);
+            var cursor = try dictionary.cursor(0, text);
+            while (try cursor.next()) |entry| {
+                for (try dictionary.listInto(entry, out)) |posting| {
+                    const group = document_groups[posting.document_index];
+                    if (group != exact) frequencies[@as(usize, group) * term_count + entry.ordinal] += 1;
+                }
+            }
+        } else for (index.terms, 0..) |entry, term_index| {
             for (index.postings[entry.postings_start .. entry.postings_start + entry.postings_length]) |posting| {
                 const group = document_groups[posting.document_index];
                 if (group != exact) frequencies[@as(usize, group) * term_count + term_index] += 1;
@@ -321,25 +335,15 @@ pub fn visibleCollection(
     };
 }
 
-/// The position of `entry` in `index.terms` (postings are laid out in term
+/// The position of `entry` in the dictionary (postings are laid out in term
 /// order, so `postings_start` is strictly increasing), or null.
 pub fn termIndex(index: postings.Index, entry: postings.TermEntry) ?usize {
-    var low: usize = 0;
-    var high: usize = index.terms.len;
-    while (low < high) {
-        const middle = low + (high - low) / 2;
-        const start = index.terms[middle].postings_start;
-        if (start == entry.postings_start) {
-            return if (index.terms[middle].postings_length == entry.postings_length) middle else null;
-        }
-        if (start < entry.postings_start) low = middle + 1 else high = middle;
-    }
-    return null;
+    return index.ordinalOf(entry);
 }
 
-/// `entry`'s document frequency within the view's scope.
-pub fn documentFrequency(view: View, index: postings.Index, documents: []const hybrid.Document, entry: postings.TermEntry) u32 {
-    const list = index.postings[entry.postings_start .. entry.postings_start + entry.postings_length];
+/// `entry`'s document frequency within the view's scope. `allocator` holds
+/// the list of an encoded dictionary's entry for the call.
+pub fn documentFrequency(allocator: std.mem.Allocator, view: View, index: postings.Index, documents: []const hybrid.Document, entry: postings.TermEntry) postings.ListLookupError!u32 {
     if (view.statistics) |stats| {
         if (termIndex(index, entry)) |term_index| {
             var frequency: u32 = 0;
@@ -347,7 +351,9 @@ pub fn documentFrequency(view: View, index: postings.Index, documents: []const h
                 if (visible) frequency += stats.frequencies[group * stats.term_count + term_index];
             }
             if (stats.exact_documents.len != 0) {
-                for (list) |posting| {
+                var lease = try index.listOf(entry, allocator);
+                defer lease.release();
+                for (lease.items) |posting| {
                     if (stats.document_groups[posting.document_index] == Statistics.exact and
                         documentVisible(documents, posting.document_index, view.mask, view.labels)) frequency += 1;
                 }
@@ -355,8 +361,10 @@ pub fn documentFrequency(view: View, index: postings.Index, documents: []const h
             return frequency;
         }
     }
+    var lease = try index.listOf(entry, allocator);
+    defer lease.release();
     var frequency: u32 = 0;
-    for (list) |posting| {
+    for (lease.items) |posting| {
         if (documentVisible(documents, posting.document_index, view.mask, view.labels)) frequency += 1;
     }
     return frequency;
@@ -893,7 +901,7 @@ pub const Folder = struct {
     }
 
     /// The statistics groups, built at the first call.
-    pub fn statistics(folder: Folder) error{OutOfMemory}!*const Statistics {
+    pub fn statistics(folder: Folder) postings.ListLookupError!*const Statistics {
         const loads = folder.loads;
         if (!loads.statistics_done.load(.acquire)) {
             loads.lock();

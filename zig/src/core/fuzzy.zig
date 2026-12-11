@@ -136,6 +136,90 @@ pub fn osa(a: []const u21, b: []const u21, k: u8, rows: []u8) u8 {
     return @min(prev[m], big);
 }
 
+/// S6-T48 ruling 11(b): `osa` of a typed word against the terms of a sorted
+/// run, one after the other. OSA is symmetric, so the table is candidate-
+/// major: row r holds the distances from the candidate's first r code points
+/// to every prefix of the typed word. A term shares a prefix with the one
+/// before it (the dictionary is sorted, the front coding says how long), and
+/// rows that depend only on that prefix are the same, so a term computes only
+/// the rows after it. The answer is `osa`'s, byte for byte (a test compares
+/// the two over generated runs): clamped to `k + 1`, banded, cut when a row's
+/// least value passes `k`.
+pub const Rows = struct {
+    typed: []const u21,
+    k: u8,
+    width: usize,
+    table: []u8,
+    /// The code points of the candidate whose rows `table` holds (the
+    /// caller's buffer; it must stay as it is until the next call).
+    previous: []const u21 = &.{},
+    /// Rows 0..valid are the previous candidate's; `exited` when it was cut
+    /// at row `valid`.
+    valid: usize = 0,
+    exited: bool = false,
+
+    /// `table` holds `(typed.len + k + 1) * (typed.len + 1)` bytes.
+    pub fn init(typed: []const u21, k: u8, table: []u8) Rows {
+        const width = typed.len + 1;
+        const big: u8 = k + 1;
+        for (table[0..width], 0..) |*v, i| v.* = if (i <= k) @intCast(i) else big;
+        return .{ .typed = typed, .k = k, .width = width, .table = table };
+    }
+
+    pub fn tableLength(typed_len: usize, k: u8) usize {
+        return (typed_len + k + 1) * (typed_len + 1);
+    }
+
+    /// The distance to `candidate` when at most `k`, else `k + 1`.
+    pub fn distance(rows: *Rows, candidate: []const u21) u8 {
+        const k = rows.k;
+        const big: u8 = k + 1;
+        const n = rows.typed.len;
+        const m = candidate.len;
+        if ((if (n > m) n - m else m - n) > k) return big;
+        const width = rows.width;
+        var shared: usize = 0;
+        const limit = @min(rows.previous.len, m);
+        while (shared < limit and rows.previous[shared] == candidate[shared]) shared += 1;
+        // The rows the two candidates have in common are valid up to where
+        // the previous one was computed; a cut at or below that row cuts this
+        // candidate at the same row.
+        if (rows.exited and shared >= rows.valid) return big;
+        const have = @min(shared, rows.valid);
+        rows.exited = false;
+        rows.previous = candidate;
+        const table = rows.table;
+        var r = have + 1;
+        while (r <= m) : (r += 1) {
+            const cur = table[r * width ..][0..width];
+            const above = table[(r - 1) * width ..][0..width];
+            const lo = if (r > k) r - k else 1;
+            const hi = @min(n, r + k);
+            cur[lo - 1] = if (lo == 1) (if (r <= k) @intCast(r) else big) else big;
+            var row_min: u8 = cur[lo - 1];
+            var i = lo;
+            while (i <= hi) : (i += 1) {
+                const cost: u8 = @intFromBool(candidate[r - 1] != rows.typed[i - 1]);
+                var v = @min(@min(above[i] + 1, cur[i - 1] + 1), above[i - 1] + cost);
+                if (r > 1 and i > 1 and candidate[r - 1] == rows.typed[i - 2] and candidate[r - 2] == rows.typed[i - 1]) {
+                    v = @min(v, table[(r - 2) * width + i - 2] + 1);
+                }
+                v = @min(v, big);
+                cur[i] = v;
+                row_min = @min(row_min, v);
+            }
+            if (hi < n) cur[hi + 1] = big;
+            if (row_min > k) {
+                rows.exited = true;
+                rows.valid = r;
+                return big;
+            }
+        }
+        rows.valid = m;
+        return @min(table[m * width + n], big);
+    }
+};
+
 /// OSA distance of two UTF-8 strings when at most `k`, else null (tests).
 pub fn distanceWithin(allocator: std.mem.Allocator, a: []const u8, b: []const u8, k: u8) !?u8 {
     const ca = try allocator.alloc(u21, codePointCount(a));
@@ -169,6 +253,10 @@ pub const Member = struct {
 pub const Group = struct {
     typed: []const u8,
     members: []const Member,
+    /// S6-T48: the members' term text when the body dictionary is encoded
+    /// (its terms have no stable bytes to borrow); empty otherwise. Owned
+    /// with the group (`Groups.deinit`).
+    text: []const u8 = &.{},
 
     /// The group's one body document frequency: the largest in-scope body
     /// df among the members (0 when every member is title-only).
@@ -193,6 +281,7 @@ pub const Groups = struct {
         for (groups.items) |g| {
             allocator.free(g.typed);
             allocator.free(g.members);
+            allocator.free(g.text);
         }
         allocator.free(groups.items);
     }
@@ -202,20 +291,24 @@ pub const Groups = struct {
 /// field (null: none), the roots-and-labels view for the key df (null: the
 /// whole index is visible) and the request (roots, labels, prefix).
 pub const Context = struct {
+    /// S6-T48: holds the lists an encoded dictionary's reads decode, for
+    /// the call that reads them (a decoded index allocates nothing).
+    allocator: std.mem.Allocator = std.heap.page_allocator,
     index: postings.Index,
     documents: []const hybrid.Document,
     title: ?*const title_field.Field = null,
     view: ?scope.View = null,
     options: hybrid.SearchOptions,
 
-    pub fn heldInScope(context: Context, entry: postings.TermEntry) bool {
-        const list = context.index.postings[entry.postings_start .. entry.postings_start + entry.postings_length];
-        for (list) |p| if (hybrid.inScope(context.documents[p.document_index], p.document_index, context.options)) return true;
+    pub fn heldInScope(context: Context, entry: postings.TermEntry) postings.ListLookupError!bool {
+        var lease = try context.index.listOf(entry, context.allocator);
+        defer lease.release();
+        for (lease.items) |p| if (hybrid.inScope(context.documents[p.document_index], p.document_index, context.options)) return true;
         return false;
     }
 
-    pub fn keyFrequency(context: Context, entry: postings.TermEntry) u32 {
-        return if (context.view) |view| scope.documentFrequency(view, context.index, context.documents, entry) else entry.document_frequency;
+    pub fn keyFrequency(context: Context, entry: postings.TermEntry) postings.ListLookupError!u32 {
+        return if (context.view) |view| scope.documentFrequency(context.allocator, view, context.index, context.documents, entry) else entry.document_frequency;
     }
 
     /// A visible file's title holds `term` (roots and labels; `under_prefix`
@@ -234,11 +327,15 @@ pub const Context = struct {
 
     /// Ruling 2's trigger, cheapest check first: the length, the script, no
     /// chunk in scope holding it, no visible title holding it.
-    pub fn triggers(context: Context, term: []const u8) bool {
+    pub fn triggers(context: Context, term: []const u8) postings.ListLookupError!bool {
         if (maxDistance(codePointCount(term)) == 0) return false;
         if (!latin(term)) return false;
-        if (postings.lookupExact(context.index, term)) |i| {
-            if (context.heldInScope(context.index.terms[i])) return false;
+        {
+            const text = try context.index.allocTermBuffer(context.allocator);
+            defer context.allocator.free(text);
+            if (try context.index.lookup(term, text)) |entry| {
+                if (try context.heldInScope(entry)) return false;
+            }
         }
         if (context.title) |field| if (field.lookup(term)) |t| {
             if (context.titleHeld(field, t, false)) return false;
@@ -276,12 +373,39 @@ fn titleLowerBound(field: *const title_field.Field, bytes: []const u8) usize {
     return low;
 }
 
+/// What a scan keeps: the members, best first, and (S6-T48) the text of
+/// their terms when the body dictionary is encoded, which the group that
+/// takes them owns.
+pub const Scanned = struct {
+    members: []Member,
+    text: []const u8 = &.{},
+};
+
+/// Make an encoded dictionary's members own their term text: one block, the
+/// members' `term` (and their entry's) pointing into it. A decoded index's
+/// members borrow the dictionary and need none.
+pub fn ownTerms(allocator: std.mem.Allocator, index: postings.Index, members: []Member) std.mem.Allocator.Error![]const u8 {
+    if (index.dictionary == null) return &.{};
+    var total: usize = 0;
+    for (members) |m| total += m.term.len;
+    const text = try allocator.alloc(u8, total);
+    var at: usize = 0;
+    for (members) |*m| {
+        const owned = text[at..][0..m.term.len];
+        @memcpy(owned, m.term);
+        at += owned.len;
+        m.term = owned;
+        if (m.body) |*body| body.term = owned;
+    }
+    return text;
+}
+
 /// The kept candidates of one triggering term (ruling 2), best first.
-pub fn scan(allocator: std.mem.Allocator, context: Context, typed: []const u8) ![]Member {
+pub fn scan(allocator: std.mem.Allocator, context: Context, typed: []const u8) !Scanned {
     var kept = Kept{};
     const n = codePointCount(typed);
     const k = maxDistance(n);
-    if (k == 0) return allocator.alloc(Member, 0);
+    if (k == 0) return .{ .members = try allocator.alloc(Member, 0) };
     var scratch_state = std.heap.ArenaAllocator.init(allocator);
     defer scratch_state.deinit();
     const scratch = scratch_state.allocator();
@@ -289,30 +413,44 @@ pub fn scan(allocator: std.mem.Allocator, context: Context, typed: []const u8) !
     _ = decode(typed, typed_cps);
     const typed_hist = histogram(typed_cps);
     const cand = try scratch.alloc(u21, n + k);
-    const rows = try scratch.alloc(u8, 3 * (n + k + 1));
+    const rows_table = try scratch.alloc(u8, Rows.tableLength(n, k));
+    var rows = Rows.init(typed_cps, k, rows_table);
+    const plain_rows = try scratch.alloc(u8, 3 * (n + k + 1));
+    const cand_alt = try scratch.alloc(u21, n + k);
+    var use_alt = false;
     const first_len = std.unicode.utf8ByteSequenceLength(typed[0]) catch unreachable;
     var next_buf: [4]u8 = undefined;
     const next_len = std.unicode.utf8Encode(typed_cps[0] + 1, &next_buf) catch unreachable;
     const first = typed[0..first_len];
     const next = next_buf[0..next_len];
 
-    const terms = context.index.terms;
+    const index = context.index;
+    const encoded = index.dictionary != null;
+    const text = try index.allocTermBuffer(scratch);
     // HYBLEX02 sorts the dictionary bytewise, so the terms sharing the first
     // code point are one range; an older, first-seen dictionary is read
     // whole, with the first code point compared.
-    const sorted = context.index.sorted_terms;
-    const lo = if (sorted) postings.lowerBound(terms, first) else 0;
-    const hi = if (sorted) postings.lowerBound(terms, next) else terms.len;
-    for (terms[lo..hi]) |entry| {
-        if (!sorted and !std.mem.startsWith(u8, entry.term, first)) continue;
-        const m = codePointCount(entry.term);
+    const sorted = index.sorted_terms;
+    const lo = if (sorted) try index.lowerBoundOf(first, text) else 0;
+    const hi = if (sorted) try index.lowerBoundOf(next, text) else index.termCount();
+    var terms = try index.cursorFrom(lo, text);
+    while (terms.ordinal() < hi) {
+        if (!try terms.advance()) break;
+        const term = terms.term();
+        if (!sorted and !std.mem.startsWith(u8, term, first)) continue;
+        const m = codePointCount(term);
         if ((if (m > n) m - n else n - m) > k) continue;
-        const cps = cand[0..decode(entry.term, cand)];
+        const buffer = if (use_alt) cand_alt else cand;
+        const cps = buffer[0..decode(term, buffer)];
         if (bagDistance(typed_hist, cps) > k) continue;
-        const d = osa(typed_cps, cps, k, rows);
+        const d = rows.distance(cps);
+        // The buffer the rows adopted is kept; the next term decodes into the other.
+        if (rows.previous.ptr == cps.ptr) use_alt = !use_alt;
         if (d == 0 or d > k) continue;
-        if (!context.heldInScope(entry)) continue;
-        kept.offer(.{ .term = entry.term, .distance = d, .weight = weightOf(d), .key_df = context.keyFrequency(entry), .body = entry });
+        var entry = terms.entry();
+        if (!try context.heldInScope(entry)) continue;
+        if (encoded) entry.term = try scratch.dupe(u8, entry.term);
+        kept.offer(.{ .term = entry.term, .distance = d, .weight = weightOf(d), .key_df = try context.keyFrequency(entry), .body = entry });
     }
     if (context.title) |field| {
         const tlo = titleLowerBound(field, first);
@@ -323,15 +461,18 @@ pub fn scan(allocator: std.mem.Allocator, context: Context, typed: []const u8) !
             if ((if (m > n) m - n else n - m) > k) continue;
             const cps = cand[0..decode(bytes, cand)];
             if (bagDistance(typed_hist, cps) > k) continue;
-            const d = osa(typed_cps, cps, k, rows);
+            const d = osa(typed_cps, cps, k, plain_rows);
             if (d == 0 or d > k) continue;
             // Held under the scope by a chunk: already a body candidate.
-            if (postings.lookupExact(context.index, bytes)) |i| if (context.heldInScope(terms[i])) continue;
+            if (try index.lookup(bytes, text)) |held| if (try context.heldInScope(held)) continue;
             if (!context.titleHeld(field, term, true)) continue;
             kept.offer(.{ .term = bytes, .distance = d, .weight = weightOf(d), .key_df = 1, .body = null });
         }
     }
-    return allocator.dupe(Member, kept.items[0..kept.len]);
+    const members = try allocator.dupe(Member, kept.items[0..kept.len]);
+    errdefer allocator.free(members);
+    const owned_text = try ownTerms(allocator, index, members);
+    return .{ .members = members, .text = owned_text };
 }
 
 /// The query's groups, one scan per distinct triggering term in query
@@ -344,6 +485,7 @@ pub fn compute(allocator: std.mem.Allocator, context: Context, tokens: []const [
         for (items.items) |g| {
             allocator.free(g.typed);
             allocator.free(g.members);
+            allocator.free(g.text);
         }
         items.deinit(allocator);
     }
@@ -353,16 +495,18 @@ pub fn compute(allocator: std.mem.Allocator, context: Context, tokens: []const [
             repeated = true;
             break;
         };
-        if (repeated or !context.triggers(token)) continue;
-        const members = try scan(allocator, context, token);
-        if (members.len == 0) {
-            allocator.free(members);
+        if (repeated or !try context.triggers(token)) continue;
+        const scanned = try scan(allocator, context, token);
+        if (scanned.members.len == 0) {
+            allocator.free(scanned.members);
+            allocator.free(scanned.text);
             continue;
         }
-        errdefer allocator.free(members);
+        errdefer allocator.free(scanned.members);
+        errdefer allocator.free(scanned.text);
         const typed = try allocator.dupe(u8, token);
         errdefer allocator.free(typed);
-        try items.append(allocator, .{ .typed = typed, .members = members });
+        try items.append(allocator, .{ .typed = typed, .members = scanned.members, .text = scanned.text });
     }
     if (items.items.len == 0) {
         items.deinit(allocator);
@@ -424,4 +568,45 @@ pub fn scorerTerms(allocator: std.mem.Allocator, resolved: []const postings.Term
         };
     }
     return .{ .terms = terms, .frequencies = frequencies, .group_of = group_of, .weights = weights };
+}
+
+test "S6-T48 ruling 11(b): Rows gives osa's answer for every term of a sorted run, including after a cut" {
+    var prng = std.Random.DefaultPrng.init(0x48b);
+    const random = prng.random();
+    const alphabet = [_]u21{ 'a', 'b', 'c', 'd', 0xE9, 0x4E2D };
+    var cases: usize = 0;
+    var cuts: usize = 0;
+    for (0..400) |_| {
+        const n = 3 + random.uintLessThan(usize, 8);
+        var typed: [12]u21 = undefined;
+        for (typed[0..n]) |*c| c.* = alphabet[random.uintLessThan(usize, alphabet.len)];
+        const k = maxDistance(n);
+        if (k == 0) continue;
+        var table: [(12 + 3) * 13]u8 = undefined;
+        var plain: [3 * 13]u8 = undefined;
+        // A sorted run of candidates sharing prefixes (sorted by code point sequence).
+        var run: [60][14]u21 = std.mem.zeroes([60][14]u21);
+        var lens: [60]usize = undefined;
+        for (&run, &lens) |*r, *l| {
+            l.* = 2 + random.uintLessThan(usize, 11);
+            for (r[0..l.*]) |*c| c.* = alphabet[random.uintLessThan(usize, 4)];
+        }
+        var order: [60]usize = undefined;
+        for (&order, 0..) |*o, i| o.* = i;
+        std.mem.sort(usize, &order, @as(*const [60][14]u21, &run), struct {
+            fn less(runs: *const [60][14]u21, a: usize, b: usize) bool {
+                return std.mem.lessThan(u21, &runs[a], &runs[b]);
+            }
+        }.less);
+        var rows = Rows.init(typed[0..n], k, table[0..Rows.tableLength(n, k)]);
+        for (order) |i| {
+            const cand = run[i][0..lens[i]];
+            const want = osa(typed[0..n], cand, k, &plain);
+            const got = rows.distance(cand);
+            try std.testing.expectEqual(want, got);
+            cases += 1;
+            if (want > k) cuts += 1;
+        }
+    }
+    try std.testing.expect(cases > 5000 and cuts > 500 and cuts < cases);
 }

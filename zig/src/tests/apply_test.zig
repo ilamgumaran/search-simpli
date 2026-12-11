@@ -205,9 +205,12 @@ fn payloads(
     const find_request = find_module.Request{ .query = "", .principal_labels = request.principal_labels, .visible_roots = resolved.mask() };
     for (probes) |probe| {
         var visible = false;
-        for (svc.engine.lexical_index.terms, 0..) |entry, term_index| {
-            if (!std.mem.eql(u8, entry.term, probe)) continue;
-            visible = find_module.termInScope(&svc.engine, &find_request, term_index);
+        {
+            const index = svc.engine.lexical_index;
+            const text = try index.allocTermBuffer(allocator);
+            if (try index.lookup(probe, text)) |entry| {
+                visible = try find_module.entryInScope(allocator, &svc.engine, &find_request, entry);
+            }
         }
         try json.write(visible);
     }

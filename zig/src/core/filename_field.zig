@@ -836,6 +836,8 @@ fn scoreQuery(allocator: std.mem.Allocator, body_docs: []const hybrid.Document, 
         body_seen = try allocator.alloc(bool, body_docs.len);
         @memset(body_seen, false);
     }
+    const body_text = try body_index.allocTermBuffer(allocator);
+    defer allocator.free(body_text);
     for (qt, 0..) |term, qi| {
         var repeated = false;
         for (qt[0..qi]) |previous| if (std.mem.eql(u8, previous, term)) {
@@ -868,9 +870,10 @@ fn scoreQuery(allocator: std.mem.Allocator, body_docs: []const hybrid.Document, 
             try scoreBodyGroup(allocator, body_index, fuzzy_group, body_visible, body_avg, @intCast(body_n), options, body_scores, body_seen, &body_touched);
             continue;
         };
-        if (field == .both) if (postings.lookupExact(body_index, term)) |ti| {
-            const ent = body_index.terms[ti];
-            const list = body_index.postings[ent.postings_start .. ent.postings_start + ent.postings_length];
+        if (field == .both) if (try body_index.lookup(term, body_text)) |ent| {
+            var lease = try body_index.listOf(ent, allocator);
+            defer lease.release();
+            const list = lease.items;
             var df: u32 = 0;
             if (body_visible) |visible| {
                 for (list) |p| if (visible[p.document_index]) {
@@ -903,10 +906,16 @@ fn scoreBodyGroup(allocator: std.mem.Allocator, body_index: postings.Index, fuzz
     const cursors: []usize = if (many) try allocator.alloc(usize, fuzzy_group.members.len) else &cursor_buffer;
     defer if (many) allocator.free(cursors);
     @memset(cursors, 0);
+    // S6-T48: an encoded dictionary's lists, held while the group is read.
+    var lease_buffer: [fuzzy.max_expansions]postings.ListLease = undefined;
+    const leases: []postings.ListLease = if (many) try allocator.alloc(postings.ListLease, fuzzy_group.members.len) else &lease_buffer;
+    defer if (many) allocator.free(leases);
     var len: usize = 0;
     var df: u32 = 0;
+    defer for (leases[0..len]) |*lease| lease.release();
     for (fuzzy_group.members) |member| if (member.body) |ent| {
-        const list = body_index.postings[ent.postings_start .. ent.postings_start + ent.postings_length];
+        leases[len] = try body_index.listOf(ent, allocator);
+        const list = leases[len].items;
         var member_df: u32 = 0;
         if (body_visible) |visible| {
             for (list) |p| if (visible[p.document_index]) {

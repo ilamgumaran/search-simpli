@@ -794,7 +794,7 @@ test "S6-T8: the manifest's bit 7 binds HYBLEX04 both ways, and only with bit 5"
     try std.testing.expectError(error.InvalidLexicalSection, manifest.validateSnapshotHeaders(without_v3, documents, lexical));
     // A `HYBLEX03` content section under bit 7.
     const engine = try snapshot_open.open(a, io, dir);
-    const v3 = try lexical_segment.encodeV3Alloc(a, try postings.withOffsetsCoding(a, engine.lexical_index, .pairs));
+    const v3 = try lexical_segment.encodeV3Alloc(a, try postings.withOffsetsCoding(a, try engine.lexical_index.decodedCopy(a), .pairs));
     try std.testing.expectEqualStrings(lexical_segment.magic_v3, v3[0..8]);
     var on = metadata;
     on.lexical_bytes = v3.len;

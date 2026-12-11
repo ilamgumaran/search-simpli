@@ -219,8 +219,8 @@ pub const Service = struct {
             .embedding_model_id = service.engine.embedding_model_id,
             .vector_dimensions = service.engine.vector_dimensions,
             .documents = service.engine.documents.len,
-            .terms = service.engine.lexical_index.terms.len,
-            .postings = service.engine.lexical_index.postings.len,
+            .terms = service.engine.lexical_index.termCount(),
+            .postings = service.engine.lexical_index.postingCount(),
         };
     }
 };
@@ -435,15 +435,20 @@ pub const ScopedService = struct {
         var view = try scope.visibleCollection(allocator, index, engine.documents, engine.statistics orelse folder.loadedStatistics(), engine.labeled_documents, mask, resolved.labels);
         if (view) |*v| {
             defer v.deinit(allocator);
-            for (index.terms, 0..) |entry, term_index| {
-                _ = term_index;
-                const frequency = scope.documentFrequency(v.*, index, engine.documents, entry);
+            // S6-T48: every term, in order, from a cursor (an encoded
+            // dictionary has no array); a list is read only where the view
+            // has no statistics row for the term.
+            const text = try index.allocTermBuffer(allocator);
+            defer allocator.free(text);
+            var cursor = try index.cursorFrom(0, text);
+            while (try cursor.next()) |entry| {
+                const frequency = try scope.documentFrequency(allocator, v.*, index, engine.documents, entry);
                 if (frequency != 0) terms += 1;
                 posting_count += frequency;
             }
         } else {
-            terms = index.terms.len;
-            posting_count = index.postings.len;
+            terms = index.termCount();
+            posting_count = index.postingCount();
         }
 
         var chunkers = std.ArrayList([]const u8).empty;
@@ -530,7 +535,9 @@ pub const ScopedService = struct {
         defer if (view) |*v| v.deinit(allocator);
         const provider = try allocator.create(FrequencyProvider);
         if (view) |v| {
-            provider.* = .{ .view = v, .engine = engine };
+            const memo = try allocator.create(std.AutoHashMapUnmanaged(u32, u32));
+            memo.* = .empty;
+            provider.* = .{ .view = v, .engine = engine, .allocator = allocator, .memo = memo };
             scoped_request.statistics = .{
                 .document_count = v.collection.document_count,
                 .average_document_length = v.collection.average_document_length,
@@ -878,14 +885,26 @@ fn topTerms(allocator: std.mem.Allocator, engine_value: engine_module.Engine, re
     const count: u64 = if (view) |v| v.collection.document_count else engine.documents.len;
     var scored = std.ArrayList(profile.Scored).empty;
     defer scored.deinit(allocator);
-    for (index.terms) |entry| {
+    // S6-T48: every term, in order, from a cursor; an encoded term's text
+    // and list are transient, so the kept text is copied.
+    const text = try index.allocTermBuffer(allocator);
+    defer allocator.free(text);
+    const decode_buffer: []postings.Posting = if (index.dictionary) |d| try allocator.alloc(postings.Posting, d.document_count) else &.{};
+    defer allocator.free(decode_buffer);
+    var cursor = try index.cursorFrom(0, text);
+    while (try cursor.next()) |entry| {
         var tf: u64 = 0;
-        for (index.postings[entry.postings_start .. entry.postings_start + entry.postings_length]) |posting| {
+        const list = if (index.dictionary) |d|
+            try d.listInto(entry, decode_buffer)
+        else
+            index.postings[entry.postings_start .. entry.postings_start + entry.postings_length];
+        for (list) |posting| {
             if (member[posting.document_index]) tf += posting.term_frequency;
         }
         if (tf == 0 or !profile.termKept(entry.term)) continue;
-        const df: u64 = if (view) |v| scope.documentFrequency(v, index, engine.documents, entry) else entry.document_frequency;
-        try scored.append(allocator, .{ .term = entry.term, .score = @as(f64, @floatFromInt(tf)) * profile.idf(count, df) });
+        const df: u64 = if (view) |v| try scope.documentFrequency(allocator, v, index, engine.documents, entry) else entry.document_frequency;
+        const kept_term = if (index.dictionary != null) try allocator.dupe(u8, entry.term) else entry.term;
+        try scored.append(allocator, .{ .term = kept_term, .score = @as(f64, @floatFromInt(tf)) * profile.idf(count, df) });
     }
     std.mem.sort(profile.Scored, scored.items, {}, profile.scoredBefore);
     const kept = @min(limit, scored.items.len);
@@ -897,12 +916,27 @@ fn topTerms(allocator: std.mem.Allocator, engine_value: engine_module.Engine, re
 const FrequencyProvider = struct {
     view: scope.View,
     engine: engine_module.Engine,
+    /// S6-T48: an encoded dictionary has no array to index by term, and the
+    /// scorer asks once per posting: the answers are kept per request (the
+    /// request's allocator, never freed singly). The callback has no way to
+    /// say an error; a read that fails (a damaged file under the mapping)
+    /// gives the dictionary's own df, `global`.
+    allocator: std.mem.Allocator,
+    memo: *std.AutoHashMapUnmanaged(u32, u32),
 
     fn frequency(context: ?*const anyopaque, term_index: usize, global: u32) u32 {
-        _ = global;
         const self: *const FrequencyProvider = @ptrCast(@alignCast(context.?));
         const index = self.engine.lexical_index;
-        return scope.documentFrequency(self.view, index, self.engine.documents, index.terms[term_index]);
+        if (index.dictionary == null) {
+            return scope.documentFrequency(self.allocator, self.view, index, self.engine.documents, index.terms[term_index]) catch global;
+        }
+        if (self.memo.get(@intCast(term_index))) |known| return known;
+        const text = index.allocTermBuffer(self.allocator) catch return global;
+        defer self.allocator.free(text);
+        const entry = index.entryAt(term_index, text) catch return global;
+        const answer = scope.documentFrequency(self.allocator, self.view, index, self.engine.documents, entry) catch return global;
+        self.memo.put(self.allocator, @intCast(term_index), answer) catch {};
+        return answer;
     }
 };
 
