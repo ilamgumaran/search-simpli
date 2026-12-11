@@ -48,6 +48,7 @@ fn resetSeams() void {
     publication.test_recorder = null;
     publication.test_atomic_hook = null;
     publication.test_before_recheck = null;
+    publication.test_after_rewrite = null;
     at_armed = false;
     at_done = 0;
     swap_active = false;
@@ -972,7 +973,7 @@ test "S6-T41 ruling 3 (V5): more than 64 leftovers: the next write removes 64, t
 /// What the hook does to a name: the file removed and, for `replace` and
 /// `same_size`, another file put at the name (same size: only the inode tells
 /// it from the engine's file), or nothing for `delete`.
-const Act = enum { replace, same_size, delete };
+const Act = enum { replace, same_size, delete, lengthen, shorten };
 var at_armed = false;
 var at_victim: [64]u8 = undefined;
 var at_victim_len: usize = 0;
@@ -1005,11 +1006,18 @@ fn atomicHook(point: publication.AtomicPoint, tmp: []const u8, final: []const u8
 
 fn swapName(dir: std.Io.Dir, name: []const u8, mode: Act) void {
     const size = (dir.statFile(io, name, .{}) catch return).size;
+    if (mode == .lengthen or mode == .shorten) {
+        // The engine's own file, through its name: same inode, another size.
+        var f = dir.openFile(io, name, .{ .mode = .read_write }) catch return;
+        defer f.close(io);
+        if (mode == .lengthen) f.writePositionalAll(io, "\x5A", size) catch return else f.setLength(io, size - 1) catch return;
+        return;
+    }
     dir.deleteFile(io, name) catch return;
     switch (mode) {
         .replace => dir.writeFile(io, .{ .sub_path = name, .data = "a file of another host, of other bytes" }) catch return,
         .same_size => dir.writeFile(io, .{ .sub_path = name, .data = same_size_bytes[0..@min(size, same_size_bytes.len)] }) catch return,
-        .delete => {},
+        .delete, .lengthen, .shorten => {},
     }
 }
 
@@ -1720,4 +1728,121 @@ test "s6t45_r1_ a kill after a restored MANIFEST took the name by the replacing 
     try std.testing.expect(next.generation > 3);
     try std.testing.expectEqual(next.generation, try readerGeneration(arena, prepared.out));
     try std.testing.expectEqual(@as(usize, 0), (try tempNames(arena, prepared.out)).len);
+}
+
+// --- S6-T45 rework (rulings 14 to 16) ----------------------------------------
+
+test "S6-T45 ruling 14 (R4, V1): every copy is counted: the temporary swapped after the sync (the first look fails), deleted before the check, deleted after it (the rename's FileNotFound), and a pointer file written again" {
+    defer resetSeams();
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const Case = struct { point: write_scratch.Point, mode: Swap };
+    for ([_]Case{
+        .{ .point = .synced, .mode = .replace },
+        .{ .point = .synced, .mode = .delete },
+        .{ .point = .checked, .mode = .delete },
+        .{ .point = .checked, .mode = .replace },
+    }) |case| for ([_]usize{ 1, 2 }) |occurrence| {
+        resetSeams();
+        var prepared = try wm.Prepared.init(arena, 2);
+        defer prepared.deinit();
+        armSwap(case.point, occurrence, case.mode, prepared.out);
+        publication.copies_taken = 0;
+        const third = (try wm.requests(arena))[2];
+        _ = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+        try std.testing.expectEqual(@as(usize, 1), swap_done);
+        try std.testing.expectEqual(@as(usize, 1), publication.copies_taken);
+    };
+    // The pointer: its own temporary swapped after its rename, written again: one copy.
+    resetSeams();
+    var prepared = try wm.Prepared.init(arena, 2);
+    defer prepared.deinit();
+    armAtomic(prepared.out, "INDEX-STATE.json", .renamed, .replace, 1);
+    publication.copies_taken = 0;
+    const third = (try wm.requests(arena))[2];
+    _ = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+    try std.testing.expectEqual(@as(usize, 1), at_done);
+    try std.testing.expectEqual(@as(usize, 1), publication.copies_taken);
+    // A write that fails after a copy still has the count (the stage mark is recorded on failure too).
+    resetSeams();
+    var failing = try wm.Prepared.init(arena, 2);
+    defer failing.deinit();
+    armAtomic(failing.out, "source-3.hybsrc", .synced, .replace, 2);
+    publication.copies_taken = 0;
+    try std.testing.expectError(error.FileNotFound, apply.applyChanges(arena, io, failing.out, third, .{ .keep_generations = 2 }));
+    try std.testing.expectEqual(@as(usize, 1), publication.copies_taken);
+}
+
+test "S6-T45 ruling 15 (R6): on the atomic route the size is the bytes written: a temporary made longer or shorter through its name after the write and the sync is a mismatch, and the write publishes its own bytes" {
+    defer resetSeams();
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const expected = try reference(arena);
+    for ([_]bool{ false, true }) |with_scratch| {
+        const finals = try finalsOf(arena, with_scratch);
+        for (finals) |victim| for ([_]Act{ .lengthen, .shorten }) |mode| {
+            resetSeams();
+            apply.test_refuse_scratch = !with_scratch;
+            var prepared = try wm.Prepared.init(arena, 2);
+            defer prepared.deinit();
+            armAtomic(prepared.out, victim, .synced, mode, 1);
+            publication.copies_taken = 0;
+            const third = (try wm.requests(arena))[2];
+            const report = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+            try std.testing.expectEqual(@as(usize, 1), at_done);
+            try std.testing.expect(publication.copies_taken >= 1);
+            publication.test_atomic_hook = null;
+            at_armed = false;
+            try std.testing.expectEqual(expected.generation, report.generation);
+            try std.testing.expectEqualStrings(expected.listing, try wm.listing(arena, prepared.out));
+            try std.testing.expectEqual(@as(usize, 0), (try tempNames(arena, prepared.out)).len);
+            try std.testing.expectEqual(expected.generation, try readerGeneration(arena, prepared.out));
+        };
+    }
+}
+
+var rw_dir: ?std.Io.Dir = null;
+var rw_held_before: usize = 0;
+var rw_held_after: usize = 0;
+var rw_swaps: usize = 0;
+
+fn rwBefore(landed: usize) void {
+    _ = landed;
+    rw_held_before = publication.test_held_files;
+    // The first file landed is the documents section (no scratch): a file of its size put at its name.
+    if (rw_dir) |dir| {
+        swapName(dir, "documents-3.hybseg", .same_size);
+        rw_swaps += 1;
+    }
+}
+
+fn rwAfter(held: usize) void {
+    rw_held_after = held;
+}
+
+test "S6-T45 ruling 16 (P1): a file written again at the look before MANIFEST is held with the others until that loop ends: the descriptors held after the rewrite are those held before it" {
+    defer resetSeams();
+    defer rw_dir = null;
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    resetSeams();
+    apply.test_refuse_scratch = true;
+    var prepared = try wm.Prepared.init(arena, 2);
+    defer prepared.deinit();
+    rw_dir = prepared.out;
+    rw_held_before = 0;
+    rw_held_after = 0;
+    rw_swaps = 0;
+    publication.test_before_recheck = rwBefore;
+    publication.test_after_rewrite = rwAfter;
+    const third = (try wm.requests(arena))[2];
+    _ = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2 }));
+    publication.test_after_rewrite = null;
+    try std.testing.expectEqual(@as(usize, 1), rw_swaps);
+    try std.testing.expect(rw_held_before >= 4);
+    try std.testing.expectEqual(rw_held_before, rw_held_after);
+    try std.testing.expectEqual(@as(usize, 0), publication.test_held_files);
 }

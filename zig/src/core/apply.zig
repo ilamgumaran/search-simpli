@@ -1338,6 +1338,9 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
     if (@import("builtin").is_test) if (test_before_publish) |hook| hook();
     var prune: lifecycle.PruneReport = .{};
     if (dir) |d| {
+        // S6-T45 ruling 14: the count of files written again is recorded when the
+        // write fails after copies too, and counts the pointer's rewrites.
+        defer stages.count_of("publish_copies", publication.copies_taken);
         const published = lifecycle.publishLeasedKeepingWithScratch(allocator, d, io, built.manifest, built.documents, built.lexical, built.source, built.catalog, built.filename_lexical, built.state, built.profile, if (scratch) |*held| held else null, options.keep_generations);
         // S6-T38: the publish has read the scratch mappings (or has failed
         // having read them): released here, before anything else is done, and
@@ -1346,7 +1349,6 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
         if (@import("builtin").is_test) if (test_after_scratch_release) |hook| hook();
         prune = try published;
         stages.mark("publish");
-        stages.count_of("publish_copies", publication.copies_taken);
         if (options.fail_after_publish) return error.SimulatedCrash;
         // Only after the generation is published (`docs/publication-recovery.md`).
         // S4-T4 ruling 2: the generation binds its state (`state-N.hybstate`), so

@@ -223,6 +223,7 @@ pub fn publishWithScratchRecorded(dir: std.Io.Dir, io: std.Io, manifest_encoded:
         };
         copies_taken += 1;
         one.identity = try writeAtomicIdentified(dir, io, one.name, one.bytes, false, recorder);
+        if (builtin.is_test) if (test_after_rewrite) |hook| hook(test_held_files);
     }
     for (landed[0..landed_count]) |*one| releaseIdentity(io, &one.identity);
     // Make both section renames durable before MANIFEST can name them.
@@ -413,6 +414,9 @@ fn releaseIdentity(io: std.Io, identity: *Identity) void {
 /// just before that look with the number of files renamed into place.
 pub var test_held_files: usize = 0;
 pub var test_before_recheck: ?*const fn (usize) void = null;
+/// Test-only: runs after a file is written again at the look before `MANIFEST`,
+/// with the number of descriptors the publish then holds.
+pub var test_after_rewrite: ?*const fn (usize) void = null;
 
 /// A file the publish renamed into place, kept to be looked at again before
 /// `MANIFEST` is written.
@@ -474,13 +478,19 @@ fn renameNamed(dir: std.Io.Dir, io: std.Io, entry: *write_scratch.Named, filenam
     if (builtin.is_test) if (write_scratch.test_at_point) |hook| hook(.synced, entry.name);
     // The check is after the sync (S6-T41): a file put at the name while the
     // sync ran is seen here.
-    if (!holdsFile(dir, io, &entry.name, entry)) return null;
+    if (!holdsFile(dir, io, &entry.name, entry)) {
+        copies_taken += 1;
+        return null;
+    }
     if (builtin.is_test) if (write_scratch.test_at_point) |hook| hook(.checked, entry.name);
     // A name deleted after the check is the same deletion as one a moment
     // earlier: the section is written from the mapping (S6-T41 ruling 15).
     // Any other error of the rename fails the publish.
     dir.renamePreserve(&entry.name, dir, filename, io) catch |err| switch (err) {
-        error.FileNotFound => return null,
+        error.FileNotFound => {
+            copies_taken += 1;
+            return null;
+        },
         else => |e| return e,
     };
     Recorder.note(recorder, .rename, filename);
@@ -553,12 +563,15 @@ fn writeAtomicIdentified(
         try file.writeStreamingAll(io, bytes);
         if (builtin.is_test) write_scratch.test_publish_bytes += bytes.len;
         try syncFileNoted(file, io, recorder, "");
-        const stat = try file.stat(io);
-        const own = Identity{ .inode = stat.inode, .size = stat.size };
         if (builtin.is_test) if (test_atomic_hook) |hook| hook(.synced, &tmp_name, filename);
+        // The size of the identity is the bytes the write wrote (S6-T45 ruling
+        // 15, as the named route's is); a file of another size after the write
+        // and the sync was changed through its name: it is a mismatch.
+        const stat = try file.stat(io);
+        const own = Identity{ .inode = stat.inode, .size = bytes.len };
 
         var renamed = false;
-        if (holdsIdentity(dir, io, &tmp_name, own)) {
+        if (stat.size == bytes.len and holdsIdentity(dir, io, &tmp_name, own)) {
             if (builtin.is_test) if (test_atomic_hook) |hook| hook(.checked, &tmp_name, filename);
             const moved = if (replace_existing) dir.rename(&tmp_name, dir, filename, io) else dir.renamePreserve(&tmp_name, dir, filename, io);
             if (moved) |_| {
