@@ -7,14 +7,14 @@ The plans order the work: the [objective plan](../plans/2026-11-16-objective-pla
 files and the merges show on 10 Dec 2026; it sets no priority. The detail is in the row "Local context retrieval" of
 "Ready to build now" below and in [PROJECT-STATE.md](../../PROJECT-STATE.md), "Recent changes".
 
-- **Merged last (10 Dec):** [S6-T47](../tasks/S6-T47.md) (the front door, the process and this file, from [the audit of 10 Dec](../reviews/2026-12-10-docs-currency-audit.md)), [S6-T46](../tasks/S6-T46.md) (the reference and architecture documents brought up to the code), [S6-T41](../tasks/S6-T41.md) (package 0.13.9:
+- **Merged last (11 Dec):** [S6-T45](../tasks/S6-T45.md) (package 0.13.10: every temporary the publish renames is checked to be the write's own file, held open until the last look). **Before it (10 Dec):** [S6-T47](../tasks/S6-T47.md) (the front door, the process and this file, from [the audit of 10 Dec](../reviews/2026-12-10-docs-currency-audit.md)), [S6-T46](../tasks/S6-T46.md) (the reference and architecture documents brought up to the code), [S6-T41](../tasks/S6-T41.md) (package 0.13.9:
   the swap window of a temporary), [S6-T43](../tasks/S6-T43.md) (the per-case budget comparison for the evidence-pack replay), [S6-T44](../tasks/S6-T44.md) (a write-level
   test for each of the merge's seven unpinned checks) and [S6-T42](../tasks/S6-T42.md) (the two NFC timing tests read the thread's processor time);
   before them S6-T39 (package 0.13.8, 9 Dec) and S6-T40 (tests for the evidence-pack measurement, 9 Dec).
 - **Built or in review or rework, on their branches (their task files are not on `main` until they merge, so they are named
-  and not linked):** S6-T48 (an open handle keeps the dictionary and the lists encoded: its first part, measurements and a
-  design, reached its stop point on 10 Dec; the second part is building) and S6-T45 (the identity check for every temporary
-  the publish renames, the follow-ups of the swap window's validation: filed 10 Dec, not started). Pull requests 27 (query
+  and not linked):** S6-T48 (an open handle keeps the dictionary and the lists encoded: its second part stopped on 11 Dec at the task's own
+  stop point: the handle holds a few MiB in place of about 200, and a query with a word that is not in the index costs 22 to
+  48% more on the term-heavy corpus; whether to accept that is the maintainer's). Pull requests 27 (query
   expansion) and 31 are reviewed and not merged.
 - **Next in the S7 plan:** S7-T5, the capability draft (one given file, the `auto` mode, kind and time filters, navigation
   apart from evidence, one coverage vocabulary), before any behaviour is built; the companion proposal

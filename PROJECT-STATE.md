@@ -1,6 +1,6 @@
 # Project state and continuation handoff
 
-Last updated: 2026-12-10 ([S6-T47](docs/tasks/S6-T47.md) merged, the newest entry under "Recent changes, newest first" below, where the merges recorded on this line since 16 Nov 2026 are kept)
+Last updated: 2026-12-11 ([S6-T45](docs/tasks/S6-T45.md) merged as package 0.13.10, the newest entry under "Recent changes, newest first" below, where the merges recorded on this line since 16 Nov 2026 are kept)
 
 Project: **Search Simpli** (`search-simpli`)
 
@@ -18,6 +18,10 @@ or implementation tasks; current search behavior and native artifacts are unchan
 ## Recent changes, newest first (6 Dec to 10 Dec 2026 and the weeks before)
 
 Until 10 Dec 2026 these entries were one paragraph on the "Last updated" line above; they were moved here, sentence for sentence, into 33 dated entries, one per merge or per day where the paragraph ran several together, and keep the words they had, so "Earlier the same day", "Before it" and "The day before" at the start of an entry compare it with the entry above it (the later one). The older dated sections that follow (from "How the library is built") are unchanged. **To add the next merge:** put a new `### <date> — <task>: <what it did>` entry directly below this paragraph (above the first `###` entry), and change the parenthesis of the "Last updated" line to the date and the task.
+
+### 2026-12-11 — S6-T45: every temporary the publish renames is checked to be the write's own file (package 0.13.10)
+
+[S6-T45](docs/tasks/S6-T45.md) merged as package 0.13.10: the identity check S6-T41 gave the two section files of a write over an existing index now holds for every temporary the publish renames (the source, file-name, state and profile files, the sections' fallback copies, `MANIFEST` and the pointer file): each file is held open from its write to the last look, and its name is looked up before the rename, after it and once more just before `MANIFEST` is written, and must be that file (inode, size, one name); a mismatch writes the bytes again once, a second fails the write. The descriptor is held because some Linux file systems give a freed inode number to the next file: the first build passed on macOS and failed GitHub's Linux jobs on that. The identity is checked, not the bytes: the header, the Dart binding, `docs/generation-lifecycle.md`, `docs/publication-recovery.md` and the changelog say which file is checked when (the documents and lexical sections at the next open; the others later or only at the next write) and what a host that replaces files can still break. A write needs up to six free descriptors (0.13.9: three with the scratch, two without). 785 tests; the published files byte-identical to 0.13.9's; no contract or ABI change, no new error code. Left open, in [its review](docs/reviews/2026-12-11-s6-t45-the-publish-identity.md): whether a foreign file left at `MANIFEST` by a write that then fails should be unlinked, the open comparing the size of every file `MANIFEST` binds, and the last look moved to just before `MANIFEST`'s rename.
 
 ### 2026-12-10 — S6-T47: the front door, the contributor's process and "what is next" brought up to the repository
 
