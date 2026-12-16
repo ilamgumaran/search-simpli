@@ -2236,7 +2236,7 @@ const DocSource = union(enum) {
 /// `mergeCarried` (decoded) for any other; one that carries none (a full
 /// index, a `HYBLEX01` previous generation, every file changed) builds
 /// fresh, as before.
-fn buildPositionalMerged(allocator: std.mem.Allocator, previous: ?postings.Index, stream: ?*lexical_segment.Stream, sources: []const DocSource, stages: *Stages, scratch_files: ?*write_scratch.Scratch) !Merged {
+fn buildPositionalMerged(allocator: std.mem.Allocator, previous: ?postings.Index, stream: ?*lexical_segment.Stream, sources: []const DocSource, stages: *Stages, scratch_files: ?*write_scratch.Scratch, distinct_terms: usize) !Merged {
     if (sources.len > std.math.maxInt(u32)) return error.DocumentCountOverflow;
     for (sources) |item| if (item == .carried) {
         // S6-T34 step 3: a previous section that was verified, not decoded,
@@ -2248,16 +2248,16 @@ fn buildPositionalMerged(allocator: std.mem.Allocator, previous: ?postings.Index
             // merged again in memory, as it was before: a write that succeeds
             // without the scratch never fails with it.
             if (scratch_files) |files| {
-                if (mergeStreamedMode(true, files, allocator, opened, lengths, sources, stages)) |done| {
+                if (mergeStreamedMode(true, files, allocator, opened, lengths, sources, stages, distinct_terms)) |done| {
                     return .{ .streamed = done };
                 } else |err| {
                     if (err != error.ScratchUnavailable) return verifiedFirst(opened, err);
                     opened.rewind();
                 }
             }
-            return .{ .streamed = mergeStreamed(allocator, opened, lengths, sources, stages) catch |err| return verifiedFirst(opened, err) };
+            return .{ .streamed = mergeStreamed(allocator, opened, lengths, sources, stages, distinct_terms) catch |err| return verifiedFirst(opened, err) };
         }
-        return .{ .index = try mergeCarried(allocator, previous orelse return error.InvalidLexicalSection, sources, stages) };
+        return .{ .index = try mergeCarried(allocator, previous orelse return error.InvalidLexicalSection, sources, stages, distinct_terms) };
     };
     // S6-T38 ruling 12: this write reads nothing of the previous lexical
     // section, so nothing else would walk it: it is verified here, as the open
@@ -2268,7 +2268,7 @@ fn buildPositionalMerged(allocator: std.mem.Allocator, previous: ?postings.Index
         defer std.heap.page_allocator.free(walk);
         try opened.verify(walk);
     }
-    return .{ .index = try buildPositionalFresh(allocator, sources, stages) };
+    return .{ .index = try buildPositionalFresh(allocator, sources, stages, distinct_terms) };
 }
 
 /// S6-T38 ruling 12: the open used to verify the previous lexical section
@@ -2338,7 +2338,7 @@ const Merged = union(enum) {
 /// occurrences were 12), after which the ids are freed. Both counts are `u32`:
 /// a build of more than 2^32 tokens is refused, as a term count past it
 /// already was.
-fn buildPositionalFresh(allocator: std.mem.Allocator, sources: []const DocSource, stages: *Stages) !postings.Index {
+fn buildPositionalFresh(allocator: std.mem.Allocator, sources: []const DocSource, stages: *Stages, distinct_terms: usize) !postings.Index {
     // S6-T34: the page allocator, not `smp_allocator` (its slabs are never given back).
     const scratch = std.heap.page_allocator;
     const Pair = struct { document: u32, ordinal: u32 };
@@ -2351,6 +2351,12 @@ fn buildPositionalFresh(allocator: std.mem.Allocator, sources: []const DocSource
     defer offsets.deinit(scratch);
     var id_by_name = std.StringHashMap(u32).init(scratch);
     defer id_by_name.deinit();
+    // S6-T49: the chunk loop's interner has seen every distinct term of the fresh
+    // documents (`distinct_terms`, zero when not known): the map is made once at
+    // that size instead of doubling (a doubling holds the old and the new table
+    // together). Memory only: a count the map cannot take, or one that cannot be
+    // allocated, is ignored and the map grows as it always did.
+    if (distinct_terms != 0 and distinct_terms < std.math.maxInt(u32)) id_by_name.ensureTotalCapacity(@intCast(distinct_terms)) catch {};
     const document_lengths = try allocator.alloc(u32, sources.len);
     var total_length: usize = 0;
     var token_total: usize = 0;
@@ -2399,7 +2405,7 @@ fn buildPositionalFresh(allocator: std.mem.Allocator, sources: []const DocSource
             return std.mem.order(u8, all[a], all[b]) == .lt;
         }
     }.lessThan);
-    const rank = try scratch.alloc(u32, names.items.len);
+    var rank = try scratch.alloc(u32, names.items.len);
     defer scratch.free(rank);
     for (order, 0..) |term, r| rank[term] = @intCast(r);
     const bucket_start = try scratch.alloc(u32, names.items.len + 1);
@@ -2407,7 +2413,7 @@ fn buildPositionalFresh(allocator: std.mem.Allocator, sources: []const DocSource
     @memset(bucket_start, 0);
     for (ids.items) |id| bucket_start[rank[id] + 1] += 1;
     for (1..bucket_start.len) |i| bucket_start[i] += bucket_start[i - 1];
-    const fill = try scratch.dupe(u32, bucket_start[0..names.items.len]);
+    var fill = try scratch.dupe(u32, bucket_start[0..names.items.len]);
     defer scratch.free(fill);
     const sorted = try scratch.alloc(Pair, token_total);
     defer scratch.free(sorted);
@@ -2423,6 +2429,12 @@ fn buildPositionalFresh(allocator: std.mem.Allocator, sources: []const DocSource
     // Nothing reads the ids after the sort.
     ids.deinit(scratch);
     ids = .empty;
+    // S6-T49: nor `rank` and `fill`, which only the placement loop above reads;
+    // the `defer`s then free an empty slice.
+    scratch.free(rank);
+    rank = &.{};
+    scratch.free(fill);
+    fill = &.{};
     stages.sub("build_lexical.layout");
     var posting_total: usize = 0;
     for (0..names.items.len) |r| {
@@ -2605,7 +2617,7 @@ fn offsetTableStarts(scratch: std.mem.Allocator, sections: postings.PositionSect
 /// one copy), and only a term touched by a removed, moved or fresh document
 /// is split per posting. Every varint walk is checked against the number of
 /// ordinals it must hold, and must end at the end of its section.
-fn mergeCarried(allocator: std.mem.Allocator, previous: postings.Index, sources: []const DocSource, stages: *Stages) !postings.Index {
+fn mergeCarried(allocator: std.mem.Allocator, previous: postings.Index, sources: []const DocSource, stages: *Stages, distinct_terms: usize) !postings.Index {
     const none = std.math.maxInt(u32);
     // S6-T34: the page allocator, not `smp_allocator` (its slabs are never given back).
     const scratch = std.heap.page_allocator;
@@ -2654,7 +2666,7 @@ fn mergeCarried(allocator: std.mem.Allocator, previous: postings.Index, sources:
     var fresh_arena = std.heap.ArenaAllocator.init(scratch);
     defer fresh_arena.deinit();
     var no_stages = Stages{};
-    const fresh = try buildPositionalFresh(fresh_arena.allocator(), fresh_sources, &no_stages);
+    const fresh = try buildPositionalFresh(fresh_arena.allocator(), fresh_sources, &no_stages, distinct_terms);
     const fresh_sections = fresh.positions.?;
     stages.sub("build_lexical.fresh");
 
@@ -2989,8 +3001,8 @@ fn TermWriter(comptime Sink: type) type {
 /// raised at once, as `mergeCarried` raises them. The parts are written into
 /// fixed buffers of the page allocator (their bounds; the pages not written
 /// are never touched) and given back before this returns.
-fn mergeStreamed(allocator: std.mem.Allocator, stream: *lexical_segment.Stream, previous_lengths: []const u32, sources: []const DocSource, stages: *Stages) !Streamed {
-    return mergeStreamedMode(false, {}, allocator, stream, previous_lengths, sources, stages);
+fn mergeStreamed(allocator: std.mem.Allocator, stream: *lexical_segment.Stream, previous_lengths: []const u32, sources: []const DocSource, stages: *Stages, distinct_terms: usize) !Streamed {
+    return mergeStreamedMode(false, {}, allocator, stream, previous_lengths, sources, stages, distinct_terms);
 }
 
 /// S6-T38 ruling 9: `mergeStreamed`, in either of two modes that write the same
@@ -3004,7 +3016,7 @@ fn mergeStreamed(allocator: std.mem.Allocator, stream: *lexical_segment.Stream, 
 /// `scratch_files` until the write has published. Any scratch that cannot be
 /// had is `error.ScratchUnavailable`, and nothing of it is left: the caller
 /// merges again in memory.
-fn mergeStreamedMode(comptime spilled: bool, scratch_files: if (spilled) *write_scratch.Scratch else void, allocator: std.mem.Allocator, stream: *lexical_segment.Stream, previous_lengths: []const u32, sources: []const DocSource, stages: *Stages) !Streamed {
+fn mergeStreamedMode(comptime spilled: bool, scratch_files: if (spilled) *write_scratch.Scratch else void, allocator: std.mem.Allocator, stream: *lexical_segment.Stream, previous_lengths: []const u32, sources: []const DocSource, stages: *Stages, distinct_terms: usize) !Streamed {
     const none = std.math.maxInt(u32);
     const scratch = std.heap.page_allocator;
     const header = stream.header;
@@ -3057,7 +3069,7 @@ fn mergeStreamedMode(comptime spilled: bool, scratch_files: if (spilled) *write_
     var fresh_arena = std.heap.ArenaAllocator.init(scratch);
     defer fresh_arena.deinit();
     var no_stages = Stages{};
-    const fresh = try buildPositionalFresh(fresh_arena.allocator(), fresh_sources, &no_stages);
+    const fresh = try buildPositionalFresh(fresh_arena.allocator(), fresh_sources, &no_stages, distinct_terms);
     const fresh_sections = fresh.positions.?;
     stages.sub("build_lexical.fresh");
 
@@ -3394,12 +3406,46 @@ test "S6-T36: the fresh build, with its ids and pairs and its early frees, equal
         }
         const reference = try lexical_build.buildPositional(a, documents, lists);
         var no_stages = Stages{};
-        const built = try buildPositionalFresh(a, sources, &no_stages);
+        const built = try buildPositionalFresh(a, sources, &no_stages, 0);
         const expected = try lexical_segment.encodeV3Alloc(a, reference);
         const actual = try lexical_segment.encodeV3Alloc(a, built);
         try std.testing.expectEqualSlices(u8, expected, actual);
         try std.testing.expectEqual(reference.postings.len, built.postings.len);
         try std.testing.expectEqual(reference.terms.len, built.terms.len);
+    }
+}
+
+test "S6-T49: a wrong count of distinct terms changes the memory of the fresh build, never a byte" {
+    var arena_state = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var prng = std.Random.DefaultPrng.init(49);
+    const random = prng.random();
+    const words = [_][]const u8{ "alpha", "beta", "gamma", "delta", "dough", "rests", "count", "me", "in", "பள்ளி", "விடுமுறை", "x" };
+    var round: usize = 0;
+    while (round < 30) : (round += 1) {
+        const count = if (round == 0) 0 else random.intRangeAtMost(usize, 1, 80);
+        const sources = try a.alloc(DocSource, count);
+        for (sources, 0..) |*item, i| {
+            var text = std.ArrayList(u8).empty;
+            const length = if (i % 7 == 3) 0 else random.intRangeAtMost(usize, 1, 50);
+            for (0..length) |k| {
+                if (k != 0) try text.append(a, ' ');
+                try text.appendSlice(a, words[random.uintLessThan(usize, if (round % 2 == 0) words.len else 3)]);
+                if (random.uintLessThan(u8, 3) == 0) try text.print(a, "{d}", .{random.uintLessThan(u32, 2000)});
+            }
+            item.* = .{ .fresh = try @import("analyzer_v2.zig").tokenizePositioned(a, text.items) };
+        }
+        var no_stages = Stages{};
+        const unknown = try buildPositionalFresh(a, sources, &no_stages, 0);
+        const expected = try lexical_segment.encodeV3Alloc(a, unknown);
+        const truth = unknown.terms.len;
+        // Zero (not known), the true count, a tenth of it, ten times it, and one
+        // the map cannot take.
+        for ([_]usize{ truth, truth / 10, truth * 10 + 1, std.math.maxInt(u32), std.math.maxInt(usize) }) |hint| {
+            const built = try buildPositionalFresh(a, sources, &no_stages, hint);
+            try std.testing.expectEqualSlices(u8, expected, try lexical_segment.encodeV3Alloc(a, built));
+        }
     }
 }
 
@@ -3448,7 +3494,7 @@ test "S6-T36 ruling 28: the fresh build over documents of 65 to 200 tokens and o
     }.less);
 
     var no_stages = Stages{};
-    const built = try buildPositionalFresh(a, sources, &no_stages);
+    const built = try buildPositionalFresh(a, sources, &no_stages, 0);
     try std.testing.expectEqual(names.items.len, built.terms.len);
     try std.testing.expectEqual(count, built.document_lengths.len);
     for (sources, built.document_lengths) |item, length| try std.testing.expectEqual(item.fresh.len, length);
@@ -3496,7 +3542,7 @@ test "S4-T12 ruling 4: the merge refuses a previous section 4 or 5 with a byte l
     var no_stages = Stages{};
 
     // The walk itself: every document carried gives the same sections back.
-    const same = try mergeCarried(a, previous, &sources, &no_stages);
+    const same = try mergeCarried(a, previous, &sources, &no_stages, 0);
     try std.testing.expectEqualSlices(u8, sections.positions, same.positions.?.positions);
     try std.testing.expectEqualSlices(u8, sections.offsets, same.positions.?.offsets);
 
@@ -3515,7 +3561,7 @@ test "S4-T12 ruling 4: the merge refuses a previous section 4 or 5 with a byte l
     for (cases) |damaged| {
         var bad = previous;
         bad.positions = damaged;
-        try std.testing.expectError(error.InvalidLexicalSection, mergeCarried(a, bad, &sources, &no_stages));
+        try std.testing.expectError(error.InvalidLexicalSection, mergeCarried(a, bad, &sources, &no_stages, 0));
     }
 }
 
@@ -3539,7 +3585,7 @@ test "S6-T34 rework 3: the streamed merge refuses a previous section that is not
     try std.testing.expectEqual(lexical_segment.version_v4, (try lexical_segment.inspect(v4)).version);
     var lengths = try a.alloc(u32, documents.len);
     var stream = try lexical_segment.Stream.open(v4, try lexical_segment.inspect(v4), lengths, a);
-    _ = try mergeStreamed(a, &stream, lengths, &sources, &no_stages);
+    _ = try mergeStreamed(a, &stream, lengths, &sources, &no_stages, 0);
 
     previous.positions = null;
     const v3 = try lexical_segment.encodeV3AllocMarked(a, previous, LexicalMarks{ .stages = &no_stages });
@@ -3547,7 +3593,7 @@ test "S6-T34 rework 3: the streamed merge refuses a previous section that is not
     try std.testing.expectEqual(lexical_segment.version_v3, header.version);
     lengths = try a.alloc(u32, documents.len);
     var older = try lexical_segment.Stream.open(v3, header, lengths, a);
-    try std.testing.expectError(error.UnsupportedVersion, mergeStreamed(a, &older, lengths, &sources, &no_stages));
+    try std.testing.expectError(error.UnsupportedVersion, mergeStreamed(a, &older, lengths, &sources, &no_stages, 0));
 }
 
 // -------------------------------------------------------- rename detection ---
@@ -4170,10 +4216,15 @@ fn buildGeneration(
     }
 
     // The chunk loop was the interner's only reader.
+    const distinct_terms = interned.count();
     interned.deinit(blocks);
     interned = .empty;
+    // S6-T49: the tokenizer's and the profile's scratch arenas (kept, with their
+    // capacity, between chunks and files) have no reader after the chunk loop.
+    _ = scratch.reset(.free_all);
+    _ = profile_scratch.reset(.free_all);
     stages.mark("build_documents");
-    const merged_lexical = try buildPositionalMerged(allocator, if (prev) |engine| engine.lexical_index else null, prev_stream, sources.items, stages, scratch_files);
+    const merged_lexical = try buildPositionalMerged(allocator, if (prev) |engine| engine.lexical_index else null, prev_stream, sources.items, stages, scratch_files, distinct_terms);
     stages.mark("build_lexical");
     const lexical_terms = merged_lexical.termCount();
     const lexical_postings = merged_lexical.postingCount();
