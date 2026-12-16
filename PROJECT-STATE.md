@@ -1,6 +1,6 @@
 # Project state and continuation handoff
 
-Last updated: 2026-12-11 ([S6-T45](docs/tasks/S6-T45.md) merged as package 0.13.10, the newest entry under "Recent changes, newest first" below, where the merges recorded on this line since 16 Nov 2026 are kept)
+Last updated: 2026-12-16 ([S6-T49](docs/tasks/S6-T49.md) merged as package 0.13.11, the newest entry under "Recent changes, newest first" below, where the merges recorded on this line since 16 Nov 2026 are kept)
 
 Project: **Search Simpli** (`search-simpli`)
 
@@ -18,6 +18,10 @@ or implementation tasks; current search behavior and native artifacts are unchan
 ## Recent changes, newest first (6 Dec to 10 Dec 2026 and the weeks before)
 
 Until 10 Dec 2026 these entries were one paragraph on the "Last updated" line above; they were moved here, sentence for sentence, into 33 dated entries, one per merge or per day where the paragraph ran several together, and keep the words they had, so "Earlier the same day", "Before it" and "The day before" at the start of an entry compare it with the entry above it (the later one). The older dated sections that follow (from "How the library is built") are unchanged. **To add the next merge:** put a new `### <date> — <task>: <what it did>` entry directly below this paragraph (above the first `###` entry), and change the parenthesis of the "Last updated" line to the date and the task.
+
+### 2026-12-16 — S6-T49: three small releases in the fresh build (package 0.13.11)
+
+[S6-T49](docs/tasks/S6-T49.md) merged as package 0.13.11: the lexical build's `rank` and `fill` arrays are freed after the placement loop, the chunk loop's two scratch arenas are freed when the loop ends, and the dictionary map is made once at the number of distinct terms the chunk loop's interner already holds (by argument; a wrong count changes memory only). `searchd index`, macOS arm64, the lifetime peak of the physical footprint: 574.4 MiB against 598.8 at 24,000 small files, 1,145.2 against 1,198.2 at 48,000, 853.7 against 899.2 at 2,000 files of 20 to 60 KB, 115.5 against 149.1 for one file just under 10 MiB; an update of 4,000 small files onto 24,000 (`--update`) 211.0 against 215.7; build time not higher. Every file of every generation is byte-identical to 0.13.10's on every path the builder, the validator and the reviewer ran; no contract, ABI or format change; 786 tests. The task's two measuring parts say where the rest of the peak stands: at small files the dictionary phase and the end of the encode stand at one height, and the chunk loop alone holds 469 MiB of the 599 at 24,000 files. Left open, in [its review](docs/reviews/2026-12-16-s6-t49-three-small-releases.md): the count's guard at the map's real limit (no caller can reach it), the memory tests reading the lifetime figure, and what to build next (the term ids made in the chunk loop and the token lists released early; the encode fused with its layout; the build in bounded runs). Also on `main` since 11 Dec: [the review of pull request 32](docs/reviews/2026-12-16-pr-32-llm-app-adoption-profiles.md) (a proposal document, not merged).
 
 ### 2026-12-11 — S6-T45: every temporary the publish renames is checked to be the write's own file (package 0.13.10)
 
