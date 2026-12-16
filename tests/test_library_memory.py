@@ -110,9 +110,11 @@ FRESH_BOUND_MIB = 318
 FRESH_HEAD_MIB = 253.3  # 5 runs of the head's library: 240.8 to 253.3 (52.7 MiB before the call; 19.1 MiB of text)
 FRESH_MAIN_MIB = 383.8  # 4 runs of main's library: 383.8 to 391.8
 ONE_FILE_BYTES = 10 * 1024 * 1024 - 1024
-ONE_FILE_BOUND_MIB = 168
-ONE_FILE_HEAD_MIB = 138.8  # one line; 5 runs of the head's library: 128.8 to 138.8 (84 MiB before the call)
-ONE_FILE_MAIN_MIB = 197.9  # 4 runs of main's library: 197.9 to 217.3
+# S6-T49 moved the one-line bound from 168 to 120 (0.13.11: the chunk loop's scratch arenas are freed
+# after the loop, `rank` and `fill` after the placement loop, the dictionary map is made once).
+ONE_FILE_BOUND_MIB = 120
+ONE_FILE_HEAD_MIB = 112.3  # one line; 3 runs of the head's library: 109.4 to 112.3 (84 MiB before the call)
+ONE_FILE_MAIN_MIB = 128.3  # 3 runs of 0.13.10's library (main): 128.3 to 129.2
 ONE_FILE_LINES_BOUND_MIB = 158
 ONE_FILE_LINES_HEAD_MIB = 131.0  # lines of about 77 bytes; 5 runs of the head's library: 120.2 to 131.0
 ONE_FILE_LINES_MAIN_MIB = 184.3  # 4 runs of main's library: 184.3 to 203.1
