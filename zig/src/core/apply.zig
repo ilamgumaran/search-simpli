@@ -579,6 +579,14 @@ const WorkRoot = struct {
 
 const Work = struct {
     allocator: std.mem.Allocator,
+    /// S6-T52 ruling 14: the allocator under the three tables the write reads for a limited
+    /// time (`files`, `initial`, `order`) is `std.heap.page_allocator`, not the call's arena:
+    /// an arena returns nothing before its end, a table of pages goes back to the system when
+    /// `releaseTables` runs (at the table's last reader; `initial` earlier, after the counts).
+    /// Every table is allocated, grown and freed through this field and no other allocator.
+    /// `releaseTables` runs on every way out of `applyParsed` (a `defer`), and is idempotent.
+    /// Test builds may name another allocator (`test_tables_allocator`) to count what is held.
+    tables: std.mem.Allocator = std.heap.page_allocator,
     roots: std.ArrayList(WorkRoot) = .empty,
     files: std.StringHashMapUnmanaged(File) = .empty,
     initial: std.StringHashMapUnmanaged(Initial) = .empty,
@@ -593,6 +601,15 @@ const Work = struct {
     /// Files given but not indexed in full (`manifest.Meta.skipped`), by
     /// record path; a later change of the path clears its entry.
     skipped: std.StringHashMapUnmanaged(manifest.PendingEntry) = .empty,
+
+    fn releaseTables(work: *Work) void {
+        work.files.deinit(work.tables);
+        work.files = .empty;
+        work.initial.deinit(work.tables);
+        work.initial = .empty;
+        work.order.deinit(work.tables);
+        work.order = .empty;
+    }
 
     fn skip(work: *Work, change: Change, record: []const u8, reason: []const u8) !void {
         try work.skipped.put(work.allocator, record, .{ .root_id = change.root_id, .path = change.path, .size = change.size, .required_labels = change.required_labels, .reason = reason });
@@ -623,6 +640,35 @@ const Work = struct {
         return false;
     }
 };
+
+/// S6-T52, test builds only: the release at the hash never happens, so a test can run one update
+/// with and without it and count what is held after the change loop.
+pub var test_keep_unchanged_text: bool = false;
+
+/// S6-T52 ruling 13: whether the text of an unchanged file (same hash, same chunker, a previous
+/// record) is released at its hash. Released only when everything `buildGeneration` would use
+/// instead of the text is there and agrees with it: the previous source section is `HYBSRC02` and
+/// holds the file's record, whose length is the length of what was read and whose digest is the
+/// hash just taken (`buildGeneration` compared both before it carried the record; with the text
+/// gone it could not). Kept, with today's path, when: the bytes are the host's (not the engine's
+/// to free), the file is a move, the profile is off, the previous section is the older form or
+/// holds no record (a root that retains no source), the two lengths or digests differ, or the
+/// buffer is not the whole allocation (a file that shrank between its size and its read).
+fn releasableAtHash(content: Content, old: File, options: Options, previous: ?source.Section, bytes: []const u8, owned_length: usize, digest: *const [64]u8) bool {
+    if (@import("builtin").is_test and test_keep_unchanged_text) return false;
+    if (content == .bytes or old.moved_from != null or !options.profile) return false;
+    if (bytes.len != owned_length) return false;
+    const held = previous orelse return false;
+    if (held.v2 == null) return false;
+    return previousRecordAgrees(held.find(old.prev_record orelse return false), bytes.len, digest);
+}
+
+/// S6-T52 ruling 13: the comparison `buildGeneration` makes before it carries a record (its length
+/// and its digest against what was read), made at the hash instead. No record is no agreement.
+fn previousRecordAgrees(entry: ?source.FileEntry, length: usize, digest: *const [64]u8) bool {
+    const record = entry orelse return false;
+    return record.text_length == length and std.mem.eql(u8, &std.fmt.bytesToHex(record.sha256, .lower), digest);
+}
 
 fn hashHex(content: []const u8) [64]u8 {
     var digest: [32]u8 = undefined;
@@ -870,7 +916,7 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
     var scratch: ?write_scratch.Scratch = null;
     defer if (scratch) |*held| held.release();
     defer if (previous_stream) |*opened| opened.deinit();
-    if (@import("builtin").is_test) test_write_ranges = .{ &.{}, &.{}, &.{}, &.{} };
+    if (@import("builtin").is_test) test_write_ranges = .{ &.{}, &.{}, &.{}, &.{}, &.{} };
     stages.mark("setup");
     // S6-T45 ruling 7: counts, never a path, and only when there is something to say.
     stages.count_of("sweep_removed", sweep.removed);
@@ -897,7 +943,7 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
             previous_source = opened.source;
             previous_filename = opened.metadata.filename;
             if (opened.metadata.meta.len != 0) previous_meta = try manifest.parseMeta(allocator, opened.metadata.meta);
-            previous_profile = try loadProfileSection(allocator, io, dir.?, opened.metadata.meta);
+            previous_profile = try loadProfileSection(allocator, io, dir.?, opened.metadata.meta, &previous_maps);
         }
         stages.mark("open_previous");
         if (previous_engine) |prev| {
@@ -921,7 +967,8 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
     }
 
     stages.mark("parse_committed");
-    var work = Work{ .allocator = allocator };
+    var work = Work{ .allocator = allocator, .tables = tablesAllocator() };
+    defer work.releaseTables();
     var previous_docs = PreviousDocs{};
     if (previous_engine) |prev| {
         try loadPrevious(allocator, &work, prev, previous_meta, previous_source, previous_state, &previous_docs, &stages);
@@ -1106,7 +1153,7 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
             },
             .pending => {
                 const previous = work.files.get(record);
-                try work.files.put(allocator, record, .{
+                try work.files.put(work.tables, record, .{
                     .root_id = change.root_id,
                     .rel = change.path,
                     .record = record,
@@ -1136,7 +1183,7 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
                 file.record = record;
                 file.moved_from = change.moved_from.?;
                 if (change.mtime_ms) |m| file.mtime_ms = m;
-                try work.files.put(allocator, record, file);
+                try work.files.put(work.tables, record, file);
                 _ = work.gone.remove(record);
             },
             .add, .change => {
@@ -1144,6 +1191,9 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
                 var walk_mtime_ms: ?i64 = null;
                 // Read or take the bytes.
                 var bytes: []const u8 = undefined;
+                // S6-T52: the length of the buffer the engine allocated for `bytes` (0 for the host's own
+                // bytes, which it did not): a text is freed only when it is that whole buffer.
+                var owned_length: usize = 0;
                 switch (change.content) {
                     .bytes => |b| {
                         if (b.len > options.max_file_bytes) {
@@ -1208,6 +1258,7 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
                             .ok => |got| {
                                 budget_spent += got.len;
                                 bytes = got;
+                                owned_length = std.math.cast(usize, size.?) orelse 0;
                             },
                         }
                     },
@@ -1227,8 +1278,39 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
                     try rejected.append(allocator, .{ .root_id = change.root_id, .path = change.path, .reason = "size_mismatch" });
                     continue;
                 };
-                const hash = try allocator.dupe(u8, &digest);
                 const kind = chunker.kindForPath(change.path);
+                if (existing) |old| {
+                    if (old.status == .indexed and old.prev_record != null and old.fresh == null and
+                        std.mem.eql(u8, old.hash, &digest) and old.chunker != null and std.mem.eql(u8, old.chunker.?, kind.id()))
+                    {
+                        // Same bytes, same chunker: carried, not re-chunked.
+                        var carried = File{
+                            .root_id = change.root_id,
+                            .rel = change.path,
+                            .record = record,
+                            .status = .indexed,
+                            .hash = old.hash,
+                            .size = bytes.len,
+                            .mtime_ms = change.mtime_ms orelse walk_mtime_ms,
+                            .labels = change.required_labels,
+                            .chunker = kind.id(),
+                            .prev_record = old.prev_record,
+                            .moved_from = old.moved_from,
+                            .recorded_moved_from = old.recorded_moved_from,
+                            .from_content = false,
+                        };
+                        // S6-T52 ruling 13: the text is released here, at the hash, only when the previous
+                        // source section's record of the file agrees with what was read; else it is kept
+                        // (`read`) and `buildGeneration` compares as it always did.
+                        if (releasableAtHash(change.content, old, options, previous_source, bytes, owned_length, &digest)) {
+                            allocator.free(@constCast(bytes[0..owned_length]));
+                        } else carried.read = bytes;
+                        try work.files.put(work.tables, record, carried);
+                        _ = work.gone.remove(record);
+                        continue;
+                    }
+                }
+                const hash = try allocator.dupe(u8, &digest);
                 var file = File{
                     .root_id = change.root_id,
                     .rel = change.path,
@@ -1242,23 +1324,8 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
                     .prev_record = null,
                     .from_content = true,
                 };
-                if (existing) |old| {
-                    if (old.status == .indexed and old.prev_record != null and old.fresh == null and
-                        std.mem.eql(u8, old.hash, hash) and old.chunker != null and std.mem.eql(u8, old.chunker.?, kind.id()))
-                    {
-                        // Same bytes, same chunker: carried, not re-chunked.
-                        file.prev_record = old.prev_record;
-                        file.moved_from = old.moved_from;
-                        file.recorded_moved_from = old.recorded_moved_from;
-                        file.read = bytes;
-                        file.from_content = false;
-                        try work.files.put(allocator, record, file);
-                        _ = work.gone.remove(record);
-                        continue;
-                    }
-                }
                 file.fresh = bytes;
-                try work.files.put(allocator, record, file);
+                try work.files.put(work.tables, record, file);
                 _ = work.gone.remove(record);
             },
             .remove_root => unreachable,
@@ -1317,6 +1384,10 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
         }
     }
 
+    // S6-T52 E2: `initial` has no reader after the counts.
+    work.initial.deinit(work.tables);
+    work.initial = .empty;
+    if (@import("builtin").is_test) if (test_after_changes) |hook| hook();
     // --- build the generation -----------------------------------------
     stages.mark("changes");
     const generation = options.generation orelse try generation_alloc.nextFreeGeneration(allocator, io, dir.?);
@@ -1397,15 +1468,15 @@ const Previous = struct {
     stream: ?lexical_segment.Stream = null,
 };
 
-/// S6-T37: the previous generation's four section files, mapped for the
-/// write instead of read whole (documents, lexical, source, state: the order
-/// of `PreviousSection`). A range is never written through (`PROT_READ`,
+/// S6-T37: the previous generation's section files, mapped for the
+/// write instead of read whole (documents, lexical, source, state, and from
+/// S6-T52 the profile: the order of `PreviousSection`). A range is never written through (`PROT_READ`,
 /// `MAP_PRIVATE`). The write releases them with `release`, in two places: right
 /// after `buildGeneration` returns (its last reader, and before the publish,
 /// whose prune may unlink the file a range maps), and by a `defer` on every
 /// other way out of `applyParsed`; `release` is idempotent.
 const PreviousMaps = struct {
-    ranges: [4]engine_module.MappedBytes = .{ &.{}, &.{}, &.{}, &.{} },
+    ranges: [5]engine_module.MappedBytes = .{ &.{}, &.{}, &.{}, &.{}, &.{} },
 
     fn release(maps: *PreviousMaps) void {
         for (&maps.ranges) |*range| {
@@ -1415,7 +1486,7 @@ const PreviousMaps = struct {
     }
 };
 
-const PreviousSection = enum(usize) { documents, lexical, source, state };
+const PreviousSection = enum(usize) { documents, lexical, source, state, profile };
 
 const map_supported = switch (@import("builtin").os.tag) {
     .windows, .wasi, .freestanding => false,
@@ -1423,13 +1494,13 @@ const map_supported = switch (@import("builtin").os.tag) {
 };
 
 /// S6-T37, test builds only: which previous sections' mappings are refused
-/// (documents, lexical, source, state), as a file system without `mmap` or an
+/// (documents, lexical, source, state, profile), as a file system without `mmap` or an
 /// exhausted address space would; the write then reads each refused section.
-pub var test_refuse_write_map: [4]bool = .{ false, false, false, false };
+pub var test_refuse_write_map: [5]bool = .{ false, false, false, false, false };
 
 /// S6-T37, test builds only: the ranges the last write mapped, so a test can
 /// ask the system whether they are still mapped after it returned.
-pub var test_write_ranges: [4]engine_module.MappedBytes = .{ &.{}, &.{}, &.{}, &.{} };
+pub var test_write_ranges: [5]engine_module.MappedBytes = .{ &.{}, &.{}, &.{}, &.{}, &.{} };
 
 /// S6-T38, test builds only: the write makes no scratch (as a platform without
 /// one would), so it holds every section in memory.
@@ -1439,6 +1510,19 @@ pub var test_refuse_scratch: bool = false;
 /// released, which is right after the publish (or its failure), where the
 /// write has allocated nothing since the release.
 pub var test_after_scratch_release: ?*const fn () void = null;
+
+/// S6-T52, test builds only: the allocator under `Work.tables`, so that a test can count what the
+/// tables still hold at a named point. Null is the page allocator.
+pub var test_tables_allocator: ?std.mem.Allocator = null;
+
+/// S6-T52, test builds only: called when the change loop and the counts are done and `initial` has
+/// been released, right before the generation is built (the "changes" mark).
+pub var test_after_changes: ?*const fn () void = null;
+
+fn tablesAllocator() std.mem.Allocator {
+    if (@import("builtin").is_test) if (test_tables_allocator) |named| return named;
+    return std.heap.page_allocator;
+}
 
 /// S6-T37, test builds only: called when the write is about to publish, after
 /// its mappings are released, so a test can ask the system whether they are.
@@ -2013,9 +2097,9 @@ fn loadPrevious(
     if (state) |s| {
         // S4-T16 ruling 5(a): both tables sized once for the state's files
         // (`initial` is filled in the same loops as `files`, ruling 3).
-        try work.files.ensureTotalCapacity(allocator, @intCast(s.files.len));
-        try work.initial.ensureTotalCapacity(allocator, @intCast(s.files.len));
-        try work.order.ensureTotalCapacityPrecise(allocator, s.files.len);
+        try work.files.ensureTotalCapacity(work.tables, @intCast(s.files.len));
+        try work.initial.ensureTotalCapacity(work.tables, @intCast(s.files.len));
+        try work.order.ensureTotalCapacityPrecise(work.tables, s.files.len);
         var ascending = true;
         // S4-T16 ruling 5(b): whether a state record has previous records
         // is needed only for an entry without a chunker. When the previous
@@ -2083,8 +2167,8 @@ fn loadPrevious(
         // stopped) runs the loop as before.
         all_named = walk and matched == previous_docs.runs.len;
     } else if (meta) |m| {
-        try work.files.ensureTotalCapacity(allocator, @intCast(m.pending.len + m.unchunked.len));
-        try work.initial.ensureTotalCapacity(allocator, @intCast(m.pending.len + m.unchunked.len));
+        try work.files.ensureTotalCapacity(work.tables, @intCast(m.pending.len + m.unchunked.len));
+        try work.initial.ensureTotalCapacity(work.tables, @intCast(m.pending.len + m.unchunked.len));
         for (m.pending) |entry| {
             if (work.rootIndex(entry.root_id) == null) continue;
             const record = try scope.recordPath(allocator, entry.root_id, entry.path);
@@ -2150,8 +2234,9 @@ pub var test_not_in_state_skipped: usize = 0;
 /// the same step: a path put twice keeps its last values in both, as the
 /// second walk over `work.files` this replaced did (S4-T16 ruling 3).
 fn putLoaded(allocator: std.mem.Allocator, work: *Work, file: File) !void {
-    try work.files.put(allocator, file.record, file);
-    try work.initial.put(allocator, file.record, .{ .status = file.status, .hash = file.hash, .root_id = file.root_id, .rel = file.rel });
+    _ = allocator;
+    try work.files.put(work.tables, file.record, file);
+    try work.initial.put(work.tables, file.record, .{ .status = file.status, .hash = file.hash, .root_id = file.root_id, .rel = file.rel });
 }
 
 /// The chunker id that made a file's previous chunks (a v1 manifest has no
@@ -2337,7 +2422,9 @@ const Merged = union(enum) {
 /// cannot take: its capacity function computes `count * 100 / 80 + 1`, rounded
 /// up to a power of two of 32 bits, so the limit is the largest count for which
 /// that is at most 2^31 (2^31 * 4 / 5, rounded down); above it the function
-/// panics, and an error return would not have caught that. Memory only: the
+/// panics in Debug and ReleaseSafe and, in ReleaseFast (the natives' build),
+/// is undefined behaviour (`catch unreachable`), and an error return would not
+/// have caught either. Memory only: the
 /// bytes written do not depend on the size the map is given.
 const max_map_hint: usize = 1_717_986_918;
 fn mapCapacityHint(distinct_terms: usize) ?u32 {
@@ -3505,6 +3592,74 @@ test "S6-T51: the dictionary map's size is asked for exactly where the standard 
     try std.testing.expect(@as(u64, max_map_hint + 1) * 100 / 80 + 1 > @as(u64, 1) << 31);
 }
 
+test "S6-T52 (S6-T51 ruling 32): the fresh build releases the token arena it is given, and the same bytes come out" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    // The token lists live in `lists` (as `buildGeneration`'s `token_arena` holds them), their bytes in `a`.
+    var lists = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer lists.deinit();
+    const sources = try a.alloc(DocSource, 4);
+    for (sources, 0..) |*item, i| {
+        const text = try std.fmt.allocPrint(a, "alpha beta gamma {d} alpha delta beta {d} dough rests", .{ i, i * 3 });
+        const positioned = try @import("analyzer_v2.zig").tokenizePositioned(a, text);
+        item.* = .{ .fresh = try lists.allocator().dupe(analysis.PositionedToken, positioned) };
+    }
+    var no_stages = Stages{};
+    const expected = try lexical_segment.encodeV3Alloc(a, try buildPositionalFresh(a, sources, &no_stages, 0, null));
+    // Given no arena, the lists stay where they are; given it, the build has released them when it returns.
+    try std.testing.expect(lists.queryCapacity() > 0);
+    const built = try buildPositionalFresh(a, sources, &no_stages, 0, &lists);
+    try std.testing.expectEqual(@as(usize, 0), lists.queryCapacity());
+    try std.testing.expectEqualSlices(u8, expected, try lexical_segment.encodeV3Alloc(a, built));
+}
+
+test "S6-T52 ruling 13: the text of an unchanged file is released at its hash only when the previous record agrees with what was read" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const text = "# Note\n\nsome words on a page\n";
+    const digest = hashHex(text);
+    var raw: [32]u8 = undefined;
+    std.crypto.hash.sha2.Sha256.hash(text, &raw, .{});
+    const entry = source.FileEntry{ .path = "home/n.md", .bytes = "", .text_length = text.len, .line_count = 3, .line_map = "", .sha256 = raw, .encoding = .utf8 };
+    // The comparison itself: the record agrees; its length differs; its digest differs; there is none.
+    try std.testing.expect(previousRecordAgrees(entry, text.len, &digest));
+    try std.testing.expect(!previousRecordAgrees(entry, text.len + 1, &digest));
+    try std.testing.expect(!previousRecordAgrees(entry, text.len - 1, &digest));
+    var other = entry;
+    other.sha256[0] ^= 1;
+    try std.testing.expect(!previousRecordAgrees(other, text.len, &digest));
+    try std.testing.expect(!previousRecordAgrees(null, text.len, &digest));
+    // The kept cases, each with everything else as it would be for a release. A previous section of
+    // the older form that holds the record and agrees with it is not enough.
+    const older = try source.open(try source.encode(a, &.{.{ .path = "home/n.md", .bytes = text }}));
+    try std.testing.expect(older.v2 == null);
+    try std.testing.expect(previousRecordAgrees(older.find("home/n.md"), text.len, &digest));
+    const old = File{
+        .root_id = "home",
+        .rel = "n.md",
+        .record = "home/n.md",
+        .status = .indexed,
+        .hash = &digest,
+        .size = text.len,
+        .mtime_ms = null,
+        .labels = &.{},
+        .chunker = "md_section",
+        .prev_record = "home/n.md",
+    };
+    const content = Content{ .file = "/desk/n.md" };
+    try std.testing.expect(!releasableAtHash(content, old, .{}, older, text, text.len, &digest)); // the older form
+    try std.testing.expect(!releasableAtHash(content, old, .{}, null, text, text.len, &digest)); // no previous section
+    // The same with the cheap conditions each broken in turn; every one is false before any section is asked.
+    try std.testing.expect(!releasableAtHash(.{ .bytes = text }, old, .{}, older, text, text.len, &digest)); // the host's bytes
+    var moved = old;
+    moved.moved_from = "home/m.md";
+    try std.testing.expect(!releasableAtHash(content, moved, .{}, older, text, text.len, &digest)); // a moved file
+    try std.testing.expect(!releasableAtHash(content, old, .{ .profile = false }, older, text, text.len, &digest)); // no profile
+    try std.testing.expect(!releasableAtHash(content, old, .{}, older, text, text.len + 4, &digest)); // not the whole buffer
+}
+
 test "S6-T36 ruling 28: the fresh build over documents of 65 to 200 tokens and one of more than 70,000 holds each term's positions as the token sequence gives them" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
@@ -3767,12 +3922,19 @@ const ProfileSlot = struct { file: *const File, start: usize, end: usize };
 /// S6-T28: the previous generation's profile section, opened and checked;
 /// null when it binds none or the section cannot be read or is damaged (its
 /// records are then computed again from the bytes).
-fn loadProfileSection(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, meta: []const u8) !?profile_section.Section {
+fn loadProfileSection(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, meta: []const u8, maps: *PreviousMaps) !?profile_section.Section {
     const binding = (manifest.profileBinding(allocator, meta) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.InvalidMeta => return null,
     }) orelse return null;
-    const bytes = readWhole(allocator, io, dir, binding.file) catch |err| switch (err) {
+    // S6-T52 ruling 15: mapped read-only like the four sections, into `maps.ranges[.profile]`
+    // (made here, by `mapOrRead`); where a map cannot be made it is read whole into the
+    // arena, as before. Released with the four, by `previous_maps.release()` right after
+    // `buildGeneration` and by the `defer` on every other way out, before the publish whose
+    // prune may unlink the file. Its only reader is `buildGeneration` (`prev_profile`), and
+    // that copies an entry's fields out (`appendSlice`), so the built profile holds no
+    // slice of the range.
+    const bytes = mapOrRead(allocator, io, dir, binding.file, .profile, maps) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         else => return null,
     };
@@ -4061,9 +4223,10 @@ fn buildGeneration(
     // S6-T36: the interner's table lives in the page allocator, not in the
     // call's arena (an arena keeps every table a doubling outgrew: half of
     // the final size again), and is freed when the chunk loop ends, its last
-    // reader. The tokens and the one copy of each distinct term, which the
-    // lexical build reads, live in `build_arena`, over the page allocator,
-    // reset once the lexical section is encoded (their last reader).
+    // reader. The one copy of each distinct term, which the lexical build
+    // reads, lives in `build_arena`, over the page allocator, reset once the
+    // lexical section is encoded (its last reader). The fresh documents' token
+    // lists live in `token_arena` (below), released earlier.
     const blocks = buildBlocksAllocator();
     var interned = std.StringHashMapUnmanaged(void).empty;
     defer interned.deinit(blocks);
@@ -4322,9 +4485,10 @@ fn buildGeneration(
         .streamed => |done| if (done.refusal) |refusal| return refusal else done.encoded,
     };
     stages.sub("encode_sections.lexical");
-    // The tokens and the terms' bytes are read by the lexical build (the
-    // merged index's `terms` point into them) and by nothing after its
-    // section is encoded: `merged_lexical` is not used below.
+    // The terms' bytes are read by the lexical build (the merged index's
+    // `terms` point into them) and by nothing after its section is encoded:
+    // `merged_lexical` is not used below. (The token lists are in `token_arena`,
+    // already released after the lexical build.)
     _ = build_arena.reset(.free_all);
     const source_encoded: ?[]const u8 = if (any_retain) try source_v2.encodeMarked(allocator, retained.items, documents.items, SourceMarks{ .stages = stages }) else null;
     stages.mark("encode_sections");
@@ -4362,6 +4526,8 @@ fn buildGeneration(
         .modified_ms = slot.file.mtime_ms,
         .fields = profile_fields.items[slot.start..slot.end],
     };
+    // S6-T52 E2: `profile_inputs` copied the paths and times out of the file table, its last reader.
+    work.releaseTables();
     const profile_encoded: ?[]const u8 = if (options.profile) try profile_section.encode(allocator, profile_inputs) else null;
     const profile_file = try std.fmt.allocPrint(allocator, "profile-{d}.hybprf", .{generation});
     stages.mark("profile_encode");
