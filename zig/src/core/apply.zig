@@ -887,7 +887,7 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
     var scratch: ?write_scratch.Scratch = null;
     defer if (scratch) |*held| held.release();
     defer if (previous_stream) |*opened| opened.deinit();
-    if (@import("builtin").is_test) test_write_ranges = .{ &.{}, &.{}, &.{}, &.{} };
+    if (@import("builtin").is_test) test_write_ranges = .{ &.{}, &.{}, &.{}, &.{}, &.{} };
     stages.mark("setup");
     // S6-T45 ruling 7: counts, never a path, and only when there is something to say.
     stages.count_of("sweep_removed", sweep.removed);
@@ -914,7 +914,7 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
             previous_source = opened.source;
             previous_filename = opened.metadata.filename;
             if (opened.metadata.meta.len != 0) previous_meta = try manifest.parseMeta(allocator, opened.metadata.meta);
-            previous_profile = try loadProfileSection(allocator, io, dir.?, opened.metadata.meta);
+            previous_profile = try loadProfileSection(allocator, io, dir.?, opened.metadata.meta, &previous_maps);
         }
         stages.mark("open_previous");
         if (previous_engine) |prev| {
@@ -1419,15 +1419,15 @@ const Previous = struct {
     stream: ?lexical_segment.Stream = null,
 };
 
-/// S6-T37: the previous generation's four section files, mapped for the
-/// write instead of read whole (documents, lexical, source, state: the order
-/// of `PreviousSection`). A range is never written through (`PROT_READ`,
+/// S6-T37: the previous generation's section files, mapped for the
+/// write instead of read whole (documents, lexical, source, state, and from
+/// S6-T52 the profile: the order of `PreviousSection`). A range is never written through (`PROT_READ`,
 /// `MAP_PRIVATE`). The write releases them with `release`, in two places: right
 /// after `buildGeneration` returns (its last reader, and before the publish,
 /// whose prune may unlink the file a range maps), and by a `defer` on every
 /// other way out of `applyParsed`; `release` is idempotent.
 const PreviousMaps = struct {
-    ranges: [4]engine_module.MappedBytes = .{ &.{}, &.{}, &.{}, &.{} },
+    ranges: [5]engine_module.MappedBytes = .{ &.{}, &.{}, &.{}, &.{}, &.{} },
 
     fn release(maps: *PreviousMaps) void {
         for (&maps.ranges) |*range| {
@@ -1437,7 +1437,7 @@ const PreviousMaps = struct {
     }
 };
 
-const PreviousSection = enum(usize) { documents, lexical, source, state };
+const PreviousSection = enum(usize) { documents, lexical, source, state, profile };
 
 const map_supported = switch (@import("builtin").os.tag) {
     .windows, .wasi, .freestanding => false,
@@ -1445,13 +1445,13 @@ const map_supported = switch (@import("builtin").os.tag) {
 };
 
 /// S6-T37, test builds only: which previous sections' mappings are refused
-/// (documents, lexical, source, state), as a file system without `mmap` or an
+/// (documents, lexical, source, state, profile), as a file system without `mmap` or an
 /// exhausted address space would; the write then reads each refused section.
-pub var test_refuse_write_map: [4]bool = .{ false, false, false, false };
+pub var test_refuse_write_map: [5]bool = .{ false, false, false, false, false };
 
 /// S6-T37, test builds only: the ranges the last write mapped, so a test can
 /// ask the system whether they are still mapped after it returned.
-pub var test_write_ranges: [4]engine_module.MappedBytes = .{ &.{}, &.{}, &.{}, &.{} };
+pub var test_write_ranges: [5]engine_module.MappedBytes = .{ &.{}, &.{}, &.{}, &.{}, &.{} };
 
 /// S6-T38, test builds only: the write makes no scratch (as a platform without
 /// one would), so it holds every section in memory.
@@ -3827,12 +3827,19 @@ const ProfileSlot = struct { file: *const File, start: usize, end: usize };
 /// S6-T28: the previous generation's profile section, opened and checked;
 /// null when it binds none or the section cannot be read or is damaged (its
 /// records are then computed again from the bytes).
-fn loadProfileSection(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, meta: []const u8) !?profile_section.Section {
+fn loadProfileSection(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, meta: []const u8, maps: *PreviousMaps) !?profile_section.Section {
     const binding = (manifest.profileBinding(allocator, meta) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.InvalidMeta => return null,
     }) orelse return null;
-    const bytes = readWhole(allocator, io, dir, binding.file) catch |err| switch (err) {
+    // S6-T52 ruling 15: mapped read-only like the four sections, into `maps.ranges[.profile]`
+    // (made here, by `mapOrRead`); where a map cannot be made it is read whole into the
+    // arena, as before. Released with the four, by `previous_maps.release()` right after
+    // `buildGeneration` and by the `defer` on every other way out, before the publish whose
+    // prune may unlink the file. Its only reader is `buildGeneration` (`prev_profile`), and
+    // that copies an entry's fields out (`appendSlice`), so the built profile holds no
+    // slice of the range.
+    const bytes = mapOrRead(allocator, io, dir, binding.file, .profile, maps) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         else => return null,
     };

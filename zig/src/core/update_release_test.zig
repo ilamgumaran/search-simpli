@@ -9,6 +9,7 @@
 //! an error return from the load of the previous generation included.
 const std = @import("std");
 const apply = @import("apply.zig");
+const engine = @import("engine.zig");
 const mapping = @import("write_mapping_test.zig");
 
 const io = std.testing.io;
@@ -159,4 +160,75 @@ test "S6-T52 ruling 14 (E2): an allocation of the tables that fails part-way thr
     try std.testing.expect(succeeded);
     // At least the three allocations of the load itself failed in turn.
     try std.testing.expect(failed >= 3);
+}
+
+// E3 (ruling 15). The previous generation's profile section is mapped, not read: its range is
+// made by `loadProfileSection` through `mapOrRead`, is as long as the file, and is unmapped when
+// `buildGeneration` has returned, before the publish whose prune unlinks the file it maps.
+
+fn isMapped(bytes: engine.MappedBytes) bool {
+    const result = std.posix.system.msync(bytes.ptr, bytes.len, std.posix.MSF.ASYNC);
+    return std.posix.errno(result) == .SUCCESS;
+}
+
+var profile_mapped_at_publish = false;
+
+fn profileAtPublish() void {
+    const range = apply.test_write_ranges[4];
+    profile_mapped_at_publish = range.len != 0 and isMapped(range);
+}
+
+test "S6-T52 ruling 15 (E3): the previous profile section is mapped whole, not read, and is unmapped before the publish removes its file" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    try tmp.dir.createDir(io, "out", .default_dir);
+    var out = try tmp.dir.openDir(io, "out", .{ .iterate = true });
+    defer out.close(io);
+    apply.test_before_publish = profileAtPublish;
+    defer apply.test_before_publish = null;
+    const all = try mapping.requests(arena);
+    for (all, 0..) |one, step| {
+        profile_mapped_at_publish = true;
+        // `keep_generations` 1: the publish unlinks the previous generation's files.
+        _ = try mapping.okReport(try apply.applyChanges(arena, io, out, one, .{ .keep_generations = 1 }));
+        if (step == 0) {
+            // No previous generation: nothing is mapped.
+            try std.testing.expectEqual(@as(usize, 0), apply.test_write_ranges[4].len);
+            continue;
+        }
+        // The range the write made is the whole previous profile file (generation `step`).
+        var name_buffer: [32]u8 = undefined;
+        const name = try std.fmt.bufPrint(&name_buffer, "profile-{d}.hybprf", .{step});
+        try std.testing.expectError(error.FileNotFound, out.statFile(io, name, .{}));
+        const range = apply.test_write_ranges[4];
+        try std.testing.expect(range.len != 0);
+        try std.testing.expect(!profile_mapped_at_publish);
+        try std.testing.expect(!isMapped(range));
+    }
+}
+
+test "S6-T52 ruling 15 (E3): where the profile section cannot be mapped it is read, and the files are the same" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var listings: [2][]const u8 = undefined;
+    for ([_]bool{ false, true }) |refuse| {
+        var tmp = std.testing.tmpDir(.{ .iterate = true });
+        defer tmp.cleanup();
+        try tmp.dir.createDir(io, "out", .default_dir);
+        var out = try tmp.dir.openDir(io, "out", .{ .iterate = true });
+        defer out.close(io);
+        apply.test_refuse_write_map = .{ false, false, false, false, refuse };
+        defer apply.test_refuse_write_map = .{ false, false, false, false, false };
+        const all = try mapping.requests(arena);
+        for (all, 0..) |one, step| {
+            _ = try mapping.okReport(try apply.applyChanges(arena, io, out, one, .{}));
+            if (step > 0) try std.testing.expectEqual(!refuse, apply.test_write_ranges[4].len != 0);
+        }
+        listings[@intFromBool(refuse)] = try mapping.listing(arena, out);
+    }
+    try std.testing.expectEqualStrings(listings[0], listings[1]);
 }
