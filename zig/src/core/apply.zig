@@ -2236,7 +2236,7 @@ const DocSource = union(enum) {
 /// `mergeCarried` (decoded) for any other; one that carries none (a full
 /// index, a `HYBLEX01` previous generation, every file changed) builds
 /// fresh, as before.
-fn buildPositionalMerged(allocator: std.mem.Allocator, previous: ?postings.Index, stream: ?*lexical_segment.Stream, sources: []const DocSource, stages: *Stages, scratch_files: ?*write_scratch.Scratch, distinct_terms: usize) !Merged {
+fn buildPositionalMerged(allocator: std.mem.Allocator, previous: ?postings.Index, stream: ?*lexical_segment.Stream, sources: []const DocSource, stages: *Stages, scratch_files: ?*write_scratch.Scratch, distinct_terms: usize, token_arena: ?*std.heap.ArenaAllocator) !Merged {
     if (sources.len > std.math.maxInt(u32)) return error.DocumentCountOverflow;
     for (sources) |item| if (item == .carried) {
         // S6-T34 step 3: a previous section that was verified, not decoded,
@@ -2248,16 +2248,22 @@ fn buildPositionalMerged(allocator: std.mem.Allocator, previous: ?postings.Index
             // merged again in memory, as it was before: a write that succeeds
             // without the scratch never fails with it.
             if (scratch_files) |files| {
-                if (mergeStreamedMode(true, files, allocator, opened, lengths, sources, stages, distinct_terms)) |done| {
+                // S6-T51: no token arena here. This merge can fail with
+                // `ScratchUnavailable` after it has built the fresh index, and the
+                // in-memory merge below then reads the same token lists again, so
+                // they must still be there; the tests "S6-T38 rulings 9 and 11"
+                // and "S6-T38 ruling 17" abort in Debug if this passes the arena.
+                // `buildGeneration` releases the lists once this returns.
+                if (mergeStreamedMode(true, files, allocator, opened, lengths, sources, stages, distinct_terms, null)) |done| {
                     return .{ .streamed = done };
                 } else |err| {
                     if (err != error.ScratchUnavailable) return verifiedFirst(opened, err);
                     opened.rewind();
                 }
             }
-            return .{ .streamed = mergeStreamed(allocator, opened, lengths, sources, stages, distinct_terms) catch |err| return verifiedFirst(opened, err) };
+            return .{ .streamed = mergeStreamed(allocator, opened, lengths, sources, stages, distinct_terms, token_arena) catch |err| return verifiedFirst(opened, err) };
         }
-        return .{ .index = try mergeCarried(allocator, previous orelse return error.InvalidLexicalSection, sources, stages, distinct_terms) };
+        return .{ .index = try mergeCarried(allocator, previous orelse return error.InvalidLexicalSection, sources, stages, distinct_terms, token_arena) };
     };
     // S6-T38 ruling 12: this write reads nothing of the previous lexical
     // section, so nothing else would walk it: it is verified here, as the open
@@ -2268,7 +2274,7 @@ fn buildPositionalMerged(allocator: std.mem.Allocator, previous: ?postings.Index
         defer std.heap.page_allocator.free(walk);
         try opened.verify(walk);
     }
-    return .{ .index = try buildPositionalFresh(allocator, sources, stages, distinct_terms) };
+    return .{ .index = try buildPositionalFresh(allocator, sources, stages, distinct_terms, token_arena) };
 }
 
 /// S6-T38 ruling 12: the open used to verify the previous lexical section
@@ -2325,6 +2331,20 @@ const Merged = union(enum) {
     }
 };
 
+/// S6-T51 (S6-T49 ruling 26): the size `buildPositionalFresh` asks of its
+/// dictionary map for `distinct_terms` terms, or null when it asks for none.
+/// Zero is "not known". A count above `max_map_hint` is one the standard map
+/// cannot take: its capacity function computes `count * 100 / 80 + 1`, rounded
+/// up to a power of two of 32 bits, so the limit is the largest count for which
+/// that is at most 2^31 (2^31 * 4 / 5, rounded down); above it the function
+/// panics, and an error return would not have caught that. Memory only: the
+/// bytes written do not depend on the size the map is given.
+const max_map_hint: usize = 1_717_986_918;
+fn mapCapacityHint(distinct_terms: usize) ?u32 {
+    if (distinct_terms == 0 or distinct_terms > max_map_hint) return null;
+    return @intCast(distinct_terms);
+}
+
 /// The fresh build (every source `.fresh`): the dictionary ranked by bytes,
 /// occurrences laid out term-major, document then ordinal, exactly as
 /// `lexical_build.buildPositional` does.
@@ -2338,7 +2358,14 @@ const Merged = union(enum) {
 /// occurrences were 12), after which the ids are freed. Both counts are `u32`:
 /// a build of more than 2^32 tokens is refused, as a term count past it
 /// already was.
-fn buildPositionalFresh(allocator: std.mem.Allocator, sources: []const DocSource, stages: *Stages, distinct_terms: usize) !postings.Index {
+///
+/// S6-T51: `token_arena`, when given, is the arena that holds the fresh
+/// documents' token lists (the slices in `sources`); it is reset, every list
+/// released, once the occurrence pass has read them, and no source's tokens
+/// are read after this returns or is called again. A caller that may build
+/// again over the same sources (the spilled streamed merge, which falls back
+/// to the in-memory one) passes null.
+fn buildPositionalFresh(allocator: std.mem.Allocator, sources: []const DocSource, stages: *Stages, distinct_terms: usize, token_arena: ?*std.heap.ArenaAllocator) !postings.Index {
     // S6-T34: the page allocator, not `smp_allocator` (its slabs are never given back).
     const scratch = std.heap.page_allocator;
     const Pair = struct { document: u32, ordinal: u32 };
@@ -2354,9 +2381,11 @@ fn buildPositionalFresh(allocator: std.mem.Allocator, sources: []const DocSource
     // S6-T49: the chunk loop's interner has seen every distinct term of the fresh
     // documents (`distinct_terms`, zero when not known): the map is made once at
     // that size instead of doubling (a doubling holds the old and the new table
-    // together). Memory only: a count the map cannot take, or one that cannot be
-    // allocated, is ignored and the map grows as it always did.
-    if (distinct_terms != 0 and distinct_terms < std.math.maxInt(u32)) id_by_name.ensureTotalCapacity(@intCast(distinct_terms)) catch {};
+    // together). Memory only: `mapCapacityHint` gives no size for a count the
+    // map cannot take (the standard map's capacity function would panic on it,
+    // which `catch` does not catch), and a size that cannot be allocated is
+    // ignored: the map then grows as it always did.
+    if (mapCapacityHint(distinct_terms)) |hint| id_by_name.ensureTotalCapacity(hint) catch {};
     const document_lengths = try allocator.alloc(u32, sources.len);
     var total_length: usize = 0;
     var token_total: usize = 0;
@@ -2388,6 +2417,11 @@ fn buildPositionalFresh(allocator: std.mem.Allocator, sources: []const DocSource
         }
         total_length += document_lengths[document_index];
     }
+    // S6-T51: no token list is read after this loop (the offsets tables, the
+    // ids and the lengths were taken from them above; `names` points into the
+    // interned term bytes, which are not in this arena). When the caller gave
+    // the arena that holds the lists they are released here, before the sort.
+    if (token_arena) |arena| _ = arena.reset(.free_all);
     // The map is read nowhere after this loop: `names` and `ids` carry what
     // the later phases need.
     id_by_name.deinit();
@@ -2617,7 +2651,7 @@ fn offsetTableStarts(scratch: std.mem.Allocator, sections: postings.PositionSect
 /// one copy), and only a term touched by a removed, moved or fresh document
 /// is split per posting. Every varint walk is checked against the number of
 /// ordinals it must hold, and must end at the end of its section.
-fn mergeCarried(allocator: std.mem.Allocator, previous: postings.Index, sources: []const DocSource, stages: *Stages, distinct_terms: usize) !postings.Index {
+fn mergeCarried(allocator: std.mem.Allocator, previous: postings.Index, sources: []const DocSource, stages: *Stages, distinct_terms: usize, token_arena: ?*std.heap.ArenaAllocator) !postings.Index {
     const none = std.math.maxInt(u32);
     // S6-T34: the page allocator, not `smp_allocator` (its slabs are never given back).
     const scratch = std.heap.page_allocator;
@@ -2666,7 +2700,7 @@ fn mergeCarried(allocator: std.mem.Allocator, previous: postings.Index, sources:
     var fresh_arena = std.heap.ArenaAllocator.init(scratch);
     defer fresh_arena.deinit();
     var no_stages = Stages{};
-    const fresh = try buildPositionalFresh(fresh_arena.allocator(), fresh_sources, &no_stages, distinct_terms);
+    const fresh = try buildPositionalFresh(fresh_arena.allocator(), fresh_sources, &no_stages, distinct_terms, token_arena);
     const fresh_sections = fresh.positions.?;
     stages.sub("build_lexical.fresh");
 
@@ -3001,8 +3035,8 @@ fn TermWriter(comptime Sink: type) type {
 /// raised at once, as `mergeCarried` raises them. The parts are written into
 /// fixed buffers of the page allocator (their bounds; the pages not written
 /// are never touched) and given back before this returns.
-fn mergeStreamed(allocator: std.mem.Allocator, stream: *lexical_segment.Stream, previous_lengths: []const u32, sources: []const DocSource, stages: *Stages, distinct_terms: usize) !Streamed {
-    return mergeStreamedMode(false, {}, allocator, stream, previous_lengths, sources, stages, distinct_terms);
+fn mergeStreamed(allocator: std.mem.Allocator, stream: *lexical_segment.Stream, previous_lengths: []const u32, sources: []const DocSource, stages: *Stages, distinct_terms: usize, token_arena: ?*std.heap.ArenaAllocator) !Streamed {
+    return mergeStreamedMode(false, {}, allocator, stream, previous_lengths, sources, stages, distinct_terms, token_arena);
 }
 
 /// S6-T38 ruling 9: `mergeStreamed`, in either of two modes that write the same
@@ -3016,7 +3050,7 @@ fn mergeStreamed(allocator: std.mem.Allocator, stream: *lexical_segment.Stream, 
 /// `scratch_files` until the write has published. Any scratch that cannot be
 /// had is `error.ScratchUnavailable`, and nothing of it is left: the caller
 /// merges again in memory.
-fn mergeStreamedMode(comptime spilled: bool, scratch_files: if (spilled) *write_scratch.Scratch else void, allocator: std.mem.Allocator, stream: *lexical_segment.Stream, previous_lengths: []const u32, sources: []const DocSource, stages: *Stages, distinct_terms: usize) !Streamed {
+fn mergeStreamedMode(comptime spilled: bool, scratch_files: if (spilled) *write_scratch.Scratch else void, allocator: std.mem.Allocator, stream: *lexical_segment.Stream, previous_lengths: []const u32, sources: []const DocSource, stages: *Stages, distinct_terms: usize, token_arena: ?*std.heap.ArenaAllocator) !Streamed {
     const none = std.math.maxInt(u32);
     const scratch = std.heap.page_allocator;
     const header = stream.header;
@@ -3069,7 +3103,7 @@ fn mergeStreamedMode(comptime spilled: bool, scratch_files: if (spilled) *write_
     var fresh_arena = std.heap.ArenaAllocator.init(scratch);
     defer fresh_arena.deinit();
     var no_stages = Stages{};
-    const fresh = try buildPositionalFresh(fresh_arena.allocator(), fresh_sources, &no_stages, distinct_terms);
+    const fresh = try buildPositionalFresh(fresh_arena.allocator(), fresh_sources, &no_stages, distinct_terms, token_arena);
     const fresh_sections = fresh.positions.?;
     stages.sub("build_lexical.fresh");
 
@@ -3406,7 +3440,7 @@ test "S6-T36: the fresh build, with its ids and pairs and its early frees, equal
         }
         const reference = try lexical_build.buildPositional(a, documents, lists);
         var no_stages = Stages{};
-        const built = try buildPositionalFresh(a, sources, &no_stages, 0);
+        const built = try buildPositionalFresh(a, sources, &no_stages, 0, null);
         const expected = try lexical_segment.encodeV3Alloc(a, reference);
         const actual = try lexical_segment.encodeV3Alloc(a, built);
         try std.testing.expectEqualSlices(u8, expected, actual);
@@ -3437,16 +3471,38 @@ test "S6-T49: a wrong count of distinct terms changes the memory of the fresh bu
             item.* = .{ .fresh = try @import("analyzer_v2.zig").tokenizePositioned(a, text.items) };
         }
         var no_stages = Stages{};
-        const unknown = try buildPositionalFresh(a, sources, &no_stages, 0);
+        const unknown = try buildPositionalFresh(a, sources, &no_stages, 0, null);
         const expected = try lexical_segment.encodeV3Alloc(a, unknown);
         const truth = unknown.terms.len;
-        // Zero (not known), the true count, a tenth of it, ten times it, and one
-        // the map cannot take.
-        for ([_]usize{ truth, truth / 10, truth * 10 + 1, std.math.maxInt(u32), std.math.maxInt(usize) }) |hint| {
-            const built = try buildPositionalFresh(a, sources, &no_stages, hint);
+        // Zero (not known), the true count, a tenth of it, ten times it, and
+        // counts the map cannot take: S6-T51 adds the review's two (2,000,000,000
+        // and 3,500,000,000, both above `max_map_hint`) and the first one over it.
+        // None of these asks for a table, so none allocates one.
+        for ([_]usize{ truth, truth / 10, truth * 10 + 1, max_map_hint + 1, 2_000_000_000, 3_500_000_000, std.math.maxInt(u32), std.math.maxInt(usize) }) |hint| {
+            const built = try buildPositionalFresh(a, sources, &no_stages, hint, null);
             try std.testing.expectEqualSlices(u8, expected, try lexical_segment.encodeV3Alloc(a, built));
         }
     }
+}
+
+test "S6-T51: the dictionary map's size is asked for exactly where the standard map can take it" {
+    try std.testing.expectEqual(@as(?u32, null), mapCapacityHint(0));
+    try std.testing.expectEqual(@as(?u32, 1), mapCapacityHint(1));
+    // Just under the limit and at it: asked (a build with it would ask for a
+    // table of 2^31 slots, so only the function is run here); just over it,
+    // and the counts of the S6-T49 review: not asked.
+    try std.testing.expectEqual(@as(?u32, 1_717_986_917), mapCapacityHint(1_717_986_917));
+    try std.testing.expectEqual(@as(?u32, 1_717_986_918), mapCapacityHint(max_map_hint));
+    try std.testing.expectEqual(@as(?u32, null), mapCapacityHint(max_map_hint + 1));
+    try std.testing.expectEqual(@as(?u32, null), mapCapacityHint(2_000_000_000));
+    try std.testing.expectEqual(@as(?u32, null), mapCapacityHint(3_500_000_000));
+    try std.testing.expectEqual(@as(?u32, null), mapCapacityHint(std.math.maxInt(u32)));
+    try std.testing.expectEqual(@as(?u32, null), mapCapacityHint(std.math.maxInt(usize)));
+    // The limit is the standard map's: the capacity it computes for the largest
+    // count asked is 2^31 (a power of two of 32 bits), and the next count's is
+    // not.
+    try std.testing.expectEqual(@as(u64, 1) << 31, @as(u64, max_map_hint) * 100 / 80 + 1);
+    try std.testing.expect(@as(u64, max_map_hint + 1) * 100 / 80 + 1 > @as(u64, 1) << 31);
 }
 
 test "S6-T36 ruling 28: the fresh build over documents of 65 to 200 tokens and one of more than 70,000 holds each term's positions as the token sequence gives them" {
@@ -3494,7 +3550,7 @@ test "S6-T36 ruling 28: the fresh build over documents of 65 to 200 tokens and o
     }.less);
 
     var no_stages = Stages{};
-    const built = try buildPositionalFresh(a, sources, &no_stages, 0);
+    const built = try buildPositionalFresh(a, sources, &no_stages, 0, null);
     try std.testing.expectEqual(names.items.len, built.terms.len);
     try std.testing.expectEqual(count, built.document_lengths.len);
     for (sources, built.document_lengths) |item, length| try std.testing.expectEqual(item.fresh.len, length);
@@ -3542,7 +3598,7 @@ test "S4-T12 ruling 4: the merge refuses a previous section 4 or 5 with a byte l
     var no_stages = Stages{};
 
     // The walk itself: every document carried gives the same sections back.
-    const same = try mergeCarried(a, previous, &sources, &no_stages, 0);
+    const same = try mergeCarried(a, previous, &sources, &no_stages, 0, null);
     try std.testing.expectEqualSlices(u8, sections.positions, same.positions.?.positions);
     try std.testing.expectEqualSlices(u8, sections.offsets, same.positions.?.offsets);
 
@@ -3561,7 +3617,7 @@ test "S4-T12 ruling 4: the merge refuses a previous section 4 or 5 with a byte l
     for (cases) |damaged| {
         var bad = previous;
         bad.positions = damaged;
-        try std.testing.expectError(error.InvalidLexicalSection, mergeCarried(a, bad, &sources, &no_stages, 0));
+        try std.testing.expectError(error.InvalidLexicalSection, mergeCarried(a, bad, &sources, &no_stages, 0, null));
     }
 }
 
@@ -3585,7 +3641,7 @@ test "S6-T34 rework 3: the streamed merge refuses a previous section that is not
     try std.testing.expectEqual(lexical_segment.version_v4, (try lexical_segment.inspect(v4)).version);
     var lengths = try a.alloc(u32, documents.len);
     var stream = try lexical_segment.Stream.open(v4, try lexical_segment.inspect(v4), lengths, a);
-    _ = try mergeStreamed(a, &stream, lengths, &sources, &no_stages, 0);
+    _ = try mergeStreamed(a, &stream, lengths, &sources, &no_stages, 0, null);
 
     previous.positions = null;
     const v3 = try lexical_segment.encodeV3AllocMarked(a, previous, LexicalMarks{ .stages = &no_stages });
@@ -3593,7 +3649,7 @@ test "S6-T34 rework 3: the streamed merge refuses a previous section that is not
     try std.testing.expectEqual(lexical_segment.version_v3, header.version);
     lengths = try a.alloc(u32, documents.len);
     var older = try lexical_segment.Stream.open(v3, header, lengths, a);
-    try std.testing.expectError(error.UnsupportedVersion, mergeStreamed(a, &older, lengths, &sources, &no_stages, 0));
+    try std.testing.expectError(error.UnsupportedVersion, mergeStreamed(a, &older, lengths, &sources, &no_stages, 0, null));
 }
 
 // -------------------------------------------------------- rename detection ---
@@ -4014,6 +4070,12 @@ fn buildGeneration(
     var build_arena = std.heap.ArenaAllocator.init(blocks);
     defer build_arena.deinit();
     const build_allocator = build_arena.allocator();
+    // S6-T51: the fresh documents' token lists, in an arena of their own over
+    // the same blocks, so that the lexical build can release them when it has
+    // read them (the terms' bytes, which it reads to the end, stay in
+    // `build_arena`). It is passed down by argument to `buildPositionalFresh`.
+    var token_arena = std.heap.ArenaAllocator.init(blocks);
+    defer token_arena.deinit();
     // S6-T28 (CAP-27, FR-49): a profile record per indexed file, retained or
     // not: computed from bytes read this run, carried from the previous
     // section when the bytes and the base name are the same, else computed
@@ -4122,7 +4184,7 @@ fn buildGeneration(
                 });
                 _ = scratch.reset(.retain_capacity);
                 const raw = try indexer.tokenizePositioned(scratch.allocator(), options.analyzer, span.text);
-                const tokens = try build_allocator.alloc(analysis.PositionedToken, raw.len);
+                const tokens = try token_arena.allocator().alloc(analysis.PositionedToken, raw.len);
                 for (raw, tokens) |token, *slot| {
                     const gop = try interned.getOrPut(blocks, token.bytes);
                     if (!gop.found_existing) gop.key_ptr.* = try build_allocator.dupe(u8, token.bytes);
@@ -4224,7 +4286,12 @@ fn buildGeneration(
     _ = scratch.reset(.free_all);
     _ = profile_scratch.reset(.free_all);
     stages.mark("build_documents");
-    const merged_lexical = try buildPositionalMerged(allocator, if (prev) |engine| engine.lexical_index else null, prev_stream, sources.items, stages, scratch_files, distinct_terms);
+    const merged_lexical = try buildPositionalMerged(allocator, if (prev) |engine| engine.lexical_index else null, prev_stream, sources.items, stages, scratch_files, distinct_terms, &token_arena);
+    // S6-T51: the lexical build has read every token list (`merged_lexical`
+    // holds none: its terms point into `build_arena`); the lists the build did
+    // not release itself (the spilled merge keeps them for its fallback) go now.
+    // Releasing an arena already released does nothing.
+    _ = token_arena.reset(.free_all);
     stages.mark("build_lexical");
     const lexical_terms = merged_lexical.termCount();
     const lexical_postings = merged_lexical.postingCount();

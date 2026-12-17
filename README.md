@@ -119,9 +119,9 @@ Measured, macOS arm64 unless stated (each number is linked to its record):
 
 - **Size.** The library ships `ReleaseFast` from Dart 0.13.1
   ([ADR 0008](docs/decisions/0008-how-the-library-is-built.md)). The arm64 libraries committed
-  in [`native/`](bindings/dart/search_simpli/native/), which are those of package 0.13.11, are
-  2,055,560 B (the iOS framework binary), 2,094,840 B (macOS) and 2,113,904 B (Android) (read with
-  `stat -f %z` on 16 Dec 2026; they change with each package version; at 0.13.9 the Android library was
+  in [`native/`](bindings/dart/search_simpli/native/), which are those of package 0.13.12, are
+  2,071,944 B (the iOS framework binary), 2,094,840 B (macOS) and 2,115,392 B (Android) (read with
+  `stat -f %z` on 16 Dec 2026; they change with each package version; at 0.13.11 they were 2,055,560 B, 2,094,840 B and 2,113,904 B, at 0.13.9 the Android library was
   2,105,152 B, at 0.13.8 2,104,928 B, and the iOS binary 2,055,552 B; the macOS one the same as now). At 0.13.1, when the mode changed,
   they were 1,989,984 B, 2,012,824 B and 2,042,152 B, 749,000 to 820,192 B more per library than the
   `ReleaseSmall` build of 0.13.0 (1,221,960 to 1,243,240 B), 60 to 67 % larger, chosen by the
