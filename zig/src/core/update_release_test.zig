@@ -232,3 +232,120 @@ test "S6-T52 ruling 15 (E3): where the profile section cannot be mapped it is re
     }
     try std.testing.expectEqualStrings(listings[0], listings[1]);
 }
+
+// E1 (ruling 13). The text of an unchanged file, read to hash it, is released at the hash when the
+// previous source section's record agrees with it; with the engine's allocator counting, what the
+// change loop still holds is told by the allocator, never by a clock. Each case is run twice, with
+// the release and with `test_keep_unchanged_text` (today's path, the text kept to the build): the
+// two write the same files, and what they hold after the change loop differs by exactly the text
+// of the files the release applies to, or by nothing where the text is kept.
+
+var held: Counting = undefined;
+var held_after_changes: usize = 0;
+
+fn heldAtChanges() void {
+    held_after_changes = held.live_bytes;
+}
+
+const Case = enum { local_files, local_one_changed, host_bytes, local_root_retains_nothing };
+
+const file_count = 12;
+
+fn fileText(arena: std.mem.Allocator, index: usize) ![]const u8 {
+    var text = std.ArrayList(u8).empty;
+    try text.print(arena, "# File {d}\n\n", .{index});
+    var line: usize = 0;
+    while (text.items.len < 5000 + index * 37) : (line += 1)
+        try text.print(arena, "harbour lantern {d} entry {d} of the tide table for file {d}\n", .{ line, line * 7, index });
+    return text.items;
+}
+
+/// One first write and one update that names every file again with the same bytes; what the
+/// update holds after its change loop, the files it wrote, and the bytes of the texts.
+fn runCase(arena: std.mem.Allocator, case: Case, keep: bool) !struct { live: usize, listing: []const u8, text_bytes: usize } {
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    try tmp.dir.createDir(io, "out", .default_dir);
+    try tmp.dir.createDir(io, "desk", .default_dir);
+    var out = try tmp.dir.openDir(io, "out", .{ .iterate = true });
+    defer out.close(io);
+    const base = try tmp.dir.realPathFileAlloc(io, ".", arena);
+    const desk = try std.fmt.allocPrint(arena, "{s}/desk", .{base});
+    const retain = if (case == .local_root_retains_nothing) ",\"retain_source\":false" else ",\"retain_source\":true";
+    const roots = try std.fmt.allocPrint(arena, "[{{\"root_id\":\"desk\",\"label\":\"Desk\",\"kind\":\"local\",\"path\":\"{s}\"{s}}}]", .{ desk, retain });
+    const declared = if (case == .host_bytes) mapping.roots else roots;
+    const options = apply.Options{ .allow_file_reads = true };
+    var first = std.ArrayList([]const u8).empty;
+    var texts: [file_count][]const u8 = undefined;
+    var names: [file_count][]const u8 = undefined;
+    for (0..file_count) |i| {
+        texts[i] = try fileText(arena, i);
+        names[i] = try std.fmt.allocPrint(arena, "f{d:0>2}.md", .{i});
+        if (case == .host_bytes) {
+            try first.append(arena, try mapping.change(arena, "add", names[i], texts[i]));
+        } else {
+            try tmp.dir.writeFile(io, .{ .sub_path = try std.fmt.allocPrint(arena, "desk/{s}", .{names[i]}), .data = texts[i] });
+            try first.append(arena, try fileChange(arena, "add", desk, names[i], texts[i]));
+        }
+    }
+    const first_request = try std.fmt.allocPrint(arena, "{{\"roots\":{s},\"changes\":[{s}]}}", .{ declared, try std.mem.join(arena, ",", first.items) });
+    _ = try mapping.okReport(try apply.applyChanges(arena, io, out, first_request, options));
+    // The update names every file again; in `local_one_changed` the first one has new text.
+    var second = std.ArrayList([]const u8).empty;
+    var unchanged_bytes: usize = 0;
+    for (0..file_count) |i| {
+        if (case == .local_one_changed and i == 0) {
+            texts[0] = try std.mem.concat(arena, u8, &.{ texts[0], "one more line, so this file is not the unchanged kind\n" });
+            try tmp.dir.writeFile(io, .{ .sub_path = try std.fmt.allocPrint(arena, "desk/{s}", .{names[0]}), .data = texts[0] });
+        } else unchanged_bytes += texts[i].len;
+        try second.append(arena, if (case == .host_bytes)
+            try mapping.change(arena, "change", names[i], texts[i])
+        else
+            try fileChange(arena, "change", desk, names[i], texts[i]));
+    }
+    const second_request = try std.fmt.allocPrint(arena, "{{\"roots\":{s},\"changes\":[{s}]}}", .{ declared, try std.mem.join(arena, ",", second.items) });
+    held = .{ .backing = arena };
+    held_after_changes = 0;
+    apply.test_keep_unchanged_text = keep;
+    defer apply.test_keep_unchanged_text = false;
+    apply.test_after_changes = heldAtChanges;
+    defer apply.test_after_changes = null;
+    const report = try mapping.okReport(try apply.applyChanges(held.allocator(), io, out, second_request, options));
+    const changed: usize = if (case == .local_one_changed) 1 else 0;
+    try std.testing.expectEqual(@as(usize, file_count - changed), report.unchanged);
+    try std.testing.expectEqual(changed, report.changed);
+    return .{ .live = held_after_changes, .listing = try mapping.listing(arena, out), .text_bytes = unchanged_bytes };
+}
+
+fn fileChange(arena: std.mem.Allocator, op: []const u8, desk: []const u8, name: []const u8, text: []const u8) ![]const u8 {
+    var digest: [32]u8 = undefined;
+    std.crypto.hash.sha2.Sha256.hash(text, &digest, .{});
+    return std.fmt.allocPrint(arena, "{{\"op\":\"{s}\",\"root_id\":\"desk\",\"path\":\"{s}\",\"file\":\"{s}/{s}\",\"sha256\":\"{x}\"}}", .{ op, name, desk, name, digest });
+}
+
+fn heldDifference(case: Case) !struct { difference: usize, text_bytes: usize } {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const released = try runCase(arena, case, false);
+    const kept = try runCase(arena, case, true);
+    // The two write the same files: the release changes memory, never a byte.
+    try std.testing.expectEqualStrings(kept.listing, released.listing);
+    try std.testing.expect(kept.live >= released.live);
+    try std.testing.expect(kept.text_bytes > 50_000);
+    return .{ .difference = kept.live - released.live, .text_bytes = kept.text_bytes };
+}
+
+test "S6-T52 ruling 16 (E1): an unchanged file's text, read to hash it, is released at the hash: the change loop holds none of it" {
+    // The twelve texts are all freed: the update holds exactly their bytes less than the path that keeps them.
+    const held_difference = try heldDifference(.local_files);
+    try std.testing.expectEqual(held_difference.text_bytes, held_difference.difference);
+    // A file that changed is not released: its text is the chunker's; only the eleven unchanged ones are.
+    const one_changed = try heldDifference(.local_one_changed);
+    try std.testing.expectEqual(one_changed.text_bytes, one_changed.difference);
+}
+
+test "S6-T52 ruling 13 (E1): the text is kept where the host's bytes, or a root that retains no source, give nothing to compare it with" {
+    try std.testing.expectEqual(@as(usize, 0), (try heldDifference(.host_bytes)).difference);
+    try std.testing.expectEqual(@as(usize, 0), (try heldDifference(.local_root_retains_nothing)).difference);
+}

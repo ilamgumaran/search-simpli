@@ -641,6 +641,35 @@ const Work = struct {
     }
 };
 
+/// S6-T52, test builds only: the release at the hash never happens, so a test can run one update
+/// with and without it and count what is held after the change loop.
+pub var test_keep_unchanged_text: bool = false;
+
+/// S6-T52 ruling 13: whether the text of an unchanged file (same hash, same chunker, a previous
+/// record) is released at its hash. Released only when everything `buildGeneration` would use
+/// instead of the text is there and agrees with it: the previous source section is `HYBSRC02` and
+/// holds the file's record, whose length is the length of what was read and whose digest is the
+/// hash just taken (`buildGeneration` compared both before it carried the record; with the text
+/// gone it could not). Kept, with today's path, when: the bytes are the host's (not the engine's
+/// to free), the file is a move, the profile is off, the previous section is the older form or
+/// holds no record (a root that retains no source), the two lengths or digests differ, or the
+/// buffer is not the whole allocation (a file that shrank between its size and its read).
+fn releasableAtHash(content: Content, old: File, options: Options, previous: ?source.Section, bytes: []const u8, owned_length: usize, digest: *const [64]u8) bool {
+    if (@import("builtin").is_test and test_keep_unchanged_text) return false;
+    if (content == .bytes or old.moved_from != null or !options.profile) return false;
+    if (bytes.len != owned_length) return false;
+    const held = previous orelse return false;
+    if (held.v2 == null) return false;
+    return previousRecordAgrees(held.find(old.prev_record orelse return false), bytes.len, digest);
+}
+
+/// S6-T52 ruling 13: the comparison `buildGeneration` makes before it carries a record (its length
+/// and its digest against what was read), made at the hash instead. No record is no agreement.
+fn previousRecordAgrees(entry: ?source.FileEntry, length: usize, digest: *const [64]u8) bool {
+    const record = entry orelse return false;
+    return record.text_length == length and std.mem.eql(u8, &std.fmt.bytesToHex(record.sha256, .lower), digest);
+}
+
 fn hashHex(content: []const u8) [64]u8 {
     var digest: [32]u8 = undefined;
     std.crypto.hash.sha2.Sha256.hash(content, &digest, .{});
@@ -1162,6 +1191,9 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
                 var walk_mtime_ms: ?i64 = null;
                 // Read or take the bytes.
                 var bytes: []const u8 = undefined;
+                // S6-T52: the length of the buffer the engine allocated for `bytes` (0 for the host's own
+                // bytes, which it did not): a text is freed only when it is that whole buffer.
+                var owned_length: usize = 0;
                 switch (change.content) {
                     .bytes => |b| {
                         if (b.len > options.max_file_bytes) {
@@ -1226,6 +1258,7 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
                             .ok => |got| {
                                 budget_spent += got.len;
                                 bytes = got;
+                                owned_length = std.math.cast(usize, size.?) orelse 0;
                             },
                         }
                     },
@@ -1245,8 +1278,39 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
                     try rejected.append(allocator, .{ .root_id = change.root_id, .path = change.path, .reason = "size_mismatch" });
                     continue;
                 };
-                const hash = try allocator.dupe(u8, &digest);
                 const kind = chunker.kindForPath(change.path);
+                if (existing) |old| {
+                    if (old.status == .indexed and old.prev_record != null and old.fresh == null and
+                        std.mem.eql(u8, old.hash, &digest) and old.chunker != null and std.mem.eql(u8, old.chunker.?, kind.id()))
+                    {
+                        // Same bytes, same chunker: carried, not re-chunked.
+                        var carried = File{
+                            .root_id = change.root_id,
+                            .rel = change.path,
+                            .record = record,
+                            .status = .indexed,
+                            .hash = old.hash,
+                            .size = bytes.len,
+                            .mtime_ms = change.mtime_ms orelse walk_mtime_ms,
+                            .labels = change.required_labels,
+                            .chunker = kind.id(),
+                            .prev_record = old.prev_record,
+                            .moved_from = old.moved_from,
+                            .recorded_moved_from = old.recorded_moved_from,
+                            .from_content = false,
+                        };
+                        // S6-T52 ruling 13: the text is released here, at the hash, only when the previous
+                        // source section's record of the file agrees with what was read; else it is kept
+                        // (`read`) and `buildGeneration` compares as it always did.
+                        if (releasableAtHash(change.content, old, options, previous_source, bytes, owned_length, &digest)) {
+                            allocator.free(@constCast(bytes[0..owned_length]));
+                        } else carried.read = bytes;
+                        try work.files.put(work.tables, record, carried);
+                        _ = work.gone.remove(record);
+                        continue;
+                    }
+                }
+                const hash = try allocator.dupe(u8, &digest);
                 var file = File{
                     .root_id = change.root_id,
                     .rel = change.path,
@@ -1260,21 +1324,6 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
                     .prev_record = null,
                     .from_content = true,
                 };
-                if (existing) |old| {
-                    if (old.status == .indexed and old.prev_record != null and old.fresh == null and
-                        std.mem.eql(u8, old.hash, hash) and old.chunker != null and std.mem.eql(u8, old.chunker.?, kind.id()))
-                    {
-                        // Same bytes, same chunker: carried, not re-chunked.
-                        file.prev_record = old.prev_record;
-                        file.moved_from = old.moved_from;
-                        file.recorded_moved_from = old.recorded_moved_from;
-                        file.read = bytes;
-                        file.from_content = false;
-                        try work.files.put(work.tables, record, file);
-                        _ = work.gone.remove(record);
-                        continue;
-                    }
-                }
                 file.fresh = bytes;
                 try work.files.put(work.tables, record, file);
                 _ = work.gone.remove(record);
@@ -3563,6 +3612,52 @@ test "S6-T52 (S6-T51 ruling 32): the fresh build releases the token arena it is 
     const built = try buildPositionalFresh(a, sources, &no_stages, 0, &lists);
     try std.testing.expectEqual(@as(usize, 0), lists.queryCapacity());
     try std.testing.expectEqualSlices(u8, expected, try lexical_segment.encodeV3Alloc(a, built));
+}
+
+test "S6-T52 ruling 13: the text of an unchanged file is released at its hash only when the previous record agrees with what was read" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const text = "# Note\n\nsome words on a page\n";
+    const digest = hashHex(text);
+    var raw: [32]u8 = undefined;
+    std.crypto.hash.sha2.Sha256.hash(text, &raw, .{});
+    const entry = source.FileEntry{ .path = "home/n.md", .bytes = "", .text_length = text.len, .line_count = 3, .line_map = "", .sha256 = raw, .encoding = .utf8 };
+    // The comparison itself: the record agrees; its length differs; its digest differs; there is none.
+    try std.testing.expect(previousRecordAgrees(entry, text.len, &digest));
+    try std.testing.expect(!previousRecordAgrees(entry, text.len + 1, &digest));
+    try std.testing.expect(!previousRecordAgrees(entry, text.len - 1, &digest));
+    var other = entry;
+    other.sha256[0] ^= 1;
+    try std.testing.expect(!previousRecordAgrees(other, text.len, &digest));
+    try std.testing.expect(!previousRecordAgrees(null, text.len, &digest));
+    // The kept cases, each with everything else as it would be for a release. A previous section of
+    // the older form that holds the record and agrees with it is not enough.
+    const older = try source.open(try source.encode(a, &.{.{ .path = "home/n.md", .bytes = text }}));
+    try std.testing.expect(older.v2 == null);
+    try std.testing.expect(previousRecordAgrees(older.find("home/n.md"), text.len, &digest));
+    const old = File{
+        .root_id = "home",
+        .rel = "n.md",
+        .record = "home/n.md",
+        .status = .indexed,
+        .hash = &digest,
+        .size = text.len,
+        .mtime_ms = null,
+        .labels = &.{},
+        .chunker = "md_section",
+        .prev_record = "home/n.md",
+    };
+    const content = Content{ .file = "/desk/n.md" };
+    try std.testing.expect(!releasableAtHash(content, old, .{}, older, text, text.len, &digest)); // the older form
+    try std.testing.expect(!releasableAtHash(content, old, .{}, null, text, text.len, &digest)); // no previous section
+    // The same with the cheap conditions each broken in turn; every one is false before any section is asked.
+    try std.testing.expect(!releasableAtHash(.{ .bytes = text }, old, .{}, older, text, text.len, &digest)); // the host's bytes
+    var moved = old;
+    moved.moved_from = "home/m.md";
+    try std.testing.expect(!releasableAtHash(content, moved, .{}, older, text, text.len, &digest)); // a moved file
+    try std.testing.expect(!releasableAtHash(content, old, .{ .profile = false }, older, text, text.len, &digest)); // no profile
+    try std.testing.expect(!releasableAtHash(content, old, .{}, older, text, text.len + 4, &digest)); // not the whole buffer
 }
 
 test "S6-T36 ruling 28: the fresh build over documents of 65 to 200 tokens and one of more than 70,000 holds each term's positions as the token sequence gives them" {

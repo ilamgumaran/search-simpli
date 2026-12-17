@@ -26,7 +26,7 @@ const snapshot_open = @import("snapshot_open.zig");
 
 const io = std.testing.io;
 
-const roots = "[{\"root_id\":\"home\",\"label\":\"Home\",\"kind\":\"host\"}]";
+pub const roots = "[{\"root_id\":\"home\",\"label\":\"Home\",\"kind\":\"host\"}]";
 
 fn b64(allocator: std.mem.Allocator, text: []const u8) ![]const u8 {
     const out = try allocator.alloc(u8, std.base64.standard.Encoder.calcSize(text.len));
