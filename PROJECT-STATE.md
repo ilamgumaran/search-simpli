@@ -1,6 +1,6 @@
 # Project state and continuation handoff
 
-Last updated: 2026-12-16 ([S6-T50](docs/tasks/S6-T50.md) merged, after [S6-T49](docs/tasks/S6-T49.md) as package 0.13.11 the same day: the newest entries under "Recent changes, newest first" below, where the merges recorded on this line since 16 Nov 2026 are kept)
+Last updated: 2026-12-17 ([S6-T51](docs/tasks/S6-T51.md) merged as package 0.13.12, after [S6-T50](docs/tasks/S6-T50.md) and [S6-T49](docs/tasks/S6-T49.md) (package 0.13.11) on 16 Dec: the newest entries under "Recent changes, newest first" below, where the merges recorded on this line since 16 Nov 2026 are kept)
 
 Project: **Search Simpli** (`search-simpli`)
 
@@ -18,6 +18,10 @@ or implementation tasks; current search behavior and native artifacts are unchan
 ## Recent changes, newest first (6 Dec to 10 Dec 2026 and the weeks before)
 
 Until 10 Dec 2026 these entries were one paragraph on the "Last updated" line above; they were moved here, sentence for sentence, into 33 dated entries, one per merge or per day where the paragraph ran several together, and keep the words they had, so "Earlier the same day", "Before it" and "The day before" at the start of an entry compare it with the entry above it (the later one). The older dated sections that follow (from "How the library is built") are unchanged. **To add the next merge:** put a new `### <date> — <task>: <what it did>` entry directly below this paragraph (above the first `###` entry), and change the parenthesis of the "Last updated" line to the date and the task.
+
+### 2026-12-17 — S6-T51: the token lists released in the fresh build (package 0.13.12), and what an update costs, measured
+
+[S6-T51](docs/tasks/S6-T51.md) merged in two parts. **Part 1, a measurement:** an update costs what the index costs, not what the batch costs. `searchd index --update` on small files of 1 to 3 KB: with nothing changed, 29.0 MiB, 0.15 s and 24.3 MB written at 6,000 files; 227.1 MiB, 1.56 s and 193.9 MB at 48,000; 456.0 MiB and 384.7 MB at 96,000 (the whole generation written again each time); 24 calls of 2,000 files write 12.5 times the bytes of one fresh build of the same 48,000 files and take four to five times as long, at 21 % of its peak. The table is in [docs/zig-engine-api.md](docs/zig-engine-api.md). **Part 2, built:** the fresh documents' token lists live in an arena of their own and are released once the occurrence pass has read them; the spilled merge of an update is given none, because it can fall back to the in-memory merge, which reads them again. A fresh build peaks at 721.9 MiB against 853.7 at 2,000 files of 20 to 60 KB, 1,082.7 against 1,145.2 at 48,000 small files, 572.6 against 574.4 at 24,000, 113.6 against 115.5 for one file of 10,484,736 bytes; an update's peak is unchanged; no time rose; every file of every generation byte-identical to 0.13.11's on every path three agents ran. The guard of the distinct-term count now sits at the map's real limit. Left open, in [its review](docs/reviews/2026-12-16-s6-t51-the-token-lists-released.md): no test fails if the release is removed (its test goes in with the next change under `zig/`); three comments. Next on the engine: what an update holds (the text of every unchanged file, 91.5 MiB of 227.1 at 48,000 files, and 82.5 MiB of work records), measured first; whether an update that changes nothing writes nothing is the maintainer's.
 
 ### 2026-12-16 — S6-T50: the Linux jobs get the compiler from a second source when the first fails
 

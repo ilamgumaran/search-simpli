@@ -7,7 +7,7 @@ The plans order the work: the [objective plan](../plans/2026-11-16-objective-pla
 files and the merges show on 10 Dec 2026; it sets no priority. The detail is in the row "Local context retrieval" of
 "Ready to build now" below and in [PROJECT-STATE.md](../../PROJECT-STATE.md), "Recent changes".
 
-- **Merged last (16 Dec):** [S6-T50](../tasks/S6-T50.md) (the two Linux jobs take the compiler from a second source when its download fails) and [S6-T49](../tasks/S6-T49.md) (package 0.13.11: three small releases in the fresh build; its peak 4 to 22.5 % lower, every file identical). **Before it (11 Dec):** [S6-T45](../tasks/S6-T45.md) (package 0.13.10: every temporary the publish renames is checked to be the write's own file, held open until the last look). **Before that (10 Dec):** [S6-T47](../tasks/S6-T47.md) (the front door, the process and this file, from [the audit of 10 Dec](../reviews/2026-12-10-docs-currency-audit.md)), [S6-T46](../tasks/S6-T46.md) (the reference and architecture documents brought up to the code), [S6-T41](../tasks/S6-T41.md) (package 0.13.9:
+- **Merged last (17 Dec):** [S6-T51](../tasks/S6-T51.md) (package 0.13.12: the fresh documents' token lists released after the occurrence pass, a fresh build of larger files peaks 15.4 % lower; and the measurement that an update costs what the index costs). **16 Dec:** [S6-T50](../tasks/S6-T50.md) (the two Linux jobs take the compiler from a second source when its download fails) and [S6-T49](../tasks/S6-T49.md) (package 0.13.11: three small releases in the fresh build; its peak 4 to 22.5 % lower, every file identical). **Before it (11 Dec):** [S6-T45](../tasks/S6-T45.md) (package 0.13.10: every temporary the publish renames is checked to be the write's own file, held open until the last look). **Before that (10 Dec):** [S6-T47](../tasks/S6-T47.md) (the front door, the process and this file, from [the audit of 10 Dec](../reviews/2026-12-10-docs-currency-audit.md)), [S6-T46](../tasks/S6-T46.md) (the reference and architecture documents brought up to the code), [S6-T41](../tasks/S6-T41.md) (package 0.13.9:
   the swap window of a temporary), [S6-T43](../tasks/S6-T43.md) (the per-case budget comparison for the evidence-pack replay), [S6-T44](../tasks/S6-T44.md) (a write-level
   test for each of the merge's seven unpinned checks) and [S6-T42](../tasks/S6-T42.md) (the two NFC timing tests read the thread's processor time);
   before them S6-T39 (package 0.13.8, 9 Dec) and S6-T40 (tests for the evidence-pack measurement, 9 Dec).
@@ -19,9 +19,9 @@ files and the merges show on 10 Dec 2026; it sets no priority. The detail is in 
 - **Next in the S7 plan:** S7-T5, the capability draft (one given file, the `auto` mode, kind and time filters, navigation
   apart from evidence, one coverage vocabulary), before any behaviour is built; the companion proposal
   [S7-T5 evidence and answer replay](../proposals/s7-t5-evidence-and-answer-replay.md) is merged as a record and binds nothing.
-  On the engine, next and not filed, in the order of [S6-T49](../tasks/S6-T49.md)'s ruling 29, each measured before it is built:
-  the term ids made in the chunk loop with the token lists released after the first pass; the encode fused with its
-  layout; the fresh build in bounded runs.
+  On the engine, next and not filed, in the order of [S6-T51](../tasks/S6-T51.md)'s ruling 35, each measured before it is built:
+  an update stops holding the text of unchanged files for the whole call; its work records attributed; then, for the
+  fresh build, the term ids made in the chunk loop redesigned, the encode fused with its layout, the build in bounded runs.
 - **Open, the owner's:** D1 to D10 of the S7 plan (among them D4, whether to merge [S6-T27](../tasks/S6-T27.md) with its
   acceptance shortfall, and D9 and D10, whether an update that changes nothing should publish and retention); CAP-21
   (host-supplied vectors, O-1 to O-10); CAP-23 (retention, Proposed); the held S4 of
