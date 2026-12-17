@@ -24,6 +24,7 @@ const indexer = @import("core").api.indexer;
 const snapshot_open = @import("core").api.snapshot_open;
 const find_module = @import("core").api.find;
 const ops = @import("operations").ops;
+const expansion = @import("core").api.query_expansion;
 const query_report = @import("operations").report;
 const service_module = @import("operations").service;
 const source = @import("core").api.source;
@@ -114,6 +115,11 @@ pub const usage_text =
         \\                       evidence envelope (citation + content +
         \\                       scores) intended for an LLM tool call;
         \\                       --json adds the query's warnings to it.
+        \\  expand <dir> "<query>" [--alternate "<text>"] [--rules <file>]
+        \\                       [--mini-vector <model> <intent> <vector-json>]
+        \\                       [--path-prefix <prefix>] [--top-k N]
+        \\                       experimental lexical-first cited passage search;
+        \\                       local vector lookup is explicitly opt-in.
         \\  search <folder> "<query>" [--top-k N] [--json] [--evidence]
         \\                       [--search-field content|filename|both]
         \\                       [--max-file-bytes N] [--max-total-bytes N]
@@ -376,6 +382,7 @@ pub const Command = union(enum) {
     index: IndexArgs,
     query: QueryArgs,
     evidence: QueryArgs,
+    expand: ExpandArgs,
     search: SearchArgs,
     find: FindArgs,
     scan: ScanArgs,
@@ -677,6 +684,7 @@ fn parseInner(p: *Parser) error{Usage}!Command {
         const args = QueryArgs{ .path = path, .text = text, .options = try parseQueryFlags(p, name) };
         return if (is_query) .{ .query = args } else .{ .evidence = args };
     }
+    if (std.mem.eql(u8, command, "expand")) return parseExpand(p);
     if (std.mem.eql(u8, command, "search")) return parseSearch(p);
     if (std.mem.eql(u8, command, "find")) return parseFind(p);
     if (std.mem.eql(u8, command, "scan")) return parseScan(p);
@@ -1954,4 +1962,216 @@ fn printApply(output: *std.Io.Writer, value: std.json.Value) !void {
     try output.print(" rejected={d} conflicts={d}", .{ field(value, "rejected").array.items.len, field(value, "conflicts").array.items.len });
     if (field(value, "recovered") == .string) try output.print(" recovered={s}", .{jsonText(field(value, "recovered"))});
     try output.writeByte('\n');
+}
+
+pub const ExpandArgs = struct {
+    path: []const u8,
+    text: []const u8,
+    top_k: usize = 10,
+    prefix: ?[]const u8 = null,
+    alternates: [expansion.max_alternatives][]const u8 = undefined,
+    count: usize = 0,
+    rules: ?[]const u8 = null,
+    vector: ?VectorArgs = null,
+};
+const VectorArgs = struct { model: []const u8, intent: []const u8, json: []const u8 };
+
+fn parseExpand(p: *Parser) error{Usage}!Command {
+    const command = "expand";
+    var args = ExpandArgs{
+        .path = p.next() orelse return p.missingArgument(command, "<dir>"),
+        .text = p.next() orelse return p.missingArgument(command, "<query>"),
+    };
+    if (!expansion.validText(args.text))
+        return p.usage("invalid value for", "expand query", null, " (expected 1–512 bytes of UTF-8 text)");
+    while (p.next()) |flag| {
+        if (std.mem.eql(u8, flag, "--alternate")) {
+            if (args.count == args.alternates.len)
+                return p.usage("invalid value for", flag, null, " (at most four alternatives)");
+            const alternate = try p.valueOf(flag);
+            if (!expansion.validText(alternate))
+                return p.usage("invalid value for", flag, null, " (expected 1–512 bytes of UTF-8 text)");
+            args.alternates[args.count] = alternate;
+            args.count += 1;
+        } else if (std.mem.eql(u8, flag, "--rules") and args.rules == null) {
+            args.rules = try p.valueOf(flag);
+        } else if (std.mem.eql(u8, flag, "--path-prefix") and args.prefix == null) {
+            args.prefix = try p.valueOf(flag);
+            if (!expansion.validText(args.prefix.?))
+                return p.usage("invalid value for", flag, null, " (expected a nonempty UTF-8 path prefix)");
+        } else if (std.mem.eql(u8, flag, "--top-k")) {
+            args.top_k = try p.ranged(flag, 1, expansion.max_top_k);
+        } else if (std.mem.eql(u8, flag, "--mini-vector") and args.vector == null) {
+            args.vector = .{
+                .model = try p.valueOf(flag),
+                .intent = try p.valueOf(flag),
+                .json = try p.valueOf(flag),
+            };
+            if (!expansion.validText(args.vector.?.model) or !expansion.validText(args.vector.?.intent) or args.vector.?.json.len > 16384)
+                return p.usage("invalid value for", flag, null, " (invalid model, intent or vector size)");
+        } else return p.usage("unknown or repeated flag for", command, flag, " (see searchd --help)");
+    }
+    if (args.vector != null and args.rules == null)
+        return p.usage("missing argument", "--rules", null, " (required with --mini-vector)");
+    return .{ .expand = args };
+}
+
+const RewriteTable = struct {
+    version: u32,
+    model: ?[]const u8 = null,
+    dimensions: usize = 0,
+    minimum: f64 = 0.90,
+    margin: f64 = 0.025,
+    rows: []const Row,
+    const Row = struct {
+        query: []const u8,
+        kind: enum { query, token } = .query,
+        alternatives: []const []const u8,
+        intent: []const u8 = "",
+        vector: []const f32 = &.{},
+    };
+};
+
+fn rewriteAlternatives(io: std.Io, arena: std.mem.Allocator, args: ExpandArgs, rules: []const u8, fallback: *[expansion.max_alternatives]expansion.Alternative) ![]const expansion.Alternative {
+    const data = std.Io.Dir.cwd().readFileAlloc(io, rules, arena, .limited(4 * 1024 * 1024)) catch |err|
+        return failedAt(.read_file, rules, "", err);
+    const table = try std.json.parseFromSliceLeaky(RewriteTable, arena, data, .{});
+    if (table.version != 1 or table.rows.len > expansion.max_rows or table.dimensions > expansion.max_dimensions or
+        !std.math.isFinite(table.minimum) or table.minimum < 0 or table.minimum > 1 or
+        !std.math.isFinite(table.margin) or table.margin <= 0 or table.margin > 1) return error.InvalidRewriteTable;
+
+    var exact: ?usize = null;
+    for (table.rows, 0..) |row, i| {
+        if (!expansion.validText(row.query) or row.alternatives.len == 0 or row.alternatives.len > fallback.len or
+            (row.intent.len != 0 and !expansion.validText(row.intent))) return error.InvalidRewriteTable;
+        for (row.alternatives) |alternative| if (!expansion.validText(alternative)) return error.InvalidRewriteTable;
+        if (row.kind == .query and std.mem.eql(u8, args.text, row.query) and matchesIntent(args.vector, row.intent))
+        {
+            if (exact != null) return error.AmbiguousRewriteRule;
+            exact = i;
+        }
+    }
+    if (exact) |i| return copyAlternatives(table.rows[i], fallback, .rule);
+
+    // Rewrite one explicitly approved token at a time and keep every other
+    // byte of the input. Never form a Cartesian product of alternatives.
+    var tokens = std.mem.tokenizeAny(u8, args.text, " \t\r\n");
+    var count: usize = 0;
+    while (tokens.next()) |token| {
+        for (table.rows) |row| {
+            if (row.kind != .token or !matchesIntent(args.vector, row.intent) or !std.mem.eql(u8, token, row.query)) continue;
+            const start = @intFromPtr(token.ptr) - @intFromPtr(args.text.ptr);
+            for (row.alternatives) |replacement| {
+                if (std.mem.eql(u8, token, replacement)) continue;
+                if (args.text.len - token.len + replacement.len > expansion.max_text_bytes) continue;
+                var buffer: [expansion.max_text_bytes]u8 = undefined;
+                const rewritten = try std.fmt.bufPrint(&buffer, "{s}{s}{s}", .{
+                    args.text[0..start], replacement, args.text[start + token.len ..],
+                });
+                for (fallback[0..count]) |existing| {
+                    if (std.mem.eql(u8, existing.text, rewritten)) break;
+                } else {
+                    fallback[count] = .{ .text = try arena.dupe(u8, rewritten), .origin = .rule };
+                    count += 1;
+                    if (count == fallback.len) return fallback[0..count];
+                }
+            }
+        }
+    }
+    if (count != 0) return fallback[0..count];
+
+    const request = args.vector orelse return &.{};
+    if (table.model == null or !std.mem.eql(u8, table.model.?, request.model) or table.dimensions == 0)
+        return error.RewriteModelMismatch;
+    const input = try std.json.parseFromSliceLeaky([]const f32, arena, request.json, .{});
+    var packed_query: [expansion.max_dimensions]i8 = undefined;
+    try expansion.quantize(input, packed_query[0..table.dimensions]);
+
+    // Only rows in the supplied intent partition are packed or considered.
+    const packed_rows = try arena.alloc(i8, table.rows.len * table.dimensions);
+    const rows = try arena.alloc(expansion.PackedRow, table.rows.len);
+    for (table.rows, rows, 0..) |row, *dst, i| {
+        dst.* = .{ .intent = row.intent, .vector = &.{} };
+        if (row.kind != .query or row.vector.len == 0 or !std.mem.eql(u8, row.intent, request.intent)) continue;
+        const v = packed_rows[i * table.dimensions ..][0..table.dimensions];
+        try expansion.quantize(row.vector, v);
+        dst.vector = v;
+    }
+    const winner = expansion.nearest(packed_query[0..table.dimensions], request.intent, rows, table.minimum, table.margin) orelse return &.{};
+    return copyAlternatives(table.rows[winner.row], fallback, .local_vector);
+}
+
+fn matchesIntent(request: ?VectorArgs, intent: []const u8) bool {
+    return intent.len == 0 or (request != null and std.mem.eql(u8, request.?.intent, intent));
+}
+
+fn copyAlternatives(row: RewriteTable.Row, out: *[expansion.max_alternatives]expansion.Alternative, origin: expansion.Origin) []const expansion.Alternative {
+    for (row.alternatives, out[0..row.alternatives.len]) |text, *alternate| alternate.* = .{ .text = text, .origin = origin };
+    return out[0..row.alternatives.len];
+}
+
+const RuleFallback = struct {
+    io: std.Io,
+    arena: std.mem.Allocator,
+    args: ExpandArgs,
+    failed: bool = false,
+
+    fn load(context: *anyopaque, out: *[expansion.max_alternatives]expansion.Alternative) anyerror![]const expansion.Alternative {
+        const self: *RuleFallback = @ptrCast(@alignCast(context));
+        return rewriteAlternatives(self.io, self.arena, self.args, self.args.rules.?, out) catch |err| {
+            self.failed = true;
+            return err;
+        };
+    }
+};
+
+pub fn runExpand(io: std.Io, allocator: std.mem.Allocator, args: ExpandArgs, output: *std.Io.Writer, errors: *std.Io.Writer) !u8 {
+    var arena_state = std.heap.ArenaAllocator.init(allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var dir = std.Io.Dir.cwd().openDir(io, args.path, .{}) catch |err| return failedAt(.open_index, args.path, "", err);
+    defer dir.close(io);
+    const engine = snapshot_open.open(arena, io, dir) catch |err| return failedAt(.open_index, args.path, "", err);
+    var alternate_storage: [expansion.max_alternatives]expansion.Alternative = undefined;
+    for (args.alternates[0..args.count], alternate_storage[0..args.count]) |text, *item|
+        item.* = .{ .text = text, .origin = .supplied };
+    var provider: RuleFallback = .{ .io = io, .arena = arena, .args = args };
+    var storage: [expansion.max_top_k]expansion.Hit = undefined;
+    // This command returns body evidence, not navigation from a filename.
+    // Leave title unset so path-only terms cannot create passage hits.
+    const hits = expansion.run(engine, arena, args.text, alternate_storage[0..args.count], if (args.rules != null) .{ .context = &provider, .load = RuleFallback.load } else null, .{
+        .top_k = args.top_k,
+        .path_prefix = args.prefix,
+    }, &storage) catch |err| {
+        if (!provider.failed) return err;
+        try errors.print("searchd: expand: rewrite configuration refused ({s})\n", .{@errorName(err)});
+        return 1;
+    };
+    var json = std.json.Stringify{ .writer = output };
+    try json.beginObject();
+    try json.objectField("schema");
+    try json.write("search-simpli.expansion.v1");
+    try json.objectField("query");
+    try json.write(args.text);
+    try json.objectField("generation");
+    try json.write(engine.generation);
+    try json.objectField("evidence");
+    try json.beginArray();
+    for (hits) |hit| {
+        const evidence = engine.evidence(hit.result);
+        try json.write(.{
+            .chunk_id = evidence.chunk_id,
+            .path = evidence.path,
+            .start_line = evidence.start_line,
+            .end_line = evidence.end_line,
+            .content = evidence.content,
+            .origin = @tagName(hit.origin),
+            .matched_query = hit.matched_query,
+            .lexical_score = evidence.lexical_score,
+        });
+    }
+    try json.endArray();
+    try json.endObject();
+    try output.writeByte('\n');
+    return 0;
 }
