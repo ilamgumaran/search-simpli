@@ -1,6 +1,6 @@
 # Project state and continuation handoff
 
-Last updated: 2026-12-16 ([S6-T49](docs/tasks/S6-T49.md) merged as package 0.13.11, the newest entry under "Recent changes, newest first" below, where the merges recorded on this line since 16 Nov 2026 are kept)
+Last updated: 2026-12-16 ([S6-T50](docs/tasks/S6-T50.md) merged, after [S6-T49](docs/tasks/S6-T49.md) as package 0.13.11 the same day: the newest entries under "Recent changes, newest first" below, where the merges recorded on this line since 16 Nov 2026 are kept)
 
 Project: **Search Simpli** (`search-simpli`)
 
@@ -18,6 +18,10 @@ or implementation tasks; current search behavior and native artifacts are unchan
 ## Recent changes, newest first (6 Dec to 10 Dec 2026 and the weeks before)
 
 Until 10 Dec 2026 these entries were one paragraph on the "Last updated" line above; they were moved here, sentence for sentence, into 33 dated entries, one per merge or per day where the paragraph ran several together, and keep the words they had, so "Earlier the same day", "Before it" and "The day before" at the start of an entry compare it with the entry above it (the later one). The older dated sections that follow (from "How the library is built") are unchanged. **To add the next merge:** put a new `### <date> — <task>: <what it did>` entry directly below this paragraph (above the first `###` entry), and change the parenthesis of the "Last updated" line to the date and the task.
+
+### 2026-12-16 — S6-T50: the Linux jobs get the compiler from a second source when the first fails
+
+[S6-T50](docs/tasks/S6-T50.md) merged: the two Linux jobs of `.github/workflows/checks.yml` install the pinned Zig 0.16.0 through one script, `scripts/ci_install_zig.sh`: the archive as before, checked against its sha256; only when that download itself fails, the `ziglang` package from the Python package index with its hash pinned; the version checked either way; an archive that arrives and does not match is never worked around. Earlier the same day both jobs had failed three times on `main` at that download (the address was slow; no test ran). 13 tests without the network; on GitHub a probe branch whose first address fails on purpose installed from the second source and passed every step. No engine, binding or contract file changed; the package stays 0.13.11. Left open, in [its review](docs/reviews/2026-12-16-s6-t50-a-second-source-for-the-compiler.md): a warning when the second source is used, exact comparisons in the tests, the wheel's compiler checked against the archive's, and `native-package.yml`, which installs the same package with no hash pin.
 
 ### 2026-12-16 — S6-T49: three small releases in the fresh build (package 0.13.11)
 
