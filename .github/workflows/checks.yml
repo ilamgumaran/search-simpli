@@ -115,24 +115,7 @@ jobs:
 
       - name: Install pinned Zig 0.16.0
         shell: bash
-        run: |
-          set -euo pipefail
-          archive="$RUNNER_TEMP/zig-x86_64-linux-0.16.0.tar.xz"
-          archive_url="https://ziglang.org/download/0.16.0/zig-x86_64-linux-0.16.0.tar.xz"
-          expected_sha256="70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00"
-
-          curl --fail --show-error --location --silent \
-            --connect-timeout 20 --max-time 180 \
-            --retry 3 --retry-delay 2 --retry-max-time 240 \
-            "$archive_url" --output "$archive"
-
-          printf '%s  %s\n' "$expected_sha256" "$archive" | sha256sum --check --status
-          tar -xf "$archive" -C "$RUNNER_TEMP"
-          zig_dir="$RUNNER_TEMP/zig-x86_64-linux-0.16.0"
-          test -x "$zig_dir/zig"
-          test "$("$zig_dir/zig" version)" = "0.16.0"
-          echo "$zig_dir" >> "$GITHUB_PATH"
-          echo "ZIG_GLOBAL_CACHE_DIR=$RUNNER_TEMP/zig-cache" >> "$GITHUB_ENV"
+        run: bash scripts/ci_install_zig.sh
 
       # S6-T15: the engine tests, and each step's total compared with the layer
       # checker's listing (scripts/check_test_counts.py; the checks job has no Zig,
@@ -200,24 +183,7 @@ jobs:
 
       - name: Install pinned Zig 0.16.0
         shell: bash
-        run: |
-          set -euo pipefail
-          archive="$RUNNER_TEMP/zig-x86_64-linux-0.16.0.tar.xz"
-          archive_url="https://ziglang.org/download/0.16.0/zig-x86_64-linux-0.16.0.tar.xz"
-          expected_sha256="70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00"
-
-          curl --fail --show-error --location --silent \
-            --connect-timeout 20 --max-time 180 \
-            --retry 3 --retry-delay 2 --retry-max-time 240 \
-            "$archive_url" --output "$archive"
-
-          printf '%s  %s\n' "$expected_sha256" "$archive" | sha256sum --check --status
-          tar -xf "$archive" -C "$RUNNER_TEMP"
-          zig_dir="$RUNNER_TEMP/zig-x86_64-linux-0.16.0"
-          test -x "$zig_dir/zig"
-          test "$("$zig_dir/zig" version)" = "0.16.0"
-          echo "$zig_dir" >> "$GITHUB_PATH"
-          echo "ZIG_GLOBAL_CACHE_DIR=$RUNNER_TEMP/zig-cache" >> "$GITHUB_ENV"
+        run: bash scripts/ci_install_zig.sh
 
       - name: Zig engine tests (ReleaseFast), each step's total against the listing
         run: python3 -u scripts/check_test_counts.py --run -- -Doptimize=ReleaseFast -j2
