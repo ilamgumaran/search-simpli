@@ -12,6 +12,8 @@ const apply = @import("apply.zig");
 const engine = @import("engine.zig");
 const mapping = @import("write_mapping_test.zig");
 const scope = @import("scope.zig");
+const checksum = @import("checksum.zig");
+const profile_section = @import("profile_section.zig");
 const snapshot_open = @import("snapshot_open.zig");
 
 const io = std.testing.io;
@@ -731,4 +733,59 @@ test "S6-T53 ruling 20: a range of no length is not advised: no call, nothing re
     try std.testing.expectEqual([5]u32{ 0, 0, 0, 0, 0 }, snapshot_open.test_advice_calls[1]);
     try std.testing.expectEqual(@as(usize, 0), snapshot_open.test_advice_seen[0][2].address);
     try std.testing.expectEqual(@as(usize, 0), snapshot_open.test_advice_seen[1][1].len);
+}
+
+// S6-T53 ruling 21 (the review's M8 and M9, checks of the previous profile's read that no test guarded):
+// `loadProfileSection` accepts the file only if its length and its header's checksum are the ones the
+// manifest binds. M9: a profile section that is whole and sealed, with a content of its own and the length the
+// manifest binds, but a checksum the manifest does not bind, is not used: the update writes the files a clean one
+// writes. M8, the length check on its own, cannot be shown by a test: `profile_section.open` then compares the
+// header's body length with the file's, and a section that passes it with a length other than the bound one has
+// another checksum than the bound one, so the length check is a second line behind the checksum check and
+// `open`'s (the same position as the host's check of S6-T53 ruling 17).
+
+fn tamperedProfileListing(arena: std.mem.Allocator, tamper: bool) ![]const u8 {
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    try tmp.dir.createDir(io, "out", .default_dir);
+    var out = try tmp.dir.openDir(io, "out", .{ .iterate = true });
+    defer out.close(io);
+    const all = try mapping.requests(arena);
+    for (all, 0..) |one, step| {
+        if (tamper and step == 3) {
+            var name_buffer: [32]u8 = undefined;
+            const name = try std.fmt.bufPrint(&name_buffer, "profile-{d}.hybprf", .{step});
+            const original = try out.readFileAlloc(io, name, arena, .unlimited);
+            const bytes = try arena.dupe(u8, original);
+            const flags = std.mem.readInt(u16, bytes[10..12], .little);
+            var position = bytes.len;
+            var found = false;
+            while (position > profile_section.header_len) {
+                position -= 1;
+                @memcpy(bytes, original);
+                bytes[position] ^= 0x01;
+                const sealed = checksum.compute(checksum.kindOfFlags(flags), bytes[0..24], bytes[profile_section.header_len..]);
+                std.mem.writeInt(u64, bytes[24..32], sealed, .little);
+                // The same length, whole and sealed, and not the section the manifest binds.
+                if (profile_section.open(arena, bytes)) |_| {
+                    found = true;
+                    break;
+                } else |_| {}
+            }
+            try std.testing.expect(found);
+            try out.writeFile(io, .{ .sub_path = name, .data = bytes });
+        }
+        // `keep_generations` 1: the tampered file is pruned, so only the carried content can differ.
+        _ = try mapping.okReport(try apply.applyChanges(arena, io, out, one, .{ .keep_generations = 1 }));
+    }
+    return mapping.listing(arena, out);
+}
+
+test "S6-T53 ruling 21 (M9): a previous profile section that is whole and sealed but is not the one the manifest binds is not used: the files written are a clean update's" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const clean = try tamperedProfileListing(arena, false);
+    const tampered = try tamperedProfileListing(arena, true);
+    try std.testing.expectEqualStrings(clean, tampered);
 }
