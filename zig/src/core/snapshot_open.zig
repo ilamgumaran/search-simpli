@@ -242,7 +242,9 @@ fn mapSection(io: std.Io, dir: std.Io.Dir, name: []const u8, len: usize, which: 
     defer file.close(io);
     const stat = file.stat(io) catch return null;
     if (stat.size < len) return null;
-    return mapReadOnly(file.handle, len);
+    const range = mapReadOnly(file.handle, len) orelse return null;
+    adviseWillNeed(range, .open, which);
+    return range;
 }
 
 /// S6-T35 (ruling 22): `mmap` through the system's own interface, every
@@ -267,6 +269,33 @@ pub fn mapReadOnly(fd: std.posix.fd_t, len: usize) ?engine.MappedBytes {
     if (posix.errno(result) != .SUCCESS) return null;
     return @as([*]align(std.heap.page_size_min) const u8, @ptrFromInt(result))[0..len];
 }
+
+/// Who asks for the advice of `adviseWillNeed`: an update that maps a section of
+/// the previous generation (`apply.zig`, `mapOrRead`) or a handle that maps one
+/// (`mapSection`).
+pub const AdviceSite = enum { update, open };
+
+/// S6-T53 (ruling 11, packaged as 0.13.14 by ruling 10): tells the system that
+/// the whole of a range this code just mapped will be read, so it may fetch
+/// the pages ahead of the checksum passes that read every page of it in order
+/// (`madvise`, `WILLNEED`). It is advice: the raw system call is used because
+/// `std.posix.madvise` marks a bad descriptor `unreachable`, and every result
+/// is ignored, with no error path, no log line and no change to what a
+/// refused map or a failed read does. `which` is the section's index (the
+/// update's five, the open's two); it is only counted by the test hook.
+pub fn adviseWillNeed(range: engine.MappedBytes, site: AdviceSite, which: usize) void {
+    if (range.len == 0) return;
+    if (@import("builtin").is_test) test_advice_calls[@intFromEnum(site)][which] += 1;
+    const real = std.posix.system.madvise(@constCast(range.ptr), range.len, std.posix.MADV.WILLNEED);
+    const result = if (@import("builtin").is_test and test_advice_refused) std.math.maxInt(@TypeOf(real)) else real;
+    _ = result;
+}
+
+/// Test hooks of `adviseWillNeed` (S6-T53 ruling 12): its calls counted per
+/// site and section, and, when set, every advice's result replaced by a failure
+/// (nonzero), so that a result a caller started to use would show.
+pub var test_advice_calls: [2][5]u32 = .{ .{ 0, 0, 0, 0, 0 }, .{ 0, 0, 0, 0, 0 } };
+pub var test_advice_refused: bool = false;
 
 /// S6-T35 (ruling 22): `munmap` of a range this open mapped. `std.posix.munmap`
 /// marks EINVAL and ENOMEM `unreachable` and any other value a panic or

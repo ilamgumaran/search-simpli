@@ -1543,6 +1543,7 @@ fn mapOrRead(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, name: []
         const size = std.math.cast(usize, stat.size) orelse break :mapped;
         if (size == 0) break :mapped;
         const range = snapshot_open.mapReadOnly(file.handle, size) orelse break :mapped;
+        snapshot_open.adviseWillNeed(range, .update, @intFromEnum(which));
         maps.ranges[@intFromEnum(which)] = range;
         if (@import("builtin").is_test) test_write_ranges[@intFromEnum(which)] = range;
         return range;
