@@ -74,3 +74,75 @@ test "the fold table is sorted and every output is valid UTF-8 in the pool" {
         try std.testing.expect(std.unicode.utf8ValidateSlice(out));
     }
 }
+
+// S6-T55 ruling 3: the key pass's normalisation takes its memory from a 512-byte stack buffer
+// (`std.heap.stackFallback`) at the two sites of `fold.zig` that call `nfc.normalize`; a term whose
+// normalised form does not fit falls back to the allocator, and its key is the one the full path gives.
+
+/// A pass-through allocator that counts the allocations asked of it.
+const AllocCount = struct {
+    parent: std.mem.Allocator,
+    allocs: usize = 0,
+
+    fn allocator(self: *AllocCount) std.mem.Allocator {
+        return .{ .ptr = self, .vtable = &.{ .alloc = alloc, .resize = resize, .remap = remap, .free = free } };
+    }
+    fn alloc(ctx: *anyopaque, len: usize, alignment: std.mem.Alignment, ret_addr: usize) ?[*]u8 {
+        const self: *AllocCount = @ptrCast(@alignCast(ctx));
+        self.allocs += 1;
+        return self.parent.rawAlloc(len, alignment, ret_addr);
+    }
+    fn resize(ctx: *anyopaque, memory: []u8, alignment: std.mem.Alignment, new_len: usize, ret_addr: usize) bool {
+        const self: *AllocCount = @ptrCast(@alignCast(ctx));
+        return self.parent.rawResize(memory, alignment, new_len, ret_addr);
+    }
+    fn remap(ctx: *anyopaque, memory: []u8, alignment: std.mem.Alignment, new_len: usize, ret_addr: usize) ?[*]u8 {
+        const self: *AllocCount = @ptrCast(@alignCast(ctx));
+        return self.parent.rawRemap(memory, alignment, new_len, ret_addr);
+    }
+    fn free(ctx: *anyopaque, memory: []u8, alignment: std.mem.Alignment, ret_addr: usize) void {
+        const self: *AllocCount = @ptrCast(@alignCast(ctx));
+        self.parent.rawFree(memory, alignment, ret_addr);
+    }
+};
+
+test "S6-T55 ruling 3: the key map over accented terms makes fewer than one allocation for every ten terms" {
+    const a = std.testing.allocator;
+    var arena_state = std.heap.ArenaAllocator.init(a);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    // 3,000 distinct terms, each with an accented letter (so each takes the full path and both sites).
+    const stems = [_][]const u8{ "caf\u{e9}", "na\u{ef}ve", "r\u{e9}sum\u{e9}", "\u{fc}ber", "se\u{f1}or", "gar\u{e7}on" };
+    const n = 3000;
+    const terms = try arena.alloc([]const u8, n);
+    for (terms, 0..) |*term, i| {
+        term.* = try std.fmt.allocPrint(arena, "{s}{c}{c}{c}", .{ stems[i % stems.len], 'a' + @as(u8, @intCast(i % 26)), 'a' + @as(u8, @intCast(i / 26 % 26)), 'a' + @as(u8, @intCast(i / 676)) });
+    }
+    var counted = AllocCount{ .parent = a };
+    var map = try fold.KeyMap.derive(a, counted.allocator(), terms);
+    defer map.deinit(a);
+    // Each term's key differs from the term (the accent is dropped), so the map holds every term.
+    try std.testing.expectEqual(@as(usize, n), map.len());
+    // Before: three allocations for each term. Now: the buffers' growth only.
+    try std.testing.expect(counted.allocs < n / 10);
+}
+
+test "S6-T55 ruling 3: a term too long for the stack buffer gets the key the full path gives it" {
+    const a = std.testing.allocator;
+    // 300 letters of two bytes: 600 bytes after F and after A's NFC, over the buffer's 512 at both sites.
+    const e_acute = "\u{e9}" ** 300;
+    const e_upper = "\u{c9}" ** 300;
+    const ya = "\u{44f}" ** 300;
+    const cases = [_]struct { term: []const u8, want: []const u8 }{
+        // the accent is dropped after a Latin letter, the fold lowercases
+        .{ .term = e_acute, .want = "e" ** 300 },
+        .{ .term = e_upper, .want = "e" ** 300 },
+        // a Cyrillic letter keeps its form: the key is the folded term itself
+        .{ .term = ya, .want = ya },
+    };
+    for (cases) |case| {
+        const got = try fold.key(a, case.term);
+        defer a.free(got);
+        try std.testing.expectEqualStrings(case.want, got);
+    }
+}
