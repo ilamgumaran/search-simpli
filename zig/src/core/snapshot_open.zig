@@ -285,16 +285,12 @@ pub const AdviceSite = enum { update, open };
 /// update's five, the open's two); it is only counted by the test hook.
 pub fn adviseWillNeed(range: engine.MappedBytes, site: AdviceSite, which: usize) void {
     if (range.len == 0) return;
-    if (@import("builtin").is_test) {
-        // S6-T55 ruling 1: in a test build the call goes through a replaceable function that records what
-        // it is really given (see `test_madvise`); the call's own line is the one a test plant changes.
-        test_advice_site = .{ @intFromEnum(site), which };
-        const result = test_madvise(@constCast(range.ptr), range.len, std.posix.MADV.WILLNEED);
-        _ = result;
-        return;
-    }
-    const result = std.posix.system.madvise(@constCast(range.ptr), range.len, std.posix.MADV.WILLNEED);
-    _ = result;
+    if (@import("builtin").is_test) test_advice_site = .{ @intFromEnum(site), which };
+    // S6-T55 rulings 1 and 9: one call expression for every build. The function is chosen at compile time (the
+    // recording hook in a test build, the system's `madvise` otherwise), so a test that sees this line's
+    // arguments sees the arguments of the call that ships. The result is ignored in every build.
+    const callee = if (@import("builtin").is_test) test_madvise else std.posix.system.madvise;
+    _ = callee(@constCast(range.ptr), range.len, std.posix.MADV.WILLNEED);
 }
 
 /// The system call's own signature and result (a C `int` through the platform's libc, a `usize` with a
@@ -330,6 +326,8 @@ fn recordingMadvise(address: AdviceAddress, len: usize, advice: u32) AdviceResul
         }
         return @bitCast(-@as(isize, @intFromEnum(std.posix.E.NOMEM)));
     }
+    // Test-only code, seen by no test: the hook's own forwarding to the system. What the system receives in a
+    // shipped build is the argument list of the one call line in `adviseWillNeed`, which the tests see through this hook.
     return std.posix.system.madvise(address, len, advice);
 }
 

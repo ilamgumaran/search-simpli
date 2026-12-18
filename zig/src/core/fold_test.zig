@@ -75,7 +75,8 @@ test "the fold table is sorted and every output is valid UTF-8 in the pool" {
     }
 }
 
-// S6-T55 ruling 3: the key pass's normalisation takes its memory from a 512-byte stack buffer
+// S6-T55 ruling 3: the key pass's normalisation takes its memory from a 512-byte stack buffer (it serves a term up to about 300 bytes: the buffer
+// also holds the allocator's own bookkeeping and the pass's other uses)
 // (`std.heap.stackFallback`) at the two sites of `fold.zig` that call `nfc.normalize`; a term whose
 // normalised form does not fit falls back to the allocator, and its key is the one the full path gives.
 
@@ -129,7 +130,8 @@ test "S6-T55 ruling 3: the key map over accented terms makes fewer than one allo
 
 test "S6-T55 ruling 3: a term too long for the stack buffer gets the key the full path gives it" {
     const a = std.testing.allocator;
-    // 300 letters of two bytes: 600 bytes after F and after A's NFC, over the buffer's 512 at both sites.
+    // 300 letters of two bytes: 600 bytes after F and after A's NFC, well over the buffer at both sites
+    // (by measurement the buffer serves terms up to about 300 bytes), so the fallback is taken.
     const e_acute = "\u{e9}" ** 300;
     const e_upper = "\u{c9}" ** 300;
     const ya = "\u{44f}" ** 300;
@@ -144,5 +146,14 @@ test "S6-T55 ruling 3: a term too long for the stack buffer gets the key the ful
         const got = try fold.key(a, case.term);
         defer a.free(got);
         try std.testing.expectEqualStrings(case.want, got);
+        // The fallback was taken: the long term made more allocations than the same term cut to 20 letters
+        // (40 bytes, served by the stack buffer at both sites). Cut the terms and the two counts are equal.
+        var long_count = AllocCount{ .parent = a };
+        const long_key = try fold.key(long_count.allocator(), case.term);
+        a.free(long_key);
+        var short_count = AllocCount{ .parent = a };
+        const short_key = try fold.key(short_count.allocator(), case.term[0..40]);
+        a.free(short_key);
+        try std.testing.expect(long_count.allocs > short_count.allocs);
     }
 }
