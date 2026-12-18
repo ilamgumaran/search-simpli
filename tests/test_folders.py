@@ -207,6 +207,74 @@ class FolderIndexTests(unittest.TestCase):
         for text in ("eA=", "eB==", "e A=", "eA==\n", "@@@@"):
             self.assertIsNone(strict_base64(text))
 
+    def test_an_update_that_changes_nothing_keeps_its_generation(self) -> None:
+        """S6-T56 (CAP-28): the cases of ruling 4 the reference can express, each on the engine's side.
+
+        The reference holds no sections, so it calls an update "nothing" when its own state is equal after
+        the call (roots, files with bytes, times and labels, skipped entries). The engine decides before it
+        builds and writes where it cannot tell; the two conflicts that cancel out are the one difference
+        (see the last two cases)."""
+        a, b = "# A\n\nalpha words\n", "# B\n\nbeta words\n"
+
+        def fresh() -> FolderIndex:
+            index = FolderIndex()
+            index.apply_changes({"roots": ROOTS, "changes": [
+                add_change("home", "a.md", a, mtime_ms=1000), add_change("home", "b.md", b, mtime_ms=2000),
+                add_change("school", "c.md", "# C\n\ngamma words\n", mtime_ms=3000),
+                {"op": "pending", "root_id": "home", "path": "later.md", "size": 99, "mtime_ms": 4000}]})
+            return index
+
+        kept = {
+            "an empty list": {"changes": []},
+            "a change with the stored bytes and the same time": {"changes": [dict(add_change("home", "a.md", a, mtime_ms=1000), op="change")]},
+            "an add of an existing path, same bytes and time": {"changes": [add_change("home", "b.md", b, mtime_ms=2000)]},
+            "a remove of a path the index does not hold": {"changes": [{"op": "remove", "root_id": "home", "path": "absent.md"}]},
+            "a rejected change": {"changes": [add_change("home", "x.md", "x", sha256="0" * 64)]},
+            "a move from a path the index does not hold": {"changes": [{"op": "move", "root_id": "home", "path": "m.md", "moved_from": "nothing.md"}]},
+            "two equal changes of one path": {"changes": [add_change("home", "a.md", a, mtime_ms=1000)] * 2},
+            "roots declared again as they are": {"roots": ROOTS, "changes": []},
+            "a remove_root of a root that is not there": {"changes": [{"op": "remove_root", "root_id": "absent"}]},
+            "a pending file with the same size and time": {"changes": [{"op": "pending", "root_id": "home", "path": "later.md", "size": 99, "mtime_ms": 4000}]},
+            "expect_generation right": {"expect_generation": 1, "changes": []},
+            # The engine writes here (it cannot tell that the bytes come back); the reference keeps.
+            "a remove, then an add of the same bytes and time": {"changes": [
+                {"op": "remove", "root_id": "home", "path": "a.md"}, add_change("home", "a.md", a, mtime_ms=1000)]},
+            "a change to other bytes, then back": {"changes": [
+                add_change("home", "a.md", b, mtime_ms=1000), add_change("home", "a.md", a, mtime_ms=1000)]},
+        }
+        written = {
+            "a change with the stored bytes and no time": {"changes": [dict(add_change("home", "a.md", a), op="change")]},
+            "a change with the stored bytes and another time": {"changes": [dict(add_change("home", "a.md", a, mtime_ms=1001), op="change")]},
+            "a change of the bytes": {"changes": [dict(add_change("home", "a.md", b, mtime_ms=1000), op="change")]},
+            "a move": {"changes": [{"op": "move", "root_id": "home", "path": "m.md", "moved_from": "a.md"}]},
+            "a root with another label": {"roots": [{"root_id": "home", "label": "Home, renamed"}], "changes": []},
+            "a root with required labels": {"roots": [{"root_id": "home", "required_labels": ["adults"]}], "changes": []},
+            "a root that stops retaining source": {"roots": [{"root_id": "home", "retain_source": False}], "changes": []},
+            "a new, empty root": {"roots": [{"root_id": "extra", "kind": "host"}], "changes": []},
+            "a remove_root of a root that is there": {"changes": [{"op": "remove_root", "root_id": "school"}]},
+            "a pending file with another size": {"changes": [{"op": "pending", "root_id": "home", "path": "later.md", "size": 5, "mtime_ms": 4000}]},
+        }
+        for name, request in kept.items():
+            with self.subTest(kept=name):
+                index = fresh()
+                before = (index.generation, json.dumps(index.list_files()), json.dumps(index.index_status()))
+                report = index.apply_changes(request)
+                self.assertIs(report.get("published"), False)
+                self.assertEqual(report["generation"], 1)
+                self.assertEqual((index.generation, json.dumps(index.list_files()), json.dumps(index.index_status())), before)
+        for name, request in written.items():
+            with self.subTest(written=name):
+                index = fresh()
+                report = index.apply_changes(request)
+                self.assertNotIn("published", report)
+                self.assertEqual((report["generation"], index.generation), (2, 2))
+        with self.assertRaises(ApplyError):
+            fresh().apply_changes({"expect_generation": 7, "changes": []})
+        # Nothing has been published before the first call: an empty first call publishes generation 1.
+        first = FolderIndex().apply_changes({"changes": []})
+        self.assertEqual(first["generation"], 1)
+        self.assertNotIn("published", first)
+
 
 if __name__ == "__main__":
     unittest.main()

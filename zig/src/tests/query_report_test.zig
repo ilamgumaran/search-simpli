@@ -455,6 +455,8 @@ test "S1-T23 3(c): ss_index_folder update skips a dangling and a self-referentia
     defer std.testing.allocator.free(old_manifest);
     try tmp.dir.symLink(io, "absent-target", "out/lexical-2.hyblex", .{});
     try tmp.dir.symLink(io, "documents-3.hybseg", "out/documents-3.hybseg", .{});
+    // S6-T56 (CAP-28): a file changes, or the update would keep generation 1.
+    try tmp.dir.writeFile(io, .{ .sub_path = "notes/a.md", .data = "alpha beta gamma\n" });
 
     const result = abi.ss_index_folder(out_z, notes_z, "{\"update\":true}") orelse {
         std.debug.print("ss_index_folder failed: {s}\n", .{abi.ss_last_error()});

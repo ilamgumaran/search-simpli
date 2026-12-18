@@ -227,6 +227,18 @@
  * modification time in the state. Additive: no other function, request
  * field, error code or index format version changes; ss_list_files still
  * writes "mtime_ms": null. */
+/* Contract 2.12.0 (S6-T56, CAP-28): an update that changes nothing writes
+ * nothing. When ss_apply_changes, or ss_index_folder with "update", would
+ * publish a generation that differs from the current one only in its number
+ * and what carries it, it keeps the current generation: no file is written,
+ * no file is pruned, the report's "generation" is the one that stays
+ * current, and the report ends with "published": false. That field is absent
+ * from the report of an update that wrote a generation, so a caller that
+ * sends "expect_generation" takes the number from the report, not the last
+ * number plus one. A changed modification time counts as a change. No
+ * function, request field, error code or index format version changes;
+ * every byte an update that publishes writes is as before
+ * (docs/requirements/cap-28-an-update-that-changes-nothing-writes-nothing.md). */
 #ifndef SEARCH_SIMPLI_H
 #define SEARCH_SIMPLI_H
 
@@ -255,7 +267,7 @@ typedef struct ss_handle ss_handle;
 
 /*
  * The engine contract/build version (contracts/CONTRACTS_VERSION), e.g.
- * "2.11.0". The returned pointer is static storage owned by the library:
+ * "2.12.0". The returned pointer is static storage owned by the library:
  * never pass it to ss_free(). Cannot fail.
  */
 const char *ss_version(void);
@@ -674,6 +686,14 @@ void ss_free(char *ptr);
  * not trusted: the update re-indexes every file and reports
  * "recovered": "missing_manifest".
  *
+ * Contract 2.12.0: with "update": true, a call that would publish a
+ * generation differing from the current one only in its number and what
+ * carries it writes nothing and prunes nothing: the report's "generation"
+ * is the one that stays current, "added", "changed", "removed", "moved"
+ * and "roots_removed" are 0, and the report ends with "published": false
+ * (the field is absent from the report of an update that wrote a
+ * generation). A changed modification time is a change.
+ *
  * A file larger than max_file_bytes is tombstoned, not silently kept: it is
  * counted (and named) under "too_large"/"too_large_paths", and its
  * previously indexed chunks (if any) are dropped from this generation. A
@@ -977,8 +997,11 @@ char *ss_roots(ss_handle *handle, const char *options_json);
  * "removed","moved","pending","unchanged","too_large","too_large_paths",
  * "unreadable","unreadable_paths","rejected","conflicts","ambiguous_moves",
  * "roots_removed","budget_exhausted","budget_exhausted_paths","bytes_read",
- * "ms","documents","terms","postings", and "recovered" when the previous
- * generation could not be read) to ss_free(), or NULL: SS_ERR_INVALID_ARGUMENT
+ * "ms","documents","terms","postings", "recovered" when the previous
+ * generation could not be read, and, since 2.12.0, "published": false last
+ * when the call changed nothing and kept the current generation, whose
+ * number "generation" then is: send it as "expect_generation", not the last
+ * number plus one) to ss_free(), or NULL: SS_ERR_INVALID_ARGUMENT
  * for a malformed or refused request (nothing is published; "stale:
  * generation is M" when expect_generation differs), SS_ERR_CAPACITY for
  * more than 10,000 changes or content over max_total_bytes, SS_ERR_IO when

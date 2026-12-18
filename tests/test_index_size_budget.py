@@ -459,6 +459,10 @@ class EngineIndexes(Accounts):
         folder, index = self.work / "folder-values", self.work / "index-values"
         write_folder(folder, files)
         self.searchd("index", str(folder), "--out", str(index), "--filename-index")
+        # S6-T56 (CAP-28): an update that changes nothing writes nothing, so one file changes first and
+        # the update writes generation 2, the one counted below.
+        files["d0/file-00.txt"] = "beta alpha0 gamma0\nline two of file 0\n"  # the same words, another order
+        write_folder(folder, files)
         update = json.loads(self.searchd("index", str(folder), "--out", str(index), "--filename-index",
                                          "--update").stdout)
         report = json.loads(run_budget(index).stdout)

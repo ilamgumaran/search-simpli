@@ -62,8 +62,9 @@ pub fn requests(allocator: std.mem.Allocator) ![5][]const u8 {
         }),
         // A rename.
         try request(allocator, false, &.{"{\"op\":\"move\",\"root_id\":\"home\",\"path\":\"n/note-7-renamed.md\",\"moved_from\":\"n/note-7.md\"}"}),
-        // Changes nothing.
-        try request(allocator, false, &.{}),
+        // S6-T56 (CAP-28): an update that changes nothing keeps its generation, so this step changes
+        // one file: the sequence still publishes a generation at every step.
+        try request(allocator, false, &.{try change(allocator, "change", "n/note-2.md", "# Note 2\n\nthe tide table was copied out again\n")}),
         // A second rename, then a change.
         try request(allocator, false, &.{
             "{\"op\":\"move\",\"root_id\":\"home\",\"path\":\"n/note-8-renamed.md\",\"moved_from\":\"n/note-8.md\"}",

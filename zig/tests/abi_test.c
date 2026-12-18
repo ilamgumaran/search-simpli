@@ -19,6 +19,7 @@
  * kept as byte prefixes and the 2.0.0 additions checked after them.
  * Contract 2.10.0 (S6-T24): one more, ss_scan, with its error paths.
  * Contract 2.11.0 (S6-T28): two more, ss_profile and ss_folder_profile.
+ * Contract 2.12.0 (S6-T56): no new function; ss_version names the new version.
  */
 
 #ifndef _POSIX_C_SOURCE
@@ -174,7 +175,7 @@ int main(void) {
         return 1;
     }
 
-    expect_streq("ss_version", "2.11.0", ss_version());
+    expect_streq("ss_version", "2.12.0", ss_version());
 
     long long generation = ss_import_json(dir, demo_interchange_json, strlen(demo_interchange_json));
     expect_true("ss_import_json publishes generation 1", generation == 1, "unexpected generation/error code");

@@ -495,7 +495,11 @@ class SearchSimpli {
 
   /// `ss_apply_changes()`: publishes one new generation in [dirPath]
   /// (created if missing) from host-fed [changes] (implementation section
-  /// 6: `{"expect_generation"?, "roots"?, "changes": [...]}`). Static, like
+  /// 6: `{"expect_generation"?, "roots"?, "changes": [...]}`), unless the
+  /// call changes nothing: then nothing is written, the report's
+  /// [ApplyChangesReport.published] is false and its generation is the one
+  /// that stays current (contract 2.12.0), the number to send as
+  /// `expect_generation` next. Static, like
   /// [indexFolder]: it writes a directory, not an open handle; close and
   /// reopen a [SearchSimpli] on [dirPath] to read the new generation.
   ///
@@ -601,7 +605,8 @@ class SearchSimpli {
   }
 
   /// `ss_index_folder()`: indexes the folder at [folderPath] and atomically
-  /// publishes (or re-publishes/updates) a lexical-only snapshot into
+  /// publishes (or updates; an update that changes nothing publishes nothing
+  /// and its [IndexFolderReport.published] is false) a lexical-only snapshot into
   /// [dirPath] (created, including parent directories, if missing) —
   /// exactly what `searchd index` does. Returns the typed
   /// [IndexFolderReport] (docs/tasks/S1-T4.md criterion 1).

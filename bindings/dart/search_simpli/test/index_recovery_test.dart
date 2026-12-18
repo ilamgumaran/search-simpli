@@ -165,6 +165,38 @@ void main() {
     });
   });
 
+  group('contract 2.12.0: published (S6-T56, CAP-28)', () {
+    test('is true when the field is absent, false when the update kept its generation, and round-trips', () {
+      final plain = _parse('');
+      expect(plain.published, isTrue);
+      expect(plain.toJson().containsKey('published'), isFalse);
+      final kept = _parse(',"published":false');
+      expect(kept.published, isFalse);
+      expect(kept.toJson()['published'], isFalse);
+      expect(IndexFolderReport.fromJson(kept.toJson()).published, isFalse);
+    });
+
+    test('through the library: an update with nothing changed keeps its generation, prunes nothing and says so', () {
+      final folder = Directory.systemTemp.createTempSync('ss-dart-kept-in-');
+      final out = Directory.systemTemp.createTempSync('ss-dart-kept-out-');
+      addTearDown(() {
+        folder.deleteSync(recursive: true);
+        out.deleteSync(recursive: true);
+      });
+      File('${folder.path}/a.md').writeAsStringSync('alpha evidence about the lighthouse\n');
+      final built = SearchSimpli.indexFolder(out.path, folder.path);
+      expect((built.generation, built.published), (1, true));
+      const upd = IndexFolderOptions(update: true, keepGenerations: 1);
+      final kept = SearchSimpli.indexFolder(out.path, folder.path, options: upd);
+      expect((kept.generation, kept.published, kept.unchanged), (1, false, 1));
+      expect(kept.prunedFiles, isNull);
+      expect(kept.documents, built.documents);
+      File('${folder.path}/a.md').writeAsStringSync('alpha evidence about the lighthouse and the tide\n');
+      final changed = SearchSimpli.indexFolder(out.path, folder.path, options: upd);
+      expect((changed.generation, changed.published, changed.changed), (2, true, 1));
+    });
+  });
+
   group('contract 2.9.0: notRead (S6-T23, which files are text)', () {
     test('parses the kinds, is empty when the field is absent, and round-trips', () {
       final r = _parse(',"not_read":{"bad_name":1,"binary":2,"image":3}');

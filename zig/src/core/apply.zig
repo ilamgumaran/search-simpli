@@ -8,6 +8,10 @@
 //! (`lifecycle.publishLeasedKeepingWithSource`: documents, lexical and source
 //! sections bound by the manifest, and the recovery-state section), then
 //! writes `INDEX-STATE.json` as a version 3 pointer to that section (S4-T4).
+//! Unless the generation it would publish differs from the current one only
+//! in its number and what carries it (S6-T56, CAP-28, `keepsGeneration`):
+//! then it writes nothing, prunes nothing and reports `"published":false`
+//! with the generation that stays current.
 //!
 //! `index_folder` (`indexer.zig`) is a walk that builds a batch of `walk`
 //! changes for its one `local` root and calls `applyBatch`, so one code path
@@ -193,6 +197,10 @@ pub const Report = struct {
     pruned_files: usize = 0,
     prune_failures: usize = 0,
     recovered: ?[]const u8 = null,
+    /// S6-T56 (CAP-28): the update changed nothing, so it kept the current generation and wrote
+    /// nothing; `generation` is the one that stays current. Reported as `"published": false`,
+    /// and in no other report.
+    kept: bool = false,
 };
 
 pub const Outcome = union(enum) {
@@ -905,6 +913,7 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
     var previous_filename: ?manifest.FilenameMetadata = null;
     var previous_profile: ?profile_section.Section = null;
     var previous_stream: ?lexical_segment.Stream = null;
+    var previous_manifest: ?manifest.Manifest = null;
     // S6-T37: declared before the stream's `defer` so that on every way out
     // the stream is dropped first and the mappings after it.
     var previous_maps = PreviousMaps{};
@@ -942,6 +951,7 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
             if (options.filename_index == null) options.filename_index = opened.engine.filename_index_enabled;
             previous_source = opened.source;
             previous_filename = opened.metadata.filename;
+            previous_manifest = opened.metadata;
             if (opened.metadata.meta.len != 0) previous_meta = try manifest.parseMeta(allocator, opened.metadata.meta);
             previous_profile = try loadProfileSection(allocator, io, dir.?, opened.metadata.meta, &previous_maps);
         }
@@ -1389,6 +1399,41 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
     work.initial = .empty;
     if (@import("builtin").is_test) if (test_after_changes) |hook| hook();
     // --- build the generation -----------------------------------------
+    // S6-T56 (CAP-28): an update that changes nothing writes nothing. Under the lease, before a
+    // generation is numbered, merged or encoded: when the generation this call would publish
+    // differs from the current one only in its number and what follows from it, the current
+    // generation stays and the report says so (`Report.kept`).
+    if (dir) |d| if (previous_engine) |prev| keep: {
+        if (@import("builtin").is_test and test_force_write) break :keep;
+        if (options.generation != null or recovered != null) break :keep;
+        const held = KeptInputs{
+            .manifest = previous_manifest orelse break :keep,
+            .meta = previous_meta orelse break :keep,
+            .state = previous_state orelse break :keep,
+            .state_bound = previous_state_section != null,
+            .profile = previous_profile,
+            .source = previous_source,
+        };
+        if (!keepsGeneration(allocator, io, d, &work, options, prev, held, current)) break :keep;
+        stages.mark("changes");
+        report.generation = prev.generation;
+        report.kept = true;
+        report.too_large_paths = try too_large.toOwnedSlice(allocator);
+        report.unreadable_paths = try unreadable.toOwnedSlice(allocator);
+        report.budget_exhausted_paths = try exhausted.toOwnedSlice(allocator);
+        report.walk_binary = walk_binary;
+        report.rejected = try rejected.toOwnedSlice(allocator);
+        report.conflicts = try conflicts.toOwnedSlice(allocator);
+        report.ambiguous_moves = try ambiguous.toOwnedSlice(allocator);
+        report.roots_removed = roots_removed;
+        report.bytes_read = bytes_read;
+        report.documents = held.manifest.document_count;
+        report.terms = held.manifest.term_count;
+        report.postings = held.manifest.posting_count;
+        report.ms = (nowNs(io) - started) / std.time.ns_per_ms;
+        stages.mark("report");
+        return .{ .ok = report };
+    };
     stages.mark("changes");
     const generation = options.generation orelse try generation_alloc.nextFreeGeneration(allocator, io, dir.?);
     stages.mark("next_free_generation");
@@ -1451,6 +1496,146 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
     report.ms = (nowNs(io) - started) / std.time.ns_per_ms;
     stages.mark("report");
     return .{ .ok = report };
+}
+
+/// S6-T56, test builds only: the test of `keepsGeneration` is switched off, so a test can make the
+/// write the call would make when it keeps (the forced write) and compare the two.
+pub var test_force_write: bool = false;
+
+const KeptInputs = struct {
+    manifest: manifest.Manifest,
+    meta: manifest.Meta,
+    state: incremental_state.State,
+    /// The state came from the generation's bound section, not from `INDEX-STATE.json` or a rebuild.
+    state_bound: bool,
+    profile: ?profile_section.Section,
+    source: ?source.Section,
+};
+
+fn sameStrings(a: []const []const u8, b: []const []const u8) bool {
+    if (a.len != b.len) return false;
+    for (a, b) |x, y| if (!std.mem.eql(u8, x, y)) return false;
+    return true;
+}
+
+fn sameOptional(a: ?[]const u8, b: ?[]const u8) bool {
+    if (a == null or b == null) return a == null and b == null;
+    return std.mem.eql(u8, a.?, b.?);
+}
+
+/// S6-T56 (CAP-28, FR-51): whether the generation `buildGeneration` would write from `work` is the
+/// current one apart from its number and what follows from the number (docs/tasks/S6-T56.md,
+/// rulings 12 and 13). True only when every term can be shown; where the test cannot tell it is
+/// false and the call writes as it always did. Reads the work table and the previous generation's
+/// decoded values; allocates nothing that outlives the call (the pointer's bytes are read into a
+/// stack buffer).
+fn keepsGeneration(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, work: *const Work, options: Options, prev: engine_module.Engine, held: KeptInputs, current: u64) bool {
+    const mf = held.manifest;
+    // The generation is the current one, bound to a state section, written in the form a writer
+    // writes today (an older form is a change: the first update brings it up).
+    if (!held.state_bound or current == 0 or prev.generation != current or mf.generation != current) return false;
+    if (options.fresh or !options.profile or held.profile == null) return false;
+    if (mf.format_version != manifest.version_v2 or !mf.xxh3_sections or !mf.lexical_v3 or !mf.lexical_v4 or !mf.text_once or
+        !mf.state_v3 or !mf.has_positions or mf.state == null or mf.vector_dimensions != 0 or !std.mem.eql(u8, mf.embedding_model_id, "none")) return false;
+    if (!std.mem.eql(u8, mf.analyzer_id, options.analyzer.label())) return false;
+    if ((mf.filename != null) != (options.filename_index orelse false)) return false;
+    if (mf.catalog_v6 != (mf.filename != null)) return false;
+    var any_retain = false;
+    for (work.roots.items) |root| if (root.entry.retain_source) {
+        any_retain = true;
+    };
+    if (mf.hasSource() != any_retain) return false;
+    if (held.state.generation != current or !std.mem.eql(u8, held.state.analyzer_id, mf.analyzer_id)) return false;
+
+    // The options against what the generation records.
+    const meta = held.meta;
+    if ((meta.readable != null) != options.readable) return false;
+    if (meta.readable) |id| if (!std.mem.eql(u8, id, "text-sniff-v1")) return false;
+    if (meta.source_section_version != (if (any_retain) source_v2.version else 0)) return false;
+    if (meta.chunkers.len == 0 or meta.chunkers.len > 2) return false;
+    for (meta.chunkers, 0..) |entry, index| {
+        const expected = if (index == 0) chunker.chunker_id else chunker.Kind.md_section.id();
+        if (!std.mem.eql(u8, entry.id, expected) or entry.max_chars != options.max_chars or entry.overlap_lines != options.overlap_lines) return false;
+    }
+    // A second chunker is listed only while some document uses it.
+    var uses_markdown = false;
+    if (meta.chunkers.len == 2) {
+        for (prev.documents) |document| if (document.chunker_index == 1) {
+            uses_markdown = true;
+            break;
+        };
+        if (!uses_markdown) return false;
+    }
+
+    // The roots, in order, against the manifest's record and the state's.
+    if (work.roots.items.len != meta.roots.len or work.roots.items.len != held.state.roots.len) return false;
+    for (work.roots.items, meta.roots, held.state.roots) |root, recorded, in_state| {
+        const e = root.entry;
+        if (!std.mem.eql(u8, e.root_id, recorded.root_id) or !std.mem.eql(u8, e.label, recorded.label) or !std.mem.eql(u8, e.kind, recorded.kind) or
+            !sameStrings(e.required_labels, recorded.required_labels) or e.retain_source != recorded.retain_source or !std.mem.eql(u8, e.origin, recorded.origin)) return false;
+        if (!std.mem.eql(u8, e.root_id, in_state.root_id) or !std.mem.eql(u8, e.label, in_state.label) or !std.mem.eql(u8, e.kind, in_state.kind) or
+            !sameStrings(e.required_labels, in_state.required_labels) or e.retain_source != in_state.retain_source or !std.mem.eql(u8, e.origin, in_state.origin)) return false;
+    }
+
+    // The files, one by one, against the state the generation binds.
+    if (work.files.count() != work.order.items.len) return false;
+    var position: usize = 0;
+    var last_root: ?[]const u8 = null;
+    var last_retains = false;
+    for (held.state.files) |entry| {
+        if (work.rootIndex(entry.root_id) == null) return false;
+        if (position >= work.order.items.len) return false;
+        const file = work.files.get(work.order.items[position]) orelse return false;
+        position += 1;
+        if (!std.mem.eql(u8, file.root_id, entry.root_id) or !std.mem.eql(u8, file.rel, entry.path) or file.status != entry.status) return false;
+        if (file.fresh != null or file.moved_from != null or file.size != entry.size or file.mtime_ms != entry.mtime_ms) return false;
+        if (!sameStrings(file.labels, entry.required_labels) or !std.mem.eql(u8, file.hash, entry.hash)) return false;
+        if (!sameOptional(file.recorded_moved_from, entry.moved_from) or !sameOptional(file.chunker, entry.chunker)) return false;
+        if (file.status == .pending) {
+            if (file.prev_record != null) return false;
+            continue;
+        }
+        const previous_record = file.prev_record orelse return false;
+        if (!std.mem.eql(u8, previous_record, file.record)) return false;
+        // What the build would take from the files' bytes must already be in the generation: a
+        // source record that agrees with a text read this run, a profile record that carries the
+        // file's time. A file the build would profile or retain for the first time is a change.
+        if (last_root == null or !std.mem.eql(u8, last_root.?, file.root_id)) {
+            last_root = file.root_id;
+            last_retains = work.roots.items[work.rootIndex(file.root_id).?].entry.retain_source;
+        }
+        const retains = last_retains;
+        if (retains and file.read != null) {
+            const section = held.source orelse return false;
+            const record = section.find(file.record) orelse return false;
+            if (record.text_length != file.read.?.len or !std.mem.eql(u8, &std.fmt.bytesToHex(record.sha256, .lower), file.hash)) return false;
+        }
+        if (held.profile.?.find(file.record)) |recorded| {
+            if (recorded.modified_ms != file.mtime_ms) return false;
+        } else if (file.read != null or (retains and if (held.source) |section| section.find(file.record) != null else false)) return false;
+    }
+    if (position != work.order.items.len) return false;
+
+    // The files given but not indexed in full.
+    var counted: usize = 0;
+    for (meta.skipped) |entry| {
+        if (work.rootIndex(entry.root_id) == null) continue;
+        counted += 1;
+        const record = scope.recordPath(allocator, entry.root_id, entry.path) catch return false;
+        defer allocator.free(record);
+        const now = work.skipped.get(record) orelse return false;
+        if (!std.mem.eql(u8, now.root_id, entry.root_id) or !std.mem.eql(u8, now.path, entry.path) or now.size != entry.size or
+            !sameStrings(now.required_labels, entry.required_labels) or !sameOptional(now.reason, entry.reason)) return false;
+    }
+    if (counted != work.skipped.count()) return false;
+
+    // `INDEX-STATE.json` is the pointer this generation's write would have left.
+    const bound = mf.state.?;
+    const expected = incremental_state.encodePointer(allocator, .{ .generation = current, .analyzer_id = mf.analyzer_id, .state_file = bound.file }) catch return false;
+    defer allocator.free(expected);
+    var buffer: [512]u8 = undefined;
+    const found = dir.readFile(io, incremental_state.state_file, &buffer) catch return false;
+    return std.mem.eql(u8, found, expected);
 }
 
 const Previous = struct {
@@ -4696,6 +4881,12 @@ pub fn writeReportJson(json: *std.json.Stringify, report: Report) !void {
     if (report.recovered) |value| {
         try json.objectField("recovered");
         try json.write(value);
+    }
+    // S6-T56 (CAP-28, contracts 2.12.0): present, and false, only when the update kept its
+    // generation; absent from every report of an update that published.
+    if (report.kept) {
+        try json.objectField("published");
+        try json.write(false);
     }
     try json.endObject();
 }

@@ -700,7 +700,7 @@ fn handleApply(server: *Server, allocator: std.mem.Allocator, id: ?std.json.Valu
         try writeError(output, id, if (err == error.WriterBusy) -32006 else -32603, if (err == error.WriterBusy) "Writer busy: another writer holds WRITER.LOCK" else message);
         return;
     };
-    if (result == .ok) server.reopen = true;
+    if (result == .ok and !ops.keptGeneration(result)) server.reopen = true;
     try writeOperation(output, id, result);
 }
 
@@ -1005,6 +1005,16 @@ test "S3-T4: the RPC folder methods, the command-line scope and apply_changes ga
     const applied = try Call.run(service, &writer, workspaces, a, "{\"jsonrpc\":\"2.0\",\"id\":10,\"method\":\"apply_changes\",\"params\":{\"expect_generation\":1,\"changes\":[{\"op\":\"remove\",\"root_id\":\"school\",\"path\":\"week.md\"}]}}");
     try std.testing.expect(std.mem.indexOf(u8, applied, "\"result\":{\"generation\":2,") != null);
     try std.testing.expect(writer.reopen);
+    // S6-T56 (CAP-28, FR-55): an update that changes nothing keeps generation 2, says so, and the
+    // caller is not told to reopen; what the server answers is the same before and after it.
+    writer.reopen = false;
+    const find_line = "{\"jsonrpc\":\"2.0\",\"id\":11,\"method\":\"find\",\"params\":{\"query\":\"tide\"}}";
+    const answer_before = try Call.run(service, &writer, workspaces, a, find_line);
+    const kept = try Call.run(service, &writer, workspaces, a, "{\"jsonrpc\":\"2.0\",\"id\":12,\"method\":\"apply_changes\",\"params\":{\"expect_generation\":2,\"changes\":[]}}");
+    try std.testing.expect(std.mem.indexOf(u8, kept, "\"result\":{\"generation\":2,") != null);
+    try std.testing.expect(std.mem.endsWith(u8, kept, ",\"published\":false}}"));
+    try std.testing.expect(!writer.reopen);
+    try std.testing.expectEqualStrings(answer_before, try Call.run(service, &writer, workspaces, a, find_line));
 }
 
 // ---------------------------------------------------- S6-T31 tests ---
@@ -1149,6 +1159,53 @@ test "S6-T31: rpc.Served after two publishes in a row with no request between" {
     // Two publishes with no request between: one reopen, not two.
     try std.testing.expectEqual(@as(usize, 2), served.current.opens);
     try S6T31Rpc.present(try S6T31Rpc.ask(&served, a, "list_files", "{}"), "fourth.md");
+}
+
+/// S6-T56 test helper: every entry of `dir` with what a listing shows (name, size, inode, modification
+/// and change time), in name order.
+fn keptListing(a: std.mem.Allocator, dir: std.Io.Dir) ![]const u8 {
+    const io_ = std.testing.io;
+    var names = std.ArrayList([]const u8).empty;
+    var it = dir.iterate();
+    while (try it.next(io_)) |entry| try names.append(a, try a.dupe(u8, entry.name));
+    std.mem.sort([]const u8, names.items, {}, struct {
+        fn lessThan(_: void, x: []const u8, y: []const u8) bool {
+            return std.mem.order(u8, x, y) == .lt;
+        }
+    }.lessThan);
+    var out = std.ArrayList(u8).empty;
+    for (names.items) |name| {
+        const stat = try dir.statFile(io_, name, .{});
+        try out.print(a, "{s} {d} {d} {d} {d}\n", .{ name, stat.size, stat.inode, stat.mtime.nanoseconds, stat.ctime.nanoseconds });
+    }
+    return out.toOwnedSlice(a);
+}
+
+test "S6-T56 FR-55: a running server does not open the index again after an update that kept its generation, and does after one that published" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const io = std.testing.io;
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    _ = (try apply.applyChanges(a, io, tmp.dir, s6_t31_first, .{})).ok;
+    const path = try std.fmt.allocPrint(a, ".zig-cache/tmp/{s}", .{tmp.sub_path});
+    var served = try Served.open(std.testing.allocator, io, path, .{ .allow_write = true, .dir_path = path, .io = io });
+    defer served.close();
+    const opens = served.current.opens;
+    const before = try S6T31Rpc.ask(&served, a, "list_files", "{}");
+    const folder_before = try keptListing(a, tmp.dir);
+    const kept = try S6T31Rpc.ask(&served, a, "apply_changes", "{\"expect_generation\":1,\"changes\":[]}");
+    try std.testing.expectEqualStrings(folder_before, try keptListing(a, tmp.dir));
+    try S6T31Rpc.present(kept, "\"generation\":1,");
+    try S6T31Rpc.present(kept, ",\"published\":false}}");
+    try std.testing.expectEqual(opens, served.current.opens);
+    try std.testing.expectEqualStrings(before, try S6T31Rpc.ask(&served, a, "list_files", "{}"));
+    // The same call with a change publishes, and the server opens the new generation.
+    const published = try S6T31Rpc.ask(&served, a, "apply_changes", "{\"expect_generation\":1,\"changes\":[{\"op\":\"remove\",\"root_id\":\"school\",\"path\":\"week.md\"}]}");
+    try S6T31Rpc.present(published, "\"generation\":2,");
+    try S6T31Rpc.absent(published, "published");
+    try std.testing.expectEqual(opens + 1, served.current.opens);
 }
 
 test "S6-T31: rpc.Served with MANIFEST removed, the folder removed, then the index published again" {

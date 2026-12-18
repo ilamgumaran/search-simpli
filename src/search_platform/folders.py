@@ -573,6 +573,15 @@ class FolderIndex:
         for entry in files.values():
             entry["recorded_moved_from"] = entry.pop("moved_from", None) or entry.get("recorded_moved_from")
             entry["moved_from"] = None
+        # S6-T56 (CAP-28): an update that changes nothing keeps the generation. The reference holds no
+        # sections, so "nothing" is its own state equal after the call: the roots, the files with their
+        # bytes, times and labels, and the skipped entries. (The engine decides before it builds, from the
+        # same inputs, and writes where it cannot tell: two conflicts that cancel out are a write there and
+        # a kept generation here.) Nothing has been published before the first call.
+        if self.generation > 0 and roots == self.roots and files == self.files and skipped == self.skipped:
+            report["generation"] = self.generation
+            report["published"] = False
+            return report
         self.roots, self.files, self.skipped = roots, files, skipped
         self.generation += 1
         report["generation"] = self.generation

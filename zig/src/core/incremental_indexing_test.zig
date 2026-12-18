@@ -749,6 +749,8 @@ test "lost MANIFEST with only generation 2 on disk publishes generation 3, gener
     var s14_documents: [65536]u8 = undefined;
     var s14_lexical: [65536]u8 = undefined;
     _ = try indexOnce(arena, io, root, out);
+    // S6-T56 (CAP-28): a file changes, or the second update would keep generation 1.
+    try root.writeFile(io, .{ .sub_path = "a.md", .data = "alpha evidence about recovery, said again\n" });
     _ = try indexOnce(arena, io, root, out);
     try out.deleteFile(io, "MANIFEST");
     try out.deleteFile(io, "documents-1.hybseg");
