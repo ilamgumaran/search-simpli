@@ -191,7 +191,8 @@ pub const usage_text =
         \\  apply <dir> --changes <file> [--expect-generation N]
         \\                       [--allow-file-reads] [--filename-index] [--json]
         \\                       publish one new generation from host-fed
-        \\                       changes (docs/folder-knowledge-
+        \\                       changes (none when they change nothing)
+        \\                       (docs/folder-knowledge-
         \\                       implementation.md section 6); prints a
         \\                       summary, or the full report with --json.
         \\                       `file` changes are read only with
