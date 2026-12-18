@@ -690,6 +690,13 @@ fn adviceRun(arena: std.mem.Allocator, refused: bool) !struct { counts: [5][5]u3
         snapshot_open.test_advice_calls = .{ .{ 0, 0, 0, 0, 0 }, .{ 0, 0, 0, 0, 0 } };
         _ = try mapping.okReport(try apply.applyChanges(arena, io, out, one, .{}));
         counts[step] = snapshot_open.test_advice_calls[@intFromEnum(snapshot_open.AdviceSite.update)];
+        // S6-T53 ruling 20: what each call was handed is the whole mapped range and `WILLNEED`.
+        if (step > 0) for (snapshot_open.test_advice_seen[@intFromEnum(snapshot_open.AdviceSite.update)], apply.test_write_ranges) |seen, range| {
+            try std.testing.expect(range.len != 0);
+            try std.testing.expectEqual(@intFromPtr(range.ptr), seen.address);
+            try std.testing.expectEqual(range.len, seen.len);
+            try std.testing.expectEqual(@as(u32, @intCast(std.posix.MADV.WILLNEED)), seen.advice);
+        };
         // An update never advises as a handle does.
         for (snapshot_open.test_advice_calls[@intFromEnum(snapshot_open.AdviceSite.open)]) |n| try std.testing.expectEqual(@as(u32, 0), n);
     }
@@ -713,4 +720,15 @@ test "S6-T53 ruling 12 (U): with every advice refused the update succeeds and wr
     // The refused run still reaches every call (the count is taken before the refusal) and writes the same bytes.
     try std.testing.expectEqual(advised.counts, refused.counts);
     try std.testing.expectEqualStrings(advised.listing, refused.listing);
+}
+
+test "S6-T53 ruling 20: a range of no length is not advised: no call, nothing recorded" {
+    snapshot_open.test_advice_calls = .{ .{ 0, 0, 0, 0, 0 }, .{ 0, 0, 0, 0, 0 } };
+    snapshot_open.test_advice_seen = snapshot_open.no_advice_seen;
+    snapshot_open.adviseWillNeed(&.{}, .update, 2);
+    snapshot_open.adviseWillNeed(&.{}, .open, 1);
+    try std.testing.expectEqual([5]u32{ 0, 0, 0, 0, 0 }, snapshot_open.test_advice_calls[0]);
+    try std.testing.expectEqual([5]u32{ 0, 0, 0, 0, 0 }, snapshot_open.test_advice_calls[1]);
+    try std.testing.expectEqual(@as(usize, 0), snapshot_open.test_advice_seen[0][2].address);
+    try std.testing.expectEqual(@as(usize, 0), snapshot_open.test_advice_seen[1][1].len);
 }

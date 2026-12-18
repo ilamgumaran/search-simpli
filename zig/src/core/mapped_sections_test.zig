@@ -191,6 +191,13 @@ fn openAdvice(allocator: std.mem.Allocator, out: std.Io.Dir, refused: bool, answ
     }
     answer.* = try keep.dupe(u8, text.items);
     const calls = snapshot_open.test_advice_calls;
+    // S6-T53 ruling 20: what each call was handed is the whole mapped range and `WILLNEED`.
+    for (snapshot_open.test_advice_seen[@intFromEnum(snapshot_open.AdviceSite.open)][0..2], opened.engine.mapped_sections) |seen, range| {
+        try std.testing.expect(range.len != 0);
+        try std.testing.expectEqual(@intFromPtr(range.ptr), seen.address);
+        try std.testing.expectEqual(range.len, seen.len);
+        try std.testing.expectEqual(@as(u32, @intCast(std.posix.MADV.WILLNEED)), seen.advice);
+    }
     // An open never advises as an update does, and only its two sections.
     for (calls[@intFromEnum(snapshot_open.AdviceSite.update)]) |n| try std.testing.expectEqual(@as(u32, 0), n);
     for (calls[@intFromEnum(snapshot_open.AdviceSite.open)][2..]) |n| try std.testing.expectEqual(@as(u32, 0), n);

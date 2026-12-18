@@ -285,16 +285,28 @@ pub const AdviceSite = enum { update, open };
 /// update's five, the open's two); it is only counted by the test hook.
 pub fn adviseWillNeed(range: engine.MappedBytes, site: AdviceSite, which: usize) void {
     if (range.len == 0) return;
-    if (@import("builtin").is_test) test_advice_calls[@intFromEnum(site)][which] += 1;
-    const real = std.posix.system.madvise(@constCast(range.ptr), range.len, std.posix.MADV.WILLNEED);
+    // The values the call is made with, taken once, so that the test hook records exactly them.
+    const address = @constCast(range.ptr);
+    const length = range.len;
+    const advice = std.posix.MADV.WILLNEED;
+    if (@import("builtin").is_test) {
+        test_advice_calls[@intFromEnum(site)][which] += 1;
+        test_advice_seen[@intFromEnum(site)][which] = .{ .address = @intFromPtr(address), .len = length, .advice = @intCast(advice) };
+    }
+    const real = std.posix.system.madvise(address, length, advice);
     const result = if (@import("builtin").is_test and test_advice_refused) std.math.maxInt(@TypeOf(real)) else real;
     _ = result;
 }
 
-/// Test hooks of `adviseWillNeed` (S6-T53 ruling 12): its calls counted per
-/// site and section, and, when set, every advice's result replaced by a failure
-/// (nonzero), so that a result a caller started to use would show.
+/// Test hooks of `adviseWillNeed` (S6-T53 rulings 12 and 20): its calls counted per
+/// site and section, the last call's address, length and advice value per site and
+/// section (the values handed to the system call), and, when set, every advice's
+/// result replaced by a failure (nonzero), so that a result a caller started to use
+/// would show.
+pub const AdviceSeen = struct { address: usize = 0, len: usize = 0, advice: u32 = 0 };
 pub var test_advice_calls: [2][5]u32 = .{ .{ 0, 0, 0, 0, 0 }, .{ 0, 0, 0, 0, 0 } };
+pub const no_advice_seen: [2][5]AdviceSeen = @splat(@splat(.{}));
+pub var test_advice_seen: [2][5]AdviceSeen = no_advice_seen;
 pub var test_advice_refused: bool = false;
 
 /// S6-T35 (ruling 22): `munmap` of a range this open mapped. `std.posix.munmap`
