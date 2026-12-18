@@ -613,6 +613,35 @@ test "S6-T56 ruling 4: a walk, each case on its side" {
     try walkCase("the file-name channel asked for on an index without it", null, .{}, .{ .walk = .{ .caps = .{ .filename_index = true } } }, .refused);
 }
 
+// A file left out for one reason and now left out for another is a change (Validation 1, V4; ruling 27).
+// The validator's case is a walked file over the cap, then unreadable (mode 0) at the same size; a test's
+// folder cannot hold a file it refuses to open, so the same change of reason is made through `file`
+// changes, which the host names with a size: the path is first a file over the cap ("too_large"), then
+// the same path and the same claimed size name a file that is not there ("unreadable"). The skipped
+// list's entries then differ in their reason only, so a comparison that drops the reason keeps the
+// generation and loses the change.
+test "S6-T56 ruling 27: a file left out for another reason is a change: too_large, then unreadable, at the same size" {
+    const options = apply.Options{ .allow_file_reads = true, .max_file_bytes = 100 };
+    // Two fixtures: each case starts from its own index folder and its own clone.
+    for ([_]struct { gone: bool, expect: Expect, name: []const u8 }{
+        .{ .gone = false, .expect = .kept, .name = "too_large again" },
+        .{ .gone = true, .expect = .written, .name = "too_large, then unreadable" },
+    }) |c| {
+        const fx = try Fixture.init();
+        defer fx.deinit();
+        const a = fx.arena();
+        try fx.put("big.md", "x" ** 400, t0);
+        const head = try std.fmt.allocPrint(a, "{{\"roots\":[{{\"root_id\":\"desk\",\"kind\":\"local\",\"path\":\"{s}/work\"}}],\"changes\":[", .{fx.base});
+        const named = try std.fmt.allocPrint(a, "{s}{{\"op\":\"add\",\"root_id\":\"desk\",\"path\":\"n/x.md\",\"file\":\"{s}/work/{s}\",\"size\":400,\"sha256\":\"{s}\"}}]}}", .{ head, fx.base, "big.md", "0" ** 64 });
+        switch (try apply.applyChanges(a, io, fx.out, named, options)) {
+            .ok => |r| try std.testing.expectEqual(@as(usize, 1), r.too_large_paths.len),
+            .failed => return error.TestUnexpectedResult,
+        }
+        const again = if (c.gone) try std.fmt.allocPrint(a, "{s}{{\"op\":\"add\",\"root_id\":\"desk\",\"path\":\"n/x.md\",\"file\":\"{s}/work/gone.md\",\"size\":400,\"sha256\":\"{s}\"}}]}}", .{ head, fx.base, "0" ** 64 }) else named;
+        try check(fx, c.name, null, .{ .host = .{ .request = again, .options = options } }, c.expect);
+    }
+}
+
 test "S6-T56 ruling 4: a file the update cannot read, still unreadable, keeps the generation" {
     const fx = try Fixture.init();
     defer fx.deinit();
