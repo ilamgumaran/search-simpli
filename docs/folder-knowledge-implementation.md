@@ -391,7 +391,7 @@ queries a directory 0.3.1 wrote but refuses to update it
 
 ## 6. `apply_changes` (host-fed changes)
 
-C ABI: `char *ss_apply_changes(const char *dir_path, const char *changes_json, const char *opts_json)` (allocates the index writer, publishes one new generation, returns a report; `ss_free` the result). Dart: `SearchSimpli.applyChanges(dir, changes, opts)` static. CLI: `searchd apply <dir> --changes <file.json> [--expect-generation N]`. RPC/MCP: method `apply_changes` only when the server was started with `--allow-write`.
+C ABI: `char *ss_apply_changes(const char *dir_path, const char *changes_json, const char *opts_json)` (allocates the index writer, publishes one new generation unless the call changes nothing (then none: the report ends with `"published": false`, contract 2.12.0), returns a report; `ss_free` the result). Dart: `SearchSimpli.applyChanges(dir, changes, opts)` static. CLI: `searchd apply <dir> --changes <file.json> [--expect-generation N]`. RPC/MCP: method `apply_changes` only when the server was started with `--allow-write`.
 
 Request:
 
@@ -411,7 +411,7 @@ Request:
 Rules (review finding 6, CAP-19 FR-20/FR-21):
 - Exactly one of `content_base64` (strict base64, decoded bytes must be valid UTF-8 after an optional BOM, ≤ `max_file_bytes`) or `file` (an absolute path under a root the request declares with `kind: local` and that the engine was opened with `--allow-file-reads`; symlinks refused) for `add`/`change`; `sha256` optional for `content_base64` (the engine computes and, if given, verifies: mismatch → the change is rejected as `hash_mismatch`), required for `file` (verified after reading).
 - Batch caps: ≤ 10,000 changes and ≤ `max_total_bytes` (512 MiB default) of decoded content per call; over → `SS_ERR_CAPACITY`, nothing published.
-- `expect_generation` must equal the current generation, else `SS_ERR_INVALID_ARGUMENT` `"stale: generation is M"` and nothing is published (the host re-reads status and retries).
+- `expect_generation` must equal the current generation, else `SS_ERR_INVALID_ARGUMENT` `"stale: generation is M"` and nothing is published (the host re-reads status and retries). A caller takes the number from the report of its last call: `generation` is the generation current after the call, which an update that changed nothing keeps (`"published": false`, contract 2.12.0), so the last number plus one is wrong after such a call.
 - Ordering: changes are applied in array order per `(root_id, path)`; a later op on the same path replaces an earlier one in the same batch; the report lists `conflicts` for such pairs.
 - Rename detection: within one batch, a `remove` of path A and an `add` of path B whose computed sha256 equals A's recorded hash becomes a `move` A→B, recorded as `moved` (chunks copied with new ids). If several removed paths share the hash, pairing is by sorted path order (deterministic) and the report says `ambiguous_moves`. An explicit `move` whose `moved_from` is unknown is applied as `add` requires content → rejected `move_source_unknown`.
 - `pending` keeps any previous indexed chunks of that path? **No**: a `pending` replaces the file's chunks with none and lists the file by name (status `pending`); the host sends `add` when the bytes arrive. (The review asked for a decided stale/pending policy; this is it: a pending file is never answered from stale content.)
@@ -518,8 +518,8 @@ refused rather than overridden. RPC: `apply_changes` exists only under
 `params` is the change request; `file` changes are read only with
 `--allow-file-reads`; a stale generation is `-32602` "Invalid params:
 stale: generation is M", another writer holding `WRITER.LOCK` is `-32006`;
-after a successful call the server reopens the index, so the next request
-reads the new generation; a generation another process published is followed too (S6-T31, [mcp-server](mcp-server.md)). Dart: `SearchSimpli.applyChanges(dir, changes,
+after a call that published the server reopens the index, so the next request
+reads the new generation (after one that kept its generation, `"published": false`, it does not); a generation another process published is followed too (S6-T31, [mcp-server](mcp-server.md)). Dart: `SearchSimpli.applyChanges(dir, changes,
 options:)`, static.
 
 **S5-T11 amendment (review R08): `searchd apply … --filename-index`.** The

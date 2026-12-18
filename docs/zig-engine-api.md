@@ -124,6 +124,8 @@ Every returned JSON string comes from the C allocator (`malloc`/`free`); `ss_fre
 | 48,000 | 140.6 / 1.65 / 200.1 (0.13.12: 245.8 / 1.68 / 200.1) | 99.9 / 1.36 / 193.9 (0.13.12: 227.1 / 1.42 / 193.9) |
 | 96,000 (0.13.12; twelve calls of 8,000 files) | 466.8 / 3.77 / 392.5 | 456.0 / 3.39 / 384.7 |
 
+Since 0.13.16 (S6-T56) an update that changes nothing writes nothing and takes 0.03 s through the library at 48,000 files (0.27 s before; see the changelog), so the "nothing changed" columns below are those of 0.13.12 to 0.13.15, where an update with nothing changed wrote a whole generation.
+
 `ss_apply_changes` (the library, the table a host reads; S6-T52, macOS arm64, a Python 3 `ctypes` driver on an open index folder, the lifetime peak of the physical footprint of the whole process, two runs each; the call is handed the changed files only, so it never holds the folder's text; **the driver's own footprint is inside every figure**: 13.5 MiB at nothing changed, 36.7 MiB at 2,000 new files, where it holds the request; times are the process's, medians of seven interleaved warm runs at 48,000 files and one warm run at 24,000; the same bases and changes as the table above; "written" is the same seven files less the library's `MANIFEST`, 77 bytes shorter because a host batch records no `readable` rule):
 
 | base (files) | 2,000 new files: peak MiB / time s / written MB | nothing changed: peak MiB / time s / written MB |

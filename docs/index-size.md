@@ -635,7 +635,7 @@ the index directory:
 | update 4 | 161,406,861 | 64,563,694 |
 | update 5 | 193,688,535 (39 files) | 64,563,990 (15 files) |
 
-Each publish writes complete sections, so every update adds a full index.
+Each publish writes complete sections, so every update that publishes adds a full index (an update that changes nothing publishes nothing since 0.13.16, S6-T56).
 `keep_generations` is opt-in: `searchd index` and `import-json` take
 `--keep-generations N`; the Dart binding's `ApplyChangesOptions`,
 `IndexFolderOptions` and the import payload default it to null (nothing

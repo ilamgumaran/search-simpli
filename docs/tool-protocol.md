@@ -106,7 +106,7 @@ Parameters: `roots`. Returns `roots` (`root_id`, `label`, `kind`, `files`, `docu
 
 ### `apply_changes` (only with `--allow-write`)
 
-Parameters: the change request itself (`expect_generation`, `roots`, `changes`; `docs/folder-knowledge-implementation.md` §6). Publishes one new generation and returns its report; the server then reads the new generation. Without `--allow-write` the method does not exist (`-32601`). A `file` change is read only with `--allow-file-reads`. A model-facing adapter never exposes this method (FR-23).
+Parameters: the change request itself (`expect_generation`, `roots`, `changes`; `docs/folder-knowledge-implementation.md` §6). Publishes one new generation and returns its report (an update that changes nothing publishes nothing: the report's `generation` is the one that stays current and it ends with `"published": false`, which is absent otherwise, contract 2.12.0; send that number as `expect_generation`); the server then reads the new generation, and does not reopen after a kept one. Without `--allow-write` the method does not exist (`-32601`). A `file` change is read only with `--allow-file-reads`. A model-facing adapter never exposes this method (FR-23).
 
 ## Intended agent loop
 

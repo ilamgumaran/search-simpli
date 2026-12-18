@@ -1,6 +1,6 @@
 # The Zig engine
 
-This folder holds the search engine: `searchd`, a command line that also serves JSON-RPC and MCP, and the C ABI library `search_simpli` that the Dart package and other hosts load. What it does, as of contract 2.11.0 (10 Dec 2026): it indexes a folder of text, Markdown and source files into immutable, checksummed generations, and answers lexical (BM25) queries, with a vector channel and reciprocal-rank fusion for an index that holds vectors, with cited evidence. [The architecture document](../docs/architecture.md), "As built", is the overview.
+This folder holds the search engine: `searchd`, a command line that also serves JSON-RPC and MCP, and the C ABI library `search_simpli` that the Dart package and other hosts load. What it does, as of contract 2.12.0 (18 Dec 2026; an update that changes nothing writes nothing and says `"published": false`): it indexes a folder of text, Markdown and source files into immutable, checksummed generations, and answers lexical (BM25) queries, with a vector channel and reciprocal-rank fusion for an index that holds vectors, with cited evidence. [The architecture document](../docs/architecture.md), "As built", is the overview.
 
 | Folder | Holds |
 |---|---|

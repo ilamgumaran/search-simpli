@@ -304,7 +304,7 @@ than a clean error.
 ### What an update holds in memory (S6-T34)
 
 The design is unchanged: a generation is written whole, so every section is
-produced again on every update, and the previous generation's files are read
+produced again on every update that publishes (S6-T56: one that changes nothing writes nothing), and the previous generation's files are read
 whole into the write's memory. What changed is what is held at once. The
 previous lexical section is no longer decoded into arrays and the merged index
 no longer exists whole: the previous section is read term by term, its carried
@@ -484,7 +484,7 @@ Python reuses extracted chunks and vectors for unchanged files (matched by
 SHA-256 content hash, the same idea as the native path above but computed
 and stored independently); Zig still constructs a complete document/vector
 and lexical section and atomically publishes it as one new generation
-through `import-json` — there is no equivalent of the native path's
+through `import-json` (the Zig update path since 0.13.16 publishes nothing when nothing changed) — there is no equivalent of the native path's
 `--update` at the Zig layer here, because this route always hands Zig a
 complete interchange document.
 

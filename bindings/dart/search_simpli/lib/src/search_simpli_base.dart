@@ -495,7 +495,11 @@ class SearchSimpli {
 
   /// `ss_apply_changes()`: publishes one new generation in [dirPath]
   /// (created if missing) from host-fed [changes] (implementation section
-  /// 6: `{"expect_generation"?, "roots"?, "changes": [...]}`). Static, like
+  /// 6: `{"expect_generation"?, "roots"?, "changes": [...]}`), unless the
+  /// call changes nothing: then nothing is written, the report's
+  /// [ApplyChangesReport.published] is false and its generation is the one
+  /// that stays current (contract 2.12.0), the number to send as
+  /// `expect_generation` next. Static, like
   /// [indexFolder]: it writes a directory, not an open handle; close and
   /// reopen a [SearchSimpli] on [dirPath] to read the new generation.
   ///

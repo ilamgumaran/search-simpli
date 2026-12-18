@@ -28,7 +28,7 @@ Use this for one person or agent, thousands of files, and experimentation.
 | LLM boundary | `search_knowledge` evidence envelope |
 | Security | Root/path scope plus persisted all-required access labels |
 
-Advantages: inspectable, dependency-free in its base mode, easy to change, with optional PPMI/neural semantics and incremental reuse. Limits: every update still publishes a complete snapshot, term data is duplicated, vector scans are linear, and there is no watcher or concurrent-query guarantee in the reference process.
+Advantages: inspectable, dependency-free in its base mode, easy to change, with optional PPMI/neural semantics and incremental reuse. Limits: every update that changes something still publishes a complete snapshot (one that changes nothing publishes nothing, since contracts 2.12.0), term data is duplicated, vector scans are linear, and there is no watcher or concurrent-query guarantee in the reference process.
 
 The first synthetic scale run reached 5,000 small one-chunk files in 0.59 seconds without vectors and produced a 3.31 MB JSON artifact. An unchanged build still reads and hashes every file; reuse saves extraction and embedding work but is not a constant-time change detector. Treat these numbers as a local baseline, not a capacity guarantee.
 
@@ -36,7 +36,7 @@ The current Python code implements this option as a behavioral reference.
 
 ## As built (10 Dec 2026)
 
-Option B below is the design the Zig engine started from. It is a target, not a description: the engine is not built as Option B says (below, "Where Option B and the engine differ"). This section says what exists, at contract 2.11.0 (`contracts/CONTRACTS_VERSION`); each paragraph points to the document that is kept current for it.
+Option B below is the design the Zig engine started from. It is a target, not a description: the engine is not built as Option B says (below, "Where Option B and the engine differ"). This section says what exists, at contract 2.12.0 (`contracts/CONTRACTS_VERSION`); each paragraph points to the document that is kept current for it.
 
 **Structure.** `zig/src/` has three layers ([layers](layers.md); `scripts/check_layers.py` fails when an import breaks the rules): the **core** (`zig/src/core/`: formats, indexing, search, the writer; it knows no interface), **operations** (`zig/src/ops/`: the scoped service and the operations every interface calls, `ops/ops.zig`) and **interfaces** (`zig/src/interfaces/`: `cli.zig` the `searchd` command line, `rpc.zig` the JSON-RPC methods that `searchd serve` answers over standard input/output, or over loopback HTTP with `--http` (the HTTP front end is in `main.zig`), `mcp.zig` MCP (`searchd mcp`), `abi.zig` the C ABI, `main.zig` the entry point). Interfaces and operations reach the core only through its public API ([core-api](core-api.md)). Which JSON the core writes and which operations write is in [layers](layers.md), "What each layer may import". The Python reference (`src/search_platform/`) is a separate implementation that pins behaviour; bindings sit outside `zig/src/`: the Dart package (`bindings/dart/search_simpli/`) calls the C ABI only ([zig-engine-api](zig-engine-api.md)).
 
