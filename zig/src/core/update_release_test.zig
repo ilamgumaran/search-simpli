@@ -12,6 +12,7 @@ const apply = @import("apply.zig");
 const engine = @import("engine.zig");
 const mapping = @import("write_mapping_test.zig");
 const scope = @import("scope.zig");
+const snapshot_open = @import("snapshot_open.zig");
 
 const io = std.testing.io;
 
@@ -668,4 +669,48 @@ test "S6-T53 V1 (E1): a walked file that is shorter when read than when sized is
     try std.testing.expectEqualStrings(try sectionLines(parent, kept.listing), try sectionLines(parent, released.listing));
     // The six whole texts are released; the short one is kept.
     try std.testing.expectEqual(released.others, kept.live - released.live);
+}
+
+// S6-T53 ruling 12: the read-ahead hint (`snapshot_open.adviseWillNeed`). Its effect is the system's and
+// cannot be seen by a test, so the test hook counts its calls per site and section and can report every
+// advice refused; each test fails when its call line is removed, and the refused run shows the result of
+// the call is ignored.
+
+fn adviceRun(arena: std.mem.Allocator, refused: bool) !struct { counts: [5][5]u32, listing: []const u8 } {
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    try tmp.dir.createDir(io, "out", .default_dir);
+    var out = try tmp.dir.openDir(io, "out", .{ .iterate = true });
+    defer out.close(io);
+    snapshot_open.test_advice_refused = refused;
+    defer snapshot_open.test_advice_refused = false;
+    var counts: [5][5]u32 = undefined;
+    const all = try mapping.requests(arena);
+    for (all, 0..) |one, step| {
+        snapshot_open.test_advice_calls = .{ .{ 0, 0, 0, 0, 0 }, .{ 0, 0, 0, 0, 0 } };
+        _ = try mapping.okReport(try apply.applyChanges(arena, io, out, one, .{}));
+        counts[step] = snapshot_open.test_advice_calls[@intFromEnum(snapshot_open.AdviceSite.update)];
+        // An update never advises as a handle does.
+        for (snapshot_open.test_advice_calls[@intFromEnum(snapshot_open.AdviceSite.open)]) |n| try std.testing.expectEqual(@as(u32, 0), n);
+    }
+    return .{ .counts = counts, .listing = try mapping.listing(arena, out) };
+}
+
+test "S6-T53 ruling 12 (U): an update advises each of the five sections it maps of the previous generation, once, and the first write none" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const run = try adviceRun(arena_state.allocator(), false);
+    try std.testing.expectEqual([5]u32{ 0, 0, 0, 0, 0 }, run.counts[0]);
+    for (run.counts[1..]) |counts| try std.testing.expectEqual([5]u32{ 1, 1, 1, 1, 1 }, counts);
+}
+
+test "S6-T53 ruling 12 (U): with every advice refused the update succeeds and writes the same files" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const advised = try adviceRun(arena, false);
+    const refused = try adviceRun(arena, true);
+    // The refused run still reaches every call (the count is taken before the refusal) and writes the same bytes.
+    try std.testing.expectEqual(advised.counts, refused.counts);
+    try std.testing.expectEqualStrings(advised.listing, refused.listing);
 }

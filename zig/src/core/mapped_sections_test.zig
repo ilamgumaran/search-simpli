@@ -168,3 +168,59 @@ test "S6-T35 rework 1: a mixed open, one section mapped and one read, answers as
     }
     for (answers[1..]) |answer| try std.testing.expectEqualStrings(answers[0], answer);
 }
+
+// S6-T53 ruling 12 (O): the read-ahead hint where a handle maps its sections. The test hook of
+// `snapshot_open.adviseWillNeed` counts the calls per site and section.
+
+fn openAdvice(allocator: std.mem.Allocator, out: std.Io.Dir, refused: bool, answer: *[]const u8, keep: std.mem.Allocator) ![2]u32 {
+    snapshot_open.test_advice_calls = .{ .{ 0, 0, 0, 0, 0 }, .{ 0, 0, 0, 0, 0 } };
+    snapshot_open.test_advice_refused = refused;
+    defer snapshot_open.test_advice_refused = false;
+    var arena_state = std.heap.ArenaAllocator.init(allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const opened = try snapshot_open.openScopedWith(.{ .blocks = allocator, .arena = arena }, io, out);
+    defer snapshot_open.close(opened.engine, opened.folder);
+    try std.testing.expect(opened.engine.mapped_sections[0].len != 0 and opened.engine.mapped_sections[1].len != 0);
+    const results = try engine.queryOneShot(opened.engine, arena, "harbour evidence", 5);
+    try std.testing.expect(results.len > 0);
+    var text: std.ArrayList(u8) = .empty;
+    for (results) |result| {
+        const e = opened.engine.evidence(result);
+        try text.print(arena, "{s}|{d}|{s}\n", .{ e.chunk_id, result.lexical_score, e.content });
+    }
+    answer.* = try keep.dupe(u8, text.items);
+    const calls = snapshot_open.test_advice_calls;
+    // An open never advises as an update does, and only its two sections.
+    for (calls[@intFromEnum(snapshot_open.AdviceSite.update)]) |n| try std.testing.expectEqual(@as(u32, 0), n);
+    for (calls[@intFromEnum(snapshot_open.AdviceSite.open)][2..]) |n| try std.testing.expectEqual(@as(u32, 0), n);
+    return .{ calls[@intFromEnum(snapshot_open.AdviceSite.open)][0], calls[@intFromEnum(snapshot_open.AdviceSite.open)][1] };
+}
+
+test "S6-T53 ruling 12 (O): an open advises each section it maps once, a refused section none, and with every advice refused it opens and answers the same" {
+    const allocator = std.testing.allocator;
+    var shared_state = std.heap.ArenaAllocator.init(allocator);
+    defer shared_state.deinit();
+    const shared = shared_state.allocator();
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    var out = try buildIndex(shared, &tmp);
+    defer out.close(io);
+
+    var advised: []const u8 = undefined;
+    var refused: []const u8 = undefined;
+    try std.testing.expectEqual([2]u32{ 1, 1 }, try openAdvice(allocator, out, false, &advised, shared));
+    try std.testing.expectEqual([2]u32{ 1, 1 }, try openAdvice(allocator, out, true, &refused, shared));
+    try std.testing.expectEqualStrings(advised, refused);
+
+    // A section that is read, not mapped, is not advised (the map refused by the test option).
+    snapshot_open.test_refuse_map = .{ true, false };
+    defer snapshot_open.test_refuse_map = .{ false, false };
+    snapshot_open.test_advice_calls = .{ .{ 0, 0, 0, 0, 0 }, .{ 0, 0, 0, 0, 0 } };
+    var arena_state = std.heap.ArenaAllocator.init(allocator);
+    defer arena_state.deinit();
+    const opened = try snapshot_open.openScopedWith(.{ .blocks = allocator, .arena = arena_state.allocator() }, io, out);
+    defer snapshot_open.close(opened.engine, opened.folder);
+    const open_site = snapshot_open.test_advice_calls[@intFromEnum(snapshot_open.AdviceSite.open)];
+    try std.testing.expectEqual([2]u32{ 0, 1 }, .{ open_site[0], open_site[1] });
+}
