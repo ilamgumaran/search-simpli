@@ -809,7 +809,7 @@ test "S6-T56 FR-54: the report of a kept update says so; the field is in no othe
 // generation and every file of it must be the reference's, byte for byte.
 
 const Section = enum { catalog, lexical };
-const Damage = enum { flip, cut, absent, swapped };
+const Damage = enum { flip, cut, grown, absent, swapped };
 const Path = enum { host, walk };
 
 fn sectionFile(fx: *Fixture, dir: std.Io.Dir, section: Section) ![]const u8 {
@@ -849,6 +849,7 @@ fn damageSection(fx: *Fixture, section: Section, damage: Damage, path: Path) !vo
     switch (damage) {
         .absent => try fx.out.deleteFile(io, file),
         .cut => try fx.out.writeFile(io, .{ .sub_path = file, .data = bytes[0 .. bytes.len - 1] }),
+        .grown => try fx.out.writeFile(io, .{ .sub_path = file, .data = try std.mem.concat(a, u8, &.{ bytes, "\x00" }) }),
         .flip => {
             const changed = try a.dupe(u8, bytes);
             changed[changed.len / 2] ^= 0xff;
@@ -917,7 +918,7 @@ fn expectSameGeneration(fx: *Fixture, x: std.Io.Dir, y: std.Io.Dir, number: u64)
 test "S6-T57 FR-58: a damaged or absent file-name section is mended by an update that changes nothing, byte for byte as a fresh build writes it" {
     inline for (.{ Path.host, Path.walk }) |path| {
         inline for (.{ Section.catalog, Section.lexical }) |section| {
-            inline for (.{ Damage.flip, Damage.cut, Damage.absent, Damage.swapped }) |damage| {
+            inline for (.{ Damage.flip, Damage.cut, Damage.grown, Damage.absent, Damage.swapped }) |damage| {
                 try namesCase(section, damage, path);
             }
         }
