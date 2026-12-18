@@ -465,7 +465,7 @@ fn applyChanges(session: *Session, arguments: std.json.ObjectMap, allocator: std
         if (err == error.WriterBusy) return refusal(-32006, "Writer busy: another writer holds WRITER.LOCK");
         return refusal(-32603, try std.fmt.allocPrint(allocator, "Internal error: {s}", .{@errorName(err)}));
     };
-    if (result == .ok) session.reopen = true;
+    if (result == .ok and !ops.keptGeneration(result)) session.reopen = true;
     const outcome = try outcomeOf(result, allocator);
     if (write_arena == null) return outcome;
     return switch (outcome) {
@@ -1182,6 +1182,52 @@ test "S6-T31: mcp answers from generation N+1 after another process publishes it
     try server.expectRemoved("\"generation\":2,");
     // One reopen for the generation the first request met, none for the rest.
     try std.testing.expectEqual(@as(usize, 2), server.current.opens);
+}
+
+/// S6-T56 test helper: every entry of `dir` with what a listing shows (name, size, inode, modification
+/// and change time), in name order.
+fn keptListing(a: std.mem.Allocator, dir: std.Io.Dir) ![]const u8 {
+    const io_ = std.testing.io;
+    var names = std.ArrayList([]const u8).empty;
+    var it = dir.iterate();
+    while (try it.next(io_)) |entry| try names.append(a, try a.dupe(u8, entry.name));
+    std.mem.sort([]const u8, names.items, {}, struct {
+        fn lessThan(_: void, x: []const u8, y: []const u8) bool {
+            return std.mem.order(u8, x, y) == .lt;
+        }
+    }.lessThan);
+    var out = std.ArrayList(u8).empty;
+    for (names.items) |name| {
+        const stat = try dir.statFile(io_, name, .{});
+        try out.print(a, "{s} {d} {d} {d} {d}\n", .{ name, stat.size, stat.inode, stat.mtime.nanoseconds, stat.ctime.nanoseconds });
+    }
+    return out.toOwnedSlice(a);
+}
+
+test "S6-T56 FR-55: a running mcp server does not open the index again after an update that kept its generation, and does after one that published" {
+    var server: S6T31Mcp = undefined;
+    try server.init();
+    defer server.deinit();
+    server.session = Session{ .options = .{ .allow_write = true, .dir_path = server.path, .io = std.testing.io } };
+    _ = try server.step("{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"" ++ protocol_version ++ "\",\"capabilities\":{},\"clientInfo\":{\"name\":\"t\",\"version\":\"1\"}}}");
+    _ = try server.step("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}");
+    const opens = server.current.opens;
+    const before = try server.call("list_files", "{}");
+    const folder_before = try keptListing(server.arena_state.allocator(), server.tmp.dir);
+    const kept = try server.call("apply_changes", "{\"expect_generation\":1,\"changes\":[]}");
+    try std.testing.expectEqualStrings(folder_before, try keptListing(server.arena_state.allocator(), server.tmp.dir));
+    try contains(kept, "\\\"generation\\\":1,");
+    try contains(kept, "\\\"published\\\":false");
+    try std.testing.expectEqual(opens, server.current.opens);
+    const after = try server.call("list_files", "{}");
+    try std.testing.expectEqual(opens, server.current.opens);
+    // The two answers differ only in the id of the request that asked.
+    try std.testing.expectEqualStrings(before[std.mem.indexOf(u8, before, "\"result\"").?..], after[std.mem.indexOf(u8, after, "\"result\"").?..]);
+    const published = try server.call("apply_changes", "{\"expect_generation\":1,\"changes\":[{\"op\":\"remove\",\"root_id\":\"school\",\"path\":\"week.md\"}]}");
+    try contains(published, "\\\"generation\\\":2,");
+    try S6T31Mcp.absent(published, "published");
+    _ = try server.call("list_files", "{}");
+    try std.testing.expectEqual(opens + 1, server.current.opens);
 }
 
 test "S6-T31: mcp refuses a resource list cursor of the earlier generation as stale" {

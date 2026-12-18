@@ -627,7 +627,9 @@ test "S3-T3: a batch over the caps is refused whole" {
     const over_bytes = try f.applyFail(try joinChanges(a, "[]", &big), .{ .max_total_bytes = 30 });
     try std.testing.expectEqual(source.Code.capacity, over_bytes.code);
     try std.testing.expectEqualStrings(after_ok, try f.listing());
-    try std.testing.expect(!std.mem.eql(u8, before, after_ok));
+    // S6-T56 (CAP-28): 10,000 removes of files the index does not hold change nothing, so the
+    // batch is accepted and writes nothing.
+    try std.testing.expectEqualStrings(before, after_ok);
     // One file over max_file_bytes is too_large, not a refusal.
     const one = try f.applyOk(try joinChanges(a, "[]", big[0..1]), .{ .max_file_bytes = 10 });
     try std.testing.expectEqual(@as(usize, 1), one.too_large_paths.len);
@@ -1282,7 +1284,8 @@ test "S4-T2 R3: a damaged recovery-state section refuses the write and readers s
     // Restored, the next write succeeds and binds its own state section;
     // pruning removes the superseded one with its generation.
     try f.out.writeFile(io, .{ .sub_path = bound.file, .data = original });
-    _ = try f.applyOk(next, .{ .keep_generations = 1 });
+    // S6-T56 (CAP-28): the write changes a file, or it would keep the generation.
+    _ = try f.applyOk(try joinChanges(a, "[]", &.{try add(a, "home", "second.md", "amber lantern evidence", "[]")}), .{ .keep_generations = 1 });
     const after = try manifest.decode(try f.out.readFileAlloc(io, "MANIFEST", a, .unlimited));
     try std.testing.expect(after.generation > metadata.generation);
     try std.testing.expect(!std.mem.eql(u8, after.state.?.file, bound.file));
@@ -3271,7 +3274,7 @@ test "S6-T34 ruling 12(ii): any one byte of a previous section changed and re-se
     var counter_d: usize = 0;
     var prng_s = std.Random.DefaultPrng.init(91);
     var prng_d = std.Random.DefaultPrng.init(91);
-    const request = try damageFixture(&streamed, prng_s.random(), &model_s, &counter_s);
+    _ = try damageFixture(&streamed, prng_s.random(), &model_s, &counter_s);
     _ = try damageFixture(&decoded, prng_d.random(), &model_d, &counter_d);
     var flips = std.Random.DefaultPrng.init(5);
     const random = flips.random();
@@ -3280,7 +3283,10 @@ test "S6-T34 ruling 12(ii): any one byte of a previous section changed and re-se
     var by_name = std.StringHashMap(usize).init(streamed.arena());
     const a = streamed.arena();
     const masks = [_]u8{ 0x01, 0x02, 0x04, 0x10, 0x80, 0xff };
-    for (0..600) |_| {
+    for (0..600) |round| {
+        // S6-T56 (CAP-28): the request changes the file to words it has not held, every round, or a
+        // round that follows an accepted one would change nothing and keep its generation.
+        const request = try joinChanges(a, "[]", &.{try opJson(a, "change", model_s.items[0].path, try std.fmt.allocPrint(a, "alpha canal harbour fresh words only {d}", .{round}))});
         const good_manifest = try currentManifest(&streamed);
         const good_manifest_bytes = try streamed.out.readFileAlloc(io, "MANIFEST", a, .unlimited);
         const good = try streamed.out.readFileAlloc(io, good_manifest.lexical_file, a, .unlimited);

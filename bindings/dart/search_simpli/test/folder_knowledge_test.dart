@@ -442,6 +442,13 @@ void main() {
       {'op': 'remove', 'root_id': 'notes', 'path': 'a.md'}
     ]});
     expect((second.generation, second.removed), (2, 1));
+    // Contract 2.12.0 (CAP-28): nothing changed, so generation 2 stays and the report says so; the number
+    // for `expect_generation` is the report's.
+    expect(second.published, isTrue);
+    final kept = SearchSimpli.applyChanges(copy.path, {'expect_generation': second.generation, 'changes': []});
+    expect((kept.generation, kept.published, kept.removed), (2, false, 0));
+    expect(kept.documents, second.documents);
+    expect(SearchSimpli.applyChanges(copy.path, {'expect_generation': kept.generation, 'changes': []}).published, isFalse);
     final reopened = SearchSimpli.open(copy.path);
     addTearDown(reopened.close);
     expect(reopened.listFiles().files.single.status, FileStatus.pending);
