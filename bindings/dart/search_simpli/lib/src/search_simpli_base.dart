@@ -605,7 +605,8 @@ class SearchSimpli {
   }
 
   /// `ss_index_folder()`: indexes the folder at [folderPath] and atomically
-  /// publishes (or re-publishes/updates) a lexical-only snapshot into
+  /// publishes (or updates; an update that changes nothing publishes nothing
+  /// and its [IndexFolderReport.published] is false) a lexical-only snapshot into
   /// [dirPath] (created, including parent directories, if missing) —
   /// exactly what `searchd index` does. Returns the typed
   /// [IndexFolderReport] (docs/tasks/S1-T4.md criterion 1).
