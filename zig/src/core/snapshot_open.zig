@@ -285,29 +285,51 @@ pub const AdviceSite = enum { update, open };
 /// update's five, the open's two); it is only counted by the test hook.
 pub fn adviseWillNeed(range: engine.MappedBytes, site: AdviceSite, which: usize) void {
     if (range.len == 0) return;
-    // The values the call is made with, taken once, so that the test hook records exactly them.
-    const address = @constCast(range.ptr);
-    const length = range.len;
-    const advice = std.posix.MADV.WILLNEED;
-    if (@import("builtin").is_test) {
-        test_advice_calls[@intFromEnum(site)][which] += 1;
-        test_advice_seen[@intFromEnum(site)][which] = .{ .address = @intFromPtr(address), .len = length, .advice = @intCast(advice) };
-    }
-    const real = std.posix.system.madvise(address, length, advice);
-    const result = if (@import("builtin").is_test and test_advice_refused) std.math.maxInt(@TypeOf(real)) else real;
-    _ = result;
+    if (@import("builtin").is_test) test_advice_site = .{ @intFromEnum(site), which };
+    // S6-T55 rulings 1 and 9: one call expression for every build. The function is chosen at compile time (the
+    // recording hook in a test build, the system's `madvise` otherwise), so a test that sees this line's
+    // arguments sees the arguments of the call that ships. The result is ignored in every build.
+    const callee = if (@import("builtin").is_test) test_madvise else std.posix.system.madvise;
+    _ = callee(@constCast(range.ptr), range.len, std.posix.MADV.WILLNEED);
 }
 
-/// Test hooks of `adviseWillNeed` (S6-T53 rulings 12 and 20): its calls counted per
-/// site and section, the last call's address, length and advice value per site and
-/// section (the values handed to the system call), and, when set, every advice's
-/// result replaced by a failure (nonzero), so that a result a caller started to use
-/// would show.
+/// The system call's own signature and result (a C `int` through the platform's libc, a `usize` with a
+/// negative errno through the kernel's call), for the test hook.
+const SystemMadvise = @typeInfo(@TypeOf(std.posix.system.madvise)).@"fn";
+const AdviceAddress = SystemMadvise.params[0].type.?;
+const AdviceResult = SystemMadvise.return_type.?;
+
+/// Test hooks of `adviseWillNeed` (S6-T53 rulings 12 and 20, S6-T55 ruling 1): `test_madvise` is the function
+/// a test build calls in place of the system call; the default records the call (its count per site and
+/// section, and the address, length and advice value it was really given) and forwards it, or, when
+/// `test_advice_refused` is set, refuses it as the platform reports a refusal (-1 and `errno` through the
+/// libc, a negative errno through the kernel's call), so that a result a caller started to use would show.
+/// `test_advice_site` is the site and section of the call in progress, set by `adviseWillNeed`.
 pub const AdviceSeen = struct { address: usize = 0, len: usize = 0, advice: u32 = 0 };
 pub var test_advice_calls: [2][5]u32 = .{ .{ 0, 0, 0, 0, 0 }, .{ 0, 0, 0, 0, 0 } };
 pub const no_advice_seen: [2][5]AdviceSeen = @splat(@splat(.{}));
 pub var test_advice_seen: [2][5]AdviceSeen = no_advice_seen;
 pub var test_advice_refused: bool = false;
+var test_advice_site: [2]usize = .{ 0, 0 };
+pub const MadviseFn = fn (address: AdviceAddress, len: usize, advice: u32) AdviceResult;
+pub var test_madvise: *const MadviseFn = &recordingMadvise;
+
+fn recordingMadvise(address: AdviceAddress, len: usize, advice: u32) AdviceResult {
+    const site = test_advice_site[0];
+    const which = test_advice_site[1];
+    test_advice_calls[site][which] += 1;
+    test_advice_seen[site][which] = .{ .address = @intFromPtr(address), .len = len, .advice = advice };
+    if (test_advice_refused) {
+        if (@import("builtin").link_libc) {
+            std.c._errno().* = @intFromEnum(std.c.E.NOMEM);
+            return -1;
+        }
+        return @bitCast(-@as(isize, @intFromEnum(std.posix.E.NOMEM)));
+    }
+    // Test-only code, seen by no test: the hook's own forwarding to the system. What the system receives in a
+    // shipped build is the argument list of the one call line in `adviseWillNeed`, which the tests see through this hook.
+    return std.posix.system.madvise(address, len, advice);
+}
 
 /// S6-T35 (ruling 22): `munmap` of a range this open mapped. `std.posix.munmap`
 /// marks EINVAL and ENOMEM `unreachable` and any other value a panic or
