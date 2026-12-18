@@ -1642,6 +1642,20 @@ fn keepsGeneration(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, wo
     }
     if (counted != work.skipped.count()) return false;
 
+    // S6-T57 (FR-58): the write before 0.13.16 encoded the file-name catalog again from the documents
+    // and carried the file-name word section only after `carryLexical`'s checks, so a damaged or
+    // absent section was mended by any update. A generation is kept only when both are whole in
+    // that sense; where a read fails the call writes, as it did.
+    if (mf.filename) |names| {
+        const filename_field = @import("filename_field.zig");
+        const catalog_len = filename_field.fileCount(prev.documents) orelse return false;
+        const catalog_bytes = readWhole(allocator, io, dir, names.catalog_file) catch return false;
+        defer allocator.free(catalog_bytes);
+        const lexical_bytes = readWhole(allocator, io, dir, names.lexical_file) catch return false;
+        defer allocator.free(lexical_bytes);
+        if (!filename_field.sectionsKept(catalog_bytes, lexical_bytes, mf, catalog_len)) return false;
+    }
+
     // `INDEX-STATE.json` is the pointer this generation's write would have left.
     const bound = mf.state.?;
     const expected = incremental_state.encodePointer(allocator, .{ .generation = current, .analyzer_id = mf.analyzer_id, .state_file = bound.file }) catch return false;
