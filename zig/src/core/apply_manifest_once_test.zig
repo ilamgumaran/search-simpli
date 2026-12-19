@@ -23,6 +23,7 @@
 const std = @import("std");
 const apply = @import("apply.zig");
 const generation_alloc = @import("generation_alloc.zig");
+const lifecycle = @import("lifecycle.zig");
 const manifest = @import("manifest.zig");
 const snapshot_open = @import("snapshot_open.zig");
 
@@ -224,4 +225,22 @@ test "S6-T59 R4: the next number starts above MANIFEST's, above a section file a
         defer empty.cleanup();
         break :blk try generation_alloc.nextFreeGenerationAbove(a, io, empty.dir, 0);
     });
+}
+
+test "S6-T59 V11: an update refused for the writer lease has read no MANIFEST and decoded none" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    try buildTwo(a, tmp.dir);
+    const request = try std.fmt.allocPrint(a, "{{\"changes\":[{s}]}}", .{try add(a, "three.md", "# Three\n\nharbour lantern three\n")});
+    var lease = (try lifecycle.acquireWriter(tmp.dir, io)).?;
+    defer lease.release(io);
+    const reads = snapshot_open.test_manifest_reads.load(.monotonic);
+    const decodes = manifest.test_decodes.load(.monotonic);
+    try std.testing.expectError(error.WriterBusy, apply.applyChanges(a, io, tmp.dir, request, .{ .filename_index = true }));
+    // The read is made under the lease: a refused update has read nothing it could use stale.
+    try std.testing.expectEqual(reads, snapshot_open.test_manifest_reads.load(.monotonic));
+    try std.testing.expectEqual(decodes, manifest.test_decodes.load(.monotonic));
 }
