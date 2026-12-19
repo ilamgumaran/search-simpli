@@ -1,0 +1,229 @@
+//! S6-T59 (review of S6-T58, R1): `manifest.parseMeta` builds its parse tree in a scratch arena
+//! and releases it before it returns; every string of the result is a copy owned by the caller's
+//! allocator. Four tests, each with `update_release_test.zig`'s `Counting` allocator under the
+//! scratch (`manifest.test_scratch_allocator`): it counts what is live, fills freed memory with
+//! 0xAA, and fails the allocation numbered `fail_at`.
+//!
+//! 1. After a successful parse the scratch holds nothing.
+//! 2. Every string of the result, on a `meta` with escapes in every field, is what was written (a
+//!    string left in the freed tree reads the fill).
+//! 3. For every allocation of the scratch, and of the result, a refusal returns `OutOfMemory` and
+//!    the scratch holds nothing; so does an `InvalidMeta` placed at the third entry of a list.
+//! 4. Parses from several threads at once are all right (no state is shared).
+const std = @import("std");
+const manifest = @import("manifest.zig");
+const release = @import("update_release_test.zig");
+
+const Counting = release.Counting;
+
+/// A string that needs an escape in JSON: a quote, a backslash, a tab, a control byte, accented
+/// and Tamil letters; `n` and `field` tell the strings apart.
+fn tricky(a: std.mem.Allocator, field: []const u8, n: usize) ![]const u8 {
+    return std.fmt.allocPrint(a, "{s}-{d} \"q\" \\b\\ \t\u{1}\u{1f} caf\u{e9} \u{b95}\u{bb2}\u{bc8} /{d}", .{ field, n, n * 7 });
+}
+
+const Fixture = struct {
+    meta: []const u8,
+    chunkers: []const manifest.ChunkerEntry,
+    roots: []const manifest.RootEntry,
+    pending: []const manifest.PendingEntry,
+    unchunked: []const manifest.PendingEntry,
+    skipped: []const manifest.PendingEntry,
+};
+
+fn labelsOf(a: std.mem.Allocator, field: []const u8, n: usize) ![]const []const u8 {
+    const labels = try a.alloc([]const u8, n % 3 + 1);
+    for (labels, 0..) |*label, k| label.* = try tricky(a, field, n * 10 + k);
+    return labels;
+}
+
+fn entries(a: std.mem.Allocator, field: []const u8, count: usize, with_reason: bool) ![]const manifest.PendingEntry {
+    const list = try a.alloc(manifest.PendingEntry, count);
+    for (list, 0..) |*entry, n| entry.* = .{
+        .root_id = try tricky(a, "root", n % 2),
+        .path = try tricky(a, field, n),
+        .size = if (n % 5 == 0) null else n * 1000,
+        .required_labels = try labelsOf(a, "label", n),
+        .reason = if (with_reason) try tricky(a, "reason", n) else null,
+    };
+    return list;
+}
+
+fn fixture(a: std.mem.Allocator, count: usize) !Fixture {
+    const chunkers = try a.dupe(manifest.ChunkerEntry, &.{
+        .{ .id = try tricky(a, "chunker", 0), .max_chars = 1600, .overlap_lines = 3 },
+        .{ .id = try tricky(a, "chunker", 1), .max_chars = 800, .overlap_lines = 0 },
+    });
+    const roots = try a.dupe(manifest.RootEntry, &.{
+        .{ .root_id = try tricky(a, "root", 0), .label = try tricky(a, "rootlabel", 0), .kind = try tricky(a, "kind", 0), .required_labels = try labelsOf(a, "required", 1), .retain_source = true, .origin = try tricky(a, "origin", 0) },
+        .{ .root_id = try tricky(a, "root", 1), .label = try tricky(a, "rootlabel", 1), .kind = try tricky(a, "kind", 1), .required_labels = &.{}, .retain_source = false, .origin = try tricky(a, "origin", 1) },
+    });
+    const pending = try entries(a, "pending", count, false);
+    const unchunked = try entries(a, "unchunked", count / 2 + 1, false);
+    const skipped = try entries(a, "skipped", count / 3 + 1, true);
+    const meta = try manifest.writeMetaPending(a, chunkers, roots, pending, unchunked, skipped, 2, true);
+    return .{ .meta = meta, .chunkers = chunkers, .roots = roots, .pending = pending, .unchunked = unchunked, .skipped = skipped };
+}
+
+fn expectLabels(want: []const []const u8, got: []const []const u8) !void {
+    try std.testing.expectEqual(want.len, got.len);
+    for (want, got) |w, g| try std.testing.expectEqualStrings(w, g);
+}
+
+fn expectEntries(want: []const manifest.PendingEntry, got: []const manifest.PendingEntry) !void {
+    try std.testing.expectEqual(want.len, got.len);
+    for (want, got) |w, g| {
+        try std.testing.expectEqualStrings(w.root_id, g.root_id);
+        try std.testing.expectEqualStrings(w.path, g.path);
+        try std.testing.expectEqual(w.size, g.size);
+        try expectLabels(w.required_labels, g.required_labels);
+        try std.testing.expectEqual(w.reason == null, g.reason == null);
+        if (w.reason) |reason| try std.testing.expectEqualStrings(reason, g.reason.?);
+    }
+}
+
+fn expectSame(f: Fixture, got: manifest.Meta) !void {
+    try std.testing.expectEqual(f.chunkers.len, got.chunkers.len);
+    for (f.chunkers, got.chunkers) |w, g| {
+        try std.testing.expectEqualStrings(w.id, g.id);
+        try std.testing.expectEqual(w.max_chars, g.max_chars);
+        try std.testing.expectEqual(w.overlap_lines, g.overlap_lines);
+    }
+    try std.testing.expectEqual(f.roots.len, got.roots.len);
+    for (f.roots, got.roots) |w, g| {
+        try std.testing.expectEqualStrings(w.root_id, g.root_id);
+        try std.testing.expectEqualStrings(w.label, g.label);
+        try std.testing.expectEqualStrings(w.kind, g.kind);
+        try expectLabels(w.required_labels, g.required_labels);
+        try std.testing.expectEqual(w.retain_source, g.retain_source);
+        try std.testing.expectEqualStrings(w.origin, g.origin);
+    }
+    try expectEntries(f.pending, got.pending);
+    try expectEntries(f.unchunked, got.unchunked);
+    try expectEntries(f.skipped, got.skipped);
+    try std.testing.expectEqualStrings("text-sniff-v1", got.readable.?);
+}
+
+/// A meta of `count` waiting entries with the `at`th (from 0) of the pending list made invalid.
+fn invalidAt(a: std.mem.Allocator, count: usize, at: usize) ![]const u8 {
+    const f = try fixture(a, count);
+    const broken = try a.dupe(manifest.PendingEntry, f.pending);
+    broken[at].path = "";
+    return manifest.writeMetaPending(a, f.chunkers, f.roots, broken, f.unchunked, f.skipped, 2, true);
+}
+
+test "S6-T59 R1 (i) and (ii): after a parse the scratch holds nothing, and every string of the result is what was written" {
+    var truth = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer truth.deinit();
+    const f = try fixture(truth.allocator(), 40);
+    var scratch: Counting = .{ .backing = std.testing.allocator };
+    manifest.test_scratch_allocator = scratch.allocator();
+    defer manifest.test_scratch_allocator = null;
+    var result = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer result.deinit();
+    const got = try manifest.parseMeta(result.allocator(), f.meta);
+    try std.testing.expect(scratch.calls > 0);
+    try std.testing.expectEqual(@as(usize, 0), scratch.live_allocs);
+    try std.testing.expectEqual(@as(usize, 0), scratch.live_bytes);
+    try expectSame(f, got);
+    // The same parse of the older shapes: no list, no readable, no escapes.
+    const small = try manifest.parseMeta(result.allocator(), "{\"manifest_meta\":2,\"chunkers\":[],\"roots\":[{\"root_id\":\"a\",\"label\":\"A\",\"kind\":\"host\"}],\"source_section_version\":0}");
+    try std.testing.expectEqualStrings("folder", small.roots[0].origin);
+    try std.testing.expectEqual(@as(usize, 0), scratch.live_allocs);
+}
+
+test "S6-T59 R1 (iii): a refusal of any allocation, or an InvalidMeta at the third entry, leaves the scratch empty" {
+    var truth = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer truth.deinit();
+    const f = try fixture(truth.allocator(), 200);
+    const bad = try invalidAt(truth.allocator(), 200, 2);
+    defer manifest.test_scratch_allocator = null;
+
+    // The number of allocations a whole parse asks of the scratch's backing, and of the result's
+    // allocator (an arena's own are fewer than the result's strings: the result side is refused
+    // one string at a time, through an allocator that sits over an arena).
+    var probe: Counting = .{ .backing = std.testing.allocator };
+    manifest.test_scratch_allocator = probe.allocator();
+    var result_count: usize = 0;
+    {
+        var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+        defer arena.deinit();
+        var counting = std.testing.FailingAllocator.init(arena.allocator(), .{});
+        _ = try manifest.parseMeta(counting.allocator(), f.meta);
+        result_count = counting.alloc_index;
+    }
+    try std.testing.expect(probe.calls > 4);
+    try std.testing.expect(result_count > 1000);
+
+    // Each allocation of the scratch's backing refused in turn.
+    for (0..probe.calls) |at| {
+        var scratch: Counting = .{ .backing = std.testing.allocator, .fail_at = at };
+        manifest.test_scratch_allocator = scratch.allocator();
+        var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+        defer arena.deinit();
+        try std.testing.expectError(error.OutOfMemory, manifest.parseMeta(arena.allocator(), f.meta));
+        try std.testing.expectEqual(@as(usize, 0), scratch.live_allocs);
+    }
+
+    // Each allocation of the result refused in turn (every 7th of the first 1,000, then the rest
+    // at a stride: all of them is quadratic in the list).
+    var at: usize = 0;
+    while (at < result_count) : (at += if (at < 1000) 1 else 97) {
+        var scratch: Counting = .{ .backing = std.testing.allocator };
+        manifest.test_scratch_allocator = scratch.allocator();
+        var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+        defer arena.deinit();
+        var failing = std.testing.FailingAllocator.init(arena.allocator(), .{ .fail_index = at });
+        try std.testing.expectError(error.OutOfMemory, manifest.parseMeta(failing.allocator(), f.meta));
+        try std.testing.expectEqual(@as(usize, 0), scratch.live_allocs);
+    }
+
+    // An invalid entry (the third of the waiting list), and two other refusals the parse makes late.
+    const invalid = [_][]const u8{
+        bad,
+        "{\"manifest_meta\":2,\"chunkers\":[],\"roots\":[],\"pending\":[{\"root_id\":\"a\",\"path\":\"x\"},{\"root_id\":\"a\",\"path\":\"y\"},{\"root_id\":\"a\"}]}",
+        "{\"manifest_meta\":3,\"chunkers\":[],\"roots\":[]}",
+        "{\"manifest_meta\":2,\"chunkers\":[],\"roots\":[",
+    };
+    for (invalid) |text| {
+        var scratch: Counting = .{ .backing = std.testing.allocator };
+        manifest.test_scratch_allocator = scratch.allocator();
+        var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+        defer arena.deinit();
+        try std.testing.expectError(error.InvalidMeta, manifest.parseMeta(arena.allocator(), text));
+        try std.testing.expect(scratch.calls > 0);
+        try std.testing.expectEqual(@as(usize, 0), scratch.live_allocs);
+    }
+}
+
+const Shared = struct {
+    fixture: Fixture,
+    wrong: std.atomic.Value(usize) = .init(0),
+    parses: std.atomic.Value(usize) = .init(0),
+};
+
+fn parseMany(shared: *Shared) void {
+    for (0..40) |_| {
+        var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+        defer arena.deinit();
+        const got = manifest.parseMeta(arena.allocator(), shared.fixture.meta) catch {
+            _ = shared.wrong.fetchAdd(1, .monotonic);
+            continue;
+        };
+        _ = shared.parses.fetchAdd(1, .monotonic);
+        expectSame(shared.fixture, got) catch {
+            _ = shared.wrong.fetchAdd(1, .monotonic);
+        };
+    }
+}
+
+test "S6-T59 R1 (iv): parses from several threads at once are all right" {
+    var truth = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+    defer truth.deinit();
+    var shared = Shared{ .fixture = try fixture(truth.allocator(), 60) };
+    var threads: [8]std.Thread = undefined;
+    for (&threads) |*thread| thread.* = try std.Thread.spawn(.{}, parseMany, .{&shared});
+    for (threads) |thread| thread.join();
+    try std.testing.expectEqual(@as(usize, 8 * 40), shared.parses.load(.monotonic));
+    try std.testing.expectEqual(@as(usize, 0), shared.wrong.load(.monotonic));
+}

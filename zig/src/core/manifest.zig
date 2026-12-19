@@ -582,7 +582,12 @@ fn decodeV2(encoded: []const u8) ManifestError!Manifest {
     return value;
 }
 
+/// S6-T59, test builds only: how many times `decode` has been called (the counters of an update's
+/// reads of `MANIFEST`, `apply_manifest_once_test.zig`). Atomic: other tests decode on threads.
+pub var test_decodes: std.atomic.Value(usize) = .init(0);
+
 pub fn decode(encoded: []const u8) ManifestError!Manifest {
+    if (@import("builtin").is_test) _ = test_decodes.fetchAdd(1, .monotonic);
     var cursor = Cursor{ .bytes = encoded };
     const actual_magic = try cursor.take(magic.len);
     if (std.mem.eql(u8, actual_magic, magic_v2)) return decodeV2(encoded);
@@ -1028,8 +1033,25 @@ pub fn validateProfile(binding: ?ProfileBinding, bytes: ?[]const u8) ProfileBind
     if (state.final() != bound.checksum) return error.ProfileSectionChecksumMismatch;
 }
 
-/// Parse a v2 manifest's `meta` (strings borrow from the parse arena).
+/// S6-T59: test builds only: the allocator under `parseMeta`'s scratch, so that a test can count
+/// what the parse still holds when it returns. Null is the page allocator.
+pub var test_scratch_allocator: ?std.mem.Allocator = null;
+
+fn scratchBacking() std.mem.Allocator {
+    if (@import("builtin").is_test) if (test_scratch_allocator) |named| return named;
+    return std.heap.page_allocator;
+}
+
+/// Parse a v2 manifest's `meta`. The result is owned by `allocator` (an arena: on an error, what
+/// was copied before it is left to the arena). The parse tree (`std.json.Value` copies every
+/// string into its own allocator) is built in a scratch arena over the page allocator and is
+/// released before the return, on every way out; every string of the result is copied out of it
+/// into `allocator` first, whether or not it lies in the tree, so nothing of the result points
+/// into the freed tree (S6-T59). A parse holds no state shared with another.
 pub fn parseMeta(allocator: std.mem.Allocator, meta: []const u8) error{ OutOfMemory, InvalidMeta }!Meta {
+    var scratch_state = std.heap.ArenaAllocator.init(scratchBacking());
+    defer scratch_state.deinit();
+    const scratch = scratch_state.allocator();
     // Query readers need the routing metadata, not the writer's potentially
     // large recovery state. Skip unknown values without building their trees.
     const Envelope = struct {
@@ -1042,18 +1064,18 @@ pub fn parseMeta(allocator: std.mem.Allocator, meta: []const u8) error{ OutOfMem
         readable: ?std.json.Value = null,
         source_section_version: std.json.Value = .{ .integer = 0 },
     };
-    const envelope = std.json.parseFromSliceLeaky(Envelope, allocator, meta, .{ .ignore_unknown_fields = true }) catch |err| switch (err) {
+    const envelope = std.json.parseFromSliceLeaky(Envelope, scratch, meta, .{ .ignore_unknown_fields = true }) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         else => return error.InvalidMeta,
     };
     var object: std.json.ObjectMap = .empty;
-    try object.put(allocator, "manifest_meta", envelope.manifest_meta);
-    try object.put(allocator, "chunkers", envelope.chunkers);
-    try object.put(allocator, "roots", envelope.roots);
-    if (envelope.pending) |v| try object.put(allocator, "pending", v);
-    if (envelope.unchunked) |v| try object.put(allocator, "unchunked", v);
-    if (envelope.skipped) |v| try object.put(allocator, "skipped", v);
-    try object.put(allocator, "source_section_version", envelope.source_section_version);
+    try object.put(scratch, "manifest_meta", envelope.manifest_meta);
+    try object.put(scratch, "chunkers", envelope.chunkers);
+    try object.put(scratch, "roots", envelope.roots);
+    if (envelope.pending) |v| try object.put(scratch, "pending", v);
+    if (envelope.unchunked) |v| try object.put(scratch, "unchunked", v);
+    if (envelope.skipped) |v| try object.put(scratch, "skipped", v);
+    try object.put(scratch, "source_section_version", envelope.source_section_version);
     const marker = object.get("manifest_meta") orelse return error.InvalidMeta;
     if (marker != .integer or marker.integer != 2) return error.InvalidMeta;
     const chunker_values = object.get("chunkers") orelse return error.InvalidMeta;
@@ -1065,7 +1087,7 @@ pub fn parseMeta(allocator: std.mem.Allocator, meta: []const u8) error{ OutOfMem
         const params = item.object.get("params") orelse return error.InvalidMeta;
         if (id != .string or id.string.len == 0 or params != .object) return error.InvalidMeta;
         entry.* = .{
-            .id = id.string,
+            .id = try allocator.dupe(u8, id.string),
             .max_chars = try positiveField(params.object, "max_chars"),
             .overlap_lines = try nonNegativeField(params.object, "overlap_lines"),
         };
@@ -1084,12 +1106,12 @@ pub fn parseMeta(allocator: std.mem.Allocator, meta: []const u8) error{ OutOfMem
         const origin = item.object.get("origin") orelse std.json.Value{ .string = "folder" };
         if (origin != .string or origin.string.len == 0) return error.InvalidMeta;
         entry.* = .{
-            .root_id = root_id.string,
-            .label = label.string,
-            .kind = kind.string,
+            .root_id = try allocator.dupe(u8, root_id.string),
+            .label = try allocator.dupe(u8, label.string),
+            .kind = try allocator.dupe(u8, kind.string),
             .required_labels = try parseLabels(allocator, item.object.get("required_labels")),
             .retain_source = retain.bool,
-            .origin = origin.string,
+            .origin = try allocator.dupe(u8, origin.string),
         };
     }
     for (roots, 0..) |root, index| {
@@ -1112,7 +1134,7 @@ pub fn parseMeta(allocator: std.mem.Allocator, meta: []const u8) error{ OutOfMem
         // descriptive, never needed to open or update the index.
         .readable = if (envelope.readable) |value| switch (value) {
             .object => |object_value| if (object_value.get("id")) |id| switch (id) {
-                .string => |text| text,
+                .string => |text| try allocator.dupe(u8, text),
                 else => null,
             } else null,
             else => null,
@@ -1137,11 +1159,11 @@ fn parseFileList(allocator: std.mem.Allocator, value: ?std.json.Value) error{ Ou
                 else => return error.InvalidMeta,
             };
             entry.* = .{
-                .root_id = root_id.string,
-                .path = path.string,
+                .root_id = try allocator.dupe(u8, root_id.string),
+                .path = try allocator.dupe(u8, path.string),
                 .size = size,
                 .required_labels = try parseLabels(allocator, item.object.get("required_labels")),
-                .reason = if (item.object.get("reason")) |r| (if (r == .string) r.string else return error.InvalidMeta) else null,
+                .reason = if (item.object.get("reason")) |r| (if (r == .string) try allocator.dupe(u8, r.string) else return error.InvalidMeta) else null,
             };
         }
     }
@@ -1154,7 +1176,7 @@ fn parseLabels(allocator: std.mem.Allocator, value: ?std.json.Value) error{ OutO
     const labels = try allocator.alloc([]const u8, present.array.items.len);
     for (present.array.items, labels) |item, *label| {
         if (item != .string or item.string.len == 0) return error.InvalidMeta;
-        label.* = item.string;
+        label.* = try allocator.dupe(u8, item.string);
     }
     return labels;
 }
