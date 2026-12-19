@@ -221,7 +221,15 @@ fn highestAbove(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, manif
 /// transient reads; an arena is fine. At `u64` max there is no next number:
 /// `error.NoFreeGeneration` (previously an integer-overflow panic).
 pub fn nextFreeGeneration(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir) !u64 {
-    const highest = try highestGenerationOnDisk(allocator, io, dir);
+    return nextFreeGenerationAbove(allocator, io, dir, try currentGeneration(allocator, io, dir));
+}
+
+/// `nextFreeGeneration` given `MANIFEST`'s generation (`0` if there is none), which a caller that
+/// has read and decoded `MANIFEST` under the writer lease already holds (S6-T59): the scan of
+/// `INDEX-STATE.json` and of the canonical section names is the same.
+pub fn nextFreeGenerationAbove(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, manifest_generation: u64) !u64 {
+    resetCause();
+    const highest = try highestAbove(allocator, io, dir, manifest_generation);
     var candidate = std.math.add(u64, highest, 1) catch return error.NoFreeGeneration;
     var attempts: usize = 0;
     while (attempts < 1_000_000) : (attempts += 1) {

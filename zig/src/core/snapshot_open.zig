@@ -361,6 +361,10 @@ pub fn unmap(bytes: engine.MappedBytes) void {
 /// read (`incremental_state.resolvePointer`, `loadBound`).
 pub const ManifestRead = struct { buffer: []u8, bytes: []u8 };
 
+/// S6-T59, test builds only: how many reads of `MANIFEST` have returned bytes, through this
+/// function or through `apply`'s whole-file read of that name.
+pub var test_manifest_reads: std.atomic.Value(usize) = .init(0);
+
 pub fn readManifest(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir) !ManifestRead {
     const file = try dir.openFile(io, publication.current_manifest_file, .{});
     defer file.close(io);
@@ -373,6 +377,7 @@ pub fn readManifest(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir) !
     const length = reader.interface.readSliceShort(buffer) catch |err| switch (err) {
         error.ReadFailed => return reader.err.?,
     };
+    if (@import("builtin").is_test) _ = test_manifest_reads.fetchAdd(1, .monotonic);
     return .{ .buffer = buffer, .bytes = buffer[0..length] };
 }
 

@@ -879,7 +879,22 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
     var lease: ?lifecycle.WriterLease = if (dir) |d| (try lifecycle.acquireWriterReporting(d, io, &sweep)) orelse return error.WriterBusy else null;
     defer if (lease) |*held| held.release(io);
 
-    const current = if (dir) |d| try generation_alloc.currentGeneration(allocator, io, d) else 0;
+    // S6-T59: `MANIFEST` is read once, through the handle its size came from, and decoded once, here
+    // under the lease: the generation number, the file-name setting, the previous generation's file
+    // names and the next free number all come from this read (the sweep's read and
+    // `requireAboveFloor`'s are separate and stay). Nothing can change the file while the lease is
+    // held. A missing `MANIFEST` is `current == 0` and `manifest_read == null`; `openPrevious` then reads
+    // as it always did and finds it missing.
+    var manifest_read: ?KnownManifest = null;
+    const current: u64 = if (dir) |d| blk: {
+        const read = snapshot_open.readManifest(allocator, io, d) catch |err| switch (err) {
+            error.FileNotFound => break :blk 0,
+            else => return err,
+        };
+        const decoded = try manifest.decode(read.bytes);
+        manifest_read = .{ .bytes = read.bytes, .decoded = decoded };
+        break :blk decoded.generation;
+    } else 0;
     if (parsed.batch.expect_generation) |expected| {
         if (expected != current) return .{ .failed = try failure(allocator, .invalid_argument, "stale: generation is {d}", .{current}) };
     }
@@ -891,11 +906,9 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
     if (current != 0 and options.filename_index == null) {
         // S4-T2 R6: an omitted setting keeps the directory's, for a full
         // rebuild as for an update.
-        const current_meta = try manifest.decode(try readWhole(allocator, io, dir.?, publication.current_manifest_file));
-        options.filename_index = current_meta.filename != null;
+        options.filename_index = manifest_read.?.decoded.filename != null;
     } else if (current != 0 and options.filename_index != null) {
-        const bytes = try readWhole(allocator, io, dir.?, publication.current_manifest_file);
-        const current_meta = try manifest.decode(bytes);
+        const current_meta = manifest_read.?.decoded;
         if ((current_meta.filename != null) != options.filename_index.?) {
             if (!options.fresh) return error.FilenameSettingMismatch;
             return error.FilenameMigrationRequiresNewDirectory;
@@ -931,7 +944,7 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
     stages.count_of("sweep_removed", sweep.removed);
     stages.count_of("sweep_failed", sweep.failed);
     if (!options.fresh) {
-        const opened_previous: ?Previous = openPrevious(allocator, io, dir.?, &stages, options.decode_previous_lexical, &previous_maps) catch |err| switch (err) {
+        const opened_previous: ?Previous = openPrevious(allocator, io, dir.?, manifest_read, &stages, options.decode_previous_lexical, &previous_maps) catch |err| switch (err) {
             error.FileNotFound, error.AccessDenied, error.InputOutput => blk: {
                 // Nothing of what was mapped is used: the write goes on without a previous generation.
                 previous_maps.release();
@@ -1435,7 +1448,7 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
         return .{ .ok = report };
     };
     stages.mark("changes");
-    const generation = options.generation orelse try generation_alloc.nextFreeGeneration(allocator, io, dir.?);
+    const generation = options.generation orelse try generation_alloc.nextFreeGenerationAbove(allocator, io, dir.?, if (manifest_read) |read| read.decoded.generation else 0);
     stages.mark("next_free_generation");
     const carry_from: ?PreviousFilename = if (previous_filename) |sections| .{ .io = io, .dir = dir.?, .sections = sections } else null;
     if (dir) |d| if (previous_engine != null and !test_refuse_scratch) {
@@ -1770,8 +1783,14 @@ fn readWhole(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, name: []
     const stat = try dir.statFile(io, name, .{});
     const size = std.math.cast(usize, stat.size) orelse return error.IndexTooLarge;
     const buffer = try allocator.alloc(u8, size);
-    return dir.readFile(io, name, buffer);
+    const bytes = try dir.readFile(io, name, buffer);
+    if (@import("builtin").is_test and std.mem.eql(u8, name, publication.current_manifest_file)) _ = snapshot_open.test_manifest_reads.fetchAdd(1, .monotonic);
+    return bytes;
 }
+
+/// S6-T59: the current `MANIFEST` as one update read it: its bytes (which `decoded`'s strings lie
+/// in, and which stay as long as the call's allocator holds them) and the value decoded from them.
+const KnownManifest = struct { bytes: []const u8, decoded: manifest.Manifest };
 
 /// `readWhole` of a file that must be `expected` bytes long: its size is compared first, and a file
 /// of another size is refused (`error.SizeNotRecorded`) before a byte of it is allocated or read.
@@ -1790,9 +1809,13 @@ fn readWholeOfSize(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, na
 /// call, so this is NFR-12's one-changed-file cost. Same errors as
 /// `snapshot_open.open` for a lost file (`error.FileNotFound`: a missing
 /// section, healed by a full re-index).
-fn openPrevious(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, stages: *Stages, decode_lexical: bool, maps: *PreviousMaps) !Previous {
-    const manifest_encoded = try readWhole(allocator, io, dir, publication.current_manifest_file);
-    const metadata = try manifest.decode(manifest_encoded);
+fn openPrevious(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, known: ?KnownManifest, stages: *Stages, decode_lexical: bool, maps: *PreviousMaps) !Previous {
+    // S6-T59: the manifest the update read and decoded under the lease; without one (`MANIFEST` was
+    // missing) the read is made here and fails as it always did.
+    const metadata = if (known) |read| read.decoded else blk: {
+        const manifest_encoded = try readWhole(allocator, io, dir, publication.current_manifest_file);
+        break :blk try manifest.decode(manifest_encoded);
+    };
     stages.sub("open_previous.manifest");
     const documents_encoded = try mapOrRead(allocator, io, dir, metadata.documents_file, .documents, maps);
     stages.sub("open_previous.documents_read");

@@ -582,7 +582,12 @@ fn decodeV2(encoded: []const u8) ManifestError!Manifest {
     return value;
 }
 
+/// S6-T59, test builds only: how many times `decode` has been called (the counters of an update's
+/// reads of `MANIFEST`, `apply_manifest_once_test.zig`). Atomic: other tests decode on threads.
+pub var test_decodes: std.atomic.Value(usize) = .init(0);
+
 pub fn decode(encoded: []const u8) ManifestError!Manifest {
+    if (@import("builtin").is_test) _ = test_decodes.fetchAdd(1, .monotonic);
     var cursor = Cursor{ .bytes = encoded };
     const actual_magic = try cursor.take(magic.len);
     if (std.mem.eql(u8, actual_magic, magic_v2)) return decodeV2(encoded);

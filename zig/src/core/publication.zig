@@ -144,6 +144,14 @@ pub fn publishWithProfileRecorded(dir: std.Io.Dir, io: std.Io, manifest_encoded:
 /// sections may be named scratch files (`scratch`): such a section is not
 /// written again; the file the merge wrote is synced and renamed into place.
 pub fn publishWithScratchRecorded(dir: std.Io.Dir, io: std.Io, manifest_encoded: []const u8, documents_encoded: []const u8, lexical_encoded: []const u8, source_encoded: ?[]const u8, catalog: ?[]const u8, filename_lexical: ?[]const u8, state_encoded: ?[]const u8, profile_encoded: ?[]const u8, scratch: ?*write_scratch.Scratch, recorder_given: ?*Recorder) !void {
+    _ = try publishDecoded(dir, io, manifest_encoded, documents_encoded, lexical_encoded, source_encoded, catalog, filename_lexical, state_encoded, profile_encoded, scratch, recorder_given);
+}
+
+/// `publishWithScratchRecorded`, returning the manifest it decoded and validated from
+/// `manifest_encoded` (S6-T59): its strings lie in `manifest_encoded`, which the caller still holds,
+/// so a caller that needs the generation's file names after the publish (the prune) does not decode
+/// the same bytes again.
+pub fn publishDecoded(dir: std.Io.Dir, io: std.Io, manifest_encoded: []const u8, documents_encoded: []const u8, lexical_encoded: []const u8, source_encoded: ?[]const u8, catalog: ?[]const u8, filename_lexical: ?[]const u8, state_encoded: ?[]const u8, profile_encoded: ?[]const u8, scratch: ?*write_scratch.Scratch, recorder_given: ?*Recorder) !manifest.Manifest {
     const recorder = recorder_given orelse if (builtin.is_test) test_recorder else null;
     const metadata = try manifest.decode(manifest_encoded);
     var meta_arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
@@ -234,6 +242,7 @@ pub fn publishWithScratchRecorded(dir: std.Io.Dir, io: std.Io, manifest_encoded:
     // fails the error is returned (the generation is visible but not known
     // to be durable), and the complete generation stays on disk.
     try syncDirectory(dir, io, recorder);
+    return metadata;
 }
 
 pub const DirSyncError = error{ InputOutput, NoSpaceLeft, DiskQuota, Unexpected };
