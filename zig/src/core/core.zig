@@ -688,6 +688,7 @@ pub const named_scratch_test = @import("named_scratch_test.zig");
 pub const write_mapping_test = @import("write_mapping_test.zig");
 pub const update_release_test = @import("update_release_test.zig");
 pub const kept_generation_test = @import("kept_generation_test.zig");
+pub const meta_release_test = @import("meta_release_test.zig");
 pub const write_scratch = @import("write_scratch.zig");
 pub const write_scratch_test = @import("write_scratch_test.zig");
 
@@ -759,6 +760,7 @@ comptime {
         _ = write_mapping_test;
         _ = update_release_test;
         _ = kept_generation_test;
+        _ = meta_release_test;
         _ = write_scratch;
         _ = write_scratch_test;
     }
