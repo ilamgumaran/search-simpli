@@ -1,6 +1,7 @@
 """S3-T3: the Python reference for roots, apply_changes and visible-scope statistics."""
 
 import base64
+import builtins
 import hashlib
 import json
 import os
@@ -274,6 +275,26 @@ class FolderIndexTests(unittest.TestCase):
         first = FolderIndex().apply_changes({"changes": []})
         self.assertEqual(first["generation"], 1)
         self.assertNotIn("published", first)
+
+    def test_a_kept_generation_has_no_file_name_section_to_be_damaged(self) -> None:
+        """S6-T57 (CAP-28, FR-58): the engine's 0.13.16 kept a generation whose file-name catalog or file-name
+        word section was damaged or absent, which every update before it mended. The reference holds no
+        section and no folder (its generation is in memory), so the fault has no place in it: the state it
+        holds has no file-name catalog or word section, and an update that changes nothing, which it keeps,
+        reads and writes no file."""
+        index = FolderIndex()
+        index.apply_changes({"roots": ROOTS, "changes": [add_change("home", "a.md", "# A\n\nalpha words\n", mtime_ms=1000)]})
+        names = [name for name in vars(index) if any(word in name.lower() for word in ("filename", "catalog", "section", "path", "dir"))]
+        self.assertEqual(names, [])
+        opened: list[str] = []
+        original = builtins.open
+        builtins.open = lambda *args, **kwargs: opened.append(str(args[:1])) or original(*args, **kwargs)  # type: ignore[assignment]
+        try:
+            report = index.apply_changes({"changes": []})
+        finally:
+            builtins.open = original
+        self.assertIs(report.get("published"), False)
+        self.assertEqual(opened, [])
 
 
 if __name__ == "__main__":

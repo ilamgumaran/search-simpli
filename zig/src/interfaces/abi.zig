@@ -516,7 +516,7 @@ fn nullHandle(comptime name: []const u8) ?[*:0]u8 {
 }
 
 /// `apply_changes` (implementation section 6): publish one new generation
-/// in `dir_path` from host-fed changes. See `search_simpli.h`.
+/// in `dir_path` from host-fed changes, or none when they change nothing (2.12.0). See `search_simpli.h`.
 pub export fn ss_apply_changes(dir_path: ?[*:0]const u8, changes_json: ?[*:0]const u8, opts_json: ?[*:0]const u8) callconv(.c) ?[*:0]u8 {
     clearLastError();
     const dir_text = if (dir_path) |ptr| std.mem.span(ptr) else {
@@ -1043,7 +1043,7 @@ fn keptListing(a: std.mem.Allocator, dir: std.Io.Dir) ![]const u8 {
 // === S6-T56 (CAP-28): an update that changes nothing, through the C ABI =======
 test "S6-T56 FR-52: ss_apply_changes and ss_index_folder --update, with nothing changed, keep the generation, say so, and leave the folder's listing as it was" {
     const io_impl = io();
-        var tmp = std.testing.tmpDir(.{ .iterate = true });
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
     defer tmp.cleanup();
     try tmp.dir.createDir(io_impl, "notes", .default_dir);
     try tmp.dir.writeFile(io_impl, .{ .sub_path = "notes/a.md", .data = "hybrid retrieval combines lexical and semantic ranks\n" });

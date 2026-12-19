@@ -1502,6 +1502,17 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
 /// write the call would make when it keeps (the forced write) and compare the two.
 pub var test_force_write: bool = false;
 
+/// S6-T57 ruling 1: the manifest flags a kept generation must carry whatever the options (the
+/// writers' form of today); the file-name flags follow `options.filename_index`, the source flag
+/// follows the roots. Together they are every flag the format has, checked at compile time: a new
+/// flag in `known_flags_v2` stops the build until someone decides which of the three it is.
+const kept_flags_always: u16 = manifest.flag_has_positions | manifest.flag_xxh3_sections | manifest.flag_lexical_v3 |
+    manifest.flag_lexical_v4 | manifest.flag_text_once | manifest.flag_state_v3 | manifest.flag_state_section;
+comptime {
+    if ((kept_flags_always | manifest.flag_has_source | manifest.flag_filename_sections | manifest.flag_catalog_v6) != manifest.known_flags_v2)
+        @compileError("manifest.known_flags_v2 has a flag keepsGeneration does not account for (S6-T57)");
+}
+
 const KeptInputs = struct {
     manifest: manifest.Manifest,
     meta: manifest.Meta,
@@ -1535,16 +1546,18 @@ fn keepsGeneration(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, wo
     // writes today (an older form is a change: the first update brings it up).
     if (!held.state_bound or current == 0 or prev.generation != current or mf.generation != current) return false;
     if (options.fresh or !options.profile or held.profile == null) return false;
-    if (mf.format_version != manifest.version_v2 or !mf.xxh3_sections or !mf.lexical_v3 or !mf.lexical_v4 or !mf.text_once or
-        !mf.state_v3 or !mf.has_positions or mf.state == null or mf.vector_dimensions != 0 or !std.mem.eql(u8, mf.embedding_model_id, "none")) return false;
-    if (!std.mem.eql(u8, mf.analyzer_id, options.analyzer.label())) return false;
-    if ((mf.filename != null) != (options.filename_index orelse false)) return false;
-    if (mf.catalog_v6 != (mf.filename != null)) return false;
+    if (mf.format_version != manifest.version_v2 or mf.vector_dimensions != 0 or !std.mem.eql(u8, mf.embedding_model_id, "none")) return false;
+    // S6-T57 ruling 1: the flags, as one comparison against the whole set the format has (see
+    // `kept_flags_always`): a flag the writers set today and this test does not name is a change.
+    const filename_flags: u16 = if (options.filename_index orelse false) manifest.flag_filename_sections | manifest.flag_catalog_v6 else 0;
     var any_retain = false;
     for (work.roots.items) |root| if (root.entry.retain_source) {
         any_retain = true;
     };
-    if (mf.hasSource() != any_retain) return false;
+    const source_flag: u16 = if (any_retain) manifest.flag_has_source else 0;
+    if (manifest.flagsOf(mf) != (kept_flags_always | filename_flags | source_flag)) return false;
+    if (!std.mem.eql(u8, mf.analyzer_id, options.analyzer.label())) return false;
+    if ((mf.filename != null) != (options.filename_index orelse false)) return false;
     if (held.state.generation != current or !std.mem.eql(u8, held.state.analyzer_id, mf.analyzer_id)) return false;
 
     // The options against what the generation records.
@@ -1628,6 +1641,20 @@ fn keepsGeneration(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, wo
             !sameStrings(now.required_labels, entry.required_labels) or !sameOptional(now.reason, entry.reason)) return false;
     }
     if (counted != work.skipped.count()) return false;
+
+    // S6-T57 (FR-58): the write before 0.13.16 encoded the file-name catalog again from the documents
+    // and carried the file-name word section only after `carryLexical`'s checks, so a damaged or
+    // absent section was mended by any update. A generation is kept only when both are whole in
+    // that sense; where a read fails the call writes, as it did.
+    if (mf.filename) |names| {
+        const filename_field = @import("filename_field.zig");
+        const catalog_len = filename_field.fileCount(prev.documents) orelse return false;
+        const catalog_bytes = readWhole(allocator, io, dir, names.catalog_file) catch return false;
+        defer allocator.free(catalog_bytes);
+        const lexical_bytes = readWhole(allocator, io, dir, names.lexical_file) catch return false;
+        defer allocator.free(lexical_bytes);
+        if (!filename_field.sectionsKept(catalog_bytes, lexical_bytes, mf, catalog_len)) return false;
+    }
 
     // `INDEX-STATE.json` is the pointer this generation's write would have left.
     const bound = mf.state.?;

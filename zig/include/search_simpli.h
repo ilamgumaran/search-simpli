@@ -689,10 +689,10 @@ void ss_free(char *ptr);
  * Contract 2.12.0: with "update": true, a call that would publish a
  * generation differing from the current one only in its number and what
  * carries it writes nothing and prunes nothing: the report's "generation"
- * is the one that stays current, "added", "changed", "removed", "moved"
- * and "roots_removed" are 0, and the report ends with "published": false
- * (the field is absent from the report of an update that wrote a
- * generation). A changed modification time is a change.
+ * is the one that stays current, "added", "changed", "removed" and
+ * "moved" are 0, and so is "roots_removed", and the report ends with
+ * "published": false (the field is absent from the report of an update
+ * that wrote a generation). A changed modification time is a change.
  *
  * A file larger than max_file_bytes is tombstoned, not silently kept: it is
  * counted (and named) under "too_large"/"too_large_paths", and its
@@ -912,8 +912,11 @@ char *ss_roots(ss_handle *handle, const char *options_json);
 /*
  * Publish one new generation in `dir_path` (created if missing) from
  * host-fed changes, exactly as `searchd apply` does
- * (docs/folder-knowledge-implementation.md section 6). Close and reopen
- * any handle on `dir_path` afterwards to see it. Until then a handle keeps
+ * (docs/folder-knowledge-implementation.md section 6); since 2.12.0,
+ * changes that change nothing publish nothing and the report ends with
+ * "published": false. After a call that published, close and reopen any
+ * handle on `dir_path` to see it; after one that kept its generation, a
+ * handle open on it already answers it. Until a reopen a handle keeps
  * answering the generation it opened, in every build mode, also after this
  * call prunes that generation's files ("keep_generations"): the handle holds
  * its section files from ss_open and its lazy loads read those bytes

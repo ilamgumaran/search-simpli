@@ -6,7 +6,7 @@ may overrule any ruling recorded here.
 
 **Numbering.** On `main` at `7ff55b0e` the highest ids are CAP-27, FR-50, NFR-24 and CFT-41; the open branch `task/S6-T27` holds
 CAP-26 and the requirements between (taken although not merged, as CAP-27's record did). So this record takes **CAP-28**,
-**FR-51** to **FR-57**, **NFR-25** and **NFR-26**, and **CFT-42** to **CFT-47**. The register's rows came with Part 2, with this record.
+**FR-51** to **FR-58**, **NFR-25** and **NFR-26**, and **CFT-42** to **CFT-47**. The register's rows came with Part 2, with this record; FR-58 was added by [S6-T57](../tasks/S6-T57.md).
 
 ## 1. Proposal
 
@@ -43,6 +43,7 @@ CAP-26 and the requirements between (taken although not merged, as CAP-27's reco
 | FR-55 | **A running server does not reopen for a kept generation.** `serve` and `mcp` reload the index after an `apply_changes` only when it published (before: after every successful one). One condition, `ops.keptGeneration` (ruling 17). | changes `S4-T6`'s reload | UC-004 |
 | FR-56 | **Every update that changes something publishes the bytes 0.13.15 publishes**, section for section. No format changes. The Python reference keeps its generation the same way, in the smallest way: `generation` stays and `published` is false when the roots, files and skipped list it holds are equal after the call (ruling 18). | new | INV-07 |
 | FR-57 | **FR-49's "written by every build and update"** reads "written by every build and every update that publishes". | changes FR-49 | UC-001 |
+| FR-58 | **A generation is kept only if the files the write before 0.13.16 checked or replaced pass those checks** (S6-T57; the definition of FR-51 read with this). A damaged or absent one is a change, or the error it was: the update publishes the generation 0.13.15 writes, byte for byte, or fails with the error 0.13.15 failed with. With the file-name index on, the file-name catalog (the manifest's size, checksum, record version and counts) and the file-name word section (`carryLexical`'s conditions: size, checksum, version, counts) must both be whole; 0.13.16 kept a generation whose file-name catalog or word section was damaged or absent, which every update before it mended. An index with every file whole is kept exactly as before. Its limit (S6-T57 rulings 10 and 11 and its review): a section is judged by the size and checksum its manifest records, as the write and the reader judge it, not against the documents; so a section that is a symbolic link to a whole copy is kept (0.13.15 wrote a regular file in the next generation, and 0.13.16 kept such a link for every section), and a section whose checksum, its record in the manifest and the manifest's own checksum were all made by hand to match other content is kept (for the catalog, a file-name search then fails with `FilenameCatalogMismatch`). | changes FR-51, FR-53 | INV-07 |
 
 ## 4. Non-functional impact
 
@@ -149,4 +150,5 @@ Ruled by the orchestrator in rulings 11 to 26 of [S6-T56](../tasks/S6-T56.md), r
   maintainer may overrule.
 - Date: 2026-12-18.
 - Commit: the commit that adds this record (S6-T56 Part 2, `task/S6-T56`).
+- **FR-58** (S6-T57) was ruled by the orchestrator (ruling 7 of S6-T57) under the maintainer's decision of 18 Dec 2026 and is recorded for his review, who may overrule.
 - Status: Accepted (orchestrator); not Validated.

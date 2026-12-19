@@ -409,11 +409,9 @@ pub fn encode(value: Manifest, output: []u8) ManifestError![]u8 {
     return output[0..required];
 }
 
-fn encodeV2(value: Manifest, output: []u8) ManifestError![]u8 {
-    const header_len = headerLengthOf(value);
-    const required = try encodedLength(value);
-    if (output.len < required) return error.BufferTooSmall;
-    const payload_length = required - header_len;
+/// The v2 header's flags a manifest value is written with (S6-T57 ruling 1: also what
+/// `apply.zig`'s test of a kept generation compares, so that it and the encoder read the same bits).
+pub fn flagsOf(value: Manifest) u16 {
     var flags: u16 = 0;
     if (value.hasSource()) flags |= flag_has_source;
     if (value.has_positions) flags |= flag_has_positions;
@@ -425,6 +423,15 @@ fn encodeV2(value: Manifest, output: []u8) ManifestError![]u8 {
     if (value.catalog_v6) flags |= flag_catalog_v6;
     if (value.filename != null) flags |= flag_filename_sections;
     if (value.state != null) flags |= flag_state_section;
+    return flags;
+}
+
+fn encodeV2(value: Manifest, output: []u8) ManifestError![]u8 {
+    const header_len = headerLengthOf(value);
+    const required = try encodedLength(value);
+    if (output.len < required) return error.BufferTooSmall;
+    const payload_length = required - header_len;
+    const flags = flagsOf(value);
 
     @memcpy(output[0..magic_v2.len], magic_v2);
     var header_offset: usize = magic_v2.len;

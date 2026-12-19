@@ -142,9 +142,14 @@ fn baseOptions() apply.Options {
 /// The host base: two host roots, six notes with times, one file of the second root, one pending file,
 /// one file over the cap (left out, a skipped entry), a file the second batch makes unreadable.
 fn buildHost(fx: *Fixture, options: apply.Options) !void {
+    try buildHostNamed(fx, options, "note");
+}
+
+/// `buildHost` with the six notes named `n/<stem>-<i>.md` (S6-T57: another index of the same shape).
+fn buildHostNamed(fx: *Fixture, options: apply.Options, stem: []const u8) !void {
     const a = fx.arena();
     var changes = std.ArrayList([]const u8).empty;
-    for (0..6) |i| try changes.append(a, try put(a, "add", "home", try std.fmt.allocPrint(a, "n/note-{d}.md", .{i}), try note(a, i), m0 + @as(i64, @intCast(i)) * 1000));
+    for (0..6) |i| try changes.append(a, try put(a, "add", "home", try std.fmt.allocPrint(a, "n/{s}-{d}.md", .{ stem, i }), try note(a, i), m0 + @as(i64, @intCast(i)) * 1000));
     try changes.append(a, try put(a, "add", "docs", "d/a.md", "# Docs\n\nthe docs say the same thing twice\n", m0));
     try changes.append(a, try put(a, "add", "home", "n/big.md", big_text, m0));
     try changes.append(a, "{\"op\":\"pending\",\"root_id\":\"home\",\"path\":\"n/later.md\",\"size\":1234,\"mtime_ms\":1700000100000}");
@@ -790,4 +795,155 @@ test "S6-T56 FR-54: the report of a kept update says so; the field is in no othe
     };
     try std.testing.expect(std.mem.indexOf(u8, try ops.text(a, published), "published") == null);
     try std.testing.expectEqual(@as(u64, 2), published.generation);
+}
+
+// ------------------------------------------------------------------ S6-T57: a damaged file-name section ---
+
+// S6-T57 (CAP-28, FR-58): the write before 0.13.16 encoded the file-name catalog again from the
+// documents on every update and carried the file-name word section only after `carryLexical`'s
+// checks, so an update mended a damaged or absent section of either (docs/tasks/S6-T57.md, Part 1:
+// the only rows in which 0.13.15 and 0.13.16 differ). Each case below builds an index with the
+// file-name channel on, makes a clean copy, damages one section in the folder, and hands the update
+// that changes nothing; the clean copy takes the forced write, which is the generation a fresh index
+// of the same documents writes (the reference of ruling 3). The damaged folder must publish the next
+// generation and every file of it must be the reference's, byte for byte.
+
+const Section = enum { catalog, lexical };
+const Damage = enum { flip, cut, grown, absent, swapped };
+const Path = enum { host, walk };
+
+fn sectionFile(fx: *Fixture, dir: std.Io.Dir, section: Section) ![]const u8 {
+    const decoded = try manifest.decode(try dir.readFileAlloc(io, "MANIFEST", fx.arena(), .unlimited));
+    const names = decoded.filename orelse return error.TestUnexpectedResult;
+    return switch (section) {
+        .catalog => names.catalog_file,
+        .lexical => names.lexical_file,
+    };
+}
+
+fn buildNames(fx: *Fixture, path: Path, renamed: bool) !void {
+    switch (path) {
+        .host => try buildHostNamed(fx, .{ .max_file_bytes = base_cap, .filename_index = true }, if (renamed) "memo" else "note"),
+        .walk => {
+            // `renamed` writes the same bytes under names of the same length: a valid section of the
+            // same size, whose checksum is not the manifest's.
+            try fx.put(if (renamed) "q.md" else "a.md", "# Alpha\n\nthe harbour lantern burns all night\n", t0);
+            try fx.put(if (renamed) "b/z.md" else "b/c.md", "# Beta\n\nflour eggs and the blue folder\n", t0 + 1);
+            try fx.put("b/notes.txt", "plain notes about the tide table\nand the ferry\n", t0 + 2);
+            _ = try indexer.indexFolder(fx.arena(), io, fx.work, fx.out, .v2, null, chunker.default_max_chars, chunker.default_overlap_lines, .{ .filename_index = true });
+        },
+    }
+}
+
+fn namesAct(path: Path) Act {
+    return switch (path) {
+        .host => .{ .host = .{ .request = "{\"changes\":[]}", .options = .{ .max_file_bytes = base_cap, .filename_index = true } } },
+        .walk => .{ .walk = .{ .caps = .{ .filename_index = true } } },
+    };
+}
+
+fn damageSection(fx: *Fixture, section: Section, damage: Damage, path: Path) !void {
+    const a = fx.arena();
+    const file = try sectionFile(fx, fx.out, section);
+    const bytes = try fx.out.readFileAlloc(io, file, a, .unlimited);
+    switch (damage) {
+        .absent => try fx.out.deleteFile(io, file),
+        .cut => try fx.out.writeFile(io, .{ .sub_path = file, .data = bytes[0 .. bytes.len - 1] }),
+        .grown => try fx.out.writeFile(io, .{ .sub_path = file, .data = try std.mem.concat(a, u8, &.{ bytes, "\x00" }) }),
+        .flip => {
+            const changed = try a.dupe(u8, bytes);
+            changed[changed.len / 2] ^= 0xff;
+            try fx.out.writeFile(io, .{ .sub_path = file, .data = changed });
+        },
+        .swapped => {
+            const other = try Fixture.init();
+            defer other.deinit();
+            try buildNames(other, path, true);
+            const swapped = try other.out.readFileAlloc(io, try sectionFile(fx, other.out, section), a, .unlimited);
+            // A whole section of another index, the same length, a checksum of its own.
+            try std.testing.expectEqual(bytes.len, swapped.len);
+            try std.testing.expect(!std.mem.eql(u8, bytes, swapped));
+            try fx.out.writeFile(io, .{ .sub_path = file, .data = swapped });
+        },
+    }
+}
+
+fn namesCase(section: Section, damage: Damage, path: Path) !void {
+    namesCaseInner(section, damage, path) catch |err| {
+        std.debug.print("S6-T57 case {s} {s} {s} failed: {s}\n", .{ @tagName(path), @tagName(section), @tagName(damage), @errorName(err) });
+        return err;
+    };
+}
+
+fn namesCaseInner(section: Section, damage: Damage, path: Path) !void {
+    const fx = try Fixture.init();
+    defer fx.deinit();
+    try buildNames(fx, path, false);
+    try fx.copyOut();
+    const act = namesAct(path);
+    const reference = try run(fx, fx.clone, act, true);
+    try std.testing.expect(!reference.kept);
+    try damageSection(fx, section, damage, path);
+    const result = try run(fx, fx.out, act, false);
+    try std.testing.expect(!result.kept);
+    try std.testing.expectEqual(@as(u64, 1) + 1, result.generation);
+    try std.testing.expectEqual(reference.generation, result.generation);
+    try expectSameGeneration(fx, fx.out, fx.clone, result.generation);
+}
+
+/// Every file the generation `number` is made of (the names that carry it, `MANIFEST` and the pointer) is
+/// the same file in the two folders. The older generations' files are not compared: the damaged folder
+/// still holds its damaged one.
+fn expectSameGeneration(fx: *Fixture, x: std.Io.Dir, y: std.Io.Dir, number: u64) !void {
+    const a = fx.arena();
+    var count: usize = 0;
+    var it = x.iterate();
+    while (try it.next(io)) |entry| {
+        if (entry.kind != .file) continue;
+        const wanted = std.mem.eql(u8, entry.name, "MANIFEST") or std.mem.eql(u8, entry.name, "INDEX-STATE.json") or try carriesNumber(a, entry.name, number);
+        if (!wanted) continue;
+        count += 1;
+        try std.testing.expectEqualSlices(u8, try x.readFileAlloc(io, entry.name, a, .unlimited), try y.readFileAlloc(io, entry.name, a, .unlimited));
+    }
+    var other: usize = 0;
+    var at_y = y.iterate();
+    while (try at_y.next(io)) |entry| {
+        if (entry.kind == .file and (std.mem.eql(u8, entry.name, "MANIFEST") or std.mem.eql(u8, entry.name, "INDEX-STATE.json") or try carriesNumber(a, entry.name, number))) other += 1;
+    }
+    try std.testing.expectEqual(count, other);
+    // The generation holds its profile, source, state, documents, lexical and both file-name sections.
+    try std.testing.expect(count >= 9);
+}
+
+test "S6-T57 FR-58: a damaged or absent file-name section is mended by an update that changes nothing, byte for byte as a fresh build writes it" {
+    inline for (.{ Path.host, Path.walk }) |path| {
+        inline for (.{ Section.catalog, Section.lexical }) |section| {
+            inline for (.{ Damage.flip, Damage.cut, Damage.grown, Damage.absent, Damage.swapped }) |damage| {
+                try namesCase(section, damage, path);
+            }
+        }
+    }
+}
+
+test "S6-T57 FR-58: with both file-name sections whole the generation is kept on the same inputs, and a reader answers the same" {
+    inline for (.{ Path.host, Path.walk }) |path| {
+        const fx = try Fixture.init();
+        defer fx.deinit();
+        try buildNames(fx, path, false);
+        try check(fx, "the file-name sections whole", null, namesAct(path), .kept);
+    }
+}
+
+test "S6-T57 FR-58: a damaged file-name section that is kept today is one a later change would have mended; the write after a mend leaves the next update kept" {
+    // The mend publishes once; the update after it, on the same inputs, is kept again.
+    const fx = try Fixture.init();
+    defer fx.deinit();
+    try buildNames(fx, .host, false);
+    try damageSection(fx, .catalog, .flip, .host);
+    const act = namesAct(.host);
+    const first = try run(fx, fx.out, act, false);
+    try std.testing.expect(!first.kept);
+    const second = try run(fx, fx.out, act, false);
+    try std.testing.expect(second.kept);
+    try std.testing.expectEqual(first.generation, second.generation);
 }
