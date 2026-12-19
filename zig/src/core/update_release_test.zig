@@ -24,6 +24,8 @@ pub const Counting = struct {
     backing: std.mem.Allocator,
     live_allocs: usize = 0,
     live_bytes: usize = 0,
+    /// S6-T59: the largest single allocation asked so far.
+    max_len: usize = 0,
     calls: usize = 0,
     fail_at: usize = std.math.maxInt(usize),
     /// S6-T53 (V1): when an allocation of exactly `trigger_len` bytes is asked (once), `on_trigger` runs
@@ -47,6 +49,7 @@ pub const Counting = struct {
             fire();
         };
         const pointer = self.backing.rawAlloc(len, alignment, ret_addr) orelse return null;
+        if (len > self.max_len) self.max_len = len;
         self.live_allocs += 1;
         self.live_bytes += len;
         return pointer;

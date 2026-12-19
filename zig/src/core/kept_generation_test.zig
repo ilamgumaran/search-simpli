@@ -20,6 +20,7 @@ const chunker = @import("chunker.zig");
 const incremental_state = @import("incremental_state.zig");
 const indexer = @import("indexer.zig");
 const manifest = @import("manifest.zig");
+const release = @import("update_release_test.zig");
 
 const io = std.testing.io;
 
@@ -946,4 +947,39 @@ test "S6-T57 FR-58: a damaged file-name section that is kept today is one a late
     const second = try run(fx, fx.out, act, false);
     try std.testing.expect(second.kept);
     try std.testing.expectEqual(first.generation, second.generation);
+}
+
+test "S6-T59 (S6-T57 review R1): a file-name section grown by megabytes is refused by its size (the catalog: never read whole); the update still publishes the generation the write makes" {
+    const grown_by: usize = 8 * 1024 * 1024;
+    inline for (.{ Section.catalog, Section.lexical }) |section| {
+        const fx = try Fixture.init();
+        defer fx.deinit();
+        try buildNames(fx, .host, false);
+        try fx.copyOut();
+        const act = namesAct(.host);
+        const reference = try run(fx, fx.clone, act, true);
+        const file = try sectionFile(fx, fx.out, section);
+        const bytes = try fx.out.readFileAlloc(io, file, fx.arena(), .unlimited);
+        const longer = try fx.arena().alloc(u8, bytes.len + grown_by);
+        @memcpy(longer[0..bytes.len], bytes);
+        @memset(longer[bytes.len..], 0);
+        try fx.out.writeFile(io, .{ .sub_path = file, .data = longer });
+        // The update runs over an allocator that records the largest single block it is asked for.
+        var watch: release.Counting = .{ .backing = std.testing.allocator };
+        var scratch = std.heap.ArenaAllocator.init(watch.allocator());
+        defer scratch.deinit();
+        const outcome = try apply.applyChanges(scratch.allocator(), io, fx.out, act.host.request, act.host.options);
+        const generation = switch (outcome) {
+            .ok => |r| blk: {
+                try std.testing.expect(!r.kept);
+                break :blk r.generation;
+            },
+            .failed => return error.Refused,
+        };
+        try std.testing.expectEqual(reference.generation, generation);
+        // The catalog is the one file the write never reads (it encodes it again); a grown word
+        // section is read whole by the write itself (`carryLexical`), so only its result is compared.
+        if (section == .catalog) try std.testing.expect(watch.max_len < grown_by / 2);
+        try expectSameGeneration(fx, fx.out, fx.clone, generation);
+    }
 }

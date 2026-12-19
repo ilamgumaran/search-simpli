@@ -1649,9 +1649,12 @@ fn keepsGeneration(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, wo
     if (mf.filename) |names| {
         const filename_field = @import("filename_field.zig");
         const catalog_len = filename_field.fileCount(prev.documents) orelse return false;
-        const catalog_bytes = readWhole(allocator, io, dir, names.catalog_file) catch return false;
+        // S6-T59: each file's size is compared with the manifest's record before it is read, as the
+        // reader does (`filename_field.load`), so a section grown by a sync tool or a hand is never
+        // read whole.
+        const catalog_bytes = readWholeOfSize(allocator, io, dir, names.catalog_file, names.catalog_bytes) catch return false;
         defer allocator.free(catalog_bytes);
-        const lexical_bytes = readWhole(allocator, io, dir, names.lexical_file) catch return false;
+        const lexical_bytes = readWholeOfSize(allocator, io, dir, names.lexical_file, names.lexical_bytes) catch return false;
         defer allocator.free(lexical_bytes);
         if (!filename_field.sectionsKept(catalog_bytes, lexical_bytes, mf, catalog_len)) return false;
     }
@@ -1768,6 +1771,14 @@ fn readWhole(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, name: []
     const size = std.math.cast(usize, stat.size) orelse return error.IndexTooLarge;
     const buffer = try allocator.alloc(u8, size);
     return dir.readFile(io, name, buffer);
+}
+
+/// `readWhole` of a file that must be `expected` bytes long: its size is compared first, and a file
+/// of another size is refused (`error.SizeNotRecorded`) before a byte of it is allocated or read.
+fn readWholeOfSize(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, name: []const u8, expected: usize) ![]u8 {
+    const stat = try dir.statFile(io, name, .{});
+    if (stat.size != expected) return error.SizeNotRecorded;
+    return readWhole(allocator, io, dir, name);
 }
 
 /// The current generation, read once: each section's checksum is computed

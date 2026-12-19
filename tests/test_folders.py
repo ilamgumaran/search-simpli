@@ -287,12 +287,22 @@ class FolderIndexTests(unittest.TestCase):
         names = [name for name in vars(index) if any(word in name.lower() for word in ("filename", "catalog", "section", "path", "dir"))]
         self.assertEqual(names, [])
         opened: list[str] = []
-        original = builtins.open
-        builtins.open = lambda *args, **kwargs: opened.append(str(args[:1])) or original(*args, **kwargs)  # type: ignore[assignment]
+        # `folders.py` reads a `file` change through `os.open` and `os.fdopen` as well as `open`
+        # (S6-T57 review R8), so all three are watched.
+        saved = (builtins.open, os.open, os.fdopen)
+
+        def watch(original):  # type: ignore[no-untyped-def]
+            def watched(*args, **kwargs):  # type: ignore[no-untyped-def]
+                opened.append(str(args[:1]))
+                return original(*args, **kwargs)
+
+            return watched
+
+        builtins.open, os.open, os.fdopen = watch(saved[0]), watch(saved[1]), watch(saved[2])  # type: ignore[assignment]
         try:
             report = index.apply_changes({"changes": []})
         finally:
-            builtins.open = original
+            builtins.open, os.open, os.fdopen = saved
         self.assertIs(report.get("published"), False)
         self.assertEqual(opened, [])
 
