@@ -10,6 +10,9 @@
 //! 3. For every allocation of the scratch, and of the result, a refusal returns `OutOfMemory` and
 //!    the scratch holds nothing; so does an `InvalidMeta` placed at the third entry of a list.
 //! 4. Parses from several threads at once are all right (no state is shared).
+//!
+//! S6-T60 (ruling 1; S6-T59's review, R1): a fifth test, with the hook unset (the path a host runs),
+//! guards what the release is for: the parse's scratch must not sit on the caller's allocator.
 const std = @import("std");
 const manifest = @import("manifest.zig");
 const release = @import("update_release_test.zig");
@@ -226,4 +229,37 @@ test "S6-T59 R1 (iv): parses from several threads at once are all right" {
     for (threads) |thread| thread.join();
     try std.testing.expectEqual(@as(usize, 8 * 40), shared.parses.load(.monotonic));
     try std.testing.expectEqual(@as(usize, 0), shared.wrong.load(.monotonic));
+}
+
+test "S6-T60 R1: with the hook unset, a parse of 20,000 waiting entries leaves no more alive than twice its result" {
+    // The path a host runs: no test scratch, so the tree is built over the page allocator and given
+    // back. A build whose scratch took the caller's allocator would leave the tree (about 1.1 KB
+    // an entry) in the caller's arena, which a child arena's `deinit` cannot give back.
+    manifest.test_scratch_allocator = null;
+    var truth = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer truth.deinit();
+    const a = truth.allocator();
+    const count: usize = 20_000;
+    const pending = try a.alloc(manifest.PendingEntry, count);
+    var string_bytes: usize = 0;
+    for (pending, 0..) |*entry, n| {
+        entry.* = .{
+            .root_id = "hostroot",
+            .path = try std.fmt.allocPrint(a, "folder-{d:0>4}/name-{d:0>6}.txt", .{ n % 1500, n }),
+            .size = 1000 + n,
+        };
+        string_bytes += entry.root_id.len + entry.path.len;
+    }
+    const meta = try manifest.writeMetaPending(a, &.{}, &.{}, pending, &.{}, &.{}, 2, true);
+
+    var counting: Counting = .{ .backing = std.testing.allocator };
+    var result = std.heap.ArenaAllocator.init(counting.allocator());
+    defer result.deinit();
+    const got = try manifest.parseMeta(result.allocator(), meta);
+    try std.testing.expectEqual(count, got.pending.len);
+    try std.testing.expectEqualStrings(pending[count - 1].path, got.pending[count - 1].path);
+
+    const own = count * @sizeOf(manifest.PendingEntry) + string_bytes;
+    try std.testing.expect(counting.live_bytes > 0);
+    try std.testing.expect(counting.live_bytes <= 2 * own + 64 * 1024);
 }
