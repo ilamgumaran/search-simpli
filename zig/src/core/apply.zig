@@ -4401,6 +4401,11 @@ const PreviousFilename = struct {
 /// outside a test build) means the page allocator.
 pub var test_build_blocks_allocator: ?std.mem.Allocator = null;
 
+/// S6-T61, test builds only: called in `buildGeneration` just before the manifest's buffer is
+/// allocated (the write's highest point), so that a test can read what is still allocated in the
+/// blocks at that moment. Not read at all outside a test build.
+pub var test_at_manifest_bind: ?*const fn () void = null;
+
 inline fn buildBlocksAllocator() std.mem.Allocator {
     if (@import("builtin").is_test) {
         if (test_build_blocks_allocator) |allocator| return allocator;
@@ -4854,6 +4859,7 @@ fn buildGeneration(
     if (filename_data) |f| metadata = try manifest.withFilename(metadata, try std.fmt.allocPrint(allocator, "filenames-{d}.hybseg", .{generation}), try std.fmt.allocPrint(allocator, "filename-lexical-{d}.hyblex", .{generation}), f.catalog, f.lexical);
     const state_file = try std.fmt.allocPrint(allocator, "state-{d}.hybstate", .{generation});
     metadata = try manifest.withState(metadata, state_file, state_encoded);
+    if (@import("builtin").is_test) if (test_at_manifest_bind) |hook| hook();
     const manifest_buffer = try allocator.alloc(u8, try manifest.encodedLength(metadata));
     const manifest_encoded = try manifest.encode(metadata, manifest_buffer);
     stages.mark("manifest_bind");

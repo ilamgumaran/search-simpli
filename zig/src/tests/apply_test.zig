@@ -3519,3 +3519,51 @@ test "S6-T36 ruling 27 (c): the interner's table is freed at each doubling, so t
     try std.testing.expect(tally.peak < 5_600_000);
     try std.testing.expectEqual(std.heap.Check.ok, checked.deinit());
 }
+
+// S6-T61 ruling 4 (FB4): at the write's highest point, the manifest's bind, the
+// four buffers nothing reads any more are given back.
+
+var bind_tally: ?*Tally = null;
+var bind_calls: usize = 0;
+var bind_live_sum: usize = 0;
+var bind_live_max: usize = 0;
+
+fn readBindTally() void {
+    const t = bind_tally.?;
+    bind_calls += 1;
+    bind_live_sum += t.live;
+    bind_live_max = @max(bind_live_max, t.live);
+}
+
+/// The ruling-4 update: a root that retains its source (c4) with read files, an empty file (an
+/// `unchunked` entry, c8), two waiting entries (c8) and the profile on (c1, the default).
+fn bufferBatch(a: std.mem.Allocator, round: usize) ![]const u8 {
+    var changes = std.ArrayList([]const u8).empty;
+    try changes.appendSlice(a, try seamFiles(a, 6, 20, true));
+    try changes.append(a, try add(a, "home", "empty.txt", "", ""));
+    try changes.append(a, try std.fmt.allocPrint(a, "{{\"op\":\"pending\",\"root_id\":\"home\",\"path\":\"later/p{d}.md\",\"size\":100,\"mtime_ms\":1000}}", .{round}));
+    try changes.append(a, try std.fmt.allocPrint(a, "{{\"op\":\"pending\",\"root_id\":\"home\",\"path\":\"later/q{d}.md\",\"size\":200,\"mtime_ms\":1000}}", .{round}));
+    return joinChanges(a, seam_roots, changes.items);
+}
+
+test "S6-T61 ruling 4 (head's reading): what the blocks hold at the manifest's bind" {
+    var checked = std.heap.DebugAllocator(.{}){};
+    var tally = Tally{ .parent = checked.allocator() };
+    const saved = BlockSeams.set(tally.allocator());
+    defer saved.restore();
+    bind_tally = &tally;
+    bind_calls = 0;
+    bind_live_sum = 0;
+    bind_live_max = 0;
+    apply.test_at_manifest_bind = readBindTally;
+    defer apply.test_at_manifest_bind = null;
+    {
+        var f = try Fixture.init();
+        defer f.deinit();
+        const a = f.arena();
+        _ = try f.applyOk(try bufferBatch(a, 0), .{});
+        _ = try f.applyOk(try bufferBatch(a, 1), .{});
+    }
+    std.debug.print("S6-T61 reading: {d} binds, live in the blocks at the bind: sum {d}, highest {d}; after: {d}\n", .{ bind_calls, bind_live_sum, bind_live_max, tally.live });
+    try std.testing.expectEqual(std.heap.Check.ok, checked.deinit());
+}
