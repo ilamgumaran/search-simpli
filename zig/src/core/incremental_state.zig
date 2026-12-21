@@ -312,7 +312,21 @@ pub fn encodeSection(allocator: std.mem.Allocator, state: State) ![]u8 {
 /// `i` refers to `refs[i]` when `refers` holds (`refs` is empty, or one
 /// per file).
 pub fn encodeSectionRefs(allocator: std.mem.Allocator, state: State, refs: []const ?SourceRef) ![]u8 {
-    return state_section.encodeBinaryV3(allocator, try encodeBinaryRefs(allocator, state, refs));
+    return encodeSectionRefsScratch(allocator, allocator, state, refs);
+}
+
+/// S6-T61, test builds only: how many payloads `encodeSectionRefsScratch` made (a test counts them).
+pub var test_payloads_made: usize = 0;
+
+/// `encodeSectionRefs` with the payload (which `encodeBinaryV3` copies into the section and
+/// nothing reads after) in `scratch` and given back before this returns, and the section in
+/// `allocator`. S6-T61: a writer passes a `scratch` it can free from, so that the payload is not
+/// alive in the call's arena through the rest of the write.
+pub fn encodeSectionRefsScratch(allocator: std.mem.Allocator, scratch: std.mem.Allocator, state: State, refs: []const ?SourceRef) ![]u8 {
+    const payload = try encodeBinaryRefs(scratch, state, refs);
+    defer scratch.free(payload);
+    if (@import("builtin").is_test) test_payloads_made += 1;
+    return state_section.encodeBinaryV3(allocator, payload);
 }
 
 // --- the binary state (HYBSTA02 payload, docs/state-section-format-v2.md) ---
