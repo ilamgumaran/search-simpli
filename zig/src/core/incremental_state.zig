@@ -315,7 +315,7 @@ pub fn encodeSectionRefs(allocator: std.mem.Allocator, state: State, refs: []con
     return encodeSectionRefsScratch(allocator, allocator, state, refs);
 }
 
-/// S6-T61, test builds only: how many payloads `encodeSectionRefsScratch` made (a test counts them).
+/// S6-T61, test builds only: how many payloads `encodeSectionRefsScratch` gave back (a test counts them).
 pub var test_payloads_made: usize = 0;
 
 /// `encodeSectionRefs` with the payload (which `encodeBinaryV3` copies into the section and
@@ -324,8 +324,10 @@ pub var test_payloads_made: usize = 0;
 /// alive in the call's arena through the rest of the write.
 pub fn encodeSectionRefsScratch(allocator: std.mem.Allocator, scratch: std.mem.Allocator, state: State, refs: []const ?SourceRef) ![]u8 {
     const payload = try encodeBinaryRefs(scratch, state, refs);
-    defer scratch.free(payload);
-    if (@import("builtin").is_test) test_payloads_made += 1;
+    defer {
+        scratch.free(payload);
+        if (@import("builtin").is_test) test_payloads_made += 1;
+    }
     return state_section.encodeBinaryV3(allocator, payload);
 }
 

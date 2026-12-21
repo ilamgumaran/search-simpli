@@ -4407,7 +4407,7 @@ pub var test_build_blocks_allocator: ?std.mem.Allocator = null;
 pub var test_at_manifest_bind: ?*const fn () void = null;
 
 /// S6-T61, test builds only: how many of each of the write buffers `buildGeneration` gave back
-/// before the manifest's bind were made with something in them (a test counts them).
+/// (each counted where it is freed, with something in it).
 pub var test_buffers_made = struct { pending: usize = 0, unchunked: usize = 0, meta_first: usize = 0, heads: usize = 0, refs: usize = 0 }{};
 
 inline fn buildBlocksAllocator() std.mem.Allocator {
@@ -4806,8 +4806,10 @@ fn buildGeneration(
             if (source_encoded != null) source_v2.version else 0,
             options.readable,
         );
-        defer blocks.free(first);
-        if (@import("builtin").is_test) test_buffers_made.meta_first += 1;
+        defer {
+            blocks.free(first);
+            if (@import("builtin").is_test) test_buffers_made.meta_first += 1;
+        }
         break :with_profile try manifest.withProfileMeta(allocator, first, .{
             .file = profile_file,
             .bytes = bytes.len,
@@ -4846,7 +4848,10 @@ fn buildGeneration(
     // when the state section is encoded, their last reader; so is the section's payload.
     const state_encoded = state_section: {
         const state_refs: []const ?incremental_state.SourceRef = if (source_encoded) |bytes| try stateRefs(blocks, bytes, retained.items, state_slots.items) else &.{};
-        defer if (source_encoded != null) blocks.free(state_refs);
+        defer if (source_encoded != null) {
+            blocks.free(state_refs);
+            if (@import("builtin").is_test) test_buffers_made.refs += 1;
+        };
         break :state_section try incremental_state.encodeSectionRefsScratch(allocator, blocks, .{ .generation = generation, .analyzer_id = options.analyzer.label(), .roots = state_roots, .files = state_files.items }, state_refs);
     };
     stages.mark("state_encode");
@@ -4929,8 +4934,10 @@ fn stateRefs(allocator: std.mem.Allocator, source_encoded: []const u8, retained:
     const records_bytes: usize = @intCast(std.mem.readInt(u64, source_encoded[16..24], .little));
     const records = source_encoded[source.header_length..][0..records_bytes];
     const heads = try allocator.alloc(source_v2.Head, retained.len);
-    defer allocator.free(heads);
-    if (@import("builtin").is_test) test_buffers_made.heads += 1;
+    defer {
+        allocator.free(heads);
+        if (@import("builtin").is_test) test_buffers_made.heads += 1;
+    }
     var at: usize = 0;
     for (retained, heads) |input, *head| {
         const parsed = source_v2.parseRecord(records, at, input.chunk_count) catch return error.InvalidSourceSection;
@@ -4940,7 +4947,6 @@ fn stateRefs(allocator: std.mem.Allocator, source_encoded: []const u8, retained:
     if (at != records.len) return error.InvalidSourceSection;
     const refs = try allocator.alloc(?incremental_state.SourceRef, slots.len);
     errdefer allocator.free(refs);
-    if (@import("builtin").is_test) test_buffers_made.refs += 1;
     for (slots, refs) |slot, *ref| ref.* = if (slot) |s| .{ .ordinal = s, .path = retained[s].path, .sha256 = heads[s].sha256, .length = heads[s].length } else null;
     return refs;
 }
