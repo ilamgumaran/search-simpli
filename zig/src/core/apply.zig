@@ -4401,6 +4401,15 @@ const PreviousFilename = struct {
 /// outside a test build) means the page allocator.
 pub var test_build_blocks_allocator: ?std.mem.Allocator = null;
 
+/// S6-T61, test builds only: called in `buildGeneration` just before the manifest's buffer is
+/// allocated (the write's highest point), so that a test can read what is still allocated in the
+/// blocks at that moment. Not read at all outside a test build.
+pub var test_at_manifest_bind: ?*const fn () void = null;
+
+/// S6-T61, test builds only: how many of each of the write buffers `buildGeneration` gave back
+/// (each counted where it is freed, with something in it).
+pub var test_buffers_made = struct { pending: usize = 0, unchunked: usize = 0, meta_first: usize = 0, heads: usize = 0, refs: usize = 0 }{};
+
 inline fn buildBlocksAllocator() std.mem.Allocator {
     if (@import("builtin").is_test) {
         if (test_build_blocks_allocator) |allocator| return allocator;
@@ -4439,6 +4448,19 @@ fn buildGeneration(
     // would be re-tokenized.
     var carried_once = if (previous_positional) try std.DynamicBitSetUnmanaged.initEmpty(allocator, prev.?.documents.len) else std.DynamicBitSetUnmanaged{};
     var retained = std.ArrayList(source.InputFile).empty;
+    // S6-T61: the two lists `writeMetaPending` alone reads, each in an arena of its own over the
+    // blocks (so that they can be given back once `meta` is made), not in the call's arena. An arena,
+    // not the blocks directly: the page allocator cannot grow a block in place, so a list that grows
+    // by doubling 80,000 times touched fresh pages at each doubling (S6-T61 rework 1); an arena
+    // grows its last allocation in place, as the call's arena did. One arena for each list, since
+    // two lists growing in turn in one arena would stop either from growing in place. After the free
+    // the arena is made anew (empty, holding nothing) and the list is `.empty`, so that the
+    // `errdefer`s end nothing twice on the way out.
+    const blocks = buildBlocksAllocator();
+    var pending_arena = std.heap.ArenaAllocator.init(blocks);
+    errdefer pending_arena.deinit();
+    var unchunked_arena = std.heap.ArenaAllocator.init(blocks);
+    errdefer unchunked_arena.deinit();
     var pending = std.ArrayList(manifest.PendingEntry).empty;
     var unchunked = std.ArrayList(manifest.PendingEntry).empty;
     var state_files = std.ArrayList(incremental_state.Entry).empty;
@@ -4474,7 +4496,6 @@ fn buildGeneration(
     // reads, lives in `build_arena`, over the page allocator, reset once the
     // lexical section is encoded (its last reader). The fresh documents' token
     // lists live in `token_arena` (below), released earlier.
-    const blocks = buildBlocksAllocator();
     var interned = std.StringHashMapUnmanaged(void).empty;
     defer interned.deinit(blocks);
     var build_arena = std.heap.ArenaAllocator.init(blocks);
@@ -4503,7 +4524,7 @@ fn buildGeneration(
         const root_index = work.rootIndex(file.root_id).?;
         const root = work.roots.items[root_index].entry;
         if (file.status == .pending) {
-            try pending.append(allocator, .{ .root_id = file.root_id, .path = file.rel, .size = file.size, .required_labels = file.labels });
+            try pending.append(pending_arena.allocator(), .{ .root_id = file.root_id, .path = file.rel, .size = file.size, .required_labels = file.labels });
             try state_files.append(allocator, .{
                 .root_id = file.root_id,
                 .path = file.rel,
@@ -4648,7 +4669,7 @@ fn buildGeneration(
                 }
             }
         }
-        if (chunks == 0) try unchunked.append(allocator, .{ .root_id = file.root_id, .path = file.rel, .size = file.size, .required_labels = file.labels });
+        if (chunks == 0) try unchunked.append(unchunked_arena.allocator(), .{ .root_id = file.root_id, .path = file.rel, .size = file.size, .required_labels = file.labels });
         if (options.profile) profile_slot: {
             const start = profile_fields.items.len;
             if (file.fresh == null) if (file.prev_record) |pr| if (prev_profile) |section| if (section.find(pr)) |entry| {
@@ -4778,7 +4799,33 @@ fn buildGeneration(
     const profile_encoded: ?[]const u8 = if (options.profile) try profile_section.encode(allocator, profile_inputs) else null;
     const profile_file = try std.fmt.allocPrint(allocator, "profile-{d}.hybprf", .{generation});
     stages.mark("profile_encode");
-    const meta_without_profile = try manifest.writeMetaPending(
+    // S6-T61: the meta made without the profile is read once, by `withProfileMeta`, which copies
+    // it; it is in the blocks and given back when this block is left (not at the function's end),
+    // on success and on error alike.
+    const meta = if (profile_encoded) |bytes| with_profile: {
+        // In an arena over the blocks (grown in place, as the call's arena did; see the lists
+        // above), ended when this block is left, on success and on error alike.
+        var first_arena = std.heap.ArenaAllocator.init(blocks);
+        defer {
+            first_arena.deinit();
+            if (@import("builtin").is_test) test_buffers_made.meta_first += 1;
+        }
+        const first = try manifest.writeMetaPending(
+            first_arena.allocator(),
+            all_chunkers[0..if (uses_markdown) 2 else 1],
+            meta_roots,
+            pending.items,
+            unchunked.items,
+            skipped_list,
+            if (source_encoded != null) source_v2.version else 0,
+            options.readable,
+        );
+        break :with_profile try manifest.withProfileMeta(allocator, first, .{
+            .file = profile_file,
+            .bytes = bytes.len,
+            .checksum = profile_section.sectionChecksum(bytes).?,
+        });
+    } else try manifest.writeMetaPending(
         allocator,
         all_chunkers[0..if (uses_markdown) 2 else 1],
         meta_roots,
@@ -4788,11 +4835,17 @@ fn buildGeneration(
         if (source_encoded != null) source_v2.version else 0,
         options.readable,
     );
-    const meta = if (profile_encoded) |bytes| try manifest.withProfileMeta(allocator, meta_without_profile, .{
-        .file = profile_file,
-        .bytes = bytes.len,
-        .checksum = profile_section.sectionChecksum(bytes).?,
-    }) else meta_without_profile;
+    // S6-T61: `writeMetaPending` was the lists' only reader (the entries' strings are not theirs).
+    if (@import("builtin").is_test) {
+        if (pending.items.len != 0) test_buffers_made.pending += 1;
+        if (unchunked.items.len != 0) test_buffers_made.unchunked += 1;
+    }
+    pending_arena.deinit();
+    pending_arena = std.heap.ArenaAllocator.init(blocks);
+    pending = .empty;
+    unchunked_arena.deinit();
+    unchunked_arena = std.heap.ArenaAllocator.init(blocks);
+    unchunked = .empty;
     // The exact mutation state is immutable generation data, not a mutable
     // post-publication cache: it preserves own labels, mtimes and hashes even
     // for files whose source bytes are not retained. S4-T2 R3: it is its own
@@ -4803,8 +4856,16 @@ fn buildGeneration(
     // S4-T4 ruling 3: the binary form. S6-T9: `HYBSTA03`, each retained
     // file's record referring to its record in the source section just
     // encoded (`stateRefs` reads each record's digest and length back).
-    const state_refs: []const ?incremental_state.SourceRef = if (source_encoded) |bytes| try stateRefs(allocator, bytes, retained.items, state_slots.items) else &.{};
-    const state_encoded = try incremental_state.encodeSectionRefs(allocator, .{ .generation = generation, .analyzer_id = options.analyzer.label(), .roots = state_roots, .files = state_files.items }, state_refs);
+    // S6-T61: the references (and the heads they are made from) are in the blocks and given back
+    // when the state section is encoded, their last reader; so is the section's payload.
+    const state_encoded = state_section: {
+        const state_refs: []const ?incremental_state.SourceRef = if (source_encoded) |bytes| try stateRefs(blocks, bytes, retained.items, state_slots.items) else &.{};
+        defer if (source_encoded != null) {
+            blocks.free(state_refs);
+            if (@import("builtin").is_test) test_buffers_made.refs += 1;
+        };
+        break :state_section try incremental_state.encodeSectionRefsScratch(allocator, blocks, .{ .generation = generation, .analyzer_id = options.analyzer.label(), .roots = state_roots, .files = state_files.items }, state_refs);
+    };
     stages.mark("state_encode");
     const documents_file = try std.fmt.allocPrint(allocator, "documents-{d}.hybseg", .{generation});
     const lexical_file = try std.fmt.allocPrint(allocator, "lexical-{d}.hyblex", .{generation});
@@ -4854,6 +4915,7 @@ fn buildGeneration(
     if (filename_data) |f| metadata = try manifest.withFilename(metadata, try std.fmt.allocPrint(allocator, "filenames-{d}.hybseg", .{generation}), try std.fmt.allocPrint(allocator, "filename-lexical-{d}.hyblex", .{generation}), f.catalog, f.lexical);
     const state_file = try std.fmt.allocPrint(allocator, "state-{d}.hybstate", .{generation});
     metadata = try manifest.withState(metadata, state_file, state_encoded);
+    if (@import("builtin").is_test) if (test_at_manifest_bind) |hook| hook();
     const manifest_buffer = try allocator.alloc(u8, try manifest.encodedLength(metadata));
     const manifest_encoded = try manifest.encode(metadata, manifest_buffer);
     stages.mark("manifest_bind");
@@ -4879,11 +4941,15 @@ fn buildGeneration(
 /// section `source_encoded` (built from `retained`, in its order): ordinal,
 /// table path, SHA-256 and text length, read back from the bytes; null for
 /// an entry with no record. `incremental_state.refers` decides which are
-/// stored as references.
+/// stored as references. S6-T61: `allocator` is the blocks; the caller gives the result back.
 fn stateRefs(allocator: std.mem.Allocator, source_encoded: []const u8, retained: []const source.InputFile, slots: []const ?u32) ![]const ?incremental_state.SourceRef {
     const records_bytes: usize = @intCast(std.mem.readInt(u64, source_encoded[16..24], .little));
     const records = source_encoded[source.header_length..][0..records_bytes];
     const heads = try allocator.alloc(source_v2.Head, retained.len);
+    defer {
+        allocator.free(heads);
+        if (@import("builtin").is_test) test_buffers_made.heads += 1;
+    }
     var at: usize = 0;
     for (retained, heads) |input, *head| {
         const parsed = source_v2.parseRecord(records, at, input.chunk_count) catch return error.InvalidSourceSection;
@@ -4892,6 +4958,7 @@ fn stateRefs(allocator: std.mem.Allocator, source_encoded: []const u8, retained:
     }
     if (at != records.len) return error.InvalidSourceSection;
     const refs = try allocator.alloc(?incremental_state.SourceRef, slots.len);
+    errdefer allocator.free(refs);
     for (slots, refs) |slot, *ref| ref.* = if (slot) |s| .{ .ordinal = s, .path = retained[s].path, .sha256 = heads[s].sha256, .length = heads[s].length } else null;
     return refs;
 }

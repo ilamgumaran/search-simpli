@@ -3519,3 +3519,134 @@ test "S6-T36 ruling 27 (c): the interner's table is freed at each doubling, so t
     try std.testing.expect(tally.peak < 5_600_000);
     try std.testing.expectEqual(std.heap.Check.ok, checked.deinit());
 }
+
+// S6-T61 ruling 4 (FB4): at the write's highest point, the manifest's bind, the
+// four buffers nothing reads any more are given back.
+
+var bind_tally: ?*Tally = null;
+var bind_calls: usize = 0;
+var bind_live_sum: usize = 0;
+var bind_live_max: usize = 0;
+
+fn readBindTally() void {
+    const t = bind_tally.?;
+    bind_calls += 1;
+    bind_live_sum += t.live;
+    bind_live_max = @max(bind_live_max, t.live);
+}
+
+/// The ruling-4 update: a root that retains its source (c4) with read files, an empty file (an
+/// `unchunked` entry, c8), two waiting entries (c8) and the profile on (c1, the default).
+fn bufferBatch(a: std.mem.Allocator, round: usize) ![]const u8 {
+    var changes = std.ArrayList([]const u8).empty;
+    try changes.appendSlice(a, try seamFiles(a, 6, 20, true));
+    try changes.append(a, try add(a, "home", "empty.txt", "", ""));
+    try changes.append(a, try std.fmt.allocPrint(a, "{{\"op\":\"pending\",\"root_id\":\"home\",\"path\":\"later/p{d}.md\",\"size\":100,\"mtime_ms\":1000}}", .{round}));
+    try changes.append(a, try std.fmt.allocPrint(a, "{{\"op\":\"pending\",\"root_id\":\"home\",\"path\":\"later/q{d}.md\",\"size\":200,\"mtime_ms\":1000}}", .{round}));
+    return joinChanges(a, seam_roots, changes.items);
+}
+
+test "S6-T61 ruling 4: the four write buffers are given back before the manifest is bound" {
+    var checked = std.heap.DebugAllocator(.{}){};
+    var tally = Tally{ .parent = checked.allocator() };
+    const saved = BlockSeams.set(tally.allocator());
+    defer saved.restore();
+    bind_tally = &tally;
+    bind_calls = 0;
+    bind_live_sum = 0;
+    bind_live_max = 0;
+    apply.test_at_manifest_bind = readBindTally;
+    defer apply.test_at_manifest_bind = null;
+    apply.test_buffers_made = .{};
+    incremental_state.test_payloads_made = 0;
+    {
+        var f = try Fixture.init();
+        defer f.deinit();
+        const a = f.arena();
+        _ = try f.applyOk(try bufferBatch(a, 0), .{});
+        _ = try f.applyOk(try bufferBatch(a, 1), .{});
+    }
+    // Each of the four was made with something in it, in each of the two writes.
+    try std.testing.expectEqual(@as(usize, 2), bind_calls);
+    try std.testing.expectEqual(@as(usize, 2), apply.test_buffers_made.pending);
+    try std.testing.expectEqual(@as(usize, 2), apply.test_buffers_made.unchunked);
+    try std.testing.expectEqual(@as(usize, 2), apply.test_buffers_made.meta_first);
+    try std.testing.expectEqual(@as(usize, 2), apply.test_buffers_made.heads);
+    try std.testing.expectEqual(@as(usize, 2), apply.test_buffers_made.refs);
+    try std.testing.expectEqual(@as(usize, 2), incremental_state.test_payloads_made);
+    // Nothing of them was alive in the blocks when the manifest was bound, nor is anything after.
+    try std.testing.expectEqual(@as(usize, 0), bind_live_max);
+    try std.testing.expectEqual(@as(usize, 0), tally.live);
+    try std.testing.expect(tally.allocations > 6);
+    try std.testing.expectEqual(std.heap.Check.ok, checked.deinit());
+}
+
+/// The same pieces as `refusedBatch`, with a waiting entry in the batch ahead of the refused file.
+fn refusedWithWaiting(a: std.mem.Allocator) ![]const u8 {
+    const plain = try refusedBatch(a, 4);
+    const marker = "{\"op\":\"add\",\"root_id\":\"home\",\"path\":\"zzz-last.txt\"";
+    const at = std.mem.indexOf(u8, plain, marker).?;
+    return std.fmt.allocPrint(a, "{s}{{\"op\":\"pending\",\"root_id\":\"home\",\"path\":\"a-wait.md\",\"size\":50,\"mtime_ms\":1000}},{s}", .{ plain[0..at], plain[at..] });
+}
+
+/// Each allocation of the blocks of the second update of `bufferBatch` (or of a refused batch)
+/// is refused in turn: OutOfMemory every time, nothing left allocated.
+fn failInTurn(refused: bool) !usize {
+    var checked = std.heap.DebugAllocator(.{}){};
+    var failed_runs: usize = 0;
+    var fail_index: usize = 0;
+    while (true) : (fail_index += 1) {
+        var f = try Fixture.init();
+        defer f.deinit();
+        const a = f.arena();
+        {
+            const saved = BlockSeams.set(checked.allocator());
+            defer saved.restore();
+            _ = try f.applyOk(try bufferBatch(a, 0), .{});
+        }
+        var failing = std.testing.FailingAllocator.init(checked.allocator(), .{ .fail_index = fail_index });
+        const saved = BlockSeams.set(failing.allocator());
+        defer saved.restore();
+        const request = if (refused) try refusedWithWaiting(a) else try bufferBatch(a, 1);
+        if (apply.applyChanges(a, io, f.out, request, .{})) |result| {
+            switch (result) {
+                .ok => if (refused) return error.TestUnexpectedResult,
+                .failed => |failure| {
+                    if (!refused) return error.TestUnexpectedResult;
+                    try std.testing.expect(std.mem.indexOf(u8, failure.message, "more than 64 labels") != null);
+                },
+            }
+            try std.testing.expect(!failing.has_induced_failure);
+            try std.testing.expectEqual(failing.allocated_bytes, failing.freed_bytes);
+            break;
+        } else |err| {
+            try std.testing.expectEqual(error.OutOfMemory, err);
+            try std.testing.expect(failing.has_induced_failure);
+            try std.testing.expectEqual(failing.allocated_bytes, failing.freed_bytes);
+            failed_runs += 1;
+        }
+        try std.testing.expect(fail_index < 10_000);
+    }
+    try std.testing.expectEqual(std.heap.Check.ok, checked.deinit());
+    return failed_runs;
+}
+
+test "S6-T61 ruling 5: each allocation in the blocks of such an update fails in turn: OutOfMemory, and nothing is left allocated" {
+    const update_runs = try failInTurn(false);
+    const refused_runs = try failInTurn(true);
+    std.debug.print("S6-T61 ruling 5: {d} allocations of an update's blocks and {d} of a refused build's refused in turn, each run ended in OutOfMemory with nothing left\n", .{ update_runs, refused_runs });
+    // The exact numbers of failure points (S6-T61 rework 1, ruling 14): every allocation that goes
+    // through the seam before the build ends, each one refused in turn. A buffer taken from the
+    // call's arena instead of the blocks, with its counter kept, lowers the count and fails here.
+    // The update's 13 are made up (each part measured by taking that one buffer from the call's
+    // arena, which lowers the count by the part): 3 for the two lists' arenas (the nodes the
+    // `pending` and `unchunked` lists grow into), 2 for `first`'s arena, 2 for `heads` and `refs`,
+    // 6 for the state payload (its string table, its lists and the payload). The batch's six files
+    // are unchanged from the first update, so nothing is chunked or interned: no other block is
+    // made. The refused build's 15 are not taken apart: the four new files before the refusal are
+    // chunked and interned (the interner's table, the build's and the token lists' arenas, the
+    // lexical encoder's lists) and the waiting entry's list node is made; no meta, state or payload
+    // is made before the refusal.
+    try std.testing.expectEqual(@as(usize, 13), update_runs);
+    try std.testing.expectEqual(@as(usize, 15), refused_runs);
+}

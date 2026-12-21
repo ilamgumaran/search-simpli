@@ -24,6 +24,7 @@
 const std = @import("std");
 const apply = @import("apply.zig");
 const engine = @import("engine.zig");
+const lexical_segment = @import("lexical_segment.zig");
 const lifecycle = @import("lifecycle.zig");
 const write_scratch = @import("write_scratch.zig");
 const wm = @import("write_mapping_test.zig");
@@ -311,7 +312,16 @@ test "S6-T38 rulings 10 and 16 (S6-T39): the merge parts have no name, a section
         resetRelease();
         const made_before = write_scratch.test_files_made;
         _ = made_before;
+        // S6-T61 (FB6): the blocks of the write (S6-T36 ruling 27's seams) come from the attempt's own
+        // failing allocator, so that every allocation of the write is a failure point; put back
+        // right after the call, before the attempt's allocator goes.
+        const saved_build = apply.test_build_blocks_allocator;
+        const saved_encoder = lexical_segment.test_encoder_lists_allocator;
+        apply.test_build_blocks_allocator = failing_allocator.allocator();
+        lexical_segment.test_encoder_lists_allocator = failing_allocator.allocator();
         const outcome = apply.applyChanges(failing_allocator.allocator(), io, prepared.out, third, .{ .keep_generations = 2 });
+        apply.test_build_blocks_allocator = saved_build;
+        lexical_segment.test_encoder_lists_allocator = saved_encoder;
         if (outcome) |_| {
             break;
         } else |err| {
