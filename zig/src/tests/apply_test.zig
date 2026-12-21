@@ -3635,6 +3635,16 @@ test "S6-T61 ruling 5: each allocation in the blocks of such an update fails in 
     const update_runs = try failInTurn(false);
     const refused_runs = try failInTurn(true);
     std.debug.print("S6-T61 ruling 5: {d} allocations of an update's blocks and {d} of a refused build's refused in turn, each run ended in OutOfMemory with nothing left\n", .{ update_runs, refused_runs });
-    try std.testing.expect(update_runs >= 10);
-    try std.testing.expect(refused_runs >= 10);
+    // The exact numbers of failure points (S6-T61 rework 1, ruling 14): every allocation that goes
+    // through the seam before the build ends, each one refused in turn. A buffer taken from the
+    // call's arena instead of the blocks, with its counter kept, lowers the count and fails here.
+    // The update's 13 are: the build's own blocks (the interner's table, `build_arena` and
+    // `token_arena`'s nodes, the lexical encoder's lists, for the six read files), the nodes of
+    // the two lists' arenas and of `first`'s arena (a list's or the meta text's growth by doubling
+    // is served in place inside a node, so a node is one point whatever the doublings), `heads`,
+    // `refs`, and the state payload's own tables and the payload. The refused build's 15 are the
+    // same kinds made until the refusal: the files before it are chunked and interned (the build's
+    // own blocks, more of them), the waiting entry's list node, and no meta, state or payload yet.
+    try std.testing.expectEqual(@as(usize, 13), update_runs);
+    try std.testing.expectEqual(@as(usize, 15), refused_runs);
 }

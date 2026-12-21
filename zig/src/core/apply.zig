@@ -4448,14 +4448,21 @@ fn buildGeneration(
     // would be re-tokenized.
     var carried_once = if (previous_positional) try std.DynamicBitSetUnmanaged.initEmpty(allocator, prev.?.documents.len) else std.DynamicBitSetUnmanaged{};
     var retained = std.ArrayList(source.InputFile).empty;
-    // S6-T61: the two lists `writeMetaPending` alone reads, in the blocks (so that they can be given
-    // back once `meta` is made), not in the call's arena. `= .empty` after the free makes the
-    // `errdefer`s no-ops on the way out.
+    // S6-T61: the two lists `writeMetaPending` alone reads, each in an arena of its own over the
+    // blocks (so that they can be given back once `meta` is made), not in the call's arena. An arena,
+    // not the blocks directly: the page allocator cannot grow a block in place, so a list that grows
+    // by doubling 80,000 times touched fresh pages at each doubling (S6-T61 rework 1); an arena
+    // grows its last allocation in place, as the call's arena did. One arena for each list, since
+    // two lists growing in turn in one arena would stop either from growing in place. After the free
+    // the arena is made anew (empty, holding nothing) and the list is `.empty`, so that the
+    // `errdefer`s end nothing twice on the way out.
     const blocks = buildBlocksAllocator();
+    var pending_arena = std.heap.ArenaAllocator.init(blocks);
+    errdefer pending_arena.deinit();
+    var unchunked_arena = std.heap.ArenaAllocator.init(blocks);
+    errdefer unchunked_arena.deinit();
     var pending = std.ArrayList(manifest.PendingEntry).empty;
-    errdefer pending.deinit(blocks);
     var unchunked = std.ArrayList(manifest.PendingEntry).empty;
-    errdefer unchunked.deinit(blocks);
     var state_files = std.ArrayList(incremental_state.Entry).empty;
     // S6-T9: each state entry's slot in `retained` (its source record), or
     // null, for the `HYBSTA03` references.
@@ -4517,7 +4524,7 @@ fn buildGeneration(
         const root_index = work.rootIndex(file.root_id).?;
         const root = work.roots.items[root_index].entry;
         if (file.status == .pending) {
-            try pending.append(blocks, .{ .root_id = file.root_id, .path = file.rel, .size = file.size, .required_labels = file.labels });
+            try pending.append(pending_arena.allocator(), .{ .root_id = file.root_id, .path = file.rel, .size = file.size, .required_labels = file.labels });
             try state_files.append(allocator, .{
                 .root_id = file.root_id,
                 .path = file.rel,
@@ -4662,7 +4669,7 @@ fn buildGeneration(
                 }
             }
         }
-        if (chunks == 0) try unchunked.append(blocks, .{ .root_id = file.root_id, .path = file.rel, .size = file.size, .required_labels = file.labels });
+        if (chunks == 0) try unchunked.append(unchunked_arena.allocator(), .{ .root_id = file.root_id, .path = file.rel, .size = file.size, .required_labels = file.labels });
         if (options.profile) profile_slot: {
             const start = profile_fields.items.len;
             if (file.fresh == null) if (file.prev_record) |pr| if (prev_profile) |section| if (section.find(pr)) |entry| {
@@ -4796,8 +4803,15 @@ fn buildGeneration(
     // it; it is in the blocks and given back when this block is left (not at the function's end),
     // on success and on error alike.
     const meta = if (profile_encoded) |bytes| with_profile: {
+        // In an arena over the blocks (grown in place, as the call's arena did; see the lists
+        // above), ended when this block is left, on success and on error alike.
+        var first_arena = std.heap.ArenaAllocator.init(blocks);
+        defer {
+            first_arena.deinit();
+            if (@import("builtin").is_test) test_buffers_made.meta_first += 1;
+        }
         const first = try manifest.writeMetaPending(
-            blocks,
+            first_arena.allocator(),
             all_chunkers[0..if (uses_markdown) 2 else 1],
             meta_roots,
             pending.items,
@@ -4806,10 +4820,6 @@ fn buildGeneration(
             if (source_encoded != null) source_v2.version else 0,
             options.readable,
         );
-        defer {
-            blocks.free(first);
-            if (@import("builtin").is_test) test_buffers_made.meta_first += 1;
-        }
         break :with_profile try manifest.withProfileMeta(allocator, first, .{
             .file = profile_file,
             .bytes = bytes.len,
@@ -4830,9 +4840,11 @@ fn buildGeneration(
         if (pending.items.len != 0) test_buffers_made.pending += 1;
         if (unchunked.items.len != 0) test_buffers_made.unchunked += 1;
     }
-    pending.deinit(blocks);
+    pending_arena.deinit();
+    pending_arena = std.heap.ArenaAllocator.init(blocks);
     pending = .empty;
-    unchunked.deinit(blocks);
+    unchunked_arena.deinit();
+    unchunked_arena = std.heap.ArenaAllocator.init(blocks);
     unchunked = .empty;
     // The exact mutation state is immutable generation data, not a mutable
     // post-publication cache: it preserves own labels, mtimes and hashes even
