@@ -4407,7 +4407,8 @@ pub var test_build_blocks_allocator: ?std.mem.Allocator = null;
 pub var test_at_manifest_bind: ?*const fn () void = null;
 
 /// S6-T61, test builds only: how many of each of the write buffers `buildGeneration` gave back
-/// (each counted where it is freed, with something in it).
+/// (each counted where it is freed; only `pending` and `unchunked` check a length, so
+/// `meta_first`, `heads` and `refs` are counted whenever their block is left).
 pub var test_buffers_made = struct { pending: usize = 0, unchunked: usize = 0, meta_first: usize = 0, heads: usize = 0, refs: usize = 0 }{};
 
 inline fn buildBlocksAllocator() std.mem.Allocator {
@@ -4453,14 +4454,14 @@ fn buildGeneration(
     // not the blocks directly: the page allocator cannot grow a block in place, so a list that grows
     // by doubling 80,000 times touched fresh pages at each doubling (S6-T61 rework 1); an arena
     // grows its last allocation in place, as the call's arena did. One arena for each list, since
-    // two lists growing in turn in one arena would stop either from growing in place. After the free
-    // the arena is made anew (empty, holding nothing) and the list is `.empty`, so that the
-    // `errdefer`s end nothing twice on the way out.
+    // two lists growing in turn in one arena would stop either from growing in place. Released
+    // (`reset(.free_all)`) right after `meta` is made; the function-scope `defer` then ends an
+    // empty arena, as `build_arena`'s does.
     const blocks = buildBlocksAllocator();
     var pending_arena = std.heap.ArenaAllocator.init(blocks);
-    errdefer pending_arena.deinit();
+    defer pending_arena.deinit();
     var unchunked_arena = std.heap.ArenaAllocator.init(blocks);
-    errdefer unchunked_arena.deinit();
+    defer unchunked_arena.deinit();
     var pending = std.ArrayList(manifest.PendingEntry).empty;
     var unchunked = std.ArrayList(manifest.PendingEntry).empty;
     var state_files = std.ArrayList(incremental_state.Entry).empty;
@@ -4840,11 +4841,9 @@ fn buildGeneration(
         if (pending.items.len != 0) test_buffers_made.pending += 1;
         if (unchunked.items.len != 0) test_buffers_made.unchunked += 1;
     }
-    pending_arena.deinit();
-    pending_arena = std.heap.ArenaAllocator.init(blocks);
+    _ = pending_arena.reset(.free_all);
     pending = .empty;
-    unchunked_arena.deinit();
-    unchunked_arena = std.heap.ArenaAllocator.init(blocks);
+    _ = unchunked_arena.reset(.free_all);
     unchunked = .empty;
     // The exact mutation state is immutable generation data, not a mutable
     // post-publication cache: it preserves own labels, mtimes and hashes even
@@ -4852,6 +4851,7 @@ fn buildGeneration(
     // section, `state-N.hybstate`, bound by the manifest (flag bit 4) and
     // read only by the next writer, not copied into `meta` where every open
     // would read it.
+    // The "meta" stage now also times the release of the two list arenas above.
     stages.mark("meta");
     // S4-T4 ruling 3: the binary form. S6-T9: `HYBSTA03`, each retained
     // file's record referring to its record in the source section just
