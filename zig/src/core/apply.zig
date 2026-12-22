@@ -4811,6 +4811,15 @@ fn buildGeneration(
             first_arena.deinit();
             if (@import("builtin").is_test) test_buffers_made.meta_first += 1;
         }
+        // Sized before the writer starts (S6-T62 ruling 3): one node large enough for the text,
+        // made and freed at once, so that the writer grows in place instead of moving the text to
+        // each new node. An estimate only: a longer text grows the arena as before.
+        var estimate: usize = 4 * 1024;
+        for ([_][]const manifest.PendingEntry{ pending.items, unchunked.items, skipped_list }) |list| {
+            for (list) |entry| estimate += entry.path.len + entry.root_id.len + 96;
+        }
+        const room = try first_arena.allocator().alloc(u8, estimate);
+        first_arena.allocator().free(room);
         const first = try manifest.writeMetaPending(
             first_arena.allocator(),
             all_chunkers[0..if (uses_markdown) 2 else 1],
