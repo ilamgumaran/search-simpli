@@ -8,7 +8,7 @@ This directory is the durable knowledge base for Search Simpli. It separates why
 |---|---|
 | **Start or resume a session (CLI or web)** | [**The journey**](journey/README.md) |
 | **See the current order of work** | [Objective plan](plans/2026-11-16-objective-plan.md) (16 Nov 2026), [local context retrieval plan](plans/2026-12-06-local-context-retrieval-plan.md) (series S7, 6 Dec 2026, "the one queue"), then [Next](journey/03-next.md) |
-| **Know who does what in a task (builder, validator, reviewer, orchestrator)** | [Process and roles](process/ROLES.md) |
+| **Know who does what in a task (builder, tester, orchestrator)** | [Process and roles](process/ROLES.md) |
 | **Contribute: build, run the suites, propose a change** | [Contributor guide](../CONTRIBUTING.md) |
 | See how the Zig code is divided: core, operations, interfaces | [Layers](layers.md) (checked by `scripts/check_layers.py`) |
 | See the names the core offers the other layers | [Core API](core-api.md) |
