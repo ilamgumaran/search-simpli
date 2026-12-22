@@ -1,14 +1,16 @@
-//! S6-T59 (review of S6-T58, R1): `manifest.parseMeta` builds its parse tree in a scratch arena
-//! and releases it before it returns; every string of the result is a copy owned by the caller's
-//! allocator. Four tests, each with `update_release_test.zig`'s `Counting` allocator under the
+//! S6-T59 (review of S6-T58, R1): `manifest.parseMeta` works in a scratch arena and releases it
+//! before it returns (a whole parse tree until S6-T62; since then one list element at a time and
+//! the small fields); every string of the result is a copy owned by the caller's allocator. Four tests, each with `update_release_test.zig`'s `Counting` allocator under the
 //! scratch (`manifest.test_scratch_allocator`): it counts what is live, fills freed memory with
 //! 0xAA, and fails the allocation numbered `fail_at`.
 //!
 //! 1. After a successful parse the scratch holds nothing.
 //! 2. Every string of the result, on a `meta` with escapes in every field, is what was written (a
 //!    string left in the freed tree reads the fill).
-//! 3. For every allocation of the scratch, and of the result, a refusal returns `OutOfMemory` and
-//!    the scratch holds nothing; so does an `InvalidMeta` placed at the third entry of a list.
+//! 3. For every allocation of the result, a refusal returns `OutOfMemory`; for every allocation of
+//!    the scratch, `OutOfMemory` or, where the parse does not need the refused block, the exact
+//!    result (S6-T62 ruling 7); the scratch holds nothing either way, nor after an `InvalidMeta`
+//!    placed at the third entry of a list.
 //! 4. Parses from several threads at once are all right (no state is shared).
 //!
 //! S6-T60 (ruling 1; S6-T59's review, R1): a fifth test, with the hook unset (the path a host runs),
