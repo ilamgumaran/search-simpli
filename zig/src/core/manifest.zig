@@ -1037,48 +1037,142 @@ pub fn validateProfile(binding: ?ProfileBinding, bytes: ?[]const u8) ProfileBind
 /// what the parse still holds when it returns. Null is the page allocator.
 pub var test_scratch_allocator: ?std.mem.Allocator = null;
 
+/// S6-T62 (RV2), test builds only: the bytes of the page allocator that the parse's scratch holds
+/// when `test_scratch_allocator` is null, the path a host runs. Atomic: parses run from threads.
+pub var test_page_live: std.atomic.Value(usize) = .init(0);
+
+/// The page allocator, counted into `test_page_live`; test builds only.
+const CountedPages = struct {
+    fn alloc(_: *anyopaque, len: usize, alignment: std.mem.Alignment, ret_addr: usize) ?[*]u8 {
+        const pointer = std.heap.page_allocator.rawAlloc(len, alignment, ret_addr) orelse return null;
+        _ = test_page_live.fetchAdd(len, .monotonic);
+        return pointer;
+    }
+    fn resize(_: *anyopaque, memory: []u8, alignment: std.mem.Alignment, new_len: usize, ret_addr: usize) bool {
+        if (!std.heap.page_allocator.rawResize(memory, alignment, new_len, ret_addr)) return false;
+        account(memory.len, new_len);
+        return true;
+    }
+    fn remap(_: *anyopaque, memory: []u8, alignment: std.mem.Alignment, new_len: usize, ret_addr: usize) ?[*]u8 {
+        const pointer = std.heap.page_allocator.rawRemap(memory, alignment, new_len, ret_addr) orelse return null;
+        account(memory.len, new_len);
+        return pointer;
+    }
+    fn free(_: *anyopaque, memory: []u8, alignment: std.mem.Alignment, ret_addr: usize) void {
+        _ = test_page_live.fetchSub(memory.len, .monotonic);
+        std.heap.page_allocator.rawFree(memory, alignment, ret_addr);
+    }
+    fn account(old_len: usize, new_len: usize) void {
+        if (new_len >= old_len) {
+            _ = test_page_live.fetchAdd(new_len - old_len, .monotonic);
+        } else _ = test_page_live.fetchSub(old_len - new_len, .monotonic);
+    }
+    const allocator: std.mem.Allocator = .{ .ptr = undefined, .vtable = &.{ .alloc = alloc, .resize = resize, .remap = remap, .free = free } };
+};
+
 fn scratchBacking() std.mem.Allocator {
-    if (@import("builtin").is_test) if (test_scratch_allocator) |named| return named;
+    if (@import("builtin").is_test) {
+        if (test_scratch_allocator) |named| return named;
+        return CountedPages.allocator;
+    }
     return std.heap.page_allocator;
 }
 
+/// A JSON step's error as `parseMeta` reports it: out of memory, else a `meta` it refuses.
+fn scanned(result: anytype) error{ OutOfMemory, InvalidMeta }!@typeInfo(@TypeOf(result)).error_union.payload {
+    return result catch |err| switch (@as(anyerror, err)) {
+        error.OutOfMemory => error.OutOfMemory,
+        else => error.InvalidMeta,
+    };
+}
+
 /// Parse a v2 manifest's `meta`. The result is owned by `allocator` (an arena: on an error, what
-/// was copied before it is left to the arena). The parse tree (`std.json.Value` copies every
-/// string into its own allocator) is built in a scratch arena over the page allocator and is
-/// released before the return, on every way out; every string of the result is copied out of it
-/// into `allocator` first, whether or not it lies in the tree, so nothing of the result points
-/// into the freed tree (S6-T59). A parse holds no state shared with another.
+/// was copied before it is left to the arena). No tree of the file lists is built (S6-T62): the
+/// top level is read by a scanner; `manifest_meta`, `chunkers`, `roots`, `source_section_version`
+/// and `readable` are each read as one small `std.json.Value`; each element of `pending`,
+/// `unchunked` and `skipped` is one `Value` in an arena reset after each, checked and copied by
+/// `parseEntry`. A known top-level key given twice is refused, `null` included; an unknown key is
+/// skipped. Every string of the result is a copy in `allocator`, each list is allocated once, and
+/// every other allocation is over the page allocator and released before the return, on every way
+/// out, so nothing of the result points into the scratch. A parse holds no state shared with
+/// another.
 pub fn parseMeta(allocator: std.mem.Allocator, meta: []const u8) error{ OutOfMemory, InvalidMeta }!Meta {
-    var scratch_state = std.heap.ArenaAllocator.init(scratchBacking());
-    defer scratch_state.deinit();
-    const scratch = scratch_state.allocator();
-    // Query readers need the routing metadata, not the writer's potentially
-    // large recovery state. Skip unknown values without building their trees.
-    const Envelope = struct {
-        manifest_meta: std.json.Value = .null,
-        chunkers: std.json.Value = .null,
-        roots: std.json.Value = .null,
-        pending: ?std.json.Value = null,
-        unchunked: ?std.json.Value = null,
-        skipped: ?std.json.Value = null,
-        readable: ?std.json.Value = null,
-        source_section_version: std.json.Value = .{ .integer = 0 },
-    };
-    const envelope = std.json.parseFromSliceLeaky(Envelope, scratch, meta, .{ .ignore_unknown_fields = true }) catch |err| switch (err) {
-        error.OutOfMemory => return error.OutOfMemory,
-        else => return error.InvalidMeta,
-    };
-    var object: std.json.ObjectMap = .empty;
-    try object.put(scratch, "manifest_meta", envelope.manifest_meta);
-    try object.put(scratch, "chunkers", envelope.chunkers);
-    try object.put(scratch, "roots", envelope.roots);
-    if (envelope.pending) |v| try object.put(scratch, "pending", v);
-    if (envelope.unchunked) |v| try object.put(scratch, "unchunked", v);
-    if (envelope.skipped) |v| try object.put(scratch, "skipped", v);
-    try object.put(scratch, "source_section_version", envelope.source_section_version);
-    const marker = object.get("manifest_meta") orelse return error.InvalidMeta;
+    const backing = scratchBacking();
+    var small_state = std.heap.ArenaAllocator.init(backing);
+    defer small_state.deinit();
+    const small = small_state.allocator();
+    var element_state = std.heap.ArenaAllocator.init(backing);
+    defer element_state.deinit();
+    var scanner = std.json.Scanner.initCompleteInput(small, meta);
+    defer scanner.deinit();
+    const options: std.json.ParseOptions = .{ .ignore_unknown_fields = true, .max_value_len = meta.len, .allocate = .alloc_if_needed };
+
+    const Key = enum { manifest_meta, chunkers, roots, pending, unchunked, skipped, readable, source_section_version };
+    var seen = std.EnumSet(Key).empty;
+    var marker: std.json.Value = .null;
+    var chunker_values: std.json.Value = .null;
+    var root_values: std.json.Value = .null;
+    var source_version: std.json.Value = .{ .integer = 0 };
+    var readable_value: ?std.json.Value = null;
+    var pending: []PendingEntry = &.{};
+    var unchunked: []PendingEntry = &.{};
+    var skipped: []PendingEntry = &.{};
+
+    if (try scanned(scanner.next()) != .object_begin) return error.InvalidMeta;
+    while (true) {
+        const name = switch (try scanned(scanner.nextAllocMax(small, .alloc_if_needed, meta.len))) {
+            .object_end => break,
+            .string, .allocated_string => |text| text,
+            else => return error.InvalidMeta,
+        };
+        const key = std.meta.stringToEnum(Key, name) orelse {
+            try scanned(scanner.skipValue());
+            continue;
+        };
+        if (seen.contains(key)) return error.InvalidMeta;
+        seen.insert(key);
+        switch (key) {
+            .manifest_meta => marker = try scanned(std.json.innerParse(std.json.Value, small, &scanner, options)),
+            .chunkers => chunker_values = try scanned(std.json.innerParse(std.json.Value, small, &scanner, options)),
+            .roots => root_values = try scanned(std.json.innerParse(std.json.Value, small, &scanner, options)),
+            .source_section_version => source_version = try scanned(std.json.innerParse(std.json.Value, small, &scanner, options)),
+            // A `null` here is the key absent.
+            .readable => if (try scanned(scanner.peekNextTokenType()) == .null) {
+                _ = try scanned(scanner.next());
+            } else {
+                readable_value = try scanned(std.json.innerParse(std.json.Value, small, &scanner, options));
+            },
+            .pending, .unchunked, .skipped => {
+                const token = try scanned(scanner.peekNextTokenType());
+                if (token == .null) {
+                    _ = try scanned(scanner.next());
+                    continue;
+                }
+                if (token != .array_begin) return error.InvalidMeta;
+                _ = try scanned(scanner.next());
+                // The working list is on the scratch's backing; the result's list is exact.
+                var working: std.ArrayList(PendingEntry) = .empty;
+                defer working.deinit(backing);
+                while (try scanned(scanner.peekNextTokenType()) != .array_end) {
+                    const item = try scanned(std.json.innerParse(std.json.Value, element_state.allocator(), &scanner, options));
+                    try working.append(backing, try parseEntry(allocator, item));
+                    // `false` (the one consolidating allocation was refused) leaves the arena its
+                    // last node, so the next element allocates what it needs: the result is the same.
+                    _ = element_state.reset(.retain_capacity);
+                }
+                _ = try scanned(scanner.next());
+                const exact = try allocator.dupe(PendingEntry, working.items);
+                switch (key) {
+                    .pending => pending = exact,
+                    .unchunked => unchunked = exact,
+                    else => skipped = exact,
+                }
+            },
+        }
+    }
+    if (try scanned(scanner.next()) != .end_of_document) return error.InvalidMeta;
+
     if (marker != .integer or marker.integer != 2) return error.InvalidMeta;
-    const chunker_values = object.get("chunkers") orelse return error.InvalidMeta;
     if (chunker_values != .array) return error.InvalidMeta;
     const chunkers = try allocator.alloc(ChunkerEntry, chunker_values.array.items.len);
     for (chunker_values.array.items, chunkers) |item, *entry| {
@@ -1092,7 +1186,6 @@ pub fn parseMeta(allocator: std.mem.Allocator, meta: []const u8) error{ OutOfMem
             .overlap_lines = try nonNegativeField(params.object, "overlap_lines"),
         };
     }
-    const root_values = object.get("roots") orelse return error.InvalidMeta;
     if (root_values != .array) return error.InvalidMeta;
     const roots = try allocator.alloc(RootEntry, root_values.array.items.len);
     for (root_values.array.items, roots) |item, *entry| {
@@ -1117,10 +1210,6 @@ pub fn parseMeta(allocator: std.mem.Allocator, meta: []const u8) error{ OutOfMem
     for (roots, 0..) |root, index| {
         for (roots[0..index]) |earlier| if (std.mem.eql(u8, earlier.root_id, root.root_id)) return error.InvalidMeta;
     }
-    const pending = try parseFileList(allocator, object.get("pending"));
-    const unchunked = try parseFileList(allocator, object.get("unchunked"));
-    const skipped = try parseFileList(allocator, object.get("skipped"));
-    const source_version = object.get("source_section_version") orelse std.json.Value{ .integer = 0 };
     // S6-T7: 2 is `HYBSRC02`.
     if (source_version != .integer or source_version.integer < 0 or source_version.integer > 2) return error.InvalidMeta;
     return .{
@@ -1132,7 +1221,7 @@ pub fn parseMeta(allocator: std.mem.Allocator, meta: []const u8) error{ OutOfMem
         .skipped = skipped,
         // A shape this reader does not know is read as no rule: the key is
         // descriptive, never needed to open or update the index.
-        .readable = if (envelope.readable) |value| switch (value) {
+        .readable = if (readable_value) |value| switch (value) {
             .object => |object_value| if (object_value.get("id")) |id| switch (id) {
                 .string => |text| try allocator.dupe(u8, text),
                 else => null,
@@ -1142,32 +1231,25 @@ pub fn parseMeta(allocator: std.mem.Allocator, meta: []const u8) error{ OutOfMem
     };
 }
 
-fn parseFileList(allocator: std.mem.Allocator, value: ?std.json.Value) error{ OutOfMemory, InvalidMeta }![]PendingEntry {
-    var entries: []PendingEntry = &.{};
-    if (value) |list| {
-        if (list != .array) return error.InvalidMeta;
-        entries = try allocator.alloc(PendingEntry, list.array.items.len);
-        for (list.array.items, entries) |item, *entry| {
-            if (item != .object) return error.InvalidMeta;
-            const root_id = item.object.get("root_id") orelse return error.InvalidMeta;
-            const path = item.object.get("path") orelse return error.InvalidMeta;
-            if (root_id != .string or path != .string or path.string.len == 0) return error.InvalidMeta;
-            const size_value = item.object.get("size") orelse std.json.Value.null;
-            const size: ?u64 = switch (size_value) {
-                .null => null,
-                .integer => |n| std.math.cast(u64, n) orelse return error.InvalidMeta,
-                else => return error.InvalidMeta,
-            };
-            entry.* = .{
-                .root_id = try allocator.dupe(u8, root_id.string),
-                .path = try allocator.dupe(u8, path.string),
-                .size = size,
-                .required_labels = try parseLabels(allocator, item.object.get("required_labels")),
-                .reason = if (item.object.get("reason")) |r| (if (r == .string) try allocator.dupe(u8, r.string) else return error.InvalidMeta) else null,
-            };
-        }
-    }
-    return entries;
+/// One element of `pending`, `unchunked` or `skipped`, checked and copied into `allocator`.
+fn parseEntry(allocator: std.mem.Allocator, item: std.json.Value) error{ OutOfMemory, InvalidMeta }!PendingEntry {
+    if (item != .object) return error.InvalidMeta;
+    const root_id = item.object.get("root_id") orelse return error.InvalidMeta;
+    const path = item.object.get("path") orelse return error.InvalidMeta;
+    if (root_id != .string or path != .string or path.string.len == 0) return error.InvalidMeta;
+    const size_value = item.object.get("size") orelse std.json.Value.null;
+    const size: ?u64 = switch (size_value) {
+        .null => null,
+        .integer => |n| std.math.cast(u64, n) orelse return error.InvalidMeta,
+        else => return error.InvalidMeta,
+    };
+    return .{
+        .root_id = try allocator.dupe(u8, root_id.string),
+        .path = try allocator.dupe(u8, path.string),
+        .size = size,
+        .required_labels = try parseLabels(allocator, item.object.get("required_labels")),
+        .reason = if (item.object.get("reason")) |r| (if (r == .string) try allocator.dupe(u8, r.string) else return error.InvalidMeta) else null,
+    };
 }
 
 fn parseLabels(allocator: std.mem.Allocator, value: ?std.json.Value) error{ OutOfMemory, InvalidMeta }![]const []const u8 {

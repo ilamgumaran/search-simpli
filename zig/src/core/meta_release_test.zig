@@ -13,6 +13,11 @@
 //!
 //! S6-T60 (ruling 1; S6-T59's review, R1): a fifth test, with the hook unset (the path a host runs),
 //! guards what the release is for: the parse's scratch must not sit on the caller's allocator.
+//!
+//! S6-T62 (rulings 9 to 11; no tree of the lists is built): three more tests, on a meta of 20,000
+//! waiting, 5,000 unchunked and 5,000 skipped entries with labels and reasons:
+//! RV1, what the parse leaves alive and asks of the caller's allocator; RV2, that the scratch is
+//! given back with the hook unset; RV3, that the scratch's backing is asked fewer than 1,000 times.
 const std = @import("std");
 const manifest = @import("manifest.zig");
 const release = @import("update_release_test.zig");
@@ -158,15 +163,25 @@ test "S6-T59 R1 (iii): a refusal of any allocation, or an InvalidMeta at the thi
     try std.testing.expect(probe.calls > 4);
     try std.testing.expect(result_count > 1000);
 
-    // Each allocation of the scratch's backing refused in turn.
+    // Each allocation of the scratch's backing refused in turn. S6-T62 (ruling 7): a refusal ends
+    // in OutOfMemory, or, where the parse does not need the refused block (the consolidating
+    // allocation of the element arena's reset), in the fixture's exact result; the scratch is empty
+    // either way, and at least one refusal of the sweep ends in OutOfMemory.
+    var refused_out_of_memory: usize = 0;
     for (0..probe.calls) |at| {
         var scratch: Counting = .{ .backing = std.testing.allocator, .fail_at = at };
         manifest.test_scratch_allocator = scratch.allocator();
         var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
         defer arena.deinit();
-        try std.testing.expectError(error.OutOfMemory, manifest.parseMeta(arena.allocator(), f.meta));
+        if (manifest.parseMeta(arena.allocator(), f.meta)) |got| {
+            try expectSame(f, got);
+        } else |err| {
+            try std.testing.expectEqual(error.OutOfMemory, err);
+            refused_out_of_memory += 1;
+        }
         try std.testing.expectEqual(@as(usize, 0), scratch.live_allocs);
     }
+    try std.testing.expect(refused_out_of_memory >= 1);
 
     // Each allocation of the result refused in turn (every 7th of the first 1,000, then the rest
     // at a stride: all of them is quadratic in the list).
@@ -262,4 +277,104 @@ test "S6-T60 R1: with the hook unset, a parse of 20,000 waiting entries leaves n
     const own = count * @sizeOf(manifest.PendingEntry) + string_bytes;
     try std.testing.expect(counting.live_bytes > 0);
     try std.testing.expect(counting.live_bytes <= 2 * own + 64 * 1024);
+}
+
+const ThirtyThousand = struct {
+    meta: []const u8,
+    /// The bytes of the result's own lists and strings.
+    own: usize,
+};
+
+/// 20,000 waiting, 5,000 unchunked and 5,000 skipped entries with labels, the skipped ones with
+/// reasons.
+fn thirtyThousand(a: std.mem.Allocator) !ThirtyThousand {
+    const counts = [_]usize{ 20_000, 5_000, 5_000 };
+    var lists: [3][]manifest.PendingEntry = undefined;
+    var own: usize = 0;
+    for (counts, 0..) |count, k| {
+        lists[k] = try a.alloc(manifest.PendingEntry, count);
+        for (lists[k], 0..) |*entry, n| {
+            const labels = try a.alloc([]const u8, n % 2 + 1);
+            for (labels, 0..) |*label, j| label.* = try std.fmt.allocPrint(a, "label-{d}-{d}", .{ j, n % 7 });
+            entry.* = .{
+                .root_id = "hostroot",
+                .path = try std.fmt.allocPrint(a, "folder-{d:0>4}/name-{d}-{d:0>6}.txt", .{ n % 1500, k, n }),
+                .size = 1000 + n,
+                .required_labels = labels,
+                .reason = if (k == 2) "unreadable" else null,
+            };
+            own += @sizeOf(manifest.PendingEntry) + entry.root_id.len + entry.path.len + labels.len * @sizeOf([]const u8);
+            for (labels) |label| own += label.len;
+            if (entry.reason) |reason| own += reason.len;
+        }
+    }
+    return .{ .meta = try manifest.writeMetaPending(a, &.{}, &.{}, lists[0], lists[1], lists[2], 2, true), .own = own };
+}
+
+fn expectCounts(got: manifest.Meta) !void {
+    try std.testing.expectEqual(@as(usize, 20_000), got.pending.len);
+    try std.testing.expectEqual(@as(usize, 5_000), got.unchunked.len);
+    try std.testing.expectEqual(@as(usize, 5_000), got.skipped.len);
+}
+
+test "S6-T62 RV1: with the hook unset, a parse of 30,000 entries holds and asks little more than its result" {
+    manifest.test_scratch_allocator = null;
+    var truth = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer truth.deinit();
+    const big = try thirtyThousand(truth.allocator());
+
+    // An arena over a counter: what stays alive in the caller's arena.
+    var under: Counting = .{ .backing = std.testing.allocator };
+    var arena = std.heap.ArenaAllocator.init(under.allocator());
+    defer arena.deinit();
+    try expectCounts(try manifest.parseMeta(arena.allocator(), big.meta));
+    const held = under.live_bytes;
+
+    // A counter over an arena: what the parse asks of the caller's allocator.
+    var behind = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer behind.deinit();
+    var over: Counting = .{ .backing = behind.allocator() };
+    try expectCounts(try manifest.parseMeta(over.allocator(), big.meta));
+    const asked = over.live_bytes;
+
+    std.debug.print("S6-T62 RV1: result {d} bytes; arena holds {d} ({d:.3} times); the parse asks {d} ({d:.4} times)\n", .{ big.own, held, ratio(held, big.own), asked, ratio(asked, big.own) });
+    try std.testing.expect(held > 0 and asked > 0);
+    try std.testing.expect(held <= 2 * big.own + 64 * 1024);
+    try std.testing.expect(asked <= big.own + 64 * 1024);
+}
+
+fn ratio(part: usize, whole: usize) f64 {
+    return @as(f64, @floatFromInt(part)) / @as(f64, @floatFromInt(whole));
+}
+
+test "S6-T62 RV2: with the hook unset, the scratch gives every page back" {
+    manifest.test_scratch_allocator = null;
+    var truth = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer truth.deinit();
+    const big = try thirtyThousand(truth.allocator());
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+
+    const before = manifest.test_page_live.load(.monotonic);
+    try expectCounts(try manifest.parseMeta(arena.allocator(), big.meta));
+    try std.testing.expectEqual(before, manifest.test_page_live.load(.monotonic));
+
+    // A cut, which the parse refuses midway through the lists.
+    try std.testing.expectError(error.InvalidMeta, manifest.parseMeta(arena.allocator(), big.meta[0 .. big.meta.len / 2]));
+    try std.testing.expectEqual(before, manifest.test_page_live.load(.monotonic));
+}
+
+test "S6-T62 RV3: the scratch's backing is asked fewer than 1,000 times for 30,000 entries" {
+    var truth = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer truth.deinit();
+    const big = try thirtyThousand(truth.allocator());
+    var scratch: Counting = .{ .backing = std.testing.allocator };
+    manifest.test_scratch_allocator = scratch.allocator();
+    defer manifest.test_scratch_allocator = null;
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    try expectCounts(try manifest.parseMeta(arena.allocator(), big.meta));
+    std.debug.print("S6-T62 RV3: the scratch's backing was asked {d} times\n", .{scratch.calls});
+    try std.testing.expect(scratch.calls > 0 and scratch.calls < 1000);
+    try std.testing.expectEqual(@as(usize, 0), scratch.live_allocs);
 }

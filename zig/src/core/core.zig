@@ -658,6 +658,7 @@ pub const lexical_segment = @import("lexical_segment.zig");
 pub const lifecycle = @import("lifecycle.zig");
 pub const mapped_sections_test = @import("mapped_sections_test.zig");
 pub const manifest = @import("manifest.zig");
+pub const manifest_identity_test = @import("manifest_identity_test.zig");
 pub const manifest_inplace_test = @import("manifest_inplace_test.zig");
 pub const manifest_read_test = @import("manifest_read_test.zig");
 pub const nfc = @import("nfc.zig");
@@ -731,6 +732,7 @@ comptime {
         _ = lifecycle;
         _ = mapped_sections_test;
         _ = manifest;
+        _ = manifest_identity_test;
         _ = manifest_inplace_test;
         _ = manifest_read_test;
         _ = nfc;
