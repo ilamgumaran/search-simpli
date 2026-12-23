@@ -4039,6 +4039,8 @@ fn freshCorpus(a: std.mem.Allocator, random: std.Random) ![]const u8 {
             2 => "பள்ளி",
             3 => long.items,
             4, 29 => twin,
+            // A chunk without a token.
+            7 => "... --- !!!",
             else => if (i % 5 == 0) try std.fmt.allocPrint(a, "{s} caf\u{00E9} பள்ளி{d} late{d}", .{ try randomText(a, random), i % 3, i }) else try std.fmt.allocPrint(a, "{s} late{d}", .{ try randomText(a, random), i }),
         };
         try changes.append(a, try add(a, "home", try std.fmt.allocPrint(a, "f{d:0>2}.{s}", .{ i, if (i % 2 == 0) "md" else "txt" }), text, ""));
@@ -4158,6 +4160,7 @@ fn borrowingCorpus(a: std.mem.Allocator) ![]const u8 {
         .{ .path = "front.md", .text = try std.mem.concat(a, u8, &.{ front, body }) },
         .{ .path = "front-crlf.md", .text = try std.mem.concat(a, u8, &.{ try std.mem.replaceOwned(u8, a, front, "\n", "\r\n"), crlf }) },
         .{ .path = "lines.txt", .text = body },
+        .{ .path = "cr.md", .text = try std.mem.replaceOwned(u8, a, body, "\n", "\r") },
         .{ .path = "empty.md", .text = "" },
         .{ .path = "tamil.md", .text = "# பள்ளி\n\nவிடுமுறை பள்ளி\n\n## விடுமுறை\n\ncaf\u{00E9}\n" },
     };
