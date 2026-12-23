@@ -4191,3 +4191,70 @@ test "S6-T66 ruling 14 (c4): with the chunk arena poisoned at each reset, a fres
     try std.testing.expectEqualStrings(try general.listing(), try f.listing());
     _ = try expectFreshParity(&f);
 }
+
+/// S6-T66 ruling 20: a chunk arena's child that keeps what is alive, its
+/// highest value, and how many fresh builds had begun at its last free.
+const ChunkWatch = struct {
+    live: usize = 0,
+    peak: usize = 0,
+    builds_at_last_free: usize = 0,
+
+    fn allocator(w: *ChunkWatch) std.mem.Allocator {
+        return .{ .ptr = w, .vtable = &.{ .alloc = alloc, .resize = std.mem.Allocator.noResize, .remap = std.mem.Allocator.noRemap, .free = free } };
+    }
+
+    fn alloc(ctx: *anyopaque, len: usize, alignment: std.mem.Alignment, ra: usize) ?[*]u8 {
+        const w: *ChunkWatch = @ptrCast(@alignCast(ctx));
+        const result = std.testing.allocator.rawAlloc(len, alignment, ra) orelse return null;
+        w.live += len;
+        w.peak = @max(w.peak, w.live);
+        return result;
+    }
+
+    fn free(ctx: *anyopaque, memory: []u8, alignment: std.mem.Alignment, ra: usize) void {
+        const w: *ChunkWatch = @ptrCast(@alignCast(ctx));
+        std.testing.allocator.rawFree(memory, alignment, ra);
+        w.live -= memory.len;
+        w.builds_at_last_free = apply.test_fresh_builds;
+    }
+};
+
+var chunk_watch: *const ChunkWatch = undefined;
+var chunk_watch_at_loop_end: usize = 0;
+
+fn readChunkWatch() void {
+    chunk_watch_at_loop_end = chunk_watch.live;
+}
+
+/// A fresh build of `count` equal Markdown files with CR LF, watched.
+fn watchedBuild(count: usize, watch: *ChunkWatch) !void {
+    chunk_watch = watch;
+    chunk_watch_at_loop_end = std.math.maxInt(usize);
+    apply.test_chunk_arena_child = watch.allocator();
+    defer apply.test_chunk_arena_child = null;
+    apply.test_at_chunk_loop_end = readChunkWatch;
+    defer apply.test_at_chunk_loop_end = null;
+    var f = try Fixture.init();
+    defer f.deinit();
+    const a = f.arena();
+    const text = "# One\r\n\r\n" ++ ("alpha canal lock boat harbour lantern\r\n" ** 200) ++ "## Two\r\n\r\ntide\r\n";
+    var changes = std.ArrayList([]const u8).empty;
+    for (0..count) |i| try changes.append(a, try add(a, "home", try std.fmt.allocPrint(a, "w{d:0>2}.md", .{i}), text, ""));
+    const before = apply.test_fresh_builds;
+    _ = try f.applyOk(try joinChanges(a, seam_roots, changes.items), .{});
+    try std.testing.expectEqual(before + 1, apply.test_fresh_builds);
+    // The arena's last memory came back before the lexical build began.
+    try std.testing.expectEqual(@as(usize, 0), watch.live);
+    try std.testing.expectEqual(before, watch.builds_at_last_free);
+}
+
+test "S6-T66 ruling 20: the chunk arena holds one file's at most, and nothing after the chunk loop" {
+    var one = ChunkWatch{};
+    try watchedBuild(1, &one);
+    try std.testing.expect(one.peak > 0);
+    const one_at_loop_end = chunk_watch_at_loop_end;
+    var many = ChunkWatch{};
+    try watchedBuild(40, &many);
+    try std.testing.expect(many.peak <= one.peak);
+    try std.testing.expect(chunk_watch_at_loop_end <= one_at_loop_end);
+}
