@@ -14,6 +14,28 @@ const ChunkerEntry = manifest.ChunkerEntry;
 const RootEntry = manifest.RootEntry;
 const PendingEntry = manifest.PendingEntry;
 
+// ------------------------------------------------- the reference's own types ---
+
+/// S6-T65 ruling 23: `T` with the same fields and no default values. The reference below writes
+/// each of its four values through it, so a field added to one of those types and not given there
+/// is a "missing struct field" at compile time, not a default that both sides hold.
+fn Strict(comptime T: type) type {
+    const fields = @typeInfo(T).@"struct".fields;
+    var names: [fields.len][]const u8 = undefined;
+    var types: [fields.len]type = undefined;
+    for (fields, &names, &types) |field, *name, *Type| {
+        name.* = field.name;
+        Type.* = field.type;
+    }
+    return @Struct(.auto, null, &names, &types, &@splat(.{}));
+}
+
+fn real(comptime T: type, given: Strict(T)) T {
+    var out: T = undefined;
+    inline for (@typeInfo(T).@"struct".fields) |field| @field(out, field.name) = @field(given, field.name);
+    return out;
+}
+
 // ------------------------------------------------- the tree parse of 0.13.19 ---
 
 /// `manifest.parseMeta` at `7e5c6998` (package 0.13.19), the tree parse, copied with one change:
@@ -56,11 +78,11 @@ fn parseMetaTree(allocator: std.mem.Allocator, backing: std.mem.Allocator, meta:
         const id = item.object.get("id") orelse return error.InvalidMeta;
         const params = item.object.get("params") orelse return error.InvalidMeta;
         if (id != .string or id.string.len == 0 or params != .object) return error.InvalidMeta;
-        entry.* = .{
+        entry.* = real(ChunkerEntry, .{
             .id = try allocator.dupe(u8, id.string),
             .max_chars = try positiveField(params.object, "max_chars"),
             .overlap_lines = try nonNegativeField(params.object, "overlap_lines"),
-        };
+        });
     }
     const root_values = object.get("roots") orelse return error.InvalidMeta;
     if (root_values != .array) return error.InvalidMeta;
@@ -75,14 +97,14 @@ fn parseMetaTree(allocator: std.mem.Allocator, backing: std.mem.Allocator, meta:
         if (retain != .bool) return error.InvalidMeta;
         const origin = item.object.get("origin") orelse std.json.Value{ .string = "folder" };
         if (origin != .string or origin.string.len == 0) return error.InvalidMeta;
-        entry.* = .{
+        entry.* = real(RootEntry, .{
             .root_id = try allocator.dupe(u8, root_id.string),
             .label = try allocator.dupe(u8, label.string),
             .kind = try allocator.dupe(u8, kind.string),
             .required_labels = try parseLabels(allocator, item.object.get("required_labels")),
             .retain_source = retain.bool,
             .origin = try allocator.dupe(u8, origin.string),
-        };
+        });
     }
     for (roots, 0..) |root, index| {
         for (roots[0..index]) |earlier| if (std.mem.eql(u8, earlier.root_id, root.root_id)) return error.InvalidMeta;
@@ -93,7 +115,31 @@ fn parseMetaTree(allocator: std.mem.Allocator, backing: std.mem.Allocator, meta:
     const source_version = object.get("source_section_version") orelse std.json.Value{ .integer = 0 };
     // S6-T7: 2 is `HYBSRC02`.
     if (source_version != .integer or source_version.integer < 0 or source_version.integer > 2) return error.InvalidMeta;
-    return .{
+    // S6-T65: the two fields the 0.13.19 parse did not have, worked out here by a different
+    // route than the product's scanner: one struct parse refuses `profile` given twice, and
+    // another, with the last key winning, holds its value.
+    const Skipped = struct {
+        pub fn jsonParse(_: std.mem.Allocator, source: anytype, _: std.json.ParseOptions) !@This() {
+            try source.skipValue();
+            return .{};
+        }
+    };
+    const Once = struct { profile: ?Skipped = null };
+    const repeated = if (std.json.parseFromSliceLeaky(Once, scratch, meta, .{ .ignore_unknown_fields = true })) |_| false else |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.DuplicateField => true,
+        else => return error.InvalidMeta,
+    };
+    // `number_string` "absent" is what no JSON text parses to: the key is not there.
+    const Last = struct { profile: std.json.Value = .{ .number_string = "absent" } };
+    const last = std.json.parseFromSliceLeaky(Last, scratch, meta, .{ .ignore_unknown_fields = true, .duplicate_field_behavior = .use_last }) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => return error.InvalidMeta,
+    };
+    const absent = last.profile == .number_string and std.mem.eql(u8, last.profile.number_string, "absent");
+    return real(Meta, .{
+        .profile_value = if (absent) null else try std.json.Stringify.valueAlloc(allocator, last.profile, .{}),
+        .profile_repeated = repeated,
         .chunkers = chunkers,
         .roots = roots,
         .source_section_version = @intCast(source_version.integer),
@@ -109,7 +155,7 @@ fn parseMetaTree(allocator: std.mem.Allocator, backing: std.mem.Allocator, meta:
             } else null,
             else => null,
         } else null,
-    };
+    });
 }
 
 fn parseFileList(allocator: std.mem.Allocator, value: ?std.json.Value) error{ OutOfMemory, InvalidMeta }![]PendingEntry {
@@ -128,13 +174,13 @@ fn parseFileList(allocator: std.mem.Allocator, value: ?std.json.Value) error{ Ou
                 .integer => |n| std.math.cast(u64, n) orelse return error.InvalidMeta,
                 else => return error.InvalidMeta,
             };
-            entry.* = .{
+            entry.* = real(PendingEntry, .{
                 .root_id = try allocator.dupe(u8, root_id.string),
                 .path = try allocator.dupe(u8, path.string),
                 .size = size,
                 .required_labels = try parseLabels(allocator, item.object.get("required_labels")),
                 .reason = if (item.object.get("reason")) |r| (if (r == .string) try allocator.dupe(u8, r.string) else return error.InvalidMeta) else null,
-            };
+            });
         }
     }
     return entries;
@@ -164,6 +210,26 @@ fn nonNegativeField(object: std.json.ObjectMap, name: []const u8) error{InvalidM
 }
 
 // ------------------------------------------------------------ the comparison ---
+
+/// S6-T65: `same` walks every field of `Meta`, and the reference above fills each one. A field
+/// added later must be named here, which is where its reference value is to be given above:
+/// until then this does not compile.
+const compared_fields = [_][]const u8{ "chunkers", "roots", "source_section_version", "pending", "unchunked", "skipped", "readable", "profile_value", "profile_repeated" };
+
+comptime {
+    const fields = @typeInfo(Meta).@"struct".fields;
+    if (fields.len != compared_fields.len) @compileError("Meta has a field the identity test does not compare");
+    for (fields, compared_fields) |field, name| {
+        if (!std.mem.eql(u8, field.name, name)) @compileError("Meta's fields differ from those the identity test compares: " ++ field.name);
+    }
+}
+
+/// The `profile` value's text written again as `std.json.Value` writes it, so that the product's
+/// slice of `meta` and the reference's tree can be compared byte for byte.
+fn canonical(allocator: std.mem.Allocator, text: []const u8) ![]const u8 {
+    const value = try std.json.parseFromSliceLeaky(std.json.Value, allocator, text, .{ .duplicate_field_behavior = .use_last });
+    return std.json.Stringify.valueAlloc(allocator, value, .{});
+}
 
 /// Field-equal, by a walk over every field of the type (no field is named here).
 fn same(a: anytype, b: @TypeOf(a)) bool {
@@ -206,7 +272,8 @@ fn compare(counts: *Counts, text: []const u8) !void {
     try std.testing.expectEqual(@as(usize, 0), new_scratch.live_allocs);
     counts.inputs += 1;
     if (want) |w| {
-        const g = got catch return error.TheNewParseRefusesWhatTheTreeAccepts;
+        var g = got catch return error.TheNewParseRefusesWhatTheTreeAccepts;
+        if (g.profile_value) |value| g.profile_value = try canonical(new_arena.allocator(), value);
         if (!same(w, g)) return error.TheResultsDiffer;
         counts.parsed += 1;
     } else |refusal| {
@@ -797,4 +864,81 @@ test "S6-T62 ruling 8: the parse and the tree parse of 0.13.19 accept and refuse
     std.debug.print("S6-T62 identity: {d} inputs, {d} parsed by both, {d} refused by both (hand-made {d}: {d}/{d}; cuts {d}: {d}/{d}; generated {d}: {d}/{d})\n", .{ all.inputs, all.parsed, all.refused, hand.inputs, hand.parsed, hand.refused, cuts.inputs, cuts.parsed, cuts.refused, generated.inputs, generated.parsed, generated.refused });
     try std.testing.expect(all.parsed > 0 and all.refused > 0);
     try std.testing.expect(generated.parsed > 500 and generated.refused > 500);
+}
+
+// ------------------------------------------------------- the profile binding ---
+
+const BindingOutcome = union(enum) {
+    none,
+    invalid,
+    some: struct { file: []const u8, bytes: u64, checksum: u64 },
+};
+
+fn bindingOutcome(result: error{ OutOfMemory, InvalidMeta }!?manifest.ProfileBinding) !BindingOutcome {
+    const binding = result catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.InvalidMeta => return .invalid,
+    };
+    const b = binding orelse return .none;
+    return .{ .some = .{ .file = b.file, .bytes = b.bytes, .checksum = b.checksum } };
+}
+
+test "S6-T65 ruling 14: the binding read from the kept value is the binding read from the whole meta" {
+    const good = "{\"file\":\"profile-5.hybprf\",\"bytes\":12,\"checksum\":\"972e94326e687b2c\"}";
+    const values = [_][]const u8{
+        good,
+        "null",
+        "5",
+        "-1.5e3",
+        "true",
+        "\"x\"",
+        "[]",
+        "[1,{\"file\":2}]",
+        "{}",
+        "{\"bytes\":1,\"checksum\":\"972e94326e687b2c\"}",
+        "{\"file\":\"profile-x.hybprf\",\"bytes\":1,\"checksum\":\"972e94326e687b2c\"}",
+        "{\"file\":\"profile-05.hybprf\",\"bytes\":1,\"checksum\":\"972e94326e687b2c\"}",
+        "{\"file\":\"profile-5.hybprf\",\"bytes\":-1,\"checksum\":\"00\"}",
+        "{\"file\":\"profile-5.hybprf\",\"bytes\":1,\"checksum\":\"zzzzzzzzzzzzzzzz\"}",
+        "{\"file\":\"profile-5.hybprf\",\"bytes\":\"12\",\"checksum\":\"972e94326e687b2c\"}",
+        "{\"file\":\"profile-5.hybprf\",\"bytes\":12.5,\"checksum\":\"972e94326e687b2c\"}",
+        "{\"file\":\"profile-5.hybprf\",\"bytes\":18446744073709551616,\"checksum\":\"972e94326e687b2c\"}",
+        "{\"file\":\"profile-5.hybprf\",\"bytes\":1,\"bytes\":2,\"checksum\":\"972e94326e687b2c\"}",
+        "{\"file\":\"profile-5.hybprf\",\"bytes\":1,\"checksum\":\"972e94326e687b2c\",\"later\":{\"a\":[1]}}",
+        "{\"fil\\u0065\":\"profile-5.hybprf\",\"bytes\":1,\"checksum\":\"972e94326e687b2c\"}",
+        "{\"file\":\"profile-5\\u002ehybprf\",\"bytes\":1,\"checksum\":\"972e94326e687b2c\"}",
+        " \n\t " ++ good ++ " \n",
+    };
+    const keys = [_][]const u8{ "\"profile\"", "\"profil\\u0065\"", "\"Profile\"" };
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var metas: std.ArrayList([]const u8) = .empty;
+    try metas.append(a, "{" ++ base ++ "}");
+    for (values) |v| for (keys) |k| {
+        try metas.append(a, try std.fmt.allocPrint(a, "{{{s},{s}:{s}}}", .{ base, k, v }));
+        try metas.append(a, try std.fmt.allocPrint(a, "{{{s}:{s},{s}}}", .{ k, v, base }));
+        try metas.append(a, try std.fmt.allocPrint(a, "{{{s},{s} :\n{s} ,\"pending\":[]}}", .{ base, k, v }));
+        for (values) |w| try metas.append(a, try std.fmt.allocPrint(a, "{{{s},{s}:{s},\"profile\":{s}}}", .{ base, k, v, w }));
+    };
+    var seen = [_]usize{ 0, 0, 0 };
+    var refused: usize = 0;
+    for (metas.items) |meta| {
+        const parsed = manifest.parseMeta(a, meta) catch {
+            refused += 1;
+            continue;
+        };
+        const whole = try bindingOutcome(manifest.profileBinding(a, meta));
+        const kept = try bindingOutcome(manifest.profileBindingOfValue(a, parsed));
+        std.testing.expectEqualDeep(whole, kept) catch |err| {
+            std.debug.print("S6-T65: the two bindings differ for {s}\n", .{meta});
+            return err;
+        };
+        seen[@intFromEnum(whole)] += 1;
+    }
+    // Every shape parses (a `profile` value is skipped, not checked, by the parse), and each
+    // outcome is among them.
+    try std.testing.expectEqual(@as(usize, 0), refused);
+    for (seen) |count| try std.testing.expect(count > 0);
+    std.debug.print("S6-T65: {d} metas, no binding {d}, invalid {d}, bound {d}\n", .{ metas.items.len, seen[0], seen[1], seen[2] });
 }

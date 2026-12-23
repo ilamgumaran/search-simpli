@@ -296,7 +296,7 @@ pub fn chunkKeeping(
                 size += candidate;
                 end += 1;
             }
-            const joined = try chunker.joinLines(allocator, lines[start..end]);
+            const joined: []const u8 = if (kept != null and kept.?.borrow) try chunker.joinedOrBorrowed(allocator, lines[start..end]) else try chunker.joinLines(allocator, lines[start..end]);
             const stripped = try chunker.stripWhitespace(joined);
             if (stripped.len > 0) {
                 try spans.append(allocator, .{

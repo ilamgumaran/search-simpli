@@ -872,6 +872,11 @@ pub const Meta = struct {
     /// walk did (a host batch, an import) or an engine before contract 2.9.0
     /// wrote it.
     readable: ?[]const u8 = null,
+    /// The text of the `profile` value as it stands in `meta`, and whether the key was given twice:
+    /// what an update reads the previous generation's binding from (`profileBindingOfValue`, S6-T65),
+    /// so that it does not scan `meta` a second time.
+    profile_value: ?[]const u8 = null,
+    profile_repeated: bool = false,
 
     /// The chunker id a record's `chunker_index` names, or null.
     pub fn chunkerId(meta: Meta, index: u16) ?[]const u8 {
@@ -1026,8 +1031,14 @@ pub fn isProfileFileName(name: []const u8) bool {
     return !(digits.len > 1 and digits[0] == '0');
 }
 
+/// S6-T65, test builds only: how often a binding was read by scanning the whole `meta`
+/// (`profileBinding`) and from the kept `profile` value (`profileBindingOfValue`).
+pub var test_binding_scans: std.atomic.Value(usize) = .init(0);
+pub var test_binding_reads: std.atomic.Value(usize) = .init(0);
+
 /// The binding in `meta` (an empty meta, as a v1 manifest has, binds none).
 pub fn profileBinding(allocator: std.mem.Allocator, meta: []const u8) error{ OutOfMemory, InvalidMeta }!?ProfileBinding {
+    if (@import("builtin").is_test) _ = test_binding_scans.fetchAdd(1, .monotonic);
     if (meta.len == 0) return null;
     const Binding = struct { file: []const u8, bytes: u64, checksum: []const u8 };
     const Envelope = struct { profile: ?Binding = null };
@@ -1035,7 +1046,24 @@ pub fn profileBinding(allocator: std.mem.Allocator, meta: []const u8) error{ Out
         error.OutOfMemory => return error.OutOfMemory,
         else => return error.InvalidMeta,
     };
-    const binding = envelope.profile orelse return null;
+    return try checkedBinding(envelope.profile orelse return null);
+}
+
+const RawBinding = struct { file: []const u8, bytes: u64, checksum: []const u8 };
+
+/// `profileBinding` from the `profile` value alone, as `parseMetaWith` kept it.
+pub fn profileBindingOfValue(allocator: std.mem.Allocator, parsed: Meta) error{ OutOfMemory, InvalidMeta }!?ProfileBinding {
+    if (@import("builtin").is_test) _ = test_binding_reads.fetchAdd(1, .monotonic);
+    const value = parsed.profile_value orelse return null;
+    if (parsed.profile_repeated) return error.InvalidMeta;
+    const binding = std.json.parseFromSliceLeaky(?RawBinding, allocator, value, .{ .ignore_unknown_fields = true }) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => return error.InvalidMeta,
+    };
+    return try checkedBinding(binding orelse return null);
+}
+
+fn checkedBinding(binding: anytype) error{InvalidMeta}!ProfileBinding {
     if (!isProfileFileName(binding.file) or binding.checksum.len != 16) return error.InvalidMeta;
     const value = std.fmt.parseInt(u64, binding.checksum, 16) catch return error.InvalidMeta;
     return .{ .file = binding.file, .bytes = binding.bytes, .checksum = value };
@@ -1138,7 +1166,7 @@ pub fn parseMeta(allocator: std.mem.Allocator, meta: []const u8) error{ OutOfMem
 /// and `readable` are each read as one small `std.json.Value`; each element of `pending`,
 /// `unchunked` and `skipped` is one `Value` in an arena reset after each, checked and copied by
 /// `parseEntry`. A known top-level key given twice is refused, `null` included; an unknown key is
-/// skipped. Every string of the result is a copy in `allocator`, each list is allocated once, and
+/// skipped, and `profile`'s value is kept as text besides (`Meta.profile_value`). Every string of the result is a copy in `allocator`, each list is allocated once, and
 /// every other allocation is over the page allocator and released before the return, on every way
 /// out, so nothing of the result points into the scratch. A parse holds no state shared with
 /// another.
@@ -1163,6 +1191,8 @@ pub fn parseMetaWith(allocator: std.mem.Allocator, into: ListAllocators, meta: [
     var pending: []PendingEntry = &.{};
     var unchunked: []PendingEntry = &.{};
     var skipped: []PendingEntry = &.{};
+    var profile_value: ?[]const u8 = null;
+    var profile_repeated = false;
 
     if (try scanned(scanner.next()) != .object_begin) return error.InvalidMeta;
     while (true) {
@@ -1172,7 +1202,13 @@ pub fn parseMetaWith(allocator: std.mem.Allocator, into: ListAllocators, meta: [
             else => return error.InvalidMeta,
         };
         const key = std.meta.stringToEnum(Key, name) orelse {
-            try scanned(scanner.skipValue());
+            if (std.mem.eql(u8, name, "profile")) {
+                _ = try scanned(scanner.peekNextTokenType());
+                const start = scanner.cursor;
+                try scanned(scanner.skipValue());
+                profile_repeated = profile_value != null;
+                profile_value = try allocator.dupe(u8, meta[start..scanner.cursor]);
+            } else try scanned(scanner.skipValue());
             continue;
         };
         if (seen.contains(key)) return error.InvalidMeta;
@@ -1265,6 +1301,8 @@ pub fn parseMetaWith(allocator: std.mem.Allocator, into: ListAllocators, meta: [
         .pending = pending,
         .unchunked = unchunked,
         .skipped = skipped,
+        .profile_value = profile_value,
+        .profile_repeated = profile_repeated,
         // A shape this reader does not know is read as no rule: the key is
         // descriptive, never needed to open or update the index.
         .readable = if (readable_value) |value| switch (value) {

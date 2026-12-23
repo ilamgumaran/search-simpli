@@ -213,6 +213,7 @@ fn loadEngine(allocators: Allocators, io: std.Io, from: From, options: engine.En
         .documents_encoded = documents_map orelse try dir.readFile(io, metadata.documents_file, block[layout.documents_section..][0..metadata.documents_bytes]),
         .lexical_encoded = lexical_map orelse try dir.readFile(io, metadata.lexical_file, block[layout.lexical_section..][0..metadata.lexical_bytes]),
     };
+    if (@import("builtin").is_test) if (test_loaded_snapshot) |hook| hook(snapshot);
     // S3-T4 (S3-T1 finding 2): the source section is not read here, and a
     // lost or damaged one does not fail the open: `query`, `find` and every
     // other operation that never reads it keep working, and only the
@@ -230,6 +231,10 @@ fn loadEngine(allocators: Allocators, io: std.Io, from: From, options: engine.En
 /// (ruling 12; documents, lexical). The open then reads each refused section
 /// as before; one refused and one mapped is a mixed open (ruling 24).
 pub var test_refuse_map: [2]bool = .{ false, false };
+
+/// S6-T65 (S6-T64 T3), test builds only: handed the snapshot an open from a folder loaded, so a test
+/// can read it after the open has returned.
+pub var test_loaded_snapshot: ?*const fn (publication.LoadedSnapshot) void = null;
 
 const map_supported = switch (@import("builtin").os.tag) {
     .windows, .wasi, .freestanding => false,
