@@ -3882,3 +3882,97 @@ test "S6-T63 ruling 5: two updates at once on two folders, from two threads, end
         try std.testing.expectEqualStrings(reference, listing);
     }
 }
+
+/// S6-T66: a batch of files for a fresh build: empty files, one-token files, a
+/// file of one very long line (one chunk), the same text twice, and random
+/// texts whose numbered words are first seen in later files, some not ASCII.
+fn freshCorpus(a: std.mem.Allocator, random: std.Random) ![]const u8 {
+    var changes = std.ArrayList([]const u8).empty;
+    var long = std.ArrayList(u8).empty;
+    for (0..4_000) |i| try long.print(a, "{s} {d} ", .{ vocabulary_words[random.uintLessThan(usize, vocabulary_words.len)], i % 700 });
+    const twin = try randomText(a, random);
+    for (0..30) |i| {
+        const text = switch (i) {
+            0, 17 => "",
+            1 => "alpha",
+            2 => "பள்ளி",
+            3 => long.items,
+            4, 29 => twin,
+            else => if (i % 5 == 0) try std.fmt.allocPrint(a, "{s} caf\u{00E9} பள்ளி{d} late{d}", .{ try randomText(a, random), i % 3, i }) else try std.fmt.allocPrint(a, "{s} late{d}", .{ try randomText(a, random), i }),
+        };
+        try changes.append(a, try add(a, "home", try std.fmt.allocPrint(a, "f{d:0>2}.{s}", .{ i, if (i % 2 == 0) "md" else "txt" }), text, ""));
+    }
+    return joinChanges(a, seam_roots, changes.items);
+}
+
+test "S6-T66 ruling 14 (c1): a fresh build's lexical section is the reference path's, byte for byte" {
+    var prng = std.Random.DefaultPrng.init(0x5366_5436_3602);
+    const random = prng.random();
+    for (0..12) |_| {
+        var f = try Fixture.init();
+        defer f.deinit();
+        const before = apply.test_fresh_builds;
+        _ = try f.applyOk(try freshCorpus(f.arena(), random), .{});
+        try std.testing.expectEqual(before + 1, apply.test_fresh_builds);
+        _ = try expectFreshParity(&f);
+    }
+}
+
+var chunk_loop_tally: *const Tally = undefined;
+var chunk_loop_live: usize = 0;
+
+fn readChunkLoopTally() void {
+    chunk_loop_live = chunk_loop_tally.live;
+}
+
+test "S6-T66 ruling 14 (c1): a fresh build keeps no token list to the end of its chunk loop" {
+    var checked = std.heap.DebugAllocator(.{}){};
+    var tally = Tally{ .parent = checked.allocator() };
+    const saved = BlockSeams.set(tally.allocator());
+    defer saved.restore();
+    chunk_loop_tally = &tally;
+    chunk_loop_live = std.math.maxInt(usize);
+    apply.test_at_chunk_loop_end = readChunkLoopTally;
+    defer apply.test_at_chunk_loop_end = null;
+    var f = try Fixture.init();
+    defer f.deinit();
+    const a = f.arena();
+    // 80,000 tokens of 40 words: their lists would be 1.9 MB of 24-byte
+    // tokens in the blocks; the map and the terms' bytes are a few KiB.
+    var changes = std.ArrayList([]const u8).empty;
+    for (0..40) |i| {
+        var text = std.ArrayList(u8).empty;
+        for (0..2_000) |k| try text.print(a, "{s}{s}", .{ vocabulary_words[(i + k) % vocabulary_words.len], if (k % 9 == 8) "\n" else " " });
+        try changes.append(a, try add(a, "home", try std.fmt.allocPrint(a, "d{d}.txt", .{i}), text.items, ""));
+    }
+    const before = apply.test_fresh_builds;
+    _ = try f.applyOk(try joinChanges(a, seam_roots, changes.items), .{});
+    try std.testing.expectEqual(before + 1, apply.test_fresh_builds);
+    try std.testing.expect(chunk_loop_live < 256 * 1024);
+}
+
+test "S6-T66 ruling 14: an update of an existing index does not take the fresh build's path" {
+    var f = try Fixture.init();
+    defer f.deinit();
+    const a = f.arena();
+    var prng = std.Random.DefaultPrng.init(0x5366_5436_3603);
+    const before = apply.test_fresh_builds;
+    _ = try f.applyOk(try freshCorpus(a, prng.random()), .{});
+    try std.testing.expectEqual(before + 1, apply.test_fresh_builds);
+    // A change, an add, a removal and a waiting entry; then a batch that
+    // changes every file, which carries no document.
+    _ = try f.applyOk(try joinChanges(a, "[]", &.{
+        try opJson(a, "change", "f05.txt", "alpha canal late99"),
+        try opJson(a, "add", "new.txt", "lantern tide new1"),
+        "{\"op\":\"remove\",\"root_id\":\"home\",\"path\":\"f06.md\"}",
+        "{\"op\":\"pending\",\"root_id\":\"home\",\"path\":\"later.md\",\"size\":10,\"mtime_ms\":1000}",
+    }), .{});
+    var all = std.ArrayList([]const u8).empty;
+    for (0..30) |i| {
+        if (i == 6) continue;
+        try all.append(a, try opJson(a, "change", try std.fmt.allocPrint(a, "f{d:0>2}.{s}", .{ i, if (i % 2 == 0) "md" else "txt" }), try std.fmt.allocPrint(a, "boat harbour w{d}", .{i})));
+    }
+    _ = try f.applyOk(try joinChanges(a, "[]", all.items), .{});
+    try std.testing.expectEqual(before + 1, apply.test_fresh_builds);
+    _ = try expectFreshParity(&f);
+}
