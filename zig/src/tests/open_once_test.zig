@@ -5,6 +5,7 @@ const std = @import("std");
 const apply = @import("core").apply;
 const chunker = @import("core").chunker;
 const hybrid = @import("core").hybrid;
+const incremental_state = @import("core").incremental_state;
 const lexical_segment = @import("core").lexical_segment;
 const manifest = @import("core").manifest;
 const postings = @import("core").postings;
@@ -12,6 +13,7 @@ const publication = @import("core").publication;
 const segment = @import("core").segment;
 const service_module = @import("operations").service;
 const snapshot_open = @import("core").snapshot_open;
+const state_section = @import("core").state_section;
 
 const io = std.testing.io;
 
@@ -30,6 +32,11 @@ const roots = "\"roots\":[{\"root_id\":\"home\",\"label\":\"Home\",\"kind\":\"ho
 /// state, profile and source bindings. `generations` updates are made, so that the older numbers
 /// are retained (`keep_generations` 4).
 fn buildFolder(a: std.mem.Allocator, dir: std.Io.Dir, waiting: usize, generations: usize) !void {
+    try buildFolderWith(a, dir, waiting, generations, true);
+}
+
+/// `buildFolder` with the file-name sections asked for or not.
+fn buildFolderWith(a: std.mem.Allocator, dir: std.Io.Dir, waiting: usize, generations: usize, filename_index: bool) !void {
     var changes: std.ArrayList(u8) = .empty;
     try changes.appendSlice(a, try add(a, "week.md", "# Week\n\nThe tide table for the harbour walk.\n\n## Friday\n\nBring the blue folder.\n"));
     try changes.append(a, ',');
@@ -38,7 +45,7 @@ fn buildFolder(a: std.mem.Allocator, dir: std.Io.Dir, waiting: usize, generation
     const request = try std.fmt.allocPrint(a, "{{{s},\"changes\":[{s}]}}", .{ roots, changes.items });
     for (0..generations) |n| {
         const next = if (n == 0) request else try std.fmt.allocPrint(a, "{{\"changes\":[{s}]}}", .{try add(a, try std.fmt.allocPrint(a, "more-{d}.md", .{n}), "harbour lantern more\n")});
-        switch (try apply.applyChanges(a, io, dir, next, .{ .filename_index = true, .keep_generations = 4 })) {
+        switch (try apply.applyChanges(a, io, dir, next, .{ .filename_index = filename_index, .keep_generations = 4 })) {
             .ok => {},
             .failed => |failure| {
                 std.debug.print("unexpected refusal: {s}\n", .{failure.message});
@@ -204,19 +211,24 @@ const Poisoned = struct {
     }
 };
 
-/// A content query, a `find` and a file-name query through `opened`, as text.
-fn answers(a: std.mem.Allocator, opened: snapshot_open.Scoped) ![]const u8 {
+/// A content query, a `find` (where the generation retains its source) and a file-name query (where
+/// it has file-name sections) through `opened`, as text.
+fn answers(a: std.mem.Allocator, opened: snapshot_open.Scoped, has_source: bool, has_names: bool) ![]const u8 {
     var text: std.ArrayList(u8) = .empty;
     const scoped = service_module.ScopedService{ .service = .{ .engine = opened.engine, .folder = opened.folder } };
     const hits = try scoped.searchKnowledge(a, "harbour folder", &.{}, .{ .retrieval_mode = .lexical }, .{}, try a.alloc(hybrid.Result, 4), try a.alloc(@import("core").engine.Evidence, 4), null);
     try std.testing.expect(hits.len > 0);
     for (hits) |hit| try text.print(a, "{s}|{d}|{s}\n", .{ hit.chunk_id, hit.lexical_score, hit.content });
-    const found = (try scoped.find(a, .{ .query = "blue folder", .mode = .phrase }, .{})).ok;
-    try std.testing.expect(found.hits.len > 0);
-    for (found.hits) |hit| try text.print(a, "{s}|{d}|{s}\n", .{ hit.chunk_id, hit.score, hit.snippet });
-    const named = try opened.engine.queryFields(a, "week", .filename, .{ .retrieval_mode = .lexical, .top_k = 5 });
-    try std.testing.expect(named.len > 0);
-    for (named) |hit| try text.print(a, "{d}|{d}\n", .{ hit.document_index, hit.fused_score });
+    if (has_source) {
+        const found = (try scoped.find(a, .{ .query = "blue folder", .mode = .phrase }, .{})).ok;
+        try std.testing.expect(found.hits.len > 0);
+        for (found.hits) |hit| try text.print(a, "{s}|{d}|{s}\n", .{ hit.chunk_id, hit.score, hit.snippet });
+    }
+    if (has_names) {
+        const named = try opened.engine.queryFields(a, "week", .filename, .{ .retrieval_mode = .lexical, .top_k = 5 });
+        try std.testing.expect(named.len > 0);
+        for (named) |hit| try text.print(a, "{d}|{d}\n", .{ hit.document_index, hit.fused_score });
+    }
     return text.items;
 }
 
@@ -240,7 +252,7 @@ test "S6-T64: an engine opened from a folder answers as before with its read buf
         .filename_lexical = try tmp.dir.readFileAlloc(io, disk.filename.?.lexical_file, a, .unlimited),
     };
     const control = try snapshot_open.openScopedDetached(a, io, sections);
-    const expected = try answers(a, control);
+    const expected = try answers(a, control, true, true);
     snapshot_open.close(control.engine, control.folder);
 
     var poisoned = Poisoned{ .arena = std.heap.ArenaAllocator.init(std.testing.allocator) };
@@ -249,7 +261,7 @@ test "S6-T64: an engine opened from a folder answers as before with its read buf
     defer snapshot_open.close(opened.engine, opened.folder);
     // The read buffer, of the file's size, is gone before the open returns.
     try std.testing.expect(poisoned.freedOnce(bytes.len));
-    try std.testing.expectEqualStrings(expected, try answers(a, opened));
+    try std.testing.expectEqualStrings(expected, try answers(a, opened, true, true));
     // The manifest's own fields, read back from what the handle kept.
     const kept = opened.folder.loads.filename_manifest.?;
     try std.testing.expectEqualStrings(disk.analyzer_id, opened.engine.analyzer_id);
@@ -271,6 +283,108 @@ test "S6-T64: an engine opened from a folder answers as before with its read buf
     try std.testing.expectEqualStrings("home", eager.roots[0].root_id);
     const eager_named = try eager.queryFields(a, "week", .filename, .{ .retrieval_mode = .lexical, .top_k = 5 });
     try std.testing.expect(eager_named.len > 0);
+}
+
+// --- the older forms of a folder (S6-T67 b) -------------------------------------------------
+
+const OlderForm = enum {
+    /// A version 1 manifest over a documents and a lexical section.
+    v1,
+    /// A version 2 folder without file-name sections.
+    v2_without_names,
+    /// A state section as writers before v2.6 left it.
+    state_v2,
+    /// A state section as 0.3.0 left it: the JSON one, bound by the manifest.
+    state_v1,
+};
+
+fn publishV1(a: std.mem.Allocator, dir: std.Io.Dir) !void {
+    const documents = try a.alloc(hybrid.Document, 2);
+    documents[0] = .{ .id = "one", .text = "harbour lantern folder", .path = "old/one.md", .start_line = 1, .end_line = 1 };
+    documents[1] = .{ .id = "two", .text = "the blue folder for the harbour", .path = "old/two.md", .start_line = 1, .end_line = 1 };
+    const documents_encoded = try segment.encode(documents, try a.alloc(u8, 4096));
+    const index = try postings.build(documents, try a.alloc(postings.TermEntry, 32), try a.alloc(postings.Posting, 32), try a.alloc(u32, 2), try a.alloc(usize, 32));
+    const lexical_encoded = try lexical_segment.encode(index, try a.alloc(u8, 4096));
+    const v1 = try manifest.create(1, "analyzer-v2", "none", "documents-1.hybseg", "lexical-1.hyblex", documents_encoded, lexical_encoded);
+    try publication.publish(dir, io, try manifest.encode(v1, try a.alloc(u8, 4096)), documents_encoded, lexical_encoded);
+}
+
+/// The folder's state section rewritten in an older form (`state_v2` or `state_v1`) and bound again.
+fn olderState(a: std.mem.Allocator, dir: std.Io.Dir, form: OlderForm) !void {
+    const metadata = try manifest.decode(try readManifestBytes(a, dir));
+    const state = (try incremental_state.loadBound(a, io, dir)).?;
+    const section = if (form == .state_v2)
+        try incremental_state.encodeSection(a, state)
+    else
+        try state_section.encode(a, try incremental_state.encode(a, state));
+    try std.testing.expectEqualStrings(if (form == .state_v2) "HYBSTA02" else "HYBSTA01", section[0..8]);
+    try dir.writeFile(io, .{ .sub_path = metadata.state.?.file, .data = section });
+    const rebound = try manifest.withState(metadata, metadata.state.?.file, section);
+    const buffer = try a.alloc(u8, try manifest.encodedLength(rebound));
+    try publication.writeAtomicFile(dir, io, publication.current_manifest_file, try manifest.encode(rebound, buffer), true);
+}
+
+test "S6-T67 b: an engine opened from a folder of each older form answers as before with its read buffer freed and poisoned" {
+    for (std.enums.values(OlderForm)) |form| {
+        errdefer std.debug.print("form {s}\n", .{@tagName(form)});
+        var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+        defer arena_state.deinit();
+        const a = arena_state.allocator();
+        var tmp = std.testing.tmpDir(.{ .iterate = true });
+        defer tmp.cleanup();
+        switch (form) {
+            .v1 => try publishV1(a, tmp.dir),
+            .v2_without_names => try buildFolderWith(a, tmp.dir, 3, 1, false),
+            .state_v2, .state_v1 => {
+                try buildFolder(a, tmp.dir, 3, 1);
+                try olderState(a, tmp.dir, form);
+            },
+        }
+        const bytes = try readManifestBytes(a, tmp.dir);
+        const disk = try manifest.decode(bytes);
+        // The form is the one asked for.
+        try std.testing.expectEqual(if (form == .v1) manifest.version else manifest.version_v2, disk.format_version);
+        try std.testing.expectEqual(form != .v1, disk.state != null);
+        try std.testing.expectEqual(form == .state_v2 or form == .state_v1, disk.filename != null);
+        try std.testing.expect(!disk.state_v3 or form == .v2_without_names);
+
+        const control = try snapshot_open.openScopedDetached(a, io, .{
+            .manifest = bytes,
+            .documents = try tmp.dir.readFileAlloc(io, disk.documents_file, a, .unlimited),
+            .lexical = try tmp.dir.readFileAlloc(io, disk.lexical_file, a, .unlimited),
+            .source = if (disk.hasSource()) try tmp.dir.readFileAlloc(io, disk.source_file, a, .unlimited) else null,
+            .catalog = if (disk.filename) |f| try tmp.dir.readFileAlloc(io, f.catalog_file, a, .unlimited) else null,
+            .filename_lexical = if (disk.filename) |f| try tmp.dir.readFileAlloc(io, f.lexical_file, a, .unlimited) else null,
+        });
+        const expected = try answers(a, control, disk.hasSource(), disk.filename != null);
+        snapshot_open.close(control.engine, control.folder);
+
+        var poisoned = Poisoned{ .arena = std.heap.ArenaAllocator.init(std.testing.allocator) };
+        defer poisoned.arena.deinit();
+        const opened = try snapshot_open.openScopedWith(.{ .blocks = poisoned.allocator(), .arena = a }, io, tmp.dir);
+        defer snapshot_open.close(opened.engine, opened.folder);
+        try std.testing.expect(poisoned.freedOnce(bytes.len));
+        try std.testing.expectEqualStrings(disk.analyzer_id, opened.engine.analyzer_id);
+        try std.testing.expectEqualStrings(disk.embedding_model_id, opened.engine.embedding_model_id);
+        try std.testing.expectEqualStrings(expected, try answers(a, opened, disk.hasSource(), disk.filename != null));
+        if (disk.filename) |f| {
+            try std.testing.expectEqualStrings(f.policy_id, opened.engine.filename_policy_id);
+            const kept = opened.folder.loads.filename_manifest.?;
+            inline for (.{ "analyzer_id", "embedding_model_id", "documents_file", "lexical_file", "source_file", "meta" }) |name|
+                try std.testing.expectEqualStrings(@field(disk, name), @field(kept, name));
+            try std.testing.expectEqualStrings(f.catalog_file, kept.filename.?.catalog_file);
+            try std.testing.expectEqualStrings(f.lexical_file, kept.filename.?.lexical_file);
+            try std.testing.expectEqualStrings(disk.state.?.file, kept.state.?.file);
+        }
+        // The one-shot open, every allocation of it from the same poisoning allocator.
+        var once = Poisoned{ .arena = std.heap.ArenaAllocator.init(std.testing.allocator) };
+        defer once.arena.deinit();
+        const eager = try snapshot_open.open(once.allocator(), io, tmp.dir);
+        try std.testing.expect(once.freedOnce(bytes.len));
+        try std.testing.expectEqualStrings(disk.analyzer_id, eager.analyzer_id);
+        try std.testing.expectEqualStrings(disk.embedding_model_id, eager.embedding_model_id);
+        if (disk.filename) |f| try std.testing.expectEqualStrings(f.policy_id, eager.filename_policy_id);
+    }
 }
 
 // --- how often MANIFEST is decoded ----------------------------------------------------------
