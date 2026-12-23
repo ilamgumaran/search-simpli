@@ -1,0 +1,10 @@
+gate: slot 1 after 265 s
+main 0
+head 0
+top keys list 113 113 ['id', 'group', 'command', 'expect', 'observed', 'verdict', 'repro']
+identical 110 differ ['S01', 'S02', 'S03']
+S01 {'observed': ('corpus 16.4 MB; index 0.45 s, peak RSS 97 MiB, index 28.0 MB (1.70x corpus); 5-min load 2.56', 'corpus 16.4 MB; index 0.44 s, peak RSS 97 MiB, index 28.0 MB (1.70x corpus); 5-min load 2.65')}
+S02 {'observed': ("median ms: query 24, find 20, filename 9, direct search 456 (corpus 16 MB, about twice the README's 7 MB); planted note found True", "median ms: query 23, find 19, filename 9, direct search 404 (corpus 16 MB, about twice the README's 7 MB); planted note found True")}
+S03 {'observed': ("changed=1 in 231 ms; found ['box01/shelf00/note-00001.md']", "changed=1 in 279 ms; found ['box01/shelf00/note-00001.md']")}
+main Counter({'PASS': 83, 'SURPRISE': 18, 'FAIL': 12})
+head Counter({'PASS': 83, 'SURPRISE': 18, 'FAIL': 12})

@@ -1,0 +1,47 @@
+"""An invented corpus with copies, shared sections, long files and names that match queries.
+
+    gencorpus.py OUT [FILES] [--natural | --terms]
+natural: words drawn with a Zipf-like weight (natural-frequency text); terms: each file
+repeats a small set of words heavily (term-heavy text)."""
+import itertools, random, sys
+from pathlib import Path
+
+out = Path(sys.argv[1]); total = int(sys.argv[2]) if len(sys.argv) > 2 else 10400
+kind = sys.argv[3] if len(sys.argv) > 3 else "--natural"
+rng = random.Random(20261223 if kind == "--natural" else 20261224)
+syll = [c + v for c in "bdfgklmnprstvz" for v in "aeiou"]
+words = ["".join(p) for p in itertools.product(syll, repeat=2)]
+rng.shuffle(words)
+words = words[: 3000 if kind == "--natural" else 400]
+weights = [1 / (i + 2) for i in range(len(words))]
+
+def sentence():
+    if kind == "--natural":
+        return " ".join(rng.choices(words, weights, k=rng.randint(6, 14))) + "."
+    topic = rng.sample(words, 4)
+    return " ".join(rng.choices(topic + words[:20], k=rng.randint(10, 18))) + "."
+
+def section(i):
+    return f"## {rng.choice(words)} {i}\n\n" + " ".join(sentence() for _ in range(rng.randint(2, 6))) + "\n"
+
+shared = [f"## Next gathering {n}\n\nBring the {words[n]} list and the {words[n + 1]} box.\n" for n in range(5)]
+made = []
+for n in range(total):
+    folder = out / f"group-{n % 100:02d}"
+    folder.mkdir(parents=True, exist_ok=True)
+    name = f"{rng.choice(words[:200])}-{n:05d}.md"
+    r = rng.random()
+    if made and r < 0.08:            # a whole-file copy
+        text = rng.choice(made)
+    elif made and r < 0.11:          # the same words, other spacing
+        text = rng.choice(made).replace(" ", "  ", 3).replace(".\n", ".\t\n", 1)
+    else:
+        parts = [section(i) for i in range(1 if rng.random() < 0.7 else rng.randint(3, 7))]
+        if rng.random() < 0.1:
+            parts.append(rng.choice(shared))
+        if len(parts) > 2 and rng.random() < 0.2:
+            parts.append(parts[0])   # one file holding a section twice
+        text = f"# {rng.choice(words)} notes\n\n" + "\n".join(parts)
+        made.append(text)
+    (folder / name).write_text(text, encoding="utf-8")
+print(total, "files")

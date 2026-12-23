@@ -1,0 +1,20 @@
+"""queries.py CORPUS OUT.json: 210 requests (content 100, both 70, filename 40) from the corpus's own words and names."""
+import json, re, sys
+from collections import Counter
+from pathlib import Path
+files = sorted(Path(sys.argv[1]).glob("*/*.md"))
+freq = Counter()
+for f in files[::5]:
+    freq.update(re.findall(r"[a-z]{4,}", f.read_text()))
+w = [x for x, _ in freq.most_common()]
+step = max(1, len(w) // 120)
+words = [w[i] for i in range(0, len(w), step)][:120]
+texts = words + [f"{w[i]} {w[(i * 7 + 3) % len(w)]}" for i in range(60)] + ["next gathering box", "bring the list", "zzqqxx"]
+names = [f.stem.rsplit("-", 1)[0] for f in files[7::101]]
+def pick(k, n): return [texts[(k + i * 3) % len(texts)] for i in range(n)]
+rows = [{"q": q, "o": {}} for q in pick(0, 100)]
+rows += [{"q": q, "o": {"search_field": "both", "retrieval_mode": "lexical"}} for q in pick(1, 70)]
+rows += [{"q": q, "o": {"search_field": "filename", "retrieval_mode": "lexical"}} for q in names[:40]]
+assert len(rows) >= 200
+json.dump(rows, open(sys.argv[2], "x"))
+print(len(rows), "requests,", len(w), "words")
