@@ -1364,7 +1364,7 @@ pub fn writeSearchResultTail(
         }
         // S6-T27: `per_file` has no effect under `content`; `also_in` with
         // `collapse = exact`.
-        try filename_response.writePassageFields(json, service.engine.documents, null, item.also_in);
+        if (item.also_in != null) try @call(.never_inline, filename_response.writePassageFields, .{ json, service.engine.documents, null, item.also_in });
         try json.endObject();
     }
     try json.endArray();

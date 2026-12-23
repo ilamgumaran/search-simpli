@@ -181,7 +181,11 @@ pub const Engine = struct {
             if (titled_options.title == null and options.retrieval_mode != .vector) if (engine.folder) |folder| {
                 titled_options.title = try folder.titleField();
             };
-            const results = try engine.queryTraced(allocator, query_text, &.{}, try allocator.alloc(hybrid.Result, @min(options.top_k, engine.documents.len)), titled_options, trace);
+            const output = try allocator.alloc(hybrid.Result, @min(options.top_k, engine.documents.len));
+            const results = if (options.collapse == .exact)
+                try engine.queryCollapsed(allocator, query_text, &.{}, output, titled_options, trace)
+            else
+                try engine.queryTraced(allocator, query_text, &.{}, output, titled_options, trace);
             const hits = try allocator.alloc(filename_field.Hit, results.len);
             for (results, hits) |r, *h| h.* = .{ .document_index = r.document_index, .body_score = r.lexical_score, .body_rank = r.lexical_rank, .fused_score = r.fused_score, .title_score = r.title_score };
             // S6-T27: what `hitCopies` reads (no query vector reaches here).
@@ -243,7 +247,10 @@ pub const Engine = struct {
         return passages.findCopies(allocator, engine.documents, engine.roots, options, chunks, takes_part);
     }
 
-    /// S6-T27 (CAP-26): a `content` query with `collapse = exact`. The
+    /// S6-T27 (CAP-26): a `content` query with `collapse = exact`, for the
+    /// callers that read that field (`queryTraced` does not: it is the
+    /// ranking without it, untouched, so a query with `collapse = none`
+    /// costs what it did; `per_file` has no effect under `content`). The
     /// ranking is `queryTraced`'s, at a depth that starts at the request's
     /// `candidate_k`; the results are walked in rank order and a result whose
     /// passage equals one already kept is left out (`passages.collapseInto`;
@@ -257,7 +264,7 @@ pub const Engine = struct {
     /// query vector) a deeper depth would reorder the fusion, so the walk
     /// stays within the request's `candidate_k` per channel and may keep
     /// fewer than `top_k`. The kept results' copies are `resultCopies`.
-    fn queryCollapsed(
+    pub fn queryCollapsed(
         engine: Engine,
         allocator: std.mem.Allocator,
         query_text: []const u8,
@@ -284,7 +291,7 @@ pub const Engine = struct {
             inner.top_k = @max(if (one_channel) depth else @min(2 * depth, count), 1);
             const buffer = try allocator.alloc(hybrid.Result, inner.top_k);
             defer allocator.free(buffer);
-            const ranked = try engine.queryRanked(allocator, query_text, query_vector, buffer, inner, round_trace);
+            const ranked = try engine.queryTraced(allocator, query_text, query_vector, buffer, inner, round_trace);
             round_trace = null;
             kept = try passages.collapseInto(allocator, engine.documents, ranked, result_output[0..want], with_vector);
             if (kept >= want or !one_channel or ranked.len < inner.top_k or depth >= count) break;
@@ -340,24 +347,6 @@ pub const Engine = struct {
     /// uses them (not in `vector` mode); `trace.allocator` owns what the trace
     /// records.
     pub fn queryTraced(
-        engine: Engine,
-        allocator: std.mem.Allocator,
-        query_text: []const u8,
-        query_vector: []const f32,
-        result_output: []hybrid.Result,
-        options: hybrid.SearchOptions,
-        trace: ?*hybrid.Trace,
-    ) ![]hybrid.Result {
-        // S6-T27: `collapse = exact` walks a deeper ranking, decided here
-        // once; `per_file` has no effect under `content` (a file already
-        // gives every chunk that ranks). Without it the ranking is this
-        // function's own code (inlined).
-        if (options.collapse == .exact) return engine.queryCollapsed(allocator, query_text, query_vector, result_output, options, trace);
-        return @call(.always_inline, queryRanked, .{ engine, allocator, query_text, query_vector, result_output, options, trace });
-    }
-
-    /// `queryTraced`'s ranking.
-    fn queryRanked(
         engine: Engine,
         allocator: std.mem.Allocator,
         query_text: []const u8,
@@ -652,6 +641,7 @@ pub fn queryOneShotCollapsed(engine: Engine, allocator: std.mem.Allocator, query
         break :title &derived.field;
     };
     const options = hybrid.SearchOptions{ .top_k = top_k, .candidate_k = @max(top_k, engine.documents.len), .retrieval_mode = .lexical, .title = title, .collapse = collapse };
+    if (collapse == .exact) return engine.queryCollapsed(allocator, query_text, &.{}, result_output, options, trace);
     return engine.queryTraced(allocator, query_text, &.{}, result_output, options, trace);
 }
 

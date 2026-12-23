@@ -86,7 +86,8 @@ pub const api = struct {
     pub const engine = struct {
         /// An opened generation: its documents, lexical index, roots and manifest
         /// fields, with the query methods operations call (among them
-        /// `queryTraced`, `queryTokenized`, `queryFields`, `queryFieldsTraced`,
+        /// `queryTraced`, `queryCollapsed`, `queryTokenized`, `queryFields`,
+        /// `queryFieldsTraced`,
         /// `evidence`, `validateQueryText`, `titleApplies`, `foldApplies` and
         /// `fuzzyApplies`; their errors and
         /// allocations are documented in engine.zig). Made by an open; it points

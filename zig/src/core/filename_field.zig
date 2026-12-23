@@ -648,16 +648,19 @@ pub fn queryDecodedTraced(allocator: std.mem.Allocator, body_docs: []const hybri
     if (options.retrieval_mode != .lexical) return error.InvalidRetrievalMode;
     if (options.candidate_k < options.top_k) return error.CandidateDepthTooSmall;
     const scored = try scoreQuery(allocator, body_docs, body_index, decoded, analyzer_id, query_text, field, options);
-    const ranked = try rankChannels(allocator, body_docs, decoded, scored, field, options.candidate_k);
+    // `rankChannels`, `merge` and `fuse` are called by `arrange` too; here,
+    // on the path without its fields, they are inlined as when they had this
+    // one caller.
+    const ranked = try @call(.always_inline, rankChannels, .{ allocator, body_docs, decoded, scored, field, options.candidate_k });
     // S6-T27: `per_file` above 1 (under `both`) or `collapse = exact`; with
     // both at their defaults the path below is `main`'s.
     // Under `filename` neither has an effect (rework, ruling R1).
     const hits = if (field == .both and (options.collapse != .none or options.per_file > 1))
-        try arrange(allocator, body_docs, decoded, scored, ranked, field, query_text, options)
+        try @call(.never_inline, arrange, .{ allocator, body_docs, decoded, scored, ranked, field, query_text, options })
     else if (field == .both and options.title != null)
-        try merge(allocator, body_docs, decoded, scored, ranked, options.title.?, query_text, options)
+        try @call(.always_inline, merge, .{ allocator, body_docs, decoded, scored, ranked, options.title.?, query_text, options })
     else
-        try fuse(allocator, body_docs, ranked, field, options);
+        try @call(.always_inline, fuse, .{ allocator, body_docs, ranked, field, options });
     // After the answer, from the tokens `scoreQuery` read. `scoreQuery`
     // is `main`'s, its tokens carried out in `Scored`: with the tokens
     // passed in instead, queries whose words every file name holds
