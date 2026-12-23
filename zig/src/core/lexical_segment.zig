@@ -2516,6 +2516,19 @@ test "S6-T48: skipRun over bytes damaged after the open answers an error or stop
             1 => damaged.entries = copy[0..random.uintLessThan(usize, copy.len)],
             else => damaged.coded = d.coded[0..random.uintLessThan(usize, d.coded.len)],
         }
+        // A walk by `advance` alone, then one that skips runs.
+        if (damaged.cursor(0, text)) |walk| {
+            var plain = walk;
+            var read: usize = 0;
+            while (read <= index.terms.len) : (read += 1) {
+                const more = plain.advance() catch {
+                    failed += 1;
+                    break;
+                };
+                if (!more) break;
+            }
+            try std.testing.expect(read <= index.terms.len);
+        } else |_| {}
         var cursor = damaged.cursor(0, text) catch continue;
         var steps: usize = 0;
         while (steps <= index.terms.len) : (steps += 1) {
