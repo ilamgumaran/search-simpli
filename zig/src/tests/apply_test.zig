@@ -3767,6 +3767,31 @@ test "S6-T63 ruling 5: the previous state's files and the previous lists are giv
     }
 }
 
+var lengths_calls: usize = 0;
+var lengths_left: [4]?usize = .{ null, null, null, null };
+
+fn noteLengths(lengths: [4]?usize) void {
+    lengths_calls += 1;
+    lengths_left = lengths;
+}
+
+test "S6-T65 (S6-T63 T4): after the release the previous state's files and the previous meta's three lists are empty" {
+    apply.test_previous_lengths = noteLengths;
+    defer apply.test_previous_lengths = null;
+    var f = try Fixture.init();
+    defer f.deinit();
+    const a = f.arena();
+    _ = try f.applyOk(try listsFirst(a), lists_options);
+    // The generation released below holds files and all three lists, so that each length could be left full.
+    const metadata = try manifest.decode(try f.out.readFileAlloc(io, "MANIFEST", a, .unlimited));
+    const before = try manifest.parseMeta(a, metadata.meta);
+    try std.testing.expect(before.pending.len > 0 and before.unchunked.len > 0 and before.skipped.len > 0);
+    lengths_calls = 0;
+    _ = try f.applyOk((try listsSteps(a))[0], lists_options);
+    try std.testing.expectEqual(@as(usize, 1), lengths_calls);
+    try std.testing.expectEqual([4]?usize{ 0, 0, 0, 0 }, lengths_left);
+}
+
 /// The listing after each of the six update kinds over a new generation, each step taken by
 /// `route`, with freed blocks filled with 0xAA.
 fn listsRun(arena: std.mem.Allocator, route: PreviousRoute, keep: bool) ![6][]const u8 {

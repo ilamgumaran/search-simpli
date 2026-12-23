@@ -273,6 +273,36 @@ test "S6-T64: an engine opened from a folder answers as before with its read buf
     try std.testing.expect(eager_named.len > 0);
 }
 
+var loaded_manifest: ?[]const u8 = null;
+var loaded_calls: usize = 0;
+
+fn noteLoaded(snapshot: publication.LoadedSnapshot) void {
+    loaded_calls += 1;
+    loaded_manifest = snapshot.manifest_encoded;
+}
+
+test "S6-T65 (S6-T64 T3): the loaded snapshot's manifest bytes are the file's after the open returns, with freed memory poisoned" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    try buildFolder(a, tmp.dir, 3, 1);
+    const bytes = try readManifestBytes(a, tmp.dir);
+
+    loaded_manifest = null;
+    loaded_calls = 0;
+    snapshot_open.test_loaded_snapshot = noteLoaded;
+    defer snapshot_open.test_loaded_snapshot = null;
+    var poisoned = Poisoned{ .arena = std.heap.ArenaAllocator.init(std.testing.allocator) };
+    defer poisoned.arena.deinit();
+    const opened = try snapshot_open.openScopedWith(.{ .blocks = poisoned.allocator(), .arena = a }, io, tmp.dir);
+    defer snapshot_open.close(opened.engine, opened.folder);
+    try std.testing.expectEqual(@as(usize, 1), loaded_calls);
+    try std.testing.expect(poisoned.freedOnce(bytes.len));
+    try std.testing.expectEqualSlices(u8, bytes, loaded_manifest.?);
+}
+
 // --- how often MANIFEST is decoded ----------------------------------------------------------
 
 fn decodes() usize {
