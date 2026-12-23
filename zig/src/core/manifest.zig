@@ -582,6 +582,37 @@ fn decodeV2(encoded: []const u8) ManifestError!Manifest {
     return value;
 }
 
+/// S6-T64: `value`, decoded by `decode` from `from`, with every field that points into `from` moved to
+/// the same offset and length in `to`, a copy of `from` (the same length and content). Every other
+/// field is as it was, so `from` may then be freed. The owner of the type does this, field by field: a
+/// field that points into the bytes and is added to `Manifest`, `FilenameMetadata` or `StateMetadata`
+/// is moved here too (`tests/open_once_test.zig` fails otherwise). `value` must come from
+/// `decode(from)`.
+pub fn rebind(value: Manifest, from: []const u8, to: []const u8) Manifest {
+    std.debug.assert(from.len == to.len);
+    var moved = value;
+    moved.analyzer_id = movedField(value.analyzer_id, from, to);
+    moved.embedding_model_id = movedField(value.embedding_model_id, from, to);
+    moved.documents_file = movedField(value.documents_file, from, to);
+    moved.lexical_file = movedField(value.lexical_file, from, to);
+    moved.source_file = movedField(value.source_file, from, to);
+    moved.meta = movedField(value.meta, from, to);
+    if (moved.filename) |*filename| {
+        filename.catalog_file = movedField(filename.catalog_file, from, to);
+        filename.lexical_file = movedField(filename.lexical_file, from, to);
+        filename.policy_id = movedField(filename.policy_id, from, to);
+    }
+    if (moved.state) |*state| state.file = movedField(state.file, from, to);
+    return moved;
+}
+
+/// `field`, a slice of `from` or empty, as the same slice of `to`. An empty field (a v1 manifest's
+/// defaults point at no bytes of `from`) is the empty string.
+fn movedField(field: []const u8, from: []const u8, to: []const u8) []const u8 {
+    if (field.len == 0) return "";
+    return to[@intFromPtr(field.ptr) - @intFromPtr(from.ptr) ..][0..field.len];
+}
+
 /// S6-T59, test builds only: how many times `decode` has been called (the counters of an update's
 /// reads of `MANIFEST`, `apply_manifest_once_test.zig`). Atomic: other tests decode on threads.
 pub var test_decodes: std.atomic.Value(usize) = .init(0);
