@@ -980,7 +980,7 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
                 .arrays = previous_lists_arena.allocator(),
                 .pending_strings = if (opened.state != null) previous_lists_arena.allocator() else allocator,
             }, opened.metadata.meta);
-            previous_profile = try loadProfileSection(allocator, io, dir.?, opened.metadata.meta, &previous_maps);
+            if (previous_meta) |lists| previous_profile = try loadProfileSection(allocator, io, dir.?, lists, &previous_maps);
         }
         stages.mark("open_previous");
         if (previous_engine) |prev| {
@@ -1474,6 +1474,12 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
             meta.skipped = &.{};
         }
         if (@import("builtin").is_test) if (test_after_previous_release) |hook| hook(held, .{ previous_files_arena.queryCapacity(), previous_lists_arena.queryCapacity() });
+        if (@import("builtin").is_test) if (test_previous_lengths) |hook| hook(.{
+            if (previous_state) |state| state.files.len else null,
+            if (previous_meta) |meta| meta.pending.len else null,
+            if (previous_meta) |meta| meta.unchunked.len else null,
+            if (previous_meta) |meta| meta.skipped.len else null,
+        });
     }
     stages.mark("changes");
     const generation = options.generation orelse try generation_alloc.nextFreeGenerationAbove(allocator, io, dir.?, if (manifest_read) |read| read.decoded.generation else 0);
@@ -1545,6 +1551,10 @@ pub var test_keep_previous_lists: bool = false;
 /// S6-T63, test builds only: called right after that release with what the two arenas (the state's
 /// `files`, the meta's lists) held before it and hold after it.
 pub var test_after_previous_release: ?*const fn (before: [2]usize, after: [2]usize) void = null;
+/// S6-T65 (S6-T63 T4), test builds only: called after the same release with the lengths left in the
+/// previous state's `files` and the previous meta's `pending`, `unchunked` and `skipped` (null when
+/// there is no state, or no meta).
+pub var test_previous_lengths: ?*const fn (lengths: [4]?usize) void = null;
 
 /// S6-T56, test builds only: the test of `keepsGeneration` is switched off, so a test can make the
 /// write the call would make when it keeps (the forced write) and compare the two.
@@ -4286,8 +4296,8 @@ const ProfileSlot = struct { file: *const File, start: usize, end: usize };
 /// S6-T28: the previous generation's profile section, opened and checked;
 /// null when it binds none or the section cannot be read or is damaged (its
 /// records are then computed again from the bytes).
-fn loadProfileSection(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, meta: []const u8, maps: *PreviousMaps) !?profile_section.Section {
-    const binding = (manifest.profileBinding(allocator, meta) catch |err| switch (err) {
+fn loadProfileSection(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, meta: manifest.Meta, maps: *PreviousMaps) !?profile_section.Section {
+    const binding = (manifest.profileBindingOfValue(allocator, meta) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.InvalidMeta => return null,
     }) orelse return null;

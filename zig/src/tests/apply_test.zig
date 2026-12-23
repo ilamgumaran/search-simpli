@@ -3862,6 +3862,66 @@ test "S6-T63 ruling 5: the previous state's files and the previous lists are giv
     }
 }
 
+var lengths_calls: usize = 0;
+var lengths_left: [4]?usize = .{ null, null, null, null };
+
+fn noteLengths(lengths: [4]?usize) void {
+    lengths_calls += 1;
+    lengths_left = lengths;
+}
+
+test "S6-T65 (S6-T63 T4): after the release the previous state's files and the previous meta's three lists are empty" {
+    apply.test_previous_lengths = noteLengths;
+    defer apply.test_previous_lengths = null;
+    var f = try Fixture.init();
+    defer f.deinit();
+    const a = f.arena();
+    _ = try f.applyOk(try listsFirst(a), lists_options);
+    // The generation released below holds files and all three lists, so that each length could be left full.
+    const metadata = try manifest.decode(try f.out.readFileAlloc(io, "MANIFEST", a, .unlimited));
+    const before = try manifest.parseMeta(a, metadata.meta);
+    try std.testing.expect(before.pending.len > 0 and before.unchunked.len > 0 and before.skipped.len > 0);
+    lengths_calls = 0;
+    _ = try f.applyOk((try listsSteps(a))[0], lists_options);
+    try std.testing.expectEqual(@as(usize, 1), lengths_calls);
+    try std.testing.expectEqual([4]?usize{ 0, 0, 0, 0 }, lengths_left);
+}
+
+test "S6-T65 ruling 14: an update reads the previous generation's profile binding with no second scan of meta" {
+    var f = try Fixture.init();
+    defer f.deinit();
+    const a = f.arena();
+    _ = try f.applyOk(try listsFirst(a), lists_options);
+    const metadata = try manifest.decode(try f.out.readFileAlloc(io, "MANIFEST", a, .unlimited));
+    // The generation updated below binds a profile section, so there is a binding to read.
+    try std.testing.expect((try manifest.profileBinding(a, metadata.meta)) != null);
+    const scans = manifest.test_binding_scans.load(.monotonic);
+    const reads = manifest.test_binding_reads.load(.monotonic);
+    _ = try f.applyOk((try listsSteps(a))[0], lists_options);
+    // The one scan of a whole `meta` is the publish's check of what it is about to write; the
+    // update itself reads the binding from the value kept by its one parse of the previous meta.
+    try std.testing.expectEqual(scans + 1, manifest.test_binding_scans.load(.monotonic));
+    try std.testing.expectEqual(reads + 1, manifest.test_binding_reads.load(.monotonic));
+}
+
+test "S6-T65 ruling 24: a refused profile binding counts as none, and the update goes on" {
+    var f = try Fixture.init();
+    defer f.deinit();
+    const a = f.arena();
+    _ = try f.applyOk(try listsFirst(a), lists_options);
+    var metadata = try currentManifest(&f);
+    // The section's name, in `meta`, changed to one the binding's check refuses.
+    const meta = try a.dupe(u8, metadata.meta);
+    const at = std.mem.indexOf(u8, meta, ".hybprf\"").?;
+    meta[at + ".hybpr".len] = 'X';
+    metadata.meta = meta;
+    try writeManifest(&f, metadata);
+    try std.testing.expectError(error.InvalidMeta, manifest.profileBinding(a, meta));
+    _ = try f.applyOk((try listsSteps(a))[0], lists_options);
+    // What the update published binds its own section again.
+    try std.testing.expect((try manifest.profileBinding(a, (try currentManifest(&f)).meta)) != null);
+}
+
 /// The listing after each of the six update kinds over a new generation, each step taken by
 /// `route`, with freed blocks filled with 0xAA.
 fn listsRun(arena: std.mem.Allocator, route: PreviousRoute, keep: bool) ![6][]const u8 {
