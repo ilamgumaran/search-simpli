@@ -704,6 +704,92 @@ class PassagesInterfaceTests(unittest.TestCase):
                         self.assertEqual(passages(value), rows)
 
 
+@unittest.skipIf(NO_ZIG, "SEARCH_SIMPLI_NO_ZIG=1: no searchd")
+class LaterSurfacesTests(unittest.TestCase):
+    """What `main` gained while this branch waited (ruling U2), against the two
+    fields: a waiting file (named by a batch, its bytes not given yet), the
+    profile operations, and a server that answers from the index published now."""
+
+    run_ok = classmethod(PassagesInterfaceTests.run_ok.__func__)
+    rpc = PassagesInterfaceTests.rpc
+
+    @classmethod
+    def setUpClass(cls):
+        cls.scratch = tempfile.TemporaryDirectory()
+        cls.base = Path(cls.scratch.name)
+        cls.binary = searchd_binary(cls.base)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.scratch.cleanup()
+
+    @staticmethod
+    def add(path: str, text: str) -> dict:
+        return {"op": "add", "root_id": "home", "path": path,
+                "content_base64": base64.b64encode(text.encode()).decode()}
+
+    def apply(self, index: str, changes: list[dict]) -> Path:
+        batch = self.base / f"{index}-{len(changes)}.json"
+        batch.write_text(json.dumps({"roots": ROOTS[:1], "changes": changes}), encoding="utf-8")
+        self.run_ok(["apply", str(self.base / index), "--changes", str(batch), "--filename-index"])
+        return self.base / index
+
+    def test_a_waiting_file_is_neither_a_result_nor_a_copy(self):
+        adds = [self.add("recipes/flapjack.md", FLAPJACK), self.add("archive/flapjack-copy.md", FLAPJACK)]
+        without = self.apply("without", adds)
+        waiting = self.apply("waiting", [*adds, {"op": "pending", "root_id": "home",
+                                                 "path": "later/oats flapjack.md", "size": len(FLAPJACK)}])
+        requests = [{"query": "oats flapjack", "top_k": TOP_K, "retrieval_mode": "lexical", "search_field": field,
+                     "per_file": per_file, "collapse": collapse}
+                    for field in FIELDS for per_file, collapse in SETTINGS]
+        for request, one, other in zip(requests, self.rpc(without, requests), self.rpc(waiting, requests)):
+            with self.subTest(request=request):
+                self.assertEqual((one["pending_files"], other["pending_files"]), (0, 1))
+                self.assertTrue(one["results"])
+                self.assertEqual(passages(other), passages(one))
+                self.assertNotIn("later/", json.dumps(other["results"]))
+
+    def test_the_profile_operations_take_neither_field(self):
+        index = self.apply("profiled", [self.add("recipes/flapjack.md", FLAPJACK)])
+        calls = [(method, params | field)
+                 for method, params in (("profile", {"root_id": "home", "path": "recipes/flapjack.md"}),
+                                        ("folder_profile", {}))
+                 for field in ({"per_file": 2}, {"collapse": "exact"})]
+        lines = [json.dumps({"jsonrpc": "2.0", "id": i, "method": m, "params": p}) for i, (m, p) in enumerate(calls)]
+        done = subprocess.run([str(self.binary), "serve", str(index)], input="\n".join(lines) + "\n",
+                              capture_output=True, text=True, timeout=300)
+        replies = [json.loads(line) for line in done.stdout.splitlines()]
+        self.assertEqual([r["error"]["code"] for r in replies], [-32602] * len(calls), replies)
+
+    def test_a_running_server_collapses_a_copy_published_later(self):
+        index = self.apply("live", [self.add("recipes/flapjack.md", FLAPJACK)])
+        request = {"query": "golden syrup", "top_k": TOP_K, "retrieval_mode": "lexical", "collapse": "exact"}
+        line = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "search_knowledge", "params": request}) + "\n"
+        server = subprocess.Popen([str(self.binary), "serve", str(index)], stdin=subprocess.PIPE,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            def ask() -> list:
+                server.stdin.write(line)
+                server.stdin.flush()
+                return passages(json.loads(server.stdout.readline())["result"])
+
+            before = ask()
+            self.assertTrue(before)
+            self.assertEqual([row[4] for row in before], [[]] * len(before))
+            self.apply("live", [self.add("recipes/flapjack.md", FLAPJACK),
+                                self.add("archive/flapjack-copy.md", FLAPJACK)])
+            after = ask()
+            self.assertEqual(len(after), len(before), after)
+            for row in after:
+                self.assertEqual(sorted([row[0], *(a[1] for a in row[4])]),
+                                 ["home/archive/flapjack-copy.md", "home/recipes/flapjack.md"])
+        finally:
+            server.kill()
+            server.wait()
+            for pipe in (server.stdin, server.stdout, server.stderr):
+                pipe.close()
+
+
 class _HarbourProvider:
     """A test embedding provider: a passage naming the harbour points one way, any
     other the other way, and every query points the harbour's way."""
