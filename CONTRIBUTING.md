@@ -128,19 +128,19 @@ python3 -I scripts/check_no_home_paths.py
 git grep -nP ' +$' -- '*.md' '*.py'   # no output: no trailing whitespace
 ```
 
-## Task files and the four roles
+## Task files and the three roles
 
 Work in this repository is done as tasks. A task file, `docs/tasks/<id>.md`, states the
 source of the work, numbered **Rulings** (what must be true at the end) and notes for the
-builder. Since series S7 (6 Dec 2026) four roles take part, and none checks its own work (each task file names its roles; for a small task without engine code the orchestrator has joined validation and review in one look, as for S7-T3a):
-the **builder** (Sonnet 5.5) works on its own branch `task/<id>`, fills in the task file's
+builder. Since 21 Dec 2026 three roles take part, and none checks its own work (each task file names its roles):
+the **builder** (Sonnet 5.6) works on its own branch `task/<id>`, fills in the task file's
 **Report** from real output (commands, counts, measured numbers, every deviation) and pushes;
-a **validator** (a different agent) reruns every suite and check from a clean tree and
-recomputes the Report's numbers, filling in **Validation**; a **reviewer** (Opus 5.5) reads the
-diff and writes the **Verdict**; the **orchestrator** (Fable 5.2) writes the plan, the task files
-and the rulings on deviations, and **merges to `main` with `--no-ff`**. The maintainer decides what the
-plans leave open. A task filed before series S7 names its own roles (a builder and a verifier; its
-State line says who merged). The full rules, with the lessons that added each one, are in
+a **tester** (Opus 5.6) reruns every suite and check from a clean tree, reads the changed code,
+plants faults and recomputes the Report's numbers, filling in **Test**; the **orchestrator**
+(Fable 5.2) writes the plan, the task files and the rulings on deviations, reviews the build and
+the test, and **merges to `main` with `--no-ff`**. The maintainer decides what the
+plans leave open. A task filed before 21 Dec 2026 names its own roles (from series S7 a builder, a
+validator and a reviewer; before it a builder and a verifier; its State line says who merged). The full rules, with the lessons that added each one, are in
 [docs/process/ROLES.md](docs/process/ROLES.md). The order of work is the
 [objective plan](docs/plans/2026-11-16-objective-plan.md), the
 [S7 plan](docs/plans/2026-12-06-local-context-retrieval-plan.md) and

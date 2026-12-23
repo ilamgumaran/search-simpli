@@ -3638,15 +3638,17 @@ test "S6-T61 ruling 5: each allocation in the blocks of such an update fails in 
     // The exact numbers of failure points (S6-T61 rework 1, ruling 14): every allocation that goes
     // through the seam before the build ends, each one refused in turn. A buffer taken from the
     // call's arena instead of the blocks, with its counter kept, lowers the count and fails here.
-    // The update's 13 are made up (each part measured by taking that one buffer from the call's
+    // The update's 12 are made up (each part measured by taking that one buffer from the call's
     // arena, which lowers the count by the part): 3 for the two lists' arenas (the nodes the
-    // `pending` and `unchunked` lists grow into), 2 for `first`'s arena, 2 for `heads` and `refs`,
+    // `pending` and `unchunked` lists grow into), 1 for `first`'s arena (one node, sized before the
+    // writer starts: S6-T62 ruling 3; it was 2), 2 for `heads` and `refs`,
     // 6 for the state payload (its string table, its lists and the payload). The batch's six files
     // are unchanged from the first update, so nothing is chunked or interned: no other block is
-    // made. The refused build's 15 are not taken apart: the four new files before the refusal are
-    // chunked and interned (the interner's table, the build's and the token lists' arenas, the
-    // lexical encoder's lists) and the waiting entry's list node is made; no meta, state or payload
-    // is made before the refusal.
-    try std.testing.expectEqual(@as(usize, 13), update_runs);
-    try std.testing.expectEqual(@as(usize, 15), refused_runs);
+    // made. The refused build's count is not fixed (S6-T62 ruling 4): its blocks are the list
+    // nodes of `pending` and `unchunked` (a carried empty file) and the chunk loop's blocks for the
+    // four new files (the interner's table, the build's and the token lists' arenas); the refusal
+    // is raised in the chunk loop, before the lexical build, so that all the run has to show is
+    // that at least one of them was refused.
+    try std.testing.expectEqual(@as(usize, 12), update_runs);
+    try std.testing.expect(refused_runs >= 1);
 }
