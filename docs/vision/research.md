@@ -2,9 +2,11 @@
 
 **Status: Proposed.** Part of the [draft vision](README.md). Nothing here binds a build.
 
-Every page below was read on **23 December 2026**. Three marks are used:
+Every source below was looked at on **23 December 2026**. Three marks are used:
 
-- **[read]**: the page or paper itself was opened, and the statement comes from it.
+- **[read]**: the page or paper itself was opened, and the statement comes from it. Web pages were read through a tool that
+  answers questions about a page, so wording may be the tool's; for arXiv links the abstract was read, not the whole paper. Six
+  papers were read as full text or in long extracts: Dean and Barroso, Dean's 2009 talk, Dremel, SWIM, Li and others, Shokouhi and Si.
 - **[search]**: the statement comes from a search engine's summary of the page. Good enough to point at
   the source, not good enough to decide on. Open the page before relying on it.
 - **[not verified]**: believed, not confirmed.
@@ -277,8 +279,8 @@ Elasticsearch [not verified feature by feature]. Meilisearch merges several inde
 facet counts from remote indexes may be inexact
 ([federated search](https://www.meilisearch.com/docs/learn/multi_search/performing_federated_search) [read]).
 
-Public judged sets: [WANDS](https://github.com/wayfair/WANDS), which this repository already has an adapter
-for, and Amazon's [Shopping Queries](https://arxiv.org/abs/2206.06588) [read], 130,000 queries and 2.6 million judgements
+Public judged sets: [WANDS](https://github.com/wayfair/WANDS) (not opened; described in this repository's
+[benchmark](../relevance-benchmark.md), which has an adapter for it), and Amazon's [Shopping Queries](https://arxiv.org/abs/2206.06588) [read], 130,000 queries and 2.6 million judgements
 in English, Japanese and Spanish.
 
 **Taken.** Typed values, filters before ranking, facets with an error bound, an open tie-breaker for the shop's own

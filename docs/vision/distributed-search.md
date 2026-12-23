@@ -56,8 +56,8 @@ fresh counts. It stays one ranking, and the merge stays exact. That is a much mi
 
 ### Where the asker gets the counts
 
-Each owner publishes a small **statistics card** per partition: number of documents, average lengths, and counts for its words. Cells add
-them up. The planner uses the sum, and the plan names its version.
+Each owner publishes a small **statistics card** per partition: number of documents, average lengths, and counts for its words, kept apart
+[per rights label](#16-who-may-ask-whom-and-what-may-be-refused). Cells add them up. The planner uses the sum, and the plan names its version.
 
 | Way | Rounds | When |
 | --- | --- | --- |
@@ -192,7 +192,8 @@ Every answer has a **coverage** part. It counts partitions and, where known, doc
 - **The sum must hold:** known = answered + skipped + late + unreachable + refused + mismatch. Each merger adds its children's numbers. A
   child that never answered is counted by its parent, which knows what it asked for. So nothing gets lost quietly.
 - **`missing_could_change_answer`** is worked out, not guessed. If the best score a missing partition could give is below the k-th result, its absence is
-  harmless, and the answer is exact in spite of it. The bound comes from the largest contribution each word can make, times its weight.
+  harmless, and the answer is exact in spite of it. The bound comes from the largest contribution each word can make, times its weight. For a part that cannot be reached, it
+  holds only as of that part's last card. If the part may have changed since, the flag stays `true`.
 - **`map_complete: false`** in an open network: nobody knows who exists. Then no percentage is shown, because it would have no honest base.
 - **Skipped is not missing.** Skipped was shown unable to match.
 - **For an LLM**, the difference between "searched everything, found nothing" and "found nothing in what was searched" must reach
@@ -236,7 +237,8 @@ Each partition publishes a **summary card**, versioned with its sequence number.
 - **Cannot match (safe).** Ranges of values (dates, prices), lists of tags, and a filter of the words held. If a required word is
   certainly absent, skip. A false alarm costs one wasted question. About 9.6 bits a word give 1 % false alarms: a partition with a million
   different words needs 1.2 MB (*arithmetic*), so a phone sends its card rarely, or a coarse one.
-- **Cannot reach the top (safe).** The largest contribution of each frequent word. With the score to beat, this skips more. It is only safe with one ruler.
+- **Cannot reach the top (safe).** The largest contribution of each frequent word. With the score to beat, this skips more. It is only safe with one ruler. The average length
+  comes with the plan, so a card holds the best (count, length) pairs of a word and not a finished score; without them, weight × (k1 + 1) is always a safe bound.
 - **Unlikely to be good (a loss).** Estimates of value per partition. Used only when the request allows it. Counted as `not_asked`, never as skipped.
 
 **An old card is dangerous only one way:** the partition has a new word and the card does not know. So every card has a sequence number, and a
@@ -304,8 +306,9 @@ that do not need it; leaves keep no text of questions by default; logs hold coun
 145 core-seconds a query in one published system ([research 7](research.md#7-strangers-and-peers)). We do not promise it. **We say plainly: whoever is asked sees the question.**
 
 **An answer leaks as well.** Scores, counts, and time tell about hidden documents. The repository already records one such time signal
-([authorization](../authorization.md)). With weights in the plan, a leaf's score no longer depends on documents the asker may not see: one leak less. The remaining ones are
-in the [failure register](failure-register.md).
+([authorization](../authorization.md)). **Word counts are the trap of this design.** If the asker takes its weights from counts over *all* documents, the weight of a rare word tells whether a hidden document
+holds it. Today's engine avoids this by counting only what the asker may see. The network must too: cards give counts **per rights label**, an asker receives only the sums of the labels it holds, and an owner may
+withhold counts for very small groups. This costs larger cards ([VQ-24](open-questions.md)). Other leaks are in the [failure register](failure-register.md).
 
 ## 17. Instances that lie or are wrong
 

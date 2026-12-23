@@ -1,0 +1,90 @@
+# The vision: one search engine, from a phone to a network
+
+> **Everything in this folder is *Proposed*.** It is a researched draft of 23 December 2026, written by an agent from the maintainer's brief ([S8-T1](../tasks/S8-T1.md)).
+> Nothing here binds a build. A part counts only when the maintainer approves it through the [capability process](../capability-process.md). The project's [first vision](../journey/01-vision.md) still stands.
+
+## On one page
+
+**One engine.** It is small enough to live inside an app on a phone, and whole there: it finds, ranks and cites with no network. The same engine runs on a large server.
+
+**Many of them can answer as one.** A question goes out to the instances that may hold an answer. Each searches its own data. The answers are joined in steps, near where the data is, and only short lists travel. The network finds its own shape for this: each instance decides
+only how to split the part it was given.
+
+**The joined list is right, not only plausible.** The question carries its own measure: how much each word counts is decided once, by the asker, and sent along. So a score from a phone and a score from a server mean the same. Where that cannot be, with an unlike system, the lists are
+joined by rank, and the answer says so.
+
+**Every result says where it came from. Every answer says what was not searched.** Five parts were late, one refused, and whether they could have changed the answer. A person or a language model never takes "not searched" for "not there".
+
+**Millions can write at once,** because each piece of data has one owner. A device writes its own and never waits. Others hold copies, and say how old they are.
+
+**It knows its machine,** and uses what the processor offers. A switch turns that off. The answers are the same either way, to the last bit.
+
+**Anyone can build one.** The rules are written apart from our code, with tests that any implementation in any language can run. Ours is in Zig.
+
+**First for language-model applications and commerce,** then music, banking, personal and general search.
+
+## What it is not
+
+- **Not a promise to ask a million devices one question.** A million can belong; a question goes to the few that may know. The rest is arithmetic: [why](distributed-search.md#2-why-one-question-must-not-go-to-every-device).
+- **Not an exact ranking of everything, everywhere, in a fixed time.** That does not exist. We promise exactness over what answered, and name the rest.
+- **Not a writer of answers.** It finds and cites. Models and people conclude.
+- **Not a judge of truth.** It shows who said it. It cannot tell a lie that is well written.
+- **Not a private question machine.** Whoever is asked sees the question. So few are asked, and no strangers by default.
+- **Not a database, a ledger or a web crawler.**
+- **Not built.** Today there is a careful engine for one device. The [gap](gap-and-roadmap.md) is listed part by part.
+
+## Principles that are not traded away
+
+A change that breaks one of these needs the maintainer, and says so in its first line.
+
+1. **A lone instance is complete.** The network adds; it is never required. No phase makes a phone alone worse.
+2. **Same question, same data, same answer**, on any machine, setting or tree.
+3. **Nothing is missing in silence.** Late, refused, skipped, old, inexact: said in the answer.
+4. **Every result keeps its origin**, down to the place in the document.
+5. **Rights come before ranking**, at the place that holds the data.
+6. **The owner decides** what leaves a device, and may refuse without a reason. The default is nothing.
+7. **One owner writes** each piece of data.
+8. **Work has a limit**, always: time, memory, bytes, battery.
+9. **Finding and answering stay apart.**
+10. **Built by proof.** Each phase has a measure and a reason to stop.
+11. **The rules are open**, and testable without our code.
+
+They stand beside the project's invariants INV-01 to INV-11 ([register](../requirements/README.md)) and replace none.
+
+## Reading order
+
+| If you have | Read |
+| --- | --- |
+| Five minutes | This page, then [the ten decisions](decisions.md) |
+| Half an hour | + [architecture](architecture.md) and [the roadmap](gap-and-roadmap.md) |
+| Doubts | [The failure register](failure-register.md), then [open questions](open-questions.md) |
+| To build a part | [Distributed search](distributed-search.md), [writes](writes-at-scale.md), [hardware](hardware-adaptation.md), then the present engine's [layers](../layers.md) |
+| To build your own | [The specification in outline](specification-outline.md), [what a language must offer](zig-feasibility.md#9-what-another-language-must-offer) |
+| To check or object | [Governance](governance.md) |
+
+## Status of every part
+
+| Document | What it holds | Status | Weakest point, by its author |
+| --- | --- | --- | --- |
+| [research.md](research.md) | What others do, with sources | Proposed | Many sources seen only in a search summary; each is marked |
+| [architecture.md](architecture.md) | Layers, words, three sizes of network | Proposed | Not drawn from a running system |
+| [distributed-search.md](distributed-search.md) | One question, many instances | Proposed | Whether routing keeps the number asked small |
+| [writes-at-scale.md](writes-at-scale.md) | Ownership, copies, freshness, load | Proposed | The load table is arithmetic |
+| [failure-register.md](failure-register.md) | 69 ways to fail | Open | What nobody thought of |
+| [hardware-adaptation.md](hardware-adaptation.md) | Detection, choice, switch, proof | Proposed | The gain on a phone is unknown |
+| [zig-feasibility.md](zig-feasibility.md) | What Zig 0.16.0 can do, as run | Checked on one Mac | x86-64 and phones not run |
+| [use-cases.md](use-cases.md) | What each kind of search needs, and how quality is measured | Proposed | No user of commerce, music or banking was asked |
+| [specification-outline.md](specification-outline.md) | Data, messages, scoring, merging, suite | Outline | Today's title rule may not fit |
+| [gap-and-roadmap.md](gap-and-roadmap.md) | Today's engine against this; phases 0 to 8 | Proposed | First targets are estimates |
+| [governance.md](governance.md) | Checking, disputing, proposing, deciding | Proposed | Untried |
+| [decisions.md](decisions.md) | 21 recommendations; ten matter most | None taken | |
+| [open-questions.md](open-questions.md) | What is not known; where the draft departs from the brief | Open | |
+
+## What was tried for this draft
+
+Small programs, not part of the engine ([details](zig-feasibility.md)):
+
+- 400 random merge trees gave the same answer as one sort, each level sending its best k. With half of k, 28 were wrong.
+- The same score formula gave **different last bits** in two builds on one machine, because of the logarithm. Without it, all builds agreed. The design follows from this.
+- Eight leaves asked at once, two silent: an answer after 202 ms that names the two.
+- One small calculation ran 2.1 times faster with a path chosen for the processor, with the same result.

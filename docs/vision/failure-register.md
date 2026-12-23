@@ -57,7 +57,7 @@ Rows are never deleted. A new one gets the next number ([how to add one](governa
 | Id | What goes wrong | How it shows | How it is detected | What limits it | Open |
 | --- | --- | --- | --- | --- | --- |
 | F-31 | The question itself is private | It does not show | By design review | Ask few; no names; no logs of text | Whoever is asked sees it |
-| F-32 | Hidden documents leak through scores, counts or time | A stranger learns a word exists | Tests with and without the hidden document must be equal | Rights before ranking; weights from the plan | Time: 13.1 against 7.4 µs is recorded today ([authorization](../authorization.md)) |
+| F-32 | Hidden documents leak through scores, counts or time | A stranger learns a word exists | Tests with and without the hidden document must be equal | Rights before ranking; the asker's weights come only from counts it may see (DS 16) | Time: 13.1 against 7.4 µs is recorded today ([authorization](../authorization.md)) |
 | F-33 | Cards and counts reveal content | A list of words is a list of interests | Review of what a card holds | Stay in the realm; coarse or none by choice; rare words left out | Leaving out rare words weakens routing for them |
 | F-34 | A merger uses its own rights for another's question | Someone sees too much | Leaf logs the end person's right | The asker's signed right travels; the merger's is never used | Rights that change during a question |
 | F-35 | A right is withdrawn, a copy does not know | Old access goes on | Age of the rights list | Rights have an end; a copy with an old list refuses | The window between |
