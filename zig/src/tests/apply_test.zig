@@ -3538,11 +3538,17 @@ fn readBindTally() void {
 /// The ruling-4 update: a root that retains its source (c4) with read files, an empty file (an
 /// `unchunked` entry, c8), two waiting entries (c8) and the profile on (c1, the default).
 fn bufferBatch(a: std.mem.Allocator, round: usize) ![]const u8 {
+    return bufferBatchWith(a, round, &.{});
+}
+
+/// `bufferBatch` with more changes after its own.
+fn bufferBatchWith(a: std.mem.Allocator, round: usize, more: []const []const u8) ![]const u8 {
     var changes = std.ArrayList([]const u8).empty;
     try changes.appendSlice(a, try seamFiles(a, 6, 20, true));
     try changes.append(a, try add(a, "home", "empty.txt", "", ""));
     try changes.append(a, try std.fmt.allocPrint(a, "{{\"op\":\"pending\",\"root_id\":\"home\",\"path\":\"later/p{d}.md\",\"size\":100,\"mtime_ms\":1000}}", .{round}));
     try changes.append(a, try std.fmt.allocPrint(a, "{{\"op\":\"pending\",\"root_id\":\"home\",\"path\":\"later/q{d}.md\",\"size\":200,\"mtime_ms\":1000}}", .{round}));
+    try changes.appendSlice(a, more);
     return joinChanges(a, seam_roots, changes.items);
 }
 
@@ -3655,6 +3661,79 @@ test "S6-T61 ruling 5: each allocation in the blocks of such an update fails in 
     try std.testing.expect(refused_runs >= 1);
 }
 
+// S6-T67 e (S6-T61's V3): the write buffers' error paths where the failing step is not the seam's.
+
+/// The call's allocator of a write: an arena (so that a refused write leaks nothing of its own)
+/// whose allocation numbered `fail_at`, and every one after it, is refused. A resize or a remap
+/// is refused too, so that every growth is an allocation and a failure point.
+const FailingCall = struct {
+    arena: std.mem.Allocator,
+    fail_at: usize,
+    calls: usize = 0,
+    refused: bool = false,
+
+    fn allocator(self: *FailingCall) std.mem.Allocator {
+        return .{ .ptr = self, .vtable = &.{ .alloc = alloc, .resize = resize, .remap = remap, .free = free } };
+    }
+    fn alloc(ctx: *anyopaque, len: usize, alignment: std.mem.Alignment, ret_addr: usize) ?[*]u8 {
+        const self: *FailingCall = @ptrCast(@alignCast(ctx));
+        if (self.calls >= self.fail_at) {
+            self.refused = true;
+            return null;
+        }
+        self.calls += 1;
+        return self.arena.rawAlloc(len, alignment, ret_addr);
+    }
+    fn resize(_: *anyopaque, _: []u8, _: std.mem.Alignment, _: usize, _: usize) bool {
+        return false;
+    }
+    fn remap(_: *anyopaque, _: []u8, _: std.mem.Alignment, _: usize, _: usize) ?[*]u8 {
+        return null;
+    }
+    fn free(_: *anyopaque, _: []u8, _: std.mem.Alignment, _: usize) void {}
+};
+
+test "S6-T67 e: each allocation of the call's own allocator in such an update fails in turn: nothing of the blocks is left or freed twice" {
+    var failed_runs: usize = 0;
+    var fail_at: usize = 0;
+    while (true) : (fail_at += 1) {
+        // Over the testing allocator: a second free of a block panics, a block never freed stays counted.
+        var blocks = @import("core").update_release_test.Counting{ .backing = std.testing.allocator };
+        var f = try Fixture.init();
+        defer f.deinit();
+        const a = f.arena();
+        _ = try f.applyOk(try bufferBatch(a, 0), .{});
+        // S6-T67 ruling 9: one file the first write did not have, so that the blocks hold fresh
+        // terms when the call's allocator fails.
+        const fresh = try add(a, "home", "fresh.md", "a quayside ledger of mackerel crates\n", "");
+        const request = try bufferBatchWith(a, 1, &.{fresh});
+        var call_arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+        defer call_arena.deinit();
+        var call = FailingCall{ .arena = call_arena.allocator(), .fail_at = fail_at };
+        const saved = BlockSeams.set(blocks.allocator());
+        const outcome = apply.applyChanges(call.allocator(), io, f.out, request, .{});
+        saved.restore();
+        if (outcome) |result| {
+            try std.testing.expect(result == .ok);
+        } else |err| {
+            try std.testing.expect(err == error.OutOfMemory or err == error.WriteFailed);
+            try std.testing.expect(call.refused);
+            failed_runs += 1;
+        }
+        errdefer std.debug.print("allocation {d} of the call's allocator refused\n", .{fail_at});
+        try std.testing.expectEqual(@as(usize, 0), blocks.live_allocs);
+        try std.testing.expectEqual(@as(usize, 0), blocks.live_bytes);
+        // Some refusals are answered by another way and the write ends well: the sweep ends at the
+        // first run in which nothing was refused.
+        if (!call.refused) break;
+        try std.testing.expect(fail_at < 20_000);
+    }
+    std.debug.print("S6-T67 e: {d} of {d} points of the call's allocator ended the update in an error, each with nothing left in the blocks\n", .{ failed_runs, fail_at });
+    // The write asks its allocator many times (129 when this was written): a sweep that stopped
+    // early would show none of the steps after the early frees. The floor is under half of that.
+    try std.testing.expect(failed_runs > 60);
+}
+
 test "S6-T62 ruling 19: the arena of the first manifest text is sized for the entries, so a long meta asks the blocks no more" {
     // A fresh build of waiting entries only: nothing is chunked or interned, and there is no
     // previous generation, so the counts are those of the build's own buffers. The blocks refuse
@@ -3690,6 +3769,10 @@ const PreviousRoute = enum {
     /// A `MANIFEST` that binds no state, and no usable `INDEX-STATE.json`: the reconstruction,
     /// which keeps the `pending` and `unchunked` strings.
     none,
+    /// S6-T67 b: the bound section as writers before v2.6 left it, `HYBSTA02`.
+    bound_sta02,
+    /// S6-T67 b: the bound section as 0.3.0 left it, the JSON `HYBSTA01`.
+    bound_sta01,
 };
 
 const lists_options = apply.Options{ .max_file_bytes = 200 };
@@ -3730,6 +3813,18 @@ fn takeRoute(f: *Fixture, route: PreviousRoute) !void {
     const a = f.arena();
     const metadata = try manifest.decode(try f.out.readFileAlloc(io, "MANIFEST", a, .unlimited));
     const committed = (try incremental_state.load(a, io, f.out)).?;
+    if (route == .bound_sta02 or route == .bound_sta01) {
+        const section = if (route == .bound_sta02)
+            try incremental_state.encodeSection(a, committed)
+        else
+            try @import("core").state_section.encode(a, try incremental_state.encode(a, committed));
+        try std.testing.expectEqualStrings(if (route == .bound_sta02) "HYBSTA02" else "HYBSTA01", section[0..8]);
+        try f.out.writeFile(io, .{ .sub_path = metadata.state.?.file, .data = section });
+        const rebound = try manifest.withState(metadata, metadata.state.?.file, section);
+        const buffer = try a.alloc(u8, try manifest.encodedLength(rebound));
+        try publication.writeAtomicFile(f.out, io, publication.current_manifest_file, try manifest.encode(rebound, buffer), true);
+        return;
+    }
     var unbound = metadata;
     unbound.state = null;
     unbound.state_v3 = false;
@@ -3786,6 +3881,10 @@ fn listsRun(arena: std.mem.Allocator, route: PreviousRoute, keep: bool) ![6][]co
         try takeRoute(&f, route);
         _ = try f.applyOk(step, lists_options);
         listing.* = try arena.dupe(u8, try f.listing());
+        // S6-T67 ruling 8: the held and the released runs are only compared with each other, so
+        // the too large file's record is asked for by itself. Lists given back too early lose it.
+        const now = try manifest.decode(try f.out.readFileAlloc(io, "MANIFEST", a, .unlimited));
+        try std.testing.expectEqual(@as(usize, 1), (try manifest.parseMeta(a, now.meta)).skipped.len);
     }
     try std.testing.expectEqual(@as(usize, 0), poison.live_bytes);
     return listings;
@@ -3797,7 +3896,9 @@ test "S6-T63 ruling 5: with freed blocks poisoned, each update kind publishes wh
     const arena = arena_state.allocator();
     apply.test_after_previous_release = noteRelease;
     defer apply.test_after_previous_release = null;
-    for ([_]PreviousRoute{ .bound, .pointer, .none }) |route| {
+    // S6-T67 b: the older bound sections too. A state rewritten older is not the writers' form, so
+    // the last step (kind f) does not keep the generation there.
+    for ([_]PreviousRoute{ .bound, .pointer, .none, .bound_sta02, .bound_sta01 }) |route| {
         const held = try listsRun(arena, route, true);
         try std.testing.expectEqual(@as(usize, 0), release_calls);
         const released = try listsRun(arena, route, false);
@@ -3805,6 +3906,46 @@ test "S6-T63 ruling 5: with freed blocks poisoned, each update kind publishes wh
         try std.testing.expectEqual(@as(usize, if (route == .bound) 5 else 6), release_calls);
         for (held, released) |want, got| try std.testing.expectEqualStrings(want, got);
     }
+    // S6-T67 b: a version 1 folder, which has no `meta` and no state: the release runs over empty
+    // lists. The generations after it are version 2 (the steps above).
+    const held = try listsRunV1(arena, true);
+    try std.testing.expectEqual(@as(usize, 0), release_calls);
+    const released = try listsRunV1(arena, false);
+    try std.testing.expectEqual(@as(usize, 2), release_calls);
+    for (held, released) |want, got| try std.testing.expectEqualStrings(want, got);
+}
+
+/// S6-T67 b: `listsRun` over a version 1 folder: the listing after `listsFirst` (the write whose
+/// previous generation is version 1) and after kind a.
+fn listsRunV1(arena: std.mem.Allocator, keep: bool) ![2][]const u8 {
+    var poison = @import("core").update_release_test.Counting{ .backing = std.testing.allocator };
+    const saved = BlockSeams.set(poison.allocator());
+    defer saved.restore();
+    apply.test_keep_previous_lists = keep;
+    defer apply.test_keep_previous_lists = false;
+    var f = try Fixture.init();
+    defer f.deinit();
+    const a = f.arena();
+    const documents = try a.alloc(hybrid.Document, 2);
+    documents[0] = .{ .id = "one", .text = "harbour lantern", .path = "old/one.md", .start_line = 1, .end_line = 1 };
+    documents[1] = .{ .id = "two", .text = "the tide tables", .path = "old/two.md", .start_line = 1, .end_line = 1 };
+    const postings = @import("core").postings;
+    const lexical_segment = @import("core").lexical_segment;
+    const documents_encoded = try @import("core").segment.encode(documents, try a.alloc(u8, 4096));
+    const index = try postings.build(documents, try a.alloc(postings.TermEntry, 32), try a.alloc(postings.Posting, 32), try a.alloc(u32, 2), try a.alloc(usize, 32));
+    const lexical_encoded = try lexical_segment.encode(index, try a.alloc(u8, 4096));
+    const v1 = try manifest.create(1, "analyzer-v2", "none", "documents-1.hybseg", "lexical-1.hyblex", documents_encoded, lexical_encoded);
+    try publication.publish(f.out, io, try manifest.encode(v1, try a.alloc(u8, 4096)), documents_encoded, lexical_encoded);
+    release_calls = 0;
+    var listings: [2][]const u8 = undefined;
+    _ = try f.applyOk(try listsFirst(a), lists_options);
+    listings[0] = try arena.dupe(u8, try f.listing());
+    try std.testing.expectEqual(@as(usize, if (keep) 0 else 1), release_calls);
+    if (!keep) try std.testing.expectEqual([2]usize{ 0, 0 }, release_before);
+    _ = try f.applyOk((try listsSteps(a))[0], lists_options);
+    listings[1] = try arena.dupe(u8, try f.listing());
+    try std.testing.expectEqual(@as(usize, 0), poison.live_bytes);
+    return listings;
 }
 
 /// Each allocation of the blocks of update kind a over a generation with all three lists refused
