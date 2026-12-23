@@ -207,13 +207,13 @@ dominate a caller's time, the cheaper answer is the one already planned
 - **D3.** E7: the extractor seam as a data contract first, the Rust helper as
   one producer. This changes the proposal's B1; it follows from phones not
   running helper processes.
-- **D4.** [S6-T27](../tasks/S6-T27.md) (several passages per file, exact copies
+- **D4 (decided 23 Dec 2026: merge with the shortfall recorded, after the branch is brought up to `main` and measured again).** [S6-T27](../tasks/S6-T27.md) (several passages per file, exact copies
   collapse) is verified and unmerged: three passages per file reach 7 of 11
   typed questions where the bar was 8. Merge with the shortfall recorded, or
   hold? The proposal's A2 builds on it.
 - **D5.** The capability drafts (S7-T5, S7-B1) will come to you for the
   approval the process requires; an agent may not approve its own.
-- **D6.** The semantic evidence cache: park it after this review (the
+- **D6 (decided 23 Dec 2026: parked).** The semantic evidence cache: park it after this review (the
   recommendation: on today's search numbers there is little time for it to
   save; it cannot be served before CAP-21 is decided, though an embedding's
   cost can be measured offline now), or ask for the shadow replay on real
@@ -221,7 +221,7 @@ dominate a caller's time, the cheaper answer is the one already planned
   independent review of the pull request is
   [here](../reviews/2026-12-06-pr-26-semantic-evidence-cache.md); its
   follow-ups P3 to P7 are for the proposal's author.
-- **D7.** Query expansion (pull request 27: a new `searchd expand` command
+- **D7 (decided 23 Dec 2026: not now; the pull request stays open and unmerged).** Query expansion (pull request 27: a new `searchd expand` command
   and 14 public core names, built as a prototype): does it belong in the work
   now? The independent review is
   [here](../reviews/2026-12-06-pr-27-lexical-first-expansion.md) and says do
