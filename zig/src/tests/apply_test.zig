@@ -3904,6 +3904,24 @@ test "S6-T65 ruling 14: an update reads the previous generation's profile bindin
     try std.testing.expectEqual(reads + 1, manifest.test_binding_reads.load(.monotonic));
 }
 
+test "S6-T65 ruling 24: a refused profile binding counts as none, and the update goes on" {
+    var f = try Fixture.init();
+    defer f.deinit();
+    const a = f.arena();
+    _ = try f.applyOk(try listsFirst(a), lists_options);
+    var metadata = try currentManifest(&f);
+    // The section's name, in `meta`, changed to one the binding's check refuses.
+    const meta = try a.dupe(u8, metadata.meta);
+    const at = std.mem.indexOf(u8, meta, ".hybprf\"").?;
+    meta[at + ".hybpr".len] = 'X';
+    metadata.meta = meta;
+    try writeManifest(&f, metadata);
+    try std.testing.expectError(error.InvalidMeta, manifest.profileBinding(a, meta));
+    _ = try f.applyOk((try listsSteps(a))[0], lists_options);
+    // What the update published binds its own section again.
+    try std.testing.expect((try manifest.profileBinding(a, (try currentManifest(&f)).meta)) != null);
+}
+
 /// The listing after each of the six update kinds over a new generation, each step taken by
 /// `route`, with freed blocks filled with 0xAA.
 fn listsRun(arena: std.mem.Allocator, route: PreviousRoute, keep: bool) ![6][]const u8 {
