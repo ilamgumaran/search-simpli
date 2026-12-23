@@ -3655,6 +3655,76 @@ test "S6-T61 ruling 5: each allocation in the blocks of such an update fails in 
     try std.testing.expect(refused_runs >= 1);
 }
 
+// S6-T67 e (S6-T61's V3): the write buffers' error paths where the failing step is not the seam's.
+
+/// The call's allocator of a write: an arena (so that a refused write leaks nothing of its own)
+/// whose allocation numbered `fail_at`, and every one after it, is refused. A resize or a remap
+/// is refused too, so that every growth is an allocation and a failure point.
+const FailingCall = struct {
+    arena: std.mem.Allocator,
+    fail_at: usize,
+    calls: usize = 0,
+    refused: bool = false,
+
+    fn allocator(self: *FailingCall) std.mem.Allocator {
+        return .{ .ptr = self, .vtable = &.{ .alloc = alloc, .resize = resize, .remap = remap, .free = free } };
+    }
+    fn alloc(ctx: *anyopaque, len: usize, alignment: std.mem.Alignment, ret_addr: usize) ?[*]u8 {
+        const self: *FailingCall = @ptrCast(@alignCast(ctx));
+        if (self.calls >= self.fail_at) {
+            self.refused = true;
+            return null;
+        }
+        self.calls += 1;
+        return self.arena.rawAlloc(len, alignment, ret_addr);
+    }
+    fn resize(_: *anyopaque, _: []u8, _: std.mem.Alignment, _: usize, _: usize) bool {
+        return false;
+    }
+    fn remap(_: *anyopaque, _: []u8, _: std.mem.Alignment, _: usize, _: usize) ?[*]u8 {
+        return null;
+    }
+    fn free(_: *anyopaque, _: []u8, _: std.mem.Alignment, _: usize) void {}
+};
+
+test "S6-T67 e: each allocation of the call's own allocator in such an update fails in turn: nothing of the blocks is left or freed twice" {
+    var failed_runs: usize = 0;
+    var fail_at: usize = 0;
+    while (true) : (fail_at += 1) {
+        // Over the testing allocator: a second free of a block panics, a block never freed stays counted.
+        var blocks = @import("core").update_release_test.Counting{ .backing = std.testing.allocator };
+        var f = try Fixture.init();
+        defer f.deinit();
+        const a = f.arena();
+        _ = try f.applyOk(try bufferBatch(a, 0), .{});
+        const request = try bufferBatch(a, 1);
+        var call_arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+        defer call_arena.deinit();
+        var call = FailingCall{ .arena = call_arena.allocator(), .fail_at = fail_at };
+        const saved = BlockSeams.set(blocks.allocator());
+        const outcome = apply.applyChanges(call.allocator(), io, f.out, request, .{});
+        saved.restore();
+        if (outcome) |result| {
+            try std.testing.expect(result == .ok);
+        } else |err| {
+            try std.testing.expect(err == error.OutOfMemory or err == error.WriteFailed);
+            try std.testing.expect(call.refused);
+            failed_runs += 1;
+        }
+        errdefer std.debug.print("allocation {d} of the call's allocator refused\n", .{fail_at});
+        try std.testing.expectEqual(@as(usize, 0), blocks.live_allocs);
+        try std.testing.expectEqual(@as(usize, 0), blocks.live_bytes);
+        // Some refusals are answered by another way and the write ends well: the sweep ends at the
+        // first run in which nothing was refused.
+        if (!call.refused) break;
+        try std.testing.expect(fail_at < 20_000);
+    }
+    std.debug.print("S6-T67 e: {d} of {d} points of the call's allocator ended the update in an error, each with nothing left in the blocks\n", .{ failed_runs, fail_at });
+    // The write asks its allocator many times (129 when this was written): a sweep that stopped
+    // early would show none of the steps after the early frees. The floor is under half of that.
+    try std.testing.expect(failed_runs > 60);
+}
+
 test "S6-T62 ruling 19: the arena of the first manifest text is sized for the entries, so a long meta asks the blocks no more" {
     // A fresh build of waiting entries only: nothing is chunked or interned, and there is no
     // previous generation, so the counts are those of the build's own buffers. The blocks refuse
