@@ -980,7 +980,7 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
                 .arrays = previous_lists_arena.allocator(),
                 .pending_strings = if (opened.state != null) previous_lists_arena.allocator() else allocator,
             }, opened.metadata.meta);
-            previous_profile = try loadProfileSection(allocator, io, dir.?, opened.metadata.meta, &previous_maps);
+            if (previous_meta) |lists| previous_profile = try loadProfileSection(allocator, io, dir.?, lists, &previous_maps);
         }
         stages.mark("open_previous");
         if (previous_engine) |prev| {
@@ -4214,8 +4214,8 @@ const ProfileSlot = struct { file: *const File, start: usize, end: usize };
 /// S6-T28: the previous generation's profile section, opened and checked;
 /// null when it binds none or the section cannot be read or is damaged (its
 /// records are then computed again from the bytes).
-fn loadProfileSection(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, meta: []const u8, maps: *PreviousMaps) !?profile_section.Section {
-    const binding = (manifest.profileBinding(allocator, meta) catch |err| switch (err) {
+fn loadProfileSection(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, meta: manifest.Meta, maps: *PreviousMaps) !?profile_section.Section {
+    const binding = (manifest.profileBindingOfValue(allocator, meta) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.InvalidMeta => return null,
     }) orelse return null;

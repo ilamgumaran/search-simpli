@@ -3792,6 +3792,23 @@ test "S6-T65 (S6-T63 T4): after the release the previous state's files and the p
     try std.testing.expectEqual([4]?usize{ 0, 0, 0, 0 }, lengths_left);
 }
 
+test "S6-T65 ruling 14: an update reads the previous generation's profile binding with no second scan of meta" {
+    var f = try Fixture.init();
+    defer f.deinit();
+    const a = f.arena();
+    _ = try f.applyOk(try listsFirst(a), lists_options);
+    const metadata = try manifest.decode(try f.out.readFileAlloc(io, "MANIFEST", a, .unlimited));
+    // The generation updated below binds a profile section, so there is a binding to read.
+    try std.testing.expect((try manifest.profileBinding(a, metadata.meta)) != null);
+    const scans = manifest.test_binding_scans.load(.monotonic);
+    const reads = manifest.test_binding_reads.load(.monotonic);
+    _ = try f.applyOk((try listsSteps(a))[0], lists_options);
+    // The one scan of a whole `meta` is the publish's check of what it is about to write; the
+    // update itself reads the binding from the value kept by its one parse of the previous meta.
+    try std.testing.expectEqual(scans + 1, manifest.test_binding_scans.load(.monotonic));
+    try std.testing.expectEqual(reads + 1, manifest.test_binding_reads.load(.monotonic));
+}
+
 /// The listing after each of the six update kinds over a new generation, each step taken by
 /// `route`, with freed blocks filled with 0xAA.
 fn listsRun(arena: std.mem.Allocator, route: PreviousRoute, keep: bool) ![6][]const u8 {
