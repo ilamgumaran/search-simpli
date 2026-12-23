@@ -3652,3 +3652,26 @@ test "S6-T61 ruling 5: each allocation in the blocks of such an update fails in 
     try std.testing.expectEqual(@as(usize, 12), update_runs);
     try std.testing.expect(refused_runs >= 1);
 }
+
+test "S6-T62 ruling 19: the arena of the first manifest text is sized for the entries, so a long meta asks the blocks no more" {
+    // A fresh build of waiting entries only: nothing is chunked or interned, and there is no
+    // previous generation, so the counts are those of the build's own buffers. The blocks refuse
+    // every resize, so that an arena that has to grow asks for another node, which shows here.
+    var counting = @import("core").update_release_test.Counting{ .backing = std.testing.allocator };
+    const saved = BlockSeams.set(counting.allocator());
+    defer saved.restore();
+    var f = try Fixture.init();
+    defer f.deinit();
+    const a = f.arena();
+    var changes = std.ArrayList([]const u8).empty;
+    for (0..300) |i| try changes.append(a, try std.fmt.allocPrint(a, "{{\"op\":\"pending\",\"root_id\":\"home\",\"path\":\"later/{d:0>4}-a-file-that-waits-for-its-bytes.md\",\"size\":100,\"mtime_ms\":1000}}", .{i}));
+    _ = try f.applyOk(try joinChanges(a, seam_roots, changes.items), .{});
+    // The text `meta` is made of is far longer than the 4 KiB the estimate starts from.
+    const metadata = try manifest.decode(try f.out.readFileAlloc(io, "MANIFEST", a, .unlimited));
+    try std.testing.expect(metadata.meta.len > 4 * 4096);
+    std.debug.print("S6-T62 ruling 19: {d} allocations in the blocks of a fresh build of 300 waiting entries, meta {d} bytes\n", .{ counting.calls, metadata.meta.len });
+    try std.testing.expectEqual(@as(usize, 0), counting.live_bytes);
+    // Exact: with the entries left out of the estimate, the text's arena grows node by node and the
+    // count rises.
+    try std.testing.expectEqual(@as(usize, 16), counting.calls);
+}
