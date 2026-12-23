@@ -15,6 +15,7 @@ This directory is the durable knowledge base for Search Simpli. It separates why
 | See what `searchd` costs from outside the process, and what an update writes | [Measured baseline](measured-baseline.md) (S7-T3) · [SQLite FTS5 beside the engine](engine-comparison-fts5.md) (S7-T4) |
 | Read what the root README said up to 16 Nov 2026 | [Status history](status-history.md) |
 | Understand the vision, principles, and objective | [Vision](journey/01-vision.md) |
+| Read the proposed expanded vision: one engine from a phone to a network of instances (a draft, nothing approved) | [Vision draft](vision/README.md) · [its decisions](vision/decisions.md) · [how to check or dispute it](vision/governance.md) |
 | Know how we work (evidence, governance, protocol) | [Approach](journey/02-approach.md) |
 | Find the next task and current blockers | [Next](journey/03-next.md) |
 | See how the project evolved and why | [Evolution record](journey/04-evolution.md) |
