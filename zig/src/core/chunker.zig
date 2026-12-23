@@ -204,6 +204,9 @@ pub const Kept = struct {
     /// `md-section-v1`: `chunker_md.structure` of the text (its lines are
     /// of the text without a BOM).
     structure: ?chunker_md.Structure = null,
+    /// S6-T66 (c4, the fresh build): a Markdown chunk that is the text's own
+    /// bytes is returned as a slice of them, not a copy.
+    borrow: bool = false,
 };
 
 fn chunkKeeping(
@@ -347,6 +350,18 @@ test "kindForPath selects md-section-v1 for .md and .markdown only" {
     try std.testing.expectEqual(Kind.line_window, kindForPath("md"));
     try std.testing.expectEqual(Kind.line_window, kindForPath("dir.md/file"));
     try std.testing.expectEqual(Kind.line_window, kindForPath(".md"));
+}
+
+/// `joinLines`, or the bytes the lines are slices of when those already are the
+/// join (the lines one `\n` apart): no copy, and the lifetime of that text.
+pub fn joinedOrBorrowed(allocator: std.mem.Allocator, lines: []const Line) Error![]const u8 {
+    if (lines.len == 0) return joinLines(allocator, lines);
+    for (lines[0 .. lines.len - 1], lines[1..]) |line, next| {
+        const after = line.bytes.ptr + line.bytes.len;
+        if (@intFromPtr(next.bytes.ptr) != @intFromPtr(after) + 1 or after[0] != '\n') return joinLines(allocator, lines);
+    }
+    const last = lines[lines.len - 1];
+    return lines[0].bytes.ptr[0 .. @intFromPtr(last.bytes.ptr) + last.bytes.len - @intFromPtr(lines[0].bytes.ptr)];
 }
 
 /// `_chunk_id`: sha256("{path}\0{start_line}\0{end_line}\0{text}")[:20 hex chars].

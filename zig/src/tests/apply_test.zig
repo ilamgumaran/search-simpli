@@ -3959,6 +3959,11 @@ test "S6-T66 ruling 14: an update of an existing index does not take the fresh b
     const before = apply.test_fresh_builds;
     _ = try f.applyOk(try freshCorpus(a, prng.random()), .{});
     try std.testing.expectEqual(before + 1, apply.test_fresh_builds);
+    // The chunk arena of the fresh build is not used by an update at all.
+    var chunk_memory = Poisoned{ .arena = std.heap.ArenaAllocator.init(std.testing.allocator) };
+    defer chunk_memory.arena.deinit();
+    apply.test_chunk_arena_child = chunk_memory.allocator();
+    defer apply.test_chunk_arena_child = null;
     // A change, an add, a removal and a waiting entry; then a batch that
     // changes every file, which carries no document.
     _ = try f.applyOk(try joinChanges(a, "[]", &.{
@@ -3974,5 +3979,74 @@ test "S6-T66 ruling 14: an update of an existing index does not take the fresh b
     }
     _ = try f.applyOk(try joinChanges(a, "[]", all.items), .{});
     try std.testing.expectEqual(before + 1, apply.test_fresh_builds);
+    try std.testing.expectEqual(@as(usize, 0), chunk_memory.allocations);
+    _ = try expectFreshParity(&f);
+}
+
+/// S6-T66: memory that is filled with 0xAA when it is given back, and is not
+/// used again while the test runs: a slice kept past its reset reads 0xAA.
+const Poisoned = struct {
+    arena: std.heap.ArenaAllocator,
+    allocations: usize = 0,
+
+    fn allocator(p: *Poisoned) std.mem.Allocator {
+        return .{ .ptr = p, .vtable = &.{ .alloc = alloc, .resize = std.mem.Allocator.noResize, .remap = std.mem.Allocator.noRemap, .free = free } };
+    }
+
+    fn alloc(ctx: *anyopaque, len: usize, alignment: std.mem.Alignment, ra: usize) ?[*]u8 {
+        const p: *Poisoned = @ptrCast(@alignCast(ctx));
+        p.allocations += 1;
+        return p.arena.allocator().rawAlloc(len, alignment, ra);
+    }
+
+    fn free(_: *anyopaque, memory: []u8, _: std.mem.Alignment, _: usize) void {
+        @memset(memory, 0xAA);
+    }
+};
+
+/// Markdown with CR LF, a byte-order mark, front matter and nested headings, a
+/// file whose chunks are its own bytes, and texts of other kinds.
+fn borrowingCorpus(a: std.mem.Allocator) ![]const u8 {
+    const body = "intro line\n\n# One\n\nalpha canal\nlock boat\n\n## Two\n\nharbour lantern\n\n### Three\n\n" ++ ("tide alpha beta words of a long section\n" ** 90) ++ "\n# Four\n\n```\ncode here\n```\n\nlast line\n";
+    const crlf = try std.mem.replaceOwned(u8, a, body, "\n", "\r\n");
+    const front = "---\ntitle: Kalon\ntags: [mira, tuve]\nday: 3\n---\n\n";
+    const files = [_]struct { path: []const u8, text: []const u8 }{
+        .{ .path = "own.md", .text = body },
+        .{ .path = "crlf.md", .text = crlf },
+        .{ .path = "bom.md", .text = try std.mem.concat(a, u8, &.{ "\xEF\xBB\xBF", body }) },
+        .{ .path = "front.md", .text = try std.mem.concat(a, u8, &.{ front, body }) },
+        .{ .path = "front-crlf.md", .text = try std.mem.concat(a, u8, &.{ try std.mem.replaceOwned(u8, a, front, "\n", "\r\n"), crlf }) },
+        .{ .path = "lines.txt", .text = body },
+        .{ .path = "empty.md", .text = "" },
+        .{ .path = "tamil.md", .text = "# பள்ளி\n\nவிடுமுறை பள்ளி\n\n## விடுமுறை\n\ncaf\u{00E9}\n" },
+    };
+    var changes = std.ArrayList([]const u8).empty;
+    for (files) |file| try changes.append(a, try add(a, "home", file.path, file.text, ""));
+    return joinChanges(a, seam_roots, changes.items);
+}
+
+test "S6-T66 ruling 14 (c4): with the chunk arena poisoned at each reset, a fresh build is the general path's, byte for byte" {
+    // Both roots keep their source, so that the source section is compared too.
+    var general = try Fixture.init();
+    defer general.deinit();
+    apply.test_general_path_only = true;
+    const request = try borrowingCorpus(general.arena());
+    _ = general.applyOk(request, .{}) catch |err| {
+        apply.test_general_path_only = false;
+        return err;
+    };
+    apply.test_general_path_only = false;
+
+    var chunk_memory = Poisoned{ .arena = std.heap.ArenaAllocator.init(std.testing.allocator) };
+    defer chunk_memory.arena.deinit();
+    apply.test_chunk_arena_child = chunk_memory.allocator();
+    defer apply.test_chunk_arena_child = null;
+    var f = try Fixture.init();
+    defer f.deinit();
+    const before = apply.test_fresh_builds;
+    _ = try f.applyOk(request, .{});
+    try std.testing.expectEqual(before + 1, apply.test_fresh_builds);
+    try std.testing.expect(chunk_memory.allocations > 0);
+    try std.testing.expectEqualStrings(try general.listing(), try f.listing());
     _ = try expectFreshParity(&f);
 }

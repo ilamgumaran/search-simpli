@@ -2651,6 +2651,19 @@ const ChunkTerms = struct {
     }
 };
 
+/// S6-T66, test builds only: the allocator the fresh build's chunk arena takes
+/// its memory from (each file's reset then gives all of it back, so that a test
+/// can poison it), and a switch that sends a fresh build the general way.
+pub var test_chunk_arena_child: ?std.mem.Allocator = null;
+pub var test_general_path_only: bool = false;
+
+inline fn chunkArenaChild() std.mem.Allocator {
+    if (@import("builtin").is_test) {
+        if (test_chunk_arena_child) |allocator| return allocator;
+    }
+    return std.heap.page_allocator;
+}
+
 /// S6-T66, test builds only: how many builds took the fresh build's path, and
 /// a call at the end of the chunk loop (the token lists' last moment).
 pub var test_fresh_builds: usize = 0;
@@ -4615,9 +4628,12 @@ fn buildGeneration(
     // S6-T66: with no previous generation every chunk is fresh and nothing is
     // carried: the chunk loop makes the occurrence pass itself (c1). An update
     // takes the path below it, as before.
-    const fresh_build = prev == null;
+    // It also gives the chunker an arena of one file's lifetime (c4).
+    const fresh_build = prev == null and !(@import("builtin").is_test and test_general_path_only);
     var made = ChunkTerms{};
     defer made.deinit(blocks);
+    var chunk_arena = std.heap.ArenaAllocator.init(chunkArenaChild());
+    defer chunk_arena.deinit();
     // S6-T28 (CAP-27, FR-49): a profile record per indexed file, retained or
     // not: computed from bytes read this run, carried from the previous
     // section when the bytes and the base name are the same, else computed
@@ -4632,6 +4648,8 @@ fn buildGeneration(
 
     for (files) |file_pointer| {
         const file = file_pointer.*;
+        // The previous file's lines and structure (the profile read them last).
+        if (fresh_build) _ = chunk_arena.reset(if (@import("builtin").is_test and test_chunk_arena_child != null) .free_all else .retain_capacity);
         const root_index = work.rootIndex(file.root_id).?;
         const root = work.roots.items[root_index].entry;
         if (file.status == .pending) {
@@ -4696,18 +4714,32 @@ fn buildGeneration(
         var chunker_id: ?[]const u8 = file.chunker;
         // S6-T28 (rework ruling Q1): the lines or Markdown structure the
         // chunker makes of fresh bytes, which the profile below takes.
-        var kept = chunker.Kept{};
+        var kept = chunker.Kept{ .borrow = fresh_build };
         if (file.fresh) |content| {
             const kind = chunker.kindForPath(file.rel);
             chunker_id = kind.id();
-            const spans = chunker.chunkForPathKeeping(allocator, file.rel, content, options.max_chars, options.overlap_lines, if (options.profile) &kept else null) catch |err| switch (err) {
+            const spans = chunker.chunkForPathKeeping(if (fresh_build) chunk_arena.allocator() else allocator, file.rel, content, options.max_chars, options.overlap_lines, if (options.profile or fresh_build) &kept else null) catch |err| switch (err) {
                 error.OutOfMemory => return error.OutOfMemory,
                 else => blk: {
                     kept = .{};
                     break :blk &.{};
                 },
             };
-            for (spans) |span| {
+            var path_seen: []const u8 = "";
+            var path_kept: []const u8 = "";
+            for (spans) |made_span| {
+                var span = made_span;
+                if (fresh_build) {
+                    // What outlives the file leaves the chunk arena: a chunk
+                    // that is not the file's own bytes, and the section path.
+                    const from = @intFromPtr(span.text.ptr);
+                    if (from < @intFromPtr(content.ptr) or from + span.text.len > @intFromPtr(content.ptr) + content.len) span.text = try allocator.dupe(u8, span.text);
+                    if (span.section_path.ptr != path_seen.ptr or span.section_path.len != path_seen.len) {
+                        path_seen = span.section_path;
+                        path_kept = try allocator.dupe(u8, path_seen);
+                    }
+                    span.section_path = path_kept;
+                }
                 var id_hex: [20]u8 = undefined;
                 chunker.chunkId(&id_hex, file.record, span.start_line, span.end_line, span.text);
                 try documents.append(allocator, .{
