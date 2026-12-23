@@ -4,7 +4,7 @@
 
 ## 1. The rule before everything else
 
-**The answer is the same, byte for byte, with adaptation on or off.** Same results, same order, same scores, same files on disk. Only time, memory and energy may differ.
+**The answer is the same, byte for byte, with adaptation on or off.** Same results, same order, same scores. The same files for a full build. After updates the same *content*, but not always the same files, since adaptation may choose when segments are merged. Only time, memory and energy may differ.
 
 So there are two kinds of settings, and they never mix:
 
@@ -45,6 +45,8 @@ Any one choice can also be fixed by hand (`kernel.dot = plain`), to find a fault
 | Storage: flash or disk, speed | A few timed reads in `measured` | Read-ahead, block order | Low; caches hide the truth |
 | Power and network | Told by the host | When to merge, copy, publish cards | Only from the host |
 
+**Graphics and neural processors are left out.** They are reached only through each platform's own frameworks, their arithmetic does not promise equal bits, and starting them costs more than one small search. A host may use them to *make* vectors. This is by reasoning, not by test.
+
 The library starts no detection that needs a permission, writes nothing outside its own folder, and sends nothing anywhere.
 
 ## 4. How a path is chosen
@@ -72,7 +74,7 @@ behaviour, and no fault could be repeated. Picking the widest instructions alway
   example eight running sums, joined in a fixed way) is part of the scoring version, and every version of the kernel follows it.
 - No fused multiply-add unless the specification says so. It rounds differently.
 - No platform logarithm in scoring ([why](zig-feasibility.md#4-the-same-score-on-every-machine)).
-- **The gate:** for every kernel and level, random inputs against plain. For the whole engine, the conformance questions under `off`, `static`, `measured`, and each level forced: all output files compared byte for byte.
+- **The gate:** for every kernel and level, random inputs against plain. For the whole engine, the conformance questions under `off`, `static`, `measured`, and each level forced: all answers compared byte for byte, and all files of a full build. After updates the answers must equal those of a fresh build.
 
 ## 6. What is optimised for
 

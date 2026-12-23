@@ -56,7 +56,7 @@ FEAT_DotProd=true FEAT_I8MM=true chosen=dot_dotprod
 ```
 
 Equal totals, 2.1 times faster, 20,000 invented vectors of 384 bytes. The fast version needed one line of inline assembly. The engine's build already makes separate objects for some modules,
-so the pattern is not new to it. Function versions inside the language are only a [proposal](https://github.com/ziglang/zig/issues/1018).
+so the pattern is not new to it. Function versions inside the language are a [proposal](https://github.com/ziglang/zig/issues/1018), accepted but not built.
 
 **One function for many widths** was checked too: the same source specialised at compile time, counting a byte in 8 MiB:
 
@@ -64,8 +64,8 @@ so the pattern is not new to it. Function versions inside the language are only 
 width 1: count 32626, 2350 us    width 8: 539 us    width 16: 346 us    width 32: 288 us    width 64: 308 us
 ```
 
-All counts equal. Two lessons. The plain loop is about 8 times slower: the release notes say that automatic vectorising of loops is **turned off** in 0.16.0 because of a fault in LLVM 21, so vector code must be written out. And twice the width
-of the hardware gives a little, four times gives none: a table or a measurement must choose, not a belief that wider is better.
+All counts equal. Two lessons. The plain loop is about 8 times slower: the release notes say that automatic vectorising of loops is **turned off** in 0.16.0 because of a fault in LLVM 21, so vector code must be written out. And **which width is fastest depends on the machine and its load**: in our run width 32 won (288 µs
+against 308 for width 64); the independent reader's run, on the same model of machine, gave width 64 (206 against 229). So a table or a measurement must choose, with a margin for noise, and a difference this small must not decide.
 
 ## 4. The same score on every machine
 
@@ -82,13 +82,15 @@ a third logarithm made of basic operations in 64 bits, Zig's differs in the last
 
 What it means:
 
-- The engine's `scoring.zig` uses `@log` in 32 bits. Two builds may give a score with a different last bit. On one device nobody notices. **In a network, equal scores would not be equal.**
+- The engine's `scoring.zig` and `title_field.zig` use `@log` in 32 bits; `profile.zig` uses it in 64. Two builds may give a score with a different last bit. On one device nobody notices. **In a network, equal scores would not be equal.**
 - The libraries the package ships for macOS and iOS contain their own `logf` (seen with `nm`), so they are probably alike. Whether `searchd` or the Android library is, was **not checked**.
 - The cure is in the design: the asker computes the weights once and sends them ([one ruler](distributed-search.md#3-one-ruler-the-plan-travels-with-the-question)). Then only one machine takes the logarithm. As a second
   guard, the specification can give a logarithm made of basic operations; the one tried has 15 lines.
 - IEEE 754 does not require correct rounding of a logarithm ([Zimmermann and others](https://homepages.loria.fr/PZimmermann/papers/glibc242.pdf) [search]), so this holds for every language, not only Zig.
 
-**Not run:** x86-64. This machine has nothing to run it with. The basic operations are fixed by IEEE 754 there too, if the compiler does not fuse them. It must be tested before phase 3 ends.
+**What was not shown:** a difference in the engine's own answers. The check ran a copy of the formula.
+
+**Not run:** x86-64. This machine has nothing to run it with, but the repository's own checks run on x86-64 Linux, where the *ranks* already equal the Mac's on every cell ([evaluation](../evaluation.md)). Scores are not compared there. The digest can be added to that run now (phase 0). The basic operations are fixed by IEEE 754 there too, if the compiler does not fuse them. It must be tested before phase 3 ends.
 
 ## 5. Networking
 
@@ -100,7 +102,7 @@ answered in 202 ms; missing: leaf-2 leaf-5
 all cancelled after 203 ms
 ```
 
-The program is about 60 lines with `std.Io.Select`, one task per leaf and one for the time. The late reads were cancelled cleanly. So scatter, gather, deadline and "who is missing" can be written plainly.
+The program is about 60 lines with `std.Io.Select`, one task per leaf and one for the time. The late reads were cancelled cleanly. (The silent leaves were tasks in the same process. A dead or sleeping machine was not tried.) So scatter, gather, deadline and "who is missing" can be written plainly.
 
 **What does not:**
 
@@ -129,7 +131,17 @@ $ ./mergecap          # the same with at most two results per group
 400 random trees: sending k, 0 wrong; sending k/2, 29 wrong
 ```
 
-Each tree had 1 to 60 leaves with up to 80 results, few different scores (so many ties), documents present on several leaves, groups of 2 to 9 joined in random order. The result was compared with one global sort, including the origin. **It supports the argument in
+**Two caps, and page two** (second pass; 10 leaves, 300 invented documents, k = 20, groups made common on purpose):
+
+```text
+$ zig build-exe caps.zig -O ReleaseSafe … && ./caps
+400 trees, k=20: both caps in the tree 13 wrong; content cap last, at the asker over 2k: 0 wrong, 0 too short (asker must fetch more)
+page two: cursor alone 398 wrong; cursor with the groups already shown 0 wrong
+```
+
+The first and third figures confirm the independent reader's finding (16 and 400 wrong in the reader's own program). The other two are the rules the design now uses. **Not covered by any of these runs:** copies of different age, where one document has two scores.
+
+In the first two runs each tree had 1 to 60 leaves with up to 80 results, few different scores (so many ties), documents present on several leaves, groups of 2 to 9 joined in random order. The result was compared with one global sort, including the origin. **It supports the argument in
 [distributed search](distributed-search.md#4-the-rule-of-merging-and-when-it-is-exact); it is not a proof, and the program is a sketch.** The real test belongs in the conformance suite.
 
 ## 7. Where it runs

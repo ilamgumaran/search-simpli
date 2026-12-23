@@ -25,11 +25,13 @@ stated assumptions.
 A **partition** has one owner and a **term**, a number that rises each time ownership moves. Each published change has a **sequence number**
 within the term. (term, sequence) orders everything about a partition. No clock is needed.
 
-- **On a device:** its partitions are its folders, notes, messages. The device owns them for good.
+- **On a device:** its partitions are its folders, notes, messages. The device owns them until its person moves them.
 - **In a fleet:** partitions of a catalogue are owned by servers. If one dies, the realm's authority gives its partition to a replica with a **higher term**. Everyone
   refuses segments of a lower term. So an owner that comes back from a long pause cannot overwrite the new one.
 - **Changing owners needs agreement,** by a small, ordinary consensus group per realm (three or five members), used only for this and for membership. Never for writes or searches. In a circle, the
   owner is a person's choice and no vote is needed.
+- **A lost phone in a circle.** Its person says so on a device that holds the circle's authority. That device signs a higher term and names a new owner, which starts from the newest copy at a helper. The old phone is refused from then on. What it had not copied is lost, and if no copy existed, all of it is.
+- **A phone restored from a backup** gets a new instance identity and a higher term before it writes. Otherwise two devices write different things under the same numbers ([F-70](failure-register.md)).
 
 This is today's rule grown up: one writer per index, held by `WRITER.LOCK`, and generation numbers that only rise
 ([generation lifecycle](../generation-lifecycle.md)).
@@ -48,18 +50,35 @@ shows both and says so. It does not choose a winner by clock time. Clocks are of
 4. Copies fetch the new segments, checked by hash, then the manifest. They change from one whole state to the next, never through a half one.
 5. The cards (words, ranges, counts) go to the cell with their sequence number.
 
-### Why the store must change first
+### Does the store have to change?
 
-Today every update writes a whole new generation. One small file changed among 100,000 writes 166,922,971 bytes, and
-`index --update` takes 1,979 ms, on the project's Mac under load ([measured baseline](../measured-baseline.md)). At 10,000 files an apply takes 56 ms, and ten
-such updates grew the folder from 17.8 to 196.2 MB (same file). On one device this is acceptable and has been made careful and safe. In a network it is not: ten changes an hour on a phone with 100,000 files is 1.7 GB an
-hour (*arithmetic*), and a copy would have to fetch it all.
+For a network with copies and for large bodies of read text: yes. **For today's phone alone: less than the first draft said.** The figures, side by side:
+
+| | Many read files | Shaped like the project's phone |
+| --- | --- | --- |
+| The index | 100,000 invented files, all read, with an unusually large vocabulary | About 1,700 read files, 80,000 waiting entries (names known, text not fetched) |
+| One small change writes | 166.9 MB ([measured baseline](../measured-baseline.md)) | 24.4 MB, of which 19.3 MB (79 %) is the **waiting list**, held in two places ([S6-T58](../tasks/S6-T58.md)) |
+| Would segments for documents help? | Yes, greatly | Little. The list would still be rewritten |
+| What the measurements point at | Bytes | **Memory.** Updates were 3.2 % of the phone's round (S6-T58, rulings 11 and 12) |
+
+Such term-heavy bases "are not a library's" ([next](../journey/03-next.md)). And since 0.13.16 an update that changes nothing writes nothing ([S6-T56](../tasks/S6-T56.md)). The folder's growth from 17.8 to 196.2 MB over ten updates at 10,000 files is ten *kept* generations, a setting and not a cost of the method.
+
+**The project once decided against segments:** "Merging exists to avoid exactly that rewrite at sizes we do not have" ([Luxir learnings](../research/2026-10-luxir-learnings.md), section 5). What has changed since: bases of 100,000 files are measured, and this vision adds copies on other instances. What has not: no real user's library of that size is known to us. So the old decision still holds for a lone phone.
+
+**Hence two steps, not one rewrite:**
+
+1. **The waiting list once,** and kept apart from what an update of text must rewrite. A small format step. It helps today's phone: about 10 MB less per update (S6-T58, candidate 4).
+2. **Small segments,** only when a measure asks for them: copies sent between instances, or a real library whose read text makes updates dear. Until then a copy can be sent as changed documents and indexed again by the helper, which the [specification](specification-outline.md#1-what-it-fixes-and-what-it-leaves-free) allows.
 
 **With small segments** a change costs about its own size, then a share of later merging. If each merge joins about ten, a byte is
-rewritten once per level, so some 3 to 5 times in all (*arithmetic*, to be measured). The price is a slightly slower search, as several segments are read.
-The bounds: at most a stated number of segments, and an answer **equal bit for bit** to that of one fresh index. The plan's weights make that easier: they do not depend on how the data is cut.
+rewritten once per level, so some 3 to 5 times in all (*arithmetic*, to be measured). The bounds: at most a stated number of segments, and an answer **equal bit for bit** to that of one fresh index. The plan's weights make that easier: they do not depend on how the data is cut.
 
-This is the largest single rewrite in the vision ([gap](gap-and-roadmap.md)).
+**What segments put at risk,** and phase 4 must show unharmed:
+
+- the publish that survives a crash at any point, built over many tasks;
+- "an update equals a fresh build byte for byte", today's strongest test. It would become "the same answers as a fresh build", which is weaker;
+- one dictionary per index, on which folding, spelling and the title field rest;
+- the memory and opening times won in S6-T34 to S6-T64: several segments mean several dictionaries.
 
 ## 5. What is copied, and when
 
@@ -136,16 +155,19 @@ A million devices, 100 small changes a day each, 2 KB of new segment per change,
 
 | Flow | Total | Per device | Per helper (one per 1,000 devices, two copies) |
 | --- | --- | --- | --- |
-| Changes sent, grouped | 200 GB a day | 200 KB a day | 400 MB a day |
+| Changes sent once | 200 GB a day | 200 KB a day | 400 MB a day |
+| The same, if copies also fetch every merged segment (3 to 5 rewrites) | 0.8 to 1.2 TB a day | 0.8 to 1.2 MB a day | 1.6 to 2.4 GB a day |
 | Questions beyond the device | 3 million a day, 35 a second on average | 3 a day | If each question touches 20 helpers: about 0.7 a second |
 | Questions if sent to all devices | 3 × 10¹² leaf searches a day | 3 million a day | |
+
+**The second line is the true one** unless copies merge for themselves. The first draft forgot it. A copy can do so only if the segment format fixes the merge rule so that both sides get the same bytes. That rule is to be tried when the format is designed; until it is shown, count with the second line.
 
 The load is small **because** of ownership, helpers and routing. The last line is the same traffic without them. Peaks may be ten times the average, and the assumption "touches 20" is the one that decides
 everything: it must be measured on real questions before anything of this size is promised.
 
 ## 10. What is open
 
-- How many segments a phone can carry before search gets noticeably slower: to be measured (phase 4).
+- How many segments a phone can carry before search gets noticeably slower: to be measured (phase 4, second step).
 - Who runs helpers for people who have none, and who pays. A product question, not an engine one. [VQ-05](open-questions.md).
 - How to hide the pattern of writes from a helper. No answer yet.
 - How long deletion marks live in a circle where a device may sleep for months. [VQ-08](open-questions.md).
