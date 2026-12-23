@@ -4083,3 +4083,241 @@ test "S6-T63 ruling 5: two updates at once on two folders, from two threads, end
         try std.testing.expectEqualStrings(reference, listing);
     }
 }
+
+/// S6-T66: a batch of files for a fresh build: empty files, one-token files, a
+/// file of one very long line (one chunk), the same text twice, and random
+/// texts whose numbered words are first seen in later files, some not ASCII.
+fn freshCorpus(a: std.mem.Allocator, random: std.Random) ![]const u8 {
+    var changes = std.ArrayList([]const u8).empty;
+    var long = std.ArrayList(u8).empty;
+    for (0..4_000) |i| try long.print(a, "{s} {d} ", .{ vocabulary_words[random.uintLessThan(usize, vocabulary_words.len)], i % 700 });
+    const twin = try randomText(a, random);
+    for (0..30) |i| {
+        const text = switch (i) {
+            0, 17 => "",
+            1 => "alpha",
+            2 => "பள்ளி",
+            3 => long.items,
+            4, 29 => twin,
+            // A chunk without a token.
+            7 => "... --- !!!",
+            else => if (i % 5 == 0) try std.fmt.allocPrint(a, "{s} caf\u{00E9} பள்ளி{d} late{d}", .{ try randomText(a, random), i % 3, i }) else try std.fmt.allocPrint(a, "{s} late{d}", .{ try randomText(a, random), i }),
+        };
+        try changes.append(a, try add(a, "home", try std.fmt.allocPrint(a, "f{d:0>2}.{s}", .{ i, if (i % 2 == 0) "md" else "txt" }), text, ""));
+    }
+    return joinChanges(a, seam_roots, changes.items);
+}
+
+test "S6-T66 ruling 14 (c1): a fresh build's lexical section is the reference path's, byte for byte" {
+    var prng = std.Random.DefaultPrng.init(0x5366_5436_3602);
+    const random = prng.random();
+    for (0..12) |_| {
+        var f = try Fixture.init();
+        defer f.deinit();
+        const before = apply.test_fresh_builds;
+        _ = try f.applyOk(try freshCorpus(f.arena(), random), .{});
+        try std.testing.expectEqual(before + 1, apply.test_fresh_builds);
+        _ = try expectFreshParity(&f);
+    }
+}
+
+var chunk_loop_tally: *const Tally = undefined;
+var chunk_loop_live: usize = 0;
+
+fn readChunkLoopTally() void {
+    chunk_loop_live = chunk_loop_tally.live;
+}
+
+test "S6-T66 ruling 14 (c1): a fresh build keeps no token list to the end of its chunk loop" {
+    var checked = std.heap.DebugAllocator(.{}){};
+    var tally = Tally{ .parent = checked.allocator() };
+    const saved = BlockSeams.set(tally.allocator());
+    defer saved.restore();
+    chunk_loop_tally = &tally;
+    chunk_loop_live = std.math.maxInt(usize);
+    apply.test_at_chunk_loop_end = readChunkLoopTally;
+    defer apply.test_at_chunk_loop_end = null;
+    var f = try Fixture.init();
+    defer f.deinit();
+    const a = f.arena();
+    // 80,000 tokens of 40 words: their lists would be 1.9 MB of 24-byte
+    // tokens in the blocks; the map and the terms' bytes are a few KiB.
+    var changes = std.ArrayList([]const u8).empty;
+    for (0..40) |i| {
+        var text = std.ArrayList(u8).empty;
+        for (0..2_000) |k| try text.print(a, "{s}{s}", .{ vocabulary_words[(i + k) % vocabulary_words.len], if (k % 9 == 8) "\n" else " " });
+        try changes.append(a, try add(a, "home", try std.fmt.allocPrint(a, "d{d}.txt", .{i}), text.items, ""));
+    }
+    const before = apply.test_fresh_builds;
+    _ = try f.applyOk(try joinChanges(a, seam_roots, changes.items), .{});
+    try std.testing.expectEqual(before + 1, apply.test_fresh_builds);
+    try std.testing.expect(chunk_loop_live < 256 * 1024);
+}
+
+test "S6-T66 ruling 14: an update of an existing index does not take the fresh build's path" {
+    var f = try Fixture.init();
+    defer f.deinit();
+    const a = f.arena();
+    var prng = std.Random.DefaultPrng.init(0x5366_5436_3603);
+    const before = apply.test_fresh_builds;
+    _ = try f.applyOk(try freshCorpus(a, prng.random()), .{});
+    try std.testing.expectEqual(before + 1, apply.test_fresh_builds);
+    // The chunk arena of the fresh build is not used by an update at all.
+    var chunk_memory = Poisoned{ .arena = std.heap.ArenaAllocator.init(std.testing.allocator) };
+    defer chunk_memory.arena.deinit();
+    apply.test_chunk_arena_child = chunk_memory.allocator();
+    defer apply.test_chunk_arena_child = null;
+    // A change, an add, a removal and a waiting entry; then a batch that
+    // changes every file, which carries no document.
+    _ = try f.applyOk(try joinChanges(a, "[]", &.{
+        try opJson(a, "change", "f05.txt", "alpha canal late99"),
+        try opJson(a, "add", "new.txt", "lantern tide new1"),
+        "{\"op\":\"remove\",\"root_id\":\"home\",\"path\":\"f06.md\"}",
+        "{\"op\":\"pending\",\"root_id\":\"home\",\"path\":\"later.md\",\"size\":10,\"mtime_ms\":1000}",
+    }), .{});
+    var all = std.ArrayList([]const u8).empty;
+    for (0..30) |i| {
+        if (i == 6) continue;
+        try all.append(a, try opJson(a, "change", try std.fmt.allocPrint(a, "f{d:0>2}.{s}", .{ i, if (i % 2 == 0) "md" else "txt" }), try std.fmt.allocPrint(a, "boat harbour w{d}", .{i})));
+    }
+    _ = try f.applyOk(try joinChanges(a, "[]", all.items), .{});
+    try std.testing.expectEqual(before + 1, apply.test_fresh_builds);
+    try std.testing.expectEqual(@as(usize, 0), chunk_memory.allocations);
+    _ = try expectFreshParity(&f);
+}
+
+/// S6-T66: memory that is filled with 0xAA when it is given back, and is not
+/// used again while the test runs: a slice kept past its reset reads 0xAA.
+const Poisoned = struct {
+    arena: std.heap.ArenaAllocator,
+    allocations: usize = 0,
+
+    fn allocator(p: *Poisoned) std.mem.Allocator {
+        return .{ .ptr = p, .vtable = &.{ .alloc = alloc, .resize = std.mem.Allocator.noResize, .remap = std.mem.Allocator.noRemap, .free = free } };
+    }
+
+    fn alloc(ctx: *anyopaque, len: usize, alignment: std.mem.Alignment, ra: usize) ?[*]u8 {
+        const p: *Poisoned = @ptrCast(@alignCast(ctx));
+        p.allocations += 1;
+        return p.arena.allocator().rawAlloc(len, alignment, ra);
+    }
+
+    fn free(_: *anyopaque, memory: []u8, _: std.mem.Alignment, _: usize) void {
+        @memset(memory, 0xAA);
+    }
+};
+
+/// Markdown with CR LF, a byte-order mark, front matter and nested headings, a
+/// file whose chunks are its own bytes, and texts of other kinds.
+fn borrowingCorpus(a: std.mem.Allocator) ![]const u8 {
+    const body = "intro line\n\n# One\n\nalpha canal\nlock boat\n\n## Two\n\nharbour lantern\n\n### Three\n\n" ++ ("tide alpha beta words of a long section\n" ** 90) ++ "\n# Four\n\n```\ncode here\n```\n\nlast line\n";
+    const crlf = try std.mem.replaceOwned(u8, a, body, "\n", "\r\n");
+    const front = "---\ntitle: Kalon\ntags: [mira, tuve]\nday: 3\n---\n\n";
+    const files = [_]struct { path: []const u8, text: []const u8 }{
+        .{ .path = "own.md", .text = body },
+        .{ .path = "crlf.md", .text = crlf },
+        .{ .path = "bom.md", .text = try std.mem.concat(a, u8, &.{ "\xEF\xBB\xBF", body }) },
+        .{ .path = "front.md", .text = try std.mem.concat(a, u8, &.{ front, body }) },
+        .{ .path = "front-crlf.md", .text = try std.mem.concat(a, u8, &.{ try std.mem.replaceOwned(u8, a, front, "\n", "\r\n"), crlf }) },
+        .{ .path = "lines.txt", .text = body },
+        .{ .path = "cr.md", .text = try std.mem.replaceOwned(u8, a, body, "\n", "\r") },
+        .{ .path = "empty.md", .text = "" },
+        .{ .path = "tamil.md", .text = "# பள்ளி\n\nவிடுமுறை பள்ளி\n\n## விடுமுறை\n\ncaf\u{00E9}\n" },
+    };
+    var changes = std.ArrayList([]const u8).empty;
+    for (files) |file| try changes.append(a, try add(a, "home", file.path, file.text, ""));
+    return joinChanges(a, seam_roots, changes.items);
+}
+
+test "S6-T66 ruling 14 (c4): with the chunk arena poisoned at each reset, a fresh build is the general path's, byte for byte" {
+    // Both roots keep their source, so that the source section is compared too.
+    var general = try Fixture.init();
+    defer general.deinit();
+    apply.test_general_path_only = true;
+    const request = try borrowingCorpus(general.arena());
+    _ = general.applyOk(request, .{}) catch |err| {
+        apply.test_general_path_only = false;
+        return err;
+    };
+    apply.test_general_path_only = false;
+
+    var chunk_memory = Poisoned{ .arena = std.heap.ArenaAllocator.init(std.testing.allocator) };
+    defer chunk_memory.arena.deinit();
+    apply.test_chunk_arena_child = chunk_memory.allocator();
+    defer apply.test_chunk_arena_child = null;
+    var f = try Fixture.init();
+    defer f.deinit();
+    const before = apply.test_fresh_builds;
+    _ = try f.applyOk(request, .{});
+    try std.testing.expectEqual(before + 1, apply.test_fresh_builds);
+    try std.testing.expect(chunk_memory.allocations > 0);
+    try std.testing.expectEqualStrings(try general.listing(), try f.listing());
+    _ = try expectFreshParity(&f);
+}
+
+/// S6-T66 ruling 20: a chunk arena's child that keeps what is alive, its
+/// highest value, and how many fresh builds had begun at its last free.
+const ChunkWatch = struct {
+    live: usize = 0,
+    peak: usize = 0,
+    builds_at_last_free: usize = 0,
+
+    fn allocator(w: *ChunkWatch) std.mem.Allocator {
+        return .{ .ptr = w, .vtable = &.{ .alloc = alloc, .resize = std.mem.Allocator.noResize, .remap = std.mem.Allocator.noRemap, .free = free } };
+    }
+
+    fn alloc(ctx: *anyopaque, len: usize, alignment: std.mem.Alignment, ra: usize) ?[*]u8 {
+        const w: *ChunkWatch = @ptrCast(@alignCast(ctx));
+        const result = std.testing.allocator.rawAlloc(len, alignment, ra) orelse return null;
+        w.live += len;
+        w.peak = @max(w.peak, w.live);
+        return result;
+    }
+
+    fn free(ctx: *anyopaque, memory: []u8, alignment: std.mem.Alignment, ra: usize) void {
+        const w: *ChunkWatch = @ptrCast(@alignCast(ctx));
+        std.testing.allocator.rawFree(memory, alignment, ra);
+        w.live -= memory.len;
+        w.builds_at_last_free = apply.test_fresh_builds;
+    }
+};
+
+var chunk_watch: *const ChunkWatch = undefined;
+var chunk_watch_at_loop_end: usize = 0;
+
+fn readChunkWatch() void {
+    chunk_watch_at_loop_end = chunk_watch.live;
+}
+
+/// A fresh build of `count` equal Markdown files with CR LF, watched.
+fn watchedBuild(count: usize, watch: *ChunkWatch) !void {
+    chunk_watch = watch;
+    chunk_watch_at_loop_end = std.math.maxInt(usize);
+    apply.test_chunk_arena_child = watch.allocator();
+    defer apply.test_chunk_arena_child = null;
+    apply.test_at_chunk_loop_end = readChunkWatch;
+    defer apply.test_at_chunk_loop_end = null;
+    var f = try Fixture.init();
+    defer f.deinit();
+    const a = f.arena();
+    const text = "# One\r\n\r\n" ++ ("alpha canal lock boat harbour lantern\r\n" ** 200) ++ "## Two\r\n\r\ntide\r\n";
+    var changes = std.ArrayList([]const u8).empty;
+    for (0..count) |i| try changes.append(a, try add(a, "home", try std.fmt.allocPrint(a, "w{d:0>2}.md", .{i}), text, ""));
+    const before = apply.test_fresh_builds;
+    _ = try f.applyOk(try joinChanges(a, seam_roots, changes.items), .{});
+    try std.testing.expectEqual(before + 1, apply.test_fresh_builds);
+    // The arena's last memory came back before the lexical build began.
+    try std.testing.expectEqual(@as(usize, 0), watch.live);
+    try std.testing.expectEqual(before, watch.builds_at_last_free);
+}
+
+test "S6-T66 ruling 20: the chunk arena holds one file's at most, and nothing after the chunk loop" {
+    var one = ChunkWatch{};
+    try watchedBuild(1, &one);
+    try std.testing.expect(one.peak > 0);
+    const one_at_loop_end = chunk_watch_at_loop_end;
+    var many = ChunkWatch{};
+    try watchedBuild(40, &many);
+    try std.testing.expect(many.peak <= one.peak);
+    try std.testing.expect(chunk_watch_at_loop_end <= one_at_loop_end);
+}

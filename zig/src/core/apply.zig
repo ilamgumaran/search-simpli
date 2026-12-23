@@ -2606,6 +2606,79 @@ const DocSource = union(enum) {
     carried: u32,
 };
 
+/// S6-T66 (c1): the occurrence pass of a fresh build (no previous generation),
+/// made by the chunk loop as it tokenizes: a term id a token (ids in the order
+/// of first sight), the offsets tables in document order and each document's
+/// length. No token list is kept and `buildPositionalFresh`'s own map is not
+/// built; `finish` goes on where that pass ends.
+const ChunkTerms = struct {
+    map: std.StringHashMapUnmanaged(u32) = .empty,
+    names: std.ArrayList([]const u8) = .empty,
+    ids: std.ArrayList(u32) = .empty,
+    offsets: std.ArrayList(u8) = .empty,
+    lengths: std.ArrayList(u32) = .empty,
+    total_length: usize = 0,
+
+    fn deinit(terms: *ChunkTerms, blocks: std.mem.Allocator) void {
+        const scratch = std.heap.page_allocator;
+        terms.map.deinit(blocks);
+        terms.names.deinit(scratch);
+        terms.ids.deinit(scratch);
+        terms.offsets.deinit(scratch);
+        terms.lengths.deinit(scratch);
+    }
+
+    /// One chunk's tokens: the map in `blocks`, a term's one copy in `bytes_of`.
+    fn add(terms: *ChunkTerms, blocks: std.mem.Allocator, bytes_of: std.mem.Allocator, tokens: []const analysis.PositionedToken) !void {
+        const scratch = std.heap.page_allocator;
+        if (terms.lengths.items.len >= std.math.maxInt(u32) or tokens.len > std.math.maxInt(u32)) return error.DocumentCountOverflow;
+        if (tokens.len > std.math.maxInt(u32) - terms.ids.items.len) return error.TermCountOverflow;
+        try terms.lengths.append(scratch, @intCast(tokens.len));
+        try postings.appendOffsetsTable(&terms.offsets, scratch, .one_byte, tokens);
+        for (tokens) |token| {
+            const gop = try terms.map.getOrPut(blocks, token.bytes);
+            if (!gop.found_existing) {
+                if (terms.names.items.len >= std.math.maxInt(u32)) return error.TermCountOverflow;
+                gop.key_ptr.* = try bytes_of.dupe(u8, token.bytes);
+                gop.value_ptr.* = @intCast(terms.names.items.len);
+                try terms.names.append(scratch, gop.key_ptr.*);
+            }
+            try terms.ids.append(scratch, gop.value_ptr.*);
+        }
+        terms.total_length += tokens.len;
+    }
+
+    fn finish(terms: *ChunkTerms, allocator: std.mem.Allocator, stages: *Stages) !postings.Index {
+        const scratch = std.heap.page_allocator;
+        const document_lengths = try allocator.dupe(u32, terms.lengths.items);
+        terms.lengths.clearAndFree(scratch);
+        stages.sub("build_lexical.occurrences");
+        const index = try finishFresh(allocator, stages, &terms.names, &terms.ids, terms.offsets.items, document_lengths, terms.total_length, document_lengths.len);
+        // The index holds the terms' bytes and copies of the offsets.
+        terms.names.clearAndFree(scratch);
+        terms.offsets.clearAndFree(scratch);
+        return index;
+    }
+};
+
+/// S6-T66, test builds only: the allocator the fresh build's chunk arena takes
+/// its memory from (each file's reset then gives all of it back, so that a test
+/// can poison it), and a switch that sends a fresh build the general way.
+pub var test_chunk_arena_child: ?std.mem.Allocator = null;
+pub var test_general_path_only: bool = false;
+
+inline fn chunkArenaChild() std.mem.Allocator {
+    if (@import("builtin").is_test) {
+        if (test_chunk_arena_child) |allocator| return allocator;
+    }
+    return std.heap.page_allocator;
+}
+
+/// S6-T66, test builds only: how many builds took the fresh build's path, and
+/// a call at the end of the chunk loop (the token lists' last moment).
+pub var test_fresh_builds: usize = 0;
+pub var test_at_chunk_loop_end: ?*const fn () void = null;
+
 /// `lexical_build.buildPositional` over `sources`, byte for byte. A
 /// generation that carries documents of a positional previous generation
 /// merges (S4-T11 ruling 2): streamed (`mergeStreamed`, S6-T34 step 3) when
@@ -2747,7 +2820,6 @@ fn mapCapacityHint(distinct_terms: usize) ?u32 {
 fn buildPositionalFresh(allocator: std.mem.Allocator, sources: []const DocSource, stages: *Stages, distinct_terms: usize, token_arena: ?*std.heap.ArenaAllocator) !postings.Index {
     // S6-T34: the page allocator, not `smp_allocator` (its slabs are never given back).
     const scratch = std.heap.page_allocator;
-    const Pair = struct { document: u32, ordinal: u32 };
 
     var names = std.ArrayList([]const u8).empty;
     defer names.deinit(scratch);
@@ -2806,7 +2878,17 @@ fn buildPositionalFresh(allocator: std.mem.Allocator, sources: []const DocSource
     id_by_name.deinit();
     id_by_name = std.StringHashMap(u32).init(scratch);
     stages.sub("build_lexical.occurrences");
+    return finishFresh(allocator, stages, &names, &ids, offsets.items, document_lengths, total_length, sources.len);
+}
 
+/// The fresh build from the end of the occurrence pass: `names` (the distinct
+/// terms by id), `ids` (a term id a token, document then ordinal; freed here
+/// after the sort), the offsets tables, the lengths, their total and the count
+/// of documents.
+fn finishFresh(allocator: std.mem.Allocator, stages: *Stages, names: *std.ArrayList([]const u8), ids: *std.ArrayList(u32), offsets_bytes: []const u8, document_lengths: []u32, total_length: usize, document_total: usize) !postings.Index {
+    const scratch = std.heap.page_allocator;
+    const Pair = struct { document: u32, ordinal: u32 };
+    const token_total: usize = ids.items.len;
     // As `buildPositional`: rank terms by bytes, lay occurrences out
     // term-major with a stable counting sort (document, then ordinal order
     // within a document is already ascending per term).
@@ -2841,7 +2923,7 @@ fn buildPositionalFresh(allocator: std.mem.Allocator, sources: []const DocSource
     }
     // Nothing reads the ids after the sort.
     ids.deinit(scratch);
-    ids = .empty;
+    ids.* = .empty;
     // S6-T49: nor `rank` and `fill`, which only the placement loop above reads;
     // the `defer`s then free an empty slice.
     scratch.free(rank);
@@ -2881,8 +2963,8 @@ fn buildPositionalFresh(allocator: std.mem.Allocator, sources: []const DocSource
         const postings_length = posting_count - postings_start;
         terms[r] = .{ .term = names.items[term], .document_frequency = @intCast(postings_length), .postings_start = postings_start, .postings_length = postings_length };
     }
-    const average: f32 = if (sources.len == 0) 0 else @as(f32, @floatFromInt(total_length)) / @as(f32, @floatFromInt(sources.len));
-    const sections: postings.PositionSections = .{ .positions = try allocator.dupe(u8, positions.items), .offsets = try allocator.dupe(u8, offsets.items), .coding = .one_byte };
+    const average: f32 = if (document_total == 0) 0 else @as(f32, @floatFromInt(total_length)) / @as(f32, @floatFromInt(document_total));
+    const sections: postings.PositionSections = .{ .positions = try allocator.dupe(u8, positions.items), .offsets = try allocator.dupe(u8, offsets_bytes), .coding = .one_byte };
     stages.sub("build_lexical.encode");
     return .{
         .terms = terms,
@@ -4553,6 +4635,15 @@ fn buildGeneration(
     // `build_arena`). It is passed down by argument to `buildPositionalFresh`.
     var token_arena = std.heap.ArenaAllocator.init(blocks);
     defer token_arena.deinit();
+    // S6-T66: with no previous generation every chunk is fresh and nothing is
+    // carried: the chunk loop makes the occurrence pass itself (c1). An update
+    // takes the path below it, as before.
+    // It also gives the chunker an arena of one file's lifetime (c4).
+    const fresh_build = prev == null and !(@import("builtin").is_test and test_general_path_only);
+    var made = ChunkTerms{};
+    defer made.deinit(blocks);
+    var chunk_arena = std.heap.ArenaAllocator.init(chunkArenaChild());
+    defer chunk_arena.deinit();
     // S6-T28 (CAP-27, FR-49): a profile record per indexed file, retained or
     // not: computed from bytes read this run, carried from the previous
     // section when the bytes and the base name are the same, else computed
@@ -4567,6 +4658,8 @@ fn buildGeneration(
 
     for (files) |file_pointer| {
         const file = file_pointer.*;
+        // The previous file's lines and structure (the profile read them last).
+        if (fresh_build) _ = chunk_arena.reset(if (@import("builtin").is_test and test_chunk_arena_child != null) .free_all else .retain_capacity);
         const root_index = work.rootIndex(file.root_id).?;
         const root = work.roots.items[root_index].entry;
         if (file.status == .pending) {
@@ -4631,18 +4724,32 @@ fn buildGeneration(
         var chunker_id: ?[]const u8 = file.chunker;
         // S6-T28 (rework ruling Q1): the lines or Markdown structure the
         // chunker makes of fresh bytes, which the profile below takes.
-        var kept = chunker.Kept{};
+        var kept = chunker.Kept{ .borrow = fresh_build };
         if (file.fresh) |content| {
             const kind = chunker.kindForPath(file.rel);
             chunker_id = kind.id();
-            const spans = chunker.chunkForPathKeeping(allocator, file.rel, content, options.max_chars, options.overlap_lines, if (options.profile) &kept else null) catch |err| switch (err) {
+            const spans = chunker.chunkForPathKeeping(if (fresh_build) chunk_arena.allocator() else allocator, file.rel, content, options.max_chars, options.overlap_lines, if (options.profile or fresh_build) &kept else null) catch |err| switch (err) {
                 error.OutOfMemory => return error.OutOfMemory,
                 else => blk: {
                     kept = .{};
                     break :blk &.{};
                 },
             };
-            for (spans) |span| {
+            var path_seen: []const u8 = "";
+            var path_kept: []const u8 = "";
+            for (spans) |made_span| {
+                var span = made_span;
+                if (fresh_build) {
+                    // What outlives the file leaves the chunk arena: a chunk
+                    // that is not the file's own bytes, and the section path.
+                    const from = @intFromPtr(span.text.ptr);
+                    if (from < @intFromPtr(content.ptr) or from + span.text.len > @intFromPtr(content.ptr) + content.len) span.text = try allocator.dupe(u8, span.text);
+                    if (span.section_path.ptr != path_seen.ptr or span.section_path.len != path_seen.len) {
+                        path_seen = span.section_path;
+                        path_kept = try allocator.dupe(u8, path_seen);
+                    }
+                    span.section_path = path_kept;
+                }
                 var id_hex: [20]u8 = undefined;
                 chunker.chunkId(&id_hex, file.record, span.start_line, span.end_line, span.text);
                 try documents.append(allocator, .{
@@ -4661,6 +4768,10 @@ fn buildGeneration(
                 });
                 _ = scratch.reset(.retain_capacity);
                 const raw = try indexer.tokenizePositioned(scratch.allocator(), options.analyzer, span.text);
+                if (fresh_build) {
+                    try made.add(blocks, build_allocator, raw);
+                    continue;
+                }
                 const tokens = try token_arena.allocator().alloc(analysis.PositionedToken, raw.len);
                 for (raw, tokens) |token, *slot| {
                     const gop = try interned.getOrPut(blocks, token.bytes);
@@ -4754,16 +4865,24 @@ fn buildGeneration(
         try state_slots.append(allocator, if (retained_slot) |slot| @intCast(slot) else null);
     }
 
-    // The chunk loop was the interner's only reader.
+    if (@import("builtin").is_test) if (test_at_chunk_loop_end) |hook| hook();
+    // The chunk loop was the interner's only reader (and, in a fresh build,
+    // that of `made`'s map).
     const distinct_terms = interned.count();
     interned.deinit(blocks);
     interned = .empty;
+    made.map.deinit(blocks);
+    made.map = .empty;
     // S6-T49: the tokenizer's and the profile's scratch arenas (kept, with their
     // capacity, between chunks and files) have no reader after the chunk loop.
     _ = scratch.reset(.free_all);
     _ = profile_scratch.reset(.free_all);
+    _ = chunk_arena.reset(.free_all);
     stages.mark("build_documents");
-    const merged_lexical = try buildPositionalMerged(allocator, if (prev) |engine| engine.lexical_index else null, prev_stream, sources.items, stages, scratch_files, distinct_terms, &token_arena);
+    const merged_lexical: Merged = if (fresh_build) built: {
+        if (@import("builtin").is_test) test_fresh_builds += 1;
+        break :built .{ .index = try made.finish(allocator, stages) };
+    } else try buildPositionalMerged(allocator, if (prev) |engine| engine.lexical_index else null, prev_stream, sources.items, stages, scratch_files, distinct_terms, &token_arena);
     // S6-T51: the lexical build has read every token list (`merged_lexical`
     // holds none: its terms point into `build_arena`); the lists the build did
     // not release itself (the spilled merge keeps them for its fallback) go now.
