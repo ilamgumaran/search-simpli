@@ -3638,17 +3638,247 @@ test "S6-T61 ruling 5: each allocation in the blocks of such an update fails in 
     // The exact numbers of failure points (S6-T61 rework 1, ruling 14): every allocation that goes
     // through the seam before the build ends, each one refused in turn. A buffer taken from the
     // call's arena instead of the blocks, with its counter kept, lowers the count and fails here.
-    // The update's 12 are made up (each part measured by taking that one buffer from the call's
+    // The update's 15 are made up (each part measured by taking that one buffer from the call's
     // arena, which lowers the count by the part): 3 for the two lists' arenas (the nodes the
     // `pending` and `unchunked` lists grow into), 1 for `first`'s arena (one node, sized before the
     // writer starts: S6-T62 ruling 3; it was 2), 2 for `heads` and `refs`,
-    // 6 for the state payload (its string table, its lists and the payload). The batch's six files
+    // 6 for the state payload (its string table, its lists and the payload), and since S6-T63
+    // (12 to 15), for what the previous generation is read into: 1 for the state's `files` array and
+    // 2 for the meta's lists. The batch's six files
     // are unchanged from the first update, so nothing is chunked or interned: no other block is
     // made. The refused build's count is not fixed (S6-T62 ruling 4): its blocks are the list
     // nodes of `pending` and `unchunked` (a carried empty file) and the chunk loop's blocks for the
     // four new files (the interner's table, the build's and the token lists' arenas); the refusal
     // is raised in the chunk loop, before the lexical build, so that all the run has to show is
     // that at least one of them was refused.
-    try std.testing.expectEqual(@as(usize, 12), update_runs);
+    try std.testing.expectEqual(@as(usize, 15), update_runs);
     try std.testing.expect(refused_runs >= 1);
+}
+
+test "S6-T62 ruling 19: the arena of the first manifest text is sized for the entries, so a long meta asks the blocks no more" {
+    // A fresh build of waiting entries only: nothing is chunked or interned, and there is no
+    // previous generation, so the counts are those of the build's own buffers. The blocks refuse
+    // every resize, so that an arena that has to grow asks for another node, which shows here.
+    var counting = @import("core").update_release_test.Counting{ .backing = std.testing.allocator };
+    const saved = BlockSeams.set(counting.allocator());
+    defer saved.restore();
+    var f = try Fixture.init();
+    defer f.deinit();
+    const a = f.arena();
+    var changes = std.ArrayList([]const u8).empty;
+    for (0..300) |i| try changes.append(a, try std.fmt.allocPrint(a, "{{\"op\":\"pending\",\"root_id\":\"home\",\"path\":\"later/{d:0>4}-a-file-that-waits-for-its-bytes.md\",\"size\":100,\"mtime_ms\":1000}}", .{i}));
+    _ = try f.applyOk(try joinChanges(a, seam_roots, changes.items), .{});
+    // The text `meta` is made of is far longer than the 4 KiB the estimate starts from.
+    const metadata = try manifest.decode(try f.out.readFileAlloc(io, "MANIFEST", a, .unlimited));
+    try std.testing.expect(metadata.meta.len > 4 * 4096);
+    std.debug.print("S6-T62 ruling 19: {d} allocations in the blocks of a fresh build of 300 waiting entries, meta {d} bytes\n", .{ counting.calls, metadata.meta.len });
+    try std.testing.expectEqual(@as(usize, 0), counting.live_bytes);
+    // Exact: with the entries left out of the estimate, the text's arena grows node by node and the
+    // count rises.
+    try std.testing.expectEqual(@as(usize, 16), counting.calls);
+}
+
+// S6-T63: an update gives the previous state's `files` and the previous meta's lists back after the
+// keep block.
+
+/// The route an update takes its previous state by.
+const PreviousRoute = enum {
+    /// The generation's bound state section.
+    bound,
+    /// A `MANIFEST` that binds no state, beside a full version 2 `INDEX-STATE.json`.
+    pointer,
+    /// A `MANIFEST` that binds no state, and no usable `INDEX-STATE.json`: the reconstruction,
+    /// which keeps the `pending` and `unchunked` strings.
+    none,
+};
+
+const lists_options = apply.Options{ .max_file_bytes = 200 };
+
+/// A generation with read files, an empty one (`unchunked`), a too large one (`skipped`) and ten
+/// waiting entries (`pending`).
+fn listsFirst(a: std.mem.Allocator) ![]const u8 {
+    var changes = std.ArrayList([]const u8).empty;
+    for (0..4) |i| try changes.append(a, try add(a, "home", try std.fmt.allocPrint(a, "r{d}.md", .{i}), try std.fmt.allocPrint(a, "harbour note {d} about the lantern oil\n", .{i}), ""));
+    try changes.append(a, try add(a, "home", "empty.txt", "", ""));
+    try changes.append(a, try add(a, "home", "big.txt", "tide " ** 60, "[\"family\"]"));
+    for (0..10) |i| try changes.append(a, try std.fmt.allocPrint(a, "{{\"op\":\"pending\",\"root_id\":\"home\",\"path\":\"later/p{d}.md\",\"size\":{d},\"mtime_ms\":1000,\"required_labels\":[\"family\"]}}", .{ i, 100 + i }));
+    return joinChanges(a, seam_roots, changes.items);
+}
+
+/// The update kinds a to f of S6-T60, in order.
+fn listsSteps(a: std.mem.Allocator) ![6][]const u8 {
+    const pending = "{{\"op\":\"pending\",\"root_id\":\"home\",\"path\":\"later/{s}.md\",\"size\":7,\"mtime_ms\":2000}}";
+    const remove = "{{\"op\":\"remove\",\"root_id\":\"home\",\"path\":\"later/{s}.md\"}}";
+    return .{
+        // a: a waiting entry becomes a read file.
+        try joinChanges(a, "[]", &.{try add(a, "home", "later/p0.md", "the first waiting file arrived\n", "[\"family\"]")}),
+        // b: a waiting entry removed.
+        try joinChanges(a, "[]", &.{try std.fmt.allocPrint(a, remove, .{"p1"})}),
+        // c: a read file changed.
+        try joinChanges(a, "[]", &.{try add(a, "home", "r0.md", "harbour note 0 now about the tide tables\n", "")}),
+        // d: several of a and of b.
+        try joinChanges(a, "[]", &.{ try add(a, "home", "later/p2.md", "a second waiting file arrived\n", "[\"family\"]"), try add(a, "home", "later/p3.md", "a third waiting file arrived\n", "[\"family\"]"), try std.fmt.allocPrint(a, remove, .{"p4"}), try std.fmt.allocPrint(a, remove, .{"p5"}) }),
+        // e: new waiting entries.
+        try joinChanges(a, "[]", &.{ try std.fmt.allocPrint(a, pending, .{"n0"}), try std.fmt.allocPrint(a, pending, .{"n1"}) }),
+        // f: an empty list.
+        "{\"changes\":[]}",
+    };
+}
+
+fn takeRoute(f: *Fixture, route: PreviousRoute) !void {
+    if (route == .bound) return;
+    const a = f.arena();
+    const metadata = try manifest.decode(try f.out.readFileAlloc(io, "MANIFEST", a, .unlimited));
+    const committed = (try incremental_state.load(a, io, f.out)).?;
+    var unbound = metadata;
+    unbound.state = null;
+    unbound.state_v3 = false;
+    const buffer = try a.alloc(u8, try manifest.encodedLength(unbound));
+    try publication.writeAtomicFile(f.out, io, publication.current_manifest_file, try manifest.encode(unbound, buffer), true);
+    if (route == .pointer) try incremental_state.save(io, f.out, a, committed);
+}
+
+var release_calls: usize = 0;
+var release_before: [2]usize = .{ 0, 0 };
+var release_after: [2]usize = .{ 0, 0 };
+
+fn noteRelease(before: [2]usize, after: [2]usize) void {
+    release_calls += 1;
+    release_before = before;
+    release_after = after;
+}
+
+test "S6-T63 ruling 5: the previous state's files and the previous lists are given back after the keep block, on each route" {
+    apply.test_after_previous_release = noteRelease;
+    defer apply.test_after_previous_release = null;
+    for ([_]PreviousRoute{ .bound, .pointer, .none }) |route| {
+        var f = try Fixture.init();
+        defer f.deinit();
+        const a = f.arena();
+        _ = try f.applyOk(try listsFirst(a), lists_options);
+        try takeRoute(&f, route);
+        release_calls = 0;
+        _ = try f.applyOk((try listsSteps(a))[0], lists_options);
+        try std.testing.expectEqual(@as(usize, 1), release_calls);
+        // Only a bound section's decoded `files` come from the arena.
+        try std.testing.expectEqual(route == .bound, release_before[0] != 0);
+        try std.testing.expect(release_before[1] != 0);
+        try std.testing.expectEqual([2]usize{ 0, 0 }, release_after);
+    }
+}
+
+/// The listing after each of the six update kinds over a new generation, each step taken by
+/// `route`, with freed blocks filled with 0xAA.
+fn listsRun(arena: std.mem.Allocator, route: PreviousRoute, keep: bool) ![6][]const u8 {
+    var poison = @import("core").update_release_test.Counting{ .backing = std.testing.allocator };
+    const saved = BlockSeams.set(poison.allocator());
+    defer saved.restore();
+    apply.test_keep_previous_lists = keep;
+    defer apply.test_keep_previous_lists = false;
+    var f = try Fixture.init();
+    defer f.deinit();
+    const a = f.arena();
+    _ = try f.applyOk(try listsFirst(a), lists_options);
+    // The first write passes the same point with nothing to give back.
+    release_calls = 0;
+    var listings: [6][]const u8 = undefined;
+    for (try listsSteps(a), &listings) |step, *listing| {
+        try takeRoute(&f, route);
+        _ = try f.applyOk(step, lists_options);
+        listing.* = try arena.dupe(u8, try f.listing());
+    }
+    try std.testing.expectEqual(@as(usize, 0), poison.live_bytes);
+    return listings;
+}
+
+test "S6-T63 ruling 5: with freed blocks poisoned, each update kind publishes what it publishes with the early release off" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    apply.test_after_previous_release = noteRelease;
+    defer apply.test_after_previous_release = null;
+    for ([_]PreviousRoute{ .bound, .pointer, .none }) |route| {
+        const held = try listsRun(arena, route, true);
+        try std.testing.expectEqual(@as(usize, 0), release_calls);
+        const released = try listsRun(arena, route, false);
+        // On a bound state the last step (kind f) keeps the generation and returns before the point.
+        try std.testing.expectEqual(@as(usize, if (route == .bound) 5 else 6), release_calls);
+        for (held, released) |want, got| try std.testing.expectEqualStrings(want, got);
+    }
+}
+
+/// Each allocation of the blocks of update kind a over a generation with all three lists refused
+/// in turn: OutOfMemory every time, nothing left allocated.
+fn listsFailInTurn(route: PreviousRoute) !usize {
+    var checked = std.heap.DebugAllocator(.{}){};
+    var failed_runs: usize = 0;
+    var fail_index: usize = 0;
+    while (true) : (fail_index += 1) {
+        var f = try Fixture.init();
+        defer f.deinit();
+        const a = f.arena();
+        _ = try f.applyOk(try listsFirst(a), lists_options);
+        try takeRoute(&f, route);
+        var failing = std.testing.FailingAllocator.init(checked.allocator(), .{ .fail_index = fail_index });
+        const saved = BlockSeams.set(failing.allocator());
+        defer saved.restore();
+        if (apply.applyChanges(a, io, f.out, (try listsSteps(a))[0], lists_options)) |result| {
+            try std.testing.expect(result == .ok);
+            try std.testing.expect(!failing.has_induced_failure);
+            try std.testing.expectEqual(failing.allocated_bytes, failing.freed_bytes);
+            break;
+        } else |err| {
+            try std.testing.expectEqual(error.OutOfMemory, err);
+            try std.testing.expect(failing.has_induced_failure);
+            try std.testing.expectEqual(failing.allocated_bytes, failing.freed_bytes);
+            failed_runs += 1;
+        }
+        try std.testing.expect(fail_index < 10_000);
+    }
+    try std.testing.expectEqual(std.heap.Check.ok, checked.deinit());
+    return failed_runs;
+}
+
+test "S6-T63 ruling 5: each allocation in the blocks of an update with all three previous lists fails in turn, and nothing is left" {
+    const bound = try listsFailInTurn(.bound);
+    const none = try listsFailInTurn(.none);
+    std.debug.print("S6-T63 ruling 5: {d} allocations refused in turn with a bound state, {d} with none, each run ended in OutOfMemory with nothing left\n", .{ bound, none });
+    try std.testing.expect(bound > 0 and none > 0);
+}
+
+fn listsThread(f: *Fixture, out: *[]const u8, failed: *bool) void {
+    threadSteps(f, out) catch {
+        failed.* = true;
+    };
+}
+
+fn threadSteps(f: *Fixture, out: *[]const u8) !void {
+    const a = f.arena();
+    for (0..8) |_| {
+        for (try listsSteps(a)) |step| _ = try f.applyOk(step, lists_options);
+    }
+    out.* = try f.listing();
+}
+
+test "S6-T63 ruling 5: two updates at once on two folders, from two threads, end as one at a time does" {
+    var alone = try Fixture.init();
+    defer alone.deinit();
+    _ = try alone.applyOk(try listsFirst(alone.arena()), lists_options);
+    var reference: []const u8 = "";
+    try threadSteps(&alone, &reference);
+    var fixtures: [2]Fixture = undefined;
+    for (&fixtures) |*f| {
+        f.* = try Fixture.init();
+        _ = try f.applyOk(try listsFirst(f.arena()), lists_options);
+    }
+    defer for (&fixtures) |*f| f.deinit();
+    var listings: [2][]const u8 = .{ "", "" };
+    var failed: [2]bool = .{ false, false };
+    var threads: [2]std.Thread = undefined;
+    for (&threads, &fixtures, &listings, &failed) |*thread, *f, *listing, *bad| thread.* = try std.Thread.spawn(.{}, listsThread, .{ f, listing, bad });
+    for (threads) |thread| thread.join();
+    for (listings, failed) |listing, bad| {
+        try std.testing.expect(!bad);
+        try std.testing.expectEqualStrings(reference, listing);
+    }
 }

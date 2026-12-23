@@ -414,7 +414,7 @@ fn releaseIdentity(io: std.Io, identity: *Identity) void {
     if (identity.file) |held| {
         held.close(io);
         identity.file = null;
-        if (builtin.is_test) test_held_files -= 1;
+        if (builtin.is_test) _ = @atomicRmw(usize, &test_held_files, .Sub, 1, .monotonic);
     }
 }
 
@@ -602,7 +602,7 @@ fn writeAtomicIdentified(
         if (holdsIdentity(dir, io, filename, own)) {
             // The descriptor goes to the caller, which holds it until its own look is done.
             file_open = false;
-            if (builtin.is_test) test_held_files += 1;
+            if (builtin.is_test) _ = @atomicRmw(usize, &test_held_files, .Add, 1, .monotonic);
             return .{ .inode = own.inode, .size = own.size, .file = file };
         }
         mismatches += 1;

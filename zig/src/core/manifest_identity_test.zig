@@ -468,6 +468,12 @@ fn longOnes(a: std.mem.Allocator) ![]const []const u8 {
     const long = try a.alloc(u8, 100_000);
     @memset(long, 'p');
     try all.append(a, try std.fmt.allocPrint(a, "{{" ++ base ++ ",\"pending\":[{{\"root_id\":\"a\",\"path\":\"{s}\"}}]}}", .{long}));
+    // S6-T62 ruling 19: a string longer than `std.json`'s own default limit (4 MiB), plain (a slice of
+    // the input) and with an escape (copied by the scanner), so that a limit below the input's length shows.
+    const longer = try a.alloc(u8, std.json.default_max_value_len + 100);
+    @memset(longer, 'q');
+    try all.append(a, try std.fmt.allocPrint(a, "{{" ++ base ++ ",\"pending\":[{{\"root_id\":\"a\",\"path\":\"{s}\"}}]}}", .{longer}));
+    try all.append(a, try std.fmt.allocPrint(a, "{{" ++ base ++ ",\"pending\":[{{\"root_id\":\"a\",\"path\":\"{s}\\n\"}}]}}", .{longer}));
     var many = std.ArrayList(u8).empty;
     try many.appendSlice(a, "{" ++ base ++ ",\"skipped\":[");
     for (0..3_000) |n| try many.print(a, "{s}{{\"root_id\":\"a\",\"path\":\"p{d}\",\"size\":{d},\"reason\":\"unreadable\"}}", .{ if (n == 0) "" else ",", n, n });
