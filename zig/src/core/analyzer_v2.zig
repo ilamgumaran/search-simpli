@@ -136,12 +136,62 @@ pub fn tokenize(allocator: std.mem.Allocator, text: []const u8) Error![][]const 
     return tokens.toOwnedSlice(allocator);
 }
 
+/// S6-T66, test builds only: how many texts `tokenizePositioned` took by each
+/// of its two paths. Not written, and not read at all, outside a test build.
+pub var test_paths: struct { ascii: usize = 0, mapped: usize = 0 } = .{};
+
+/// S6-T66: `tokenizePositioned` of a text that is ASCII throughout. Nothing in
+/// it composes, marks, joins or selects, so a token is a maximal run of letters
+/// and digits, casefolded by lowercasing, and its byte range is its codepoint
+/// range. The same tokens, starts and lengths as the general path (a
+/// differential test checks it).
+fn tokenizePositionedAscii(allocator: std.mem.Allocator, text: []const u8) Error![]analysis.PositionedToken {
+    var count: usize = 0;
+    var total: usize = 0;
+    var inside = false;
+    for (text) |byte| {
+        const kept = std.ascii.isAlphanumeric(byte);
+        if (kept) total += 1;
+        if (kept and !inside) count += 1;
+        inside = kept;
+    }
+    const bytes = try allocator.alloc(u8, total);
+    errdefer allocator.free(bytes);
+    const tokens = try allocator.alloc(analysis.PositionedToken, count);
+    var at: usize = 0;
+    var used: usize = 0;
+    for (tokens) |*token| {
+        while (!std.ascii.isAlphanumeric(text[at])) at += 1;
+        const start = at;
+        const first = used;
+        while (at < text.len and std.ascii.isAlphanumeric(text[at])) : (at += 1) {
+            bytes[used] = std.ascii.toLower(text[at]);
+            used += 1;
+        }
+        token.* = .{ .bytes = bytes[first..used], .start = @intCast(start), .length = @intCast(at - start) };
+    }
+    return tokens;
+}
+
 /// `tokenize` with each token's codepoint range in the original `text`
 /// (S3-T2): the same tokens in the same order (a test checks it), built on
 /// `nfc.normalizeMapped` so a token whose NFC differs from its input still
 /// covers the input it came from. Token bytes and the slice are owned by
 /// `allocator`.
 pub fn tokenizePositioned(allocator: std.mem.Allocator, text: []const u8) Error![]analysis.PositionedToken {
+    // S6-T66: a text with no byte of 0x80 or above takes the ASCII path.
+    for (text) |byte| {
+        if (byte >= 0x80) break;
+    } else {
+        if (@import("builtin").is_test) test_paths.ascii += 1;
+        return tokenizePositionedAscii(allocator, text);
+    }
+    if (@import("builtin").is_test) test_paths.mapped += 1;
+    return tokenizePositionedMapped(allocator, text);
+}
+
+/// The general path of `tokenizePositioned`: any text.
+fn tokenizePositionedMapped(allocator: std.mem.Allocator, text: []const u8) Error![]analysis.PositionedToken {
     // Working buffers are freed here; only the result (one token array,
     // one byte buffer) is allocated from `allocator`, at its exact size, so
     // an indexing arena keeps no per-codepoint garbage. S6-T34: the scratch
@@ -305,4 +355,95 @@ test "tokenizePositioned yields tokenize's tokens with codepoint offsets (S3-T2)
     try std.testing.expectEqual(@as(u32, 13), positioned[2].start);
     try std.testing.expectEqual(@as(u32, 3), positioned[2].length);
     try std.testing.expectEqualStrings("xy", positioned[2].bytes);
+}
+
+/// S6-T66: the dispatching function against the general path on `text`: the
+/// same tokens, starts and lengths, or the same error.
+fn expectAsGeneralPath(text: []const u8) !void {
+    const allocator = std.testing.allocator;
+    const want = tokenizePositionedMapped(allocator, text) catch |err| {
+        try std.testing.expectError(err, tokenizePositioned(allocator, text));
+        return;
+    };
+    defer freePositioned(allocator, want);
+    const got = try tokenizePositioned(allocator, text);
+    defer freePositioned(allocator, got);
+    try std.testing.expectEqual(want.len, got.len);
+    for (want, got) |w, g| {
+        try std.testing.expectEqualStrings(w.bytes, g.bytes);
+        try std.testing.expectEqual(w.start, g.start);
+        try std.testing.expectEqual(w.length, g.length);
+    }
+}
+
+test "S6-T66: the ASCII path gives the general path's tokens, starts and lengths" {
+    const before = test_paths;
+    var texts: usize = 0;
+    // The empty text, every single ASCII byte and every pair of them.
+    try expectAsGeneralPath("");
+    texts += 1;
+    var pair: [2]u8 = undefined;
+    for (0..128) |a| {
+        pair[0] = @intCast(a);
+        try expectAsGeneralPath(pair[0..1]);
+        texts += 1;
+        for (0..128) |b| {
+            pair[1] = @intCast(b);
+            try expectAsGeneralPath(&pair);
+            texts += 1;
+        }
+    }
+    // Every triple over one byte of each class the tokenizer distinguishes
+    // (upper and lower letters, digits, blanks, controls, NUL, punctuation)
+    // and the bytes either side of each letter and digit range.
+    const classes = [_]u8{ 'A', 'Z', 'a', 'z', '0', '9', ' ', '\t', '\r', '\n', 0, 0x0B, 0x7F, '_', '-', '\'', '.', '/', ':', '@', '[', '`', '{' };
+    var triple: [3]u8 = undefined;
+    for (classes) |a| for (classes) |b| for (classes) |c| {
+        triple = .{ a, b, c };
+        try expectAsGeneralPath(&triple);
+        texts += 1;
+    };
+    // A token longer than the general path's 32 KiB stack scratch.
+    const long = try std.testing.allocator.alloc(u8, 100_000);
+    defer std.testing.allocator.free(long);
+    for (long, 0..) |*byte, i| byte.* = "Ab3"[i % 3];
+    try expectAsGeneralPath(long);
+    long[50_000] = ' ';
+    try expectAsGeneralPath(long);
+    texts += 2;
+    // Random texts over every ASCII byte, from a fixed seed; most of the
+    // bytes drawn from letters and digits, so that tokens are long enough.
+    var prng = std.Random.DefaultPrng.init(0x5366_5436_3601);
+    const random = prng.random();
+    var buffer: [200]u8 = undefined;
+    for (0..20_000) |_| {
+        const text = buffer[0..random.uintLessThan(usize, buffer.len)];
+        for (text) |*byte| byte.* = if (random.boolean()) "abcdeXYZ0129"[random.uintLessThan(usize, 12)] else random.uintLessThan(u8, 128);
+        try expectAsGeneralPath(text);
+        texts += 1;
+    }
+    try std.testing.expectEqual(texts, test_paths.ascii - before.ascii);
+    try std.testing.expectEqual(before.mapped, test_paths.mapped);
+}
+
+test "S6-T66: a text with one byte of 0x80 or above takes the general path" {
+    // Accented Latin, Tamil, a combining mark, a curly quote, and bytes that
+    // are no UTF-8 (a lone continuation byte, a lead byte with nothing after).
+    const inserts = [_][]const u8{ "\u{00E9}", "\u{00C9}", "\u{0B85}", "\u{0BBF}", "\u{0301}", "\u{2019}", "\x80", "\xC3", "\xFF" };
+    const before = test_paths;
+    var texts: usize = 0;
+    var buffer: [64]u8 = undefined;
+    for (inserts) |insert| {
+        // First, in the middle of a token, last; and alone.
+        for ([_]usize{ 0, 7, 17 }) |at| {
+            const base = "Alpha Beta9 gamma";
+            const text = try std.fmt.bufPrint(&buffer, "{s}{s}{s}", .{ base[0..at], insert, base[at..] });
+            try expectAsGeneralPath(text);
+            texts += 1;
+        }
+        try expectAsGeneralPath(insert);
+        texts += 1;
+    }
+    try std.testing.expectEqual(before.ascii, test_paths.ascii);
+    try std.testing.expectEqual(texts, test_paths.mapped - before.mapped);
 }
