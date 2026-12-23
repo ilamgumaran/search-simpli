@@ -7,12 +7,15 @@ and says where an answer differs. It compares whole answers, not lookups: the
 `query`, `evidence`, `find`, `scan`, `outline`, `read-span`, `list-files`,
 `roots`, `profile` and `folder-profile` commands (text and `--json`), the
 `search` command over the source folder (content, filename and both fields),
-the JSON-RPC server `serve` (every read method, in four scopes: unscoped,
-`--roots`, `--labels`, and a request's own `roots` and `principal_labels`,
-which exercise the scope statistics), the MCP server (`mcp`: `tools/list` and
-one `tools/call` per read tool), and, with `--lib-a` and `--lib-b`, the C
-library's `ss_status`, `ss_query`, `ss_evidence`, `ss_find`, `ss_scan`,
-`ss_outline`, `ss_read_span`, `ss_list_files` and `ss_roots`. The query set
+the JSON-RPC server `serve` (every read method, among them `read_chunk`,
+`list_sources`, `scan`, `profile` and `folder_profile`, in four scopes:
+unscoped, `--roots`, `--labels`, and a request's own `roots` and
+`principal_labels`, which exercise the scope statistics), the MCP server
+(`mcp`: `tools/list` and `tools/call` of each read tool), and, with `--lib-a`
+and `--lib-b`, the C library's `ss_status`, `ss_query`, `ss_evidence`,
+`ss_find`, `ss_scan`, `ss_outline`, `ss_read_span`, `ss_profile`,
+`ss_folder_profile`, `ss_list_files` and `ss_roots`. The chunk ids asked of
+`read_chunk` and `ss_evidence` are those the first build's `query` gave. The query set
 covers the dictionary readers: a word, several words, a phrase, a prefix, a
 case and accent variant (the fold groups), a word one edit away from an
 indexed one (the fuzzy groups), an absent word, a word that only a title
@@ -158,13 +161,28 @@ def cli_surfaces(binary: str, index: Path, folder: Path, queries: list[str], fil
     into.add("cli list-files page", run([b, "list-files", i, "--json", "--page-size", "2"]))
     into.add("cli folder-profile", run([b, "folder-profile", i, "--json"]))
     into.add("cli folder-profile scoped", run([b, "folder-profile", i, "--roots", "shelf", "--json"]))
+    into.add("cli folder-profile labels", run([b, "folder-profile", i, "--labels", "keepers", "--json"]))
+    into.add("cli folder-profile prefix", run([b, "folder-profile", i, "--path-prefix", "notes/", "--json"]))
     for root, rel in files:
         into.add(f"cli outline {root}/{rel}", run([b, "outline", i, root, rel, "--json"]))
         into.add(f"cli read-span {root}/{rel}", run([b, "read-span", i, root, rel, "1", "3", "--json"]))
         into.add(f"cli profile {root}/{rel}", run([b, "profile", i, root, rel, "--json"]))
 
 
-def rpc_requests(queries: list[str], files: list[tuple[str, str]]) -> list[dict]:
+def chunk_ids(answers: Answers, limit: int = 12) -> list[str]:
+    """The first chunk ids the `query --json` answers name."""
+    ids: list[str] = []
+    for key, value in answers.items.items():
+        if not (key.startswith("cli query[") and key.endswith(" json")):
+            continue
+        for found in re.findall(rb'"chunk_id"\s*:\s*"((?:[^"\\]|\\.)*)"', value):
+            text = json.loads(b'"' + found + b'"')
+            if text not in ids:
+                ids.append(text)
+    return ids[:limit]
+
+
+def rpc_requests(queries: list[str], files: list[tuple[str, str]], ids: list[str]) -> list[dict]:
     reqs: list[dict] = []
 
     def add(method: str, params: dict) -> None:
@@ -184,15 +202,25 @@ def rpc_requests(queries: list[str], files: list[tuple[str, str]]) -> list[dict]
         add("find", {"query": q})
         add("find", {"query": q, "mode": "prefix"})
         add("find", {"query": q, "roots": ["cellar"], "page_size": 1})
+        add("scan", {"pattern": q.strip('"*')})
     for root, rel in files:
         add("outline", {"root_id": root, "path": rel})
         add("read_span", {"root_id": root, "path": rel, "start_line": 1, "end_line": 3})
+        add("profile", {"root_id": root, "path": rel})
+    for chunk_id in ids:
+        add("read_chunk", {"chunk_id": chunk_id})
+        add("read_chunk", {"chunk_id": chunk_id, "roots": ["shelf"]})
+    add("list_sources", {})
+    add("folder_profile", {})
+    add("folder_profile", {"roots": ["shelf", "cellar"]})
+    add("folder_profile", {"principal_labels": ["keepers", "elders"]})
+    add("folder_profile", {"path_prefix": "notes/"})
     add("roots", {})
     return reqs
 
 
-def serve_surfaces(binary: str, index: Path, queries: list[str], files: list[tuple[str, str]], into: Answers) -> None:
-    reqs = rpc_requests(queries, files)
+def serve_surfaces(binary: str, index: Path, queries: list[str], files: list[tuple[str, str]], ids: list[str], into: Answers) -> None:
+    reqs = rpc_requests(queries, files, ids)
     for scope, extra in (("open", []), ("roots", ["--roots", "shelf,cellar"]), ("labels", ["--labels", "keepers"])):
         lines = rpc_session([binary, "serve", str(index), *extra], reqs)
         for n, (req, line) in enumerate(zip(reqs, lines)):
@@ -200,7 +228,7 @@ def serve_surfaces(binary: str, index: Path, queries: list[str], files: list[tup
         into.add(f"serve[{scope}] count", str(len(lines)).encode())
 
 
-def mcp_surfaces(binary: str, index: Path, queries: list[str], files: list[tuple[str, str]], into: Answers) -> None:
+def mcp_surfaces(binary: str, index: Path, queries: list[str], files: list[tuple[str, str]], ids: list[str], into: Answers) -> None:
     reqs: list[dict] = [
         {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "compare", "version": "0"}}},
         {"jsonrpc": "2.0", "method": "notifications/initialized"},
@@ -215,13 +243,28 @@ def mcp_surfaces(binary: str, index: Path, queries: list[str], files: list[tuple
     for root, rel in files[:3]:
         reqs.append({"jsonrpc": "2.0", "id": n, "method": "tools/call", "params": {"name": "outline", "arguments": {"root_id": root, "path": rel}}})
         n += 1
-    reqs.append({"jsonrpc": "2.0", "id": n, "method": "tools/call", "params": {"name": "list_files", "arguments": {}}})
+    def call(name: str, arguments: dict) -> None:
+        nonlocal n
+        reqs.append({"jsonrpc": "2.0", "id": n, "method": "tools/call", "params": {"name": name, "arguments": arguments}})
+        n += 1
+
+    for q in queries[:6]:
+        call("scan", {"pattern": q.strip('"*')})
+    for root, rel in files[:3]:
+        call("read_span", {"root_id": root, "path": rel, "start_line": 1, "end_line": 3})
+        call("profile", {"root_id": root, "path": rel})
+    for chunk_id in ids[:4]:
+        call("read_chunk", {"chunk_id": chunk_id})
+    call("list_sources", {})
+    call("index_status", {})
+    call("folder_profile", {})
+    call("list_files", {})
     lines = rpc_session([binary, "mcp", str(index), "--roots", "shelf,loft,cellar"], reqs)
     for k, line in enumerate(lines):
         into.add(f"mcp #{k}", line)
 
 
-def library_surfaces(lib_path: str, index: Path, queries: list[str], files: list[tuple[str, str]], into: Answers) -> None:
+def library_surfaces(lib_path: str, index: Path, queries: list[str], files: list[tuple[str, str]], ids: list[str], into: Answers) -> None:
     lib = ctypes.CDLL(lib_path)
     lib.ss_open.argtypes = [ctypes.c_char_p]
     lib.ss_open.restype = ctypes.c_void_p
@@ -235,7 +278,7 @@ def library_surfaces(lib_path: str, index: Path, queries: list[str], files: list
     lib.ss_query.restype = ctypes.c_void_p
     lib.ss_evidence.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
     lib.ss_evidence.restype = ctypes.c_void_p
-    for name in ("ss_find", "ss_scan", "ss_outline", "ss_read_span", "ss_list_files", "ss_roots"):
+    for name in ("ss_find", "ss_scan", "ss_outline", "ss_read_span", "ss_profile", "ss_folder_profile", "ss_list_files", "ss_roots"):
         getattr(lib, name).argtypes = [ctypes.c_void_p, ctypes.c_char_p]
         getattr(lib, name).restype = ctypes.c_void_p
     handle = lib.ss_open(str(index).encode())
@@ -262,6 +305,13 @@ def library_surfaces(lib_path: str, index: Path, queries: list[str], files: list
     for root, rel in files:
         into.add(f"lib outline {root}/{rel}", take(lib.ss_outline(handle, json.dumps({"root_id": root, "path": rel}).encode())))
         into.add(f"lib read_span {root}/{rel}", take(lib.ss_read_span(handle, json.dumps({"root_id": root, "path": rel, "start_line": 1, "end_line": 3}).encode())))
+        into.add(f"lib profile {root}/{rel}", take(lib.ss_profile(handle, json.dumps({"root_id": root, "path": rel}).encode())))
+    for tag, request in (("open", {}), ("roots", {"roots": ["shelf", "cellar"]}),
+                         ("labels", {"principal_labels": ["keepers", "elders"]}), ("prefix", {"path_prefix": "notes/"})):
+        into.add(f"lib folder_profile {tag}", take(lib.ss_folder_profile(handle, json.dumps(request).encode())))
+    if ids:
+        into.add("lib evidence", take(lib.ss_evidence(handle, json.dumps({"ids": ids}).encode())))
+        into.add("lib evidence scoped", take(lib.ss_evidence(handle, json.dumps({"ids": ids, "roots": ["shelf"]}).encode())))
     into.add("lib list_files", take(lib.ss_list_files(handle, b"{}")))
     into.add("lib roots", take(lib.ss_roots(handle, b"{}")))
     lib.ss_close(handle)
@@ -370,14 +420,17 @@ def main(argv: list[str] | None = None, out=None) -> int:
             if fa.get(name) != fb.get(name):
                 index_difference += 1
                 print(f"DIFFERENT index file {name}", file=out)
+    ids: list[str] | None = None
     for name, (binary, lib) in builds.items():
         a = Answers(name)
         index = indexes[name]
         cli_surfaces(binary, index, folder, queries, files, a)
-        serve_surfaces(binary, index, queries, files, a)
-        mcp_surfaces(binary, index, queries, files, a)
+        if ids is None:
+            ids = chunk_ids(a)
+        serve_surfaces(binary, index, queries, files, ids, a)
+        mcp_surfaces(binary, index, queries, files, ids, a)
         if lib:
-            library_surfaces(lib, index, queries, files, a)
+            library_surfaces(lib, index, queries, files, ids, a)
         answers[name] = a
     total, differing, per = compare(answers["A"], answers["B"], out)
     vacuous = [s for s, (n, withr, d) in sorted(per.items()) if withr < args.min_with_results]
