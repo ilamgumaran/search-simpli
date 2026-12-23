@@ -193,6 +193,15 @@ pub const IndexCursor = union(enum) {
         }
     }
 
+    /// `TermCursor.skipRun` for an encoded walk; a decoded one has nothing
+    /// to save by it.
+    pub fn skipRun(c: *IndexCursor, length: usize) DictionaryError!void {
+        switch (c.*) {
+            .encoded => |*e| return e.skipRun(length),
+            .decoded => {},
+        }
+    }
+
     pub fn term(c: *const IndexCursor) []const u8 {
         return switch (c.*) {
             .encoded => |*e| e.term(),
@@ -726,7 +735,6 @@ pub fn lowerBound(terms: []const TermEntry, term: []const u8) usize {
     return low;
 }
 
-
 // ============================================================ S6-T48 ======
 //
 // The encoded dictionary. A handle opened over a `HYBLEX03`/`HYBLEX04`
@@ -1131,6 +1139,63 @@ pub const TermCursor = struct {
         c.coded_at += coded_length;
         c.ordinal += 1;
         return true;
+    }
+
+    /// Step over every following term that begins with the current term's
+    /// first `length` bytes, without rebuilding them: in a sorted
+    /// dictionary they are one run, a term inside a block is in it when it
+    /// shares at least `length` bytes with the one before, and every block
+    /// but the last whose first term begins with those bytes lies in it
+    /// whole. The first `length` bytes of the buffer stay as they are, so
+    /// the next `advance` rebuilds the first term after the run.
+    pub fn skipRun(c: *TermCursor, length: usize) DictionaryError!void {
+        const dictionary = c.dictionary;
+        if (length == 0 or length > c.text_len) return;
+        const prefix = c.text[0..length];
+        const bytes = dictionary.entries;
+        while (c.ordinal < dictionary.term_count) {
+            const head = c.ordinal % dictionary_block_terms == 0;
+            if (head) {
+                var block = c.ordinal / dictionary_block_terms;
+                if (!std.mem.startsWith(u8, dictionary.firstText(block), prefix)) return;
+                // The last block whose first term is in the run: gallop, then halve.
+                var step: usize = 1;
+                while (block + step < dictionary.blocks.len and std.mem.startsWith(u8, dictionary.firstText(block + step), prefix)) {
+                    block += step;
+                    step *= 2;
+                }
+                while (step > 1) {
+                    step /= 2;
+                    if (block + step < dictionary.blocks.len and std.mem.startsWith(u8, dictionary.firstText(block + step), prefix)) block += step;
+                }
+                if (block != c.ordinal / dictionary_block_terms) {
+                    c.ordinal = block * dictionary_block_terms;
+                    c.at = dictionary.blocks[block].entry_at;
+                    c.coded_at = dictionary.blocks[block].coded_at;
+                }
+            }
+            var at = c.at;
+            const shared = varintAt(bytes, &at) orelse return error.InvalidTerm;
+            if (!head and shared < length) return;
+            const suffix_length = varintAt(bytes, &at) orelse return error.InvalidTerm;
+            if (suffix_length == 0 or bytes.len - at < suffix_length) return error.InvalidTerm;
+            at += suffix_length;
+            const document_frequency = varintAt(bytes, &at) orelse return error.InvalidTerm;
+            const coded_length = varintAt(bytes, &at) orelse return error.InvalidTerm;
+            if (document_frequency == 0 or coded_length < document_frequency or
+                c.coded_at > dictionary.coded.len or coded_length > dictionary.coded.len - c.coded_at) return error.InvalidPostingRange;
+            if (!head) {
+                if (shared > c.text_len or c.text.len - shared < suffix_length) return error.InvalidTerm;
+                c.text_len = shared + suffix_length;
+            } else {
+                const first = dictionary.firstText(c.ordinal / dictionary_block_terms);
+                if (first.len > c.text.len) return error.InvalidTerm;
+                c.text_len = first.len;
+            }
+            c.at = at;
+            c.coded_at += coded_length;
+            c.ordinal += 1;
+        }
     }
 
     pub fn term(c: *const TermCursor) []const u8 {

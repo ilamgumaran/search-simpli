@@ -10,11 +10,15 @@
 //!
 //! The scan reads the sorted body dictionary (HYBLEX02, bytewise) and the
 //! title field's sorted term table in place: the terms sharing the first
-//! code point are one contiguous range of each. A letter-count lower bound
-//! (`bagDistance`) skips most of the range before any alignment; it never
-//! changes a result. Nothing is kept between queries: `compute` allocates
-//! the groups from the caller's allocator (`Groups.deinit`) and its scratch
-//! is freed before it returns.
+//! code point are one contiguous range of each. In the body range the
+//! alignment's rows are kept from one term to the next for the prefix they
+//! share (`Rows`), and once a prefix alone puts every term beginning with it
+//! out of reach, the rest of that run is passed over, whole blocks of the
+//! encoded dictionary at a time (`TermCursor.skipRun`, S6-T48); in the title
+//! range a letter-count lower bound (`bagDistance`) rejects most terms before
+//! any alignment. Neither changes a result. Nothing is kept between queries:
+//! `compute` allocates the groups from the caller's allocator
+//! (`Groups.deinit`) and its scratch is freed before it returns.
 //!
 //! Scope (orchestrator, Phase 1 deviation 8): roots and labels narrow the
 //! key df (`scope.documentFrequency`); a path prefix does not, but a
@@ -442,10 +446,15 @@ pub fn scan(allocator: std.mem.Allocator, context: Context, typed: []const u8) !
         if ((if (m > n) m - n else n - m) > k) continue;
         const buffer = if (use_alt) cand_alt else cand;
         const cps = buffer[0..decode(term, buffer)];
-        if (bagDistance(typed_hist, cps) > k) continue;
         const d = rows.distance(cps);
         // The buffer the rows adopted is kept; the next term decodes into the other.
         if (rows.previous.ptr == cps.ptr) use_alt = !use_alt;
+        if (d > k and sorted and rows.exited) {
+            // Cut after `rows.valid` code points: no term beginning with them is within k.
+            var length: usize = 0;
+            for (cps[0..rows.valid]) |c| length += std.unicode.utf8CodepointSequenceLength(c) catch unreachable;
+            try terms.skipRun(length);
+        }
         if (d == 0 or d > k) continue;
         var entry = terms.entry();
         if (!try context.heldInScope(entry)) continue;

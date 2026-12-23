@@ -624,3 +624,81 @@ test "the expansions and the lexical and title scores match the Python reference
     try std.testing.expect(compared > 1000 and expanded_queries > 30 and planted >= 9);
     std.debug.print("S5-T3 fuzzy golden: {d} chunk scores in {d} expanded queries ({d} planted cases) within 1e-4\n", .{ compared, expanded_queries, planted });
 }
+
+// ------------------------------------------------- S6-T48: the run skip
+
+const lexical_segment = @import("core").lexical_segment;
+
+/// The members `scan` must give, by the definition: every dictionary term
+/// that shares the typed word's first code point, within the distance.
+fn bruteMembers(a: std.mem.Allocator, index: postings.Index, typed: []const u8, k: u8) ![]const []const u8 {
+    const first = typed[0..try std.unicode.utf8ByteSequenceLength(typed[0])];
+    const Found = struct { term: []const u8, distance: u8, df: u32 };
+    var found = std.ArrayList(Found).empty;
+    for (index.terms) |entry| {
+        if (!std.mem.startsWith(u8, entry.term, first)) continue;
+        const d = (try fuzzy.distanceWithin(a, typed, entry.term, k)) orelse continue;
+        if (d != 0) try found.append(a, .{ .term = entry.term, .distance = d, .df = entry.document_frequency });
+    }
+    std.mem.sort(Found, found.items, {}, struct {
+        fn less(_: void, x: Found, y: Found) bool {
+            if (x.distance != y.distance) return x.distance < y.distance;
+            if (x.df != y.df) return x.df > y.df;
+            return std.mem.order(u8, x.term, y.term) == .lt;
+        }
+    }.less);
+    const out = try a.alloc([]const u8, @min(found.items.len, fuzzy.max_expansions));
+    for (out, found.items[0..out.len]) |*to, from| to.* = from.term;
+    return out;
+}
+
+test "S6-T48: the scan over an encoded dictionary, which skips the runs a prefix rules out, finds what measuring every term finds" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var prng = std.Random.DefaultPrng.init(6);
+    const random = prng.random();
+    // Few letters, so that many terms are near each other and prefixes are long runs.
+    const letters = [_][]const u8{ "a", "b", "c", "d", "é", "ß" };
+    var words = std.ArrayList([]const u8).empty;
+    for (0..4000) |_| {
+        var word = std.ArrayList(u8).empty;
+        for (0..3 + random.uintLessThan(usize, 9)) |_| try word.appendSlice(a, letters[random.uintLessThan(usize, if (random.boolean()) 3 else letters.len)]);
+        try words.append(a, try word.toOwnedSlice(a));
+    }
+    const documents = try a.alloc(hybrid.Document, 40);
+    const tokens = try a.alloc([][]const u8, documents.len);
+    for (documents, tokens, 0..) |*document, *list, i| {
+        list.* = try a.alloc([]const u8, 100);
+        for (list.*) |*token| token.* = words.items[random.uintLessThan(usize, words.items.len)];
+        document.* = .{ .id = try std.fmt.allocPrint(a, "d{d}", .{i}), .text = "", .path = "r-home/x.md", .start_line = 1, .end_line = 1 };
+    }
+    const built = try lexical_segment.sortedForV3(a, try lexical_build.build(a, documents, tokens));
+    const bytes = try lexical_segment.encodeV3Alloc(a, built);
+    var no_terms: [0]postings.TermEntry = .{};
+    var no_postings: [0]postings.Posting = .{};
+    const opened = try lexical_segment.decodeWith(bytes, &no_terms, &no_postings, try a.alloc(u32, documents.len), .{ .encoded = .{ .io = std.testing.io, .allocator = std.testing.allocator } });
+    defer opened.dictionary.?.destroy();
+    try std.testing.expect(built.terms.len > 64 * 20);
+    var with_members: usize = 0;
+    for (0..600) |round| {
+        var word = std.ArrayList(u8).empty;
+        if (round % 3 == 0) {
+            for (0..5 + random.uintLessThan(usize, 7)) |_| try word.appendSlice(a, letters[random.uintLessThan(usize, letters.len)]);
+        } else {
+            // A dictionary word with a letter added or one put in front of its end.
+            const base = words.items[random.uintLessThan(usize, words.items.len)];
+            try word.appendSlice(a, base);
+            if (round % 3 == 1) try word.appendSlice(a, "d") else try word.appendSlice(a, "éa");
+        }
+        const typed = word.items;
+        const k = fuzzy.maxDistance(fuzzy.codePointCount(typed));
+        if (k == 0) continue;
+        const want = try bruteMembers(a, built, typed, k);
+        const got = (try fuzzy.scan(a, .{ .allocator = a, .index = opened, .documents = documents, .options = .{} }, typed)).members;
+        try std.testing.expectEqual(want.len, got.len);
+        for (want, got) |w, g| try std.testing.expectEqualStrings(w, g.term);
+        if (got.len != 0) with_members += 1;
+    }
+    try std.testing.expect(with_members > 100);
+}

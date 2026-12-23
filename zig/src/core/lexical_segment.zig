@@ -2435,6 +2435,105 @@ test "S6-T48: reads past what the open checked answer the section's errors and n
     try std.testing.expect(failed);
 }
 
+/// Terms in long runs of shared prefixes (several blocks each, some shorter
+/// than a block), with a two-byte letter among them; one posting each.
+fn runFixture(arena: std.mem.Allocator) !postings.Index {
+    var names = std.ArrayList([]const u8).empty;
+    const stems = [_]struct { []const u8, usize }{ .{ "ab", 5 }, .{ "abba", 200 }, .{ "abbab", 70 }, .{ "abé", 130 }, .{ "b", 3 }, .{ "bcdefghij", 300 }, .{ "bcdefghik", 1 }, .{ "c", 64 }, .{ "d", 1 } };
+    for (stems) |stem| for (0..stem[1]) |i| try names.append(arena, try std.fmt.allocPrint(arena, "{s}{d:0>3}", .{ stem[0], i }));
+    std.mem.sort([]const u8, names.items, {}, struct {
+        fn less(_: void, a: []const u8, b: []const u8) bool {
+            return std.mem.order(u8, a, b) == .lt;
+        }
+    }.less);
+    const terms = try arena.alloc(postings.TermEntry, names.items.len);
+    const values = try arena.alloc(postings.Posting, names.items.len);
+    for (terms, values, names.items, 0..) |*entry, *value, name, i| {
+        value.* = .{ .document_index = 0, .term_frequency = 1 };
+        entry.* = .{ .term = name, .document_frequency = 1, .postings_start = i, .postings_length = 1 };
+    }
+    const lengths = try arena.alloc(u32, 1);
+    lengths[0] = @intCast(names.items.len);
+    return .{ .terms = terms, .postings = values, .document_lengths = lengths, .average_document_length = @floatFromInt(names.items.len), .sorted_terms = true };
+}
+
+test "S6-T48: skipRun lands on the first term that does not begin with the prefix, from every term and at every prefix length" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const index = try runFixture(arena);
+    const bytes = try encodeV3Alloc(arena, index);
+    const opened = try openEncodedForTest(bytes, try arena.alloc(u32, 1));
+    defer opened.dictionary.?.destroy();
+    const text = try opened.allocTermBuffer(arena);
+    var runs: usize = 0;
+    for (index.terms, 0..) |from, i| {
+        for (1..from.term.len + 1) |length| {
+            var cursor = try opened.cursorFrom(i, text);
+            try std.testing.expect(try cursor.advance());
+            try cursor.skipRun(length);
+            var want = i + 1;
+            while (want < index.terms.len and std.mem.startsWith(u8, index.terms[want].term, from.term[0..length])) want += 1;
+            if (try cursor.next()) |entry| {
+                try std.testing.expectEqualStrings(index.terms[want].term, entry.term);
+                try std.testing.expectEqual(@as(u32, @intCast(want)), entry.ordinal);
+                // The list's place followed the skip: the term's own list.
+                var lease = try opened.listOf(entry, arena);
+                defer lease.release();
+                try std.testing.expectEqual(@as(usize, 1), lease.items.len);
+                try std.testing.expectEqual(@as(usize, index.terms[want].postings_start), entry.postings_start);
+                // And the walk goes on from there.
+                if (try cursor.next()) |after| try std.testing.expectEqualStrings(index.terms[want + 1].term, after.term);
+            } else try std.testing.expectEqual(index.terms.len, want);
+            runs += 1;
+        }
+    }
+    try std.testing.expect(runs > 4000);
+}
+
+test "S6-T48: skipRun over bytes damaged after the open answers an error or stops, and never reads out of bounds" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const index = try runFixture(arena);
+    const bytes = try encodeV3Alloc(arena, index);
+    const opened = try openEncodedForTest(bytes, try arena.alloc(u32, 1));
+    defer opened.dictionary.?.destroy();
+    const d = opened.dictionary.?;
+    const text = try opened.allocTermBuffer(arena);
+    var failed: usize = 0;
+    var damaged = d.*;
+    const copy = try arena.dupe(u8, d.entries);
+    damaged.entries = copy;
+    var prng = std.Random.DefaultPrng.init(48);
+    const random = prng.random();
+    for (0..3000) |round| {
+        @memcpy(copy, d.entries);
+        damaged.entries = copy;
+        damaged.coded = d.coded;
+        switch (round % 3) {
+            0 => copy[random.uintLessThan(usize, copy.len)] = random.int(u8),
+            1 => damaged.entries = copy[0..random.uintLessThan(usize, copy.len)],
+            else => damaged.coded = d.coded[0..random.uintLessThan(usize, d.coded.len)],
+        }
+        var cursor = damaged.cursor(0, text) catch continue;
+        var steps: usize = 0;
+        while (steps <= index.terms.len) : (steps += 1) {
+            const more = cursor.advance() catch {
+                failed += 1;
+                break;
+            };
+            if (!more) break;
+            cursor.skipRun(1 + round % 3) catch {
+                failed += 1;
+                break;
+            };
+        }
+        try std.testing.expect(steps <= index.terms.len);
+    }
+    try std.testing.expect(failed > 0);
+}
+
 /// One run of the cache's rules, with one of them left out (`plant`): the
 /// first list a query pins is held while every other list passes through a
 /// ceiling that holds three of them; the ceiling is never passed, the held
