@@ -348,17 +348,15 @@ pub const Engine = struct {
         options: hybrid.SearchOptions,
         trace: ?*hybrid.Trace,
     ) ![]hybrid.Result {
-        // S2-T11: the last door. Every entry point validates first (so it can
-        // say so in its own words); this is the one that cannot be forgotten.
-        try Engine.validateQueryText(query_text);
-        // S6-T27: `collapse = exact` walks a deeper ranking; `per_file` has
-        // no effect under `content` (a file already gives every chunk that
-        // ranks).
+        // S6-T27: `collapse = exact` walks a deeper ranking, decided here
+        // once; `per_file` has no effect under `content` (a file already
+        // gives every chunk that ranks). Without it the ranking is this
+        // function's own code (inlined).
         if (options.collapse == .exact) return engine.queryCollapsed(allocator, query_text, query_vector, result_output, options, trace);
-        return engine.queryRanked(allocator, query_text, query_vector, result_output, options, trace);
+        return @call(.always_inline, queryRanked, .{ engine, allocator, query_text, query_vector, result_output, options, trace });
     }
 
-    /// `queryTraced`'s ranking, after its checks.
+    /// `queryTraced`'s ranking.
     fn queryRanked(
         engine: Engine,
         allocator: std.mem.Allocator,
@@ -368,6 +366,9 @@ pub const Engine = struct {
         options: hybrid.SearchOptions,
         trace: ?*hybrid.Trace,
     ) ![]hybrid.Result {
+        // S2-T11: the last door. Every entry point validates first (so it can
+        // say so in its own words); this is the one that cannot be forgotten.
+        try Engine.validateQueryText(query_text);
         const lookup = options.retrieval_mode != .vector;
         if (trace) |t| {
             t.scope_documents = engine.documents;
