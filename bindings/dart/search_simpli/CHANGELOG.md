@@ -8,9 +8,11 @@
 
 **What an update gains**: only the faster splitting of ASCII text. An update that reads 1,000 new files over 20,000 waiting entries is 121 to 96 ms (20 % shorter), highest point unchanged. Updates of 20 waiting entries at 60,000, one open, a handle at rest and the first query after an open are not changed.
 
+**One large file that is not LF Markdown** (a `.txt`, or CR LF text): the working memory of the last file is given back before the word index is built, so a first build does not hold that file's chunks twice. With a 12,000,000-byte `.txt` of short lines last of 201 files the highest point is 123 to 120 MiB (133 without that step), with a 10,000,000-byte `.txt` of prose 94 to 69 MiB (`searchd index`, medians of 10).
+
 **What gains nothing, said plainly.** **An update of a few small files** and **an open**: the same. **Text that is not ASCII** is split as before (its gain above comes from the second change). **No phone, Android, Linux or Windows was measured**: a Mac's figures are not a phone's.
 
-**What changed**: `tokenizePositioned` (`zig/src/core/analyzer_v2.zig`) takes the direct path when no byte is 0x80 or above; `buildGeneration` (`zig/src/core/apply.zig`), when there is no previous generation, collects term numbers in the chunk loop (`ChunkTerms`) and gives the chunker a per-file arena (`Kept.borrow`, `zig/src/core/chunker.zig`, `chunker_md.zig`). Tests: the two tokenizer paths against each other, byte equality with the previous lexical build over random corpora, a bound on what is alive after the chunk loop, the same equality with the per-file arena poisoned, and that an update takes neither fresh-build path; no existing test changed.
+**What changed**: `tokenizePositioned` (`zig/src/core/analyzer_v2.zig`) takes the direct path when no byte is 0x80 or above; `buildGeneration` (`zig/src/core/apply.zig`), when there is no previous generation, collects term numbers in the chunk loop (`ChunkTerms`) and gives the chunker a per-file arena (`Kept.borrow`, `zig/src/core/chunker.zig`, `chunker_md.zig`). Tests: the two tokenizer paths against each other, byte equality with the previous lexical build over random corpora, a bound on what is alive after the chunk loop, a bound on what the per-file arena holds, the same equality with the per-file arena poisoned, and that an update takes neither fresh-build path; no existing test changed.
 
 ## 0.13.22 (S6-T64; contract 2.12.0 unchanged; patch: one open of an index with many waiting entries is 16 to 20 % shorter with 80,000 of them; no API change)
 
