@@ -4867,6 +4867,7 @@ fn buildGeneration(
     // capacity, between chunks and files) have no reader after the chunk loop.
     _ = scratch.reset(.free_all);
     _ = profile_scratch.reset(.free_all);
+    _ = chunk_arena.reset(.free_all);
     stages.mark("build_documents");
     const merged_lexical: Merged = if (fresh_build) built: {
         if (@import("builtin").is_test) test_fresh_builds += 1;
