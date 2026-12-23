@@ -3872,6 +3872,10 @@ fn listsRun(arena: std.mem.Allocator, route: PreviousRoute, keep: bool) ![6][]co
         try takeRoute(&f, route);
         _ = try f.applyOk(step, lists_options);
         listing.* = try arena.dupe(u8, try f.listing());
+        // S6-T67 ruling 8: the held and the released runs are only compared with each other, so
+        // the too large file's record is asked for by itself. Lists given back too early lose it.
+        const now = try manifest.decode(try f.out.readFileAlloc(io, "MANIFEST", a, .unlimited));
+        try std.testing.expectEqual(@as(usize, 1), (try manifest.parseMeta(a, now.meta)).skipped.len);
     }
     try std.testing.expectEqual(@as(usize, 0), poison.live_bytes);
     return listings;
