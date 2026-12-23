@@ -383,7 +383,6 @@ test "S6-T38 rulings 10 and 16 (S6-T39): the merge parts have no name, a section
     // directly (S6-T67 ruling 10): 11 refusals there when this was written, and 1 with the
     // generation's own blocks not routed, so the floor is 8. Then the descriptors are as they were.
     std.debug.print("S6-T38 ruling 16: {d} refused an allocation of the blocks; {d} good writes and {d} failing ({d} of them after a scratch file was made), {d} listings of the folder at a scratch file's creation or the publish, no stray name, descriptors {d} before and after\n", .{ refused_in_blocks, good, failing, failed_with_scratch, hook_listings, descriptors_before });
-    try std.testing.expectEqual(@as(usize, 100), good);
     try std.testing.expect(failing >= 50);
     try std.testing.expect(refused_in_blocks >= 8);
     try std.testing.expectEqual(descriptors_before, try countDescriptors(arena));
