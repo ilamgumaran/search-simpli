@@ -254,6 +254,35 @@ fn tempNamesIn(dir: std.Io.Dir) usize {
     return count;
 }
 
+/// S6-T67 f: an allocator that passes to `backing` and records that it was once refused there.
+const RefusalSeen = struct {
+    backing: std.mem.Allocator,
+    refused: bool = false,
+
+    fn allocator(self: *RefusalSeen) std.mem.Allocator {
+        return .{ .ptr = self, .vtable = &.{ .alloc = alloc, .resize = resize, .remap = remap, .free = free } };
+    }
+    fn alloc(ctx: *anyopaque, len: usize, alignment: std.mem.Alignment, ret_addr: usize) ?[*]u8 {
+        const self: *RefusalSeen = @ptrCast(@alignCast(ctx));
+        return self.backing.rawAlloc(len, alignment, ret_addr) orelse {
+            self.refused = true;
+            return null;
+        };
+    }
+    fn resize(ctx: *anyopaque, memory: []u8, alignment: std.mem.Alignment, new_len: usize, ret_addr: usize) bool {
+        const self: *RefusalSeen = @ptrCast(@alignCast(ctx));
+        return self.backing.rawResize(memory, alignment, new_len, ret_addr);
+    }
+    fn remap(ctx: *anyopaque, memory: []u8, alignment: std.mem.Alignment, new_len: usize, ret_addr: usize) ?[*]u8 {
+        const self: *RefusalSeen = @ptrCast(@alignCast(ctx));
+        return self.backing.rawRemap(memory, alignment, new_len, ret_addr);
+    }
+    fn free(ctx: *anyopaque, memory: []u8, alignment: std.mem.Alignment, ret_addr: usize) void {
+        const self: *RefusalSeen = @ptrCast(@alignCast(ctx));
+        self.backing.rawFree(memory, alignment, ret_addr);
+    }
+};
+
 test "S6-T38 rulings 10 and 16 (S6-T39): the merge parts have no name, a section file has the temporary shape for the length of the write and none after it, nothing of it is mapped after the release and no descriptor is left open, over two hundred writes good and failing" {
     defer resetSeams();
     defer folder_for_hooks = null;
@@ -301,6 +330,9 @@ test "S6-T38 rulings 10 and 16 (S6-T39): the merge parts have no name, a section
     // A hundred failing writes and more: an allocation refused at each point in turn, through the whole write.
     var failing: usize = 0;
     var failed_with_scratch: usize = 0;
+    // S6-T67 f: how many of the failing writes were refused an allocation of the blocks (the routing
+    // below is what makes that possible).
+    var refused_in_blocks: usize = 0;
     var index: usize = 0;
     const third = all[2];
     const base_text = try std.fmt.allocPrint(arena, "# Note 3\n\nthe lantern oil was changed {d} times for the harbour walk\n", .{@as(usize, 99)});
@@ -317,8 +349,9 @@ test "S6-T38 rulings 10 and 16 (S6-T39): the merge parts have no name, a section
         // right after the call, before the attempt's allocator goes.
         const saved_build = apply.test_build_blocks_allocator;
         const saved_encoder = lexical_segment.test_encoder_lists_allocator;
-        apply.test_build_blocks_allocator = failing_allocator.allocator();
-        lexical_segment.test_encoder_lists_allocator = failing_allocator.allocator();
+        var seam = RefusalSeen{ .backing = failing_allocator.allocator() };
+        apply.test_build_blocks_allocator = seam.allocator();
+        lexical_segment.test_encoder_lists_allocator = seam.allocator();
         const outcome = apply.applyChanges(failing_allocator.allocator(), io, prepared.out, third, .{ .keep_generations = 2 });
         apply.test_build_blocks_allocator = saved_build;
         lexical_segment.test_encoder_lists_allocator = saved_encoder;
@@ -327,6 +360,7 @@ test "S6-T38 rulings 10 and 16 (S6-T39): the merge parts have no name, a section
         } else |err| {
             try std.testing.expect(err == error.OutOfMemory or err == error.WriteFailed);
             failing += 1;
+            if (seam.refused) refused_in_blocks += 1;
             if (write_scratch.test_files_made != 0) failed_with_scratch += 1;
             // Asked at the release itself (the failure's own, or the one after the publish), not after the return.
             try std.testing.expect(!scratch_release_mapped);
@@ -343,9 +377,14 @@ test "S6-T38 rulings 10 and 16 (S6-T39): the merge parts have no name, a section
     } else return error.TestUnexpectedResult;
     try std.testing.expect(failed_with_scratch > 50);
     try std.testing.expectEqual(@as(usize, 0), stray_names);
-    // Two hundred writes in all, good and failing, then the descriptors as they were.
-    try std.testing.expect(good + failing >= 200);
-    std.debug.print("S6-T38 ruling 16: {d} good writes and {d} failing ({d} of them after a scratch file was made), {d} listings of the folder at a scratch file's creation or the publish, no stray name, descriptors {d} before and after\n", .{ good, failing, failed_with_scratch, hook_listings, descriptors_before });
+    // S6-T67 f (S6-T61's V4): a hundred good writes, then the failing ones. The number of failing
+    // ones is the number of allocations of one write, which moves with the code, so its floor is
+    // half of what it was measured at; that the sweep reaches the blocks' allocations is asked
+    // directly. Then the descriptors are as they were.
+    std.debug.print("S6-T38 ruling 16: {d} refused an allocation of the blocks; {d} good writes and {d} failing ({d} of them after a scratch file was made), {d} listings of the folder at a scratch file's creation or the publish, no stray name, descriptors {d} before and after\n", .{ refused_in_blocks, good, failing, failed_with_scratch, hook_listings, descriptors_before });
+    try std.testing.expectEqual(@as(usize, 100), good);
+    try std.testing.expect(failing >= 50);
+    try std.testing.expect(refused_in_blocks > 0);
     try std.testing.expectEqual(descriptors_before, try countDescriptors(arena));
     try std.testing.expectEqual(@as(usize, 0), write_scratch.test_files_open);
 }
