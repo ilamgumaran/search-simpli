@@ -16,8 +16,8 @@
 //!    inside the hooks that run at the release itself, never by probing
 //!    addresses after the write has allocated again: a released range can be
 //!    handed out again, so the question is only sound where nothing has been
-//!    allocated since); no descriptor is left open (counted from `/dev/fd` or `/proc/self/fd`, before and after two
-//!    hundred writes, good and failing).
+//!    allocated since); no descriptor is left open (counted from `/dev/fd` or `/proc/self/fd`, before and after a
+//!    hundred good writes and the sweep of failing ones).
 //! 17. A write whose allocation fails at each point in turn leaves the previous
 //!    generation whole and satisfies the same, and a full disk during the
 //!    scratch's write falls back and succeeds.
@@ -283,7 +283,7 @@ const RefusalSeen = struct {
     }
 };
 
-test "S6-T38 rulings 10 and 16 (S6-T39): the merge parts have no name, a section file has the temporary shape for the length of the write and none after it, nothing of it is mapped after the release and no descriptor is left open, over two hundred writes good and failing" {
+test "S6-T38 rulings 10 and 16 (S6-T39): the merge parts have no name, a section file has the temporary shape for the length of the write and none after it, nothing of it is mapped after the release and no descriptor is left open, over a hundred good writes and a sweep of writes that fail at each allocation point in turn" {
     defer resetSeams();
     defer folder_for_hooks = null;
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
@@ -327,7 +327,7 @@ test "S6-T38 rulings 10 and 16 (S6-T39): the merge parts have no name, a section
     try std.testing.expectEqual(good * 6, hook_listings);
     try std.testing.expectEqual(descriptors_before, try countDescriptors(arena));
     const before = try wm.listing(arena, prepared.out);
-    // A hundred failing writes and more: an allocation refused at each point in turn, through the whole write.
+    // The failing writes: an allocation refused at each point in turn, through the whole write.
     var failing: usize = 0;
     var failed_with_scratch: usize = 0;
     // S6-T67 f: how many of the failing writes were refused an allocation of the blocks (the routing
