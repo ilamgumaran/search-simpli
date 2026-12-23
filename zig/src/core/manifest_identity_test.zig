@@ -14,6 +14,28 @@ const ChunkerEntry = manifest.ChunkerEntry;
 const RootEntry = manifest.RootEntry;
 const PendingEntry = manifest.PendingEntry;
 
+// ------------------------------------------------- the reference's own types ---
+
+/// S6-T65 ruling 23: `T` with the same fields and no default values. The reference below writes
+/// each of its four values through it, so a field added to one of those types and not given there
+/// is a "missing struct field" at compile time, not a default that both sides hold.
+fn Strict(comptime T: type) type {
+    const fields = @typeInfo(T).@"struct".fields;
+    var names: [fields.len][]const u8 = undefined;
+    var types: [fields.len]type = undefined;
+    for (fields, &names, &types) |field, *name, *Type| {
+        name.* = field.name;
+        Type.* = field.type;
+    }
+    return @Struct(.auto, null, &names, &types, &@splat(.{}));
+}
+
+fn real(comptime T: type, given: Strict(T)) T {
+    var out: T = undefined;
+    inline for (@typeInfo(T).@"struct".fields) |field| @field(out, field.name) = @field(given, field.name);
+    return out;
+}
+
 // ------------------------------------------------- the tree parse of 0.13.19 ---
 
 /// `manifest.parseMeta` at `7e5c6998` (package 0.13.19), the tree parse, copied with one change:
@@ -56,11 +78,11 @@ fn parseMetaTree(allocator: std.mem.Allocator, backing: std.mem.Allocator, meta:
         const id = item.object.get("id") orelse return error.InvalidMeta;
         const params = item.object.get("params") orelse return error.InvalidMeta;
         if (id != .string or id.string.len == 0 or params != .object) return error.InvalidMeta;
-        entry.* = .{
+        entry.* = real(ChunkerEntry, .{
             .id = try allocator.dupe(u8, id.string),
             .max_chars = try positiveField(params.object, "max_chars"),
             .overlap_lines = try nonNegativeField(params.object, "overlap_lines"),
-        };
+        });
     }
     const root_values = object.get("roots") orelse return error.InvalidMeta;
     if (root_values != .array) return error.InvalidMeta;
@@ -75,14 +97,14 @@ fn parseMetaTree(allocator: std.mem.Allocator, backing: std.mem.Allocator, meta:
         if (retain != .bool) return error.InvalidMeta;
         const origin = item.object.get("origin") orelse std.json.Value{ .string = "folder" };
         if (origin != .string or origin.string.len == 0) return error.InvalidMeta;
-        entry.* = .{
+        entry.* = real(RootEntry, .{
             .root_id = try allocator.dupe(u8, root_id.string),
             .label = try allocator.dupe(u8, label.string),
             .kind = try allocator.dupe(u8, kind.string),
             .required_labels = try parseLabels(allocator, item.object.get("required_labels")),
             .retain_source = retain.bool,
             .origin = try allocator.dupe(u8, origin.string),
-        };
+        });
     }
     for (roots, 0..) |root, index| {
         for (roots[0..index]) |earlier| if (std.mem.eql(u8, earlier.root_id, root.root_id)) return error.InvalidMeta;
@@ -115,7 +137,7 @@ fn parseMetaTree(allocator: std.mem.Allocator, backing: std.mem.Allocator, meta:
         else => return error.InvalidMeta,
     };
     const absent = last.profile == .number_string and std.mem.eql(u8, last.profile.number_string, "absent");
-    return .{
+    return real(Meta, .{
         .profile_value = if (absent) null else try std.json.Stringify.valueAlloc(allocator, last.profile, .{}),
         .profile_repeated = repeated,
         .chunkers = chunkers,
@@ -133,7 +155,7 @@ fn parseMetaTree(allocator: std.mem.Allocator, backing: std.mem.Allocator, meta:
             } else null,
             else => null,
         } else null,
-    };
+    });
 }
 
 fn parseFileList(allocator: std.mem.Allocator, value: ?std.json.Value) error{ OutOfMemory, InvalidMeta }![]PendingEntry {
@@ -152,13 +174,13 @@ fn parseFileList(allocator: std.mem.Allocator, value: ?std.json.Value) error{ Ou
                 .integer => |n| std.math.cast(u64, n) orelse return error.InvalidMeta,
                 else => return error.InvalidMeta,
             };
-            entry.* = .{
+            entry.* = real(PendingEntry, .{
                 .root_id = try allocator.dupe(u8, root_id.string),
                 .path = try allocator.dupe(u8, path.string),
                 .size = size,
                 .required_labels = try parseLabels(allocator, item.object.get("required_labels")),
                 .reason = if (item.object.get("reason")) |r| (if (r == .string) try allocator.dupe(u8, r.string) else return error.InvalidMeta) else null,
-            };
+            });
         }
     }
     return entries;
