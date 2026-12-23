@@ -61,11 +61,11 @@ Side value   document key, name, value, own sequence
   "should": [ {"group": [ {"field": "body", "term": "waterproof", "weight": 5.75} ]} ],
   "filter": [ {"value": "price", "below": [10000, 2]}, {"value": "in_stock", "is": true} ],
   "field_norms": {"title": {"average": 6.5, "b": 0.5}, "body": {"average": 210.0, "b": 0.75}},
-  "k1": 1.2, "order": ["score", "margin_rank:asc", "key"],
-  "group_cap": {"by": "variant_of", "most": 1},
+  "k1": 1.2, "order": ["score_step", "margin_rank:asc", "score", "key", "partition"], "score_step": 2.0,
+  "group_cap": {"by": "variant_of", "most": 1}, "cap_at_asker": {"by": "hash", "most": 1, "over": 100},
   "facets": [ {"value": "brand", "most": 20} ],
-  "counts_version": "…", "features_needed": ["values", "facets"],
-  "rights": "…signed…", "time_ms": 120, "need": "any" }
+  "counts_version": "…", "counts_age_seconds": 3600, "depth_left": 4, "features_needed": ["values", "facets"],
+  "rights": "…signed, for this plan_id, short-lived…", "time_ms": 120, "need": "any", "reach": "routed" }
 ```
 
 (Invented. The present analyser's true identity will be used.) Rules:
@@ -73,7 +73,11 @@ Side value   document key, name, value, own sequence
 - The plan is **final**: no leaf adds, drops or changes a word.
 - Weights are 32-bit floats. In a text encoding they are written so that the same bits come back; in a binary one, as bits.
 - **`features_needed`**: anything not known means refusal of the whole plan. Fields an instance does not know that are *not* listed there may be passed on untouched and ignored. This is how the protocol can grow.
-- `plan_id` is a hash of the plan without time and rights. Answers repeat it.
+- `plan_id` is a hash of the plan without time, rights and depth left. Answers repeat it, with the counts' version and age. **Same plan, same data, same answer.** The same words from two askers may be two plans.
+- **`order` belongs to the plan and is applied at every level**, never only at the asker. `score_step` cuts the score into coarse steps (the largest whole number not above score ÷ step), so that a shop's figure can decide inside one.
+- One `group_cap` is applied in the tree. `cap_at_asker` comes after the merge, over a longer list, by definition ([distributed search, section 4](distributed-search.md#4-the-rule-of-merging-and-when-it-is-exact)).
+- `after` holds the place, the sequence digest, and the groups already shown with their counts.
+- `reach` is `routed`, `all` or `wide`. A wide question needs a right that names it.
 - Every part has a limit: words, groups, filters, k, bytes.
 
 ## 5. Scoring, version `bm25-w1`
@@ -87,11 +91,14 @@ part  = weight × (tf × (k1 + 1)) / (tf + k1 × norm)
 
 - 32-bit IEEE 754, nearest, ties to even; each operation rounded; **from left to right as the full specification writes it out**; no fusing.
 - `length` is the number of words the analyser gives. Not a compressed approximation.
+- **Whole numbers above 2^24** do not fit a 32-bit float exactly. A count or length becomes one by rounding to nearest, ties to even, in one step.
+- **The final sum is taken in the plan's order**, even when an implementation read the words in another order in order to skip.
+- **Upper bounds used for skipping are rounded up.** A bound a hair too low drops a right result.
 - No logarithm, no exponent, no root. Not a number or infinite anywhere: refuse the plan.
 - How the *planner* gets weights is **recommended, not fixed** (inverse document frequency as today). Two planners may weigh differently; one plan gives one ranking.
 
-This is close to today's `scoring.zig`, which computes rarity inside. The title rule `title-field-v1` and the folding groups must be expressed in this form, or be given another scoring version. **That they can be is not shown yet**
-([VQ-02](open-questions.md)).
+This is close to today's `scoring.zig`, which computes rarity inside. The folding groups are close to this form too: they take the best member and never the sum. **The title rule `title-field-v1` does not fit.** It multiplies a file's title score by the share of the question's words found in the
+title, a product over the whole question, which no sum of weights can give. Either the plan gets a title part with that share in it, or the rule is replaced ([VD-22](decisions.md#vd-22-what-becomes-of-the-title-rule)).
 
 **Vectors**, as an option: 8-bit whole numbers, exact dot product in whole numbers, model identity must match, else refuse.
 
@@ -100,15 +107,18 @@ This is close to today's `scoring.zig`, which computes rarity inside. The title 
 ```json
 { "plan_id": "…", "from": "…instance…",
   "lists": [ {"channel": "words", "merge": "score", "exact": true, "hits": [
-     {"key": "…", "partition": "shoes-12", "owner": "…", "served_by": "…",
-      "term": 4, "sequence": 90217, "score": 14.375, "order_values": [3],
-      "group": "…", "hash": "…", "signature": "…"} ],
+     {"key": "…", "p": 0, "score": 14.375, "order_values": [3], "group": "…", "hash": "…",
+      "lengths": [9, 212], "counts": [[1, 0], [3, 2]]} ],
      "best_not_sent": 0.0 } ],
-  "facets": [ {"value": "brand", "counts": [["Northpath", 120]], "error_at_most": 0} ],
+  "partitions": [ {"partition": "shoes-12", "owner": "…", "served_by": "…", "term": 4, "sequence": 90217} ],
+  "counts_version": "…", "counts_age_seconds": 3600,
+  "facets": [ {"value": "brand", "counted": "variants", "counts": [["Northpath", 120]], "error_at_most": 0} ],
   "coverage": { "…": "see distributed search, section 8" } }
 ```
 
-Text comes by a second message, `fetch`, with keys, places and a byte budget. A fetch checks rights again.
+- **Identities stand once**, in `partitions`; a hit names its partition by number (`p`). A hit then takes about 150 bytes in JSON and 70 in binary, against about 400 and 200 with all of it repeated. A merger renumbers `p` and changes nothing else.
+- `lengths` and `counts`, per field and per word of the plan, let the asker recompute the score.
+- Text comes by a second message, `fetch`, with keys, places and a byte budget. It brings the leaf's **signature** over the hit, its partition's line, the text and `plan_id`. A fetch checks rights again.
 
 ## 7. Messages
 
@@ -132,11 +142,11 @@ For a model's host, [MCP](../mcp-server.md) stays the front door. It is not used
 
 1. **Total order**: score high to low, then the plan's order values, then key, then partition. All of it by bits and bytes, no language-dependent sorting.
 2. **At most k** hits per list, the first k in the order, after doubles and group caps.
-3. **Nothing changed** in a hit.
-4. **One answer per partition.**
+3. **Nothing changed** in a hit, except the number that points into `partitions`.
+4. **One answer per partition, one path per partition.** A parent names what each child covers; the sets do not overlap; a child never widens its own. Copies are asked only by the same parent. `depth_left` falls by one at each level, and at 0 no one is asked.
 5. **Lists stay apart** by channel and class.
-6. **Coverage adds up.** Known = the sum of the parts. A silent child is counted by its parent.
-7. **`exact`** is true only if every child's list is, and none was cut below k.
+6. **Coverage adds up.** Known = answered + skipped + not asked + too old + late + unreachable + refused + mismatch. What may not be disclosed is outside "known". A silent child is counted by its parent.
+7. **`exact`** is true only if every child's list is, none was cut below k, and a cap at the asker left at least k.
 8. **`best_not_sent`** is the largest of the children's and its own.
 9. **Any grouping, any order of arrival, any repetition** gives the same list (associative, commutative, idempotent).
 10. A merger that is late **sends what it has**. It never waits for perfection and never pretends.
@@ -159,9 +169,9 @@ standard output, as `searchd serve` does today ([service](../zig-rpc-service.md)
 | Part | Contents | Passed when |
 | --- | --- | --- |
 | **S1 Words** | Texts in many scripts and the words they give | Equal |
-| **S2 Scores** | Numbers in, bits out, with hard cases | Equal bits |
+| **S2 Scores** | Numbers in, bits out, with hard cases: counts above 2^24, bounds with and without skipping | Equal bits |
 | **S3 Search** | Small collections, plans, full answers | Equal |
-| **S4 Merge** | Lists and random trees from a seed; doubles, ties, caps, empty, late | Equal to one global sort |
+| **S4 Merge** | Lists and random trees from a seed; doubles, ties, one cap, empty, late. **Also:** the cap at the asker, with the reader's counter-example; page two with groups shown; two parents with overlapping sets; a circle in the map | Equal to one global sort; or refused; or marked not exact where it is not |
 | **S5 Coverage** | Trees with silent, refusing, late, old children | The sum holds, the reasons are right |
 | **S6 Refusal** | Unknown features, too large, no right, damaged | Refused, right reason, no crash |
 | **S7 Rights** | Each question with and without hidden documents | **Not one byte differs** |

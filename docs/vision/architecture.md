@@ -93,23 +93,25 @@ in, the same kind of answer comes out. That is why "one device" and "a thousand 
 If a phone leaves something out, such as vectors, its card says so and **the coverage of an answer shows it**. It is never found
 out from worse results.
 
-## 6. Three sizes of network
+## 6. Four sizes of network
 
 These are different products with different promises. Treating them as one is how such designs fail.
 
-| | **Fleet** | **Circle** | **Open federation** |
-| --- | --- | --- | --- |
-| Example | A shop's catalogue on 300 servers | One family's phones and a home computer | Libraries that each run their own engine |
-| Members | One owner, always on | Known, often asleep | Independent; some unknown |
-| Partition map | Complete | Complete, often stale | Not known in full |
-| Scores | One ruler | One ruler | One ruler inside a member; ranks between members |
-| Promise | Exact over what answered; normally all | Exact over what answered; missing devices named | Best effort; shares capped per source |
-| Grows to | Thousands of instances per question | Tens | Many members, few asked per question |
-| Phase | 7 | 6 | 8, and only if the evidence asks for it |
+| | **Circle** | **Managed devices** | **Fleet** | **Open federation** |
+| --- | --- | --- | --- | --- |
+| Example | One family's phones and a home computer | A company's laptops, a chain's tills, a school's tablets | A shop's catalogue on 300 servers | Libraries that each run their own engine |
+| Members | Known, often asleep | Hundreds to many thousands, **one authority**, partly asleep | One owner, always on | Independent; some unknown |
+| Partition map | Complete, often stale | Complete, partly stale | Complete | Not known in full |
+| Scores | One ruler | One ruler | One ruler | One ruler inside a member; ranks between members |
+| Asked in parallel by one question | All that are awake: about ten | **All that are awake and powered: up to several thousand** | All that may match: thousands of servers | Many members, few asked |
+| Limited by | Sleep | The devices' own time: 1 % of a core carries about 86,400 all-device questions a day | Cores and bytes at the asker | Trust |
+| Promise | Exact over what answered; missing devices named | Exact over what answered; missing ones counted, and named to those who may know | Exact over what answered; normally all | Best effort; shares capped per source |
+| Phase | 6 | 7, first part | 7, second part | 8, and only if the evidence asks for it |
 
-**What about millions?** Millions of devices can belong to a realm and write and search at the same time. **One question
-does not go to millions.** The arithmetic is in
-[distributed search](distributed-search.md#2-why-one-question-must-not-go-to-every-device).
+**Managed devices** were missing from the first draft. They are the brief's "hundreds and thousands of devices in parallel", and they can be had: one authority solves identity and the map, and most such devices are computers with power. Those asleep are answered for by helpers.
+
+**What about millions?** Millions of devices can belong to a realm and write and search at the same time. **One question does not go to millions by default.** A **wide question** may: it is patient, needs a right of its own, and the realm allows a stated
+number of them, about one a second for everyone together. The arithmetic is in [distributed search](distributed-search.md#2-how-many-devices-can-one-question-reach).
 
 ## 7. Three ways to deploy, one engine
 
@@ -120,7 +122,7 @@ does not go to millions.** The arithmetic is in
 ## 8. Which parts are optional
 
 Everything above layer 4 except one interface. Also: vectors, spelling help, facets, the fast kernels, self-measurement,
-signatures (inside a realm that trusts its network). **Not optional anywhere:** authorization before ranking,
+signatures on results (only inside a fleet run by one operator; everywhere else they are required). **Not optional anywhere:** authorization before ranking,
 source identity, coverage, checksums, bounded work, the one order of results.
 
 ## 9. Choices made here, and what was rejected
