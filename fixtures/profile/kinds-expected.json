@@ -1,0 +1,154 @@
+{
+ "schema": "profile-kind-labels-v1",
+ "about": "S6-T28 Part 2, ruling P10: invented files whose kind the extension does not decide (no extension, a .txt holding each kind, a wrong extension), each with the kind the builder reads in it, written and committed before the decision list ran on them. Weak evidence: the labels and the rules have one author.",
+ "files": {
+  "inbox/agenda": {
+   "kind": "markdown",
+   "why": "Markdown headings and bullets without a .md name"
+  },
+  "inbox/backup": {
+   "kind": "source",
+   "why": "a shell script with a shebang"
+  },
+  "inbox/build": {
+   "kind": "source",
+   "why": "Python code without a name that says so"
+  },
+  "inbox/config": {
+   "kind": "structured",
+   "why": "INI sections with key = value lines"
+  },
+  "inbox/costs": {
+   "kind": "table",
+   "why": "comma-separated rows with four fields each and a header"
+  },
+  "inbox/events": {
+   "kind": "structured",
+   "why": "JSON lines, one object per line"
+  },
+  "inbox/feed": {
+   "kind": "structured",
+   "why": "an XML document"
+  },
+  "inbox/kolam": {
+   "kind": "list",
+   "why": "four short Tamil item lines"
+  },
+  "inbox/marks": {
+   "kind": "other-text",
+   "why": "ruled lines of symbols, nothing to read"
+  },
+  "inbox/minutes": {
+   "kind": "prose",
+   "why": "two sentences of running text"
+  },
+  "inbox/page": {
+   "kind": "source",
+   "why": "a web page (HTML is source, ADR 0007 K4)"
+  },
+  "inbox/rota": {
+   "kind": "table",
+   "why": "tab-separated rows of three fields with a header"
+  },
+  "inbox/server": {
+   "kind": "log",
+   "why": "every line starts with a timestamp and a level"
+  },
+  "inbox/settings": {
+   "kind": "structured",
+   "why": "one JSON object"
+  },
+  "inbox/shopping": {
+   "kind": "list",
+   "why": "five short item lines, no sentence ends, no extension"
+  },
+  "txt/data.txt": {
+   "kind": "structured",
+   "why": "a JSON array"
+  },
+  "txt/items.txt": {
+   "kind": "list",
+   "why": "a bulleted list"
+  },
+  "txt/keys.txt": {
+   "kind": "structured",
+   "why": "YAML-like keys with indented values"
+  },
+  "txt/pipes.txt": {
+   "kind": "table",
+   "why": "a pipe table with a separator row"
+  },
+  "txt/plain.txt": {
+   "kind": "prose",
+   "why": "running sentences"
+  },
+  "txt/readme.txt": {
+   "kind": "markdown",
+   "why": "Markdown headings and bullets in a .txt"
+  },
+  "txt/script.txt": {
+   "kind": "source",
+   "why": "JavaScript in a .txt"
+  },
+  "txt/server.txt": {
+   "kind": "log",
+   "why": "syslog-stamped lines"
+  },
+  "txt/symbols.txt": {
+   "kind": "other-text",
+   "why": "an empty box drawn in symbols"
+  },
+  "txt/table.txt": {
+   "kind": "table",
+   "why": "semicolon-separated rows of four fields"
+  },
+  "txt/tamil.txt": {
+   "kind": "prose",
+   "why": "Tamil sentences"
+  },
+  "wrong/app.csv": {
+   "kind": "log",
+   "why": "a log named .csv (no commas)"
+  },
+  "wrong/data.md": {
+   "kind": "structured",
+   "why": "a JSON object named .md"
+  },
+  "wrong/events.yaml": {
+   "kind": "structured",
+   "why": "JSON lines named .yaml"
+  },
+  "wrong/feed.html": {
+   "kind": "structured",
+   "why": "an XML document named .html (not a web page)"
+  },
+  "wrong/letter.json": {
+   "kind": "prose",
+   "why": "a letter named .json; not JSON, so the extension decides (an expected miss of rule K8)"
+  },
+  "wrong/notes.csv": {
+   "kind": "list",
+   "why": "short item lines named .csv; no field separator, so the extension decides (an expected miss of rule K8)"
+  },
+  "wrong/page.md": {
+   "kind": "source",
+   "why": "a web page named .md"
+  },
+  "wrong/rows.json": {
+   "kind": "table",
+   "why": "tab-separated rows named .json"
+  },
+  "wrong/server.md": {
+   "kind": "log",
+   "why": "a log named .md"
+  },
+  "wrong/sheet.py": {
+   "kind": "table",
+   "why": "semicolon-separated rows named .py"
+  },
+  "wrong/table.log": {
+   "kind": "table",
+   "why": "a CSV table named .log"
+  }
+ }
+}

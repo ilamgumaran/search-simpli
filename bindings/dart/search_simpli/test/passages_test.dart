@@ -1,4 +1,4 @@
-/// S6-T27 (CAP-26, contract 2.11.0): `perFile` and `collapse` through the
+/// S6-T27 (CAP-26, contract 2.13.0): `perFile` and `collapse` through the
 /// Dart binding, which sends them to `ss_query` and reads `same_file_rank`,
 /// `also_in` and `also_in_more` back. The folders are those of
 /// `tests/test_passages_interfaces.py` (invented), and the pinned answers are

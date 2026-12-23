@@ -1,0 +1,80 @@
+# S6-T29 Part 2, ruling 8: the orders for the one timed set of Part 2, F's own A/A (the rule's noise in the mode the
+# library now ships in; ADR 0008 section 8). Written, committed and pushed before the set runs; no timed number of
+# this set exists as these orders are written, so nothing below is chosen after one. The set waits for the
+# orchestrator's word that the machine is awake and quiet; a refused gate is not loosened, and a run it refuses is
+# owed, taken once, whole, later (run_set.sh). Speed against S is not re-taken: Part 1's set F stands.
+#
+# HARNESS, unchanged: S6-T14's scripts/prototypes/s6t14/run_timing.sh, gate.sh and summarize.py over
+# scripts/prototypes/s6t9/bench.py bench, driven by Part 1's scripts/prototypes/s6t29/run_set.sh. The load gate
+# (the app check lock absent, the 5-minute load below 4.0, no toolchain at 20 % CPU or more in top's top eight) runs
+# before every process. Taken by
+#   bash scripts/prototypes/s6t29/run_set.sh <scratch> AF 0 scripts/prototypes/s6t29/part2/orders-aa.txt
+# after
+#   bash scripts/prototypes/s6t29/prepare.sh <scratch> scripts/prototypes/s6t29/part2/orders-aa.txt check
+# (each variant's own index copy, every variant's answers against Faa1's, every sha: line). After the set:
+# pmset -g log is read for Sleep, Wake and DarkWake in the set's window; a run with one inside it is discarded whole
+# and taken again once. The time the last run ends goes to <scratch>/timing-done-aa.txt.
+#
+# CELLS (S6-T28's and Part 1's, unchanged): per corpus (timing-10k, prose-10k, tamil-10k: 10,000 files each, Part
+# 1's <scratch>/corpora and <scratch>/queries copied byte for byte), open, every warm query p50 under content,
+# filename and both, every find p50: 166 judged cells.
+#
+# BUILDS (scripts/prototypes/s6t29/mkbuild.sh, one `git archive` each with its own local and global Zig caches, Zig
+# 0.16.0, macOS arm64; every one -Doptimize=ReleaseFast with mac.patch, which builds the macOS dylib alone and changes
+# none of its bytes). The tree is this task's head with the build change, HEAD_TREE below: the library that ships.
+#   Faa1, Faa2, Faa3   three builds of HEAD_TREE from three archives (byte for byte one another and the committed
+#                      macOS native: part2/aa-builds.txt)
+#   Fcl                HEAD_TREE plus 3,008 never-run blocks at place l (snapshot_open.loadEngine, every open)
+#   Fci                HEAD_TREE plus 688 never-run blocks at place i (indexer.walkAndApply, the writer's path)
+# The controls are `main` plus never-run code, and in an A/A `main` is the head's tree. Their counts are the ones
+# Part 1 sized in F (docs/evidence/s6-t29/controls.txt: A-F-l3008 and A-F-ci, each within 160 B of 28592b6's
+# __text gain over 1046936 in F, +266,176 B), as Part 1's O A/A took O's counts with C. They are not re-sized.
+# Built on HEAD_TREE they add +266,200 B (Fcl) and +266,012 B (Fci) of __text over Faa1 (part2/aa-builds.txt).
+# Every variant opens its own copy (cp -R) of 28592b6's index as Part 1 built it (<scratch>/idx/C-S); the head's
+# ReleaseFast searchd writes the same bytes (part2/aa-builds.txt, diff -r).
+#
+# SET AF (runs 91-95; 5 variants x 3 corpora = 15 processes a run). A full 5 x 5 Latin square as Part 1's AS and AO
+# (each build holds each position once), the corpora rotated left by (r - 1) mod 3. Judged in three arrangements,
+# each build in turn the head with the other two as main and main2:
+#   python3 -I scripts/prototypes/s6t14/summarize.py Faa2 Faa1 Faa3,Fcl,Fci <scratch>/t/out/query-run9[1-5].jsonl
+#   python3 -I scripts/prototypes/s6t14/summarize.py Faa3 Faa2 Faa1,Fcl,Fci <rows 91-95>
+#   python3 -I scripts/prototypes/s6t14/summarize.py Faa1 Faa3 Faa2,Fcl,Fci <rows 91-95>
+#   then python3 -I scripts/prototypes/s6t29/aa_cells.py on the three outputs (counts, and the cells that repeat).
+# ESTIMATE: Part 1's AS took 7 min 42 s (6.2 s a process) and its set F, mostly F builds, 4.8 s a process; so about
+# 6 to 8 minutes of runs.
+# EXPECTATION, before measuring: in F, Part 1's never-run controls moved 2 and 3 cells and main2 1 cell
+# (docs/evidence/s6-t29/moves.txt), and FC, the same bytes as FB, failed 1 cell where FB failed none. So 0 to 3
+# cells fail in each arrangement, at most one cell fails in more than one arrangement, and the prose `warm filename`
+# and `warm both` cells that moved with placement in S, O and M do not appear among them. Every cell answers alike
+# in every variant and run.
+#
+# HEAD_TREE: b99698c, the commit that made the build change and the natives. The five archives are of it. Nothing
+# under zig/, contracts/ or bindings/dart/search_simpli/tool/ changes after it on this branch before the set (checked
+# by `git diff --stat b99698c HEAD -- zig contracts bindings/dart/search_simpli/tool`, which prints nothing).
+#
+# SETS AND RUNS (run_set.sh reads `runs:`; prepare.sh reads `set:`, `variant:` and `sha:`)
+set:AF Faa1 Faa2 Faa3 Fcl Fci
+runs:AF 91 92 93 94 95
+run91:Faa1 Faa2 Faa3 Fcl Fci
+corpora91:timing-10k prose-10k tamil-10k
+run92:Faa2 Faa3 Fcl Fci Faa1
+corpora92:prose-10k tamil-10k timing-10k
+run93:Faa3 Fcl Fci Faa1 Faa2
+corpora93:tamil-10k timing-10k prose-10k
+run94:Fcl Fci Faa1 Faa2 Faa3
+corpora94:timing-10k prose-10k tamil-10k
+run95:Fci Faa1 Faa2 Faa3 Fcl
+corpora95:prose-10k tamil-10k timing-10k
+#
+# VARIANTS: `variant:NAME BUILD TREE` (the library of <scratch>/b/BUILD; its own copy of <scratch>/idx/TREE-S/<corpus>)
+variant:Faa1 H-F-aa1 C
+variant:Faa2 H-F-aa2 C
+variant:Faa3 H-F-aa3 C
+variant:Fcl H-F-l3008 C
+variant:Fci H-F-i688 C
+# SHA256 (first 16 hex digits) of every variant's library, checked by prepare.sh
+sha:Faa1 43d0e6b9860e72d9
+sha:Faa2 43d0e6b9860e72d9
+sha:Faa3 43d0e6b9860e72d9
+sha:Fcl ba6d23db58e0f433
+sha:Fci dd56a41805e1d8d8

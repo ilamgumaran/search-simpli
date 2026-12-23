@@ -1,0 +1,85 @@
+{
+ "files": 100000,
+ "words_of_3_letters_or_more": 1331046,
+ "distinct_df_values": 38,
+ "words_per_df": {
+  "1": 6899,
+  "2": 36030,
+  "3": 94570,
+  "4": 166706,
+  "5": 220060,
+  "6": 231744,
+  "7": 203939,
+  "8": 153559,
+  "9": 101349,
+  "10": 59025,
+  "11": 31178,
+  "12": 15034,
+  "13": 6732,
+  "14": 2683,
+  "15": 976,
+  "16": 354,
+  "17": 117,
+  "18": 29,
+  "19": 12,
+  "20": 2,
+  "21": 2,
+  "6250": 30,
+  "12500": 1,
+  "71538": 1,
+  "71544": 1,
+  "71593": 1,
+  "71603": 1,
+  "71664": 1,
+  "71706": 1,
+  "71728": 1,
+  "71752": 1,
+  "71768": 1,
+  "71769": 1,
+  "71784": 1,
+  "71787": 1,
+  "71847": 1,
+  "71855": 1,
+  "71910": 1
+ },
+ "widest_gap": {
+  "largest_df_below": 21,
+  "smallest_df_above": 6250,
+  "words_at_largest_df_below": 2,
+  "words_at_smallest_df_above": 30
+ },
+ "bands": {
+  "in-1-file": {
+   "words": 6899,
+   "df_min": 1,
+   "df_max": 1,
+   "requests": 5,
+   "request_df_min": 1,
+   "request_df_max": 1
+  },
+  "in-2-to-0.5pct": {
+   "words": 1324101,
+   "df_min": 2,
+   "df_max": 21,
+   "requests": 5,
+   "request_df_min": 4,
+   "request_df_max": 9
+  },
+  "in-0.5-to-10pct": {
+   "words": 30,
+   "df_min": 6250,
+   "df_max": 6250,
+   "requests": 5,
+   "request_df_min": 6250,
+   "request_df_max": 6250
+  },
+  "in-over-10pct": {
+   "words": 16,
+   "df_min": 12500,
+   "df_max": 71910,
+   "requests": 5,
+   "request_df_min": 71538,
+   "request_df_max": 71855
+  }
+ }
+}

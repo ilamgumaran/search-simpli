@@ -1,14 +1,24 @@
 # Local knowledge tool protocol
 
-Status: implemented over standard input/output by both the Python reference (`src/search_platform/tool_server.py`) and persisted Zig engine (`zig/src/interfaces/rpc.zig`, launched with `searchd serve`), and over MCP by `searchd mcp` (S3-T6, [MCP server](mcp-server.md)). Contract 2.0.0 (S3-T4) adds the folder-knowledge methods `find`, `outline`, `read_span`, `list_files`, `roots` and the write method `apply_changes` to the Zig server only, and contract 2.10.0 (S6-T24) adds `scan`; the Python reference keeps the four methods below. Every request shape is in `contracts/tool-request.schema.json` (version 2).
+Status: implemented over standard input/output by both the Python reference (`src/search_platform/tool_server.py`) and persisted Zig engine (`zig/src/interfaces/rpc.zig`, launched with `searchd serve`), and over MCP by `searchd mcp` (S3-T6, [MCP server](mcp-server.md)). Contract 2.0.0 (S3-T4) adds the folder-knowledge methods `find`, `outline`, `read_span`, `list_files`, `roots` and the write method `apply_changes` to the Zig server only, and contract 2.10.0 (S6-T24) adds `scan` and 2.11.0 (S6-T28) `profile` and `folder_profile`; the Python reference keeps the four methods below. The request shapes of the methods to 2.0.0 are in `contracts/tool-request.schema.json` (version 2); every method's request and result schema is in `contracts/tools/`.
 
 ## Purpose
 
 The process turns one immutable local index into a narrow read-only capability that an LLM wrapper, skill, or agent can call. It does not give the model arbitrary filesystem access.
 
-Transport is newline-delimited JSON-RPC 2.0: one request object per input line and one response object per output line. Standard input/output keeps the first integration local and dependency-free. An MCP or HTTP adapter can map to the same methods later.
+Transport is newline-delimited JSON-RPC 2.0: one request object per input line and one response object per output line. Standard input/output keeps the first integration local and dependency-free.
 
 ## Start
+
+The product's server is the Zig one, `searchd serve` (JSON-RPC over standard input/output, or loopback HTTP with `--http`), and `searchd mcp` for MCP clients. Build it and serve an index ([README, five-minute start](../README.md#five-minute-start)):
+
+```sh
+cd zig && zig build -Doptimize=ReleaseFast && cd ..
+./zig/zig-out/bin/searchd index fixtures/knowledge --out .search/demo
+./zig/zig-out/bin/searchd serve .search/demo
+```
+
+The Python process is the reference implementation of the first four methods, kept to check the Zig server against (it needs no Zig):
 
 ```sh
 python3 search.py index fixtures/knowledge --out .search/index.json
@@ -69,6 +79,15 @@ Contract 2.10.0 (S6-T24), read-only; the rules are in [scan](scan.md). Parameter
 {"jsonrpc":"2.0","id":6,"method":"scan","params":{"pattern":"TS-\\d{4}","mode":"regex","roots":["school"]}}
 ```
 
+### `profile` and `folder_profile`
+
+Contract 2.11.0 (S6-T28), read-only; the record and the counts are in [profile](profile.md). `profile` takes `root_id` and `path` (required) and `roots`; it returns `request`, `generation`, `scope`, `warnings` and `profile`: the `profile-v1` record (`root_id`, `path`, `kind`, `bytes`, `lines`, `scripts`, `title`, `headings`, `terms`, `dates`, `numbers`, `table`, `modified_ms`, `content_hash`, `same_as`), or `null` with the warning `not_profiled` for an indexed file without a record (a pending file). Both operations add the warning `profile_section_unusable` when the generation binds a profile section the reader could not use; the records are then made from the source section. A file outside the scope or not indexed is `-32004` with `read_span`'s message. `folder_profile` takes `roots` and `path_prefix`; it returns `request`, `generation`, `scope`, `warnings`, `files`, `not_profiled`, `kinds`, `scripts`, `folders`, `dates`, `terms` and `copies` over the files `list_files` gives for the same scope.
+
+```json
+{"jsonrpc":"2.0","id":7,"method":"profile","params":{"root_id":"school","path":"science-notes.md"}}
+{"jsonrpc":"2.0","id":8,"method":"folder_profile","params":{"roots":["school"],"path_prefix":"notes"}}
+```
+
 ### `outline`
 
 Parameters: `root_id`, `path` (both required), `roots`. Returns `front_matter` (or null), `headings` (`level`, `text`, `line`, `end_line`), `lines`, `chunker`.
@@ -87,7 +106,7 @@ Parameters: `roots`. Returns `roots` (`root_id`, `label`, `kind`, `files`, `docu
 
 ### `apply_changes` (only with `--allow-write`)
 
-Parameters: the change request itself (`expect_generation`, `roots`, `changes`; `docs/folder-knowledge-implementation.md` §6). Publishes one new generation and returns its report; the server then reads the new generation. Without `--allow-write` the method does not exist (`-32601`). A `file` change is read only with `--allow-file-reads`. A model-facing adapter never exposes this method (FR-23).
+Parameters: the change request itself (`expect_generation`, `roots`, `changes`; `docs/folder-knowledge-implementation.md` §6). Publishes one new generation and returns its report (an update that changes nothing publishes nothing: the report's `generation` is the one that stays current and it ends with `"published": false`, which is absent otherwise, contract 2.12.0; send that number as `expect_generation`); the server then reads the new generation, and does not reopen after a kept one. Without `--allow-write` the method does not exist (`-32601`). A `file` change is read only with `--allow-file-reads`. A model-facing adapter never exposes this method (FR-23).
 
 ## Intended agent loop
 
@@ -102,15 +121,15 @@ The model chooses operations; the tool process owns retrieval, scoping, and auth
 
 Responses use JSON-RPC error objects:
 
-- `-32700` malformed JSON;
+- `-32700` malformed JSON; or (S6-T32), from `searchd serve`, over standard input or `--http`, and from `searchd mcp`, a request of 8 MiB (8,388,608 bytes) or more: `id` null, the message gives the limit and says to split the batch or send it another way (`searchd apply`, `file` changes, the library); `--http` answers it with status 413;
 - `-32600` invalid request envelope;
 - `-32601` unknown method;
 - `-32602` invalid or unknown parameters (Zig: "Invalid params: <reason>", including a malformed or stale cursor and a stale `expect_generation`; since S3-T6 the four CAP-13 methods name their reason too);
-- `-32004` unknown chunk id; since 2.0.0 also an unknown, hidden or not retained file (`outline`, `read_span`), with the same message for all three;
-- `-32005` (2.0.0) over a limit: a span over 400 lines or 256 KiB, a generation without retained source bytes or without positions, a prefix over 1,000 terms, a batch over its caps;
+- `-32004` unknown chunk id; since 2.0.0 also an unknown, hidden or not retained file (`outline`, `read_span`; since 2.11.0 `profile`), with the same message for all three;
+- `-32005` (2.0.0) over a limit: a span over 400 lines or 256 KiB, a generation without retained source bytes or without positions, a prefix over 1,000 terms, a batch over its caps; or, in a running `searchd mcp` or `searchd serve`, the index cannot serve the request (S6-T31: `index not available: no MANIFEST in the index folder`, `the index could not be opened (<error name>)`, `the index could not be read (<error name>)` (the `stat` failed for a reason other than a missing file) or `the index changed while it was being opened`, each ending `; publish the index, then ask again`);
 - `-32006` (2.0.0) `apply_changes` while another writer holds `WRITER.LOCK`.
 
-The server continues reading after a malformed line.
+The server continues reading after a malformed line, and after one over the limit (it skips to the next newline).
 
 ## Security boundary
 
@@ -124,7 +143,7 @@ This is a capability boundary, not a complete authorization system. Multi-user d
 
 ## Adapter path
 
-The method semantics are transport-independent and have Python and Zig JSON-lines implementations and an MCP server: `searchd mcp` (S3-T6, [MCP server](mcp-server.md)) publishes the nine read methods (`scan` since S6-T24, [scan](scan.md)) as MCP tools (`--baseline`: CAP-13's four; `apply_changes` only with `--allow-write`) with the schemas of `contracts/tools/`, answers each through the same `ops.zig` functions (its `structuredContent` equals this server's `result` for the same params, checked for every fixture judgment), takes the scope from its command line only and refuses a caller's `principal_labels` or `query_vector`.
+The method semantics are transport-independent and have Python and Zig JSON-lines implementations and an MCP server: `searchd mcp` (S3-T6, [MCP server](mcp-server.md)) publishes the eleven read methods (`scan` since S6-T24, [scan](scan.md); `profile` and `folder_profile` since S6-T28, [profile](profile.md)) as MCP tools (`--baseline`: CAP-13's four; `apply_changes` only with `--allow-write`) with the schemas of `contracts/tools/`, answers each through the same `ops.zig` functions (its `structuredContent` equals this server's `result` for the same params, checked for every fixture judgment), takes the scope from its command line only and refuses a caller's `principal_labels` or `query_vector`.
 
 For the raw Zig service, vector/hybrid calls contain the internal `query_vector`. The LLM-facing `zig_gateway.py` deliberately removes that concern from callers: it accepts the same text parameters as the Python tool, verifies the exact snapshot model at startup, constructs the vector, and forwards the internal request. Caller-supplied vectors are rejected at this trust boundary. See [Query-embedding gateway](query-embedding-gateway.md).
 

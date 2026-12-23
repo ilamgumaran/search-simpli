@@ -1,0 +1,4 @@
+Second pass suites (4a0ebec):
+Python, worktree, SEARCHD_BINARY = ReleaseFast searchd of 4a0ebec (identical to 771e19e's): Ran 707 tests in 105.008s; OK
+check_test_counts --run (Debug): Build Summary: 17/17 steps succeeded; 671/680 tests passed (9 skipped); check_test_counts: OK (6 steps, 680 tests: every step ran the tests the listing has, and the static checker passes)
+check_test_counts --run -- -Doptimize=ReleaseFast: Build Summary: 17/17 steps succeeded; 671/680 tests passed (9 skipped); check_test_counts: OK (6 steps, 680 tests: every step ran the tests the listing has, and the static checker passes)

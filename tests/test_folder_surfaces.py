@@ -248,6 +248,69 @@ class FolderSurfaceTests(unittest.TestCase):
         self.expect_failure(self.run_searchd("list-files", str(self.index), "--cursor", "9:0"), 1, "stale cursor")
         self.expect_failure(self.run_searchd("list-files", str(self.index), "--status", "gone"), 2, "--status")
 
+    def absent_index(self) -> Path:
+        """The same changes without the `private` root, published by `searchd apply` (generation 1, as the
+        fixture index)."""
+        absent = self.scratch / "index-without-private"
+        if not absent.exists():
+            request = fixture_request()
+            request["roots"] = [r for r in request["roots"] if r["root_id"] != "private"]
+            request["changes"] = [c for c in request["changes"] if c["root_id"] != "private"]
+            changes = self.scratch / "changes-without-private.json"
+            changes.write_text(json.dumps(request), encoding="utf-8")
+            applied = self.run_searchd("apply", str(absent), "--changes", str(changes), "--json")
+            self.assertEqual(applied.returncode, 0, applied.stderr)
+        return absent
+
+    def test_profile_a_hidden_root_answers_as_an_absent_one_cli_and_rpc(self) -> None:
+        """S6-T28 ruling P4: with `private` hidden (no label `adults`), profile and folder_profile answer byte for
+        byte as on an index that never had it, on the command line and over RPC: every file's record (so `terms`'
+        N and df are the visible scope's), the refusal for the hidden file, and folder_profile with and without a
+        scope. With `--labels adults` the server sees the file."""
+        absent = self.absent_index()
+        files = self.cli_json("list-files", str(absent), "--page-size", "1000")["files"]
+        self.assertEqual(len(files), 42)
+        # The command line: its scope is every root and no label.
+        for item in files[:12]:
+            here = self.run_searchd("profile", str(self.index), item["root_id"], item["path"], "--json")
+            there = self.run_searchd("profile", str(absent), item["root_id"], item["path"], "--json")
+            self.assertEqual((here.returncode, here.stdout, here.stderr), (there.returncode, there.stdout, there.stderr), item["path"])
+            self.assertEqual(here.returncode, 0, here.stderr)
+        for args in ((), ("--roots", "school"), ("--prefix", "notes")):
+            here = self.run_searchd("folder-profile", str(self.index), *args, "--json")
+            there = self.run_searchd("folder-profile", str(absent), *args, "--json")
+            self.assertEqual((here.returncode, here.stdout, here.stderr), (there.returncode, there.stdout, there.stderr), args)
+            self.assertEqual(here.returncode, 0, here.stderr)
+        hidden = self.run_searchd("profile", str(self.index), "private", "plans.md", "--json")
+        gone = self.run_searchd("profile", str(absent), "private", "plans.md", "--json")
+        self.assertNotEqual(hidden.returncode, 0)
+        self.assertEqual((hidden.returncode, hidden.stdout, hidden.stderr), (gone.returncode, gone.stdout, gone.stderr))
+        # RPC: every file, and folder_profile with and without a scope.
+        here, there = Rpc(self.binary, self.index), Rpc(self.binary, absent)
+        try:
+            for item in files:
+                params = {"root_id": item["root_id"], "path": item["path"]}
+                self.assertEqual(here.result_text("profile", params), there.result_text("profile", params), item["path"])
+            for params in ({}, {"roots": ["school"]}, {"path_prefix": "notes"}, {"roots": ["private"]}):
+                self.assertEqual(here.result_text("folder_profile", params), there.result_text("folder_profile", params), params)
+            refused = [json.loads(rpc.raw("profile", {"root_id": "private", "path": "plans.md"}))["error"] for rpc in (here, there)]
+            self.assertEqual(refused[0], refused[1])
+        finally:
+            here.close()
+            there.close()
+        adults = Rpc(self.binary, self.index, "--labels", "adults")
+        try:
+            seen = adults.call("profile", {"root_id": "private", "path": "plans.md"})["result"]["profile"]
+            self.assertEqual(seen["title"], "Plans")
+            # The test can fail: with the label, the file's words count in N and df, and some visible file's
+            # `terms` move.
+            moved = [item["path"] for item in files
+                     if adults.call("profile", {"root_id": item["root_id"], "path": item["path"]})["result"]["profile"]
+                     != json.loads(self.run_searchd("profile", str(absent), item["root_id"], item["path"], "--json").stdout)["profile"]]
+            self.assertTrue(moved)
+        finally:
+            adults.close()
+
     def test_cli_roots_and_usage_errors(self) -> None:
         roots = self.cli_json("roots", str(self.index))
         self.assertEqual([r["root_id"] for r in roots["roots"]], ["home", "laptop", "school"])

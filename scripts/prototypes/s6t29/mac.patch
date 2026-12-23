@@ -1,0 +1,19 @@
+--- a/zig/build.zig	2026-12-03 14:21:56
++++ b/zig/build.zig	2026-12-03 14:21:56
+@@ -283,6 +283,8 @@
+     }
+ 
+     for (abi_targets) |spec| {
++        // S6-T29 (controls and probes only): the macOS dylib alone; its compile is unchanged (checked by cmp).
++        if (spec.query.os_tag != .macos) continue;
+         if (spec.needs_android_libc and android_libc_file == null) continue;
+         if (spec.needs_apple_sdk and ios_libc_file == null) continue;
+         const resolved_target = b.resolveTargetQuery(spec.query);
+@@ -293,6 +295,7 @@
+         const target_layers = layerModules(b, resolved_target, optimize);
+ 
+         inline for (.{ std.builtin.LinkMode.static, std.builtin.LinkMode.dynamic }) |linkage| {
++            if (linkage == .static) continue;
+             const module = b.createModule(.{
+                 .root_source_file = b.path("src/interfaces/abi.zig"),
+                 .target = resolved_target,

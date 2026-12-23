@@ -1,0 +1,31 @@
+S6-T28 timing: the driver's log (scratch script running orders.txt's two commands, set A runs 1-5 then set B runs 1-5,
+one after the other; a refused gate would have stopped that run and the driver gone on, the run owed: none was).
+driver start 2026-12-03 08:38:33 head bf54bd3448d28cfcc98c5b4b8febdcda81bfaaaa
+run 1 start 2026-12-03 08:38:34
+run 1 end 2026-12-03 08:40:09
+A run 1 exit 0 at 2026-12-03 08:40:09
+run 2 start 2026-12-03 08:40:09
+run 2 end 2026-12-03 08:41:45
+A run 2 exit 0 at 2026-12-03 08:41:45
+run 3 start 2026-12-03 08:41:45
+run 3 end 2026-12-03 08:43:21
+A run 3 exit 0 at 2026-12-03 08:43:21
+run 4 start 2026-12-03 08:43:21
+run 4 end 2026-12-03 08:44:55
+A run 4 exit 0 at 2026-12-03 08:44:55
+run 5 start 2026-12-03 08:44:55
+run 5 end 2026-12-03 08:46:30
+A run 5 exit 0 at 2026-12-03 08:46:30
+B run 1 start 2026-12-03 08:46:30
+B run 1 exit 0 at 2026-12-03 08:48:47
+B run 2 start 2026-12-03 08:48:47
+B run 2 exit 0 at 2026-12-03 08:51:01
+B run 3 start 2026-12-03 08:51:01
+B run 3 exit 0 at 2026-12-03 08:53:14
+B run 4 start 2026-12-03 08:53:14
+B run 4 exit 0 at 2026-12-03 08:55:27
+B run 5 start 2026-12-03 08:55:27
+B run 5 exit 0 at 2026-12-03 08:57:42
+driver end 2026-12-03 08:57:42
+
+Gates: 135 passed, 0 refused (75 set A, 60 set B). 5-minute load at the gates 2.93, at most 3.26; 1-minute load 2.57-3.55.

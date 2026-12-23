@@ -1,0 +1,43 @@
+S6-T29 Part 2, ruling 7: the suites on the binaries that ship, 4 Dec 2026, on commit b99698c's tree (the worktree before
+the commit; nothing under zig/, contracts/, bindings/ or tests/ changed after the runs but tests/test_query_latency.py's
+comment). Untimed. The Mac's 5-minute load was 2.3 to 3.5 throughout, with a system daemon (fseventsd) at about one core.
+
+== python3 -I scripts/check_test_counts.py --run   (zig build test, Debug; 08:46-09:04)
+Build Summary: 17/17 steps succeeded; 671/680 tests passed (9 skipped)
+| Step | Build Summary line | Listed (check_layers) | Ran (zig build test) | |
+| core | `run test core` | 317 | 317 (317 pass) | ok |
+| operations | `run test operations` | 9 | 9 (9 pass) | ok |
+| interfaces | `run test interfaces` | 25 | 25 (25 pass) | ok |
+| tests | `run test tests` | 319 | 319 (310 pass, 9 skip) | ok |
+| fastmem | `run test` | 6 | 6 (6 pass) | ok |
+| profile | `run test profile` | 4 | 4 (4 pass) | ok |
+check_test_counts: OK (6 steps, 680 tests: every step ran the tests the listing has, and the static checker passes)
+
+== python3 -I scripts/check_test_counts.py --run -- -Doptimize=ReleaseFast   (09:04-09:21)
+Build Summary: 17/17 steps succeeded; 671/680 tests passed (9 skipped)
+| Step | Build Summary line | Listed (check_layers) | Ran (zig build test) | |
+| core | `run test core` | 317 | 317 (317 pass) | ok |
+| operations | `run test operations` | 9 | 9 (9 pass) | ok |
+| interfaces | `run test interfaces` | 25 | 25 (25 pass) | ok |
+| tests | `run test tests` | 319 | 319 (310 pass, 9 skip) | ok |
+| fastmem | `run test` | 6 | 6 (6 pass) | ok |
+| profile | `run test profile` | 4 | 4 (4 pass) | ok |
+check_test_counts: OK (6 steps, 680 tests: every step ran the tests the listing has, and the static checker passes)
+
+== zig build test-abi -Doptimize=ReleaseFast --summary all
+abi_test: 26/26 checks passed
+Build Summary: 8/8 steps succeeded
+== zig build test-abi --summary all (Debug)
+abi_test: 26/26 checks passed
+Build Summary: 8/8 steps succeeded
+
+== SEARCHD_BINARY=<the ReleaseFast searchd, 15d437328525f0f2...> python3 -m unittest discover -s tests   (09:25-09:27)
+   SEARCH_SIMPLI_LIBRARY_PATH and SEARCH_SIMPLI_NO_ZIG unset, so the library is the committed macOS native
+Ran 707 tests in 104.581s
+OK
+   test_query_latency: [{"query": "benico", "ms_1k": 0.0045, "ms_10k": 0.005, "growth": 1.12}, {"query": "hybrid retrieval", "ms_1k": 0.0095, "ms_10k": 0.0364, "growth": 3.83}, {"query": "how does the hybrid retrieval work for a search", "ms_1k": 0.0582, "ms_10k": 0.4315, "growth": 7.42}, {"query": "the and of to in", "ms_1k": 0.0632, "ms_10k": 0.5824, "growth": 9.21}]
+
+== bindings/dart/search_simpli: dart test (Dart 3.13.2; SEARCH_SIMPLI_LIBRARY_PATH unset: the committed natives)
+00:05 +122: All tests passed!
+== dart analyze lib test
+No issues found!

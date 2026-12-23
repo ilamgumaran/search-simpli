@@ -1,0 +1,14 @@
+S6-T28 verifier, fourth pass (V2): verify/engine_vs_reference.py with 4bf9cb6's ReleaseSmall searchd. Its list-files read one page of 1,000 files, so the 10k rows below cover 1,000 files each; engine-vs-reference-10k.txt has all 10,000 (paged).
+== fixtures
+MISMATCH text-search/judgments.json: fields ['terms']
+   engine terms = ["keys", "line", "ranges", "files", "readable", "single", "now", "source", "parts", "md", "true", "home"]
+   ref    terms = ["keys", "line", "ranges", "files", "readable", "single", "now", "source", "parts", "true", "md", "home"]
+files 299, mismatches 1
+== judged
+files 270, mismatches 0
+== timing
+files 1000, mismatches 0
+== prose
+files 1000, mismatches 0
+== tamil
+files 1000, mismatches 0

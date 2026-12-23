@@ -74,3 +74,212 @@ test "the fold table is sorted and every output is valid UTF-8 in the pool" {
         try std.testing.expect(std.unicode.utf8ValidateSlice(out));
     }
 }
+
+// S6-T55 ruling 3: the key pass's normalisation takes its memory from a 512-byte stack buffer (`std.heap.stackFallback`)
+// (its reach depends on what the term is made of, as the S6-T55 review measured it: about 365 bytes where accented
+// letters lie among ASCII letters, 512 where nothing decomposes, about 84 for a run of accented, Greek or Vietnamese
+// letters alone; the buffer holds the output and four bytes for each code point of a region that decomposes) at the two sites of `fold.zig` that call `nfc.normalize`; a term whose
+// normalised form does not fit falls back to the allocator, and its key is the one the full path gives.
+
+/// A pass-through allocator that counts the allocations it made (and the frees returned to it).
+const AllocCount = struct {
+    parent: std.mem.Allocator,
+    allocs: usize = 0,
+    frees: usize = 0,
+
+    fn allocator(self: *AllocCount) std.mem.Allocator {
+        return .{ .ptr = self, .vtable = &.{ .alloc = alloc, .resize = resize, .remap = remap, .free = free } };
+    }
+    fn alloc(ctx: *anyopaque, len: usize, alignment: std.mem.Alignment, ret_addr: usize) ?[*]u8 {
+        const self: *AllocCount = @ptrCast(@alignCast(ctx));
+        const got = self.parent.rawAlloc(len, alignment, ret_addr);
+        if (got != null) self.allocs += 1; // a refused request is not an allocation made
+        return got;
+    }
+    fn resize(ctx: *anyopaque, memory: []u8, alignment: std.mem.Alignment, new_len: usize, ret_addr: usize) bool {
+        const self: *AllocCount = @ptrCast(@alignCast(ctx));
+        return self.parent.rawResize(memory, alignment, new_len, ret_addr);
+    }
+    fn remap(ctx: *anyopaque, memory: []u8, alignment: std.mem.Alignment, new_len: usize, ret_addr: usize) ?[*]u8 {
+        const self: *AllocCount = @ptrCast(@alignCast(ctx));
+        return self.parent.rawRemap(memory, alignment, new_len, ret_addr);
+    }
+    fn free(ctx: *anyopaque, memory: []u8, alignment: std.mem.Alignment, ret_addr: usize) void {
+        const self: *AllocCount = @ptrCast(@alignCast(ctx));
+        self.frees += 1;
+        self.parent.rawFree(memory, alignment, ret_addr);
+    }
+};
+
+test "S6-T55 ruling 3: the key map over accented terms makes fewer than one allocation for every ten terms" {
+    const a = std.testing.allocator;
+    var arena_state = std.heap.ArenaAllocator.init(a);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    // 3,000 distinct terms, each with an accented letter (so each takes the full path and both sites).
+    const stems = [_][]const u8{ "caf\u{e9}", "na\u{ef}ve", "r\u{e9}sum\u{e9}", "\u{fc}ber", "se\u{f1}or", "gar\u{e7}on" };
+    const n = 3000;
+    const terms = try arena.alloc([]const u8, n);
+    for (terms, 0..) |*term, i| {
+        term.* = try std.fmt.allocPrint(arena, "{s}{c}{c}{c}", .{ stems[i % stems.len], 'a' + @as(u8, @intCast(i % 26)), 'a' + @as(u8, @intCast(i / 26 % 26)), 'a' + @as(u8, @intCast(i / 676)) });
+    }
+    var counted = AllocCount{ .parent = a };
+    var map = try fold.KeyMap.derive(a, counted.allocator(), terms);
+    defer map.deinit(a);
+    // Each term's key differs from the term (the accent is dropped), so the map holds every term.
+    try std.testing.expectEqual(@as(usize, n), map.len());
+    // Before: three allocations for each term. Now: the buffers' growth only.
+    try std.testing.expect(counted.allocs < n / 10);
+}
+
+test "S6-T55 ruling 3: a term too long for the stack buffer gets the key the full path gives it" {
+    const a = std.testing.allocator;
+    // 300 letters of two bytes: 600 bytes after F and after A's NFC, well over the buffer at both sites
+    // (the reach is 84 to 512 bytes by the term's make-up, see the comment above), so the fallback is taken.
+    const e_acute = "\u{e9}" ** 300;
+    const e_upper = "\u{c9}" ** 300;
+    const ya = "\u{44f}" ** 300;
+    const cases = [_]struct { term: []const u8, want: []const u8 }{
+        // the accent is dropped after a Latin letter, the fold lowercases
+        .{ .term = e_acute, .want = "e" ** 300 },
+        .{ .term = e_upper, .want = "e" ** 300 },
+        // a Cyrillic letter keeps its form: the key is the folded term itself
+        .{ .term = ya, .want = ya },
+    };
+    for (cases) |case| {
+        const got = try fold.key(a, case.term);
+        defer a.free(got);
+        try std.testing.expectEqualStrings(case.want, got);
+        // The fallback was taken: the long term made more allocations than the same term cut to 20 letters
+        // (40 bytes, served by the stack buffer at both sites). Cut the terms and the two counts are equal.
+        var long_count = AllocCount{ .parent = a };
+        const long_key = try fold.key(long_count.allocator(), case.term);
+        a.free(long_key);
+        var short_count = AllocCount{ .parent = a };
+        const short_key = try fold.key(short_count.allocator(), case.term[0..40]);
+        a.free(short_key);
+        try std.testing.expect(long_count.allocs > short_count.allocs);
+    }
+}
+
+// S6-T56 ruling 1 (S6-T55 ruling 16: the review's R3 and R5). Tests only.
+
+/// The allocations a second keying of `term` makes through a keyer and an output list that the first keying warmed:
+/// where the stack buffer serves both sites every list is already large enough and the count is 0; each block the
+/// fallback hands to the allocator is one more.
+fn warmedKeyingAllocs(term: []const u8) !usize {
+    var counted = AllocCount{ .parent = std.testing.allocator };
+    const a = counted.allocator();
+    var keyer = fold.Keyer.init(a);
+    defer keyer.deinit();
+    var out = std.ArrayList(u8).empty;
+    defer out.deinit(a);
+    try keyer.appendKey(term, &out);
+    const first = try std.testing.allocator.dupe(u8, out.items);
+    defer std.testing.allocator.free(first);
+    out.clearRetainingCapacity();
+    counted.allocs = 0;
+    try keyer.appendKey(term, &out);
+    try std.testing.expectEqualStrings(first, out.items);
+    return counted.allocs;
+}
+
+test "S6-T56 ruling 1: a warmed keying makes no allocation where the buffer serves it, and one where the fallback is taken" {
+    const long_e = "\u{e9}" ** 300; // 600 bytes, one region that decomposes
+    const long_ya = "\u{44f}" ** 300; // 600 bytes, nothing decomposes
+    const long_mixed = "caf\u{e9}" ** 100; // 500 bytes, accented letters among ASCII letters
+    const short_e = "\u{e9}" ** 20; // 40 bytes
+    const short_ya = "\u{44f}" ** 20;
+    const short_mixed = "caf\u{e9}" ** 8; // 40 bytes
+    try std.testing.expectEqual(@as(usize, 0), try warmedKeyingAllocs(short_e));
+    try std.testing.expectEqual(@as(usize, 0), try warmedKeyingAllocs(short_ya));
+    try std.testing.expectEqual(@as(usize, 0), try warmedKeyingAllocs(short_mixed));
+    try std.testing.expect(try warmedKeyingAllocs(long_e) >= 1);
+    try std.testing.expect(try warmedKeyingAllocs(long_ya) >= 1);
+    try std.testing.expect(try warmedKeyingAllocs(long_mixed) >= 1);
+}
+
+test "S6-T56 ruling 1: the buffer's reach for each make-up of term, as the S6-T55 review measured it" {
+    // Served by the buffer: no allocation in a warmed keying. Not served: at least one. The sizes sit well on each side
+    // of the review's thresholds (about 365 bytes among ASCII letters, 512 where nothing decomposes, about 84 alone),
+    // so a buffer of 8 KiB, or one a quarter of the size, fails here.
+    try std.testing.expectEqual(@as(usize, 0), try warmedKeyingAllocs("\u{e9}" ** 30)); // 60 bytes
+    try std.testing.expect(try warmedKeyingAllocs("\u{e9}" ** 60) >= 1); // 120 bytes
+    try std.testing.expectEqual(@as(usize, 0), try warmedKeyingAllocs("\u{3ac}" ** 30));
+    try std.testing.expect(try warmedKeyingAllocs("\u{3ac}" ** 60) >= 1);
+    try std.testing.expectEqual(@as(usize, 0), try warmedKeyingAllocs("caf\u{e9}" ** 50)); // 250 bytes
+    try std.testing.expect(try warmedKeyingAllocs("caf\u{e9}" ** 100) >= 1); // 500 bytes
+    try std.testing.expectEqual(@as(usize, 0), try warmedKeyingAllocs("\u{44f}" ** 200)); // 400 bytes
+    try std.testing.expect(try warmedKeyingAllocs("\u{44f}" ** 300) >= 1); // 600 bytes
+}
+
+test "S6-T56 ruling 1: an allocation that fails anywhere in the key pass gives back every block it took (a block from the fallback is freed on every return)" {
+    // fail_index 0, 1, 2, ... fails the nth allocation of one keying; every error return must give back each block
+    // already taken (the testing allocator reports a leak at the end of the test). The long terms take blocks from
+    // the fallback; a free made on the success returns only would leak on the returns that follow them.
+    const terms = [_][]const u8{
+        "\u{e9}" ** 300,
+        "\u{44f}" ** 300,
+        "caf\u{e9}" ** 100,
+        "caf\u{e9} " ** 60, // several pieces, each past the buffer
+    };
+    for (terms) |term| {
+        var n: usize = 0;
+        while (true) : (n += 1) {
+            var failing = std.testing.FailingAllocator.init(std.testing.allocator, .{ .fail_index = n });
+            var counted = AllocCount{ .parent = failing.allocator() };
+            if (fold.key(counted.allocator(), term)) |k| {
+                counted.allocator().free(k);
+                try std.testing.expectEqual(counted.allocs, counted.frees);
+                break;
+            } else |err| {
+                try std.testing.expectEqual(error.OutOfMemory, err);
+                // every block taken before the failure was given back
+                try std.testing.expectEqual(counted.allocs, counted.frees);
+            }
+            try std.testing.expect(n < 200);
+        }
+        try std.testing.expect(n >= 3);
+    }
+}
+
+fn keyLoop(terms: []const []const u8, want: []const []const u8, rounds: usize, bad: *std.atomic.Value(usize)) void {
+    var round: usize = 0;
+    while (round < rounds) : (round += 1) {
+        for (terms, want) |term, w| {
+            const got = fold.key(std.heap.page_allocator, term) catch {
+                _ = bad.fetchAdd(1, .monotonic);
+                continue;
+            };
+            defer std.heap.page_allocator.free(got);
+            if (!std.mem.eql(u8, got, w)) _ = bad.fetchAdd(1, .monotonic);
+        }
+    }
+}
+
+test "S6-T56 ruling 1: keys made on several threads at once are the keys made on one (no buffer is shared)" {
+    const a = std.testing.allocator;
+    var arena_state = std.heap.ArenaAllocator.init(a);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    // 64 terms of 20 to 160 bytes (inside the buffer), each different, accented letters among and between ASCII ones.
+    const n = 64;
+    const terms = try arena.alloc([]const u8, n);
+    const want = try arena.alloc([]const u8, n);
+    for (terms, want, 0..) |*term, *w, i| {
+        var buf = std.ArrayList(u8).empty;
+        const reps = 3 + i % 12;
+        var r: usize = 0;
+        while (r < reps) : (r += 1) {
+            try buf.appendSlice(arena, if (i % 2 == 0) "caf\u{e9}" else "\u{c9}t\u{e9}");
+            try buf.append(arena, 'a' + @as(u8, @intCast((i * 7 + r) % 26)));
+        }
+        term.* = buf.items;
+        w.* = try fold.key(arena, term.*);
+    }
+    var bad = std.atomic.Value(usize).init(0);
+    var threads: [4]std.Thread = undefined;
+    for (&threads) |*t| t.* = try std.Thread.spawn(.{}, keyLoop, .{ terms, want, @as(usize, 3000), &bad });
+    for (threads) |t| t.join();
+    try std.testing.expectEqual(@as(usize, 0), bad.load(.monotonic));
+}

@@ -1,0 +1,19 @@
+== short_section_probe (r2 Debug, r2)
+binding {'file': 'profile-1.hybprf', 'bytes': 63, 'checksum': 'c913772785f9a9a1'}
+  section 20 B, r2-dbg    list-files     exit 0   {"request":{"root_id":null,"path_prefix":null,"status":null,"page_size":100,"cursor":null,
+  section 20 B, r2-dbg    profile        exit 0   {"request":{"root_id":"h","path":"a.txt","roots":null},"generation":1,"scope":{"roots":["h
+  section 20 B, r2-dbg    folder-profile exit 0   {"request":{"path_prefix":null,"roots":null},"generation":1,"scope":{"roots":["h"],"labels
+  section 20 B, r2-dbg    apply          exit 0   applied: generation=2 added=0 changed=0 removed=0 moved=0 pending=0 unchanged=1 too_large=
+  section 20 B, r2-rs     list-files     exit 0   {"request":{"root_id":null,"path_prefix":null,"status":null,"page_size":100,"cursor":null,
+  section 20 B, r2-rs     profile        exit 0   {"request":{"root_id":"h","path":"a.txt","roots":null},"generation":1,"scope":{"roots":["h
+  section 20 B, r2-rs     folder-profile exit 0   {"request":{"path_prefix":null,"roots":null},"generation":1,"scope":{"roots":["h"],"labels
+  section 20 B, r2-rs     apply          exit 0   applied: generation=2 added=0 changed=0 removed=0 moved=0 pending=0 unchanged=1 too_large=
+  section  0 B, r2-dbg    list-files     exit 0   {"request":{"root_id":null,"path_prefix":null,"status":null,"page_size":100,"cursor":null,
+  section  0 B, r2-dbg    profile        exit 0   {"request":{"root_id":"h","path":"a.txt","roots":null},"generation":1,"scope":{"roots":["h
+  section  0 B, r2-dbg    folder-profile exit 0   {"request":{"path_prefix":null,"roots":null},"generation":1,"scope":{"roots":["h"],"labels
+  section  0 B, r2-dbg    apply          exit 0   applied: generation=2 added=0 changed=0 removed=0 moved=0 pending=0 unchanged=1 too_large=
+  section  0 B, r2-rs     list-files     exit 0   {"request":{"root_id":null,"path_prefix":null,"status":null,"page_size":100,"cursor":null,
+  section  0 B, r2-rs     profile        exit 0   {"request":{"root_id":"h","path":"a.txt","roots":null},"generation":1,"scope":{"roots":["h
+  section  0 B, r2-rs     folder-profile exit 0   {"request":{"path_prefix":null,"roots":null},"generation":1,"scope":{"roots":["h"],"labels
+  section  0 B, r2-rs     apply          exit 0   applied: generation=2 added=0 changed=0 removed=0 moved=0 pending=0 unchanged=1 too_large=
+   (exit 0)

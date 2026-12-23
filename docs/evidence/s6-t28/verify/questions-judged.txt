@@ -1,0 +1,24 @@
+EXACT v-kind-table: Which files are tables? truth 8 files, profiles 8
+EXACT v-script-tamil-main: Which files are written mainly in Tamil? truth 7 files, profiles 7
+EXACT v-script-tamil-any: Which files hold any Tamil at all? truth 7 files, profiles 7
+EXACT v-date-2026-03: Which files mention a date in March 2026? truth 14 files, profiles 14
+EXACT v-date-2026-11: Which files mention a date in November 2026? truth 10 files, profiles 10
+EXACT v-date-2025: Which files mention a date in 2025? truth 3 files, profiles 3
+EXACT v-date-before-2026: Which files mention a date before 2026? truth 4 files, profiles 4
+EXACT v-col-amount: Which files have a column named 'amount'? truth 1 files, profiles 1
+EXACT v-col-date: Which files have a column named 'date'? truth 4 files, profiles 4
+MISS  v-kind-log: Which files are logs (most lines start with a time stamp or level)? truth 12 files, profiles 20
+      extra:  home/garden/garden-diary-2025.txt  (kind log, scripts [{'script': 'Latin', 'percent': 100}], months ['2025-01', '2025-02', '2025-03', '2025-04', '2025-05', '2025-06'])
+      extra:  school/reading-log.txt  (kind log, scripts [{'script': 'Latin', 'percent': 100}], months ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06'])
+      extra:  toolshare/logs/desk-2026-01.txt  (kind log, scripts [{'script': 'Latin', 'percent': 100}], months ['2026-01'])
+      extra:  toolshare/logs/desk-2026-02.txt  (kind log, scripts [{'script': 'Latin', 'percent': 100}], months ['2026-02'])
+      extra:  toolshare/logs/desk-2026-03.txt  (kind log, scripts [{'script': 'Latin', 'percent': 100}], months ['2026-03'])
+      extra:  toolshare/logs/desk-2026-04.txt  (kind log, scripts [{'script': 'Latin', 'percent': 100}], months ['2026-04'])
+      extra:  toolshare/logs/desk-2026-05.txt  (kind log, scripts [{'script': 'Latin', 'percent': 100}], months ['2026-05'])
+      extra:  toolshare/logs/desk-2026-06.txt  (kind log, scripts [{'script': 'Latin', 'percent': 100}], months ['2026-06'])
+EXACT v-money: Which files mention an amount of money? truth 0 files, profiles 0
+EXACT v-ambiguous: Which files hold a date written ambiguously (03/04/2026)? truth 0 files, profiles 0
+EXACT v-json: Which files are JSON? truth 2 files, profiles 2
+EXACT v-source: Which files are program source (code, scripts, style sheets, build files)? truth 9 files, profiles 9
+EXACT v-cyrillic: Which files are written in Cyrillic? (no answer) truth 0 files, profiles 0
+SCORE 14 of 15 exact

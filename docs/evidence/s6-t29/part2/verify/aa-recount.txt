@@ -1,0 +1,64 @@
+S6-T29 Part 2 verifier: set AF judged again from the raw rows (docs/evidence/s6-t29/part2/aa/query-run91..95.jsonl) by scripts/prototypes/s6t29/part2/verify/aa_recount.py, written apart from the builder's scripts and from summarize.py. The arrangements are the orders' three commands; summarize.py's arguments are BASE HEAD CONTROLS, so 'summarize.py Faa2 Faa1 Faa3,Fcl,Fci' makes Faa1 the head and Faa2 main.
+
+rows 75; runs [91, 92, 93, 94, 95]; variants ['Faa1', 'Faa2', 'Faa3', 'Fci', 'Fcl']; judged cells 166 (prose-10k 55, tamil-10k 56, timing-10k 55)
+cells missing a variant or run: 0
+cells with answers: 163; with more than one answer digest: 0
+
+arrangement head Faa1 / main Faa2 / controls Faa3,Fcl,Fci: 0 failing of 166
+  nearest: timing-10k warm both were: d(head) +3.1 us, d(head) - max control +2.9 us, T 10.0 us, main 110.1 us
+  nearest: timing-10k warm both from: d(head) +2.5 us, d(head) - max control +2.1 us, T 10.0 us, main 114.8 us
+  nearest: timing-10k warm both were belohu: d(head) +1.9 us, d(head) - max control +2.0 us, T 10.0 us, main 117.5 us
+  band excursions prose-10k: 0
+  band excursions tamil-10k: 2; d% +2.1 to +4.2
+  band excursions timing-10k: 22; d% +0.0 to +4.9
+
+arrangement head Faa2 / main Faa3 / controls Faa1,Fcl,Fci: 0 failing of 166
+  nearest: prose-10k warm both have drink: d(head) +13.6 us, d(head) - max control +4.5 us, T 10.0 us, main 264.9 us
+  nearest: tamil-10k warm content டூகனை: d(head) +4.2 us, d(head) - max control +4.3 us, T 10.0 us, main 168.4 us
+  nearest: prose-10k warm both the within: d(head) +3.7 us, d(head) - max control +4.4 us, T 10.0 us, main 323.0 us
+  band excursions prose-10k: 3; d% +0.3 to +2.6
+  band excursions tamil-10k: 1; d% +0.8 to +0.8
+  band excursions timing-10k: 0
+
+arrangement head Faa3 / main Faa1 / controls Faa2,Fcl,Fci: 0 failing of 166
+  nearest: prose-10k warm content have drink: d(head) +5.4 us, d(head) - max control +4.9 us, T 10.0 us, main 211.7 us
+  nearest: prose-10k warm content the within: d(head) +5.9 us, d(head) - max control +3.3 us, T 10.0 us, main 255.3 us
+  nearest: prose-10k warm content the: d(head) +5.1 us, d(head) - max control +3.3 us, T 10.0 us, main 166.9 us
+  band excursions prose-10k: 1; d% +2.0 to +2.0
+  band excursions tamil-10k: 0
+  band excursions timing-10k: 0
+
+cells failing in more than one arrangement: 0
+
+per variant: cells where it is above every other variant in >= 3 of 5 runs (any arrangement)
+  Faa1: {'tamil-10k': 2, 'timing-10k': 22}
+  Faa2: {'prose-10k': 3, 'tamil-10k': 1}
+  Faa3: {'prose-10k': 1}
+  Fci: {'prose-10k': 4, 'tamil-10k': 4, 'timing-10k': 5}
+  Fcl: {'prose-10k': 6, 'tamil-10k': 2, 'timing-10k': 1}
+
+== arrangement 1's 22 timing-10k band excursions: Faa1 (head) above every other variant in >= 3 of 5 runs
+Faa1's place among the run's 15 processes on timing-10k (0 = first): {91: 0, 92: 14, 93: 8, 94: 2, 95: 11}
+  d%  +0.0  d  +0.00 us on      2.1 us  warm filename bazecha               above in runs [91, 92, 93]
+  d%  +0.0  d  +0.00 us on      2.0 us  warm filename belohu                above in runs [91, 92, 93, 95]
+  d%  +0.4  d  +0.33 us on     88.7 us  warm content system systems         above in runs [92, 94, 95]
+  d%  +0.4  d  +0.75 us on    173.1 us  warm both doc 00000                 above in runs [91, 92, 93]
+  d%  +0.6  d  +0.50 us on     78.9 us  warm both system                    above in runs [91, 92, 93]
+  d%  +0.7  d  +0.46 us on     66.2 us  warm content system                 above in runs [91, 93, 95]
+  d%  +0.9  d  +0.54 us on     62.6 us  warm both benico                    above in runs [91, 92, 93]
+  d%  +1.1  d  +0.75 us on     65.5 us  warm both belohu                    above in runs [91, 92, 93]
+  d%  +1.2  d  +0.08 us on      7.1 us  warm content belohu                 above in runs [91, 92, 95]
+  d%  +1.3  d  +1.50 us on    114.6 us  warm both from badamo               above in runs [91, 92, 93]
+  d%  +1.3  d  +0.79 us on     59.3 us  warm both hybrid retrieval          above in runs [91, 92, 93, 94]
+  d%  +1.5  d  +0.04 us on      2.7 us  find phrase barigo bejoju becoco    above in runs [91, 92, 95]
+  d%  +1.7  d  +1.50 us on     89.0 us  warm content systems system         above in runs [91, 92, 95]
+  d%  +2.0  d  +1.37 us on     70.0 us  warm both bazecha                   above in runs [91, 92, 94, 95]
+  d%  +2.0  d  +0.04 us on      2.0 us  warm filename benico                above in runs [91, 93, 95]
+  d%  +2.1  d  +0.04 us on      2.0 us  warm filename hashing               above in runs [91, 93, 95]
+  d%  +2.1  d  +0.04 us on      2.0 us  warm filename system                above in runs [91, 93, 95]
+  d%  +3.0  d  +0.21 us on      7.0 us  warm content benico                 above in runs [91, 93, 95]
+  d%  +3.6  d  +0.04 us on      1.2 us  find words doc 00000                above in runs [91, 92, 95]
+  d%  +3.6  d  +0.08 us on      2.3 us  warm filename from badamo           above in runs [91, 92, 95]
+  d%  +3.6  d  +0.08 us on      2.3 us  warm filename were belohu           above in runs [91, 92, 93, 95]
+  d%  +4.9  d  +0.33 us on      6.8 us  warm content bazecha                above in runs [91, 92, 93, 95]
+  22 cells; d% +0.0 to +4.9; 13 of them at +1.3 % or more

@@ -1,0 +1,8 @@
+S6-T28 rework 6 (Z3): the natives rebuilt by tool/build_native.sh after the comment-only change to zig/build.zig,
+compared byte for byte (cmp) with 4bf9cb6's committed natives.
+native/macos-arm64/libsearch_simpli.dylib: 1243240 B, sha256 cbd5919cf19f9d54..., cmp with 4bf9cb6's: identical
+native/android-arm64/libsearch_simpli.so: 1221960 B, sha256 9e8663b628a74847..., cmp with 4bf9cb6's: identical
+native/ios-arm64/search_simpli.framework/search_simpli: 1240984 B, sha256 34a1a52393ea52cb..., cmp with 4bf9cb6's: identical
+example/android jniLibs copy: identical to native/android-arm64
+SOURCE-SHA256: 4bf9cb6 81da25167416d2e11912cb569d2a01c1e489b0da2b04fbaa1040c20ea710e6b3
+SOURCE-SHA256: now   1d69d58d091d7d6b0bad8b79ba1138e11b4196f1d64151821d0a0f2389676180 (tool/source_digest.py: 1d69d58d091d7d6b0bad8b79ba1138e11b4196f1d64151821d0a0f2389676180)

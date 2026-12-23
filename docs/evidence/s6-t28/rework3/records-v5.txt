@@ -1,0 +1,44 @@
+S6-T28 rework 3, ruling V5: every index file and record of this tree's searchd against adf5b27's, 1 Dec 2026.
+new: `zig build -Doptimize=ReleaseSmall` of the working tree; old: the same of a `git archive adf5b27` (byte for byte
+rework 2's head searchd). Each folder indexed by both with --filename-index; every index file compared with cmp
+(MANIFEST and profile-1.hybprf included); every record through `profile`, and `folder_profile`, by
+scripts/prototypes/s6t28/rework2/records_diff.py. Folders: fixtures/profile/folder (fixtures), fixtures/profile/kinds
+(P10), the judged folder, the three 10k corpora (gen_*_corpus.py, 10000 files, default arguments) and rework 2's
+hostile corpus (the hostile files of tests/test_profile_random.py and more). Then a one-file update of a judged copy.
+Last, `folder-profile --json` of this tree over each section the writer made: the warnings it gives.
+"wall" is the wall time of one folder's two builds and comparison; the Mac slept for most of the 10k ones.
+new 9f6a64ceb16cf961 old (adf5b27, from git archive) f01fb89f0e856a7a
+== 1. Walk-built indexes (--filename-index), every file compared byte for byte, every record through profile
+fixtures: exits 0 0; 10 files, differ: none; only in one: 
+  records: {"files": 22, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+  wall 0 s
+p10: exits 0 0; 10 files, differ: none; only in one: 
+  records: {"files": 37, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+  wall 0 s
+judged: exits 0 0; 10 files, differ: none; only in one: 
+  records: {"files": 270, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+  wall 0 s
+timing-10k: exits 0 0; 10 files, differ: none; only in one: 
+  records: {"files": 10000, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+  wall 71 s
+prose-10k: exits 0 0; 10 files, differ: none; only in one: 
+  records: {"files": 10000, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+  wall 1091 s
+tamil-10k: exits 0 0; 10 files, differ: none; only in one: 
+  records: {"files": 10000, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+  wall 1058 s
+hostile: exits 0 0; 10 files, differ: none; only in one: 
+  records: {"files": 287, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+  wall 1 s
+== 2. One-file update (judged copy, a line appended to the first file, --update --keep-generations 2)
+judged update: exits 0 0; 17 files, differ: none
+  records: {"files": 270, "records_changed": 0, "by_key": {}, "folder_profile_same": true}
+== 3. Each section the writer made, read by this tree: no profile_section_unusable
+  v5/fixtures-new: folder-profile warnings []
+  v5/hostile-new: folder-profile warnings []
+  v5/judged-new: folder-profile warnings []
+  v5/p10-new: folder-profile warnings []
+  v5/prose-10k-new: folder-profile warnings []
+  v5/tamil-10k-new: folder-profile warnings []
+  v5/timing-10k-new: folder-profile warnings []
+  upd/new: folder-profile warnings []

@@ -62,7 +62,7 @@ def _parser() -> argparse.ArgumentParser:
         command.add_argument("--search-field", choices=("content", "filename", "both"), default="content")
         command.add_argument("--model-cache", type=Path, default=Path(".search/models"))
         command.add_argument("--principal-label", action="append", default=[])
-        # S6-T27 (contract 2.11.0).
+        # S6-T27 (contract 2.13.0).
         command.add_argument("--per-file", type=_per_file, default=1, metavar="N")
         command.add_argument("--collapse", choices=("none", "exact"), default="none")
     return parser

@@ -1,0 +1,20 @@
+== before 2026-12-06 10:22:27 load { 4.87 3.85 3.78 }
+COMMAND          %CPU 
+fseventsd        100.5
+zig              71.5 
+kernel_task      64.3 
+WindowServer     25.4 
+iTerm2           6.4  
+top              5.5  
+2.1.337          4.2  
+tccd             3.2  
+== after 2026-12-06 10:23:22 load { 15.76 6.92 4.92 }
+COMMAND          %CPU
+fseventsd        98.8
+Python           77.2
+Python           77.1
+Python           77.1
+Python           77.1
+Python           77.0
+Python           76.9
+Python           76.9

@@ -1,0 +1,21 @@
+vf: 44 / 44 records, 0 differ; folder_profile equal True
+   files: identical 10; differ []; differ other than MANIFEST and section []; names only old [] only new []; MANIFEST meta equal without profile True; section sizes old/new [(2938, 2938)]
+judged: 270 / 270 records, 0 differ; folder_profile equal True
+   files: identical 10; differ []; differ other than MANIFEST and section []; names only old [] only new []; MANIFEST meta equal without profile True; section sizes old/new [(21366, 21366)]
+fixtures: 299 / 299 records, 0 differ; folder_profile equal True
+   files: identical 10; differ []; differ other than MANIFEST and section []; names only old [] only new []; MANIFEST meta equal without profile True; section sizes old/new [(27153, 27153)]
+p10: 38 / 38 records, 0 differ; folder_profile equal True
+   files: identical 10; differ []; differ other than MANIFEST and section []; names only old [] only new []; MANIFEST meta equal without profile True; section sizes old/new [(2251, 2251)]
+adv: 50 / 50 records, 0 differ; folder_profile equal True
+   files: identical 10; differ []; differ other than MANIFEST and section []; names only old [] only new []; MANIFEST meta equal without profile True; section sizes old/new [(4531, 4531)]
+docs: 2601 / 2601 records, 0 differ; folder_profile equal True
+   files: identical 10; differ []; differ other than MANIFEST and section []; names only old [] only new []; MANIFEST meta equal without profile True; section sizes old/new [(417111, 417111)]
+tamil: 10000 / 10000 records, 0 differ; folder_profile equal True
+   files: identical 10; differ []; differ other than MANIFEST and section []; names only old [] only new []; MANIFEST meta equal without profile True; section sizes old/new [(1320685, 1320685)]
+vfapply: 44 / 44 records, 0 differ; folder_profile equal True
+   files: identical 8; differ []; differ other than MANIFEST and section []; names only old [] only new []; MANIFEST meta equal without profile True; section sizes old/new [(2676, 2676)]
+TOTAL records differing: 0
+rc exit 0
+incremental judged (changed ./archive/boiler-2025.md, added new-file.txt, removed ./toolshare/logs/desk-2026-06.txt): 17 files, 0 differ; reports equal yes; only in r3: 
+incremental vf (changed ./front.md, added new-file.txt, removed ./years.txt): 17 files, 0 differ; reports equal yes; only in r3: 
+apply update (one change, one remove): 13 files, 0 differ; reports equal yes

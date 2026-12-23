@@ -1,0 +1,12 @@
+timing-10k head index vs rework 3's: differ: none
+prose-10k head index vs rework 3's: differ: none
+tamil-10k head index vs rework 3's: differ: none
+timing-10k head answers and status equal to main
+timing-10k cl answers and status equal to main
+timing-10k ci answers and status equal to main
+prose-10k head answers and status equal to main
+prose-10k cl answers and status equal to main
+prose-10k ci answers and status equal to main
+tamil-10k head answers and status equal to main
+tamil-10k cl answers and status equal to main
+tamil-10k ci answers and status equal to main

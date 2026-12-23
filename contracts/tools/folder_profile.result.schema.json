@@ -1,0 +1,294 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.local/contracts/tools/folder_profile.result.schema.json",
+  "title": "folder_profile result",
+  "description": "What the files in scope hold (CAP-27 FR-48).",
+  "type": "object",
+  "properties": {
+    "request": {
+      "type": "object",
+      "description": "The request echoed (null when not given).",
+      "properties": {
+        "path_prefix": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Prefix filter."
+        },
+        "roots": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Root ids to search. Narrows the server's roots, never widens them; absent or null means every root the server allows."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path_prefix",
+        "roots"
+      ]
+    },
+    "generation": {
+      "type": "integer",
+      "description": "The index generation this answer came from.",
+      "minimum": 0
+    },
+    "scope": {
+      "$ref": "#/$defs/scope"
+    },
+    "warnings": {
+      "type": "array",
+      "description": "Warnings about this answer.",
+      "items": {
+        "$ref": "#/$defs/warning"
+      }
+    },
+    "files": {
+      "type": "integer",
+      "description": "The files in scope that have a record.",
+      "minimum": 0
+    },
+    "not_profiled": {
+      "type": "integer",
+      "description": "The files in scope that have none (pending, or no bytes kept in an index without the profile section).",
+      "minimum": 0
+    },
+    "kinds": {
+      "type": "object",
+      "description": "Files of each kind, all eight in this order.",
+      "properties": {
+        "prose": {
+          "type": "integer",
+          "description": "Files of kind prose.",
+          "minimum": 0
+        },
+        "markdown": {
+          "type": "integer",
+          "description": "Files of kind markdown.",
+          "minimum": 0
+        },
+        "table": {
+          "type": "integer",
+          "description": "Files of kind table.",
+          "minimum": 0
+        },
+        "structured": {
+          "type": "integer",
+          "description": "Files of kind structured.",
+          "minimum": 0
+        },
+        "log": {
+          "type": "integer",
+          "description": "Files of kind log.",
+          "minimum": 0
+        },
+        "source": {
+          "type": "integer",
+          "description": "Files of kind source.",
+          "minimum": 0
+        },
+        "list": {
+          "type": "integer",
+          "description": "Files of kind list.",
+          "minimum": 0
+        },
+        "other-text": {
+          "type": "integer",
+          "description": "Files of kind other-text.",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "prose",
+        "markdown",
+        "table",
+        "structured",
+        "log",
+        "source",
+        "list",
+        "other-text"
+      ]
+    },
+    "scripts": {
+      "type": "array",
+      "description": "Files by their first script, most files first, ties by name.",
+      "items": {
+        "type": "object",
+        "description": "One script.",
+        "properties": {
+          "script": {
+            "type": "string",
+            "description": "Script name."
+          },
+          "files": {
+            "type": "integer",
+            "description": "Files whose first script it is.",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "script",
+          "files"
+        ]
+      }
+    },
+    "folders": {
+      "type": "array",
+      "description": "Files by root and first path component (\"\" at a root's top), in byte order.",
+      "items": {
+        "type": "object",
+        "description": "One folder.",
+        "properties": {
+          "root_id": {
+            "type": "string",
+            "description": "Root id."
+          },
+          "folder": {
+            "type": "string",
+            "description": "First path component, or \"\"."
+          },
+          "files": {
+            "type": "integer",
+            "description": "Files under it.",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "root_id",
+          "folder",
+          "files"
+        ]
+      }
+    },
+    "dates": {
+      "type": "object",
+      "description": "Over the files that hold an unambiguous date.",
+      "properties": {
+        "files": {
+          "type": "integer",
+          "description": "Files with a date.",
+          "minimum": 0
+        },
+        "earliest": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "The earliest date, or null."
+        },
+        "latest": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "The latest date, or null."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "files",
+        "earliest",
+        "latest"
+      ]
+    },
+    "terms": {
+      "type": "array",
+      "maxItems": 20,
+      "description": "The 20 analysed terms of highest summed tf x idf over the chunks of the files in scope.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "copies": {
+      "type": "object",
+      "description": "Exact copies in scope.",
+      "properties": {
+        "files": {
+          "type": "integer",
+          "description": "Files that have an exact copy in scope.",
+          "minimum": 0
+        },
+        "groups": {
+          "type": "integer",
+          "description": "Distinct contents they share.",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "files",
+        "groups"
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "scope": {
+      "type": "object",
+      "description": "The scope the request ran in.",
+      "properties": {
+        "roots": {
+          "type": "array",
+          "description": "The root ids the request could see, in the generation's order.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "labels_applied": {
+          "const": true,
+          "description": "Always true: the scope's labels (possibly none) filtered before any candidate. It does not say whether labels hid anything."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "roots",
+        "labels_applied"
+      ]
+    },
+    "warning": {
+      "type": "object",
+      "description": "One warning.",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "Machine-readable code: `not_profiled` (a file in scope has no record); `profile_section_unusable` (the generation binds a profile section the reader could not use, missing, cut or damaged, judged whole for every file it holds: the records are made from the source section, `modified_ms` null)."
+        },
+        "message": {
+          "type": "string",
+          "description": "Human-readable detail."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "message"
+      ]
+    }
+  },
+  "required": [
+    "request",
+    "generation",
+    "scope",
+    "warnings",
+    "files",
+    "not_profiled",
+    "kinds",
+    "scripts",
+    "folders",
+    "dates",
+    "terms",
+    "copies"
+  ]
+}

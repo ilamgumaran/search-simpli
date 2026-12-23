@@ -64,7 +64,8 @@ plist_value() { plutil -extract "$1" raw -o - "$FW/Info.plist" 2>/dev/null || tr
 # calls must move 16-byte q registers (ldr/str/ldp/stp q, ld1/st1) and hold
 # no loop that loads and stores single bytes (a backward branch over at most
 # eight instructions with ldrb, strb and a step of one). Shaped for the
-# shipped ReleaseSmall natives; Debug code has other most-called functions. On Apple it must be the local
+# shipped natives (ReleaseSmall until 0.13.0, ReleaseFast from 0.13.1: there 1,627 to 1,649
+# calls against 752 to 756); Debug code has other most-called functions. On Apple it must be the local
 # `_memcpy`, and memcpy, memmove and memset must not be exported.
 copy_check() {
   python3 -I - "$1" "$2" <<'PY'

@@ -1,0 +1,1447 @@
+diff -ruN a/zig/build.zig b/zig/build.zig
+--- a/zig/build.zig	2026-12-03 13:07:09
++++ b/zig/build.zig	2026-12-03 13:31:47
+@@ -12,7 +12,9 @@
+     const executable_module = b.createModule(.{
+         .root_source_file = b.path("src/interfaces/main.zig"),
+         .target = target,
+-        .optimize = optimize,
++        // S6-T29 candidate M: the root (and so the standard library) ReleaseFast, stripped as ReleaseSmall is.
++        .optimize = if (optimize == .ReleaseSmall) .ReleaseFast else optimize,
++        .strip = if (optimize == .ReleaseSmall) true else null,
+     });
+     layers.addTo(executable_module);
+     const executable = b.addExecutable(.{
+@@ -191,10 +193,30 @@
+     const operations = b.createModule(.{
+         .root_source_file = b.path("src/ops/operations.zig"),
+         .target = target,
+-        .optimize = optimize,
++        // S6-T29 candidate M: the ops module ReleaseFast in a ReleaseSmall build.
++        .optimize = if (optimize == .ReleaseSmall) .ReleaseFast else optimize,
+     });
+     operations.addImport("core", core);
+     core.addImport("profile", profileModule(b, target, optimize, core));
++    // S6-T29 candidate M (a measurement in Part 1, not shipped): the read path's 23 core files, each a module of
++    // its own, ReleaseFast in a ReleaseSmall build; `core` and each of them import every one of them by name.
++    const read_path_files = [_][]const u8{ "analysis", "analyzer_v2", "apply", "checksum", "chunker", "engine", "filename_field", "find", "fold", "fuzzy", "hybrid", "lexical_build", "lexical_segment", "manifest", "nfc", "postings", "scope", "scoring", "segment", "segment_v5", "snapshot_open", "title_field", "verb_forms" };
++    var read_path_modules: [read_path_files.len]*std.Build.Module = undefined;
++    for (read_path_files, 0..) |name, i| {
++        read_path_modules[i] = b.createModule(.{
++            .root_source_file = b.path(b.fmt("src/core/{s}.zig", .{name})),
++            .target = target,
++            .optimize = if (optimize == .ReleaseSmall) .ReleaseFast else optimize,
++        });
++    }
++    for (read_path_files, read_path_modules) |name, module| {
++        core.addImport(name, module);
++        module.addImport("core", core);
++        if (core.import_table.get("profile")) |profile| module.addImport("profile", profile);
++        for (read_path_files, read_path_modules) |other, other_module| {
++            if (!std.mem.eql(u8, other, name)) module.addImport(other, other_module);
++        }
++    }
+     return .{ .core = core, .operations = operations };
+ }
+ 
+@@ -296,7 +318,9 @@
+             const module = b.createModule(.{
+                 .root_source_file = b.path("src/interfaces/abi.zig"),
+                 .target = resolved_target,
+-                .optimize = optimize,
++                // S6-T29 candidate M: the root (and so the standard library) ReleaseFast, stripped as ReleaseSmall is.
++                .optimize = if (optimize == .ReleaseSmall) .ReleaseFast else optimize,
++                .strip = if (optimize == .ReleaseSmall) true else null,
+                 .link_libc = true,
+             });
+             target_layers.addTo(module);
+diff -ruN a/zig/src/core/analyzer_v2.zig b/zig/src/core/analyzer_v2.zig
+--- a/zig/src/core/analyzer_v2.zig	2026-12-03 13:07:09
++++ b/zig/src/core/analyzer_v2.zig	2026-12-03 13:31:47
+@@ -34,9 +34,9 @@
+ //! - NFC (see `nfc.zig`) is complete since S1-T15 (singletons, Hangul) and is
+ //!   checked against Python over every codepoint by `scripts/nfc_compare.py`.
+ const std = @import("std");
+-const analysis = @import("analysis.zig");
+-const nfc = @import("nfc.zig");
+-const tables = @import("unicode_tables.zig");
++const analysis = @import("analysis");
++const nfc = @import("nfc");
++const tables = @import("core").unicode_tables;
+ 
+ pub const analyzer_id = "analyzer-v2";
+ 
+diff -ruN a/zig/src/core/apply.zig b/zig/src/core/apply.zig
+--- a/zig/src/core/apply.zig	2026-12-03 13:07:09
++++ b/zig/src/core/apply.zig	2026-12-03 13:31:47
+@@ -26,26 +26,26 @@
+ //! `path_collides_with_root`), `too_large` (the file's chunks are dropped,
+ //! S1-T4), `unreadable` and `budget_exhausted` (its previous chunks are kept).
+ const std = @import("std");
+-const analysis = @import("analysis.zig");
+-const chunker = @import("chunker.zig");
+-const engine_module = @import("engine.zig");
+-const generation_alloc = @import("generation_alloc.zig");
+-const hybrid = @import("hybrid.zig");
+-const incremental_state = @import("incremental_state.zig");
+-const indexer = @import("indexer.zig");
+-const lexical_segment = @import("lexical_segment.zig");
+-const lexical_build = @import("lexical_build.zig");
+-const lifecycle = @import("lifecycle.zig");
+-const manifest = @import("manifest.zig");
+-const postings = @import("postings.zig");
++const analysis = @import("analysis");
++const chunker = @import("chunker");
++const engine_module = @import("engine");
++const generation_alloc = @import("core").generation_alloc;
++const hybrid = @import("hybrid");
++const incremental_state = @import("core").incremental_state;
++const indexer = @import("core").indexer;
++const lexical_segment = @import("lexical_segment");
++const lexical_build = @import("lexical_build");
++const lifecycle = @import("core").lifecycle;
++const manifest = @import("manifest");
++const postings = @import("postings");
+ const profile = @import("profile");
+-const profile_section = @import("profile_section.zig");
+-const publication = @import("publication.zig");
+-const scope = @import("scope.zig");
+-const segment = @import("segment.zig");
+-const source = @import("source.zig");
+-const segment_v5 = @import("segment_v5.zig");
+-const source_v2 = @import("source_v2.zig");
++const profile_section = @import("core").profile_section;
++const publication = @import("core").publication;
++const scope = @import("scope");
++const segment = @import("segment");
++const source = @import("core").source;
++const segment_v5 = @import("segment_v5");
++const source_v2 = @import("core").source_v2;
+ 
+ pub const max_changes: usize = 10_000;
+ pub const default_max_file_bytes: u64 = 10 * 1024 * 1024;
+@@ -1999,8 +1999,8 @@
+ /// section is read once and, its checks passed (`carryLexical`), carried
+ /// byte for byte instead of tokenizing every stem and building the index
+ /// again; otherwise, or when it cannot be read, the full build runs.
+-fn buildFilenames(allocator: std.mem.Allocator, documents: []const hybrid.Document, prev: ?engine_module.Engine, prev_filename: ?PreviousFilename, analyzer_id: []const u8, stages: *Stages) !@import("filename_field.zig").Built {
+-    const filename_field = @import("filename_field.zig");
++fn buildFilenames(allocator: std.mem.Allocator, documents: []const hybrid.Document, prev: ?engine_module.Engine, prev_filename: ?PreviousFilename, analyzer_id: []const u8, stages: *Stages) !@import("filename_field").Built {
++    const filename_field = @import("filename_field");
+     const marks = FilenameMarks{ .stages = stages };
+     const catalog = try filename_field.group(allocator, documents);
+     const same = if (prev) |engine| filename_field.samePaths(catalog, engine.documents) else false;
+@@ -2493,7 +2493,7 @@
+         .{ .id = "c", .text = "பள்ளி விடுமுறை" },
+     };
+     var lists: [documents.len][]const analysis.PositionedToken = undefined;
+-    for (documents, 0..) |document, i| lists[i] = try @import("analyzer_v2.zig").tokenizePositioned(a, document.text);
++    for (documents, 0..) |document, i| lists[i] = try @import("analyzer_v2").tokenizePositioned(a, document.text);
+     const previous = try lexical_build.buildPositional(a, &documents, &lists);
+     const sections = previous.positions.?;
+     const sources = [_]DocSource{ .{ .carried = 0 }, .{ .carried = 1 }, .{ .carried = 2 } };
+@@ -3232,13 +3232,13 @@
+         .source_checksum = if (source_encoded) |bytes| storedChecksum(bytes, source.header_length) else 0,
+         .meta = meta,
+     };
+-    const filename_data: ?@import("filename_field.zig").Built = if (options.filename_index orelse false) try buildFilenames(allocator, documents.items, prev, prev_filename, options.analyzer.label(), stages) else null;
++    const filename_data: ?@import("filename_field").Built = if (options.filename_index orelse false) try buildFilenames(allocator, documents.items, prev, prev_filename, options.analyzer.label(), stages) else null;
+     stages.mark("filename_build");
+     // S4-T2 R4: the writer checks the filename sections here, after the build
+     // and before the publish, not at every reader's open. S4-T4 ruling 4: by
+     // decoding them and comparing with the catalog and index they were built
+     // from (`validateBuilt`), not by re-tokenizing every name again.
+-    if (filename_data) |f| try @import("filename_field.zig").validateBuilt(allocator, documents.items, f);
++    if (filename_data) |f| try @import("filename_field").validateBuilt(allocator, documents.items, f);
+     stages.mark("filename_validate");
+     if (filename_data) |f| metadata = try manifest.withFilename(metadata, try std.fmt.allocPrint(allocator, "filenames-{d}.hybseg", .{generation}), try std.fmt.allocPrint(allocator, "filename-lexical-{d}.hyblex", .{generation}), f.catalog, f.lexical);
+     const state_file = try std.fmt.allocPrint(allocator, "state-{d}.hybstate", .{generation});
+diff -ruN a/zig/src/core/benchmark.zig b/zig/src/core/benchmark.zig
+--- a/zig/src/core/benchmark.zig	2026-12-03 13:07:09
++++ b/zig/src/core/benchmark.zig	2026-12-03 13:31:47
+@@ -1,6 +1,6 @@
+-const engine_module = @import("engine.zig");
+-const hybrid = @import("hybrid.zig");
+-const postings = @import("postings.zig");
++const engine_module = @import("engine");
++const hybrid = @import("hybrid");
++const postings = @import("postings");
+ const std = @import("std");
+ 
+ /// Limits of `run`; `cli.parseArgs` judges the same limits before any work starts (S1-T8).
+diff -ruN a/zig/src/core/bm25_conformance_test.zig b/zig/src/core/bm25_conformance_test.zig
+--- a/zig/src/core/bm25_conformance_test.zig	2026-12-03 13:07:09
++++ b/zig/src/core/bm25_conformance_test.zig	2026-12-03 13:31:47
+@@ -16,10 +16,10 @@
+ //! mode still runs one channel through reciprocal-rank fusion) within
+ //! float32-vs-float64 tolerance.
+ const std = @import("std");
+-const chunker = @import("chunker.zig");
+-const hybrid = @import("hybrid.zig");
++const chunker = @import("chunker");
++const hybrid = @import("hybrid");
+ const indexer = @import("indexer.zig");
+-const snapshot_open = @import("snapshot_open.zig");
++const snapshot_open = @import("snapshot_open");
+ 
+ const golden_path = "../fixtures/bm25-golden.json";
+ const score_tolerance = 1e-4;
+@@ -29,7 +29,7 @@
+     io: std.Io,
+     source_root: []const u8,
+     analyzer: indexer.AnalyzerId,
+-) !@import("engine.zig").Engine {
++) !@import("engine").Engine {
+     const cwd = std.Io.Dir.cwd();
+     var root_dir = try cwd.openDir(io, source_root, .{ .iterate = true });
+     defer root_dir.close(io);
+diff -ruN a/zig/src/core/both_view_test.zig b/zig/src/core/both_view_test.zig
+--- a/zig/src/core/both_view_test.zig	2026-12-03 13:07:09
++++ b/zig/src/core/both_view_test.zig	2026-12-03 13:31:47
+@@ -7,14 +7,14 @@
+ //! (`scope.visible_walks`, test builds only), so a test can say a query did
+ //! not walk.
+ const std = @import("std");
+-const analyzer_v2 = @import("analyzer_v2.zig");
+-const engine_module = @import("engine.zig");
+-const filename_field = @import("filename_field.zig");
+-const hybrid = @import("hybrid.zig");
+-const lexical_build = @import("lexical_build.zig");
+-const manifest = @import("manifest.zig");
+-const postings = @import("postings.zig");
+-const scope = @import("scope.zig");
++const analyzer_v2 = @import("analyzer_v2");
++const engine_module = @import("engine");
++const filename_field = @import("filename_field");
++const hybrid = @import("hybrid");
++const lexical_build = @import("lexical_build");
++const manifest = @import("manifest");
++const postings = @import("postings");
++const scope = @import("scope");
+ 
+ const two_roots = [_]manifest.RootEntry{
+     .{ .root_id = "r-a", .label = "a", .kind = "local", .retain_source = true },
+diff -ruN a/zig/src/core/chunker.zig b/zig/src/core/chunker.zig
+--- a/zig/src/core/chunker.zig	2026-12-03 13:07:09
++++ b/zig/src/core/chunker.zig	2026-12-03 13:31:47
+@@ -270,7 +270,7 @@
+ // (`chunker_md.zig`); every other file keeps `line-window-v1` above, whose
+ // output is unchanged.
+ 
+-const chunker_md = @import("chunker_md.zig");
++const chunker_md = @import("core").chunker_md;
+ 
+ pub const Kind = enum(u8) {
+     line_window,
+diff -ruN a/zig/src/core/chunker_md.zig b/zig/src/core/chunker_md.zig
+--- a/zig/src/core/chunker_md.zig	2026-12-03 13:07:09
++++ b/zig/src/core/chunker_md.zig	2026-12-03 13:31:47
+@@ -25,7 +25,7 @@
+ //!   unit: a window never ends or restarts inside it. A longer fence is
+ //!   windowed line by line.
+ const std = @import("std");
+-const chunker = @import("chunker.zig");
++const chunker = @import("chunker");
+ 
+ pub const chunker_id = "md-section-v1";
+ pub const front_matter_id = "yaml-v1";
+diff -ruN a/zig/src/core/chunker_md_test.zig b/zig/src/core/chunker_md_test.zig
+--- a/zig/src/core/chunker_md_test.zig	2026-12-03 13:07:09
++++ b/zig/src/core/chunker_md_test.zig	2026-12-03 13:31:47
+@@ -6,7 +6,7 @@
+ //! fields, headings with levels, lines and end lines, line count).
+ //! Regenerate with `python3 scripts/gen_chunk_golden_md.py > fixtures/chunk-golden-md.json`.
+ const std = @import("std");
+-const chunker = @import("chunker.zig");
++const chunker = @import("chunker");
+ const chunker_md = @import("chunker_md.zig");
+ 
+ const golden_path = "../fixtures/chunk-golden-md.json";
+diff -ruN a/zig/src/core/chunker_test.zig b/zig/src/core/chunker_test.zig
+--- a/zig/src/core/chunker_test.zig	2026-12-03 13:07:09
++++ b/zig/src/core/chunker_test.zig	2026-12-03 13:31:47
+@@ -12,7 +12,7 @@
+ //! not a hand-transcribed copy of it. Regenerate with:
+ //!   `python3 scripts/gen_chunk_golden.py > fixtures/chunk-golden.json`
+ const std = @import("std");
+-const chunker = @import("chunker.zig");
++const chunker = @import("chunker");
+ 
+ const golden_path = "../fixtures/chunk-golden.json";
+ 
+diff -ruN a/zig/src/core/core.zig b/zig/src/core/core.zig
+--- a/zig/src/core/core.zig	2026-12-03 13:07:09
++++ b/zig/src/core/core.zig	2026-12-03 13:31:47
+@@ -620,44 +620,44 @@
+ 
+ // The internal part: every core file by name (the module's tests, and the tests in
+ // zig/src/tests/, reach them here).
+-pub const analysis = @import("analysis.zig");
+-pub const analyzer_v2 = @import("analyzer_v2.zig");
+-pub const apply = @import("apply.zig");
++pub const analysis = @import("analysis");
++pub const analyzer_v2 = @import("analyzer_v2");
++pub const apply = @import("apply");
+ pub const benchmark = @import("benchmark.zig");
+ pub const bm25_conformance_test = @import("bm25_conformance_test.zig");
+ pub const both_view_test = @import("both_view_test.zig");
+-pub const checksum = @import("checksum.zig");
+-pub const chunker = @import("chunker.zig");
++pub const checksum = @import("checksum");
++pub const chunker = @import("chunker");
+ pub const chunker_md = @import("chunker_md.zig");
+ pub const chunker_md_test = @import("chunker_md_test.zig");
+ pub const chunker_test = @import("chunker_test.zig");
+-pub const engine = @import("engine.zig");
++pub const engine = @import("engine");
+ pub const filename_complexity_test = @import("filename_complexity_test.zig");
+-pub const filename_field = @import("filename_field.zig");
++pub const filename_field = @import("filename_field");
+ pub const filename_field_test = @import("filename_field_test.zig");
+-pub const find = @import("find.zig");
++pub const find = @import("find");
+ pub const find_fixture_test = @import("find_fixture_test.zig");
+-pub const fold = @import("fold.zig");
++pub const fold = @import("fold");
+ pub const fold_test = @import("fold_test.zig");
+-pub const fuzzy = @import("fuzzy.zig");
++pub const fuzzy = @import("fuzzy");
+ pub const generation_alloc = @import("generation_alloc.zig");
+-pub const hybrid = @import("hybrid.zig");
++pub const hybrid = @import("hybrid");
+ pub const import_analyzer_test = @import("import_analyzer_test.zig");
+ pub const import_build_timing_test = @import("import_build_timing_test.zig");
+ pub const importer = @import("importer.zig");
+ pub const incremental_indexing_test = @import("incremental_indexing_test.zig");
+ pub const incremental_state = @import("incremental_state.zig");
+ pub const indexer = @import("indexer.zig");
+-pub const lexical_build = @import("lexical_build.zig");
+-pub const lexical_segment = @import("lexical_segment.zig");
++pub const lexical_build = @import("lexical_build");
++pub const lexical_segment = @import("lexical_segment");
+ pub const lifecycle = @import("lifecycle.zig");
+-pub const manifest = @import("manifest.zig");
++pub const manifest = @import("manifest");
+ pub const manifest_inplace_test = @import("manifest_inplace_test.zig");
+ pub const manifest_read_test = @import("manifest_read_test.zig");
+-pub const nfc = @import("nfc.zig");
++pub const nfc = @import("nfc");
+ pub const nfc_timing_test = @import("nfc_timing_test.zig");
+ pub const pattern = @import("pattern.zig");
+-pub const postings = @import("postings.zig");
++pub const postings = @import("postings");
+ pub const profile = @import("profile");
+ pub const profile_section = @import("profile_section.zig");
+ pub const profile_test = @import("profile_test.zig");
+@@ -665,18 +665,18 @@
+ pub const query_one_shot_test = @import("query_one_shot_test.zig");
+ pub const scan = @import("scan.zig");
+ pub const scan_test = @import("scan_test.zig");
+-pub const scope = @import("scope.zig");
+-pub const scoring = @import("scoring.zig");
+-pub const segment = @import("segment.zig");
+-pub const segment_v5 = @import("segment_v5.zig");
+-pub const snapshot_open = @import("snapshot_open.zig");
++pub const scope = @import("scope");
++pub const scoring = @import("scoring");
++pub const segment = @import("segment");
++pub const segment_v5 = @import("segment_v5");
++pub const snapshot_open = @import("snapshot_open");
+ pub const source = @import("source.zig");
+ pub const source_v2 = @import("source_v2.zig");
+ pub const state_section = @import("state_section.zig");
+-pub const title_field = @import("title_field.zig");
++pub const title_field = @import("title_field");
+ pub const unicode_tables = @import("unicode_tables.zig");
+ pub const verb_form_groups_test = @import("verb_form_groups_test.zig");
+-pub const verb_forms = @import("verb_forms.zig");
++pub const verb_forms = @import("verb_forms");
+ pub const verb_forms_test = @import("verb_forms_test.zig");
+ 
+ // `zig build test` runs this module's tests in a step of their own (zig/build.zig):
+diff -ruN a/zig/src/core/engine.zig b/zig/src/core/engine.zig
+--- a/zig/src/core/engine.zig	2026-12-03 13:07:09
++++ b/zig/src/core/engine.zig	2026-12-03 13:31:47
+@@ -1,16 +1,16 @@
+-const filename_field = @import("filename_field.zig");
+-const fold = @import("fold.zig");
+-const fuzzy = @import("fuzzy.zig");
+-const analyzer_v2 = @import("analyzer_v2.zig");
+-const hybrid = @import("hybrid.zig");
+-const lexical_build = @import("lexical_build.zig");
+-const lexical_segment = @import("lexical_segment.zig");
+-const manifest = @import("manifest.zig");
+-const postings = @import("postings.zig");
+-const publication = @import("publication.zig");
+-const scope = @import("scope.zig");
+-const title_field = @import("title_field.zig");
+-const segment = @import("segment.zig");
++const filename_field = @import("filename_field");
++const fold = @import("fold");
++const fuzzy = @import("fuzzy");
++const analyzer_v2 = @import("analyzer_v2");
++const hybrid = @import("hybrid");
++const lexical_build = @import("lexical_build");
++const lexical_segment = @import("lexical_segment");
++const manifest = @import("manifest");
++const postings = @import("postings");
++const publication = @import("core").publication;
++const scope = @import("scope");
++const title_field = @import("title_field");
++const segment = @import("segment");
+ const std = @import("std");
+ 
+ pub const Evidence = struct {
+diff -ruN a/zig/src/core/filename_complexity_test.zig b/zig/src/core/filename_complexity_test.zig
+--- a/zig/src/core/filename_complexity_test.zig	2026-12-03 13:07:09
++++ b/zig/src/core/filename_complexity_test.zig	2026-12-03 13:31:47
+@@ -2,14 +2,14 @@
+ //! not a scan of the body records. Guard actual memory access, not timing.
+ const std = @import("std");
+ const builtin = @import("builtin");
+-const field = @import("filename_field.zig");
+-const hybrid = @import("hybrid.zig");
+-const lexical_build = @import("lexical_build.zig");
+-const analyzer = @import("analyzer_v2.zig");
++const field = @import("filename_field");
++const hybrid = @import("hybrid");
++const lexical_build = @import("lexical_build");
++const analyzer = @import("analyzer_v2");
+ 
+ const Fixture = struct {
+     body: []hybrid.Document,
+-    index: @import("postings.zig").Index,
++    index: @import("postings").Index,
+     decoded: field.Decoded,
+     roots: []u16,
+ 
+diff -ruN a/zig/src/core/filename_field.zig b/zig/src/core/filename_field.zig
+--- a/zig/src/core/filename_field.zig	2026-12-03 13:07:09
++++ b/zig/src/core/filename_field.zig	2026-12-03 13:31:47
+@@ -1,13 +1,13 @@
+-const analyzer_v2 = @import("analyzer_v2.zig");
+-const hybrid = @import("hybrid.zig");
+-const title_field = @import("title_field.zig");
+-const fuzzy = @import("fuzzy.zig");
+-const lexical_build = @import("lexical_build.zig");
+-const lexical_segment = @import("lexical_segment.zig");
+-const manifest = @import("manifest.zig");
+-const postings = @import("postings.zig");
+-const segment = @import("segment.zig");
+-const scoring = @import("scoring.zig");
++const analyzer_v2 = @import("analyzer_v2");
++const hybrid = @import("hybrid");
++const title_field = @import("title_field");
++const fuzzy = @import("fuzzy");
++const lexical_build = @import("lexical_build");
++const lexical_segment = @import("lexical_segment");
++const manifest = @import("manifest");
++const postings = @import("postings");
++const segment = @import("segment");
++const scoring = @import("scoring");
+ const std = @import("std");
+ 
+ pub const policy_id = "filename-field-v1";
+@@ -90,7 +90,7 @@
+ pub fn tokenize(allocator: std.mem.Allocator, analyzer_id: []const u8, text: []const u8) ![][]const u8 {
+     if (std.mem.eql(u8, analyzer_id, analyzer_v2.analyzer_id)) return analyzer_v2.tokenize(allocator, text);
+     var list = std.ArrayList([]const u8).empty;
+-    var it = @import("analysis.zig").TokenIterator.init(text);
++    var it = @import("analysis").TokenIterator.init(text);
+     while (it.next()) |token| {
+         const out = try allocator.dupe(u8, token.bytes);
+         for (out) |*c| c.* = std.ascii.toLower(c.*);
+diff -ruN a/zig/src/core/filename_field_test.zig b/zig/src/core/filename_field_test.zig
+--- a/zig/src/core/filename_field_test.zig	2026-12-03 13:07:09
++++ b/zig/src/core/filename_field_test.zig	2026-12-03 13:31:47
+@@ -1,11 +1,11 @@
+-const analyzer_v2 = @import("analyzer_v2.zig");
+-const filename_field = @import("filename_field.zig");
+-const hybrid = @import("hybrid.zig");
++const analyzer_v2 = @import("analyzer_v2");
++const filename_field = @import("filename_field");
++const hybrid = @import("hybrid");
+ const indexer = @import("indexer.zig");
+-const chunker = @import("chunker.zig");
+-const snapshot_open = @import("snapshot_open.zig");
+-const lexical_build = @import("lexical_build.zig");
+-const postings = @import("postings.zig");
++const chunker = @import("chunker");
++const snapshot_open = @import("snapshot_open");
++const lexical_build = @import("lexical_build");
++const postings = @import("postings");
+ const std = @import("std");
+ 
+ fn makeBodyIndex(allocator: std.mem.Allocator, documents: []const hybrid.Document) !postings.Index {
+@@ -177,7 +177,7 @@
+ /// through a hash map, hits merged by a scan over the output. (The body
+ /// dictionary lookup is exact either way.)
+ fn prQuery(allocator: std.mem.Allocator, body_docs: []const hybrid.Document, body_index: postings.Index, decoded: filename_field.Decoded, query_text: []const u8, field: filename_field.Field, options: hybrid.SearchOptions) ![]filename_field.Hit {
+-    const scoring = @import("scoring.zig");
++    const scoring = @import("scoring");
+     const Candidate = struct { path: []const u8, body_index: usize, score: f32 = 0, catalog_index: usize = 0 };
+     const Order = struct {
+         fn less(docs: []const hybrid.Document, a: Candidate, b: Candidate) bool {
+@@ -475,14 +475,14 @@
+     const body = try writerBody(a);
+     const full = try filename_field.build(a, body, analyzer_v2.analyzer_id);
+     const lexical = full.decoded_lexical.?;
+-    const metadata = @import("manifest.zig").FilenameMetadata{
++    const metadata = @import("manifest").FilenameMetadata{
+         .file_count = full.decoded_catalog.len,
+         .term_count = lexical.terms.len,
+         .posting_count = lexical.postings.len,
+         .catalog_bytes = full.catalog.len,
+         .catalog_checksum = 0,
+         .lexical_bytes = full.lexical.len,
+-        .lexical_checksum = (try @import("lexical_segment.zig").inspect(full.lexical)).checksum,
++        .lexical_checksum = (try @import("lexical_segment").inspect(full.lexical)).checksum,
+         .catalog_file = "filenames-1.hybseg",
+         .lexical_file = "filename-lexical-1.hyblex",
+         .policy_id = filename_field.policy_id,
+@@ -544,8 +544,8 @@
+ /// S6-T4 rework: `section` (a `HYBLEX03` file-name section) with its last
+ /// term's `list bytes` changed by `delta`, checksum recomputed.
+ fn withLastListBytes(a: std.mem.Allocator, section: []const u8, delta: i64) ![]u8 {
+-    const lexical_segment = @import("lexical_segment.zig");
+-    const checksum = @import("checksum.zig");
++    const lexical_segment = @import("lexical_segment");
++    const checksum = @import("checksum");
+     const header = try lexical_segment.inspect(section);
+     const dictionary_at = lexical_segment.header_length_v3 + header.document_lengths_bytes;
+     const dictionary = section[dictionary_at..][0..header.dictionary_bytes];
+diff -ruN a/zig/src/core/find.zig b/zig/src/core/find.zig
+--- a/zig/src/core/find.zig	2026-12-03 13:07:09
++++ b/zig/src/core/find.zig	2026-12-03 13:31:47
+@@ -33,14 +33,14 @@
+ //! the caller's `allocator`, which should be an arena released after the
+ //! answer is used (nothing is freed piecemeal).
+ const std = @import("std");
+-const analysis = @import("analysis.zig");
+-const analyzer_v2 = @import("analyzer_v2.zig");
+-const chunker = @import("chunker.zig");
+-const engine_module = @import("engine.zig");
+-const hybrid = @import("hybrid.zig");
+-const postings = @import("postings.zig");
+-const scoring = @import("scoring.zig");
+-const source = @import("source.zig");
++const analysis = @import("analysis");
++const analyzer_v2 = @import("analyzer_v2");
++const chunker = @import("chunker");
++const engine_module = @import("engine");
++const hybrid = @import("hybrid");
++const postings = @import("postings");
++const scoring = @import("scoring");
++const source = @import("core").source;
+ 
+ pub const Mode = enum {
+     words,
+diff -ruN a/zig/src/core/find_bench.zig b/zig/src/core/find_bench.zig
+--- a/zig/src/core/find_bench.zig	2026-12-03 13:07:09
++++ b/zig/src/core/find_bench.zig	2026-12-03 13:31:47
+@@ -19,15 +19,15 @@
+ //! them gives the same tool for a tree without `find.zig` (how the "before"
+ //! numbers of `knowledge` were taken on `main`).
+ const std = @import("std");
+-const analyzer_v2 = @import("analyzer_v2.zig");
+-const engine_module = @import("engine.zig");
+-const hybrid = @import("hybrid.zig");
+-const lexical_segment = @import("lexical_segment.zig");
+-const manifest = @import("manifest.zig");
++const analyzer_v2 = @import("analyzer_v2");
++const engine_module = @import("engine");
++const hybrid = @import("hybrid");
++const lexical_segment = @import("lexical_segment");
++const manifest = @import("manifest");
+ const publication = @import("publication.zig");
+-const snapshot_open = @import("snapshot_open.zig");
++const snapshot_open = @import("snapshot_open");
+ // find:begin
+-const find = @import("find.zig");
++const find = @import("find");
+ // find:end
+ 
+ const warmups = 5;
+diff -ruN a/zig/src/core/find_fixture_test.zig b/zig/src/core/find_fixture_test.zig
+--- a/zig/src/core/find_fixture_test.zig	2026-12-03 13:07:09
++++ b/zig/src/core/find_fixture_test.zig	2026-12-03 13:31:47
+@@ -12,17 +12,17 @@
+ //! query, the expansion cap, the scope, cursors, ordering, deduplication,
+ //! offsets, snippets and a HYBLEX01 generation.
+ const std = @import("std");
+-const analyzer_v2 = @import("analyzer_v2.zig");
+-const chunker = @import("chunker.zig");
+-const engine_module = @import("engine.zig");
+-const find = @import("find.zig");
+-const hybrid = @import("hybrid.zig");
++const analyzer_v2 = @import("analyzer_v2");
++const chunker = @import("chunker");
++const engine_module = @import("engine");
++const find = @import("find");
++const hybrid = @import("hybrid");
+ const importer = @import("importer.zig");
+ const indexer = @import("indexer.zig");
+-const lexical_build = @import("lexical_build.zig");
+-const lexical_segment = @import("lexical_segment.zig");
+-const manifest = @import("manifest.zig");
+-const snapshot_open = @import("snapshot_open.zig");
++const lexical_build = @import("lexical_build");
++const lexical_segment = @import("lexical_segment");
++const manifest = @import("manifest");
++const snapshot_open = @import("snapshot_open");
+ 
+ const pack = "../fixtures/family-folder";
+ const root_ids = [_][]const u8{ "home", "laptop", "school" };
+@@ -637,11 +637,11 @@
+     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+     defer arena_state.deinit();
+     const arena = arena_state.allocator();
+-    const segment = @import("segment.zig");
++    const segment = @import("segment");
+     const documents = [_]hybrid.Document{.{ .id = "a", .text = "one two", .path = "a.md", .start_line = 1, .end_line = 1 }};
+-    const lists = [_][]const @import("analysis.zig").PositionedToken{try analyzer_v2.tokenizePositioned(arena, documents[0].text)};
++    const lists = [_][]const @import("analysis").PositionedToken{try analyzer_v2.tokenizePositioned(arena, documents[0].text)};
+     // `HYBLEX02` holds v2's section 5 (the writer's is v4's since S6-T8).
+-    const index = try @import("postings.zig").withOffsetsCoding(arena, try lexical_build.buildPositional(arena, &documents, &lists), .pairs);
++    const index = try @import("postings").withOffsetsCoding(arena, try lexical_build.buildPositional(arena, &documents, &lists), .pairs);
+     const lexical = try lexical_segment.encode(index, try arena.alloc(u8, try lexical_segment.encodedLength(index)));
+     const documents_encoded = try segment.encode(&documents, try arena.alloc(u8, try segment.encodedLength(&documents)));
+     try std.testing.expectError(error.UnsupportedVersion, manifest.create(1, "analyzer-v2", "none", "d", "l", documents_encoded, lexical));
+diff -ruN a/zig/src/core/fold.zig b/zig/src/core/fold.zig
+--- a/zig/src/core/fold.zig	2026-12-03 13:07:09
++++ b/zig/src/core/fold.zig	2026-12-03 13:31:47
+@@ -32,12 +32,12 @@
+ //! lowercasing, A leaves it, T cannot apply, and only S looks at it.
+ 
+ const std = @import("std");
+-const fuzzy = @import("fuzzy.zig");
+-const nfc = @import("nfc.zig");
+-const postings = @import("postings.zig");
+-const tables = @import("unicode_tables.zig");
+-const title_field = @import("title_field.zig");
+-const verb_forms = @import("verb_forms.zig");
++const fuzzy = @import("fuzzy");
++const nfc = @import("nfc");
++const postings = @import("postings");
++const tables = @import("core").unicode_tables;
++const title_field = @import("title_field");
++const verb_forms = @import("verb_forms");
+ 
+ /// The query side's policy (`retrieval.fold_policy_id`, contract 2.7.0):
+ /// fold-groups-v3 is fold-groups-v2 with R's eligible forms only
+diff -ruN a/zig/src/core/fold_test.zig b/zig/src/core/fold_test.zig
+--- a/zig/src/core/fold_test.zig	2026-12-03 13:07:09
++++ b/zig/src/core/fold_test.zig	2026-12-03 13:31:47
+@@ -2,7 +2,7 @@
+ //! (`fixtures/analyzer-v3-golden.json`, `scripts/gen_analyzer_v3_golden.py`):
+ //! every listed term's pieces, byte for byte, and the fold table's shape.
+ const std = @import("std");
+-const fold = @import("fold.zig");
++const fold = @import("fold");
+ const tables = @import("unicode_tables.zig");
+ 
+ const golden_path = "../fixtures/analyzer-v3-golden.json";
+diff -ruN a/zig/src/core/fuzzy.zig b/zig/src/core/fuzzy.zig
+--- a/zig/src/core/fuzzy.zig	2026-12-03 13:07:09
++++ b/zig/src/core/fuzzy.zig	2026-12-03 13:31:47
+@@ -21,10 +21,10 @@
+ //! candidate must be held under it (by a chunk, or by a visible file's
+ //! title) to be kept, as the trigger itself is prefix-narrowed.
+ const std = @import("std");
+-const hybrid = @import("hybrid.zig");
+-const postings = @import("postings.zig");
+-const scope = @import("scope.zig");
+-const title_field = @import("title_field.zig");
++const hybrid = @import("hybrid");
++const postings = @import("postings");
++const scope = @import("scope");
++const title_field = @import("title_field");
+ 
+ pub const policy_id = "fuzzy-v1";
+ pub const min_code_points = 5;
+diff -ruN a/zig/src/core/generation_alloc.zig b/zig/src/core/generation_alloc.zig
+--- a/zig/src/core/generation_alloc.zig	2026-12-03 13:07:09
++++ b/zig/src/core/generation_alloc.zig	2026-12-03 13:31:47
+@@ -13,11 +13,11 @@
+ //! automated indexing run a way to route around it instead of failing again
+ //! with the exact same `PathAlreadyExists`.
+ const std = @import("std");
+-const manifest = @import("manifest.zig");
++const manifest = @import("manifest");
+ const publication = @import("publication.zig");
+ const lifecycle = @import("lifecycle.zig");
+ const incremental_state = @import("incremental_state.zig");
+-const snapshot_open = @import("snapshot_open.zig");
++const snapshot_open = @import("snapshot_open");
+ 
+ /// Canonical trace kinds at the highest generation. Kept thread-local because
+ /// the CLI and ABI read the diagnostic immediately after allocation fails.
+diff -ruN a/zig/src/core/hybrid.zig b/zig/src/core/hybrid.zig
+--- a/zig/src/core/hybrid.zig	2026-12-03 13:07:09
++++ b/zig/src/core/hybrid.zig	2026-12-03 13:31:47
+@@ -1,8 +1,8 @@
+-const analysis = @import("analysis.zig");
+-const scoring = @import("scoring.zig");
++const analysis = @import("analysis");
++const scoring = @import("scoring");
+ const std = @import("std");
+-const title_field = @import("title_field.zig");
+-const fuzzy = @import("fuzzy.zig");
++const title_field = @import("title_field");
++const fuzzy = @import("fuzzy");
+ 
+ pub const Document = struct {
+     id: []const u8,
+diff -ruN a/zig/src/core/import_analyzer_test.zig b/zig/src/core/import_analyzer_test.zig
+--- a/zig/src/core/import_analyzer_test.zig	2026-12-03 13:07:09
++++ b/zig/src/core/import_analyzer_test.zig	2026-12-03 13:31:47
+@@ -12,15 +12,15 @@
+ //! byte-identical, and the Tamil judged queries must hit their passage at
+ //! rank 1 through the import door.
+ const std = @import("std");
+-const lexical_segment = @import("lexical_segment.zig");
+-const postings = @import("postings.zig");
+-const chunker = @import("chunker.zig");
+-const hybrid = @import("hybrid.zig");
++const lexical_segment = @import("lexical_segment");
++const postings = @import("postings");
++const chunker = @import("chunker");
++const hybrid = @import("hybrid");
+ const importer = @import("importer.zig");
+ const indexer = @import("indexer.zig");
+-const manifest = @import("manifest.zig");
++const manifest = @import("manifest");
+ const publication = @import("publication.zig");
+-const snapshot_open = @import("snapshot_open.zig");
++const snapshot_open = @import("snapshot_open");
+ 
+ /// Index `source_root` with `analyzer-v2` into `out_dir` (generation 1) and
+ /// return the interchange JSON for exactly the chunks it published.
+diff -ruN a/zig/src/core/importer.zig b/zig/src/core/importer.zig
+--- a/zig/src/core/importer.zig	2026-12-03 13:07:09
++++ b/zig/src/core/importer.zig	2026-12-03 13:31:47
+@@ -1,15 +1,15 @@
+-const engine_module = @import("engine.zig");
+-const hybrid = @import("hybrid.zig");
++const engine_module = @import("engine");
++const hybrid = @import("hybrid");
+ const indexer = @import("indexer.zig");
+-const filename_field = @import("filename_field.zig");
+-const lexical_build = @import("lexical_build.zig");
+-const lexical_segment = @import("lexical_segment.zig");
++const filename_field = @import("filename_field");
++const lexical_build = @import("lexical_build");
++const lexical_segment = @import("lexical_segment");
+ const lifecycle = @import("lifecycle.zig");
+-const manifest = @import("manifest.zig");
+-const postings = @import("postings.zig");
++const manifest = @import("manifest");
++const postings = @import("postings");
+ const publication = @import("publication.zig");
+-const scoring = @import("scoring.zig");
+-const segment = @import("segment.zig");
++const scoring = @import("scoring");
++const segment = @import("segment");
+ const std = @import("std");
+ 
+ pub const format_version: u16 = 1;
+@@ -206,7 +206,7 @@
+ /// section whose sections 1-3 equal the folder door's byte for byte, and
+ /// `find` answers `phrase` on it with `CAPACITY` "positions absent".
+ fn buildAnalyzerV2(arena: std.mem.Allocator, documents: []const hybrid.Document) !postings.Index {
+-    const token_lists = try arena.alloc([]const @import("analysis.zig").PositionedToken, documents.len);
++    const token_lists = try arena.alloc([]const @import("analysis").PositionedToken, documents.len);
+     for (documents, token_lists) |document, *tokens| {
+         tokens.* = try indexer.tokenizePositioned(arena, .v2, document.text);
+     }
+diff -ruN a/zig/src/core/incremental_indexing_test.zig b/zig/src/core/incremental_indexing_test.zig
+--- a/zig/src/core/incremental_indexing_test.zig	2026-12-03 13:07:09
++++ b/zig/src/core/incremental_indexing_test.zig	2026-12-03 13:31:47
+@@ -3,14 +3,14 @@
+ //! results after each step; plus a crash-mid-publication recovery test
+ //! using the existing scanner (`lifecycle.scan`).
+ const std = @import("std");
+-const chunker = @import("chunker.zig");
++const chunker = @import("chunker");
+ const generation_alloc = @import("generation_alloc.zig");
+-const hybrid = @import("hybrid.zig");
++const hybrid = @import("hybrid");
+ const indexer = @import("indexer.zig");
+ const lifecycle = @import("lifecycle.zig");
+-const manifest_module = @import("manifest.zig");
++const manifest_module = @import("manifest");
+ const publication = @import("publication.zig");
+-const snapshot_open = @import("snapshot_open.zig");
++const snapshot_open = @import("snapshot_open");
+ 
+ const default_caps = indexer.Caps{};
+ 
+@@ -825,7 +825,7 @@
+ }
+ 
+ fn sectionBytes(arena: std.mem.Allocator, io: std.Io, out: std.Io.Dir) !struct { lexical: []const u8, source: []const u8, documents: []const u8 } {
+-    const manifest = @import("manifest.zig");
++    const manifest = @import("manifest");
+     const metadata = try manifest.decode(try out.readFileAlloc(io, "MANIFEST", arena, .unlimited));
+     return .{
+         .lexical = try out.readFileAlloc(io, metadata.lexical_file, arena, .unlimited),
+diff -ruN a/zig/src/core/incremental_state.zig b/zig/src/core/incremental_state.zig
+--- a/zig/src/core/incremental_state.zig	2026-12-03 13:07:09
++++ b/zig/src/core/incremental_state.zig	2026-12-03 13:31:47
+@@ -31,11 +31,11 @@
+ //! retained file's record refers to its source record, whose SHA-256 and
+ //! length, and whose path in the documents file table, the decoder reads
+ //! from the generation's source table (`SourceTable`).
+-const hybrid = @import("hybrid.zig");
+-const manifest = @import("manifest.zig");
++const hybrid = @import("hybrid");
++const manifest = @import("manifest");
+ const publication = @import("publication.zig");
+-const segment = @import("segment.zig");
+-const snapshot_open = @import("snapshot_open.zig");
++const segment = @import("segment");
++const snapshot_open = @import("snapshot_open");
+ const source = @import("source.zig");
+ const source_v2 = @import("source_v2.zig");
+ const state_section = @import("state_section.zig");
+diff -ruN a/zig/src/core/indexer.zig b/zig/src/core/indexer.zig
+--- a/zig/src/core/indexer.zig	2026-12-03 13:07:09
++++ b/zig/src/core/indexer.zig	2026-12-03 13:31:47
+@@ -9,13 +9,13 @@
+ //! `search_platform.core` exactly, so the same folder produces the same
+ //! candidate file set as the Python reference.
+ const std = @import("std");
+-const analysis = @import("analysis.zig");
+-const analyzer_v2 = @import("analyzer_v2.zig");
+-const apply = @import("apply.zig");
+-const chunker = @import("chunker.zig");
++const analysis = @import("analysis");
++const analyzer_v2 = @import("analyzer_v2");
++const apply = @import("apply");
++const chunker = @import("chunker");
+ const incremental_state = @import("incremental_state.zig");
+-const scope = @import("scope.zig");
+-const snapshot_open = @import("snapshot_open.zig");
++const scope = @import("scope");
++const snapshot_open = @import("snapshot_open");
+ 
+ pub const AnalyzerId = enum {
+     v1,
+@@ -736,7 +736,7 @@
+         try std.testing.expectEqual(case[2], sniff(case[0], case[1]));
+     }
+     // The rule's id and parameters, as the manifest writes them.
+-    try std.testing.expect(std.mem.indexOf(u8, @import("manifest.zig").readable_meta, "\"id\":\"" ++ readable_rule_id ++ "\",\"head_bytes\":8192,\"control_share_max\":0.01") != null);
++    try std.testing.expect(std.mem.indexOf(u8, @import("manifest").readable_meta, "\"id\":\"" ++ readable_rule_id ++ "\",\"head_bytes\":8192,\"control_share_max\":0.01") != null);
+     try std.testing.expectEqual(@as(usize, 8192), sniff_head_bytes);
+     try std.testing.expectEqual(NotReadKind.image, skipKind("Logo.SVG").?);
+     try std.testing.expectEqual(NotReadKind.archive, skipKind("backup.tar.gz").?);
+diff -ruN a/zig/src/core/lexical_build.zig b/zig/src/core/lexical_build.zig
+--- a/zig/src/core/lexical_build.zig	2026-12-03 13:07:09
++++ b/zig/src/core/lexical_build.zig	2026-12-03 13:31:47
+@@ -17,10 +17,10 @@
+ //! left for a case-insensitive comparator to do (unlike `analysis.zig`,
+ //! where tokens are stored unfolded and folded only at comparison time).
+ const std = @import("std");
+-const analysis = @import("analysis.zig");
+-const hybrid = @import("hybrid.zig");
+-const postings = @import("postings.zig");
+-const scoring = @import("scoring.zig");
++const analysis = @import("analysis");
++const hybrid = @import("hybrid");
++const postings = @import("postings");
++const scoring = @import("scoring");
+ 
+ pub const BuildError = error{ OutOfMemory, DocumentCountOverflow, TermCountOverflow };
+ 
+@@ -491,8 +491,8 @@
+ }
+ 
+ test "buildPositional keeps build's statistics, sorts terms and round-trips positions (S3-T2)" {
+-    const analyzer_v2 = @import("analyzer_v2.zig");
+-    const lexical_segment = @import("lexical_segment.zig");
++    const analyzer_v2 = @import("analyzer_v2");
++    const lexical_segment = @import("lexical_segment");
+     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+     defer arena_state.deinit();
+     const arena = arena_state.allocator();
+diff -ruN a/zig/src/core/lexical_segment.zig b/zig/src/core/lexical_segment.zig
+--- a/zig/src/core/lexical_segment.zig	2026-12-03 13:07:09
++++ b/zig/src/core/lexical_segment.zig	2026-12-03 13:31:47
+@@ -1,5 +1,5 @@
+-const checksum = @import("checksum.zig");
+-const postings = @import("postings.zig");
++const checksum = @import("checksum");
++const postings = @import("postings");
+ const std = @import("std");
+ 
+ pub const magic = "HYBLEX01";
+@@ -673,7 +673,7 @@
+ };
+ 
+ test "lexical segment round trip preserves BM25 scores" {
+-    const hybrid = @import("hybrid.zig");
++    const hybrid = @import("hybrid");
+     const documents = [_]hybrid.Document{
+         .{ .id = "engine", .text = "postings postings store identifiers for lexical retrieval" },
+         .{ .id = "orchard", .text = "apples and pears grow here" },
+@@ -705,7 +705,7 @@
+ }
+ 
+ test "persisted lexical index preserves hybrid ordering" {
+-    const hybrid = @import("hybrid.zig");
++    const hybrid = @import("hybrid");
+     const documents = [_]hybrid.Document{
+         .{ .id = "both", .text = "hybrid retrieval combines ranks", .vector = &.{ 0.8, 0.2 } },
+         .{ .id = "lexical", .text = "hybrid hybrid exact", .vector = &.{ 0, 1 } },
+@@ -805,15 +805,15 @@
+ }
+ 
+ fn positionalFixture(arena: std.mem.Allocator) !postings.Index {
+-    const analyzer_v2 = @import("analyzer_v2.zig");
+-    const hybrid = @import("hybrid.zig");
+-    const lexical_build = @import("lexical_build.zig");
++    const analyzer_v2 = @import("analyzer_v2");
++    const hybrid = @import("hybrid");
++    const lexical_build = @import("lexical_build");
+     const documents = [_]hybrid.Document{
+         .{ .id = "a", .text = "count me in, count me in" },
+         .{ .id = "b", .text = "the the dough rests" },
+         .{ .id = "c", .text = "பள்ளி விடுமுறை" },
+     };
+-    var lists: [documents.len][]const @import("analysis.zig").PositionedToken = undefined;
++    var lists: [documents.len][]const @import("analysis").PositionedToken = undefined;
+     for (documents, 0..) |document, i| lists[i] = try analyzer_v2.tokenizePositioned(arena, document.text);
+     // v2's section 5 (the writer's is v4's since S6-T8).
+     return postings.withOffsetsCoding(arena, try lexical_build.buildPositional(arena, &documents, &lists), .pairs);
+@@ -1626,14 +1626,14 @@
+ /// A content section (positions and offsets) whose last term, "zebra", has
+ /// tf 2 and tf 3: a 4-byte list for df 2.
+ fn lastListPositionalFixture(arena: std.mem.Allocator) !postings.Index {
+-    const analyzer_v2 = @import("analyzer_v2.zig");
+-    const hybrid = @import("hybrid.zig");
+-    const lexical_build = @import("lexical_build.zig");
++    const analyzer_v2 = @import("analyzer_v2");
++    const hybrid = @import("hybrid");
++    const lexical_build = @import("lexical_build");
+     const documents = [_]hybrid.Document{
+         .{ .id = "a", .text = "alpha zebra zebra" },
+         .{ .id = "b", .text = "zebra beta zebra zebra" },
+     };
+-    var lists: [documents.len][]const @import("analysis.zig").PositionedToken = undefined;
++    var lists: [documents.len][]const @import("analysis").PositionedToken = undefined;
+     for (documents, 0..) |document, i| lists[i] = try analyzer_v2.tokenizePositioned(arena, document.text);
+     // v2's section 5, as `HYBLEX03` carries it (S6-T8: the writer's is v4's).
+     return postings.withOffsetsCoding(arena, try sortedForV3(arena, try lexical_build.buildPositional(arena, &documents, &lists)), .pairs);
+diff -ruN a/zig/src/core/lifecycle.zig b/zig/src/core/lifecycle.zig
+--- a/zig/src/core/lifecycle.zig	2026-12-03 13:07:09
++++ b/zig/src/core/lifecycle.zig	2026-12-03 13:31:47
+@@ -1,6 +1,6 @@
+ const generation_alloc = @import("generation_alloc.zig");
+ const incremental_state = @import("incremental_state.zig");
+-const manifest = @import("manifest.zig");
++const manifest = @import("manifest");
+ const publication = @import("publication.zig");
+ const std = @import("std");
+ 
+@@ -514,16 +514,16 @@
+     defer tmp.cleanup();
+     const io = std.testing.io;
+ 
+-    const documents = [_]@import("hybrid.zig").Document{.{ .id = "one", .text = "search evidence" }};
++    const documents = [_]@import("hybrid").Document{.{ .id = "one", .text = "search evidence" }};
+     var document_storage: [256]u8 = undefined;
+-    const documents_encoded = try @import("segment.zig").encode(&documents, &document_storage);
+-    var terms: [8]@import("postings.zig").TermEntry = undefined;
+-    var posting_storage: [8]@import("postings.zig").Posting = undefined;
++    const documents_encoded = try @import("segment").encode(&documents, &document_storage);
++    var terms: [8]@import("postings").TermEntry = undefined;
++    var posting_storage: [8]@import("postings").Posting = undefined;
+     var lengths: [1]u32 = undefined;
+     var fills: [8]usize = undefined;
+-    const index = try @import("postings.zig").build(&documents, &terms, &posting_storage, &lengths, &fills);
++    const index = try @import("postings").build(&documents, &terms, &posting_storage, &lengths, &fills);
+     var lexical_storage: [512]u8 = undefined;
+-    const lexical_encoded = try @import("lexical_segment.zig").encode(index, &lexical_storage);
++    const lexical_encoded = try @import("lexical_segment").encode(index, &lexical_storage);
+     const metadata = try manifest.create(1, "ascii-v1", "none", "documents-1.hybseg", "lexical-1.hyblex", documents_encoded, lexical_encoded);
+     var manifest_storage: [512]u8 = undefined;
+     const manifest_encoded = try manifest.encode(metadata, &manifest_storage);
+@@ -556,16 +556,16 @@
+     defer tmp.cleanup();
+     const io = std.testing.io;
+ 
+-    const documents = [_]@import("hybrid.zig").Document{.{ .id = "one", .text = "search evidence" }};
++    const documents = [_]@import("hybrid").Document{.{ .id = "one", .text = "search evidence" }};
+     var document_storage: [256]u8 = undefined;
+-    const documents_encoded = try @import("segment.zig").encode(&documents, &document_storage);
+-    var terms: [8]@import("postings.zig").TermEntry = undefined;
+-    var posting_storage: [8]@import("postings.zig").Posting = undefined;
++    const documents_encoded = try @import("segment").encode(&documents, &document_storage);
++    var terms: [8]@import("postings").TermEntry = undefined;
++    var posting_storage: [8]@import("postings").Posting = undefined;
+     var lengths: [1]u32 = undefined;
+     var fills: [8]usize = undefined;
+-    const index = try @import("postings.zig").build(&documents, &terms, &posting_storage, &lengths, &fills);
++    const index = try @import("postings").build(&documents, &terms, &posting_storage, &lengths, &fills);
+     var lexical_storage: [512]u8 = undefined;
+-    const lexical_encoded = try @import("lexical_segment.zig").encode(index, &lexical_storage);
++    const lexical_encoded = try @import("lexical_segment").encode(index, &lexical_storage);
+     const metadata = try manifest.create(1, "analyzer-v2", "none", "documents-1.hybseg", "lexical-1.hyblex", documents_encoded, lexical_encoded);
+     var manifest_storage: [512]u8 = undefined;
+     const manifest_encoded = try manifest.encode(metadata, &manifest_storage);
+diff -ruN a/zig/src/core/manifest.zig b/zig/src/core/manifest.zig
+--- a/zig/src/core/manifest.zig	2026-12-03 13:07:09
++++ b/zig/src/core/manifest.zig	2026-12-03 13:31:47
+@@ -1,9 +1,9 @@
+-const hybrid = @import("hybrid.zig");
+-const lexical_segment = @import("lexical_segment.zig");
+-const postings = @import("postings.zig");
+-const segment = @import("segment.zig");
+-const source_section = @import("source.zig");
+-const state_section = @import("state_section.zig");
++const hybrid = @import("hybrid");
++const lexical_segment = @import("lexical_segment");
++const postings = @import("postings");
++const segment = @import("segment");
++const source_section = @import("core").source;
++const state_section = @import("core").state_section;
+ const std = @import("std");
+ 
+ pub const magic = "HYBMAN01";
+diff -ruN a/zig/src/core/manifest_inplace_test.zig b/zig/src/core/manifest_inplace_test.zig
+--- a/zig/src/core/manifest_inplace_test.zig	2026-12-03 13:07:09
++++ b/zig/src/core/manifest_inplace_test.zig	2026-12-03 13:31:47
+@@ -15,14 +15,14 @@
+ //! in-place change right before the third (operation 0 opens `MANIFEST`,
+ //! 1 is its `stat`).
+ const std = @import("std");
+-const hybrid = @import("hybrid.zig");
+-const lexical_segment = @import("lexical_segment.zig");
++const hybrid = @import("hybrid");
++const lexical_segment = @import("lexical_segment");
+ const lifecycle = @import("lifecycle.zig");
+-const manifest = @import("manifest.zig");
+-const postings = @import("postings.zig");
++const manifest = @import("manifest");
++const postings = @import("postings");
+ const publication = @import("publication.zig");
+-const segment = @import("segment.zig");
+-const snapshot_open = @import("snapshot_open.zig");
++const segment = @import("segment");
++const snapshot_open = @import("snapshot_open");
+ 
+ const Encoded = struct { manifest: []const u8, documents: []const u8, lexical: []const u8 };
+ 
+diff -ruN a/zig/src/core/manifest_read_test.zig b/zig/src/core/manifest_read_test.zig
+--- a/zig/src/core/manifest_read_test.zig	2026-12-03 13:07:09
++++ b/zig/src/core/manifest_read_test.zig	2026-12-03 13:31:47
+@@ -13,16 +13,16 @@
+ //! S6-T17 adds, at the end, the same race for a full rebuild's choice of its
+ //! generation number (`generation_alloc.nextFreeGeneration`).
+ const std = @import("std");
+-const chunker = @import("chunker.zig");
+-const hybrid = @import("hybrid.zig");
++const chunker = @import("chunker");
++const hybrid = @import("hybrid");
+ const indexer = @import("indexer.zig");
+-const lexical_segment = @import("lexical_segment.zig");
++const lexical_segment = @import("lexical_segment");
+ const lifecycle = @import("lifecycle.zig");
+-const manifest = @import("manifest.zig");
+-const postings = @import("postings.zig");
++const manifest = @import("manifest");
++const postings = @import("postings");
+ const publication = @import("publication.zig");
+-const segment = @import("segment.zig");
+-const snapshot_open = @import("snapshot_open.zig");
++const segment = @import("segment");
++const snapshot_open = @import("snapshot_open");
+ // S6-T17.
+ const generation_alloc = @import("generation_alloc.zig");
+ const incremental_state = @import("incremental_state.zig");
+diff -ruN a/zig/src/core/nfc.zig b/zig/src/core/nfc.zig
+--- a/zig/src/core/nfc.zig	2026-12-03 13:07:09
++++ b/zig/src/core/nfc.zig	2026-12-03 13:31:47
+@@ -15,7 +15,7 @@
+ //! Python's `unicodedata.normalize("NFC")` on every codepoint
+ //! (`scripts/nfc_compare.py`).
+ const std = @import("std");
+-const tables = @import("unicode_tables.zig");
++const tables = @import("core").unicode_tables;
+ 
+ // Hangul syllable constants (Unicode Standard 3.12).
+ const s_base: u21 = 0xAC00;
+diff -ruN a/zig/src/core/nfc_bench.zig b/zig/src/core/nfc_bench.zig
+--- a/zig/src/core/nfc_bench.zig	2026-12-03 13:07:09
++++ b/zig/src/core/nfc_bench.zig	2026-12-03 13:31:47
+@@ -5,7 +5,7 @@
+ //! Prints every run's milliseconds and the best. Not part of any library or
+ //! the build graph.
+ const std = @import("std");
+-const nfc = @import("nfc.zig");
++const nfc = @import("nfc");
+ 
+ pub fn main(init: std.process.Init) !void {
+     const gpa = init.gpa;
+diff -ruN a/zig/src/core/nfc_dump.zig b/zig/src/core/nfc_dump.zig
+--- a/zig/src/core/nfc_dump.zig	2026-12-03 13:07:09
++++ b/zig/src/core/nfc_dump.zig	2026-12-03 13:31:47
+@@ -6,7 +6,7 @@
+ //!
+ //! It is not part of any library or the build graph.
+ const std = @import("std");
+-const nfc = @import("nfc.zig");
++const nfc = @import("nfc");
+ 
+ pub fn main(init: std.process.Init) !void {
+     const gpa = init.gpa;
+diff -ruN a/zig/src/core/nfc_timing_test.zig b/zig/src/core/nfc_timing_test.zig
+--- a/zig/src/core/nfc_timing_test.zig	2026-12-03 13:07:09
++++ b/zig/src/core/nfc_timing_test.zig	2026-12-03 13:31:47
+@@ -21,7 +21,7 @@
+ //! Kept in its own file so restoring the old `nfc.zig` leaves it in place
+ //! and makes it fail.
+ const std = @import("std");
+-const nfc = @import("nfc.zig");
++const nfc = @import("nfc");
+ 
+ const runs = 3;
+ const small_bytes: usize = 256 * 1024;
+diff -ruN a/zig/src/core/pattern.zig b/zig/src/core/pattern.zig
+--- a/zig/src/core/pattern.zig	2026-12-03 13:07:09
++++ b/zig/src/core/pattern.zig	2026-12-03 13:31:47
+@@ -36,7 +36,7 @@
+ //!   a step on a class outside ASCII one unit per search it may do (`Class.cost`). Test builds count the work
+ //!   behind each unit (`work`), and tests bound it by count.
+ const std = @import("std");
+-const chunker = @import("chunker.zig");
++const chunker = @import("chunker");
+ const tables = @import("unicode_tables.zig");
+ 
+ pub const max_pattern_bytes: usize = 1024;
+diff -ruN a/zig/src/core/postings.zig b/zig/src/core/postings.zig
+--- a/zig/src/core/postings.zig	2026-12-03 13:07:09
++++ b/zig/src/core/postings.zig	2026-12-03 13:31:47
+@@ -1,7 +1,7 @@
+-const analysis = @import("analysis.zig");
+-const hybrid = @import("hybrid.zig");
+-const scoring = @import("scoring.zig");
+-const segment = @import("segment.zig");
++const analysis = @import("analysis");
++const hybrid = @import("hybrid");
++const scoring = @import("scoring");
++const segment = @import("segment");
+ const std = @import("std");
+ 
+ pub const Posting = struct {
+diff -ruN a/zig/src/core/profile_section.zig b/zig/src/core/profile_section.zig
+--- a/zig/src/core/profile_section.zig	2026-12-03 13:07:09
++++ b/zig/src/core/profile_section.zig	2026-12-03 13:31:47
+@@ -49,7 +49,7 @@
+ //! checksum the manifest binds guards it. Whether a record is missing is
+ //! judged whole, once, by `scope.Folder.profileSection` (ruling V3).
+ const std = @import("std");
+-const checksum = @import("checksum.zig");
++const checksum = @import("checksum");
+ const profile = @import("profile");
+ 
+ pub const magic = "HYBPRF01";
+diff -ruN a/zig/src/core/profile_test.zig b/zig/src/core/profile_test.zig
+--- a/zig/src/core/profile_test.zig	2026-12-03 13:07:09
++++ b/zig/src/core/profile_test.zig	2026-12-03 13:31:47
+@@ -138,7 +138,7 @@
+ }
+ 
+ test "S6-T28 rework Q1: with the chunker's work the record of every fixture and P10 file is the same" {
+-    const chunker = @import("chunker.zig");
++    const chunker = @import("chunker");
+     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+     defer arena_state.deinit();
+     const arena = arena_state.allocator();
+diff -ruN a/zig/src/core/publication.zig b/zig/src/core/publication.zig
+--- a/zig/src/core/publication.zig	2026-12-03 13:07:09
++++ b/zig/src/core/publication.zig	2026-12-03 13:31:47
+@@ -1,9 +1,9 @@
+ const builtin = @import("builtin");
+-const hybrid = @import("hybrid.zig");
+-const lexical_segment = @import("lexical_segment.zig");
+-const manifest = @import("manifest.zig");
+-const postings = @import("postings.zig");
+-const segment = @import("segment.zig");
++const hybrid = @import("hybrid");
++const lexical_segment = @import("lexical_segment");
++const manifest = @import("manifest");
++const postings = @import("postings");
++const segment = @import("segment");
+ const std = @import("std");
+ 
+ pub const current_manifest_file = "MANIFEST";
+diff -ruN a/zig/src/core/query_one_shot_test.zig b/zig/src/core/query_one_shot_test.zig
+--- a/zig/src/core/query_one_shot_test.zig	2026-12-03 13:07:09
++++ b/zig/src/core/query_one_shot_test.zig	2026-12-03 13:31:47
+@@ -5,16 +5,16 @@
+ //! allocator it is given, and not derive again for an engine whose scoped
+ //! open already holds a field. Invented content only.
+ const std = @import("std");
+-const analyzer_v2 = @import("analyzer_v2.zig");
+-const chunker = @import("chunker.zig");
+-const engine_module = @import("engine.zig");
+-const hybrid = @import("hybrid.zig");
++const analyzer_v2 = @import("analyzer_v2");
++const chunker = @import("chunker");
++const engine_module = @import("engine");
++const hybrid = @import("hybrid");
+ const indexer = @import("indexer.zig");
+-const lexical_build = @import("lexical_build.zig");
+-const manifest = @import("manifest.zig");
+-const postings = @import("postings.zig");
+-const snapshot_open = @import("snapshot_open.zig");
+-const title_field = @import("title_field.zig");
++const lexical_build = @import("lexical_build");
++const manifest = @import("manifest");
++const postings = @import("postings");
++const snapshot_open = @import("snapshot_open");
++const title_field = @import("title_field");
+ 
+ const roots = [_]manifest.RootEntry{.{ .root_id = "r-home", .label = "home", .kind = "local", .retain_source = true }};
+ 
+diff -ruN a/zig/src/core/scan.zig b/zig/src/core/scan.zig
+--- a/zig/src/core/scan.zig	2026-12-03 13:07:09
++++ b/zig/src/core/scan.zig	2026-12-03 13:31:47
+@@ -29,11 +29,11 @@
+ //! are held at a time, with the spans of at most `2 x context_lines + 1` lines around the one being searched and
+ //! nothing per line of the file, in an arena of their own that is reset before the next file (NFR-13).
+ const std = @import("std");
+-const apply = @import("apply.zig");
+-const find = @import("find.zig");
++const apply = @import("apply");
++const find = @import("find");
+ const indexer = @import("indexer.zig");
+ const pattern = @import("pattern.zig");
+-const scope = @import("scope.zig");
++const scope = @import("scope");
+ const source = @import("source.zig");
+ 
+ pub const default_page_size: u64 = 20;
+diff -ruN a/zig/src/core/scope.zig b/zig/src/core/scope.zig
+--- a/zig/src/core/scope.zig	2026-12-03 13:07:09
++++ b/zig/src/core/scope.zig	2026-12-03 13:31:47
+@@ -29,16 +29,16 @@
+ //! visible the index's own values are used, so an unscoped query scores
+ //! exactly as before.
+ const std = @import("std");
+-const fold = @import("fold.zig");
+-const title_field = @import("title_field.zig");
+-const hybrid = @import("hybrid.zig");
+-const manifest = @import("manifest.zig");
+-const postings = @import("postings.zig");
+-const scoring = @import("scoring.zig");
+-const source = @import("source.zig");
+-const lexical_segment = @import("lexical_segment.zig");
+-const filename_field = @import("filename_field.zig");
+-const profile_section = @import("profile_section.zig");
++const fold = @import("fold");
++const title_field = @import("title_field");
++const hybrid = @import("hybrid");
++const manifest = @import("manifest");
++const postings = @import("postings");
++const scoring = @import("scoring");
++const source = @import("core").source;
++const lexical_segment = @import("lexical_segment");
++const filename_field = @import("filename_field");
++const profile_section = @import("core").profile_section;
+ 
+ pub const legacy_root_id = "r-legacy";
+ /// The root ordinal of a document whose path matches no root.
+diff -ruN a/zig/src/core/segment.zig b/zig/src/core/segment.zig
+--- a/zig/src/core/segment.zig	2026-12-03 13:07:09
++++ b/zig/src/core/segment.zig	2026-12-03 13:31:47
+@@ -1,7 +1,7 @@
+-const checksum = @import("checksum.zig");
+-const hybrid = @import("hybrid.zig");
++const checksum = @import("checksum");
++const hybrid = @import("hybrid");
+ const std = @import("std");
+-const segment_v5 = @import("segment_v5.zig");
++const segment_v5 = @import("segment_v5");
+ 
+ pub const magic = "HYBSEG01";
+ /// Newest record version this module reads and writes (S3-T1: v4,
+diff -ruN a/zig/src/core/segment_v5.zig b/zig/src/core/segment_v5.zig
+--- a/zig/src/core/segment_v5.zig	2026-12-03 13:07:09
++++ b/zig/src/core/segment_v5.zig	2026-12-03 13:31:47
+@@ -7,9 +7,9 @@
+ //! caller's allocator. The folder writer (`apply.buildGeneration`) writes it
+ //! with `encodeAlloc`.
+ const std = @import("std");
+-const checksum = @import("checksum.zig");
+-const hybrid = @import("hybrid.zig");
+-const segment = @import("segment.zig");
++const checksum = @import("checksum");
++const hybrid = @import("hybrid");
++const segment = @import("segment");
+ 
+ pub const version: u16 = 5;
+ pub const header_length: usize = 56;
+diff -ruN a/zig/src/core/snapshot_open.zig b/zig/src/core/snapshot_open.zig
+--- a/zig/src/core/snapshot_open.zig	2026-12-03 13:07:09
++++ b/zig/src/core/snapshot_open.zig	2026-12-03 13:31:47
+@@ -4,15 +4,15 @@
+ //! snapshot the same way `serve` always has, without duplicating the
+ //! manifest-decode/buffer-sizing boilerplate.
+ const std = @import("std");
+-const engine = @import("engine.zig");
+-const hybrid = @import("hybrid.zig");
+-const manifest = @import("manifest.zig");
+-const postings = @import("postings.zig");
+-const publication = @import("publication.zig");
+-const scope = @import("scope.zig");
+-const segment = @import("segment.zig");
+-const source_section = @import("source.zig");
+-const filename_field = @import("filename_field.zig");
++const engine = @import("engine");
++const hybrid = @import("hybrid");
++const manifest = @import("manifest");
++const postings = @import("postings");
++const publication = @import("core").publication;
++const scope = @import("scope");
++const segment = @import("segment");
++const source_section = @import("core").source;
++const filename_field = @import("filename_field");
+ 
+ /// S4-T9: the two allocators of an open. `blocks` gives the exact blocks a
+ /// handle keeps (the open's, `OpenBlock`; later the source section's and the
+@@ -459,8 +459,8 @@
+ }
+ 
+ test "open reproduces a published demo generation" {
+-    const chunker = @import("chunker.zig");
+-    const indexer = @import("indexer.zig");
++    const chunker = @import("chunker");
++    const indexer = @import("core").indexer;
+ 
+     const allocator = std.testing.allocator;
+     var arena_state = std.heap.ArenaAllocator.init(allocator);
+diff -ruN a/zig/src/core/source.zig b/zig/src/core/source.zig
+--- a/zig/src/core/source.zig	2026-12-03 13:07:09
++++ b/zig/src/core/source.zig	2026-12-03 13:31:47
+@@ -28,9 +28,9 @@
+ //! LS and PS each end a line. A leading UTF-8 BOM is not part of line 1.
+ const std = @import("std");
+ const builtin = @import("builtin");
+-const checksum_mod = @import("checksum.zig");
+-const hybrid = @import("hybrid.zig");
+-const chunker = @import("chunker.zig");
++const checksum_mod = @import("checksum");
++const hybrid = @import("hybrid");
++const chunker = @import("chunker");
+ const chunker_md = @import("chunker_md.zig");
+ const source_v2 = @import("source_v2.zig");
+ pub const Bound = source_v2.Bound;
+diff -ruN a/zig/src/core/source_v2.zig b/zig/src/core/source_v2.zig
+--- a/zig/src/core/source_v2.zig	2026-12-03 13:07:09
++++ b/zig/src/core/source_v2.zig	2026-12-03 13:31:47
+@@ -10,10 +10,10 @@
+ //! SHA-256 at every read (`fileBytes`).
+ const std = @import("std");
+ const builtin = @import("builtin");
+-const checksum_mod = @import("checksum.zig");
+-const hybrid = @import("hybrid.zig");
+-const segment = @import("segment.zig");
+-const segment_v5 = @import("segment_v5.zig");
++const checksum_mod = @import("checksum");
++const hybrid = @import("hybrid");
++const segment = @import("segment");
++const segment_v5 = @import("segment_v5");
+ const source = @import("source.zig");
+ 
+ pub const magic = "HYBSRC02";
+diff -ruN a/zig/src/core/state_section.zig b/zig/src/core/state_section.zig
+--- a/zig/src/core/state_section.zig	2026-12-03 13:07:09
++++ b/zig/src/core/state_section.zig	2026-12-03 13:31:47
+@@ -34,7 +34,7 @@
+ //! records of retained files refer to their source record
+ //! (`incremental_state.encodeBinaryRefs`, `docs/state-section-format-v3.md`).
+ //! Writers since S6-T9 write it and read all three.
+-const checksum_mod = @import("checksum.zig");
++const checksum_mod = @import("checksum");
+ const std = @import("std");
+ 
+ /// The JSON form (S4-T2).
+diff -ruN a/zig/src/core/title_field.zig b/zig/src/core/title_field.zig
+--- a/zig/src/core/title_field.zig	2026-12-03 13:07:09
++++ b/zig/src/core/title_field.zig	2026-12-03 13:31:47
+@@ -26,12 +26,12 @@
+ //! is not used: in an arena its per-document maps measured 14.8 MB transient
+ //! at 10k (the plan's bench).
+ const std = @import("std");
+-const analyzer_v2 = @import("analyzer_v2.zig");
+-const hybrid = @import("hybrid.zig");
+-const manifest = @import("manifest.zig");
+-const scope = @import("scope.zig");
+-const scoring = @import("scoring.zig");
+-const fuzzy = @import("fuzzy.zig");
++const analyzer_v2 = @import("analyzer_v2");
++const hybrid = @import("hybrid");
++const manifest = @import("manifest");
++const scope = @import("scope");
++const scoring = @import("scoring");
++const fuzzy = @import("fuzzy");
+ 
+ pub const policy_id = "title-field-v1";
+ /// Ruling 2: the measured plateau's middle; one constant per surface
+diff -ruN a/zig/src/core/verb_form_groups_test.zig b/zig/src/core/verb_form_groups_test.zig
+--- a/zig/src/core/verb_form_groups_test.zig	2026-12-03 13:07:09
++++ b/zig/src/core/verb_form_groups_test.zig	2026-12-03 13:31:47
+@@ -6,15 +6,15 @@
+ //! through R); members only from chunks in scope and visible titles under the
+ //! prefix. Invented content only.
+ const std = @import("std");
+-const analyzer_v2 = @import("analyzer_v2.zig");
+-const engine_module = @import("engine.zig");
+-const fold = @import("fold.zig");
+-const fuzzy = @import("fuzzy.zig");
+-const hybrid = @import("hybrid.zig");
+-const lexical_build = @import("lexical_build.zig");
+-const manifest = @import("manifest.zig");
+-const postings = @import("postings.zig");
+-const title_field = @import("title_field.zig");
++const analyzer_v2 = @import("analyzer_v2");
++const engine_module = @import("engine");
++const fold = @import("fold");
++const fuzzy = @import("fuzzy");
++const hybrid = @import("hybrid");
++const lexical_build = @import("lexical_build");
++const manifest = @import("manifest");
++const postings = @import("postings");
++const title_field = @import("title_field");
+ 
+ const roots = [_]manifest.RootEntry{.{ .root_id = "r-home", .label = "home", .kind = "local", .retain_source = true }};
+ 
+diff -ruN a/zig/src/core/verb_forms.zig b/zig/src/core/verb_forms.zig
+--- a/zig/src/core/verb_forms.zig	2026-12-03 13:07:09
++++ b/zig/src/core/verb_forms.zig	2026-12-03 13:31:47
+@@ -35,7 +35,7 @@
+ //! against its golden, `fixtures/verb-forms-golden.json`.
+ 
+ const std = @import("std");
+-const fold = @import("fold.zig");
++const fold = @import("fold");
+ 
+ pub const min_letters = 4;
+ pub const max_letters = 49;
+diff -ruN a/zig/src/core/verb_forms_test.zig b/zig/src/core/verb_forms_test.zig
+--- a/zig/src/core/verb_forms_test.zig	2026-12-03 13:07:09
++++ b/zig/src/core/verb_forms_test.zig	2026-12-03 13:31:47
+@@ -4,8 +4,8 @@
+ //! byte for byte, every `off` term without one, and the digest over every term
+ //! of K's golden and R's traps.
+ const std = @import("std");
+-const fold = @import("fold.zig");
+-const verb_forms = @import("verb_forms.zig");
++const fold = @import("fold");
++const verb_forms = @import("verb_forms");
+ 
+ const golden_path = "../fixtures/verb-forms-golden.json";
+ const k_golden_path = "../fixtures/analyzer-v3-golden.json";

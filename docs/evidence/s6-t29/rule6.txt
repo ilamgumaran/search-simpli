@@ -1,0 +1,193 @@
+S6-T29 Part 1, ruling 6: the rule of 2026-11-17 and four variants of its threshold (scripts/prototypes/s6t29/rule6.py).
+Rows: docs/evidence/<task>/.../query-run*.jsonl (S6-T20 to S6-T28) and docs/evidence/s6-t29/timing/ (S6-T29).
+
+s6-t20/timing head: 166 judged cells; head head against main; controls main2,cl,ci
+  rule  max(10us,1%): 0 fail
+  alt   max(10us,2%): 0 fail
+  alt   max(10us,3%): 0 fail
+  alt   max(20us,1%): 0 fail
+  alt   max(20us,2%): 0 fail
+s6-t20/timing A/A (main2 as head): 166 judged cells; head main2 against main; controls cl,ci
+  rule  max(10us,1%): 3 fail: timing-10k find prefix bada* (+2.1 %, x +12.1 us); timing-10k find prefix belo* (+1.7 %, x +13.4 us); timing-10k find words from (+2.5 %, x +58.8 us)
+  alt   max(10us,2%): 1 fail: timing-10k find words from (+2.5 %, x +58.8 us)
+  alt   max(10us,3%): 0 fail
+  alt   max(20us,1%): 1 fail: timing-10k find words from (+2.5 %, x +58.8 us)
+  alt   max(20us,2%): 1 fail: timing-10k find words from (+2.5 %, x +58.8 us)
+
+s6-t21/timing head: 166 judged cells; head head against main; controls main2,cl,ci
+  rule  max(10us,1%): 1 fail: timing-10k find words from (+2.2 %, x +31.9 us)
+  alt   max(10us,2%): 0 fail
+  alt   max(10us,3%): 0 fail
+  alt   max(20us,1%): 1 fail: timing-10k find words from (+2.2 %, x +31.9 us)
+  alt   max(20us,2%): 0 fail
+s6-t21/timing A/A (main2 as head): 166 judged cells; head main2 against main; controls cl,ci
+  rule  max(10us,1%): 3 fail: prose-10k find phrase you get bowls (+8.9 %, x +13.3 us); prose-10k find words the within (+4.3 %, x +75.5 us); prose-10k find words within (+3.4 %, x +35.2 us)
+  alt   max(10us,2%): 3 fail: prose-10k find phrase you get bowls (+8.9 %, x +13.3 us); prose-10k find words the within (+4.3 %, x +75.5 us); prose-10k find words within (+3.4 %, x +35.2 us)
+  alt   max(10us,3%): 2 fail: prose-10k find phrase you get bowls (+8.9 %, x +13.3 us); prose-10k find words the within (+4.3 %, x +75.5 us)
+  alt   max(20us,1%): 2 fail: prose-10k find words the within (+4.3 %, x +75.5 us); prose-10k find words within (+3.4 %, x +35.2 us)
+  alt   max(20us,2%): 2 fail: prose-10k find words the within (+4.3 %, x +75.5 us); prose-10k find words within (+3.4 %, x +35.2 us)
+
+s6-t21/timing/retake head: 166 judged cells; head head against main; controls main2,cl,ci
+  rule  max(10us,1%): 1 fail: prose-10k find words the within (+1.7 %, x +36.8 us)
+  alt   max(10us,2%): 0 fail
+  alt   max(10us,3%): 0 fail
+  alt   max(20us,1%): 1 fail: prose-10k find words the within (+1.7 %, x +36.8 us)
+  alt   max(20us,2%): 0 fail
+s6-t21/timing/retake A/A (main2 as head): 166 judged cells; head main2 against main; controls cl,ci
+  rule  max(10us,1%): 0 fail
+  alt   max(10us,2%): 0 fail
+  alt   max(10us,3%): 0 fail
+  alt   max(20us,1%): 0 fail
+  alt   max(20us,2%): 0 fail
+
+s6-t23/timing head: 166 judged cells; head head against main; controls main2,cl,ci
+  rule  max(10us,1%): 0 fail
+  alt   max(10us,2%): 0 fail
+  alt   max(10us,3%): 0 fail
+  alt   max(20us,1%): 0 fail
+  alt   max(20us,2%): 0 fail
+s6-t23/timing A/A (main2 as head): 166 judged cells; head main2 against main; controls cl,ci
+  rule  max(10us,1%): 0 fail
+  alt   max(10us,2%): 0 fail
+  alt   max(10us,3%): 0 fail
+  alt   max(20us,1%): 0 fail
+  alt   max(20us,2%): 0 fail
+
+s6-t24/timing head: 166 judged cells; head head against main; controls main2,cl,ci
+  rule  max(10us,1%): 0 fail
+  alt   max(10us,2%): 0 fail
+  alt   max(10us,3%): 0 fail
+  alt   max(20us,1%): 0 fail
+  alt   max(20us,2%): 0 fail
+s6-t24/timing A/A (main2 as head): 166 judged cells; head main2 against main; controls cl,ci
+  rule  max(10us,1%): 0 fail
+  alt   max(10us,2%): 0 fail
+  alt   max(10us,3%): 0 fail
+  alt   max(20us,1%): 0 fail
+  alt   max(20us,2%): 0 fail
+
+s6-t25/timing head: 166 judged cells; head head against main; controls main2,cl,ci
+  rule  max(10us,1%): 1 fail: prose-10k find words the within (+2.0 %, x +25.8 us)
+  alt   max(10us,2%): 0 fail
+  alt   max(10us,3%): 0 fail
+  alt   max(20us,1%): 1 fail: prose-10k find words the within (+2.0 %, x +25.8 us)
+  alt   max(20us,2%): 0 fail
+s6-t25/timing A/A (main2 as head): 166 judged cells; head main2 against main; controls cl,ci
+  rule  max(10us,1%): 1 fail: prose-10k find words the (+3.0 %, x +393.3 us)
+  alt   max(10us,2%): 1 fail: prose-10k find words the (+3.0 %, x +393.3 us)
+  alt   max(10us,3%): 0 fail
+  alt   max(20us,1%): 1 fail: prose-10k find words the (+3.0 %, x +393.3 us)
+  alt   max(20us,2%): 1 fail: prose-10k find words the (+3.0 %, x +393.3 us)
+
+s6-t25/timing/retake head: 166 judged cells; head head against main; controls main2,cl,ci
+  rule  max(10us,1%): 5 fail: prose-10k find words the (+2.8 %, x +194.4 us); prose-10k warm both across lengthy seeming 04276 (+5.1 %, x +13.0 us); tamil-10k warm both சைகீளையில் (+6.7 %, x +21.8 us); tamil-10k warm both டூகனை (+5.3 %, x +36.0 us); tamil-10k warm both றூகுஞங்கள் (+7.0 %, x +22.8 us)
+  alt   max(10us,2%): 4 fail: prose-10k warm both across lengthy seeming 04276 (+5.1 %, x +13.0 us); tamil-10k warm both சைகீளையில் (+6.7 %, x +21.8 us); tamil-10k warm both டூகனை (+5.3 %, x +36.0 us); tamil-10k warm both றூகுஞங்கள் (+7.0 %, x +22.8 us)
+  alt   max(10us,3%): 3 fail: tamil-10k warm both சைகீளையில் (+6.7 %, x +21.8 us); tamil-10k warm both டூகனை (+5.3 %, x +36.0 us); tamil-10k warm both றூகுஞங்கள் (+7.0 %, x +22.8 us)
+  alt   max(20us,1%): 4 fail: prose-10k find words the (+2.8 %, x +194.4 us); tamil-10k warm both சைகீளையில் (+6.7 %, x +21.8 us); tamil-10k warm both டூகனை (+5.3 %, x +36.0 us); tamil-10k warm both றூகுஞங்கள் (+7.0 %, x +22.8 us)
+  alt   max(20us,2%): 3 fail: tamil-10k warm both சைகீளையில் (+6.7 %, x +21.8 us); tamil-10k warm both டூகனை (+5.3 %, x +36.0 us); tamil-10k warm both றூகுஞங்கள் (+7.0 %, x +22.8 us)
+s6-t25/timing/retake A/A (main2 as head): 166 judged cells; head main2 against main; controls cl,ci
+  rule  max(10us,1%): 0 fail
+  alt   max(10us,2%): 0 fail
+  alt   max(10us,3%): 0 fail
+  alt   max(20us,1%): 0 fail
+  alt   max(20us,2%): 0 fail
+
+s6-t28/timing head: 166 judged cells; head head against main; controls main2,cl,ci
+  rule  max(10us,1%): 43 fail: prose-10k find phrase you get bowls (+13.1 %, x +11.0 us); prose-10k warm both across lengthy seeming 04276 (+8.5 %, x +38.0 us); prose-10k warm both drink (+12.6 %, x +37.3 us); prose-10k warm both hashing (+12.1 %, x +18.9 us); prose-10k warm both have (+4.4 %, x +12.8 us); prose-10k warm both have drink (+9.5 %, x +28.4 us); prose-10k warm both system (+13.2 %, x +42.2 us); prose-10k warm both system systems (+9.4 %, x +30.2 us); prose-10k warm both systems system (+10.2 %, x +32.7 us); prose-10k warm both the (+7.2 %, x +21.3 us); prose-10k warm both the within (+8.3 %, x +42.9 us); prose-10k warm both within (+11.1 %, x +34.5 us); prose-10k warm filename across lengthy seeming 04276 (+12.4 %, x +36.0 us); prose-10k warm filename drink (+12.5 %, x +21.7 us); prose-10k warm filename have drink (+14.4 %, x +22.6 us); prose-10k warm filename system (+12.1 %, x +25.7 us); prose-10k warm filename system systems (+10.6 %, x +28.8 us); prose-10k warm filename systems system (+10.7 %, x +33.4 us); prose-10k warm filename the within (+12.5 %, x +35.5 us); prose-10k warm filename within (+13.3 %, x +33.7 us); tamil-10k find phrase டூகனை சேகணம் சூகஞம் (+4.5 %, x +16.5 us); tamil-10k find prefix டூகன* (+4.7 %, x +131.0 us); tamil-10k find words கீகசை (+6.3 %, x +151.4 us); tamil-10k warm both doc 00000 (+5.0 %, x +27.3 us); tamil-10k warm both கீகசை (+4.5 %, x +16.5 us); tamil-10k warm both கீகசை றூகுஞங்கள் (+5.0 %, x +20.2 us); tamil-10k warm both சைகீளையில் (+10.4 %, x +36.2 us); tamil-10k warm both டூகனை (+7.3 %, x +40.1 us); tamil-10k warm both டூகனை சைகீளையில் (+6.5 %, x +32.9 us); tamil-10k warm both றூகுஞங்கள் (+9.4 %, x +34.0 us); tamil-10k warm filename doc 00000 (+3.9 %, x +22.4 us); timing-10k find prefix bada* (+4.9 %, x +30.7 us); timing-10k find prefix belo* (+4.1 %, x +17.9 us); timing-10k find words from (+5.2 %, x +98.7 us); timing-10k open (+5.3 %, x +175.2 us); timing-10k warm both badamo (+13.5 %, x +13.7 us); timing-10k warm both belohu (+11.7 %, x +11.9 us); timing-10k warm both from (+10.2 %, x +15.5 us); timing-10k warm both from badamo (+7.9 %, x +16.6 us); timing-10k warm both hybrid retrieval (+9.4 %, x +11.4 us); timing-10k warm both system (+10.9 %, x +19.4 us); timing-10k warm both were (+11.7 %, x +18.1 us); timing-10k warm filename doc 00000 (+8.8 %, x +15.2 us)
+  alt   max(10us,2%): 42 fail: prose-10k find phrase you get bowls (+13.1 %, x +11.0 us); prose-10k warm both across lengthy seeming 04276 (+8.5 %, x +38.0 us); prose-10k warm both drink (+12.6 %, x +37.3 us); prose-10k warm both hashing (+12.1 %, x +18.9 us); prose-10k warm both have (+4.4 %, x +12.8 us); prose-10k warm both have drink (+9.5 %, x +28.4 us); prose-10k warm both system (+13.2 %, x +42.2 us); prose-10k warm both system systems (+9.4 %, x +30.2 us); prose-10k warm both systems system (+10.2 %, x +32.7 us); prose-10k warm both the (+7.2 %, x +21.3 us); prose-10k warm both the within (+8.3 %, x +42.9 us); prose-10k warm both within (+11.1 %, x +34.5 us); prose-10k warm filename across lengthy seeming 04276 (+12.4 %, x +36.0 us); prose-10k warm filename drink (+12.5 %, x +21.7 us); prose-10k warm filename have drink (+14.4 %, x +22.6 us); prose-10k warm filename system (+12.1 %, x +25.7 us); prose-10k warm filename system systems (+10.6 %, x +28.8 us); prose-10k warm filename systems system (+10.7 %, x +33.4 us); prose-10k warm filename the within (+12.5 %, x +35.5 us); prose-10k warm filename within (+13.3 %, x +33.7 us); tamil-10k find prefix டூகன* (+4.7 %, x +131.0 us); tamil-10k find words கீகசை (+6.3 %, x +151.4 us); tamil-10k warm both doc 00000 (+5.0 %, x +27.3 us); tamil-10k warm both கீகசை (+4.5 %, x +16.5 us); tamil-10k warm both கீகசை றூகுஞங்கள் (+5.0 %, x +20.2 us); tamil-10k warm both சைகீளையில் (+10.4 %, x +36.2 us); tamil-10k warm both டூகனை (+7.3 %, x +40.1 us); tamil-10k warm both டூகனை சைகீளையில் (+6.5 %, x +32.9 us); tamil-10k warm both றூகுஞங்கள் (+9.4 %, x +34.0 us); tamil-10k warm filename doc 00000 (+3.9 %, x +22.4 us); timing-10k find prefix bada* (+4.9 %, x +30.7 us); timing-10k find prefix belo* (+4.1 %, x +17.9 us); timing-10k find words from (+5.2 %, x +98.7 us); timing-10k open (+5.3 %, x +175.2 us); timing-10k warm both badamo (+13.5 %, x +13.7 us); timing-10k warm both belohu (+11.7 %, x +11.9 us); timing-10k warm both from (+10.2 %, x +15.5 us); timing-10k warm both from badamo (+7.9 %, x +16.6 us); timing-10k warm both hybrid retrieval (+9.4 %, x +11.4 us); timing-10k warm both system (+10.9 %, x +19.4 us); timing-10k warm both were (+11.7 %, x +18.1 us); timing-10k warm filename doc 00000 (+8.8 %, x +15.2 us)
+  alt   max(10us,3%): 40 fail: prose-10k find phrase you get bowls (+13.1 %, x +11.0 us); prose-10k warm both across lengthy seeming 04276 (+8.5 %, x +38.0 us); prose-10k warm both drink (+12.6 %, x +37.3 us); prose-10k warm both hashing (+12.1 %, x +18.9 us); prose-10k warm both have (+4.4 %, x +12.8 us); prose-10k warm both have drink (+9.5 %, x +28.4 us); prose-10k warm both system (+13.2 %, x +42.2 us); prose-10k warm both system systems (+9.4 %, x +30.2 us); prose-10k warm both systems system (+10.2 %, x +32.7 us); prose-10k warm both the (+7.2 %, x +21.3 us); prose-10k warm both the within (+8.3 %, x +42.9 us); prose-10k warm both within (+11.1 %, x +34.5 us); prose-10k warm filename across lengthy seeming 04276 (+12.4 %, x +36.0 us); prose-10k warm filename drink (+12.5 %, x +21.7 us); prose-10k warm filename have drink (+14.4 %, x +22.6 us); prose-10k warm filename system (+12.1 %, x +25.7 us); prose-10k warm filename system systems (+10.6 %, x +28.8 us); prose-10k warm filename systems system (+10.7 %, x +33.4 us); prose-10k warm filename the within (+12.5 %, x +35.5 us); prose-10k warm filename within (+13.3 %, x +33.7 us); tamil-10k find prefix டூகன* (+4.7 %, x +131.0 us); tamil-10k find words கீகசை (+6.3 %, x +151.4 us); tamil-10k warm both doc 00000 (+5.0 %, x +27.3 us); tamil-10k warm both கீகசை றூகுஞங்கள் (+5.0 %, x +20.2 us); tamil-10k warm both சைகீளையில் (+10.4 %, x +36.2 us); tamil-10k warm both டூகனை (+7.3 %, x +40.1 us); tamil-10k warm both டூகனை சைகீளையில் (+6.5 %, x +32.9 us); tamil-10k warm both றூகுஞங்கள் (+9.4 %, x +34.0 us); tamil-10k warm filename doc 00000 (+3.9 %, x +22.4 us); timing-10k find prefix bada* (+4.9 %, x +30.7 us); timing-10k find words from (+5.2 %, x +98.7 us); timing-10k open (+5.3 %, x +175.2 us); timing-10k warm both badamo (+13.5 %, x +13.7 us); timing-10k warm both belohu (+11.7 %, x +11.9 us); timing-10k warm both from (+10.2 %, x +15.5 us); timing-10k warm both from badamo (+7.9 %, x +16.6 us); timing-10k warm both hybrid retrieval (+9.4 %, x +11.4 us); timing-10k warm both system (+10.9 %, x +19.4 us); timing-10k warm both were (+11.7 %, x +18.1 us); timing-10k warm filename doc 00000 (+8.8 %, x +15.2 us)
+  alt   max(20us,1%): 29 fail: prose-10k warm both across lengthy seeming 04276 (+8.5 %, x +38.0 us); prose-10k warm both drink (+12.6 %, x +37.3 us); prose-10k warm both have drink (+9.5 %, x +28.4 us); prose-10k warm both system (+13.2 %, x +42.2 us); prose-10k warm both system systems (+9.4 %, x +30.2 us); prose-10k warm both systems system (+10.2 %, x +32.7 us); prose-10k warm both the (+7.2 %, x +21.3 us); prose-10k warm both the within (+8.3 %, x +42.9 us); prose-10k warm both within (+11.1 %, x +34.5 us); prose-10k warm filename across lengthy seeming 04276 (+12.4 %, x +36.0 us); prose-10k warm filename drink (+12.5 %, x +21.7 us); prose-10k warm filename have drink (+14.4 %, x +22.6 us); prose-10k warm filename system (+12.1 %, x +25.7 us); prose-10k warm filename system systems (+10.6 %, x +28.8 us); prose-10k warm filename systems system (+10.7 %, x +33.4 us); prose-10k warm filename the within (+12.5 %, x +35.5 us); prose-10k warm filename within (+13.3 %, x +33.7 us); tamil-10k find prefix டூகன* (+4.7 %, x +131.0 us); tamil-10k find words கீகசை (+6.3 %, x +151.4 us); tamil-10k warm both doc 00000 (+5.0 %, x +27.3 us); tamil-10k warm both கீகசை றூகுஞங்கள் (+5.0 %, x +20.2 us); tamil-10k warm both சைகீளையில் (+10.4 %, x +36.2 us); tamil-10k warm both டூகனை (+7.3 %, x +40.1 us); tamil-10k warm both டூகனை சைகீளையில் (+6.5 %, x +32.9 us); tamil-10k warm both றூகுஞங்கள் (+9.4 %, x +34.0 us); tamil-10k warm filename doc 00000 (+3.9 %, x +22.4 us); timing-10k find prefix bada* (+4.9 %, x +30.7 us); timing-10k find words from (+5.2 %, x +98.7 us); timing-10k open (+5.3 %, x +175.2 us)
+  alt   max(20us,2%): 29 fail: prose-10k warm both across lengthy seeming 04276 (+8.5 %, x +38.0 us); prose-10k warm both drink (+12.6 %, x +37.3 us); prose-10k warm both have drink (+9.5 %, x +28.4 us); prose-10k warm both system (+13.2 %, x +42.2 us); prose-10k warm both system systems (+9.4 %, x +30.2 us); prose-10k warm both systems system (+10.2 %, x +32.7 us); prose-10k warm both the (+7.2 %, x +21.3 us); prose-10k warm both the within (+8.3 %, x +42.9 us); prose-10k warm both within (+11.1 %, x +34.5 us); prose-10k warm filename across lengthy seeming 04276 (+12.4 %, x +36.0 us); prose-10k warm filename drink (+12.5 %, x +21.7 us); prose-10k warm filename have drink (+14.4 %, x +22.6 us); prose-10k warm filename system (+12.1 %, x +25.7 us); prose-10k warm filename system systems (+10.6 %, x +28.8 us); prose-10k warm filename systems system (+10.7 %, x +33.4 us); prose-10k warm filename the within (+12.5 %, x +35.5 us); prose-10k warm filename within (+13.3 %, x +33.7 us); tamil-10k find prefix டூகன* (+4.7 %, x +131.0 us); tamil-10k find words கீகசை (+6.3 %, x +151.4 us); tamil-10k warm both doc 00000 (+5.0 %, x +27.3 us); tamil-10k warm both கீகசை றூகுஞங்கள் (+5.0 %, x +20.2 us); tamil-10k warm both சைகீளையில் (+10.4 %, x +36.2 us); tamil-10k warm both டூகனை (+7.3 %, x +40.1 us); tamil-10k warm both டூகனை சைகீளையில் (+6.5 %, x +32.9 us); tamil-10k warm both றூகுஞங்கள் (+9.4 %, x +34.0 us); tamil-10k warm filename doc 00000 (+3.9 %, x +22.4 us); timing-10k find prefix bada* (+4.9 %, x +30.7 us); timing-10k find words from (+5.2 %, x +98.7 us); timing-10k open (+5.3 %, x +175.2 us)
+s6-t28/timing A/A (main2 as head): 166 judged cells; head main2 against main; controls cl,ci
+  rule  max(10us,1%): 0 fail
+  alt   max(10us,2%): 0 fail
+  alt   max(10us,3%): 0 fail
+  alt   max(20us,1%): 0 fail
+  alt   max(20us,2%): 0 fail
+
+s6-t28/rework4-timing head: 166 judged cells; head head against main; controls main2,cl,ci
+  rule  max(10us,1%): 6 fail: prose-10k find phrase bottle and orchard (+22.8 %, x +12.3 us); prose-10k find words the within (+2.7 %, x +28.0 us); tamil-10k find phrase டூகனை சேகணம் சூகஞம் (+3.4 %, x +32.2 us); tamil-10k find prefix டூகன* (+3.0 %, x +56.9 us); tamil-10k warm both கீகசை (+3.0 %, x +18.0 us); tamil-10k warm both கீகசை றூகுஞங்கள் (+2.9 %, x +11.3 us)
+  alt   max(10us,2%): 3 fail: prose-10k find phrase bottle and orchard (+22.8 %, x +12.3 us); tamil-10k find phrase டூகனை சேகணம் சூகஞம் (+3.4 %, x +32.2 us); tamil-10k warm both கீகசை (+3.0 %, x +18.0 us)
+  alt   max(10us,3%): 2 fail: prose-10k find phrase bottle and orchard (+22.8 %, x +12.3 us); tamil-10k find phrase டூகனை சேகணம் சூகஞம் (+3.4 %, x +32.2 us)
+  alt   max(20us,1%): 3 fail: prose-10k find words the within (+2.7 %, x +28.0 us); tamil-10k find phrase டூகனை சேகணம் சூகஞம் (+3.4 %, x +32.2 us); tamil-10k find prefix டூகன* (+3.0 %, x +56.9 us)
+  alt   max(20us,2%): 1 fail: tamil-10k find phrase டூகனை சேகணம் சூகஞம் (+3.4 %, x +32.2 us)
+s6-t28/rework4-timing A/A (main2 as head): 166 judged cells; head main2 against main; controls cl,ci
+  rule  max(10us,1%): 1 fail: timing-10k open (+2.0 %, x +57.2 us)
+  alt   max(10us,2%): 0 fail
+  alt   max(10us,3%): 0 fail
+  alt   max(20us,1%): 1 fail: timing-10k open (+2.0 %, x +57.2 us)
+  alt   max(20us,2%): 0 fail
+
+S6-T29 pair O-B: 166 judged cells; head OB against Omain; controls Omain2,OclB,OciB
+  rule  max(10us,1%): 3 fail: prose-10k find phrase bottle and orchard (+19.2 %, x +19.3 us); prose-10k find phrase you get bowls (+30.0 %, x +18.9 us); tamil-10k find phrase டூகனை சேகணம் சூகஞம் (+2.1 %, x +10.6 us)
+  alt   max(10us,2%): 2 fail: prose-10k find phrase bottle and orchard (+19.2 %, x +19.3 us); prose-10k find phrase you get bowls (+30.0 %, x +18.9 us)
+  alt   max(10us,3%): 2 fail: prose-10k find phrase bottle and orchard (+19.2 %, x +19.3 us); prose-10k find phrase you get bowls (+30.0 %, x +18.9 us)
+  alt   max(20us,1%): 0 fail
+  alt   max(20us,2%): 0 fail
+S6-T29 pair O-C: 166 judged cells; head OC against Omain; controls Omain2,OclC,OciC
+  rule  max(10us,1%): 13 fail: prose-10k find phrase you get bowls (+24.7 %, x +24.7 us); prose-10k warm both drink (+6.7 %, x +10.6 us); prose-10k warm both have drink (+7.2 %, x +17.2 us); prose-10k warm both system (+5.3 %, x +10.1 us); prose-10k warm both the (+6.8 %, x +17.2 us); prose-10k warm both the within (+6.4 %, x +16.8 us); prose-10k warm both within (+7.1 %, x +14.3 us); prose-10k warm filename across lengthy seeming 04276 (+8.0 %, x +12.6 us); prose-10k warm filename system (+7.9 %, x +11.4 us); prose-10k warm filename system systems (+6.8 %, x +10.1 us); prose-10k warm filename the within (+7.8 %, x +14.9 us); prose-10k warm filename within (+7.5 %, x +14.5 us); tamil-10k warm both டூகனை (+3.4 %, x +12.3 us)
+  alt   max(10us,2%): 12 fail: prose-10k find phrase you get bowls (+24.7 %, x +24.7 us); prose-10k warm both drink (+6.7 %, x +10.6 us); prose-10k warm both have drink (+7.2 %, x +17.2 us); prose-10k warm both system (+5.3 %, x +10.1 us); prose-10k warm both the (+6.8 %, x +17.2 us); prose-10k warm both the within (+6.4 %, x +16.8 us); prose-10k warm both within (+7.1 %, x +14.3 us); prose-10k warm filename across lengthy seeming 04276 (+8.0 %, x +12.6 us); prose-10k warm filename system (+7.9 %, x +11.4 us); prose-10k warm filename system systems (+6.8 %, x +10.1 us); prose-10k warm filename the within (+7.8 %, x +14.9 us); prose-10k warm filename within (+7.5 %, x +14.5 us)
+  alt   max(10us,3%): 12 fail: prose-10k find phrase you get bowls (+24.7 %, x +24.7 us); prose-10k warm both drink (+6.7 %, x +10.6 us); prose-10k warm both have drink (+7.2 %, x +17.2 us); prose-10k warm both system (+5.3 %, x +10.1 us); prose-10k warm both the (+6.8 %, x +17.2 us); prose-10k warm both the within (+6.4 %, x +16.8 us); prose-10k warm both within (+7.1 %, x +14.3 us); prose-10k warm filename across lengthy seeming 04276 (+8.0 %, x +12.6 us); prose-10k warm filename system (+7.9 %, x +11.4 us); prose-10k warm filename system systems (+6.8 %, x +10.1 us); prose-10k warm filename the within (+7.8 %, x +14.9 us); prose-10k warm filename within (+7.5 %, x +14.5 us)
+  alt   max(20us,1%): 1 fail: prose-10k find phrase you get bowls (+24.7 %, x +24.7 us)
+  alt   max(20us,2%): 1 fail: prose-10k find phrase you get bowls (+24.7 %, x +24.7 us)
+S6-T29 pair F-B: 166 judged cells; head FB against Fmain; controls Fmain2,Fcl,Fci
+  rule  max(10us,1%): 0 fail
+  alt   max(10us,2%): 0 fail
+  alt   max(10us,3%): 0 fail
+  alt   max(20us,1%): 0 fail
+  alt   max(20us,2%): 0 fail
+S6-T29 pair F-C: 166 judged cells; head FC against Fmain; controls Fmain2,Fcl,Fci
+  rule  max(10us,1%): 1 fail: tamil-10k find phrase டூகனை சேகணம் சூகஞம் (+2.5 %, x +12.0 us)
+  alt   max(10us,2%): 0 fail
+  alt   max(10us,3%): 0 fail
+  alt   max(20us,1%): 0 fail
+  alt   max(20us,2%): 0 fail
+S6-T29 pair M-B: 166 judged cells; head MB against Mmain; controls Mmain2,MclB,MciB
+  rule  max(10us,1%): 0 fail
+  alt   max(10us,2%): 0 fail
+  alt   max(10us,3%): 0 fail
+  alt   max(20us,1%): 0 fail
+  alt   max(20us,2%): 0 fail
+S6-T29 pair M-C: 166 judged cells; head MC against Mmain; controls Mmain2,MclC,MciC
+  rule  max(10us,1%): 0 fail
+  alt   max(10us,2%): 0 fail
+  alt   max(10us,3%): 0 fail
+  alt   max(20us,1%): 0 fail
+  alt   max(20us,2%): 0 fail
+
+S6-T29 A/A in S, head Saa1: 166 judged cells; head Saa1 against Saa2; controls Saa3,Scl,Sci
+  rule  max(10us,1%): 1 fail: prose-10k find phrase bottle and orchard (+10.2 %, x +13.6 us)
+  alt   max(10us,2%): 1 fail: prose-10k find phrase bottle and orchard (+10.2 %, x +13.6 us)
+  alt   max(10us,3%): 1 fail: prose-10k find phrase bottle and orchard (+10.2 %, x +13.6 us)
+  alt   max(20us,1%): 0 fail
+  alt   max(20us,2%): 0 fail
+S6-T29 A/A in S, head Saa2: 166 judged cells; head Saa2 against Saa3; controls Saa1,Scl,Sci
+  rule  max(10us,1%): 2 fail: prose-10k find words the within (+5.8 %, x +133.3 us); prose-10k find words within (+6.1 %, x +72.8 us)
+  alt   max(10us,2%): 2 fail: prose-10k find words the within (+5.8 %, x +133.3 us); prose-10k find words within (+6.1 %, x +72.8 us)
+  alt   max(10us,3%): 2 fail: prose-10k find words the within (+5.8 %, x +133.3 us); prose-10k find words within (+6.1 %, x +72.8 us)
+  alt   max(20us,1%): 2 fail: prose-10k find words the within (+5.8 %, x +133.3 us); prose-10k find words within (+6.1 %, x +72.8 us)
+  alt   max(20us,2%): 2 fail: prose-10k find words the within (+5.8 %, x +133.3 us); prose-10k find words within (+6.1 %, x +72.8 us)
+S6-T29 A/A in S, head Saa3: 166 judged cells; head Saa3 against Saa1; controls Saa2,Scl,Sci
+  rule  max(10us,1%): 0 fail
+  alt   max(10us,2%): 0 fail
+  alt   max(10us,3%): 0 fail
+  alt   max(20us,1%): 0 fail
+  alt   max(20us,2%): 0 fail
+S6-T29 A/A in O, head Oaa1: 166 judged cells; head Oaa1 against Oaa2; controls Oaa3,Ocl,Oci
+  rule  max(10us,1%): 0 fail
+  alt   max(10us,2%): 0 fail
+  alt   max(10us,3%): 0 fail
+  alt   max(20us,1%): 0 fail
+  alt   max(20us,2%): 0 fail
+S6-T29 A/A in O, head Oaa2: 166 judged cells; head Oaa2 against Oaa3; controls Oaa1,Ocl,Oci
+  rule  max(10us,1%): 0 fail
+  alt   max(10us,2%): 0 fail
+  alt   max(10us,3%): 0 fail
+  alt   max(20us,1%): 0 fail
+  alt   max(20us,2%): 0 fail
+S6-T29 A/A in O, head Oaa3: 166 judged cells; head Oaa3 against Oaa1; controls Oaa2,Ocl,Oci
+  rule  max(10us,1%): 0 fail
+  alt   max(10us,2%): 0 fail
+  alt   max(10us,3%): 0 fail
+  alt   max(20us,1%): 0 fail
+  alt   max(20us,2%): 0 fail

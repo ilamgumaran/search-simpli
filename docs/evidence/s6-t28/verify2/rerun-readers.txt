@@ -1,0 +1,26 @@
+== readers_probe (main, r2, judged)
+head-built index: 270 records
+1. main reads a head-built index: 5/5 answers equal to the head's; exit codes [0, 0, 0, 0, 0]
+   main --update on it: exit 0; files after: ['INDEX-STATE.json', 'MANIFEST', 'WRITER.LOCK', 'documents-1.hybseg', 'documents-2.hybseg', 'filename-lexical-1.hyblex', 'filename-lexical-2.hyblex', 'filenames-1.hybseg', 'filenames-2.hybseg', 'lexical-1.hyblex', 'lexical-2.hyblex', 'profile-1.hybprf', 'source-1.hybsrc', 'source-2.hybsrc', 'state-1.hybstate', 'state-2.hybstate']
+   its MANIFEST binds a profile section: False
+   head records after main's update: 270; modified_ms null in 270
+   then head --update: exit 0; binds again: True; modified_ms null in 0; files: ['profile-1.hybprf', 'profile-3.hybprf']
+2. head on a main-built index: 270 records, modified_ms null in 270; equal to the head-built records but for modified_ms: True
+   folder_profile equal to the head-built index's: True
+   an old index's record: {"root_id": "r-legacy", "path": "archive/boiler-2025.md", "kind": "markdown", "bytes": 308, "lines": 15, "scripts": [{"script": "Latin", "percent": 100}], "title": "Boiler", "headings": ["Boiler", "Service record", "Next service"], "terms": ["service", "serviced", "wenlow", "heating", "by", "next", "update", "combi", "flue", "halvard", "installed", "line"], "dates": {"count": 2, "earliest": "2024-
+   head --update on it: exit 0; profile files ['profile-2.hybprf']; records now equal to head-built: True
+3. flip: query exit 0 equal True; profile errors 0; records equal but for modified_ms True; modified_ms null in 270; folder_profile exit 0 equal False; warnings [{'code': 'profile_section_unusable', 'message': 'the stored profile section could not be used (ChecksumMismatch): records are made from the source section, with modified_ms null'}]
+   then --update: exit 0 ; records equal to a fresh build of the same folder True
+3. truncate: query exit 0 equal True; profile errors 0; records equal but for modified_ms True; modified_ms null in 270; folder_profile exit 0 equal False; warnings [{'code': 'profile_section_unusable', 'message': 'the stored profile section could not be used (ProfileSectionSizeMismatch): records are made from the source section, with modified_ms null'}]
+   then --update: exit 0 ; records equal to a fresh build of the same folder True
+3. remove: query exit 0 equal True; profile errors 0; records equal but for modified_ms True; modified_ms null in 270; folder_profile exit 0 equal False; warnings [{'code': 'profile_section_unusable', 'message': 'the stored profile section could not be used (FileNotFound): records are made from the source section, with modified_ms null'}]
+   then --update: exit 0 ; records equal to a fresh build of the same folder True
+3. other-section: query exit 0 equal True; profile errors 0; records equal but for modified_ms True; modified_ms null in 270; folder_profile exit 0 equal False; warnings [{'code': 'profile_section_unusable', 'message': 'the stored profile section could not be used (ProfileSectionSizeMismatch): records are made from the source section, with modified_ms null'}]
+   then --update: exit 0 ; records equal to a fresh build of the same folder True
+3. magic: query exit 0 equal True; profile errors 0; records equal but for modified_ms True; modified_ms null in 270; folder_profile exit 0 equal False; warnings [{'code': 'profile_section_unusable', 'message': 'the stored profile section could not be used (BadMagic): records are made from the source section, with modified_ms null'}]
+   then --update: exit 0 ; records equal to a fresh build of the same folder True
+3. empty: query exit 0 equal True; profile errors 0; records equal but for modified_ms True; modified_ms null in 270; folder_profile exit 0 equal False; warnings [{'code': 'profile_section_unusable', 'message': 'the stored profile section could not be used (ProfileSectionSizeMismatch): records are made from the source section, with modified_ms null'}]
+   then --update: exit 0 ; records equal to a fresh build of the same folder True
+3. header-only: query exit 0 equal True; profile errors 0; records equal but for modified_ms True; modified_ms null in 270; folder_profile exit 0 equal False; warnings [{'code': 'profile_section_unusable', 'message': 'the stored profile section could not be used (ProfileSectionSizeMismatch): records are made from the source section, with modified_ms null'}]
+   then --update: exit 0 ; records equal to a fresh build of the same folder True
+   (exit 0)

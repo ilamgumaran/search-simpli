@@ -1,0 +1,8 @@
+67/71 scoring.test.reciprocal rank prefers earlier results and ignores absence...OK
+68/71 scoring.test.global corpus statistics reproduce bm25Contribution; a provider overrides frequency (S3-T2)...OK
+69/71 analysis.test.token iterator finds words and numbers...OK
+70/71 analysis.test.term frequency uses ASCII case folding...OK
+71/71 analysis.test.first occurrence suppresses duplicate query terms...OK
+70 passed; 0 skipped; 1 failed.
+error: the following test command failed with exit code 1:
+$S/v2/vfuzz-src/zig/.zig-cache/o/da124e39fc953bddc1cc51d42629ccd7/test --seed=0x517fe434

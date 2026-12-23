@@ -1,0 +1,16 @@
+arrangement 1 (aa-S-1.txt): 1 failing of the judged cells
+  prose-10k: 55 cells, 54 pass, 1 fail, 1 band excursions
+  tamil-10k: 56 cells, 56 pass, 0 fail, 5 band excursions
+  timing-10k: 55 cells, 55 pass, 0 fail, 14 band excursions
+  FAIL prose-10k find phrase bottle and orchard
+arrangement 2 (aa-S-2.txt): 2 failing of the judged cells
+  prose-10k: 55 cells, 53 pass, 2 fail, 5 band excursions
+  tamil-10k: 56 cells, 56 pass, 0 fail, 5 band excursions
+  timing-10k: 55 cells, 55 pass, 0 fail, 0 band excursions
+  FAIL prose-10k find words the within
+  FAIL prose-10k find words within
+arrangement 3 (aa-S-3.txt): 0 failing of the judged cells
+  prose-10k: 55 cells, 55 pass, 0 fail, 1 band excursions
+  tamil-10k: 56 cells, 56 pass, 0 fail, 1 band excursions
+  timing-10k: 55 cells, 55 pass, 0 fail, 1 band excursions
+cells failing in more than one arrangement: 0

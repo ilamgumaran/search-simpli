@@ -20,7 +20,7 @@ The core is one Zig module, `core` (root `zig/src/core/core.zig`; see
   under its own name, `pub const Engine = internal.engine.Engine;`, so it is the same
   type or function and adds no code. Every namespace and name has a doc comment: what
   it does, who owns the memory it returns, and which errors come back.
-- **The rest, every core file by name** (`@import("core").engine`, 55 files). It is
+- **The rest, every core file by name** (`@import("core").engine`, 63 names in `zig/src/core/core.zig`: 40 files and 23 tests). It is
   internal: the core's own files and tests reach each other by path inside `core/`,
   and the tests in `zig/src/tests/` reach a core file through the module.
 
@@ -70,8 +70,8 @@ A type's fields and methods come with the type: `api.engine.Engine` is the whole
 
 ## The names, by purpose
 
-108 names in 25 namespaces, as `python3 scripts/check_layers.py` counts them in its last
-line ("the public core API `api`: 108 names in 25 namespaces"): every core name operations
+122 names in 27 namespaces, as `python3 scripts/check_layers.py` counts them in its last
+line ("the public core API `api`: 122 names in 27 namespaces"): every core name operations
 and interfaces used at `10f3d40` (the measurement,
 [`docs/evidence/s6-t16/measure.txt`](evidence/s6-t16/measure.txt)), less
 `title_field.derive` and with `engine.queryOneShot` in its place (S6-T18), less
@@ -81,10 +81,13 @@ and interfaces used at `10f3d40` (the measurement,
 print the line of a caller's number refused as stale), with S6-T24's 15 for `scan`
 (`pattern.Mode`, `pattern.Case` and 13 in `scan`), with `engine.queryOneShotTraced`
 added (S6-T26: `searchd query` and `evidence` under `content` fill the trace
-`ss_query`'s warnings are written from), with S6-T27's six (`engine.queryOneShotCollapsed`, for
+`ss_query`'s warnings are written from), with S6-T28's 14 for `profile` and
+`folder_profile` (13 in `profile` and `profile_section.decodeFields`;
+`scope.Folder`'s new methods `profileSection` and `profileError`, which add no
+name), with S6-T27's six (`engine.queryOneShotCollapsed`, for
 `searchd query` and `evidence` with `--collapse exact` under `content`, and the namespace
 `passages`: `Collapse`, `Copies` and `per_file`'s three bounds), and nothing else. Every one of
-the 108 is used by a declaration of `ops/` or `interfaces/` that is not a test
+the 122 is used by a declaration of `ops/` or `interfaces/` that is not a test
 ([`docs/evidence/s6-t19/measure.txt`](evidence/s6-t19/measure.txt) and
 [`after.txt`](evidence/s6-t19/after.txt)). Their doc comments in `core.zig` say what each does, what it allocates and what it
 returns.
@@ -102,6 +105,8 @@ returns.
 | Find | `find` | `Request`, `Mode`, `Outcome`, `find`, `writeFields`, `default_page_size`, `max_page_size`, `stale_cursor_message` | 8 |
 | Scan (S6-T24) | `scan` | `Request`, `Outcome`, `Candidate`, `NotScanned`, `default_page_size`, `default_max_hits_per_file`, `default_time_budget_ms`, `indexSource`, `folderSource`, `run`, `inScope`, `IoClock`, `writeJson` | 13 |
 | | `pattern` | `Mode`, `Case` | 2 |
+| Profile (S6-T28) | `profile` | `kinds_in_order`, `script_names`, `Fields`, `fields`, `termKept`, `idf`, `Scored`, `scoredBefore`, `RecordExtras`, `writeRecord`, `writeDate`, `terms_cap`, `folder_terms_cap` | 13 |
+| | `profile_section` | `decodeFields` | 1 |
 | Read a span | `source` | `readSpan`, `SpanResult`, `outline`, `OutlineResult`, `Failure`, `Code`, `writeSpanFields`, `writeOutlineFields`, `max_context_lines`, `source_absent_message` | 10 |
 | Apply changes | `apply` | `applyChanges`, `Options`, `writeReportJson`, `default_max_file_bytes`, `default_max_total_bytes` | 5 |
 | Build an index | `indexer` | `indexFolder`, `indexFolderIncremental`, `buildFolderDetached`, `Caps`, `IncrementalReport`, `AnalyzerId` | 6 |
@@ -118,7 +123,7 @@ returns.
 | The formats' identities | `fold` | `policy_id` | 1 |
 | | `fuzzy` | `policy_id` | 1 |
 
-By purpose: open 9, search 33, find 8, scan 15, read a span 10, apply 5, build an index 11, write a
+By purpose: open 9, search 33, find 8, scan 15, profile 14, read a span 10, apply 5, build an index 11, write a
 generation by hand 11, benchmark 4, the formats' identities 2 (a third,
 `title_field.policy_id`, sits with its file under build an index). The `engine` namespace
 appears twice: `Engine` and `Evidence` open a generation, `queryOneShot`, `queryOneShotTraced` and
@@ -260,6 +265,13 @@ function bodies.
   detached build; the indexer could do it.~~ Done by [S6-T20](tasks/S6-T20.md): the
   interfaces pass no number, the core chooses it under the writer lock, and
   `nextFreeGeneration` left `api`.
+- **The contract's JSON in the core.** The core parses and writes some of the wire
+  JSON itself, not operations: `apply.parseRequest` parses the `apply_changes` request,
+  and the answer's per-item fields are written by `find.writeFields`, `scan.writeJson`,
+  `source.writeSpanFields`, `source.writeOutlineFields`, `profile.writeRecord` and
+  `apply.writeReportJson`. Operations (`ops/ops.zig`) read each request's parameters and
+  write the envelope (`request`, `generation`, `scope`, `warnings`) around them. This
+  is how it is built today; the document does not ask for it to move.
 - **Record paths.** `scope.recordPath`, `scope.relativePath`, `scope.rootOfPath`,
   `scope.isLegacy`, `scope.legacy_root_id` are the record-path convention
   (`root_id/relative`, bare in the legacy root), which every answer carries; they may be

@@ -1,0 +1,7 @@
+[printer]
+name = hallway
+duplex = yes
+
+[scanner]
+name = study
+dpi = 300

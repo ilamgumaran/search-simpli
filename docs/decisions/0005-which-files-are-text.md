@@ -1,5 +1,7 @@
 # ADR 0005 · Which files are text: read a file when its bytes are text
 
+**Later status (10 Dec 2026):** accepted 22 Nov 2026 and implemented by [S6-T23](../tasks/S6-T23.md) (merged 23 Nov 2026).
+
 **Status:** design note of [S6-T23](../tasks/S6-T23.md), Part 1, written from `main` at `8ffc41c` before any code
 (22 Nov 2026). Plan step [H2](../plans/2026-11-16-objective-plan.md#h-text-search-done-well-the-priority-of-22-nov-2026):
 "take all the text in first". Line numbers are `main`'s at `8ffc41c`. Each claim says how it is known: *read* (from

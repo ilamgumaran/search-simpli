@@ -1,0 +1,6 @@
+run1:main headOnMain head mainOnHead
+corpora1:prose-10k timing-10k
+run2:headOnMain head mainOnHead main
+corpora2:timing-10k prose-10k
+run3:head mainOnHead main headOnMain
+corpora3:prose-10k timing-10k

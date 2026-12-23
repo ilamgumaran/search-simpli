@@ -1,0 +1,4 @@
+Booked on 2026-03-14, paid 14 Mar 2026, confirmed March 14, 2026.
+Also 2026/03/15 and 1st April 2026.
+Not dates: 2026-02-30, 31 Feb 2026, 14 March, version 2.3.1.
+Ambiguous: 03/04/26, 4.5.2026 and 12-11-2026.

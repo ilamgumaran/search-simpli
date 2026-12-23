@@ -588,7 +588,13 @@ class BudgetTests(unittest.TestCase):
         base = self.baseline_ms(folder)
         took, done = self.timed("scan", "--folder", str(folder), "a(.*b)?", "--regex", "--case", "sensitive", "--time-ms", "5")
         self.assertEqual(done.returncode, 1)
-        self.assertIn("line 1 of r-legacy/x.txt outlasts time_budget_ms (5)", done.stderr.decode())
+        self.assertEqual(done.stdout, b"")
+        # Which refusal names the cause depends on whether reading the 4 MiB file already used the 5 ms
+        # (S6-T24 rework 1, ruling 5): a slow Debug build reads it in more (S6-T30, the Linux runner).
+        self.assertRegex(done.stderr.decode(),
+                         r"^searchd: SS_ERR_CAPACITY: (?:line 1 of r-legacy/x\.txt outlasts time_budget_ms \(5\)"
+                         r"|time_budget_ms \(5\) ran out reading r-legacy/x\.txt, and line 1 did not finish in the "
+                         r"10 ms after): raise it \(at most 30000\) or narrow the scope\n\Z")
         print(f"S6-T24 ruling 2: refused at --time-ms 5 after {took:.0f} ms (baseline {base:.0f} ms)", file=sys.stderr)
 
     def test_ruling_3_a_literal_stops_on_time(self) -> None:

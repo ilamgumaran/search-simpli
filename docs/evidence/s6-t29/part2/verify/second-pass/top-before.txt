@@ -1,0 +1,9 @@
+COMMAND          %CPU 
+fseventsd        100.5
+WindowServer     23.8 
+iTerm2           7.3  
+top              6.8  
+NordVPN          4.5  
+kernel_task      4.1  
+2.1.337          0.6  
+Messages         0.6  

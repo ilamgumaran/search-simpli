@@ -1,0 +1,67 @@
+profile_bench (ReleaseSmall), 7 rounds per corpus; machine state before the runs:
+Mac17,9
+Apple M5 Pro
+{ 1.77 1.92 1.83 }
+   UserIsActive                   0
+   PreventUserIdleSystemSleep     1
+Now drawing from 'AC Power'
+--- judged: wall clock start 18:14:08
+folder judged files 270 bytes 141870 index_files 270 chunks 454 terms 1733 rounds 7 sink 1
+kinds (this pass): prose 28 markdown 161 table 8 structured 6 log 20 source 4 list 43
+stored section 17468 bytes + offsets 1080 bytes; median file 184 B, largest file 28338 B
+index_bytes       least_ms     0.168 median_ms     0.169 most_ms     0.246 spread_pct   46.5 kept 7 thrown 0
+fields_memory     least_ms     1.445 median_ms     1.453 most_ms     1.490 spread_pct    3.1 kept 7 thrown 0
+encode            least_ms     1.477 median_ms     1.486 most_ms     1.513 spread_pct    2.4 kept 7 thrown 0
+carry             least_ms     0.000 median_ms     0.000 most_ms     0.003 spread_pct  675.7 kept 7 thrown 0
+summary_computed  least_ms     1.648 median_ms     1.668 most_ms     1.772 spread_pct    7.6 kept 7 thrown 0
+summary_stored    least_ms     0.019 median_ms     0.021 most_ms     0.026 spread_pct   33.3 kept 7 thrown 0
+folder_terms      least_ms     0.008 median_ms     0.008 most_ms     0.010 spread_pct   31.1 kept 7 thrown 0
+same_as           least_ms     0.009 median_ms     0.010 most_ms     0.010 spread_pct    6.2 kept 7 thrown 0
+record_median     least_ms     0.011 median_ms     0.013 most_ms     0.016 spread_pct   51.0 kept 7 thrown 0
+record_largest    least_ms     0.980 median_ms     1.012 most_ms     1.030 spread_pct    5.1 kept 7 thrown 0
+--- judged: wall clock end 18:14:08; loadavg { 1.77 1.92 1.83 }
+--- timing-10k: wall clock start 18:14:08
+folder timing-10k files 10000 bytes 7269199 index_files 10000 chunks 19959 terms 24057 rounds 7 sink 1
+kinds (this pass): markdown 10000
+stored section 717277 bytes + offsets 40000 bytes; median file 718 B, largest file 1655 B
+index_bytes       least_ms     6.628 median_ms     6.715 most_ms     7.769 spread_pct   17.2 kept 7 thrown 0
+fields_memory     least_ms    58.453 median_ms    58.634 most_ms    58.966 spread_pct    0.9 kept 7 thrown 0
+encode            least_ms    60.225 median_ms    60.321 most_ms    60.384 spread_pct    0.3 kept 7 thrown 0
+carry             least_ms     0.010 median_ms     0.010 most_ms     0.025 spread_pct  154.9 kept 7 thrown 0
+summary_computed  least_ms    66.703 median_ms    66.831 most_ms    67.191 spread_pct    0.7 kept 7 thrown 0
+summary_stored    least_ms     0.836 median_ms     0.839 most_ms     0.859 spread_pct    2.8 kept 7 thrown 0
+folder_terms      least_ms     0.391 median_ms     0.393 most_ms     0.393 spread_pct    0.7 kept 7 thrown 0
+same_as           least_ms     0.336 median_ms     0.338 most_ms     0.366 spread_pct    8.9 kept 7 thrown 0
+record_median     least_ms     0.050 median_ms     0.052 most_ms     0.098 spread_pct   95.9 kept 7 thrown 0
+record_largest    least_ms     0.097 median_ms     0.101 most_ms     0.145 spread_pct   50.0 kept 7 thrown 0
+--- timing-10k: wall clock end 18:14:10; loadavg { 1.79 1.92 1.83 }
+--- prose-10k: wall clock start 18:14:11
+folder prose-10k files 10000 bytes 17244024 index_files 10000 chunks 18766 terms 3115 rounds 7 sink 0
+kinds (this pass): markdown 10000
+stored section 633767 bytes + offsets 40000 bytes; median file 1126 B, largest file 46812 B
+index_bytes       least_ms    10.134 median_ms    10.293 most_ms    15.471 spread_pct   52.7 kept 7 thrown 0
+fields_memory     least_ms   151.172 median_ms   151.344 most_ms   155.069 spread_pct    2.6 kept 7 thrown 0
+encode            least_ms   152.731 median_ms   152.895 most_ms   155.775 spread_pct    2.0 kept 7 thrown 0
+carry             least_ms     0.010 median_ms     0.013 most_ms     0.043 spread_pct  321.7 kept 7 thrown 0
+summary_computed  least_ms   163.130 median_ms   163.439 most_ms   167.528 spread_pct    2.7 kept 7 thrown 0
+summary_stored    least_ms     1.014 median_ms     1.041 most_ms     1.125 spread_pct   11.0 kept 7 thrown 0
+folder_terms      least_ms     0.538 median_ms     0.548 most_ms     0.603 spread_pct   12.2 kept 7 thrown 0
+same_as           least_ms     0.378 median_ms     0.381 most_ms     0.391 spread_pct    3.4 kept 7 thrown 0
+record_median     least_ms     0.075 median_ms     0.081 most_ms     0.092 spread_pct   22.6 kept 7 thrown 0
+record_largest    least_ms     1.822 median_ms     1.848 most_ms     1.865 spread_pct    2.4 kept 7 thrown 0
+--- prose-10k: wall clock end 18:14:15; loadavg { 1.88 1.94 1.84 }
+--- tamil-10k: wall clock start 18:14:15
+folder tamil-10k files 10000 bytes 27708457 index_files 10000 chunks 19946 terms 21600 rounds 7 sink 0
+kinds (this pass): markdown 10000
+stored section 1205454 bytes + offsets 40000 bytes; median file 2766 B, largest file 6010 B
+index_bytes       least_ms    13.521 median_ms    13.584 most_ms    15.734 spread_pct   16.4 kept 7 thrown 0
+fields_memory     least_ms   380.110 median_ms   383.350 most_ms   397.522 spread_pct    4.6 kept 7 thrown 0
+encode            least_ms   381.727 median_ms   386.339 most_ms   395.636 spread_pct    3.6 kept 7 thrown 0
+carry             least_ms     0.017 median_ms     0.020 most_ms     0.079 spread_pct  353.0 kept 7 thrown 0
+summary_computed  least_ms   394.656 median_ms   398.468 most_ms   409.763 spread_pct    3.8 kept 7 thrown 0
+summary_stored    least_ms     0.835 median_ms     0.862 most_ms     0.884 spread_pct    5.9 kept 7 thrown 0
+folder_terms      least_ms     0.375 median_ms     0.380 most_ms     0.413 spread_pct   10.0 kept 7 thrown 0
+same_as           least_ms     0.348 median_ms     0.354 most_ms     0.364 spread_pct    4.8 kept 7 thrown 0
+record_median     least_ms     0.219 median_ms     0.221 most_ms     0.284 spread_pct   29.7 kept 7 thrown 0
+record_largest    least_ms     0.371 median_ms     0.388 most_ms     0.448 spread_pct   20.6 kept 7 thrown 0
+--- tamil-10k: wall clock end 18:14:25; loadavg { 1.90 1.94 1.84 }

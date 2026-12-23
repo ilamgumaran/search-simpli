@@ -1,0 +1,14 @@
+archive/boiler-2025.md
+  index-wide statistics: ['service', 'serviced', 'wenlow', 'heating', 'by', 'next', 'combi', 'flue', 'halvard', 'installed', 'make', 'record']
+  visible scope only:    ['service', 'serviced', 'wenlow', 'next', 'heating', 'by', 'combi', 'flue', 'halvard', 'installed', 'make', 'record']
+archive/committee-2025.md
+  index-wide statistics: ['committee', 'orla', 'quent', 'dunleavy', 'meetings', 'meets', 'pellow', 'secretary', 'treasurer', 'pm', 'superseded', 'second']
+  visible scope only:    ['committee', 'dunleavy', 'meetings', 'meets', 'members', 'orla', 'pellow', 'quent', 'secretary', 'treasurer', 'kofi', 'chair']
+archive/house-notes-2024.md
+  index-wide statistics: ['the', 'is', 'key', 'to', 'bin', 'in', 'was', 'anyone', 'code', 'hangs', 'has', 'hook']
+  visible scope only:    ['is', 'key', 'the', 'to', 'bin', 'in', 'code', 'safe', 'was', 'anyone', 'hangs', 'has']
+archive/lending-rules-2024.md
+  index-wide statistics: ['borrowed', 'deposits', 'how', 'refundable', 'rules', 'deposit', 'lending', 'taken', 'be', 'can', 'pounds', 'superseded']
+  visible scope only:    ['tools', 'borrowed', 'deposit', 'deposits', 'how', 'lending', 'power', 'refundable', 'rules', 'taken', 'pounds', 'be']
+hidden: the 53 files under 'toolshare/' (129 of 454 chunks)
+visible files whose 12 terms differ between index-wide and visible-scope statistics: 152 of 217

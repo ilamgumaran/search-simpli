@@ -65,7 +65,8 @@ pub fn openDetached(allocator: std.mem.Allocator, io: std.Io, sections: Sections
 }
 
 fn openFrom(allocator: std.mem.Allocator, io: std.Io, from: From) !engine.Engine {
-    const loaded = try loadEngine(.one(allocator), io, from, .{});
+    // A one-shot open has no `close`, so it reads the sections (S6-T35).
+    const loaded = try loadEngine(.one(allocator), io, from, .{}, false);
     var opened = loaded.engine;
     if (loaded.metadata.meta.len != 0) opened.roots = (try manifest.parseMeta(allocator, loaded.metadata.meta)).roots;
     // The one-shot open is eager: it also loads the filename sections now
@@ -103,7 +104,8 @@ const Loaded = struct {
 /// counts: the decoded tables (`hybrid.Document` × `document_count`, the
 /// vectors, `postings.TermEntry` × `term_count`, `postings.Posting` ×
 /// `posting_count`, the `u32` document lengths), each at its own alignment,
-/// then the manifest's bytes and the documents and lexical sections as read.
+/// then the manifest's bytes and the documents and lexical sections as read
+/// (S6-T35: a section that is mapped has no area here: its count is zero).
 /// Nothing is reserved for a section the open does not read: the source
 /// section and the filename sections get blocks of their own at their first
 /// use (`scope.Loads`).
@@ -160,9 +162,23 @@ pub const OpenBlock = struct {
 /// (`Engine.open_block`) and freed by `close`; before, one arena request
 /// held the two sections, and the arena sized its block at about 1.5 times
 /// that (`docs/tasks/S4-T8.md`). The manifest is read once into a buffer of
-/// its own (its counts size the block), then copied into the block and
-/// decoded from there; that buffer is freed before the open returns.
-fn loadEngine(allocators: Allocators, io: std.Io, from: From, options: engine.Engine.OpenOptions) !Loaded {
+/// its own, through the one handle whose `stat` sized it, and decoded and
+/// checksummed there (its counts size the block). The bytes are then copied
+/// into the block and the decoded value is moved onto the copy
+/// (`manifest.rebind`, S6-T64); that buffer is freed before the open returns.
+/// One checksum is enough: the file is read once, and the copy is a `@memcpy`
+/// of the bytes the check was made on.
+///
+/// S6-T35: with `map` set (the scoped opens, which have a `close`) the
+/// documents and lexical section files are mapped read-only and private
+/// instead of read, and everything is decoded from the mappings (the
+/// checksum check reads each page once, before anything is decoded). The
+/// engine owns the mappings (`Engine.mapped_sections`) and `close` unmaps
+/// them. A section whose mapping fails (the call refuses, the file system
+/// does not support it, the address space is short, a file shorter than the
+/// manifest says) is not an error here: it is read into the block as before
+/// and the open's answers are the same (`mapSection`).
+fn loadEngine(allocators: Allocators, io: std.Io, from: From, options: engine.Engine.OpenOptions, map: bool) !Loaded {
     const dir = switch (from) {
         .dir => |dir| dir,
         .memory => |sections| return loadEngineMemory(allocators, sections, options),
@@ -171,32 +187,176 @@ fn loadEngine(allocators: Allocators, io: std.Io, from: From, options: engine.En
     const manifest_read = try readManifest(blocks, io, dir);
     defer blocks.free(manifest_read.buffer);
     const manifest_first = manifest_read.bytes;
-    const layout = try OpenBlock.of(try manifest.decode(manifest_first), manifest_first.len);
+    const decoded = try manifest.decode(manifest_first);
+    var sized = decoded;
+    const documents_map: ?engine.MappedBytes = if (map) mapSection(io, dir, sized.documents_file, sized.documents_bytes, 0) else null;
+    errdefer if (documents_map) |m| unmap(m);
+    const lexical_map: ?engine.MappedBytes = if (map) mapSection(io, dir, sized.lexical_file, sized.lexical_bytes, 1) else null;
+    errdefer if (lexical_map) |m| unmap(m);
+    // A mapped section has no area in the block.
+    if (documents_map != null) sized.documents_bytes = 0;
+    if (lexical_map != null) sized.lexical_bytes = 0;
+    const layout = try OpenBlock.of(sized, manifest_first.len);
 
     const block = try blocks.alignedAlloc(u8, .fromByteUnits(engine.open_block_alignment), layout.total);
     errdefer blocks.free(block);
     const manifest_encoded = block[layout.manifest..][0..manifest_first.len];
     @memcpy(manifest_encoded, manifest_first);
-    const metadata = try manifest.decode(manifest_encoded);
+    const metadata = manifest.rebind(decoded, manifest_first, manifest_encoded);
 
     // PR #21's slab reserved the source section's buffer and S4-T2 R4 the
     // filename sections' beside the two sections read here; S4-T9 reserves
     // neither: each is one exact block at its first use (`scope.Loads`).
-    const documents_buffer = block[layout.documents_section..][0..metadata.documents_bytes];
-    const lexical_buffer = block[layout.lexical_section..][0..metadata.lexical_bytes];
     const snapshot = publication.LoadedSnapshot{
         .metadata = metadata,
         .manifest_encoded = manifest_encoded,
-        .documents_encoded = try dir.readFile(io, metadata.documents_file, documents_buffer),
-        .lexical_encoded = try dir.readFile(io, metadata.lexical_file, lexical_buffer),
+        .documents_encoded = documents_map orelse try dir.readFile(io, metadata.documents_file, block[layout.documents_section..][0..metadata.documents_bytes]),
+        .lexical_encoded = lexical_map orelse try dir.readFile(io, metadata.lexical_file, block[layout.lexical_section..][0..metadata.lexical_bytes]),
     };
+    if (@import("builtin").is_test) if (test_loaded_snapshot) |hook| hook(snapshot);
     // S3-T4 (S3-T1 finding 2): the source section is not read here, and a
     // lost or damaged one does not fail the open: `query`, `find` and every
     // other operation that never reads it keep working, and only the
     // source-reading operations (`read_span`, `outline`) answer `CAPACITY`
     // (`openSource` reports why). A writer still treats it as a missing
     // section and heals it (`index --update`, `apply_changes`).
-    return decodeLoaded(allocators.arena, block, layout, snapshot, options);
+    var loaded = try decodeLoaded(allocators.arena, block, layout, snapshot, options);
+    if (documents_map) |m| loaded.engine.mapped_sections[0] = m;
+    if (lexical_map) |m| loaded.engine.mapped_sections[1] = m;
+    return loaded;
+}
+
+/// S6-T35, test builds only: which sections' mappings are refused, as a file
+/// system that does not support `mmap` or an exhausted address space would
+/// (ruling 12; documents, lexical). The open then reads each refused section
+/// as before; one refused and one mapped is a mixed open (ruling 24).
+pub var test_refuse_map: [2]bool = .{ false, false };
+
+/// S6-T65 (S6-T64 T3), test builds only: handed the snapshot an open from a folder loaded, so a test
+/// can read it after the open has returned.
+pub var test_loaded_snapshot: ?*const fn (publication.LoadedSnapshot) void = null;
+
+const map_supported = switch (@import("builtin").os.tag) {
+    .windows, .wasi, .freestanding => false,
+    else => true,
+};
+
+/// S6-T35: `name`'s first `len` bytes mapped read-only and private, or null
+/// when they cannot be (the caller then reads the file, and a file shorter
+/// than the manifest says fails there as it always did). Never an error.
+/// `which` is 0 for the documents section and 1 for the lexical one.
+fn mapSection(io: std.Io, dir: std.Io.Dir, name: []const u8, len: usize, which: usize) ?engine.MappedBytes {
+    if (!map_supported or len == 0) return null;
+    if (@import("builtin").is_test and test_refuse_map[which]) return null;
+    const file = dir.openFile(io, name, .{}) catch return null;
+    defer file.close(io);
+    const stat = file.stat(io) catch return null;
+    if (stat.size < len) return null;
+    const range = mapReadOnly(file.handle, len) orelse return null;
+    adviseWillNeed(range, .open, which);
+    return range;
+}
+
+/// S6-T35 (ruling 22): `mmap` through the system's own interface, every
+/// refusal whatever answered with null (the fallback of ruling 12). Zig
+/// 0.16's `std.posix.mmap` returns an error for ACCES, TXTBSY, PERM, AGAIN,
+/// NODEV, MFILE, NFILE, NOMEM and EXIST and for any other value through
+/// `unexpectedErrno`, but marks **BADF, OVERFLOW and INVAL `unreachable`**,
+/// which in a release build is undefined behaviour if a file system or a
+/// kernel ever answers one of them; here no value is special, so none can be.
+/// With the platform's libc a refusal is `MAP_FAILED`; without it, a negative
+/// errno in the result.
+pub fn mapReadOnly(fd: std.posix.fd_t, len: usize) ?engine.MappedBytes {
+    const posix = std.posix;
+    const prot: posix.PROT = .{ .READ = true };
+    const flags: posix.MAP = .{ .TYPE = .PRIVATE };
+    const mmap_symbol = if (posix.lfs64_abi) posix.system.mmap64 else posix.system.mmap;
+    const result = mmap_symbol(null, len, prot, @bitCast(flags), fd, 0);
+    if (@import("builtin").link_libc) {
+        if (result == std.c.MAP_FAILED) return null;
+        return @as([*]align(std.heap.page_size_min) const u8, @ptrCast(@alignCast(result)))[0..len];
+    }
+    if (posix.errno(result) != .SUCCESS) return null;
+    return @as([*]align(std.heap.page_size_min) const u8, @ptrFromInt(result))[0..len];
+}
+
+/// Who asks for the advice of `adviseWillNeed`: an update that maps a section of
+/// the previous generation (`apply.zig`, `mapOrRead`) or a handle that maps one
+/// (`mapSection`).
+pub const AdviceSite = enum { update, open };
+
+/// S6-T53 (ruling 11, packaged as 0.13.14 by ruling 10): tells the system that
+/// the whole of a range this code just mapped will be read, so it may fetch
+/// the pages ahead of the checksum passes that read every page of it in order
+/// (`madvise`, `WILLNEED`). It is advice: the raw system call is used because
+/// `std.posix.madvise` marks a bad descriptor `unreachable`, and every result
+/// is ignored, with no error path, no log line and no change to what a
+/// refused map or a failed read does. `which` is the section's index (the
+/// update's five, the open's two); it is only counted by the test hook.
+pub fn adviseWillNeed(range: engine.MappedBytes, site: AdviceSite, which: usize) void {
+    if (range.len == 0) return;
+    if (@import("builtin").is_test) test_advice_site = .{ @intFromEnum(site), which };
+    // S6-T55 rulings 1 and 9: one call expression for every build. The function is chosen at compile time (the
+    // recording hook in a test build, the system's `madvise` otherwise), so a test that sees this line's
+    // arguments sees the arguments of the call that ships. The result is ignored in every build.
+    const callee = if (@import("builtin").is_test) test_madvise else std.posix.system.madvise;
+    _ = callee(@constCast(range.ptr), range.len, std.posix.MADV.WILLNEED);
+}
+
+/// The system call's own signature and result (a C `int` through the platform's libc, a `usize` with a
+/// negative errno through the kernel's call), for the test hook.
+const SystemMadvise = @typeInfo(@TypeOf(std.posix.system.madvise)).@"fn";
+const AdviceAddress = SystemMadvise.params[0].type.?;
+const AdviceResult = SystemMadvise.return_type.?;
+
+/// Test hooks of `adviseWillNeed` (S6-T53 rulings 12 and 20, S6-T55 ruling 1): `test_madvise` is the function
+/// a test build calls in place of the system call; the default records the call (its count per site and
+/// section, and the address, length and advice value it was really given) and forwards it, or, when
+/// `test_advice_refused` is set, refuses it as the platform reports a refusal (-1 and `errno` through the
+/// libc, a negative errno through the kernel's call), so that a result a caller started to use would show.
+/// `test_advice_site` is the site and section of the call in progress, set by `adviseWillNeed`.
+pub const AdviceSeen = struct { address: usize = 0, len: usize = 0, advice: u32 = 0 };
+pub var test_advice_calls: [2][5]u32 = .{ .{ 0, 0, 0, 0, 0 }, .{ 0, 0, 0, 0, 0 } };
+pub const no_advice_seen: [2][5]AdviceSeen = @splat(@splat(.{}));
+pub var test_advice_seen: [2][5]AdviceSeen = no_advice_seen;
+pub var test_advice_refused: bool = false;
+var test_advice_site: [2]usize = .{ 0, 0 };
+pub const MadviseFn = fn (address: AdviceAddress, len: usize, advice: u32) AdviceResult;
+pub var test_madvise: *const MadviseFn = &recordingMadvise;
+
+fn recordingMadvise(address: AdviceAddress, len: usize, advice: u32) AdviceResult {
+    const site = test_advice_site[0];
+    const which = test_advice_site[1];
+    test_advice_calls[site][which] += 1;
+    test_advice_seen[site][which] = .{ .address = @intFromPtr(address), .len = len, .advice = advice };
+    if (test_advice_refused) {
+        if (@import("builtin").link_libc) {
+            std.c._errno().* = @intFromEnum(std.c.E.NOMEM);
+            return -1;
+        }
+        return @bitCast(-@as(isize, @intFromEnum(std.posix.E.NOMEM)));
+    }
+    // Test-only code, seen by no test: the hook's own forwarding to the system. What the system receives in a
+    // shipped build is the argument list of the one call line in `adviseWillNeed`, which the tests see through this hook.
+    return std.posix.system.madvise(address, len, advice);
+}
+
+/// S6-T35 (ruling 22): `munmap` of a range this open mapped. `std.posix.munmap`
+/// marks EINVAL and ENOMEM `unreachable` and any other value a panic or
+/// `unreachable`; here the result is read and a failure is ignored: the
+/// range then stays mapped (address space and the file's pages held until
+/// the process ends, nothing read or written through it), which is a leak and
+/// not a fault. `close` has no way to report it and nothing a caller could do.
+/// S6-T35 rework 2 (ruling 32): in a Debug build and in the test builds a
+/// failed unmap is a panic, because the range is one this code mapped, so a
+/// failure can only mean a wrong address or length of ours; in a release build
+/// the branch is not compiled (`comptime`), so the shipped `close` is as before.
+pub fn unmap(bytes: engine.MappedBytes) void {
+    if (bytes.len == 0) return;
+    const result = std.posix.system.munmap(bytes.ptr, bytes.len);
+    if (comptime (@import("builtin").mode == .Debug or @import("builtin").is_test)) {
+        if (std.posix.errno(result) != .SUCCESS) @panic("snapshot_open.unmap: munmap failed on a range this open mapped");
+    }
 }
 
 /// S6-T13: `MANIFEST` read whole from one open. The buffer is sized by a
@@ -211,6 +371,10 @@ fn loadEngine(allocators: Allocators, io: std.Io, from: From, options: engine.En
 /// read (`incremental_state.resolvePointer`, `loadBound`).
 pub const ManifestRead = struct { buffer: []u8, bytes: []u8 };
 
+/// S6-T59, test builds only: how many reads of `MANIFEST` have returned bytes, through this
+/// function or through `apply`'s whole-file read of that name.
+pub var test_manifest_reads: std.atomic.Value(usize) = .init(0);
+
 pub fn readManifest(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir) !ManifestRead {
     const file = try dir.openFile(io, publication.current_manifest_file, .{});
     defer file.close(io);
@@ -223,6 +387,7 @@ pub fn readManifest(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir) !
     const length = reader.interface.readSliceShort(buffer) catch |err| switch (err) {
         error.ReadFailed => return reader.err.?,
     };
+    if (@import("builtin").is_test) _ = test_manifest_reads.fetchAdd(1, .monotonic);
     return .{ .buffer = buffer, .bytes = buffer[0..length] };
 }
 
@@ -241,14 +406,13 @@ fn loadEngineMemory(allocators: Allocators, sections: Sections, options: engine.
     const manifest_encoded = block[layout.manifest..][0..sections.manifest.len];
     @memcpy(manifest_encoded, sections.manifest);
     // The section lengths are checked against the manifest by `openWith`
-    // (`manifest.validateSnapshotHeaders`). `LoadedSnapshot` holds mutable
-    // slices, but `openWith` only reads them (its checks and both decoders
-    // take `[]const u8`), so the sections are used in place, not copied.
+    // (`manifest.validateSnapshotHeaders`). `LoadedSnapshot` holds read-only
+    // slices (S6-T35), so the sections are used in place, not copied.
     return decodeLoaded(allocators.arena, block, layout, .{
         .metadata = try manifest.decode(manifest_encoded),
         .manifest_encoded = manifest_encoded,
-        .documents_encoded = @constCast(sections.documents),
-        .lexical_encoded = @constCast(sections.lexical),
+        .documents_encoded = sections.documents,
+        .lexical_encoded = sections.lexical,
     }, options);
 }
 
@@ -358,8 +522,8 @@ pub fn openScopedDetached(allocator: std.mem.Allocator, io: std.Io, sections: Se
 
 fn openScopedFrom(allocators: Allocators, io: std.Io, from: From) !Scoped {
     const allocator = allocators.arena;
-    const loaded = try loadEngine(allocators, io, from, .{ .validate_positions = false });
-    errdefer allocators.blocks.free(loaded.engine.open_block.?);
+    const loaded = try loadEngine(allocators, io, from, .{ .validate_positions = false }, true);
+    errdefer releaseOpen(loaded.engine, allocators.blocks);
     var opened_engine = loaded.engine;
     const metadata = loaded.metadata;
     const meta: ?manifest.Meta = if (metadata.meta.len != 0) try manifest.parseMeta(allocator, metadata.meta) else null;
@@ -421,6 +585,24 @@ fn openScopedFrom(allocators: Allocators, io: std.Io, from: From) !Scoped {
     };
     errdefer if (loads.filename_catalog_file) |file| file.close(io);
     errdefer if (loads.filename_lexical_file) |file| file.close(io);
+    // S6-T28: the profile section's file, opened (not read) like the source
+    // section's. A generation built in memory (S6-T2) writes none.
+    loads.profile_binding = manifest.profileBinding(allocator, metadata.meta) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.InvalidMeta => blk: {
+            loads.profile_error = "InvalidMeta";
+            break :blk null;
+        },
+    };
+    if (loads.profile_binding) |binding| switch (from) {
+        .dir => |dir| if (dir.openFile(io, binding.file, .{})) |file| {
+            loads.profile_file = file;
+        } else |err| {
+            loads.profile_error = @errorName(err);
+        },
+        .memory => loads.profile_error = "FileNotFound",
+    };
+    errdefer if (loads.profile_file) |file| file.close(io);
     const folder = try allocator.create(scope.Folder);
     folder.* = try scope.Folder.build(allocator, meta, loads);
     folder.has_positions = metadata.has_positions;
@@ -437,7 +619,14 @@ fn openScopedFrom(allocators: Allocators, io: std.Io, from: From) !Scoped {
 pub fn close(opened_engine: engine.Engine, folder: *const scope.Folder) void {
     folder.close();
     folder.releaseBlocks();
-    if (opened_engine.open_block) |block| folder.loads.blocks.free(block);
+    releaseOpen(opened_engine, folder.loads.blocks);
+}
+
+/// The open's block, then (S6-T35) the section mappings the decoded engine
+/// pointed into: nothing of the engine may be used afterwards.
+fn releaseOpen(opened_engine: engine.Engine, blocks: std.mem.Allocator) void {
+    if (opened_engine.open_block) |block| blocks.free(block);
+    for (opened_engine.mapped_sections) |mapped| unmap(mapped);
 }
 
 test "open reproduces a published demo generation" {
@@ -463,4 +652,110 @@ test "open reproduces a published demo generation" {
     const opened = try open(arena, io, out_dir);
     try std.testing.expectEqualStrings("analyzer-v2", opened.analyzer_id);
     try std.testing.expectEqual(@as(usize, 1), opened.documents.len);
+}
+
+// S6-T35 (rulings 11 and 12): the scoped open maps the documents and
+// lexical section files; a mapping that is refused is not an error, the
+// open reads the section into the block as before, and the answers are the
+// same. The refusal is forced by `test_refuse_map`.
+test "S6-T35: a scoped open maps the documents and lexical sections; a refused mapping reads them and answers the same" {
+    const chunker = @import("chunker.zig");
+    const indexer = @import("indexer.zig");
+
+    const allocator = std.testing.allocator;
+    var shared_state = std.heap.ArenaAllocator.init(allocator);
+    defer shared_state.deinit();
+    const shared = shared_state.allocator();
+
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    const io = std.testing.io;
+    try tmp.dir.writeFile(io, .{ .sub_path = "note.md", .data = "# Tides\n\nsearch evidence combines lexical and semantic ranks\n\n## Harbour\n\nthe tide table for the harbour walk evidence\n" });
+    try tmp.dir.writeFile(io, .{ .sub_path = "list.txt", .data = "flour\neggs\nthe blue folder with search notes\n" });
+    try tmp.dir.createDir(io, "out", .default_dir);
+    var out_dir = try tmp.dir.openDir(io, "out", .{});
+    defer out_dir.close(io);
+    _ = try indexer.indexFolder(shared, io, tmp.dir, out_dir, .v2, 1, chunker.default_max_chars, chunker.default_overlap_lines, .{});
+
+    var answers: [2][]const u8 = undefined;
+    for ([_]bool{ false, true }, 0..) |refuse, which| {
+        test_refuse_map = .{ refuse, refuse };
+        defer test_refuse_map = .{ false, false };
+        var arena_state = std.heap.ArenaAllocator.init(allocator);
+        defer arena_state.deinit();
+        const arena = arena_state.allocator();
+        // The block comes from the testing allocator: a block `close` does not
+        // free fails this test as a leak.
+        const opened = try openScopedWith(.{ .blocks = allocator, .arena = arena }, io, out_dir);
+        defer close(opened.engine, opened.folder);
+        const mapped = opened.engine.mapped_sections;
+        try std.testing.expectEqual(!refuse, mapped[0].len != 0);
+        try std.testing.expectEqual(!refuse, mapped[1].len != 0);
+        const results = try engine.queryOneShot(opened.engine, arena, "search evidence", 5);
+        try std.testing.expect(results.len > 0);
+        var text: std.ArrayList(u8) = .empty;
+        for (results) |result| {
+            const e = opened.engine.evidence(result);
+            try text.print(arena, "{s}|{d}|{s}\n", .{ e.chunk_id, result.lexical_score, e.content });
+        }
+        answers[which] = try shared.dupe(u8, text.items);
+    }
+    try std.testing.expectEqualStrings(answers[0], answers[1]);
+}
+
+// S6-T35 (ruling 12): a section file shorter than the manifest says is never
+// mapped (a page past its end would fault): the open reads it and fails as it
+// always did, with or without the mapping.
+test "S6-T35: a documents file shorter than its manifest fails the open the same with or without a mapping" {
+    const chunker = @import("chunker.zig");
+    const indexer = @import("indexer.zig");
+
+    const allocator = std.testing.allocator;
+    var arena_state = std.heap.ArenaAllocator.init(allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    const io = std.testing.io;
+    try tmp.dir.writeFile(io, .{ .sub_path = "note.md", .data = "search evidence combines lexical and semantic ranks\n" });
+    try tmp.dir.createDir(io, "out", .default_dir);
+    var out_dir = try tmp.dir.openDir(io, "out", .{});
+    defer out_dir.close(io);
+    _ = try indexer.indexFolder(arena, io, tmp.dir, out_dir, .v2, 1, chunker.default_max_chars, chunker.default_overlap_lines, .{});
+    const metadata = try manifest.decode(try out_dir.readFileAlloc(io, publication.current_manifest_file, arena, .unlimited));
+    const bytes = try out_dir.readFileAlloc(io, metadata.documents_file, arena, .unlimited);
+    try out_dir.writeFile(io, .{ .sub_path = metadata.documents_file, .data = bytes[0 .. bytes.len - 1] });
+
+    var errors: [2]anyerror = undefined;
+    for ([_]bool{ false, true }, 0..) |refuse, which| {
+        test_refuse_map = .{ refuse, refuse };
+        defer test_refuse_map = .{ false, false };
+        errors[which] = if (openScopedWith(.{ .blocks = allocator, .arena = arena }, io, out_dir)) |opened| blk: {
+            close(opened.engine, opened.folder);
+            break :blk error.OpenedACutFile;
+        } else |err| err;
+    }
+    try std.testing.expect(errors[0] != error.OpenedACutFile);
+    try std.testing.expectEqual(errors[1], errors[0]);
+}
+
+// S6-T35 rework 1 (ruling 22): refusals that `std.posix.mmap` treats as
+// `unreachable` (BADF, INVAL, OVERFLOW) are answered with null here, in every
+// build mode: a bad descriptor, a length of zero (EINVAL) and a length no
+// address space holds (ENOMEM, or EINVAL where the length is out of range).
+test "S6-T35: a mapping the system refuses, whatever the reason, is null and never undefined behaviour" {
+    if (!map_supported) return error.SkipZigTest;
+    try std.testing.expect(mapReadOnly(-1, 4096) == null);
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const io = std.testing.io;
+    try tmp.dir.writeFile(io, .{ .sub_path = "f", .data = "0123456789" });
+    const file = try tmp.dir.openFile(io, "f", .{});
+    defer file.close(io);
+    try std.testing.expect(mapReadOnly(file.handle, 0) == null);
+    try std.testing.expect(mapReadOnly(file.handle, std.math.maxInt(usize) - 8191) == null);
+    // And it maps when it should.
+    const mapped = mapReadOnly(file.handle, 10) orelse return error.TestUnexpectedResult;
+    defer unmap(mapped);
+    try std.testing.expectEqualStrings("0123456789", mapped);
 }

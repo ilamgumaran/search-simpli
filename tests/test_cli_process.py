@@ -197,6 +197,8 @@ class CliProcessTests(unittest.TestCase):
         self.assertEqual(first.returncode, 0, first.stderr)
         stray = "lexical-18446744073709551615.hyblex"
         (out / stray).write_bytes(b"x")
+        # S6-T56 (CAP-28): a file changes first, or the update would change nothing and need no number.
+        (folder / "a.md").write_text("alpha beta gamma\n", encoding="utf-8")
         result = self.run_searchd("index", str(folder), "--out", str(out), "--analyzer", "v2", "--update")
         self.assertEqual(result.returncode, 1, result.stderr)
         lines = result.stderr.splitlines()
@@ -260,6 +262,8 @@ class CliProcessTests(unittest.TestCase):
         }
         for name, target in links.items():
             (existing / name).symlink_to(target)
+        # S6-T56 (CAP-28): a file changes first, or the update would change nothing and need no number.
+        (folder / "a.md").write_text("alpha beta gamma\n", encoding="utf-8")
         updated = self.run_searchd("index", str(folder), "--out", str(existing), "--analyzer", "v2", "--update")
         self.assertEqual(updated.returncode, 0, updated.stderr)
         self.assertEqual(json.loads(updated.stdout)["generation"], 4)
@@ -326,6 +330,8 @@ class CliProcessTests(unittest.TestCase):
         for name in MAX_TRACES:
             self.assertTrue((out / name).is_file(), name)
         before = {p.name: p.read_bytes() for p in out.iterdir() if p.is_file()}
+        # S6-T56 (CAP-28): a file changes first, or the update would change nothing and need no number.
+        (folder / "a.md").write_text("alpha beta gamma\n", encoding="utf-8")
 
         failed = self.run_searchd("index", str(folder), "--out", str(out), "--analyzer", "v2", "--update")
         self.assertEqual(failed.returncode, 1, failed.stderr)
@@ -377,6 +383,8 @@ class CliProcessTests(unittest.TestCase):
         directory = out / f"documents-0{MAX_GENERATION}.hybseg-dir"
         directory.mkdir()
         before = {p.name: p.read_bytes() for p in out.iterdir() if p.is_file()}
+        # S6-T56 (CAP-28): a file changes first, or the update would change nothing and need no number.
+        (folder / "a.md").write_text("alpha beta gamma\n", encoding="utf-8")
         failed = self.run_searchd("index", str(folder), "--out", str(out), "--analyzer", "v2", "--update")
         self.assertEqual(failed.returncode, 1, failed.stderr)
         self.assertEqual(failed.stdout, "")
@@ -400,6 +408,8 @@ class CliProcessTests(unittest.TestCase):
         state["generation"] = int(MAX_GENERATION)
         state_path.write_text(json.dumps(state), encoding="utf-8")
         before = {p.name: p.read_bytes() for p in out.iterdir() if p.is_file()}
+        # S6-T56 (CAP-28): a file changes first, or the update would change nothing and need no number.
+        (folder / "a.md").write_text("alpha beta gamma\n", encoding="utf-8")
         failed = self.run_searchd("index", str(folder), "--out", str(out), "--analyzer", "v2", "--update")
         self.assertEqual(failed.returncode, 1, failed.stderr)
         self.assertEqual(failed.stdout, "")
@@ -431,6 +441,8 @@ class CliProcessTests(unittest.TestCase):
             return json.loads(result.stdout) if extra else {}
 
         index()
+        # S6-T56 (CAP-28): a file changes, or the update would keep generation 1.
+        (folder / "a.md").write_text("alpha evidence about recovery, again\n", encoding="utf-8")
         index("--update")
         (out / "MANIFEST").unlink()
         for name in ("documents-1.hybseg", "lexical-1.hyblex"):

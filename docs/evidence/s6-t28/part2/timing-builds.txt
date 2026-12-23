@@ -1,0 +1,18 @@
+S6-T28 Part 2: the five builds of the timing orders (scripts/prototypes/s6t28/part2/orders.txt) and their setup, 30 Nov 2026, untimed.
+Builds by a scratch script: each control in its own copy of a git archive of 1046936 (zig/, contracts/) with its own local and
+global caches, scripts/prototypes/s6t20/make_control.py <zig> <place> <blocks> 0, then zig build lib -Doptimize=ReleaseSmall and
+zig build -Doptimize=ReleaseSmall. Columns: build, dylib bytes, sha256 (16), __text (size -m), searchd bytes, sha256 (16).
+main 1100488 a823dbf36a466a91 653912 1280200 2452601a91b25944
+main2 1100488 a823dbf36a466a91 653912 1280200 2452601a91b25944
+head 1230904 c945de7df4289494 750960 1446056 a5ad69a09b13ac0f
+cl 1198904 bef332b1bd62e11c 751028 1378584 2f65526ba370b633
+ci 1200504 324856e23256934c 751020 1380216 d5852fa8fee835eb
+main2: dylib and searchd cmp-identical to main's. The head's delta: +97,048 B; cl (1093 blocks) +97,116 B; ci (1114 blocks) +97,108 B.
+Sizing history (not used): before the P3 change, head 07db8a49d97ae3da __text 748,768 (+94,856), searchd cf0f19996e635f1a;
+cl 1068 blocks 8050acc976aa2caa __text 748,756 (+94,844), ci 1089 blocks 70bbcb46d63999ce __text 748,772 (+94,860);
+a first sizing at 1075 and 1096 blocks gave __text 749,388 (+95,476) and 749,404 (+95,492).
+
+Setup (redone for the builds above after the P3 change): bench.py queries <corpus> for each 10k corpus; each build's own copy (cp -c -R) of an index built with
+--filename-index (the head's by the head's searchd, the others main's by main's searchd); bench.py answers for every
+build and corpus: the status JSON and all answers (55, 55 and 56, as bench.py answers counts them)
+equal to main's for main2, cl, ci and head on all three corpora (the files differ only in the lib and index paths).

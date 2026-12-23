@@ -1,0 +1,2719 @@
+{
+ "environment": {
+  "schema": "measured-baseline-v1",
+  "searchd_sha256": "99ed6938eff192c60bbd158b1aa1e890ad9f32ec3e6043ca16346a6a6e9dccb0",
+  "source": {
+   "commit": "bbe82f1626e04dc80d858671d2570d7a1ec936eb",
+   "tracked_tree_changed": true
+  },
+  "system": "Darwin",
+  "release": "25.6.0",
+  "machine": "arm64",
+  "model": "Mac17,9",
+  "memory_bytes": 51539607552,
+  "cpu_count": 18,
+  "python": "3.9.6",
+  "file_system": "apfs",
+  "quick": false
+ },
+ "cells": [
+  {
+   "n": 30,
+   "errors": 0,
+   "timed_out": 0,
+   "what": "fts5_comparator.py start: the interpreter starts, imports what a request needs, and exits",
+   "wall_ms": {
+    "n": 30,
+    "p50": 76.50099999999993,
+    "p95": 80.20670900000005,
+    "min": 73.28516699999987,
+    "max": 88.20174999999998
+   },
+   "user_cpu_ms": {
+    "n": 30,
+    "p50": 67.343,
+    "p95": 69.81400000000001,
+    "min": 64.059,
+    "max": 70.268
+   },
+   "sys_cpu_ms": {
+    "n": 30,
+    "p50": 7.213,
+    "p95": 8.569,
+    "min": 6.549,
+    "max": 9.093
+   },
+   "peak_rss_bytes": {
+    "n": 30,
+    "p50": 22069248,
+    "p95": 22134784,
+    "min": 21921792,
+    "max": 22167552
+   },
+   "ru_inblock_oublock_max": [
+    0,
+    0
+   ],
+   "disk_read_bytes": {
+    "n": 30,
+    "p50": 0,
+    "p95": 0,
+    "min": 0,
+    "max": 622592
+   },
+   "disk_written_bytes": {
+    "n": 30,
+    "p50": 0,
+    "p95": 0,
+    "min": 0,
+    "max": 0
+   },
+   "logical_written_bytes": {
+    "n": 30,
+    "p50": 0,
+    "p95": 0,
+    "min": 0,
+    "max": 0
+   },
+   "warm": {
+    "warm": null,
+    "reason": "not applicable: no per-run storage counter for this kind of cell"
+   },
+   "engine": "fts5",
+   "schema": "measured-baseline-v1",
+   "id": "fts5/start/process",
+   "group": "start",
+   "folder": "none",
+   "label": "loaded",
+   "busiest_processes_at_start": [
+    {
+     "name": "fseventsd",
+     "cpu_percent": 100.5
+    },
+    {
+     "name": "Finder",
+     "cpu_percent": 67.4
+    }
+   ],
+   "load_average_before": [
+    2.44,
+    2.69,
+    3.07
+   ],
+   "load_average_after": [
+    2.56,
+    2.72,
+    3.07
+   ],
+   "started_utc": "2026-12-08T02:44:57Z",
+   "cell_seconds": 2.32
+  },
+  {
+   "n": 30,
+   "errors": 0,
+   "timed_out": 0,
+   "what": "fts5_comparator.py start --splitter: the start cell, then the splitter (`search_platform.core`) imported",
+   "wall_ms": {
+    "n": 30,
+    "p50": 112.62958400000045,
+    "p95": 118.95529099999979,
+    "min": 107.186542,
+    "max": 120.00195899999966
+   },
+   "user_cpu_ms": {
+    "n": 30,
+    "p50": 100.966,
+    "p95": 105.08999999999999,
+    "min": 96.48799999999999,
+    "max": 107.212
+   },
+   "sys_cpu_ms": {
+    "n": 30,
+    "p50": 8.929,
+    "p95": 10.064,
+    "min": 8.012,
+    "max": 10.067
+   },
+   "peak_rss_bytes": {
+    "n": 30,
+    "p50": 25444352,
+    "p95": 25542656,
+    "min": 25362432,
+    "max": 25559040
+   },
+   "ru_inblock_oublock_max": [
+    0,
+    0
+   ],
+   "disk_read_bytes": {
+    "n": 30,
+    "p50": 0,
+    "p95": 249856,
+    "min": 0,
+    "max": 413696
+   },
+   "disk_written_bytes": {
+    "n": 30,
+    "p50": 0,
+    "p95": 0,
+    "min": 0,
+    "max": 0
+   },
+   "logical_written_bytes": {
+    "n": 30,
+    "p50": 0,
+    "p95": 0,
+    "min": 0,
+    "max": 0
+   },
+   "warm": {
+    "warm": null,
+    "reason": "not applicable: no per-run storage counter for this kind of cell"
+   },
+   "engine": "fts5",
+   "schema": "measured-baseline-v1",
+   "id": "fts5/start/splitter",
+   "group": "start",
+   "folder": "none",
+   "label": "loaded",
+   "busiest_processes_at_start": [
+    {
+     "name": "fseventsd",
+     "cpu_percent": 99.0
+    },
+    {
+     "name": "other",
+     "cpu_percent": 10.8
+    }
+   ],
+   "load_average_before": [
+    2.56,
+    2.72,
+    3.07
+   ],
+   "load_average_after": [
+    2.6,
+    2.72,
+    3.07
+   ],
+   "started_utc": "2026-12-08T02:44:59Z",
+   "cell_seconds": 3.41
+  },
+  {
+   "n": 5,
+   "op": "nothing",
+   "path": "update",
+   "what": "no file touched",
+   "files_touched": 0,
+   "errors": 0,
+   "timed_out": 0,
+   "index_bytes_before": {
+    "n": 5,
+    "p50": 176881664,
+    "p95": 176881664,
+    "min": 176881664,
+    "max": 176881664
+   },
+   "index_bytes_after": {
+    "n": 5,
+    "p50": 176881664,
+    "p95": 176881664,
+    "min": 176881664,
+    "max": 176881664
+   },
+   "bytes_written_to_index_dir": {
+    "n": 5,
+    "p50": 0,
+    "p95": 0,
+    "min": 0,
+    "max": 0
+   },
+   "files_written_to_index_dir": {
+    "n": 5,
+    "p50": 0,
+    "p95": 0,
+    "min": 0,
+    "max": 0
+   },
+   "generations_in_directory_before": [],
+   "generations_in_directory_after": [],
+   "files_removed_from_index_dir": [],
+   "engine_report": {
+    "added": 0,
+    "changed": 0,
+    "removed": 0,
+    "passages": 200100,
+    "python_cut_ms": 1366.592,
+    "sqlite_ms": 0.126,
+    "inside_ms": 1442.832
+   },
+   "wall_ms": {
+    "n": 5,
+    "p50": 1521.7632079999958,
+    "p95": 1629.8801249999997,
+    "min": 1491.010250000002,
+    "max": 1629.8801249999997
+   },
+   "user_cpu_ms": {
+    "n": 5,
+    "p50": 1210.4250000000002,
+    "p95": 1268.3929999999998,
+    "min": 1177.2579999999998,
+    "max": 1268.3929999999998
+   },
+   "sys_cpu_ms": {
+    "n": 5,
+    "p50": 302.364,
+    "p95": 327.143,
+    "min": 276.30899999999997,
+    "max": 327.143
+   },
+   "peak_rss_bytes": {
+    "n": 5,
+    "p50": 134529024,
+    "p95": 134856704,
+    "min": 134496256,
+    "max": 134856704
+   },
+   "ru_inblock_oublock_max": [
+    0,
+    0
+   ],
+   "disk_read_bytes": {
+    "n": 5,
+    "p50": 0,
+    "p95": 1175552,
+    "min": 0,
+    "max": 1175552
+   },
+   "disk_written_bytes": {
+    "n": 5,
+    "p50": 32768,
+    "p95": 32768,
+    "min": 32768,
+    "max": 32768
+   },
+   "logical_written_bytes": {
+    "n": 5,
+    "p50": 106496,
+    "p95": 131072,
+    "min": 81920,
+    "max": 131072
+   },
+   "comparator_clocks_ms": {
+    "python_cut_ms": {
+     "n": 5,
+     "p50": 1366.592,
+     "p95": 1431.586,
+     "min": 1341.299,
+     "max": 1431.586
+    },
+    "sqlite_ms": {
+     "n": 5,
+     "p50": 0.114,
+     "p95": 2.188,
+     "min": 0.084,
+     "max": 2.188
+    },
+    "inside_ms": {
+     "n": 5,
+     "p50": 1442.832,
+     "p95": 1516.033,
+     "min": 1412.885,
+     "max": 1516.033
+    }
+   },
+   "warm": {
+    "warm": true,
+    "storage_read_median_bytes": 0,
+    "reference": "index directory",
+    "reference_bytes": 176881664,
+    "limit_bytes": 8844083,
+    "share_of_reference": 0.0
+   },
+   "engine": "fts5",
+   "schema": "measured-baseline-v1",
+   "id": "fts5/update/f100000/nothing",
+   "group": "update",
+   "folder": "f100000",
+   "label": "loaded",
+   "busiest_processes_at_start": [
+    {
+     "name": "fseventsd",
+     "cpu_percent": 100.8
+    },
+    {
+     "name": "other",
+     "cpu_percent": 8.6
+    }
+   ],
+   "load_average_before": [
+    3.49,
+    3.04,
+    3.15
+   ],
+   "load_average_after": [
+    5.1,
+    3.49,
+    3.3
+   ],
+   "started_utc": "2026-12-08T02:47:24Z",
+   "cell_seconds": 44.53
+  },
+  {
+   "n": 3,
+   "mode": "fts5",
+   "slices_planned": 12,
+   "files_per_slice": 2000,
+   "errors": 0,
+   "timed_out": 0,
+   "per_slice": [
+    {
+     "slice": 1,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 159.315416,
+      "p95": 167.269833,
+      "min": 158.393333,
+      "max": 167.269833
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 0.0,
+      "p95": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 20275200,
+      "p95": 20275200,
+      "min": 20275200,
+      "max": 20275200
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 10108928,
+      "p95": 10108928,
+      "min": 10108928,
+      "max": 10108928
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 10141696,
+      "p95": 10141696,
+      "min": 10141696,
+      "max": 10141696
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 51429736,
+      "p95": 51462480,
+      "min": 51413352,
+      "max": 51462480
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 62456168,
+      "p95": 62488912,
+      "min": 62439784,
+      "max": 62488912
+     }
+    },
+    {
+     "slice": 2,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 151.689875,
+      "p95": 158.214666,
+      "min": 143.38925,
+      "max": 158.214666
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 0.0,
+      "p95": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 26808320,
+      "p95": 26808320,
+      "min": 26808320,
+      "max": 26808320
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 19955712,
+      "p95": 19955712,
+      "min": 19955712,
+      "max": 19955712
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 19988480,
+      "p95": 19988480,
+      "min": 19988480,
+      "max": 19988480
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 63013248,
+      "p95": 63029632,
+      "min": 62980456,
+      "max": 63029632
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 77005184,
+      "p95": 77021568,
+      "min": 76972392,
+      "max": 77021568
+     }
+    },
+    {
+     "slice": 3,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 128.486125,
+      "p95": 146.889334,
+      "min": 124.414834,
+      "max": 146.889334
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 0.0,
+      "p95": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 23498752,
+      "p95": 23498752,
+      "min": 23494656,
+      "max": 23498752
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 28557312,
+      "p95": 28557312,
+      "min": 28557312,
+      "max": 28557312
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 28590080,
+      "p95": 28590080,
+      "min": 28590080,
+      "max": 28590080
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 68796800,
+      "p95": 68845952,
+      "min": 68780392,
+      "max": 68845952
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 81002880,
+      "p95": 81052032,
+      "min": 80986472,
+      "max": 81052032
+     }
+    },
+    {
+     "slice": 4,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 149.9545,
+      "p95": 150.194459,
+      "min": 141.398042,
+      "max": 150.194459
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 0.0,
+      "p95": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 26972160,
+      "p95": 26972160,
+      "min": 26972160,
+      "max": 26972160
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 38907904,
+      "p95": 38907904,
+      "min": 38907904,
+      "max": 38907904
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 38940672,
+      "p95": 38940672,
+      "min": 38940672,
+      "max": 38940672
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 69501312,
+      "p95": 69517696,
+      "min": 69484928,
+      "max": 69517696
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 83411328,
+      "p95": 83427712,
+      "min": 83394944,
+      "max": 83427712
+     }
+    },
+    {
+     "slice": 5,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 204.167625,
+      "p95": 217.738834,
+      "min": 192.9115,
+      "max": 217.738834
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 0.0,
+      "p95": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 43798528,
+      "p95": 43798528,
+      "min": 43798528,
+      "max": 43798528
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 47452160,
+      "p95": 47452160,
+      "min": 47452160,
+      "max": 47452160
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 47452160,
+      "p95": 47452160,
+      "min": 47452160,
+      "max": 47452160
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 69992832,
+      "p95": 70025624,
+      "min": 69976448,
+      "max": 70025624
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 92373376,
+      "p95": 92406168,
+      "min": 92356992,
+      "max": 92406168
+     }
+    },
+    {
+     "slice": 6,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 142.614291,
+      "p95": 161.452708,
+      "min": 142.155375,
+      "max": 161.452708
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 0.0,
+      "p95": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 25677824,
+      "p95": 25677824,
+      "min": 25677824,
+      "max": 25677824
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 56590336,
+      "p95": 56590336,
+      "min": 56590336,
+      "max": 56590336
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 56655872,
+      "p95": 56655872,
+      "min": 56655872,
+      "max": 56655872
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 75743616,
+      "p95": 75792792,
+      "min": 75743616,
+      "max": 75792792
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 92373376,
+      "p95": 92406168,
+      "min": 92356992,
+      "max": 92406168
+     }
+    },
+    {
+     "slice": 7,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 134.074667,
+      "p95": 136.190708,
+      "min": 132.762208,
+      "max": 136.190708
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 0.0,
+      "p95": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 25366528,
+      "p95": 25366528,
+      "min": 25366528,
+      "max": 25366528
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 65802240,
+      "p95": 65802240,
+      "min": 65802240,
+      "max": 65802240
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 65867776,
+      "p95": 65867776,
+      "min": 65867776,
+      "max": 65867776
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 75760000,
+      "p95": 75792792,
+      "min": 75743616,
+      "max": 75792792
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 92373376,
+      "p95": 92406168,
+      "min": 92356992,
+      "max": 92406168
+     }
+    },
+    {
+     "slice": 8,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 189.956292,
+      "p95": 192.204791,
+      "min": 185.06775,
+      "max": 192.204791
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 0.0,
+      "p95": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 38604800,
+      "p95": 38604800,
+      "min": 38604800,
+      "max": 38604800
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 75194368,
+      "p95": 75194368,
+      "min": 75194368,
+      "max": 75194368
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 75259904,
+      "p95": 75259904,
+      "min": 75259904,
+      "max": 75259904
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 75825536,
+      "p95": 75841944,
+      "min": 75809152,
+      "max": 75841944
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 95633792,
+      "p95": 95650200,
+      "min": 95617408,
+      "max": 95650200
+     }
+    },
+    {
+     "slice": 9,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 182.72325,
+      "p95": 184.798667,
+      "min": 181.703458,
+      "max": 184.798667
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 0.0,
+      "p95": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 38440960,
+      "p95": 38440960,
+      "min": 38440960,
+      "max": 38440960
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 84660224,
+      "p95": 84660224,
+      "min": 84660224,
+      "max": 84660224
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 84725760,
+      "p95": 84725760,
+      "min": 84725760,
+      "max": 84725760
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 75841920,
+      "p95": 75891096,
+      "min": 75841920,
+      "max": 75891096
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 95633792,
+      "p95": 95650200,
+      "min": 95617408,
+      "max": 95650200
+     }
+    },
+    {
+     "slice": 10,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 136.498666,
+      "p95": 143.417833,
+      "min": 126.723542,
+      "max": 143.417833
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 0.0,
+      "p95": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 23973888,
+      "p95": 23973888,
+      "min": 23961600,
+      "max": 23973888
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 93585408,
+      "p95": 93585408,
+      "min": 93585408,
+      "max": 93585408
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 93650944,
+      "p95": 93650944,
+      "min": 93650944,
+      "max": 93650944
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 75874688,
+      "p95": 75923864,
+      "min": 75874688,
+      "max": 75923864
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 95633792,
+      "p95": 95650200,
+      "min": 95617408,
+      "max": 95650200
+     }
+    },
+    {
+     "slice": 11,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 168.296875,
+      "p95": 170.701292,
+      "min": 164.475708,
+      "max": 170.701292
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 0.0,
+      "p95": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 30937088,
+      "p95": 30937088,
+      "min": 30937088,
+      "max": 30937088
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 104325120,
+      "p95": 104325120,
+      "min": 104325120,
+      "max": 104325120
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 104390656,
+      "p95": 104390656,
+      "min": 104390656,
+      "max": 104390656
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 75940224,
+      "p95": 75973016,
+      "min": 75923840,
+      "max": 75973016
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 95633792,
+      "p95": 95650200,
+      "min": 95617408,
+      "max": 95650200
+     }
+    },
+    {
+     "slice": 12,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 210.6265,
+      "p95": 212.620375,
+      "min": 204.702459,
+      "max": 212.620375
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 0.0,
+      "p95": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 45404160,
+      "p95": 45404160,
+      "min": 45404160,
+      "max": 45404160
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 113307648,
+      "p95": 113307648,
+      "min": 113307648,
+      "max": 113307648
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 113373184,
+      "p95": 113373184,
+      "min": 113373184,
+      "max": 113373184
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 76054912,
+      "p95": 76104088,
+      "min": 76022144,
+      "max": 76104088
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 99254656,
+      "p95": 99303832,
+      "min": 99221888,
+      "max": 99303832
+     }
+    }
+   ],
+   "stopped_over_2gb_at_slice": [
+    null,
+    null,
+    null
+   ],
+   "what": "12 slices of 2000 new files (1 to 3 KB) onto an index that starts empty",
+   "wall_ms": {
+    "n": 3,
+    "p50": 4495.756208999999,
+    "p95": 4561.167458,
+    "min": 4489.489249999999,
+    "max": 4561.167458
+   },
+   "user_cpu_ms": {
+    "n": 3,
+    "p50": 4112.696,
+    "p95": 4193.742,
+    "min": 4093.5629999999996,
+    "max": 4193.742
+   },
+   "sys_cpu_ms": {
+    "n": 3,
+    "p50": 273.546,
+    "p95": 281.735,
+    "min": 249.85299999999998,
+    "max": 281.735
+   },
+   "peak_rss_bytes": {
+    "n": 3,
+    "p50": 104251392,
+    "p95": 104284160,
+    "min": 104218624,
+    "max": 104284160
+   },
+   "ru_inblock_oublock_max": [
+    0,
+    0
+   ],
+   "disk_read_bytes": {
+    "n": 3,
+    "p50": 729088,
+    "p95": 3362816,
+    "min": 57344,
+    "max": 3362816
+   },
+   "disk_written_bytes": {
+    "n": 3,
+    "p50": 369938432,
+    "p95": 369942528,
+    "min": 369930240,
+    "max": 369942528
+   },
+   "logical_written_bytes": {
+    "n": 3,
+    "p50": 392102308,
+    "p95": 393118116,
+    "min": 391553444,
+    "max": 393118116
+   },
+   "warm": {
+    "warm": null,
+    "reason": "not applicable: no per-run storage counter for this kind of cell"
+   },
+   "engine": "fts5",
+   "schema": "measured-baseline-v1",
+   "id": "slices/fts5",
+   "group": "slices",
+   "folder": "none",
+   "label": "loaded",
+   "busiest_processes_at_start": [
+    {
+     "name": "fseventsd",
+     "cpu_percent": 99.7
+    },
+    {
+     "name": "other",
+     "cpu_percent": 13.8
+    }
+   ],
+   "load_average_before": [
+    2.82,
+    2.75,
+    3.06
+   ],
+   "load_average_after": [
+    2.64,
+    2.71,
+    3.04
+   ],
+   "started_utc": "2026-12-08T02:45:57Z",
+   "cell_seconds": 13.56
+  },
+  {
+   "n": 3,
+   "mode": "library-kept",
+   "slices_planned": 12,
+   "files_per_slice": 2000,
+   "errors": 0,
+   "timed_out": 0,
+   "per_slice": [
+    {
+     "slice": 1,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 224.102084,
+      "p95": 244.0585,
+      "min": 223.650625,
+      "max": 244.0585
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 0.0,
+      "p95": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 8265728,
+      "p95": 8265728,
+      "min": 8265728,
+      "max": 8265728
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 8246362,
+      "p95": 8246362,
+      "min": 8246362,
+      "max": 8246362
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 8246362,
+      "p95": 8246362,
+      "min": 8246362,
+      "max": 8246362
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 69173560,
+      "p95": 69255504,
+      "min": 69058872,
+      "max": 69255504
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 132694376,
+      "p95": 132776320,
+      "min": 132579688,
+      "max": 132776320
+     }
+    },
+    {
+     "slice": 2,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 259.674,
+      "p95": 279.25,
+      "min": 254.438542,
+      "max": 279.25
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 0.0,
+      "p95": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 16379904,
+      "p95": 16379904,
+      "min": 16379904,
+      "max": 16379904
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 16358445,
+      "p95": 16358445,
+      "min": 16358445,
+      "max": 16358445
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 24604067,
+      "p95": 24604067,
+      "min": 24604067,
+      "max": 24604067
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 81772880,
+      "p95": 81854824,
+      "min": 81658192,
+      "max": 81854824
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 184484296,
+      "p95": 184549832,
+      "min": 184369608,
+      "max": 184549832
+     }
+    },
+    {
+     "slice": 3,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 281.440166,
+      "p95": 321.983208,
+      "min": 278.340625,
+      "max": 321.983208
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 0.0,
+      "p95": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 24375296,
+      "p95": 24375296,
+      "min": 24375296,
+      "max": 24375296
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 24355484,
+      "p95": 24355484,
+      "min": 24355484,
+      "max": 24355484
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 40713189,
+      "p95": 40713189,
+      "min": 40713189,
+      "max": 40713189
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 86851920,
+      "p95": 86966656,
+      "min": 86720848,
+      "max": 86966656
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 198869448,
+      "p95": 198984184,
+      "min": 198754784,
+      "max": 198984184
+     }
+    },
+    {
+     "slice": 4,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 309.6235,
+      "p95": 321.139542,
+      "min": 304.595083,
+      "max": 321.139542
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 0.0,
+      "p95": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 32317440,
+      "p95": 32317440,
+      "min": 32317440,
+      "max": 32317440
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 32296222,
+      "p95": 32296222,
+      "min": 32296222,
+      "max": 32296222
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 56650966,
+      "p95": 56650966,
+      "min": 56650966,
+      "max": 56650966
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 87458128,
+      "p95": 87556480,
+      "min": 87310672,
+      "max": 87556480
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 213156296,
+      "p95": 213287440,
+      "min": 213041632,
+      "max": 213287440
+     }
+    },
+    {
+     "slice": 5,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 355.244709,
+      "p95": 357.442417,
+      "min": 337.892041,
+      "max": 357.442417
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 0.0,
+      "p95": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 40546304,
+      "p95": 40546304,
+      "min": 40546304,
+      "max": 40546304
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 40525414,
+      "p95": 40525414,
+      "min": 40525414,
+      "max": 40525414
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 72820895,
+      "p95": 72820895,
+      "min": 72820895,
+      "max": 72820895
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 87556432,
+      "p95": 87654784,
+      "min": 87408976,
+      "max": 87654784
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 227394064,
+      "p95": 227508824,
+      "min": 227230224,
+      "max": 227508824
+     }
+    },
+    {
+     "slice": 6,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 386.21875,
+      "p95": 420.899084,
+      "min": 377.952125,
+      "max": 420.899084
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 0.0,
+      "p95": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 48783360,
+      "p95": 48783360,
+      "min": 48783360,
+      "max": 48783360
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 48762049,
+      "p95": 48762049,
+      "min": 48762049,
+      "max": 48762049
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 89286722,
+      "p95": 89286722,
+      "min": 89286722,
+      "max": 89286722
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 93585744,
+      "p95": 93684096,
+      "min": 93438288,
+      "max": 93684096
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 250397224,
+      "p95": 250495576,
+      "min": 250249768,
+      "max": 250495576
+     }
+    },
+    {
+     "slice": 7,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 431.769791,
+      "p95": 456.100667,
+      "min": 416.627583,
+      "max": 456.100667
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 0.0,
+      "p95": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 56999936,
+      "p95": 56999936,
+      "min": 56999936,
+      "max": 56999936
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 56978351,
+      "p95": 56978351,
+      "min": 56978351,
+      "max": 56978351
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 105739659,
+      "p95": 105739659,
+      "min": 105739659,
+      "max": 105739659
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 93585744,
+      "p95": 93684096,
+      "min": 93438288,
+      "max": 93684096
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 277594664,
+      "p95": 277709424,
+      "min": 277463616,
+      "max": 277709424
+     }
+    },
+    {
+     "slice": 8,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 438.12675,
+      "p95": 468.466667,
+      "min": 425.895958,
+      "max": 468.466667
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 0.0,
+      "p95": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 65019904,
+      "p95": 65019904,
+      "min": 65019904,
+      "max": 65019904
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 65002583,
+      "p95": 65002583,
+      "min": 65002583,
+      "max": 65002583
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 121980193,
+      "p95": 121980193,
+      "min": 121980193,
+      "max": 121980193
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 93651280,
+      "p95": 93749632,
+      "min": 93503824,
+      "max": 93749632
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 291373608,
+      "p95": 291471960,
+      "min": 291209744,
+      "max": 291471960
+     }
+    },
+    {
+     "slice": 9,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 466.284417,
+      "p95": 506.713375,
+      "min": 460.804417,
+      "max": 506.713375
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 0.0,
+      "p95": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 73150464,
+      "p95": 73150464,
+      "min": 73150464,
+      "max": 73150464
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 73126821,
+      "p95": 73126821,
+      "min": 73126821,
+      "max": 73126821
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 138128663,
+      "p95": 138128663,
+      "min": 138128663,
+      "max": 138128663
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 93651280,
+      "p95": 93766016,
+      "min": 93503824,
+      "max": 93766016
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 311099944,
+      "p95": 311231112,
+      "min": 310968896,
+      "max": 311231112
+     }
+    },
+    {
+     "slice": 10,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 505.449417,
+      "p95": 546.970625,
+      "min": 498.728542,
+      "max": 546.970625
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 0.0,
+      "p95": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 81313792,
+      "p95": 81313792,
+      "min": 81313792,
+      "max": 81313792
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 81293560,
+      "p95": 81293560,
+      "min": 81293560,
+      "max": 81293560
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 154419640,
+      "p95": 154419640,
+      "min": 154419640,
+      "max": 154419640
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 93667664,
+      "p95": 93782400,
+      "min": 93520208,
+      "max": 93782400
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 333939288,
+      "p95": 334054024,
+      "min": 333791832,
+      "max": 334054024
+     }
+    },
+    {
+     "slice": 11,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 528.086834,
+      "p95": 566.012084,
+      "min": 508.051541,
+      "max": 566.012084
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 0.0,
+      "p95": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 89423872,
+      "p95": 89423872,
+      "min": 89423872,
+      "max": 89423872
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 89404786,
+      "p95": 89404786,
+      "min": 89404786,
+      "max": 89404786
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 170697598,
+      "p95": 170697598,
+      "min": 170697598,
+      "max": 170697598
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 93700432,
+      "p95": 93815168,
+      "min": 93552976,
+      "max": 93815168
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 352780888,
+      "p95": 352912032,
+      "min": 352649840,
+      "max": 352912032
+     }
+    },
+    {
+     "slice": 12,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 565.797208,
+      "p95": 586.484041,
+      "min": 559.752167,
+      "max": 586.484041
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 0.0,
+      "p95": 0.0,
+      "min": 0.0,
+      "max": 0.0
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 97456128,
+      "p95": 97456128,
+      "min": 97456128,
+      "max": 97456128
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 97439090,
+      "p95": 97439090,
+      "min": 97439090,
+      "max": 97439090
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 186843128,
+      "p95": 186843128,
+      "min": 186843128,
+      "max": 186843128
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 93536592,
+      "p95": 93651328,
+      "min": 93389136,
+      "max": 93651328
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 371081816,
+      "p95": 371212960,
+      "min": 370950768,
+      "max": 371212960
+     }
+    }
+   ],
+   "stopped_over_2gb_at_slice": [
+    null,
+    null,
+    null
+   ],
+   "what": "12 slices of 2000 new files (1 to 3 KB) onto an index that starts empty; keep_generations 2",
+   "wall_ms": {
+    "n": 3,
+    "p50": 7175.820875000001,
+    "p95": 7549.0779999999995,
+    "min": 7115.131375,
+    "max": 7549.0779999999995
+   },
+   "user_cpu_ms": {
+    "n": 3,
+    "p50": 6499.842000000001,
+    "p95": 6519.853999999999,
+    "min": 6467.448,
+    "max": 6519.853999999999
+   },
+   "sys_cpu_ms": {
+    "n": 3,
+    "p50": 609.368,
+    "p95": 633.18,
+    "min": 549.6959999999999,
+    "max": 633.18
+   },
+   "peak_rss_bytes": {
+    "n": 3,
+    "p50": 376389632,
+    "p95": 376471552,
+    "min": 376242176,
+    "max": 376471552
+   },
+   "ru_inblock_oublock_max": [
+    0,
+    0
+   ],
+   "disk_read_bytes": {
+    "n": 3,
+    "p50": 704512,
+    "p95": 6709248,
+    "min": 569344,
+    "max": 6709248
+   },
+   "disk_written_bytes": {
+    "n": 3,
+    "p50": 634032128,
+    "p95": 634032128,
+    "min": 634032128,
+    "max": 634032128
+   },
+   "logical_written_bytes": {
+    "n": 3,
+    "p50": 651931648,
+    "p95": 653352960,
+    "min": 650211328,
+    "max": 653352960
+   },
+   "warm": {
+    "warm": null,
+    "reason": "not applicable: no per-run storage counter for this kind of cell"
+   },
+   "schema": "measured-baseline-v1",
+   "id": "slices/searchd-kept-keep2",
+   "group": "slices",
+   "folder": "none",
+   "label": "loaded",
+   "busiest_processes_at_start": [
+    {
+     "name": "fseventsd",
+     "cpu_percent": 100.1
+    },
+    {
+     "name": "fileproviderd",
+     "cpu_percent": 91.7
+    }
+   ],
+   "load_average_before": [
+    2.55,
+    2.71,
+    3.06
+   ],
+   "load_average_after": [
+    2.45,
+    2.68,
+    3.05
+   ],
+   "started_utc": "2026-12-08T02:45:09Z",
+   "cell_seconds": 21.88
+  },
+  {
+   "n": 3,
+   "mode": "library-reopened",
+   "slices_planned": 12,
+   "files_per_slice": 2000,
+   "errors": 0,
+   "timed_out": 0,
+   "per_slice": [
+    {
+     "slice": 1,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 222.688542,
+      "p95": 224.605667,
+      "min": 220.314375,
+      "max": 224.605667
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 17.481959,
+      "p95": 18.183583,
+      "min": 15.758833,
+      "max": 18.183583
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 8265728,
+      "p95": 8265728,
+      "min": 8265728,
+      "max": 8265728
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 8246362,
+      "p95": 8246362,
+      "min": 8246362,
+      "max": 8246362
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 8246362,
+      "p95": 8246362,
+      "min": 8246362,
+      "max": 8246362
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 42795296,
+      "p95": 42795296,
+      "min": 42778888,
+      "max": 42795296
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 132678016,
+      "p95": 132694400,
+      "min": 132645200,
+      "max": 132694400
+     }
+    },
+    {
+     "slice": 2,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 257.405959,
+      "p95": 263.308459,
+      "min": 255.818167,
+      "max": 263.308459
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 33.194666,
+      "p95": 34.154459,
+      "min": 32.929042,
+      "max": 34.154459
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 16379904,
+      "p95": 16379904,
+      "min": 16379904,
+      "max": 16379904
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 16358445,
+      "p95": 16358445,
+      "min": 16358445,
+      "max": 16358445
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 24604067,
+      "p95": 24604067,
+      "min": 24604067,
+      "max": 24604067
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 55443744,
+      "p95": 55443768,
+      "min": 55411000,
+      "max": 55443768
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 158138800,
+      "p95": 158155208,
+      "min": 158122440,
+      "max": 158155208
+     }
+    },
+    {
+     "slice": 3,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 286.168208,
+      "p95": 303.233708,
+      "min": 280.887292,
+      "max": 303.233708
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 51.3565,
+      "p95": 54.870209,
+      "min": 51.236041,
+      "max": 54.870209
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 24375296,
+      "p95": 24375296,
+      "min": 24375296,
+      "max": 24375296
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 24355484,
+      "p95": 24355484,
+      "min": 24355484,
+      "max": 24355484
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 40713189,
+      "p95": 40713189,
+      "min": 40713189,
+      "max": 40713189
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 60506400,
+      "p95": 60506424,
+      "min": 60473656,
+      "max": 60506424
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 172523952,
+      "p95": 172540336,
+      "min": 172491184,
+      "max": 172540336
+     }
+    },
+    {
+     "slice": 4,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 337.968833,
+      "p95": 339.555125,
+      "min": 304.799708,
+      "max": 339.555125
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 73.232583,
+      "p95": 75.634125,
+      "min": 66.05275,
+      "max": 75.634125
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 32317440,
+      "p95": 32317440,
+      "min": 32317440,
+      "max": 32317440
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 32296222,
+      "p95": 32296222,
+      "min": 32296222,
+      "max": 32296222
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 56650966,
+      "p95": 56650966,
+      "min": 56650966,
+      "max": 56650966
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 61423928,
+      "p95": 61440288,
+      "min": 61407544,
+      "max": 61440288
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 186843616,
+      "p95": 186860000,
+      "min": 186810848,
+      "max": 186860000
+     }
+    },
+    {
+     "slice": 5,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 365.738083,
+      "p95": 368.267167,
+      "min": 334.867959,
+      "max": 368.267167
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 89.106042,
+      "p95": 89.893834,
+      "min": 84.616875,
+      "max": 89.893834
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 40546304,
+      "p95": 40546304,
+      "min": 40546304,
+      "max": 40546304
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 40525414,
+      "p95": 40525414,
+      "min": 40525414,
+      "max": 40525414
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 72820895,
+      "p95": 72820895,
+      "min": 72820895,
+      "max": 72820895
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 61522232,
+      "p95": 61538592,
+      "min": 61522232,
+      "max": 61538592
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 201359888,
+      "p95": 201376248,
+      "min": 201343504,
+      "max": 201376248
+     }
+    },
+    {
+     "slice": 6,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 383.921625,
+      "p95": 385.208417,
+      "min": 383.037208,
+      "max": 385.208417
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 111.145709,
+      "p95": 119.894125,
+      "min": 107.88175,
+      "max": 119.894125
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 48783360,
+      "p95": 48783360,
+      "min": 48783360,
+      "max": 48783360
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 48762049,
+      "p95": 48762049,
+      "min": 48762049,
+      "max": 48762049
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 89286722,
+      "p95": 89286722,
+      "min": 89286722,
+      "max": 89286722
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 67567928,
+      "p95": 67584288,
+      "min": 67567928,
+      "max": 67584288
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 226427336,
+      "p95": 226443696,
+      "min": 226410952,
+      "max": 226443696
+     }
+    },
+    {
+     "slice": 7,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 410.238209,
+      "p95": 426.888833,
+      "min": 409.9645,
+      "max": 426.888833
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 135.027834,
+      "p95": 143.980042,
+      "min": 134.839292,
+      "max": 143.980042
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 56999936,
+      "p95": 56999936,
+      "min": 56999936,
+      "max": 56999936
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 56978351,
+      "p95": 56978351,
+      "min": 56978351,
+      "max": 56978351
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 105739659,
+      "p95": 105739659,
+      "min": 105739659,
+      "max": 105739659
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 68141368,
+      "p95": 68157728,
+      "min": 68141368,
+      "max": 68157728
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 253608392,
+      "p95": 253608416,
+      "min": 253592032,
+      "max": 253608416
+     }
+    },
+    {
+     "slice": 8,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 463.061083,
+      "p95": 465.08675,
+      "min": 449.048541,
+      "max": 465.08675
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 153.077084,
+      "p95": 154.896416,
+      "min": 150.116875,
+      "max": 154.896416
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 65019904,
+      "p95": 65019904,
+      "min": 65019904,
+      "max": 65019904
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 65002583,
+      "p95": 65002583,
+      "min": 65002583,
+      "max": 65002583
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 121980193,
+      "p95": 121980193,
+      "min": 121980193,
+      "max": 121980193
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 68223288,
+      "p95": 68239648,
+      "min": 68206904,
+      "max": 68239648
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 279593464,
+      "p95": 279593464,
+      "min": 279593416,
+      "max": 279593464
+     }
+    },
+    {
+     "slice": 9,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 476.123834,
+      "p95": 482.60075,
+      "min": 474.612542,
+      "max": 482.60075
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 161.141167,
+      "p95": 165.060709,
+      "min": 161.098,
+      "max": 165.060709
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 73150464,
+      "p95": 73150464,
+      "min": 73150464,
+      "max": 73150464
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 73126821,
+      "p95": 73126821,
+      "min": 73126821,
+      "max": 73126821
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 138128663,
+      "p95": 138128663,
+      "min": 138128663,
+      "max": 138128663
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 68223288,
+      "p95": 68239648,
+      "min": 68206904,
+      "max": 68239648
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 305922576,
+      "p95": 305938936,
+      "min": 305906192,
+      "max": 305938936
+     }
+    },
+    {
+     "slice": 10,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 494.123167,
+      "p95": 514.889584,
+      "min": 491.655166,
+      "max": 514.889584
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 177.230709,
+      "p95": 191.432709,
+      "min": 176.51875,
+      "max": 191.432709
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 81313792,
+      "p95": 81313792,
+      "min": 81313792,
+      "max": 81313792
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 81293560,
+      "p95": 81293560,
+      "min": 81293560,
+      "max": 81293560
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 154419640,
+      "p95": 154419640,
+      "min": 154419640,
+      "max": 154419640
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 68239672,
+      "p95": 68256032,
+      "min": 68223288,
+      "max": 68256032
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 332415528,
+      "p95": 332431888,
+      "min": 332399144,
+      "max": 332431888
+     }
+    },
+    {
+     "slice": 11,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 519.945791,
+      "p95": 529.027042,
+      "min": 513.6625,
+      "max": 529.027042
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 197.704416,
+      "p95": 199.462792,
+      "min": 196.257,
+      "max": 199.462792
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 89423872,
+      "p95": 89423872,
+      "min": 89423872,
+      "max": 89423872
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 89404786,
+      "p95": 89404786,
+      "min": 89404786,
+      "max": 89404786
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 170697598,
+      "p95": 170697598,
+      "min": 170697598,
+      "max": 170697598
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 68288824,
+      "p95": 68305184,
+      "min": 68272440,
+      "max": 68305184
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 358744616,
+      "p95": 358760976,
+      "min": 358728232,
+      "max": 358760976
+     }
+    },
+    {
+     "slice": 12,
+     "files": 2000,
+     "wall_ms": {
+      "n": 3,
+      "p50": 546.923708,
+      "p95": 557.329458,
+      "min": 545.6125,
+      "max": 557.329458
+     },
+     "after_write_open_ask_close_ms": {
+      "n": 3,
+      "p50": 217.025708,
+      "p95": 231.532417,
+      "min": 216.178875,
+      "max": 231.532417
+     },
+     "storage_written_bytes": {
+      "n": 3,
+      "p50": 97456128,
+      "p95": 97456128,
+      "min": 97456128,
+      "max": 97456128
+     },
+     "index_dir_changed_bytes": {
+      "n": 3,
+      "p50": 97439090,
+      "p95": 97439090,
+      "min": 97439090,
+      "max": 97439090
+     },
+     "index_dir_bytes": {
+      "n": 3,
+      "p50": 186843128,
+      "p95": 186843128,
+      "min": 186843128,
+      "max": 186843128
+     },
+     "footprint_bytes": {
+      "n": 3,
+      "p50": 68124984,
+      "p95": 68157728,
+      "min": 68124984,
+      "max": 68157728
+     },
+     "peak_footprint_bytes": {
+      "n": 3,
+      "p50": 384680488,
+      "p95": 384680536,
+      "min": 384647744,
+      "max": 384680536
+     }
+    }
+   ],
+   "stopped_over_2gb_at_slice": [
+    null,
+    null,
+    null
+   ],
+   "what": "12 slices of 2000 new files (1 to 3 KB) onto an index that starts empty; keep_generations 2",
+   "wall_ms": {
+    "n": 3,
+    "p50": 8675.808165999999,
+    "p95": 8736.701832999997,
+    "min": 8626.103583000002,
+    "max": 8736.701832999997
+   },
+   "user_cpu_ms": {
+    "n": 3,
+    "p50": 7733.815,
+    "p95": 7878.5689999999995,
+    "min": 7681.57,
+    "max": 7878.5689999999995
+   },
+   "sys_cpu_ms": {
+    "n": 3,
+    "p50": 864.856,
+    "p95": 865.25,
+    "min": 775.1270000000001,
+    "max": 865.25
+   },
+   "peak_rss_bytes": {
+    "n": 3,
+    "p50": 382681088,
+    "p95": 383696896,
+    "min": 380911616,
+    "max": 383696896
+   },
+   "ru_inblock_oublock_max": [
+    0,
+    0
+   ],
+   "disk_read_bytes": {
+    "n": 3,
+    "p50": 602112,
+    "p95": 954368,
+    "min": 573440,
+    "max": 954368
+   },
+   "disk_written_bytes": {
+    "n": 3,
+    "p50": 634032128,
+    "p95": 634032128,
+    "min": 634032128,
+    "max": 634032128
+   },
+   "logical_written_bytes": {
+    "n": 3,
+    "p50": 652324864,
+    "p95": 654389248,
+    "min": 651685888,
+    "max": 654389248
+   },
+   "warm": {
+    "warm": null,
+    "reason": "not applicable: no per-run storage counter for this kind of cell"
+   },
+   "schema": "measured-baseline-v1",
+   "id": "slices/searchd-reopened-keep2",
+   "group": "slices",
+   "folder": "none",
+   "label": "loaded",
+   "busiest_processes_at_start": [
+    {
+     "name": "fseventsd",
+     "cpu_percent": 99.8
+    },
+    {
+     "name": "other",
+     "cpu_percent": 15.8
+    }
+   ],
+   "load_average_before": [
+    2.45,
+    2.68,
+    3.05
+   ],
+   "load_average_after": [
+    2.82,
+    2.75,
+    3.06
+   ],
+   "started_utc": "2026-12-08T02:45:31Z",
+   "cell_seconds": 26.08
+  },
+  {
+   "n": 5,
+   "op": "nothing",
+   "path": "update",
+   "what": "no file touched",
+   "files_touched": 0,
+   "errors": 0,
+   "timed_out": 0,
+   "index_bytes_before": {
+    "n": 5,
+    "p50": 166922903,
+    "p95": 166922903,
+    "min": 166922903,
+    "max": 166922903
+   },
+   "index_bytes_after": {
+    "n": 5,
+    "p50": 333844975,
+    "p95": 333844975,
+    "min": 333844975,
+    "max": 333844975
+   },
+   "bytes_written_to_index_dir": {
+    "n": 5,
+    "p50": 166922903,
+    "p95": 166922903,
+    "min": 166922903,
+    "max": 166922903
+   },
+   "files_written_to_index_dir": {
+    "n": 5,
+    "p50": 7,
+    "p95": 7,
+    "min": 7,
+    "max": 7
+   },
+   "generations_in_directory_before": [
+    1
+   ],
+   "generations_in_directory_after": [
+    1,
+    2
+   ],
+   "files_removed_from_index_dir": [],
+   "engine_report": {
+    "generation": 2,
+    "added": 0,
+    "changed": 0,
+    "removed": 0,
+    "unchanged": 100000,
+    "budget_exhausted": 0,
+    "too_large": 0,
+    "unreadable": 0,
+    "documents": 200100,
+    "terms": 1331057,
+    "postings": 11402082
+   },
+   "wall_ms": {
+    "n": 5,
+    "p50": 6600.836249999993,
+    "p95": 7643.487375,
+    "min": 6409.508625,
+    "max": 7643.487375
+   },
+   "user_cpu_ms": {
+    "n": 5,
+    "p50": 647.9469999999999,
+    "p95": 660.096,
+    "min": 616.907,
+    "max": 660.096
+   },
+   "sys_cpu_ms": {
+    "n": 5,
+    "p50": 2189.339,
+    "p95": 2397.6319999999996,
+    "min": 2183.802,
+    "max": 2397.6319999999996
+   },
+   "peak_rss_bytes": {
+    "n": 5,
+    "p50": 697827328,
+    "p95": 697827328,
+    "min": 663732224,
+    "max": 697827328
+   },
+   "ru_inblock_oublock_max": [
+    0,
+    0
+   ],
+   "disk_read_bytes": {
+    "n": 5,
+    "p50": 331370496,
+    "p95": 335278080,
+    "min": 331362304,
+    "max": 335278080
+   },
+   "disk_written_bytes": {
+    "n": 5,
+    "p50": 166940672,
+    "p95": 166940672,
+    "min": 166940672,
+    "max": 166940672
+   },
+   "logical_written_bytes": {
+    "n": 5,
+    "p50": 170856448,
+    "p95": 171995136,
+    "min": 170610688,
+    "max": 171995136
+   },
+   "warm": {
+    "warm": false,
+    "storage_read_median_bytes": 331370496,
+    "reference": "index directory",
+    "reference_bytes": 166922903,
+    "limit_bytes": 8346145,
+    "share_of_reference": 1.9852
+   },
+   "schema": "measured-baseline-v1",
+   "id": "update/f100000/nothing",
+   "group": "update",
+   "folder": "f100000",
+   "label": "loaded",
+   "busiest_processes_at_start": [
+    {
+     "name": "fseventsd",
+     "cpu_percent": 98.5
+    },
+    {
+     "name": "other",
+     "cpu_percent": 12.2
+    }
+   ],
+   "load_average_before": [
+    2.5,
+    2.68,
+    3.03
+   ],
+   "load_average_after": [
+    3.49,
+    3.04,
+    3.15
+   ],
+   "started_utc": "2026-12-08T02:46:15Z",
+   "cell_seconds": 69.62
+  }
+ ]
+}

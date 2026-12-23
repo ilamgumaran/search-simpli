@@ -72,6 +72,9 @@ pub const compat_s6t9_test = @import("compat_s6t9_test.zig");
 pub const offsets_v4_test = @import("offsets_v4_test.zig");
 pub const nfr13_arena_test = @import("nfr13_arena_test.zig");
 pub const scan_service_test = @import("scan_service_test.zig");
+pub const profile_service_test = @import("profile_service_test.zig");
+// S6-T64: an open decodes and checksums `MANIFEST` once.
+pub const open_once_test = @import("open_once_test.zig");
 pub const reload_test = @import("reload_test.zig");
 pub const both_view_test = @import("core").both_view_test;
 pub const field_warnings_test = @import("interfaces").field_warnings_test;
@@ -190,4 +193,6 @@ test "load every engine module test suite" {
     _ = abi_index_folder_test;
     _ = passages_test;
     _ = scan_service_test;
+    _ = profile_service_test;
+    _ = open_once_test;
 }

@@ -1,4 +1,4 @@
-//! S6-T27 (CAP-26, contract 2.11.0): `per_file` and `collapse` through
+//! S6-T27 (CAP-26, contract 2.13.0): `per_file` and `collapse` through
 //! `ss_query`, one test per ruling. docs/tasks/S6-T27.md, rulings 2 to 6.
 //!
 //! The folder is invented: a flapjack recipe, a copy of it in an archive, a

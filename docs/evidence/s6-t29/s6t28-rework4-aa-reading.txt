@@ -1,0 +1,10 @@
+S6-T29 Part 1: S6-T28 rework 4's committed rows (docs/evidence/s6-t28/rework4-timing/query-run1..5.jsonl), read again: main2 (1046936 built again in its own archive) judged as the head against main, with cl and ci as the controls. Commands:
+  python3 -I scripts/prototypes/s6t14/summarize.py main main2 cl,ci docs/evidence/s6-t28/rework4-timing/query-run[1-5].jsonl > r4-main2.txt
+  python3 -I scripts/prototypes/s6t29/aa_cells.py r4-main2.txt
+
+main2 as head: 1 failing of the judged cells
+  prose-10k: 55 cells, 55 pass, 0 fail, 3 band excursions
+  tamil-10k: 56 cells, 56 pass, 0 fail, 3 band excursions
+  timing-10k: 55 cells, 54 pass, 1 fail, 0 band excursions
+  FAIL timing-10k open
+cells failing in more than one arrangement: 0

@@ -1,0 +1,27 @@
+S6-T28 rework 1: the five builds of the timing orders (scripts/prototypes/s6t28/part2/orders.txt, redone) and their setup,
+30 Nov 2026, untimed. Built as Part 2's part2/timing-builds.txt says (each control in its own copy of a git archive of 1046936
+with its own local and global caches; scripts/prototypes/s6t20/make_control.py <zig> <place> <blocks> 0; zig build lib
+-Doptimize=ReleaseSmall and zig build -Doptimize=ReleaseSmall). Columns: build, dylib bytes, sha256 (16), __text (size -m),
+searchd bytes, sha256 (16).
+main 1100488 a823dbf36a466a91 653912 1280200 2452601a91b25944
+main2 1100488 a823dbf36a466a91 653912 1280200 2452601a91b25944
+head 1231544 5c8f8bc93fb97244 753072 1446968 86371b279207ab4f
+cl 1198904 36ed592fb3386dd5 753124 1378584 e2678238750bf3a2
+ci 1200472 1ccc6f5478535e8c 753096 1380168 fa23b49a358e268e
+main and main2 as in Part 2 (cmp-identical). The head's delta after rework 1: +99,160 B; cl (place l, 1116 blocks) +99,212 B;
+ci (place i, 1137 blocks) +99,184 B. Sized from the last sizing (1093 and 1114 blocks gave +97,116 B and +97,108 B, about
+88.9 B and 87.2 B a block), each built once. The head's dylib is the committed native (tool/build_native.sh); its searchd is
+`zig build -Doptimize=ReleaseSmall` of the same tree.
+
+Setup (redone, untimed): each build's own copy (cp -c -R) of an index built with --filename-index (the head's by the head's
+searchd, cl's and ci's main's by main's searchd); bench.py answers for the head, cl and ci on each 10k corpus, against main's
+answers from Part 2's setup:
+timing-10k head answers and status equal to main
+timing-10k cl answers and status equal to main
+timing-10k ci answers and status equal to main
+prose-10k head answers and status equal to main
+prose-10k cl answers and status equal to main
+prose-10k ci answers and status equal to main
+tamil-10k head answers and status equal to main
+tamil-10k cl answers and status equal to main
+tamil-10k ci answers and status equal to main

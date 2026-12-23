@@ -1,0 +1,25 @@
+S6-T28 Part 2, ruling P3: the change to profile.zig keeps every record byte for byte.
+
+1. The head's ReleaseSmall searchd after the change (sha256 a5ad69a09b13ac0f...) indexes each corpus with --filename-index; every
+   file of the folder is cmp-identical to the folder the head at 912c7bf wrote (identity.txt's head folders):
+   judged: 10 files, 0 differ (profile-1.hybprf 21096 B identical)
+   timing-10k: 10 files, 0 differ (profile-1.hybprf 819225 B identical)
+   prose-10k: 10 files, 0 differ (profile-1.hybprf 917039 B identical)
+   tamil-10k: 10 files, 0 differ (profile-1.hybprf 1310685 B identical)
+2. The same two searchd builds index nine folders of this repository (no --filename-index): profile-1.hybprf identical in each.
+   fixtures: 26854 B, identical
+   docs: 405501 B, identical
+   scripts: 21058 B, identical
+   src: 785 B, identical
+   tests: 3403 B, identical
+   zig-src: 4371 B, identical
+   contracts: 3676 B, identical
+   skills: 267 B, identical
+   bindings-dart-search_simpli: 3965 B, identical
+   3,318 files in all; kinds (folder_profile): fixtures 16 prose, 193 markdown, 11 table, 41 structured, 6 log, 12 source,
+   13 list, 7 other-text; docs 483, 555, 84, 446, 20, 812, 71, 32; scripts 11 markdown, 226 source.
+3. A Debug searchd after the change (its table-count check on) indexes docs/ and fixtures/: both exit 0, sections identical.
+4. The reference (compare_profiles.py) with the changed searchd: fixtures 22 of 22, judged 270 of 270, timing-10k, prose-10k,
+   tamil-10k 10,000 of 10,000, 0 mismatches; the P10 files the same 2 term mismatches as before (the outputs cmp-identical
+   to compare-*.json for fixtures, judged and P10).
+5. bench.py answers of the changed head, cl and ci equal main's on the three 10k corpora (status and every answer).

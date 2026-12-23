@@ -1,0 +1,31 @@
+{
+  "schema": "which-files-digests-v1",
+  "fields": [
+    "id",
+    "type",
+    "question",
+    "request",
+    "expect"
+  ],
+  "questions": {
+    "kind-table": "2725e4909dc61e9c549cd8468b1430cd37be1050763d0ec7c1c513c30fae7fc7",
+    "kind-log": "77fcdbb10ae47bf5e4e2d2b39edc09b027973ee9399bf2c193f8ea950392afec",
+    "kind-source": "c4fb3cd93114a04fe5f55b9f07caa6b1955ecb583711c2ee3efba40f84aef5f0",
+    "kind-structured": "618e77a4912e2673f9ed2e1411ff7f251660df153850451632555addc1b182f8",
+    "kind-list": "75915cd4c2466b0116fba71231edeacbf5cdf22e923d1796aee5760f23fc1cb4",
+    "kind-prose": "238cef98378c8421e88e668bc7357c2f5bd666d4b85e8888183e8a78edb95bd7",
+    "kind-table-money": "b81db60e92d854af89fe36735d0f1b1c344bd640ac1be90e07fc17bf2ff248c4",
+    "kind-log-toolshare": "d47ea5866a3a557cbc67e6326e90f7ffdca24be7ab088f2428dd8825bf7d513f",
+    "script-tamil-any": "a616d3fa6735b230ca73d441d076a12de175d069530578792660771b267a6575",
+    "script-tamil-mostly": "52c9c1fd430cf4acc17ab588d073e3be6edc15f8acde3d439efe5a8e19bf447e",
+    "script-tamil-home": "f66ea62c8c821ebd6ac72bbed9eb92cf30fee6090d0766a213d7662749af383e",
+    "date-2026-03": "254875232c9a09f6cb299853d1e198bf927da9bc5db0d1224e62732680db4465",
+    "date-2026-07": "e54a0ddbe236f1a378a1bdb2ca12a5cd1f890a894e1c0fab352d9e50f1b0367a",
+    "date-2025-12": "95e648449fb74542090c1e25c1d6a299fb100d2bd55c8aeabbe8c60b3c766a8f",
+    "date-2026-03-toolshare": "835a2b70f9415ea1dabaaf67b1921eb52cb8c7bda0c80dc53672a9656727c3ad",
+    "column-date": "d203e1f11be188a8707d1a3d4dd841b178159947a30359742644b72828048fb8",
+    "column-amount": "ac5e7637e5f6cdf05095e87b609e6d71158b5b05fc15e6cc4285c9387db57807",
+    "column-phone": "952e97eb22f686d8405d64df9b4d963e1c0262a01a54744d6512f57b36488cd1",
+    "column-status": "a7d8886dc04efa3f45366d3c92f4fcbadb855a90ebe74abddc621133296b7aa3"
+  }
+}

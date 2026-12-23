@@ -231,7 +231,7 @@ pub fn buildPositional(
     // Working memory from a general-purpose allocator, freed before
     // returning; the index itself is allocated from `allocator` at its
     // exact size (an indexing arena keeps no growth garbage).
-    const scratch = std.heap.smp_allocator;
+    const scratch = std.heap.page_allocator; // S6-T34: not `smp_allocator` (its slabs are never given back)
 
     const Occurrence = struct { term: u32, document: u32, ordinal: u32 };
     var names = std.ArrayList([]const u8).empty;

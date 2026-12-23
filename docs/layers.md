@@ -27,9 +27,16 @@ tests in `tests/` may reach any core file, `@import("core").engine`. An interfac
 reaches an operations file as `@import("operations").service`; a file imports another
 file of its own folder by path, as before. A third module,
 `interfaces` (root `interfaces/interfaces.zig`), exists only for the tests in `tests/`.
+One core file is a module of its own: `core/profile.zig`, the profile's analysis
+(S6-T28 rework 4), imported by the core's files as `@import("profile")` and importing
+`core` back. A `ReleaseSmall` build compiles it `ReleaseFast`, as it compiles
+`fastmem`: LLVM's machine outliner works only on `ReleaseSmall` (`minsize`) code, and
+with the analysis among that code it moved instruction sequences of the read path's
+own functions into calls, which every file-name, `both` and `find` query paid
+(`docs/tasks/S6-T28.md`, rework 4).
 
-`zig build test` runs one test step per folder (core, operations, interfaces, tests)
-and the `fastmem` step, because a Zig test build only collects the tests of its root
+`zig build test` runs one test step per folder (core, operations, interfaces, tests),
+the `profile` step and the `fastmem` step, because a Zig test build only collects the tests of its root
 module's files. A module root names its folder's files in a `comptime` block that is
 compiled in a test build only, so it adds no test of its own; the totals are the same
 as when every file sat in one folder. The checker fails when a module root leaves out
@@ -40,7 +47,7 @@ in CI (the `checks` job, no Zig needed) and through `python3 -m unittest`
 (`tests/test_check_layers.py`). `scripts/check_test_counts.py` runs `zig build test
 --summary all` and compares each step's total with the checker's listing; it runs in
 CI where the Zig tests run (the `native-linux` job in Debug and `native-linux-release`
-in ReleaseSmall) and is tested by `tests/test_check_test_counts.py`.
+in ReleaseFast, the shipped mode; ReleaseSmall before S6-T29) and is tested by `tests/test_check_test_counts.py`.
 
 The two are separate guards that catch different losses of a test, and both must pass.
 The static checker reads the source without a toolchain and names the file, but reads
@@ -62,8 +69,13 @@ python3 scripts/check_test_counts.py --run      # needs Zig 0.16 on PATH; also r
   module `operations`, the module `interfaces` or a path outside `core/`.
 - **Operations** (`ops/`) imports the module `core` and operations files. It is the
   one seam every interface calls: the scoped service, the folder-knowledge operations
-  as canonical JSON (so every surface answers the same request with the same bytes),
-  and the shared parts of a query report.
+  (they read each request's parameters and write the envelope of the answer, `request`,
+  `generation`, `scope` and `warnings`, in `ops/ops.zig`, so every surface answers the
+  same request with the same bytes), and the shared parts of a query report. Not all of
+  the contract's JSON is written there: the core writes the per-item fields
+  (`find.writeFields`, `scan.writeJson`, `source.writeSpanFields`,
+  `source.writeOutlineFields`, `profile.writeRecord`, `apply.writeReportJson`) and
+  parses the `apply_changes` request itself (`apply.parseRequest`, inside `apply.applyChanges`, which operations call); operations call those writers; see [core-api](core-api.md), "Names that look like internals".
 - **Interfaces** (`interfaces/`) import the modules `core` and `operations`. An
   interface importing another interface fails the check unless the pair is listed as
   allowed (below).
@@ -80,7 +92,7 @@ python3 scripts/check_test_counts.py --run      # needs Zig 0.16 on PATH; also r
   Kotlin, Python) does the same.
 - **The Python reference** (`src/search_platform/`, `search.py` and the scripts
   beside it) is a separate implementation that pins behaviour. It talks to the
-  engine only as a process (`searchd`) and is not part of this check.
+  engine as a process (`searchd`), except that measurement scripts and some tests call the C ABI of the built library through `ctypes` (for example `scripts/capture_query_outputs.py`, `scripts/capture_find_pages.py`, `scripts/measured_baseline.py`; `git grep -l 'import ctypes' -- scripts tests` lists them). It is not part of this check.
 
 ## Imports between interfaces, today
 
@@ -110,7 +122,7 @@ from its tables.
 
 | Layer | Folder (`zig/src/`) | Module | Files | May import |
 |---|---|---|---:|---|
-| core | `core/` | `core` (`core/core.zig`) | 39 | core only |
+| core | `core/` | `core` (`core/core.zig`) | 42 | core only |
 | operations | `ops/` | `operations` (`ops/operations.zig`) | 4 | core and operations |
 | interfaces | `interfaces/` | `interfaces` (`interfaces/interfaces.zig`) | 5 | core and operations; another interface only as an allowed pair |
 
@@ -142,6 +154,8 @@ from its tables.
 | `core/passages.zig` | core | `per_file` and `collapse`: the whitespace rule and a result's copies |
 | `core/pattern.zig` | core | `scan`'s matcher: the pattern subset, the Pike VM, the literal paths, case folding |
 | `core/postings.zig` | core | the inverted index, positions and sparse BM25 scoring |
+| `core/profile.zig` | core | `profile-v1`: a file's kind, scripts, title, headings, dates, numbers and table |
+| `core/profile_section.zig` | core | the profile section (`HYBPRF01`): the stored `profile-v1` fields of every indexed file |
 | `core/publication.zig` | core | atomic publication and recovery |
 | `core/scan.zig` | core | `scan`: lines matching a literal or a pattern, over an index or a folder, paged and budgeted |
 | `core/scope.zig` | core | roots, request scope and visible-scope statistics |
@@ -155,6 +169,7 @@ from its tables.
 | `core/title_field.zig` | core | `title-field-v1`: folder and file names as a title |
 | `core/unicode_tables.zig` | core | generated Unicode 13.0.0 tables (`scripts/gen_unicode_tables.py`) |
 | `core/verb_forms.zig` | core | the verb-form rule of the fold groups |
+| `core/write_scratch.zig` | core | the unlinked scratch files a write spills its large sections to (S6-T38) |
 | `ops/filename_response.zig` | operations | the result object of `filename` and `both` searches, for JSON-RPC, the CLI and the C ABI |
 | `ops/ops.zig` | operations | the folder-knowledge operations as canonical JSON (`find`, `outline`, `read_span`, `list_files`, `index_status`, `evidence`, `apply_changes`) |
 | `ops/report.zig` | operations | the tail of a query report: `warnings`, `request`, `profile` |
@@ -182,6 +197,7 @@ The roots `zig/build.zig` compiles (a test step runs the tests of the files its 
 | `interfaces/interfaces.zig` | `interfaces` | the module `interfaces` (for `tests/`), and the test step `interfaces` |
 | `tests/root.zig` | `tests` | the test step `tests`: the cross-layer tests |
 | `core/fastmem.zig` | `fastmem` | the `fastmem` object, and its own test step (`run test` in the Build Summary) |
+| `core/profile.zig` | `profile` | the module `profile` (imported by `core`, compiled `ReleaseFast` in a `ReleaseSmall` build), and its own test step `profile` |
 | `interfaces/main.zig` | none | the `searchd` executable |
 | `interfaces/abi.zig` | none | the C ABI libraries, and the library of `zig build test-abi` |
 
@@ -207,6 +223,7 @@ Imports that are not files (any other name fails the check):
 | `interfaces` | files of tests | the interfaces, `interfaces/interfaces.zig`, for the cross-layer tests (S6-T14) |
 | `build_options` | files of interfaces and tests | `contracts_version`, read from `contracts/CONTRACTS_VERSION` by `zig/build.zig` |
 | `tool_schemas` | files of interfaces and tests | the MCP tools' JSON schemas from `contracts/tools/`, read by `zig/build.zig` |
+| `profile` | files of core only | the profile's analysis, `core/profile.zig`: a module of the core layer of its own, so that a `ReleaseSmall` build compiles it `ReleaseFast` (S6-T28 rework 4) |
 
 Tests, benchmarks and tools (in their subject's layer folder, or `tests/` when they cross layers):
 

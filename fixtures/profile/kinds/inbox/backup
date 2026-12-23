@@ -1,0 +1,5 @@
+#!/bin/sh
+set -e
+src="$HOME/photos"
+dest=/mnt/share/photos
+rsync -a "$src" "$dest"

@@ -1,0 +1,25 @@
+start 02:42:58
+zig debug exit 0 02:47:54
+zig releasesmall exit 0 02:49:16
+test-abi exit 0 03:05:40
+dart test exit 0 03:05:49
+dart analyze lib test exit 0 03:05:51
+python with zig exit 1 03:56:53
+python without zig exit 1 04:13:13
+end 04:13:13
+Build Summary: 8/8 steps succeeded
+Build Summary: 15/15 steps succeeded; 668/677 tests passed (9 skipped)
+Build Summary: 15/15 steps succeeded; 668/677 tests passed (9 skipped)
+abi_test: 26/26 checks passed
+00:05 +122: All tests passed!
+No issues found!
+py-zig: Ran 702 tests in 235.968s FAILED (failures=2)
+FAIL: test_reference_report_names_its_policies (test_j2_gate.PythonReferenceTests)
+FAIL: test_file_list_is_independent_of_caller_directory (test_privacy.PrivacyTest)
+py-nozig: Ran 624 tests in 82.315s FAILED (failures=2, skipped=75)
+FAIL: test_reference_report_names_its_policies (test_j2_gate.PythonReferenceTests)
+FAIL: test_file_list_is_independent_of_caller_directory (test_privacy.PrivacyTest)
+S6-T28 rework 2 T3: 60 damaged sections, 47 refused (answered as without one), 13 still in range
+the two failures (no .git in an archive), rerun in the checkout: OK (Ran 2 tests)
+check_layers, check_requirements, check_no_home_paths: exit 0; check_test_counts --log zig-debug.log: OK (5 steps, 677 tests)
+check_native.sh: ok; SOURCE-SHA256 45004e13e35ba68a30a0cf3eddd39e0819227fc614af8caf8046772d1e04cc00 = source_digest.py; header search_simpli.h = the dylib's ss_ exports (19)

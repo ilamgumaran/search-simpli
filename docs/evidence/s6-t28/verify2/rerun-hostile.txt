@@ -1,0 +1,105 @@
+== hostile_probe (r2 Debug, Debug library)
+rpc profile {} -> {"code": -32602, "message": "Invalid params: root_id is required"}
+rpc profile {"root_id": "pub"} -> {"code": -32602, "message": "Invalid params: path is required"}
+rpc profile {"path": "notes/a.md"} -> {"code": -32602, "message": "Invalid params: root_id is required"}
+rpc profile {"root_id": 1, "path": "notes/a.md"} -> {"code": -32602, "message": "Invalid params: root_id must be a string"}
+rpc profile {"root_id": "pub", "path": ["x"]} -> {"code": -32602, "message": "Invalid params: path must be a string"}
+rpc profile {"root_id": "pub", "path": null} -> {"code": -32602, "message": "Invalid params: path must be a string"}
+rpc profile {"root_id": "pub", "path": "notes/a.md", "roots": "pub"} -> {"code": -32602, "message": "Invalid params: roots must be an array of strings"}
+rpc profile {"root_id": "pub", "path": "notes/a.md", "roots": [1]} -> {"code": -32602, "message": "Invalid params: roots must be an array of strings"}
+rpc profile {"root_id": "pub", "path": "notes/a.md", "roots": ["pub", "pub", "pub", "pub", "pub", "pub", "pub", "pub", "pub", "pub", -> {"code": -32602, "message": "Invalid params: roots holds more than 64 entries"}
+rpc profile {"root_id": "pub", "path": "notes/a.md", "extra": 1} -> {"code": -32602, "message": "Invalid params: unknown field \"extra\""}
+rpc profile {"root_id": "pub", "path": "notes/a.md", "principal_labels": "adults"} -> {"code": -32602, "message": "Invalid params: principal_labels must be an array of strings"}
+rpc profile {"root_id": "pub", "path": "notes/a.md", "principal_labels": ["a", "a", "a", "a", "a", "a", "a", "a", "a", "a", "a", "a" -> {"code": -32602, "message": "Invalid params: principal_labels holds more than 64 labels"}
+rpc profile {"root_id": "pub", "path": "notes/../notes/a.md"} -> {"code": -32004, "message": "not indexed or not retained: pub/notes/../notes/a.md"}
+rpc profile {"root_id": "pub", "path": "/etc/passwd"} -> {"code": -32004, "message": "not indexed or not retained: pub//etc/passwd"}
+rpc profile {"root_id": "pub", "path": "notes/a.md\u0000x"} -> {"code": -32004, "message": "not indexed or not retained: pub/notes/a.md\u0000x"}
+rpc profile {"root_id": "pub"} -> {"code": -32004, "message": "not indexed or not retained: pub/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+rpc profile {"root_id": "nope", "path": "notes/a.md"} -> {"code": -32004, "message": "not indexed or not retained: nope/notes/a.md"}
+rpc profile {"root_id": "", "path": ""} -> {"code": -32004, "message": "not indexed or not retained: /"}
+rpc profile {"root_id": "nokeep", "path": "secret.md"} -> {"result.profile": {"root_id": "nokeep", "path": "secret.md", "kind": "markdown", "bytes": 64, "lines": 6, "scripts": [{"script": "Latin", "percent": 100}], "title": "Visible heading", "headings": ["Visible heading"], "terms": ["body", "heading", "here", "visible", "words"], "dates": {"count": 0, "earliest": null, "latest": null, "ambiguous_dates": 0, "months": [], "months_more": 0}, "numbers": {"plain": 0, "amounts"
+rpc profile {"root_id": "nokeep", "path": "table.csv"} -> {"result.profile": {"root_id": "nokeep", "path": "table.csv", "kind": "table", "bytes": 18, "lines": 3, "scripts": [{"script": "Latin", "percent": 100}], "title": null, "headings": ["x", "y", "z"], "terms": [], "dates": {"count": 0, "earliest": null, "latest": null, "ambiguous_dates": 0, "months": [], "months_more": 0}, "numbers": {"plain": 2, "amounts": 0}, "table": {"delimiter": "comma", "columns": 3, "rows": 2, "h
+rpc folder_profile {"path_prefix": 3} -> {"code": -32602, "message": "Invalid params: path_prefix must be a string"}
+rpc folder_profile {"roots": "pub"} -> {"code": -32602, "message": "Invalid params: roots must be an array of strings"}
+rpc folder_profile {"roots": [null]} -> {"code": -32602, "message": "Invalid params: roots must be an array of strings"}
+rpc folder_profile {"roots": ["nope"]} -> {"result.profile": "-", "warnings": []}
+rpc folder_profile {"roots": []} -> {"result.profile": "-", "warnings": []}
+rpc folder_profile {"x": 1} -> {"code": -32602, "message": "Invalid params: unknown field \"x\""}
+rpc folder_profile {"path_prefix": "../"} -> {"result.profile": "-", "warnings": []}
+rpc folder_profile {} -> {"result.profile": "-", "warnings": []}
+rpc folder_profile {"roots": ["nokeep"]} -> {"result.profile": "-", "warnings": []}
+rpc folder_profile null -> {"result.profile": "-", "warnings": []}
+rpc folder_profile [] -> {"code": -32602, "message": "Invalid params"}
+rpc raw b'{"jsonrpc":"2.0","id":99,"method":"profi' -> b'{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}\n'
+rpc raw b'\xff\xfe\n' -> b'{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}\n'
+serve exit 0 b''
+mcp tools: ['search_knowledge', 'read_chunk', 'list_sources', 'index_status', 'find', 'outline', 'read_span', 'list_files', 'scan', 'profile', 'folder_profile']
+mcp profile annotations {'readOnlyHint': True, 'destructiveHint': False, 'idempotentHint': True, 'openWorldHint': False} inputSchema keys ['root_id', 'path', 'roots']
+mcp folder_profile annotations {'readOnlyHint': True, 'destructiveHint': False, 'idempotentHint': True, 'openWorldHint': False} inputSchema keys ['roots', 'path_prefix']
+mcp profile {} -> {"isError": true, "text": "{\"code\":-32602,\"message\":\"Invalid params: root_id is required\"}"}
+mcp profile {"root_id": "pub"} -> {"isError": true, "text": "{\"code\":-32602,\"message\":\"Invalid params: path is required\"}"}
+mcp profile {"path": "notes/a.md"} -> {"isError": true, "text": "{\"code\":-32602,\"message\":\"Invalid params: root_id is required\"}"}
+mcp profile {"root_id": 1, "path": "notes/a.md"} -> {"isError": true, "text": "{\"code\":-32602,\"message\":\"Invalid params: root_id must be a string\"}"}
+mcp profile {"root_id": "pub", "path": ["x"]} -> {"isError": true, "text": "{\"code\":-32602,\"message\":\"Invalid params: path must be a string\"}"}
+mcp profile {"root_id": "pub", "path": null} -> {"isError": true, "text": "{\"code\":-32602,\"message\":\"Invalid params: path must be a string\"}"}
+mcp profile {"root_id": "pub", "path": "notes/a.md", "roots": "pub"} -> {"isError": true, "text": "{\"code\":-32602,\"message\":\"Invalid params: roots must be an array of strings\"}"}
+mcp profile {"root_id": "pub", "path": "notes/a.md", "roots": [1]} -> {"isError": true, "text": "{\"code\":-32602,\"message\":\"Invalid params: roots must be an array of strings\"}"}
+mcp profile {"root_id": "pub", "path": "notes/a.md", "roots": ["pub", "pub", "pub", "pub", "pub", "pub", "pub",  -> {"isError": true, "text": "{\"code\":-32602,\"message\":\"Invalid params: roots holds more than 64 entries\"}"}
+mcp profile {"root_id": "pub", "path": "notes/a.md", "extra": 1} -> {"isError": true, "text": "{\"code\":-32602,\"message\":\"Invalid params: unknown field \\\"extra\\\"\"}"}
+mcp profile {"root_id": "pub", "path": "notes/a.md", "principal_labels": "adults"} -> {"isError": true, "text": "{\"code\":-32602,\"message\":\"Invalid params: principal_labels comes from the server's command line (--labels), never from a request\"}"}
+mcp profile {"root_id": "pub", "path": "notes/a.md", "principal_labels": ["a", "a", "a", "a", "a", "a", "a", "a" -> {"isError": true, "text": "{\"code\":-32602,\"message\":\"Invalid params: principal_labels comes from the server's command line (--labels), never from a request\"}"}
+mcp profile {"root_id": "nokeep", "path": "secret.md"} -> {"isError": false, "text": "{\"request\":{\"root_id\":\"nokeep\",\"path\":\"secret.md\",\"roots\":null},\"generation\":1,\"scope\":{\"roots\":[\"pub\",\"nokeep\"],\"labels_applied\":true},\"warnings\":[],\"profile\":{\"root_id\":\"nokeep\",\"path\":\"secret.md\",\""}
+mcp profile {"root_id": "nokeep", "path": "table.csv"} -> {"isError": false, "text": "{\"request\":{\"root_id\":\"nokeep\",\"path\":\"table.csv\",\"roots\":null},\"generation\":1,\"scope\":{\"roots\":[\"pub\",\"nokeep\"],\"labels_applied\":true},\"warnings\":[],\"profile\":{\"root_id\":\"nokeep\",\"path\":\"table.csv\",\""}
+mcp folder_profile {"path_prefix": 3} -> {"isError": true, "text": "{\"code\":-32602,\"message\":\"Invalid params: path_prefix must be a string\"}"}
+mcp folder_profile {"roots": "pub"} -> {"isError": true, "text": "{\"code\":-32602,\"message\":\"Invalid params: roots must be an array of strings\"}"}
+mcp folder_profile {"roots": [null]} -> {"isError": true, "text": "{\"code\":-32602,\"message\":\"Invalid params: roots must be an array of strings\"}"}
+mcp folder_profile {"roots": ["nope"]} -> {"isError": false, "text": "{\"request\":{\"path_prefix\":null,\"roots\":[\"nope\"]},\"generation\":1,\"scope\":{\"roots\":[],\"labels_applied\":true},\"warnings\":[],\"files\":0,\"not_profiled\":0,\"kinds\":{\"prose\":0,\"markdown\":0,\"table\":0,\"structure"}
+mcp folder_profile {"roots": []} -> {"isError": false, "text": "{\"request\":{\"path_prefix\":null,\"roots\":[]},\"generation\":1,\"scope\":{\"roots\":[],\"labels_applied\":true},\"warnings\":[],\"files\":0,\"not_profiled\":0,\"kinds\":{\"prose\":0,\"markdown\":0,\"table\":0,\"structured\":0,\""}
+mcp folder_profile {"x": 1} -> {"isError": true, "text": "{\"code\":-32602,\"message\":\"Invalid params: unknown field \\\"x\\\"\"}"}
+mcp folder_profile {"path_prefix": "../"} -> {"isError": false, "text": "{\"request\":{\"path_prefix\":\"../\",\"roots\":null},\"generation\":1,\"scope\":{\"roots\":[\"pub\",\"nokeep\"],\"labels_applied\":true},\"warnings\":[],\"files\":0,\"not_profiled\":0,\"kinds\":{\"prose\":0,\"markdown\":0,\"table\":0"}
+mcp folder_profile {} -> {"isError": false, "text": "{\"request\":{\"path_prefix\":\"ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"}
+mcp exit 0
+abi ss_profile(NULL, NULL) -> NULL, last_error b'ss_profile: SS_ERR_INVALID_ARGUMENT: null handle'
+abi ss_profile(h, NULL) -> NULL, last_error b'ss_profile: SS_ERR_INVALID_ARGUMENT: root_id is required'
+abi ss_profile(h, '') -> NULL, last_error b'ss_profile: SS_ERR_INVALID_ARGUMENT: root_id is required'
+abi ss_profile(h, 'not json') -> NULL, last_error b'ss_profile: SS_ERR_INVALID_ARGUMENT: the request is not valid JSON'
+abi ss_profile(h, '[]') -> NULL, last_error b'ss_profile: SS_ERR_INVALID_ARGUMENT: the request must be a JSON object'
+abi ss_profile(h, invalid utf-8) -> NULL, last_error b'ss_profile: SS_ERR_INVALID_ARGUMENT: the request is not valid JSON'
+abi ss_folder_profile(NULL, NULL) -> NULL, last_error b'ss_folder_profile: SS_ERR_INVALID_ARGUMENT: null handle'
+abi ss_folder_profile(h, NULL) -> {"request":{"path_prefix":null,"roots":null},"generation":1,"scope":{"roots":["pub","nokeep"],"labels_applied":true},"warnings":[],"files":3,"not_profiled":0,"kinds":{"prose":0,"markdown":2,"table":1,
+abi ss_folder_profile(h, '') -> {"request":{"path_prefix":null,"roots":null},"generation":1,"scope":{"roots":["pub","nokeep"],"labels_applied":true},"warnings":[],"files":3,"not_profiled":0,"kinds":{"prose":0,"markdown":2,"table":1,
+abi ss_folder_profile(h, 'not json') -> NULL, last_error b'ss_folder_profile: SS_ERR_INVALID_ARGUMENT: the request is not valid JSON'
+abi ss_folder_profile(h, '[]') -> NULL, last_error b'ss_folder_profile: SS_ERR_INVALID_ARGUMENT: the request must be a JSON object'
+abi ss_folder_profile(h, invalid utf-8) -> NULL, last_error b'ss_folder_profile: SS_ERR_INVALID_ARGUMENT: the request is not valid JSON'
+abi profile {} -> NULL, last_error b'ss_profile: SS_ERR_INVALID_ARGUMENT: root_id is required'
+abi profile {"root_id": "pub"} -> NULL, last_error b'ss_profile: SS_ERR_INVALID_ARGUMENT: path is required'
+abi profile {"path": "notes/a.md"} -> NULL, last_error b'ss_profile: SS_ERR_INVALID_ARGUMENT: root_id is required'
+abi profile {"root_id": 1, "path": "notes/a.md"} -> NULL, last_error b'ss_profile: SS_ERR_INVALID_ARGUMENT: root_id must be a string'
+abi profile {"root_id": "pub", "path": ["x"]} -> NULL, last_error b'ss_profile: SS_ERR_INVALID_ARGUMENT: path must be a string'
+abi profile {"root_id": "pub", "path": null} -> NULL, last_error b'ss_profile: SS_ERR_INVALID_ARGUMENT: path must be a string'
+abi profile {"root_id": "pub", "path": "notes/a.md", "roots": "pub"} -> NULL, last_error b'ss_profile: SS_ERR_INVALID_ARGUMENT: roots must be an array of strings'
+abi profile {"root_id": "pub", "path": "notes/a.md", "roots": [1]} -> NULL, last_error b'ss_profile: SS_ERR_INVALID_ARGUMENT: roots must be an array of strings'
+abi profile {"root_id": "pub", "path": "notes/a.md", "roots": ["pub", "pub", "pub", "pub", " -> NULL, last_error b'ss_profile: SS_ERR_INVALID_ARGUMENT: roots holds more than 64 entries'
+abi profile {"root_id": "pub", "path": "notes/a.md", "extra": 1} -> NULL, last_error b'ss_profile: SS_ERR_INVALID_ARGUMENT: unknown field "extra"'
+abi profile {"root_id": "pub", "path": "notes/a.md", "principal_labels": "adults"} -> NULL, last_error b'ss_profile: SS_ERR_INVALID_ARGUMENT: principal_labels must be an array of strings'
+abi profile {"root_id": "pub", "path": "notes/a.md", "principal_labels": ["a", "a", "a", "a" -> NULL, last_error b'ss_profile: SS_ERR_INVALID_ARGUMENT: principal_labels holds more than 64 labels'
+abi profile {"root_id": "pub", "path": "notes/../notes/a.md"} -> NULL, last_error b'ss_profile: SS_ERR_NOT_FOUND: not indexed or not retained: pub/notes/../notes/a.md'
+abi profile {"root_id": "pub", "path": "/etc/passwd"} -> NULL, last_error b'ss_profile: SS_ERR_NOT_FOUND: not indexed or not retained: pub//etc/passwd'
+abi profile {"root_id": "pub", "path": "notes/a.md\u0000x"} -> NULL, last_error b'ss_profile: SS_ERR_NOT_FOUND: not indexed or not retained: pub/notes/a.md'
+abi profile {"root_id": "pub", "path": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn -> NULL, last_error b'ss_profile: SS_ERR_NOT_FOUND: not indexed or not retained: pub/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+abi profile {"root_id": "nope", "path": "notes/a.md"} -> NULL, last_error b'ss_profile: SS_ERR_NOT_FOUND: not indexed or not retained: nope/notes/a.md'
+abi profile {"root_id": "", "path": ""} -> NULL, last_error b'ss_profile: SS_ERR_NOT_FOUND: not indexed or not retained: /'
+abi profile {"root_id": "nokeep", "path": "secret.md"} -> {"request":{"root_id":"nokeep","path":"secret.md","roots":null},"generation":1,"scope":{"roots":["pub","nokeep"],"labels_applied":true},"warnings":[],"profile":{"root_id":"nokeep","path":"secret.md","
+abi profile {"root_id": "nokeep", "path": "table.csv"} -> {"request":{"root_id":"nokeep","path":"table.csv","roots":null},"generation":1,"scope":{"roots":["pub","nokeep"],"labels_applied":true},"warnings":[],"profile":{"root_id":"nokeep","path":"table.csv","
+abi folder_profile {"path_prefix": 3} -> NULL, last_error b'ss_folder_profile: SS_ERR_INVALID_ARGUMENT: path_prefix must be a string'
+abi folder_profile {"roots": "pub"} -> NULL, last_error b'ss_folder_profile: SS_ERR_INVALID_ARGUMENT: roots must be an array of strings'
+abi folder_profile {"roots": [null]} -> NULL, last_error b'ss_folder_profile: SS_ERR_INVALID_ARGUMENT: roots must be an array of strings'
+abi folder_profile {"roots": ["nope"]} -> {"request":{"path_prefix":null,"roots":["nope"]},"generation":1,"scope":{"roots":[],"labels_applied":true},"warnings":[],"files":0,"not_profiled":0,"kinds":{"prose":0,"markdown":0,"table":0,"structure
+abi folder_profile {"roots": []} -> {"request":{"path_prefix":null,"roots":[]},"generation":1,"scope":{"roots":[],"labels_applied":true},"warnings":[],"files":0,"not_profiled":0,"kinds":{"prose":0,"markdown":0,"table":0,"structured":0,"
+abi folder_profile {"x": 1} -> NULL, last_error b'ss_folder_profile: SS_ERR_INVALID_ARGUMENT: unknown field "x"'
+abi folder_profile {"path_prefix": "../"} -> {"request":{"path_prefix":"../","roots":null},"generation":1,"scope":{"roots":["pub","nokeep"],"labels_applied":true},"warnings":[],"files":0,"not_profiled":0,"kinds":{"prose":0,"markdown":0,"table":0
+abi folder_profile {"path_prefix": "ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp -> {"request":{"path_prefix":"ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
+abi folder_profile {"roots": ["nokeep"]} -> {"request":{"path_prefix":null,"roots":["nokeep"]},"generation":1,"scope":{"roots":["nokeep"],"labels_applied":true},"warnings":[],"files":2,"not_profiled":0,"kinds":{"prose":0,"markdown":1,"table":1,
+abi folder_profile null -> NULL, last_error b'ss_folder_profile: SS_ERR_INVALID_ARGUMENT: the request must be a JSON object'
+abi folder_profile [] -> NULL, last_error b'ss_folder_profile: SS_ERR_INVALID_ARGUMENT: the request must be a JSON object'
+   (exit 0)

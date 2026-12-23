@@ -115,7 +115,7 @@ pub const usage_text =
         \\                       under the field both; --collapse exact:
         \\                       results whose passages are equal (runs of
         \\                       whitespace as one space) collapse into the
-        \\                       best-ranked, which lists the others (2.11.0).
+        \\                       best-ranked, which lists the others (2.13.0).
         \\  evidence <dir> "<text>" [--json] [--top-k N]
         \\                       [--per-file N] [--collapse none|exact]
         \\                       same query, always emitted as a JSON
@@ -183,6 +183,15 @@ pub const usage_text =
         \\                       lines start..end (1-based, inclusive) byte
         \\                       for byte, with up to 20 lines of context;
         \\                       at most 400 lines and 256 KiB.
+        \\  profile <dir> <root_id> <path> [--json]
+        \\                       what one file holds, without reading it:
+        \\                       kind, size, lines, scripts, title, headings,
+        \\                       terms, dates, numbers, table shape, modified
+        \\                       time, content hash and copies (CAP-27).
+        \\  folder-profile <dir> [--roots a,b] [--prefix P] [--json]
+        \\                       what the files in scope hold: counts by kind,
+        \\                       script and top folder, the date range, the
+        \\                       scope's 20 terms and exact copies.
         \\  list-files <dir> [--root R] [--prefix P] [--status indexed|pending]
         \\                       [--page-size N] [--cursor C] [--json]
         \\                       the indexed and pending files, by root and
@@ -191,7 +200,8 @@ pub const usage_text =
         \\  apply <dir> --changes <file> [--expect-generation N]
         \\                       [--allow-file-reads] [--filename-index] [--json]
         \\                       publish one new generation from host-fed
-        \\                       changes (docs/folder-knowledge-
+        \\                       changes (none when they change nothing)
+        \\                       (docs/folder-knowledge-
         \\                       implementation.md section 6); prints a
         \\                       summary, or the full report with --json.
         \\                       `file` changes are read only with
@@ -202,8 +212,9 @@ pub const usage_text =
         \\                       index that has the channel is applied to as
         \\                       without the flag; an index without it is
         \\                       refused (exit 2, nothing written).
-        \\                       find, scan, outline, read-span, list-files
-        \\                       and roots print text, or with --json the same
+        \\                       find, scan, outline, read-span, profile,
+        \\                       folder-profile, list-files and roots print
+        \\                       text, or with --json the same
         \\                       JSON the C ABI and `serve` return.
         \\  serve <dir> [--http 127.0.0.1:<port>] [--roots a,b]
         \\                       [--labels l1,l2] [--allow-write]
@@ -224,7 +235,7 @@ pub const usage_text =
         \\                       [--allow-write] [--allow-file-reads]
         \\                       serve the index as a Model Context Protocol
         \\                       server on stdin/stdout (docs/mcp-server.md):
-        \\                       the nine read tools and the indexed files as
+        \\                       the eleven read tools and the indexed files as
         \\                       resources; --baseline lists only CAP-13's
         \\                       four tools and no resources; apply_changes
         \\                       only with --allow-write (inside --roots).
@@ -328,6 +339,8 @@ pub const ScanArgs = struct {
 };
 pub const OutlineArgs = struct { path: []const u8, root_id: []const u8, file: []const u8, json: bool = false };
 pub const ReadSpanArgs = struct { path: []const u8, root_id: []const u8, file: []const u8, start: u32, end: u32, context: u32 = 0, json: bool = false };
+/// S6-T28: `folder-profile <dir> [--roots a,b] [--prefix P] [--json]`.
+pub const FolderProfileArgs = struct { path: []const u8, roots: ?[]const u8 = null, prefix: ?[]const u8 = null, json: bool = false };
 pub const ListFilesArgs = struct {
     path: []const u8,
     root: ?[]const u8 = null,
@@ -379,6 +392,9 @@ pub const Command = union(enum) {
     outline: OutlineArgs,
     read_span: ReadSpanArgs,
     list_files: ListFilesArgs,
+    /// S6-T28 (CAP-27).
+    profile: OutlineArgs,
+    folder_profile: FolderProfileArgs,
     roots: RootsArgs,
     apply: ApplyArgs,
     usage_error: UsageError,
@@ -702,6 +718,30 @@ fn parseInner(p: *Parser) error{Usage}!Command {
         }
         return .{ .outline = args };
     }
+    if (std.mem.eql(u8, command, "profile")) {
+        var args = OutlineArgs{
+            .path = p.next() orelse return p.missingArgument("profile", "<dir>"),
+            .root_id = p.next() orelse return p.missingArgument("profile", "<root_id>"),
+            .file = p.next() orelse return p.missingArgument("profile", "<path>"),
+        };
+        while (p.next()) |flag| {
+            if (std.mem.eql(u8, flag, "--json")) args.json = true else return p.usage("unknown flag for", "profile", flag, " (see searchd --help)");
+        }
+        return .{ .profile = args };
+    }
+    if (std.mem.eql(u8, command, "folder-profile")) {
+        var args = FolderProfileArgs{ .path = p.next() orelse return p.missingArgument("folder-profile", "<dir>") };
+        while (p.next()) |flag| {
+            if (std.mem.eql(u8, flag, "--json")) {
+                args.json = true;
+            } else if (std.mem.eql(u8, flag, "--roots")) {
+                args.roots = try p.valueOf("--roots");
+            } else if (std.mem.eql(u8, flag, "--prefix")) {
+                args.prefix = try p.valueOf("--prefix");
+            } else return p.usage("unknown flag for", "folder-profile", flag, " (see searchd --help)");
+        }
+        return .{ .folder_profile = args };
+    }
     if (std.mem.eql(u8, command, "read-span")) return parseReadSpan(p);
     if (std.mem.eql(u8, command, "list-files")) {
         var args = ListFilesArgs{ .path = p.next() orelse return p.missingArgument("list-files", "<dir>") };
@@ -976,7 +1016,11 @@ pub fn runIndex(
             try json.objectField("recovered");
             try json.write(why);
         }
-        if (options.caps.keep_generations != null) {
+        if (report.kept) {
+            try json.objectField("published");
+            try json.write(false);
+        }
+        if (options.caps.keep_generations != null and !report.kept) {
             try json.objectField("pruned_files");
             try json.write(report.pruned_files);
             try json.objectField("prune_failures");
@@ -1023,7 +1067,7 @@ pub const QueryOptions = struct {
     search_field: filename_field.Field = .content,
     top_k: usize = 10,
     json: bool = false,
-    /// S6-T27: `--per-file` and `--collapse` (contract 2.11.0).
+    /// S6-T27: `--per-file` and `--collapse` (contract 2.13.0).
     per_file: u8 = passages.default_per_file,
     collapse: passages.Collapse = .none,
 };
@@ -1756,6 +1800,84 @@ fn printOutline(output: *std.Io.Writer, value: std.json.Value) !void {
     }
 }
 
+/// S6-T28 (CAP-27): `searchd profile`.
+pub fn runProfile(io: std.Io, allocator: std.mem.Allocator, args: OutlineArgs, output: *std.Io.Writer, errors: *std.Io.Writer) !u8 {
+    var arena_state = std.heap.ArenaAllocator.init(allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const service = try openService(arena, io, args.path);
+    var params = Params{ .arena = arena };
+    try params.string("root_id", args.root_id);
+    try params.string("path", args.file);
+    return finish(arena, try ops.profileOf(arena, service, params.map, cli_caller), args.json, output, errors, printProfile);
+}
+
+fn printProfile(output: *std.Io.Writer, value: std.json.Value) !void {
+    const request = field(value, "request");
+    const record = field(value, "profile");
+    if (record != .object) {
+        try output.print("{s}/{s}: not profiled\n", .{ jsonText(field(request, "root_id")), jsonText(field(request, "path")) });
+        return;
+    }
+    try output.print("{s}/{s}: {s}, {d} bytes, {d} lines\n", .{ jsonText(field(record, "root_id")), jsonText(field(record, "path")), jsonText(field(record, "kind")), jsonInt(field(record, "bytes")), jsonInt(field(record, "lines")) });
+    if (field(record, "title") == .string) try output.print("title: {s}\n", .{jsonText(field(record, "title"))});
+    try printList(output, "headings", field(record, "headings"), "; ");
+    const scripts = field(record, "scripts").array.items;
+    if (scripts.len != 0) {
+        try output.writeAll("scripts:");
+        for (scripts, 0..) |share, k| try output.print("{s} {s} {d}%", .{ if (k == 0) "" else ",", jsonText(field(share, "script")), jsonInt(field(share, "percent")) });
+        try output.writeByte('\n');
+    }
+    try printList(output, "terms", field(record, "terms"), ", ");
+    const dates = field(record, "dates");
+    if (jsonInt(field(dates, "count")) > 0) try output.print("dates: {d}, {s} to {s}\n", .{ jsonInt(field(dates, "count")), jsonText(field(dates, "earliest")), jsonText(field(dates, "latest")) });
+    try printList(output, "months", field(dates, "months"), ", ");
+    const numbers = field(record, "numbers");
+    try output.print("numbers: {d} plain, {d} amounts\n", .{ jsonInt(field(numbers, "plain")), jsonInt(field(numbers, "amounts")) });
+    const table = field(record, "table");
+    if (table == .object) try output.print("table: {s}, {d} columns, {d} rows{s}\n", .{ jsonText(field(table, "delimiter")), jsonInt(field(table, "columns")), jsonInt(field(table, "rows")), if (field(table, "header") == .bool and field(table, "header").bool) ", header" else "" });
+    if (field(record, "content_hash") == .string) try output.print("content: {s}, {d} copies in scope\n", .{ jsonText(field(record, "content_hash")), jsonInt(field(record, "same_as")) });
+}
+
+fn printList(output: *std.Io.Writer, name: []const u8, value: std.json.Value, separator: []const u8) !void {
+    if (value != .array or value.array.items.len == 0) return;
+    try output.print("{s}: ", .{name});
+    for (value.array.items, 0..) |item, k| try output.print("{s}{s}", .{ if (k == 0) "" else separator, jsonText(item) });
+    try output.writeByte('\n');
+}
+
+/// S6-T28 (CAP-27): `searchd folder-profile`.
+pub fn runFolderProfile(io: std.Io, allocator: std.mem.Allocator, args: FolderProfileArgs, output: *std.Io.Writer, errors: *std.Io.Writer) !u8 {
+    var arena_state = std.heap.ArenaAllocator.init(allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const service = try openService(arena, io, args.path);
+    var params = Params{ .arena = arena };
+    try params.list("roots", args.roots);
+    try params.string("path_prefix", args.prefix);
+    return finish(arena, try ops.folderProfile(arena, service, params.map, cli_caller), args.json, output, errors, printFolderProfile);
+}
+
+fn printFolderProfile(output: *std.Io.Writer, value: std.json.Value) !void {
+    try output.print("{d} files profiled, {d} not profiled\n", .{ jsonInt(field(value, "files")), jsonInt(field(value, "not_profiled")) });
+    try output.writeAll("kinds:");
+    var kinds = field(value, "kinds").object.iterator();
+    var first = true;
+    while (kinds.next()) |entry| {
+        if (jsonInt(entry.value_ptr.*) == 0) continue;
+        try output.print("{s} {s} {d}", .{ if (first) "" else ",", entry.key_ptr.*, jsonInt(entry.value_ptr.*) });
+        first = false;
+    }
+    try output.writeByte('\n');
+    for (field(value, "scripts").array.items) |item| try output.print("script {s}: {d} files\n", .{ jsonText(field(item, "script")), jsonInt(field(item, "files")) });
+    for (field(value, "folders").array.items) |item| try output.print("folder {s}/{s}: {d} files\n", .{ jsonText(field(item, "root_id")), jsonText(field(item, "folder")), jsonInt(field(item, "files")) });
+    const dates = field(value, "dates");
+    if (jsonInt(field(dates, "files")) > 0) try output.print("dates: {d} files, {s} to {s}\n", .{ jsonInt(field(dates, "files")), jsonText(field(dates, "earliest")), jsonText(field(dates, "latest")) });
+    try printList(output, "terms", field(value, "terms"), ", ");
+    const copies = field(value, "copies");
+    try output.print("copies: {d} files in {d} groups\n", .{ jsonInt(field(copies, "files")), jsonInt(field(copies, "groups")) });
+}
+
 pub fn runReadSpan(io: std.Io, allocator: std.mem.Allocator, args: ReadSpanArgs, output: *std.Io.Writer, errors: *std.Io.Writer) !u8 {
     var arena_state = std.heap.ArenaAllocator.init(allocator);
     defer arena_state.deinit();
@@ -1876,5 +1998,7 @@ fn printApply(output: *std.Io.Writer, value: std.json.Value) !void {
     }
     try output.print(" rejected={d} conflicts={d}", .{ field(value, "rejected").array.items.len, field(value, "conflicts").array.items.len });
     if (field(value, "recovered") == .string) try output.print(" recovered={s}", .{jsonText(field(value, "recovered"))});
+    // S6-T56 (CAP-28): the report carries the field only when the update kept its generation.
+    if (field(value, "published") == .bool) try output.writeAll(" published=false");
     try output.writeByte('\n');
 }

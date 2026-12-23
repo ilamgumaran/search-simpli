@@ -1,0 +1,13 @@
+== the Debug C library of 4bf9cb6
+zig build lib Debug exit 1 (the iOS Debug link needs a symbol this SDK lacks; the macOS dylib is what is used)
+macOS Debug dylib 7572504 B
+== section_attack.py (damaged sections, every checksum mended), Debug and ReleaseSafe
+section_attack exit 0: the times stored at the ends of the range: {'a.csv': -9223372036854775808, 'b.md': 9223372036854775807, 'c.txt': 0, 'd.json': -1, 'e.log': None}
+== hostile_probe.py, Debug searchd and Debug library
+hostile_probe exit 0: lines 103; panics 0
+== tests/test_profile_random.py with the dbg searchd
+test_profile_random (dbg) exit 0: Ran 5 tests in 3.259s OK
+== tests/test_profile_random.py with the safe searchd
+test_profile_random (safe) exit 0: Ran 5 tests in 1.518s OK
+== the first pass's vfuzz_test.zig (mutated sections, checksums fixed up) in the Debug core tests
+vfuzz in zig build test (Debug) exit 0: +- run test core w Build Summary: 17/17 steps succeeded; 674/683 tests passed (9 skipped) +- run test core 320 pass (320 total) 2m MaxRSS:368M

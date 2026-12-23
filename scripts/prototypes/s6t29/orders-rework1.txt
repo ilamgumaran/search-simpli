@@ -1,0 +1,96 @@
+# S6-T29 rework 1, Part B: the orders for the two timed sets the orchestrator's rework brief asks (V3: what the
+# bitcode route does apart from the outliner). Written, committed and pushed before any run of them; no number of
+# these sets exists as they are written. orders.txt is unchanged. The runs wait for the orchestrator's word; the gate,
+# the harness and the rule about refusals are orders.txt's, unchanged (a refused run is owed, never retried in a loop).
+#
+# Each set is taken by
+#   bash scripts/prototypes/s6t29/run_set.sh <scratch> SET 0 scripts/prototypes/s6t29/orders-rework1.txt
+# after scripts/prototypes/s6t29/prepare.sh <scratch> scripts/prototypes/s6t29/orders-rework1.txt check (each
+# variant's own index copy and its answers, every sha: line). After the two sets: pmset -g log is read for Sleep,
+# Wake and DarkWake in the window, as before; the time the last run ends goes to <scratch>/timing-done-rework1.txt.
+#
+# BUILDS (all 28592b6; docs/evidence/s6-t29/builds.txt):
+#   S   C-S      as committed (byte for byte the committed native)
+#   S2  C-S-aa2  S again from its own archive and caches (the same bytes): the noise reference
+#   Sr  C-Sr     the bitcode route with the outliner on: o.patch with builds.sh's OBASE (O's flags without
+#                -mno-outline). Library byte for byte C-Sr-asm (route-check.txt): __text 772,316 B (S +4,300),
+#                2,944 outlined functions as S; 219 of 632 read-path functions differ from S in code
+#   O   C-O      the route with the outliner off (orders.txt's O)
+# Every variant opens its own copy of 28592b6's S index (the same bytes in every mode: answers.txt).
+#
+# SET R (read; runs 71-75; 4 variants x 3 corpora = 12 processes a run). Cells: orders.txt's (open, every warm
+#   query under content, filename and both, every find; 166 judged). Latin square: the builds rotated left by
+#   round((r - 1) * 4 / 5) = 0, 1, 2, 2, 3 in runs 71 to 75; corpora rotated by (r - 1) mod 3.
+#   Estimate: S6-T29's AS and AO sets took 6.2 s a process, so about 75 s a run, about 6 to 7 minutes.
+#   Read with:
+#     python3 -I scripts/prototypes/s6t29/speed.py S S2,Sr,O <rows 71-75>   (each against today; S2 is the noise)
+#     python3 -I scripts/prototypes/s6t29/speed.py Sr O <rows 71-75>        (the outliner alone, on the route)
+#   EXPECTATIONS, before measuring:
+#   - S2 against S (the same bytes): 160 or more of 166 cells within T; at most 6 slower by T and at most 6 faster
+#     (S6-T29's identical builds moved 0 to 6 cells: docs/evidence/s6-t29/moves.txt); every group median within
+#     +-2 %.
+#   - Sr against S: within noise. No more cells slower or faster by T than S2 shows plus 6, and every group median
+#     within +-3 %. (Sr's code differs in 219 read-path functions, but its __text is only 0.6 % larger and it keeps
+#     the outliner.)
+#   - O against Sr: as O against S in set O: no cell slower by T, 50 or more faster, group medians -5 to -25 %.
+#     That is: O's speed-up comes from the outliner being off, not from the route.
+#   - O against S: as in set O (66 faster, 0 slower), within the noise S2 shows.
+#
+# SET WR (writer; runs 81-85; 4 searchd x 3 corpora = 12 turns a run; five full builds and five one-file updates
+#   per turn, writer_times.py unchanged). Latin square as set R.
+#   Estimate: set W took 10.5 s a turn, so about 2 min 6 s a run, about 10 to 11 minutes. Work folders about
+#   2.6 GB a run, 13 GB for the set (35 GB free when written).
+#   Read with:
+#     python3 -I scripts/prototypes/s6t29/writer_summary.py wS <writer rows 81-85>
+#     python3 -I scripts/prototypes/s6t29/writer_summary.py wSr <writer rows 81-85>
+#   EXPECTATIONS, before measuring:
+#   - wS2 within 2 % of wS on full builds and updates, every corpus.
+#   - wSr within 1.5 % of wS on full builds (the route alone costs nothing measurable).
+#   - wO against wSr: +3 to +4.5 % on full builds, as wO against wS in set W: O's writer cost comes from the
+#     outliner being off. Updates within 5 % either way.
+#
+# TOTAL: about 17 minutes of runs (R about 6.5, WR about 10.5), about 20 with the gaps. Order: R, then WR.
+#
+# SETS AND RUNS
+set:R S S2 Sr O
+runs:R 71 72 73 74 75
+set:WR wS wS2 wSr wO
+runs:WR 81 82 83 84 85
+run71:S S2 Sr O
+corpora71:timing-10k prose-10k tamil-10k
+run72:S2 Sr O S
+corpora72:prose-10k tamil-10k timing-10k
+run73:Sr O S S2
+corpora73:tamil-10k timing-10k prose-10k
+run74:Sr O S S2
+corpora74:timing-10k prose-10k tamil-10k
+run75:O S S2 Sr
+corpora75:prose-10k tamil-10k timing-10k
+writer81:wS wS2 wSr wO
+wcorpora81:timing-10k prose-10k tamil-10k
+writer82:wS2 wSr wO wS
+wcorpora82:prose-10k tamil-10k timing-10k
+writer83:wSr wO wS wS2
+wcorpora83:tamil-10k timing-10k prose-10k
+writer84:wSr wO wS wS2
+wcorpora84:timing-10k prose-10k tamil-10k
+writer85:wO wS wS2 wSr
+wcorpora85:prose-10k tamil-10k timing-10k
+# VARIANTS: `variant:NAME BUILD TREE`; WRITER BUILDS: `writerbin:NAME BUILD`
+variant:S C-S C
+variant:S2 C-S-aa2 C
+variant:Sr C-Sr C
+variant:O C-O C
+writerbin:wS C-S
+writerbin:wS2 C-S-aa2
+writerbin:wSr C-Sr
+writerbin:wO C-O
+# SHA256 (first 16 hex digits)
+sha:S cbd5919cf19f9d54
+sha:S2 cbd5919cf19f9d54
+sha:Sr 5cca5b29acb59557
+sha:O 1b2788853e8142fa
+sha:wS 80b0640be7d53764
+sha:wS2 80b0640be7d53764
+sha:wSr 7430beaccaa7ea11
+sha:wO b83195e098ee65a8

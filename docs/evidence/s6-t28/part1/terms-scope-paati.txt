@@ -1,0 +1,14 @@
+home/house/damp-bedroom.md
+  index-wide statistics: ['spots', 'window', 'the', 'by', 'anti', 'chest', 'drawers', 'empty', 'gets', 'hand', 'help', 'helps']
+  visible scope only:    ['spots', 'window', 'by', 'the', 'anti', 'chest', 'drawers', 'empty', 'gets', 'hand', 'help', 'helps']
+journal/2026-03-01.md
+  index-wide statistics: ['stayed', 'sunday', 'march', 'queue', 'rack', 'walked', 'the', 'chapters', 'his', 'long', 'park', 'windscreen']
+  visible scope only:    ['stayed', 'sunday', 'march', 'queue', 'rack', 'walked', 'chapters', 'his', 'long', 'park', 'the', 'windscreen']
+journal/2026-03-31.md
+  index-wide statistics: ['yard', 'bins', 'march', 'tuesday', 'walked', 'park', 'put', 'round', 'swept', 'the', 'panel', 'pickle']
+  visible scope only:    ['yard', 'bins', 'march', 'tuesday', 'walked', 'park', 'put', 'round', 'swept', 'panel', 'pickle', 'rattled']
+journal/2026-04-21.md
+  index-wide statistics: ['april', 'yard', 'ate', 'bins', 'once', 'queue', 'tuesday', 'the', 'long', 'for', 'office', 'pasta']
+  visible scope only:    ['april', 'yard', 'ate', 'bins', 'once', 'queue', 'tuesday', 'long', 'the', 'for', 'office', 'pasta']
+hidden: the 7 files under 'paati/' (10 of 454 chunks)
+visible files whose 12 terms differ between index-wide and visible-scope statistics: 13 of 263

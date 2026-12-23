@@ -36,9 +36,11 @@ ZIG_DIR="$(cd -P "$PACKAGE_DIR/../../../zig" && pwd)"
 
 echo "tool/build_native.sh: building with $("$ZIG" version) from $ZIG_DIR"
 
+# S6-T29 (docs/decisions/0008-how-the-library-is-built.md, F): the natives
+# ship ReleaseFast, stripped (zig/build.zig); ReleaseSmall until 0.13.0.
 (
   cd "$ZIG_DIR"
-  "$ZIG" build lib -Doptimize=ReleaseSmall --summary all
+  "$ZIG" build lib -Doptimize=ReleaseFast --summary all
 )
 
 MACOS_LIB="$ZIG_DIR/zig-out/lib/aarch64-macos/libsearch_simpli.dylib"

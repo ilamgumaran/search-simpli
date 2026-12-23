@@ -1,0 +1,3 @@
+S6-T28 verifier, fourth pass (V5): the committed summaries reproduced from the committed rows.
+python3 -I scripts/prototypes/s6t14/summarize.py main head main2,cl,ci docs/evidence/s6-t28/rework4-timing/query-run{1..5}.jsonl: byte for byte summary.txt (cmp)
+python3 -I scripts/prototypes/s6t28/timing/writer_summary.py docs/evidence/s6-t28/rework4-timing/writer-run{1..5}.jsonl: byte for byte writer-summary.txt (cmp)

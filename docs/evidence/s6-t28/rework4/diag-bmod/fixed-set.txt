@@ -1,0 +1,43 @@
+diag bmod lib cbd5919cf19f9d54 Section __text: 768016 start 09:18:42
+run 1 end 2026-12-03 09:19:58
+run 2 end 2026-12-03 09:21:14
+run 3 end 2026-12-03 09:22:31
+gates: 36 passed, 0 refused; end 09:22:31
+experiment bmod; 34 cells of the fixed set; in us: main, d(main2), d(head), d(bmod), T
+  prose-10k   find phrase you get bowls                    117.2    -15.8    +12.5     +9.1   10.0 (3 runs)
+  prose-10k   warm both across lengthy seeming 04276       563.8     -5.9    +67.1    -11.2   10.0 (3 runs)
+  prose-10k   warm both bazecha                             13.0     -0.0     -0.1     +0.1   10.0 (3 runs)
+  prose-10k   warm both benico                              14.1     -0.9     +0.2     -0.2   10.0 (3 runs)
+  prose-10k   warm both drink                              390.4     -1.1    +58.4    -18.0   10.0 (3 runs)
+  prose-10k   warm both hashing                            192.2     -3.4    +26.1     -4.9   10.0 (3 runs)
+  prose-10k   warm both have                               356.6     -2.9    +36.3     -3.3   10.0 (3 runs)
+  prose-10k   warm both have drink                         587.6     +0.2    +70.7    -13.3   10.0 (3 runs)
+  prose-10k   warm both hybrid retrieval                    20.4     -1.1     +0.9     -0.0   10.0 (3 runs)
+  prose-10k   warm both retrieval hybrid                    21.0     -0.5     +0.3     +0.1   10.0 (3 runs)
+  prose-10k   warm both system                             374.2     -3.5    +49.1     -4.5   10.0 (3 runs)
+  prose-10k   warm both system systems                     396.5     -3.5    +48.1    -15.5   10.0 (3 runs)
+  prose-10k   warm both systems system                     400.1     -4.4    +44.2    -20.4   10.0 (3 runs)
+  prose-10k   warm both the                                537.2     +0.4    +48.8    -10.7   10.0 (3 runs)
+  prose-10k   warm both the within                         673.8     -3.0    +80.9     -5.8   10.0 (3 runs)
+  prose-10k   warm both within                             466.3     +0.1    +61.9    -16.8   10.0 (3 runs)
+  prose-10k   warm filename across lengthy seeming 042     365.3     +1.6    +51.9     -8.5   10.0 (3 runs)
+  prose-10k   warm filename bazecha                          3.1     +0.0     +0.1     -0.0   10.0 (3 runs)
+  prose-10k   warm filename benico                           3.1     -0.0     +0.0     -0.1   10.0 (3 runs)
+  prose-10k   warm filename drink                          212.2     -1.0    +33.2     -5.9   10.0 (3 runs)
+  prose-10k   warm filename hashing                          3.0     -0.1     +0.1     +0.1   10.0 (3 runs)
+  prose-10k   warm filename have                             2.9     -0.1     +0.0     +0.0   10.0 (3 runs)
+  prose-10k   warm filename have drink                     217.2     +0.0    +37.5     -5.1   10.0 (3 runs)
+  prose-10k   warm filename hybrid retrieval                 3.6     -0.1     +0.2     +0.0   10.0 (3 runs)
+  prose-10k   warm filename retrieval hybrid                 3.6     +0.0     +0.3     +0.0   10.0 (3 runs)
+  prose-10k   warm filename system                         292.0     -0.4    +41.8     -9.9   10.0 (3 runs)
+  prose-10k   warm filename system systems                 300.3     -4.5    +41.3    -13.5   10.0 (3 runs)
+  prose-10k   warm filename systems system                 302.4     +0.0    +43.6    -14.2   10.0 (3 runs)
+  prose-10k   warm filename the                              2.9     -0.2     +0.0     +0.1   10.0 (3 runs)
+  prose-10k   warm filename the within                     338.2     -1.9    +44.5     -7.2   10.0 (3 runs)
+  prose-10k   warm filename within                         332.6     +1.2    +45.9     -5.3   10.0 (3 runs)
+  tamil-10k   find words கீகசை                            2962.2    -61.0    +44.4    +12.7   29.6 (3 runs)
+  timing-10k  find words from                             2993.8    -29.2    +52.9     -3.4   29.9 (3 runs)
+  timing-10k  open                                        5721.0   -122.4   -254.2   -136.5   57.2 (3 runs)
+prose-10k warm filename and both, 30 cells: median d(head) +39.4 us, median d(bmod) -5.2 us
+(a) median at most a quarter of head's: yes; (b) cells over T and over main2 by T: 0
+verdict: bmod REMOVES the added time on the fixed set

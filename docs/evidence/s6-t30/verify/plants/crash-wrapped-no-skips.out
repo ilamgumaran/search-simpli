@@ -1,0 +1,2 @@
+test_crash (tests.test_plant.C) ... about to end the process
+::error title=python3 -m unittest -v tests.test_plant exited 3; no failing test parsed::last lines of the output:%0Atest_crash (tests.test_plant.C) ... about to end the process

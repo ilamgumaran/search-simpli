@@ -1,0 +1,64 @@
+28592b6's natives per mode (bytes; delta against the committed natives)
+mode   native                             size      delta     __text      delta  sha256
+committed macOS dylib                     1243240         +0     768016         +0  cbd5919cf19f9d54
+committed iOS framework binary            1240984         +0     766964         +0  34a1a52393ea52cb
+committed Android .so                     1221960         +0     797684         +0  9e8663b628a74847
+S      macOS dylib                     1243240         +0     768016         +0  cbd5919cf19f9d54
+S      iOS framework binary            1240984         +0     766964         +0  34a1a52393ea52cb
+S      Android .so                     1221960         +0     797684         +0  9e8663b628a74847
+F      macOS dylib                     2012824    +769584    1635168    +867152  43d0e6b9860e72d9
+F      iOS framework binary            1989984    +749000    1616044    +849080  9230e346f57777fd
+F      Android .so                     2042152    +820192    1662740    +865056  f09201f59783a70e
+M      macOS dylib                     1994888    +751648    1598844    +830828  842b9c856cee27bf
+M      iOS framework binary            1955744    +714760    1579860    +812896  8c143d7f05716b5f
+M      Android .so                     2015784    +793824    1627044    +829360  48faaa54fe9ff112
+O      macOS dylib                     1242200      -1040     880652    +112636  1b2788853e8142fa
+O      iOS framework binary            1237928      -3056     877884    +110920  3b8d443a798bd12a
+O      Android .so                     1244792     +22832     893184     +95500  c8e1471ee495edb7
+
+check_native.sh, each archive's own copy on that archive's natives
+C-S: exit 0
+    check_native: macos-arm64 memcpy at 0x740 (315 calls against 185): word-wise (8 q-register moves, no byte loop)
+    check_native: android-arm64 memcpy at 0x6b948 (640 calls against 195): word-wise (8 q-register moves, no byte loop)
+    check_native: ios-arm64 memcpy at 0x5b00 (318 calls against 179): word-wise (8 q-register moves, no byte loop)
+    check_native: ok (macos-arm64, android-arm64, ios-arm64 framework; 4 segments 16 KiB aligned; memcpy word-wise in all three)
+C-F: exit 0
+    check_native: macos-arm64 memcpy at 0x740 (1633 calls against 756): word-wise (8 q-register moves, no byte loop)
+    check_native: android-arm64 memcpy at 0x60aac (1649 calls against 752): word-wise (8 q-register moves, no byte loop)
+    check_native: ios-arm64 memcpy at 0x5e6c (1627 calls against 753): word-wise (8 q-register moves, no byte loop)
+    check_native: ok (macos-arm64, android-arm64, ios-arm64 framework; 4 segments 16 KiB aligned; memcpy word-wise in all three)
+C-M: exit 0
+    check_native: macos-arm64 memcpy at 0x740 (1567 calls against 746): word-wise (8 q-register moves, no byte loop)
+    check_native: android-arm64 memcpy at 0x62eb4 (1608 calls against 742): word-wise (8 q-register moves, no byte loop)
+    check_native: ios-arm64 memcpy at 0x5e6c (1564 calls against 743): word-wise (8 q-register moves, no byte loop)
+    check_native: ok (macos-arm64, android-arm64, ios-arm64 framework; 4 segments 16 KiB aligned; memcpy word-wise in all three)
+C-O: exit 0
+    check_native: macos-arm64 memcpy at 0x740 (1028 calls against 464): word-wise (8 q-register moves, no byte loop)
+    check_native: android-arm64 memcpy at 0x59d68 (1033 calls against 464): word-wise (8 q-register moves, no byte loop)
+    check_native: ios-arm64 memcpy at 0x5b00 (1031 calls against 464): word-wise (8 q-register moves, no byte loop)
+    check_native: ok (macos-arm64, android-arm64, ios-arm64 framework; 4 segments 16 KiB aligned; memcpy word-wise in all three)
+
+every tree's macOS dylib in every mode (timed builds; main2 = A-<mode>-2)
+build          size     __text  outlined  sha256
+A-S         1100488     653912      2662  a823dbf36a466a91   searchd 1280200 B 2452601a91b25944
+B-S         1231736     757960      3066  bca34daa6c481005   searchd 1446856 B 9f6a64ceb16cf961
+C-S         1243240     768016      2944  cbd5919cf19f9d54   searchd 1458200 B 80b0640be7d53764
+A-F         1733608    1368992         0  b4ccb5a3ebd0a42f   searchd 2061448 B e2826dfcc2651559
+A-F-2       1733608    1368992         0  b4ccb5a3ebd0a42f   searchd 2061448 B e2826dfcc2651559
+B-F         2012824    1635168         0  43d0e6b9860e72d9   searchd 2389816 B 15d437328525f0f2
+C-F         2012824    1635168         0  43d0e6b9860e72d9   searchd 2389816 B 15d437328525f0f2
+A-M         1699032    1335092       378  d0e8fbea75903845   searchd 2043480 B 47c68519e0c4ddca
+A-M-2       1699032    1335092       378  d0e8fbea75903845   searchd 2043480 B 47c68519e0c4ddca
+B-M         1950456    1562432       507  848c78fad425c679   searchd 2327896 B e9242c3d1079ff9d
+C-M         1994888    1598844       384  842b9c856cee27bf   searchd 2355944 B 93bcf7e4c1eae451
+A-O         1077784     747264        20  dee149d4ea83b47e   searchd 1257864 B 0d1fa42ed3d90d4e
+A-O-2       1077784     747264        20  dee149d4ea83b47e   searchd 1257864 B 0d1fa42ed3d90d4e
+B-O         1225784     871240        23  e80ffc68390414cd   searchd 1438600 B 275279d9e9ac4bd6
+C-O         1242200     880652        23  1b2788853e8142fa   searchd 1438600 B b83195e098ee65a8
+
+compressed (zlib level 6, zip's default deflate: what an .ipa, or an .apk storing the .so compressed, carries)
+committed   macOS dylib: 639,176 B (+0)  iOS framework binary: 631,976 B (+0)  Android .so: 663,229 B (+0)
+S           macOS dylib: 639,176 B (+0)  iOS framework binary: 631,976 B (+0)  Android .so: 663,229 B (+0)
+F           macOS dylib: 949,818 B (+310,642)  iOS framework binary: 927,051 B (+295,075)  Android .so: 975,577 B (+312,348)
+M           macOS dylib: 945,137 B (+305,961)  iOS framework binary: 922,008 B (+290,032)  Android .so: 970,705 B (+307,476)
+O           macOS dylib: 604,488 B (-34,688)  iOS framework binary: 599,506 B (-32,470)  Android .so: 633,854 B (-29,375)

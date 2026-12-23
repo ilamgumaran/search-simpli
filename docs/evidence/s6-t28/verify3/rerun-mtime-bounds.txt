@@ -1,0 +1,4 @@
+== python3 -I <repo>/docs/evidence/s6-t28/verify2/mtime_bounds.py $S/v3/rerun/mtb $S/bin/r3-dbg/bin/searchd $S/bin/r3-rs/bin/searchd
+r3-dbg: apply exits 0, 0; 30 values; wrong []; warnings []; folder-profile exit 0
+r3-rs: apply exits 0, 0; 30 values; wrong []; warnings []; folder-profile exit 0
+   (exit 0)

@@ -10,18 +10,50 @@
  * Design summary
  * ---------------------------------------------------------------------------
  *
- * Handle:  ss_open() reads one published snapshot directory (as written by
+ * Handle:  ss_open() opens one published snapshot directory (as written by
  *          `searchd init-demo`, `searchd import-json`, or ss_import_json())
- *          into freshly allocated, immutable, in-memory workspaces and
- *          returns an opaque handle. Every later call reads that snapshot;
- *          none of them touch the filesystem again. ss_close() frees it.
- *          There is no engine-wide global mutable state: everything a query
- *          needs lives either in the handle (the decoded snapshot) or in
- *          memory allocated fresh for that one call.
+ *          and returns an opaque handle. It maps the documents and lexical
+ *          section files read-only and private (a section whose mapping the
+ *          system refuses, for any reason, is read into memory instead),
+ *          checks them through the mapping, and decodes the dictionary, the
+ *          posting lists and the document records into freshly allocated,
+ *          immutable memory. Later calls read that memory and the mapped
+ *          pages (the document text and the positions are read from them),
+ *          and the source and file-name sections through files the handle
+ *          keeps open and reads at their first use. ss_close() unmaps and
+ *          frees it. There is no engine-wide global mutable state:
+ *          everything a query needs lives either in the handle (the decoded
+ *          snapshot and its mappings) or in memory allocated fresh for that
+ *          one call.
  *
- * Allocation: every byte this library allocates — the handle's internal
- *          buffers and every JSON string it returns — comes from the C
+ * Allocation: every JSON string this library returns comes from the C
  *          allocator (malloc/free), so `ss_free()` is exactly `free()`.
+ *          The handle's decoded snapshot and the working memory of a write
+ *          (ss_apply_changes, ss_index_folder, ss_import_json) do not: they
+ *          are pages the library maps itself and returns to the system at
+ *          ss_close() and when the call returns, so malloc statistics do
+ *          not count them. An open handle holds the decoded dictionary and
+ *          posting lists, and maps the documents and lexical section
+ *          files read-only instead of reading them (S6-T35; macOS arm64,
+ *          physical footprint): 211.5 MiB at 24,000 small text files of
+ *          invented words with a number (almost every term new: the case
+ *          that holds most; 299.3 before), 29.5 MiB at 24,000 files of
+ *          Zipf-weighted words, as in text (91.1 before). A handle still
+ *          grows with the number of distinct terms, and a host that writes
+ *          while a handle is open pays both. Never let anything rewrite,
+ *          truncate, restore or sync an index's files in place while a
+ *          handle is open (close it first), and keep the index on storage
+ *          that stays: a truncation can end the process with a bus error on
+ *          Linux and Android (not measured), a rewrite in place may be read
+ *          there unchecked, and a read error of the storage ends the
+ *          process (from the mapping's semantics; not measured), also inside
+ *          ss_open, where a read at open used to return an error. On macOS a truncation and a same-length rewrite changed
+ *          no answer in the one measurement. Under a file protection class
+ *          that locks with the screen a handle open at the lock may end the
+ *          process at its next read (not measured). See
+ *          docs/generation-lifecycle.md. The
+ *          mapped pages are counted in the resident size `ps` shows, not in
+ *          the physical footprint.
  *          Never call ss_free() on the result of ss_version() (a static
  *          string) or on a NULL pointer combined with any pointer this
  *          library did not return.
@@ -184,11 +216,34 @@
  * request field, error code or index format version changes. A folder
  * scan with nothing prepared is on the command line only (searchd scan
  * --folder). */
-/* Contract 2.11.0 (S6-T27) adds two ss_query() options, "per_file" and
+/* Contract 2.11.0 (S6-T28) adds ss_profile() and ss_folder_profile(): what
+ * one file, or the files in scope, hold without reading them (kind, size,
+ * lines, scripts, title, headings, terms, dates, numbers, table shape,
+ * modified time, content hash, exact copies), read-only
+ * (docs/requirements/cap-27-a-profile-per-file.md, docs/decisions/0007-a-
+ * profile-per-file.md). Every build and update also writes a profile
+ * section, profile-N.hybprf, bound by a "profile" key of the manifest's
+ * meta, which older libraries ignore; a walk records each file's
+ * modification time in the state. Additive: no other function, request
+ * field, error code or index format version changes; ss_list_files still
+ * writes "mtime_ms": null. */
+/* Contract 2.12.0 (S6-T56, CAP-28): an update that changes nothing writes
+ * nothing. When ss_apply_changes, or ss_index_folder with "update", would
+ * publish a generation that differs from the current one only in its number
+ * and what carries it, it keeps the current generation: no file is written,
+ * no file is pruned, the report's "generation" is the one that stays
+ * current, and the report ends with "published": false. That field is absent
+ * from the report of an update that wrote a generation, so a caller that
+ * sends "expect_generation" takes the number from the report, not the last
+ * number plus one. A changed modification time counts as a change. No
+ * function, request field, error code or index format version changes;
+ * every byte an update that publishes writes is as before
+ * (docs/requirements/cap-28-an-update-that-changes-nothing-writes-nothing.md). */
+/* Contract 2.13.0 (S6-T27) adds two ss_query() options, "per_file" and
  * "collapse", and the result fields they give: "same_file_rank",
  * "also_in" and "also_in_more" (docs/requirements/cap-26-passages.md).
  * Additive: with neither option set, or set to its default, the report
- * is byte for byte what 2.10.0 gave; no function, error code or index
+ * is byte for byte what 2.12.0 gave; no function, error code or index
  * format version changes. */
 #ifndef SEARCH_SIMPLI_H
 #define SEARCH_SIMPLI_H
@@ -218,7 +273,7 @@ typedef struct ss_handle ss_handle;
 
 /*
  * The engine contract/build version (contracts/CONTRACTS_VERSION), e.g.
- * "2.11.0". The returned pointer is static storage owned by the library:
+ * "2.13.0". The returned pointer is static storage owned by the library:
  * never pass it to ss_free(). Cannot fail.
  */
 const char *ss_version(void);
@@ -236,7 +291,11 @@ const char *ss_last_error(void);
 /*
  * Open the published snapshot directory at `dir_path` (a null-terminated
  * path, absolute or relative to the process's current directory) and decode
- * its current generation into freshly allocated workspaces.
+ * its current generation: the documents and lexical section files are
+ * mapped read-only (read into memory where the system refuses a mapping),
+ * checked through the mapping, and the dictionary, lists and records
+ * decoded into freshly allocated workspaces. Those files must stay
+ * unchanged until ss_close() (docs/generation-lifecycle.md).
  *
  * Returns an opaque handle on success, or NULL on any I/O or validation
  * failure (missing/corrupt MANIFEST, checksum mismatch, cross-section count
@@ -266,7 +325,9 @@ ss_handle *ss_open(const char *dir_path);
 /*
  * Free everything ss_open() allocated for `handle`. `handle` may be NULL
  * (no-op). Do not call any other ss_* function with `handle` afterward, and
- * do not call ss_close() twice on the same handle.
+ * do not call ss_close() twice on the same handle: both are undefined, and
+ * since the handle's memory is returned to the system at ss_close() they
+ * usually fault (they used to abort in free() or read stale memory).
  */
 void ss_close(ss_handle *handle);
 
@@ -362,7 +423,7 @@ char *ss_status(ss_handle *handle);
  *                                       naming the check, while content
  *                                       queries keep working)
  *                   "per_file"          integer 1-5, default 1 (since
- *                                       2.11.0): under "both", up to this
+ *                                       2.13.0): under "both", up to this
  *                                       many chunks of one file, in score
  *                                       order (a tie in reading order),
  *                                       each at least half the body
@@ -372,7 +433,7 @@ char *ss_status(ss_handle *handle);
  *                                       results. Accepted with no effect
  *                                       under "content" and "filename".
  *                   "collapse"          "none" (default) | "exact" (since
- *                                       2.11.0): results whose chunk texts
+ *                                       2.13.0): results whose chunk texts
  *                                       are equal after each run of tab, LF,
  *                                       VT, FF, CR and space becomes one
  *                                       space and the ends are trimmed keep
@@ -467,10 +528,10 @@ char *ss_status(ss_handle *handle);
  *               vector_ignored, then candidate_depth_cut.
  *   "request"   {"analyzer_id", "retrieval_mode", "top_k", "candidate_k",
  *               "path_prefix"}: what the engine used, defaults filled in
- *               (path_prefix is null when none). Since 2.11.0 it ends with
+ *               (path_prefix is null when none). Since 2.13.0 it ends with
  *               "per_file" when above 1 and "collapse" when "exact".
  *
- * Since contract 2.11.0 a result may end with (each absent otherwise):
+ * Since contract 2.13.0 a result may end with (each absent otherwise):
  *
  *   "same_file_rank"  with per_file above 1 under "both": 1 for a file's
  *               first result, 2.. for the chunks that follow it.
@@ -492,7 +553,7 @@ char *ss_status(ss_handle *handle);
  *
  * Returns NULL on failure — query_text that is not valid UTF-8, invalid top_k/candidate_k, a wrong-sized or
  * invalid (non-finite or norm-overflowing) query_vector, malformed options_json, an unknown
- * retrieval_mode, or (2.11.0) a per_file outside 1-5 ("ss_query: per_file must be 1..5
+ * retrieval_mode, or (2.13.0) a per_file outside 1-5 ("ss_query: per_file must be 1..5
  * (InvalidPerFile)") or a collapse other than "none" or "exact" ("ss_query: collapse must be
  * none or exact (InvalidCollapse)") — see ss_last_error(). `handle` must not be NULL.
  */
@@ -579,7 +640,7 @@ int64_t ss_import_json(const char *dir_path, const char *bytes, size_t bytes_len
  * Free a pointer previously returned by ss_status(), ss_query(),
  * ss_evidence(), ss_index_folder() or a 2.0.0 function (ss_find,
  * ss_outline, ss_read_span, ss_list_files, ss_roots, ss_apply_changes,
- * and since 2.10.0 ss_scan). `ptr` may be NULL (no-op). Never call this on the result
+ * since 2.10.0 ss_scan, and since 2.11.0 ss_profile and ss_folder_profile). `ptr` may be NULL (no-op). Never call this on the result
  * of ss_version() or ss_last_error() (both static storage, not caller-owned).
  */
 void ss_free(char *ptr);
@@ -682,6 +743,14 @@ void ss_free(char *ptr);
  * not trusted: the update re-indexes every file and reports
  * "recovered": "missing_manifest".
  *
+ * Contract 2.12.0: with "update": true, a call that would publish a
+ * generation differing from the current one only in its number and what
+ * carries it writes nothing and prunes nothing: the report's "generation"
+ * is the one that stays current, "added", "changed", "removed" and
+ * "moved" are 0, and so is "roots_removed", and the report ends with
+ * "published": false (the field is absent from the report of an update
+ * that wrote a generation). A changed modification time is a change.
+ *
  * A file larger than max_file_bytes is tombstoned, not silently kept: it is
  * counted (and named) under "too_large"/"too_large_paths", and its
  * previously indexed chunks (if any) are dropped from this generation. A
@@ -706,6 +775,21 @@ void ss_free(char *ptr);
  * UTF-8 is "unreadable", as before. A file of the previous generation that
  * is now not read is "removed". Not-read files are not in the manifest's
  * skipped list and do not make a scope "truncated".
+ *
+ * What the call does to dir_path, and what the host must and must not do:
+ * with "update": true it takes the path of ss_apply_changes, and every duty
+ * stated there under "While a write runs" holds for dir_path the same way
+ * (read that comment: it is not repeated). In short: it maps the previous
+ * generation's section files read-only and writes the new generation's two
+ * large sections to files named "ss-tmp-<16 hex digits>.part" in dir_path
+ * that it renames into place, so it needs free space for the new generation
+ * once; nothing else may write, delete, move, replace or sync a file in
+ * dir_path while a write may run; a host never gives a file of its own a name
+ * of that shape; a kill can leave such names and the next write that takes
+ * the writer lease (this call with "update": true, and ss_apply_changes)
+ * removes up to 64 of them; dir_path must not be in iCloud Drive or a folder
+ * a tool syncs or backs up. A full rebuild (no "update") makes temporaries of
+ * the same name shape too, so the same duties hold for it.
  *
  * Returns NULL on failure — a missing/unreadable folder_path, an
  * unrecognized "analyzer", or (with "update": true) `dir_path` already
@@ -813,6 +897,40 @@ char *ss_scan(ss_handle *handle, const char *request_json);
 char *ss_outline(ss_handle *handle, const char *request_json);
 
 /*
+ * Contract 2.11.0: one file's profile-v1 record. Request: "root_id",
+ * "path" (both required), "roots", "principal_labels". Result, after the
+ * envelope: "profile", the record {"root_id","path","kind" (prose |
+ * markdown | table | structured | log | source | list | other-text),
+ * "bytes","lines","scripts" [{"script","percent"}] (at most 3),"title"
+ * (or null),"headings" (at most 12, each at most 120 code points),"terms"
+ * (12, tf x idf over the file's chunks, N and df the visible scope's),
+ * "dates" {"count","earliest","latest","ambiguous_dates","months" (at most
+ * the latest 24 "YYYY-MM"),"months_more"},"numbers" {"plain","amounts"},
+ * "table" ({"delimiter","columns","rows","header"} or null),"modified_ms"
+ * (or null),"content_hash" (SHA-256 hex, null when the bytes are not
+ * kept),"same_as" (other files in scope with that hash)}; or null with the
+ * warning "not_profiled" for a pending file, or a file whose bytes are not
+ * kept in an index without the profile section. Refusals:
+ * SS_ERR_NOT_FOUND "not indexed or not retained: <root>/<path>" for an
+ * unknown or hidden file, exactly as ss_outline.
+ */
+char *ss_profile(ss_handle *handle, const char *request_json);
+
+/*
+ * Contract 2.11.0: the counts over the files ss_list_files gives for the
+ * same scope. Request: "roots", "path_prefix", "principal_labels". Result,
+ * after the envelope: "files" (profiled), "not_profiled" (with the warning
+ * "not_profiled" when not 0), "kinds" {each of the eight kinds},
+ * "scripts" [{"script","files"}] (by first script, most first),
+ * "folders" [{"root_id","folder","files"}] (first path component, "" at a
+ * root's top), "dates" {"files","earliest","latest"}, "terms" (20, summed
+ * tf x idf; path_prefix narrows the files summed, not N and df), "copies"
+ * {"files","groups"}. Refusals: SS_ERR_INVALID_ARGUMENT for an unknown
+ * field.
+ */
+char *ss_folder_profile(ss_handle *handle, const char *request_json);
+
+/*
  * Lines of one file, byte for byte. Request: "root_id", "path",
  * "start_line", "end_line" (1-based, inclusive; all required),
  * "context_lines" (0-20, default 0), "roots", "principal_labels". An
@@ -851,12 +969,73 @@ char *ss_roots(ss_handle *handle, const char *options_json);
 /*
  * Publish one new generation in `dir_path` (created if missing) from
  * host-fed changes, exactly as `searchd apply` does
- * (docs/folder-knowledge-implementation.md section 6). Close and reopen
- * any handle on `dir_path` afterwards to see it. Until then a handle keeps
+ * (docs/folder-knowledge-implementation.md section 6); since 2.12.0,
+ * changes that change nothing publish nothing and the report ends with
+ * "published": false. After a call that published, close and reopen any
+ * handle on `dir_path` to see it; after one that kept its generation, a
+ * handle open on it already answers it. Until a reopen a handle keeps
  * answering the generation it opened, in every build mode, also after this
  * call prunes that generation's files ("keep_generations"): the handle holds
  * its section files from ss_open and its lazy loads read those bytes
  * (S4-T6; zig/tests/abi_test.c).
+ *
+ * While a write runs it maps the previous generation's section files
+ * read-only (S6-T37) and, over an existing index, writes the new
+ * generation's lexical and documents sections to files in the index folder
+ * and maps those (S6-T38; the merge's three parts are the only files it
+ * unlinks as soon as they are open, the two sections keep a name, below).
+ * So nothing may rewrite,
+ * truncate, restore or sync an index's files in place while a write is
+ * running, and a read error of the storage on a mapped file ends the
+ * process (from the mapping's semantics; not measured). Free space: such a
+ * write needs room in the index folder for the new generation's sections
+ * once, as 0.13.6 did (0.13.7 needed them twice: since 0.13.8 each of the two
+ * large sections is written once, to a file that is then renamed into
+ * place). While it runs the folder holds up to two files named
+ * "ss-tmp-<16 hex digits>.part", each up to the size of one of those
+ * sections (measured on a Mac, 92 MB together at the twelfth call of 2,000
+ * small files of a term-heavy series, 190 MB for the same call of larger
+ * files); a kill or a power loss can leave them, and the next write removes
+ * up to 64 names of exactly that shape a write (a kill leaves at most two),
+ * so a host must never give a file of its own such a name, and must not
+ * delete, move, replace or sync one while a write may be running. From
+ * 0.13.10, every temporary the publish renames (a section's, the manifest's,
+ * the source, state, profile and file-name files', the copy's own) is known
+ * by identity: the file is kept open from its sync until the look before the
+ * manifest is written (a descriptor that holds a file keeps its inode number
+ * from any other file, which some Linux file systems otherwise give to the
+ * next file at once), the temporary's name must hold it just before the
+ * rename and the final name just after it, and each file renamed into place
+ * is looked at once more just before the manifest is written. A file whose
+ * size after the write is not the bytes written is another file. A file put
+ * at one of those names by anyone else is never published when the write
+ * succeeds: the engine publishes its own bytes, written again from memory
+ * once, and a second mismatch fails the write cleanly (for a file other than
+ * the manifest, the previous generation whole; once a foreign file has taken
+ * the manifest's name by its replacing rename, a write that then fails leaves
+ * that file at the name, or none, and the index must be rebuilt). The pointer
+ * file is always a replacing rename, written after the manifest, so a second
+ * mismatch there fails a write whose generation is already published. A
+ * second name of the engine's file (a hard link) counts as another file. The
+ * identity is checked, not the bytes: a file changed in place, or put at a
+ * canonical name or at the manifest after the last look, is found by the
+ * checksum the manifest records for it when that file is next read: the
+ * documents and lexical sections at the next open (which fails), the file-
+ * name sections at the open or the first file-name query, the source section
+ * at its first read (read_span and outline answer CAPACITY) and at the next
+ * write (which fails), the state section only at the next write (which
+ * fails), and the profile section at each use (a damaged one is ignored and
+ * the next write writes it anew); the write may have reported success. A host
+ * that replaces files is still breaking the rule, which is unchanged for
+ * every such name. The index folder must not be in iCloud Drive or any folder
+ * a tool syncs or backs up while a write runs. Names of exactly 16
+ * hexadecimal digits left by 0.13.7 and earlier are not removed by the
+ * engine; a host may delete them while no write runs. On a disk with less
+ * room the write can fail with "SS_ERR_INTERNAL: NoSpaceLeft"; nothing is
+ * published and the previous generation is whole, and a later write may
+ * succeed once space is freed. Durability is as before: fsync of each file
+ * before its rename, of the folder after the section renames, MANIFEST
+ * last (on Apple platforms fsync does not force the drive's cache).
  *
  *   changes_json  {"expect_generation"?: N, "roots"?: [{"root_id","label"?,
  *                  "kind"?,"required_labels"?,"retain_source"?,"path"?}],
@@ -878,8 +1057,11 @@ char *ss_roots(ss_handle *handle, const char *options_json);
  * "removed","moved","pending","unchanged","too_large","too_large_paths",
  * "unreadable","unreadable_paths","rejected","conflicts","ambiguous_moves",
  * "roots_removed","budget_exhausted","budget_exhausted_paths","bytes_read",
- * "ms","documents","terms","postings", and "recovered" when the previous
- * generation could not be read) to ss_free(), or NULL: SS_ERR_INVALID_ARGUMENT
+ * "ms","documents","terms","postings", "recovered" when the previous
+ * generation could not be read, and, since 2.12.0, "published": false last
+ * when the call changed nothing and kept the current generation, whose
+ * number "generation" then is: send it as "expect_generation", not the last
+ * number plus one) to ss_free(), or NULL: SS_ERR_INVALID_ARGUMENT
  * for a malformed or refused request (nothing is published; "stale:
  * generation is M" when expect_generation differs), SS_ERR_CAPACITY for
  * more than 10,000 changes or content over max_total_bytes, SS_ERR_IO when

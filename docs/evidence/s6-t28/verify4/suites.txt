@@ -1,0 +1,48 @@
+S6-T28 verifier, fourth pass (V1, V6): the four suites on a git archive of 280976d (verify2/suites.sh), one after the other, 3 Dec 2026.
+start 10:42:17
+zig debug exit 0 10:44:45
+zig releasesmall exit 0 10:45:26
+test-abi exit 0 10:45:30
+dart test exit 0 10:45:40
+dart analyze lib test exit 0 10:45:41
+python with zig exit 1 10:49:33
+python without zig exit 1 10:51:03
+end 10:51:03
+
+== Zig Debug (zig build test --summary all)
+Build Summary: 17/17 steps succeeded; 671/680 tests passed (9 skipped)
++- run test core 317 pass (317 total) 2m MaxRSS:378M
++- run test operations 9 pass (9 total) 193ms MaxRSS:7M
++- run test interfaces 25 pass (25 total) 305ms MaxRSS:11M
++- run test tests 310 pass, 9 skip (319 total) 2m MaxRSS:944M
++- run test profile 4 pass (4 total) 932ms MaxRSS:58M
++- run test 6 pass (6 total) 969ms MaxRSS:5M
+== Zig ReleaseSmall
+Build Summary: 17/17 steps succeeded; 671/680 tests passed (9 skipped)
++- run test core 317 pass (317 total) 17s MaxRSS:35M
++- run test operations 9 pass (9 total) 155ms MaxRSS:3M
++- run test interfaces 25 pass (25 total) 210ms MaxRSS:5M
++- run test tests 310 pass, 9 skip (319 total) 24s MaxRSS:787M
++- run test profile 4 pass (4 total) 198ms MaxRSS:22M
++- run test 6 pass (6 total) 322ms MaxRSS:4M
+== test-abi
+abi_test: 26/26 checks passed
+== Dart
+00:06 +122: All tests passed!
+dart analyze lib test: No issues found!
+== Python with Zig
+FAIL: test_reference_report_names_its_policies (test_j2_gate.PythonReferenceTests)
+FAIL: test_file_list_is_independent_of_caller_directory (test_privacy.PrivacyTest)
+Ran 703 tests in 231.846s
+FAILED (failures=2)
+== Python without Zig
+FAIL: test_reference_report_names_its_policies (test_j2_gate.PythonReferenceTests)
+FAIL: test_file_list_is_independent_of_caller_directory (test_privacy.PrivacyTest)
+Ran 624 tests in 89.626s
+FAILED (failures=2, skipped=75)
+The two failures need the repository's git history (the archive has none); run in the worktree (cd tests; python3 -m unittest test_j2_gate.PythonReferenceTests.test_reference_report_names_its_policies test_privacy.PrivacyTest.test_file_list_is_independent_of_caller_directory): Ran 2 tests, OK. As in the third pass.
+
+== Per-step test counts against 138e57d (verify3/suites.txt, Zig Debug)
+138e57d: core 321, operations 9, interfaces 25, tests 319 (310 pass, 9 skip), fastmem 6: 680 in five steps
+280976d: core 317, operations 9, interfaces 25, tests 319 (310 pass, 9 skip), profile 4, fastmem 6: 680 in six steps
+profile.zig holds 4 tests at both commits (grep -c '^test "'); their text is unchanged (git diff 138e57d 4bf9cb6 changes only its four imports).

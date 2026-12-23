@@ -1,0 +1,18 @@
+test_plant (unittest.loader._FailedTest) ... ERROR
+
+======================================================================
+ERROR: test_plant (unittest.loader._FailedTest)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_plant
+Traceback (most recent call last):
+  File "/Applications/Xcode.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/unittest/loader.py", line 154, in loadTestsFromName
+    module = __import__(module_name)
+  File "<scratch>/mini-import_error/tests/test_plant.py", line 2, in <module>
+    import no_such_module_s6t30_verify  # noqa: F401
+ModuleNotFoundError: No module named 'no_such_module_s6t30_verify'
+
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (errors=1)

@@ -1,0 +1,349 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.local/contracts/tools/profile.result.schema.json",
+  "title": "profile result",
+  "description": "One file's profile-v1 record (CAP-27 FR-47).",
+  "type": "object",
+  "properties": {
+    "request": {
+      "type": "object",
+      "description": "The request echoed (roots is null when not given).",
+      "properties": {
+        "root_id": {
+          "type": "string",
+          "description": "Root id."
+        },
+        "path": {
+          "type": "string",
+          "description": "Root-relative path."
+        },
+        "roots": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Root ids to search. Narrows the server's roots, never widens them; absent or null means every root the server allows."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "root_id",
+        "path",
+        "roots"
+      ]
+    },
+    "generation": {
+      "type": "integer",
+      "description": "The index generation this answer came from.",
+      "minimum": 0
+    },
+    "scope": {
+      "$ref": "#/$defs/scope"
+    },
+    "warnings": {
+      "type": "array",
+      "description": "Warnings about this answer.",
+      "items": {
+        "$ref": "#/$defs/warning"
+      }
+    },
+    "profile": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "The record, or null for a file in scope that has none (warning not_profiled). One `profile-v1` record (CAP-27 FR-46), keys in this order.",
+      "properties": {
+        "root_id": {
+          "type": "string",
+          "description": "Root id."
+        },
+        "path": {
+          "type": "string",
+          "description": "Root-relative path."
+        },
+        "kind": {
+          "enum": [
+            "prose",
+            "markdown",
+            "table",
+            "structured",
+            "log",
+            "source",
+            "list",
+            "other-text"
+          ],
+          "description": "The decision list K1-K15 of ADR 0007 over the first 65,536 bytes."
+        },
+        "bytes": {
+          "type": "integer",
+          "description": "The file's length in bytes.",
+          "minimum": 0
+        },
+        "lines": {
+          "type": "integer",
+          "description": "Lines, as read_span counts them.",
+          "minimum": 0
+        },
+        "scripts": {
+          "type": "array",
+          "maxItems": 3,
+          "description": "At most three scripts with their share of the counted letters, largest first.",
+          "items": {
+            "type": "object",
+            "description": "One script.",
+            "properties": {
+              "script": {
+                "type": "string",
+                "description": "Script name (`Latin`, `Tamil`, ...)."
+              },
+              "percent": {
+                "type": "integer",
+                "description": "Share of the counted letters, rounded.",
+                "minimum": 0,
+                "maximum": 100
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "script",
+              "percent"
+            ]
+          }
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The first heading; else the first non-empty line for prose, markdown, list and other-text; else null. At most 120 code points."
+        },
+        "headings": {
+          "type": "array",
+          "maxItems": 12,
+          "description": "The first 12 headings, each at most 120 code points.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "terms": {
+          "type": "array",
+          "maxItems": 12,
+          "description": "The 12 analysed terms of highest tf x idf over the file's chunks; N and df the request's visible scope (roots and labels).",
+          "items": {
+            "type": "string"
+          }
+        },
+        "dates": {
+          "type": "object",
+          "description": "Unambiguous dates in the text.",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "description": "How many.",
+              "minimum": 0
+            },
+            "earliest": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "description": "The earliest, or null."
+            },
+            "latest": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "description": "The latest, or null."
+            },
+            "ambiguous_dates": {
+              "type": "integer",
+              "description": "Dates that read two ways (01/02/2026), not counted.",
+              "minimum": 0
+            },
+            "months": {
+              "type": "array",
+              "maxItems": 24,
+              "description": "The distinct YYYY-MM, ascending, at most the latest 24.",
+              "items": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}$"
+              }
+            },
+            "months_more": {
+              "type": "integer",
+              "description": "Earlier months left out of `months`.",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "count",
+            "earliest",
+            "latest",
+            "ambiguous_dates",
+            "months",
+            "months_more"
+          ]
+        },
+        "numbers": {
+          "type": "object",
+          "description": "Number runs outside dates and times.",
+          "properties": {
+            "plain": {
+              "type": "integer",
+              "description": "Numbers without a currency.",
+              "minimum": 0
+            },
+            "amounts": {
+              "type": "integer",
+              "description": "Numbers with a currency sign or code.",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "plain",
+            "amounts"
+          ]
+        },
+        "table": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "The table's shape when the kind is table, else null.",
+          "properties": {
+            "delimiter": {
+              "enum": [
+                "comma",
+                "tab",
+                "semicolon",
+                "pipe"
+              ],
+              "description": "The delimiter."
+            },
+            "columns": {
+              "type": "integer",
+              "description": "Columns.",
+              "minimum": 0
+            },
+            "rows": {
+              "type": "integer",
+              "description": "The rows of the whole file with `columns` fields, the header row and (pipe) the separator rows not counted.",
+              "minimum": 0
+            },
+            "header": {
+              "type": "boolean",
+              "description": "Whether the first row reads as a header."
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "delimiter",
+            "columns",
+            "rows",
+            "header"
+          ]
+        },
+        "modified_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "The modification time the walk recorded (ms since 1970), or null (a host's apply without mtime_ms, or an index without the profile section)."
+        },
+        "content_hash": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "The source section's SHA-256 of the file, or null when its bytes are not kept."
+        },
+        "same_as": {
+          "type": "integer",
+          "description": "Other files in the request's scope with the same content_hash.",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "root_id",
+        "path",
+        "kind",
+        "bytes",
+        "lines",
+        "scripts",
+        "title",
+        "headings",
+        "terms",
+        "dates",
+        "numbers",
+        "table",
+        "modified_ms",
+        "content_hash",
+        "same_as"
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "request",
+    "generation",
+    "scope",
+    "warnings",
+    "profile"
+  ],
+  "$defs": {
+    "scope": {
+      "type": "object",
+      "description": "The scope the request ran in.",
+      "properties": {
+        "roots": {
+          "type": "array",
+          "description": "The root ids the request could see, in the generation's order.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "labels_applied": {
+          "const": true,
+          "description": "Always true: the scope's labels (possibly none) filtered before any candidate. It does not say whether labels hid anything."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "roots",
+        "labels_applied"
+      ]
+    },
+    "warning": {
+      "type": "object",
+      "description": "One warning.",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "Machine-readable code: `not_profiled` (a file in scope has no record); `profile_section_unusable` (the generation binds a profile section the reader could not use, missing, cut or damaged, judged whole for every file it holds: the records are made from the source section, `modified_ms` null)."
+        },
+        "message": {
+          "type": "string",
+          "description": "Human-readable detail."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "message"
+      ]
+    }
+  }
+}

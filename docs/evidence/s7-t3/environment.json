@@ -1,0 +1,17 @@
+{
+ "schema": "measured-baseline-v1",
+ "searchd_sha256": "05a249b541d88da22e9511a4c5912b0ec3f9c6690db4a637d2c3a2afccaee474",
+ "source": {
+  "commit": "c1ef0eb40e16d331502411a0fbf688a19e44554e",
+  "tracked_tree_changed": false
+ },
+ "system": "Darwin",
+ "release": "25.6.0",
+ "machine": "arm64",
+ "model": "Mac17,9",
+ "memory_bytes": 51539607552,
+ "cpu_count": 18,
+ "python": "3.9.6",
+ "file_system": "apfs",
+ "quick": false
+}

@@ -1,0 +1,9 @@
+COMMAND          %CPU
+fseventsd        98.2
+kernel_task      38.5
+2.1.337          9.5 
+top              5.5 
+WindowServer     4.2 
+NordVPN          2.9 
+iTerm2           2.6 
+mediaanalysisd   1.5 

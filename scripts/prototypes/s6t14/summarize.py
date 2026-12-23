@@ -3,6 +3,9 @@
 
     python3 -I summarize.py BASE HEAD CONTROL[,CONTROL...] ROWS.jsonl ...
 
+The FIRST name is BASE (`main`, the reference) and the SECOND is HEAD (the build judged), not the other way round
+(S6-T29 Part 2 rework 1: a report once read them swapped). The first line printed names both.
+
 Cells per corpus (the index folder's name), from scripts/prototypes/s6t9/bench.py rows: `open` (open p50), each warm
 query (field and query, p50) and each `find` (mode and query, p50) are judged; the first query, first find, first
 file-name and first `both` query after an open are shown, not judged. For a cell, per run r the variant's value;
@@ -49,6 +52,7 @@ def main(argv: list[str]) -> int:
                 values[key][v][run] = c["p50_ms"]
                 answers[key].add(c["answer_sha256"])
     runs = sorted(runs)
+    print(f"head (judged) {head}; main (base) {base}; controls {controls}")
     print(f"runs {runs}; variants {variants}; 1-, 5- and 15-minute load before each process "
           f"{min(loads):.2f}-{max(loads):.2f}" if loads else f"runs {runs}")
     header = (f"{'cell':44}{'main us':>10}" + "".join(f"{'d ' + v:>11}" for v in variants[1:])

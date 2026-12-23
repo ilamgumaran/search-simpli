@@ -1,0 +1,9 @@
+folder prefix 3825 bytes
+n=1000: section 0.029 MiB, record paths 3.7 MiB (128 times the section), bound 7 MiB; profile peak 14.0 MiB, 0.03 s, warnings []
+n=20000: apply exit 1 searchd: SS_ERR_CAPACITY: 20000 changes is over the 10000-change batch cap
+
+n=10000: section 0.253 MiB, record paths 36.6 MiB (145 times the section), bound 59 MiB; profile peak 119.1 MiB, 0.42 s, warnings []
+r2-rs profile peak 119.1 MiB
+r2-rs outline peak 75.9 MiB
+r3-rs profile peak 119.1 MiB
+r3-rs outline peak 75.9 MiB

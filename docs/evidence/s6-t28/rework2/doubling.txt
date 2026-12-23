@@ -1,0 +1,323 @@
+S6-T28 rework 2, ruling T2: the profile's time per byte as each hostile shape doubles. 1 Dec 2026, Mac17,9, the Mac in
+dark wake (pmset: no full wake since 30 Nov), nothing else of this task running.
+Shapes: scripts/prototypes/s6t28/rework2/doubling_shapes.py (27 body shapes at 1, 2, 4 and 8 MiB; 19 head shapes at 16,
+32 and 64 KiB, the rules that read only the 64 KiB head; `prose` at both as the yardstick). Timer:
+scripts/prototypes/s6t28/rework2/doubling_bench.zig, built ReleaseSmall against this tree's zig/src/core as its header
+says; per file the least of 5 rounds of `profile.fieldsKept` (what a build runs, after the chunker) and of
+`profile.fields` (nothing shared), each in ms and ns per byte. Table: scripts/prototypes/s6t28/rework2/doubling_table.py
+over the raw lines; "growth" is the largest size's ns/B over the smallest's; "x prose" is the shape's ns/B at its
+largest size over prose's at the same size (body 8 MiB: 1.14 / 1.16 ns/B; head 64 KiB: 37.22 / 40.39 ns/B).
+
+The yardstick. A first run used one sentence with three commas, repeated. The engine reads that as a comma table of
+four columns (rework 2's T4 then counts its rows over the whole file), so it cost 3.8 ns/B and made every ratio look
+about four times smaller. `prose` is now five sentences of 0 to 3 commas in turn, which profiles as prose with no
+table; the old one is kept as the shape `prose-commas`. Everything below is the second run, every shape timed again.
+The verifier's F2 and F11 shapes before this rework (e877ac6) are in docs/evidence/s6-t28/verify/confirm-defects.txt;
+the same probe on this tree is in verifier-probes.txt here.
+
+== The table
+
+
+body shapes, ns per byte at 1m, 2m, 4m, 8m (fieldsKept / fields)
+| shape | 1m | 2m | 4m | 8m | growth | x prose |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| amb-slash | 14.14 / 14.14 | 12.30 / 11.84 | 11.67 / 11.62 | 11.51 / 11.12 | 0.81 / 0.79 | 10.1 / 9.6 |
+| amb-three-seps | 13.63 / 13.26 | 12.56 / 11.96 | 12.11 / 11.51 | 12.08 / 11.60 | 0.89 / 0.87 | 10.6 / 10.0 |
+| amounts | 16.47 / 16.59 | 14.99 / 15.28 | 14.54 / 14.42 | 14.11 / 14.05 | 0.86 / 0.85 | 12.4 / 12.1 |
+| bank-export | 9.42 / 9.38 | 9.06 / 9.13 | 8.89 / 8.91 | 8.85 / 8.73 | 0.94 / 0.93 | 7.8 / 7.5 |
+| brackets | 0.80 / 0.82 | 0.61 / 0.61 | 0.49 / 0.48 | 0.43 / 0.43 | 0.54 / 0.52 | 0.4 / 0.4 |
+| crlf | 5.17 / 5.18 | 2.89 / 2.89 | 1.73 / 1.64 | 1.11 / 1.12 | 0.21 / 0.22 | 1.0 / 1.0 |
+| csv-numbers | 18.67 / 19.26 | 17.62 / 17.50 | 17.04 / 16.96 | 16.53 / 16.82 | 0.89 / 0.87 | 14.5 / 14.5 |
+| csv-quoted | 9.76 / 9.83 | 9.44 / 9.39 | 9.25 / 9.34 | 9.12 / 9.03 | 0.93 / 0.92 | 8.0 / 7.8 |
+| dates-iso | 14.78 / 14.67 | 14.50 / 14.75 | 14.63 / 14.60 | 16.26 / 16.06 | 1.10 / 1.09 | 14.3 / 13.8 |
+| dates-mixed | 13.64 / 13.55 | 13.70 / 13.10 | 13.57 / 13.64 | 13.49 / 13.40 | 0.99 / 0.99 | 11.8 / 11.6 |
+| dates-words | 16.29 / 16.26 | 16.28 / 16.19 | 16.17 / 16.10 | 16.59 / 16.53 | 1.02 / 1.02 | 14.6 / 14.3 |
+| digits | 12.77 / 12.80 | 11.04 / 11.23 | 10.38 / 10.40 | 10.06 / 9.82 | 0.79 / 0.77 | 8.8 / 8.5 |
+| dotted-run | 16.65 / 16.94 | 16.26 / 15.75 | 15.39 / 15.40 | 15.31 / 15.19 | 0.92 / 0.90 | 13.4 / 13.1 |
+| json-list | 9.63 / 9.14 | 9.12 / 9.00 | 8.97 / 8.97 | 9.14 / 8.67 | 0.95 / 0.95 | 8.0 / 7.5 |
+| log | 10.96 / 10.54 | 10.54 / 10.78 | 10.59 / 10.49 | 10.26 / 10.37 | 0.94 / 0.98 | 9.0 / 8.9 |
+| long-line | 2.23 / 2.09 | 1.49 / 1.48 | 1.13 / 1.11 | 0.92 / 0.94 | 0.41 / 0.45 | 0.8 / 0.8 |
+| marks | 6.59 / 6.45 | 5.96 / 5.92 | 5.61 / 5.63 | 5.42 / 5.46 | 0.82 / 0.85 | 4.8 / 4.7 |
+| newlines | 2.10 / 2.09 | 1.34 / 1.37 | 1.06 / 1.05 | 0.88 / 0.88 | 0.42 / 0.42 | 0.8 / 0.8 |
+| pipe-separators | 5.24 / 5.27 | 4.76 / 4.93 | 4.71 / 4.76 | 4.75 / 4.85 | 0.91 / 0.92 | 4.2 / 4.2 |
+| pipe-table | 17.28 / 32.72 | 17.05 / 32.59 | 16.47 / 33.11 | 16.22 / 32.15 | 0.94 / 0.98 | 14.2 / 27.7 |
+| prose | 3.46 / 3.47 | 2.14 / 2.15 | 1.41 / 1.42 | 1.14 / 1.16 | 0.33 / 0.33 | 1.0 / 1.0 |
+| prose-commas | 4.59 / 4.60 | 4.06 / 4.25 | 3.83 / 3.85 | 3.78 / 3.72 | 0.82 / 0.81 | 3.3 / 3.2 |
+| prose-tamil | 3.40 / 3.46 | 2.17 / 2.22 | 1.58 / 1.47 | 1.26 / 1.30 | 0.37 / 0.38 | 1.1 / 1.1 |
+| quotes | 0.82 / 0.81 | 0.60 / 0.59 | 0.49 / 0.48 | 0.42 / 0.42 | 0.51 / 0.52 | 0.4 / 0.4 |
+| spaces | 1.71 / 1.72 | 1.05 / 1.06 | 0.71 / 0.72 | 0.53 / 0.53 | 0.31 / 0.31 | 0.5 / 0.5 |
+| times | 15.63 / 15.74 | 15.27 / 15.47 | 15.47 / 15.31 | 15.38 / 15.35 | 0.98 / 0.98 | 13.5 / 13.2 |
+| unicode-breaks | 4.83 / 4.85 | 2.77 / 2.87 | 1.81 / 1.74 | 1.38 / 1.31 | 0.29 / 0.27 | 1.2 / 1.1 |
+
+head shapes, ns per byte at 16k, 32k, 64k (fieldsKept / fields)
+| shape | 16k | 32k | 64k | growth | x prose |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| brackets | 22.20 / 27.68 | 21.23 / 25.99 | 21.86 / 26.59 | 0.98 / 0.96 | 0.6 / 0.7 |
+| csv-wide-distinct | 30.17 / 35.29 | 29.73 / 35.15 | 28.11 / 33.56 | 0.93 / 0.95 | 0.8 / 0.8 |
+| csv-wide-same | 8.03 / 12.87 | 7.89 / 12.98 | 7.87 / 13.15 | 0.98 / 1.02 | 0.2 / 0.3 |
+| html | 0.50 / 5.58 | 0.47 / 5.83 | 0.47 / 5.26 | 0.94 / 0.94 | 0.0 / 0.1 |
+| json-deep | 2.85 / 7.62 | 2.81 / 7.60 | 2.86 / 7.86 | 1.00 / 1.03 | 0.1 / 0.2 |
+| json-keys | 13.61 / 18.23 | 13.32 / 18.28 | 12.63 / 17.64 | 0.93 / 0.97 | 0.3 / 0.4 |
+| key-value | 5.70 / 11.18 | 5.26 / 10.37 | 5.16 / 10.28 | 0.91 / 0.92 | 0.1 / 0.3 |
+| less-than | 19.42 / 25.09 | 19.74 / 24.93 | 20.32 / 25.83 | 1.05 / 1.03 | 0.5 / 0.6 |
+| link-open | 0.47 / 15.47 | 0.44 / 15.83 | 0.43 / 15.82 | 0.91 / 1.02 | 0.0 / 0.4 |
+| log-stamps | 10.09 / 15.18 | 10.23 / 15.41 | 10.35 / 15.84 | 1.03 / 1.04 | 0.3 / 0.4 |
+| md-headings | 11.90 / 17.85 | 11.12 / 17.60 | 10.86 / 17.43 | 0.91 / 0.98 | 0.3 / 0.4 |
+| pipe-wide | 3.30 / 18.87 | 3.20 / 18.75 | 3.18 / 18.20 | 0.96 / 0.96 | 0.1 / 0.5 |
+| pipes | 19.10 / 23.87 | 18.83 / 23.68 | 19.41 / 24.89 | 1.02 / 1.04 | 0.5 / 0.6 |
+| prose | 35.58 / 40.30 | 35.66 / 41.71 | 37.22 / 40.39 | 1.05 / 1.00 | 1.0 / 1.0 |
+| prose-commas | 6.72 / 11.77 | 6.38 / 11.85 | 6.19 / 11.01 | 0.92 / 0.94 | 0.2 / 0.3 |
+| quotes | 19.18 / 23.95 | 19.20 / 24.45 | 19.95 / 25.10 | 1.04 / 1.05 | 0.5 / 0.6 |
+| separators | 9.41 / 15.01 | 9.17 / 13.73 | 9.47 / 14.08 | 1.01 / 0.94 | 0.3 / 0.3 |
+| tabs | 16.62 / 21.29 | 16.20 / 21.64 | 16.61 / 21.72 | 1.00 / 1.02 | 0.4 / 0.5 |
+| xml-deep | 6.56 / 11.64 | 6.22 / 11.05 | 6.21 / 11.11 | 0.95 / 0.95 | 0.2 / 0.3 |
+
+the most a shape costs over prose, per byte, at the largest size: 27.7 times
+over ten times prose on either path: body amb-slash (10.1 / 9.6); body amb-three-seps (10.6 / 10.0); body amounts (12.4 / 12.1); body csv-numbers (14.5 / 14.5); body dates-iso (14.3 / 13.8); body dates-mixed (11.8 / 11.6); body dates-words (14.6 / 14.3); body dotted-run (13.4 / 13.1); body pipe-table (14.2 / 27.7); body times (13.5 / 13.2)
+
+== The raw lines
+doubling_bench (ReleaseSmall, this tree), shapes4, 5 rounds, 2026-12-01 02:12, load {{  4.46 4.88 5.11  }}
+shapes4: 165 files, 5 rounds; least over rounds
+file                                    bytes     kept ms     ns/B   fields ms     ns/B
+body.amb-slash.1m.txt                 1048575      14.828    14.14      14.822    14.14
+body.amb-slash.2m.txt                 2097150      25.798    12.30      24.835    11.84
+body.amb-slash.4m.txt                 4194300      48.968    11.67      48.752    11.62
+body.amb-slash.8m.txt                 8388600      96.570    11.51      93.281    11.12
+body.amb-three-seps.1m.txt            1048563      14.296    13.63      13.907    13.26
+body.amb-three-seps.2m.txt            2097129      26.336    12.56      25.085    11.96
+body.amb-three-seps.4m.txt            4194293      50.808    12.11      48.287    11.51
+body.amb-three-seps.8m.txt            8388589     101.300    12.08      97.277    11.60
+body.amounts.1m.txt                   1048574      17.268    16.47      17.396    16.59
+body.amounts.2m.txt                   2097142      31.428    14.99      32.036    15.28
+body.amounts.4m.txt                   4194278      61.004    14.54      60.496    14.42
+body.amounts.8m.txt                   8388592     118.360    14.11     117.874    14.05
+body.bank-export.1m.csv               1048542       9.877     9.42       9.834     9.38
+body.bank-export.2m.csv               2097138      19.006     9.06      19.156     9.13
+body.bank-export.4m.csv               4194301      37.290     8.89      37.358     8.91
+body.bank-export.8m.csv               8388588      74.261     8.85      73.250     8.73
+body.brackets.1m.txt                  1048576       0.842     0.80       0.863     0.82
+body.brackets.2m.txt                  2097152       1.274     0.61       1.287     0.61
+body.brackets.4m.txt                  4194304       2.053     0.49       2.018     0.48
+body.brackets.8m.txt                  8388608       3.606     0.43       3.636     0.43
+body.crlf.1m.txt                      1048575       5.422     5.17       5.437     5.18
+body.crlf.2m.txt                      2097150       6.068     2.89       6.065     2.89
+body.crlf.4m.txt                      4194303       7.249     1.73       6.887     1.64
+body.crlf.8m.txt                      8388606       9.346     1.11       9.357     1.12
+body.csv-numbers.1m.csv               1048566      19.577    18.67      20.195    19.26
+body.csv-numbers.2m.csv               2097143      36.949    17.62      36.699    17.50
+body.csv-numbers.4m.csv               4194302      71.486    17.04      71.122    16.96
+body.csv-numbers.8m.csv               8388607     138.678    16.53     141.100    16.82
+body.csv-quoted.1m.csv                1048527      10.237     9.76      10.304     9.83
+body.csv-quoted.2m.csv                2097107      19.799     9.44      19.687     9.39
+body.csv-quoted.4m.csv                4194267      38.777     9.25      39.190     9.34
+body.csv-quoted.8m.csv                8388581      76.522     9.12      75.716     9.03
+body.dates-iso.1m.txt                 1048564      15.498    14.78      15.380    14.67
+body.dates-iso.2m.txt                 2097150      30.407    14.50      30.932    14.75
+body.dates-iso.4m.txt                 4194300      61.350    14.63      61.255    14.60
+body.dates-iso.8m.txt                 8388600     136.440    16.26     134.693    16.06
+body.dates-mixed.1m.txt               1048560      14.306    13.64      14.209    13.55
+body.dates-mixed.2m.txt               2097120      28.736    13.70      27.477    13.10
+body.dates-mixed.4m.txt               4194280      56.900    13.57      57.213    13.64
+body.dates-mixed.8m.txt               8388600     113.163    13.49     112.431    13.40
+body.dates-words.1m.txt               1048544      17.078    16.29      17.054    16.26
+body.dates-words.2m.txt               2097132      34.138    16.28      33.947    16.19
+body.dates-words.4m.txt               4194282      67.827    16.17      67.530    16.10
+body.dates-words.8m.txt               8388608     139.152    16.59     138.625    16.53
+body.digits.1m.txt                    1048550      13.389    12.77      13.426    12.80
+body.digits.2m.txt                    2097150      23.154    11.04      23.558    11.23
+body.digits.4m.txt                    4194288      43.544    10.38      43.605    10.40
+body.digits.8m.txt                    8388587      84.394    10.06      82.348     9.82
+body.dotted-run.1m.txt                1048575      17.458    16.65      17.766    16.94
+body.dotted-run.2m.txt                2097151      34.105    16.26      33.029    15.75
+body.dotted-run.4m.txt                4194303      64.532    15.39      64.578    15.40
+body.dotted-run.8m.txt                8388607     128.453    15.31     127.383    15.19
+body.json-list.1m.json                1048560      10.096     9.63       9.587     9.14
+body.json-list.2m.json                2097114      19.118     9.12      18.875     9.00
+body.json-list.4m.json                4194291      37.636     8.97      37.618     8.97
+body.json-list.8m.json                8388571      76.655     9.14      72.731     8.67
+body.log.1m.log                       1048539      11.488    10.96      11.052    10.54
+body.log.2m.log                       2097137      22.112    10.54      22.600    10.78
+body.log.4m.log                       4194290      44.417    10.59      44.019    10.49
+body.log.8m.log                       8388590      86.084    10.26      86.995    10.37
+body.long-line.1m.txt                 1048416       2.338     2.23       2.191     2.09
+body.long-line.2m.txt                 2097033       3.132     1.49       3.096     1.48
+body.long-line.4m.txt                 4194267       4.745     1.13       4.673     1.11
+body.long-line.8m.txt                 8388534       7.701     0.92       7.923     0.94
+body.marks.1m.txt                     1048567       6.907     6.59       6.766     6.45
+body.marks.2m.txt                     2097147      12.501     5.96      12.416     5.92
+body.marks.4m.txt                     4194294      23.526     5.61      23.611     5.63
+body.marks.8m.txt                     8388601      45.471     5.42      45.774     5.46
+body.newlines.1m.txt                  1048576       2.202     2.10       2.197     2.09
+body.newlines.2m.txt                  2097152       2.812     1.34       2.864     1.37
+body.newlines.4m.txt                  4194304       4.433     1.06       4.406     1.05
+body.newlines.8m.txt                  8388608       7.347     0.88       7.367     0.88
+body.pipe-separators.1m.txt           1048570       5.494     5.24       5.522     5.27
+body.pipe-separators.2m.txt           2097150       9.980     4.76      10.338     4.93
+body.pipe-separators.4m.txt           4194300      19.766     4.71      19.962     4.76
+body.pipe-separators.8m.txt           8388600      39.842     4.75      40.655     4.85
+body.pipe-table.1m.md                 1048554      18.115    17.28      34.312    32.72
+body.pipe-table.2m.md                 2097151      35.763    17.05      68.353    32.59
+body.pipe-table.4m.md                 4194274      69.082    16.47     138.879    33.11
+body.pipe-table.8m.md                 8388606     136.052    16.22     269.658    32.15
+body.prose-commas.1m.txt              1048416       4.816     4.59       4.822     4.60
+body.prose-commas.2m.txt              2097033       8.518     4.06       8.910     4.25
+body.prose-commas.4m.txt              4194267      16.073     3.83      16.140     3.85
+body.prose-commas.8m.txt              8388534      31.729     3.78      31.219     3.72
+body.prose-tamil.1m.txt               1048509       3.565     3.40       3.629     3.46
+body.prose-tamil.2m.txt               2097117       4.549     2.17       4.651     2.22
+body.prose-tamil.4m.txt               4194234       6.610     1.58       6.177     1.47
+body.prose-tamil.8m.txt               8388567      10.560     1.26      10.935     1.30
+body.prose.1m.txt                     1048516       3.631     3.46       3.635     3.47
+body.prose.2m.txt                     2097098       4.479     2.14       4.511     2.15
+body.prose.4m.txt                     4194267       5.905     1.41       5.975     1.42
+body.prose.8m.txt                     8388534       9.588     1.14       9.708     1.16
+body.quotes.1m.csv                    1048576       0.857     0.82       0.853     0.81
+body.quotes.2m.csv                    2097152       1.249     0.60       1.237     0.59
+body.quotes.4m.csv                    4194304       2.040     0.49       2.023     0.48
+body.quotes.8m.csv                    8388608       3.512     0.42       3.533     0.42
+body.spaces.1m.txt                    1048576       1.798     1.71       1.801     1.72
+body.spaces.2m.txt                    2097152       2.194     1.05       2.220     1.06
+body.spaces.4m.txt                    4194304       2.993     0.71       3.006     0.72
+body.spaces.8m.txt                    8388608       4.452     0.53       4.459     0.53
+body.times.1m.log                     1048575      16.389    15.63      16.500    15.74
+body.times.2m.log                     2097150      32.022    15.27      32.441    15.47
+body.times.4m.log                     4194300      64.891    15.47      64.194    15.31
+body.times.8m.log                     8388600     128.987    15.38     128.801    15.35
+body.unicode-breaks.1m.txt            1048572       5.069     4.83       5.083     4.85
+body.unicode-breaks.2m.txt            2097151       5.799     2.77       6.021     2.87
+body.unicode-breaks.4m.txt            4194302       7.580     1.81       7.316     1.74
+body.unicode-breaks.8m.txt            8388604      11.582     1.38      10.968     1.31
+head.brackets.16k.txt                   16384       0.364    22.20       0.454    27.68
+head.brackets.32k.txt                   32768       0.696    21.23       0.852    25.99
+head.brackets.64k.txt                   65536       1.433    21.86       1.743    26.59
+head.csv-wide-distinct.16k.csv          16282       0.491    30.17       0.575    35.29
+head.csv-wide-distinct.32k.csv          32474       0.966    29.73       1.141    35.15
+head.csv-wide-distinct.64k.csv          64866       1.824    28.11       2.177    33.56
+head.csv-wide-same.16k.csv              16384       0.132     8.03       0.211    12.87
+head.csv-wide-same.32k.csv              32768       0.259     7.89       0.425    12.98
+head.csv-wide-same.64k.csv              65536       0.516     7.87       0.862    13.15
+head.html.16k.html                      16380       0.008     0.50       0.091     5.58
+head.html.32k.html                      32764       0.015     0.47       0.191     5.83
+head.html.64k.html                      65532       0.031     0.47       0.345     5.26
+head.json-deep.16k.json                 16384       0.047     2.85       0.125     7.62
+head.json-deep.32k.json                 32768       0.092     2.81       0.249     7.60
+head.json-deep.64k.json                 65536       0.188     2.86       0.515     7.86
+head.json-keys.16k.json                 16381       0.223    13.61       0.299    18.23
+head.json-keys.32k.json                 32761       0.436    13.32       0.599    18.28
+head.json-keys.64k.json                 65531       0.828    12.63       1.156    17.64
+head.key-value.16k.ini                  16378       0.093     5.70       0.183    11.18
+head.key-value.32k.ini                  32762       0.172     5.26       0.340    10.37
+head.key-value.64k.ini                  65530       0.338     5.16       0.674    10.28
+head.less-than.16k.txt                  16384       0.318    19.42       0.411    25.09
+head.less-than.32k.txt                  32768       0.647    19.74       0.817    24.93
+head.less-than.64k.txt                  65536       1.332    20.32       1.693    25.83
+head.link-open.16k.md                   16384       0.008     0.47       0.253    15.47
+head.link-open.32k.md                   32768       0.014     0.44       0.519    15.83
+head.link-open.64k.md                   65536       0.028     0.43       1.037    15.82
+head.log-stamps.16k.txt                 16380       0.165    10.09       0.249    15.18
+head.log-stamps.32k.txt                 32760       0.335    10.23       0.505    15.41
+head.log-stamps.64k.txt                 65520       0.678    10.35       1.038    15.84
+head.md-headings.16k.md                 16380       0.195    11.90       0.292    17.85
+head.md-headings.32k.md                 32760       0.364    11.12       0.577    17.60
+head.md-headings.64k.md                 65535       0.712    10.86       1.142    17.43
+head.pipe-wide.16k.md                   16224       0.054     3.30       0.306    18.87
+head.pipe-wide.32k.md                   32444       0.104     3.20       0.608    18.75
+head.pipe-wide.64k.md                   64884       0.207     3.18       1.181    18.20
+head.pipes.16k.txt                      16384       0.313    19.10       0.391    23.87
+head.pipes.32k.txt                      32768       0.617    18.83       0.776    23.68
+head.pipes.64k.txt                      65536       1.272    19.41       1.631    24.89
+head.prose-commas.16k.txt               16281       0.109     6.72       0.192    11.77
+head.prose-commas.32k.txt               32763       0.209     6.38       0.388    11.85
+head.prose-commas.64k.txt               65526       0.406     6.19       0.722    11.01
+head.prose.16k.txt                      16353       0.582    35.58       0.659    40.30
+head.prose.32k.txt                      32768       1.169    35.66       1.367    41.71
+head.prose.64k.txt                      65492       2.438    37.22       2.646    40.39
+head.quotes.16k.txt                     16384       0.314    19.18       0.392    23.95
+head.quotes.32k.txt                     32768       0.629    19.20       0.801    24.45
+head.quotes.64k.txt                     65536       1.308    19.95       1.645    25.10
+head.separators.16k.txt                 16380       0.154     9.41       0.246    15.01
+head.separators.32k.txt                 32766       0.300     9.17       0.450    13.73
+head.separators.64k.txt                 65532       0.620     9.47       0.923    14.08
+head.tabs.16k.txt                       16384       0.272    16.62       0.349    21.29
+head.tabs.32k.txt                       32768       0.531    16.20       0.709    21.64
+head.tabs.64k.txt                       65536       1.089    16.61       1.423    21.72
+head.xml-deep.16k.xml                   16383       0.108     6.56       0.191    11.64
+head.xml-deep.32k.xml                   32766       0.204     6.22       0.362    11.05
+head.xml-deep.64k.xml                   65535       0.407     6.21       0.728    11.11
+load after {{  3.34 4.46 4.93  }}
+
+== The same bench built against e877ac6's zig/src/core (the head before this rework)
+First, 1 round on the F2 and F11 shapes: the growth this rework removed. Then, 5 rounds on the new yardstick and
+the shapes over ten times prose at 8 MiB on this tree, against this tree on the same files: those shapes cost as much
+or nearly as much before this rework, and prose's 64 KiB head cost 35 ns/B there too. Last, where prose's head goes:
+the kind decision (2.2 ms of 2.3 for 64 KiB, twice the chunker's 1.1 ms).
+-- e877ac6, F2 and F11 shapes, 1 round (from shapes3; prose there is the old yardstick, now prose-commas)
+shapes-old: 11 files, 1 rounds; least over rounds
+file                                    bytes     kept ms     ns/B   fields ms     ns/B
+body.amb-slash.1m.txt                 1048575    1145.459  1092.40    1197.599  1142.12
+body.amb-slash.2m.txt                 2097150    4981.451  2375.34    5986.700  2854.68
+body.amb-slash.4m.txt                 4194300   24117.724  5750.12   22927.958  5466.46
+body.prose.1m.txt                     1048416       1.955     1.86       1.951     1.86
+head.brackets.16k.txt                   16384      53.303  3253.37      52.237  3188.32
+head.brackets.32k.txt                   32768     197.888  6039.06     197.900  6039.43
+head.brackets.64k.txt                   65536     740.126 11293.42     692.692 10569.64
+head.csv-wide-distinct.16k.csv          16282      23.252  1428.08      23.168  1422.91
+head.csv-wide-distinct.32k.csv          32474      87.405  2691.55      86.924  2676.72
+head.csv-wide-distinct.64k.csv          64866     340.060  5242.50     357.520  5511.67
+head.prose.64k.txt                      65526       0.482     7.36       0.841    12.84
+-- e877ac6, 5 rounds: the new yardstick and the shapes over ten times prose on this tree (the three with ambiguous dates left out: quadratic there)
+shapes-cmp: 12 files, 5 rounds; least over rounds
+file                                    bytes     kept ms     ns/B   fields ms     ns/B
+body.amounts.8m.txt                   8388592     117.557    14.01     117.192    13.97
+body.csv-numbers.8m.csv               8388607     113.203    13.49     112.631    13.43
+body.dates-iso.8m.txt                 8388600     127.774    15.23     125.665    14.98
+body.dates-words.8m.txt               8388608     105.396    12.56     104.751    12.49
+body.dotted-run.8m.txt                8388607     114.832    13.69     115.714    13.79
+body.pipe-table.8m.md                 8388606      90.279    10.76     214.099    25.52
+body.prose.1m.txt                     1048516       3.342     3.19       3.330     3.18
+body.prose.8m.txt                     8388534       8.789     1.05       8.948     1.07
+body.times.8m.log                     8388600     122.593    14.61     122.167    14.56
+head.prose.16k.txt                      16353       0.579    35.42       0.647    39.57
+head.prose.32k.txt                      32768       1.154    35.21       1.280    39.06
+head.prose.64k.txt                      65492       2.284    34.88       2.587    39.51
+-- this tree, the same files, 5 rounds, run just before
+shapes-cmp: 12 files, 5 rounds; least over rounds
+file                                    bytes     kept ms     ns/B   fields ms     ns/B
+body.amounts.8m.txt                   8388592     117.947    14.06     117.813    14.04
+body.csv-numbers.8m.csv               8388607     139.351    16.61     136.341    16.25
+body.dates-iso.8m.txt                 8388600     130.643    15.57     130.016    15.50
+body.dates-words.8m.txt               8388608     132.263    15.77     132.546    15.80
+body.dotted-run.8m.txt                8388607     122.600    14.62     122.655    14.62
+body.pipe-table.8m.md                 8388606     129.787    15.47     256.567    30.59
+body.prose.1m.txt                     1048516       3.384     3.23       3.370     3.21
+body.prose.8m.txt                     8388534       9.042     1.08       9.012     1.07
+body.times.8m.log                     8388600     127.544    15.20     128.919    15.37
+head.prose.16k.txt                      16353       0.575    35.15       0.650    39.72
+head.prose.32k.txt                      32768       1.142    34.85       1.299    39.63
+head.prose.64k.txt                      65492       2.279    34.79       2.607    39.81
+-- this tree, the stages of the profile on head.prose.64k.txt (rework 1's pass_bench.zig, built as its header says, least of 20 rounds, ms)
+shapes-hp: 1 files, 65492 bytes, 20 rounds; least over rounds, ms
+  chunker (main)         1.1
+  decide                 2.2
+  title+headings         0.0
+  body scan              0.0
+  dates                  0.0
+  numbers                0.0
+  scripts rank           0.0
+  encode                 0.0
+  fieldsKept whole       2.3
+  fields() unshared       2.6
+  sum of stages 1-7       2.3
+
+== The reference (src/search_platform/profile.py) on the two ambiguous-date shapes, 128 KiB to 1 MiB, least of 3, by a
+scratch script calling profile.dates_and_spans and profile.fields (CPython 3.9.6), ns per byte; same session:
+amb-slash         131065 B  dates_and_spans   122.7 ns/B  fields   533.1 ns/B
+amb-slash         262141 B  dates_and_spans   129.2 ns/B  fields   416.8 ns/B
+amb-slash         524282 B  dates_and_spans   132.9 ns/B  fields   374.8 ns/B
+amb-slash        1048575 B  dates_and_spans   136.9 ns/B  fields   358.7 ns/B
+amb-three-seps    131063 B  dates_and_spans   166.2 ns/B  fields   504.5 ns/B
+amb-three-seps    262129 B  dates_and_spans   166.6 ns/B  fields   427.5 ns/B
+amb-three-seps    524261 B  dates_and_spans   163.6 ns/B  fields   377.3 ns/B
+amb-three-seps   1048563 B  dates_and_spans   160.6 ns/B  fields   357.5 ns/B
+(Per byte over eight times the size: amb-slash +12 %, amb-three-seps -3 %; the scan merges sorted lists, no step
+is quadratic. Not pinned down further.)

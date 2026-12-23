@@ -1,0 +1,198 @@
+{
+ "schema": "profile-kind-run-v1",
+ "what": "S6-T28 Part 2, ruling P10: the kind rules (src/search_platform/profile.py, the same in zig/src/core/profile.zig) on the 37 invented files of fixtures/profile/kinds/, whose expected kinds were committed in f644333 before this first run. Weak evidence.",
+ "files": {
+  "inbox/agenda": {
+   "expected": "markdown",
+   "kind": "markdown",
+   "rule": "K10 Markdown syntax"
+  },
+  "inbox/backup": {
+   "expected": "source",
+   "kind": "source",
+   "rule": "K9 shebang"
+  },
+  "inbox/build": {
+   "expected": "source",
+   "kind": "source",
+   "rule": "K11 code lines"
+  },
+  "inbox/config": {
+   "expected": "structured",
+   "kind": "source",
+   "rule": "K11 code lines"
+  },
+  "inbox/costs": {
+   "expected": "table",
+   "kind": "table",
+   "rule": "K6 table (comma)"
+  },
+  "inbox/events": {
+   "expected": "structured",
+   "kind": "structured",
+   "rule": "K3 JSON lines"
+  },
+  "inbox/feed": {
+   "expected": "structured",
+   "kind": "structured",
+   "rule": "K5 XML"
+  },
+  "inbox/kolam": {
+   "expected": "list",
+   "kind": "list",
+   "rule": "K13 list"
+  },
+  "inbox/marks": {
+   "expected": "other-text",
+   "kind": "other-text",
+   "rule": "K15 other"
+  },
+  "inbox/minutes": {
+   "expected": "prose",
+   "kind": "prose",
+   "rule": "K14 prose"
+  },
+  "inbox/page": {
+   "expected": "source",
+   "kind": "source",
+   "rule": "K4 HTML"
+  },
+  "inbox/rota": {
+   "expected": "table",
+   "kind": "table",
+   "rule": "K6 table (tab)"
+  },
+  "inbox/server": {
+   "expected": "log",
+   "kind": "log",
+   "rule": "K7 log"
+  },
+  "inbox/settings": {
+   "expected": "structured",
+   "kind": "structured",
+   "rule": "K2 JSON"
+  },
+  "inbox/shopping": {
+   "expected": "list",
+   "kind": "list",
+   "rule": "K13 list"
+  },
+  "txt/data.txt": {
+   "expected": "structured",
+   "kind": "structured",
+   "rule": "K2 JSON"
+  },
+  "txt/items.txt": {
+   "expected": "list",
+   "kind": "list",
+   "rule": "K13 list"
+  },
+  "txt/keys.txt": {
+   "expected": "structured",
+   "kind": "structured",
+   "rule": "K12 key-value"
+  },
+  "txt/pipes.txt": {
+   "expected": "table",
+   "kind": "table",
+   "rule": "K6 table (pipe)"
+  },
+  "txt/plain.txt": {
+   "expected": "prose",
+   "kind": "prose",
+   "rule": "K14 prose"
+  },
+  "txt/readme.txt": {
+   "expected": "markdown",
+   "kind": "markdown",
+   "rule": "K10 Markdown syntax"
+  },
+  "txt/script.txt": {
+   "expected": "source",
+   "kind": "source",
+   "rule": "K11 code lines"
+  },
+  "txt/server.txt": {
+   "expected": "log",
+   "kind": "log",
+   "rule": "K7 log"
+  },
+  "txt/symbols.txt": {
+   "expected": "other-text",
+   "kind": "other-text",
+   "rule": "K15 other"
+  },
+  "txt/table.txt": {
+   "expected": "table",
+   "kind": "table",
+   "rule": "K6 table (semicolon)"
+  },
+  "txt/tamil.txt": {
+   "expected": "prose",
+   "kind": "prose",
+   "rule": "K14 prose"
+  },
+  "wrong/app.csv": {
+   "expected": "log",
+   "kind": "log",
+   "rule": "K7 log"
+  },
+  "wrong/data.md": {
+   "expected": "structured",
+   "kind": "structured",
+   "rule": "K2 JSON"
+  },
+  "wrong/events.yaml": {
+   "expected": "structured",
+   "kind": "structured",
+   "rule": "K3 JSON lines"
+  },
+  "wrong/feed.html": {
+   "expected": "structured",
+   "kind": "structured",
+   "rule": "K5 XML"
+  },
+  "wrong/letter.json": {
+   "expected": "prose",
+   "kind": "structured",
+   "rule": "K8 extension"
+  },
+  "wrong/notes.csv": {
+   "expected": "list",
+   "kind": "table",
+   "rule": "K8 extension"
+  },
+  "wrong/page.md": {
+   "expected": "source",
+   "kind": "source",
+   "rule": "K4 HTML"
+  },
+  "wrong/rows.json": {
+   "expected": "table",
+   "kind": "table",
+   "rule": "K6 table (tab)"
+  },
+  "wrong/server.md": {
+   "expected": "log",
+   "kind": "log",
+   "rule": "K7 log"
+  },
+  "wrong/sheet.py": {
+   "expected": "table",
+   "kind": "table",
+   "rule": "K6 table (semicolon)"
+  },
+  "wrong/table.log": {
+   "expected": "table",
+   "kind": "table",
+   "rule": "K6 table (comma)"
+  }
+ },
+ "exact": 34,
+ "total": 37,
+ "misses": [
+  "inbox/config",
+  "wrong/letter.json",
+  "wrong/notes.csv"
+ ]
+}

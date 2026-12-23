@@ -1,0 +1,11 @@
+rows 750; slept (dropped) 0; runs ['41', '42', '43', '44', '45']; 5-minute load before each turn 2.38-2.60
+
+## build: median over runs of each run's median of rounds, ms; against wS
+prose-10k   wS 1384.7; wF 850.4 (-534.3 ms, -38.6 %; per run -521 -535 -524 -541 -515); wM 837.8 (-546.9 ms, -39.5 %; per run -539 -541 -545 -565 -535); wO 1427.5 (+42.9 ms, +3.1 %; per run +87 +38 +55 +22 +62); wS2 1376.1 (-8.6 ms, -0.6 %; per run +2 +17 +14 -27 +11)
+tamil-10k   wS 1597.5; wF 1237.3 (-360.2 ms, -22.5 %; per run -365 -331 -338 -354 -371); wM 1232.7 (-364.8 ms, -22.8 %; per run -304 -375 -349 -389 -369); wO 1648.8 (+51.4 ms, +3.2 %; per run +41 +51 +57 +37 +72); wS2 1583.8 (-13.7 ms, -0.9 %; per run -23 -0 +27 -8 -30)
+timing-10k  wS 642.1; wF 410.3 (-231.8 ms, -36.1 %; per run -214 -232 -227 -240 -211); wM 413.5 (-228.6 ms, -35.6 %; per run -217 -228 -233 -232 -209); wO 671.0 (+28.9 ms, +4.5 %; per run +45 +29 +29 +40 +49); wS2 642.1 (+0.0 ms, +0.0 %; per run +4 +1 +32 -3 +12)
+
+## update: median over runs of each run's median of rounds, ms; against wS
+prose-10k   wS 253.8; wF 220.4 (-33.4 ms, -13.2 %; per run -48 -23 -22 -13 -37); wM 222.1 (-31.7 ms, -12.5 %; per run -41 -22 -25 -5 -48); wO 252.8 (-1.0 ms, -0.4 %; per run -39 +36 -6 +35 -17); wS2 253.0 (-0.8 ms, -0.3 %; per run -34 +20 -1 +9 -13)
+tamil-10k   wS 242.6; wF 225.1 (-17.5 ms, -7.2 %; per run -26 +3 -15 -28 -22); wM 218.5 (-24.2 ms, -10.0 %; per run -16 +4 -31 -24 -38); wO 233.4 (-9.2 ms, -3.8 %; per run -21 +6 -6 -10 -11); wS2 245.5 (+2.9 ms, +1.2 %; per run -0 +18 +16 -6 -1)
+timing-10k  wS 187.4; wF 167.5 (-19.9 ms, -10.6 %; per run -20 -16 -14 -24 -20); wM 168.5 (-19.0 ms, -10.1 %; per run -21 -17 -17 -16 -18); wO 177.4 (-10.0 ms, -5.4 %; per run -3 -6 -5 -12 -18); wS2 192.4 (+5.0 ms, +2.7 %; per run +18 -5 +4 +4 +3)

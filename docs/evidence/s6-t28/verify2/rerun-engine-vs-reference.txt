@@ -1,0 +1,11 @@
+== engine_vs_reference (r2, my 44 files)
+apply: 0 {"generation":1,"analyzer_id":"analyzer-v2","added":44,"changed":0,"removed":0,"moved":0,"pending":0,"unchanged":0,"too_large":0,"too_large_paths":[],"unreadable":0,"unreadable_paths":[],"rejected":[],"conflicts":[],"ambiguous_moves":[],"roots_removed":0,"budget_exhausted":0,"budget_exhausted_paths" 
+files 44, mismatches 0
+expected files not listed by the engine: []
+surprises against the verifier's expectations: 5
+  SURPRISE ambiguous.txt kind: expected "prose" got "other-text"
+  SURPRISE leap.txt kind: expected "prose" got "other-text"
+  SURPRISE long-title.md title: expected "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaae" got "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  SURPRISE ragged.tsv table: expected null got {"delimiter": "tab", "columns": 4, "rows": 1, "header": false}
+  SURPRISE three-scripts.txt scripts: expected [{"script": "Cyrillic", "percent": 38}, {"script": "Latin", "percent": 38}, {"script": "Greek", "percent": 25}] got [{"script": "Cyrillic", "percent": 38}, {"script": "Latin", "percent": 37}, {"script": "Greek", "percent": 25}]
+   (exit 0)

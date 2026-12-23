@@ -1,0 +1,20 @@
+S6-T28 Part 2, ruling P12: the files of an index folder whose digests change, main's searchd against the head's
+(both ReleaseSmall; the builds as main-and-head.txt names them), each running
+`searchd index <corpus> --out <dir> --filename-index` once on 30 Nov 2026; shasum -a 256 and stat -f %z. Every other
+file of the two folders is cmp-identical (identity.txt). Columns: corpus, file, main bytes, head bytes, main sha256, head sha256.
+timing-10k MANIFEST 773 856 86ce5b122c3d91db29c3f9e1a37d0aa22dfa6d53e9e185f0b37a47be328c85e9 a4bcc1fd431eb115f7df42e2137fe7385e2bca88f9e62730c0c7c6ed8730a123
+timing-10k state-1.hybstate 360159 360159 1ea35d967566b4bc3d181afdfb945206c893880f6566c16ba9d46d34804311fd 8fa8ac9df6cde0ac94770eb5b45c382a41116be57e9fb4debebe2ade5b5aee71
+timing-10k profile-1.hybprf - 819225 - 522acd202a509a96c41b38969741f6d0ee1d96c50aec60bf716bb96e84c3a61a
+prose-10k MANIFEST 773 856 a595c628160c93b425101c114fb96b784e716f3d0c306d5134ca29c535356738 98cffbca5aeb6dd9710f2b65c88ee2563cdec480ad29b4b635ef78deb4187389
+prose-10k state-1.hybstate 360159 360159 dade8179964ec94037edc3338f79f5b607129e7e5d5be1d28c4f6d4bc5af908f 7024db988ca6aebeb1ff19d038ba6281e56abeeab4bb6fff0fe48ede2b2f8d2a
+prose-10k profile-1.hybprf - 917039 - 549913670c710e44ff1fb9c7ad93c010642ca25cc168f33518bc8367901ece5f
+tamil-10k MANIFEST 773 857 6f1c5737c3227cc599f151380c0b19af36c59f32d72c6f0eb2d59214ff8f84eb c031758f2c4f27f33b4170c570fa613f9f8707d1a21be3e8d68e241a465a75b7
+tamil-10k state-1.hybstate 360159 360159 7f660f618e749493bf14808906ddc6470a0dd52a241aa9ac6c6fe7a86dd0f0e7 c6046a50730278a529c3d40f950b1b61d2cd7213636784db6d07d0d9c45cc36c
+tamil-10k profile-1.hybprf - 1310685 - cbdbbaa8eaa0421b6a7fc846df2136bf94b282b158db917d474a5694b978a1de
+judged MANIFEST 773 855 5c40689a0f0aced30ed47df51f5eeca8d6f7e0865c183dc68ce3b43c20503d1f c258c54767bf0ffde1ffaab27b572d21732980ca6ac0e82b9a576ed1d73e0c32
+judged state-1.hybstate 9897 9897 1fbabcfeb03d3ef233cde553223fd054bafdbf0e1bd44a6b36d0900f81f5a414 d1190a07cb50a3781c10cbc1c0d87c46d2aee780ab7a0ed21ba965915aff3488
+judged profile-1.hybprf - 21096 - 5668bc59cba6ef5277773ae634c3ebbfc11d8dfeab6e24f63e104e2186d35cff
+
+A second build by the head's searchd of judged and timing-10k into a new folder: profile-1.hybprf, state-1.hybstate,
+MANIFEST, documents-1.hybseg, lexical-1.hyblex and source-1.hybsrc each cmp-identical to the first (the times are the
+files', not the clock's). An update with nothing changed: profile-2.hybprf cmp-identical to profile-1.hybprf (both corpora).

@@ -1,0 +1,88 @@
+S6-T29 Part 2 verifier: tests/test_query_latency.py at 771e19e, 12 rounds, F (the committed 0.13.1 dylib, the test's own default path) and U (7c65cc6 built ReleaseFast by the verifier from its own git archive with fresh caches, unstripped: 727,016 B, sha256 fb32565d46b10d21...; its __text is byte for byte the builder's U, whose file is 727,000 B), interleaved (round r starts with F when r is odd).
+6 Dec 2026 09:52:07-09:54:13, Mac awake (display on since 09:31:23, held awake by the orchestrator; no Sleep/Wake/DarkWake line in pmset -g log after 09:31:23), no load added: 1-, 5-, 15-minute load 3.47 3.59 3.24 before and 2.78 3.27 3.16 after; top's busiest: fseventsd 98-100 % before and after (top-before.txt, top-after.txt). Nothing else of the verifier's ran.
+
+== my runs, judged at 12.0
+F: 12 runs, recorded verdict OK in 12
+  'benico'                                           1k 0.0042 (0.0041-0.0045)  10k 0.0048 (0.0047-0.0051)  ratio 1.14 (1.12-1.20)  over 12: 0/12  10k>2ms: 0/12
+  'hybrid retrieval'                                 1k 0.0090 (0.0089-0.0097)  10k 0.0343 (0.0340-0.0366)  ratio 3.80 (3.70-4.04)  over 12: 0/12  10k>2ms: 0/12
+  'how does the hybrid retrieval work for a search'  1k 0.0549 (0.0542-0.0585)  10k 0.4232 (0.4082-0.4335)  ratio 7.61 (7.35-7.77)  over 12: 0/12  10k>2ms: 0/12
+  'the and of to in'                                 1k 0.0576 (0.0531-0.0600)  10k 0.5688 (0.5488-0.5832)  ratio 9.78 (9.32-10.89)  over 12: 0/12  10k>2ms: 0/12
+  at 12: runs with >=1 growth failure 0/12; runs failing on 2 ms alone 0/12; growth failures per run {0: 12}
+U: 12 runs, recorded verdict OK in 0
+  'benico'                                           1k 0.2289 (0.2277-0.2375)  10k 7.7546 (7.6711-8.1655)  ratio 33.80 (33.21-35.85)  over 12: 12/12  10k>2ms: 12/12
+  'hybrid retrieval'                                 1k 0.4574 (0.4558-0.4699)  10k 5.2920 (5.2371-5.4370)  ratio 11.55 (11.45-11.61)  over 12: 0/12  10k>2ms: 12/12
+  'how does the hybrid retrieval work for a search'  1k 0.4884 (0.4867-0.4963)  10k 6.1490 (6.1108-6.3573)  ratio 12.59 (12.54-12.84)  over 12: 12/12  10k>2ms: 12/12
+  'the and of to in'                                 1k 0.4749 (0.4727-0.5081)  10k 6.1366 (6.1061-6.5207)  ratio 12.93 (12.26-12.98)  over 12: 12/12  10k>2ms: 12/12
+  at 12: runs with >=1 growth failure 12/12; runs failing on 2 ms alone 0/12; growth failures per run {3: 12}
+    recorded assertion 10k p50 (ms) for 'hybrid retrieval': 12
+    recorded assertion 10k/1k growth for 'benico': 12
+    recorded assertion 10k/1k growth for 'how does the hybrid retrieval work for a search': 12
+    recorded assertion 10k/1k growth for 'the and of to in': 12
+
+== the builder's rows recomputed (guard/set1, set2 at 12.0; set1 also at 9.0; U pooled; load1, load2)
+-- set1
+F: 12 runs, recorded verdict OK in 0
+  'benico'                                           1k 0.0042 (0.0041-0.0045)  10k 0.0048 (0.0047-0.0050)  ratio 1.15 (1.11-1.16)  over 12: 0/12  10k>2ms: 0/12
+  'hybrid retrieval'                                 1k 0.0090 (0.0089-0.0096)  10k 0.0343 (0.0340-0.0366)  ratio 3.81 (3.77-3.94)  over 12: 0/12  10k>2ms: 0/12
+  'how does the hybrid retrieval work for a search'  1k 0.0544 (0.0541-0.0575)  10k 0.4193 (0.4048-0.4327)  ratio 7.67 (7.42-7.87)  over 12: 0/12  10k>2ms: 0/12
+  'the and of to in'                                 1k 0.0582 (0.0536-0.0611)  10k 0.5586 (0.5439-0.5838)  ratio 9.68 (9.24-10.76)  over 12: 0/12  10k>2ms: 0/12
+  at 12: runs with >=1 growth failure 0/12; runs failing on 2 ms alone 0/12; growth failures per run {0: 12}
+S: 12 runs, recorded verdict OK in 12
+  'benico'                                           1k 0.0069 (0.0067-0.0073)  10k 0.0088 (0.0082-0.0090)  ratio 1.22 (1.21-1.30)  over 12: 0/12  10k>2ms: 0/12
+  'hybrid retrieval'                                 1k 0.0178 (0.0170-0.0185)  10k 0.0493 (0.0485-0.0522)  ratio 2.83 (2.64-2.88)  over 12: 0/12  10k>2ms: 0/12
+  'how does the hybrid retrieval work for a search'  1k 0.0863 (0.0851-0.0912)  10k 0.5513 (0.5357-0.5656)  ratio 6.37 (6.13-6.43)  over 12: 0/12  10k>2ms: 0/12
+  'the and of to in'                                 1k 0.0951 (0.0935-0.1000)  10k 0.7236 (0.7030-0.7499)  ratio 7.53 (7.25-7.79)  over 12: 0/12  10k>2ms: 0/12
+  at 12: runs with >=1 growth failure 0/12; runs failing on 2 ms alone 0/12; growth failures per run {0: 12}
+U: 12 runs, recorded verdict OK in 0
+  'benico'                                           1k 0.2278 (0.2273-0.2323)  10k 7.6915 (7.6416-7.7851)  ratio 33.70 (33.44-34.10)  over 12: 12/12  10k>2ms: 12/12
+  'hybrid retrieval'                                 1k 0.4570 (0.4550-0.4885)  10k 5.2546 (5.2324-5.3499)  ratio 11.50 (10.95-11.56)  over 12: 0/12  10k>2ms: 12/12
+  'how does the hybrid retrieval work for a search'  1k 0.4873 (0.4862-0.4890)  10k 6.1221 (6.1059-6.1816)  ratio 12.57 (12.50-12.68)  over 12: 12/12  10k>2ms: 12/12
+  'the and of to in'                                 1k 0.4742 (0.4729-0.4801)  10k 6.1135 (6.1060-6.2156)  ratio 12.91 (12.86-12.99)  over 12: 12/12  10k>2ms: 12/12
+  at 12: runs with >=1 growth failure 12/12; runs failing on 2 ms alone 0/12; growth failures per run {3: 12}
+-- set2
+F: 12 runs, recorded verdict OK in 12
+  'benico'                                           1k 0.0042 (0.0041-0.0045)  10k 0.0047 (0.0046-0.0052)  ratio 1.14 (1.10-1.19)  over 12: 0/12  10k>2ms: 0/12
+  'hybrid retrieval'                                 1k 0.0089 (0.0089-0.0096)  10k 0.0343 (0.0340-0.0366)  ratio 3.83 (3.80-3.86)  over 12: 0/12  10k>2ms: 0/12
+  'how does the hybrid retrieval work for a search'  1k 0.0547 (0.0541-0.0578)  10k 0.4101 (0.4048-0.4316)  ratio 7.52 (7.41-7.62)  over 12: 0/12  10k>2ms: 0/12
+  'the and of to in'                                 1k 0.0570 (0.0532-0.0614)  10k 0.5531 (0.5467-0.5788)  ratio 9.75 (8.94-10.44)  over 12: 0/12  10k>2ms: 0/12
+  at 12: runs with >=1 growth failure 0/12; runs failing on 2 ms alone 0/12; growth failures per run {0: 12}
+S: 12 runs, recorded verdict OK in 12
+  'benico'                                           1k 0.0068 (0.0067-0.0082)  10k 0.0083 (0.0081-0.0088)  ratio 1.22 (1.02-1.26)  over 12: 0/12  10k>2ms: 0/12
+  'hybrid retrieval'                                 1k 0.0171 (0.0170-0.0183)  10k 0.0486 (0.0480-0.0494)  ratio 2.83 (2.70-2.89)  over 12: 0/12  10k>2ms: 0/12
+  'how does the hybrid retrieval work for a search'  1k 0.0859 (0.0849-0.0867)  10k 0.5372 (0.5295-0.5449)  ratio 6.25 (6.19-6.35)  over 12: 0/12  10k>2ms: 0/12
+  'the and of to in'                                 1k 0.0942 (0.0933-0.0954)  10k 0.7087 (0.7019-0.7136)  ratio 7.53 (7.46-7.60)  over 12: 0/12  10k>2ms: 0/12
+  at 12: runs with >=1 growth failure 0/12; runs failing on 2 ms alone 0/12; growth failures per run {0: 12}
+U: 12 runs, recorded verdict OK in 0
+  'benico'                                           1k 0.2277 (0.2275-0.2281)  10k 7.6515 (7.6415-7.6645)  ratio 33.61 (33.54-33.66)  over 12: 12/12  10k>2ms: 12/12
+  'hybrid retrieval'                                 1k 0.4560 (0.4546-0.4870)  10k 5.2353 (5.2230-5.5794)  ratio 11.48 (11.45-11.50)  over 12: 0/12  10k>2ms: 12/12
+  'how does the hybrid retrieval work for a search'  1k 0.4871 (0.4862-0.5131)  10k 6.1030 (6.0959-6.5257)  ratio 12.54 (11.89-13.37)  over 12: 11/12  10k>2ms: 12/12
+  'the and of to in'                                 1k 0.4732 (0.4722-0.4756)  10k 6.0898 (6.0801-6.1058)  ratio 12.87 (12.84-12.88)  over 12: 12/12  10k>2ms: 12/12
+  at 12: runs with >=1 growth failure 12/12; runs failing on 2 ms alone 0/12; growth failures per run {2: 1, 3: 11}
+-- set1 F at 9.0
+F: 12 runs, recorded verdict OK in 0
+  'benico'                                           1k 0.0042 (0.0041-0.0045)  10k 0.0048 (0.0047-0.0050)  ratio 1.15 (1.11-1.16)  over 9: 0/12  10k>2ms: 0/12
+  'hybrid retrieval'                                 1k 0.0090 (0.0089-0.0096)  10k 0.0343 (0.0340-0.0366)  ratio 3.81 (3.77-3.94)  over 9: 0/12  10k>2ms: 0/12
+  'how does the hybrid retrieval work for a search'  1k 0.0544 (0.0541-0.0575)  10k 0.4193 (0.4048-0.4327)  ratio 7.67 (7.42-7.87)  over 9: 0/12  10k>2ms: 0/12
+  'the and of to in'                                 1k 0.0582 (0.0536-0.0611)  10k 0.5586 (0.5439-0.5838)  ratio 9.68 (9.24-10.76)  over 9: 12/12  10k>2ms: 0/12
+  at 9: runs with >=1 growth failure 12/12; runs failing on 2 ms alone 0/12; growth failures per run {1: 12}
+-- U of set1 and set2 pooled at 12.0
+U: 24 runs, recorded verdict OK in 0
+  'benico'                                           1k 0.2278 (0.2273-0.2323)  10k 7.6579 (7.6415-7.7851)  ratio 33.63 (33.44-34.10)  over 12: 24/24  10k>2ms: 24/24
+  'hybrid retrieval'                                 1k 0.4564 (0.4546-0.4885)  10k 5.2409 (5.2230-5.5794)  ratio 11.48 (10.95-11.56)  over 12: 0/24  10k>2ms: 24/24
+  'how does the hybrid retrieval work for a search'  1k 0.4872 (0.4862-0.5131)  10k 6.1107 (6.0959-6.5257)  ratio 12.54 (11.89-13.37)  over 12: 23/24  10k>2ms: 24/24
+  'the and of to in'                                 1k 0.4734 (0.4722-0.4801)  10k 6.1059 (6.0801-6.2156)  ratio 12.88 (12.84-12.99)  over 12: 24/24  10k>2ms: 24/24
+  at 12: runs with >=1 growth failure 24/24; runs failing on 2 ms alone 0/24; growth failures per run {2: 1, 3: 23}
+-- load1 F
+F: 12 runs, recorded verdict OK in 12
+  'benico'                                           1k 0.0054 (0.0045-0.0108)  10k 0.0068 (0.0052-0.0142)  ratio 1.13 (1.09-1.43)  over 12: 0/12  10k>2ms: 0/12
+  'hybrid retrieval'                                 1k 0.0125 (0.0097-0.0258)  10k 0.0474 (0.0372-0.0833)  ratio 3.73 (3.22-4.54)  over 12: 0/12  10k>2ms: 0/12
+  'how does the hybrid retrieval work for a search'  1k 0.0761 (0.0585-0.1416)  10k 0.5880 (0.4439-1.0655)  ratio 7.63 (5.99-8.92)  over 12: 0/12  10k>2ms: 0/12
+  'the and of to in'                                 1k 0.0798 (0.0619-0.1632)  10k 0.7843 (0.6126-1.3885)  ratio 9.85 (8.51-11.83)  over 12: 0/12  10k>2ms: 0/12
+  at 12: runs with >=1 growth failure 0/12; runs failing on 2 ms alone 0/12; growth failures per run {0: 12}
+-- load2 F
+F: 12 runs, recorded verdict OK in 12
+  'benico'                                           1k 0.0058 (0.0047-0.0068)  10k 0.0071 (0.0053-0.0075)  ratio 1.15 (1.05-1.35)  over 12: 0/12  10k>2ms: 0/12
+  'hybrid retrieval'                                 1k 0.0127 (0.0104-0.0139)  10k 0.0480 (0.0378-0.0514)  ratio 3.70 (3.55-3.88)  over 12: 0/12  10k>2ms: 0/12
+  'how does the hybrid retrieval work for a search'  1k 0.0784 (0.0589-0.0806)  10k 0.6076 (0.4699-0.6374)  ratio 7.88 (7.56-9.10)  over 12: 0/12  10k>2ms: 0/12
+  'the and of to in'                                 1k 0.0824 (0.0661-0.0944)  10k 0.8034 (0.6533-0.8320)  ratio 9.65 (7.63-11.29)  over 12: 0/12  10k>2ms: 0/12
+  at 12: runs with >=1 growth failure 0/12; runs failing on 2 ms alone 0/12; growth failures per run {0: 12}

@@ -1,0 +1,20 @@
+== before 2026-12-06 10:20:03 load { 3.06 3.39 3.65 }
+COMMAND          %CPU 
+fseventsd        100.1
+Finder           93.8 
+WindowServer     23.5 
+kernel_task      21.7 
+iTerm2           8.6  
+top              5.6  
+NordVPN          3.4  
+launchd          2.3  
+== after 2026-12-06 10:22:08 load { 3.79 3.61 3.70 }
+COMMAND          %CPU
+fseventsd        99.4
+WindowServer     26.1
+iTerm2           10.6
+top              8.7 
+kernel_task      5.4 
+NordVPN          3.5 
+2.1.337          3.3 
+searchpartyd     0.7 

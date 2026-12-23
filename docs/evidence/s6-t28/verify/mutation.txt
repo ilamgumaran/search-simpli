@@ -1,0 +1,20 @@
+S6-T28 verifier: does the Debug cross-check (`checkAgainstDefinition`, zig/src/core/profile.zig) really recompute?
+Two mutations, each in its own scratch `git archive` of e877ac6, each built Debug (`zig build`), then `searchd index`
+and `searchd apply` on small invented folders. The worktree was not changed.
+
+mut1, scanBody's Latin count doubled (zig/src/core/profile.zig line 2042):
+    -                latin += 1;
+    +                latin += 2;
+  folder of a.md, b.txt, c.csv, d.txt, all Latin only:    index exit 0, apply exit 0 (shares stay 100 %: not visible)
+  folder of g.txt and g.md, Latin and Greek mixed:        index exit 134
+      thread 129843780 panic: reached unreachable code
+      zig/src/core/profile.zig:2352:55: 0x100caa5ef in checkAgainstDefinition (searchd)
+      zig/src/core/profile.zig:2315:61: 0x100ca9e87 in fieldsShared (searchd)
+  the unmutated head Debug on the same folder: exit 0, g.txt Greek 67 / Latin 33, g.md Latin 54 / Greek 46
+
+mut2, tableInfo's rows off by one (zig/src/core/profile.zig line 1057):
+    -    ... .rows = rows - separator - @intFromBool(header) ...
+    +    ... .rows = rows + 1 - separator - @intFromBool(header) ...
+  folder with c.csv = "x,y\n1,2\n3,4\n": index exit 0, apply exit 0, c.csv table rows 3 (the right answer is 2)
+  -> not caught: `table` (like kind, title and headings) is not among the fields the cross-check recomputes
+     (lines, scripts, dates, numbers).

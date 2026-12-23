@@ -1,0 +1,34 @@
+S6-T28 rework 3, ruling V5: the five builds of the timing orders (scripts/prototypes/s6t28/part2/orders.txt, redone)
+and their setup, 1 Dec 2026, untimed. Built as Part 2's part2/timing-builds.txt says (each control in its own copy of a
+git archive of 1046936 with its own local and global caches; scripts/prototypes/s6t20/make_control.py <zig> <place>
+<blocks> 0; zig build lib -Doptimize=ReleaseSmall and zig build -Doptimize=ReleaseSmall). Columns: build, dylib bytes,
+sha256 (16), __text (size -m), searchd bytes, sha256 (16).
+main 1100488 a823dbf36a466a91 653912 1280200 2452601a91b25944
+main2 1100488 a823dbf36a466a91 653912 1280200 2452601a91b25944
+head 1231736 bca34daa6c481005 757960 1446856 9f6a64ceb16cf961
+cl 1198904 5530cdf72246c1b4 757944 1395000 993a4884de74756b
+ci 1200504 3178cc720bfe57a9 757948 1396632 fc59a9b27fc1da19
+main and main2 as in Part 2 (cmp-identical). The head's delta after rework 3: +104,048 B (+1,048 B over adf5b27's
+756,912 B); cl (place l, 1169 blocks) +104,032 B; ci (place i, 1191 blocks) +104,036 B. Sized from rework 2's
+controls (1159 and 1181 blocks gave +103,116 B and +103,136 B), each built once. The head's dylib is the committed
+native (tool/build_native.sh); its searchd is `zig build -Doptimize=ReleaseSmall` of the same tree. In the scratch
+folder the builds sit where the orders' commands read them (p2run/t/libs/<build>/, p2run/t/bins/<build>/,
+p2run/t/idx/<build>/<corpus>); rework 2's head and controls were moved aside, not removed.
+
+Setup (redone, untimed): the head's index of each 10k corpus built again by the head's searchd with --filename-index
+(every file cmp-identical to rework 2's head index); cl and ci keep their own copies of main's index, built by main's
+searchd (unchanged); bench.py answers for the head, cl and ci on each 10k corpus, against main's answers from Part 2's
+setup:
+timing-10k head index vs rework 2's head index: 10 files differ: none
+prose-10k head index vs rework 2's head index: 10 files differ: none
+tamil-10k head index vs rework 2's head index: 10 files differ: none
+timing-10k head answers and status equal to main
+timing-10k cl answers and status equal to main
+timing-10k ci answers and status equal to main
+prose-10k head answers and status equal to main
+prose-10k cl answers and status equal to main
+prose-10k ci answers and status equal to main
+tamil-10k head answers and status equal to main
+tamil-10k cl answers and status equal to main
+tamil-10k ci answers and status equal to main
+No timed run of the timing rule.

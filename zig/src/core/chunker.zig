@@ -190,8 +190,35 @@ pub fn chunk(
     max_chars: usize,
     overlap_lines: usize,
 ) Error![]Span {
+    return chunkKeeping(allocator, text, max_chars, overlap_lines, null);
+}
+
+/// S6-T28 (rework ruling Q1): what chunking one file has already made,
+/// handed to `profile` so that it does not make it again. Chunking with a
+/// `Kept` computes exactly what it computes without one; it only does not
+/// free the lines (with the arena `apply` uses, freeing them reclaims
+/// nothing: they are not its last allocation).
+pub const Kept = struct {
+    /// `line-window-v1`: `splitLines` of the whole text (a BOM included).
+    lines: ?[]Line = null,
+    /// `md-section-v1`: `chunker_md.structure` of the text (its lines are
+    /// of the text without a BOM).
+    structure: ?chunker_md.Structure = null,
+    /// S6-T66 (c4, the fresh build): a Markdown chunk that is the text's own
+    /// bytes is returned as a slice of them, not a copy.
+    borrow: bool = false,
+};
+
+fn chunkKeeping(
+    allocator: std.mem.Allocator,
+    text: []const u8,
+    max_chars: usize,
+    overlap_lines: usize,
+    kept: ?*Kept,
+) Error![]Span {
     const lines = try splitLines(allocator, text);
-    defer allocator.free(lines);
+    defer if (kept == null) allocator.free(lines);
+    if (kept) |k| k.lines = lines;
     if (lines.len == 0 and text.len > 0) {
         var codepoint_length: usize = 0;
         var view = std.unicode.Utf8View.init(text) catch return error.InvalidUtf8;
@@ -290,10 +317,23 @@ pub fn chunkForPath(
     max_chars: usize,
     overlap_lines: usize,
 ) Error![]FileSpan {
+    return chunkForPathKeeping(allocator, path, text, max_chars, overlap_lines, null);
+}
+
+/// `chunkForPath`, also filling `kept` (when given) with the lines or the
+/// Markdown structure the chunker made. The chunks are `chunkForPath`'s.
+pub fn chunkForPathKeeping(
+    allocator: std.mem.Allocator,
+    path: []const u8,
+    text: []const u8,
+    max_chars: usize,
+    overlap_lines: usize,
+    kept: ?*Kept,
+) Error![]FileSpan {
     switch (kindForPath(path)) {
-        .md_section => return chunker_md.chunk(allocator, text, max_chars, overlap_lines),
+        .md_section => return chunker_md.chunkKeeping(allocator, text, max_chars, overlap_lines, kept),
         .line_window => {
-            const spans = try chunk(allocator, text, max_chars, overlap_lines);
+            const spans = try chunkKeeping(allocator, text, max_chars, overlap_lines, kept);
             defer allocator.free(spans);
             const out = try allocator.alloc(FileSpan, spans.len);
             for (spans, out) |span, *item| item.* = .{ .start_line = span.start_line, .end_line = span.end_line, .text = span.text };
@@ -310,6 +350,18 @@ test "kindForPath selects md-section-v1 for .md and .markdown only" {
     try std.testing.expectEqual(Kind.line_window, kindForPath("md"));
     try std.testing.expectEqual(Kind.line_window, kindForPath("dir.md/file"));
     try std.testing.expectEqual(Kind.line_window, kindForPath(".md"));
+}
+
+/// `joinLines`, or the bytes the lines are slices of when those already are the
+/// join (the lines one `\n` apart): no copy, and the lifetime of that text.
+pub fn joinedOrBorrowed(allocator: std.mem.Allocator, lines: []const Line) Error![]const u8 {
+    if (lines.len == 0) return joinLines(allocator, lines);
+    for (lines[0 .. lines.len - 1], lines[1..]) |line, next| {
+        const after = line.bytes.ptr + line.bytes.len;
+        if (@intFromPtr(next.bytes.ptr) != @intFromPtr(after) + 1 or after[0] != '\n') return joinLines(allocator, lines);
+    }
+    const last = lines[lines.len - 1];
+    return lines[0].bytes.ptr[0 .. @intFromPtr(last.bytes.ptr) + last.bytes.len - @intFromPtr(lines[0].bytes.ptr)];
 }
 
 /// `_chunk_id`: sha256("{path}\0{start_line}\0{end_line}\0{text}")[:20 hex chars].

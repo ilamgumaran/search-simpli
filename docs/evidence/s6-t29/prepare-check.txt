@@ -1,0 +1,55 @@
+S6-T29 Part 1: bash scripts/prototypes/s6t29/prepare.sh <scratch> scripts/prototypes/s6t29/orders.txt check, after every build: each copy's sha256 against its sha: line, and every variant's answers (bench.py answers, untimed) on its own index copy against its set's first variant.
+S 1243240 B cbd5919cf19f9d54 ok
+Omain 1077784 B dee149d4ea83b47e ok
+Omain2 1077784 B dee149d4ea83b47e ok
+OB 1225784 B e80ffc68390414cd ok
+OC 1242200 B 1b2788853e8142fa ok
+OclB 1209112 B ba64a6ccbe654762 ok
+OciB 1209112 B 93538d73421e6272 ok
+OclC 1209112 B ebb741fd63145126 ok
+OciC 1225528 B 17456d9b6a1fa371 ok
+Saa1 1243240 B cbd5919cf19f9d54 ok
+Saa2 1243240 B cbd5919cf19f9d54 ok
+Saa3 1243240 B cbd5919cf19f9d54 ok
+Scl 1358072 B 82a4e444f228de5c ok
+Sci 1360104 B de498e494d8d1ab1 ok
+Oaa1 1242200 B 1b2788853e8142fa ok
+Oaa2 1242200 B 1b2788853e8142fa ok
+Oaa3 1242200 B 1b2788853e8142fa ok
+Ocl 1373528 B b0aa50010a76ea71 ok
+Oci 1373528 B 6fcd9bc982f5793a ok
+Fmain 1733608 B b4ccb5a3ebd0a42f ok
+Fmain2 1733608 B b4ccb5a3ebd0a42f ok
+FB 2012824 B 43d0e6b9860e72d9 ok
+FC 2012824 B 43d0e6b9860e72d9 ok
+Fcl 1996264 B c77f49c34bf29039 ok
+Fci 1996264 B 5d3da4d14fa1846e ok
+Mmain 1699032 B d0e8fbea75903845 ok
+Mmain2 1699032 B d0e8fbea75903845 ok
+MB 1950456 B 848c78fad425c679 ok
+MC 1994888 B 842b9c856cee27bf ok
+MclB 1928856 B 14632ea5e40650ab ok
+MciB 1929944 B 3882259cafb3347a ok
+MclC 1961688 B bd7f29fb6cc03fbb ok
+MciC 1962776 B bf956bc4654d82f0 ok
+wS 1458200 B 80b0640be7d53764 ok
+wS2 1458200 B 80b0640be7d53764 ok
+wF 2389816 B 15d437328525f0f2 ok
+wM 2355944 B 93bcf7e4c1eae451 ok
+wO 1438600 B b83195e098ee65a8 ok
+set O timing-10k: 54 answers; differing from Omain: Omain2 0, OB 0, OC 0, OclB 0, OciB 0, OclC 0, OciC 0, S 0
+set O prose-10k: 54 answers; differing from Omain: Omain2 0, OB 0, OC 0, OclB 0, OciB 0, OclC 0, OciC 0, S 0
+set O tamil-10k: 55 answers; differing from Omain: Omain2 0, OB 0, OC 0, OclB 0, OciB 0, OclC 0, OciC 0, S 0
+set AS timing-10k: 54 answers; differing from Saa1: Saa2 0, Saa3 0, Scl 0, Sci 0
+set AS prose-10k: 54 answers; differing from Saa1: Saa2 0, Saa3 0, Scl 0, Sci 0
+set AS tamil-10k: 55 answers; differing from Saa1: Saa2 0, Saa3 0, Scl 0, Sci 0
+set AO timing-10k: 54 answers; differing from Oaa1: Oaa2 0, Oaa3 0, Ocl 0, Oci 0
+set AO prose-10k: 54 answers; differing from Oaa1: Oaa2 0, Oaa3 0, Ocl 0, Oci 0
+set AO tamil-10k: 55 answers; differing from Oaa1: Oaa2 0, Oaa3 0, Ocl 0, Oci 0
+set W: searchd builds, no answers here
+set F timing-10k: 54 answers; differing from Fmain: Fmain2 0, FB 0, FC 0, Fcl 0, Fci 0, S 0
+set F prose-10k: 54 answers; differing from Fmain: Fmain2 0, FB 0, FC 0, Fcl 0, Fci 0, S 0
+set F tamil-10k: 55 answers; differing from Fmain: Fmain2 0, FB 0, FC 0, Fcl 0, Fci 0, S 0
+set M timing-10k: 54 answers; differing from Mmain: Mmain2 0, MB 0, MC 0, MclB 0, MciB 0, MclC 0, MciC 0, S 0
+set M prose-10k: 54 answers; differing from Mmain: Mmain2 0, MB 0, MC 0, MclB 0, MciB 0, MclC 0, MciC 0, S 0
+set M tamil-10k: 55 answers; differing from Mmain: Mmain2 0, MB 0, MC 0, MclB 0, MciB 0, MclC 0, MciC 0, S 0

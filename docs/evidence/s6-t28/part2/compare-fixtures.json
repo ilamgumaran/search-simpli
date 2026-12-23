@@ -1,0 +1,229 @@
+{
+ "summary": {
+  "files": 22,
+  "record_mismatches": 0,
+  "files_with_mismatch": 0,
+  "folder_profile_mismatched_keys": []
+ },
+ "mismatches": [],
+ "folder_profile": {
+  "engine": {
+   "request": {
+    "path_prefix": null,
+    "roots": null
+   },
+   "generation": 1,
+   "scope": {
+    "roots": [
+     "home"
+    ],
+    "labels_applied": true
+   },
+   "warnings": [],
+   "files": 22,
+   "not_profiled": 0,
+   "kinds": {
+    "prose": 5,
+    "markdown": 2,
+    "table": 3,
+    "structured": 4,
+    "log": 2,
+    "source": 1,
+    "list": 3,
+    "other-text": 2
+   },
+   "scripts": [
+    {
+     "script": "Latin",
+     "files": 20
+    }
+   ],
+   "folders": [
+    {
+     "root_id": "home",
+     "folder": "",
+     "files": 2
+    },
+    {
+     "root_id": "home",
+     "folder": "config",
+     "files": 1
+    },
+    {
+     "root_id": "home",
+     "folder": "data",
+     "files": 4
+    },
+    {
+     "root_id": "home",
+     "folder": "lists",
+     "files": 1
+    },
+    {
+     "root_id": "home",
+     "folder": "logs",
+     "files": 2
+    },
+    {
+     "root_id": "home",
+     "folder": "long",
+     "files": 1
+    },
+    {
+     "root_id": "home",
+     "folder": "misc",
+     "files": 1
+    },
+    {
+     "root_id": "home",
+     "folder": "notes",
+     "files": 8
+    },
+    {
+     "root_id": "home",
+     "folder": "site",
+     "files": 1
+    },
+    {
+     "root_id": "home",
+     "folder": "src",
+     "files": 1
+    }
+   ],
+   "dates": {
+    "files": 8,
+    "earliest": "2024-01-02",
+    "latest": "2026-08-19"
+   },
+   "terms": [
+    "harbour",
+    "kettle",
+    "ladder",
+    "lantern",
+    "meadow",
+    "orchard",
+    "pebble",
+    "copper",
+    "meter",
+    "read",
+    "on",
+    "the",
+    "at",
+    "request",
+    "info",
+    "line",
+    "loans",
+    "event",
+    "java",
+    "main"
+   ],
+   "copies": {
+    "files": 0,
+    "groups": 0
+   }
+  },
+  "reference": {
+   "files": 22,
+   "not_profiled": 0,
+   "kinds": {
+    "prose": 5,
+    "markdown": 2,
+    "table": 3,
+    "structured": 4,
+    "log": 2,
+    "source": 1,
+    "list": 3,
+    "other-text": 2
+   },
+   "scripts": [
+    {
+     "script": "Latin",
+     "files": 20
+    }
+   ],
+   "folders": [
+    {
+     "root_id": "home",
+     "folder": "",
+     "files": 2
+    },
+    {
+     "root_id": "home",
+     "folder": "config",
+     "files": 1
+    },
+    {
+     "root_id": "home",
+     "folder": "data",
+     "files": 4
+    },
+    {
+     "root_id": "home",
+     "folder": "lists",
+     "files": 1
+    },
+    {
+     "root_id": "home",
+     "folder": "logs",
+     "files": 2
+    },
+    {
+     "root_id": "home",
+     "folder": "long",
+     "files": 1
+    },
+    {
+     "root_id": "home",
+     "folder": "misc",
+     "files": 1
+    },
+    {
+     "root_id": "home",
+     "folder": "notes",
+     "files": 8
+    },
+    {
+     "root_id": "home",
+     "folder": "site",
+     "files": 1
+    },
+    {
+     "root_id": "home",
+     "folder": "src",
+     "files": 1
+    }
+   ],
+   "dates": {
+    "files": 8,
+    "earliest": "2024-01-02",
+    "latest": "2026-08-19"
+   },
+   "terms": [
+    "harbour",
+    "kettle",
+    "ladder",
+    "lantern",
+    "meadow",
+    "orchard",
+    "pebble",
+    "copper",
+    "meter",
+    "read",
+    "on",
+    "the",
+    "at",
+    "request",
+    "info",
+    "line",
+    "loans",
+    "event",
+    "java",
+    "main"
+   ],
+   "copies": {
+    "files": 0,
+    "groups": 0
+   }
+  }
+ }
+}

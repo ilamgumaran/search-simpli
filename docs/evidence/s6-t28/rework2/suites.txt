@@ -1,0 +1,32 @@
+S6-T28 rework 2: every suite on the working tree of this commit (82136f0 plus rework 2, natives included), one after
+the other, 1 Dec 2026, by the same scratch script as Part 2's and rework 1's suites.txt (commands as Part 2's Report
+section 5 names them); run after every timed run. The log's "head" line is the commit the tree sits on.
+head 82136f05a52cdbc4b67f0dc7245113a67e49660c start 01:55:06
+zig debug exit 0 01:57:27
+zig releasesmall exit 0 01:58:14
+test-abi exit 0 01:58:20
+dart exit 3 01:58:38
+python with zig exit 0 02:03:11
+python without zig exit 0 02:04:45
+python -I plain discover exit 1 02:09:00
+end 02:12:17
+
+zig debug: Build Summary: 15/15 steps succeeded; 668/677 tests passed (9 skipped)
+zig releasesmall: Build Summary: 15/15 steps succeeded; 668/677 tests passed (9 skipped)
+abi_test: 26/26 checks passed
+dart: 00:11 +122: All tests passed!
+dart analyze (package, with example/): 66 issues found.
+py-zig: Ran 702 tests in 271.088s OK
+py-nozig: Ran 624 tests in 92.998s OK (skipped=75)
+py-plain-I: Ran 699 tests in 254.636s FAILED (errors=1)
+ERROR: test_access (unittest.loader._FailedTest)
+home exit 0
+check_layers: OK (49 files in layers, 3 module roots, 6 allowed interface imports; 83 files hold 677 tests, each run by a step of `zig build test`; the public core API `api`: 116 names in 26 namespaces)
+layers exit 0
+Requirements register OK: consistent across register, specification, use-cases, contracts, and capability specs.
+requirements exit 0
+| Step | Build Summary line | Listed (check_layers) | Ran (zig build test) | |
+check_test_counts: OK (5 steps, 677 tests: every step ran the tests the listing has, and the static checker passes)
+counts exit 0
+dart analyze lib test: No issues found! (run after, separately)
+(after the suites, only scripts/prototypes/s6t28/rework2/doubling_shapes.py and doubling_table.py, the evidence and the Report changed; no file a suite runs)

@@ -287,12 +287,12 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 5,
-            "description": "Since 2.11.0 (CAP-26 FR-43): with per_file above 1 under both, the passage's place among its file's results (1 for the file's first). Absent otherwise."
+            "description": "Since 2.13.0 (CAP-26 FR-43): with per_file above 1 under both, the passage's place among its file's results (1 for the file's first). Absent otherwise."
           },
           "also_in": {
             "type": "array",
             "maxItems": 20,
-            "description": "Since 2.11.0 (CAP-26 FR-44, FR-45): with collapse exact, the other passages in the request's scope that are copies of this one (the whitespace rule), at most 20, ordered by root_id, then path (bytes), then start_line, then end_line. A passage outside the scope (roots, labels, path prefix) is never listed or counted. Present, possibly empty, on every result when collapse is exact; absent otherwise.",
+            "description": "Since 2.13.0 (CAP-26 FR-44, FR-45): with collapse exact, the other passages in the request's scope that are copies of this one (the whitespace rule), at most 20, ordered by root_id, then path (bytes), then start_line, then end_line. A passage outside the scope (roots, labels, path prefix) is never listed or counted. Present, possibly empty, on every result when collapse is exact; absent otherwise.",
             "items": {
               "type": "object",
               "properties": {
@@ -327,7 +327,7 @@
           "also_in_more": {
             "type": "integer",
             "minimum": 1,
-            "description": "Since 2.11.0 (CAP-26 FR-44): how many copies in scope also_in left out; present only when there were more than 20."
+            "description": "Since 2.13.0 (CAP-26 FR-44): how many copies in scope also_in left out; present only when there were more than 20."
           }
         }
       }
@@ -443,11 +443,11 @@
           "type": "integer",
           "minimum": 2,
           "maximum": 5,
-          "description": "Since 2.11.0: present only when the request set per_file above 1."
+          "description": "Since 2.13.0: present only when the request set per_file above 1."
         },
         "collapse": {
           "const": "exact",
-          "description": "Since 2.11.0: present only when the request set collapse to exact."
+          "description": "Since 2.13.0: present only when the request set collapse to exact."
         }
       },
       "additionalProperties": false

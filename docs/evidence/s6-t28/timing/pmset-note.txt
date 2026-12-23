@@ -1,0 +1,8 @@
+pmset -g log, read at 09:02 EST, 3 Dec 2026, after the ten runs and the diagnostic: Sleep, Wake and DarkWake events
+(field 4) between 08:30:00 and 09:05:00 -0500. The runs span 08:38:33 to 08:57:42; the diagnostic 08:58 to 09:01:14.
+Events in the window: 0
+The last such event before the window: 2026-12-03 07:49:51 -0500 Wake  DarkWake to FullWake from Deep Idle [CDNVA] :
+due to HID Activity.
+The coordinator held the Mac awake (pmset -g assertions at 08:37: UserIsActive 1, PreventSystemSleep 1, held by the
+coordinator's own process, not by this task). Set B's boot-clock check marked no process slept (writer-summary.txt).
+No run is discarded; none retaken.

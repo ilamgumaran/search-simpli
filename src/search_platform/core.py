@@ -1876,7 +1876,7 @@ def search(
         raise ValueError("retrieval_mode must be 'lexical', 'vector', or 'hybrid'")
     if not isinstance(search_field, str) or search_field not in {"content", "filename", "both"}:
         raise ValueError("search_field must be 'content', 'filename', or 'both'")
-    # S6-T27 (contract 2.11.0): `per_file` (1..5, under `both` only) and `collapse`;
+    # S6-T27 (contract 2.13.0): `per_file` (1..5, under `both` only) and `collapse`;
     # None is absent, as the engine reads a JSON null.
     per_file = PER_FILE_MIN if per_file is None else per_file
     collapse = "none" if collapse is None else collapse

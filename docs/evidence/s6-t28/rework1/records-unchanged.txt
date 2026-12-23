@@ -1,0 +1,42 @@
+S6-T28 rework 1, rulings Q1 and Q5: every index file and record of the reworked head against c6fc5a9's head and main's.
+By a scratch script, 30 Nov 2026. Binaries (sha256, 16 hex): new = the head after the rework, searchd ReleaseSmall as
+`zig build -Doptimize=ReleaseSmall` builds this commit's tree; old = c6fc5a9's searchd (Part 2's p3-records-unchanged.txt and
+orders.txt name it); main = 1046936's (orders.txt); debug = this commit's tree, `zig build` (Debug: runtime safety on, so
+profile.fieldsKept also computes every record again by the definition, with nothing shared and the full scans over
+decoded code points, and asserts the two are the same; and the table-count assertion of Part 2's P3 change).
+The corpora: judged (270 files), timing-10k, prose-10k, tamil-10k (10,000 files each; Part 2's). <repo> is this repository.
+
+new 86371b279207ab4f old (c6fc5a9) a5ad69a09b13ac0f main 2452601a91b25944 debug 9861904383d12b66
+== 1. Walk-built, --filename-index: the new head against c6fc5a9's head (every file) and main (every file)
+judged: against c6fc5a9 10 files, 0 differ; against main 9 files, differ: MANIFEST state-1.hybstate; only in the head: profile-1.hybprf 
+timing-10k: against c6fc5a9 10 files, 0 differ; against main 9 files, differ: MANIFEST state-1.hybstate; only in the head: profile-1.hybprf 
+prose-10k: against c6fc5a9 10 files, 0 differ; against main 9 files, differ: MANIFEST state-1.hybstate; only in the head: profile-1.hybprf 
+tamil-10k: against c6fc5a9 10 files, 0 differ; against main 9 files, differ: MANIFEST state-1.hybstate; only in the head: profile-1.hybprf 
+== 2. One-file update (judged copy, a line appended to the first file, --update --keep-generations 2), new against c6fc5a9
+judged update: exits 0 0; 17 files, 0 differ (documents-1.hybseg documents-2.hybseg filename-lexical-1.hyblex filename-lexical-2.hyblex filenames-1.hybseg filenames-2.hybseg INDEX-STATE.json lexical-1.hyblex lexical-2.hyblex MANIFEST profile-1.hybprf profile-2.hybprf source-1.hybsrc source-2.hybsrc state-1.hybstate state-2.hybstate WRITER.LOCK )
+== 3. Walk-built folders of this repository and the profile fixtures, new against c6fc5a9 (every file)
+fixtures: exits 0 0; 8 files, 0 differ; profile-1.hybprf 26854 B
+docs: exits 0 0; 8 files, 0 differ; profile-1.hybprf 405970 B
+scripts: exits 0 0; 8 files, 0 differ; profile-1.hybprf 21154 B
+src: exits 0 0; 8 files, 0 differ; profile-1.hybprf 785 B
+tests: exits 0 0; 8 files, 0 differ; profile-1.hybprf 3403 B
+zig/src: exits 0 0; 8 files, 0 differ; profile-1.hybprf 4414 B
+contracts: exits 0 0; 8 files, 0 differ; profile-1.hybprf 3676 B
+skills: exits 0 0; 8 files, 0 differ; profile-1.hybprf 267 B
+bindings/dart/search_simpli: exits 0 0; 8 files, 0 differ; profile-1.hybprf 3965 B
+fixtures/profile/folder: exits 0 0; 8 files, 0 differ; profile-1.hybprf 1487 B
+fixtures/profile/kinds: exits 0 0; 8 files, 0 differ; profile-1.hybprf 2131 B
+== 4. The Debug searchd (runtime safety: each record checked against the definition, the table counts asserted)
+judged: exit 0 in 0 s; profile-1.hybprf identical to the ReleaseSmall build; stderr lines 0
+timing-10k: exit 0 in 5 s; profile-1.hybprf identical to the ReleaseSmall build; stderr lines 0
+prose-10k: exit 0 in 10 s; profile-1.hybprf identical to the ReleaseSmall build; stderr lines 0
+tamil-10k: exit 0 in 10 s; profile-1.hybprf identical to the ReleaseSmall build; stderr lines 0
+docs: exit 0 in 46 s; profile-1.hybprf identical to the ReleaseSmall build; stderr lines 0
+fixtures: exit 0 in 3 s; profile-1.hybprf identical to the ReleaseSmall build; stderr lines 0
+== 5. The reference (compare_profiles.py) with the new searchd; outputs against Part 2's
+fixtures: exit 0; {"files": 22, "record_mismatches": 0, "files_with_mismatch": 0, "folder_profile_mismatched_keys": []}; output identical to Part 2s
+judged: exit 0; {"files": 270, "record_mismatches": 0, "files_with_mismatch": 0, "folder_profile_mismatched_keys": []}; output identical to Part 2s
+kinds: exit 1; {"files": 37, "record_mismatches": 2, "files_with_mismatch": 2, "folder_profile_mismatched_keys": []}; output identical to Part 2s
+timing-10k: exit 0; {"files": 10000, "record_mismatches": 0, "files_with_mismatch": 0, "folder_profile_mismatched_keys": []}; output identical to Part 2s
+prose-10k: exit 0; {"files": 10000, "record_mismatches": 0, "files_with_mismatch": 0, "folder_profile_mismatched_keys": []}; output identical to Part 2s
+tamil-10k: exit 0; {"files": 10000, "record_mismatches": 0, "files_with_mismatch": 0, "folder_profile_mismatched_keys": []}; output identical to Part 2s

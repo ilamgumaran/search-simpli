@@ -1,0 +1,29 @@
+# The table run's command list (S7-T3). SCRATCH is a directory outside the repository, BIN the ReleaseFast searchd,
+# SAFE the ReleaseSafe searchd made only for sampling. Each group is one foreground command under about eight minutes,
+# run on a machine whose load was 4 to 6 (ruling 21): a cell is labelled baseline if the load was under 2.0 at its start
+# and end, loaded if under 7.0 at both ends, else trial (rerun with --rerun-trials; --rerun-loaded reruns the loaded ones).
+#
+# build a searchd:   cd zig && zig build -Doptimize=ReleaseFast            (BIN = zig/zig-out/bin/searchd)
+# for sampling only: cd zig && zig build -Doptimize=ReleaseSafe --prefix SAFE
+#
+M="python3 scripts/measured_baseline.py --searchd BIN --scratch SCRATCH"
+$M --make-folders
+$M --cells 'build/*'
+$M --cells 'update/f10000/*,update/heavy/*,keepgen/*'
+$M --cells 'update/f100000/*'
+$M --cells 'apply/f10000/*,applyserve/f10000/*,apply/heavy/*,applyserve/heavy/*'
+$M --cells 'apply/f100000/*,applyserve/f100000/*'
+$M --cells 'answer/*/query/*'
+$M --cells 'answer/f1000/*,answer/f10000/*'
+$M --cells 'answer/judged-text/*,answer/judged-local/*'
+$M --cells 'answer/heavy/search/in-1-file,answer/heavy/search/in-2-to-0.5pct,answer/heavy/search/in-0.5-to-10pct,answer/heavy/search/in-over-10pct'
+$M --cells 'answer/heavy/search/in-no-file,answer/heavy/search/phrase,answer/heavy/search/never-together'
+$M --cells 'answer/f100000/search/in-1-file,answer/f100000/search/in-2-to-0.5pct,answer/f100000/search/in-0.5-to-10pct'
+$M --cells 'answer/f100000/search/in-over-10pct,answer/f100000/search/in-no-file,answer/f100000/search/phrase,answer/f100000/search/never-together'
+$M --cells 'answer/heavy/serve-*/*'
+$M --cells 'answer/f100000/serve-search_knowledge/*,answer/f100000/serve-find/*'
+$M --cells 'answer/f100000/serve-scan/*'
+$M --cells 'sample/*' --sample-searchd SAFE/bin/searchd
+$M --rerun-trials          # for whatever came out trial
+# on a restarted machine, owed:
+$M --rerun-loaded

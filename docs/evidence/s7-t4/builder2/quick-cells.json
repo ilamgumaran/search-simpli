@@ -1,0 +1,2583 @@
+{
+ "environment": {
+  "schema": "measured-baseline-v1",
+  "searchd_sha256": "99ed6938eff192c60bbd158b1aa1e890ad9f32ec3e6043ca16346a6a6e9dccb0",
+  "source": {
+   "commit": "1257ed5f7c53a7d13d3654c7e57aaf20e0cc7057",
+   "tracked_tree_changed": true
+  },
+  "system": "Darwin",
+  "release": "25.6.0",
+  "machine": "arm64",
+  "model": "Mac17,9",
+  "memory_bytes": 51539607552,
+  "cpu_count": 18,
+  "python": "3.9.6",
+  "file_system": "apfs",
+  "quick": true
+ },
+ "cells": [
+  {
+   "id": "answer/f1000/query/in-0.5-to-10pct",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/query/in-1-file",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/query/in-2-to-0.5pct",
+   "group": "answer",
+   "n": 0,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/query/in-no-file",
+   "group": "answer",
+   "n": 4,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/query/in-over-10pct",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/query/never-together",
+   "group": "answer",
+   "n": 6,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/query/phrase",
+   "group": "answer",
+   "n": 6,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/search/in-0.5-to-10pct",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/search/in-1-file",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/search/in-2-to-0.5pct",
+   "group": "answer",
+   "n": 0,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/search/in-no-file",
+   "group": "answer",
+   "n": 4,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/search/in-over-10pct",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/search/never-together",
+   "group": "answer",
+   "n": 6,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/search/phrase",
+   "group": "answer",
+   "n": 6,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/serve-find/in-0.5-to-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/serve-find/in-1-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/serve-find/in-2-to-0.5pct",
+   "group": "answer",
+   "n": 0,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/serve-find/in-no-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/serve-find/in-over-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/serve-find/never-together",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/serve-find/phrase",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/serve-scan/in-0.5-to-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/serve-scan/in-1-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/serve-scan/in-2-to-0.5pct",
+   "group": "answer",
+   "n": 0,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/serve-scan/in-no-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/serve-scan/in-over-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/serve-scan/never-together",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/serve-scan/phrase",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/serve-search_knowledge/in-0.5-to-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/serve-search_knowledge/in-1-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/serve-search_knowledge/in-2-to-0.5pct",
+   "group": "answer",
+   "n": 0,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/serve-search_knowledge/in-no-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/serve-search_knowledge/in-over-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/serve-search_knowledge/never-together",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f1000/serve-search_knowledge/phrase",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/query/in-0.5-to-10pct",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/query/in-1-file",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/query/in-2-to-0.5pct",
+   "group": "answer",
+   "n": 0,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/query/in-no-file",
+   "group": "answer",
+   "n": 4,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/query/in-over-10pct",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/query/never-together",
+   "group": "answer",
+   "n": 6,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/query/phrase",
+   "group": "answer",
+   "n": 6,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/search/in-0.5-to-10pct",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/search/in-1-file",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/search/in-2-to-0.5pct",
+   "group": "answer",
+   "n": 0,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/search/in-no-file",
+   "group": "answer",
+   "n": 4,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/search/in-over-10pct",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/search/never-together",
+   "group": "answer",
+   "n": 6,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/search/phrase",
+   "group": "answer",
+   "n": 6,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/serve-find/in-0.5-to-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/serve-find/in-1-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/serve-find/in-2-to-0.5pct",
+   "group": "answer",
+   "n": 0,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/serve-find/in-no-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/serve-find/in-over-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/serve-find/never-together",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/serve-find/phrase",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/serve-scan/in-0.5-to-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/serve-scan/in-1-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/serve-scan/in-2-to-0.5pct",
+   "group": "answer",
+   "n": 0,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/serve-scan/in-no-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/serve-scan/in-over-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/serve-scan/never-together",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/serve-scan/phrase",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/serve-search_knowledge/in-0.5-to-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/serve-search_knowledge/in-1-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/serve-search_knowledge/in-2-to-0.5pct",
+   "group": "answer",
+   "n": 0,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/serve-search_knowledge/in-no-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/serve-search_knowledge/in-over-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/serve-search_knowledge/never-together",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f10000/serve-search_knowledge/phrase",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/query/in-0.5-to-10pct",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/query/in-1-file",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/query/in-2-to-0.5pct",
+   "group": "answer",
+   "n": 0,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/query/in-no-file",
+   "group": "answer",
+   "n": 4,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/query/in-over-10pct",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/query/never-together",
+   "group": "answer",
+   "n": 6,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/query/phrase",
+   "group": "answer",
+   "n": 6,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/search/in-0.5-to-10pct",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/search/in-1-file",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/search/in-2-to-0.5pct",
+   "group": "answer",
+   "n": 0,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/search/in-no-file",
+   "group": "answer",
+   "n": 4,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/search/in-over-10pct",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/search/never-together",
+   "group": "answer",
+   "n": 6,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/search/phrase",
+   "group": "answer",
+   "n": 6,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/serve-find/in-0.5-to-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/serve-find/in-1-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/serve-find/in-2-to-0.5pct",
+   "group": "answer",
+   "n": 0,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/serve-find/in-no-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/serve-find/in-over-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/serve-find/never-together",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/serve-find/phrase",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/serve-scan/in-0.5-to-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/serve-scan/in-1-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/serve-scan/in-2-to-0.5pct",
+   "group": "answer",
+   "n": 0,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/serve-scan/in-no-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/serve-scan/in-over-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/serve-scan/never-together",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/serve-scan/phrase",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/serve-search_knowledge/in-0.5-to-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/serve-search_knowledge/in-1-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/serve-search_knowledge/in-2-to-0.5pct",
+   "group": "answer",
+   "n": 0,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/serve-search_knowledge/in-no-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/serve-search_knowledge/in-over-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/serve-search_knowledge/never-together",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/f100000/serve-search_knowledge/phrase",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/query/in-0.5-to-10pct",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/query/in-1-file",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/query/in-2-to-0.5pct",
+   "group": "answer",
+   "n": 0,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/query/in-no-file",
+   "group": "answer",
+   "n": 4,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/query/in-over-10pct",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/query/never-together",
+   "group": "answer",
+   "n": 6,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/query/phrase",
+   "group": "answer",
+   "n": 6,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/search/in-0.5-to-10pct",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/search/in-1-file",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/search/in-2-to-0.5pct",
+   "group": "answer",
+   "n": 0,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/search/in-no-file",
+   "group": "answer",
+   "n": 4,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/search/in-over-10pct",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/search/never-together",
+   "group": "answer",
+   "n": 6,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/search/phrase",
+   "group": "answer",
+   "n": 6,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/serve-find/in-0.5-to-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/serve-find/in-1-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/serve-find/in-2-to-0.5pct",
+   "group": "answer",
+   "n": 0,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/serve-find/in-no-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/serve-find/in-over-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/serve-find/never-together",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/serve-find/phrase",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/serve-scan/in-0.5-to-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/serve-scan/in-1-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/serve-scan/in-2-to-0.5pct",
+   "group": "answer",
+   "n": 0,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/serve-scan/in-no-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/serve-scan/in-over-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/serve-scan/never-together",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/serve-scan/phrase",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/serve-search_knowledge/in-0.5-to-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/serve-search_knowledge/in-1-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/serve-search_knowledge/in-2-to-0.5pct",
+   "group": "answer",
+   "n": 0,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/serve-search_knowledge/in-no-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/serve-search_knowledge/in-over-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/serve-search_knowledge/never-together",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/heavy/serve-search_knowledge/phrase",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/judged-local/query/scan",
+   "group": "answer",
+   "n": 6,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/judged-local/query/search",
+   "group": "answer",
+   "n": 10,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/judged-local/search/scan",
+   "group": "answer",
+   "n": 6,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/judged-local/search/search",
+   "group": "answer",
+   "n": 10,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/judged-local/serve-scan/scan",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/judged-local/serve-search_knowledge/search",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/judged-text/query/judged",
+   "group": "answer",
+   "n": 12,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/judged-text/search/judged",
+   "group": "answer",
+   "n": 12,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/judged-text/serve-find/judged",
+   "group": "answer",
+   "n": 24,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "answer/judged-text/serve-search_knowledge/judged",
+   "group": "answer",
+   "n": 24,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "apply/f10000/one-small",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "apply/f10000/pct-change",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "apply/f10000/pct-delete",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "apply/f100000/one-small",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "apply/f100000/pct-change",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "apply/f100000/pct-delete",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "apply/heavy/one-small",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "apply/heavy/pct-change",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "apply/heavy/pct-delete",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "apply/judged-local/one-small",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "apply/judged-local/pct-change",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "apply/judged-local/pct-delete",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "apply/judged-text/one-small",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "apply/judged-text/pct-change",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "apply/judged-text/pct-delete",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "applyserve/f10000/one-small",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "applyserve/f10000/pct-change",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "applyserve/f10000/pct-delete",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "applyserve/f100000/one-small",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "applyserve/f100000/pct-change",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "applyserve/f100000/pct-delete",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "applyserve/heavy/one-small",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "applyserve/heavy/pct-change",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "applyserve/heavy/pct-delete",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "applyserve/judged-local/one-small",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "applyserve/judged-local/pct-change",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "applyserve/judged-local/pct-delete",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "applyserve/judged-text/one-small",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "applyserve/judged-text/pct-change",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "applyserve/judged-text/pct-delete",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "build/f1000",
+   "group": "build",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "build/f10000",
+   "group": "build",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "build/f100000",
+   "group": "build",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "build/heavy",
+   "group": "build",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "build/judged-local",
+   "group": "build",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "build/judged-text",
+   "group": "build",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "floor/serve",
+   "group": "floor",
+   "n": 400,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f1000/query/in-0.5-to-10pct",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f1000/query/in-1-file",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f1000/query/in-2-to-0.5pct",
+   "group": "answer",
+   "n": 0,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f1000/query/in-no-file",
+   "group": "answer",
+   "n": 4,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f1000/query/in-over-10pct",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f1000/query/never-together",
+   "group": "answer",
+   "n": 6,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f1000/query/phrase",
+   "group": "answer",
+   "n": 6,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f1000/serve-search_knowledge/in-0.5-to-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f1000/serve-search_knowledge/in-1-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f1000/serve-search_knowledge/in-2-to-0.5pct",
+   "group": "answer",
+   "n": 0,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f1000/serve-search_knowledge/in-no-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f1000/serve-search_knowledge/in-over-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f1000/serve-search_knowledge/never-together",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f1000/serve-search_knowledge/phrase",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f10000/query/in-0.5-to-10pct",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f10000/query/in-1-file",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f10000/query/in-2-to-0.5pct",
+   "group": "answer",
+   "n": 0,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f10000/query/in-no-file",
+   "group": "answer",
+   "n": 4,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f10000/query/in-over-10pct",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f10000/query/never-together",
+   "group": "answer",
+   "n": 6,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f10000/query/phrase",
+   "group": "answer",
+   "n": 6,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f10000/serve-search_knowledge/in-0.5-to-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f10000/serve-search_knowledge/in-1-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f10000/serve-search_knowledge/in-2-to-0.5pct",
+   "group": "answer",
+   "n": 0,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f10000/serve-search_knowledge/in-no-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f10000/serve-search_knowledge/in-over-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f10000/serve-search_knowledge/never-together",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f10000/serve-search_knowledge/phrase",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f100000/query/in-0.5-to-10pct",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f100000/query/in-1-file",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f100000/query/in-2-to-0.5pct",
+   "group": "answer",
+   "n": 0,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f100000/query/in-no-file",
+   "group": "answer",
+   "n": 4,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f100000/query/in-over-10pct",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f100000/query/never-together",
+   "group": "answer",
+   "n": 6,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f100000/query/phrase",
+   "group": "answer",
+   "n": 6,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f100000/serve-search_knowledge/in-0.5-to-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f100000/serve-search_knowledge/in-1-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f100000/serve-search_knowledge/in-2-to-0.5pct",
+   "group": "answer",
+   "n": 0,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f100000/serve-search_knowledge/in-no-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f100000/serve-search_knowledge/in-over-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f100000/serve-search_knowledge/never-together",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/f100000/serve-search_knowledge/phrase",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/heavy/query/in-0.5-to-10pct",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/heavy/query/in-1-file",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/heavy/query/in-2-to-0.5pct",
+   "group": "answer",
+   "n": 0,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/heavy/query/in-no-file",
+   "group": "answer",
+   "n": 4,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/heavy/query/in-over-10pct",
+   "group": "answer",
+   "n": 5,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/heavy/query/never-together",
+   "group": "answer",
+   "n": 6,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/heavy/query/phrase",
+   "group": "answer",
+   "n": 6,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/heavy/serve-search_knowledge/in-0.5-to-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/heavy/serve-search_knowledge/in-1-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/heavy/serve-search_knowledge/in-2-to-0.5pct",
+   "group": "answer",
+   "n": 0,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/heavy/serve-search_knowledge/in-no-file",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/heavy/serve-search_knowledge/in-over-10pct",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/heavy/serve-search_knowledge/never-together",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/heavy/serve-search_knowledge/phrase",
+   "group": "answer",
+   "n": 21,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/judged-local/query/search",
+   "group": "answer",
+   "n": 10,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/judged-local/serve-search_knowledge/search",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/judged-text/query/judged",
+   "group": "answer",
+   "n": 12,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/answer/judged-text/serve-search_knowledge/judged",
+   "group": "answer",
+   "n": 24,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/apply/f10000/one-small",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/apply/f10000/pct-change",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/apply/f10000/pct-delete",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/apply/f100000/one-small",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/apply/f100000/pct-change",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/apply/f100000/pct-delete",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/apply/heavy/one-small",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/apply/heavy/pct-change",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/apply/heavy/pct-delete",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/apply/judged-local/one-small",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/apply/judged-local/pct-change",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/apply/judged-local/pct-delete",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/apply/judged-text/one-small",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/apply/judged-text/pct-change",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/apply/judged-text/pct-delete",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/applyserve/f10000/one-small",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/applyserve/f10000/pct-change",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/applyserve/f10000/pct-delete",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/applyserve/f100000/one-small",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/applyserve/f100000/pct-change",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/applyserve/f100000/pct-delete",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/applyserve/heavy/one-small",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/applyserve/heavy/pct-change",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/applyserve/heavy/pct-delete",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/applyserve/judged-local/one-small",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/applyserve/judged-local/pct-change",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/applyserve/judged-local/pct-delete",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/applyserve/judged-text/one-small",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/applyserve/judged-text/pct-change",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/applyserve/judged-text/pct-delete",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/build/f1000",
+   "group": "build",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/build/f10000",
+   "group": "build",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/build/f100000",
+   "group": "build",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/build/heavy",
+   "group": "build",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/build/judged-local",
+   "group": "build",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/build/judged-text",
+   "group": "build",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/start/process",
+   "group": "start",
+   "n": 30,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/update/f10000/nothing",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/update/f10000/one-rename",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/update/f10000/one-small",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/update/f10000/pct-change",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/update/f10000/pct-delete",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/update/f10000/pct-rename",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/update/f100000/nothing",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/update/f100000/one-rename",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/update/f100000/one-small",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/update/f100000/pct-change",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/update/f100000/pct-delete",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/update/f100000/pct-rename",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/update/heavy/nothing",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/update/heavy/one-large",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/update/heavy/one-rename",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/update/heavy/one-small",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/update/heavy/pct-change",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/update/heavy/pct-delete",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/update/heavy/pct-rename",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/update/judged-local/nothing",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/update/judged-local/one-rename",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/update/judged-local/one-small",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/update/judged-local/pct-change",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/update/judged-local/pct-delete",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/update/judged-text/nothing",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/update/judged-text/one-rename",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/update/judged-text/one-small",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/update/judged-text/pct-change",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5/update/judged-text/pct-delete",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5-nosync/apply/judged-local/one-small",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5-nosync/apply/judged-text/one-small",
+   "group": "apply",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5-nosync/applyserve/judged-local/one-small",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5-nosync/applyserve/judged-text/one-small",
+   "group": "applyserve",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5-nosync/build/judged-local",
+   "group": "build",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5-nosync/build/judged-text",
+   "group": "build",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5-nosync/update/judged-local/one-small",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5-nosync/update/judged-text/one-small",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5-tamil/answer/judged-local/query/search",
+   "group": "answer",
+   "n": 10,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5-tamil/answer/judged-local/serve-search_knowledge/search",
+   "group": "answer",
+   "n": 20,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "fts5-tamil/build/judged-local",
+   "group": "build",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "growth/f10000/ten-apply",
+   "group": "growth",
+   "n": 10,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "keepgen/f10000/one-small",
+   "group": "keepgen",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "sharing/f10000/first-file",
+   "group": "sharing",
+   "n": 1,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "sharing/f10000/last-file",
+   "group": "sharing",
+   "n": 1,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "sharing/f10000/middle-file",
+   "group": "sharing",
+   "n": 1,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "sharing/f10000/nothing",
+   "group": "sharing",
+   "n": 1,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "sharing/f10000/one-small",
+   "group": "sharing",
+   "n": 1,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "sharing/f100000/nothing",
+   "group": "sharing",
+   "n": 1,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "sharing/f100000/one-small",
+   "group": "sharing",
+   "n": 1,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "slices/fts5",
+   "group": "slices",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "slices/searchd-kept",
+   "group": "slices",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "slices/searchd-reopened",
+   "group": "slices",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "start/process",
+   "group": "start",
+   "n": 30,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "update/f10000/nothing",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "update/f10000/one-rename",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "update/f10000/one-small",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "update/f10000/pct-change",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "update/f10000/pct-delete",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "update/f10000/pct-rename",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "update/f100000/nothing",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "update/f100000/one-rename",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "update/f100000/one-small",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "update/f100000/pct-change",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "update/f100000/pct-delete",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "update/f100000/pct-rename",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "update/heavy/nothing",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "update/heavy/one-large",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "update/heavy/one-rename",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "update/heavy/one-small",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "update/heavy/pct-change",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "update/heavy/pct-delete",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "update/heavy/pct-rename",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "update/judged-local/nothing",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "update/judged-local/one-rename",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "update/judged-local/one-small",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "update/judged-local/pct-change",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "update/judged-local/pct-delete",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "update/judged-text/nothing",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "update/judged-text/one-rename",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "update/judged-text/one-small",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "update/judged-text/pct-change",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  },
+  {
+   "id": "update/judged-text/pct-delete",
+   "group": "update",
+   "n": 2,
+   "errors": 0,
+   "label": "quick"
+  }
+ ]
+}

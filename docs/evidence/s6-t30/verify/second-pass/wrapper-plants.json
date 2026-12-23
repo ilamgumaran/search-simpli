@@ -1,0 +1,846 @@
+{
+  "steps": {
+    "Python behavioral tests (dependency-free base)": {
+      "head": {
+        "shell": null,
+        "script": "python3 scripts/ci_unittest.py -- python3 -m unittest discover -s tests -v"
+      },
+      "main": {
+        "shell": null,
+        "script": "python3 -m unittest discover -s tests -v"
+      }
+    },
+    "Python behavioral tests with native CLI": {
+      "head": {
+        "shell": null,
+        "script": "env -u SEARCH_SIMPLI_LIBRARY_PATH -u SEARCH_SIMPLI_NO_ZIG -u SEARCHD_BINARY python3 scripts/ci_unittest.py -- python3 -m unittest discover -s tests -v"
+      },
+      "main": {
+        "shell": null,
+        "script": "env -u SEARCH_SIMPLI_LIBRARY_PATH -u SEARCH_SIMPLI_NO_ZIG -u SEARCHD_BINARY python3 -m unittest discover -s tests -v"
+      }
+    },
+    "Folder-knowledge surfaces and MCP (no skips allowed)": {
+      "head": {
+        "shell": "bash",
+        "script": "set -euo pipefail\nenv -u SEARCH_SIMPLI_LIBRARY_PATH -u SEARCH_SIMPLI_NO_ZIG -u SEARCHD_BINARY \\\n  python3 scripts/ci_unittest.py --no-skips -- \\\n  python3 -m unittest -v tests.test_mcp tests.test_folder_surfaces tests.test_cli_process 2>&1 | tee \"$RUNNER_TEMP/surfaces.log\"\nif grep -Eq '(skipped|OK \\(skipped)' \"$RUNNER_TEMP/surfaces.log\"; then\n  echo \"A surface or MCP test was skipped in the Zig job.\"; exit 1\nfi\n"
+      },
+      "main": {
+        "shell": "bash",
+        "script": "set -euo pipefail\nenv -u SEARCH_SIMPLI_LIBRARY_PATH -u SEARCH_SIMPLI_NO_ZIG -u SEARCHD_BINARY \\\n  python3 -m unittest -v tests.test_mcp tests.test_folder_surfaces tests.test_cli_process 2>&1 | tee \"$RUNNER_TEMP/surfaces.log\"\nif grep -Eq '(skipped|OK \\(skipped)' \"$RUNNER_TEMP/surfaces.log\"; then\n  echo \"A surface or MCP test was skipped in the Zig job.\"; exit 1\nfi\n"
+      }
+    },
+    "Python behavioral tests against the ReleaseFast searchd": {
+      "head": {
+        "shell": "bash",
+        "script": "set -euo pipefail\nenv -u SEARCH_SIMPLI_LIBRARY_PATH -u SEARCH_SIMPLI_NO_ZIG \\\n  SEARCHD_BINARY=\"$RUNNER_TEMP/release/bin/searchd\" \\\n  python3 scripts/ci_unittest.py -- python3 -m unittest discover -s tests -v\n"
+      },
+      "main": {
+        "shell": "bash",
+        "script": "set -euo pipefail\nenv -u SEARCH_SIMPLI_LIBRARY_PATH -u SEARCH_SIMPLI_NO_ZIG \\\n  SEARCHD_BINARY=\"$RUNNER_TEMP/release/bin/searchd\" \\\n  python3 -m unittest discover -s tests -v\n"
+      }
+    },
+    "Folder surfaces, tool schemas and MCP against the ReleaseFast searchd (no skips allowed)": {
+      "head": {
+        "shell": "bash",
+        "script": "set -euo pipefail\nenv -u SEARCH_SIMPLI_LIBRARY_PATH -u SEARCH_SIMPLI_NO_ZIG \\\n  SEARCHD_BINARY=\"$RUNNER_TEMP/release/bin/searchd\" \\\n  python3 scripts/ci_unittest.py --no-skips -- \\\n  python3 -m unittest -v tests.test_folder_surfaces tests.test_tool_schemas tests.test_mcp 2>&1 | tee \"$RUNNER_TEMP/release-surfaces.log\"\nif grep -Eq '(skipped|OK \\(skipped)' \"$RUNNER_TEMP/release-surfaces.log\"; then\n  echo \"A surface, schema or MCP test was skipped against the release searchd.\"; exit 1\nfi\n"
+      },
+      "main": {
+        "shell": "bash",
+        "script": "set -euo pipefail\nenv -u SEARCH_SIMPLI_LIBRARY_PATH -u SEARCH_SIMPLI_NO_ZIG \\\n  SEARCHD_BINARY=\"$RUNNER_TEMP/release/bin/searchd\" \\\n  python3 -m unittest -v tests.test_folder_surfaces tests.test_tool_schemas tests.test_mcp 2>&1 | tee \"$RUNNER_TEMP/release-surfaces.log\"\nif grep -Eq '(skipped|OK \\(skipped)' \"$RUNNER_TEMP/release-surfaces.log\"; then\n  echo \"A surface, schema or MCP test was skipped against the release searchd.\"; exit 1\nfi\n"
+      }
+    }
+  },
+  "cases": {
+    "pass": {
+      "steps": [
+        {
+          "main": 0,
+          "head": 0
+        },
+        {
+          "main": 0,
+          "head": 0
+        },
+        {
+          "main": 0,
+          "head": 0
+        },
+        {
+          "main": 0,
+          "head": 0
+        },
+        {
+          "main": 0,
+          "head": 0
+        }
+      ],
+      "plain": {
+        "status": 0,
+        "pass_through_unchanged": true,
+        "annotations": 0,
+        "malformed": {},
+        "titles": [],
+        "longest_message": 0
+      },
+      "no-skips": {
+        "status": 0,
+        "pass_through_unchanged": true,
+        "annotations": 0,
+        "malformed": {},
+        "titles": [],
+        "longest_message": 0
+      },
+      "bare_status": 0
+    },
+    "fail": {
+      "steps": [
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        }
+      ],
+      "plain": {
+        "status": 1,
+        "pass_through_unchanged": true,
+        "annotations": 1,
+        "malformed": {},
+        "titles": [
+          "FAIL: tests.test_plant.C.test_fail"
+        ],
+        "longest_message": 255
+      },
+      "no-skips": {
+        "status": 1,
+        "pass_through_unchanged": true,
+        "annotations": 1,
+        "malformed": {},
+        "titles": [
+          "FAIL: tests.test_plant.C.test_fail"
+        ],
+        "longest_message": 255
+      },
+      "bare_status": 1
+    },
+    "error": {
+      "steps": [
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        }
+      ],
+      "plain": {
+        "status": 1,
+        "pass_through_unchanged": true,
+        "annotations": 1,
+        "malformed": {},
+        "titles": [
+          "ERROR: tests.test_plant.C.test_error"
+        ],
+        "longest_message": 164
+      },
+      "no-skips": {
+        "status": 1,
+        "pass_through_unchanged": true,
+        "annotations": 1,
+        "malformed": {},
+        "titles": [
+          "ERROR: tests.test_plant.C.test_error"
+        ],
+        "longest_message": 164
+      },
+      "bare_status": 1
+    },
+    "unexpected": {
+      "steps": [
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        }
+      ],
+      "plain": {
+        "status": 1,
+        "pass_through_unchanged": true,
+        "annotations": 1,
+        "malformed": {},
+        "titles": [
+          "python3 -m unittest -v tests.test_plant exited 1; no failing test parsed"
+        ],
+        "longest_message": 244
+      },
+      "no-skips": {
+        "status": 1,
+        "pass_through_unchanged": true,
+        "annotations": 1,
+        "malformed": {},
+        "titles": [
+          "python3 -m unittest -v tests.test_plant exited 1; no failing test parsed"
+        ],
+        "longest_message": 244
+      },
+      "bare_status": 1
+    },
+    "skip": {
+      "steps": [
+        {
+          "main": 0,
+          "head": 0
+        },
+        {
+          "main": 0,
+          "head": 0
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 0,
+          "head": 0
+        },
+        {
+          "main": 1,
+          "head": 1
+        }
+      ],
+      "plain": {
+        "status": 0,
+        "pass_through_unchanged": true,
+        "annotations": 0,
+        "malformed": {},
+        "titles": [],
+        "longest_message": 0
+      },
+      "no-skips": {
+        "status": 0,
+        "pass_through_unchanged": true,
+        "annotations": 2,
+        "malformed": {},
+        "titles": [
+          "skipped in a no-skips step: tests.test_plant.C.test_skipped",
+          "skipped in a no-skips step: output line 7"
+        ],
+        "longest_message": 100
+      },
+      "bare_status": 0
+    },
+    "crash": {
+      "steps": [
+        {
+          "main": 3,
+          "head": 3
+        },
+        {
+          "main": 3,
+          "head": 3
+        },
+        {
+          "main": 3,
+          "head": 3
+        },
+        {
+          "main": 3,
+          "head": 3
+        },
+        {
+          "main": 3,
+          "head": 3
+        }
+      ],
+      "plain": {
+        "status": 3,
+        "pass_through_unchanged": true,
+        "annotations": 1,
+        "malformed": {},
+        "titles": [
+          "python3 -m unittest -v tests.test_plant exited 3; no failing test parsed"
+        ],
+        "longest_message": 86
+      },
+      "no-skips": {
+        "status": 3,
+        "pass_through_unchanged": true,
+        "annotations": 1,
+        "malformed": {},
+        "titles": [
+          "python3 -m unittest -v tests.test_plant exited 3; no failing test parsed"
+        ],
+        "longest_message": 86
+      },
+      "bare_status": 3
+    },
+    "sigkill": {
+      "steps": [
+        {
+          "main": 137,
+          "head": 137
+        },
+        {
+          "main": 137,
+          "head": 137
+        },
+        {
+          "main": 137,
+          "head": 137
+        },
+        {
+          "main": 137,
+          "head": 137
+        },
+        {
+          "main": 137,
+          "head": 137
+        }
+      ],
+      "plain": {
+        "status": 137,
+        "pass_through_unchanged": true,
+        "annotations": 1,
+        "malformed": {},
+        "titles": [
+          "python3 -m unittest -v tests.test_plant exited 137; no failing test parsed"
+        ],
+        "longest_message": 63
+      },
+      "no-skips": {
+        "status": 137,
+        "pass_through_unchanged": true,
+        "annotations": 1,
+        "malformed": {},
+        "titles": [
+          "python3 -m unittest -v tests.test_plant exited 137; no failing test parsed"
+        ],
+        "longest_message": 63
+      },
+      "bare_status": -9
+    },
+    "sigterm": {
+      "steps": [
+        {
+          "main": 143,
+          "head": 143
+        },
+        {
+          "main": 143,
+          "head": 143
+        },
+        {
+          "main": 143,
+          "head": 143
+        },
+        {
+          "main": 143,
+          "head": 143
+        },
+        {
+          "main": 143,
+          "head": 143
+        }
+      ],
+      "plain": {
+        "status": 143,
+        "pass_through_unchanged": true,
+        "annotations": 1,
+        "malformed": {},
+        "titles": [
+          "python3 -m unittest -v tests.test_plant exited 143; no failing test parsed"
+        ],
+        "longest_message": 67
+      },
+      "no-skips": {
+        "status": 143,
+        "pass_through_unchanged": true,
+        "annotations": 1,
+        "malformed": {},
+        "titles": [
+          "python3 -m unittest -v tests.test_plant exited 143; no failing test parsed"
+        ],
+        "longest_message": 67
+      },
+      "bare_status": -15
+    },
+    "abort": {
+      "steps": [
+        {
+          "main": 134,
+          "head": 134
+        },
+        {
+          "main": 134,
+          "head": 134
+        },
+        {
+          "main": 134,
+          "head": 134
+        },
+        {
+          "main": 134,
+          "head": 134
+        },
+        {
+          "main": 134,
+          "head": 134
+        }
+      ],
+      "plain": {
+        "status": 134,
+        "pass_through_unchanged": true,
+        "annotations": 1,
+        "malformed": {},
+        "titles": [
+          "python3 -m unittest -v tests.test_plant exited 134; no failing test parsed"
+        ],
+        "longest_message": 62
+      },
+      "no-skips": {
+        "status": 134,
+        "pass_through_unchanged": true,
+        "annotations": 1,
+        "malformed": {},
+        "titles": [
+          "python3 -m unittest -v tests.test_plant exited 134; no failing test parsed"
+        ],
+        "longest_message": 62
+      },
+      "bare_status": -6
+    },
+    "fail11": {
+      "steps": [
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        }
+      ],
+      "plain": {
+        "status": 1,
+        "pass_through_unchanged": true,
+        "annotations": 10,
+        "malformed": {},
+        "titles": [
+          "FAIL: tests.test_plant.C.test_00",
+          "FAIL: tests.test_plant.C.test_01",
+          "FAIL: tests.test_plant.C.test_02",
+          "FAIL: tests.test_plant.C.test_03",
+          "FAIL: tests.test_plant.C.test_04",
+          "FAIL: tests.test_plant.C.test_05",
+          "FAIL: tests.test_plant.C.test_06",
+          "FAIL: tests.test_plant.C.test_07",
+          "FAIL: tests.test_plant.C.test_08",
+          "2 more not annotated"
+        ],
+        "longest_message": 175
+      },
+      "no-skips": {
+        "status": 1,
+        "pass_through_unchanged": true,
+        "annotations": 10,
+        "malformed": {},
+        "titles": [
+          "FAIL: tests.test_plant.C.test_00",
+          "FAIL: tests.test_plant.C.test_01",
+          "FAIL: tests.test_plant.C.test_02",
+          "FAIL: tests.test_plant.C.test_03",
+          "FAIL: tests.test_plant.C.test_04",
+          "FAIL: tests.test_plant.C.test_05",
+          "FAIL: tests.test_plant.C.test_06",
+          "FAIL: tests.test_plant.C.test_07",
+          "FAIL: tests.test_plant.C.test_08",
+          "2 more not annotated"
+        ],
+        "longest_message": 175
+      },
+      "bare_status": 1
+    },
+    "fail25": {
+      "steps": [
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        }
+      ],
+      "plain": {
+        "status": 1,
+        "pass_through_unchanged": true,
+        "annotations": 10,
+        "malformed": {},
+        "titles": [
+          "FAIL: tests.test_plant.C.test_00",
+          "FAIL: tests.test_plant.C.test_01",
+          "FAIL: tests.test_plant.C.test_02",
+          "FAIL: tests.test_plant.C.test_03",
+          "FAIL: tests.test_plant.C.test_04",
+          "FAIL: tests.test_plant.C.test_05",
+          "FAIL: tests.test_plant.C.test_06",
+          "FAIL: tests.test_plant.C.test_07",
+          "FAIL: tests.test_plant.C.test_08",
+          "16 more not annotated"
+        ],
+        "longest_message": 175
+      },
+      "no-skips": {
+        "status": 1,
+        "pass_through_unchanged": true,
+        "annotations": 10,
+        "malformed": {},
+        "titles": [
+          "FAIL: tests.test_plant.C.test_00",
+          "FAIL: tests.test_plant.C.test_01",
+          "FAIL: tests.test_plant.C.test_02",
+          "FAIL: tests.test_plant.C.test_03",
+          "FAIL: tests.test_plant.C.test_04",
+          "FAIL: tests.test_plant.C.test_05",
+          "FAIL: tests.test_plant.C.test_06",
+          "FAIL: tests.test_plant.C.test_07",
+          "FAIL: tests.test_plant.C.test_08",
+          "16 more not annotated"
+        ],
+        "longest_message": 175
+      },
+      "bare_status": 1
+    },
+    "message": {
+      "steps": [
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        }
+      ],
+      "plain": {
+        "status": 1,
+        "pass_through_unchanged": true,
+        "annotations": 1,
+        "malformed": {},
+        "titles": [
+          "FAIL: tests.test_plant.C.test_message"
+        ],
+        "longest_message": 996
+      },
+      "no-skips": {
+        "status": 1,
+        "pass_through_unchanged": true,
+        "annotations": 1,
+        "malformed": {},
+        "titles": [
+          "FAIL: tests.test_plant.C.test_message"
+        ],
+        "longest_message": 996
+      },
+      "bare_status": 1
+    },
+    "title": {
+      "steps": [
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        }
+      ],
+      "plain": {
+        "status": 1,
+        "pass_through_unchanged": true,
+        "annotations": 1,
+        "malformed": {},
+        "titles": [
+          "FAIL: tests.test_plant.C.test_title [a,b: c%d] (k='v:1,2')"
+        ],
+        "longest_message": 164
+      },
+      "no-skips": {
+        "status": 1,
+        "pass_through_unchanged": true,
+        "annotations": 1,
+        "malformed": {},
+        "titles": [
+          "FAIL: tests.test_plant.C.test_title [a,b: c%d] (k='v:1,2')"
+        ],
+        "longest_message": 164
+      },
+      "bare_status": 1
+    },
+    "forge": {
+      "steps": [
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        }
+      ],
+      "plain": {
+        "status": 1,
+        "pass_through_unchanged": true,
+        "annotations": 1,
+        "malformed": {},
+        "titles": [
+          "FAIL: tests.test_plant.C.test_forge"
+        ],
+        "longest_message": 192
+      },
+      "no-skips": {
+        "status": 1,
+        "pass_through_unchanged": true,
+        "annotations": 1,
+        "malformed": {},
+        "titles": [
+          "FAIL: tests.test_plant.C.test_forge"
+        ],
+        "longest_message": 192
+      },
+      "bare_status": 1
+    },
+    "import_error": {
+      "steps": [
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        }
+      ],
+      "plain": {
+        "status": 1,
+        "pass_through_unchanged": true,
+        "annotations": 1,
+        "malformed": {},
+        "titles": [
+          "ERROR: unittest.loader._FailedTest.test_plant"
+        ],
+        "longest_message": 203
+      },
+      "no-skips": {
+        "status": 1,
+        "pass_through_unchanged": true,
+        "annotations": 1,
+        "malformed": {},
+        "titles": [
+          "ERROR: unittest.loader._FailedTest.test_plant"
+        ],
+        "longest_message": 203
+      },
+      "bare_status": 1
+    },
+    "setupclass": {
+      "steps": [
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        },
+        {
+          "main": 1,
+          "head": 1
+        }
+      ],
+      "plain": {
+        "status": 1,
+        "pass_through_unchanged": true,
+        "annotations": 1,
+        "malformed": {},
+        "titles": [
+          "ERROR: tests.test_plant.C.setUpClass"
+        ],
+        "longest_message": 178
+      },
+      "no-skips": {
+        "status": 1,
+        "pass_through_unchanged": true,
+        "annotations": 1,
+        "malformed": {},
+        "titles": [
+          "ERROR: tests.test_plant.C.setUpClass"
+        ],
+        "longest_message": 178
+      },
+      "bare_status": 1
+    }
+  },
+  "cannot_start": {
+    "not found": {
+      "bare": 127,
+      "wrapped": 127,
+      "annotations": 1,
+      "malformed": []
+    },
+    "not executable": {
+      "bare": 1,
+      "wrapped": 127,
+      "annotations": 1,
+      "malformed": []
+    }
+  },
+  "streaming": {
+    "first_line_s": 0.05,
+    "end_s": 3.07,
+    "status": 0
+  },
+  "leaked_grandchild": {
+    "bare": [
+      0,
+      0.07
+    ],
+    "wrapped": [
+      0,
+      2.07
+    ]
+  },
+  "synthetic_3_11": {
+    "3.11 unexpected successes, no docstring": [
+      "UNEXPECTED SUCCESS: tests.m.C.test_u1",
+      "UNEXPECTED SUCCESS: tests.m.C.test_u2"
+    ],
+    "3.11 unexpected successes, the first with a docstring at -v": [
+      "UNEXPECTED SUCCESS: tests.m.C.test_u1",
+      "UNEXPECTED SUCCESS: tests.m.C.test_u2"
+    ]
+  }
+}

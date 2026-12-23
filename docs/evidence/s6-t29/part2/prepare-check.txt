@@ -1,0 +1,8 @@
+Faa1 2012824 B 43d0e6b9860e72d9 ok
+Faa2 2012824 B 43d0e6b9860e72d9 ok
+Faa3 2012824 B 43d0e6b9860e72d9 ok
+Fcl 2275480 B ba6d23db58e0f433 ok
+Fci 2275480 B dd56a41805e1d8d8 ok
+set AF timing-10k: 54 answers; differing from Faa1: Faa2 0, Faa3 0, Fcl 0, Fci 0
+set AF prose-10k: 54 answers; differing from Faa1: Faa2 0, Faa3 0, Fcl 0, Fci 0
+set AF tamil-10k: 55 answers; differing from Faa1: Faa2 0, Faa3 0, Fcl 0, Fci 0

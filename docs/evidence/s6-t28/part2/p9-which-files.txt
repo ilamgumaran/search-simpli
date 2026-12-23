@@ -1,0 +1,20 @@
+kind-table               exact answer   8 returned   8
+kind-log                 exact answer  20 returned  20
+kind-source              exact answer   9 returned   9
+kind-structured          exact answer   6 returned   6
+kind-list                exact answer  41 returned  41
+kind-prose               exact answer  26 returned  26
+kind-table-money         exact answer   4 returned   4
+kind-log-toolshare       exact answer  18 returned  18
+script-tamil-any         exact answer   7 returned   7
+script-tamil-mostly      exact answer   7 returned   7
+script-tamil-home        exact answer   0 returned   0
+date-2026-03             exact answer  14 returned  14
+date-2026-07             exact answer  12 returned  12
+date-2025-12             exact answer   1 returned   1
+date-2026-03-toolshare   exact answer   3 returned   3
+column-date              exact answer   4 returned   4
+column-amount            exact answer   1 returned   1
+column-phone             exact answer   1 returned   1
+column-status            exact answer   1 returned   1
+exact: 19 of 19

@@ -198,12 +198,14 @@ class ApplyFilenameIndexTests(unittest.TestCase):
         index = self.tmp / "repeat"
         self.assertEqual(self.apply(index, two_roots(), "--filename-index", "--filename-index")["generation"], 1)
         again = self.apply(index, two_roots(), "--filename-index")
-        self.assertEqual((again["generation"], again["unchanged"], again["added"]), (2, 3, 0))
-        self.assert_channel(index, 2)
+        # S6-T56 (CAP-28): the repeat changes nothing, so generation 1 stays current, and says so.
+        self.assertEqual((again["generation"], again["unchanged"], again["added"], again["published"]), (1, 3, 0, False))
+        self.assert_channel(index, 1)
         # Text output of the same repeat.
         done = self.searchd("apply", index, "--changes", self.changes(two_roots()), "--filename-index")
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertTrue(done.stdout.startswith("applied: generation=3 added=0 "), done.stdout)
+        self.assertTrue(done.stdout.startswith("applied: generation=1 added=0 "), done.stdout)
+        self.assertTrue(done.stdout.rstrip().endswith(" published=false"), done.stdout)
 
     def test_existing_index_with_the_channel_takes_the_flag_as_without_it(self) -> None:
         with_flag, without = self.tmp / "with", self.tmp / "without"

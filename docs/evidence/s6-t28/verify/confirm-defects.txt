@@ -1,0 +1,19 @@
+== F1 separator-only pipe tables
+  main-rs   exit 0
+  main-dbg  exit 0
+  head-rs   exit 0 x.txt table {'delimiter': 'pipe', 'columns': 2, 'rows': 18446744073709551615, 'header': True}, y.psv table {'delimiter': 'pipe', 'columns': 2, 'rows': 18446744073709551615, 'header': True}
+  head-dbg  exit -6 thread 129869315 panic: integer overflow core/profile.zig:1057:78: 0x104d1a1e3 in tableInfo (searchd)
+== F2 ambiguous dates, one file each, build ms (main-rs, head-rs)
+    28000 dates,     301 KiB: main       25  head      128  head/main   5.2
+    56000 dates,     602 KiB: main       43  head      432  head/main  10.1
+   112000 dates,    1203 KiB: main       82  head     1563  head/main  19.0
+   224000 dates,    2406 KiB: main      159  head     6111  head/main  38.3
+  a bank export, 100000 rows DD/MM/2026, 3.9 MB: main    252  head   1462
+== F11 head-bounded quadratics, build ms (main-rs, head-rs)
+  brackets     4 file(s): main      13  head    2643
+  wide-header  1 file(s): main      10  head    1092
+== F6 apply with mtime_ms = -2^63
+  main-rs   exit 0  
+  main-dbg  exit 0  
+  head-rs   exit 0   modified_ms None
+  head-dbg  exit -6 thread 129869562 panic: integer overflow core/profile_section.zig:213:79: 0x100ce9d93 in encode (searchd)

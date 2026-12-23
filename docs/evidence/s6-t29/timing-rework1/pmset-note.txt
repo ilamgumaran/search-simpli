@@ -1,0 +1,5 @@
+S6-T29 rework 1 timing: sleep and wake events in pmset -g log from 18:16:00 to 18:35:00 on 3 Dec 2026 (sets R and WR, 18:17:07 to 18:34:33):
+  Sleep, Wake or DarkWake entries: 0
+Writer rows: 600 "slept": false, 0 "slept": true
+Gates: 120 passed, 0 refused; no run owed.
+fseventsd in every gate: 120 of 120, 99.0 to 102.0 % CPU; 5-minute load 2.47 to 3.11.

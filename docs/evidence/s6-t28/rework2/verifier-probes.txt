@@ -1,0 +1,194 @@
+S6-T28 rework 2: the verifier's probes (docs/evidence/s6-t28/verify/, unchanged) run again as regression inputs on this
+tree, 1 Dec 2026. Builds: main = 1046936 (ReleaseSmall 2452601a91b25944..., Debug from a git archive); e877ac6
+(ReleaseSmall 86371b279207ab4f..., Debug from a git archive) where a probe compares old and new; this tree's ReleaseSmall
+searchd (f01fb89f0e856a7a...), Debug searchd and library (the committed native). The verifier's own outputs, for
+comparison, are beside each probe in verify/.
+
+== confirm_defects.py MAIN_RS MAIN_DBG HEAD_RS HEAD_DBG (head = this tree): F1, F2, F11, F6
+== F1 separator-only pipe tables
+  main-rs   exit 0
+  main-dbg  exit 0
+  head-rs   exit 0 x.txt table {'delimiter': 'pipe', 'columns': 2, 'rows': 0, 'header': False}, y.psv table {'delimiter': 'pipe', 'columns': 2, 'rows': 0, 'header': False}
+  head-dbg  exit 0 x.txt table {'delimiter': 'pipe', 'columns': 2, 'rows': 0, 'header': False}, y.psv table {'delimiter': 'pipe', 'columns': 2, 'rows': 0, 'header': False}
+== F2 ambiguous dates, one file each, build ms (main-rs, head-rs)
+    28000 dates,     301 KiB: main       23  head       35  head/main   1.5
+    56000 dates,     602 KiB: main       41  head       57  head/main   1.4
+   112000 dates,    1203 KiB: main       81  head      106  head/main   1.3
+   224000 dates,    2406 KiB: main      152  head      194  head/main   1.3
+  a bank export, 100000 rows DD/MM/2026, 3.9 MB: main    244  head    297
+== F11 head-bounded quadratics, build ms (main-rs, head-rs)
+  brackets     4 file(s): main      13  head      22
+  wide-header  1 file(s): main       7  head       9
+== F6 apply with mtime_ms = -2^63
+  main-rs   exit 0  
+  main-dbg  exit 0  
+  head-rs   exit 0   modified_ms -9223372036854775808
+  head-dbg  exit 0   modified_ms -9223372036854775808
+
+== pathological.py MAIN HEAD (head = this tree's ReleaseSmall; 3 runs each, the least)
+file                      MiB   main ms   head ms    added  record
+quotes.csv                8.0       285       305      +20  {'kind': 'table', 'lines': 1, 'dates': 0, 'months': 0, 'months_more': 0, 'numbers': {'plain': 0, 'amounts': 0}, 'table': None, 'headings': 0}  
+dates.txt                 8.0       494       670     +177  {'kind': 'other-text', 'lines': 1, 'dates': 762600, 'months': 1, 'months_more': 0, 'numbers': {'plain': 0, 'amounts': 0}, 'table': None, 'headings': 0}  
+dash-digits.txt           8.0       578       806     +229  {'kind': 'other-text', 'lines': 1, 'dates': 0, 'months': 0, 'months_more': 0, 'numbers': {'plain': 4194304, 'amounts': 0}, 'table': None, 'headings': 0}  
+slash-digits.txt          8.0       584       795     +211  {'kind': 'other-text', 'lines': 1, 'dates': 0, 'months': 0, 'months_more': 0, 'numbers': {'plain': 4194304, 'amounts': 0}, 'table': None, 'headings': 0}  
+dot-digits.txt            8.0       573       743     +170  {'kind': 'other-text', 'lines': 1, 'dates': 0, 'months': 0, 'months_more': 0, 'numbers': {'plain': 1, 'amounts': 0}, 'table': None, 'headings': 0}  
+month-words.txt           8.0       446       474      +27  {'kind': 'prose', 'lines': 1, 'dates': 0, 'months': 0, 'months_more': 0, 'numbers': {'plain': 0, 'amounts': 0}, 'table': None, 'headings': 0}  
+month-day.txt             8.0       469       582     +113  {'kind': 'prose', 'lines': 1, 'dates': 0, 'months': 0, 'months_more': 0, 'numbers': {'plain': 932067, 'amounts': 0}, 'table': None, 'headings': 0}  
+day-month.txt             8.0       491       633     +142  {'kind': 'prose', 'lines': 1, 'dates': 0, 'months': 0, 'months_more': 0, 'numbers': {'plain': 932067, 'amounts': 0}, 'table': None, 'headings': 0}  
+nested.json               8.0       288       316      +28  {'kind': 'structured', 'lines': 1, 'dates': 0, 'months': 0, 'months_more': 0, 'numbers': {'plain': 0, 'amounts': 0}, 'table': None, 'headings': 0}  
+nested-obj.json           5.0       267       284      +16  {'kind': 'structured', 'lines': 1, 'dates': 0, 'months': 0, 'months_more': 0, 'numbers': {'plain': 0, 'amounts': 0}, 'table': None, 'headings': 1}  
+nested.xml                6.0       368       396      +27  {'kind': 'structured', 'lines': 1, 'dates': 0, 'months': 0, 'months_more': 0, 'numbers': {'plain': 0, 'amounts': 0}, 'table': None, 'headings': 1}  
+commas.txt                8.0       586       616      +29  {'kind': 'prose', 'lines': 1, 'dates': 0, 'months': 0, 'months_more': 0, 'numbers': {'plain': 0, 'amounts': 0}, 'table': None, 'headings': 0}  
+short-lines.txt           8.0       587       652      +65  {'kind': 'list', 'lines': 4194304, 'dates': 0, 'months': 0, 'months_more': 0, 'numbers': {'plain': 0, 'amounts': 0}, 'table': None, 'headings': 0}  
+headings.md               5.8       800       847      +47  {'kind': 'markdown', 'lines': 1048576, 'dates': 0, 'months': 0, 'months_more': 0, 'numbers': {'plain': 0, 'amounts': 0}, 'table': None, 'headings': 12}  
+distinct-months.txt       1.1        76        96      +20  {'kind': 'log', 'lines': 108000, 'dates': 108000, 'months': 24, 'months_more': 107976, 'numbers': {'plain': 0, 'amounts': 0}, 'table': None, 'headings': 0}  
+pipes.txt                 8.0       293       318      +26  {'kind': 'other-text', 'lines': 1, 'dates': 0, 'months': 0, 'months_more': 0, 'numbers': {'plain': 0, 'amounts': 0}, 'table': None, 'headings': 0}  
+pipe-rows.md             10.0       606       691      +85  {'kind': 'table', 'lines': 1048576, 'dates': 0, 'months': 0, 'months_more': 0, 'numbers': {'plain': 0, 'amounts': 0}, 'table': {'delimiter': 'pipe', 'columns': 2, 'rows': 1048576, 'header': False}, 'headings': 0}  
+cr-only.txt               8.0       213       230      +17  {'kind': 'other-text', 'lines': 8388608, 'dates': 0, 'months': 0, 'months_more': 0, 'numbers': {'plain': 0, 'amounts': 0}, 'table': None, 'headings': 0}  
+currency.txt              8.0       432       588     +156  {'kind': 'other-text', 'lines': 1, 'dates': 0, 'months': 0, 'months_more': 0, 'numbers': {'plain': 0, 'amounts': 2097152}, 'table': None, 'headings': 0}  
+digits.txt                8.0       413       407       -6  {'kind': 'other-text', 'lines': 1, 'dates': 0, 'months': 0, 'months_more': 0, 'numbers': {'plain': 1, 'amounts': 0}, 'table': None, 'headings': 0}  
+spaces.txt                8.0       128       116      -13  {'kind': 'other-text', 'lines': 1, 'dates': 0, 'months': 0, 'months_more': 0, 'numbers': {'plain': 0, 'amounts': 0}, 'table': None, 'headings': 0}  
+tamil.txt                 8.0       244       252       +8  {'kind': 'prose', 'lines': 1, 'dates': 0, 'months': 0, 'months_more': 0, 'numbers': {'plain': 0, 'amounts': 0}, 'table': None, 'headings': 0}  
+mixed-csv.csv             8.6       718       803      +85  {'kind': 'table', 'lines': 800000, 'dates': 0, 'months': 0, 'months_more': 0, 'numbers': {'plain': 400000, 'amounts': 0}, 'table': {'delimiter': 'comma', 'columns': 3, 'rows': 400000, 'header': False}, 'headings': 0}  
+log-stack.log             8.8       606       723     +116  {'kind': 'log', 'lines': 400000, 'dates': 200000, 'months': 1, 'months_more': 0, 'numbers': {'plain': 200000, 'amounts': 0}, 'table': None, 'headings': 0}  
+
+== short_section_probe.py: e877ac6's Debug searchd (old-dbg), this tree's Debug (dbg-bin) and ReleaseSmall (new-bin)
+binding {'file': 'profile-1.hybprf', 'bytes': 63, 'checksum': 'c913772785f9a9a1'}
+  section 20 B, old-dbg   list-files     exit 0   {"request":{"root_id":null,"path_prefix":null,"status":null,"page_size":100,"cursor":null,
+  section 20 B, old-dbg   profile        exit -6 thread 129915115 panic: index out of bounds: index 32, len 20 core/profile_section.zig:230:38: 0x1043ab28b in sectionChecksum (searchd) 
+  section 20 B, old-dbg   folder-profile exit -6 thread 129915128 panic: index out of bounds: index 32, len 20 core/profile_section.zig:230:38: 0x100bc728b in sectionChecksum (searchd) 
+  section 20 B, old-dbg   apply          exit -6 thread 129915140 panic: index out of bounds: index 32, len 20 core/profile_section.zig:230:38: 0x102be328b in sectionChecksum (searchd) 
+  section 20 B, dbg-bin   list-files     exit 0   {"request":{"root_id":null,"path_prefix":null,"status":null,"page_size":100,"cursor":null,
+  section 20 B, dbg-bin   profile        exit 0   {"request":{"root_id":"h","path":"a.txt","roots":null},"generation":1,"scope":{"roots":["h
+  section 20 B, dbg-bin   folder-profile exit 0   {"request":{"path_prefix":null,"roots":null},"generation":1,"scope":{"roots":["h"],"labels
+  section 20 B, dbg-bin   apply          exit 0   applied: generation=2 added=0 changed=0 removed=0 moved=0 pending=0 unchanged=1 too_large=
+  section 20 B, new-bin   list-files     exit 0   {"request":{"root_id":null,"path_prefix":null,"status":null,"page_size":100,"cursor":null,
+  section 20 B, new-bin   profile        exit 0   {"request":{"root_id":"h","path":"a.txt","roots":null},"generation":1,"scope":{"roots":["h
+  section 20 B, new-bin   folder-profile exit 0   {"request":{"path_prefix":null,"roots":null},"generation":1,"scope":{"roots":["h"],"labels
+  section 20 B, new-bin   apply          exit 0   applied: generation=2 added=0 changed=0 removed=0 moved=0 pending=0 unchanged=1 too_large=
+  section  0 B, old-dbg   list-files     exit 0   {"request":{"root_id":null,"path_prefix":null,"status":null,"page_size":100,"cursor":null,
+  section  0 B, old-dbg   profile        exit -6 thread 129915166 panic: index out of bounds: index 32, len 0 core/profile_section.zig:230:38: 0x10134f28b in sectionChecksum (searchd) 
+  section  0 B, old-dbg   folder-profile exit -6 thread 129915173 panic: index out of bounds: index 32, len 0 core/profile_section.zig:230:38: 0x104cfb28b in sectionChecksum (searchd) 
+  section  0 B, old-dbg   apply          exit -6 thread 129915176 panic: index out of bounds: index 32, len 0 core/profile_section.zig:230:38: 0x1003d728b in sectionChecksum (searchd) 
+  section  0 B, dbg-bin   list-files     exit 0   {"request":{"root_id":null,"path_prefix":null,"status":null,"page_size":100,"cursor":null,
+  section  0 B, dbg-bin   profile        exit 0   {"request":{"root_id":"h","path":"a.txt","roots":null},"generation":1,"scope":{"roots":["h
+  section  0 B, dbg-bin   folder-profile exit 0   {"request":{"path_prefix":null,"roots":null},"generation":1,"scope":{"roots":["h"],"labels
+  section  0 B, dbg-bin   apply          exit 0   applied: generation=2 added=0 changed=0 removed=0 moved=0 pending=0 unchanged=1 too_large=
+  section  0 B, new-bin   list-files     exit 0   {"request":{"root_id":null,"path_prefix":null,"status":null,"page_size":100,"cursor":null,
+  section  0 B, new-bin   profile        exit 0   {"request":{"root_id":"h","path":"a.txt","roots":null},"generation":1,"scope":{"roots":["h
+  section  0 B, new-bin   folder-profile exit 0   {"request":{"path_prefix":null,"roots":null},"generation":1,"scope":{"roots":["h"],"labels
+  section  0 B, new-bin   apply          exit 0   applied: generation=2 added=0 changed=0 removed=0 moved=0 pending=0 unchanged=1 too_large=
+
+== readers_probe.py MAIN HEAD WORK judged (head = this tree's ReleaseSmall)
+head-built index: 270 records
+1. main reads a head-built index: 5/5 answers equal to the head's; exit codes [0, 0, 0, 0, 0]
+   main --update on it: exit 0; files after: ['INDEX-STATE.json', 'MANIFEST', 'WRITER.LOCK', 'documents-1.hybseg', 'documents-2.hybseg', 'filename-lexical-1.hyblex', 'filename-lexical-2.hyblex', 'filenames-1.hybseg', 'filenames-2.hybseg', 'lexical-1.hyblex', 'lexical-2.hyblex', 'profile-1.hybprf', 'source-1.hybsrc', 'source-2.hybsrc', 'state-1.hybstate', 'state-2.hybstate']
+   its MANIFEST binds a profile section: False
+   head records after main's update: 270; modified_ms null in 270
+   then head --update: exit 0; binds again: True; modified_ms null in 0; files: ['profile-1.hybprf', 'profile-3.hybprf']
+2. head on a main-built index: 270 records, modified_ms null in 270; equal to the head-built records but for modified_ms: True
+   folder_profile equal to the head-built index's: True
+   an old index's record: {"root_id": "r-legacy", "path": "archive/boiler-2025.md", "kind": "markdown", "bytes": 308, "lines": 15, "scripts": [{"script": "Latin", "percent": 100}], "title": "Boiler", "headings": ["Boiler", "Service record", "Next service"], "terms": ["service", "serviced", "wenlow", "heating", "by", "next", "update", "combi", "flue", "halvard", "installed", "line"], "dates": {"count": 2, "earliest": "2024-
+   head --update on it: exit 0; profile files ['profile-2.hybprf']; records now equal to head-built: True
+3. flip: query exit 0 equal True; profile errors 0; records equal but for modified_ms True; modified_ms null in 270; folder_profile exit 0 equal False; warnings [{'code': 'profile_section_unusable', 'message': 'the stored profile section could not be used (ChecksumMismatch): records are made from the source section, with modified_ms null'}]
+   then --update: exit 0 ; records equal to a fresh build of the same folder True
+3. truncate: query exit 0 equal True; profile errors 0; records equal but for modified_ms True; modified_ms null in 270; folder_profile exit 0 equal False; warnings [{'code': 'profile_section_unusable', 'message': 'the stored profile section could not be used (ProfileSectionSizeMismatch): records are made from the source section, with modified_ms null'}]
+   then --update: exit 0 ; records equal to a fresh build of the same folder True
+3. remove: query exit 0 equal True; profile errors 0; records equal but for modified_ms True; modified_ms null in 270; folder_profile exit 0 equal False; warnings [{'code': 'profile_section_unusable', 'message': 'the stored profile section could not be used (FileNotFound): records are made from the source section, with modified_ms null'}]
+   then --update: exit 0 ; records equal to a fresh build of the same folder True
+3. other-section: query exit 0 equal True; profile errors 0; records equal but for modified_ms True; modified_ms null in 270; folder_profile exit 0 equal False; warnings [{'code': 'profile_section_unusable', 'message': 'the stored profile section could not be used (ProfileSectionSizeMismatch): records are made from the source section, with modified_ms null'}]
+   then --update: exit 0 ; records equal to a fresh build of the same folder True
+3. magic: query exit 0 equal True; profile errors 0; records equal but for modified_ms True; modified_ms null in 270; folder_profile exit 0 equal False; warnings [{'code': 'profile_section_unusable', 'message': 'the stored profile section could not be used (BadMagic): records are made from the source section, with modified_ms null'}]
+   then --update: exit 0 ; records equal to a fresh build of the same folder True
+3. empty: query exit 0 equal True; profile errors 0; records equal but for modified_ms True; modified_ms null in 270; folder_profile exit 0 equal False; warnings [{'code': 'profile_section_unusable', 'message': 'the stored profile section could not be used (ProfileSectionSizeMismatch): records are made from the source section, with modified_ms null'}]
+   then --update: exit 0 ; records equal to a fresh build of the same folder True
+3. header-only: query exit 0 equal True; profile errors 0; records equal but for modified_ms True; modified_ms null in 270; folder_profile exit 0 equal False; warnings [{'code': 'profile_section_unusable', 'message': 'the stored profile section could not be used (ProfileSectionSizeMismatch): records are made from the source section, with modified_ms null'}]
+   then --update: exit 0 ; records equal to a fresh build of the same folder True
+   (3.: folder_profile is no longer equal to the undamaged answer because it now carries the warning
+   profile_section_unusable (ruling T3); with the warnings taken out it is equal, checked once on a copy of the
+   head-built index with one byte of the section flipped:)
+   readers probe 3, folder_profile on a flipped section: warnings ['profile_section_unusable'] against [] ; the rest equal: True
+   and an index main built (no profile key, so no section to be unusable): folder_profile warnings []
+
+== engine_vs_reference.py SEARCHD verifier_files.py's 44 files, with expected.json
+apply: 0 {"generation":1,"analyzer_id":"analyzer-v2","added":44,"changed":0,"removed":0,"moved":0,"pending":0,"unchanged":0,"too_large":0,"too_large_paths":[],"unreadable":0,"unreadable_paths":[],"rejected":[],"conflicts":[],"ambiguous_moves":[],"roots_removed":0,"budget_exhausted":0,"budget_exhausted_paths" 
+files 44, mismatches 0
+expected files not listed by the engine: []
+surprises against the verifier's expectations: 5
+  SURPRISE ambiguous.txt kind: expected "prose" got "other-text"
+  SURPRISE leap.txt kind: expected "prose" got "other-text"
+  SURPRISE long-title.md title: expected "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaae" got "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  SURPRISE ragged.tsv table: expected null got {"delimiter": "tab", "columns": 4, "rows": 1, "header": false}
+  SURPRISE three-scripts.txt scripts: expected [{"script": "Cyrillic", "percent": 38}, {"script": "Latin", "percent": 38}, {"script": "Greek", "percent": 25}] got [{"script": "Cyrillic", "percent": 38}, {"script": "Latin", "percent": 37}, {"script": "Greek", "percent": 25}]
+   (the two surprises more than the verifier's run are ruling T7's: long-title.md's title is cut before the `e` that
+   its mark would have been parted from, and three-scripts.txt's shares, which summed to 101, now sum to 100)
+
+== dart_rows_probe.dart, run from a scratch copy of bindings/dart/search_simpli with this tree's native, on confirm_defects' separator-only index (x.txt, y.psv)
+folderProfile: files 2, kinds {prose: 0, markdown: 0, table: 2, structured: 0, log: 0, source: 0, list: 0, other-text: 0}
+profile: table 0
+folderProfile: files 2, kinds {prose: 0, markdown: 0, table: 2, structured: 0, log: 0, source: 0, list: 0, other-text: 0}
+profile: table 0
+
+== vfuzz_test.zig
+The verifier's docs/evidence/s6-t28/verify/vfuzz_test.zig, unchanged, copied into a scratch copy of this tree's zig/src/core/
+and run in Debug (zig test vfuzz_test.zig) on the new layout's section of the judged folder (rw2 T10's judged-new index):
+1/2 vfuzz_test.test.verifier: mutated sections with fixed-up checksums...
+vfuzz: 20000 mutated sections, 1607 opened, 433890 records decoded and written, 0 records skipped that would reach writeDate/writeMonth's unreachable
+OK
+2/2 vfuzz_test.test.verifier: a checksummed record with a date beyond year 9999...SKIP
+1 passed; 1 skipped; 0 failed.
+and with VFUZZ_DATE=1 (the crafted record with a date of 99999999 handed straight to writeRecord, past the section's checks):
+1/2 vfuzz_test.test.verifier: mutated sections with fixed-up checksums...SKIP
+2/2 vfuzz_test.test.verifier: a checksummed record with a date beyond year 9999...
+written: {"root_id":"v","path":"p","kind":"prose","bytes":1,"lines":1,"scripts":[],"title":null,"headings":[],"terms":[],"dates":{"count":1,"earliest":"9999-99-99","latest":"9999-99-99","ambiguous_dates":0,"months":[],"months_more":0},"numbers":{"plain":0,"amounts":0},"table":null,"modified_ms":null,"content_hash":null,"same_as":0}
+OK
+1 passed; 1 skipped; 0 failed.
+   (records with a date or month out of range no longer reach writeDate or writeMonth from a section: the section's
+   reader refuses them, and 18,393 of the 20,000 mutated sections were refused whole; handed one directly,
+   writeRecord writes it and does not abort)
+
+== hostile_probe.py SEARCHD LIBRARY (this tree's searchd and the committed native): 103 lines, the same as the
+verifier's verify/hostile.txt once hex digests are masked (diff empty). Exit 0.
+
+== schema_check.py SEARCHD: this tree's indexes of the judged folder, the hostile corpus and the profile fixtures
+603 answers validated; 0 errors
+and on confirm_defects' separator-only and mtime indexes (the verifier's 2 errors were their rows of 2^64 - 1):
+7 answers validated; 0 errors
+
+== incremental_probe.py SEARCHD (this tree's ReleaseSmall)
+apply report: {"generation":2,"analyzer_id":"analyzer-v2","added":1,"changed":1,"removed":1,"moved":2,"pending":0,"unchanged":3,"too_large":0,"too_large_paths":[],"unreadable":0,"unreadable_paths":[],"rejected":[],"conflicts":[],"ambiguous_moves":[],"roots_removed":0,"budget_exhausted":0,"budget_exhausted_paths":[],"bytes_read":70,"ms":2,"documents":7,"terms":37,"postings":42}
+
+before the moves: letter.json kind structured, a.md kind markdown
+apply: files ['changed.csv', 'dup1.txt', 'dup2.txt', 'keep.txt', 'letter.txt', 'sub/a.txt', 'touch.txt']; records differing from a fresh build []; folder_profile equal True; section bytes equal True
+   letter.txt: kind prose, title 'Dear Sam,', modified_ms 1700000000000
+   sub/a.txt: kind list, title 'Hello', modified_ms 1700000000001
+   touch.txt: kind prose, title 'Only the time of this one changes.', modified_ms 1700000999999
+update report: {"generation":2,"analyzer_id":"analyzer-v2","added":3,"changed":1,"removed":3,"unchanged":3,"budget_exhausted":0,"too_large":0,"unreadable":0,"too_large_paths":[],"unreadable_paths":[],"not_read":{},"documents":7,"terms":37,"postings":42} 
+index --update: files ['changed.csv', 'dup1.txt', 'dup2.txt', 'keep.txt', 'letter.txt', 'sub/a.txt', 'touch.txt']; records differing from a fresh build []; folder_profile equal True; section bytes equal True
+   letter.txt: kind prose, title 'Dear Sam,', modified_ms 1700000000000
+   sub/a.txt: kind list, title 'Hello', modified_ms 1700000000001
+   touch.txt: kind prose, title 'Only the time of this one changes.', modified_ms 1700000999999
+touch-only update report: {"generation":3,"analyzer_id":"analyzer-v2","added":0,"changed":0,"removed":0,"unchanged":7,"budget_exhausted":0,"too_large":0,"unreadable":0,"too_large_paths":[],"unreadable_paths":[],"not_read":{},"documents":7,"terms":37,"postings":42} 
+touch only: fields that changed: {'keep.txt': ['modified_ms']}
+
+== index_bytes.py MAIN HEAD judged and the profile fixtures (head = this tree's ReleaseSmall)
+judged: index stdout equal True; only head ['profile-1.hybprf']; only main []; differ ['MANIFEST', 'state-1.hybstate']; identical 7
+  MANIFEST 773 -> 855 B; payload from the meta on equal once the profile key is removed: True
+  state-1: 9897 vs 9897 B, bytes that differ 1898
+  determinism profile-1.hybprf: second build equal True; reversed-order copy equal True
+  determinism state-1.hybstate: second build equal True; reversed-order copy equal True
+  determinism MANIFEST: second build equal True; reversed-order copy equal True
+  determinism documents-1.hybseg: second build equal True; reversed-order copy equal True
+  determinism lexical-1.hyblex: second build equal True; reversed-order copy equal True
+fixtures: index stdout equal True; only head ['profile-1.hybprf']; only main []; differ ['MANIFEST', 'state-1.hybstate']; identical 7
+  MANIFEST 859 -> 940 B; payload from the meta on equal once the profile key is removed: True
+  state-1: 969 vs 969 B, bytes that differ 162
+  determinism profile-1.hybprf: second build equal True; reversed-order copy equal True
+  determinism state-1.hybstate: second build equal True; reversed-order copy equal True
+  determinism MANIFEST: second build equal True; reversed-order copy equal True
+  determinism documents-1.hybseg: second build equal True; reversed-order copy equal True
+  determinism lexical-1.hyblex: second build equal True; reversed-order copy equal True
+
+== existing_outputs.py MAIN HEAD judged (head = this tree's ReleaseSmall)
+judged: done, running total 522 comparisons, 0 differ
+TOTAL 522 comparisons, 0 differ; list_files entries whose mtime_ms is not null: 0

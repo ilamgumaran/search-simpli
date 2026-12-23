@@ -1,8 +1,12 @@
 # Text search done well: implementation specification for review
 
-**State:** draft for review, 22 Nov 2026. **Nothing below is built.** Work is
-paused after [S6-T23](../tasks/S6-T23.md) so reviewers can object before code is
-written. · **Plan:** [objective plan](2026-11-16-objective-plan.md), section
+**State (as of 10 Dec 2026; written as a draft for review on 22 Nov 2026, when nothing below was
+built):** built from this specification and merged: H1 ([S6-T22](../tasks/S6-T22.md), 22 Nov), H2
+([S6-T23](../tasks/S6-T23.md), 23 Nov), H3 ([S6-T24](../tasks/S6-T24.md), 29 Nov), the smaller faults S1 and S2
+([S6-T25](../tasks/S6-T25.md), 29 Nov; S4 is held on a branch, waiting on the maintainer), H5 item 6 (a)
+([S6-T26](../tasks/S6-T26.md), 30 Nov) and H4's first half ([S6-T28](../tasks/S6-T28.md), 3 Dec). Built and verified,
+not merged: H5 items 1 and 3 ([S6-T27](../tasks/S6-T27.md)); merging it with its acceptance shortfall recorded is
+open, the owner's. Not built: H6. The sections below keep the wording of 22 Nov, written during the pause of 22 Nov, which has no recorded end (whether the pause is over is the maintainer's to say). · **Plan:** [objective plan](2026-11-16-objective-plan.md), section
 [H](2026-11-16-objective-plan.md#h-text-search-done-well-the-priority-of-22-nov-2026) ·
 **Where things stand:** [review of 22 Nov 2026](../reviews/2026-11-22-state-and-next.md)
 
@@ -74,7 +78,7 @@ path, and one README sentence is wrong.
 
 ---
 
-## H2. All the text (in progress: S6-T23)
+## H2. All the text (merged 23 Nov 2026: S6-T23)
 
 Not for design review here: the rule is decided in
 [decision 0005](../decisions/0005-which-files-are-text.md) on the task's branch

@@ -430,6 +430,8 @@ fn walkOptions(analyzer: AnalyzerId, max_chars: usize, overlap_lines: usize, cap
         .max_file_bytes = caps.max_file_bytes,
         .max_total_bytes = caps.max_total_bytes,
         .keep_generations = caps.keep_generations,
+        .profile = caps.profile,
+        .walk_mtimes = caps.walk_mtimes,
         .origin = "folder",
         .budget = .exhaust,
         // A rename in a walked folder stays `removed` + `added`: the S1
@@ -498,6 +500,7 @@ fn reportOf(allocator: std.mem.Allocator, outcome: apply.Outcome, walk_not_read:
         .pruned_files = report.pruned_files,
         .prune_failures = report.prune_failures,
         .recovered = report.recovered,
+        .kept = report.kept,
     };
 }
 
@@ -543,6 +546,11 @@ pub const Caps = struct {
     /// task (ruling 4); false writes no source section and `read_span`
     /// answers `CAPACITY` "re-index required: source absent".
     retain_source: bool = true,
+    /// S6-T28 (CAP-27 FR-49): write the profile section (`apply.Options.profile`).
+    profile: bool = true,
+    /// S6-T28 ruling P12: record each walked file's modification time
+    /// (`apply.Options.walk_mtimes`).
+    walk_mtimes: bool = true,
 };
 
 pub const IncrementalReport = struct {
@@ -592,6 +600,9 @@ pub const IncrementalReport = struct {
     /// `MANIFEST` named a section that could not be read) or
     /// `"missing_manifest"` (S2-T12: no `MANIFEST`, but a state file exists).
     recovered: ?[]const u8 = null,
+    /// S6-T56 (CAP-28): the update changed nothing and kept its generation (`generation` is the
+    /// one that stays current); nothing was written, so nothing was pruned.
+    kept: bool = false,
 };
 
 /// Incremental folder indexing (S1-T3, `docs/incremental-indexing.md`):
@@ -1038,5 +1049,7 @@ test "full rebuild writes INDEX-STATE.json, first --update reports unchanged (S1
     const report2 = try indexFolderIncremental(arena, io, root, out_dir, .v2, chunker.default_max_chars, chunker.default_overlap_lines, .{});
     try std.testing.expectEqual(@as(usize, 0), report2.added);
     try std.testing.expectEqual(@as(usize, 1), report2.unchanged);
-    try std.testing.expectEqual(@as(u64, 2), report2.generation);
+    // S6-T56 (CAP-28): nothing changed, so the update keeps generation 1.
+    try std.testing.expectEqual(@as(u64, 1), report2.generation);
+    try std.testing.expect(report2.kept);
 }

@@ -29,8 +29,8 @@ class SearchSimpliException implements Exception {
   String toString() => 'SearchSimpliException: $message';
 }
 
-/// The contract 2.0.0 symbols a library must export for this package, and
-/// `ss_scan` (2.10.0).
+/// The contract 2.0.0 symbols a library must export for this package,
+/// `ss_scan` (2.10.0), and `ss_profile` and `ss_folder_profile` (2.11.0).
 const List<String> requiredNewSymbols = [
   'ss_find',
   'ss_outline',
@@ -39,6 +39,8 @@ const List<String> requiredNewSymbols = [
   'ss_roots',
   'ss_apply_changes',
   'ss_scan',
+  'ss_profile',
+  'ss_folder_profile',
 ];
 
 /// Asserts the library's `ss_version()` is [expectedContractsVersion] and
@@ -103,6 +105,15 @@ class SearchSimpli {
   /// criterion 4) before doing anything else — throws
   /// [ContractsVersionMismatchException] on a mismatch, without touching
   /// [snapshotDir] at all.
+  ///
+  /// The handle holds the generation's decoded dictionary and posting lists
+  /// until [close] and maps its two large section files instead of reading
+  /// them: 211.5 MiB at 24,000 small text files of invented words with a
+  /// number (almost every term new), 29.5 MiB at 24,000 files of
+  /// Zipf-weighted words as in text (macOS arm64, physical footprint,
+  /// measured). It gives them back at [close]; a host that writes while a
+  /// handle is open pays both. The index files must stay readable and
+  /// unchanged while the handle is open.
   ///
   /// Throws [SearchSimpliException] if `ss_open` fails (missing/corrupt
   /// snapshot, I/O error, out of memory — see `ss_last_error()`).
@@ -184,7 +195,7 @@ class SearchSimpli {
   ///   [searchField]       Defaults to content. Filename or both requires an
   ///                       explicit lexical [mode]; profiling those modes is
   ///                       currently unsupported by the native contract.
-  ///   [perFile]           Contract 2.11.0: 1-5, default 1 (null sends
+  ///   [perFile]           Contract 2.13.0: 1-5, default 1 (null sends
   ///                       nothing). Under both, up to this many passages
   ///                       of one file, each at least half the body score
   ///                       of the file's best, following the file's first
@@ -192,7 +203,7 @@ class SearchSimpli {
   ///                       [topK] counts results. No effect under content
   ///                       and filename. Outside 1-5 the native call
   ///                       refuses it and this throws.
-  ///   [collapse]          Contract 2.11.0: [Collapse.exact] keeps the
+  ///   [collapse]          Contract 2.13.0: [Collapse.exact] keeps the
   ///                       best-ranked of results whose passages are equal
   ///                       after the whitespace rule; it lists the copies in
   ///                       scope in [SearchResultItem.alsoIn]. Null sends
@@ -416,6 +427,32 @@ class SearchSimpli {
         if (timeBudgetMs != null) 'time_budget_ms': timeBudgetMs,
       }));
 
+  /// `ss_profile()` (contract 2.11.0): what one file holds without reading
+  /// it: kind, size, lines, scripts, title, headings, terms, dates, numbers,
+  /// table shape, modified time, content hash and exact copies in scope.
+  /// Read-only. [ProfileResult.profile] is null, with a `not_profiled`
+  /// warning, for a pending file or one whose bytes an index without the
+  /// profile section does not keep. Throws [SearchSimpliException] with
+  /// `SS_ERR_NOT_FOUND` for an unknown or hidden file (as [outline]).
+  ProfileResult profile(String rootId, String path, {List<String>? roots, List<String>? principalLabels}) =>
+      ProfileResult.fromJson(_call(_bindings.ss_profile, {
+        'root_id': rootId,
+        'path': path,
+        if (roots != null) 'roots': roots,
+        if (principalLabels != null) 'principal_labels': principalLabels,
+      }));
+
+  /// `ss_folder_profile()` (contract 2.11.0): counts over the files
+  /// [listFiles] gives for the same scope: by kind, first script and top
+  /// folder, the date range, the scope's 20 terms and exact copies.
+  /// [pathPrefix] narrows the files counted, never the terms' N and df.
+  FolderProfileResult folderProfile({List<String>? roots, String? pathPrefix, List<String>? principalLabels}) =>
+      FolderProfileResult.fromJson(_call(_bindings.ss_folder_profile, {
+        if (roots != null) 'roots': roots,
+        if (pathPrefix != null) 'path_prefix': pathPrefix,
+        if (principalLabels != null) 'principal_labels': principalLabels,
+      }));
+
   /// `ss_outline()`: a file's headings and front matter. Throws
   /// [SearchSimpliException] with `SS_ERR_NOT_FOUND` for an unknown, hidden
   /// or not retained file and `SS_ERR_CAPACITY` when the generation keeps no
@@ -480,9 +517,72 @@ class SearchSimpli {
 
   /// `ss_apply_changes()`: publishes one new generation in [dirPath]
   /// (created if missing) from host-fed [changes] (implementation section
-  /// 6: `{"expect_generation"?, "roots"?, "changes": [...]}`). Static, like
+  /// 6: `{"expect_generation"?, "roots"?, "changes": [...]}`), unless the
+  /// call changes nothing: then nothing is written, the report's
+  /// [ApplyChangesReport.published] is false and its generation is the one
+  /// that stays current (contract 2.12.0), the number to send as
+  /// `expect_generation` next. Static, like
   /// [indexFolder]: it writes a directory, not an open handle; close and
   /// reopen a [SearchSimpli] on [dirPath] to read the new generation.
+  ///
+  /// The write maps the previous generation's four section files read-only
+  /// for as long as it runs and unmaps them before it publishes. So, as
+  /// while a handle is open, nothing may rewrite, truncate, restore or sync
+  /// those files in place **while a write is running**; a host that closes
+  /// its handle around every write and leaves the folder alone meets this
+  /// already (`docs/generation-lifecycle.md`, "The rule for a host"). The
+  /// scratch files of a write over an existing index (below) are mapped the
+  /// same way, and a read error of the storage on any mapped file ends the
+  /// process.
+  ///
+  /// A write over an existing index writes the new generation's lexical and
+  /// documents sections once, each to a file in [dirPath] that it then renames
+  /// into place, so it needs free space in that folder for the new generation
+  /// once, as package 0.13.6 did (0.13.7 needed it twice). While it runs the
+  /// folder holds up to two files named `ss-tmp-<16 hex digits>.part`, each up
+  /// to the size of one section (92 MB together at the twelfth call of 2,000
+  /// small files of a term-heavy series, 190 MB for larger files, on a Mac);
+  /// a kill or a power loss can leave them and the next write removes up to
+  /// 64 names of exactly that shape a write (a kill leaves at most two), so
+  /// never give a file of your own such a name, and never delete, move,
+  /// replace or sync one while a write may be running. From 0.13.10, every
+  /// temporary the publish renames (a section's, the manifest's, the source,
+  /// state, profile and file-name files', the copy's own) is known by
+  /// identity: the file is kept open from its sync until the look before the
+  /// manifest is written (a descriptor that holds a file keeps its inode
+  /// number from any other file, which some Linux file systems otherwise
+  /// give to the next file at once), the temporary's name must hold it just
+  /// before the rename and the final name just after it, and each file
+  /// renamed into place is looked at once more just before the manifest is
+  /// written. A file whose size after the write is not the bytes written is
+  /// another file. A file put at one of those names by anyone else is never
+  /// published when the write succeeds: the engine publishes its own bytes,
+  /// written again from memory once, and a second mismatch fails the write
+  /// cleanly (for a file other than the manifest, the previous generation
+  /// whole; once a foreign file has taken the manifest's name by its
+  /// replacing rename, a write that then fails leaves that file at the name,
+  /// or none, and the index must be rebuilt). The pointer file is always a
+  /// replacing rename, written after the manifest, so a second mismatch
+  /// there fails a write whose generation is already published. A second
+  /// name of the engine's file (a hard link) counts as another file. The
+  /// identity is checked, not the bytes: a file changed in place, or put at
+  /// a canonical name or at the manifest after the last look, is found by
+  /// the checksum the manifest records for it when that file is next read:
+  /// the documents and lexical sections at the next open (which fails), the
+  /// file-name sections at the open or the first file-name query, the source
+  /// section at its first read (read_span and outline answer CAPACITY) and
+  /// at the next write (which fails), the state section only at the next
+  /// write (which fails), and the profile section at each use (a damaged one
+  /// is ignored and the next write writes it anew); the write may have
+  /// reported success. A host that replaces files is still breaking the
+  /// rule, which is unchanged for every such name.
+  /// Keep [dirPath] out of iCloud Drive and out of any folder a tool syncs or
+  /// backs up while a write runs. Names of exactly 16 hexadecimal digits left
+  /// by 0.13.7 and earlier are not removed by the engine; delete them while
+  /// no write runs. On a disk with less free space the write can fail with a
+  /// [SearchSimpliException] whose message names `NoSpaceLeft`; nothing is
+  /// published, the previous generation is whole, and a later write may
+  /// succeed once space is freed.
   ///
   /// Throws [ContractsVersionMismatchException] for a library without the
   /// 2.0.0 symbols, and [SearchSimpliException] for a refused request
@@ -527,7 +627,8 @@ class SearchSimpli {
   }
 
   /// `ss_index_folder()`: indexes the folder at [folderPath] and atomically
-  /// publishes (or re-publishes/updates) a lexical-only snapshot into
+  /// publishes (or updates; an update that changes nothing publishes nothing
+  /// and its [IndexFolderReport.published] is false) a lexical-only snapshot into
   /// [dirPath] (created, including parent directories, if missing) —
   /// exactly what `searchd index` does. Returns the typed
   /// [IndexFolderReport] (docs/tasks/S1-T4.md criterion 1).
@@ -539,6 +640,21 @@ class SearchSimpli {
   /// to contribute to publishing a new one (see the S1-T3 tester's verdict,
   /// `docs/tasks/S1-T3.md` criterion 1, and `ss_index_folder`'s doc comment
   /// in `zig/include/search_simpli.h`).
+  ///
+  /// **What the call does to [dirPath], and what the host must do.** With
+  /// `update: true` it takes the path of [applyChanges], and every duty
+  /// stated on that method's comment holds for [dirPath] the same way (read
+  /// it: it is not repeated). In short: the call maps the previous
+  /// generation's section files read-only and writes the new generation's two
+  /// large sections to files named `ss-tmp-<16 hex digits>.part` in
+  /// [dirPath] that it renames into place, so it needs free space for the new
+  /// generation once; nothing else may write, delete, move, replace or sync a
+  /// file in [dirPath] while a write may run; never give a file of your own
+  /// a name of that shape; a kill can leave such names and the next write that
+  /// takes the writer lease (this call with `update: true`, and
+  /// [applyChanges]) removes up to 64 of them; keep [dirPath] out of iCloud
+  /// Drive and any folder a tool syncs or backs up. A full rebuild makes
+  /// temporaries of the same name shape too, so the same duties hold.
   ///
   /// [options.update] (default `false`) selects a full rebuild (always
   /// publishing the next free generation) or an incremental update

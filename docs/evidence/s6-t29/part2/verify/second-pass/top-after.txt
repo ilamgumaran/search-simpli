@@ -1,0 +1,10 @@
+COMMAND          %CPU
+fseventsd        99.6
+WindowServer     33.2
+iTerm2           11.6
+top              9.0 
+NordVPN          3.7 
+kernel_task      3.6 
+2.1.337          3.3 
+searchpartyd     0.5 
+done 2026-12-06 10:36:18 load { 4.20 4.73 4.99 }

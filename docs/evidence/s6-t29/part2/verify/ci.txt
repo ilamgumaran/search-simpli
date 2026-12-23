@@ -1,0 +1,33 @@
+S6-T29 Part 2 verifier: GitHub's CI, read 6 Dec 2026 about 10:15 from the public REST API without a sign-in
+(commits/<sha>/check-runs, check-runs/<id>/annotations, actions/jobs/<id>). Logs need a sign-in and were not read.
+
+== 771e19e (task/S6-T29-2's head), run 47663350789
+unicode-13-goldens    success
+checks                failure: step 10 "No trailing whitespace in docs/scripts" failed; steps 1-9 success
+native-linux          failure: steps 5 (Zig engine tests, Debug), 6 (filename complexity guard, Debug and ReleaseFast)
+                      and 7 (C ABI tests) success; step 8 "Python behavioral tests with native CLI" failed; step 9
+                      (folder-knowledge surfaces and MCP, no skips) skipped
+native-linux-release  failure: steps 5 (Zig engine tests, ReleaseFast), 6 (C ABI tests, ReleaseFast), 7 (build searchd
+                      ReleaseFast), 8-11 (J2 run, differences, gate, planted regression) success; step 13 "Python
+                      behavioral tests against the ReleaseFast searchd" failed; step 14 (surfaces, schemas and MCP,
+                      no skips) skipped
+  annotations: "J2 native run: 290 queries x 2 variants, none skipped. searchd sha256 cc695652... (3019048 B,
+  ReleaseFast, zig 0.16.0) built from commit 771e19e..."; "J2 x86_64 vs baseline: no row differs"; "planted
+  regression caught (441 failures, 46 of them control rank-1 losses)"; "Process completed with exit code 1".
+
+== d3da8ec (main before this branch)
+checks, native-linux and native-linux-release: failure; unicode-13-goldens success.
+native-linux: step 8 "Python behavioral tests with native CLI" failed, step 9 skipped.
+native-linux-release: step 13 "Python behavioral tests against the ReleaseSmall searchd" failed, step 14 skipped;
+  the J2 native run's searchd was 1575168 B, ReleaseSmall.
+
+== 34b87a1 (main now: S6-T30 filed) has the same four conclusions.
+
+== trailing whitespace (git grep -nP ' +$' -- '*.md' '*.py')
+771e19e and d3da8ec: the same nine lines (docs/evidence/s6-t23/part2/prototype-vs-build.md 99-102,
+docs/tasks/S6-T23.md 204, 236, 275, 371, 403). Lines with trailing spaces added by d3da8ec..771e19e in *.md or *.py: 0.
+
+Reading: the failing steps on the branch are the failing steps on main, in the same places; every step Part 2
+changed passed on Linux x86_64 (the ReleaseFast engine tests, C ABI tests, searchd build, J2 and its gate, and the
+filename complexity guard in both modes). The "no skips" steps after the Python step are skipped on main and on the
+branch, so CI has not run them against a release searchd since the Python step began to fail.

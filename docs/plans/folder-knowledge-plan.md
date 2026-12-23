@@ -1,6 +1,6 @@
 # Folder knowledge — implementation plan (S3)
 
-**State:** proposed, 2026-10-31 · **Realizes:** [`CAP-19`](../requirements/cap-19-folder-knowledge.md), [`UC-007`](../use-cases/uc-007-family-folders-on-a-phone.md), [`CAP-13`](../requirements/cap-13-mcp-adapter.md) · **Builds on:** S1 (durable engine, incremental indexing, iOS alignment), S2 (query speed)
+**State:** done: proposed 2026-10-31; series S3 (S3-T1 to S3-T8) was built and merged on 2026-10-31 (the dated sections of `PROJECT-STATE.md`, "S3-T1" to "S3-T8") · **Realizes:** [`CAP-19`](../requirements/cap-19-folder-knowledge.md), [`UC-007`](../use-cases/uc-007-family-folders-on-a-phone.md), [`CAP-13`](../requirements/cap-13-mcp-adapter.md) · **Builds on:** S1 (durable engine, incremental indexing, iOS alignment), S2 (query speed)
 
 This plan turns CAP-19 into tasks the usual way (a task file per step in
 `docs/tasks/`, the S1/S2 header shape, one builder, one verifier, measured

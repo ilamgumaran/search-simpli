@@ -1,0 +1,139 @@
+{
+ "n": 5,
+ "planned_runs": 5,
+ "reduced_to_three": false,
+ "folder_stats": {
+  "files": 10000,
+  "bytes": 8932167,
+  "largest_file_bytes": 1751
+ },
+ "errors": 0,
+ "timed_out": 0,
+ "index_bytes": {
+  "n": 5,
+  "p50": 17838917,
+  "p95": 17838917,
+  "min": 17838917,
+  "max": 17838917
+ },
+ "bytes_written_to_index_dir": {
+  "n": 5,
+  "p50": 17838917,
+  "p95": 17838917,
+  "min": 17838917,
+  "max": 17838917
+ },
+ "engine_report": {
+  "generation": 1,
+  "files_indexed": 10000,
+  "too_large": 0,
+  "unreadable": 0,
+  "budget_exhausted": 0,
+  "documents": 20002,
+  "terms": 240057,
+  "postings": 1250375,
+  "not_read": 0
+ },
+ "wall_ms": {
+  "n": 5,
+  "p50": 558.0222090000002,
+  "p95": 560.3457080000001,
+  "min": 553.7229590000001,
+  "max": 560.3457080000001
+ },
+ "user_cpu_ms": {
+  "n": 5,
+  "p50": 379.141,
+  "p95": 380.275,
+  "min": 378.429,
+  "max": 380.275
+ },
+ "sys_cpu_ms": {
+  "n": 5,
+  "p50": 164.16400000000002,
+  "p95": 166.633,
+  "min": 162.319,
+  "max": 166.633
+ },
+ "peak_rss_bytes": {
+  "n": 5,
+  "p50": 189366272,
+  "p95": 189366272,
+  "min": 189366272,
+  "max": 189366272
+ },
+ "ru_inblock_oublock_max": [
+  0,
+  0
+ ],
+ "disk_read_bytes": {
+  "n": 5,
+  "p50": 36864,
+  "p95": 57344,
+  "min": 32768,
+  "max": 57344
+ },
+ "disk_written_bytes": {
+  "n": 5,
+  "p50": 17854464,
+  "p95": 17854464,
+  "min": 17854464,
+  "max": 17854464
+ },
+ "logical_written_bytes": {
+  "n": 5,
+  "p50": 17952768,
+  "p95": 17965056,
+  "min": 17944576,
+  "max": 17965056
+ },
+ "index_sections_bytes": {
+  "INDEX-STATE.json": 94,
+  "MANIFEST": 736,
+  "WRITER.LOCK": 0,
+  "documents.hybseg": 9693600,
+  "lexical.hyblex": 6403513,
+  "profile.hybprf": 830752,
+  "source.hybsrc": 550063,
+  "state.hybstate": 360159
+ },
+ "index_size_budget": {
+  "available": false,
+  "reason": "documents-1.hybseg: payload length mismatch"
+ },
+ "warm": {
+  "warm": true,
+  "storage_read_median_bytes": 36864,
+  "reference": "source folder",
+  "reference_bytes": 8932167,
+  "limit_bytes": 446608,
+  "share_of_reference": 0.0041
+ },
+ "schema": "measured-baseline-v1",
+ "id": "build/f10000",
+ "group": "build",
+ "folder": "f10000",
+ "label": "loaded",
+ "busiest_processes_at_start": [
+  {
+   "name": "fseventsd",
+   "cpu_percent": 102.2
+  },
+  {
+   "name": "other",
+   "cpu_percent": 8.2
+  }
+ ],
+ "load_average_before": [
+  2.78,
+  3.05,
+  2.99
+ ],
+ "load_average_after": [
+  2.8,
+  3.05,
+  2.99
+ ],
+ "started_utc": "2026-12-07T08:09:53Z",
+ "cell_seconds": 3.07
+}

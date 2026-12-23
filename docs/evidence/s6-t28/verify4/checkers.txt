@@ -1,0 +1,20 @@
+S6-T28 verifier, fourth pass (V6): the checkers in the worktree at 280976d.
+== python3 -I scripts/check_no_home_paths.py
+== python3 -I scripts/check_layers.py
+check_layers: OK (49 files in layers, 3 module roots, 6 allowed interface imports; 83 files hold 680 tests, each run by a step of `zig build test`; the public core API `api`: 116 names in 26 namespaces)
+== python3 -I scripts/check_requirements.py
+Requirements register OK: consistent across register, specification, use-cases, contracts, and capability specs.
+== python3 -I scripts/check_test_counts.py --run
+   +- compile test Debug native success 4s MaxRSS:573M
+
+
+| Step | Build Summary line | Listed (check_layers) | Ran (zig build test) | |
+|---|---|---:|---|---|
+| core | `run test core` | 317 | 317 (317 pass) | ok |
+| operations | `run test operations` | 9 | 9 (9 pass) | ok |
+| interfaces | `run test interfaces` | 25 | 25 (25 pass) | ok |
+| tests | `run test tests` | 319 | 319 (310 pass, 9 skip) | ok |
+| fastmem | `run test` | 6 | 6 (6 pass) | ok |
+| profile | `run test profile` | 4 | 4 (4 pass) | ok |
+check_test_counts: OK (6 steps, 680 tests: every step ran the tests the listing has, and the static checker passes)
+== bash tool/check_native.sh: see natives.txt (ok)

@@ -84,7 +84,7 @@ class KnowledgeTools:
                 raise ToolFailure(-32602, "Invalid params", "search_field must be content, filename, or both")
             if search_field != "content" and params.get("retrieval_mode") != "lexical":
                 raise ToolFailure(-32602, "Invalid params", "filename and both search fields require explicit retrieval_mode='lexical'")
-            # S6-T27 (contract 2.11.0): the engine's words for a refused value.
+            # S6-T27 (contract 2.13.0): the engine's words for a refused value.
             # null is absent, as for the engine's optional fields.
             per_file = params.get("per_file", 1)
             if per_file is None:

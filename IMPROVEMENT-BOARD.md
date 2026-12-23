@@ -10,8 +10,10 @@ task, do it, and record the outcome.
 > how we work, the live next-task queue, and how the project evolved. Then
 > [`PROJECT-STATE.md`](PROJECT-STATE.md) for exactly where it stands and
 > [`docs/learning-loop.md`](docs/learning-loop.md) for the adaptive-learning
-> vision that most of the top items serve. This board is the full *what next*
-> with a why and an exit check per item.
+> vision that most of the top items serve. The plans order the work (the
+> [objective plan](docs/plans/2026-11-16-objective-plan.md) and the
+> [S7 plan](docs/plans/2026-12-06-local-context-retrieval-plan.md), "the one queue");
+> this board holds the unscheduled candidates, each with a why and an exit check.
 
 The [2026-10 quality review](docs/search-quality-plan-2026-10.md) gives the
 evidence, designs and [SQ task split](docs/tasks/search-quality-follow-ups.md)
@@ -35,6 +37,21 @@ plan grants no pending capability or scheduling approval.
 DS-01 freezes formats/fixtures and obtains final named maintainer approval;
 DS-02–DS-05 implement and verify only afterward. Existing approval, owner-review
 and native-platform requirements remain separate.
+
+## Local context retrieval — outcome and follow-up TODOs
+
+The [outcome and acceptance review](docs/reviews/2026-12-07-search-outcomes-and-todos.md)
+(pull request 28, [reviewed](docs/reviews/2026-12-07-pr-28-search-outcomes-and-todos.md))
+proposed four items. They are **not open for claiming here**: each names work the
+[S7 plan](docs/plans/2026-12-06-local-context-retrieval-plan.md) already owns or a question
+that is the maintainer's, and the plan stays the one queue. Where each went:
+
+| Item | Lives in |
+| --- | --- |
+| [LC-01: Evidence and mode contract](docs/reviews/2026-12-07-search-outcomes-and-todos.md#lc-01-finalize-the-evidence-and-mode-contract-s7-t5-and-s7-b1) | S7-T5 and S7-B1 of the plan (folded in, 7 Dec 2026) |
+| [LC-02: Lower routine update cost](docs/reviews/2026-12-07-search-outcomes-and-todos.md#lc-02-spend-less-disk-on-routine-updates-d9d10-then-s7-t4) | The plan's D9 and D10 (the maintainer's), [S6-T34](docs/tasks/S6-T34.md), S7-T4 |
+| [LC-03: Rewrite recall with a full result list](docs/reviews/2026-12-07-search-outcomes-and-todos.md#lc-03-measure-query-rewrites-before-choosing-how-to-serve-them-d7) | The plan's D7 (the maintainer's) |
+| [LC-04: Optional semantic components](docs/reviews/2026-12-07-search-outcomes-and-todos.md#lc-04-keep-optional-vectors-managed-search-and-caching-distinct-d6d7-cap-21) | The plan's D6 and D7 and CAP-21 (the maintainer's) |
 
 ## How to use this board
 
@@ -410,6 +427,11 @@ a lettered section when shaped; delete if rejected (and say why in a commit).
 ## Change log for this board
 
 Keep this short; it is a pointer to where the real record lives.
+
+- 2026-12-07 — Pull request 28 merged: an outcome statement and four proposed
+  items (LC-01 to LC-04), each folded into the S7 plan or left with the
+  maintainer; the board lists where each lives and opens none for claiming.
+  [The review](docs/reviews/2026-12-07-pr-28-search-outcomes-and-todos.md).
 
 - 2026-10-31 — I-01 done by S3-T6 (the MCP server, `searchd mcp`); evidence in
   [S3-T6](docs/tasks/S3-T6.md) and [EXPERIMENTS.md](EXPERIMENTS.md).

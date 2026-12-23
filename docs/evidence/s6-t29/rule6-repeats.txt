@@ -1,0 +1,33 @@
+cells failing the rule as it is in more than one judgement, with the judgements:
+  prose-10k find words the within: 5: s6-t21/timing A/A (main2 as head); s6-t21/timing/retake head; s6-t25/timing head; s6-t28/rework4-timing head; S6-T29 A/A in S, head Saa2
+  prose-10k find phrase you get bowls: 4: s6-t21/timing A/A (main2 as head); s6-t28/timing head; S6-T29 pair O-B; S6-T29 pair O-C
+  tamil-10k find phrase டூகனை சேகணம் சூகஞம்: 4: s6-t28/timing head; s6-t28/rework4-timing head; S6-T29 pair O-B; S6-T29 pair F-C
+  timing-10k find words from: 3: s6-t20/timing A/A (main2 as head); s6-t21/timing head; s6-t28/timing head
+  tamil-10k warm both டூகனை: 3: s6-t25/timing/retake head; s6-t28/timing head; S6-T29 pair O-C
+  prose-10k find phrase bottle and orchard: 3: s6-t28/rework4-timing head; S6-T29 pair O-B; S6-T29 A/A in S, head Saa1
+  timing-10k find prefix bada*: 2: s6-t20/timing A/A (main2 as head); s6-t28/timing head
+  timing-10k find prefix belo*: 2: s6-t20/timing A/A (main2 as head); s6-t28/timing head
+  prose-10k find words within: 2: s6-t21/timing A/A (main2 as head); S6-T29 A/A in S, head Saa2
+  prose-10k find words the: 2: s6-t25/timing A/A (main2 as head); s6-t25/timing/retake head
+  prose-10k warm both across lengthy seeming 04276: 2: s6-t25/timing/retake head; s6-t28/timing head
+  tamil-10k warm both சைகீளையில்: 2: s6-t25/timing/retake head; s6-t28/timing head
+  tamil-10k warm both றூகுஞங்கள்: 2: s6-t25/timing/retake head; s6-t28/timing head
+  prose-10k warm both drink: 2: s6-t28/timing head; S6-T29 pair O-C
+  prose-10k warm both have drink: 2: s6-t28/timing head; S6-T29 pair O-C
+  prose-10k warm both system: 2: s6-t28/timing head; S6-T29 pair O-C
+  prose-10k warm both the: 2: s6-t28/timing head; S6-T29 pair O-C
+  prose-10k warm both the within: 2: s6-t28/timing head; S6-T29 pair O-C
+  prose-10k warm both within: 2: s6-t28/timing head; S6-T29 pair O-C
+  prose-10k warm filename across lengthy seeming 04276: 2: s6-t28/timing head; S6-T29 pair O-C
+  prose-10k warm filename system: 2: s6-t28/timing head; S6-T29 pair O-C
+  prose-10k warm filename system systems: 2: s6-t28/timing head; S6-T29 pair O-C
+  prose-10k warm filename the within: 2: s6-t28/timing head; S6-T29 pair O-C
+  prose-10k warm filename within: 2: s6-t28/timing head; S6-T29 pair O-C
+  tamil-10k find prefix டூகன*: 2: s6-t28/timing head; s6-t28/rework4-timing head
+  tamil-10k warm both கீகசை: 2: s6-t28/timing head; s6-t28/rework4-timing head
+  tamil-10k warm both கீகசை றூகுஞங்கள்: 2: s6-t28/timing head; s6-t28/rework4-timing head
+  timing-10k open: 2: s6-t28/timing head; s6-t28/rework4-timing A/A (main2 as head)
+S6-T28's two heads (bf54bd3; rework 4's) failing cells in common: 4: ['tamil-10k find phrase டூகனை சேகணம் சூகஞம்', 'tamil-10k find prefix டூகன*', 'tamil-10k warm both கீகசை', 'tamil-10k warm both கீகசை றூகுஞங்கள்']
+s6-t21/timing head and s6-t21/timing/retake head (the same builds timed twice): failing cells in common: 0
+s6-t25/timing head and s6-t25/timing/retake head (the same builds timed twice): failing cells in common: 0
+S6-T29 pair F-B and S6-T29 pair F-C (the same builds timed twice): failing cells in common: 0

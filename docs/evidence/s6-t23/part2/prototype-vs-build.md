@@ -96,7 +96,7 @@ Judged share lower by more than 0.005 and nothing else worse: .
 
 ## Questions that got better (direct surface)
 
-- `direct/both/typed`, 0: 
-- `direct/both/query`, 0: 
-- `direct/content/typed`, 0: 
-- `direct/content/query`, 0: 
+- `direct/both/typed`, 0:
+- `direct/both/query`, 0:
+- `direct/content/typed`, 0:
+- `direct/content/query`, 0:

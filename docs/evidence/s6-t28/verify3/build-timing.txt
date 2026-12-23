@@ -1,0 +1,11 @@
+prose-10k: start 06:47:11 load 2.93
+prose-10k: end 06:47:51 load 2.66
+  prose-10k   build  main n=9 thrown=0 least=1357.5 median=1369.8 most=2337.0 spread=72.2%  runs=[2337.0, 1378.0, 1362.4, 1389.2, 1369.5, 1369.8, 1386.9, 1357.5, 1369.2]
+  prose-10k   build  head n=9 thrown=0 least=1477.1 median=1509.9 most=1536.8 spread=4.0%  runs=[1530.2, 1536.8, 1501.2, 1518.4, 1509.9, 1510.1, 1499.7, 1500.7, 1477.1]
+  prose-10k   build  head vs main on medians: +10.2 %
+  prose-10k   update main n=9 thrown=0 least=248.6 median=262.9 most=1116.1 spread=349.0%  runs=[1116.1, 280.1, 265.6, 262.9, 253.0, 252.4, 248.6, 263.5, 249.2]
+  prose-10k   update head n=9 thrown=0 least=253.2 median=263.3 most=285.8 spread=12.9%  runs=[285.8, 277.8, 275.5, 261.1, 267.6, 253.6, 263.2, 253.2, 263.3]
+  prose-10k   update head vs main on medians: +0.1 %
+  prose-10k   open   main n=9 thrown=0 least=46.1 median=47.2 most=48.6 spread=5.4%  runs=[47.2, 46.1, 48.6, 48.1, 47.8, 47.6, 46.7, 47.0, 46.7]
+  prose-10k   open   head n=9 thrown=0 least=45.5 median=48.9 most=53.0 spread=16.5%  runs=[47.1, 45.5, 49.5, 47.9, 51.5, 50.1, 48.9, 48.3, 53.0]
+  prose-10k   open   head vs main on medians: +3.5 %

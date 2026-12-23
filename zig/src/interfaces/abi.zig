@@ -58,6 +58,21 @@ pub const SS_ERR_NOT_FOUND: i64 = -6;
 pub const SS_ERR_INTERNAL: i64 = -7;
 
 const allocator = std.heap.c_allocator;
+/// S6-T33: the working memory of a write (`ss_apply_changes`,
+/// `ss_index_folder`, `ss_import_json`: the parsed request and the index being
+/// built) comes from an arena over this allocator, which unmaps on free, so it
+/// goes back to the system when the call returns. `malloc` keeps freed large
+/// blocks resident (macOS: the large-block cache), and a host that applies
+/// changes one call after another would grow without a level. Small results
+/// handed to the host (`ss_free`) keep `allocator`.
+const write_allocator = std.heap.page_allocator;
+/// S6-T34: what a handle loads (`ss_open`: the open's exact blocks, the
+/// source and filename blocks of their first use, and the handle's arena)
+/// comes from this allocator, which unmaps on free, so `ss_close` gives it
+/// back to the system. A host that opens a handle after each write (the
+/// generations grow) otherwise kept each freed block in `malloc`'s cache.
+/// Same choice as `Served.openWith`'s generation allocator.
+const handle_allocator = std.heap.page_allocator;
 /// Supplied by `build.zig` (`contractsVersionOptions`), which reads
 /// `contracts/CONTRACTS_VERSION` at configure time — `@embedFile` cannot
 /// reach outside `zig/`'s own module package boundary.
@@ -97,10 +112,11 @@ pub export fn ss_version() callconv(.c) [*:0]const u8 {
 
 /// Opaque handle to one opened, immutable, published snapshot generation.
 /// The sections it reads and the tables decoded from them are exact blocks
-/// from the C allocator (S4-T9, `snapshot_open.Allocators`); everything else
-/// it holds (the S3-T4 scope data: roots, pending files, statistics groups,
-/// the source section's path and sparse line indexes, the position tables)
-/// lives in one arena over the C allocator. `ss_close` frees both.
+/// from `handle_allocator` (S4-T9, `snapshot_open.Allocators`; S6-T34: the
+/// page allocator, which unmaps on free); everything else it holds (the S3-T4
+/// scope data: roots, pending files, statistics groups, the source section's
+/// path and sparse line indexes, the position tables) lives in one arena over
+/// the same allocator. `ss_close` frees both.
 pub const Handle = struct {
     arena: std.heap.ArenaAllocator,
     engine: engine_module.Engine,
@@ -117,13 +133,13 @@ pub const Handle = struct {
 /// any I/O or validation failure; see `ss_last_error()`.
 pub export fn ss_open(dir_path: [*:0]const u8) callconv(.c) ?*Handle {
     clearLastError();
-    return openImpl(allocator, std.mem.span(dir_path)) catch |err| {
+    return openImpl(handle_allocator, std.mem.span(dir_path)) catch |err| {
         setLastError("ss_open: {s}", .{@errorName(err)});
         return null;
     };
 }
 
-/// `parent`: the C allocator for `ss_open`; a test passes the testing
+/// `parent`: `handle_allocator` for `ss_open`; a test passes the testing
 /// allocator so that a block `closeWith` does not free fails it as a leak.
 fn openImpl(parent: std.mem.Allocator, path: []const u8) !*Handle {
     const gio = io();
@@ -150,7 +166,7 @@ fn openImpl(parent: std.mem.Allocator, path: []const u8) !*Handle {
 /// Free everything opened by `ss_open`. `NULL` is a safe no-op.
 pub export fn ss_close(handle: ?*Handle) callconv(.c) void {
     const h = handle orelse return;
-    closeWith(allocator, h);
+    closeWith(handle_allocator, h);
 }
 
 /// `ss_close` for a handle `openImpl` opened over `parent`: the files and the
@@ -191,10 +207,10 @@ const QueryOptions = struct {
     roots: ?[]const []const u8 = null,
     /// S2-T4: add `profile{...}` timings to the report.
     profile: bool = false,
-    /// S6-T27 (contract 2.11.0): up to this many chunks per file under
+    /// S6-T27 (contract 2.13.0): up to this many chunks per file under
     /// `both`, an integer 1 to 5 (default 1).
     per_file: ?std.json.Value = null,
-    /// S6-T27 (contract 2.11.0): `"none"` (default) or `"exact"`.
+    /// S6-T27 (contract 2.13.0): `"none"` (default) or `"exact"`.
     collapse: ?std.json.Value = null,
 };
 
@@ -230,12 +246,12 @@ fn parsePassages(options: QueryOptions) error{ InvalidPerFile, InvalidCollapse }
 /// `NULL`/empty for defaults, or a JSON object with any of `retrieval_mode`
 /// (`"lexical"`/`"vector"`/`"hybrid"`, default `"hybrid"`), `candidate_k`
 /// (default 100, must be >= `top_k` and <= 10000), `path_prefix`, and
-/// `principal_labels` (array of strings); since contract 2.11.0 (S6-T27,
+/// `principal_labels` (array of strings); since contract 2.13.0 (S6-T27,
 /// CAP-26) `per_file` (1-5, default 1; under `search_field` `both` only)
 /// and `collapse` (`"none"`, the default, or `"exact"`), a JSON null being
 /// the default; any other value fails with `InvalidPerFile` or
 /// `InvalidCollapse` and the RPC's words. With both at their defaults the
-/// report is byte for byte 2.10.0's.
+/// report is byte for byte 2.12.0's.
 ///
 /// Caller frees the result with `ss_free`. `NULL` on failure
 /// (`ss_last_error()`).
@@ -494,6 +510,22 @@ pub export fn ss_scan(handle: ?*Handle, request_json: ?[*:0]const u8) callconv(.
     return runOperation("ss_scan", h, request_json, ops.scan);
 }
 
+/// `profile` (S6-T28, CAP-27): one file's `profile-v1` record, read-only.
+/// See `search_simpli.h`.
+pub export fn ss_profile(handle: ?*Handle, request_json: ?[*:0]const u8) callconv(.c) ?[*:0]u8 {
+    clearLastError();
+    const h = handle orelse return nullHandle("ss_profile");
+    return runOperation("ss_profile", h, request_json, ops.profileOf);
+}
+
+/// `folder_profile` (S6-T28, CAP-27): the counts over the files in scope,
+/// read-only. See `search_simpli.h`.
+pub export fn ss_folder_profile(handle: ?*Handle, request_json: ?[*:0]const u8) callconv(.c) ?[*:0]u8 {
+    clearLastError();
+    const h = handle orelse return nullHandle("ss_folder_profile");
+    return runOperation("ss_folder_profile", h, request_json, ops.folderProfile);
+}
+
 /// `outline` of one file. See `search_simpli.h`.
 pub export fn ss_outline(handle: ?*Handle, request_json: ?[*:0]const u8) callconv(.c) ?[*:0]u8 {
     clearLastError();
@@ -528,7 +560,7 @@ fn nullHandle(comptime name: []const u8) ?[*:0]u8 {
 }
 
 /// `apply_changes` (implementation section 6): publish one new generation
-/// in `dir_path` from host-fed changes. See `search_simpli.h`.
+/// in `dir_path` from host-fed changes, or none when they change nothing (2.12.0). See `search_simpli.h`.
 pub export fn ss_apply_changes(dir_path: ?[*:0]const u8, changes_json: ?[*:0]const u8, opts_json: ?[*:0]const u8) callconv(.c) ?[*:0]u8 {
     clearLastError();
     const dir_text = if (dir_path) |ptr| std.mem.span(ptr) else {
@@ -539,7 +571,7 @@ pub export fn ss_apply_changes(dir_path: ?[*:0]const u8, changes_json: ?[*:0]con
         setLastError("ss_apply_changes: SS_ERR_INVALID_ARGUMENT: null changes_json", .{});
         return null;
     };
-    var arena = std.heap.ArenaAllocator.init(allocator);
+    var arena = std.heap.ArenaAllocator.init(write_allocator);
     defer arena.deinit();
     const result = applyImpl(arena.allocator(), dir_text, changes_text, if (opts_json) |ptr| std.mem.span(ptr) else "") catch |err| {
         if (err == error.NoFreeGeneration) {
@@ -600,7 +632,9 @@ fn importImpl(dir_path: []const u8, bytes: []const u8) !u64 {
     const gio = io();
     var dir = try std.Io.Dir.cwd().createDirPathOpen(gio, dir_path, .{});
     defer dir.close(gio);
-    const report = try importer.importJson(dir, gio, allocator, bytes);
+    var arena = std.heap.ArenaAllocator.init(write_allocator);
+    defer arena.deinit();
+    const report = try importer.importJson(dir, gio, arena.allocator(), bytes);
     return report.generation;
 }
 
@@ -822,7 +856,7 @@ pub export fn ss_index_folder(
 }
 
 fn indexFolderImpl(dir_path: []const u8, folder_path: []const u8, opts_json: []const u8) ![*:0]u8 {
-    var arena = std.heap.ArenaAllocator.init(allocator);
+    var arena = std.heap.ArenaAllocator.init(write_allocator);
     defer arena.deinit();
     const arena_allocator = arena.allocator();
 
@@ -895,7 +929,11 @@ fn indexFolderImpl(dir_path: []const u8, folder_path: []const u8, opts_json: []c
             try json.objectField("recovered");
             try json.write(why);
         }
-        if (options.keep_generations != null) {
+        if (report.kept) {
+            try json.objectField("published");
+            try json.write(false);
+        }
+        if (options.keep_generations != null and !report.kept) {
             try json.objectField("pruned_files");
             try json.write(report.pruned_files);
             try json.objectField("prune_failures");
@@ -1014,9 +1052,11 @@ test "ss_index_folder publishes and re-publishes, full and incremental" {
     defer ss_free(update_json);
     var parsed = try std.json.parseFromSlice(std.json.Value, std.testing.allocator, std.mem.span(update_json), .{});
     defer parsed.deinit();
-    try std.testing.expectEqual(@as(i64, 3), parsed.value.object.get("generation").?.integer);
+    // S6-T56 (CAP-28): nothing changed, so the update keeps generation 2 and says so.
+    try std.testing.expectEqual(@as(i64, 2), parsed.value.object.get("generation").?.integer);
     try std.testing.expectEqual(@as(i64, 0), parsed.value.object.get("added").?.integer);
     try std.testing.expectEqual(@as(i64, 1), parsed.value.object.get("unchanged").?.integer);
+    try std.testing.expectEqual(false, parsed.value.object.get("published").?.bool);
 
     const handle = ss_open(out_path_z) orelse return error.OpenFailed;
     defer ss_close(handle);
@@ -1024,6 +1064,71 @@ test "ss_index_folder publishes and re-publishes, full and incremental" {
     defer ss_free(query_json);
     try std.testing.expect(std.mem.indexOf(u8, std.mem.span(query_json), "a.md") != null);
 }
+/// S6-T56 test helper: every entry of `dir` with what a listing shows (name, size, inode, modification
+/// and change time), in name order.
+fn keptListing(a: std.mem.Allocator, dir: std.Io.Dir) ![]const u8 {
+    const io_ = std.testing.io;
+    var names = std.ArrayList([]const u8).empty;
+    var it = dir.iterate();
+    while (try it.next(io_)) |entry| try names.append(a, try a.dupe(u8, entry.name));
+    std.mem.sort([]const u8, names.items, {}, struct {
+        fn lessThan(_: void, x: []const u8, y: []const u8) bool {
+            return std.mem.order(u8, x, y) == .lt;
+        }
+    }.lessThan);
+    var out = std.ArrayList(u8).empty;
+    for (names.items) |name| {
+        const stat = try dir.statFile(io_, name, .{});
+        try out.print(a, "{s} {d} {d} {d} {d}\n", .{ name, stat.size, stat.inode, stat.mtime.nanoseconds, stat.ctime.nanoseconds });
+    }
+    return out.toOwnedSlice(a);
+}
+
+// === S6-T56 (CAP-28): an update that changes nothing, through the C ABI =======
+test "S6-T56 FR-52: ss_apply_changes and ss_index_folder --update, with nothing changed, keep the generation, say so, and leave the folder's listing as it was" {
+    const io_impl = io();
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    try tmp.dir.createDir(io_impl, "notes", .default_dir);
+    try tmp.dir.writeFile(io_impl, .{ .sub_path = "notes/a.md", .data = "hybrid retrieval combines lexical and semantic ranks\n" });
+    const notes_z = try std.fmt.allocPrintSentinel(std.testing.allocator, ".zig-cache/tmp/{s}/notes", .{tmp.sub_path}, 0);
+    defer std.testing.allocator.free(notes_z);
+    const walked_z = try std.fmt.allocPrintSentinel(std.testing.allocator, ".zig-cache/tmp/{s}/walked", .{tmp.sub_path}, 0);
+    defer std.testing.allocator.free(walked_z);
+    const applied_z = try std.fmt.allocPrintSentinel(std.testing.allocator, ".zig-cache/tmp/{s}/applied", .{tmp.sub_path}, 0);
+    defer std.testing.allocator.free(applied_z);
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+
+    ss_free(ss_index_folder(walked_z, notes_z, null) orelse return error.IndexFailed);
+    var walked_dir = try tmp.dir.openDir(io_impl, "walked", .{ .iterate = true });
+    defer walked_dir.close(io_impl);
+    const walked_before = try keptListing(a, walked_dir);
+    const update = ss_index_folder(walked_z, notes_z, "{\"update\":true}") orelse return error.IndexFailed;
+    defer ss_free(update);
+    try std.testing.expect(std.mem.startsWith(u8, std.mem.span(update), "{\"generation\":1,"));
+    try std.testing.expect(std.mem.indexOf(u8, std.mem.span(update), ",\"published\":false}") != null);
+    try std.testing.expect(std.mem.indexOf(u8, std.mem.span(update), "pruned_files") == null);
+    try std.testing.expectEqualStrings(walked_before, try keptListing(a, walked_dir));
+
+    const request = "{\"roots\":[{\"root_id\":\"home\",\"kind\":\"host\"}],\"changes\":[{\"op\":\"add\",\"root_id\":\"home\",\"path\":\"a.md\",\"content_base64\":\"IyBXZWVrCgp0aWRlIHRhYmxlCg==\"}]}";
+    ss_free(ss_apply_changes(applied_z, request, null) orelse return error.ApplyFailed);
+    var applied_dir = try tmp.dir.openDir(io_impl, "applied", .{ .iterate = true });
+    defer applied_dir.close(io_impl);
+    const applied_before = try keptListing(a, applied_dir);
+    const kept = ss_apply_changes(applied_z, "{\"expect_generation\":1,\"changes\":[]}", "{\"keep_generations\":1}") orelse return error.ApplyFailed;
+    defer ss_free(kept);
+    try std.testing.expect(std.mem.startsWith(u8, std.mem.span(kept), "{\"generation\":1,"));
+    try std.testing.expect(std.mem.endsWith(u8, std.mem.span(kept), ",\"published\":false}"));
+    try std.testing.expectEqualStrings(applied_before, try keptListing(a, applied_dir));
+    // An update that changes a file publishes generation 2, and its report has no such field.
+    const changed = ss_apply_changes(applied_z, "{\"changes\":[{\"op\":\"remove\",\"root_id\":\"home\",\"path\":\"a.md\"}]}", null) orelse return error.ApplyFailed;
+    defer ss_free(changed);
+    try std.testing.expect(std.mem.startsWith(u8, std.mem.span(changed), "{\"generation\":2,"));
+    try std.testing.expect(std.mem.indexOf(u8, std.mem.span(changed), "published") == null);
+}
+
 // === S2-T5: keep_generations through the C ABI ===============================
 test "keep_generations prunes through ss_index_folder and ss_import_json; zero is rejected" {
     const io_impl = io();
@@ -1205,7 +1310,7 @@ test "ss_open reads a published demo snapshot and ss_query/ss_status/ss_evidence
     try std.testing.expectEqualStrings("guides/hybrid.md", evidence_items[0].object.get("citation").?.object.get("path").?.string);
     try std.testing.expectEqual(false, evidence_items[1].object.get("found").?.bool);
 
-    try std.testing.expectEqualStrings("2.11.0", std.mem.span(ss_version()));
+    try std.testing.expectEqualStrings("2.13.0", std.mem.span(ss_version()));
 }
 
 test "ss_import_json publishes a queryable snapshot and reports negative codes on failure" {
@@ -1329,4 +1434,58 @@ test "S4-T9: ss_close frees the open's block and the source and filename blocks 
     ss_free(named);
     try std.testing.expect(handle.folder.loads.source_block != null);
     try std.testing.expect(handle.folder.loads.filename_block != null);
+}
+
+// === S6-T35: a handle's mapped sections survive a prune ======================
+test "S6-T35: a handle that maps its sections answers the same after its generation is pruned and after a later write, and ss_close leaves no file behind" {
+    const io_impl = io();
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    try tmp.dir.createDir(io_impl, "notes", .default_dir);
+    try tmp.dir.writeFile(io_impl, .{ .sub_path = "notes/tide-table.md", .data = "# Tide table\n\nhybrid retrieval combines lexical and semantic ranks\n" });
+    const notes_z = try std.fmt.allocPrintSentinel(std.testing.allocator, ".zig-cache/tmp/{s}/notes", .{tmp.sub_path}, 0);
+    defer std.testing.allocator.free(notes_z);
+    const out_z = try std.fmt.allocPrintSentinel(std.testing.allocator, ".zig-cache/tmp/{s}/out", .{tmp.sub_path}, 0);
+    defer std.testing.allocator.free(out_z);
+    ss_free(ss_index_folder(out_z, notes_z, null) orelse return error.IndexFailed);
+    var out_dir = try tmp.dir.openDir(io_impl, "out", .{ .iterate = true });
+    defer out_dir.close(io_impl);
+
+    const handle = try openImpl(std.testing.allocator, out_z);
+    var closed = false;
+    defer if (!closed) closeWith(std.testing.allocator, handle);
+    // Both sections are mapped, not read into the block.
+    try std.testing.expect(handle.engine.mapped_sections[0].len != 0);
+    try std.testing.expect(handle.engine.mapped_sections[1].len != 0);
+    const options = "{\"retrieval_mode\":\"lexical\"}";
+    const before = ss_query(handle, "retrieval ranks", null, 0, 5, options) orelse return error.QueryFailed;
+    defer ss_free(before);
+    try std.testing.expect(std.mem.indexOf(u8, std.mem.span(before), "tide-table.md") != null);
+
+    // Two writes with keep_generations 1: generation 1's section files are
+    // unlinked under the open handle (`lifecycle.pruneSuperseded`), then a
+    // later write replaces the next generation too.
+    inline for (.{ "tide chart", "harbour log" }) |title| {
+        try tmp.dir.writeFile(io_impl, .{ .sub_path = "notes/tide-table.md", .data = "# " ++ title ++ "\n\nsomething else entirely about boats\n" });
+        ss_free(ss_index_folder(out_z, notes_z, "{\"keep_generations\":1}") orelse return error.IndexFailed);
+        try std.testing.expectError(error.FileNotFound, out_dir.openFile(io_impl, "documents-1.hybseg", .{}));
+        try std.testing.expectError(error.FileNotFound, out_dir.openFile(io_impl, "lexical-1.hyblex", .{}));
+        const after = ss_query(handle, "retrieval ranks", null, 0, 5, options) orelse return error.QueryFailed;
+        defer ss_free(after);
+        try std.testing.expectEqualStrings(std.mem.span(before), std.mem.span(after));
+    }
+    // A fresh open sees the newest generation, not the handle's.
+    const fresh = try openImpl(std.testing.allocator, out_z);
+    defer closeWith(std.testing.allocator, fresh);
+    const newest = ss_query(fresh, "retrieval ranks", null, 0, 5, options) orelse return error.QueryFailed;
+    defer ss_free(newest);
+    try std.testing.expect(!std.mem.eql(u8, std.mem.span(before), std.mem.span(newest)));
+
+    // Closing the handle leaves nothing of generation 1 (nor anything new).
+    closeWith(std.testing.allocator, handle);
+    closed = true;
+    try std.testing.expectError(error.FileNotFound, out_dir.openFile(io_impl, "documents-1.hybseg", .{}));
+    try std.testing.expectError(error.FileNotFound, out_dir.openFile(io_impl, "lexical-1.hyblex", .{}));
+    try std.testing.expectEqual(@as(usize, 1), try countSections(io_impl, out_dir, ".hybseg"));
+    try std.testing.expectEqual(@as(usize, 1), try countSections(io_impl, out_dir, ".hyblex"));
 }

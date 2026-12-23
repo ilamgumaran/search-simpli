@@ -1,0 +1,4 @@
+name;flat;phone;keys
+Asha;2;01632 960001;yes
+Ben;4;01632 960002;no
+Cleo;6;01632 960003;yes

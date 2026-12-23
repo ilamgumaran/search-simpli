@@ -77,8 +77,8 @@ wrote — see the [root README](../../../README.md) and
 
 - `SearchSimpli.open(String snapshotDir, {DynamicLibrary? library})` — opens
   a snapshot. Asserts the native library's `ss_version()` equals this
-  package's `CONTRACTS_VERSION` (`2.11.0`) and that it exports every 2.0.0
-  function and `ss_scan` before touching `snapshotDir` at
+  package's `CONTRACTS_VERSION` (`2.13.0`) and that it exports every 2.0.0
+  function, `ss_scan`, `ss_profile` and `ss_folder_profile` before touching `snapshotDir` at
   all; throws `ContractsVersionMismatchException` on a mismatch (an older
   library) and
   `SearchSimpliException` if `ss_open` itself fails (missing/corrupt
@@ -129,7 +129,16 @@ wrote — see the [root README](../../../README.md) and
   `before`/`after` lines; `stopped` is `ScanStopped.time` when the budget ran
   out (pass `nextCursor` back). Read-only. The rules and the subset:
   [`docs/scan.md`](../../../docs/scan.md).
-- Contract 2.11.0: `engine.query(..., {perFile, collapse})`. `perFile` (1 to
+- Contract 2.11.0: `engine.profile(rootId, path, {roots, principalLabels})`
+  → `ProfileResult`, whose `profile` is a `FileProfile` (`kind`, `bytes`,
+  `lines`, `scripts`, `title`, `headings`, `terms`, `dates`, `plainNumbers`,
+  `amounts`, `table`, `modifiedMs`, `contentHash`, `sameAs`) or null with a
+  `not_profiled` warning; and `engine.folderProfile({roots, pathPrefix,
+  principalLabels})` → `FolderProfileResult` (`files`, `notProfiled`,
+  `kinds`, `scripts`, `folders`, `datedFiles`, `earliest`, `latest`,
+  `terms`, `copyFiles`, `copyGroups`). Read-only. The record and its rules:
+  [`docs/profile.md`](../../../docs/profile.md).
+- Contract 2.13.0: `engine.query(..., {perFile, collapse})`. `perFile` (1 to
   5, default 1): under `SearchField.both` a file gives up to that many
   passages, each at least half its best passage's body score, after its first
   result, each with `sameFileRank`; no effect under the other fields.
@@ -175,6 +184,17 @@ Every `ss_*` failure surfaces as `SearchSimpliException` with the
 human-readable `ss_last_error()` message; since 2.0.0 its `code` getter gives
 the `SS_ERR_*` name the message carries (`SS_ERR_INVALID_ARGUMENT`,
 `SS_ERR_NOT_FOUND`, `SS_ERR_CAPACITY`, …).
+
+## What the host must do
+
+The index folder (`dirPath` of `indexFolder`, `applyChanges`, `importSnapshotJson`) is the engine's. These are the duties; the full reasons and measured figures are in [`docs/generation-lifecycle.md`](../../../docs/generation-lifecycle.md) ("The rule for a host", "Names that belong to no generation") and `CHANGELOG.md` 0.13.8, 0.13.9 and 0.13.10.
+
+- **Nothing else writes in it.** While a write may run (also while a handle is open, which maps the generation's files read-only) nothing may write, delete, move, replace or sync a file in the folder. A write maps the previous generation's files, and a read error of the storage on a mapped file ends the process.
+- **Names of the shape `ss-tmp-<16 lower-case hex digits>.part` are the engine's.** Never give a file of your own such a name, and never delete or replace one while a write may run. Since 0.13.10 every temporary the publish renames (a section's, the manifest's, the other files') is checked by identity, before and after its rename, and each file renamed into place is looked at again before the manifest is written: a file put there by anyone else is not published (the engine publishes its own bytes, written again from memory; a second mismatch fails the write cleanly). The engine checks a file's identity, not its bytes, and a host that replaces files is still breaking the rule.
+- **Free space for one generation.** A write over an existing index needs room in the folder for the new generation's sections once. On a full disk it fails with `NoSpaceLeft` (`SS_ERR_INTERNAL`), nothing is published and the previous generation is whole.
+- **A killed write leaves temporaries.** Up to two `ss-tmp-*.part` files, each up to a section's size, plus perhaps the canonical names of a generation that was never published. No reader reads them; the next write that takes the writer lease removes up to 64 such names. Names of exactly 16 hex digits left by 0.13.7 and earlier are not removed; delete them while no write runs.
+- **Not in a synced folder.** Keep the folder out of iCloud Drive and any folder a tool syncs or backs up while a write runs: a named file of up to a section's size exists for the length of a write.
+- **A failed open means a changed or damaged file.** A checksum, size or bad-magic error at `open` means a file of the current generation differs from what the engine published (changed in place or replaced afterwards, or damaged by the disk). The engine serves no answer from it, and a write onto it fails the same way (the write may have reported success when the file was changed after the publish). Treat the index as lost: delete the folder and rebuild it.
 
 ## Native library packaging
 
@@ -255,7 +275,8 @@ tool/build_native.sh
 ```
 
 Requires the pinned Zig 0.16.0 toolchain on `PATH` (or `ZIG=/path/to/zig`).
-This runs `zig build lib -Doptimize=ReleaseSmall` in `../../../zig/` and
+This runs `zig build lib -Doptimize=ReleaseFast` (the shipped mode from 0.13.1,
+[ADR 0008](../../../docs/decisions/0008-how-the-library-is-built.md); `ReleaseSmall` before) in `../../../zig/` and
 copies the artifacts into `native/` (the iOS binary is linked by
 `xcrun --sdk iphoneos clang` from the Zig static library and wrapped as
 `native/ios-arm64/search_simpli.framework`; the iOS build needs macOS with
@@ -348,9 +369,8 @@ flutter pub get
 flutter test integration_test/app_test.dart -d <device-or-emulator-id>
 ```
 
-One agent on the emulator at a time — see `~/workspace/simpli-helper/tools/
-emulator-lock.sh` (`take S1-T2` / `release S1-T2`) if you're running this
-inside that workspace's shared emulator lock convention.
+Only one agent should use the emulator at a time; if you share one, take a
+lock of your own (a file or a script) before the run and release it after.
 
 **Why the example publishes nothing on-device.** An earlier version of this
 example called `importSnapshotJson` (`ss_import_json`) directly on the

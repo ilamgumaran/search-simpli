@@ -21,7 +21,7 @@ plus the labelled `private` root (`tests/test_folder_surfaces.fixture_request`):
 4. Startup: `searchd mcp` spawned STARTS times; time to the `initialize`
    response and to the first `tools/list` response.
 
-Usage: python3 scripts/mcp_overhead.py [--optimize ReleaseSmall] [--rounds 15]
+Usage: python3 scripts/mcp_overhead.py [--optimize ReleaseFast] [--rounds 15]
        [--repetitions 3] [--starts 20]
 """
 
@@ -113,7 +113,8 @@ def timed_rounds(session: Session, lines: list[bytes], rounds: int, check) -> li
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--optimize", default="ReleaseSmall", choices=("ReleaseSmall", "ReleaseFast", "Debug", "ReleaseSafe"))
+    # S6-T29: the default is the shipped mode, ReleaseFast (ADR 0008); ReleaseSmall before.
+    parser.add_argument("--optimize", default="ReleaseFast", choices=("ReleaseSmall", "ReleaseFast", "Debug", "ReleaseSafe"))
     parser.add_argument("--rounds", type=int, default=15)
     parser.add_argument("--repetitions", type=int, default=3)
     parser.add_argument("--starts", type=int, default=20)

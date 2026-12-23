@@ -1,0 +1,77 @@
+S6-T29 Part 2 verifier, second pass (rework 1, 4a0ebec), 6 Dec 2026.
+My runs: tests/test_query_latency.py at 4a0ebec (GROWTH_BOUNDS benico 3.0, hybrid retrieval 7.0, else MAX_GROWTH 12.0; then 2 ms), 12 rounds, F (the committed dylib, the test's default path) and U (my 7c65cc6 ReleaseFast build, as in guard/), interleaved, by guard_check.sh. 10:34:12-10:36:18, Mac awake (no Sleep/Wake/DarkWake after 09:31:23), no load added; 1-minute load 3.21-4.38, 5-minute 4.73-4.95 (falling from the builder's loaded runs and suites, which ended 10:31), fseventsd about one core, WindowServer 24-33 %.
+
+== my runs: recorded verdicts and AssertionError lines
+F: 12 runs, recorded verdict OK in 12
+  'benico'                                           1k 0.0043 (0.0042-0.0045)  10k 0.0050 (0.0047-0.0053)  ratio 1.15 (1.11-1.20)  over 12: 0/12  10k>2ms: 0/12
+  'hybrid retrieval'                                 1k 0.0091 (0.0089-0.0097)  10k 0.0348 (0.0341-0.0366)  ratio 3.83 (3.62-4.08)  over 12: 0/12  10k>2ms: 0/12
+  'how does the hybrid retrieval work for a search'  1k 0.0550 (0.0543-0.0589)  10k 0.4293 (0.4207-0.4316)  ratio 7.80 (7.29-7.94)  over 12: 0/12  10k>2ms: 0/12
+  'the and of to in'                                 1k 0.0567 (0.0542-0.0600)  10k 0.5799 (0.5693-0.5825)  ratio 10.23 (9.52-10.61)  over 12: 0/12  10k>2ms: 0/12
+  at 12: runs with >=1 growth failure 0/12; runs failing on 2 ms alone 0/12; growth failures per run {0: 12}
+U: 12 runs, recorded verdict OK in 0
+  'benico'                                           1k 0.2329 (0.2278-0.2377)  10k 7.8722 (7.7529-8.1071)  ratio 33.89 (33.19-35.06)  over 12: 12/12  10k>2ms: 12/12
+  'hybrid retrieval'                                 1k 0.4687 (0.4583-0.4880)  10k 5.3815 (5.2975-5.5597)  ratio 11.48 (11.03-11.77)  over 12: 0/12  10k>2ms: 12/12
+  'how does the hybrid retrieval work for a search'  1k 0.4985 (0.4861-0.5228)  10k 6.2559 (6.1531-6.3720)  ratio 12.57 (11.96-12.68)  over 12: 11/12  10k>2ms: 12/12
+  'the and of to in'                                 1k 0.4835 (0.4739-0.5095)  10k 6.2322 (6.1500-6.5401)  ratio 12.91 (12.18-13.24)  over 12: 12/12  10k>2ms: 12/12
+  at 12: runs with >=1 growth failure 12/12; runs failing on 2 ms alone 0/12; growth failures per run {2: 1, 3: 11}
+    recorded assertion 10k p50 (ms) for 'how does the hybrid retrieval work for a search': 1
+    recorded assertion 10k/1k growth for 'benico': 12
+    recorded assertion 10k/1k growth for 'how does the hybrid retrieval work for a search': 11
+    recorded assertion 10k/1k growth for 'hybrid retrieval': 12
+    recorded assertion 10k/1k growth for 'the and of to in': 12
+
+== extremes (growth; 10k p50), mine
+second-pass F: 12 runs
+  benico                         growth 1.11-1.20  10k 0.0047-0.0053 ms  over 3/7/12: 0/0/0
+  hybrid retrieval               growth 3.62-4.08  10k 0.0341-0.0366 ms  over 3/7/12: 12/0/0
+  how does the hybrid retrieval  growth 7.29-7.94  10k 0.4207-0.4316 ms  over 3/7/12: 12/12/0
+  the and of to in               growth 9.52-10.61  10k 0.5693-0.5825 ms  over 3/7/12: 12/12/0
+second-pass U: 12 runs
+  benico                         growth 33.19-35.06  10k 7.7529-8.1071 ms  over 3/7/12: 12/12/12
+  hybrid retrieval               growth 11.03-11.77  10k 5.2975-5.5597 ms  over 3/7/12: 12/12/0
+  how does the hybrid retrieval  growth 11.96-12.68  10k 6.1531-6.3720 ms  over 3/7/12: 12/12/11
+  the and of to in               growth 12.18-13.24  10k 6.1500-6.5401 ms  over 3/7/12: 12/12/12
+
+== the builder's four-row table recomputed from every row it cites (sets 1, 2; load1, load2; rework1 unloaded and load; the verifier's first 12 rounds)
+unloaded F: 48 runs
+  benico                         growth 1.10-1.22  10k 0.0046-0.0052 ms  over 3/7/12: 0/0/0
+  hybrid retrieval               growth 3.64-4.04  10k 0.0340-0.0368 ms  over 3/7/12: 48/0/0
+  how does the hybrid retrieval  growth 7.29-7.91  10k 0.4048-0.4335 ms  over 3/7/12: 48/48/0
+  the and of to in               growth 8.94-10.89  10k 0.5439-0.5838 ms  over 3/7/12: 48/48/0
+unloaded U: 48 runs
+  benico                         growth 31.86-35.85  10k 7.6415-8.1655 ms  over 3/7/12: 48/48/48
+  hybrid retrieval               growth 10.71-11.79  10k 5.2230-5.5794 ms  over 3/7/12: 48/48/0
+  how does the hybrid retrieval  growth 11.89-13.37  10k 6.0959-6.5257 ms  over 3/7/12: 48/48/47
+  the and of to in               growth 12.26-13.17  10k 6.0801-6.5207 ms  over 3/7/12: 48/48/48
+loaded F: 36 runs
+  benico                         growth 1.03-1.43  10k 0.0052-0.0142 ms  over 3/7/12: 0/0/0
+  hybrid retrieval               growth 3.22-4.54  10k 0.0372-0.0833 ms  over 3/7/12: 36/0/0
+  how does the hybrid retrieval  growth 5.99-9.10  10k 0.4439-1.0655 ms  over 3/7/12: 36/35/0
+  the and of to in               growth 7.63-11.83  10k 0.6126-1.3885 ms  over 3/7/12: 36/36/0
+awake-loaded F: 24 runs
+  benico                         growth 1.03-1.35  10k 0.0053-0.0076 ms  over 3/7/12: 0/0/0
+  hybrid retrieval               growth 3.33-4.05  10k 0.0378-0.0543 ms  over 3/7/12: 24/0/0
+  how does the hybrid retrieval  growth 7.23-9.10  10k 0.4699-0.6897 ms  over 3/7/12: 24/24/0
+  the and of to in               growth 7.63-11.65  10k 0.6533-0.8818 ms  over 3/7/12: 24/24/0
+all-84F-48U F: 84 runs
+  benico                         growth 1.03-1.43  10k 0.0046-0.0142 ms  over 3/7/12: 0/0/0
+  hybrid retrieval               growth 3.22-4.54  10k 0.0340-0.0833 ms  over 3/7/12: 84/0/0
+  how does the hybrid retrieval  growth 5.99-9.10  10k 0.4048-1.0655 ms  over 3/7/12: 84/83/0
+  the and of to in               growth 7.63-11.83  10k 0.5439-1.3885 ms  over 3/7/12: 84/84/0
+all-84F-48U U: 48 runs
+  benico                         growth 31.86-35.85  10k 7.6415-8.1655 ms  over 3/7/12: 48/48/48
+  hybrid retrieval               growth 10.71-11.79  10k 5.2230-5.5794 ms  over 3/7/12: 48/48/0
+  how does the hybrid retrieval  growth 11.89-13.37  10k 6.0959-6.5257 ms  over 3/7/12: 48/48/47
+  the and of to in               growth 12.26-13.17  10k 6.0801-6.5207 ms  over 3/7/12: 48/48/48
+
+== with my second-pass rows added (60 U runs)
+all-96F-60U F: 96 runs
+  benico                         growth 1.03-1.43  10k 0.0046-0.0142 ms  over 3/7/12: 0/0/0
+  hybrid retrieval               growth 3.22-4.54  10k 0.0340-0.0833 ms  over 3/7/12: 96/0/0
+  how does the hybrid retrieval  growth 5.99-9.10  10k 0.4048-1.0655 ms  over 3/7/12: 96/95/0
+  the and of to in               growth 7.63-11.83  10k 0.5439-1.3885 ms  over 3/7/12: 96/96/0
+all-96F-60U U: 60 runs
+  benico                         growth 31.86-35.85  10k 7.6415-8.1655 ms  over 3/7/12: 60/60/60
+  hybrid retrieval               growth 10.71-11.79  10k 5.2230-5.5794 ms  over 3/7/12: 60/60/0
+  how does the hybrid retrieval  growth 11.89-13.37  10k 6.0959-6.5257 ms  over 3/7/12: 60/60/58
+  the and of to in               growth 12.18-13.24  10k 6.0801-6.5401 ms  over 3/7/12: 60/60/60

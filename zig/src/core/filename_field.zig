@@ -203,6 +203,37 @@ pub fn carryLexical(bytes: []const u8, metadata: manifest.FilenameMetadata, cata
     return .{ .header = header, .checksum = metadata.lexical_checksum, .file_count = metadata.file_count, .term_count = metadata.term_count, .posting_count = metadata.posting_count };
 }
 
+/// S6-T57: the number of files `group(documents)` would list, counted without building it; null
+/// where `group` would sort first (a writer's documents are already in path order).
+pub fn fileCount(documents: []const hybrid.Document) ?usize {
+    if (!std.sort.isSorted(hybrid.Document, documents, {}, pathLess)) return null;
+    var files: usize = 0;
+    for (documents, 0..) |document, k| {
+        if (k == 0 or !std.mem.eql(u8, documents[k - 1].path, document.path)) files += 1;
+    }
+    return files;
+}
+
+/// S6-T57 (CAP-28, FR-58): whether a write from the same documents would leave the previous
+/// generation's two file-name sections as they are. The lexical section is `carryLexical`'s
+/// (size, checksum, version, counts, against the manifest and `catalog_len`, the number of files
+/// the write's `group` would list); a failure there is a rebuild. The catalog, which a write
+/// encodes again from the documents and never read, is checked the way the reader checks its
+/// header: the manifest's size, its checksum (computed once by `inspectCatalog`), the record
+/// version the manifest's bit 9 names, the counts. False where either section would be written
+/// again or the check cannot tell.
+pub fn sectionsKept(catalog_bytes: []const u8, lexical_bytes: []const u8, metadata: manifest.Manifest, catalog_len: usize) bool {
+    const f = metadata.filename orelse return false;
+    if (carryLexical(lexical_bytes, f, catalog_len) == null) return false;
+    if (catalog_bytes.len != f.catalog_bytes) return false;
+    const catalog = segment.inspectCatalog(catalog_bytes) catch return false;
+    if (!metadata.xxh3_sections and catalog.checksum_kind != .fnv1a64) return false;
+    if ((catalog.format_version == segment.version_catalog_v6) != metadata.catalog_v6) return false;
+    if (catalog.checksum != f.catalog_checksum) return false;
+    if (catalog.document_count != catalog_len or catalog.vector_dimensions != 0) return false;
+    return true;
+}
+
 /// S4-T13 ruling 4: the sections for `catalog` (from `group`) with the
 /// previous generation's filename lexical section `lexical` carried as it
 /// is (`carryLexical` checked it): only the catalog, whose anchors move with

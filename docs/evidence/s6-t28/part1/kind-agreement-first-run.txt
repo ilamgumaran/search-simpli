@@ -1,0 +1,44 @@
+judged folder: 270 files; kind agreement with the generator's labels: 270 of 270 (100.0 %)
+by the generator's kind (agree / files):
+  prose         26 / 26  
+  markdown     160 / 160 
+  table          8 / 8   
+  structured     6 / 6   
+  log           20 / 20  
+  source         9 / 9   
+  list          41 / 41  
+rule that decided (files):
+  K13 list                   41
+  K14 prose                  26
+  K2 JSON                    2
+  K4 HTML                    2
+  K5 XML                     1
+  K6 table (comma)           4
+  K6 table (pipe)            2
+  K6 table (tab)             2
+  K7 log                     20
+  K8 extension               170
+disagreements (0): path | generator | decision list | rule | generator's reason
+files where two kinds each claim more than a third of the non-blank lines (22):
+  archive/sourdough-copy.md (decided markdown): markdown 4/8, prose 4/8
+  home/car/car-notes.md (decided markdown): markdown 4/8, prose 4/8
+  home/garden/garden-plan-2026.md (decided markdown): markdown 4/7, prose 3/7
+  home/house/damp-bedroom.md (decided markdown): prose 5/8, markdown 3/8
+  home/house/house-notes.md (decided markdown): prose 8/13, markdown 5/13
+  home/money/home-insurance-renewal.md (decided markdown): markdown 1/2, prose 1/2
+  home/otto-birthday-party-2026.md (decided markdown): markdown 1/2, prose 1/2
+  home/pets/pickle.md (decided markdown): prose 4/7, markdown 3/7
+  home/recipes/sourdough.md (decided markdown): markdown 4/8, prose 4/8
+  home/schedules/otto-week.md (decided markdown): markdown 9/17, prose 7/17, structured 1/17
+  home/trips/cornwall-2026.md (decided markdown): markdown 5/11, prose 5/11, structured 1/11
+  paati/pongal-samayal.md (decided markdown): prose 6/10, markdown 4/10
+  school/calendar-autumn-draft.md (decided markdown): list 2/4, markdown 2/4
+  toolshare/CHANGELOG.md (decided markdown): markdown 4/8, structured 4/8
+  toolshare/Makefile (decided source): structured 2/4, table 2/4
+  toolshare/data/loans-summary.json (decided structured): table 9/14, structured 5/14
+  toolshare/docs/issues.md (decided markdown): markdown 3/5, prose 2/5
+  toolshare/docs/lending-rules.md (decided markdown): markdown 4/7, prose 3/7
+  toolshare/meetings/2026-05-committee.md (decided markdown): list 3/8, markdown 3/8, prose 1/8, structured 1/8
+  toolshare/meetings/2026-09-committee.md (decided markdown): list 3/8, markdown 3/8, prose 1/8, structured 1/8
+  toolshare/site/app.js (decided source): source 2/4, table 2/4
+  toolshare/src/models.py (decided source): source 5/12, structured 5/12, list 2/12

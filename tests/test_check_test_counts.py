@@ -151,12 +151,12 @@ class CompareTests(unittest.TestCase):
 
 
 class RepositoryTests(unittest.TestCase):
-    def test_the_listing_of_the_repository_has_the_five_steps(self):
+    def test_the_listing_of_the_repository_has_the_six_steps(self):
         expected, problems = check_test_counts.listing(REPO)
         self.assertEqual(problems, [])
         self.assertEqual(sorted((label, step) for label, (step, _) in expected.items()),
                          [("", "fastmem"), ("core", "core"), ("interfaces", "interfaces"),
-                          ("operations", "operations"), ("tests", "tests")])
+                          ("operations", "operations"), ("profile", "profile"), ("tests", "tests")])
 
     def test_the_listing_does_not_follow_the_build_file(self):
         # The Verdict's first edit, the core row deleted: the listing still has the step

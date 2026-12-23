@@ -1,0 +1,37 @@
+S6-T29 Part 2 verifier: the natives, 6 Dec 2026. Rebuilt by tool/build_native.sh from a git archive of 771e19e in the verifier's scratch (Zig 0.16.0, Android NDK 28.2.13676358, ZIG_GLOBAL_CACHE_DIR and ZIG_LOCAL_CACHE_DIR empty folders), 09:54:58-09:55:29; searchd by 'zig build -Doptimize=ReleaseFast' from another archive of 771e19e with empty caches (26.06 s real). Part 1's C-F build of 28592b6 read from its scratch (read only).
+
+== cmp, rebuilt from git archive 771e19e (own caches) against the committed files at 771e19e
+identical 2012824 B 43d0e6b9860e72d9 native/macos-arm64/libsearch_simpli.dylib
+identical 2042152 B f09201f59783a70e native/android-arm64/libsearch_simpli.so
+identical 1989984 B 9230e346f57777fd native/ios-arm64/search_simpli.framework/search_simpli
+identical 749 B 8fb8f2353652106e native/ios-arm64/search_simpli.framework/Info.plist
+identical 2042152 B f09201f59783a70e example/android/app/src/main/jniLibs/arm64-v8a/libsearch_simpli.so
+identical 65 B ac1c3fa3772149a6 native/SOURCE-SHA256
+== committed at d3da8ec (0.13.0)
+1243240 B cbd5919cf19f9d54 native/macos-arm64/libsearch_simpli.dylib
+1221960 B 9e8663b628a74847 native/android-arm64/libsearch_simpli.so
+1240984 B 34a1a52393ea52cb native/ios-arm64/search_simpli.framework/search_simpli
+== source_digest.py at the head (worktree) vs native/SOURCE-SHA256
+4c0476ce098abb03be9e5ee08485e290ec4b0c708133748f316ae05126421a61
+4c0476ce098abb03be9e5ee08485e290ec4b0c708133748f316ae05126421a61
+== check_native.sh on the committed natives
+check_native: macos-arm64 memcpy at 0x740 (1633 calls against 756): word-wise (8 q-register moves, no byte loop)
+check_native: android-arm64 memcpy at 0x60aac (1649 calls against 752): word-wise (8 q-register moves, no byte loop)
+check_native: ios-arm64 memcpy at 0x5e6c (1627 calls against 753): word-wise (8 q-register moves, no byte loop)
+check_native: ok (macos-arm64, android-arm64, ios-arm64 framework; 4 segments 16 KiB aligned; memcpy word-wise in all three)
+exit 0
+identical to Part 1 C-F: native/macos-arm64/libsearch_simpli.dylib
+identical to Part 1 C-F: native/android-arm64/libsearch_simpli.so
+identical to Part 1 C-F: native/ios-arm64/search_simpli.framework/search_simpli
+identical to Part 1 C-F: native/ios-arm64/search_simpli.framework/Info.plist
+real 26.06
+user 25.27
+sys 1.45
+searchd 2389816 B 15d437328525f0f2
+searchd identical to Part 1 C-F
+
+== zipped (zlib level 6, whole file): 0.13.0 -> 0.13.1
+macOS 639,176 -> 949,818 (+310,642); iOS 631,976 -> 927,051 (+295,075); Android 663,229 -> 975,577 (+312,348)
+
+== A/A builds (builder's scratch, read only): H-F-aa1, H-F-aa2, H-F-aa3 2,012,824 B, cmp equal to the committed dylib; H-F-l3008 and H-F-i688 2,275,480 B; __text: aa1 1,635,168, l3008 1,901,368 (+266,200), i688 1,901,180 (+266,012)
+== the builder's U (7c65cc6 ReleaseFast) and the verifier's: 727,000 B and 727,016 B, __text byte for byte equal (otool -t)

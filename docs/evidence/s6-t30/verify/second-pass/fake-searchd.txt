@@ -1,0 +1,13 @@
+debug none: OK
+debug scan-extra-line: FAILED (failures=1)
+debug scan-third: FAILED (failures=1)
+debug scan-cursor: FAILED (failures=1)
+debug scan-skip: FAILED (failures=1)
+debug scan-stdout: FAILED (failures=1)
+release none: OK
+release scan-extra-line: FAILED (failures=1)
+release scan-third: FAILED (failures=1)
+release scan-cursor: FAILED (failures=1)
+release scan-skip: FAILED (failures=1)
+release scan-stdout: FAILED (failures=1)
+first-pass head 0a8733f (pattern ending \n$) with scan-extra-line: OK

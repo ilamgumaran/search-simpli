@@ -1,0 +1,23 @@
+S6-T28 verifier, fourth pass (F21): the one engine-vs-reference mismatch over the repository's whole fixtures/ folder.
+engine_vs_reference.py on fixtures/ (299 files) with 138e57d's ReleaseSmall, 4bf9cb6's Debug (and, in engine-vs-reference.txt, 4bf9cb6's ReleaseSmall) searchd:
+== r3-rs
+MISMATCH text-search/judgments.json: fields ['terms']
+   engine terms = ["keys", "line", "ranges", "files", "readable", "single", "now", "source", "parts", "md", "true", "home"]
+   ref    terms = ["keys", "line", "ranges", "files", "readable", "single", "now", "source", "parts", "true", "md", "home"]
+files 299, mismatches 1
+== r4-dbg
+MISMATCH text-search/judgments.json: fields ['terms']
+   engine terms = ["keys", "line", "ranges", "files", "readable", "single", "now", "source", "parts", "md", "true", "home"]
+   ref    terms = ["keys", "line", "ranges", "files", "readable", "single", "now", "source", "parts", "true", "md", "home"]
+files 299, mismatches 1
+== main-rs: no profile operation (not applicable)
+
+The reference's scores for the file (FolderIndex over the same changes; tf x idf, idf = ln(1 + (N - df + 0.5)/(df + 0.5)), N = the reference's chunk count 4527):
+  parts  tf  194 df  127 N 4527 score 692.5643
+  true   tf  212 df  283 N 4527 score 587.4146
+  md     tf  350 df  845 N 4527 score 587.3376
+  home   tf  273 df  586 N 4527 score 557.9746
+
+Documents (chunks) in the index of fixtures/: engine 4530 (4bf9cb6 and main's 1046936, roots --json), reference 4527.
+Files whose chunk count differs (path, engine, reference): profile/folder/misc/rule.txt 1 0; profile/kinds/inbox/marks 1 0; profile/kinds/txt/symbols.txt 1 0 (each holds only rule characters such as +----+ and ====).
+With the engine's N = 4530 and the same tf and df: true 587.5550, md 587.5694, so md ranks first, the engine's order.

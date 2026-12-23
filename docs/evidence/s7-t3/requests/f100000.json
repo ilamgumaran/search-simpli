@@ -1,0 +1,246 @@
+[
+ {
+  "id": "in-1-file-1",
+  "band": "in-1-file",
+  "kind": "in-1-file",
+  "text": "chozudo",
+  "df": 1
+ },
+ {
+  "id": "in-1-file-2",
+  "band": "in-1-file",
+  "kind": "in-1-file",
+  "text": "hizepu",
+  "df": 1
+ },
+ {
+  "id": "in-1-file-3",
+  "band": "in-1-file",
+  "kind": "in-1-file",
+  "text": "muwode",
+  "df": 1
+ },
+ {
+  "id": "in-1-file-4",
+  "band": "in-1-file",
+  "kind": "in-1-file",
+  "text": "sikusha",
+  "df": 1
+ },
+ {
+  "id": "in-1-file-5",
+  "band": "in-1-file",
+  "kind": "in-1-file",
+  "text": "whibami",
+  "df": 1
+ },
+ {
+  "id": "in-2-to-0.5pct-1",
+  "band": "in-2-to-0.5pct",
+  "kind": "in-2-to-0.5pct",
+  "text": "beduro",
+  "df": 4
+ },
+ {
+  "id": "in-2-to-0.5pct-2",
+  "band": "in-2-to-0.5pct",
+  "kind": "in-2-to-0.5pct",
+  "text": "luwoba",
+  "df": 5
+ },
+ {
+  "id": "in-2-to-0.5pct-3",
+  "band": "in-2-to-0.5pct",
+  "kind": "in-2-to-0.5pct",
+  "text": "rosize",
+  "df": 6
+ },
+ {
+  "id": "in-2-to-0.5pct-4",
+  "band": "in-2-to-0.5pct",
+  "kind": "in-2-to-0.5pct",
+  "text": "wazumu",
+  "df": 7
+ },
+ {
+  "id": "in-2-to-0.5pct-5",
+  "band": "in-2-to-0.5pct",
+  "kind": "in-2-to-0.5pct",
+  "text": "vibawu",
+  "df": 9
+ },
+ {
+  "id": "in-0.5-to-10pct-1",
+  "band": "in-0.5-to-10pct",
+  "kind": "in-0.5-to-10pct",
+  "text": "collection",
+  "df": 6250
+ },
+ {
+  "id": "in-0.5-to-10pct-2",
+  "band": "in-0.5-to-10pct",
+  "kind": "in-0.5-to-10pct",
+  "text": "distributed",
+  "df": 6250
+ },
+ {
+  "id": "in-0.5-to-10pct-3",
+  "band": "in-0.5-to-10pct",
+  "kind": "in-0.5-to-10pct",
+  "text": "memory",
+  "df": 6250
+ },
+ {
+  "id": "in-0.5-to-10pct-4",
+  "band": "in-0.5-to-10pct",
+  "kind": "in-0.5-to-10pct",
+  "text": "ranking",
+  "df": 6250
+ },
+ {
+  "id": "in-0.5-to-10pct-5",
+  "band": "in-0.5-to-10pct",
+  "kind": "in-0.5-to-10pct",
+  "text": "tables",
+  "df": 6250
+ },
+ {
+  "id": "in-over-10pct-1",
+  "band": "in-over-10pct",
+  "kind": "in-over-10pct",
+  "text": "for",
+  "df": 71538
+ },
+ {
+  "id": "in-over-10pct-2",
+  "band": "in-over-10pct",
+  "kind": "in-over-10pct",
+  "text": "this",
+  "df": 71603
+ },
+ {
+  "id": "in-over-10pct-3",
+  "band": "in-over-10pct",
+  "kind": "in-over-10pct",
+  "text": "will",
+  "df": 71752
+ },
+ {
+  "id": "in-over-10pct-4",
+  "band": "in-over-10pct",
+  "kind": "in-over-10pct",
+  "text": "the",
+  "df": 71784
+ },
+ {
+  "id": "in-over-10pct-5",
+  "band": "in-over-10pct",
+  "kind": "in-over-10pct",
+  "text": "and",
+  "df": 71855
+ },
+ {
+  "id": "phrase-1",
+  "band": "phrase",
+  "kind": "phrase",
+  "text": "zivuhu from",
+  "words": [
+   "zivuhu",
+   "from"
+  ],
+  "df": 1,
+  "df_words": [
+   5,
+   71769
+  ]
+ },
+ {
+  "id": "phrase-2",
+  "band": "phrase",
+  "kind": "phrase",
+  "text": "have has",
+  "words": [
+   "have",
+   "has"
+  ],
+  "df": 1882,
+  "df_words": [
+   71768,
+   71593
+  ]
+ },
+ {
+  "id": "phrase-3",
+  "band": "phrase",
+  "kind": "phrase",
+  "text": "guzushu will",
+  "words": [
+   "guzushu",
+   "will"
+  ],
+  "df": 1,
+  "df_words": [
+   8,
+   71752
+  ]
+ },
+ {
+  "id": "never-together-1",
+  "band": "never-together",
+  "kind": "never-together",
+  "text": "babewhe babuna",
+  "words": [
+   "babewhe",
+   "babuna"
+  ],
+  "df": 0,
+  "df_words": [
+   1,
+   1
+  ]
+ },
+ {
+  "id": "never-together-2",
+  "band": "never-together",
+  "kind": "never-together",
+  "text": "babuna baceshu",
+  "words": [
+   "babuna",
+   "baceshu"
+  ],
+  "df": 0,
+  "df_words": [
+   1,
+   1
+  ]
+ },
+ {
+  "id": "never-together-3",
+  "band": "never-together",
+  "kind": "never-together",
+  "text": "baceshu bachisho",
+  "words": [
+   "baceshu",
+   "bachisho"
+  ],
+  "df": 0,
+  "df_words": [
+   1,
+   1
+  ]
+ },
+ {
+  "id": "in-no-file-1",
+  "band": "in-no-file",
+  "kind": "in-no-file",
+  "text": "qzxjv1kw",
+  "df": 0
+ },
+ {
+  "id": "in-no-file-2",
+  "band": "in-no-file",
+  "kind": "in-no-file",
+  "text": "qzxjv2kw",
+  "df": 0
+ }
+]

@@ -1,0 +1,18 @@
+S6-T29 rework 1: Sr's searchd (<scratch>/b/C-Sr, 7430beac…) indexing the three 10k corpora, against C-S's index (cmp, every file but logs):
+  timing-10k: 0 of 10 files differ
+  prose-10k: 0 of 10 files differ
+  tamil-10k: 0 of 10 files differ
+
+prepare.sh <scratch> scripts/prototypes/s6t29/orders-rework1.txt check:
+S 1243240 B cbd5919cf19f9d54 ok
+S2 1243240 B cbd5919cf19f9d54 ok
+Sr 1243240 B 5cca5b29acb59557 ok
+O 1242200 B 1b2788853e8142fa ok
+wS 1458200 B 80b0640be7d53764 ok
+wS2 1458200 B 80b0640be7d53764 ok
+wSr 1458232 B 7430beaccaa7ea11 ok
+wO 1438600 B b83195e098ee65a8 ok
+set R timing-10k: 54 answers; differing from S: S2 0, Sr 0, O 0
+set R prose-10k: 54 answers; differing from S: S2 0, Sr 0, O 0
+set R tamil-10k: 55 answers; differing from S: S2 0, Sr 0, O 0
+set WR: searchd builds, no answers here

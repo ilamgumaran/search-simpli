@@ -464,10 +464,45 @@ test "S5-T11: an index with the channel takes the flag as a no-op; a repeat is s
     try std.testing.expectEqual(@as(u8, 0), (try f.apply(index, true)).status);
     const again = try f.apply(index, true);
     try std.testing.expectEqual(@as(u8, 0), again.status);
-    try std.testing.expect(std.mem.startsWith(u8, again.out, "applied: generation=2 added=0 changed=0 removed=0 moved=0 pending=0 unchanged=1 "));
+    // S6-T56 (CAP-28): the repeat changes nothing, so generation 1 stays current, twice.
+    try std.testing.expect(std.mem.startsWith(u8, again.out, "applied: generation=1 added=0 changed=0 removed=0 moved=0 pending=0 unchanged=1 "));
     const without = try f.apply(index, false);
-    try std.testing.expect(std.mem.startsWith(u8, without.out, "applied: generation=3 added=0 changed=0 removed=0 moved=0 pending=0 unchanged=1 "));
+    try std.testing.expect(std.mem.startsWith(u8, without.out, "applied: generation=1 added=0 changed=0 removed=0 moved=0 pending=0 unchanged=1 "));
     try std.testing.expect((try f.engine(index)).filename_index_enabled);
+}
+
+test "S6-T56 FR-52: searchd apply and searchd index --update, with nothing changed, leave the folder's listing as it was and say the generation was kept" {
+    const f = try S5T11.init();
+    defer f.deinit();
+    const a = f.arena_state.allocator();
+    const io = std.testing.io;
+    const listing = @import("core").kept_generation_test.listing;
+    // searchd apply.
+    const applied = try f.path("applied");
+    try std.testing.expectEqual(@as(u8, 0), (try f.apply(applied, false)).status);
+    var applied_dir = try f.tmp.dir.openDir(io, "applied", .{ .iterate = true });
+    defer applied_dir.close(io);
+    const applied_before = try listing(a, applied_dir);
+    const again = try f.apply(applied, false);
+    try std.testing.expectEqual(@as(u8, 0), again.status);
+    try std.testing.expect(std.mem.startsWith(u8, again.out, "applied: generation=1 "));
+    try std.testing.expect(std.mem.endsWith(u8, again.out, " published=false\n"));
+    try std.testing.expectEqualStrings(applied_before, try listing(a, applied_dir));
+    // searchd index --update over a walked folder.
+    try f.tmp.dir.createDir(io, "folder", .default_dir);
+    try f.tmp.dir.writeFile(io, .{ .sub_path = "folder/a.md", .data = "# A\n\nthe harbour lantern\n" });
+    const folder = try f.path("folder");
+    const walked = try f.path("walked");
+    var sink: std.Io.Writer.Allocating = .init(a);
+    try cli.runIndex(io, std.testing.allocator, folder, walked, .{}, &sink.writer);
+    var walked_dir = try f.tmp.dir.openDir(io, "walked", .{ .iterate = true });
+    defer walked_dir.close(io);
+    const walked_before = try listing(a, walked_dir);
+    var updated: std.Io.Writer.Allocating = .init(a);
+    try cli.runIndex(io, std.testing.allocator, folder, walked, .{ .update = true }, &updated.writer);
+    try std.testing.expect(std.mem.startsWith(u8, updated.written(), "{\"generation\":1,"));
+    try std.testing.expect(std.mem.indexOf(u8, updated.written(), ",\"published\":false}") != null);
+    try std.testing.expectEqualStrings(walked_before, try listing(a, walked_dir));
 }
 
 test "S5-T11: an index without the channel refuses the flag: exit 2, one line, nothing written" {
@@ -508,7 +543,9 @@ test "S5-T11: a crash after the fresh one-step publish leaves the complete first
     const retry = try f.apply(index, true);
     try std.testing.expect(std.mem.startsWith(u8, retry.out, "applied: generation=2 added=0 changed=0 removed=0 moved=0 pending=0 unchanged=1 "));
     const plain = try f.apply(index, false);
-    try std.testing.expect(std.mem.startsWith(u8, plain.out, "applied: generation=3 "));
+    // The retry wrote generation 2 (the pointer was missing: the write repairs it); the next, with
+    // nothing changed, keeps it (S6-T56, CAP-28).
+    try std.testing.expect(std.mem.startsWith(u8, plain.out, "applied: generation=2 "));
     try std.testing.expect((try f.engine(index)).filename_index_enabled);
 }
 
@@ -788,6 +825,10 @@ const s6t20 = struct {
         }
 
         fn update(self: *OtherWriter, io: std.Io, keep: ?usize) !u64 {
+            // S6-T56 (CAP-28): the folder changes first, or the update would keep its generation and
+            // publish no number at all.
+            const name = try std.fmt.allocPrint(self.a, "other-{d}.md", .{self.count});
+            try self.folder.root.writeFile(io, .{ .sub_path = name, .data = name });
             const report = try indexer.indexFolderIncremental(self.a, io, self.folder.root, self.folder.out, .v2, chunker.default_max_chars, chunker.default_overlap_lines, .{ .keep_generations = keep });
             return report.generation;
         }
@@ -943,6 +984,8 @@ test "S6-T21: searchd index --generation N at or below the highest trace is refu
         defer folder.deinit();
         switch (taken) {
             .published_by_another_writer => {
+                // S6-T56 (CAP-28): a file is added first, or the update would keep generation 9.
+                try folder.root.writeFile(io, .{ .sub_path = "added-before-the-update.md", .data = "a file the update finds" });
                 const report = try indexer.indexFolderIncremental(a, io, folder.root, folder.out, .v2, s6t20.chunker.default_max_chars, s6t20.chunker.default_overlap_lines, .{});
                 try std.testing.expectEqual(@as(u64, 10), report.generation);
             },

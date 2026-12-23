@@ -1,4 +1,4 @@
-"""S6-T27: `per_file` and `collapse` on every interface (CAP-26, contract 2.11.0).
+"""S6-T27: `per_file` and `collapse` on every interface (CAP-26, contract 2.13.0).
 
 Ruling 6: the C ABI (`ss_query`), `search_knowledge` on `searchd serve` (stdio
 and `--http`) and `searchd mcp`, the command line (`query`, `evidence`,

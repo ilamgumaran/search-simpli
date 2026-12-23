@@ -1,0 +1,11 @@
+register rows: main 132, 280976d 146; S6-T28's own rows 14 (all new: True, all present: True)
+rows S6-T28 does not own: 132; differing from main's: 0 []
+  CAP-25: identical to main's: True
+  FR-37: identical to main's: True
+  FR-38: identical to main's: True
+  FR-39: identical to main's: True
+  FR-40: identical to main's: True
+  FR-41: identical to main's: True
+  NFR-19: identical to main's: True
+  NFR-20: identical to main's: True
+other lines differing: ['-New conflicts append as `CFT-37`, … Record the conflict even if you resolve it', '+New conflicts append as `CFT-42`, … Record the conflict even if you resolve it']

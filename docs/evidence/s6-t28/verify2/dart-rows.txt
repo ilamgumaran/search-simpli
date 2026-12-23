@@ -1,0 +1,4 @@
+folderProfile: files 2, kinds {prose: 0, markdown: 0, table: 2, structured: 0, log: 0, source: 0, list: 0, other-text: 0}
+profile: table 0
+folderProfile: files 2, kinds {prose: 0, markdown: 0, table: 2, structured: 0, log: 0, source: 0, list: 0, other-text: 0}
+profile: table 0

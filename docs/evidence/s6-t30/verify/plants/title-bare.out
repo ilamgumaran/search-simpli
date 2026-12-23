@@ -1,0 +1,13 @@
+test_title (tests.test_plant.C) ... 
+======================================================================
+FAIL: test_title (tests.test_plant.C) [a,b: c%d] (k='v:1,2')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/mini-title/tests/test_plant.py", line 7, in test_title
+    self.fail("planted")
+AssertionError: planted
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (failures=1)

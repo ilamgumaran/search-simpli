@@ -1,5 +1,7 @@
 # ADR 0001: Use Zig for the search engine boundary
 
+**Later status (10 Dec 2026):** implemented. The Zig engine is the engine that ships (series S1 onward, [PROJECT-STATE.md](../../PROJECT-STATE.md)); [ADR 0002](0002-standalone-portable-platform.md) builds on it. This file records no separate acceptance, so its own line below is left as written.
+
 Status: proposed
 
 ## Context

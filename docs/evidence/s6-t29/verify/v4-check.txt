@@ -1,0 +1,14 @@
+S6-T29 verify, second pass: V4 re-run by the verifier (3 Dec 2026, under load), 28592b6 built the O way (the builder's C-O, copied):
+  dylib sha256 1b2788853e8142fa, searchd b83195e098ee65a8
+1. python3 -m unittest discover -s tests with SEARCH_SIMPLI_LIBRARY_PATH and SEARCHD_BINARY set to those copies, PYTHONPATH=scripts/prototypes/s6t29/v4 (its sitecustomize.py):
+   Ran 707 tests in 125.847s; OK
+   Python processes and the search_simpli image each had loaded at exit:
+      1 1b2788853e8142fa <vscratch>/v4/lib/libsearch_simpli.dylib
+     21 none 
+   (unittest discover runs every test in one process: the 1 is the runner. The 21 are Python child processes; searchd is not Python, so the hook cannot see it.)
+2. Is SEARCHD_BINARY the searchd those tests use? The 13 test modules that read it, run twice:
+   SEARCHD_BINARY = O's searchd:                                   Ran 147 tests in 51.854s; OK
+   SEARCHD_BINARY = a path that does not exist, zig off PATH, SEARCH_SIMPLI_NO_ZIG=1: Ran 68 tests in 23.858s; OK (skipped=15)
+   So 79 tests run only when SEARCHD_BINARY names a binary: those tests used O's searchd (each module returns $SEARCHD_BINARY before it would run a zig build).
+3. Dart (read, not re-run): parity_test.dart and conformance_test.dart run 'zig build' (Debug) for their searchd, and old_library_test.dart builds its own library;
+   so in the Dart suite only the library is O's.

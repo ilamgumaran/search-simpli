@@ -1,0 +1,21 @@
+--- root ReleaseFast, dependency ReleaseSmall
+  mem.rotate                                         no minsize
+  root.rootCallsDep                                  no minsize
+  root.rootSort                                      no minsize
+--- root ReleaseSmall, dependency ReleaseFast
+  math.sqrt.sqrt                                     minsize
+  mem.reverse                                        minsize
+  mem.rotate                                         minsize
+  mem.swap                                           minsize
+  root.rootCallsDep                                  minsize
+  root.rootSort                                      minsize
+  sort.block.binaryFirst                             minsize
+  sort.block.binaryLast                              minsize
+  sort.block.blockSwap                               minsize
+  sort.block.findFirstBackward                       minsize
+  sort.block.findLastForward                         minsize
+  sort.block.mergeExternal                           minsize
+  sort.block.mergeInPlace                            minsize
+  sort.block.mergeInternal                           minsize
+  sort.block.mergeInto                               minsize
+  sort.block.swap                                    minsize

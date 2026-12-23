@@ -1,0 +1,9 @@
+test_ok (tests.test_plant.C) ... ok
+test_skipped (tests.test_plant.C) ... skipped 'planted skip'
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.000s
+
+OK (skipped=1)
+::error title=skipped in a no-skips step%3A tests.test_plant.C.test_skipped::python3 -m unittest -v tests.test_plant%0Atest_skipped (tests.test_plant.C) ... skipped 'planted skip'
+::error title=skipped in a no-skips step%3A output line 7::python3 -m unittest -v tests.test_plant%0AOK (skipped=1)

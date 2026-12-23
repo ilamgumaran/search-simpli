@@ -1,0 +1,12 @@
+S6-T28 verifier, fourth pass (V4): OUTLINED_FUNCTION_ symbols (nm) in the five macOS libraries; then the four libraries rebuilt with their emitted assembly (mkasm4.sh).
+main 1100488 B sha256 a823dbf36a466a91 __text 653912 B; OUTLINED_FUNCTION_ symbols (nm) 2662
+bf54bd3 1231736 B sha256 bca34daa6c481005 __text 757960 B; OUTLINED_FUNCTION_ symbols (nm) 3066
+rw4 1243240 B sha256 cbd5919cf19f9d54 __text 768016 B; OUTLINED_FUNCTION_ symbols (nm) 2944
+cl 1215320 B sha256 b61086da0429ff6c __text 767940 B; OUTLINED_FUNCTION_ symbols (nm) 2660
+ci 1217368 B sha256 798f9e32f57f58e8 __text 768052 B; OUTLINED_FUNCTION_ symbols (nm) 2711
+(main = 1046936's committed native; bf54bd3 = the committed native at bf54bd3, code 138e57d; rw4 = 4bf9cb6's committed native; cl and ci = rebuilt controls)
+
+main (1046936) build exit 0; dylib 1100488 B sha256 a823dbf36a466a91; byte for byte the reference: yes; asm 289624 lines
+bf54bd3 (bf54bd3) build exit 0; dylib 1231736 B sha256 bca34daa6c481005; byte for byte the reference: yes; asm 329481 lines
+rw4 (4bf9cb6) build exit 0; dylib 1243240 B sha256 cbd5919cf19f9d54; byte for byte the reference: yes; asm 331792 lines
+cl (1046936) build exit 0; dylib 1215320 B sha256 b61086da0429ff6c; byte for byte the reference: yes; asm 321226 lines

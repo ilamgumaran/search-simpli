@@ -180,7 +180,7 @@ pull request:
 | Surface | Where | What runs | What fails it |
 | --- | --- | --- | --- |
 | Python reference | `checks` (Python 3.11, no Zig) | `relevance_smoke.py --pack j2`, then `j2_gate.py` | the gate's rules (a), (b), (c) |
-| `searchd` | `native-linux-release` (Linux x86_64, the job's own `ReleaseSmall` build) | `scripts/ci_j2_native.py run`, `differences`, then `j2_gate.py --annotate` | a run that is not whole and native (the pack is not 290 queries, a query has no record in `content` or `both`, the surface is not `searchd`, the binary is not the job's), or the gate's rules |
+| `searchd` | `native-linux-release` (Linux x86_64, the job's own `ReleaseFast` build; `ReleaseSmall` before S6-T29) | `scripts/ci_j2_native.py run`, `differences`, then `j2_gate.py --annotate` | a run that is not whole and native (the pack is not 290 queries, a query has no record in `content` or `both`, the surface is not `searchd`, the binary is not the job's), or the gate's rules |
 | the gate itself | `native-linux-release` | `ci_j2_native.py plant` on the real native run, then `j2_gate.py` | the gate *passing* the planted run (every graded query's grade-2 answer removed, scored again with the same code) |
 
 The native run names the binary (SHA-256, size, optimize mode, Zig version), its
@@ -194,7 +194,7 @@ x86_64 equals the macOS arm64 baseline on every cell the baseline holds. The
 baseline holds no per-hit scores, so scores are not compared across platforms
 here; the Zig tests that read the BM25, title and fuzzy goldens compare the
 engine's scores with the reference's within their stated tolerances, and they run
-on Linux x86_64 in both native jobs (`zig build test`, Debug and `ReleaseSmall`). Each check reports its failures as workflow
+on Linux x86_64 in both native jobs (`zig build test`, Debug and `ReleaseFast`; `ReleaseSmall` before S6-T29). Each check reports its failures as workflow
 annotations (`::error`, at most 30 a step; GitHub keeps 10 of each level a step,
 so the tenth of a level says how many more the log holds), which the public
 check-runs API returns without a sign-in; when a step fails the run files are kept as the

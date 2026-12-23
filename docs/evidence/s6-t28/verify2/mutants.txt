@@ -1,0 +1,82 @@
+== kind-fast
+applied kind-fast to zig/src/core/profile.zig
+  index adv: exit 134 core/profile.zig:2668 in assert (searchd)
+  index root: exit 134 core/profile.zig:2668 in assert (searchd)
+  index judged: exit 134 core/profile.zig:2668 in assert (searchd)
+  index p10: exit 134 core/profile.zig:2668 in assert (searchd)
+  test_profile_random: FAILED (errors=1) 0 failing tests: ERROR: setUpClass 
+== kind-rule
+applied kind-rule to zig/src/core/profile.zig
+  index adv: exit 0  
+  index root: exit 0  
+  index judged: exit 0  
+  index p10: exit 0  
+  test_profile_random: FAILED (failures=20) 20 failing tests: FAIL: test_every_utf8_file_gives_the_reference_fields FAIL: test_every_utf8_file_gives_the_reference_fields FAIL: test_every_utf8_file_gives_the_reference_fields FAIL: test_every_utf8_file_gives_the_reference_fields FAIL: test_every_utf8_file_gives_the_reference_fields FAIL: test_every_utf8_file_gives_the_reference_fields FAIL: test_every_utf8_file_gives_the_reference_fields FAIL: test_every_utf8_file_gives_the_reference_fields FAIL: test_every_utf8_file_gives_the_reference_fields FAIL: test_every_utf8_file_gives_the_reference_fields FAIL: test_every_utf8_file_gives_the_reference_fields FAIL: test_every_utf8_file_gives_the_reference_fields FAIL: test_every_utf8_file_gives_the_reference_fields FAIL: test_every_utf8_file_gives_the_reference_fields FAIL: test_every_utf8_file_gives_the_reference_fields FAIL: test_every_utf8_file_gives_the_reference_fields FAIL: test_every_utf8_file_gives_the_reference_fields FAIL: test_every_utf8_file_gives_the_reference_fields FAIL: test_every_utf8_file_gives_the_reference_fields FAIL: test_every_utf8_file_gives_the_reference_fields 
+== title-fast
+applied title-fast to zig/src/core/profile.zig
+  index adv: exit 134 core/profile.zig:2689 in assert (searchd)
+  index root: exit 134 core/profile.zig:2689 in assert (searchd)
+  index judged: exit 134 core/profile.zig:2689 in assert (searchd)
+  index p10: exit 134 core/profile.zig:2689 in assert (searchd)
+  test_profile_random: FAILED (errors=1) 0 failing tests: ERROR: setUpClass 
+== headings-fast
+applied headings-fast to zig/src/core/profile.zig
+  index adv: exit 134 core/profile.zig:2690 in assert (searchd)
+  index root: exit 0  
+  index judged: exit 134 core/profile.zig:2690 in assert (searchd)
+  index p10: exit 134 core/profile.zig:2690 in assert (searchd)
+  test_profile_random: FAILED (errors=1) 0 failing tests: ERROR: setUpClass 
+== shape-fast
+applied shape-fast to zig/src/core/profile.zig
+  index adv: exit 134 core/profile.zig:2669 in assert (searchd)
+  index root: exit 134 core/profile.zig:2669 in assert (searchd)
+  index judged: exit 134 core/profile.zig:2669 in assert (searchd)
+  index p10: exit 134 core/profile.zig:2669 in assert (searchd)
+  test_profile_random: FAILED (errors=1) 0 failing tests: ERROR: setUpClass 
+== header-shared
+applied header-shared to zig/src/core/profile.zig
+  index adv: exit 134 core/profile.zig:2635 in assert (searchd)
+  index root: exit 0  
+  index judged: exit 0  
+  index p10: exit 0  
+  test_profile_random: FAILED (errors=1) 0 failing tests: ERROR: setUpClass 
+== rows-fast
+applied rows-fast to zig/src/core/profile.zig
+  index adv: exit 134 core/profile.zig:2712 in assert (searchd)
+  index root: exit 0  
+  index judged: exit 0  
+  index p10: exit 0  
+  test_profile_random: FAILED (errors=1) 0 failing tests: ERROR: setUpClass 
+== revert-t1
+applied revert-t1 to zig/src/core/profile.zig
+  test_profile_random (Debug mutant): FAILED (errors=1); ERROR: setUpClass 
+  test_profile_random (ReleaseSmall mutant): FAILED (failures=4); FAIL: test_every_utf8_file_gives_the_reference_fields FAIL: test_every_utf8_file_gives_the_reference_fields FAIL: test_every_utf8_file_gives_the_reference_fields FAIL: test_the_hostile_cases_named_in_the_rulings 
+  zig build test (Debug): exit 0 Build Summary: 15/15 steps succeeded; 668/677 tests passed (9 skipped)
+    S6-T28 rework 2 T3: 60 damaged sections, 47 refused (answered as without one), 13 still in range
+== revert-t1+revert-t1-sub
+applied revert-t1 to zig/src/core/profile.zig
+applied revert-t1-sub to zig/src/core/profile.zig
+  test_profile_random (Debug mutant): FAILED (errors=1); ERROR: setUpClass 
+  test_profile_random (ReleaseSmall mutant): FAILED (failures=6); FAIL: test_every_utf8_file_gives_the_reference_fields FAIL: test_every_utf8_file_gives_the_reference_fields FAIL: test_every_utf8_file_gives_the_reference_fields FAIL: test_no_count_is_below_zero FAIL: test_no_count_is_below_zero FAIL: test_the_hostile_cases_named_in_the_rulings 
+  zig build test (Debug): exit 0 Build Summary: 15/15 steps succeeded; 668/677 tests passed (9 skipped)
+    S6-T28 rework 2 T3: 60 damaged sections, 47 refused (answered as without one), 13 still in range
+== revert-t3-fields
+applied revert-t3-fields to zig/src/core/profile_section.zig
+  zig build test (Debug): exit 1 Build Summary: 12/15 steps succeeded (2 failed); 666/677 tests passed (9 skipped, 2 failed)
+    error: 'profile_section.test.a record with a field out of range is refused, its section with it (rework 2, ruling T3)' failed:
+    error: 'profile_service_test.test.S6-T28 rework 2 T3: damaged sections with mended checksums never abort profile, folder_profile or apply' failed:
+== revert-t3-fields+revert-t3-write
+applied revert-t3-fields to zig/src/core/profile_section.zig
+applied revert-t3-write to zig/src/core/profile.zig
+  zig build test (Debug): exit 1 Build Summary: 12/15 steps succeeded (2 failed); 666/677 tests passed (9 skipped, 2 failed)
+    error: 'profile_section.test.a record with a field out of range is refused, its section with it (rework 2, ruling T3)' failed:
+    error: 'profile_service_test.test.S6-T28 rework 2 T3: damaged sections with mended checksums never abort profile, folder_profile or apply' failed:
+== revert-t3-short
+applied revert-t3-short to zig/src/core/profile_section.zig
+  zig build test (Debug): exit 1 Build Summary: 12/15 steps succeeded (2 failed); 666/677 tests passed (9 skipped, 2 crashed)
+    error: 'profile_section.test.a section shorter than its header is refused without a read past its end (rework 2, ruling T3)' terminated with signal ABRT with stderr:
+           thread 130112136 panic: index out of bounds: index 32, len 0
+                   return mainServer(init) catch |err| panic("internal test runner failure: {t}", .{err});
+    error: 'profile_service_test.test.S6-T28 rework 2 T3: damaged sections with mended checksums never abort profile, folder_profile or apply' terminated with signal ABRT with stderr:
+           thread 130112158 panic: index out of bounds: index 32, len 1
+                   return mainServer(init) catch |err| panic("internal test runner failure: {t}", .{err});

@@ -48,7 +48,11 @@ pub const api = struct {
         /// `Scoped`. A lazy open: the manifest and the document and lexical
         /// sections are checked and decoded now; the source section, the filename
         /// sections, the statistics and the position tables at their first use.
-        /// Everything is allocated from `allocator`; the source and filename
+        /// Everything but the two mappings is allocated from `allocator`; the
+        /// documents and lexical section files are mapped read-only (S6-T35;
+        /// read into memory where the system refuses a mapping) and stay
+        /// mapped until `close`, which unmaps them (a caller that never calls
+        /// `close` keeps them until its process ends); the source and filename
         /// sections' files are opened now and stay open until `close` (or
         /// `folder.close()`). Errors: `OutOfMemory`,
         /// `std.Io` file errors (`FileNotFound` without a `MANIFEST`), and the
@@ -66,7 +70,8 @@ pub const api = struct {
         /// Errors: as `openScoped`.
         pub const openScopedDetached = internal.snapshot_open.openScopedDetached;
         /// Release what a scoped open keeps outside its arena: the folder's open
-        /// files and the exact blocks, through the allocator the open was given.
+        /// files, the exact blocks (through the allocator the open was given)
+        /// and the two section mappings (S6-T35).
         /// Nothing of the opened generation may be used afterwards; the arena is
         /// still the owner's to release. No errors.
         pub const close = internal.snapshot_open.close;
@@ -192,7 +197,7 @@ pub const api = struct {
         pub const min_per_file = internal.passages.min_per_file;
         /// `per_file`'s highest value, 5.
         pub const max_per_file = internal.passages.max_per_file;
-        /// `per_file`'s default, 1: one result a file, as before 2.11.0.
+        /// `per_file`'s default, 1: one result a file, as before 2.13.0.
         pub const default_per_file = internal.passages.default_per_file;
     };
 
@@ -550,13 +555,56 @@ pub const api = struct {
         pub const Posting = internal.postings.Posting;
     };
 
+    /// S6-T28 (CAP-27): the `profile-v1` rules of one file (`profile.zig`).
+    pub const profile = struct {
+        /// The eight kinds in the contract's order (`folder_profile`'s `kinds`).
+        pub const kinds_in_order = internal.profile.kinds_in_order;
+        /// The script names `scripts` uses, in name order.
+        pub const script_names = internal.profile.script_names;
+        /// The fields of the file alone (what the profile section stores).
+        pub const Fields = internal.profile.Fields;
+        /// A file's stored fields from its path and bytes, allocated from
+        /// `allocator` (an arena in every caller). Errors: `OutOfMemory`,
+        /// `InvalidUtf8`.
+        pub const fields = internal.profile.fields;
+        /// Whether an analysed term may be one of `terms` (two code points
+        /// and a letter). Allocates nothing; no errors.
+        pub const termKept = internal.profile.termKept;
+        /// BM25's inverse document frequency in f64. No errors.
+        pub const idf = internal.profile.idf;
+        /// A term and its tf x idf score.
+        pub const Scored = internal.profile.Scored;
+        /// Highest score first, ties by the term's bytes (for `std.mem.sort`).
+        pub const scoredBefore = internal.profile.scoredBefore;
+        /// What a request adds to the stored fields: root, path, terms,
+        /// modified time, content hash and copies.
+        pub const RecordExtras = internal.profile.RecordExtras;
+        /// Write one `profile-v1` record to `json`, keys in the contract's
+        /// order. Allocates nothing itself. Errors: `WriteFailed`.
+        pub const writeRecord = internal.profile.writeRecord;
+        /// Write a date kept as YYYYMMDD as `"YYYY-MM-DD"`. Errors: `WriteFailed`.
+        pub const writeDate = internal.profile.writeDate;
+        /// How many `terms` a record gives: 12.
+        pub const terms_cap = internal.profile.terms_cap;
+        /// How many `terms` `folder_profile` gives: 20.
+        pub const folder_terms_cap = internal.profile.folder_terms_cap;
+    };
+
+    /// S6-T28 (CAP-27): the stored profile section, `HYBPRF01`
+    /// (`profile_section.zig`).
+    pub const profile_section = struct {
+        /// Decode one record's stored fields, allocated from `allocator`.
+        /// Errors: `OutOfMemory` and the section's `DecodeError`.
+        pub const decodeFields = internal.profile_section.decodeFields;
+    };
+
     /// The writer lock and publication (`lifecycle.zig`).
     pub const lifecycle = struct {
         /// Publish two encoded sections (documents and lexical) and their manifest
         /// as the current generation of `dir`, under the directory's writer lock. The
         /// manifest's generation must be above the highest generation `dir` has any
         /// trace of (S6-T21). Allocates only for that check (the `MANIFEST` and
-        /// `INDEX-STATE.json` reads), from `std.heap.smp_allocator`, and frees it
+        /// `INDEX-STATE.json` reads), from `std.heap.page_allocator`, and frees it
         /// before it returns. Errors: `WriterBusy` when another writer holds the lock,
         /// `StaleGeneration`, `std.Io` file errors, and the core's checks of the manifest.
         pub const publishSerialized = internal.lifecycle.publishSerialized;
@@ -630,7 +678,9 @@ pub const indexer = @import("indexer.zig");
 pub const lexical_build = @import("lexical_build.zig");
 pub const lexical_segment = @import("lexical_segment.zig");
 pub const lifecycle = @import("lifecycle.zig");
+pub const mapped_sections_test = @import("mapped_sections_test.zig");
 pub const manifest = @import("manifest.zig");
+pub const manifest_identity_test = @import("manifest_identity_test.zig");
 pub const manifest_inplace_test = @import("manifest_inplace_test.zig");
 pub const manifest_read_test = @import("manifest_read_test.zig");
 pub const nfc = @import("nfc.zig");
@@ -638,6 +688,9 @@ pub const nfc_timing_test = @import("nfc_timing_test.zig");
 pub const passages = @import("passages.zig");
 pub const pattern = @import("pattern.zig");
 pub const postings = @import("postings.zig");
+pub const profile = @import("profile");
+pub const profile_section = @import("profile_section.zig");
+pub const profile_test = @import("profile_test.zig");
 pub const publication = @import("publication.zig");
 pub const query_one_shot_test = @import("query_one_shot_test.zig");
 pub const scan = @import("scan.zig");
@@ -655,6 +708,14 @@ pub const unicode_tables = @import("unicode_tables.zig");
 pub const verb_form_groups_test = @import("verb_form_groups_test.zig");
 pub const verb_forms = @import("verb_forms.zig");
 pub const verb_forms_test = @import("verb_forms_test.zig");
+pub const named_scratch_test = @import("named_scratch_test.zig");
+pub const write_mapping_test = @import("write_mapping_test.zig");
+pub const update_release_test = @import("update_release_test.zig");
+pub const kept_generation_test = @import("kept_generation_test.zig");
+pub const meta_release_test = @import("meta_release_test.zig");
+pub const apply_manifest_once_test = @import("apply_manifest_once_test.zig");
+pub const write_scratch = @import("write_scratch.zig");
+pub const write_scratch_test = @import("write_scratch_test.zig");
 
 // `zig build test` runs this module's tests in a step of their own (zig/build.zig):
 // a test build only collects the tests of its root module's files. The reference
@@ -692,7 +753,9 @@ comptime {
         _ = lexical_build;
         _ = lexical_segment;
         _ = lifecycle;
+        _ = mapped_sections_test;
         _ = manifest;
+        _ = manifest_identity_test;
         _ = manifest_inplace_test;
         _ = manifest_read_test;
         _ = nfc;
@@ -700,6 +763,9 @@ comptime {
         _ = passages;
         _ = pattern;
         _ = postings;
+        _ = profile;
+        _ = profile_section;
+        _ = profile_test;
         _ = publication;
         _ = query_one_shot_test;
         _ = scan;
@@ -717,5 +783,13 @@ comptime {
         _ = verb_form_groups_test;
         _ = verb_forms;
         _ = verb_forms_test;
+        _ = named_scratch_test;
+        _ = write_mapping_test;
+        _ = update_release_test;
+        _ = kept_generation_test;
+        _ = meta_release_test;
+        _ = apply_manifest_once_test;
+        _ = write_scratch;
+        _ = write_scratch_test;
     }
 }

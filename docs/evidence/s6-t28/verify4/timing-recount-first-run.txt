@@ -1,0 +1,79 @@
+set A: 5 run files, 75 rows; Latin-square order and rounds as orders.txt: yes; 5-minute load before each process 3.09-3.26 (bar 4.0: all below)
+refused partial rows of run 3: 0, of which 0 are among the rows used; their (corpus, build):
+
+set A by corpus and group (pass / fail):
+  prose-10k: 55 cells, 35 pass, 20 fail, 26 band excursions; open 1/0; warm content 15/0; warm filename 7/8; warm both 4/11; find 8/1
+  tamil-10k: 56 cells, 45 pass, 11 fail, 28 band excursions; open 1/0; warm content 15/0; warm filename 14/1; warm both 8/7; find 7/3
+  timing-10k: 55 cells, 43 pass, 12 fail, 36 band excursions; open 0/1; warm content 15/0; warm filename 14/1; warm both 8/7; find 6/3
+  all: 166 cells, 123 pass, 43 fail, 90 band excursions; cells with more than one answer: 0
+  outside the rule: main2 in the head's place, controls cl,ci: 0 of 166 cells would fail
+  outside the rule: cl in the head's place, controls main2,ci: 3 of 166 cells would fail: prose-10k find phrase bottle and orchard; timing-10k find words from; timing-10k open
+  outside the rule: ci in the head's place, controls main2,cl: 6 of 166 cells would fail: prose-10k warm both the; prose-10k warm both the within; prose-10k warm filename system; prose-10k warm filename within; tamil-10k find phrase டூகனை சேகணம் சூகஞம்; tamil-10k warm both கீகசை றூகுஞங்கள்
+
+failing cells (43):
+  prose-10k | find phrase you get bowls | main 115.0 | d(head) +15.1 | +13.1 % | T 10.0 | head - largest control +11.0 | d(main2) -2.8 | band 3/5
+  prose-10k | warm both across lengthy seeming 04276 | main 563.0 | d(head) +47.6 | +8.5 % | T 10.0 | head - largest control +38.0 | d(main2) -1.9 | band 5/5
+  prose-10k | warm both drink | main 381.1 | d(head) +47.9 | +12.6 % | T 10.0 | head - largest control +37.3 | d(main2) +5.0 | band 5/5
+  prose-10k | warm both hashing | main 190.5 | d(head) +23.0 | +12.1 % | T 10.0 | head - largest control +18.9 | d(main2) +0.5 | band 5/5
+  prose-10k | warm both have | main 362.6 | d(head) +16.0 | +4.4 % | T 10.0 | head - largest control +12.8 | d(main2) -9.2 | band 3/5
+  prose-10k | warm both have drink | main 577.3 | d(head) +54.7 | +9.5 % | T 10.0 | head - largest control +28.4 | d(main2) +2.0 | band 4/5
+  prose-10k | warm both system | main 366.8 | d(head) +48.4 | +13.2 % | T 10.0 | head - largest control +42.2 | d(main2) +5.7 | band 5/5
+  prose-10k | warm both system systems | main 392.1 | d(head) +36.7 | +9.4 % | T 10.0 | head - largest control +30.2 | d(main2) +0.5 | band 5/5
+  prose-10k | warm both systems system | main 386.7 | d(head) +39.5 | +10.2 % | T 10.0 | head - largest control +32.7 | d(main2) -1.7 | band 5/5
+  prose-10k | warm both the | main 533.7 | d(head) +38.7 | +7.2 % | T 10.0 | head - largest control +21.3 | d(main2) -5.2 | band 4/5
+  prose-10k | warm both the within | main 671.5 | d(head) +55.7 | +8.3 % | T 10.0 | head - largest control +42.9 | d(main2) -1.3 | band 5/5
+  prose-10k | warm both within | main 459.8 | d(head) +51.0 | +11.1 % | T 10.0 | head - largest control +34.5 | d(main2) +3.7 | band 5/5
+  prose-10k | warm filename across lengthy seeming 04276 | main 364.1 | d(head) +45.3 | +12.4 % | T 10.0 | head - largest control +36.0 | d(main2) -1.2 | band 5/5
+  prose-10k | warm filename drink | main 213.7 | d(head) +26.6 | +12.5 % | T 10.0 | head - largest control +21.7 | d(main2) -0.6 | band 5/5
+  prose-10k | warm filename have drink | main 215.0 | d(head) +30.9 | +14.4 % | T 10.0 | head - largest control +22.6 | d(main2) +2.9 | band 5/5
+  prose-10k | warm filename system | main 301.1 | d(head) +36.5 | +12.1 % | T 10.0 | head - largest control +25.7 | d(main2) -0.9 | band 5/5
+  prose-10k | warm filename system systems | main 314.5 | d(head) +33.2 | +10.6 % | T 10.0 | head - largest control +28.8 | d(main2) -7.6 | band 5/5
+  prose-10k | warm filename systems system | main 312.8 | d(head) +33.4 | +10.7 % | T 10.0 | head - largest control +33.4 | d(main2) -0.2 | band 5/5
+  prose-10k | warm filename the within | main 337.7 | d(head) +42.4 | +12.5 % | T 10.0 | head - largest control +35.5 | d(main2) -2.4 | band 5/5
+  prose-10k | warm filename within | main 334.1 | d(head) +44.5 | +13.3 % | T 10.0 | head - largest control +33.7 | d(main2) -2.1 | band 5/5
+  tamil-10k | find phrase டூகனை சேகணம் சூகஞம் | main 868.8 | d(head) +39.0 | +4.5 % | T 10.0 | head - largest control +16.5 | d(main2) -1.6 | band 3/5
+  tamil-10k | find prefix டூகன* | main 2954.2 | d(head) +140.3 | +4.7 % | T 29.5 | head - largest control +131.0 | d(main2) -1.5 | band 5/5
+  tamil-10k | find words கீகசை | main 2920.3 | d(head) +183.3 | +6.3 % | T 29.2 | head - largest control +151.4 | d(main2) +7.8 | band 5/5
+  tamil-10k | warm both doc 00000 | main 799.3 | d(head) +39.7 | +5.0 % | T 10.0 | head - largest control +27.3 | d(main2) +1.1 | band 5/5
+  tamil-10k | warm both கீகசை | main 737.6 | d(head) +32.9 | +4.5 % | T 10.0 | head - largest control +16.5 | d(main2) -0.3 | band 2/5
+  tamil-10k | warm both கீகசை றூகுஞங்கள் | main 672.3 | d(head) +33.5 | +5.0 % | T 10.0 | head - largest control +20.2 | d(main2) -3.4 | band 3/5
+  tamil-10k | warm both சைகீளையில் | main 394.5 | d(head) +41.2 | +10.4 % | T 10.0 | head - largest control +36.2 | d(main2) -3.3 | band 3/5
+  tamil-10k | warm both டூகனை | main 728.8 | d(head) +53.5 | +7.3 % | T 10.0 | head - largest control +40.1 | d(main2) -8.1 | band 3/5
+  tamil-10k | warm both டூகனை சைகீளையில் | main 677.8 | d(head) +44.4 | +6.5 % | T 10.0 | head - largest control +32.9 | d(main2) -0.0 | band 5/5
+  tamil-10k | warm both றூகுஞங்கள் | main 389.2 | d(head) +36.7 | +9.4 % | T 10.0 | head - largest control +34.0 | d(main2) -3.8 | band 3/5
+  tamil-10k | warm filename doc 00000 | main 707.5 | d(head) +27.4 | +3.9 % | T 10.0 | head - largest control +22.4 | d(main2) -3.3 | band 2/5
+  timing-10k | find prefix bada* | main 816.3 | d(head) +40.4 | +4.9 % | T 10.0 | head - largest control +30.7 | d(main2) -0.4 | band 4/5
+  timing-10k | find prefix belo* | main 810.6 | d(head) +32.9 | +4.1 % | T 10.0 | head - largest control +17.9 | d(main2) +6.9 | band 4/5
+  timing-10k | find words from | main 2977.8 | d(head) +154.6 | +5.2 % | T 29.8 | head - largest control +98.7 | d(main2) -1.0 | band 5/5
+  timing-10k | open | main 5518.7 | d(head) +292.2 | +5.3 % | T 55.2 | head - largest control +175.2 | d(main2) -17.6 | band 2/5
+  timing-10k | warm both badamo | main 114.3 | d(head) +15.5 | +13.5 % | T 10.0 | head - largest control +13.7 | d(main2) -3.3 | band 5/5
+  timing-10k | warm both belohu | main 115.4 | d(head) +13.5 | +11.7 % | T 10.0 | head - largest control +11.9 | d(main2) -2.3 | band 5/5
+  timing-10k | warm both from | main 311.0 | d(head) +31.6 | +10.2 % | T 10.0 | head - largest control +15.5 | d(main2) +16.0 | band 4/5
+  timing-10k | warm both from badamo | main 328.8 | d(head) +25.9 | +7.9 % | T 10.0 | head - largest control +16.6 | d(main2) +2.7 | band 4/5
+  timing-10k | warm both hybrid retrieval | main 162.5 | d(head) +15.2 | +9.4 % | T 10.0 | head - largest control +11.4 | d(main2) -1.7 | band 3/5
+  timing-10k | warm both system | main 218.1 | d(head) +23.8 | +10.9 % | T 10.0 | head - largest control +19.4 | d(main2) +1.2 | band 3/5
+  timing-10k | warm both were | main 313.0 | d(head) +36.8 | +11.7 % | T 10.0 | head - largest control +18.1 | d(main2) -4.8 | band 4/5
+  timing-10k | warm filename doc 00000 | main 255.6 | d(head) +22.5 | +8.8 % | T 10.0 | head - largest control +15.2 | d(main2) +0.9 | band 5/5
+
+within the margin: d(head) >= T but passing (10):
+  prose-10k | find phrase bottle and orchard | main 96.3 | d(head) +14.2 | +14.7 % | T 10.0 | head - largest control -8.6 | d(main2) +2.8 | band 2/5
+  prose-10k | find prefix with* | main 7786.2 | d(head) +142.1 | +1.8 % | T 77.9 | head - largest control +55.3 | d(main2) +11.5 | band 2/5
+  prose-10k | find words within | main 1201.5 | d(head) +21.7 | +1.8 % | T 12.0 | head - largest control +9.4 | d(main2) +0.3 | band 3/5
+  timing-10k | warm both bazecha | main 115.0 | d(head) +13.6 | +11.8 % | T 10.0 | head - largest control +9.2 | d(main2) -1.2 | band 5/5
+  timing-10k | warm both benico | main 107.7 | d(head) +12.2 | +11.3 % | T 10.0 | head - largest control +8.2 | d(main2) +0.6 | band 5/5
+  timing-10k | warm both doc 00000 | main 353.7 | d(head) +10.3 | +2.9 % | T 10.0 | head - largest control +6.1 | d(main2) +0.7 | band 3/5
+  timing-10k | warm both hashing | main 189.6 | d(head) +24.8 | +13.1 % | T 10.0 | head - largest control +7.9 | d(main2) +6.6 | band 4/5
+  timing-10k | warm both system systems | main 257.2 | d(head) +11.4 | +4.4 % | T 10.0 | head - largest control +3.3 | d(main2) -6.4 | band 3/5
+  timing-10k | warm both systems system | main 255.1 | d(head) +12.7 | +5.0 % | T 10.0 | head - largest control +7.6 | d(main2) +0.9 | band 3/5
+  timing-10k | warm both were belohu | main 336.0 | d(head) +13.2 | +3.9 % | T 10.0 | head - largest control +2.9 | d(main2) -4.6 | band 3/5
+
+set B run 1: 120 rows; turns in the orders' order: yes; rounds per turn and kind: [5]; slept 0
+set B run 2: 120 rows; turns in the orders' order: yes; rounds per turn and kind: [5]; slept 0
+set B run 3: 120 rows; turns in the orders' order: yes; rounds per turn and kind: [5]; slept 0
+set B run 4: 120 rows; turns in the orders' order: yes; rounds per turn and kind: [5]; slept 0
+set B run 5: 120 rows; turns in the orders' order: yes; rounds per turn and kind: [5]; slept 0
+
+set B: median over runs of the per-run medians, ms; head against main
+  timing-10k: build main 625.0 / main2 618.9 / ci 619.2 / head 673.0, head +48.1 ms (+7.7 %); update main 177.4 / main2 177.3 / ci 177.7 / head 181.1, head +3.7 ms (+2.1 %); P3 bar (build over 15 %): met
+  prose-10k: build main 1331.7 / main2 1330.6 / ci 1317.6 / head 1451.1, head +119.4 ms (+9.0 %); update main 232.8 / main2 229.6 / ci 227.9 / head 235.7, head +2.9 ms (+1.2 %); P3 bar (build over 15 %): met
+  tamil-10k: build main 1555.5 / main2 1539.4 / ci 1542.4 / head 1616.7, head +61.1 ms (+3.9 %); update main 225.1 / main2 218.1 / ci 222.1 / head 228.4, head +3.3 ms (+1.4 %); P3 bar (build over 15 %): met

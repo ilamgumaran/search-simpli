@@ -13,6 +13,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -115,6 +116,10 @@ class PathErrorTests(unittest.TestCase):
         self.locked("deep/locked")
         ro = self.locked("ro", 0o555)
         shutil.copytree(self.work / "idx", self.work / "ro-idx")
+        # S6-T56 (CAP-28): an update that changes nothing writes nothing, so it would not meet the
+        # read-only folder at all; this folder differs from what `idx` holds, so the update has a write to refuse.
+        (self.work / "docs-changed").mkdir()
+        (self.work / "docs-changed" / "a.md").write_text("# Kites\n\nA blue kite, not a red one.\n", encoding="utf-8")
         (self.work / "ro-idx").chmod(0o555)
         self.addCleanup((self.work / "ro-idx").chmod, 0o755)
         for update in ((), ("--update",)):
@@ -125,8 +130,9 @@ class PathErrorTests(unittest.TestCase):
             self.expect(("index", "docs", "--out", "ro/sub", *update),
                         "error: AccessDenied: cannot open or create folder 'ro/sub': permission denied")
             before = sorted(p.name for p in (self.work / "ro-idx").iterdir())
-            self.expect(("index", "docs", "--out", "ro-idx", *update),
-                        "error: AccessDenied: cannot index folder 'docs' into 'ro-idx': permission denied")
+            source = "docs-changed" if update else "docs"
+            self.expect(("index", source, "--out", "ro-idx", *update),
+                        f"error: AccessDenied: cannot index folder '{source}' into 'ro-idx': permission denied")
             self.assertEqual(sorted(p.name for p in (self.work / "ro-idx").iterdir()), before)
         self.assertEqual(list(ro.iterdir()), [ro / "inside.md"])
 
@@ -236,9 +242,13 @@ class PathErrorTests(unittest.TestCase):
         self.expect(("apply", "idx", "--changes", "missing.json"),
                     "error: FileNotFound: cannot read file 'missing.json': no such file or folder")
         self.expect(("apply", "idx", "--changes", "docs"), "error: IsDir: cannot read file 'docs': a folder, not a file")
-        # A file used as a folder: the system's answer is FileNotFound here (macOS).
-        self.expect(("apply", "idx", "--changes", "file.txt/x.json"),
-                    "error: FileNotFound: cannot read file 'file.txt/x.json': no such file or folder")
+        # A file used as a folder: both kernels answer the stat with ENOTDIR; Zig 0.16 names it NotDir on
+        # Linux (statx) and FileNotFound on macOS (fstatat), and each cause is true (S6-T30, ruling 4).
+        if sys.platform.startswith("linux"):
+            through_a_file = "error: NotDir: cannot read file 'file.txt/x.json': a part of the path is not a folder"
+        else:
+            through_a_file = "error: FileNotFound: cannot read file 'file.txt/x.json': no such file or folder"
+        self.expect(("apply", "idx", "--changes", "file.txt/x.json"), through_a_file)
         self.expect(("apply", "file.txt", "--changes", "changes.json"),
                     "error: NotDir: cannot open or create folder 'file.txt': not a folder")
         shutil.copytree(self.work / "idx", self.work / "ro-apply")

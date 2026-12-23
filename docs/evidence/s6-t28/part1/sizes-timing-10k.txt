@@ -1,0 +1,22 @@
+folder timing-10k: 10000 files, 7269199 bytes; kinds: markdown 10000
+index directory idx-timing-10k: 13713057 bytes (every file of the one generation)
+field          JSON B/file  stored B/file  (means over the files; stored: the proposed section)
+  root_id             21.0           0.0
+  path                31.0           0.0
+  kind                18.0           1.0
+  bytes               12.2           0.0
+  lines               10.3           0.0
+  scripts             45.0           3.0
+  title               27.9          17.9
+  headings            52.8          36.8
+  terms              123.3           0.0
+  dates               70.0           2.0
+  numbers             34.0           2.0
+  table               13.0           1.0
+  modified_ms         28.0           8.0
+  content_hash        82.0           0.0
+  same_as             12.0           0.0
+  record offset        0.0           4.0
+record as JSON: 581.6 B/file mean, 5815946 B in all
+stored section: 757309 B (75.7 B/file) = 5.52 % of the index's 13713057 B
+  without headings (1 B/file kept for the count): 399407 B = 2.91 %

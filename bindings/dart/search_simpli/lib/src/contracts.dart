@@ -138,7 +138,7 @@ enum SearchField {
   static SearchField fromJson(String value) => SearchField.values.byName(value);
 }
 
-/// `collapse` (contract 2.11.0, CAP-26 FR-44): `none` keeps every result;
+/// `collapse` (contract 2.13.0, CAP-26 FR-44): `none` keeps every result;
 /// `exact` keeps the best-ranked of results whose passages are equal after
 /// the whitespace rule (each run of tab, line feed, vertical tab, form feed,
 /// carriage return and space is one space; the ends are trimmed). Only
@@ -157,7 +157,7 @@ enum Collapse {
   static Collapse fromJson(String value) => Collapse.values.byName(value);
 }
 
-/// One entry of [SearchResultItem.alsoIn] (contract 2.11.0): another passage
+/// One entry of [SearchResultItem.alsoIn] (contract 2.13.0): another passage
 /// in the request's scope that is a copy of the result's.
 class AlsoInEntry {
   final String rootId;
@@ -499,16 +499,16 @@ class SearchResultItem {
   final String? basename;
   final MatchSections? matchSections;
 
-  /// Contract 2.11.0: with `perFile` above 1 under `both`, this passage's
+  /// Contract 2.13.0: with `perFile` above 1 under `both`, this passage's
   /// place among its file's results (1 for the file's first). Null otherwise.
   final int? sameFileRank;
 
-  /// Contract 2.11.0: with `collapse: Collapse.exact`, the copies of this
+  /// Contract 2.13.0: with `collapse: Collapse.exact`, the copies of this
   /// passage in the request's scope, at most 20, ordered by root id, path,
   /// first line, last line. Null when collapse was not asked for.
   final List<AlsoInEntry>? alsoIn;
 
-  /// Contract 2.11.0: how many copies [alsoIn] left out; null when none.
+  /// Contract 2.13.0: how many copies [alsoIn] left out; null when none.
   final int? alsoInMore;
 
   const SearchResultItem({
@@ -733,11 +733,11 @@ class SearchRequestEcho {
   final String? pathPrefix;
   final SearchField? searchField;
 
-  /// Contract 2.11.0: `per_file`, present only when the request set it
+  /// Contract 2.13.0: `per_file`, present only when the request set it
   /// above 1.
   final int? perFile;
 
-  /// Contract 2.11.0: `collapse`, present only when the request set it to
+  /// Contract 2.13.0: `collapse`, present only when the request set it to
   /// `exact`.
   final Collapse? collapse;
 
@@ -1126,6 +1126,12 @@ class IndexFolderReport {
   final int? prunedFiles;
   final int? pruneFailures;
 
+  /// `false` when the update changed nothing and kept its generation
+  /// (contract 2.12.0, CAP-28): nothing was written, [generation] is the one
+  /// that stays current, and no file was pruned. `true` for a generation
+  /// written, and for a report with no such field (an engine before 2.12.0).
+  final bool published;
+
   const IndexFolderReport({
     required this.generation,
     required this.analyzerId,
@@ -1146,6 +1152,7 @@ class IndexFolderReport {
     this.recoveredRaw,
     this.prunedFiles,
     this.pruneFailures,
+    this.published = true,
   });
 
   factory IndexFolderReport.fromJson(Map<String, Object?> json) =>
@@ -1180,6 +1187,7 @@ class IndexFolderReport {
         recoveredRaw: json['recovered'] as String?,
         prunedFiles: json['pruned_files'] as int?,
         pruneFailures: json['prune_failures'] as int?,
+        published: json['published'] as bool? ?? true,
       );
 
   Map<String, Object?> toJson() => {
@@ -1201,6 +1209,7 @@ class IndexFolderReport {
     if (recoveredRaw != null) 'recovered': recoveredRaw,
     if (prunedFiles != null) 'pruned_files': prunedFiles,
     if (pruneFailures != null) 'prune_failures': pruneFailures,
+    if (!published) 'published': false,
   };
 
   @override

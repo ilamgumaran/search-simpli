@@ -1,0 +1,259 @@
+# S6-T29 Part 1: the orders for every timed run rulings 4 and 5 require (docs/tasks/S6-T29.md). Written, committed and
+# pushed before any timed run of this task (ruling 7); no timed number of this task exists as these orders are written,
+# so nothing below is chosen after one. The runs wait for the orchestrator's word that the machine is awake and quiet;
+# a refused gate is not loosened, and a run it refuses is owed, taken once, whole, later.
+#
+# HARNESS, unchanged: S6-T14's scripts/prototypes/s6t14/run_timing.sh, gate.sh and summarize.py over
+# scripts/prototypes/s6t9/bench.py bench (reads); S6-T28's scripts/prototypes/s6t28/part2/writer_times.py (writes).
+# The load gate (gate.sh: the app check lock absent, the 5-minute load below 4.0, no toolchain at 20 % CPU or more in
+# top's top eight) runs before every process (read sets) and every build's turn (set W). Each set is taken by
+#   bash scripts/prototypes/s6t29/run_set.sh <scratch> SET
+# which runs the set's five runs in order and stops at a refused gate (the run and those after it owed, the partial
+# rows moved aside, never used). After each set: pmset -g log is read for Sleep, Wake and DarkWake inside the set's
+# window; a run with one inside it is discarded whole and taken again once. Set W also drops any process the boot
+# clock shows a sleep inside (writer_times.py marks it).
+#
+# CELLS (S6-T28's, unchanged): per corpus (timing-10k, prose-10k, tamil-10k: 10,000 files each from
+# scripts/gen_timing_corpus.py, gen_prose_corpus.py, gen_tamil_timing_corpus.py with 10000 files and the defaults, in
+# <scratch>/corpora; queries from bench.py queries in <scratch>/t/queries; both byte for byte S6-T28's, checked by
+# diff and cmp): open (ss_open + ss_close p50), every warm query p50 under content, filename and both, every find p50:
+# 166 judged cells. The first query, find, file-name and both query after an open are shown, not judged.
+#
+# BUILDS (docs/evidence/s6-t29/builds.txt; scripts/prototypes/s6t29/builds.sh and mkbuild.sh, one `git archive` each
+# with its own local and global Zig caches, Zig 0.16.0, macOS arm64). Trees: A = 1046936 (before S6-T28),
+# B = bf54bd3 (S6-T28 before rework 4), C = 28592b6 (main). Modes:
+#   S  as each tree builds today (ReleaseSmall). C-S is byte for byte the committed natives (all three, cmp).
+#   F  the whole library ReleaseFast, stripped as ReleaseSmall is (f.patch).
+#   M  the read path's files ReleaseFast, the rest ReleaseSmall (m-<tree>.patch, from make_m.py).
+#   O  ReleaseSmall with LLVM's machine outliner off: Zig's bitcode compiled again by Zig's clang through LLVM's Oz
+#      pipeline with -mno-outline (o.patch; builds.sh's OFLAGS).
+# Every variant below opens its own copy (cp -R) of an index built by its tree's S searchd with --filename-index;
+# each tree's index is byte for byte the same whichever mode's searchd builds it (docs/evidence/s6-t29/answers.txt).
+#
+# CONTROLS (scripts/prototypes/s6t20/make_control.py, unchanged; place l: snapshot_open.loadEngine after the MANIFEST
+# read, every open; place i: indexer.walkAndApply, the writer's path), sized per mode by the existing method: blocks
+# measured per mode and place on A (1,000 blocks), scaled to the head's __text delta in that mode, built once more
+# where the first scaling missed (docs/evidence/s6-t29/controls.txt, scripts/prototypes/s6t29/controls.sh). For the
+# A/A sets the controls are 28592b6 plus never-run code (the rule's controls are `main` plus never-run code, and in
+# an A/A `main` is 28592b6): in S with S6-T28's counts (l 1,279, i 1,303: its controls "as they are", rebuilt on
+# 28592b6), in O with the counts of O's pair with C. (The other reading of ruling 5, S6-T28's own controls built on
+# 1046936, is not ordered; it is said in the Report.) Every build's sha256 is on a `sha:` line below; prepare.sh
+# checks each copy against it before a set.
+#
+# SETS, in the order proposed (estimated from S6-T28's runs: about 6.3 s a process for reads, 1 min 35 s for 15
+# processes; about 11.2 s a build's turn for the writer, 2 min 14 s for 12 turns; ten runs took about 20 minutes).
+#
+# O  (runs 11-15; 9 variants x 3 corpora = 27 processes a run; about 2 min 50 s a run, about 14 min). O is the
+#    candidate the untimed evidence points to (Report (Part 1, before timing)), so its set comes first.
+#    Speed against today: OC (28592b6 in O) against S (28592b6 as committed):
+#      python3 -I scripts/prototypes/s6t29/speed.py S OC <scratch>/t/out/query-run1[1-5].jsonl
+#    The rule on the pair in O:
+#      python3 -I scripts/prototypes/s6t14/summarize.py Omain OB Omain2,OclB,OciB <rows 11-15>
+#      python3 -I scripts/prototypes/s6t14/summarize.py Omain OC Omain2,OclC,OciC <rows 11-15>
+#    EXPECTATION, before measuring: on the read path S calls an outlined body from 531 of 632 functions and O from
+#    none, and O's __text is 14.7 % larger; OC is no slower than S on the warm filename, both and find cells (each
+#    group's median d% at or below +1 %; any cell slower by T or more is listed as a shortfall), and within T on
+#    content and the opens. The pair: B and C each differ from A in 15 read-path functions in O (S: 142 and 117), so
+#    far fewer cells fail than S's 43 and 6: 0 to 2 cells each. Every cell answers alike in every variant and run.
+#
+# AS (runs 21-25; 5 variants, 15 processes a run; about 1 min 35 s a run, about 8 min). Ruling 5 in S: Saa1, Saa2,
+#    Saa3 (28592b6 in S from three archives, byte for byte the committed native), Scl and Sci. One set of five runs
+#    (a full 5 x 5 Latin square: each build holds each position once), judged in three arrangements, each build in
+#    turn the head with the other two as main and main2:
+#      summarize.py Saa2 Saa1 Saa3,Scl,Sci ; summarize.py Saa3 Saa2 Saa1,Scl,Sci ; summarize.py Saa1 Saa3 Saa2,Scl,Sci
+#      then python3 -I scripts/prototypes/s6t29/aa_cells.py on the three outputs (counts, and the cells that repeat).
+#    EXPECTATION: S6-T28's rework-4 rows (docs/evidence/s6-t28/rework4-timing/), read with aa_cells.py, hold one
+#    A/A already: main2 judged as the head against main (two builds of one tree), with cl and ci as the controls,
+#    "fails" 1 cell of 166. With three controls here: 0 to 3 cells fail in each arrangement; at most one repeats.
+#
+# AO (runs 31-35; as AS, about 8 min). Ruling 5 in O, the candidate named now: Oaa1, Oaa2, Oaa3, Ocl, Oci, judged as AS.
+#    EXPECTATION: as AS, 0 to 3 cells in each arrangement. If the timed numbers point to a candidate other than O, that
+#    is a shortfall of this expectation, and that candidate's A/A set is added as a declared second round, in the
+#    same form, with its own orders committed first.
+#
+# W  (writer runs 41-45; 5 searchd x 3 corpora = 15 turns a run; about 2 min 50 s a run, about 14 min). The writer
+#    against today: wS (28592b6 as committed, S), wS2 (a second S build from its own archive, Saa1's), wF, wM, wO:
+#    five full builds and five one-file updates per build, corpus and run (writer_times.py, unchanged).
+#      python3 -I scripts/prototypes/s6t29/writer_summary.py wS <scratch>/t/out/writer-run4[1-5].jsonl
+#    EXPECTATION: wS2 within 2 % of wS. wF faster than wS on the full build (the whole writer ReleaseFast), wM faster
+#    too but by less (the writer's own core files stay ReleaseSmall), wO within 3 % of wS either way. The work
+#    folders take about 3.3 GB a run (S6-T28's 2.6 GB for four builds), about 16 GB for the set; 30 GB were free
+#    when these orders were written. If less than 20 GB is free before set W, a finished run's work folder is
+#    removed by its literal path between runs (never inside a run).
+#
+# F  (runs 51-55; 7 variants, 21 processes a run; about 2 min 15 s a run, about 11 min). In F, B and C are the same
+#    binary (cmp), so one pair of controls (Fcl, Fci) serves both; FB and FC are both timed.
+#      speed.py S FC <rows 51-55>; summarize.py Fmain FB Fmain2,Fcl,Fci and summarize.py Fmain FC Fmain2,Fcl,Fci
+#    EXPECTATION: FC faster than S on most read cells (each warm group's median d% below 0); the pair: B and C differ
+#    from A in 16 read-path functions in F, so 0 to 2 cells fail each. FB and FC are the same bytes: a cell failing
+#    for one and not the other is the rule's noise, and is listed.
+#
+# M  (runs 61-65; 9 variants; about 14 min). As F, with two pairs of controls (MclB, MciB; MclC, MciC).
+#      speed.py S MC <rows 61-65>; summarize.py Mmain MB Mmain2,MclB,MciB and summarize.py Mmain MC Mmain2,MclC,MciC
+#    EXPECTATION: as F: MC faster than S on most read cells; the pair 0 to 2 cells each (20 and 16 read-path
+#    functions differ from A in M).
+#
+# TOTAL: about 14 + 8 + 8 + 14 + 11 + 14 = 69 minutes of runs, about 75 with the gaps between sets. Under three
+# hours, so nothing is proposed for dropping. If the machine's window is shorter, the order above is the priority:
+# O, AS and AO decide the recommendation and the rule's noise; W gives the writer's cost of every candidate; F and M
+# last, since their size (+715 to +820 KB a native) weighs against them whatever they measure.
+#
+# The rule on the pair in S is not run again: ruling 4 gives its answers, 43 and 6 of 166.
+#
+# Latin squares: in run r of a set (r = 1..5), the builds of its first line rotated left by round((r - 1) * n / 5)
+# for n builds (n = 5: every rotation, a full square; n = 7: 0, 1, 3, 4, 6; n = 9: 0, 2, 4, 5, 7, so each build's
+# positions spread over the run), and the corpora rotated left by (r - 1) mod 3.
+#
+# SETS AND RUNS (run_set.sh reads `runs:`; prepare.sh reads `set:`, `variant:`, `writerbin:` and `sha:`)
+set:O Omain Omain2 OB OC OclB OciB OclC OciC S
+runs:O 11 12 13 14 15
+set:AS Saa1 Saa2 Saa3 Scl Sci
+runs:AS 21 22 23 24 25
+set:AO Oaa1 Oaa2 Oaa3 Ocl Oci
+runs:AO 31 32 33 34 35
+set:W wS wS2 wF wM wO
+runs:W 41 42 43 44 45
+set:F Fmain Fmain2 FB FC Fcl Fci S
+runs:F 51 52 53 54 55
+set:M Mmain Mmain2 MB MC MclB MciB MclC MciC S
+runs:M 61 62 63 64 65
+run11:Omain Omain2 OB OC OclB OciB OclC OciC S
+corpora11:timing-10k prose-10k tamil-10k
+run12:OB OC OclB OciB OclC OciC S Omain Omain2
+corpora12:prose-10k tamil-10k timing-10k
+run13:OclB OciB OclC OciC S Omain Omain2 OB OC
+corpora13:tamil-10k timing-10k prose-10k
+run14:OciB OclC OciC S Omain Omain2 OB OC OclB
+corpora14:timing-10k prose-10k tamil-10k
+run15:OciC S Omain Omain2 OB OC OclB OciB OclC
+corpora15:prose-10k tamil-10k timing-10k
+run21:Saa1 Saa2 Saa3 Scl Sci
+corpora21:timing-10k prose-10k tamil-10k
+run22:Saa2 Saa3 Scl Sci Saa1
+corpora22:prose-10k tamil-10k timing-10k
+run23:Saa3 Scl Sci Saa1 Saa2
+corpora23:tamil-10k timing-10k prose-10k
+run24:Scl Sci Saa1 Saa2 Saa3
+corpora24:timing-10k prose-10k tamil-10k
+run25:Sci Saa1 Saa2 Saa3 Scl
+corpora25:prose-10k tamil-10k timing-10k
+run31:Oaa1 Oaa2 Oaa3 Ocl Oci
+corpora31:timing-10k prose-10k tamil-10k
+run32:Oaa2 Oaa3 Ocl Oci Oaa1
+corpora32:prose-10k tamil-10k timing-10k
+run33:Oaa3 Ocl Oci Oaa1 Oaa2
+corpora33:tamil-10k timing-10k prose-10k
+run34:Ocl Oci Oaa1 Oaa2 Oaa3
+corpora34:timing-10k prose-10k tamil-10k
+run35:Oci Oaa1 Oaa2 Oaa3 Ocl
+corpora35:prose-10k tamil-10k timing-10k
+writer41:wS wS2 wF wM wO
+wcorpora41:timing-10k prose-10k tamil-10k
+writer42:wS2 wF wM wO wS
+wcorpora42:prose-10k tamil-10k timing-10k
+writer43:wF wM wO wS wS2
+wcorpora43:tamil-10k timing-10k prose-10k
+writer44:wM wO wS wS2 wF
+wcorpora44:timing-10k prose-10k tamil-10k
+writer45:wO wS wS2 wF wM
+wcorpora45:prose-10k tamil-10k timing-10k
+run51:Fmain Fmain2 FB FC Fcl Fci S
+corpora51:timing-10k prose-10k tamil-10k
+run52:Fmain2 FB FC Fcl Fci S Fmain
+corpora52:prose-10k tamil-10k timing-10k
+run53:FC Fcl Fci S Fmain Fmain2 FB
+corpora53:tamil-10k timing-10k prose-10k
+run54:Fcl Fci S Fmain Fmain2 FB FC
+corpora54:timing-10k prose-10k tamil-10k
+run55:S Fmain Fmain2 FB FC Fcl Fci
+corpora55:prose-10k tamil-10k timing-10k
+run61:Mmain Mmain2 MB MC MclB MciB MclC MciC S
+corpora61:timing-10k prose-10k tamil-10k
+run62:MB MC MclB MciB MclC MciC S Mmain Mmain2
+corpora62:prose-10k tamil-10k timing-10k
+run63:MclB MciB MclC MciC S Mmain Mmain2 MB MC
+corpora63:tamil-10k timing-10k prose-10k
+run64:MciB MclC MciC S Mmain Mmain2 MB MC MclB
+corpora64:timing-10k prose-10k tamil-10k
+run65:MciC S Mmain Mmain2 MB MC MclB MciB MclC
+corpora65:prose-10k tamil-10k timing-10k
+#
+# VARIANTS: `variant:NAME BUILD TREE` (the library of <scratch>/b/BUILD; its own copy of <scratch>/idx/TREE-S/<corpus>)
+variant:S C-S C
+variant:Omain A-O A
+variant:Omain2 A-O-2 A
+variant:OB B-O B
+variant:OC C-O C
+variant:OclB A-O-l1388 A
+variant:OciB A-O-i1393 A
+variant:OclC A-O-l1492 A
+variant:OciC A-O-i1498 A
+variant:Saa1 C-S-aa1 C
+variant:Saa2 C-S-aa2 C
+variant:Saa3 C-S-aa3 C
+variant:Scl C-S-l1279 C
+variant:Sci C-S-i1303 C
+variant:Oaa1 C-O-aa1 C
+variant:Oaa2 C-O-aa2 C
+variant:Oaa3 C-O-aa3 C
+variant:Ocl C-O-l1492 C
+variant:Oci C-O-i1498 C
+variant:Fmain A-F A
+variant:Fmain2 A-F-2 A
+variant:FB B-F B
+variant:FC C-F C
+variant:Fcl A-F-l3008 A
+variant:Fci A-F-ci A
+variant:Mmain A-M A
+variant:Mmain2 A-M-2 A
+variant:MB B-M B
+variant:MC C-M C
+variant:MclB A-M-l2577 A
+variant:MciB A-M-i2717 A
+variant:MclC A-M-l2981 A
+variant:MciC A-M-i3134 A
+# WRITER BUILDS: `writerbin:NAME BUILD` (the searchd of <scratch>/b/BUILD)
+writerbin:wS C-S
+writerbin:wS2 C-S-aa1
+writerbin:wF C-F
+writerbin:wM C-M
+writerbin:wO C-O
+# SHA256 (first 16 hex digits) of every variant's library and every writer build's searchd, checked by prepare.sh
+sha:S cbd5919cf19f9d54
+sha:Omain dee149d4ea83b47e
+sha:Omain2 dee149d4ea83b47e
+sha:OB e80ffc68390414cd
+sha:OC 1b2788853e8142fa
+sha:OclB ba64a6ccbe654762
+sha:OciB 93538d73421e6272
+sha:OclC ebb741fd63145126
+sha:OciC 17456d9b6a1fa371
+sha:Saa1 cbd5919cf19f9d54
+sha:Saa2 cbd5919cf19f9d54
+sha:Saa3 cbd5919cf19f9d54
+sha:Scl 82a4e444f228de5c
+sha:Sci de498e494d8d1ab1
+sha:Oaa1 1b2788853e8142fa
+sha:Oaa2 1b2788853e8142fa
+sha:Oaa3 1b2788853e8142fa
+sha:Ocl b0aa50010a76ea71
+sha:Oci 6fcd9bc982f5793a
+sha:Fmain b4ccb5a3ebd0a42f
+sha:Fmain2 b4ccb5a3ebd0a42f
+sha:FB 43d0e6b9860e72d9
+sha:FC 43d0e6b9860e72d9
+sha:Fcl c77f49c34bf29039
+sha:Fci 5d3da4d14fa1846e
+sha:Mmain d0e8fbea75903845
+sha:Mmain2 d0e8fbea75903845
+sha:MB 848c78fad425c679
+sha:MC 842b9c856cee27bf
+sha:MclB 14632ea5e40650ab
+sha:MciB 3882259cafb3347a
+sha:MclC bd7f29fb6cc03fbb
+sha:MciC bf956bc4654d82f0
+sha:wS 80b0640be7d53764
+sha:wS2 80b0640be7d53764
+sha:wF 15d437328525f0f2
+sha:wM 93bcf7e4c1eae451
+sha:wO b83195e098ee65a8

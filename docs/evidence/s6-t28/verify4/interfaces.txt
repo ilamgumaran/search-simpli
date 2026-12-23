@@ -1,0 +1,7 @@
+idx-with: 130 requests, 2844 comparisons
+new-vf: 89 requests, 447 comparisons
+new-judged: 278 requests, 1392 comparisons
+new-vfapply: 89 requests, 447 comparisons
+new-adv: 54 requests, 272 comparisons
+by interface: {'cli': 1256, 'serve': 1558, 'mcp': 1558, 'abi': 1030}
+TOTAL comparisons 5402, differences 0

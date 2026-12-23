@@ -1,0 +1,21 @@
+S6-T28 verifier, fourth pass (V5): pmset -g log read at 11:06 EST, 3 Dec 2026: every Sleep, Wake or DarkWake event (field 4) on 3 Dec from 07:00 to now.
+2026-12-03 07:29:41 -0500 Sleep               	Entering Sleep state due to 'Maintenance Sleep':TCPKeepAlive=active Using
+2026-12-03 07:29:42 -0500 Wake Requests       	[process=dasd request=SleepService deltaSecs=1023 wakeAt=2026-12-03 07:46
+2026-12-03 07:39:30 -0500 DarkWake            	DarkWake from Deep Idle [CDNPB] : due to NUB.SPMI0Sw3IRQ nub-spmi0.0x02 n
+2026-12-03 07:49:51 -0500 Wake                	DarkWake to FullWake from Deep Idle [CDNVA] : due to HID Activity Using A
+None after 07:49:51: the first timing run (08:38:33-08:57:42) and rework 4's (09:54:12-10:15:53) hold no Sleep, Wake or DarkWake, as pmset-note.txt says.
+
+orders.txt against the runs (git log; the shared repository's reflog of origin/task/S6-T28 for the pushes):
+  4bf9cb6 2026-12-03 09:50:45 -0500 S6-T28 rework 4: the profile's analysis compiled out of the outliner's reach
+  138e57d 2026-12-01 06:12:25 -0500 S6-T28 rework 3: bound the profile section's reader; judge the section whole
+  adf5b27 2026-12-01 02:21:58 -0500 S6-T28 rework 2: rulings T1-T11 after the Verdict
+  280976d refs/remotes/origin/task/S6-T28@{2026-12-03 10:39:19 -0500}: update by push
+  12dde98 refs/remotes/origin/task/S6-T28@{2026-12-03 10:19:52 -0500}: update by push
+  8617b26 refs/remotes/origin/task/S6-T28@{2026-12-03 10:18:05 -0500}: update by push
+  4bf9cb6 refs/remotes/origin/task/S6-T28@{2026-12-03 09:50:47 -0500}: update by push
+  4db27ed refs/remotes/origin/task/S6-T28@{2026-12-03 09:07:59 -0500}: update by push
+  51d2d3a refs/remotes/origin/task/S6-T28@{2026-12-03 09:05:53 -0500}: update by push
+  bf54bd3 refs/remotes/origin/task/S6-T28@{2026-12-01 06:50:15 -0500}: update by push
+  138e57d refs/remotes/origin/task/S6-T28@{2026-12-01 06:12:28 -0500}: update by push
+  first round: orders.txt as 138e57d left it (committed 2026-12-01 06:12:25, pushed 06:12:28); first timed run 2026-12-03 08:38:33.
+  rework 4's round: orders.txt rewritten in 4bf9cb6 (committed 09:50:45, pushed 09:50:47); first timed run 09:54:12 (runs.txt). Its diff against 138e57d's changes only the comment and the builds' sizes, sha256 and blocks; cells, rule, controls set and Latin squares are unchanged.

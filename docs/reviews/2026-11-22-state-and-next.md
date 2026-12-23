@@ -7,6 +7,72 @@ is what is proposed. `main` is at `8ffc41c` plus the commit that adds these two
 documents. Written by the orchestrator session; every number is measured and
 linked to the task that measured it.
 
+## Update, 6 Dec 2026
+
+**S6-T29 Part 2 is merged** (`617a89f`): the library ships ReleaseFast, the
+maintainer's choice of 4 Dec ([ADR 0008](../decisions/0008-how-the-library-is-built.md),
+Accepted). Each native is about 2.0 MB, from about 1.2 MB; no API, format or
+answer changed; Dart 0.13.1. The fast build's own same-build timing run failed
+0 of 166 cells in each of three arrangements. One latency guard was re-set by
+measurement. For a reviewer: the "Light" row of the objective plan now carries
+the new sizes and still reads "Met"; whether it should is the maintainer's.
+
+**GitHub's `checks` workflow was red on `main` from 23 Nov to 6 Dec**,
+unnoticed through seven merges, because the merge pattern read only the build
+machine's runs. [S6-T30](../tasks/S6-T30.md) is merged (`5bdacd2`) and the workflow
+passes again. The causes were trailing whitespace in two documents and two
+tests that asserted what macOS does (an error name, and which of two truthful
+time-out messages a slow build gives); no engine fault was among them. A
+failing Python suite step now prints one public annotation per failing test,
+so a reader without a sign-in can see which test failed, and the merge pattern
+reads the workflow's result before every merge. One question is left for the
+maintainer: whether Linux and macOS should print one error name for a path
+that runs through a regular file (today each prints its own, and the test
+expects each).
+
+## Update, 3 Dec 2026
+
+**S6-T28 is merged** (`9f3bb63`): a profile per file, plan step H4's first half
+(the note's 2a): a small record of what each file holds, stored in a section of
+its own, and `profile` and `folder_profile` on every interface; contracts
+2.11.0, the Dart binding 0.13.0, CAP-27. Four verifier passes and six reworks.
+
+**It was merged with a timing shortfall the maintainer accepted.** The first
+timing run failed 43 of 166 read cells. The cause is the compiler, not the
+feature's logic: in the ReleaseSmall library LLVM's machine outliner rewrote
+read-path functions once the new code shared the build. Rework 4 took the
+profile's analysis out of its reach and 6 cells still fail: five by 2.7 to
+3.4 %, one 114.6 µs find by 26.2 µs; every answer is the same. The rest could
+not be removed (117 of the read path's 627 functions still differ from the
+build before). The writer's side is inside its bar (a full build +0.4 to
++3.6 %). Reviewers are asked about the acceptance, and about the task that
+follows it: how the library should be built so that a feature's code does not
+move the read path, and what the timing rule should judge
+([03-next](../journey/03-next.md)).
+
+**S6-T29 Part 1 is merged** (`740af67`), the task that followed: measurements
+and a decision note, nothing that ships.
+[ADR 0008](../decisions/0008-how-the-library-is-built.md) is Proposed and the
+choice is the maintainer's. Four ways of building the same sources were built
+for three trees and timed (eight gated sets, none refused):
+- **As today (ReleaseSmall):** 117 to 142 of the read path's functions change
+  when S6-T28's code is added.
+- **The outliner off (O), by a two-stage build through Zig's clang:** today's
+  size, 15 functions change, 66 cells faster and none slower. But the rule
+  still fails 13 cells on S6-T28's code, never-run code alone still moves up
+  to 21 cells by placement, full writer builds are 3.1 to 4.5 % slower, and
+  the build leans on behaviour Zig 0.16 does not promise.
+- **The whole library ReleaseFast (F):** no cell slower, 96 faster, the rule
+  fails 0 and 1, never-run code moves 1 to 3 cells; about 0.75 to 0.82 MB
+  more per native.
+- **The read path ReleaseFast (M):** as F, and the layer rule refuses it.
+
+The note also measured the rule's own noise (identical builds fail 1, 2 and 0
+cells of 166 as built today, no cell twice) and proposes, without adopting
+it, that a cell count only if it fails in two independent sets. Reviewers are
+asked which build they would choose and why, and whether that proposal is
+enough evidence (two independent pairs) to change the rule.
+
 ## Update, 29 Nov 2026
 
 **S6-T24 is merged** (`f5c6715`): pattern search, `scan`, on every interface;

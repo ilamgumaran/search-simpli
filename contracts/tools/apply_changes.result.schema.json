@@ -7,7 +7,7 @@
   "properties": {
     "generation": {
       "type": "integer",
-      "description": "The new generation.",
+      "description": "The generation current after the call: the one the call wrote, or, when `published` is false, the one it kept.",
       "minimum": 0
     },
     "analyzer_id": {
@@ -237,6 +237,11 @@
     "recovered": {
       "type": "string",
       "description": "Present when the writer rebuilt state: the host must send its files again."
+    },
+    "published": {
+      "type": "boolean",
+      "const": false,
+      "description": "Since contract 2.12.0, present, and false, only when the call changed nothing and kept its generation: nothing was written, `generation` is the one that stays current (send it as `expect_generation`). Absent from the report of a call that wrote a generation."
     }
   },
   "additionalProperties": false,

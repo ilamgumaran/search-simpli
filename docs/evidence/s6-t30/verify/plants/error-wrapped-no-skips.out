@@ -1,0 +1,17 @@
+test_error (tests.test_plant.C) ... ERROR
+
+======================================================================
+ERROR: test_error (tests.test_plant.C)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/mini-error/tests/test_plant.py", line 10, in test_error
+    read_setting()
+  File "<scratch>/mini-error/tests/test_plant.py", line 5, in read_setting
+    return {}["planted key"]
+KeyError: 'planted key'
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (errors=1)
+::error title=ERROR%3A tests.test_plant.C.test_error::python3 -m unittest -v tests.test_plant exited 1: Ran 1 test in 0.000s; FAILED (errors=1)%0AKeyError: 'planted key'%0Aat File "tests/test_plant.py", line 5, in read_setting

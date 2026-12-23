@@ -1,0 +1,36 @@
+S7-T2: the commands that made baseline.json, baseline.md and control.md.
+Set-up, from the worktree root (SCRATCH is a folder that does not exist yet):
+
+  unset SEARCH_SIMPLI_LIBRARY_PATH
+  export PATH=<zig 0.16.0>:$PATH
+  cd zig && zig build -Doptimize=ReleaseFast && cd ..          # searchd at zig/zig-out/bin/searchd, main at 6f75862b
+
+Baseline (58 cases, three surfaces, as asked and nearest today):
+
+  python3 scripts/local_context_score.py --searchd zig/zig-out/bin/searchd --scratch SCRATCH/base1 \
+      --out-json docs/evidence/s7-t2/baseline.json --out-md docs/evidence/s7-t2/baseline.md \
+      --engine-label "main 6f75862b, ReleaseFast, searchd sha256 <the binary's sha256>"
+
+  (the headline sends no search_field and no retrieval_mode, the engine's own default; the file also holds a second complete
+  set with search_field both, from --second-field, default both; the run exits 1 if any request errored, unless --allow-errors;
+  SCRATCH must be an absolute path without . or .. components)
+
+Control (the 181-question set, scorer unchanged, same binary; the binary is given as an absolute path; the committed
+control.md has a four-line note prepended):
+
+  python3 scripts/text_search_score.py --searchd <absolute path of zig/zig-out/bin/searchd> --scratch SCRATCH/control1 \
+      --out-json CONTROL_RUN.json --out-md docs/evidence/s7-t2/control.md \
+      --engine-label "main 6f75862b, ReleaseFast, searchd sha256 <the binary's sha256>"
+
+Control against the record (the control's JSON is not committed: it repeats the record's file). Run the control with --out-json
+outside the repository, then:
+
+  python3 -c "import json,sys; a=json.load(open(sys.argv[1])); b=json.load(open(sys.argv[2])); a['engine']=b['engine']=None; print(a==b)" \
+      CONTROL_RUN.json docs/evidence/s6-t23/rework1/after-h2-r1.json
+
+It printed True: every key is equal except engine.label and engine.searchd_sha256.
+
+Tests (SEARCHD_BINARY names the built searchd; without it the test builds one with `zig build`):
+
+  SEARCHD_BINARY=<absolute path of searchd> python3 -m unittest tests.test_local_context_score \
+      tests.test_local_context_cases tests.test_text_search_score

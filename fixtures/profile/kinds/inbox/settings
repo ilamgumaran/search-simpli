@@ -1,0 +1,5 @@
+{
+  "theme": "dark",
+  "font_size": 14,
+  "backup": {"enabled": true, "hour": 2}
+}

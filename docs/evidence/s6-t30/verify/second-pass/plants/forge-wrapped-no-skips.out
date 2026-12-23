@@ -1,0 +1,17 @@
+test_forge (tests.test_plant.C) ... ::error title=forged by a test::not a real failure
+::stop-commands::planted-token
+FAIL
+
+======================================================================
+FAIL: test_forge (tests.test_plant.C)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/mini-forge/tests/test_plant.py", line 10, in test_forge
+    self.fail("planted after a stop-commands line")
+AssertionError: planted after a stop-commands line
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (failures=1)
+::error title=FAIL%3A tests.test_plant.C.test_forge::python3 -m unittest -v tests.test_plant exited 1: Ran 1 test in 0.000s; FAILED (failures=1)%0AAssertionError: planted after a stop-commands line%0Aat File "tests/test_plant.py", line 10, in test_forge

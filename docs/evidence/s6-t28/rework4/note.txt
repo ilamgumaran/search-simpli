@@ -1,0 +1,21 @@
+S6-T28 rework 4 (rulings X1-X6 of 3 Dec 2026): what each file here is. Paths are written <scratch>.
+
+diag-b0dead/, diag-bmod/  The two timed diagnostics of ruling X1, outside the rule of 2026-11-17
+                          (scripts/prototypes/s6t28/rework4/diag.sh): orders.txt (the Latin square), gates.txt
+                          (36 gates each, none refused), query-run1-3.jsonl (run_timing.sh's rows), fixed-set.txt
+                          (fixed_set.py on those rows, reproduced byte for byte from the committed rows).
+                          b0dead: the profile's analysis made dead code, a bisect, never a candidate (it changes
+                          answers). bmod: core/profile.zig as its own module compiled ReleaseFast, the change made.
+                          Experiment a (letter_ranges moved to the end of unicode_tables.zig) built a library
+                          byte for byte the head's (cmp), so it was not timed.
+asm-main-vs-bf54bd3.txt   asmcmp.py over the emitted assembly of main and bf54bd3 (the timed head of the first
+asm-main-vs-rework4.txt   run) and of main and rework 4: per read-path function that differs, the change in calls
+                          to the machine outliner's OUTLINED_FUNCTION_* and in instructions. Each emitted .s was
+                          built with its dylib, byte for byte the timed one.
+records-v5.txt            Rework 3's V5 comparison run again: rework 4's searchd against bf54bd3's, every index
+                          file byte for byte, every record through profile, a one-file update, each section read
+                          back, and the engine against the Python reference.
+controls.txt              The two size controls rebuilt for the new __text delta (+114,104 B): cl 1279 blocks,
+                          ci 1303 blocks.
+timing-builds.txt         The timed head's index against rework 3's (byte for byte), and bench.py's answers check
+                          of head, cl and ci against main on the three 10k corpora.

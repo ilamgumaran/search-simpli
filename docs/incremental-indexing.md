@@ -301,6 +301,64 @@ error and publishes nothing. Dart: `IndexFolderReport.recovered`
 tokens in one lexical index would silently produce incoherent scoring rather
 than a clean error.
 
+### What an update holds in memory (S6-T34)
+
+The design is unchanged: a generation is written whole, so every section is
+produced again on every update that publishes (S6-T56: one that changes nothing writes nothing), and the previous generation's files are read
+whole into the write's memory. What changed is what is held at once. The
+previous lexical section is no longer decoded into arrays and the merged index
+no longer exists whole: the previous section is read term by term, its carried
+postings are merged with the batch's and written into the encoded section as
+they are merged, and the checks the whole-index validation made are made on
+that walk (a damaged previous section is refused with the error it has always
+had; two of the checks, that a term's frequency equals the length of its list
+and that the lists are contiguous, hold by construction of the writer and are
+not walked; a section older than `HYBLEX04` still takes the decoding path,
+which stays in the code and is tested against the streamed one byte for byte).
+The files written are identical to what the earlier path wrote.
+
+Where the peak falls, by the footprint read at each stage boundary of the
+twelfth slice (22,000 files, 2,000 added; `SEARCH_SIMPLI_APPLY_STAGES` marks
+with a counter of the footprint added in a scratch build): the previous files
+are read whole (the footprint goes from 65 to 157 MiB with the request and
+decoded documents), the batch's tokens are built (224.6 MiB), then the merge
+runs with its own buffers and the encoded section (high-water mark 318.5 MiB
+at the end of the merge, 277 to 318 MiB), and when the merge returns its
+buffers are given back (266.2 MiB). Only then are the new documents section
+(313.5 MiB), the source, the profile and the state encoded: the highest mark of
+the call, **326.5 MiB, is after the merge, at the state section**, where the
+previous files (read whole, still held), the new sections and the batch are all
+live. The merge's buffers and the new documents section are never live
+together. The merge's own mark is 8 MiB lower, which is why giving the
+previous lexical file back after the merge lowered the peak by 8 MiB only (326.4
+to 318.5 MiB: the merge's mark): the file is dead after the merge, so the
+late marks fall by its size, and the merge's own mark becomes the highest. Measured on macOS arm64, a Python process
+calling the library (physical footprint): 2,000 small files onto 22,000 peak at
+326.5 MiB (903.2 before). The peak grows by about 20 MiB per further slice of
+2,000 small files on average (17.3 over slices 2 to 12, 21.5 over slices 13 to
+24 of one run; before, 65 to 77), single slices by up to about 40, and was
+577.7 MiB at 48,000 files. The peak of a fresh build (no previous section) was
+brought down by S6-T36 (macOS arm64, a Python host, the figure
+is the highest footprint over the footprint at the start of the call; words
+of a 40,000-word vocabulary each followed by a number, so that nearly every
+token is a new term, the worst case for an index): 10,000 small files
+(19.1 MiB of text) 241 to 253 MiB (384 to 399 before); one 6 MiB file 76 to 86
+MiB (130 to 151 before); one file just under 10 MiB 129 to 144 MiB (194 to 219
+before); 2,000 files of 20 to 60 KB each (75.5 MiB of text in one call) 878 to
+898 MiB (1,450 to 1,464 before); "before" is the library's runs on 0.13.4 and the
+earlier runs on 0.13.3 (the same fresh-build code), and the
+ranges hold every run taken (the builders', the validator's and the rework's). It still follows the size of everything handed in, at about 13 times
+the text on that vocabulary (the text was 24.5 times before) and 8 times on
+text with natural word frequencies: a host still bounds the text it hands to
+one call. **S6-T37 changed the update** (macOS arm64, the twelfth slice of 2,000 files onto 22,000, the highest footprint over the footprint before the call, a Python host calling the library): the previous generation's documents, lexical, source and state files are mapped read-only for the write instead of read whole (`apply.mapOrRead`; a mapping the system refuses is read), they are released before the new generation is published, and the merge gives each of its three parts back as it copies it. The rise is 155 MiB (240 before) on term-heavy text, 129 (187) on text with natural word frequencies and 225 (403) on files of 20 to 60 KB; `searchd index --update` peaks at 205, 179 and 316 MiB where it peaked at 290, 237 and 493 (the same three corpora, twelve steps of a growing folder; one run). Every generation file is byte-identical to the one written before. The rise still grows with the index, about 3.1, 3.7 to 4.0 and 2.5 to 2.7 times the second slice's at the twelfth on the three series (four runs each; before: 3.8 to 4.2, 4.3 to 4.8 and 3.5 to 3.7), because the new generation's bytes are held whole before they are written and about 2.3 MiB per 1,000 files of per-file and per-document tables are built; a host that must not grow at all would need the sections carried in ranges and written as they are produced: not done. What would bring the
+growth under 10 MiB a slice, and lower the late marks, is (also) writing the outputs as they are produced:
+not done in S6-T37, and done for the two large sections in S6-T38 (next paragraph). Memory goes back when the write ends (S6-T33, S6-T34) and, for a
+handle, when it is closed; an open handle holds the decoded dictionary and posting lists and maps its two large section files (S6-T35: 211.5 MiB at 24,000 small files of invented words with a number, 29.5 MiB at 24,000 files of Zipf-weighted words).
+
+**S6-T38 changed the update again** (the kernel's per-call footprint figure, `RLIMIT_FOOTPRINT_INTERVAL` reset before the call and `ri_interval_max_phys_footprint` read after it, less the footprint before the call; macOS arm64, the same calls as above; two runs each): an update over an existing generation writes the new generation's two large sections, the merged lexical section and the documents section, to **unlinked scratch files in the index folder** as they are produced and hands the publish (unchanged) a read-only mapping of each, instead of holding each whole in memory. The rise of the twelfth slice is 91.0 MiB (155.3 before) on term-heavy text, 72.0 (129.0) on text with natural word frequencies and 101.2 (225.4) on files of 20 to 60 KB, 41, 44 and 55 % lower; the twenty-fourth slice of the term-heavy series 139.3 MiB (305.0), 54 % lower. The twelfth slice's rise over the second's is 1.63, 1.98 and 1.04 times (2.79, 3.36 and 2.32 before), and the twenty-fourth's over the twelfth's 1.53 times on term-heavy text (1.96 before): the rise still grows with the index, and the aim of 1.5 (a rise that does not grow with the index) is **not reached on term-heavy text** (1.63 at the twelfth slice over the second, 1.53 at the twenty-fourth over the twelfth) **nor on text with natural word frequencies** (1.98); it is reached on files of 20 to 60 KB (1.04). **In 0.13.7 the folder needed room for these sections twice, for the length of the write, where 0.13.6 needed it once (0.13.8 ends that, below):** at the twelfth slice of the term-heavy series the write holds 92.2 MB of scratch (the lexical section 43.6 MB, written from its three parts of 4.4, 25.1 and 9.7 MB, which are given back as they are copied, and the documents section 48.6 MB) and the publish then writes the same sections under their own names, so the folder holds up to about 184 MB more than the previous generation for the length of the publish; at the twenty-fourth slice 183.3 MB of scratch (lexical 86.0 MB from parts of 8.8, 47.8 and 20.5 MB, documents 97.3 MB) and about 367 MB. For the larger-files series the scratch at the twelfth slice is about 190 MB (the lexical section 89.0 MB, the documents 100.9 MB). A scratch file has no name from the moment it is open, so a writer that is killed after that leaves none (what a kill between creation and unlink, or inside the publish, can leave is in [generation lifecycle](generation-lifecycle.md), "Names that belong to no generation"); if a scratch cannot be made, written (a full disk) or mapped, the write is done in memory as before and succeeds. **A scratch that was made holds its space through the publish**, so on a disk with less free space than the figures above the publish can fail with `NoSpaceLeft` where 0.13.6 succeeded; nothing is published, the previous generation is whole and the next write may succeed once space is freed; the write does not redo itself in memory after such a failure, and a host on a small disk checks the free space of the index folder before a large write. The scratch mappings are covered by the warning on files under a mapping in the lifecycle document: a read error of the storage on one ends the process. Every generation file is byte-identical to the one 0.13.6 wrote. All figures are the kernel's, on this one machine; none is estimated, and the source and profile sections (0.9 and 3.3 MiB at the twelfth slice of the term-heavy series) are not spilled.
+
+**S6-T39 (package 0.13.8) ends the doubled space and the second write of the two sections**: each keeps a name of the shape `ss-tmp-<16 hex>.part` from its creation, is written once by the merge, and is the file the publish syncs and renames into place. The space the twelfth call needs is the new generation once: the figures are 97.5 MB at the twelfth call of 2,000 small files of the term-heavy series (the size of the generation the call writes; the validator measured 97.5 MB in two runs, the builder's sampler 92.2 MB in one run; 0.13.7: 189.7 MB), 69.9 MB on the natural series (builder's run and the reviewer's generation size; the validator measured 66.4 MB; 0.13.7: 134.5 MB) and 190.0 MB on the larger-files series (builder; the validator 190.2 MB, the reviewer's generation size 190.5 MB; 0.13.7: 379.9 MB); the bytes written to storage 136.7 MB (228.9) and 270.5 MB (460.5); every generation file is byte-identical; a kill can leave up to two such files, which the next write removes ([generation lifecycle](generation-lifecycle.md), "Names that belong to no generation").
+
 ### What this is not
 
 - No delta segments, write-ahead log, background compaction, or query-time
@@ -426,7 +484,7 @@ Python reuses extracted chunks and vectors for unchanged files (matched by
 SHA-256 content hash, the same idea as the native path above but computed
 and stored independently); Zig still constructs a complete document/vector
 and lexical section and atomically publishes it as one new generation
-through `import-json` — there is no equivalent of the native path's
+through `import-json` (the Zig update path since 0.13.16 publishes nothing when nothing changed) — there is no equivalent of the native path's
 `--update` at the Zig layer here, because this route always hands Zig a
 complete interchange document.
 

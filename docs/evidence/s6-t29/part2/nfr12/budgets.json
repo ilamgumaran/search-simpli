@@ -1,0 +1,958 @@
+{
+  "kind": "s4-t4-budgets-v1",
+  "corpus_files": 10000,
+  "corpus_sha256": "3a520dd588fa34cb2bec9a15b12f7ad8a0fc3c0d5feebd4baba4ce49fed96e38",
+  "corpus_matches_recorded": true,
+  "binaries": {
+    "before_dylib": {
+      "bytes": 1243240,
+      "sha256": "cbd5919cf19f9d540526c0f62347f721b0bdf0d4eeb7a50cb00ec243a6f77bff"
+    },
+    "after_dylib": {
+      "bytes": 2012824,
+      "sha256": "43d0e6b9860e72d9d9f5daadb0b22c83ee23547f7b62b0b57bcc724250dbbff0"
+    },
+    "before_searchd": {
+      "bytes": 1458200,
+      "sha256": "80b0640be7d53764dcc2f2a10db538741af051539cbd498261059747671f196e"
+    },
+    "after_searchd": {
+      "bytes": 2389816,
+      "sha256": "15d437328525f0f2a57100492c46b7d0967127ee3fde7d7cb00e5634f8faf629"
+    }
+  },
+  "load_average": [
+    2.28857421875,
+    2.517578125,
+    2.4130859375
+  ],
+  "open": [
+    {
+      "round": 1,
+      "label": "before_off",
+      "p50_ms": 5.3718125,
+      "min_ms": 5.170666,
+      "max_ms": 6.49125,
+      "samples": 30,
+      "error": null,
+      "version": "2.11.0"
+    },
+    {
+      "round": 1,
+      "label": "before_on",
+      "p50_ms": 5.535271,
+      "min_ms": 5.30275,
+      "max_ms": 6.624333,
+      "samples": 30,
+      "error": null,
+      "version": "2.11.0"
+    },
+    {
+      "round": 1,
+      "label": "after_off",
+      "p50_ms": 3.6883125000000003,
+      "min_ms": 3.423459,
+      "max_ms": 4.248083,
+      "samples": 30,
+      "error": null,
+      "version": "2.11.0"
+    },
+    {
+      "round": 1,
+      "label": "after_on",
+      "p50_ms": 3.4944375,
+      "min_ms": 3.398167,
+      "max_ms": 3.833834,
+      "samples": 30,
+      "error": null,
+      "version": "2.11.0"
+    },
+    {
+      "round": 2,
+      "label": "before_off",
+      "p50_ms": 5.4833335,
+      "min_ms": 5.254334,
+      "max_ms": 6.195042,
+      "samples": 30,
+      "error": null,
+      "version": "2.11.0"
+    },
+    {
+      "round": 2,
+      "label": "before_on",
+      "p50_ms": 5.540729499999999,
+      "min_ms": 5.390125,
+      "max_ms": 6.087375,
+      "samples": 30,
+      "error": null,
+      "version": "2.11.0"
+    },
+    {
+      "round": 2,
+      "label": "after_off",
+      "p50_ms": 3.521083,
+      "min_ms": 3.376,
+      "max_ms": 4.174,
+      "samples": 30,
+      "error": null,
+      "version": "2.11.0"
+    },
+    {
+      "round": 2,
+      "label": "after_on",
+      "p50_ms": 3.5461039999999997,
+      "min_ms": 3.402584,
+      "max_ms": 4.185208,
+      "samples": 30,
+      "error": null,
+      "version": "2.11.0"
+    }
+  ],
+  "first": [
+    {
+      "round": 1,
+      "label": "before_off",
+      "query": "content",
+      "open_p50_ms": 5.652979,
+      "first_p50_ms": 4.0252915,
+      "error": null
+    },
+    {
+      "round": 1,
+      "label": "before_on",
+      "query": "content",
+      "open_p50_ms": 5.667625,
+      "first_p50_ms": 4.088042,
+      "error": null
+    },
+    {
+      "round": 1,
+      "label": "before_on",
+      "query": "filename",
+      "open_p50_ms": 5.5578129999999994,
+      "first_p50_ms": 1.4582085,
+      "error": null
+    },
+    {
+      "round": 1,
+      "label": "before_on",
+      "query": "both",
+      "open_p50_ms": 5.7354375,
+      "first_p50_ms": 5.7162085000000005,
+      "error": null
+    },
+    {
+      "round": 1,
+      "label": "after_off",
+      "query": "content",
+      "open_p50_ms": 3.5441665,
+      "first_p50_ms": 2.0487915,
+      "error": null
+    },
+    {
+      "round": 1,
+      "label": "after_on",
+      "query": "content",
+      "open_p50_ms": 3.535021,
+      "first_p50_ms": 2.0323125,
+      "error": null
+    },
+    {
+      "round": 1,
+      "label": "after_on",
+      "query": "filename",
+      "open_p50_ms": 3.6617295,
+      "first_p50_ms": 0.7650205000000001,
+      "error": null
+    },
+    {
+      "round": 1,
+      "label": "after_on",
+      "query": "both",
+      "open_p50_ms": 3.5963335,
+      "first_p50_ms": 2.8424795,
+      "error": null
+    },
+    {
+      "round": 2,
+      "label": "before_off",
+      "query": "content",
+      "open_p50_ms": 5.767542,
+      "first_p50_ms": 4.081021,
+      "error": null
+    },
+    {
+      "round": 2,
+      "label": "before_on",
+      "query": "content",
+      "open_p50_ms": 5.7161255,
+      "first_p50_ms": 4.117271000000001,
+      "error": null
+    },
+    {
+      "round": 2,
+      "label": "before_on",
+      "query": "filename",
+      "open_p50_ms": 5.6719165,
+      "first_p50_ms": 1.4702505000000001,
+      "error": null
+    },
+    {
+      "round": 2,
+      "label": "before_on",
+      "query": "both",
+      "open_p50_ms": 5.648521000000001,
+      "first_p50_ms": 5.59775,
+      "error": null
+    },
+    {
+      "round": 2,
+      "label": "after_off",
+      "query": "content",
+      "open_p50_ms": 3.4924795,
+      "first_p50_ms": 2.0414785,
+      "error": null
+    },
+    {
+      "round": 2,
+      "label": "after_on",
+      "query": "content",
+      "open_p50_ms": 3.5395630000000002,
+      "first_p50_ms": 2.0421245,
+      "error": null
+    },
+    {
+      "round": 2,
+      "label": "after_on",
+      "query": "filename",
+      "open_p50_ms": 3.4918120000000004,
+      "first_p50_ms": 0.7379375,
+      "error": null
+    },
+    {
+      "round": 2,
+      "label": "after_on",
+      "query": "both",
+      "open_p50_ms": 3.5780835,
+      "first_p50_ms": 2.7988745,
+      "error": null
+    }
+  ],
+  "apply": [
+    {
+      "run": 1,
+      "label": "before_off",
+      "ms": 55.118042,
+      "changed": 1,
+      "generation": 2,
+      "error": null,
+      "state_after": {
+        "section_file": "state-2.hybstate",
+        "section_magic": "HYBSTA03",
+        "section_bytes": 360159,
+        "index_state_bytes": 94,
+        "index_state_version": 3,
+        "total_bytes": 360253,
+        "manifest": {
+          "bytes": 659,
+          "magic": "HYBMAN02",
+          "flags": "0x01f7"
+        }
+      },
+      "files_after": [
+        "INDEX-STATE.json",
+        "MANIFEST",
+        "WRITER.LOCK",
+        "documents-1.hybseg",
+        "documents-2.hybseg",
+        "lexical-1.hyblex",
+        "lexical-2.hyblex",
+        "profile-1.hybprf",
+        "profile-2.hybprf",
+        "source-1.hybsrc",
+        "source-2.hybsrc",
+        "state-1.hybstate",
+        "state-2.hybstate"
+      ]
+    },
+    {
+      "run": 1,
+      "label": "before_on",
+      "ms": 57.118417,
+      "changed": 1,
+      "generation": 2,
+      "error": null,
+      "state_after": {
+        "section_file": "state-2.hybstate",
+        "section_magic": "HYBSTA03",
+        "section_bytes": 360159,
+        "index_state_bytes": 94,
+        "index_state_version": 3,
+        "total_bytes": 360253,
+        "manifest": {
+          "bytes": 779,
+          "magic": "HYBMAN02",
+          "flags": "0x03ff"
+        }
+      },
+      "files_after": [
+        "INDEX-STATE.json",
+        "MANIFEST",
+        "WRITER.LOCK",
+        "documents-1.hybseg",
+        "documents-2.hybseg",
+        "filename-lexical-1.hyblex",
+        "filename-lexical-2.hyblex",
+        "filenames-1.hybseg",
+        "filenames-2.hybseg",
+        "lexical-1.hyblex",
+        "lexical-2.hyblex",
+        "profile-1.hybprf",
+        "profile-2.hybprf",
+        "source-1.hybsrc",
+        "source-2.hybsrc",
+        "state-1.hybstate",
+        "state-2.hybstate"
+      ]
+    },
+    {
+      "run": 1,
+      "label": "after_off",
+      "ms": 42.087083,
+      "changed": 1,
+      "generation": 2,
+      "error": null,
+      "state_after": {
+        "section_file": "state-2.hybstate",
+        "section_magic": "HYBSTA03",
+        "section_bytes": 360159,
+        "index_state_bytes": 94,
+        "index_state_version": 3,
+        "total_bytes": 360253,
+        "manifest": {
+          "bytes": 659,
+          "magic": "HYBMAN02",
+          "flags": "0x01f7"
+        }
+      },
+      "files_after": [
+        "INDEX-STATE.json",
+        "MANIFEST",
+        "WRITER.LOCK",
+        "documents-1.hybseg",
+        "documents-2.hybseg",
+        "lexical-1.hyblex",
+        "lexical-2.hyblex",
+        "profile-1.hybprf",
+        "profile-2.hybprf",
+        "source-1.hybsrc",
+        "source-2.hybsrc",
+        "state-1.hybstate",
+        "state-2.hybstate"
+      ]
+    },
+    {
+      "run": 1,
+      "label": "after_on",
+      "ms": 45.48525,
+      "changed": 1,
+      "generation": 2,
+      "error": null,
+      "state_after": {
+        "section_file": "state-2.hybstate",
+        "section_magic": "HYBSTA03",
+        "section_bytes": 360159,
+        "index_state_bytes": 94,
+        "index_state_version": 3,
+        "total_bytes": 360253,
+        "manifest": {
+          "bytes": 779,
+          "magic": "HYBMAN02",
+          "flags": "0x03ff"
+        }
+      },
+      "files_after": [
+        "INDEX-STATE.json",
+        "MANIFEST",
+        "WRITER.LOCK",
+        "documents-1.hybseg",
+        "documents-2.hybseg",
+        "filename-lexical-1.hyblex",
+        "filename-lexical-2.hyblex",
+        "filenames-1.hybseg",
+        "filenames-2.hybseg",
+        "lexical-1.hyblex",
+        "lexical-2.hyblex",
+        "profile-1.hybprf",
+        "profile-2.hybprf",
+        "source-1.hybsrc",
+        "source-2.hybsrc",
+        "state-1.hybstate",
+        "state-2.hybstate"
+      ]
+    },
+    {
+      "run": 1,
+      "label": "upgrade_off",
+      "ms": 43.611541,
+      "changed": 1,
+      "generation": 2,
+      "error": null,
+      "state_after": {
+        "section_file": "state-2.hybstate",
+        "section_magic": "HYBSTA03",
+        "section_bytes": 360159,
+        "index_state_bytes": 94,
+        "index_state_version": 3,
+        "total_bytes": 360253,
+        "manifest": {
+          "bytes": 659,
+          "magic": "HYBMAN02",
+          "flags": "0x01f7"
+        }
+      },
+      "files_after": [
+        "INDEX-STATE.json",
+        "MANIFEST",
+        "WRITER.LOCK",
+        "documents-1.hybseg",
+        "documents-2.hybseg",
+        "lexical-1.hyblex",
+        "lexical-2.hyblex",
+        "profile-1.hybprf",
+        "profile-2.hybprf",
+        "source-1.hybsrc",
+        "source-2.hybsrc",
+        "state-1.hybstate",
+        "state-2.hybstate"
+      ]
+    },
+    {
+      "run": 1,
+      "label": "upgrade_on",
+      "ms": 45.733125,
+      "changed": 1,
+      "generation": 2,
+      "error": null,
+      "state_after": {
+        "section_file": "state-2.hybstate",
+        "section_magic": "HYBSTA03",
+        "section_bytes": 360159,
+        "index_state_bytes": 94,
+        "index_state_version": 3,
+        "total_bytes": 360253,
+        "manifest": {
+          "bytes": 779,
+          "magic": "HYBMAN02",
+          "flags": "0x03ff"
+        }
+      },
+      "files_after": [
+        "INDEX-STATE.json",
+        "MANIFEST",
+        "WRITER.LOCK",
+        "documents-1.hybseg",
+        "documents-2.hybseg",
+        "filename-lexical-1.hyblex",
+        "filename-lexical-2.hyblex",
+        "filenames-1.hybseg",
+        "filenames-2.hybseg",
+        "lexical-1.hyblex",
+        "lexical-2.hyblex",
+        "profile-1.hybprf",
+        "profile-2.hybprf",
+        "source-1.hybsrc",
+        "source-2.hybsrc",
+        "state-1.hybstate",
+        "state-2.hybstate"
+      ]
+    },
+    {
+      "run": 2,
+      "label": "before_off",
+      "ms": 50.44175,
+      "changed": 1,
+      "generation": 2,
+      "error": null
+    },
+    {
+      "run": 2,
+      "label": "before_on",
+      "ms": 53.615958,
+      "changed": 1,
+      "generation": 2,
+      "error": null
+    },
+    {
+      "run": 2,
+      "label": "after_off",
+      "ms": 36.275166,
+      "changed": 1,
+      "generation": 2,
+      "error": null
+    },
+    {
+      "run": 2,
+      "label": "after_on",
+      "ms": 44.696417,
+      "changed": 1,
+      "generation": 2,
+      "error": null
+    },
+    {
+      "run": 2,
+      "label": "upgrade_off",
+      "ms": 40.049375,
+      "changed": 1,
+      "generation": 2,
+      "error": null
+    },
+    {
+      "run": 2,
+      "label": "upgrade_on",
+      "ms": 44.964916,
+      "changed": 1,
+      "generation": 2,
+      "error": null
+    },
+    {
+      "run": 3,
+      "label": "before_off",
+      "ms": 53.576875,
+      "changed": 1,
+      "generation": 2,
+      "error": null
+    },
+    {
+      "run": 3,
+      "label": "before_on",
+      "ms": 57.51825,
+      "changed": 1,
+      "generation": 2,
+      "error": null
+    },
+    {
+      "run": 3,
+      "label": "after_off",
+      "ms": 34.204041,
+      "changed": 1,
+      "generation": 2,
+      "error": null
+    },
+    {
+      "run": 3,
+      "label": "after_on",
+      "ms": 48.593792,
+      "changed": 1,
+      "generation": 2,
+      "error": null
+    },
+    {
+      "run": 3,
+      "label": "upgrade_off",
+      "ms": 36.681416,
+      "changed": 1,
+      "generation": 2,
+      "error": null
+    },
+    {
+      "run": 3,
+      "label": "upgrade_on",
+      "ms": 45.933666,
+      "changed": 1,
+      "generation": 2,
+      "error": null
+    },
+    {
+      "run": 4,
+      "label": "before_off",
+      "ms": 50.694458,
+      "changed": 1,
+      "generation": 2,
+      "error": null
+    },
+    {
+      "run": 4,
+      "label": "before_on",
+      "ms": 55.956125,
+      "changed": 1,
+      "generation": 2,
+      "error": null
+    },
+    {
+      "run": 4,
+      "label": "after_off",
+      "ms": 37.566333,
+      "changed": 1,
+      "generation": 2,
+      "error": null
+    },
+    {
+      "run": 4,
+      "label": "after_on",
+      "ms": 43.33575,
+      "changed": 1,
+      "generation": 2,
+      "error": null
+    },
+    {
+      "run": 4,
+      "label": "upgrade_off",
+      "ms": 40.225,
+      "changed": 1,
+      "generation": 2,
+      "error": null
+    },
+    {
+      "run": 4,
+      "label": "upgrade_on",
+      "ms": 45.743916,
+      "changed": 1,
+      "generation": 2,
+      "error": null
+    },
+    {
+      "run": 5,
+      "label": "before_off",
+      "ms": 48.864625,
+      "changed": 1,
+      "generation": 2,
+      "error": null
+    },
+    {
+      "run": 5,
+      "label": "before_on",
+      "ms": 52.221167,
+      "changed": 1,
+      "generation": 2,
+      "error": null
+    },
+    {
+      "run": 5,
+      "label": "after_off",
+      "ms": 39.83775,
+      "changed": 1,
+      "generation": 2,
+      "error": null
+    },
+    {
+      "run": 5,
+      "label": "after_on",
+      "ms": 48.031292,
+      "changed": 1,
+      "generation": 2,
+      "error": null
+    },
+    {
+      "run": 5,
+      "label": "upgrade_off",
+      "ms": 43.158625,
+      "changed": 1,
+      "generation": 2,
+      "error": null
+    },
+    {
+      "run": 5,
+      "label": "upgrade_on",
+      "ms": 41.106042,
+      "changed": 1,
+      "generation": 2,
+      "error": null
+    }
+  ],
+  "before_library_on_after": {
+    "after_off": {
+      "open": {
+        "version": "2.11.0",
+        "opened": true
+      },
+      "queries": [
+        {
+          "query": "content",
+          "paths": [
+            "group-30/doc-03056.md",
+            "group-47/doc-04784.md",
+            "group-45/doc-04528.md",
+            "group-85/doc-08576.md",
+            "group-22/doc-02224.md"
+          ]
+        },
+        {
+          "query": "filename",
+          "error": "ss_query: FilenameIndexUnavailable"
+        },
+        {
+          "query": "both",
+          "error": "ss_query: FilenameIndexUnavailable"
+        }
+      ],
+      "update": {
+        "apply_ms": 59.475459,
+        "changed": 1,
+        "generation": 2,
+        "error": null
+      },
+      "after_update": {
+        "section_file": "state-2.hybstate",
+        "section_magic": "HYBSTA03",
+        "section_bytes": 360159,
+        "index_state_bytes": 94,
+        "index_state_version": 3,
+        "total_bytes": 360253,
+        "manifest": {
+          "bytes": 659,
+          "magic": "HYBMAN02",
+          "flags": "0x01f7"
+        }
+      }
+    },
+    "after_on": {
+      "open": {
+        "version": "2.11.0",
+        "opened": true
+      },
+      "queries": [
+        {
+          "query": "content",
+          "paths": [
+            "group-30/doc-03056.md",
+            "group-47/doc-04784.md",
+            "group-45/doc-04528.md",
+            "group-85/doc-08576.md",
+            "group-22/doc-02224.md"
+          ]
+        },
+        {
+          "query": "filename",
+          "paths": [
+            "group-42/doc-04242.md",
+            "group-00/doc-00000.md",
+            "group-00/doc-00001.md",
+            "group-00/doc-00002.md",
+            "group-00/doc-00003.md"
+          ]
+        },
+        {
+          "query": "both",
+          "paths": [
+            "group-42/doc-04242.md",
+            "group-30/doc-03056.md",
+            "group-47/doc-04784.md",
+            "group-45/doc-04528.md",
+            "group-85/doc-08576.md"
+          ]
+        }
+      ],
+      "update": {
+        "apply_ms": 61.460958,
+        "changed": 1,
+        "generation": 2,
+        "error": null
+      },
+      "after_update": {
+        "section_file": "state-2.hybstate",
+        "section_magic": "HYBSTA03",
+        "section_bytes": 360159,
+        "index_state_bytes": 94,
+        "index_state_version": 3,
+        "total_bytes": 360253,
+        "manifest": {
+          "bytes": 779,
+          "magic": "HYBMAN02",
+          "flags": "0x03ff"
+        }
+      }
+    }
+  },
+  "indexes": {
+    "before_off": {
+      "index_wall_ms": 647.7980410000001,
+      "manifest": {
+        "bytes": 736,
+        "magic": "HYBMAN02",
+        "flags": "0x01f7"
+      },
+      "files": [
+        "INDEX-STATE.json",
+        "MANIFEST",
+        "WRITER.LOCK",
+        "documents-1.hybseg",
+        "lexical-1.hyblex",
+        "profile-1.hybprf",
+        "source-1.hybsrc",
+        "state-1.hybstate"
+      ]
+    },
+    "before_on": {
+      "index_wall_ms": 640.1106249999997,
+      "manifest": {
+        "bytes": 856,
+        "magic": "HYBMAN02",
+        "flags": "0x03ff"
+      },
+      "files": [
+        "INDEX-STATE.json",
+        "MANIFEST",
+        "WRITER.LOCK",
+        "documents-1.hybseg",
+        "filename-lexical-1.hyblex",
+        "filenames-1.hybseg",
+        "lexical-1.hyblex",
+        "profile-1.hybprf",
+        "source-1.hybsrc",
+        "state-1.hybstate"
+      ]
+    },
+    "after_off": {
+      "index_wall_ms": 412.1712500000001,
+      "manifest": {
+        "bytes": 736,
+        "magic": "HYBMAN02",
+        "flags": "0x01f7"
+      },
+      "files": [
+        "INDEX-STATE.json",
+        "MANIFEST",
+        "WRITER.LOCK",
+        "documents-1.hybseg",
+        "lexical-1.hyblex",
+        "profile-1.hybprf",
+        "source-1.hybsrc",
+        "state-1.hybstate"
+      ]
+    },
+    "after_on": {
+      "index_wall_ms": 417.85366700000014,
+      "manifest": {
+        "bytes": 856,
+        "magic": "HYBMAN02",
+        "flags": "0x03ff"
+      },
+      "files": [
+        "INDEX-STATE.json",
+        "MANIFEST",
+        "WRITER.LOCK",
+        "documents-1.hybseg",
+        "filename-lexical-1.hyblex",
+        "filenames-1.hybseg",
+        "lexical-1.hyblex",
+        "profile-1.hybprf",
+        "source-1.hybsrc",
+        "state-1.hybstate"
+      ]
+    }
+  },
+  "filename_sections": {
+    "filenames-1.hybseg": {
+      "before_bytes": 490036,
+      "after_bytes": 490036,
+      "identical": true
+    },
+    "filename-lexical-1.hyblex": {
+      "before_bytes": 92952,
+      "after_bytes": 92952,
+      "identical": true
+    },
+    "filenames-2.hybseg": {
+      "before_bytes": 490036,
+      "after_bytes": 490036,
+      "identical": true
+    },
+    "filename-lexical-2.hyblex": {
+      "before_bytes": 92952,
+      "after_bytes": 92952,
+      "identical": true
+    }
+  },
+  "summary": {
+    "before_off": {
+      "open_p50_ms_by_round": [
+        5.3718125,
+        5.4833335
+      ],
+      "apply_ms_runs": [
+        55.118042,
+        50.44175,
+        53.576875,
+        50.694458,
+        48.864625
+      ],
+      "apply_p50_ms": 50.694458,
+      "apply_worst_ms": 55.118042
+    },
+    "before_on": {
+      "open_p50_ms_by_round": [
+        5.535271,
+        5.540729499999999
+      ],
+      "apply_ms_runs": [
+        57.118417,
+        53.615958,
+        57.51825,
+        55.956125,
+        52.221167
+      ],
+      "apply_p50_ms": 55.956125,
+      "apply_worst_ms": 57.51825
+    },
+    "after_off": {
+      "open_p50_ms_by_round": [
+        3.6883125000000003,
+        3.521083
+      ],
+      "apply_ms_runs": [
+        42.087083,
+        36.275166,
+        34.204041,
+        37.566333,
+        39.83775
+      ],
+      "apply_p50_ms": 37.566333,
+      "apply_worst_ms": 42.087083
+    },
+    "after_on": {
+      "open_p50_ms_by_round": [
+        3.4944375,
+        3.5461039999999997
+      ],
+      "apply_ms_runs": [
+        45.48525,
+        44.696417,
+        48.593792,
+        43.33575,
+        48.031292
+      ],
+      "apply_p50_ms": 45.48525,
+      "apply_worst_ms": 48.593792
+    },
+    "upgrade_off": {
+      "open_p50_ms_by_round": [],
+      "apply_ms_runs": [
+        43.611541,
+        40.049375,
+        36.681416,
+        40.225,
+        43.158625
+      ],
+      "apply_p50_ms": 40.225,
+      "apply_worst_ms": 43.611541
+    },
+    "upgrade_on": {
+      "open_p50_ms_by_round": [],
+      "apply_ms_runs": [
+        45.733125,
+        44.964916,
+        45.933666,
+        45.743916,
+        41.106042
+      ],
+      "apply_p50_ms": 45.733125,
+      "apply_worst_ms": 45.933666
+    }
+  },
+  "load_average_end": [
+    2.47119140625,
+    2.54931640625,
+    2.42529296875
+  ]
+}

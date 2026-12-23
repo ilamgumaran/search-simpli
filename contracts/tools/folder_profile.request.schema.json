@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.local/contracts/tools/folder_profile.request.schema.json",
+  "title": "folder_profile request",
+  "description": "The params object of the `folder_profile` tool. Counts over the files list_files gives for the same scope. Principal labels are never a caller field: the host supplies the scope (docs/tool-schemas.md).",
+  "type": "object",
+  "properties": {
+    "roots": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "maxItems": 64,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Root ids to search. Narrows the server's roots, never widens them; absent or null means every root the server allows."
+    },
+    "path_prefix": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Only files whose root-relative path starts with this. It narrows which files are counted, never N and df."
+    }
+  },
+  "additionalProperties": false,
+  "required": []
+}
