@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare whole-passage packing strategies on the real S7 tuning retrievals.
 
-Offline and aggregate only. No model, runtime feature, or held-out run.
+Offline and tuning only. No model, runtime feature, or held-out run.
 """
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ import local_context_score as score
 BUDGETS = (2048, 4096, 6000)
 POLICIES = ("prefix", "backfill", "dedup_backfill")
 TOP_K = 10
+LARGER, SMALLER = 6000, 4096
 
 
 def pack(units: list[dict], budget: int, policy: str) -> list[dict]:
@@ -85,6 +86,44 @@ def summarize(rows: list[tuple[dict, dict | None]]) -> dict:
     return report
 
 
+def paired_prefix(rows: list[tuple[dict, dict | None]]) -> dict:
+    """Compare two budgets case by case on one retrieval: each answer's units are packed twice, by prefix.
+
+    A measurement, not a gate. The design is pull request 31's, corrected as its review set. The packs are
+    nested (the smaller is always a prefix of the larger), so nothing can be gained at the smaller budget:
+    "only at the smaller" and "forbidden support added" are zero by construction, and the block says what
+    the aggregates of `budgets` already imply, case by case. Only tuning cases may be compared; ids only."""
+    result = {"larger_bytes": LARGER, "smaller_bytes": SMALLER, "paired_cases": 0,
+              "complete_at_both": 0, "complete_at_neither": 0,
+              "complete_only_at_larger": 0, "complete_only_at_smaller": 0,
+              "lost_required_parts": 0, "forbidden_support_dropped": 0,
+              "forbidden_support_added": 0, "changed_cases": []}
+    for case, answer in rows:
+        if case["split"] != "tuning":
+            raise ValueError("only tuning cases may be compared")
+        if answer is None or answer.get("error"):
+            continue
+        result["paired_cases"] += 1
+        old, new = (measure(case, pack(answer["units"], budget, "prefix")) for budget in (LARGER, SMALLER))
+        lost = old["required_parts_found"] - new["required_parts_found"]
+        cell = {(True, True): "complete_at_both", (False, False): "complete_at_neither",
+                (True, False): "complete_only_at_larger", (False, True): "complete_only_at_smaller"}
+        result[cell[(old["complete_evidence"], new["complete_evidence"])]] += 1
+        result["lost_required_parts"] += lost
+        result["forbidden_support_dropped"] += old["forbidden_support"] and not new["forbidden_support"]
+        result["forbidden_support_added"] += not old["forbidden_support"] and new["forbidden_support"]
+        if (lost or old["complete_evidence"] != new["complete_evidence"]
+                or old["forbidden_support"] != new["forbidden_support"]
+                or old["negative_with_passages"] != new["negative_with_passages"]):
+            result["changed_cases"].append({
+                "id": case["id"], "required_parts_lost": lost,
+                "complete": [old["complete_evidence"], new["complete_evidence"]],
+                "forbidden_support": [old["forbidden_support"], new["forbidden_support"]],
+                "negative_with_passages": [old["negative_with_passages"], new["negative_with_passages"]],
+            })
+    return result
+
+
 def replay(binary: Path, scratch: Path) -> dict:
     binary = binary.resolve(strict=True)
     fixture = score.DEFAULT_CASES
@@ -137,12 +176,13 @@ def replay(binary: Path, scratch: Path) -> dict:
                 "citations_checked": checked,
                 "citations_invalid": invalid,
                 "budgets": summarize(rows),
+                "paired_prefix": paired_prefix(rows),
             }
     finally:
         if folder.is_dir():
             score.gen.restore_permissions(folder)
     return {
-        "schema": "evidence-pack-replay-v1",
+        "schema": "evidence-pack-replay-v2",
         "fixture_sha256": score.sha256_file(fixture),
         "corpus_sha256": digest,
         "searchd_sha256": score.sha256_file(binary),

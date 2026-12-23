@@ -1,5 +1,7 @@
 # ADR 0003 · A full rebuild chooses its generation number under the writer lock
 
+**Later status (10 Dec 2026):** implemented by [S6-T20](../tasks/S6-T20.md) (merged 21 Nov 2026).
+
 **Status:** design note of [S6-T20](../tasks/S6-T20.md), Part 1, written from `main` at `3cf188b` before any code
 (21 Nov 2026). The maintainer chose the direction on 21 Nov 2026 ("choose the number under the writer lock");
 this note checks it against the code. Line numbers are `main`'s at `3cf188b`. Everything here is read from the

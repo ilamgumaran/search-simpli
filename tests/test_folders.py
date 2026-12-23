@@ -1,6 +1,7 @@
 """S3-T3: the Python reference for roots, apply_changes and visible-scope statistics."""
 
 import base64
+import builtins
 import hashlib
 import json
 import os
@@ -206,6 +207,104 @@ class FolderIndexTests(unittest.TestCase):
         self.assertEqual(strict_base64(base64.b64encode(b"x").decode()), b"x")
         for text in ("eA=", "eB==", "e A=", "eA==\n", "@@@@"):
             self.assertIsNone(strict_base64(text))
+
+    def test_an_update_that_changes_nothing_keeps_its_generation(self) -> None:
+        """S6-T56 (CAP-28): the cases of ruling 4 the reference can express, each on the engine's side.
+
+        The reference holds no sections, so it calls an update "nothing" when its own state is equal after
+        the call (roots, files with bytes, times and labels, skipped entries). The engine decides before it
+        builds and writes where it cannot tell; the two conflicts that cancel out are the one difference
+        (see the last two cases)."""
+        a, b = "# A\n\nalpha words\n", "# B\n\nbeta words\n"
+
+        def fresh() -> FolderIndex:
+            index = FolderIndex()
+            index.apply_changes({"roots": ROOTS, "changes": [
+                add_change("home", "a.md", a, mtime_ms=1000), add_change("home", "b.md", b, mtime_ms=2000),
+                add_change("school", "c.md", "# C\n\ngamma words\n", mtime_ms=3000),
+                {"op": "pending", "root_id": "home", "path": "later.md", "size": 99, "mtime_ms": 4000}]})
+            return index
+
+        kept = {
+            "an empty list": {"changes": []},
+            "a change with the stored bytes and the same time": {"changes": [dict(add_change("home", "a.md", a, mtime_ms=1000), op="change")]},
+            "an add of an existing path, same bytes and time": {"changes": [add_change("home", "b.md", b, mtime_ms=2000)]},
+            "a remove of a path the index does not hold": {"changes": [{"op": "remove", "root_id": "home", "path": "absent.md"}]},
+            "a rejected change": {"changes": [add_change("home", "x.md", "x", sha256="0" * 64)]},
+            "a move from a path the index does not hold": {"changes": [{"op": "move", "root_id": "home", "path": "m.md", "moved_from": "nothing.md"}]},
+            "two equal changes of one path": {"changes": [add_change("home", "a.md", a, mtime_ms=1000)] * 2},
+            "roots declared again as they are": {"roots": ROOTS, "changes": []},
+            "a remove_root of a root that is not there": {"changes": [{"op": "remove_root", "root_id": "absent"}]},
+            "a pending file with the same size and time": {"changes": [{"op": "pending", "root_id": "home", "path": "later.md", "size": 99, "mtime_ms": 4000}]},
+            "expect_generation right": {"expect_generation": 1, "changes": []},
+            # The engine writes here (it cannot tell that the bytes come back); the reference keeps.
+            "a remove, then an add of the same bytes and time": {"changes": [
+                {"op": "remove", "root_id": "home", "path": "a.md"}, add_change("home", "a.md", a, mtime_ms=1000)]},
+            "a change to other bytes, then back": {"changes": [
+                add_change("home", "a.md", b, mtime_ms=1000), add_change("home", "a.md", a, mtime_ms=1000)]},
+        }
+        written = {
+            "a change with the stored bytes and no time": {"changes": [dict(add_change("home", "a.md", a), op="change")]},
+            "a change with the stored bytes and another time": {"changes": [dict(add_change("home", "a.md", a, mtime_ms=1001), op="change")]},
+            "a change of the bytes": {"changes": [dict(add_change("home", "a.md", b, mtime_ms=1000), op="change")]},
+            "a move": {"changes": [{"op": "move", "root_id": "home", "path": "m.md", "moved_from": "a.md"}]},
+            "a root with another label": {"roots": [{"root_id": "home", "label": "Home, renamed"}], "changes": []},
+            "a root with required labels": {"roots": [{"root_id": "home", "required_labels": ["adults"]}], "changes": []},
+            "a root that stops retaining source": {"roots": [{"root_id": "home", "retain_source": False}], "changes": []},
+            "a new, empty root": {"roots": [{"root_id": "extra", "kind": "host"}], "changes": []},
+            "a remove_root of a root that is there": {"changes": [{"op": "remove_root", "root_id": "school"}]},
+            "a pending file with another size": {"changes": [{"op": "pending", "root_id": "home", "path": "later.md", "size": 5, "mtime_ms": 4000}]},
+        }
+        for name, request in kept.items():
+            with self.subTest(kept=name):
+                index = fresh()
+                before = (index.generation, json.dumps(index.list_files()), json.dumps(index.index_status()))
+                report = index.apply_changes(request)
+                self.assertIs(report.get("published"), False)
+                self.assertEqual(report["generation"], 1)
+                self.assertEqual((index.generation, json.dumps(index.list_files()), json.dumps(index.index_status())), before)
+        for name, request in written.items():
+            with self.subTest(written=name):
+                index = fresh()
+                report = index.apply_changes(request)
+                self.assertNotIn("published", report)
+                self.assertEqual((report["generation"], index.generation), (2, 2))
+        with self.assertRaises(ApplyError):
+            fresh().apply_changes({"expect_generation": 7, "changes": []})
+        # Nothing has been published before the first call: an empty first call publishes generation 1.
+        first = FolderIndex().apply_changes({"changes": []})
+        self.assertEqual(first["generation"], 1)
+        self.assertNotIn("published", first)
+
+    def test_a_kept_generation_has_no_file_name_section_to_be_damaged(self) -> None:
+        """S6-T57 (CAP-28, FR-58): the engine's 0.13.16 kept a generation whose file-name catalog or file-name
+        word section was damaged or absent, which every update before it mended. The reference holds no
+        section and no folder (its generation is in memory), so the fault has no place in it: the state it
+        holds has no file-name catalog or word section, and an update that changes nothing, which it keeps,
+        reads and writes no file."""
+        index = FolderIndex()
+        index.apply_changes({"roots": ROOTS, "changes": [add_change("home", "a.md", "# A\n\nalpha words\n", mtime_ms=1000)]})
+        names = [name for name in vars(index) if any(word in name.lower() for word in ("filename", "catalog", "section", "path", "dir"))]
+        self.assertEqual(names, [])
+        opened: list[str] = []
+        # `folders.py` reads a `file` change through `os.open` and `os.fdopen` as well as `open`
+        # (S6-T57 review R8), so all three are watched.
+        saved = (builtins.open, os.open, os.fdopen)
+
+        def watch(original):  # type: ignore[no-untyped-def]
+            def watched(*args, **kwargs):  # type: ignore[no-untyped-def]
+                opened.append(str(args[:1]))
+                return original(*args, **kwargs)
+
+            return watched
+
+        builtins.open, os.open, os.fdopen = watch(saved[0]), watch(saved[1]), watch(saved[2])  # type: ignore[assignment]
+        try:
+            report = index.apply_changes({"changes": []})
+        finally:
+            builtins.open, os.open, os.fdopen = saved
+        self.assertIs(report.get("published"), False)
+        self.assertEqual(opened, [])
 
 
 if __name__ == "__main__":

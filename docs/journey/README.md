@@ -46,7 +46,10 @@ Works the same in CLI or web.
    you are new to the project (or returning after a gap).
 2. Read [`PROJECT-STATE.md`](../../PROJECT-STATE.md) for exact current behavior
    and the commands that work today.
-3. Pick work from [`03-next.md`](03-next.md) — it names the next task and why.
+3. Find the order of work in the plans first: the
+   [objective plan](../plans/2026-11-16-objective-plan.md) and the
+   [S7 plan](../plans/2026-12-06-local-context-retrieval-plan.md) (the one queue from 6 Dec 2026).
+   Then pick work from [`03-next.md`](03-next.md) — it names the next task and why.
 4. Confirm the ground is where you think it is:
 
    ```sh
@@ -68,8 +71,9 @@ Works the same in CLI or web.
 Before the session ends (this is what makes the next one cheap):
 
 1. Update [`PROJECT-STATE.md`](../../PROJECT-STATE.md) — exact behavior, evidence, next step.
-2. Append to [`EXPERIMENTS.md`](../../EXPERIMENTS.md) if you ran an experiment —
-   including what failed.
+2. Record an experiment, including what failed, in its task file (and in `PROJECT-STATE.md`);
+   [`EXPERIMENTS.md`](../../EXPERIMENTS.md) holds the long entries to 14 Nov 2026 and a pointer to
+   the task files since.
 3. Update [`03-next.md`](03-next.md) — what is now next, what got unblocked.
 4. Add a dated entry to [`04-evolution.md`](04-evolution.md) **only if the
    direction, a principle, or a durable decision changed.** Routine progress does

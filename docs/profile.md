@@ -1,6 +1,6 @@
 # A profile per file (`profile`, `folder_profile`)
 
-Status: built in S6-T28 Part 2 on `task/S6-T28` (contract 2.11.0, Dart 0.13.0); not merged.
+Status: merged on 3 Dec 2026 as `9f3bb63c` (S6-T28; contract 2.11.0, Dart package 0.13.0). The text below was written before the merge; the code and `contracts/tools/profile.*.schema.json` decide where they differ.
 Requirement: [CAP-27](requirements/cap-27-a-profile-per-file.md) (FR-46 to FR-50, NFR-22 to NFR-24).
 Design and measurements: [ADR 0007](decisions/0007-a-profile-per-file.md).
 

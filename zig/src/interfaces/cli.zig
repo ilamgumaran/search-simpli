@@ -191,7 +191,8 @@ pub const usage_text =
         \\  apply <dir> --changes <file> [--expect-generation N]
         \\                       [--allow-file-reads] [--filename-index] [--json]
         \\                       publish one new generation from host-fed
-        \\                       changes (docs/folder-knowledge-
+        \\                       changes (none when they change nothing)
+        \\                       (docs/folder-knowledge-
         \\                       implementation.md section 6); prints a
         \\                       summary, or the full report with --json.
         \\                       `file` changes are read only with
@@ -987,7 +988,11 @@ pub fn runIndex(
             try json.objectField("recovered");
             try json.write(why);
         }
-        if (options.caps.keep_generations != null) {
+        if (report.kept) {
+            try json.objectField("published");
+            try json.write(false);
+        }
+        if (options.caps.keep_generations != null and !report.kept) {
             try json.objectField("pruned_files");
             try json.write(report.pruned_files);
             try json.objectField("prune_failures");
@@ -1953,5 +1958,7 @@ fn printApply(output: *std.Io.Writer, value: std.json.Value) !void {
     }
     try output.print(" rejected={d} conflicts={d}", .{ field(value, "rejected").array.items.len, field(value, "conflicts").array.items.len });
     if (field(value, "recovered") == .string) try output.print(" recovered={s}", .{jsonText(field(value, "recovered"))});
+    // S6-T56 (CAP-28): the report carries the field only when the update kept its generation.
+    if (field(value, "published") == .bool) try output.writeAll(" published=false");
     try output.writeByte('\n');
 }

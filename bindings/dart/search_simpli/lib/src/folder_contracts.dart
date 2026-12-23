@@ -394,6 +394,13 @@ class ApplyChangesReport {
   /// started from an empty table: the host must send its files again.
   final String? recovered;
 
+  /// `false` when the update changed nothing and kept its generation
+  /// (contract 2.12.0, CAP-28): nothing was written and [generation] is the
+  /// one that stays current, so a caller that sends `expect_generation`
+  /// takes the number from the report, not the last number plus one. `true`
+  /// for a generation written, and when the report has no such field.
+  final bool published;
+
   ApplyChangesReport._(this.json)
       : generation = json['generation']! as int,
         analyzerId = json['analyzer_id']! as String,
@@ -413,7 +420,8 @@ class ApplyChangesReport {
         documents = json['documents']! as int,
         terms = json['terms']! as int,
         postings = json['postings']! as int,
-        recovered = json['recovered'] as String?;
+        recovered = json['recovered'] as String?,
+        published = json['published'] as bool? ?? true;
 
   factory ApplyChangesReport.fromJson(Map<String, Object?> json) => ApplyChangesReport._(json);
 

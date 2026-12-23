@@ -366,8 +366,10 @@ pub const Keyer = struct {
                 try appendUtf8(a, &self.folded, simpleFold(cp));
             }
         }
-        const normalized = try nfc.normalize(a, self.folded.items);
-        defer a.free(normalized);
+        var nfc_stack = std.heap.stackFallback(512, a);
+        const na = nfc_stack.get();
+        const normalized = try nfc.normalize(na, self.folded.items);
+        defer na.free(normalized);
         // The v2 split of the folded text.
         try decode(a, normalized, &self.cps);
         var kept: usize = 0;
@@ -404,8 +406,10 @@ pub const Keyer = struct {
         const a = self.allocator;
         defer self.run.clearRetainingCapacity();
         var piece: []const u8 = self.run.items;
+        var nfc_stack = std.heap.stackFallback(512, a);
+        const na = nfc_stack.get();
         var owned: ?[]u8 = null;
-        defer if (owned) |o| a.free(o);
+        defer if (owned) |o| na.free(o);
         if (!isAscii(piece)) {
             // A: decompose, map the eight letters, drop U+0300-U+036F after a-z, NFC.
             self.marks.clearRetainingCapacity();
@@ -428,7 +432,7 @@ pub const Keyer = struct {
                     latin_base = cp >= 'a' and cp <= 'z';
                 }
             }
-            owned = try nfc.normalize(a, self.marked.items);
+            owned = try nfc.normalize(na, self.marked.items);
             piece = owned.?;
         }
         if (self.fa_only) {

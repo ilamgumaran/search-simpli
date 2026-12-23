@@ -1023,6 +1023,12 @@ class IndexFolderReport {
   final int? prunedFiles;
   final int? pruneFailures;
 
+  /// `false` when the update changed nothing and kept its generation
+  /// (contract 2.12.0, CAP-28): nothing was written, [generation] is the one
+  /// that stays current, and no file was pruned. `true` for a generation
+  /// written, and for a report with no such field (an engine before 2.12.0).
+  final bool published;
+
   const IndexFolderReport({
     required this.generation,
     required this.analyzerId,
@@ -1043,6 +1049,7 @@ class IndexFolderReport {
     this.recoveredRaw,
     this.prunedFiles,
     this.pruneFailures,
+    this.published = true,
   });
 
   factory IndexFolderReport.fromJson(Map<String, Object?> json) =>
@@ -1077,6 +1084,7 @@ class IndexFolderReport {
         recoveredRaw: json['recovered'] as String?,
         prunedFiles: json['pruned_files'] as int?,
         pruneFailures: json['prune_failures'] as int?,
+        published: json['published'] as bool? ?? true,
       );
 
   Map<String, Object?> toJson() => {
@@ -1098,6 +1106,7 @@ class IndexFolderReport {
     if (recoveredRaw != null) 'recovered': recoveredRaw,
     if (prunedFiles != null) 'pruned_files': prunedFiles,
     if (pruneFailures != null) 'prune_failures': pruneFailures,
+    if (!published) 'published': false,
   };
 
   @override

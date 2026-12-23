@@ -118,9 +118,9 @@ time range, large file): that is what a baseline is for.
 
 | Task | What | Changes the engine | Needs |
 | --- | --- | --- | --- |
-| S7-T1 | The new folder, the 58 cases, the freeze and their tests | no | nothing |
-| S7-T2 | The scorer for them and the baseline on `main`; the 181 rerun as the control | no | S7-T1 |
-| S7-T3 | The measured baseline: process and query time, peak memory, bytes read and written per update, index size at 1k, 10k and 100k files and a heavy-tailed mix; one changed file, 1 % churn, delete, rename | no (measured from outside) | a quiet, awake Mac |
+| S7-T1 (**merged 6 Dec**, `05d2d3e5`) | The new folder, the 58 cases, the freeze and their tests | no | nothing |
+| S7-T2 (**merged 6 Dec**, `f6e2422c`) | The scorer for them and the baseline on `main`; the 181 rerun as the control | no | S7-T1 |
+| S7-T3 (**merged 7 Dec**, `3abc574b`: [the baseline](../measured-baseline.md); with S7-T3a, the index size budget script, merged 7 Dec as `936dd989`) | The measured baseline: process and query time, peak memory, bytes read and written per update, index size at 1k, 10k and 100k files and a heavy-tailed mix; one changed file, 1 % churn, delete, rename | no (measured from outside) | a quiet, awake Mac |
 | S7-T4 (**merged 7 Dec**: [the comparison](../engine-comparison-fts5.md)) | SQLite FTS5 comparator with the same passages and payload. First step: an engine adapter in the S7-T3 harness (it is written to `searchd`'s commands today), and a start-cost cell per engine. Also measured, from the review of 7 Dec (LC-02): the consumer app's shape, twelve slices of 2,000 new small files handed in one after another, with time, bytes written and peak memory per slice | no | S7-T3's corpora |
 | S7-T5 | Capability draft: one given file, the `auto` mode, kind and time filters, navigation labelled apart from evidence, one coverage vocabulary (the proposal's A1 to A3). From the review of 7 Dec (LC-01): navigation results sit outside the evidence budget; a byte budget is a request field; "changed during the read" is reported beside the answer, so CAP-20's parity holds; coverage includes what only the host knows for an index fed by `apply_changes` (files not downloaded from a synced folder, unreadable, skipped by kind), reported by the host in a stated vocabulary; the same evidence through the command line and the agent tools (17 against 23 of 38 today) is a gate | documents only | S7-T2's baseline; the maintainer's approval (step 6b) before S7-T6 |
 | S7-T6 onward | The capability built, one behaviour per task, each scored on the suite and the control | yes | S7-T5 approved; D4 for the passage parts |
@@ -207,13 +207,13 @@ dominate a caller's time, the cheaper answer is the one already planned
 - **D3.** E7: the extractor seam as a data contract first, the Rust helper as
   one producer. This changes the proposal's B1; it follows from phones not
   running helper processes.
-- **D4.** [S6-T27](../tasks/S6-T27.md) (several passages per file, exact copies
+- **D4 (decided 23 Dec 2026: merge with the shortfall recorded, after the branch is brought up to `main` and measured again).** [S6-T27](../tasks/S6-T27.md) (several passages per file, exact copies
   collapse) is verified and unmerged: three passages per file reach 7 of 11
   typed questions where the bar was 8. Merge with the shortfall recorded, or
   hold? The proposal's A2 builds on it.
 - **D5.** The capability drafts (S7-T5, S7-B1) will come to you for the
   approval the process requires; an agent may not approve its own.
-- **D6.** The semantic evidence cache: park it after this review (the
+- **D6 (decided 23 Dec 2026: parked).** The semantic evidence cache: park it after this review (the
   recommendation: on today's search numbers there is little time for it to
   save; it cannot be served before CAP-21 is decided, though an embedding's
   cost can be measured offline now), or ask for the shadow replay on real
@@ -221,7 +221,7 @@ dominate a caller's time, the cheaper answer is the one already planned
   independent review of the pull request is
   [here](../reviews/2026-12-06-pr-26-semantic-evidence-cache.md); its
   follow-ups P3 to P7 are for the proposal's author.
-- **D7.** Query expansion (pull request 27: a new `searchd expand` command
+- **D7 (decided 23 Dec 2026: not now; the pull request stays open and unmerged).** Query expansion (pull request 27: a new `searchd expand` command
   and 14 public core names, built as a prototype): does it belong in the work
   now? The independent review is
   [here](../reviews/2026-12-06-pr-27-lexical-first-expansion.md) and says do
@@ -360,7 +360,9 @@ about 3); sizes, bytes and memory do not depend on that.
   9 Dec: [do not merge as one change](../reviews/2026-12-09-pr-31-evidence-budget-pairs-and-model-smoke.md);
   the per-case comparison could be taken after S6-T40 with follow-ups; the
   model smoke waits for the maintainer's answer to pull request 29's
-  questions.
+  questions. The comparison was taken in
+  [S6-T43](../tasks/S6-T43.md) (the model smoke was not): 17 and 23 cases
+  complete at both budgets, none only at the larger (measured) and none only at the smaller (which cannot happen: the packs are nested), on the two surfaces.
 - **`main`'s checks (10 Dec):** red from the documents-only merge of pull
   request 29 (`7cec7d9a`) on a wall-clock timing test that a loaded runner
   fails; [S6-T42](../tasks/S6-T42.md), merged the same day, makes the two

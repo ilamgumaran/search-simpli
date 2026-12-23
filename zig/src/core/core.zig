@@ -658,6 +658,7 @@ pub const lexical_segment = @import("lexical_segment.zig");
 pub const lifecycle = @import("lifecycle.zig");
 pub const mapped_sections_test = @import("mapped_sections_test.zig");
 pub const manifest = @import("manifest.zig");
+pub const manifest_identity_test = @import("manifest_identity_test.zig");
 pub const manifest_inplace_test = @import("manifest_inplace_test.zig");
 pub const manifest_read_test = @import("manifest_read_test.zig");
 pub const nfc = @import("nfc.zig");
@@ -686,6 +687,10 @@ pub const verb_forms = @import("verb_forms.zig");
 pub const verb_forms_test = @import("verb_forms_test.zig");
 pub const named_scratch_test = @import("named_scratch_test.zig");
 pub const write_mapping_test = @import("write_mapping_test.zig");
+pub const update_release_test = @import("update_release_test.zig");
+pub const kept_generation_test = @import("kept_generation_test.zig");
+pub const meta_release_test = @import("meta_release_test.zig");
+pub const apply_manifest_once_test = @import("apply_manifest_once_test.zig");
 pub const write_scratch = @import("write_scratch.zig");
 pub const write_scratch_test = @import("write_scratch_test.zig");
 
@@ -727,6 +732,7 @@ comptime {
         _ = lifecycle;
         _ = mapped_sections_test;
         _ = manifest;
+        _ = manifest_identity_test;
         _ = manifest_inplace_test;
         _ = manifest_read_test;
         _ = nfc;
@@ -755,6 +761,10 @@ comptime {
         _ = verb_forms_test;
         _ = named_scratch_test;
         _ = write_mapping_test;
+        _ = update_release_test;
+        _ = kept_generation_test;
+        _ = meta_release_test;
+        _ = apply_manifest_once_test;
         _ = write_scratch;
         _ = write_scratch_test;
     }

@@ -1487,6 +1487,17 @@ pub fn applyChanges(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, r
     return .{ .ok = out.written() };
 }
 
+/// S6-T56 (CAP-28, FR-55): whether an `applyChanges` result is the report of an update that kept
+/// its generation (`apply.writeReportJson` ends such a report with `"published":false`, and no
+/// other report holds the field). A server reloads its index after an update that published,
+/// and only then.
+pub fn keptGeneration(result: Result) bool {
+    return switch (result) {
+        .ok => |text| std.mem.endsWith(u8, text, ",\"published\":false}"),
+        .failed => false,
+    };
+}
+
 /// The options a surface accepts for `apply_changes` (`ss_apply_changes`'s
 /// `opts_json`): `{allow_file_reads?, max_file_bytes?, max_total_bytes?,
 /// analyzer?, max_chars?, overlap_lines?, keep_generations?}`.

@@ -60,6 +60,8 @@ stay in force.
 
 ## Where the engine stands against it
 
+**As of 16 Nov 2026; this table is not today's state.** What has changed since is in the block "Since 16 Nov 2026" after the table and in [PROJECT-STATE.md](../../PROJECT-STATE.md); the figures and file paths in the rows are those of 16 Nov (the path `zig/src/abi.zig` is now `zig/src/interfaces/abi.zig`).
+
 Measured on `main` at `efbdd0e`, 16 Nov 2026, macOS arm64, `ReleaseSmall`, on the
 generated timing corpus (`scripts/gen_timing_corpus.py`, invented high-vocabulary
 text), one run each, so the timings are indications and the byte counts are exact.
@@ -78,6 +80,13 @@ text), one run each, so the timings are indications and the byte counts are exac
 | 4. Web | **Gap.** No WebAssembly build and no JavaScript binding. | no `wasm` target in `zig/build.zig` |
 | 5. Core apart from interfaces | **Holds in fact, not in structure.** No core file imports an interface file, but all 78 files (45 without tests and benchmarks) sit in one flat `zig/src/`, and nothing stops a future change from crossing the line. | import graph, this review |
 | 6. Contributor documents | **Gap.** No `CONTRIBUTING.md`; the README carries task history ahead of what the project is and how to use it; the roadmap predates most of the engine. | `README.md`, [roadmap](../roadmap.md) |
+
+**Since 16 Nov 2026** (from the task files' State lines and `PROJECT-STATE.md`; each is the state of the task, not a new priority):
+
+- Direct search: met since S6-T2 (16 Nov). Disk: the index is 1.89 times the corpus on the same generated folder (4.44 before; [S6-T4](../tasks/S6-T4.md) to [S6-T9](../tasks/S6-T9.md)). Core apart from interfaces: the files sit in `core/`, `ops/` and `interfaces/` with a checker (B2, [S6-T14](../tasks/S6-T14.md); B3, the public core API, [S6-T16](../tasks/S6-T16.md)). Contributor documents: `CONTRIBUTING.md` exists ([S6-T1](../tasks/S6-T1.md)).
+- Tools: twelve (`scan`, `profile`, `folder_profile` added; contracts 2.11.0).
+- The libraries ship ReleaseFast ([S6-T29](../tasks/S6-T29.md)); sizes are in the [README](../../README.md#what-is-measured-and-what-is-not-there-yet).
+- Still a gap: the web (F), and semantic matches for an index `searchd` built (E, [CAP-21](../requirements/cap-21-host-supplied-vectors.md): open, the owner's).
 
 ### Disk use, measured
 
@@ -227,9 +236,9 @@ the C ABI gets its capability document first.
 | Step | What | Why it is in this order |
 | --- | --- | --- |
 | H1 | **A judged set for the outcome.** Questions over an invented mixed-text folder, each with the files and the passages a good answer needs, scored end to end: was the right file found, was the right passage returned. Today's engine is measured on it before anything changes. | Nothing below can be called "done well" without a number; the existing judged sets score ranking, not whether the answering passage came back. |
-| H2 | **All the text.** List every plain-text kind a folder can hold (notes, data files, markup, source, logs, exports), say which the engine reads today (19 extensions) and which it skips, and read the ones that are text. Files with no or an unknown extension are sniffed, not skipped. **Built** as [S6-T23](../tasks/S6-T23.md) (Part 1 [decision 0005](../decisions/0005-which-files-are-text.md), accepted 22 Nov 2026; Part 2 on `task/S6-T23`, 23 Nov 2026, verified PASS with findings and reworked the same day (the 19 extensions read as before, not sniffed), timing owed, not merged): `text-sniff-v1`, contract 2.9.0; judged set complete 100 / 109 → 109 / 127 (`both`) and 110 / 118 → 120 / 137 (`content`); the readable-now questions it worsens are listed for H5 and H6. | "Take all the text in first." A file that is never read cannot be found. |
-| H3 | **Pattern search.** A query-time scan for an exact phrase or a pattern over the files' text, returning cited lines, beside the ranked search: for the question a ranked search answers badly (an exact string, a number, a code, a line shape). | The maintainer's "simple token match"; it is also the oracle a ranked answer can be checked against. |
-| H4 | **A profile per file.** A prepared record of what a file holds: its kind, script and language, title and headings, its commonest distinctive terms, dates and numbers it carries, its size and shape (prose, table, list, log). Served as its own answer ("what is in this folder", "which files are about X") and given to a language model with the evidence. | "Know what kind of data is present in each file." Prepared metadata is now allowed. |
+| H2 | **All the text.** List every plain-text kind a folder can hold (notes, data files, markup, source, logs, exports), say which the engine reads today (19 extensions) and which it skips, and read the ones that are text. Files with no or an unknown extension are sniffed, not skipped. **Built** as [S6-T23](../tasks/S6-T23.md) (Part 1 [decision 0005](../decisions/0005-which-files-are-text.md), accepted 22 Nov 2026; Part 2 on `task/S6-T23`, 23 Nov 2026, verified PASS with findings and reworked the same day (the 19 extensions read as before, not sniffed), timing taken, 166 of 166 judged cells pass; **merged 23 Nov 2026**): `text-sniff-v1`, contract 2.9.0; judged set complete 100 / 109 → 109 / 127 (`both`) and 110 / 118 → 120 / 137 (`content`); the readable-now questions it worsens are listed for H5 and H6. | "Take all the text in first." A file that is never read cannot be found. |
+| H3 | **Pattern search** (**merged 29 Nov 2026**, [S6-T24](../tasks/S6-T24.md), `scan`). A query-time scan for an exact phrase or a pattern over the files' text, returning cited lines, beside the ranked search: for the question a ranked search answers badly (an exact string, a number, a code, a line shape). | The maintainer's "simple token match"; it is also the oracle a ranked answer can be checked against. |
+| H4 | **A profile per file** (**merged 3 Dec 2026**, [S6-T28](../tasks/S6-T28.md), first half: `profile` and `folder_profile`). A prepared record of what a file holds: its kind, script and language, title and headings, its commonest distinctive terms, dates and numbers it carries, its size and shape (prose, table, list, log). Served as its own answer ("what is in this folder", "which files are about X") and given to a language model with the evidence. | "Know what kind of data is present in each file." Prepared metadata is now allowed. |
 | H5 | **The relevant parts.** Passage choice measured on H1 and improved: the passage that answers, its neighbours when the answer spans them, and the open follow-ups in G that concern passages. | Answers are only as good as the passages handed over. |
 | H6 | **Refinement.** Semantic matches for a folder the engine indexed (E, [CAP-21](../requirements/cap-21-host-supplied-vectors.md)), and the language-model loop (query rewording, re-reading with H3, re-ranking with H4's profiles), each kept only if H1's score rises. | Refinement comes after the base, and is judged against it. |
 
@@ -243,10 +252,14 @@ content only; 9 and 36 complete within 4,096 bytes with file names and content,
 [testing](../testing/scenarios-engine-2026-11-22.md) (81 pass, 25 surprise,
 7 fail).
 
-**Paused for review, 22 Nov 2026.** H3 to H6 are specified in detail, with
-questions for reviewers, in the [implementation specification](2026-11-22-text-search-implementation-spec.md);
-[the review of 22 Nov](../reviews/2026-11-22-state-and-next.md) says where things
-stand. Nothing in it is built until the review is done.
+**The pause of 22 Nov 2026 has no recorded end; work went on from the specification step by step:** on 23 Nov 2026 the maintainer said to build H3 and then pause ([S6-T24](../tasks/S6-T24.md), "Why"), and since then: H3 to H6 are specified in detail in the
+[implementation specification](2026-11-22-text-search-implementation-spec.md), and work went on from it:
+H2 ([S6-T23](../tasks/S6-T23.md)), H3 ([S6-T24](../tasks/S6-T24.md)), H4's first half
+([S6-T28](../tasks/S6-T28.md)) and H5 item 6 (a) ([S6-T26](../tasks/S6-T26.md)) are merged;
+H5 items 1 and 3 ([S6-T27](../tasks/S6-T27.md)) are built and verified, unmerged: whether to merge them
+with the acceptance shortfall recorded is open, the owner's (D4 of the S7 plan). H6 and E are not built
+([CAP-21](../requirements/cap-21-host-supplied-vectors.md) is open, the owner's). [The review of 22 Nov](../reviews/2026-11-22-state-and-next.md)
+says where things stood then.
 
 Other formats (PDF, images through text recognition, word-processor documents)
 are the host application's work today and stay after H1 to H5.

@@ -516,7 +516,7 @@ fn nullHandle(comptime name: []const u8) ?[*:0]u8 {
 }
 
 /// `apply_changes` (implementation section 6): publish one new generation
-/// in `dir_path` from host-fed changes. See `search_simpli.h`.
+/// in `dir_path` from host-fed changes, or none when they change nothing (2.12.0). See `search_simpli.h`.
 pub export fn ss_apply_changes(dir_path: ?[*:0]const u8, changes_json: ?[*:0]const u8, opts_json: ?[*:0]const u8) callconv(.c) ?[*:0]u8 {
     clearLastError();
     const dir_text = if (dir_path) |ptr| std.mem.span(ptr) else {
@@ -885,7 +885,11 @@ fn indexFolderImpl(dir_path: []const u8, folder_path: []const u8, opts_json: []c
             try json.objectField("recovered");
             try json.write(why);
         }
-        if (options.keep_generations != null) {
+        if (report.kept) {
+            try json.objectField("published");
+            try json.write(false);
+        }
+        if (options.keep_generations != null and !report.kept) {
             try json.objectField("pruned_files");
             try json.write(report.pruned_files);
             try json.objectField("prune_failures");
@@ -1004,9 +1008,11 @@ test "ss_index_folder publishes and re-publishes, full and incremental" {
     defer ss_free(update_json);
     var parsed = try std.json.parseFromSlice(std.json.Value, std.testing.allocator, std.mem.span(update_json), .{});
     defer parsed.deinit();
-    try std.testing.expectEqual(@as(i64, 3), parsed.value.object.get("generation").?.integer);
+    // S6-T56 (CAP-28): nothing changed, so the update keeps generation 2 and says so.
+    try std.testing.expectEqual(@as(i64, 2), parsed.value.object.get("generation").?.integer);
     try std.testing.expectEqual(@as(i64, 0), parsed.value.object.get("added").?.integer);
     try std.testing.expectEqual(@as(i64, 1), parsed.value.object.get("unchanged").?.integer);
+    try std.testing.expectEqual(false, parsed.value.object.get("published").?.bool);
 
     const handle = ss_open(out_path_z) orelse return error.OpenFailed;
     defer ss_close(handle);
@@ -1014,6 +1020,71 @@ test "ss_index_folder publishes and re-publishes, full and incremental" {
     defer ss_free(query_json);
     try std.testing.expect(std.mem.indexOf(u8, std.mem.span(query_json), "a.md") != null);
 }
+/// S6-T56 test helper: every entry of `dir` with what a listing shows (name, size, inode, modification
+/// and change time), in name order.
+fn keptListing(a: std.mem.Allocator, dir: std.Io.Dir) ![]const u8 {
+    const io_ = std.testing.io;
+    var names = std.ArrayList([]const u8).empty;
+    var it = dir.iterate();
+    while (try it.next(io_)) |entry| try names.append(a, try a.dupe(u8, entry.name));
+    std.mem.sort([]const u8, names.items, {}, struct {
+        fn lessThan(_: void, x: []const u8, y: []const u8) bool {
+            return std.mem.order(u8, x, y) == .lt;
+        }
+    }.lessThan);
+    var out = std.ArrayList(u8).empty;
+    for (names.items) |name| {
+        const stat = try dir.statFile(io_, name, .{});
+        try out.print(a, "{s} {d} {d} {d} {d}\n", .{ name, stat.size, stat.inode, stat.mtime.nanoseconds, stat.ctime.nanoseconds });
+    }
+    return out.toOwnedSlice(a);
+}
+
+// === S6-T56 (CAP-28): an update that changes nothing, through the C ABI =======
+test "S6-T56 FR-52: ss_apply_changes and ss_index_folder --update, with nothing changed, keep the generation, say so, and leave the folder's listing as it was" {
+    const io_impl = io();
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    try tmp.dir.createDir(io_impl, "notes", .default_dir);
+    try tmp.dir.writeFile(io_impl, .{ .sub_path = "notes/a.md", .data = "hybrid retrieval combines lexical and semantic ranks\n" });
+    const notes_z = try std.fmt.allocPrintSentinel(std.testing.allocator, ".zig-cache/tmp/{s}/notes", .{tmp.sub_path}, 0);
+    defer std.testing.allocator.free(notes_z);
+    const walked_z = try std.fmt.allocPrintSentinel(std.testing.allocator, ".zig-cache/tmp/{s}/walked", .{tmp.sub_path}, 0);
+    defer std.testing.allocator.free(walked_z);
+    const applied_z = try std.fmt.allocPrintSentinel(std.testing.allocator, ".zig-cache/tmp/{s}/applied", .{tmp.sub_path}, 0);
+    defer std.testing.allocator.free(applied_z);
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+
+    ss_free(ss_index_folder(walked_z, notes_z, null) orelse return error.IndexFailed);
+    var walked_dir = try tmp.dir.openDir(io_impl, "walked", .{ .iterate = true });
+    defer walked_dir.close(io_impl);
+    const walked_before = try keptListing(a, walked_dir);
+    const update = ss_index_folder(walked_z, notes_z, "{\"update\":true}") orelse return error.IndexFailed;
+    defer ss_free(update);
+    try std.testing.expect(std.mem.startsWith(u8, std.mem.span(update), "{\"generation\":1,"));
+    try std.testing.expect(std.mem.indexOf(u8, std.mem.span(update), ",\"published\":false}") != null);
+    try std.testing.expect(std.mem.indexOf(u8, std.mem.span(update), "pruned_files") == null);
+    try std.testing.expectEqualStrings(walked_before, try keptListing(a, walked_dir));
+
+    const request = "{\"roots\":[{\"root_id\":\"home\",\"kind\":\"host\"}],\"changes\":[{\"op\":\"add\",\"root_id\":\"home\",\"path\":\"a.md\",\"content_base64\":\"IyBXZWVrCgp0aWRlIHRhYmxlCg==\"}]}";
+    ss_free(ss_apply_changes(applied_z, request, null) orelse return error.ApplyFailed);
+    var applied_dir = try tmp.dir.openDir(io_impl, "applied", .{ .iterate = true });
+    defer applied_dir.close(io_impl);
+    const applied_before = try keptListing(a, applied_dir);
+    const kept = ss_apply_changes(applied_z, "{\"expect_generation\":1,\"changes\":[]}", "{\"keep_generations\":1}") orelse return error.ApplyFailed;
+    defer ss_free(kept);
+    try std.testing.expect(std.mem.startsWith(u8, std.mem.span(kept), "{\"generation\":1,"));
+    try std.testing.expect(std.mem.endsWith(u8, std.mem.span(kept), ",\"published\":false}"));
+    try std.testing.expectEqualStrings(applied_before, try keptListing(a, applied_dir));
+    // An update that changes a file publishes generation 2, and its report has no such field.
+    const changed = ss_apply_changes(applied_z, "{\"changes\":[{\"op\":\"remove\",\"root_id\":\"home\",\"path\":\"a.md\"}]}", null) orelse return error.ApplyFailed;
+    defer ss_free(changed);
+    try std.testing.expect(std.mem.startsWith(u8, std.mem.span(changed), "{\"generation\":2,"));
+    try std.testing.expect(std.mem.indexOf(u8, std.mem.span(changed), "published") == null);
+}
+
 // === S2-T5: keep_generations through the C ABI ===============================
 test "keep_generations prunes through ss_index_folder and ss_import_json; zero is rejected" {
     const io_impl = io();
@@ -1195,7 +1266,7 @@ test "ss_open reads a published demo snapshot and ss_query/ss_status/ss_evidence
     try std.testing.expectEqualStrings("guides/hybrid.md", evidence_items[0].object.get("citation").?.object.get("path").?.string);
     try std.testing.expectEqual(false, evidence_items[1].object.get("found").?.bool);
 
-    try std.testing.expectEqualStrings("2.11.0", std.mem.span(ss_version()));
+    try std.testing.expectEqualStrings("2.12.0", std.mem.span(ss_version()));
 }
 
 test "ss_import_json publishes a queryable snapshot and reports negative codes on failure" {

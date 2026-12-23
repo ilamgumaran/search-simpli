@@ -227,6 +227,18 @@
  * modification time in the state. Additive: no other function, request
  * field, error code or index format version changes; ss_list_files still
  * writes "mtime_ms": null. */
+/* Contract 2.12.0 (S6-T56, CAP-28): an update that changes nothing writes
+ * nothing. When ss_apply_changes, or ss_index_folder with "update", would
+ * publish a generation that differs from the current one only in its number
+ * and what carries it, it keeps the current generation: no file is written,
+ * no file is pruned, the report's "generation" is the one that stays
+ * current, and the report ends with "published": false. That field is absent
+ * from the report of an update that wrote a generation, so a caller that
+ * sends "expect_generation" takes the number from the report, not the last
+ * number plus one. A changed modification time counts as a change. No
+ * function, request field, error code or index format version changes;
+ * every byte an update that publishes writes is as before
+ * (docs/requirements/cap-28-an-update-that-changes-nothing-writes-nothing.md). */
 #ifndef SEARCH_SIMPLI_H
 #define SEARCH_SIMPLI_H
 
@@ -255,7 +267,7 @@ typedef struct ss_handle ss_handle;
 
 /*
  * The engine contract/build version (contracts/CONTRACTS_VERSION), e.g.
- * "2.11.0". The returned pointer is static storage owned by the library:
+ * "2.12.0". The returned pointer is static storage owned by the library:
  * never pass it to ss_free(). Cannot fail.
  */
 const char *ss_version(void);
@@ -674,6 +686,14 @@ void ss_free(char *ptr);
  * not trusted: the update re-indexes every file and reports
  * "recovered": "missing_manifest".
  *
+ * Contract 2.12.0: with "update": true, a call that would publish a
+ * generation differing from the current one only in its number and what
+ * carries it writes nothing and prunes nothing: the report's "generation"
+ * is the one that stays current, "added", "changed", "removed" and
+ * "moved" are 0, and so is "roots_removed", and the report ends with
+ * "published": false (the field is absent from the report of an update
+ * that wrote a generation). A changed modification time is a change.
+ *
  * A file larger than max_file_bytes is tombstoned, not silently kept: it is
  * counted (and named) under "too_large"/"too_large_paths", and its
  * previously indexed chunks (if any) are dropped from this generation. A
@@ -892,8 +912,11 @@ char *ss_roots(ss_handle *handle, const char *options_json);
 /*
  * Publish one new generation in `dir_path` (created if missing) from
  * host-fed changes, exactly as `searchd apply` does
- * (docs/folder-knowledge-implementation.md section 6). Close and reopen
- * any handle on `dir_path` afterwards to see it. Until then a handle keeps
+ * (docs/folder-knowledge-implementation.md section 6); since 2.12.0,
+ * changes that change nothing publish nothing and the report ends with
+ * "published": false. After a call that published, close and reopen any
+ * handle on `dir_path` to see it; after one that kept its generation, a
+ * handle open on it already answers it. Until a reopen a handle keeps
  * answering the generation it opened, in every build mode, also after this
  * call prunes that generation's files ("keep_generations"): the handle holds
  * its section files from ss_open and its lazy loads read those bytes
@@ -919,16 +942,36 @@ char *ss_roots(ss_handle *handle, const char *options_json);
  * up to 64 names of exactly that shape a write (a kill leaves at most two),
  * so a host must never give a file of its own such a name, and must not
  * delete, move, replace or sync one while a write may be running. From
- * 0.13.9, for the two section files of a write over an existing index, a
- * file put at the temporary's name up to the rename is never published (the
- * engine publishes its own bytes, and a temporary deleted there is written
- * again from its mapping); the publish's other temporaries of that name shape
- * (the manifest's, the copy's own) are renamed by name without that check.
- * The file's identity is checked, not its bytes: a published file or the
- * manifest changed in place or replaced afterwards is found by the next
- * open's checksums, and the write may have reported success. The rule for
- * hosts is unchanged for every such name. The index folder must not be in iCloud Drive or any folder a
- * tool syncs or backs up while a write runs. Names of exactly 16
+ * 0.13.10, every temporary the publish renames (a section's, the manifest's,
+ * the source, state, profile and file-name files', the copy's own) is known
+ * by identity: the file is kept open from its sync until the look before the
+ * manifest is written (a descriptor that holds a file keeps its inode number
+ * from any other file, which some Linux file systems otherwise give to the
+ * next file at once), the temporary's name must hold it just before the
+ * rename and the final name just after it, and each file renamed into place
+ * is looked at once more just before the manifest is written. A file whose
+ * size after the write is not the bytes written is another file. A file put
+ * at one of those names by anyone else is never published when the write
+ * succeeds: the engine publishes its own bytes, written again from memory
+ * once, and a second mismatch fails the write cleanly (for a file other than
+ * the manifest, the previous generation whole; once a foreign file has taken
+ * the manifest's name by its replacing rename, a write that then fails leaves
+ * that file at the name, or none, and the index must be rebuilt). The pointer
+ * file is always a replacing rename, written after the manifest, so a second
+ * mismatch there fails a write whose generation is already published. A
+ * second name of the engine's file (a hard link) counts as another file. The
+ * identity is checked, not the bytes: a file changed in place, or put at a
+ * canonical name or at the manifest after the last look, is found by the
+ * checksum the manifest records for it when that file is next read: the
+ * documents and lexical sections at the next open (which fails), the file-
+ * name sections at the open or the first file-name query, the source section
+ * at its first read (read_span and outline answer CAPACITY) and at the next
+ * write (which fails), the state section only at the next write (which
+ * fails), and the profile section at each use (a damaged one is ignored and
+ * the next write writes it anew); the write may have reported success. A host
+ * that replaces files is still breaking the rule, which is unchanged for
+ * every such name. The index folder must not be in iCloud Drive or any folder
+ * a tool syncs or backs up while a write runs. Names of exactly 16
  * hexadecimal digits left by 0.13.7 and earlier are not removed by the
  * engine; a host may delete them while no write runs. On a disk with less
  * room the write can fail with "SS_ERR_INTERNAL: NoSpaceLeft"; nothing is
@@ -957,8 +1000,11 @@ char *ss_roots(ss_handle *handle, const char *options_json);
  * "removed","moved","pending","unchanged","too_large","too_large_paths",
  * "unreadable","unreadable_paths","rejected","conflicts","ambiguous_moves",
  * "roots_removed","budget_exhausted","budget_exhausted_paths","bytes_read",
- * "ms","documents","terms","postings", and "recovered" when the previous
- * generation could not be read) to ss_free(), or NULL: SS_ERR_INVALID_ARGUMENT
+ * "ms","documents","terms","postings", "recovered" when the previous
+ * generation could not be read, and, since 2.12.0, "published": false last
+ * when the call changed nothing and kept the current generation, whose
+ * number "generation" then is: send it as "expect_generation", not the last
+ * number plus one) to ss_free(), or NULL: SS_ERR_INVALID_ARGUMENT
  * for a malformed or refused request (nothing is published; "stale:
  * generation is M" when expect_generation differs), SS_ERR_CAPACITY for
  * more than 10,000 changes or content over max_total_bytes, SS_ERR_IO when

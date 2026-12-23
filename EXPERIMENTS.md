@@ -964,3 +964,30 @@ top noise median in both runs; part 1 alone flagged on `both-scoped` `system`), 
 verified and merged 14 Nov as `5a101b4` (the second Verdict, PASS on `865d060`: no cell above the band of `main2` and two placement
 controls in either of two ten-round runs; the unscoped saving −0.030 to −0.033 ms beyond it in both); R07 landed, part 1
 only.
+
+## 2026-12-10 — Series S6 and S7: where the experiments are recorded now
+
+**Hypothesis:** None; this is a pointer. Since 14 Nov 2026 each experiment that changed a decision was written up
+in its own task file (setup, commands, numbers, Verdict) and in a dated section of `PROJECT-STATE.md`, and not
+here. The audit of 10 Dec 2026 ([docs/reviews/2026-12-10-docs-currency-audit.md](docs/reviews/2026-12-10-docs-currency-audit.md),
+D11) found the ledger ending at S5-T12; this entry says where the later ones are.
+
+**Setup and observation, one line each (numbers are those of the document named):**
+- Build mode: the library ships `ReleaseFast`, stripped, from Dart 0.13.1; warm queries and finds 24.8 to 62.3 % faster
+  by group median on macOS arm64, the natives 60 to 67 % larger ([ADR 0008](docs/decisions/0008-how-the-library-is-built.md),
+  [S6-T29](docs/tasks/S6-T29.md)).
+- Index size: 4.44 times the corpus before lexical format v3 (16 Nov 2026) to 1.89 times after state and catalog stopped repeating the
+  source table ([index size](docs/index-size.md#landed), [S6-T4](docs/tasks/S6-T4.md) to [S6-T9](docs/tasks/S6-T9.md)).
+- A write's memory and disk, 0.13.3 to 0.13.8: the free space an update needs fell from about twice the new
+  generation's sections (0.13.7) to once (0.13.8) ([S6-T34](docs/tasks/S6-T34.md) to [S6-T39](docs/tasks/S6-T39.md);
+  figures in [generation lifecycle](docs/generation-lifecycle.md)).
+- What `searchd` costs from outside the process, and that one changed file publishes a whole new generation (166,922,971 B
+  written at 100,000 files): [measured baseline](docs/measured-baseline.md) ([S7-T3](docs/tasks/S7-T3.md)).
+- SQLite FTS5 beside the engine on the same folders: [engine comparison](docs/engine-comparison-fts5.md) ([S7-T4](docs/tasks/S7-T4.md)).
+
+**Did not prove:** This entry repeats no measurement and takes none; a figure here is only as good as the document it
+points to, which carries its setup and its limits (the baseline and the comparison were taken on a loaded machine; a
+rerun on a quiet one is owed).
+
+**Conclusion:** From 10 Dec 2026 the task files and the documents above are the ledger for series S6 and S7;
+append here only a hypothesis-and-result entry that has no task file of its own.

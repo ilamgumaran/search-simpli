@@ -1,14 +1,29 @@
-# Process for Search Simpli tasks (from 2026-09-13)
+# Process for Search Simpli tasks
 
-Same loop as `simpli-helper/docs/process/ROLES.md` (read it): the orchestrator
-writes a task file with acceptance criteria; a Sonnet 5 builder implements it in
-its own git worktree (`task/<id>`), fills the Report from real output, runs the
-check after writing the Report; an Opus 5 tester verifies every criterion from
-its own output, writes the Verdict, merges to `main` with `--no-ff`.
-Check command here: `python3 -m unittest discover -s tests` plus `zig build test`
-in `zig/` with the pinned toolchain (`~/development/zig/zig-0.16.0-macos-aarch64/zig` (Zig 0.16.0)).
-Measured numbers only; no `Claude-Session:` trailers (public repo); no home
-paths or device identifiers in tracked files.
+This is the loop as it runs today (from 21 Dec 2026). The dated rules below stay in force and
+say why each was added; where an older rule names a role
+differently (a "tester", a "verifier", a "validator", a "reviewer", an "Opus 5 tester merges"), the opening here and the
+[rule of 2026-12-21](#rule-added-2026-12-21-the-maintainers-decision) win for
+a task filed after that date. A task filed before it keeps the roles its task file names.
+
+1. **The orchestrator** (Fable 5.2) reviews the specification, writes the plan, the task file (its
+   acceptance criteria and numbered rulings) and the rulings on a builder's deviations, **reviews the
+   build and the test** (the diff, the rulings, the tester's findings; what is wrong in design, cases
+   missed, claims not shown) and **merges to `main` with `--no-ff`**. The maintainer decides what the plans leave open.
+2. **A builder** (Sonnet 5.6) implements one task in its own git worktree on `task/<id>`, fills in the
+   task file's Report from real output and runs the checks after writing it.
+3. **A tester** (Opus 5.6, one agent) reruns every suite and check from a clean tree, reads all of the
+   changed code, plants faults, recomputes every number in the Report and looks for cases the build
+   missed; it changes no product code and no test, and fills in "Test" (each task file names its roles).
+4. **A pull request from outside the loop** gets a review by an Opus agent before any merge.
+5. The check commands are those of [CONTRIBUTING.md](../../CONTRIBUTING.md) (the suites, in Debug and in
+   ReleaseFast, `scripts/check_layers.py`, `scripts/check_test_counts.py --run`,
+   `scripts/check_requirements.py` and `scripts/check_no_home_paths.py`), with the pinned Zig 0.16.0 on
+   `PATH` and `SEARCH_SIMPLI_LIBRARY_PATH` unset.
+6. **Before the merge**, whoever merges reads GitHub's `checks` workflow on the task branch's head and merges only when it is green, or says in the merge message which step failed and why that is not the change's doing ([rule of 2026-12-06 (S6-T30)](#rule-added-2026-12-06-s6-t30)).
+
+Measured numbers only; no `Claude-Session:` trailers (public repository); no home paths or device
+identifiers in tracked files; invented names only.
 
 ## Rule added 2026-09-30 (S1-T6)
 Run this repository's suites with `SEARCH_SIMPLI_LIBRARY_PATH` **unset**. `simpli-helper/tools/env.sh` exports it (pointing at the app's pinned copy in the pub cache), and it outranks the package's own `native/` libraries, so a shell that sourced that file tests an older library and reports failures that are not in this repository. Source it for the Dart/Flutter PATH if needed, then `unset SEARCH_SIMPLI_LIBRARY_PATH`.
@@ -53,3 +68,7 @@ Run this repository's suites with `SEARCH_SIMPLI_LIBRARY_PATH` **unset**. `simpl
 - **A task for a smaller builder is cut small:** one behaviour, its files named, its tests named before the code, its acceptance a command and a number, and a stop point where the orchestrator reads the first part before the rest is written.
 - **Commands an agent runs unattended are plain.** Foreground, a timeout of at most 600,000 ms, literal paths; no shell arrays built from command output, no `eval`, no wrappers. On 6 Dec 2026 two commands of other shapes never started and held a builder for two and a half hours.
 
+
+## Rule added 2026-12-21 (the maintainer's decision)
+- **Who does what from 21 Dec 2026 on.** The orchestrator (Fable 5.2) plans, writes the task files and the rulings, **reviews** and merges. A **builder** (Sonnet 5.6) implements one task. A **tester** (Opus 5.6, one agent) reruns every suite and check from a clean tree, reads the changed code, plants faults, recomputes every number the Report gives and fills "## Test". There is no separate reviewer agent after the test: the review is the orchestrator's, written into the task file with its rulings. The maintainer's words of 21 Dec 2026: the orchestrator still plans, reviews and orchestrates; the larger model tests, the smaller one executes. This replaces the split of [2026-12-06 (series S7)](#rule-added-2026-12-06-series-s7-the-maintainers-decision) (a builder and a validator of the smaller model, a reviewer of the larger) for tasks filed from this date; the two other points of that rule (a task for a smaller builder is cut small; commands an agent runs unattended are plain) stand. A pull request from outside the loop keeps its review by an Opus agent before any merge (the maintainer, 6 Dec 2026).
+- **Each agent states the model it runs on as the first line of its report,** and a task file's Report and Test sections name it. A report from another model than the role names is not taken.

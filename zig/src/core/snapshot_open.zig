@@ -170,8 +170,12 @@ pub const OpenBlock = struct {
 /// (`Engine.open_block`) and freed by `close`; before, one arena request
 /// held the two sections, and the arena sized its block at about 1.5 times
 /// that (`docs/tasks/S4-T8.md`). The manifest is read once into a buffer of
-/// its own (its counts size the block), then copied into the block and
-/// decoded from there; that buffer is freed before the open returns.
+/// its own, through the one handle whose `stat` sized it, and decoded and
+/// checksummed there (its counts size the block). The bytes are then copied
+/// into the block and the decoded value is moved onto the copy
+/// (`manifest.rebind`, S6-T64); that buffer is freed before the open returns.
+/// One checksum is enough: the file is read once, and the copy is a `@memcpy`
+/// of the bytes the check was made on.
 ///
 /// S6-T35: with `map` set (the scoped opens, which have a `close`) the
 /// documents and lexical section files are mapped read-only and private
@@ -191,7 +195,8 @@ fn loadEngine(allocators: Allocators, io: std.Io, from: From, options: engine.En
     const manifest_read = try readManifest(blocks, io, dir);
     defer blocks.free(manifest_read.buffer);
     const manifest_first = manifest_read.bytes;
-    var sized = try manifest.decode(manifest_first);
+    const decoded = try manifest.decode(manifest_first);
+    var sized = decoded;
     const documents_map: ?engine.MappedBytes = if (map) mapSection(io, dir, sized.documents_file, sized.documents_bytes, 0) else null;
     errdefer if (documents_map) |m| unmap(m);
     const lexical_map: ?engine.MappedBytes = if (map) mapSection(io, dir, sized.lexical_file, sized.lexical_bytes, 1) else null;
@@ -210,7 +215,7 @@ fn loadEngine(allocators: Allocators, io: std.Io, from: From, options: engine.En
     errdefer blocks.free(block);
     const manifest_encoded = block[layout.manifest..][0..manifest_first.len];
     @memcpy(manifest_encoded, manifest_first);
-    const metadata = try manifest.decode(manifest_encoded);
+    const metadata = manifest.rebind(decoded, manifest_first, manifest_encoded);
 
     // PR #21's slab reserved the source section's buffer and S4-T2 R4 the
     // filename sections' beside the two sections read here; S4-T9 reserves
@@ -221,6 +226,7 @@ fn loadEngine(allocators: Allocators, io: std.Io, from: From, options: engine.En
         .documents_encoded = documents_map orelse try dir.readFile(io, metadata.documents_file, block[layout.documents_section..][0..metadata.documents_bytes]),
         .lexical_encoded = lexical_map orelse try dir.readFile(io, metadata.lexical_file, block[layout.lexical_section..][0..metadata.lexical_bytes]),
     };
+    if (@import("builtin").is_test) if (test_loaded_snapshot) |hook| hook(snapshot);
     // S3-T4 (S3-T1 finding 2): the source section is not read here, and a
     // lost or damaged one does not fail the open: `query`, `find` and every
     // other operation that never reads it keep working, and only the
@@ -239,6 +245,10 @@ fn loadEngine(allocators: Allocators, io: std.Io, from: From, options: engine.En
 /// as before; one refused and one mapped is a mixed open (ruling 24).
 pub var test_refuse_map: [2]bool = .{ false, false };
 
+/// S6-T65 (S6-T64 T3), test builds only: handed the snapshot an open from a folder loaded, so a test
+/// can read it after the open has returned.
+pub var test_loaded_snapshot: ?*const fn (publication.LoadedSnapshot) void = null;
+
 const map_supported = switch (@import("builtin").os.tag) {
     .windows, .wasi, .freestanding => false,
     else => true,
@@ -255,7 +265,9 @@ fn mapSection(io: std.Io, dir: std.Io.Dir, name: []const u8, len: usize, which: 
     defer file.close(io);
     const stat = file.stat(io) catch return null;
     if (stat.size < len) return null;
-    return mapReadOnly(file.handle, len);
+    const range = mapReadOnly(file.handle, len) orelse return null;
+    adviseWillNeed(range, .open, which);
+    return range;
 }
 
 /// S6-T35 (ruling 22): `mmap` through the system's own interface, every
@@ -279,6 +291,67 @@ pub fn mapReadOnly(fd: std.posix.fd_t, len: usize) ?engine.MappedBytes {
     }
     if (posix.errno(result) != .SUCCESS) return null;
     return @as([*]align(std.heap.page_size_min) const u8, @ptrFromInt(result))[0..len];
+}
+
+/// Who asks for the advice of `adviseWillNeed`: an update that maps a section of
+/// the previous generation (`apply.zig`, `mapOrRead`) or a handle that maps one
+/// (`mapSection`).
+pub const AdviceSite = enum { update, open };
+
+/// S6-T53 (ruling 11, packaged as 0.13.14 by ruling 10): tells the system that
+/// the whole of a range this code just mapped will be read, so it may fetch
+/// the pages ahead of the checksum passes that read every page of it in order
+/// (`madvise`, `WILLNEED`). It is advice: the raw system call is used because
+/// `std.posix.madvise` marks a bad descriptor `unreachable`, and every result
+/// is ignored, with no error path, no log line and no change to what a
+/// refused map or a failed read does. `which` is the section's index (the
+/// update's five, the open's two); it is only counted by the test hook.
+pub fn adviseWillNeed(range: engine.MappedBytes, site: AdviceSite, which: usize) void {
+    if (range.len == 0) return;
+    if (@import("builtin").is_test) test_advice_site = .{ @intFromEnum(site), which };
+    // S6-T55 rulings 1 and 9: one call expression for every build. The function is chosen at compile time (the
+    // recording hook in a test build, the system's `madvise` otherwise), so a test that sees this line's
+    // arguments sees the arguments of the call that ships. The result is ignored in every build.
+    const callee = if (@import("builtin").is_test) test_madvise else std.posix.system.madvise;
+    _ = callee(@constCast(range.ptr), range.len, std.posix.MADV.WILLNEED);
+}
+
+/// The system call's own signature and result (a C `int` through the platform's libc, a `usize` with a
+/// negative errno through the kernel's call), for the test hook.
+const SystemMadvise = @typeInfo(@TypeOf(std.posix.system.madvise)).@"fn";
+const AdviceAddress = SystemMadvise.params[0].type.?;
+const AdviceResult = SystemMadvise.return_type.?;
+
+/// Test hooks of `adviseWillNeed` (S6-T53 rulings 12 and 20, S6-T55 ruling 1): `test_madvise` is the function
+/// a test build calls in place of the system call; the default records the call (its count per site and
+/// section, and the address, length and advice value it was really given) and forwards it, or, when
+/// `test_advice_refused` is set, refuses it as the platform reports a refusal (-1 and `errno` through the
+/// libc, a negative errno through the kernel's call), so that a result a caller started to use would show.
+/// `test_advice_site` is the site and section of the call in progress, set by `adviseWillNeed`.
+pub const AdviceSeen = struct { address: usize = 0, len: usize = 0, advice: u32 = 0 };
+pub var test_advice_calls: [2][5]u32 = .{ .{ 0, 0, 0, 0, 0 }, .{ 0, 0, 0, 0, 0 } };
+pub const no_advice_seen: [2][5]AdviceSeen = @splat(@splat(.{}));
+pub var test_advice_seen: [2][5]AdviceSeen = no_advice_seen;
+pub var test_advice_refused: bool = false;
+var test_advice_site: [2]usize = .{ 0, 0 };
+pub const MadviseFn = fn (address: AdviceAddress, len: usize, advice: u32) AdviceResult;
+pub var test_madvise: *const MadviseFn = &recordingMadvise;
+
+fn recordingMadvise(address: AdviceAddress, len: usize, advice: u32) AdviceResult {
+    const site = test_advice_site[0];
+    const which = test_advice_site[1];
+    test_advice_calls[site][which] += 1;
+    test_advice_seen[site][which] = .{ .address = @intFromPtr(address), .len = len, .advice = advice };
+    if (test_advice_refused) {
+        if (@import("builtin").link_libc) {
+            std.c._errno().* = @intFromEnum(std.c.E.NOMEM);
+            return -1;
+        }
+        return @bitCast(-@as(isize, @intFromEnum(std.posix.E.NOMEM)));
+    }
+    // Test-only code, seen by no test: the hook's own forwarding to the system. What the system receives in a
+    // shipped build is the argument list of the one call line in `adviseWillNeed`, which the tests see through this hook.
+    return std.posix.system.madvise(address, len, advice);
 }
 
 /// S6-T35 (ruling 22): `munmap` of a range this open mapped. `std.posix.munmap`
@@ -311,6 +384,10 @@ pub fn unmap(bytes: engine.MappedBytes) void {
 /// read (`incremental_state.resolvePointer`, `loadBound`).
 pub const ManifestRead = struct { buffer: []u8, bytes: []u8 };
 
+/// S6-T59, test builds only: how many reads of `MANIFEST` have returned bytes, through this
+/// function or through `apply`'s whole-file read of that name.
+pub var test_manifest_reads: std.atomic.Value(usize) = .init(0);
+
 pub fn readManifest(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir) !ManifestRead {
     const file = try dir.openFile(io, publication.current_manifest_file, .{});
     defer file.close(io);
@@ -323,6 +400,7 @@ pub fn readManifest(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir) !
     const length = reader.interface.readSliceShort(buffer) catch |err| switch (err) {
         error.ReadFailed => return reader.err.?,
     };
+    if (@import("builtin").is_test) _ = test_manifest_reads.fetchAdd(1, .monotonic);
     return .{ .buffer = buffer, .bytes = buffer[0..length] };
 }
 

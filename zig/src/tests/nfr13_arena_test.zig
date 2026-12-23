@@ -765,7 +765,9 @@ fn attributeOpen(dir: std.Io.Dir) !OpenParts {
     const manifest_first = try dir.readFile(io, publication.current_manifest_file, manifest_read);
     // S6-T35: the two sections are mapped, as `snapshot_open.loadEngine`
     // does, and have no area in the block.
-    var sized = try manifest.decode(manifest_first);
+    const decodes_before = manifest.test_decodes.load(.monotonic);
+    const decoded = try manifest.decode(manifest_first);
+    var sized = decoded;
     const documents_map = try mapReplay(dir, sized.documents_file, sized.documents_bytes);
     defer std.posix.munmap(documents_map);
     const lexical_map = try mapReplay(dir, sized.lexical_file, sized.lexical_bytes);
@@ -784,7 +786,9 @@ fn attributeOpen(dir: std.Io.Dir) !OpenParts {
     defer blocks.free(block);
     const manifest_encoded = block[layout.manifest..][0..manifest_first.len];
     @memcpy(manifest_encoded, manifest_first);
-    const metadata = try manifest.decode(manifest_encoded);
+    // S6-T64: the open decodes once and moves the value onto the copy, and so does the replay.
+    const metadata = manifest.rebind(decoded, manifest_first, manifest_encoded);
+    try std.testing.expectEqual(decodes_before + 1, manifest.test_decodes.load(.monotonic));
     const snapshot = publication.LoadedSnapshot{
         .metadata = metadata,
         .manifest_encoded = manifest_encoded,

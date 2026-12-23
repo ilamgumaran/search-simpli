@@ -1,9 +1,9 @@
 //! S6-T37 (rulings 10, 11, 14, 17): what mapping the previous generation's
-//! four section files during a write owes the host, shown by tests that fail
+//! five section files (four, and from S6-T52 the profile) during a write owes the host, shown by tests that fail
 //! with a plant.
 //!
-//! 11 and 14. Every one of the sixteen combinations of refused mappings
-//!    (documents, lexical, source, state), with the lexical merge streamed and
+//! 11 and 14. Every one of the thirty-two combinations of refused mappings
+//!    (documents, lexical, source, state, and from S6-T52 the profile), with the lexical merge streamed and
 //!    decoded, and with `keep_generations` 1, 2 and unlimited, writes every
 //!    file of every generation byte for byte as the combination with nothing
 //!    refused does: a first write, an update that changes, adds and removes,
@@ -26,7 +26,7 @@ const snapshot_open = @import("snapshot_open.zig");
 
 const io = std.testing.io;
 
-const roots = "[{\"root_id\":\"home\",\"label\":\"Home\",\"kind\":\"host\"}]";
+pub const roots = "[{\"root_id\":\"home\",\"label\":\"Home\",\"kind\":\"host\"}]";
 
 fn b64(allocator: std.mem.Allocator, text: []const u8) ![]const u8 {
     const out = try allocator.alloc(u8, std.base64.standard.Encoder.calcSize(text.len));
@@ -62,8 +62,9 @@ pub fn requests(allocator: std.mem.Allocator) ![5][]const u8 {
         }),
         // A rename.
         try request(allocator, false, &.{"{\"op\":\"move\",\"root_id\":\"home\",\"path\":\"n/note-7-renamed.md\",\"moved_from\":\"n/note-7.md\"}"}),
-        // Changes nothing.
-        try request(allocator, false, &.{}),
+        // S6-T56 (CAP-28): an update that changes nothing keeps its generation, so this step changes
+        // one file: the sequence still publishes a generation at every step.
+        try request(allocator, false, &.{try change(allocator, "change", "n/note-2.md", "# Note 2\n\nthe tide table was copied out again\n")}),
         // A second rename, then a change.
         try request(allocator, false, &.{
             "{\"op\":\"move\",\"root_id\":\"home\",\"path\":\"n/note-8-renamed.md\",\"moved_from\":\"n/note-8.md\"}",
@@ -135,8 +136,8 @@ pub fn okReport(outcome: apply.Outcome) !apply.Report {
     }
 }
 
-fn refusal(mask: usize) [4]bool {
-    return .{ mask & 1 != 0, mask & 2 != 0, mask & 4 != 0, mask & 8 != 0 };
+fn refusal(mask: usize) [5]bool {
+    return .{ mask & 1 != 0, mask & 2 != 0, mask & 4 != 0, mask & 8 != 0, mask & 16 != 0 };
 }
 
 /// The sequence under one combination of refused mappings; the listing after
@@ -152,7 +153,7 @@ fn runSequence(allocator: std.mem.Allocator, mask: usize, options: apply.Options
     const all = try requests(allocator);
     var text = std.ArrayList(u8).empty;
     apply.test_refuse_write_map = refusal(mask);
-    defer apply.test_refuse_write_map = .{ false, false, false, false };
+    defer apply.test_refuse_write_map = .{ false, false, false, false, false };
     apply.test_before_publish = recordMapped;
     defer apply.test_before_publish = null;
     for (all, 0..) |one, step| {
@@ -173,7 +174,7 @@ fn runSequence(allocator: std.mem.Allocator, mask: usize, options: apply.Options
     return text.toOwnedSlice(allocator);
 }
 
-test "S6-T37 rulings 11 and 14: the sixteen combinations of refused mappings write the same files, whatever the merge and the pruning" {
+test "S6-T37 rulings 11 and 14: the thirty-two combinations of refused mappings write the same files, whatever the merge and the pruning" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
@@ -183,7 +184,7 @@ test "S6-T37 rulings 11 and 14: the sixteen combinations of refused mappings wri
             const options = apply.Options{ .keep_generations = keep, .decode_previous_lexical = decode };
             const reference = try runSequence(arena, 0, options);
             try std.testing.expect(reference.len > 500);
-            for (1..16) |mask| {
+            for (1..32) |mask| {
                 const text = try runSequence(arena, mask, options);
                 try std.testing.expectEqualStrings(reference, text);
             }

@@ -195,7 +195,7 @@ pub const Scratch = struct {
             if (entry.state == .pending) scratch.dir.deleteFile(scratch.io, &entry.name) catch {};
             if (entry.file) |file| {
                 file.close(scratch.io);
-                if (@import("builtin").is_test) test_files_open -= 1;
+                if (@import("builtin").is_test) _ = @atomicRmw(usize, &test_files_open, .Sub, 1, .monotonic);
             }
             if (entry.range.len != 0) {
                 snapshot_open.unmap(entry.range);
@@ -285,7 +285,7 @@ pub const Writer = struct {
             return error.ScratchUnavailable;
         };
         if (@import("builtin").is_test) {
-            test_files_open += 1;
+            _ = @atomicRmw(usize, &test_files_open, .Add, 1, .monotonic);
             if (test_after_create) |hook| hook();
             if (named) if (test_at_point) |hook| hook(.created, created_name);
         }
@@ -303,7 +303,7 @@ pub const Writer = struct {
         if (w.file) |file| {
             file.close(w.scratch.io);
             w.file = null;
-            if (@import("builtin").is_test) test_files_open -= 1;
+            if (@import("builtin").is_test) _ = @atomicRmw(usize, &test_files_open, .Sub, 1, .monotonic);
         }
         if (w.buffer.len != 0) {
             std.heap.page_allocator.free(w.buffer);

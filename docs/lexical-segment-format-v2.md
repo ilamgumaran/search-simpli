@@ -3,7 +3,10 @@
 Status: implemented by S3-T2 in `zig/src/core/lexical_segment.zig` (reader and
 writer), `zig/src/core/lexical_build.zig` (`buildPositional`) and
 `zig/src/core/postings.zig` (varints, position tables). Written by `searchd index`
-(full and `--update`); `import-json` keeps writing `HYBLEX01` under its v1
+(full and `--update`) until S6-T4. **Read only since S6-T4:**
+[`HYBLEX03`](lexical-segment-format-v3.md) (S6-T4), and then
+[`HYBLEX04`](lexical-segment-format-v4.md) (S6-T8), replaced it for writing; every reader
+still reads it. `import-json` keeps writing `HYBLEX01` under its v1
 manifest. Companion to [`lexical-segment-format-v1.md`](lexical-segment-format-v1.md)
 and [`folder-knowledge-implementation.md`](folder-knowledge-implementation.md) §3.
 
