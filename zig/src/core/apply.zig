@@ -918,6 +918,14 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
 
     // --- the previous generation --------------------------------------
     var recovered: ?[]const u8 = null;
+    // S6-T63: the previous generation's two parts that are read only early, each in an arena of its
+    // own over the blocks: the decoded state's `files` array, and the arrays of the previous meta's
+    // three lists with the strings nothing keeps. Released after the keep block (their last reader);
+    // the `defer`s then end empty arenas, and end them on every other way out.
+    var previous_files_arena = std.heap.ArenaAllocator.init(buildBlocksAllocator());
+    defer previous_files_arena.deinit();
+    var previous_lists_arena = std.heap.ArenaAllocator.init(buildBlocksAllocator());
+    defer previous_lists_arena.deinit();
     var previous_engine: ?engine_module.Engine = null;
     var previous_meta: ?manifest.Meta = null;
     var previous_source: ?source.Section = null;
@@ -965,7 +973,13 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
             previous_source = opened.source;
             previous_filename = opened.metadata.filename;
             previous_manifest = opened.metadata;
-            if (opened.metadata.meta.len != 0) previous_meta = try manifest.parseMeta(allocator, opened.metadata.meta);
+            // S6-T63: the `pending` and `unchunked` strings are released with the arrays only when the
+            // generation binds a state section, so that `loadPrevious` takes its files from the
+            // state; without one it keeps those strings in the work table.
+            if (opened.metadata.meta.len != 0) previous_meta = try manifest.parseMetaWith(allocator, .{
+                .arrays = previous_lists_arena.allocator(),
+                .pending_strings = if (opened.state != null) previous_lists_arena.allocator() else allocator,
+            }, opened.metadata.meta);
             previous_profile = try loadProfileSection(allocator, io, dir.?, opened.metadata.meta, &previous_maps);
         }
         stages.mark("open_previous");
@@ -979,7 +993,7 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
             // source section just opened (walked after both checksums).
             if (previous_state_section) |bytes| {
                 const table: ?incremental_state.SourceTable = if (previous_source) |*s| (if (s.v2 != null) .{ .section = s } else null) else null;
-                previous_state = try incremental_state.decodeSectionWith(allocator, bytes, table);
+                previous_state = try incremental_state.decodeSectionInto(allocator, previous_files_arena.allocator(), bytes, table);
             }
             if (previous_state) |state| {
                 if (state.generation != prev.generation or !std.mem.eql(u8, state.analyzer_id, prev.analyzer_id)) return error.InvalidState;
@@ -1447,6 +1461,20 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
         stages.mark("report");
         return .{ .ok = report };
     };
+    // S6-T63: `loadPrevious` and `keepsGeneration` were the last readers of the previous state's
+    // `files` and of the previous meta's three lists (`buildGeneration` reads the meta's chunkers only).
+    if (!(@import("builtin").is_test and test_keep_previous_lists)) {
+        const held = if (@import("builtin").is_test) [2]usize{ previous_files_arena.queryCapacity(), previous_lists_arena.queryCapacity() } else {};
+        _ = previous_files_arena.reset(.free_all);
+        if (previous_state) |*state| state.files = &.{};
+        _ = previous_lists_arena.reset(.free_all);
+        if (previous_meta) |*meta| {
+            meta.pending = &.{};
+            meta.unchunked = &.{};
+            meta.skipped = &.{};
+        }
+        if (@import("builtin").is_test) if (test_after_previous_release) |hook| hook(held, .{ previous_files_arena.queryCapacity(), previous_lists_arena.queryCapacity() });
+    }
     stages.mark("changes");
     const generation = options.generation orelse try generation_alloc.nextFreeGenerationAbove(allocator, io, dir.?, if (manifest_read) |read| read.decoded.generation else 0);
     stages.mark("next_free_generation");
@@ -1510,6 +1538,13 @@ fn applyParsed(allocator: std.mem.Allocator, io: std.Io, dir: ?std.Io.Dir, parse
     stages.mark("report");
     return .{ .ok = report };
 }
+
+/// S6-T63, test builds only: the early release of the previous generation's lists is switched off,
+/// so a test can compare the files an update publishes with and without it.
+pub var test_keep_previous_lists: bool = false;
+/// S6-T63, test builds only: called right after that release with what the two arenas (the state's
+/// `files`, the meta's lists) held before it and hold after it.
+pub var test_after_previous_release: ?*const fn (before: [2]usize, after: [2]usize) void = null;
 
 /// S6-T56, test builds only: the test of `keepsGeneration` is switched off, so a test can make the
 /// write the call would make when it keeps (the forced write) and compare the two.

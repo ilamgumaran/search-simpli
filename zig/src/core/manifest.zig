@@ -1086,8 +1086,23 @@ fn scanned(result: anytype) error{ OutOfMemory, InvalidMeta }!@typeInfo(@TypeOf(
     };
 }
 
+/// S6-T63: where `parseMetaWith` puts the three file lists, for a caller that gives them back before
+/// the rest of the result. Both are arenas of the caller's: nothing of them is freed one by one.
+pub const ListAllocators = struct {
+    /// The three lists' arrays (`pending`, `unchunked`, `skipped`).
+    arrays: std.mem.Allocator,
+    /// The strings and label arrays of the `pending` and `unchunked` entries. Those of `skipped`
+    /// are in the result's allocator: a writer keeps them (`apply.loadPrevious`).
+    pending_strings: std.mem.Allocator,
+};
+
+/// `parseMetaWith` with everything in `allocator`.
+pub fn parseMeta(allocator: std.mem.Allocator, meta: []const u8) error{ OutOfMemory, InvalidMeta }!Meta {
+    return parseMetaWith(allocator, .{ .arrays = allocator, .pending_strings = allocator }, meta);
+}
+
 /// Parse a v2 manifest's `meta`. The result is owned by `allocator` (an arena: on an error, what
-/// was copied before it is left to the arena). No tree of the file lists is built (S6-T62): the
+/// was copied before it is left to the arena), except the lists' parts that `into` names. No tree of the file lists is built (S6-T62): the
 /// top level is read by a scanner; `manifest_meta`, `chunkers`, `roots`, `source_section_version`
 /// and `readable` are each read as one small `std.json.Value`; each element of `pending`,
 /// `unchunked` and `skipped` is one `Value` in an arena reset after each, checked and copied by
@@ -1096,7 +1111,7 @@ fn scanned(result: anytype) error{ OutOfMemory, InvalidMeta }!@typeInfo(@TypeOf(
 /// every other allocation is over the page allocator and released before the return, on every way
 /// out, so nothing of the result points into the scratch. A parse holds no state shared with
 /// another.
-pub fn parseMeta(allocator: std.mem.Allocator, meta: []const u8) error{ OutOfMemory, InvalidMeta }!Meta {
+pub fn parseMetaWith(allocator: std.mem.Allocator, into: ListAllocators, meta: []const u8) error{ OutOfMemory, InvalidMeta }!Meta {
     const backing = scratchBacking();
     var small_state = std.heap.ArenaAllocator.init(backing);
     defer small_state.deinit();
@@ -1155,13 +1170,13 @@ pub fn parseMeta(allocator: std.mem.Allocator, meta: []const u8) error{ OutOfMem
                 defer working.deinit(backing);
                 while (try scanned(scanner.peekNextTokenType()) != .array_end) {
                     const item = try scanned(std.json.innerParse(std.json.Value, element_state.allocator(), &scanner, options));
-                    try working.append(backing, try parseEntry(allocator, item));
+                    try working.append(backing, try parseEntry(if (key == .skipped) allocator else into.pending_strings, item));
                     // `false` (the one consolidating allocation was refused) leaves the arena its
                     // last node, so the next element allocates what it needs: the result is the same.
                     _ = element_state.reset(.retain_capacity);
                 }
                 _ = try scanned(scanner.next());
-                const exact = try allocator.dupe(PendingEntry, working.items);
+                const exact = try into.arrays.dupe(PendingEntry, working.items);
                 switch (key) {
                     .pending => pending = exact,
                     .unchunked => unchunked = exact,

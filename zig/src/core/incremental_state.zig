@@ -295,10 +295,17 @@ pub fn decodeSection(allocator: std.mem.Allocator, section: []const u8) LoadErro
 /// `HYBSTA03` section's referenced records need (without one a reference is
 /// `StateReferenceWithoutSource`).
 pub fn decodeSectionWith(allocator: std.mem.Allocator, section: []const u8, table: ?SourceTable) LoadError!State {
+    return decodeSectionInto(allocator, allocator, section, table);
+}
+
+/// S6-T63: `decodeSectionWith`, with the `files` array of a binary section (`HYBSTA02`, `HYBSTA03`)
+/// in `files`, an arena of the caller's that gives it back; everything else, the strings the entries
+/// point at included, is in `allocator`. A `HYBSTA01` (JSON) section puts nothing in `files`.
+pub fn decodeSectionInto(allocator: std.mem.Allocator, files: std.mem.Allocator, section: []const u8, table: ?SourceTable) LoadError!State {
     return switch (state_section.formOf(section)) {
         .json => parseCommitted(allocator, state_section.payload(section)),
-        .binary => decodeBinary(allocator, state_section.payload(section)),
-        .binary_v3 => decodeBinaryWith(allocator, state_section.payload(section), true, table),
+        .binary => decodeBinaryInto(allocator, files, state_section.payload(section), false, null),
+        .binary_v3 => decodeBinaryInto(allocator, files, state_section.payload(section), true, table),
     };
 }
 
@@ -595,6 +602,10 @@ pub fn decodeBinary(allocator: std.mem.Allocator, bytes: []const u8) LoadError!S
 /// `docs/state-section-format-v3.md` each have their own error, in that
 /// order, after the record's own fields are checked.
 pub fn decodeBinaryWith(allocator: std.mem.Allocator, bytes: []const u8, v3: bool, table: ?SourceTable) LoadError!State {
+    return decodeBinaryInto(allocator, allocator, bytes, v3, table);
+}
+
+fn decodeBinaryInto(allocator: std.mem.Allocator, files_allocator: std.mem.Allocator, bytes: []const u8, v3: bool, table: ?SourceTable) LoadError!State {
     var reader = Reader{ .bytes = bytes };
     const header = try reader.take(binary_header_length);
     if (read32(header, 0) != state_version or read32(header, 4) != 0 or read32(header, 36) != 0) return error.InvalidState;
@@ -649,7 +660,7 @@ pub fn decodeBinaryWith(allocator: std.mem.Allocator, bytes: []const u8, v3: boo
         next_label += label_count;
     }
     const known: u32 = if (v3) file_known_flags_v3 else file_known_flags;
-    const files = try allocator.alloc(Entry, file_count);
+    const files = try files_allocator.alloc(Entry, file_count);
     const hashes = try allocator.alloc(u8, 64 * @as(usize, file_count));
     var at: usize = 0;
     var last_ref: ?u32 = null;
