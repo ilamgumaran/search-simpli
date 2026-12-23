@@ -3538,11 +3538,17 @@ fn readBindTally() void {
 /// The ruling-4 update: a root that retains its source (c4) with read files, an empty file (an
 /// `unchunked` entry, c8), two waiting entries (c8) and the profile on (c1, the default).
 fn bufferBatch(a: std.mem.Allocator, round: usize) ![]const u8 {
+    return bufferBatchWith(a, round, &.{});
+}
+
+/// `bufferBatch` with more changes after its own.
+fn bufferBatchWith(a: std.mem.Allocator, round: usize, more: []const []const u8) ![]const u8 {
     var changes = std.ArrayList([]const u8).empty;
     try changes.appendSlice(a, try seamFiles(a, 6, 20, true));
     try changes.append(a, try add(a, "home", "empty.txt", "", ""));
     try changes.append(a, try std.fmt.allocPrint(a, "{{\"op\":\"pending\",\"root_id\":\"home\",\"path\":\"later/p{d}.md\",\"size\":100,\"mtime_ms\":1000}}", .{round}));
     try changes.append(a, try std.fmt.allocPrint(a, "{{\"op\":\"pending\",\"root_id\":\"home\",\"path\":\"later/q{d}.md\",\"size\":200,\"mtime_ms\":1000}}", .{round}));
+    try changes.appendSlice(a, more);
     return joinChanges(a, seam_roots, changes.items);
 }
 
@@ -3697,7 +3703,10 @@ test "S6-T67 e: each allocation of the call's own allocator in such an update fa
         defer f.deinit();
         const a = f.arena();
         _ = try f.applyOk(try bufferBatch(a, 0), .{});
-        const request = try bufferBatch(a, 1);
+        // S6-T67 ruling 9: one file the first write did not have, so that the blocks hold fresh
+        // terms when the call's allocator fails.
+        const fresh = try add(a, "home", "fresh.md", "a quayside ledger of mackerel crates\n", "");
+        const request = try bufferBatchWith(a, 1, &.{fresh});
         var call_arena = std.heap.ArenaAllocator.init(std.testing.allocator);
         defer call_arena.deinit();
         var call = FailingCall{ .arena = call_arena.allocator(), .fail_at = fail_at };
