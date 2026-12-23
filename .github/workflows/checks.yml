@@ -102,7 +102,11 @@ jobs:
     # replay's end-to-end tests were added and was cancelled at the limit twice
     # with them (the Debug engine tests about 6 to 9 minutes, the Python tests
     # with the native CLI about 10 to 12).
-    timeout-minutes: 30
+    # 45, not 30 (23 Dec 2026): on main at d4a52875 the job was cancelled at
+    # the limit in the Python step with every earlier step green; the pinned
+    # Zig took 6 minutes to install where it takes seconds, the Python tests
+    # 14 to 15. The same code passed in 27 minutes one commit before.
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:
@@ -170,7 +174,9 @@ jobs:
   # ReleaseSmall before).
   native-linux-release:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # 45, not 30 (23 Dec 2026): 23 to 25 minutes on the day native-linux
+    # was cancelled at its limit; see the note there.
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:
