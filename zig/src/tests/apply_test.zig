@@ -3690,6 +3690,10 @@ const PreviousRoute = enum {
     /// A `MANIFEST` that binds no state, and no usable `INDEX-STATE.json`: the reconstruction,
     /// which keeps the `pending` and `unchunked` strings.
     none,
+    /// S6-T67 b: the bound section as writers before v2.6 left it, `HYBSTA02`.
+    bound_sta02,
+    /// S6-T67 b: the bound section as 0.3.0 left it, the JSON `HYBSTA01`.
+    bound_sta01,
 };
 
 const lists_options = apply.Options{ .max_file_bytes = 200 };
@@ -3730,6 +3734,18 @@ fn takeRoute(f: *Fixture, route: PreviousRoute) !void {
     const a = f.arena();
     const metadata = try manifest.decode(try f.out.readFileAlloc(io, "MANIFEST", a, .unlimited));
     const committed = (try incremental_state.load(a, io, f.out)).?;
+    if (route == .bound_sta02 or route == .bound_sta01) {
+        const section = if (route == .bound_sta02)
+            try incremental_state.encodeSection(a, committed)
+        else
+            try @import("core").state_section.encode(a, try incremental_state.encode(a, committed));
+        try std.testing.expectEqualStrings(if (route == .bound_sta02) "HYBSTA02" else "HYBSTA01", section[0..8]);
+        try f.out.writeFile(io, .{ .sub_path = metadata.state.?.file, .data = section });
+        const rebound = try manifest.withState(metadata, metadata.state.?.file, section);
+        const buffer = try a.alloc(u8, try manifest.encodedLength(rebound));
+        try publication.writeAtomicFile(f.out, io, publication.current_manifest_file, try manifest.encode(rebound, buffer), true);
+        return;
+    }
     var unbound = metadata;
     unbound.state = null;
     unbound.state_v3 = false;
@@ -3797,7 +3813,9 @@ test "S6-T63 ruling 5: with freed blocks poisoned, each update kind publishes wh
     const arena = arena_state.allocator();
     apply.test_after_previous_release = noteRelease;
     defer apply.test_after_previous_release = null;
-    for ([_]PreviousRoute{ .bound, .pointer, .none }) |route| {
+    // S6-T67 b: the older bound sections too. A state rewritten older is not the writers' form, so
+    // the last step (kind f) does not keep the generation there.
+    for ([_]PreviousRoute{ .bound, .pointer, .none, .bound_sta02, .bound_sta01 }) |route| {
         const held = try listsRun(arena, route, true);
         try std.testing.expectEqual(@as(usize, 0), release_calls);
         const released = try listsRun(arena, route, false);
@@ -3805,6 +3823,46 @@ test "S6-T63 ruling 5: with freed blocks poisoned, each update kind publishes wh
         try std.testing.expectEqual(@as(usize, if (route == .bound) 5 else 6), release_calls);
         for (held, released) |want, got| try std.testing.expectEqualStrings(want, got);
     }
+    // S6-T67 b: a version 1 folder, which has no `meta` and no state: the release runs over empty
+    // lists. The generations after it are version 2 (the steps above).
+    const held = try listsRunV1(arena, true);
+    try std.testing.expectEqual(@as(usize, 0), release_calls);
+    const released = try listsRunV1(arena, false);
+    try std.testing.expectEqual(@as(usize, 2), release_calls);
+    for (held, released) |want, got| try std.testing.expectEqualStrings(want, got);
+}
+
+/// S6-T67 b: `listsRun` over a version 1 folder: the listing after `listsFirst` (the write whose
+/// previous generation is version 1) and after kind a.
+fn listsRunV1(arena: std.mem.Allocator, keep: bool) ![2][]const u8 {
+    var poison = @import("core").update_release_test.Counting{ .backing = std.testing.allocator };
+    const saved = BlockSeams.set(poison.allocator());
+    defer saved.restore();
+    apply.test_keep_previous_lists = keep;
+    defer apply.test_keep_previous_lists = false;
+    var f = try Fixture.init();
+    defer f.deinit();
+    const a = f.arena();
+    const documents = try a.alloc(hybrid.Document, 2);
+    documents[0] = .{ .id = "one", .text = "harbour lantern", .path = "old/one.md", .start_line = 1, .end_line = 1 };
+    documents[1] = .{ .id = "two", .text = "the tide tables", .path = "old/two.md", .start_line = 1, .end_line = 1 };
+    const postings = @import("core").postings;
+    const lexical_segment = @import("core").lexical_segment;
+    const documents_encoded = try @import("core").segment.encode(documents, try a.alloc(u8, 4096));
+    const index = try postings.build(documents, try a.alloc(postings.TermEntry, 32), try a.alloc(postings.Posting, 32), try a.alloc(u32, 2), try a.alloc(usize, 32));
+    const lexical_encoded = try lexical_segment.encode(index, try a.alloc(u8, 4096));
+    const v1 = try manifest.create(1, "analyzer-v2", "none", "documents-1.hybseg", "lexical-1.hyblex", documents_encoded, lexical_encoded);
+    try publication.publish(f.out, io, try manifest.encode(v1, try a.alloc(u8, 4096)), documents_encoded, lexical_encoded);
+    release_calls = 0;
+    var listings: [2][]const u8 = undefined;
+    _ = try f.applyOk(try listsFirst(a), lists_options);
+    listings[0] = try arena.dupe(u8, try f.listing());
+    try std.testing.expectEqual(@as(usize, if (keep) 0 else 1), release_calls);
+    if (!keep) try std.testing.expectEqual([2]usize{ 0, 0 }, release_before);
+    _ = try f.applyOk((try listsSteps(a))[0], lists_options);
+    listings[1] = try arena.dupe(u8, try f.listing());
+    try std.testing.expectEqual(@as(usize, 0), poison.live_bytes);
+    return listings;
 }
 
 /// Each allocation of the blocks of update kind a over a generation with all three lists refused
