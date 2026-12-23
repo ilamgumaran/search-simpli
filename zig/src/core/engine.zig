@@ -29,7 +29,8 @@ pub const Evidence = struct {
     /// chunk received none (`hybrid.Result.title_score`).
     title_score: ?f32 = null,
     /// S6-T27: with `collapse = exact`, the chunks in scope that hold the
-    /// same passage (`hybrid.Result.also_in`); null otherwise.
+    /// same passage (`Engine.resultCopies`, set by `ops/service.zig`); null
+    /// otherwise.
     also_in: ?passages.Copies = null,
 };
 
@@ -182,7 +183,11 @@ pub const Engine = struct {
             };
             const results = try engine.queryTraced(allocator, query_text, &.{}, try allocator.alloc(hybrid.Result, @min(options.top_k, engine.documents.len)), titled_options, trace);
             const hits = try allocator.alloc(filename_field.Hit, results.len);
-            for (results, hits) |r, *h| h.* = .{ .document_index = r.document_index, .body_score = r.lexical_score, .body_rank = r.lexical_rank, .fused_score = r.fused_score, .title_score = r.title_score, .also_in = r.also_in };
+            for (results, hits) |r, *h| h.* = .{ .document_index = r.document_index, .body_score = r.lexical_score, .body_rank = r.lexical_rank, .fused_score = r.fused_score, .title_score = r.title_score };
+            // S6-T27: what `hitCopies` reads (no query vector reaches here).
+            if (options.collapse == .exact) for (results, hits) |r, *h| {
+                h.text_matched = passages.takesPart(r, false);
+            };
             return hits;
         }
         if (!engine.filename_index_enabled) return error.FilenameIndexUnavailable;
@@ -194,25 +199,48 @@ pub const Engine = struct {
         };
         // S5-T3: one scan per triggering term, shared by the body scoring
         // and the title part; the filename channel is never expanded.
-        const hits = if (field == .both) both: {
+        if (field == .both) {
             const groups = try engine.bothGroups(allocator, query_text, titled_options, trace);
             defer if (groups) |g| g.deinit(allocator);
             if (groups) |*g| titled_options.fuzzy_groups = g;
-            break :both try filename_field.queryDecodedTraced(allocator, engine.documents, engine.lexical_index, decoded, engine.analyzer_id, query_text, field, titled_options, trace);
-        } else try filename_field.queryDecodedTraced(allocator, engine.documents, engine.lexical_index, decoded, engine.analyzer_id, query_text, field, titled_options, trace);
-        // S6-T27: each kept result's copies in scope; under `filename`
-        // `collapse` has no effect (rework, ruling R1).
-        if (options.collapse == .exact and field == .both) {
-            const chunks = try allocator.alloc(usize, hits.len);
-            const takes_part = try allocator.alloc(bool, hits.len);
-            for (hits, chunks, takes_part) |hit, *chunk, *part| {
-                chunk.* = hit.document_index;
-                part.* = hit.text_matched;
-            }
-            const copies = try passages.findCopies(allocator, engine.documents, engine.roots, options, chunks, takes_part);
-            for (hits, copies) |*hit, c| hit.also_in = c;
+            return filename_field.queryDecodedTraced(allocator, engine.documents, engine.lexical_index, decoded, engine.analyzer_id, query_text, field, titled_options, trace);
         }
-        return hits;
+        return filename_field.queryDecodedTraced(allocator, engine.documents, engine.lexical_index, decoded, engine.analyzer_id, query_text, field, titled_options, trace);
+    }
+
+    /// S6-T27 (CAP-26): the `also_in` of each of `results`, a ranking
+    /// `queryTraced` made with `query_vector` and `options`: the chunks in
+    /// scope that hold the same passage (`passages.findCopies`), owned by
+    /// `allocator` (an arena: the lists are not freed one by one). Empty
+    /// unless `options.collapse` is `exact`. They are held beside the
+    /// results, not in them, so a query without `collapse` carries nothing.
+    pub fn resultCopies(engine: Engine, allocator: std.mem.Allocator, results: []const hybrid.Result, query_vector: []const f32, options: hybrid.SearchOptions) ![]passages.Copies {
+        if (options.collapse != .exact) return &.{};
+        const with_vector = options.retrieval_mode != .lexical and query_vector.len != 0;
+        const chunks = try allocator.alloc(usize, results.len);
+        defer allocator.free(chunks);
+        const takes_part = try allocator.alloc(bool, results.len);
+        defer allocator.free(takes_part);
+        for (results, chunks, takes_part) |r, *chunk, *part| {
+            chunk.* = r.document_index;
+            part.* = passages.takesPart(r, with_vector);
+        }
+        return passages.findCopies(allocator, engine.documents, engine.roots, options, chunks, takes_part);
+    }
+
+    /// `resultCopies` for `queryFieldsTraced`'s hits. Empty under
+    /// `filename`, where `collapse` has no effect (ruling R1).
+    pub fn hitCopies(engine: Engine, allocator: std.mem.Allocator, hits: []const filename_field.Hit, field: filename_field.Field, options: hybrid.SearchOptions) ![]passages.Copies {
+        if (options.collapse != .exact or field == .filename) return &.{};
+        const chunks = try allocator.alloc(usize, hits.len);
+        defer allocator.free(chunks);
+        const takes_part = try allocator.alloc(bool, hits.len);
+        defer allocator.free(takes_part);
+        for (hits, chunks, takes_part) |hit, *chunk, *part| {
+            chunk.* = hit.document_index;
+            part.* = hit.text_matched;
+        }
+        return passages.findCopies(allocator, engine.documents, engine.roots, options, chunks, takes_part);
     }
 
     /// S6-T27 (CAP-26): a `content` query with `collapse = exact`. The
@@ -228,8 +256,7 @@ pub const Engine = struct {
     /// is filled by the first run only. With two channels (`hybrid` with a
     /// query vector) a deeper depth would reorder the fusion, so the walk
     /// stays within the request's `candidate_k` per channel and may keep
-    /// fewer than `top_k`. Each kept result carries its copies in scope
-    /// (`passages.findCopies`), owned by `allocator`.
+    /// fewer than `top_k`. The kept results' copies are `resultCopies`.
     fn queryCollapsed(
         engine: Engine,
         allocator: std.mem.Allocator,
@@ -263,18 +290,7 @@ pub const Engine = struct {
             if (kept >= want or !one_channel or ranked.len < inner.top_k or depth >= count) break;
             depth = @min(2 * depth, count);
         }
-        const results = result_output[0..kept];
-        const chunks = try allocator.alloc(usize, kept);
-        defer allocator.free(chunks);
-        const takes_part = try allocator.alloc(bool, kept);
-        defer allocator.free(takes_part);
-        for (results, chunks, takes_part) |r, *chunk, *part| {
-            chunk.* = r.document_index;
-            part.* = passages.takesPart(r, with_vector);
-        }
-        const copies = try passages.findCopies(allocator, engine.documents, engine.roots, options, chunks, takes_part);
-        for (results, copies) |*r, c| r.also_in = c;
-        return results;
+        return result_output[0..kept];
     }
 
     pub fn query(
@@ -578,7 +594,6 @@ pub const Engine = struct {
             .lexical_rank = result.lexical_rank,
             .semantic_rank = result.semantic_rank,
             .title_score = result.title_score,
-            .also_in = result.also_in,
         };
     }
 };

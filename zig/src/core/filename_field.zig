@@ -49,12 +49,12 @@ pub const Hit = struct {
     /// S6-T27: with `per_file` above 1 under `both`, the result's place
     /// among its file's results (1 for the file's first); null otherwise.
     same_file_rank: ?u8 = null,
-    /// S6-T27: with `collapse = exact`, the chunks in scope that hold the
-    /// same passage (filled by `Engine.queryFieldsTraced`); null otherwise.
-    also_in: ?passages.Copies = null,
-    /// S6-T27 rework (ruling R1): set by `arrange` under `both` when the
-    /// cited chunk's text matched the query (a body score); a result found
-    /// by its file name alone takes no part in `collapse`. Not written.
+    /// S6-T27 rework (ruling R1): set when the cited chunk's text matched
+    /// the query (under `both` by `arrange`, under `content` by
+    /// `Engine.queryFieldsTraced` with `collapse = exact`); a result found
+    /// by its name alone takes no part in `collapse`. Not written.
+    /// `text_matched` and `same_file_rank` sit in the record's padding:
+    /// copies are not held here (`Engine.hitCopies`).
     text_matched: bool = false,
 };
 

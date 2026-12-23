@@ -248,6 +248,21 @@ test "the fields at their defaults, stated or not, give main's bytes" {
     }
 }
 
+// ------------------------------------- ruling U12: the default path's records
+
+// What a ranked candidate is moved as, on the default path, is no larger than
+// it was before S6-T27 (the sizes measured on `main`, 64-bit): copies are held
+// beside the results (`Engine.resultCopies`, `Engine.hitCopies`), and the
+// hit's two new fields sit in its padding.
+test "the ranked records are no larger than before per_file and collapse" {
+    comptime {
+        if (@sizeOf(usize) == 8) {
+            if (@sizeOf(@import("core").hybrid.Result) > 104) @compileError("hybrid.Result grew");
+            if (@sizeOf(@import("core").filename_field.Hit) > 64) @compileError("filename_field.Hit grew");
+        }
+    }
+}
+
 // ------------------------------------------------------------ ruling 2: per_file
 
 test "per_file: extra chunks follow the file's first result, each at least half its best body score, with same_file_rank" {

@@ -1072,6 +1072,11 @@ pub const QueryOptions = struct {
     collapse: passages.Collapse = .none,
 };
 
+/// S6-T27: the copies of `contentResults`' rows, held beside them.
+fn contentCopies(arena: std.mem.Allocator, engine: engine_module.Engine, results: []const hybrid.Result, options: QueryOptions) ![]passages.Copies {
+    return engine.resultCopies(arena, results, &.{}, .{ .retrieval_mode = .lexical, .collapse = options.collapse });
+}
+
 /// S6-T27: the one-shot `content` ranking, through `collapse` when set.
 fn contentResults(arena: std.mem.Allocator, engine: engine_module.Engine, query_text: []const u8, options: QueryOptions, trace: *hybrid.Trace) ![]hybrid.Result {
     if (options.collapse == .none) return engine_module.queryOneShotTraced(engine, arena, query_text, options.top_k, trace);
@@ -1166,6 +1171,7 @@ pub fn answerQuery(
         return;
     }
     const results = try contentResults(arena, engine, query_text, options, &trace);
+    const copies = try contentCopies(arena, engine, results, options);
     const warnings = warningsOf(&trace, engine, options.top_k, @max(options.top_k, engine.documents.len));
 
     if (options.json) {
@@ -1177,7 +1183,7 @@ pub fn answerQuery(
         try json.write(engine.analyzer_id);
         try json.objectField("results");
         try json.beginArray();
-        for (results) |result| {
+        for (results, 0..) |result, position| {
             const evidence = engine.evidence(result);
             try json.beginObject();
             try json.objectField("chunk_id");
@@ -1190,7 +1196,7 @@ pub fn answerQuery(
             try json.write(evidence.end_line);
             try json.objectField("score");
             try json.write(evidence.fused_score);
-            try filename_response.writePassageFields(&json, engine.documents, null, evidence.also_in);
+            try filename_response.writePassageFields(&json, engine.documents, null, if (copies.len != 0) copies[position] else null);
             try json.endObject();
         }
         try json.endArray();
@@ -1203,7 +1209,7 @@ pub fn answerQuery(
     try output.print("query: {s} (analyzer={s})\n", .{ query_text, engine.analyzer_id });
     for (results, 0..) |result, index| {
         try output.print("{d}. {s}:{d}-{d} score={d:.6}\n", .{ index + 1, result.path, result.start_line, result.end_line, result.fused_score });
-        try filename_response.writeHumanPassageFields(output, engine.documents, null, result.also_in);
+        try filename_response.writeHumanPassageFields(output, engine.documents, null, if (copies.len != 0) copies[index] else null);
     }
     try writeWarningLines(arena, errors, warnings);
 }
@@ -1254,6 +1260,7 @@ pub fn answerEvidence(
         return;
     }
     const results = try contentResults(arena, engine, query_text, options, &trace);
+    const copies = try contentCopies(arena, engine, results, options);
     const warnings = warningsOf(&trace, engine, options.top_k, @max(options.top_k, engine.documents.len));
 
     var json = std.json.Stringify{ .writer = output };
@@ -1264,7 +1271,7 @@ pub fn answerEvidence(
     try json.write(engine.analyzer_id);
     try json.objectField("evidence");
     try json.beginArray();
-    for (results) |result| {
+    for (results, 0..) |result, position| {
         const evidence = engine.evidence(result);
         try json.beginObject();
         try json.objectField("chunk_id");
@@ -1281,7 +1288,7 @@ pub fn answerEvidence(
         try json.write(evidence.fused_score);
         try json.objectField("lexical_score");
         try json.write(evidence.lexical_score);
-        try filename_response.writePassageFields(&json, engine.documents, null, evidence.also_in);
+        try filename_response.writePassageFields(&json, engine.documents, null, if (copies.len != 0) copies[position] else null);
         try json.endObject();
     }
     try json.endArray();

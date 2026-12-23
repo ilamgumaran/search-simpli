@@ -153,6 +153,10 @@ pub const Service = struct {
         for (results, evidence_output[0..results.len]) |result, *evidence| {
             evidence.* = service.engine.evidence(result);
         }
+        // S6-T27: the copies are held beside the results.
+        if (options.collapse == .exact) for (try service.engine.resultCopies(allocator, results, query_vector, options), evidence_output[0..results.len]) |copies, *evidence| {
+            evidence.also_in = copies;
+        };
         return evidence_output[0..results.len];
     }
 

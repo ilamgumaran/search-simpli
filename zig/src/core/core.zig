@@ -120,8 +120,8 @@ pub const api = struct {
         /// `queryOneShot`. Errors: `queryOneShot`'s.
         pub const queryOneShotTraced = internal.engine.queryOneShotTraced;
         /// `queryOneShotTraced` with `collapse` (S6-T27, CAP-26): results whose
-        /// passages are copies collapse into the best-ranked, which carries its
-        /// copies in scope (`hybrid.Result.also_in`, owned by `allocator`).
+        /// passages are copies collapse into the best-ranked. The kept results'
+        /// copies in scope are `Engine.resultCopies`.
         /// Errors: `queryOneShot`'s.
         pub const queryOneShotCollapsed = internal.engine.queryOneShotCollapsed;
     };

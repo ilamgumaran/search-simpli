@@ -23,7 +23,7 @@ pub fn writeEvidence(
     human_readable: bool,
     warnings: ?report.Extras,
 ) !void {
-    if (human_readable) return writeHuman(output, allocator, engine, query, hits);
+    if (human_readable) return writeHuman(output, allocator, engine, query, field, options, hits);
     return writeEvidenceInternal(.warnings, output, allocator, engine, query, field, options, hits, warnings);
 }
 
@@ -110,7 +110,8 @@ fn writeEvidenceInternal(
     try json.endObject();
     try json.objectField("results");
     try json.beginArray();
-    for (hits) |hit| {
+    const copies = try engine.hitCopies(allocator, hits, field, options);
+    for (hits, 0..) |hit, position| {
         if (hit.document_index >= engine.documents.len) return error.InvalidFilenameHit;
         const document = engine.documents[hit.document_index];
         // S5-T2: a channel matched when it scored the file, ranked within
@@ -182,7 +183,7 @@ fn writeEvidenceInternal(
             try json.write(.{ .score = hit.title_score });
         }
         try json.endObject();
-        try writePassageFields(&json, engine.documents, hit.same_file_rank, hit.also_in);
+        try writePassageFields(&json, engine.documents, hit.same_file_rank, if (copies.len != 0) copies[position] else null);
         try json.endObject();
     }
     try json.endArray();
@@ -359,9 +360,12 @@ fn writeHuman(
     allocator: std.mem.Allocator,
     engine: engine_module.Engine,
     query: []const u8,
+    field: filename_field.Field,
+    options: hybrid.SearchOptions,
     hits: []const filename_field.Hit,
 ) !void {
     const query_terms = try filename_field.tokenize(allocator, engine.analyzer_id, query);
+    const copies = try engine.hitCopies(allocator, hits, field, options);
     try output.print("query: {s} (analyzer={s})\n", .{ query, engine.analyzer_id });
     for (hits, 0..) |hit, i| {
         if (hit.document_index >= engine.documents.len) return error.InvalidFilenameHit;
@@ -369,7 +373,7 @@ fn writeHuman(
         try output.print("{d}. {s}\n", .{ i + 1, document.path });
         try writeHumanSection(output, allocator, engine.analyzer_id, query_terms, "File name", basename(document.path), filenameStem(document.path), document.path, null);
         try writeHumanSection(output, allocator, engine.analyzer_id, query_terms, "Content", document.text, document.text, document.path, .{ .start_line = document.start_line, .end_line = document.end_line });
-        try writeHumanPassageFields(output, engine.documents, hit.same_file_rank, hit.also_in);
+        try writeHumanPassageFields(output, engine.documents, hit.same_file_rank, if (copies.len != 0) copies[i] else null);
     }
 }
 

@@ -119,9 +119,6 @@ pub const Result = struct {
     /// S5-T2: the title part inside `lexical_score`, on the one chunk per
     /// file that carries it; null otherwise.
     title_score: ?f32 = null,
-    /// S6-T27: with `collapse = exact`, the chunks in scope that hold the
-    /// same passage (`passages.findCopies`); null otherwise.
-    also_in: ?passages.Copies = null,
 };
 
 pub const SearchError = error{
