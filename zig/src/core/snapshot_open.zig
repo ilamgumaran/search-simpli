@@ -162,8 +162,12 @@ pub const OpenBlock = struct {
 /// (`Engine.open_block`) and freed by `close`; before, one arena request
 /// held the two sections, and the arena sized its block at about 1.5 times
 /// that (`docs/tasks/S4-T8.md`). The manifest is read once into a buffer of
-/// its own (its counts size the block), then copied into the block and
-/// decoded from there; that buffer is freed before the open returns.
+/// its own, through the one handle whose `stat` sized it, and decoded and
+/// checksummed there (its counts size the block). The bytes are then copied
+/// into the block and the decoded value is moved onto the copy
+/// (`manifest.rebind`, S6-T64); that buffer is freed before the open returns.
+/// One checksum is enough: the file is read once, and the copy is a `@memcpy`
+/// of the bytes the check was made on.
 ///
 /// S6-T35: with `map` set (the scoped opens, which have a `close`) the
 /// documents and lexical section files are mapped read-only and private
@@ -183,7 +187,8 @@ fn loadEngine(allocators: Allocators, io: std.Io, from: From, options: engine.En
     const manifest_read = try readManifest(blocks, io, dir);
     defer blocks.free(manifest_read.buffer);
     const manifest_first = manifest_read.bytes;
-    var sized = try manifest.decode(manifest_first);
+    const decoded = try manifest.decode(manifest_first);
+    var sized = decoded;
     const documents_map: ?engine.MappedBytes = if (map) mapSection(io, dir, sized.documents_file, sized.documents_bytes, 0) else null;
     errdefer if (documents_map) |m| unmap(m);
     const lexical_map: ?engine.MappedBytes = if (map) mapSection(io, dir, sized.lexical_file, sized.lexical_bytes, 1) else null;
@@ -197,7 +202,7 @@ fn loadEngine(allocators: Allocators, io: std.Io, from: From, options: engine.En
     errdefer blocks.free(block);
     const manifest_encoded = block[layout.manifest..][0..manifest_first.len];
     @memcpy(manifest_encoded, manifest_first);
-    const metadata = try manifest.decode(manifest_encoded);
+    const metadata = manifest.rebind(decoded, manifest_first, manifest_encoded);
 
     // PR #21's slab reserved the source section's buffer and S4-T2 R4 the
     // filename sections' beside the two sections read here; S4-T9 reserves
