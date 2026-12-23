@@ -25,7 +25,7 @@ joined by rank, and the answer says so.
 
 ## What it is not
 
-- **Not a promise to ask a million devices one question.** A million can belong; a question goes to the few that may know. The rest is arithmetic: [why](distributed-search.md#2-why-one-question-must-not-go-to-every-device).
+- **Not a promise to ask a million devices every question.** Several **thousand** powered devices under one authority can all be asked in parallel. A million can belong; there a question goes to the few that may know, and to everyone only as a rare, budgeted *wide question*. [The arithmetic](distributed-search.md#2-how-many-devices-can-one-question-reach).
 - **Not an exact ranking of everything, everywhere, in a fixed time.** That does not exist. We promise exactness over what answered, and name the rest.
 - **Not a writer of answers.** It finds and cites. Models and people conclude.
 - **Not a judge of truth.** It shows who said it. It cannot tell a lie that is well written.
@@ -38,7 +38,7 @@ joined by rank, and the answer says so.
 A change that breaks one of these needs the maintainer, and says so in its first line.
 
 1. **A lone instance is complete.** The network adds; it is never required. No phase makes a phone alone worse.
-2. **Same question, same data, same answer**, on any machine, setting or tree.
+2. **Same plan, same data, same answer**, on any machine, setting or tree. The plan is the question with its weights. Another asker may weigh the same words a little differently, and the answer names the plan.
 3. **Nothing is missing in silence.** Late, refused, skipped, old, inexact: said in the answer.
 4. **Every result keeps its origin**, down to the place in the document.
 5. **Rights come before ranking**, at the place that holds the data.
@@ -55,36 +55,42 @@ They stand beside the project's invariants INV-01 to INV-11 ([register](../requi
 
 | If you have | Read |
 | --- | --- |
-| Five minutes | This page, then [the ten decisions](decisions.md) |
+| Five minutes | This page, then [the decisions](decisions.md) |
 | Half an hour | + [architecture](architecture.md) and [the roadmap](gap-and-roadmap.md) |
 | Doubts | [The failure register](failure-register.md), then [open questions](open-questions.md) |
 | To build a part | [Distributed search](distributed-search.md), [writes](writes-at-scale.md), [hardware](hardware-adaptation.md), then the present engine's [layers](../layers.md) |
 | To build your own | [The specification in outline](specification-outline.md), [what a language must offer](zig-feasibility.md#9-what-another-language-must-offer) |
-| To check or object | [Governance](governance.md) |
+| To check or object | [Governance](governance.md), and [the first independent reading](reviews/2026-12-23-independent-reading.md) |
 
 ## Status of every part
 
 | Document | What it holds | Status | Weakest point, by its author |
 | --- | --- | --- | --- |
-| [research.md](research.md) | What others do, with sources | Proposed | Many sources seen only in a search summary; each is marked |
-| [architecture.md](architecture.md) | Layers, words, three sizes of network | Proposed | Not drawn from a running system |
-| [distributed-search.md](distributed-search.md) | One question, many instances | Proposed | Whether routing keeps the number asked small |
-| [writes-at-scale.md](writes-at-scale.md) | Ownership, copies, freshness, load | Proposed | The load table is arithmetic |
-| [failure-register.md](failure-register.md) | 69 ways to fail | Open | What nobody thought of |
+| [research.md](research.md) | What others do, with sources | Proposed | 57 marks were checked by a second reader; about a dozen sources are still known only from a search summary, each marked |
+| [architecture.md](architecture.md) | Layers, words, four sizes of network | Proposed | Not drawn from a running system |
+| [distributed-search.md](distributed-search.md) | One question, many instances | Proposed | Whether routing keeps the number asked small, above all for plain-language questions; the 10 ms and 1 % behind the arithmetic |
+| [writes-at-scale.md](writes-at-scale.md) | Ownership, copies, freshness, load | Proposed | The load table is arithmetic; nobody has shown a real library that needs segments |
+| [failure-register.md](failure-register.md) | 83 ways to fail | Open | What nobody thought of |
 | [hardware-adaptation.md](hardware-adaptation.md) | Detection, choice, switch, proof | Proposed | The gain on a phone is unknown |
 | [zig-feasibility.md](zig-feasibility.md) | What Zig 0.16.0 can do, as run | Checked on one Mac | x86-64 and phones not run |
 | [use-cases.md](use-cases.md) | What each kind of search needs, and how quality is measured | Proposed | No user of commerce, music or banking was asked |
-| [specification-outline.md](specification-outline.md) | Data, messages, scoring, merging, suite | Outline | Today's title rule may not fit |
+| [specification-outline.md](specification-outline.md) | Data, messages, scoring, merging, suite | Outline | The title part is chosen on reading, not measured |
 | [gap-and-roadmap.md](gap-and-roadmap.md) | Today's engine against this; phases 0 to 8 | Proposed | First targets are estimates |
-| [governance.md](governance.md) | Checking, disputing, proposing, deciding | Proposed | Untried |
-| [decisions.md](decisions.md) | 21 recommendations; ten matter most | None taken | |
+| [governance.md](governance.md) | Checking, disputing, proposing, deciding | Proposed | Tried once, by one reader of the same model as the author |
+| [decisions.md](decisions.md) | 24 recommendations; ten matter most, and VD-22 and VD-23 with them | None taken | |
 | [open-questions.md](open-questions.md) | What is not known; where the draft departs from the brief | Open | |
 
 ## What was tried for this draft
 
 Small programs, not part of the engine ([details](zig-feasibility.md)):
 
-- 400 random merge trees gave the same answer as one sort, each level sending its best k. With half of k, 28 were wrong.
+- 400 random merge trees gave the same answer as one sort, each level sending its best k. With half of k, 28 were wrong. With two caps at once inside the tree, 13 were wrong; with the second cap at the asker, none.
+- Page two was wrong in 398 of 400 trees when the cursor held only the place, and in none when it also held the groups shown.
 - The same score formula gave **different last bits** in two builds on one machine, because of the logarithm. Without it, all builds agreed. The design follows from this.
 - Eight leaves asked at once, two silent: an answer after 202 ms that names the two.
 - One small calculation ran 2.1 times faster with a path chosen for the processor, with the same result.
+
+## What the independent reading changed
+
+A second reader opened 58 sources, ran the programs again and found eighteen faults ([review](reviews/2026-12-23-independent-reading.md)). Verdict: fit after corrections. All were accepted. The largest changes: thousands of devices in parallel now have their place; the rewrite of the write path became a small step first and a large one only on proof; the title rule is a
+decision; the merge says when it is exact; routing is measured first. Finding by finding: [the task's Report](../tasks/S8-T1.md#second-pass).

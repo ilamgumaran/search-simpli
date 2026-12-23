@@ -36,8 +36,8 @@ change to it, in version 9.9, gave 11 % and 6 % on two query classes
 The first step to block-max gave 3 to 7 times on single terms, and turned the total hit count into a lower
 bound ([Elastic](https://www.elastic.co/blog/faster-retrieval-of-top-hits-in-elasticsearch-with-block-max-wand) [checked]).
 
-**Taken.** Immutable segments with later merges, because this engine's whole-generation write is its largest
-limit ([gap](gap-and-roadmap.md)). Upper bounds stored beside the lists, because they serve three uses: skipping
+**Taken.** Immutable segments with later merges, as the form to design for. They are built only when copies or a real
+large library need them ([VD-08](decisions.md#vd-08-rewrite-the-way-we-write-to-disk)). Upper bounds stored beside the lists, because they serve three uses: skipping
 inside a node, skipping a whole node, and proving that a missing node could not have changed the answer.
 
 **Avoided.** A count of all matches as a default promise. It forbids skipping, and over a network it cannot
@@ -117,7 +117,7 @@ make the whole slower. A feature list is not a measurement.
   ([batched query phase](https://www.elastic.co/search-labs/blog/elasticsearch-batched-query-phase) [checked]).
 - **Saying what is missing.** Vespa returns a coverage part with every answer: the percentage, how many nodes
   answered, and why the rest did not ([degradation](https://docs.vespa.ai/en/graceful-degradation.html) [checked]).
-  Elasticsearch reports each remote cluster as successful, partial, skipped or failed
+  Elasticsearch reports each remote cluster as successful, partial, skipped (there: *failed but optional*, not our "cannot match") or failed
   ([cross-cluster search](https://www.elastic.co/guide/en/elasticsearch/reference/8.19/modules-cross-cluster-search.html) [checked]).
 
 **Taken.** Trees whose width follows the size of the lists; merging near the data first; coverage in every
