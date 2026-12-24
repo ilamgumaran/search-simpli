@@ -15,10 +15,12 @@
  *          and returns an opaque handle. It maps the documents and lexical
  *          section files read-only and private (a section whose mapping the
  *          system refuses, for any reason, is read into memory instead),
- *          checks them through the mapping, and decodes the dictionary, the
- *          posting lists and the document records into freshly allocated,
- *          immutable memory. Later calls read that memory and the mapped
- *          pages (the document text and the positions are read from them),
+ *          checks them through the mapping, and writes the document records and
+ *          a table over the dictionary into freshly allocated memory. The
+ *          dictionary and the posting lists stay encoded in the mapping and
+ *          are decoded when a call asks (a version 1 or 2 lexical section is
+ *          decoded whole at the open). Later calls read that memory and the
+ *          mapped pages (the document text and the positions are read from them),
  *          and the source and file-name sections through files the handle
  *          keeps open and reads at their first use. ss_close() unmaps and
  *          frees it. There is no engine-wide global mutable state:
@@ -93,9 +95,10 @@
  * Threads: a single ss_handle may be read concurrently from multiple
  *          threads: ss_status/ss_query/ss_evidence and the 2.0.0 read
  *          functions (ss_find, ss_outline, ss_read_span, ss_list_files,
- *          ss_roots) only read the handle's
- *          immutable decoded snapshot and allocate fresh scratch memory per
- *          call. ss_close() must not race with any other call on the same
+ *          ss_roots) read the handle's
+ *          immutable snapshot and its mappings and allocate fresh scratch
+ *          memory per call; the one thing they change is its cache of
+ *          decoded posting lists, under a lock. ss_close() must not race with any other call on the same
  *          handle. ss_last_error() is thread-local. ss_open()/
  *          ss_import_json() may be called concurrently with unrelated
  *          directories; behavior when two callers import into the *same*
@@ -292,11 +295,12 @@ const char *ss_last_error(void);
 
 /*
  * Open the published snapshot directory at `dir_path` (a null-terminated
- * path, absolute or relative to the process's current directory) and decode
+ * path, absolute or relative to the process's current directory) and open
  * its current generation: the documents and lexical section files are
  * mapped read-only (read into memory where the system refuses a mapping),
- * checked through the mapping, and the dictionary, lists and records
- * decoded into freshly allocated workspaces. Those files must stay
+ * checked through the mapping, and the document records and a table over
+ * the dictionary written into freshly allocated workspaces (terms and lists
+ * are decoded when a call asks). Those files must stay
  * unchanged until ss_close() (docs/generation-lifecycle.md).
  *
  * Returns an opaque handle on success, or NULL on any I/O or validation
