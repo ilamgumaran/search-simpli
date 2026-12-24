@@ -6,6 +6,8 @@ product code uses it. It proves that the text, the vectors and this file agree
 with each other. It does not prove that any of them is right: one author wrote
 all three.
 
+It counts on the C reader of JSON: the library's pure Python one takes `{"a":1` + U+0662 + `}` as 12 and `"\\u 041"` as `A`.
+
 The parts, in order: numbers, JSON, schemas, words, the check of a plan and of
 a message, scoring, the order, the first k, a leaf, a merger, counts, coverage,
 pages, the asker. The names SPEC-... are the rules of ../*.md.
@@ -501,7 +503,7 @@ def _checked(data: bytes, can: dict | None, now: int | None) -> dict:
     message = read_json(data)
     if not isinstance(message, dict):
         raise Refused("invalid", "not an object")
-    if not isinstance(message.get("protocol"), str) or not re.fullmatch(r"\d{1,4}\.\d{1,4}", message["protocol"]):
+    if not isinstance(message.get("protocol"), str) or not re.fullmatch(r"[0-9]{1,4}\.[0-9]{1,4}", message["protocol"]):
         raise Refused("invalid", "no protocol")
     if message["protocol"] != PROTOCOL:
         raise Refused("cannot_speak", "another protocol version")

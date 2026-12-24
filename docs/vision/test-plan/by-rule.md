@@ -158,7 +158,7 @@
 
 | Rule | Vectors | Engine test | Layer | Step | Judgement |
 | --- | --- | --- | --- | --- | --- |
-| SPEC-MSG-01 | V-MSG-001–004, 006–011, 013–014, 027–028, 036, 080–081, 115–119 | VT-NET-03 | vectors | H1 | Every type of message |
+| SPEC-MSG-01 | V-MSG-001–004, 006–011, 013–014, 027–028, 036, 080–081, 115–120 | VT-NET-03 | vectors | H1 | Every type of message |
 | SPEC-MSG-02 | V-MSG-017–021 | VT-NET-03 | vectors | H1 | A name twice, NaN, 1e400 |
 | SPEC-MSG-03 | V-MSG-024, 026 | VT-NET-04 | fuzz | H1 | One byte over the size, one level too deep, and the memory used to find out |
 | SPEC-MSG-04 | V-MSG-022, 025 | VT-NET-03 | vectors | H1 | Half a surrogate; two spellings of é stay two texts |
