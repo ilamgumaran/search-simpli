@@ -69,6 +69,13 @@ A list of results in the answer's order, 1 to *n*, each with one score, `s1` the
 - **`held`** = the sum of `W` over the words that some passage holds.
 - **`asked`** = `held`, plus `ln(1 + (N + 0.5) ÷ 0.5)` for each word that **no** passage holds. That is the same formula with d = 0. The engine leaves such words out of the score and names those found nowhere in `query_term_unmatched`. A word that stands only in titles counts here as one that no passage holds.
 
+**How the engine reads it** *(added at the orchestrator's review, 24 December 2026, before any run, from the test of the build that prints the unit, task S8-T22; the engine is the measure and the page follows it):*
+
+- A misspelt word that no passage holds, searched as near spellings, **counts as held** when one of those spellings stands in a passage, at that form's weight. It is then not added again in `asked`.
+- A word that stands only in titles or file names is held by none, **unless another form of it stands in a passage.**
+- Two words of a question with the same forms (two inflections of one stem) count **twice**, as the engine adds both.
+- Under `both` the build prints no unit, so (e) and (eb) are judged under `content` only.
+
 **What the unit means:** a passage of average length that holds each word once, and gets nothing for its title, scores exactly `held` *(arithmetic: the word's part is W × 2.2 ÷ 2.2)*. **It is not the highest score.** The highest that words in the text can give is 2.2 times as much, for every question alike. So "a share q of the unit" and "a share q ÷ 2.2 of the text's highest possible score" are the same rule. Titles can add to it, so a share may pass 1.
 
 **Rule:** keep while `s ≥ q × unit`. **Values:** q = 0.05, 0.10, … 1.50 with each of the two units. *(60)* `k` may be 0, and a list of one may be emptied.
@@ -121,6 +128,7 @@ Added, since it is the one automatic cut with an exact public rule, and the near
 - **First reading:** it is not right. This decides.
 - **Second reading:** it is no evidence. The cut is made on the whole list; then unjudged results are taken out before counting. **On the product set only,** which has judged wrong results. On the other two only right ones are named, so precision would always be 1 and could not judge a cut. There the second reading prints recall and harm alone.
 - If the two readings give the product set different verdicts, its verdict is *open*.
+- *(Said at the orchestrator's review, 24 December 2026, before any run:)* the cut is named once, by the first reading. The second reading counts the same named settings again, with an oracle of its own; it does not choose anew.
 
 **The questions put:** word search, `top_k` 100, `candidate_k` 100, all else as the engine's defaults, over an index of each set with nothing hidden. `content` decides; `both` is shown. Each is counted on the whole list and once more on its first 10, as most callers ask for few; the whole list decides.
 
