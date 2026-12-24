@@ -1,0 +1,16 @@
+contracts/search-tool.schema.json: valid; with the new properties removed (5: ['also_in', 'also_in_more', 'collapse', 'per_file', 'same_file_rank']) equal to main
+contracts/tool-request.schema.json: INVALID: $: unsupported keyword 'allOf'; with the new properties removed (2: ['collapse', 'per_file']) equal to main
+contracts/tools/search_knowledge.request.schema.json: valid; with the new properties removed (2: ['collapse', 'per_file']) equal to main
+contracts/tools/search_knowledge.result.schema.json: valid; with the new properties removed (3: ['also_in', 'also_in_more', 'same_file_rank']) equal to main
+mcp tools/list: differs; with the new properties removed ([]) equal
+mcp outputSchema is the result schema: True ; inputSchema is the request schema: True
+serve answers and requests against the tool schemas: 144 checked, 0 invalid
+a request with nulls against the request schema: valid
+tool-request.schema.json definitions naming per_file: ['search_knowledge']
+search-tool.schema.json definitions: []
+search_knowledge def valid
+{'query': 'x', 'per_file': 3, 'collapse': 'exact'} valid
+{'query': 'x', 'per_file': None, 'collapse': None} valid
+{'query': 'x', 'per_file': 6} ['.per_file: 6 is above the maximum 5']
+{'query': 'x', 'collapse': 'near'} [".collapse: 'near' is not one of ['none', 'exact', None]"]
+{'query': 'x', 'per_file': True} ['.per_file: expected integer|null, got bool']

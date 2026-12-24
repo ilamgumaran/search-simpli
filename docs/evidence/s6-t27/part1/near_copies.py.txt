@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+"""S6-T27 note: candidate near-copy measures, on the judged set's copies and on a
+new template slice (invented names only).
+
+    near_copies.py --repo REPO --corpus CORPUS --scratch NEWDIR
+
+Passages are the chunks the Python reference cuts (`search.py index`: the same
+454 chunks as `searchd` on the judged folder, checked below by path and lines).
+
+Measures between two passages A and B:
+- line-set share: the passage's lines, each normalised by the whitespace rule of
+  `collapse = exact` (runs of the six ASCII whitespace bytes to one space, ends
+  trimmed), empty lines dropped, as a set; |A n B| / |A u B|;
+- word-shingle share: the passage's words (maximal runs of letters and digits,
+  case-folded with str.casefold), shingles of 3 consecutive words as a set
+  (a passage of fewer than 3 words is one shingle of all its words);
+  |A n B| / |A u B|.
+
+Copy cases (should fold): each chunk of a judged copy file (an archive, draft or
+copy file the judgments name as `stale`, or a named copy) against the chunk of
+its current file with the highest line-set share; pairs with no shared line are
+left out (a section the other file does not have). Template cases (should stay
+apart): every pair of chunks at the same place (same section path or same line
+range) in two notes made from one template, generated below with a fixed seed.
+"""
+import argparse
+import itertools
+import json
+import random
+import re
+import subprocess
+from pathlib import Path
+
+WS = re.compile(r"[\t\n\x0b\x0c\r ]+")
+WORD = re.compile(r"[^\W_]+", re.UNICODE)
+
+COPY_PAIRS = [
+    ("archive/sourdough-copy.md", "home/recipes/sourdough.md"),
+    ("archive/shopping-2026-w01-copy.txt", "home/lists/shopping-2026-w01.txt"),
+    ("archive/house-notes-2024.md", "home/house/house-notes.md"),
+    ("archive/boiler-2025.md", "home/house/boiler.md"),
+    ("archive/committee-2025.md", "toolshare/docs/committee.md"),
+    ("archive/lending-rules-2024.md", "toolshare/docs/lending-rules.md"),
+    ("archive/pickle-2024.md", "home/pets/pickle.md"),
+    ("home/trips/cornwall-2026-draft.md", "home/trips/cornwall-2026.md"),
+    ("school/calendar-autumn-draft.md", "school/calendar-autumn.md"),
+]
+
+
+def line_set(text):
+    return {WS.sub(" ", line).strip("\t\n\x0b\x0c\r ") for line in text.split("\n")} - {""}
+
+
+def shingles(text, k=3):
+    words = [w.casefold() for w in WORD.findall(text)]
+    if len(words) < k:
+        return {tuple(words)}
+    return {tuple(words[i:i + k]) for i in range(len(words) - k + 1)}
+
+
+def share(a, b):
+    return len(a & b) / len(a | b) if a | b else 1.0
+
+
+def norm(text):
+    return WS.sub(" ", text).strip("\t\n\x0b\x0c\r ")
+
+
+# ----------------------------------------------------------- template slice
+
+GIVEN = ["Arlo", "Bethan", "Cassius", "Delphine", "Emrys", "Fenna", "Gideon", "Hollis", "Ines", "Jory",
+         "Kestrel", "Lowen", "Merryn", "Nessa", "Orrin", "Perrin", "Quilla", "Rowan", "Senna", "Tobin"]
+FAMILY = ["Ashcombe", "Brackwell", "Cawdor", "Dunmere", "Elstow", "Fallowfield", "Gorran", "Hessle"]
+PETS = ["Biscuit", "Clover", "Dumpling", "Fudge", "Juniper", "Marmalade", "Nutmeg", "Pepper", "Sorrel", "Tansy"]
+DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
+ROOMS = ["the hall", "room 2", "the library", "the music room", "the studio"]
+
+
+def template_notes(rng):
+    """Four templates, ten notes each. Each note fills the template's slots; the
+    rest of its lines are the template's own, word for word."""
+    notes = {}
+    for i in range(10):
+        child = f"{rng.choice(GIVEN)} {rng.choice(FAMILY)}"
+        # 1. A permission slip: one line differs (the child's name), in a
+        #    section of seven lines.
+        notes[f"tmpl/slips/slip-{i:02d}.md"] = f"""# Trip permission slip
+
+## Details
+
+Child: {child}
+Trip: the coast path walk with the year group.
+Date: Thursday 14 May, back by half past three.
+Bring: a packed lunch, a waterproof and sturdy shoes.
+Cost: none; the school pays the coach.
+Return this slip to the class teacher by Friday.
+
+## Consent
+
+I agree that my child may go on the trip.
+Signed by a parent or carer.
+"""
+        # 2. A vet visit note: two or three lines differ in a section of six.
+        pet = rng.choice(PETS)
+        weight = rng.randint(4, 30)
+        notes[f"tmpl/vet/visit-{i:02d}.md"] = f"""# Vet visit
+
+## Visit
+
+Patient: {pet}
+Weight: {weight} kg
+Seen by: {rng.choice(GIVEN)} at the Harrowdean practice.
+Booster given; next booster due in twelve months.
+Worming tablet given with food.
+Flea treatment applied between the shoulders.
+
+## Advice
+
+Keep the dressing dry for two days and call if the wound weeps.
+"""
+        # 3. A weekly class note: four lines differ in a section of eight.
+        notes[f"tmpl/class/week-{i + 1:02d}.md"] = f"""# Class news, week {i + 1}
+
+## This week
+
+This week we learnt about {rng.choice(['volcanoes', 'the Romans', 'rivers', 'magnets', 'plants', 'the moon'])}.
+Our star of the week is {child}.
+PE is on {rng.choice(DAYS)}: please send a named kit bag.
+Spellings go home on Friday and are tested the next Friday.
+Reading books are changed on {rng.choice(DAYS)}.
+Please label every coat and jumper.
+Thank you for your help at home.
+Club this week meets in {rng.choice(ROOMS)}.
+"""
+        # 4. A tool loan record: one line of four differs (a short section,
+        #    the case the specification names).
+        notes[f"tmpl/loans/loan-{i:02d}.txt"] = f"""Tool loan record
+Borrower: {child}
+Return by the date on the tag, cleaned.
+Report any damage to the volunteer on duty.
+"""
+    return notes
+
+
+def chunks_of(repo, folder, scratch, name):
+    out = scratch / f"{name}.json"
+    subprocess.run(["python3", str(repo / "search.py"), "index", str(folder), "--out", str(out)],
+                   check=True, capture_output=True, cwd=repo)
+    return json.loads(out.read_text())["chunks"]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--repo", type=Path, required=True)
+    ap.add_argument("--corpus", type=Path, required=True)
+    ap.add_argument("--scratch", type=Path, required=True)
+    ap.add_argument("--zig-passages", type=Path, help="raw outputs (judged_raw.py) to check chunk agreement")
+    args = ap.parse_args()
+    args.scratch.mkdir(parents=True)
+    judged = chunks_of(args.repo, args.corpus, args.scratch, "judged")
+    by_path = {}
+    for c in judged:
+        by_path.setdefault(c["path"], []).append(c)
+    if args.zig_passages:
+        seen = set()
+        for out in json.loads(args.zig_passages.read_text()).values():
+            env = json.loads(out)
+            for r in env.get("results", []):
+                seen.add((r["citation"]["path"], r["citation"]["start_line"], r["citation"]["end_line"]))
+            for r in env.get("evidence", []):
+                seen.add((r["path"], r["start_line"], r["end_line"]))
+        ref = {(c["path"], c["start_line"], c["end_line"]) for c in judged}
+        print(f"chunk agreement: {len(seen)} distinct searchd passages in the judged runs, "
+              f"{len(seen - ref)} not among the reference's {len(ref)} chunks")
+
+    copy_rows = []
+    for copy, current in COPY_PAIRS:
+        for a in by_path[copy]:
+            best = max(by_path[current], key=lambda b: (share(line_set(a["text"]), line_set(b["text"])),
+                                                         share(shingles(a["text"]), shingles(b["text"]))))
+            ls = share(line_set(a["text"]), line_set(best["text"]))
+            if ls == 0:
+                continue
+            la, lb = line_set(a["text"]), line_set(best["text"])
+            copy_rows.append({"pair": f"{copy} ~ {current}", "a": f"{a['start_line']}-{a['end_line']}",
+                              "b": f"{best['start_line']}-{best['end_line']}", "lines": len(la | lb),
+                              "differing": len(la ^ lb), "line_share": ls,
+                              "shingle_share": share(shingles(a["text"]), shingles(best["text"])),
+                              "identical": norm(a["text"]) == norm(best["text"])})
+
+    rng = random.Random(2711)
+    notes = template_notes(rng)
+    tfolder = args.scratch / "template-slice"
+    for path, text in notes.items():
+        p = tfolder / path
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding="utf-8")
+    tchunks = chunks_of(args.repo, tfolder, args.scratch, "template")
+    groups = {}
+    for c in tchunks:
+        family = c["path"].split("/")[1]
+        place = c.get("section_path") or [f"{c['start_line']}-{c['end_line']}"]
+        groups.setdefault((family, json.dumps(place[1:] if len(place) > 1 else place)), []).append(c)
+    tmpl_rows = []
+    for (family, place), cs in sorted(groups.items()):
+        for a, b in itertools.combinations(cs, 2):
+            la, lb = line_set(a["text"]), line_set(b["text"])
+            tmpl_rows.append({"family": family, "place": place, "lines": len(la | lb), "differing": len(la ^ lb),
+                              "line_share": share(la, lb), "shingle_share": share(shingles(a["text"]), shingles(b["text"])),
+                              "identical": norm(a["text"]) == norm(b["text"])})
+
+    print(f"copy cases: {len(copy_rows)} chunk pairs from {len(COPY_PAIRS)} file pairs; "
+          f"{sum(r['identical'] for r in copy_rows)} identical after the whitespace rule")
+    for r in copy_rows:
+        print(f"  {r['pair']}  {r['a']} ~ {r['b']}: lines {r['lines']}, differing {r['differing']}, "
+              f"line {r['line_share']:.3f}, shingle {r['shingle_share']:.3f}{' (identical)' if r['identical'] else ''}")
+    fam = {}
+    for r in tmpl_rows:
+        fam.setdefault(r["family"], []).append(r)
+    print(f"template cases: {len(tmpl_rows)} chunk pairs from {len(notes)} notes; "
+          f"{sum(r['identical'] for r in tmpl_rows)} identical after the whitespace rule")
+    for f, rows in fam.items():
+        nonid = [r for r in rows if not r["identical"]]
+        if not nonid:
+            print(f"  {f}: {len(rows)} pairs, all identical")
+            continue
+        print(f"  {f}: {len(rows)} pairs ({len(rows) - len(nonid)} identical); non-identical: "
+              f"line share {min(r['line_share'] for r in nonid):.3f}..{max(r['line_share'] for r in nonid):.3f}, "
+              f"shingle share {min(r['shingle_share'] for r in nonid):.3f}..{max(r['shingle_share'] for r in nonid):.3f}, "
+              f"differing lines {min(r['differing'] for r in nonid)}..{max(r['differing'] for r in nonid)}")
+    # Only pairs that are not identical decide a near threshold (identical
+    # pairs fold under `exact` already).
+    cn = [r for r in copy_rows if not r["identical"]]
+    tn = [r for r in tmpl_rows if not r["identical"]]
+    print(f"\nthresholds over the non-identical pairs: {len(cn)} copy, {len(tn)} template")
+    print("| measure | threshold | copy pairs folded | template pairs folded |")
+    print("| --- | ---: | ---: | ---: |")
+    for key, name in (("line_share", "line set"), ("shingle_share", "word 3-shingles")):
+        for t in (0.4, 0.5, 0.6, 0.7, 0.8, 0.9):
+            fc = sum(1 for r in cn if r[key] >= t)
+            ft = sum(1 for r in tn if r[key] >= t)
+            print(f"| {name} | {t:.1f} | {fc} of {len(cn)} | {ft} of {len(tn)} |")
+    json.dump({"copy": copy_rows, "template": tmpl_rows}, open(args.scratch / "near.json", "w"), indent=1)
+
+
+if __name__ == "__main__":
+    main()

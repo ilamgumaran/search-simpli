@@ -4,7 +4,7 @@
 
 ## What it is, and what it is not
 
-It holds what others have published on four questions that matter to this engine, and for each a question that a run could refute.
+It holds what others have published on five questions that matter to this engine, and for each a question that a run could refute.
 
 - **It is research.** Nothing here is a design, a decision, a promise or a plan with a date. The design is in [design/](../design/README.md), decisions in [decisions.md](../decisions.md).
 - **Nothing here is adopted.** A hypothesis that passes becomes a proposal like any other and goes its [usual way](../governance.md).
@@ -17,14 +17,16 @@ It holds what others have published on four questions that matter to this engine
 | [sources-1-exact-and-elastic.md](sources-1-exact-and-elastic.md) | Researcher one, as written: finding the first *k* exactly with less work, stopping and going on |
 | [sources-2-storing-and-changing.md](sources-2-storing-and-changing.md) | Researcher two, as written: storing and changing an index, crashes, flash |
 | [sources-3-vectors-and-judging.md](sources-3-vectors-and-judging.md) | Researcher three, as written: vectors by cost, how evidence for an answer is judged |
+| [sources-4-stopping-and-sufficiency.md](sources-4-stopping-and-sufficiency.md) | When a search may stop, and what counts as enough; read for [S8-T15](../../tasks/S8-T15.md) |
 | [hyp-1-bounds-for-any-plan.md](hyp-1-bounds-for-any-plan.md) | Bounds that hold for every plan in binary32; the fault in the store's page |
 | [hyp-2-a-small-delta.md](hyp-2-a-small-delta.md) | One base and one small delta; the crash oracle; the order of writes on Apple systems |
 | [hyp-3-vectors-by-cost.md](hyp-3-vectors-by-cost.md) | A scan of bytes that proves its answer; what vectors cost by size |
 | [hyp-4-stop-and-go-on.md](hyp-4-stop-and-go-on.md) | What is final in a stopped answer, and what a token must bind |
+| [hyp-5-a-stop-that-is-proved.md](hyp-5-a-stop-that-is-proved.md) | When unread parts cannot change the outcome of a stated goal, and what proving that saves |
 | [benchmark-protocol.md](benchmark-protocol.md) | Total resources for each correctly grounded answer |
 | [papers.md](papers.md) | Three directions a paper could take, and what would end each |
 
-The three files of sources together are the table of related work. No joined copy is made.
+The four files of sources together are the table of related work. No joined copy is made.
 
 ## Where each hypothesis stands today
 
@@ -34,6 +36,17 @@ The three files of sources together are the table of related work. No joined cop
 | **HYP-2** | Do two parts write 5 times less for each change at a phone's size, exactly and safely? | Registered. A first model on invented data speaks for it; corrections and overhead are not in that model | The model with real sizes (2a) |
 | **HYP-3** | Can a scan of bytes prove that its answer is the exact one, reading one full vector in a hundred? | Registered. Not begun. One paper to be read whole first | Read FEXIPRO (SIGMOD 2017), the close counterpart found at the test; the program's arithmetic on invented vectors (3a) |
 | **HYP-4** | Is the first page final after a quarter of the work, and can the rest go on without a changed bit? | Registered. Not begun. It stands on HYP-1 | The count over ranges on the invented tree (4a) |
+| **HYP-5** | Over many parts, some dear to ask, does a proved stop cost 25 % less than the plain way, and is it never wrong? | **Not decided.** The run of 24 Dec 2026 ([5a, as run](hyp-5-a-stop-that-is-proved.md#5a-as-run)) says *refuted* on its grid: under 10 % less cost in every dear cell, no outcome wrong. But that grid held the warning word in 1 file of 5 in 64 of 66 dear cells, by the orchestrator's ruling, and that decided it. Where the word is rare in a part and the asked words stand together the same program saves 48 to 81 %, and over the page's whole table the marks say *open* ([after the test](hyp-5-a-stop-that-is-proved.md#5a-after-the-test)). The rule itself is **published** and needs no proof from us | A count on a real, public collection: how often is a warning word rare in a part? Only then a second run, fixed beforehand. The count on invented parts (5a): [proved_stop.py](../../../scripts/research/proved_stop.py) ([test](../../../tests/test_research_proved_stop.py)) |
+
+## Backlog, from pull request 36
+
+[Three comments](../reviews/2026-12-24-purpose-bounded-evidence-search-comments.md) of 24 December named four candidates. The first is HYP-5. These are the other three. **They are not registered and have no page.** Each would need its question first. The works are in [the fourth file, section 7](sources-4-stopping-and-sufficiency.md#7-the-three-other-candidates), read as abstracts.
+
+| Candidate | What is published | What it touches here | What would make it a question |
+| --- | --- | --- | --- |
+| **Layers by use:** a small summary for every source, finer blocks where they are asked for | Ranges with bounds (Anytime Ranking); cheap steps before the dear one (PLAID); several indexes chosen by the workload within a budget (SIEVE) | [The store](../design/store.md), its bounds and segments; [HYP-1](hyp-1-bounds-for-any-plan.md) (bounds), [HYP-2](hyp-2-a-small-delta.md) (what a change writes), [HYP-3](hyp-3-vectors-by-cost.md) (vectors only where they pay) | A real pattern of use in which most of an index is never asked for. On one device the whole index is small and searched in microseconds, so the gain would be bytes and not time |
+| **Work kept for the next question:** decoded lists, intersections, checked spans | Reuse by nearness of the question (Proximity, Grounded Cache Routing, Aker). **They reuse results. The comment asks for primitive work that is exactly the same** | The cache of decoded lists is there, at most 8 MiB ([memory](../design/memory-and-handle.md)). The semantic cache (D6) and query expansion (D7), by the names of the [plan of 6 December](../../plans/2026-12-06-local-context-retrieval-plan.md), were parked and put off on 23 December and stay so. A frontier to go on from is the token of [HYP-4](hyp-4-stop-and-go-on.md) | Questions of one agent, taken in order: how much list work repeats beyond what the cache holds. The key must bind generation, analyser and rights |
+| **Time and conflict:** the version that applies, and what speaks against it | A test set with updates and time (LongMemEval); a fixed rule that retires replaced facts (Temporal Validity) | [VQ-345](../open-questions.md) (validity), [VQ-346](../open-questions.md) (relations), [VQ-352](../open-questions.md) (a warning word); [the brief, answered](../reviews/2026-12-24-evidence-product-design-brief-answered.md), D-C and D-D | A host whose texts change with time, trying the way that needs nothing new first |
 
 ## Rules of evidence
 

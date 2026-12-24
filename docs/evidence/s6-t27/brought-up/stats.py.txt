@@ -1,0 +1,31 @@
+"""stats.py a FILES... | stats.py b FILES..."""
+import json, statistics, sys
+from math import comb
+def ci(d):
+    """Median of paired differences with its sign-test 95 % interval (order statistics)."""
+    d = sorted(d); n = len(d); k = 0
+    while sum(comb(n, i) for i in range(k + 1)) / 2 ** n <= 0.025: k += 1
+    return statistics.median(d), d[k - 1], d[n - k], 1 - 2 * sum(comb(n, i) for i in range(k)) / 2 ** n
+rows = [json.loads(l) for f in sys.argv[2:] for l in open(f)]
+skipped = [r for r in rows if r.get("skipped")]; rows = [r for r in rows if not r.get("skipped")]
+print("rounds skipped", len(skipped))
+for c in ("nat", "terms"):
+    rs = [r for r in rows if r["corpus"] == c]
+    loads = [r["load"] for r in rs]
+    if sys.argv[1] == "a":
+        by = {(r["round"], r["who"]): r for r in rs}
+        rounds = sorted({r["round"] for r in rs})
+        print(f"{c}: {len(rounds)} pairs, load {min(loads):.2f} to {max(loads):.2f}, main first in {sum(by[(i,'main')]['first']=='main' for i in rounds)}")
+        for name, get, unit in (("sum of 210 requests", lambda v: v["sum"]["default"], "ms"), ("open (median of 10 a process)", lambda v: v["open_ms"], "ms"),
+                                ("handle at rest", lambda v: v["at_rest"] / 2**20, "MiB"), ("footprint after the queries", lambda v: v["after"] / 2**20, "MiB")):
+            m = [get(by[(i, "main")]) for i in rounds]; h = [get(by[(i, "head")]) for i in rounds]
+            med, lo, hi, cov = ci([y - x for x, y in zip(m, h)])
+            print(f"  {name:32} main {statistics.median(m):9.3f}  head {statistics.median(h):9.3f} {unit}; paired diff {med:+.3f} [{lo:+.3f}, {hi:+.3f}] ({cov*100:.1f} %)")
+    else:
+        n = len(rs); print(f"{c}: {n} processes, load {min(loads):.2f} to {max(loads):.2f}")
+        for field, a, b in (("content", 0, 100), ("both", 100, 170), ("filename", 170, 210)):
+            for s in ("per_file", "exact", "both"):
+                added = [statistics.median(r["per_query"][s][i] - r["per_query"]["default"][i] for r in rs) for i in range(a, b)]
+                base = statistics.median(statistics.median(r["per_query"]["default"][i] for r in rs) for i in range(a, b))
+                med, lo, hi, cov = ci([(sum(r["per_query"][s][a:b]) - sum(r["per_query"]["default"][a:b])) / (b - a) for r in rs])
+                print(f"  {field:8} {s:8} default median {base:.3f} ms; added a query: median {statistics.median(added):+.3f}, largest {max(added):+.3f} ms; mean over the set {med:+.3f} [{lo:+.3f}, {hi:+.3f}]")

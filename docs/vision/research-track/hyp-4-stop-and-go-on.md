@@ -61,6 +61,8 @@ A token for unfinished work is **not** a page's cursor. A cursor says: this list
 
 **Limits:** a largest size; nothing kept in the engine beyond a bound that is counted in a budget; a token that was changed is refused. If the token travels, it holds keys of passages in the clear, so a host treats it like the answer itself.
 
+**What the count in a token does not do** *(added 24 December 2026, after a [review comment](../reviews/2026-12-24-purpose-bounded-evidence-search-answered.md#10-a-fourth-comment))*. It bounds one chain of steps. It does not bound the question. A valid token can be used twice: with a limit of 10 and a token that says 6, two steps of 4 each pass their check, and 14 is spent *(arithmetic)*. A signature and a time of death do not stop that. So either the limit is said to hold for a chain only, and the host admits and charges each use of a token, or the host keeps a ledger in which a token is spent once, with rules for a lost reply, a step that failed, a cancelled question and a restart. That state lies with the host and not in the engine. Which of the two it is, is open ([VQ-353](../open-questions.md)), and until it is answered the limit is not called hard.
+
 **One case only a person can see** *(the author's note)*. A caller may show the part that is not final as if it were. The answer must name the count of final places as a field, not as a sentence.
 
 ## The candidate

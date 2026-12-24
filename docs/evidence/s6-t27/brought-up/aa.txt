@@ -1,0 +1,18 @@
+A/A: main's library against a byte-identical copy of itself under another path (the 'head' column).
+rounds skipped 0
+nat: 40 pairs, load 2.42 to 2.94, main first in 20
+  sum of 210 requests              main    10.146  head    10.163 ms; paired diff -0.006 [-0.038, +0.042] (96.2 %)
+  open (median of 10 a process)    main     3.546  head     3.533 ms; paired diff -0.028 [-0.051, +0.016] (96.2 %)
+  handle at rest                   main    12.016  head    12.016 MiB; paired diff +0.000 [+0.000, +0.000] (96.2 %)
+  footprint after the queries      main    16.336  head    16.352 MiB; paired diff +0.000 [-0.047, +0.047] (96.2 %)
+terms: 40 pairs, load 2.42 to 2.94, main first in 20
+  sum of 210 requests              main    13.703  head    13.682 ms; paired diff +0.018 [-0.051, +0.052] (96.2 %)
+  open (median of 10 a process)    main     3.393  head     3.396 ms; paired diff +0.007 [-0.009, +0.027] (96.2 %)
+  handle at rest                   main    10.016  head    10.016 MiB; paired diff +0.000 [+0.000, +0.000] (96.2 %)
+  footprint after the queries      main    14.234  head    14.195 MiB; paired diff -0.008 [-0.094, +0.062] (96.2 %)
+nat    content (100)  main   4.025 ms; diff +0.011 [-0.012, +0.042]
+nat    both (70)      main   5.400 ms; diff -0.003 [-0.034, +0.014]
+nat    filename (40)  main   0.728 ms; diff -0.002 [-0.008, +0.003]
+terms  content (100)  main   5.893 ms; diff -0.005 [-0.024, +0.006]
+terms  both (70)      main   7.094 ms; diff +0.007 [-0.016, +0.047]
+terms  filename (40)  main   0.721 ms; diff +0.001 [-0.006, +0.006]

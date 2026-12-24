@@ -1,0 +1,6 @@
+none exit 0 failed tests 0 [] []
+takes-part-no-vector exit 1 failed tests 1 ['passages_test.test.collapse under content: with a query vector a result the vector channel ranked takes part (rework 2, ruling S3)'] []
+copy-out-of-scope exit 1 failed tests 4 ['passages.test.copies: only in scope, ordered, capped at 20', 'passages_test.test.collapse: also_in lists only chunks in scope (roots, labels, path prefix)', 'passages_test.test.collapse: copies by the whitespace rule fold into the best-ranked; also_in lists them in order', 'passages_test.test.collapse: hidden copies change neither the answer nor the work done (rework, ruling R2)'] []
+half-rule exit 1 failed tests 0 [] []
+default-differs exit 1 failed tests 0 [] []
+beside-no-vector exit 1 failed tests 1 ['passages_test.test.collapse under content: with a query vector a result the vector channel ranked takes part (rework 2, ruling S3)'] []

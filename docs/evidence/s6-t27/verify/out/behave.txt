@@ -1,0 +1,316 @@
+== scope
+ok   scope content all ss_query: also_in = the 31 other copies in scope (20 listed, more 11); nothing outside
+ok   scope content all serve: also_in = the 31 other copies in scope (20 listed, more 11); nothing outside
+ok   scope content all http: also_in = the 31 other copies in scope (20 listed, more 11); nothing outside
+ok   scope content roots-home ss_query: also_in = the 24 other copies in scope (20 listed, more 4); nothing outside
+ok   scope content roots-home serve: also_in = the 24 other copies in scope (20 listed, more 4); nothing outside
+ok   scope content roots-home http: also_in = the 24 other copies in scope (20 listed, more 4); nothing outside
+ok   scope content roots-home-staff ss_query: also_in = the 32 other copies in scope (20 listed, more 12); nothing outside
+ok   scope content roots-home-staff serve: also_in = the 32 other copies in scope (20 listed, more 12); nothing outside
+ok   scope content roots-home-staff http: also_in = the 32 other copies in scope (20 listed, more 12); nothing outside
+ok   scope content staff ss_query: also_in = the 39 other copies in scope (20 listed, more 19); nothing outside
+ok   scope content staff serve: also_in = the 39 other copies in scope (20 listed, more 19); nothing outside
+ok   scope content staff http: also_in = the 39 other copies in scope (20 listed, more 19); nothing outside
+ok   scope content roots-school ss_query: also_in = the 5 other copies in scope (5 listed, more None); nothing outside
+ok   scope content roots-school serve: also_in = the 5 other copies in scope (5 listed, more None); nothing outside
+ok   scope content roots-school http: also_in = the 5 other copies in scope (5 listed, more None); nothing outside
+ok   scope content prefix-copies ss_query: also_in = the 23 other copies in scope (20 listed, more 3); nothing outside
+ok   scope content prefix-copies serve: also_in = the 23 other copies in scope (20 listed, more 3); nothing outside
+ok   scope content prefix-copies http: also_in = the 23 other copies in scope (20 listed, more 3); nothing outside
+ok   scope content prefix-private ss_query: no copy in scope, none returned
+ok   scope content prefix-private serve: no copy in scope, none returned
+ok   scope content prefix-private http: no copy in scope, none returned
+ok   scope content prefix-private-staff ss_query: also_in = the 7 other copies in scope (7 listed, more None); nothing outside
+ok   scope content prefix-private-staff serve: also_in = the 7 other copies in scope (7 listed, more None); nothing outside
+ok   scope content prefix-private-staff http: also_in = the 7 other copies in scope (7 listed, more None); nothing outside
+ok   scope content roots-attic ss_query: also_in = the 0 other copies in scope (0 listed, more None); nothing outside
+ok   scope content roots-attic serve: also_in = the 0 other copies in scope (0 listed, more None); nothing outside
+ok   scope content roots-attic http: also_in = the 0 other copies in scope (0 listed, more None); nothing outside
+ok   scope content roots-home: twin index (out-of-scope copies changed) gives the same bytes, ss_query and serve
+ok   scope content prefix-copies: twin index (out-of-scope copies changed) gives the same bytes, ss_query and serve
+ok   scope content serve --labels staff: also_in = the 39 other copies in scope (20 listed, more 19); nothing outside
+ok   scope content serve --roots home: also_in = the 24 other copies in scope (20 listed, more 4); nothing outside
+ok   scope content serve --roots home --labels staff: also_in = the 32 other copies in scope (20 listed, more 12); nothing outside
+ok   scope content http --roots home --labels staff: also_in = the 32 other copies in scope (20 listed, more 12); nothing outside
+ok   scope content http --roots school: also_in = the 5 other copies in scope (5 listed, more None); nothing outside
+ok   scope content serve --roots home: twin index gives the same reply
+ok   scope content mcp (no flag): also_in = the 31 other copies in scope (20 listed, more 11); nothing outside
+ok   scope content mcp (no flag) + prefix home/copies/: also_in = the 23 other copies in scope (20 listed, more 3); nothing outside
+ok   scope content mcp --roots home: also_in = the 24 other copies in scope (20 listed, more 4); nothing outside
+ok   scope content mcp --roots home + prefix home/copies/: also_in = the 23 other copies in scope (20 listed, more 3); nothing outside
+ok   scope content mcp --labels staff: also_in = the 39 other copies in scope (20 listed, more 19); nothing outside
+ok   scope content mcp --labels staff + prefix home/copies/: also_in = the 23 other copies in scope (20 listed, more 3); nothing outside
+ok   scope content mcp --roots home --labels staff: also_in = the 32 other copies in scope (20 listed, more 12); nothing outside
+ok   scope content mcp --roots home --labels staff + prefix home/copies/: also_in = the 23 other copies in scope (20 listed, more 3); nothing outside
+ok   scope content mcp --roots school: also_in = the 5 other copies in scope (5 listed, more None); nothing outside
+ok   scope content mcp --roots school + prefix home/copies/: no copy in scope, none returned
+ok   scope content mcp --roots home: twin index gives the same reply
+note scope content serve --labels other + request labels staff: {"code": -32602, "message": "Invalid params: principal_labels comes from the trusted caller (the server's --labels), not from a request"}
+note scope content mcp --roots home + request roots school: {"tool": "search_knowledge", "query": "flapjack golden syrup", "index": {"version": 2, "generation": 1, "analyzer_id": "analyzer-v2", "embedding_model_id": "none"}, "retrieval": {"mode": "lexical", "v
+ok   scope both all ss_query: also_in = the 31 other copies in scope (20 listed, more 11); nothing outside
+ok   scope both all serve: also_in = the 31 other copies in scope (20 listed, more 11); nothing outside
+ok   scope both all http: also_in = the 31 other copies in scope (20 listed, more 11); nothing outside
+ok   scope both roots-home ss_query: also_in = the 24 other copies in scope (20 listed, more 4); nothing outside
+ok   scope both roots-home serve: also_in = the 24 other copies in scope (20 listed, more 4); nothing outside
+ok   scope both roots-home http: also_in = the 24 other copies in scope (20 listed, more 4); nothing outside
+ok   scope both roots-home-staff ss_query: also_in = the 32 other copies in scope (20 listed, more 12); nothing outside
+ok   scope both roots-home-staff serve: also_in = the 32 other copies in scope (20 listed, more 12); nothing outside
+ok   scope both roots-home-staff http: also_in = the 32 other copies in scope (20 listed, more 12); nothing outside
+ok   scope both staff ss_query: also_in = the 39 other copies in scope (20 listed, more 19); nothing outside
+ok   scope both staff serve: also_in = the 39 other copies in scope (20 listed, more 19); nothing outside
+ok   scope both staff http: also_in = the 39 other copies in scope (20 listed, more 19); nothing outside
+ok   scope both roots-school ss_query: also_in = the 5 other copies in scope (5 listed, more None); nothing outside
+ok   scope both roots-school serve: also_in = the 5 other copies in scope (5 listed, more None); nothing outside
+ok   scope both roots-school http: also_in = the 5 other copies in scope (5 listed, more None); nothing outside
+ok   scope both prefix-copies ss_query: also_in = the 23 other copies in scope (20 listed, more 3); nothing outside
+ok   scope both prefix-copies serve: also_in = the 23 other copies in scope (20 listed, more 3); nothing outside
+ok   scope both prefix-copies http: also_in = the 23 other copies in scope (20 listed, more 3); nothing outside
+ok   scope both prefix-private ss_query: no copy in scope, none returned
+ok   scope both prefix-private serve: no copy in scope, none returned
+ok   scope both prefix-private http: no copy in scope, none returned
+ok   scope both prefix-private-staff ss_query: also_in = the 7 other copies in scope (7 listed, more None); nothing outside
+ok   scope both prefix-private-staff serve: also_in = the 7 other copies in scope (7 listed, more None); nothing outside
+ok   scope both prefix-private-staff http: also_in = the 7 other copies in scope (7 listed, more None); nothing outside
+ok   scope both roots-attic ss_query: also_in = the 0 other copies in scope (0 listed, more None); nothing outside
+ok   scope both roots-attic serve: also_in = the 0 other copies in scope (0 listed, more None); nothing outside
+ok   scope both roots-attic http: also_in = the 0 other copies in scope (0 listed, more None); nothing outside
+ok   scope both roots-home: twin index (out-of-scope copies changed) gives the same bytes, ss_query and serve
+ok   scope both prefix-copies: twin index (out-of-scope copies changed) gives the same bytes, ss_query and serve
+ok   scope both serve --labels staff: also_in = the 39 other copies in scope (20 listed, more 19); nothing outside
+ok   scope both serve --roots home: also_in = the 24 other copies in scope (20 listed, more 4); nothing outside
+ok   scope both serve --roots home --labels staff: also_in = the 32 other copies in scope (20 listed, more 12); nothing outside
+ok   scope both http --roots home --labels staff: also_in = the 32 other copies in scope (20 listed, more 12); nothing outside
+ok   scope both http --roots school: also_in = the 5 other copies in scope (5 listed, more None); nothing outside
+ok   scope both serve --roots home: twin index gives the same reply
+ok   scope both mcp (no flag): also_in = the 31 other copies in scope (20 listed, more 11); nothing outside
+ok   scope both mcp (no flag) + prefix home/copies/: also_in = the 23 other copies in scope (20 listed, more 3); nothing outside
+ok   scope both mcp --roots home: also_in = the 24 other copies in scope (20 listed, more 4); nothing outside
+ok   scope both mcp --roots home + prefix home/copies/: also_in = the 23 other copies in scope (20 listed, more 3); nothing outside
+ok   scope both mcp --labels staff: also_in = the 39 other copies in scope (20 listed, more 19); nothing outside
+ok   scope both mcp --labels staff + prefix home/copies/: also_in = the 23 other copies in scope (20 listed, more 3); nothing outside
+ok   scope both mcp --roots home --labels staff: also_in = the 32 other copies in scope (20 listed, more 12); nothing outside
+ok   scope both mcp --roots home --labels staff + prefix home/copies/: also_in = the 23 other copies in scope (20 listed, more 3); nothing outside
+ok   scope both mcp --roots school: also_in = the 5 other copies in scope (5 listed, more None); nothing outside
+ok   scope both mcp --roots school + prefix home/copies/: no copy in scope, none returned
+ok   scope both mcp --roots home: twin index gives the same reply
+note scope both serve --labels other + request labels staff: {"code": -32602, "message": "Invalid params: principal_labels comes from the trusted caller (the server's --labels), not from a request"}
+note scope both mcp --roots home + request roots school: {"tool": "search_knowledge", "query": "flapjack golden syrup", "index": {"version": 2, "generation": 1, "analyzer_id": "analyzer-v2", "embedding_model_id": "none"}, "retrieval": {"mode": "lexical", "v
+ok   scope filename all ss_query: also_in = the 31 other copies in scope (20 listed, more 11); nothing outside
+ok   scope filename all serve: also_in = the 31 other copies in scope (20 listed, more 11); nothing outside
+ok   scope filename all http: also_in = the 31 other copies in scope (20 listed, more 11); nothing outside
+ok   scope filename roots-home ss_query: also_in = the 24 other copies in scope (20 listed, more 4); nothing outside
+ok   scope filename roots-home serve: also_in = the 24 other copies in scope (20 listed, more 4); nothing outside
+ok   scope filename roots-home http: also_in = the 24 other copies in scope (20 listed, more 4); nothing outside
+ok   scope filename roots-home-staff ss_query: also_in = the 32 other copies in scope (20 listed, more 12); nothing outside
+ok   scope filename roots-home-staff serve: also_in = the 32 other copies in scope (20 listed, more 12); nothing outside
+ok   scope filename roots-home-staff http: also_in = the 32 other copies in scope (20 listed, more 12); nothing outside
+ok   scope filename staff ss_query: also_in = the 39 other copies in scope (20 listed, more 19); nothing outside
+ok   scope filename staff serve: also_in = the 39 other copies in scope (20 listed, more 19); nothing outside
+ok   scope filename staff http: also_in = the 39 other copies in scope (20 listed, more 19); nothing outside
+ok   scope filename roots-school ss_query: also_in = the 5 other copies in scope (5 listed, more None); nothing outside
+ok   scope filename roots-school serve: also_in = the 5 other copies in scope (5 listed, more None); nothing outside
+ok   scope filename roots-school http: also_in = the 5 other copies in scope (5 listed, more None); nothing outside
+ok   scope filename prefix-copies ss_query: also_in = the 23 other copies in scope (20 listed, more 3); nothing outside
+ok   scope filename prefix-copies serve: also_in = the 23 other copies in scope (20 listed, more 3); nothing outside
+ok   scope filename prefix-copies http: also_in = the 23 other copies in scope (20 listed, more 3); nothing outside
+ok   scope filename prefix-private ss_query: no copy in scope, none returned
+ok   scope filename prefix-private serve: no copy in scope, none returned
+ok   scope filename prefix-private http: no copy in scope, none returned
+ok   scope filename prefix-private-staff ss_query: also_in = the 7 other copies in scope (7 listed, more None); nothing outside
+ok   scope filename prefix-private-staff serve: also_in = the 7 other copies in scope (7 listed, more None); nothing outside
+ok   scope filename prefix-private-staff http: also_in = the 7 other copies in scope (7 listed, more None); nothing outside
+ok   scope filename roots-attic ss_query: also_in = the 0 other copies in scope (0 listed, more None); nothing outside
+ok   scope filename roots-attic serve: also_in = the 0 other copies in scope (0 listed, more None); nothing outside
+ok   scope filename roots-attic http: also_in = the 0 other copies in scope (0 listed, more None); nothing outside
+ok   scope filename roots-home: twin index (out-of-scope copies changed) gives the same bytes, ss_query and serve
+ok   scope filename prefix-copies: twin index (out-of-scope copies changed) gives the same bytes, ss_query and serve
+ok   scope filename serve --labels staff: also_in = the 39 other copies in scope (20 listed, more 19); nothing outside
+ok   scope filename serve --roots home: also_in = the 24 other copies in scope (20 listed, more 4); nothing outside
+ok   scope filename serve --roots home --labels staff: also_in = the 32 other copies in scope (20 listed, more 12); nothing outside
+ok   scope filename http --roots home --labels staff: also_in = the 32 other copies in scope (20 listed, more 12); nothing outside
+ok   scope filename http --roots school: also_in = the 5 other copies in scope (5 listed, more None); nothing outside
+ok   scope filename serve --roots home: twin index gives the same reply
+ok   scope filename mcp (no flag): also_in = the 31 other copies in scope (20 listed, more 11); nothing outside
+ok   scope filename mcp (no flag) + prefix home/copies/: also_in = the 23 other copies in scope (20 listed, more 3); nothing outside
+ok   scope filename mcp --roots home: also_in = the 24 other copies in scope (20 listed, more 4); nothing outside
+ok   scope filename mcp --roots home + prefix home/copies/: also_in = the 23 other copies in scope (20 listed, more 3); nothing outside
+ok   scope filename mcp --labels staff: also_in = the 39 other copies in scope (20 listed, more 19); nothing outside
+ok   scope filename mcp --labels staff + prefix home/copies/: also_in = the 23 other copies in scope (20 listed, more 3); nothing outside
+ok   scope filename mcp --roots home --labels staff: also_in = the 32 other copies in scope (20 listed, more 12); nothing outside
+ok   scope filename mcp --roots home --labels staff + prefix home/copies/: also_in = the 23 other copies in scope (20 listed, more 3); nothing outside
+ok   scope filename mcp --roots school: also_in = the 5 other copies in scope (5 listed, more None); nothing outside
+ok   scope filename mcp --roots school + prefix home/copies/: no copy in scope, none returned
+ok   scope filename mcp --roots home: twin index gives the same reply
+note scope filename serve --labels other + request labels staff: {"code": -32602, "message": "Invalid params: principal_labels comes from the trusted caller (the server's --labels), not from a request"}
+note scope filename mcp --roots home + request roots school: {"tool": "search_knowledge", "query": "flapjack golden syrup", "index": {"version": 2, "generation": 1, "analyzer_id": "analyzer-v2", "embedding_model_id": "none"}, "retrieval": {"mode": "lexical", "v
+ok   scope reference content all: also_in = the other 31 copies in scope
+ok   scope reference content staff: also_in = the other 39 copies in scope
+ok   scope reference content prefix-copies: also_in = the other 23 copies in scope
+ok   scope reference content prefix-private: none returned
+ok   scope reference content prefix-private-staff: also_in = the other 7 copies in scope
+ok   scope reference both all: also_in = the other 31 copies in scope
+ok   scope reference both staff: also_in = the other 39 copies in scope
+ok   scope reference both prefix-copies: also_in = the other 23 copies in scope
+ok   scope reference both prefix-private: none returned
+ok   scope reference both prefix-private-staff: also_in = the other 7 copies in scope
+ok   scope reference filename all: also_in = the other 31 copies in scope
+ok   scope reference filename staff: also_in = the other 39 copies in scope
+ok   scope reference filename prefix-copies: also_in = the other 23 copies in scope
+ok   scope reference filename prefix-private: none returned
+ok   scope reference filename prefix-private-staff: also_in = the other 7 copies in scope
+== per_file
+ok   per_file serve = ss_query, request 0
+ok   per_file reference = ss_query, request 0
+ok   per_file serve = ss_query, request 1
+ok   per_file reference = ss_query, request 1
+ok   per_file serve = ss_query, request 2
+ok   per_file reference = ss_query, request 2
+ok   per_file serve = ss_query, request 3
+ok   per_file reference = ss_query, request 3
+ok   per_file serve = ss_query, request 4
+ok   per_file reference = ss_query, request 4
+ok   per_file floor: exactly 50 % is kept (eqnote's Beta follows with same_file_rank 2)
+ok   per_file floor: just under 50 % is not (undernote gives one result)
+note per_file floor scores (ranking.lexical.score): {('floor/eqnote.md', 1): 2.0176167488098145, ('floor/eqnote.md', 5): 1.0088083744049072, ('floor/undernote.md', 1): 2.0176167488098145, ('filler/f0.md', 1): 0.9354270696640015, ('filler/f1.md', 1): 0.9354270696640015}
+ok   per_file 3: the file's first result, then two more by body score then chunk id, ranks 1..3
+note per_file tie: Two (lines 5-8) and Three (9-12) tie; the order is by chunk id: {1: '34ed9fa04fc65f32efd1', 9: '136270c4fe6ec81cbf91', 5: '89e969025249d0d27816', 13: '529b1573322b635e933c'}
+ok   per_file 5: all four sections (ties Two and Three by chunk id), ranks 1..4
+ok   per_file 5, top_k 3: top_k counts results
+note per_file 5 extras' ranking: [(1, 1, {'rank': 1, 'score': 2.046449661254883}, 2.046449661254883), (9, 2, {'rank': None, 'score': 1.895983099937439}, 1.895983099937439), (5, 3, {'rank': None, 'score': 1.895983099937439}, 1.895983099937439), (13, 4, {'rank': None, 'score': 1.6048266887664795}, 1.6048266887664795)]
+ok   per_file 3 under content: results unchanged (ss_query)
+ok   per_file 3 under content: serve reply unchanged
+note per_file 3 under content: ss_query echo: {'analyzer_id': 'analyzer-v2', 'retrieval_mode': 'lexical', 'top_k': 10, 'candidate_k': 100, 'path_prefix': None, 'per_file': 3}
+ok   per_file 3 under content: command line --json unchanged
+ok   per_file 3 under filename: results unchanged (ss_query)
+ok   per_file 3 under filename: serve reply unchanged
+note per_file 3 under filename: ss_query echo: {'analyzer_id': 'analyzer-v2', 'retrieval_mode': 'lexical', 'top_k': 10, 'candidate_k': 100, 'path_prefix': None, 'search_field': 'filename', 'per_file': 3}
+ok   per_file 3 under filename: command line --json unchanged
+== collapse
+note collapse folder: files the index lists: ['cafe/nfc.txt', 'cafe/nfd.txt', 'drafts/draft-one.md', 'drafts/draft-three.txt', 'drafts/draft-two.md', 'minutes/minutes-feb.md', 'minutes/minutes-jan.md', 'minutes/minutes-mar.md', 'order/Zeta/k.txt', 'order/alpha/k.txt', 'order/zz/k.txt', 'order/émile/k.txt', 'twice/twice.md', 'w/a-plain.txt', 'w/b-crlf.txt', 'w/c-tabs.txt', 'w/d-vtff.txt', 'w/e-nbsp.txt', 'w/f-case.txt', 'w/g-lead.txt']
+ok   collapse content: CRLF, tabs and runs, VT and FF, leading and trailing runs are copies
+ok   collapse content: U+00A0 and a case change are not copies (kept as results)
+ok   collapse content: also_in in byte order of path
+ok   collapse content: serve, http, mcp = ss_query
+ok   collapse content: the reference folds the same family
+note collapse content: the kettle family's kept copy: engine order/Zeta/k.txt, reference order/émile/k.txt:
+ok   collapse both: CRLF, tabs and runs, VT and FF, leading and trailing runs are copies
+ok   collapse both: U+00A0 and a case change are not copies (kept as results)
+ok   collapse both: also_in in byte order of path
+ok   collapse both: serve, http, mcp = ss_query
+ok   collapse both: the reference folds the same family
+note collapse both: the kettle family's kept copy: engine order/Zeta/k.txt, reference order/Zeta/k.txt:
+note collapse NFC/NFD copies (stored text is NFC?): [('cafe/nfc.txt', []), ('cafe/nfd.txt', []), ('order/Zeta/k.txt', ['order/alpha/k.txt', 'order/zz/k.txt', 'order/émile/k.txt', 'w/a-plain.txt', 'w/b-crlf.txt', 'w/c-tabs.txt', 'w/d-vtff.txt', 'w/g-lead.txt']), ('w/e-nbsp.txt', []), ('w/f-case.txt', [])]
+note collapse NFD file's content as returned: ['43616665cc8120637265cc80']
+note collapse NFC/NFD in the reference: [('cafe/nfd.txt', []), ('cafe/nfc.txt', []), ('order/émile/k.txt', ['order/Zeta/k.txt', 'order/alpha/k.txt', 'order/zz/k.txt', 'w/a-plain.txt', 'w/b-crlf.txt', 'w/c-tabs.txt', 'w/d-vtff.txt', 'w/g-lead.txt']), ('w/f-case.txt', []), ('w/e-nbsp.txt', [])]
+ok   collapse: a passage twice in one file: the other section is in also_in (same path, its lines)
+note collapse + per_file 3 under both, a passage twice in one file: [('twice/twice.md', 1, 4, 1, [('r-legacy', 'twice/twice.md', 5, 8)], None), ('twice/twice.md', 9, 11, 2, [], None)]
+ok   collapse + per_file: the equal extra is left out and named in also_in
+note collapse filename 'draft' (empty and whitespace-only files): exact: []
+note collapse filename 'draft': none: []
+note collapse filename 'minutes' (three files, the same first section): exact: [('minutes/minutes-feb.md', 1, 4, None, [('r-legacy', 'minutes/minutes-jan.md', 1, 4), ('r-legacy', 'minutes/minutes-mar.md', 1, 4)], None)]
+note collapse filename 'minutes': none: [('minutes/minutes-feb.md', 1, 4, None, None, None), ('minutes/minutes-jan.md', 1, 4, None, None, None), ('minutes/minutes-mar.md', 1, 4, None, None, None)]
+note collapse both 'draft' (empty and whitespace-only files): exact: []
+note collapse both 'draft': none: []
+note collapse both 'minutes' (three files, the same first section): exact: [('minutes/minutes-feb.md', 1, 4, None, [('r-legacy', 'minutes/minutes-jan.md', 1, 4), ('r-legacy', 'minutes/minutes-mar.md', 1, 4)], None)]
+note collapse both 'minutes': none: [('minutes/minutes-feb.md', 1, 4, None, None, None), ('minutes/minutes-jan.md', 1, 4, None, None, None), ('minutes/minutes-mar.md', 1, 4, None, None, None)]
+ok   collapse after index --update: the deleted copy is neither listed nor counted
+== fetch
+ok   fetch content lexical, top_k 4, candidate_k 4: 4 distinct results, the 29 copies named
+ok   fetch content lexical: serve = ss_query
+ok   fetch content lexical: the reference gives 4 results
+ok   fetch content hybrid, top_k 4, candidate_k 4: 4 distinct results, the 29 copies named
+ok   fetch content hybrid: serve = ss_query
+ok   fetch content hybrid: the reference gives 4 results
+ok   fetch both lexical, top_k 4, candidate_k 4: 4 distinct results, the 29 copies named
+ok   fetch both lexical: serve = ss_query
+ok   fetch both lexical: the reference gives 4 results
+ok   fetch filename lexical, top_k 4, candidate_k 4: 4 distinct results, the 29 copies named
+ok   fetch filename lexical: serve = ss_query
+ok   fetch filename lexical: the reference gives 4 results
+note import-json: (0, 'imported generation 1: documents=36 terms=20 postings=222 vector_dimensions=128\n')
+note fetch hybrid with a query vector, top_k 4, candidate_k 4: ss_query 1 results, serve 1, reference 1; without collapse 4
+note fetch hybrid with a query vector, top_k 4, candidate_k 8: ss_query 1 results, serve 1, reference 1; without collapse 4
+note fetch hybrid with a query vector, top_k 4, candidate_k 40: ss_query 4 results, serve 4, reference 4; without collapse 4
+== refusals
+ok   refused per_file=0 on ss_query, serve, http, mcp, reference, tool server
+ok   refused per_file=6 on ss_query, serve, http, mcp, reference, tool server
+ok   refused per_file=-1 on ss_query, serve, http, mcp, reference, tool server
+ok   refused per_file=1.5 on ss_query, serve, http, mcp, reference, tool server
+ok   refused per_file=1.0 on ss_query, serve, http, mcp, reference, tool server
+ok   refused per_file=3.0 on ss_query, serve, http, mcp, reference, tool server
+ok   refused per_file="3" on ss_query, serve, http, mcp, reference, tool server
+ok   refused per_file=true on ss_query, serve, http, mcp, reference, tool server
+ok   refused per_file=false on ss_query, serve, http, mcp, reference, tool server
+ok   refused per_file=1000000000000000000000000000000 on ss_query, serve, http, mcp, reference, tool server
+ok   refused per_file=18446744073709551616 on ss_query, serve, http, mcp, reference, tool server
+ok   refused per_file=1e+30 on ss_query, serve, http, mcp, reference, tool server
+ok   refused per_file=[] on ss_query, serve, http, mcp, reference, tool server
+ok   refused per_file={} on ss_query, serve, http, mcp, reference, tool server
+ok   refused collapse="near" on ss_query, serve, http, mcp, reference, tool server
+ok   refused collapse="Exact" on ss_query, serve, http, mcp, reference, tool server
+ok   refused collapse="EXACT" on ss_query, serve, http, mcp, reference, tool server
+ok   refused collapse="" on ss_query, serve, http, mcp, reference, tool server
+ok   refused collapse=" exact" on ss_query, serve, http, mcp, reference, tool server
+ok   refused collapse="exact " on ss_query, serve, http, mcp, reference, tool server
+ok   refused collapse=1 on ss_query, serve, http, mcp, reference, tool server
+ok   refused collapse=true on ss_query, serve, http, mcp, reference, tool server
+ok   refused collapse=[] on ss_query, serve, http, mcp, reference, tool server
+ok   refused collapse={} on ss_query, serve, http, mcp, reference, tool server
+ok   refused collapse=["exact"] on ss_query, serve, http, mcp, reference, tool server
+note refusal words: ss_query: ERROR: ss_query: per_file must be 1..5 (InvalidPerFile)
+note refusal words: serve: {"code": -32602, "message": "Invalid params: per_file must be 1..5"}
+note refusal words: mcp: {"isError": "{\"code\":-32602,\"message\":\"Invalid params: per_file must be 1..5\"}"}
+note refusal words: ss_query collapse: ERROR: ss_query: collapse must be none or exact (InvalidCollapse)
+ok   accepted: per_file 1, 5, null; collapse none, exact, null (ss_query)
+note command line query --per-file '0': exit 2; searchd: invalid value for --per-file: '0' (expected a whole number 1-5)
+note command line evidence --per-file '0': exit 2; searchd: invalid value for --per-file: '0' (expected a whole number 1-5)
+note command line search --per-file '0': exit 2; searchd: invalid value for --per-file: '0' (expected a whole number 1-5)
+note reference cli --per-file '0': exit 2; behave.py.txt query: error: argument --per-file: invalid choice: 0 (choose from 1, 2, 3, 4, 5)
+note command line query --per-file '6': exit 2; searchd: invalid value for --per-file: '6' (expected a whole number 1-5)
+note command line evidence --per-file '6': exit 2; searchd: invalid value for --per-file: '6' (expected a whole number 1-5)
+note command line search --per-file '6': exit 2; searchd: invalid value for --per-file: '6' (expected a whole number 1-5)
+note reference cli --per-file '6': exit 2; behave.py.txt query: error: argument --per-file: invalid choice: 6 (choose from 1, 2, 3, 4, 5)
+note command line query --per-file '-1': exit 2; searchd: invalid value for --per-file: '-1' (expected a whole number 1-5)
+note command line evidence --per-file '-1': exit 2; searchd: invalid value for --per-file: '-1' (expected a whole number 1-5)
+note command line search --per-file '-1': exit 2; searchd: invalid value for --per-file: '-1' (expected a whole number 1-5)
+note reference cli --per-file '-1': exit 2; behave.py.txt query: error: argument --per-file: invalid choice: -1 (choose from 1, 2, 3, 4, 5)
+note command line query --per-file '1.5': exit 2; searchd: invalid value for --per-file: '1.5' (expected a whole number 1-5)
+note command line evidence --per-file '1.5': exit 2; searchd: invalid value for --per-file: '1.5' (expected a whole number 1-5)
+note command line search --per-file '1.5': exit 2; searchd: invalid value for --per-file: '1.5' (expected a whole number 1-5)
+note reference cli --per-file '1.5': exit 2; behave.py.txt query: error: argument --per-file: invalid int value: '1.5'
+note command line query --per-file 'abc': exit 2; searchd: invalid value for --per-file: 'abc' (expected a whole number 1-5)
+note command line evidence --per-file 'abc': exit 2; searchd: invalid value for --per-file: 'abc' (expected a whole number 1-5)
+note command line search --per-file 'abc': exit 2; searchd: invalid value for --per-file: 'abc' (expected a whole number 1-5)
+note reference cli --per-file 'abc': exit 2; behave.py.txt query: error: argument --per-file: invalid int value: 'abc'
+note command line query --per-file '': exit 2; searchd: invalid value for --per-file: '' (expected a whole number 1-5)
+note command line evidence --per-file '': exit 2; searchd: invalid value for --per-file: '' (expected a whole number 1-5)
+note command line search --per-file '': exit 2; searchd: invalid value for --per-file: '' (expected a whole number 1-5)
+note reference cli --per-file '': exit 2; behave.py.txt query: error: argument --per-file: invalid int value: ''
+note command line query --per-file '99999999999999999999': exit 2; searchd: invalid value for --per-file: '99999999999999999999' (expected a whole number 1-5)
+note command line evidence --per-file '99999999999999999999': exit 2; searchd: invalid value for --per-file: '99999999999999999999' (expected a whole number 1-5)
+note command line search --per-file '99999999999999999999': exit 2; searchd: invalid value for --per-file: '99999999999999999999' (expected a whole number 1-5)
+note reference cli --per-file '99999999999999999999': exit 2; behave.py.txt query: error: argument --per-file: invalid choice: 99999999999999999999 (choose from 1, 2, 3, 4, 5)
+note command line query --per-file '+3': exit 2; searchd: invalid value for --per-file: '+3' (expected a whole number 1-5)
+note command line evidence --per-file '+3': exit 2; searchd: invalid value for --per-file: '+3' (expected a whole number 1-5)
+note command line search --per-file '+3': exit 2; searchd: invalid value for --per-file: '+3' (expected a whole number 1-5)
+note reference cli --per-file '+3': exit accepted (it went on to open the index);
+note command line query --per-file '03': exit 0;
+note command line evidence --per-file '03': exit 0;
+note command line search --per-file '03': exit 0;
+note reference cli --per-file '03': exit accepted (it went on to open the index);
+note command line query --collapse 'near': exit 2; searchd: invalid value for --collapse: 'near' (expected none or exact)
+note command line evidence --collapse 'near': exit 2; searchd: invalid value for --collapse: 'near' (expected none or exact)
+note command line search --collapse 'near': exit 2; searchd: invalid value for --collapse: 'near' (expected none or exact)
+note reference cli --collapse 'near': exit 2; behave.py.txt query: error: argument --collapse: invalid choice: 'near' (choose from 'none', 'exact')
+note command line query --collapse 'Exact': exit 2; searchd: invalid value for --collapse: 'Exact' (expected none or exact)
+note command line evidence --collapse 'Exact': exit 2; searchd: invalid value for --collapse: 'Exact' (expected none or exact)
+note command line search --collapse 'Exact': exit 2; searchd: invalid value for --collapse: 'Exact' (expected none or exact)
+note reference cli --collapse 'Exact': exit 2; behave.py.txt query: error: argument --collapse: invalid choice: 'Exact' (choose from 'none', 'exact')
+note command line query --collapse '': exit 2; searchd: invalid value for --collapse: '' (expected none or exact)
+note command line evidence --collapse '': exit 2; searchd: invalid value for --collapse: '' (expected none or exact)
+note command line search --collapse '': exit 2; searchd: invalid value for --collapse: '' (expected none or exact)
+note reference cli --collapse '': exit 2; behave.py.txt query: error: argument --collapse: invalid choice: '' (choose from 'none', 'exact')
+note two bad fields {"per_file": 0, "collapse": "near"}: ss_query ERROR: ss_query: per_file must be 1..5 (InvalidPerFile) | serve {"code": -32602, "message": "Invalid params: per_file must be 1..5"} | reference per_file must be 1..5
+note two bad fields {"top_k": 0, "per_file": 0}: ss_query ERROR: ss_query: InvalidTopK | serve {"code": -32602, "message": "Invalid params: top_k must be a positive integer"} | reference top_k must be at least 1
+note two bad fields {"search_field": "bogus", "collapse": "near"}: ss_query ERROR: ss_query: InvalidSearchField | serve {"code": -32602, "message": "Invalid params: search_field must be content, filename or both"} | reference search_field must be 'content', 'filename', or 'both'
+checks failed: 0

@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""S6-T27 verifier, ruling 8: the acceptance numbers, rerun.
+
+    accept.py SCORES_DIR HEAD_SEARCHD INDEX JUDGMENTS OUT_RAW.json
+
+SCORES_DIR holds `text_search_score.py` runs as NAME.json (main-k10, head-k10,
+head-pf3-k10, head-exact-k10, head-both-k10, head-pf3-k15, head-pf3-k20,
+head-k15, head-k20). INDEX is the scorer's index of the judged folder.
+
+1. From the scorer: complete per field and form (the `direct` surface; the
+   scorer records whether it equals `index`), the two-passages kind, and every
+   question lost or gained against the default run at the same top_k and
+   against head-k10.
+2. Raw `evidence` outputs (index surface, top_k 10) under defaults, per_file 3,
+   collapse exact and both: lists with copies (whitespace rule), the distinct
+   files in the first ten on those lists, complete counted cited and cited or
+   named in `also_in`; and for every crowded `both` list that is shorter
+   after the collapse, whether the distinct matches ran out: the default list
+   at top_k 10000 (every matched file), first occurrences of each passage
+   kept, must equal the collapsed list.
+3. The four typed two-passages questions still incomplete: every chunk of the
+   answer file that the query matches under `both` (per_file 5, top_k 10000:
+   the extras above the floor are listed) and under `content` (every match),
+   with each chunk's body score as a share of the file's best.
+"""
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+scores, binary, index, judgments, out_raw = Path(sys.argv[1]), sys.argv[2], sys.argv[3], Path(sys.argv[4]), Path(sys.argv[5])
+J = json.loads(judgments.read_text())
+QS = {q["id"]: q for q in J["questions"]}
+WS = re.compile(r"[\t\n\x0b\x0c\r ]+")
+
+
+def norm(text):
+    return WS.sub(" ", text).strip("\t\n\x0b\x0c\r ")
+
+
+def load(name):
+    return json.loads((scores / f"{name}.json").read_text())
+
+
+# --- 1. the scorer's numbers -------------------------------------------------
+runs = {n: load(n) for n in ("main-k10", "head-k10", "head-pf3-k10", "head-exact-k10", "head-both-k10",
+                             "head-pf3-k15", "head-pf3-k20", "head-k15", "head-k20")}
+print("direct_equals_index:", {n: r["direct_equals_index"] for n, r in runs.items()})
+
+
+def complete_of(run, cfg):
+    return {q["id"]: bool(q.get("complete")) for q in run["configs"][cfg]["questions"]}
+
+
+for name, run in runs.items():
+    cells = []
+    for field in ("both", "content"):
+        for form in ("typed", "query"):
+            cfg = f"direct/{field}/{form}"
+            s = run["configs"][cfg]["summary"]
+            two = s["per_kind"]["two-passages"]["complete"]["hits"]
+            cells.append(f"{field}/{form} {s['total']['complete']['hits']} (two-passages {two})")
+    print(f"{name}: " + "; ".join(cells))
+
+PAIRS = (("head-pf3-k10", "head-k10"), ("head-exact-k10", "head-k10"), ("head-both-k10", "head-k10"),
+         ("head-pf3-k15", "head-k15"), ("head-pf3-k20", "head-k20"),
+         ("head-pf3-k15", "head-k10"), ("head-pf3-k20", "head-k10"), ("head-k10", "main-k10"))
+for run_name, base_name in PAIRS:
+    for field in ("both", "content"):
+        for form in ("typed", "query"):
+            cfg = f"direct/{field}/{form}"
+            b, r = complete_of(runs[base_name], cfg), complete_of(runs[run_name], cfg)
+            lost = sorted(i for i in b if b[i] and not r[i])
+            gained = sorted(i for i in b if not b[i] and r[i])
+            print(f"{run_name} vs {base_name} {field}/{form}: lost {' '.join(lost) or 'none'}; "
+                  f"gained {' '.join(gained) or 'none'}")
+
+WATCH = {"both/query": ["number-12", "syn-03"], "both/typed": ["cur-05", "name-06", "syn-03", "span-02", "span-03",
+                                                               "span-07", "span-09"]}
+for name in ("head-k10", "head-pf3-k10", "head-k15", "head-pf3-k15", "head-k20", "head-pf3-k20"):
+    for key, ids in WATCH.items():
+        c = complete_of(runs[name], f"direct/{key}")
+        print(f"watch {name} {key}: " + " ".join(f"{i}={'complete' if c[i] else 'no'}" for i in ids))
+    for form in ("typed", "query"):
+        c = complete_of(runs[name], f"direct/both/{form}")
+        spans = sorted(i for i in c if QS[i]["kind"] == "two-passages")
+        print(f"two-passages {name} both/{form}: {sum(c[i] for i in spans)} of {len(spans)}; "
+              f"incomplete {' '.join(i for i in spans if not c[i]) or 'none'}")
+
+# --- 2. raw outputs ---------------------------------------------------------------
+SETTINGS = {"default": [], "pf3": ["--per-file", "3"], "exact": ["--collapse", "exact"],
+            "both": ["--per-file", "3", "--collapse", "exact"]}
+
+
+def evidence(text, field, top_k, extra):
+    done = subprocess.run([binary, "evidence", index, text, "--search-field", field, "--top-k", str(top_k), *extra],
+                          capture_output=True, timeout=600)
+    assert done.returncode == 0, done.stderr
+    return done.stdout.decode()
+
+
+def rows_of(env):
+    if "results" in env:
+        return [dict(r["citation"], content=r["content"], also_in=r.get("also_in", [])) for r in env["results"]]
+    return [dict(path=r["path"], start_line=r["start_line"], end_line=r["end_line"], content=r["content"],
+                 also_in=r.get("also_in", [])) for r in env["evidence"]]
+
+
+raw = {}
+if out_raw.exists():
+    raw = json.loads(out_raw.read_text())
+else:
+    for qid, q in QS.items():
+        for form, text in (("typed", q["question"]), ("query", q["query"])):
+            for field in ("both", "content"):
+                for setting, extra in SETTINGS.items():
+                    raw[f"{setting}/{field}/{form}/{qid}"] = evidence(text, field, 10, extra)
+    out_raw.write_text(json.dumps(raw, ensure_ascii=False))
+
+
+def holds(p, rng):
+    return p["path"] == rng["path"] and p["start_line"] <= rng["start_line"] and rng["end_line"] <= p["end_line"]
+
+
+def complete(rows, qid, named):
+    parts = QS[qid].get("parts") or []
+    if not parts:
+        return None
+    for part in parts:
+        ok = any(holds(p, rng) for p in rows for rng in part["ranges"])
+        if not ok and named:
+            ok = any(holds(a, rng) for p in rows for a in p["also_in"] for rng in part["ranges"])
+        if not ok:
+            return False
+    return True
+
+
+for field in ("both", "content"):
+    for form in ("typed", "query"):
+        crowded = []
+        for qid in QS:
+            rows = rows_of(json.loads(raw[f"default/{field}/{form}/{qid}"]))
+            keys = [norm(r["content"]) for r in rows]
+            if len(set(keys)) < len(keys):
+                crowded.append((qid, len(keys) - len(set(keys))))
+        print(f"crowded {field}/{form}: {len(crowded)} lists, {sum(n for _, n in crowded)} places: "
+              + " ".join(f"{q}({n})" for q, n in crowded))
+        for setting in ("exact", "both"):
+            fb = fr = rose = same = fell = 0
+            shorter = []
+            for qid, _ in crowded:
+                b = rows_of(json.loads(raw[f"default/{field}/{form}/{qid}"]))
+                r = rows_of(json.loads(raw[f"{setting}/{field}/{form}/{qid}"]))
+                x, y = len({p["path"] for p in b}), len({p["path"] for p in r})
+                fb += x
+                fr += y
+                rose += y > x
+                same += y == x
+                fell += y < x
+                if len(r) < len(b):
+                    shorter.append((qid, len(b), len(r)))
+            print(f"  {setting}: distinct files on the crowded lists {fb} -> {fr} (rose {rose}, same {same}, fell {fell}); "
+                  f"shorter lists: " + " ".join(f"{q} {a}->{b}" for q, a, b in shorter))
+            if field == "both" and setting == "exact":
+                for qid, a, b in shorter:
+                    text = QS[qid]["question"] if form == "typed" else QS[qid]["query"]
+                    whole = rows_of(json.loads(evidence(text, field, 10000, [])))
+                    seen, firsts = set(), []
+                    for p in whole:
+                        k = norm(p["content"])
+                        if k not in seen:
+                            seen.add(k)
+                            firsts.append((p["path"], p["start_line"], p["end_line"]))
+                    got = [(p["path"], p["start_line"], p["end_line"]) for p in
+                           rows_of(json.loads(raw[f"exact/{field}/{form}/{qid}"]))]
+                    print(f"    ran out? {qid}: every matched file {len(whole)}, distinct passages {len(firsts)}, "
+                          f"collapsed list {len(got)}, equal to the first occurrences: {got == firsts[:10]}")
+        for setting in ("pf3", "exact", "both"):
+            base_c = cited = named = 0
+            lost_c, lost_n = [], []
+            for qid in QS:
+                b = rows_of(json.loads(raw[f"default/{field}/{form}/{qid}"]))
+                r = rows_of(json.loads(raw[f"{setting}/{field}/{form}/{qid}"]))
+                cb = complete(b, qid, False)
+                cr, cn = complete(r, qid, False), complete(r, qid, True)
+                base_c += bool(cb)
+                cited += bool(cr)
+                named += bool(cn)
+                if cb and not cr:
+                    lost_c.append(qid)
+                if cb and not cn:
+                    lost_n.append(qid)
+            print(f"  complete {setting} {field}/{form}: {base_c} -> cited {cited}, cited or named {named}; "
+                  f"lost cited {' '.join(lost_c) or 'none'}; lost named {' '.join(lost_n) or 'none'}")
+
+# --- 3. the four still incomplete ---------------------------------------------------
+for qid in ("span-02", "span-03", "span-07", "span-09"):
+    q = QS[qid]
+    text = q["question"]
+    answer = q["files"][0]
+    print(f"{qid} typed {text!r}; answer file {answer}; parts "
+          + "; ".join(f"lines {p['ranges'][0]['start_line']}-{p['ranges'][0]['end_line']}" for p in q["parts"]))
+    for label, field, extra in (("both per_file 5", "both", ["--per-file", "5"]), ("content", "content", [])):
+        if field == "content":
+            # `serve`, lexical: each result's ranking.lexical (title part included) and ranking.title.
+            line = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "search_knowledge", "params": {
+                "query": text, "top_k": 100, "candidate_k": 10000, "retrieval_mode": "lexical"}}) + "\n"
+            done = subprocess.run([binary, "serve", index], input=line.encode(), capture_output=True, timeout=600)
+            items = json.loads(done.stdout)["result"]["results"]
+        else:
+            rows = json.loads(evidence(text, field, 10000, extra))
+            items = rows.get("results") or rows.get("evidence")
+        mine = []
+        for rank, r in enumerate(items, 1):
+            where = r.get("citation", r)
+            if where["path"] != answer:
+                continue
+            ranking = r.get("ranking", {})
+            lex = ranking.get("lexical", {}).get("score") if ranking else r.get("lexical_score")
+            title = (ranking.get("title") or {}).get("score") if ranking else None
+            body = None if lex is None else lex - (title or 0.0)
+            mine.append((rank, where["start_line"], where["end_line"], r.get("same_file_rank"), body))
+        best = max((m[4] for m in mine if m[4] is not None), default=None)
+        cells = []
+        for rank, s, e, sfr, body in mine:
+            share = f"{body / best:.0%}" if best and body is not None else "-"
+            cells.append(f"#{rank} {s}-{e}" + (f" same_file_rank {sfr}" if sfr else "") + f" body share {share}")
+        print(f"  {label}: " + ("; ".join(cells) or "the file is not returned"))
+    # The chunk boundaries of the answer file (every chunk, from the index's listing of the file).
+    held = []
+    for part in q["parts"]:
+        rng = [r for r in part["ranges"] if r["path"] == answer][0]
+        held.append(rng["start_line"])
+    print(f"  part lines {held}")

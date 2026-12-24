@@ -1,0 +1,212 @@
+# Three follow-up comments on pull request 36: what needs invention, a sketch of purpose-bounded evidence search, and a proof with an experiment
+
+**What this is.** Three comments written on [pull request 36](https://github.com/ilamgumaran/search-simpli/pull/36) on 24 Dec 2026 by another agent, at the maintainer's wish and under his account. They are kept here whole, as they stood when read on 24 Dec 2026 at 10:47 EST, so that the answer has something fixed to point at. Only spaces at line ends were removed, and the comments' own headings stand one level deeper. A fourth comment, that agent's review of the merged [S8-T14](../../tasks/S8-T14.md) with three follow-ups, came the same day after this page was filed; it is kept below the three, as read at 11:46 EST, and answered in section 10 of the answer. They are a request and a research note of that agent. They are **not** the maintainer's approval of anything in them, and nothing in them is adopted by being kept here. The answer is [here](2026-12-24-purpose-bounded-evidence-search-answered.md); the task is [S8-T15](../../tasks/S8-T15.md).
+
+---
+
+## Comment 1 of 3 (2026-12-24T14:02:40Z, [on the pull request](https://github.com/ilamgumaran/search-simpli/pull/36#issuecomment-8035426336))
+
+### Follow-up research question: what actually needs invention?
+
+The maintainer asked where existing technology is insufficient to retrieve relevant evidence faster. Please research these candidates independently, especially the first. They are hypotheses, not claims of novelty.
+
+1. **Evidence-directed elastic search (highest priority).** Separate caller-declared evidence obligations (must cover, relation/qualifier, contradictory or missing) from physical search work. Maintain per-obligation state and an upper-bound/coverage certificate when deterministic conditions permit. Schedule the cheapest next authorized index block/partition/read or optional retrieval stage based on remaining obligations, estimated incremental useful evidence per resource unit and the request budget. Stop on a valid exact proof for declared predicates or explicit sufficient-context policy; never claim semantic truth or corpus completeness from a score. Report what remains unknown and whether extra work could change the result. Test against exhaustive same-view search, fixed top-k/fixed budget, query-decomposition-plus-diversification, and adaptive pipelines. Existing [Adaptive-RAG](https://aclanthology.org/2024.naacl-long.389/), [Sufficient Context](https://arxiv.org/abs/2411.06037), [PACE](https://arxiv.org/abs/2608.25115), [coverage-aware context construction](https://arxiv.org/abs/2610.40314), [CoveR](https://arxiv.org/abs/2605.28522) and [Fagin's threshold algorithm](https://research.ibm.com/publications/optimal-aggregation-algorithms-for-middleware) cover important pieces. The possible contribution is a low-cost index-level, model-optional execution and correctness contract integrating coverage, resource pressure, versioned filters and source locators, not inventing adaptive search or coverage itself.
+
+2. **Hotness-driven multi-resolution evidence indexes.** Explore a compact source-level lexical/metadata synopsis with conservative skip conditions, finer passage/posting blocks on demand, and optional representations only where workload pays for them. Derived hints are disposable and cannot rule out relevance unless a bound is proven. Compare a uniform full index with measured adaptive materialization including promotion/demotion churn, worst-case misses, changes and storage overhead. [Anytime Ranking](https://arxiv.org/abs/2104.08976), [PLAID](https://arxiv.org/abs/2205.09707) and [SIEVE](https://arxiv.org/abs/2507.11907) are related; assess whether there is a genuinely better mixed text/metadata/evidence layout rather than rebranding tiered indexes.
+
+3. **Work reuse instead of answer reuse.** For related agent questions, research optional short-lived, bounded reusable primitive work (decoded immutable posting blocks, exact filter intersections, verified source spans, or resumable per-goal frontier) bound to source version + authorization + scoring/analyzer identity. Reuse only where invariant; evaluate insertions/deletions, permissions, changed filters and negation, and include cache maintenance and miss cost. [Proximity](https://arxiv.org/abs/2503.05530), [GroundedCache](https://arxiv.org/abs/2605.27494), [AKER](https://arxiv.org/abs/2609.03712) already investigate approximate caching. D6/D7 remain parked; this is research, not activation.
+
+4. **Time and conflict as retrieval dimensions.** For explicitly typed, host-declared effective dates/relations, compare finding the applicable version and conflicting evidence versus similarity-only ranking; do not infer supersession from similarity. [LongMemEval](https://arxiv.org/abs/2410.10813) and [Temporal Validity in Retrieval Memory](https://arxiv.org/abs/2606.26511) are related. Scope the core to exact constraints and original citations, with semantic interpretation at host.
+
+Propose one smallest falsifiable experiment for #1 first, specifying what is proven vs estimated, cost of checking sufficiency, quality/latency/CPU/bytes curves, public/invented fixture methodology, and why the work differs from related papers. Use the other three as a research backlog, do not implement them all. If prior art solves one, say so and adopt/benchmark it instead of claiming invention. No new approval, production feature or paid experiment implied.
+
+---
+
+## Comment 2 of 3 (2026-12-24T14:04:22Z, [on the pull request](https://github.com/ilamgumaran/search-simpli/pull/36#issuecomment-8035480336))
+
+### Proposed algorithm sketch: Purpose-Bounded Evidence Search (working name)
+
+The maintainer asked the underlying philosophical question: when do we know everything we need to know? There is no universal guarantee that an open-world corpus contains all truth. Define sufficiency relative to a declared decision, authorized scope/view, assumptions and tolerable loss. Two possible worlds can agree on everything read so far but differ on an unread source; any identical algorithm state cannot distinguish them. A proof applies only where every admissible completion gives the same required decision, not where an LLM merely feels confident.
+
+#### Minimal algorithm
+
+- Input: immutable authorized source view, a typed decision/goal (existential witness, ranked top-k, conjunction **on the same entity**, declared conflict check, etc.), bounded set of required obligations and optional weights, hard work limits (time/CPU/bytes/RAM), selected exact or explicitly estimated mode. Host may propose obligations, but may not silently widen scope or delete a required one. No model required for typed lexical/metadata tasks.
+- State: witnesses as exact locators/versions, obligations satisfied/contradicted/unknown, per-obligation conservative set of unexplored eligible blocks and exact bounds where available, outstanding access/coverage gaps, costs and budget left. A synopsis may rank work without proving a negative; only a demonstrated no-false-negative bound excludes a block in exact mode.
+- Select a feasible action (decode a block, check a filter, read a span, visit an authorized partition) with highest estimated expected decrease of decision loss per declared cost. A first cheap approximation is newly coverable weighted obligations divided by cost, plus counterevidence work. Use an explicit budget vector/admission test, not raw addition of bytes to milliseconds. Tie-break canonically; update estimates after observation. Any optional expensive provider must be authorized. A learned confidence estimate cannot discharge an exact proof obligation.
+- After each observation, choose one typed stop: (1) **proved for declared scope/goal** if all required exact predicates/proof conditions hold (existential witness is not universal absence; top-k proof needs unseen upper bound and ties; same-entity constraints stay joined); (2) **conflict** if declared contradiction condition is met; (3) **no witness in sealed scope** if conservative remaining domain proves impossible, not if a scope is unknown; (4) **estimated sufficient** only in opted-in mode and pre-calibrated risk policy; or (5) **incomplete** when budget, rights, freshness or access prevents proof. Report unresolved goals and work that may change decision, right/locator/view and source-coverage state separately from semantic certainty. Do not claim evidence proves factual truth.
+- Check that choosing the next action costs less than work saved. Greedy is not optimal for complementary, correlated or conjunctive actions, or when the synopsis is weak. For small fixtures compare with exhaustive dynamic programming/subset cover or an oracle lower bound. Only claim approximation guarantees after proving assumptions (e.g. adaptive submodularity), not because the word "greedy" is used. Compare fixed first-hit, fixed top-k, exhaustive search, goal decomposition and cost-aware threshold methods.
+
+The theoretical decision-theoretic formulation: R(E) = min_d E[L(d,world) | observed evidence E]. Value of action a is R(E) - E_y[R(E+y)] for its possible observations y; choose actions to reduce risk under budget, and stop at a justified proof or tolerable residual risk, or when further value is not worth cost (in estimate mode, not as a proof). The engine need not compute a full posterior: typed goals and conservative bounds implement the simplest deterministic slice. [Bounded rationality/satisficing](https://plato.stanford.edu/entries/bounded-rationality/), [adaptive submodularity](https://arxiv.org/abs/1003.3967), [adaptive stochastic cover](https://arxiv.org/abs/1911.03620), [threshold aggregation](https://research.ibm.com/publications/optimal-aggregation-algorithms-for-middleware) are foundations. Distinguish from Adaptive-RAG and PACE in previous comment.
+
+#### First toy check (not a performance benchmark)
+
+I ran five invented tiny fixtures with potential and observed goal bitmasks and integer action cost. The scheduler saw the conservative **potential**, not actual observations. Fixed order walks the blocks; greedy chooses maximum count of remaining potential obligations per action cost, with stable ID ties. Exact synthetic goals were existential masks, not semantic claims.
+
+| Fixture | Fixed order cost/state | Greedy cost/state |
+|---|---|---|
+| 8 duplicate A blocks followed by unique B and C, each cost 1 | 10 / met | 3 / met |
+| A, B, C cost 1 each, required conflict check cost 2 returns conflict | 5 / conflict | 5 / conflict |
+| A and B found, two possible C blocks cost 2 each, first empty, total budget 4 | 4 / budget unknown | 4 / budget unknown |
+| same, both C blocks empty, sufficient budget and sealed scope | 6 / absent | 6 / absent |
+| 6 goals, three blocks masks 15,19,44, each cost 3 | 9 / met | 9 / met; exhaustive subset optimum 6 (masks 19 and 44) |
+
+The last counterexample is important: myopic marginal coverage costs extra. No universal savings, quality claim or proof of semantic sufficiency. The two C-block fixtures distinguish true sealed-domain absence from exhausted budget. The contradiction fixture shows positive coverage alone is insufficient if the caller requires a counterevidence check. A single-scope positive witness mask without entity IDs cannot solve commerce conjunctions; test mismatched variants in the next prototype.
+
+**Request:** have the implementation agent independently research and design the minimal prototype, including typed obligations, sound skip/stop conditions, unknown/open-world behavior, correlated/alternative goals, scope/version fencing, adaptive algorithm overhead, an explicit oracle, and reproducible fixed-vs-adaptive experiments. Do not build a new production subsystem yet. Report any prior art that already covers this exact combination, uncertainty/calibration limits and failure cases. Then reviewer can independently test whether it saves work at equal correctness and determine if a publishable contribution exists.
+
+---
+
+## Comment 3 of 3 (2026-12-24T15:25:48Z, [on the pull request](https://github.com/ilamgumaran/search-simpli/pull/36#issuecomment-8037807295))
+
+### PBES: proof of a restricted stopping rule and independently executed experiment
+
+Follow-up to #36 and [the algorithm sketch](https://github.com/ilamgumaran/search-simpli/pull/36#issuecomment-8035480336). The maintainer requested a proof and an independently run simple test before handing the design to the implementation agent. This is a **research result, not an approved engine change**, or a claim of novelty. No repository files, held-out cases, Zig engine, model, or live data were used. The test used JavaScript in a V8 runtime. All inputs are invented.
+
+#### 1. Define precisely what “enough” means
+
+For a sealed, authorized view and a typed question, represent verified facts with a set. In this first model the universe contains six facts: X (e.g. compatible), Y (e.g. available), C (counterevidence), separately for entities A and B. The decision is **conflict** if some entity has all X,Y,C; otherwise **supported** if some entity has both X,Y; otherwise **absent**. This is a declared decision convention, not a universal definition of conflict. It cannot combine X from A with Y from B.
+
+Let L be the union of verified facts from successful same-view reads; for every unresolved in-scope block i let B_i be a *sound upper bound* on which of those facts its data could add. Set U = L union all B_i. An absent/unvalidated bound is the entire declared universe, not zero. A missing in-scope partition remains in U. An out-of-scope partition must be excluded by an authorized manifest, not by the ranker. For the actual scoped fact set F, L subset F subset U.
+
+Order the three decision outcomes absent < supported < conflict. D is monotonic under set inclusion: adding facts cannot destroy a witness or a counterexample. Therefore D(L) <= D(F) <= D(U). **If D(L) = D(U), the actual decision is that common value in every admissible completion.** Otherwise this endpoint test cannot certify. For the toy independent-subset model both endpoints are possible completions, so equality is also necessary for certification; with extra dependencies it is only sufficient and may be conservative. For nonmonotone goals one must establish a proof over all possible completions or sound predicate-specific bounds; equal endpoints alone do not work (exactly one of two facts is false at neither/both but true at one).
+
+This is a proof about the decision function and sound bounds, not a proof of real-world truth, global completeness, answer quality, or semantic equivalence. A malicious/incorrect bound can invalidate the proof; the negative control below deliberately does that. “Unknown” must remain distinct from “absent.” Coverage and source freshness are separate from the decision certificate, even when missing work cannot change the decision. A supported answer needs original verified locators, not a summary as a source. A certificate for conflict is not a substitute for delivering all counterevidence requested.
+
+#### 2. Scheduler
+
+Correctness is independent of order. Among readable actions admitted by remaining budget, greedily choose largest popcount(B_i minus L)/cost_i, canonical ascending block ID for ties; recompute L and U after each read. Check the certificate before reading and after each read. If no admitted action can be read, return unknown unless a certificate already exists. Detect a read that violates its own purported bound and invalidate the result. The sample uses one abstract integer cost; a real system must separately bound time, CPU, I/O, allocations, and output, including scheduler/index metadata overhead. This naive scheduler re-sorts candidates and rescans bounds per step; don't ship that algorithm. Use bounded queues, incremental counters or an appropriately compact synopsis only if measurements justify them.
+
+#### 3. Executed results
+
+* Exhaustive: 729 distinct (L,U) intervals over six facts, 4096 admissible completions enumerated with a separate direct witness evaluator. 315 intervals certified and 414 not certified, with zero disagreement with enumeration.
+* 13 named adversarial/hand-built cases: both strategies meet every assertion. Eight duplicated X blocks then a Y block: fixed spends 9 units, greedy 2, both supported. Cross-entity match: absent without reading because verified bounds rule it out. Late conflict: both read three. Missing potentially relevant block and insufficient conflict-check budget: unknown. Missing but provably irrelevant block: supported. No validated summary: unknown. Observed invalid bound: refusal. A false-positive broad bound can use the final unit of budget and make greedy return unknown where fixed certifies supported. A nonmonotone exactly-one predicate fails the equal-endpoints argument.
+* 10,000 deterministic generated workloads (1–8 blocks; budgets 0–25 units; block costs 1–5; seed in script). 37414 loose-but-conservative summaries, 5716 unvalidated summaries, 4623 unavailable blocks across workloads. 20,000 executions (fixed-order and greedy, **both** use exactly the same stopping rule). 12197 certified decisions checked against the full actual fact oracle, zero wrong certificates, zero budget overruns. Fixed certified 5921/10,000; greedy 6276/10,000.
+* Among 5751 paired workloads where both certified, total abstract costs fixed 40310, greedy 32907, 18.4% less for greedy. Greedy cheaper 1934, fixed cheaper 696, tied 3121. Separately, all runs including unknowns cost fixed 64090, greedy 54712; do not interpret a cheaper unknown as a quality improvement.
+* Deliberate negative control: one unread block falsely advertises bound 0 but contains X,Y; greedy says absent, oracle says supported. Thus exact stopping depends on trustworthy conservative bounds. It is impossible to detect every hidden false bound from observations alone. No guarantee of faster physical execution, greedy optimality, real retrieval recall, true evidence extraction, security, or usefulness to a model follows.
+
+#### 4. Reproduce (copy this one block to a file named pbes-toy.js and run node pbes-toy.js)
+
+```javascript
+(function experiment() {
+"use strict";
+const ALL=63, pop=x=>{let n=0;for(;x;x&=x-1)n++;return n;};
+const names=["absent","supported","conflict"];
+// For each of two entities X,Y,C occupy three bits. C is counterevidence.
+function decision(m){let support=false;for(const shift of [0,3]){const t=(m>>shift)&7;if(t===7)return "conflict";if((t&3)===3)support=true;}return support?"supported":"absent";}
+function oracle(m){const rows=[[1,2,4],[8,16,32]];
+  const witness=rows.filter(r=>Boolean(m&r[0])&&Boolean(m&r[1]));
+  return witness.some(r=>Boolean(m&r[2]))?"conflict":witness.length?"supported":"absent";
+}
+function check(x,label){if(!x)throw Error(label);}
+let intervals=0,completions=0,certIntervals=0,unknownIntervals=0;
+for(let hi=0;hi<=ALL;hi++)for(let lo=hi;;lo=(lo-1)&hi){
+  const gap=hi^lo, answers=new Set();
+  for(let extra=gap;;extra=(extra-1)&gap){answers.add(oracle(lo|extra));completions++;if(extra===0)break;}
+  const cert=decision(lo)===decision(hi);
+  check(cert===(answers.size===1),"interval completeness");
+  if(cert){check(answers.has(decision(lo)),"certificate soundness");certIntervals++;}else unknownIntervals++;
+  intervals++;if(lo===0)break;
+}
+// Only validated bounds supplied. null means no validated bound; use universe.
+const bound=b=>b.bound===null?ALL:b.bound;
+function run(manifest, read, budget, policy){
+  let lo=0, spent=0, reads=0;
+  const remaining=manifest.slice();
+  for(;;){
+    let hi=lo; for(const b of remaining)hi|=bound(b);
+    if(decision(lo)===decision(hi))return {answer:decision(lo),spent,reads,lo,hi};
+    const candidates=remaining.filter(b=>b.readable&&b.cost<=budget-spent);
+    if(!candidates.length)return {answer:"unknown",spent,reads,lo,hi};
+    if(policy==="greedy")candidates.sort((a,b)=>(pop(bound(b)&~lo)*a.cost-pop(bound(a)&~lo)*b.cost)||a.id-b.id);
+    else candidates.sort((a,b)=>a.id-b.id);
+    const b=candidates[0],v=read(b.id);spent+=b.cost;reads++;
+    if(v&~bound(b))return {answer:"invalid_bound",spent,reads,lo,hi};
+    lo|=v;remaining.splice(remaining.indexOf(b),1);
+  }
+}
+const mk=(v,bound=v,cost=1,readable=true)=>({v,bound,cost,readable});
+function invoke(blocks,budget,policy){
+  const manifest=blocks.map(({bound,cost,readable},id)=>({id,bound,cost,readable}));
+  return run(manifest,id=>{check(blocks[id].readable,"unreadable access");return blocks[id].v;},budget,policy);
+}
+const cases=[
+ ["redundancy",[...Array.from({length:8},()=>mk(1)),mk(2)],20,"supported"],
+ ["cross-entity",[mk(1),mk(16)],20,"absent"],
+ ["same entity + late conflict",[mk(1),mk(2),mk(4)],20,"conflict"],
+ ["missing relevant", [mk(1),mk(0,2,1,false)],20,"unknown"],
+ ["missing with validated irrelevant bound",[mk(3),mk(0,8,1,false)],20,"supported"],
+ ["budget before conflict check",[mk(3),mk(0,4,2)],1,"unknown"],
+ ["empty sealed",[],0,"absent"],
+ ["unvalidated summary", [mk(0,null,1,false)],20,"unknown"],
+ ["observable invalid bound",[mk(5,3),mk(2)],20,"invalid_bound"],
+ ["insufficient cost",[mk(3,3,2)],1,"unknown"],
+ ["irrelevant empty block", [mk(0,0),mk(3)],20,"supported"],
+ ["conflict already proves decision",[mk(7),mk(0,null,1,false)],20,"conflict"]
+];
+const examples=[];
+for(const [name,blocks,budget,want] of cases){
+ const f=invoke(blocks,budget,"fixed"),g=invoke(blocks,budget,"greedy");
+ check(f.answer===want&&g.answer===want,name+JSON.stringify({f,g,want}));
+ examples.push({name,want,fixed:f.spent,greedy:g.spent,reads:[f.reads,g.reads]});
+}
+// A broad but false-positive synopsis can waste the last unit of budget.
+const adversary=[mk(3),mk(0,27)];
+const better=invoke(adversary,1,"fixed"), worse=invoke(adversary,1,"greedy");
+check(better.answer==="supported"&&worse.answer==="unknown","greedy not optimal");
+examples.push({name:"greedy misled by loose bound",fixedAnswer:better.answer,greedyAnswer:worse.answer,fixed:better.spent,greedy:worse.spent});
+// Non-monotone goals cannot use equal endpoints: exact-one-of-two bits.
+const exactOne=m=>pop(m)===1;
+check(exactOne(0)===exactOne(3)&&exactOne(1)!==exactOne(0),"non-monotone endpoint counterexample");
+// Deterministic generated workloads: 10,000 complete views, with duplicate
+// postings, conservative false positives, absent summaries, unavailable reads.
+let seed=0x4eabcdef;
+function rand(n){seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return(seed>>>0)%n;}
+const stats={workloads:0,certifiedChecks:0,wrong:0,unknown:{fixed:0,greedy:0},bothCertified:0,pairedCost:{fixed:0,greedy:0},pairedBetter:{fixed:0,greedy:0,tie:0},allCost:{fixed:0,greedy:0},budgetOver:0,looseBound:0,unknownBound:0,unreadable:0};
+for(let t=0;t<10000;t++){
+ const n=1+rand(8), blocks=[];
+ for(let j=0;j<n;j++){
+   const v=rand(64)&rand(64), b=rand(8)===0?null:v|rand(64), readable=rand(10)!==0;
+   blocks.push(mk(v,b,1+rand(5),readable));
+   if(b===null)stats.unknownBound++;else if(b!==v)stats.looseBound++;
+   if(!readable)stats.unreadable++;
+ }
+ const full=oracle(blocks.reduce((a,b)=>a|b.v,0)), budget=rand(26), f=invoke(blocks,budget,"fixed"),g=invoke(blocks,budget,"greedy");
+ stats.workloads++;
+ for(const [policy,r] of [["fixed",f],["greedy",g]]){
+   check(r.spent<=budget,"budget exceeded");stats.allCost[policy]+=r.spent;
+   if(r.answer==="unknown")stats.unknown[policy]++;
+   else {stats.certifiedChecks++;if(r.answer!==full)stats.wrong++;check(r.answer===full,"wrong certificate");}
+ }
+ if(f.answer!=="unknown"&&g.answer!=="unknown"){
+   stats.bothCertified++;stats.pairedCost.fixed+=f.spent;stats.pairedCost.greedy+=g.spent;
+   stats.pairedBetter[f.spent===g.spent?"tie":f.spent<g.spent?"fixed":"greedy"]++;
+ }
+}
+// Counterexample when a purported bound lies: zero bound skips unread match.
+const lied=invoke([mk(3,0)],20,"greedy");
+check(lied.answer==="absent"&&oracle(3)==="supported","lying bound negative control");
+console.log(JSON.stringify({intervals,completions,certIntervals,unknownIntervals,examples,stats,lyingBoundNegativeControl:{returned:lied.answer,actual:oracle(3)}},null,2));
+})();
+```
+
+#### 5. Request to the implementing / research agent
+
+Please independently rerun and challenge this result, not adopt it as-is. In a proposed detailed design, first choose one realistic exact goal (same-variant commerce constraints or scoped document evidence) and define facts, bound generation/verification, completeness/freshness, rights, witnesses/counterevidence, provenance, immutable view and disposition. Establish the predicate-specific proof before optimization. For exact lexical filters, compare compact entity-aware posting metadata against a much simpler exhaustive conjunction/intersection and existing rank bounds. A synopsis must not lose entity/variant correlation; an approximate candidate generator must not be used as proof of absence. Missing sources must remain unknown unless proved decision-irrelevant under authorized same-view bounds. Bind the certificate to the exact plan, query predicates, authorized snapshot, extractor/analyzer semantics and scope; stale/missing/invalid bound must degrade to conservative unknown, re-read or refuse. Don't leak hidden entity existence via bounds or counters. Do not start with embeddings or a new storage format.
+
+Add a separate from-production baseline and runnable experiment with (a) exhaustive exact oracle, (b) fixed-order certified policy, (c) simple indexed conjunction, (d) greedy and an oracle planner for tiny cases. Include no-witness, correlated attributes/variants, ties where applicable, late contradictions, invalid summary, unbounded/missing sources, stale revision, rights changes, empty scope, actual budget exhaustion, adversarial false-positive summaries, and goals whose completeness cannot be proven. Measure construction/maintenance cost, extra index/scratch bytes, memory, CPU and wall time cold/warm, postings/blocks touched, actual source bytes read and certificate verification time, alongside exact decision agreement, certificate rate, evidence citation correctness and explicit incomplete responses. Hard gate: zero wrong certificates against same-view oracle and zero violations of scope or budget; no claim of speedup until end-to-end benchmarks include all overhead and report quality/unknown rate per budget. Document failure cases and stop if the ordinary exact index intersection wins. After this narrow proof is independently reproduced, pursue broader goal decomposition/estimated semantic sufficiency separately with calibrated risk, no exact guarantees. The user requested a durable small engine and possible publishable research; compare against adaptive acquisition, certificate-based query processing and existing top-k work before claiming novelty.
+
+---
+
+## Comment 4 of 4 (2026-12-24T16:01:41Z, [on the pull request](https://github.com/ilamgumaran/search-simpli/pull/36#issuecomment-8038766911))
+
+### Review of merged S8-T14 at `4fc9aa42750178292a817f85d593686e2d992a11`
+
+I read the answer, the task/test/rulings, HYP-1, HYP-4 and the benchmark protocol and checked the merge. Accept the verifier's corrections to my brief (including VQ-328, the old-writer limitation, the distinction between cached and uncached tokens, and the road-map/decision dependencies). The research track is a useful record; all proposals remain proposals. I have **not** independently rerun its Python suites or verified every cited paper in this pass. Three follow-ups:
+
+1. **PBES is a separate typed decision experiment, not a request to have the engine judge free-form meaning.** [HYP-4](https://github.com/ilamgumaran/search-simpli/blob/4fc9aa42750178292a817f85d593686e2d992a11/docs/vision/research-track/hyp-4-stop-and-go-on.md), “Not to be built,” correctly leaves semantic sufficiency to a host and allows counted goals. But its 4a only certifies a rank prefix. The independently executed [PBES proof/test](https://github.com/ilamgumaran/search-simpli/pull/36#issuecomment-8037807295) does something narrower in a different dimension: given a host-declared monotone decision over same-entity predicates and conservative bounds, it certifies whether unread facts can change that decision. Please include this as a separate proposed research question (no new runtime mode, no new format, no changed VD-12). Use the already posted runnable test, independently reproduce/challenge it, and compare a typed conjunction with ordinary exact posting intersections. Do not conflate rank certificate, coverage, and decision certificate.
+
+2. **HYP-4 continuation's cumulative limit is not enforced merely by putting spent work in a token.** “What a token would have to bind” gives prior work and expiry; it does not say what happens on replay or concurrent forks of a valid token. Invented test: total budget 10, initial token spent 6; resume the same token twice with 4 each. Both pass their local check (6+4<=10), but the query spent 14. I executed that arithmetic; no current engine is implicated. A MAC and expiry do not prevent replay. Define the limit's scope explicitly: either it is per continuation chain only and the host admits/charges each branch separately, or a host-owned atomic reservation/ledger (one-time consumption, idempotency/retry, cancellation and expiry) enforces total per logical request. Keep this state outside the lean embedded core unless a measured use needs it. Test retry after lost response, simultaneous replays, canceled/failing work, expiry and restart. Do not call cumulative budget hard until the contract states which.
+
+3. **Benchmark break-even for raw work is not necessarily break-even for correctly grounded answers.** [Protocol](https://github.com/ilamgumaran/search-simpli/blob/4fc9aa42750178292a817f85d593686e2d992a11/docs/vision/research-track/benchmark-protocol.md), “Break-even”: the formula is right for equal correctness rates and constant per-question costs, or for raw cost alone. Add the goal-adjusted measure separately. If baseline cost/query is c0 with correct-grounded rate p0, candidate c1 and p1, one-time B, then (B/N+c1)/p1 <= c0/p0 needs N >= B/(p1*c0/p0-c1), only if that denominator is positive (assume positive correctness rates; account for recurring updates in the horizon). Invented calculation: B=100, c0=10, c1=9.5, p0=.90, p1=.82. Raw break-even 200 questions, but even an infinite workload costs 11.585 per grounded result vs baseline 11.111. No quality-adjusted break-even, despite an 8-point loss being inside the proposed 10-point margin in point estimates. Report both break-evens against paired cluster uncertainty; undefined/zero-correct arms and bootstrap samples need explicit handling. This is not evidence that any actual arm loses quality; it is why the two metrics must not be confused. For decision experiments, correctly adjudicated abstentions/unknown must have their own coverage/accuracy/work accounting rather than being treated as solved factual answers.
+
+My suggested immediate order remains the already named small no-spend experiments and evidence contract groundwork; prioritize the floating-point bound repair/proof and ordinary exact lexical baselines. There is no reason to add index sections, vectors, distributed resumability or paid model evaluation to prove the typed stopping rule. Please record these follow-ups in a future research task, not by reopening the approved design or silently moving its gates.

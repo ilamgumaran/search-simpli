@@ -1,0 +1,47 @@
+chunk agreement: 391 distinct searchd passages in the judged runs, 0 not among the reference's 454 chunks
+copy cases: 24 chunk pairs from 9 file pairs; 8 identical after the whitespace rule
+  archive/sourdough-copy.md ~ home/recipes/sourdough.md  1-2 ~ 1-2: lines 1, differing 0, line 1.000, shingle 1.000 (identical)
+  archive/sourdough-copy.md ~ home/recipes/sourdough.md  3-6 ~ 3-6: lines 2, differing 0, line 1.000, shingle 1.000 (identical)
+  archive/sourdough-copy.md ~ home/recipes/sourdough.md  7-11 ~ 7-11: lines 3, differing 0, line 1.000, shingle 1.000 (identical)
+  archive/sourdough-copy.md ~ home/recipes/sourdough.md  12-14 ~ 12-14: lines 2, differing 0, line 1.000, shingle 1.000 (identical)
+  archive/shopping-2026-w01-copy.txt ~ home/lists/shopping-2026-w01.txt  1-11 ~ 1-11: lines 12, differing 2, line 0.833, shingle 0.769
+  archive/house-notes-2024.md ~ home/house/house-notes.md  1-4 ~ 1-4: lines 2, differing 0, line 1.000, shingle 1.000 (identical)
+  archive/house-notes-2024.md ~ home/house/house-notes.md  5-10 ~ 5-9: lines 5, differing 3, line 0.400, shingle 0.260
+  archive/house-notes-2024.md ~ home/house/house-notes.md  11-15 ~ 10-14: lines 4, differing 2, line 0.500, shingle 0.359
+  archive/house-notes-2024.md ~ home/house/house-notes.md  16-20 ~ 15-19: lines 4, differing 2, line 0.500, shingle 0.633
+  archive/house-notes-2024.md ~ home/house/house-notes.md  21-25 ~ 20-22: lines 3, differing 1, line 0.667, shingle 0.800
+  archive/boiler-2025.md ~ home/house/boiler.md  1-4 ~ 1-4: lines 2, differing 0, line 1.000, shingle 1.000 (identical)
+  archive/boiler-2025.md ~ home/house/boiler.md  5-9 ~ 5-10: lines 4, differing 1, line 0.750, shingle 0.680
+  archive/boiler-2025.md ~ home/house/boiler.md  10-14 ~ 11-14: lines 4, differing 3, line 0.250, shingle 0.333
+  archive/committee-2025.md ~ toolshare/docs/committee.md  1-2 ~ 1-2: lines 1, differing 0, line 1.000, shingle 1.000 (identical)
+  archive/committee-2025.md ~ toolshare/docs/committee.md  3-6 ~ 3-6: lines 3, differing 2, line 0.333, shingle 0.333
+  archive/committee-2025.md ~ toolshare/docs/committee.md  7-11 ~ 7-10: lines 5, differing 4, line 0.200, shingle 0.314
+  archive/lending-rules-2024.md ~ toolshare/docs/lending-rules.md  1-2 ~ 1-2: lines 1, differing 0, line 1.000, shingle 1.000 (identical)
+  archive/lending-rules-2024.md ~ toolshare/docs/lending-rules.md  3-6 ~ 3-6: lines 3, differing 2, line 0.333, shingle 0.412
+  archive/lending-rules-2024.md ~ toolshare/docs/lending-rules.md  7-11 ~ 7-10: lines 4, differing 3, line 0.250, shingle 0.467
+  archive/pickle-2024.md ~ home/pets/pickle.md  1-2 ~ 1-4: lines 2, differing 1, line 0.500, shingle 0.000
+  archive/pickle-2024.md ~ home/pets/pickle.md  3-7 ~ 10-12: lines 4, differing 3, line 0.250, shingle 0.000
+  home/trips/cornwall-2026-draft.md ~ home/trips/cornwall-2026.md  3-6 ~ 3-7: lines 4, differing 3, line 0.250, shingle 0.024
+  home/trips/cornwall-2026-draft.md ~ home/trips/cornwall-2026.md  7-11 ~ 8-12: lines 5, differing 4, line 0.200, shingle 0.000
+  school/calendar-autumn-draft.md ~ school/calendar-autumn.md  3-6 ~ 11-15: lines 5, differing 3, line 0.400, shingle 0.179
+template cases: 360 chunk pairs from 40 notes; 180 identical after the whitespace rule
+  class: 45 pairs (0 identical); non-identical: line share 0.286..0.636, shingle share 0.597..0.794, differing lines 4..10
+  loans: 45 pairs (0 identical); non-identical: line share 0.600..0.600, shingle share 0.667..0.739, differing lines 2..2
+  slips: 135 pairs (90 identical); non-identical: line share 0.750..0.750, shingle share 0.837..0.875, differing lines 2..2
+  vet: 135 pairs (90 identical); non-identical: line share 0.400..0.556, shingle share 0.579..0.714, differing lines 4..6
+
+thresholds over the non-identical pairs: 16 copy, 180 template
+| measure | threshold | copy pairs folded | template pairs folded |
+| --- | ---: | ---: | ---: |
+| line set | 0.4 | 8 of 16 | 144 of 180 |
+| line set | 0.5 | 6 of 16 | 107 of 180 |
+| line set | 0.6 | 3 of 16 | 91 of 180 |
+| line set | 0.7 | 2 of 16 | 45 of 180 |
+| line set | 0.8 | 1 of 16 | 0 of 180 |
+| line set | 0.9 | 0 of 16 | 0 of 180 |
+| word 3-shingles | 0.4 | 6 of 16 | 180 of 180 |
+| word 3-shingles | 0.5 | 4 of 16 | 180 of 180 |
+| word 3-shingles | 0.6 | 4 of 16 | 139 of 180 |
+| word 3-shingles | 0.7 | 2 of 16 | 63 of 180 |
+| word 3-shingles | 0.8 | 1 of 16 | 45 of 180 |
+| word 3-shingles | 0.9 | 0 of 16 | 0 of 180 |

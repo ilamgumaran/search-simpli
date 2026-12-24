@@ -1,0 +1,45 @@
+"""One library, one index: every answer as a line. libdump.py LIB INDEX QUERIES OUT plain|stated|nulls"""
+import ctypes, json, sys
+lib_path, index, qpath, out, mode = sys.argv[1:6]
+lib = ctypes.CDLL(lib_path)
+V, C, S = ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t
+lib.ss_open.argtypes, lib.ss_open.restype = [C], V
+lib.ss_query.argtypes, lib.ss_query.restype = [V, C, V, S, S, C], V
+for name in ("ss_evidence", "ss_find", "ss_list_files", "ss_scan", "ss_profile", "ss_folder_profile", "ss_outline", "ss_read_span"):
+    getattr(lib, name).argtypes, getattr(lib, name).restype = [V, C], V
+lib.ss_status.argtypes, lib.ss_status.restype = [V], V
+lib.ss_free.argtypes = [V]
+lib.ss_last_error.restype = C
+def take(p):
+    if not p:
+        return "ERROR " + lib.ss_last_error().decode()
+    s = ctypes.string_at(p).decode()
+    lib.ss_free(p)
+    return s
+h = lib.ss_open(index.encode()); assert h, lib.ss_last_error()
+extra = {"plain": {}, "stated": {"per_file": 1, "collapse": "none"}, "nulls": {"per_file": None, "collapse": None}}[mode]
+queries = json.load(open(qpath))
+lines, ids, paths = [], [], []
+for q in queries:
+    for field in ("content", "filename", "both"):
+        for top_k, cand, prefix, rm in ((10, 100, None, "lexical"), (3, 20, "group-1", "lexical"), (50, 200, None, "lexical" if field != "content" else None)):
+            o = {"search_field": field, "candidate_k": cand, **extra}
+            if rm: o["retrieval_mode"] = rm
+            if prefix: o["path_prefix"] = prefix
+            a = take(lib.ss_query(h, q.encode(), None, 0, top_k, json.dumps(o).encode()))
+            lines.append(a)
+            if not a.startswith("ERROR") and len(ids) < 300:
+                v = json.loads(a)
+                for r in v["results"][:2]:
+                    if "chunk_id" in r: ids.append(r["chunk_id"])
+                    if "citation" in r: paths.append(r["citation"]["path"])
+if mode == "plain":
+    lines.append(take(lib.ss_status(h)))
+    lines.append(take(lib.ss_evidence(h, json.dumps({"ids": ids[:40]}).encode())))
+    for q in queries[:20]:
+        lines.append(take(lib.ss_find(h, json.dumps({"query": q}).encode())))
+        lines.append(take(lib.ss_scan(h, json.dumps({"pattern": q.split()[0]}).encode())))
+    lines.append(take(lib.ss_list_files(h, b"{}")))
+    lines.append(take(lib.ss_folder_profile(h, b"{}")))
+json.dump(lines, open(out, "x"))
+print(len(lines), "answers", sum(1 for l in lines if l.startswith("ERROR")), "errors")

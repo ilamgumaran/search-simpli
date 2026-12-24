@@ -1,5 +1,6 @@
 const analyzer_v2 = @import("analyzer_v2.zig");
 const hybrid = @import("hybrid.zig");
+const passages = @import("passages.zig");
 const title_field = @import("title_field.zig");
 const fuzzy = @import("fuzzy.zig");
 const lexical_build = @import("lexical_build.zig");
@@ -45,6 +46,16 @@ pub const Hit = struct {
     /// S5-T2: the title part inside `fused_score` (the merge of `both`), or
     /// null when the file's title took no part.
     title_score: ?f32 = null,
+    /// S6-T27: with `per_file` above 1 under `both`, the result's place
+    /// among its file's results (1 for the file's first); null otherwise.
+    same_file_rank: ?u8 = null,
+    /// S6-T27 rework (ruling R1): set when the cited chunk's text matched
+    /// the query (under `both` by `arrange`, under `content` by
+    /// `Engine.queryFieldsTraced` with `collapse = exact`); a result found
+    /// by its name alone takes no part in `collapse`. Not written.
+    /// `text_matched` and `same_file_rank` sit in the record's padding:
+    /// copies are not held here (`Engine.hitCopies`).
+    text_matched: bool = false,
 };
 
 const Candidate = struct { path: []const u8, body_index: usize, score: f32 = 0, rank: ?usize = null, catalog_index: usize = 0 };
@@ -638,7 +649,12 @@ pub fn queryDecodedTraced(allocator: std.mem.Allocator, body_docs: []const hybri
     if (options.candidate_k < options.top_k) return error.CandidateDepthTooSmall;
     const scored = try scoreQuery(allocator, body_docs, body_index, decoded, analyzer_id, query_text, field, options);
     const ranked = try rankChannels(allocator, body_docs, decoded, scored, field, options.candidate_k);
-    const hits = if (field == .both and options.title != null)
+    // S6-T27: `per_file` above 1 (under `both`) or `collapse = exact`; with
+    // both at their defaults the path below is `main`'s.
+    // Under `filename` neither has an effect (rework, ruling R1).
+    const hits = if (field == .both and (options.collapse != .none or options.per_file > 1))
+        try arrange(allocator, body_docs, decoded, scored, ranked, field, query_text, options)
+    else if (field == .both and options.title != null)
         try merge(allocator, body_docs, decoded, scored, ranked, options.title.?, query_text, options)
     else
         try fuse(allocator, body_docs, ranked, field, options);
@@ -794,6 +810,150 @@ fn merge(allocator: std.mem.Allocator, body_docs: []const hybrid.Document, decod
         }
     }
     return hits;
+}
+
+/// S6-T27 (CAP-26; docs/tasks/S6-T27-note.md, section 6): the results of a
+/// `both` query with `per_file` above 1 or `collapse = exact` (under
+/// `filename` neither has an effect: rework, ruling R1). The files come in
+/// the order the default path ranks them (`merge` or `fuse`, over a
+/// candidate depth that starts at `candidate_k`); collapse runs first, then
+/// per file:
+///
+/// - a file whose result's passage matched the query's text and equals a
+///   listed passage that matched it is left out, and so are its extra
+///   chunks (`collapse = exact`); a file found by its name alone (its cited
+///   chunk has no body score) takes no part: it is never left out as a copy
+///   and its passage leaves no other out (ruling R1);
+/// - after each listed file come up to `per_file - 1` more of its chunks,
+///   in body score order and then in reading order (first line, then last
+///   line, then chunk id: ruling R6), each with a body score at least
+///   `passages.extra_floor` of the file's best chunk's; an extra whose
+///   passage equals a listed one is skipped for the next;
+/// - the list stops at `top_k` results.
+///
+/// Each passage is looked up once among the listed ones (`passages.Seen`).
+///
+/// When fewer than `top_k` are listed and the candidates were cut, the depth
+/// doubles and the walk runs again (`rankChannels` again over the same
+/// scores, no second postings walk), until `top_k` are listed or the
+/// candidates run out. A deeper depth keeps the order of the first
+/// candidates where one order ranks them (`merge`, and `fuse` under
+/// `filename`); `fuse` under `both` (two channels by RRF, a detached engine
+/// only) stays at `candidate_k`. Ranks under `both` are reported within the
+/// first `candidate_k`, as the default path reports them.
+fn arrange(allocator: std.mem.Allocator, body_docs: []const hybrid.Document, decoded: Decoded, scored: Scored, first: Ranked, field: Field, query_text: []const u8, options: hybrid.SearchOptions) ![]Hit {
+    const merged = field == .both and options.title != null;
+    const one_order = merged or field == .filename;
+    var depth = @max(options.candidate_k, options.top_k);
+    var ranked = first;
+    while (true) {
+        var inner = options;
+        inner.candidate_k = depth;
+        inner.top_k = if (one_order) depth else 2 * depth;
+        const candidates = if (merged)
+            try merge(allocator, body_docs, decoded, scored, ranked, options.title.?, query_text, inner)
+        else
+            try fuse(allocator, body_docs, ranked, field, inner);
+        const listed = try walk(allocator, body_docs, decoded, scored, candidates, field, options);
+        const cut = one_order and candidates.len >= inner.top_k and depth < body_docs.len;
+        if (listed.len >= options.top_k or !cut) return listed;
+        depth = @min(2 * depth, body_docs.len);
+        ranked = try rankChannels(allocator, body_docs, decoded, scored, field, depth);
+    }
+}
+
+const ExtraOrder = struct { docs: []const hybrid.Document, scores: []const f32 };
+
+/// A file's extra chunks: body score, then reading order (first line, then
+/// last line), then chunk id (ruling R6).
+fn extraBefore(order: ExtraOrder, a: u32, b: u32) bool {
+    if (order.scores[a] != order.scores[b]) return order.scores[a] > order.scores[b];
+    const da = order.docs[a];
+    const db = order.docs[b];
+    if (da.start_line != db.start_line) return da.start_line < db.start_line;
+    if (da.end_line != db.end_line) return da.end_line < db.end_line;
+    return std.mem.order(u8, da.id, db.id) == .lt;
+}
+
+/// `arrange`'s walk over one candidate list (see there).
+fn walk(allocator: std.mem.Allocator, body_docs: []const hybrid.Document, decoded: Decoded, scored: Scored, candidates: []const Hit, field: Field, options: hybrid.SearchOptions) ![]Hit {
+    const per_file = field == .both and options.per_file > 1;
+    const collapse = options.collapse == .exact;
+    // Each candidate file's scored chunks and its best body score.
+    var chunks_of: []std.ArrayList(u32) = &.{};
+    var best_of: []f32 = &.{};
+    if (per_file) {
+        const position_of = try allocator.alloc(u32, decoded.catalog.len);
+        defer allocator.free(position_of);
+        @memset(position_of, no_slot);
+        for (candidates, 0..) |hit, position| position_of[decoded.file_of[hit.document_index]] = @intCast(position);
+        chunks_of = try allocator.alloc(std.ArrayList(u32), candidates.len);
+        for (chunks_of) |*list| list.* = .empty;
+        best_of = try allocator.alloc(f32, candidates.len);
+        @memset(best_of, 0);
+        for (scored.body_touched) |bi| {
+            const position = position_of[decoded.file_of[bi]];
+            if (position == no_slot) continue;
+            const score = scored.body_scores[bi];
+            if (!(score > 0)) continue;
+            try chunks_of[position].append(allocator, bi);
+            best_of[position] = @max(best_of[position], score);
+        }
+    }
+    var listed = std.ArrayList(Hit).empty;
+    var seen = passages.Seen{};
+    defer seen.deinit(allocator);
+    for (candidates, 0..) |candidate, position| {
+        if (listed.items.len >= options.top_k) break;
+        const matched = scored.body_scores[candidate.document_index] > 0;
+        if (collapse and matched) {
+            const text = body_docs[candidate.document_index].text;
+            if (seen.find(text) != null) continue;
+            try seen.add(allocator, text, listed.items.len);
+        }
+        var hit = candidate;
+        hit.text_matched = matched;
+        if (field == .both) {
+            if (hit.body_rank) |rank| if (rank > options.candidate_k) {
+                hit.body_rank = null;
+            };
+            if (hit.filename_rank) |rank| if (rank > options.candidate_k) {
+                hit.filename_rank = null;
+            };
+        }
+        if (per_file) hit.same_file_rank = 1;
+        try listed.append(allocator, hit);
+        if (!per_file) continue;
+        const chunks = chunks_of[position].items;
+        std.mem.sort(u32, chunks, ExtraOrder{ .docs = body_docs, .scores = scored.body_scores }, extraBefore);
+        const floor = passages.extra_floor * best_of[position];
+        var same_file_rank: u8 = 2;
+        for (chunks) |bi| {
+            if (same_file_rank > options.per_file or listed.items.len >= options.top_k) break;
+            if (bi == hit.document_index) continue;
+            const score = scored.body_scores[bi];
+            if (score < floor) break;
+            if (collapse) {
+                const text = body_docs[bi].text;
+                if (seen.find(text) != null) continue;
+                try seen.add(allocator, text, listed.items.len);
+            }
+            try listed.append(allocator, .{
+                .document_index = bi,
+                .body_score = score,
+                .body_rank = null,
+                .filename_score = hit.filename_score,
+                .filename_rank = hit.filename_rank,
+                // The merge's own sum for this chunk; under RRF, the file's.
+                .fused_score = if (options.title != null) score + (hit.title_score orelse 0) else hit.fused_score,
+                .title_score = hit.title_score,
+                .same_file_rank = same_file_rank,
+                .text_matched = true,
+            });
+            same_file_rank += 1;
+        }
+    }
+    return listed.items;
 }
 
 /// S4-T15: what `scoreQuery` leaves for the selections: each catalog

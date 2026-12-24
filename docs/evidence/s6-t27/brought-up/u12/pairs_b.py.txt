@@ -1,0 +1,33 @@
+"""pairs.py MODE FIRST LAST OUT.jsonl: rounds FIRST..LAST-1. MODE a = main against head, default only;
+b = head, every setting. Waits (at most 180 s) for the one-minute load to fall under 4 before a round."""
+import json, os, subprocess, sys, time
+from pathlib import Path
+mode, first, last, out = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), Path(sys.argv[4])
+S = Path(__file__).resolve().parents[1]
+lib = lambda who: str(S / f"trees/c4/out/lib/aarch64-macos/libsearch_simpli.dylib")
+R = "runs/" + os.environ["RUNS"]
+skipped = 0
+with out.open("x") as log:
+    for r in range(first, last):
+        waited = 0
+        while os.getloadavg()[0] >= 4 and waited < 180:
+            time.sleep(5); waited += 5
+        load = os.getloadavg()[0]
+        if load >= 4:
+            skipped += 1; log.write(json.dumps({"round": r, "skipped": True, "load": load}) + "\n"); continue
+        for corpus in ("nat", "terms"):
+            if mode == "a":
+                plan = [("main", "default"), ("head", "default")]
+                if r % 2: plan.reverse()
+            else:
+                order = ["default", "per_file", "exact", "both"]
+                plan = [("head", ",".join(order[r % 4:] + order[:r % 4]))]
+            for who, settings in plan:
+                res = S / f"runs/t/{out.stem}-{r}-{corpus}-{who}.json"
+                subprocess.run([sys.executable, "-I", str(S / "drv/child.py"), lib(who), str(S / f"{R}/idx-{corpus}"),
+                                str(S / f"{R}/q-{corpus}.json"), str(res), settings], check=True, timeout=600)
+                v = json.loads(res.read_text())
+                log.write(json.dumps({"round": r, "load": load, "corpus": corpus, "who": who, "first": plan[0][0], **v}) + "\n")
+        log.flush()
+        print("round", r, "load", round(load, 2), flush=True)
+print("skipped", skipped)

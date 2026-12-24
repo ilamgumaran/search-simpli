@@ -1,0 +1,12 @@
+dev exit 0
+ReleaseSmall exit 0
+NO_ZIG exit 0
+== dev
+Ran 694 tests in 223.625s
+OK
+== rs
+Ran 694 tests in 109.608s
+OK
+== nozig
+Ran 621 tests in 80.093s
+OK (skipped=85)

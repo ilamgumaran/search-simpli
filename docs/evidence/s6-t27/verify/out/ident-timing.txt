@@ -1,0 +1,8 @@
+timing-10k command line query/evidence: 336 compared, 0 differ
+timing-10k command line search: 54 compared, 0 differ
+timing-10k serve stdio: 588 compared, 0 differ
+timing-10k serve --http: 588 compared, 0 differ
+timing-10k mcp initialize: equal but serverInfo.version; tools/list: DIFFERENT (expected: the schema gains the two fields)
+timing-10k mcp tools/call: 588 compared, 0 differ
+timing-10k ss_query: 588 compared, 0 differ
+timing-10k total differing: 0

@@ -155,6 +155,12 @@ WANDS and ESCI grade a *product for a question*. They cannot say that a price, a
 
 Same units above and below, one figure for each unit, and only if the difference is above 0. Otherwise there is no break-even and the report says so. It is given with the interval of the difference: a lower end near 0 means that N has no upper limit.
 
+**That is break-even in raw cost. Break-even for each correct, grounded answer is another figure** *(added 24 December 2026, after a [review comment](../reviews/2026-12-24-purpose-bounded-evidence-search-answered.md#10-a-fourth-comment))*. Let a question cost c0 without the index and c1 with it, let the share of correct, grounded answers be p0 and p1, and the building and updating B. Then
+
+`N = B ÷ (p1 × c0 ÷ p0 − c1)`
+
+and only if that difference is above 0. An invented case *(arithmetic)*: B = 100, c0 = 10, c1 = 9.5, p0 = 0.90, p1 = 0.82. In raw cost N is 200. For each correct, grounded answer the arm with the index costs 11.585 and the one without 11.111 however many questions come, so there is no break-even, although a loss of eight points lies inside a margin of ten. **A report gives both figures, each with its interval over paired cases,** and says so when one does not exist or an arm has no correct answer. Updates that recur belong in B for the time looked at. Where an arm may answer "unknown", the cases in which that was right are counted apart, with their own cost, and never as solved.
+
 *Arithmetic on the vendor's report:* 9,721 s ÷ 100.08 s saved is about **97 questions** in wall time. The report does not allow the same sum in tokens or energy.
 
 ## The first pilot, and what it costs
