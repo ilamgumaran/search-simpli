@@ -33,7 +33,7 @@ Doubles and `also_at`, several lists, counts added over indexes (E1). Coverage o
 ## Acceptance
 
 1. VT-LIST-01: every answer byte-equal before and after, D-J2, D-TEXT, D-LOCAL, three fields, `find` and `evidence` included. Shown by T-02.
-2. VT-LIST-02: of the 66 vectors of the kind `tree`, the claimed ones pass, and the sum of claimed and named-for-later is 66.
+2. VT-LIST-02: of the 70 vectors of the kind `tree`, those that need neither values nor vectors nor several leaves pass; the runner names each other one with its step (D2, C4 or E1), and the two numbers add up to 70.
 3. VT-LIST-03: 100,000 draws of 1 to 9 sorted lists with ties and doubles, against one sort; with a score to beat, nothing equal or better is lost.
 4. VT-TIME-02 again: no cell fails; memory of a question not above A2's by more than 32 bytes for each result asked.
 

@@ -26,7 +26,7 @@ None of these has a data set, a user or a measure in the project. Personal searc
 | Exact amounts and dates | None: `decimal`, `date`, no floating point |
 | Every match, provably | `require_complete`, exact ranges by a full walk of values. None |
 | Who asked what, when | The host keeps it. The answer carries `plan_id`, states and coverage, enough to repeat a question on a kept generation. None |
-| Deleting for certain | The removal plus a merge that rewrites the segment, then `erased` (parts g and i). Before segments every update rewrites the text, so an erased text is gone when the last older generation is pruned. **To be said to the host:** kept generations hold it until then |
+| Deleting for certain | The removal plus a merge that rewrites the segment, then `erased` (parts g and i). Before segments every update rewrites the text, so an erased text is gone when the last older generation is pruned **and no handle that was opened on one is open any more**. Until then the answer is `pending` with its reason, never `erased` ([VD-92](../decisions.md#asked-after-the-outside-review)). **To be said to the host:** kept generations and open handles hold it until then |
 | Encryption at rest | The system's. A store of our own encryption would end memory mapping. Refused for now |
 
 ## Personal search

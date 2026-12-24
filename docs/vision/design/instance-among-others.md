@@ -109,7 +109,8 @@ Made from sections the store has (label counts, bounds, values), when it is publ
 - **With segments (phase 7):** the owner lists names and checksums, then sends one segment at a time, by two messages still to be designed. A copy checks, writes, syncs, and switches by `MANIFEST`, exactly as a local update.
 - Order of states: `(term, sequence)` from the origin section. A higher term wins; the old owner's writes are refused. Who becomes owner is decided by the host's realm service, not by the core.
 - Each answer names the state and its age; a request may set a largest age; older copies count as `too_old`.
-- **Erasure:** `erase` with keys; the node applies it as a removal, merges the segment that held it, and only then answers `erased`. A device that was off is asked again and listed as open until it confirms.
+- **Erasure:** `erase` with keys; the node applies it as a removal, merges the segment that held it, and ends every older generation it had kept that still holds the document, whatever `keep_generations` says. `erased` says `done` for a key only when **no current or older generation and no open handle** holds it. Until then the key stands under `pending` with its reason, and the owner asks again (SPEC-RIGHTS-14; [VD-92](../decisions.md#asked-after-the-outside-review)). A running question is not ended for it. A device that was off is asked again and listed as open until it confirms.
+  - *Open, before H3:* how the store ends one kept generation at once, and how it knows of handles in *other* processes that have the folder open. Today it knows of neither ([F-110](../failure-register.md#found-by-the-outside-review-open-before-the-network)).
 
 ### Versions side by side
 

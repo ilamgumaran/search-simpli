@@ -161,6 +161,17 @@ From the [engine's design](design/README.md); the letter names its part. These r
 | F-108 | The saved table of an older generation cannot be read | The folder grows with each change, for ever; or an older generation goes that was still whole | The write's report and `index_status` name it | It ends its own generation and no other; want of memory or handles is not taken for damage ([b, 2a](design/store.md#2a-which-generations-stay-once-files-are-shared), rules 5 and 9) | A generation that lacks only its table is lost |
 | F-109 | A library from before the tables imports into the folder, or updates after such an import | Older generations a reader was promised are gone; a newer index is replaced | Nothing detects it at that moment | Nothing can: that library is already out. The current generation stays whole, and the next write by a newer library goes on ([b](design/store.md#what-is-one-way-for-an-index-on-a-phone)) | One app, one library; else a new folder for each import |
 
+### Found by the outside review, open before the network
+
+Four faults of the design between instances. They are written down here and **not designed away**: each says what is missing and before which step it must be there. Nothing in phases 0 to 5 meets them.
+
+| ID | What happens | What it looks like | How we would notice | What limits it | What is left |
+| --- | --- | --- | --- | --- | --- |
+| F-110 | A copy says `erased` while an older generation it keeps, or a handle that is still open, holds the text | The owner believes the text is gone | VT-NET-13 looks in every file and asks every open handle after the word | The word is `pending` with its reason until nothing holds it ([VD-92](decisions.md#asked-after-the-outside-review)) | **Open, before H3:** the store has no way to end one kept generation at once, and does not know of handles in other processes. A handle that is never closed keeps the text for ever |
+| F-111 | A question is meant for more instances than one right can name | It cannot be sent at all; or, worse, someone leaves the names out and the right holds for anybody | The 1,001st receiver is refused (V-MSG-110); a cover too long for a message is refused before it is sent | One question reaches at most 1,000 instances, mergers counted ([VD-94](decisions.md#asked-after-the-outside-review)) | **Open, before phase 7:** how a wider one is allowed ([VQ-311](open-questions.md)). With names of 16 characters 60,000 *partitions* already pass a message's size |
+| F-112 | A child counts one partition twice and leaves another out, or calls one `skipped` that it never looked at. The numbers add up | Nothing. Each number is right, the list is not | Only by asking the same partitions again another way | Hits outside the child's cover are refused, sums are checked (SPEC-ANSWER-19, 20) | **Open, before H1's messages are fixed:** a state for each partition ([VQ-310](open-questions.md)). Even that is the child's word |
+| F-113 | A device that was off starts again and counts the age of its copies from zero | A copy a month old passes a demand for one hour | The clock of the test is set forward between stop and start | The age is `null` until there was contact, and `null` passes no demand (SPEC-RIGHTS-11, 12; [VD-91](decisions.md#asked-after-the-outside-review)) | **Open, before H3:** which systems count sleep in their stopwatch; nobody has looked |
+
 ## People and process
 
 | Id | What goes wrong | How it shows | How it is detected | What limits it | Open |

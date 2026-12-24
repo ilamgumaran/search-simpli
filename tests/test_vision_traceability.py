@@ -153,6 +153,42 @@ class TablesAgree(unittest.TestCase):
                     "the list in not-testable-yet.md",
                 )
 
+    def test_every_kind_of_vector_has_a_step_and_its_true_count(self) -> None:
+        kinds: dict[str, int] = {}
+        for path in (VISION / "spec" / "vectors").glob("*.json"):
+            for vector in json.loads(path.read_text(encoding="utf-8"))["vectors"]:
+                kinds[vector["kind"]] = kinds.get(vector["kind"], 0) + 1
+        given: set[str] = set()
+        for line in read(PLAN / "by-step.md").splitlines():
+            if not line.startswith("| **VT-"):
+                continue
+            named = {word for word in re.findall(r"`(\w+)`", line) if word in kinds}
+            stated = re.search(r"D-VEC, (\d+) vectors", line)
+            if stated:
+                kind_cell = line.split("|")[3] if " kind" in line.split("|")[3] else line
+                counted = {word for word in re.findall(r"`(\w+)`", kind_cell) if word in kinds}
+                self.assertEqual(sum(kinds[kind] for kind in counted), int(stated[1]), line[:60])
+            if re.search(r"\bkinds? ", line):
+                given |= named
+        self.assertEqual(set(kinds), given)
+
+    def test_the_vectors_of_a_rule_are_those_that_name_it(self) -> None:
+        named: dict[str, set[str]] = {}
+        for path in (VISION / "spec" / "vectors").glob("*.json"):
+            for vector in json.loads(path.read_text(encoding="utf-8"))["vectors"]:
+                for rule in vector["rules"]:
+                    named.setdefault(rule, set()).add(vector["id"])
+        by_rule = read(PLAN / "by-rule.md")
+        for rule, cell in re.findall(r"^\| (SPEC-[A-Z]+-\d\d) \| ([^|]*) \|", by_rule, re.M):
+            said = set()
+            for kind, numbers in re.findall(r"V-([A-Z]+)-((?:\d{3}(?:–\d{3})?(?:, )?)+)", cell):
+                for first, last in re.findall(r"(\d{3})(?:–(\d{3}))?", numbers):
+                    said |= {f"V-{kind}-{n:03}" for n in range(int(first), int(last or first) + 1)}
+            self.assertEqual(named.get(rule, set()), said, rule)
+        counted = re.search(r"(\d+) rules are named by a vector, (\d+) by none", by_rule)
+        total = len(re.findall(r"^\| SPEC-", by_rule, re.M))
+        self.assertEqual((len(named), total - len(named)), (int(counted[1]), int(counted[2])))
+
     def test_the_table_of_phones_names_the_steps_that_say_phone(self) -> None:
         table = read(PLAN / "README.md").split("**Which step asks for what", 1)[1].split("\n## ", 1)[0]
         listed = {step: cells for cells in re.findall(r"^\| ([A-H]\d[^|]*) \| ([^|]+) \|", table, re.M) for step in self.expanded(cells[0])}

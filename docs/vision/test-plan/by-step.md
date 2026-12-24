@@ -68,7 +68,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 
 | Test | Layer | What is done | Data | Pass mark |
 | --- | --- | --- | --- | --- |
-| **VT-PLAN-01** | vectors | The engine against the kinds `plan`, `plan_id`, `score`, `step`, `bound`, `words`, `canonical` | D-VEC, 123 vectors; each limit of a local plan at its largest value and one over | All equal. Needs plans read from bytes, at first in the test build only. A refused plan is refused by its name, and **the counter of opened lists stands at 0** |
+| **VT-PLAN-01** | vectors | The engine against the kinds `plan`, `plan_id`, `score`, `step`, `bound`, `words`, `canonical` | D-VEC, 137 vectors; each limit of a local plan at its largest value and one over | All equal. Needs plans read from bytes, at first in the test build only. A refused plan is refused by its name, and **the counter of opened lists stands at 0** |
 | **VT-PLAN-02** | differential | The engine's planner against the reference's, same counts | all questions of D-J2, D-TEXT, D-LOCAL | Same groups in the same order, every weight the same 32 bits |
 | **VT-PLAN-03** | property | Random small indexes and random plans: the engine's leaf, the reference model and a plain walk | 10,000 pairs, up to 60 passages, **1 to 64 groups**, some `must`, whose word stands in the index and not in the passage, or only in the title; ties made on purpose | Lists equal in full: bits, order, counts |
 | **VT-PLAN-04** | differential | Order, cited passage and score before and after, each question in `content`, `both` and `filename`, with each cause of a change named | D-J2, D-TEXT, D-LOCAL, D-WANDS 480; the four causes one at a time, files and passages apart | Every pair that changes places is listed with cause, both gaps, `n` and allowance, and is within it (`2(n − 1)` units for groups in place); a passage takes the title's part from another only on equal bits, or where the two body scores lay within the allowance of the step. Under `both` and `filename` groups in place move nothing. Pairs into or out of the first ten counted for each set. **Planted:** a loop that adds one part twice, and one that weighs a word a step too high, each give a pair outside |
@@ -95,7 +95,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 | Test | Layer | What is done | Data | Pass mark |
 | --- | --- | --- | --- | --- |
 | **VT-LIST-01** | differential | Whole answers before and after the one join is in the loop | D-J2, D-TEXT, D-LOCAL | Every byte equal |
-| **VT-LIST-02** | vectors | The engine against the vectors of the kind `tree` that need no values and no vectors | D-VEC, from the 66 of that kind; the runner prints which it left, and to which step: D2 (values), C4 (vectors) or E1 (several leaves) | All equal; each of the rest printed with the step that brings it, none skipped in silence |
+| **VT-LIST-02** | vectors | The engine against the vectors of the kind `tree` that need no values and no vectors | D-VEC, from the 70 of that kind; the runner prints which it left, and to which step: D2 (values), C4 (vectors) or E1 (several leaves) | All equal; each of the rest printed with the step that brings it, none skipped in silence |
 | **VT-LIST-03** | property | Join of random sorted lists with doubles, ties and `beat`, against one sort | 100,000 draws, 1 to 9 lists | Equal; and with the score to beat, nothing equal or better lost |
 
 ## B1. Section table and the lean list (one-way)
@@ -342,9 +342,9 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 
 | Test | Layer | What is done | Data | Pass mark |
 | --- | --- | --- | --- | --- |
-| **VT-SET-01** | differential | One collection as 1, 2, 7 and 50 indexes against one | D-J2, D-TEXT, D-WANDS; arm64 and x86-64 | Results equal byte for byte: bits, order, reasons |
-| **VT-SET-02** | vectors | The engine's join against the kinds `tree`, `pages`, `unlike` | D-VEC, 72 vectors | All equal |
-| **VT-SET-03** | property | Random trees of joins, depth to 4, doubles, copies of different age, a cap | 10,000 trees, small indexes built for them | Equal to one sort, for every shape and every order of arrival |
+| **VT-SET-01** | differential | One collection as 1, 2, 7 and 50 indexes against one | D-J2, D-TEXT, D-WANDS; arm64 and x86-64. And **with copies:** a tenth of the files stands in two of seven parts; compared with one index that holds both copies under two roots | Results equal byte for byte: bits, order, reasons. With copies: equal score bits for every passage, each copy once in the set's list with the other in `also_at` |
+| **VT-SET-02** | vectors | The engine's join against the kinds `tree`, `pages`, `unlike`, `askers`, `beat` | D-VEC, 84 vectors | All equal; those of `tree` that need values or vectors stay with D2 and C4 |
+| **VT-SET-03** | property | Random trees of joins, depth to 4, doubles, copies of different age, a cap; in a tenth of them one document stands in ten partitions, and its answers come in forward, reversed and shuffled order | 10,000 trees, small indexes built for them | Equal to one sort, for every shape and every order of arrival |
 | **VT-SET-04** | unit | Two libraries with the same paths: equal texts, unequal texts, a text kept in one only, a damaged source section | made folders | Unequal: both shown. Equal: one, the other in `also_at`. No hash on one side: both shown, and the warning `copies_not_compared`; a set without equal paths loads no source section |
 
 ## E2. A set of indexes as an interface
@@ -357,14 +357,14 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 
 | Test | Layer | What is done | Data | Pass mark |
 | --- | --- | --- | --- | --- |
-| **VT-SET-05** | unit | Each part damaged, missing, or made with another analyser, in turn | 7 parts of D-J2 | The right state, the sum equal to the parts named, never `no` where a result was lost |
-| **VT-SET-06** | vectors | The engine against the kinds `cover`, `state`, `fresh`, `recompute` | D-VEC, 25 vectors | All equal |
-| **VT-SET-07** | property | Pages of a set against one long list; an update between two pages | 1,200 random runs | Equal; or `moved` said |
+| **VT-SET-05** | unit | Each part damaged, missing, or made with another analyser, in turn; and the odd analyser in the first place of the order | 7 parts of D-J2 | The right state (with the odd one first, the other six `mismatch`), the sum equal to the parts named, never `no` where a result was lost |
+| **VT-SET-06** | vectors | The engine against the kinds `cover`, `state`, `fresh`, `recompute` | D-VEC, 30 vectors | All equal |
+| **VT-SET-07** | property | Pages of a set against one long list; an update between two pages | 1,200 random runs; one list with 1,001 groups, one with group names so long that 262,144 bytes come first | Equal; or `moved` said; the two long lists end with `groups` and with `cursor_size` |
 | **VT-SET-08** | unit | An update published between plan and run | two threads, 10,000 rounds | The answer names the states it read, and equals that state's answer |
 | **VT-SET-09** | rights | A set with a part the caller may not see at all, and one without it | as VT-RIGHTS-02 | Every byte equal but the number of parts the caller himself named |
-| **VT-SET-10** | unit | Every error of the table of calls; null handles; names; cursors altered by one byte, of another question, over 1 MiB; `per_index` | made folders | The named error or state, never a list without a word |
+| **VT-SET-10** | unit | Every error of the table of calls; null handles; names; cursors altered by one byte, of another question, **of another `top_k`, of other labels,** over 262,144 bytes; `per_index` | made folders | The named error or state, never a list without a word |
 | **VT-SET-11** | unit | Memory of a set: shares of 1, 7 and 256 handles, one handle in two sets, a set closed while the other stays | D-PROSE cut in parts | Held bytes of all handles together under `kept_bytes`; after closing each handle has its own limit again |
-| **VT-SET-12** | differential | `find`, `scan` and `list_files` over seven indexes, one after another by the host's loop, against one index of all | D-J2 cut by top folder | The same places and the same totals |
+| **VT-SET-12** | differential | `find`, `scan` and `list_files` over seven indexes, one after another by the host's loop, against one index of all | D-J2 cut by top folder | The same places, **compared as sets,** and the same totals; for `scan` and `list_files` also the same order. Left out: a `find` whose word ends in `*` and meets the limit of 1,000 words in the one large index |
 | **VT-TIME-05** | time | Seven parts against one | D-PROSE 24,000, five-run rule | Median under 1.30 times |
 | **VT-PHONE-05** | device | Three libraries on one phone, one question | the test app | Memory under the sum the host set; time reported |
 
@@ -479,7 +479,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 
 | Test | Layer | What is done | Data | Pass mark |
 | --- | --- | --- | --- | --- |
-| **VT-NET-03** | vectors | The engine against the kind `message`; both ways of writing | D-VEC, 75 vectors, and the 4 of the kind `fetch` | All equal, refusals in the order of SPEC-MSG-08 |
+| **VT-NET-03** | vectors | The engine against the kinds `message`, `fetch` and `children`; both ways of writing | D-VEC, 135 vectors | All equal, refusals in the order of SPEC-MSG-08 |
 | **VT-NET-04** | fuzz | Random and mutated bytes to every reader of a message | the message vectors as seeds; 10 million inputs or 8 hours | A code of part 8 or a right reading; work bounded; no crash |
 | **VT-NET-05** | simulator | 10,000 questions at 2 to 1,000 nodes with delay, loss, doubles, disorder, crash, old cards, late cancels | D-SIM, seeds kept | Every sum of coverage right; no partition twice; each list equal to one sort over what answered |
 | **VT-NET-06** | simulator | The same events twice; the same events in 32 orders | 100 runs of D-SIM | Same events: same actions, byte for byte |
@@ -512,7 +512,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 | Test | Layer | What is done | Data | Pass mark |
 | --- | --- | --- | --- | --- |
 | **VT-NET-12** | real machines | 10,000 questions to two to ten own devices, switched off at random | real devices, the host app | No wrong coverage; all awake: equal to one index; a stranger gets a refusal and nothing else |
-| **VT-NET-13** | property | Copies: changes out of order, twice, damaged, of an old term; erase; `keep_until` passed; a device back after months | made in the tests, a clock that can be set | Copy equals owner or says what it lacks; nothing erased is found; an old term refused |
+| **VT-NET-13** | property | Copies: changes out of order, twice, damaged, of an old term; erase; `keep_until` passed; a device back after months | made in the tests, a clock that can be set; and the kind `erase`, D-VEC, 4 vectors | Copy equals owner or says what it lacks; nothing erased is found; an old term refused |
 | **VT-NET-14** | device | Battery and bytes for a day of answering | one iPhone, one Android phone, a week | Under the limit the maintainer sets. Not yet exact: he has set none |
 | **VT-NET-15** | review | Security review of transport, keys, membership and log content, by someone from outside | the host's code | No open finding rated high |
 

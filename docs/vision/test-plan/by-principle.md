@@ -98,6 +98,11 @@ The [decisions](../decisions.md) are the maintainer's and are not taken here. Un
 | VD-95 | VT-PLAN-04's lists: a pair no cause explains, a judged question worse, or a pair a person can tell apart |
 | VD-99 | VT-QUAL-06 by kind: a kind, or the Tamil cases, that loses more than it wins |
 | VD-98 | VT-STORE-25; and whether anyone ever goes back one version. An event |
+| VD-90 | VT-SET-07 or a real list: a cursor meets the size before 1,000 groups; or hosts report lists that ended because a right was renewed with other labels |
+| VD-91 | VT-NET-13 on real devices: how often an age is `null`; if nearly always, demands for an age are worthless |
+| VD-92 | VT-NET-13 and the first circle: a key that stays `pending` for days |
+| VD-93 | VT-NET-13: a copy whose cuts differ from its owner's though `cut_as` was right |
+| VD-94 | A user with more than 1,000 awake instances. An event |
 | VD-97 | VT-STORE-24; and a damaged index reported from a folder that the host had named. An event |
 | VD-96 | VT-PHONE-01, the old build against itself: its two medians lie further apart than the share, or so near that a smaller share would hold |
 

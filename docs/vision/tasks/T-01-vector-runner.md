@@ -15,15 +15,15 @@ Rules that hold for every task: [here](README.md#rules-for-every-task).
 
 ## Why
 
-The specification has 370 worked examples, *vectors*, and a small Python model passes all of them. The engine has never been asked one. So the text and the engine can drift apart and nobody would see it. This program reads the vectors and puts each to the engine's own function.
+The specification has 493 worked examples, *vectors*, and a small Python model passes all of them. The engine has never been asked one. So the text and the engine can drift apart and nobody would see it. This program reads the vectors and puts each to the engine's own function.
 
 ## What
 
 By [how the vectors reach the engine](../test-plan/README.md#how-the-vectors-reach-the-engine).
 
 1. A Zig test root of its own (`zig/src/tests/`, entered in `zig/build.zig` and in `BUILD_ROOTS` of `scripts/check_layers.py`) that reads the files of `docs/vision/spec/vectors/` from a path given by the build.
-2. A table *kind → function*, with three outcomes: passed, failed, **not claimed**. For each kind not claimed the table names the step that brings it, and the report prints it with its count. All 20 kinds stand in the table, so a new kind in the files is an error and not a silence.
-3. The first part claims `number` (16) and `contribution` (28), against `scoring.bm25Contribution` as it is today; A1 turns the second to the prepared kernel. And `cut` (17 vectors when this was written, more since S8-T5), against `chunker.chunkForPath`: it is a few lines and gives A1's VT-CUT-02 its engine half. The runner takes the folder of vectors as an argument, so it can also read a scratch file of random texts.
+2. A table *kind → function*, with three outcomes: passed, failed, **not claimed**. For each kind not claimed the table names the step that brings it, and the report prints it with its count. All 23 kinds stand in the table, so a new kind in the files is an error and not a silence.
+3. The first part claims `number` (16) and `contribution` (28), against `scoring.bm25Contribution` as it is today; A1 turns the second to the prepared kernel. And `cut` (59), against `chunker.chunkForPath`: it is a few lines and gives A1's VT-CUT-02 its engine half. The runner takes the folder of vectors as an argument, so it can also read a scratch file of random texts.
 4. Numbers travel as the hexadecimal bits of a binary32 and are compared as bits. There is no tolerance anywhere.
 5. The checks run it on macOS arm64 and on Linux x86-64.
 

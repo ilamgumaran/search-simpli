@@ -4,15 +4,20 @@
 
 ## The rule
 
-**Only ranking needs a common ruler.** Search is therefore the one operation that gets a set, a plan and messages. All others order by path or name one file; for those the host asks each index and puts the answers one after another, and nothing is lost by it. So there is no `ss_set_find` and its like. If a host asks for one, it is a loop in `ops/`, not a design.
+**Only a ranked list over several indexes needs a common ruler.** Search is the one operation that promises such a list, and so the one that gets a set, a plan and messages. For the others the host asks each index and puts the answers one after another:
+
+- **`scan` and `list_files`** go by root and path; `read_span`, `outline` and `read_chunk` name one file or passage. Nothing is lost.
+- **`find` ranks its places by score,** then by root, path and line ([`find.zig`](../../../zig/src/core/find.zig), `rankedBefore`). Its scores are made with each index's own counts, so two of its lists cannot be mixed into one, and one after another is **not** the order one big index would give: the best place of the second index stands behind the last of the first. What is kept is the promise of `find`: every place is there, and the totals add up. A host shows it as what it is, a list for each library.
+
+So there is no `ss_set_find` and its like. If a host asks for one over all libraries in one order, that needs one ruler, and then it is a design and not a loop.
 
 ## Every operation
 
 | Operation, C function | Its own shape | Over several indexes in one process | Between instances |
 | --- | --- | --- | --- |
 | `search_knowledge`, `ss_query` | stays. Last bits of scores once (A2) | `ss_set_query` (E2) | `search` → `answer` |
-| `read_chunk`, `ss_evidence` | stays | the result names its `index`; the host asks that handle. Equal ids in two indexes mean equal path, lines and text | `fetch` → `text`, for hits only, rights checked again |
-| `find`, `ss_find` | stays | index after index, in the order the host names them; the totals add up, since each counts whole. The host's cursor is (index, that index's cursor) | **local.** It promises *every* place where a word stands. Over a network that would mean asking everyone and reading much text. `search` with a required word is the way there; a phrase in quotes is not in a plan ([VQ-302](../open-questions.md)) |
+| `read_chunk`, `ss_evidence` | stays | the result names its `index`; the host asks that handle. An id names a passage inside one index only; the same id in two is two passages | `fetch` → `text`, for hits only, rights checked again |
+| `find`, `ss_find` | stays | index after index, in the order the host names them; the totals add up, since each counts whole. A list for each index, not one order ([above](#the-rule)). The host's cursor is (index, that index's cursor); **an index's own cursor holds its generation and a place and not the question,** so the host must not use it with another one: `find` does not notice, `scan` refuses | **local.** It promises *every* place where a word stands. Over a network that would mean asking everyone and reading much text. `search` with a required word is the way there; a phrase in quotes is not in a plan ([VQ-302](../open-questions.md)) |
 | `scan`, `ss_scan` | stays | as `find`; the host divides its time over the indexes, and adds up `files_scanned` | **local.** A stranger's pattern is work without a known end, and its answer copies text |
 | `read_span`, `ss_read_span` | stays | the handle of the index named in the result | **local.** `fetch` gives the passage of a hit and not the lines around it ([VQ-303](../open-questions.md)) |
 | `outline`, `ss_outline` | stays | the same | **local** |
@@ -49,12 +54,12 @@
 - **Kept:** every method of `SearchSimpli` (`open`, `status`, `query`, `evidence`, `find`, `scan`, `profile`, `folderProfile`, `outline`, `readSpan`, `listFiles`, `roots`, `applyChanges`, `indexFolder`, `close`) with its present arguments.
 - **Added:** `openWith` and `trim` (B3); `evidencePack` (C2); `attachVectors` (C4); fields of `query` (D); `SearchSimpliSet` with `open`, `query`, `evidencePack`, `close` (E2); `configure`, `machineReport` (F1).
 - **New words in an answer:** an unknown warning code is kept as `unknown`, but an unknown `FileStatus` or `ScanStopped` throws. Since the versions are tied, no old package ever meets a new library's answer; the rule for whoever adds a state is to add it to the package in the same release.
-- **A set and isolates:** handles are addresses and can be sent to a helper isolate, as today; the set's owner closes set, then handles. `trim` may be called while another isolate asks.
+- **A set stays in the isolate that made it,** with the handles it was made of. The package's objects hold native addresses and a finalizer and cannot be sent to another isolate; its own header says so (`search_simpli_base.dart`). An app that asks from a helper isolate opens the indexes and the set there. Its owner closes the set first, then the handles. `trim` is called in the same isolate, so between two questions; that it is safe beside a running one serves hosts with threads, over the C interface.
 - **Error codes:** one more, `SS_ERR_INCOMPLETE` (−8), from C3 on. Dart reads the code's name from the message, so an older pattern still finds it.
 
 ## How it is proven
 
-VT-DOOR-01 (all operations byte-equal through every door), VT-SET-12 (putting answers one after another equals one index's answer, for `find`, `scan` and `list_files`).
+VT-DOOR-01 (all operations byte-equal through every door), VT-SET-12 (the answers one after another hold the same places, files and totals as one index's answer, for `find`, `scan` and `list_files`; the order is compared for the last two only).
 
 ## Weakest point, by its author
 

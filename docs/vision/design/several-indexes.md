@@ -37,6 +37,10 @@ flowchart LR
 
 Each index first applies the caller's rights, so the sum betrays nothing.
 
+**Counted are stored copies, not different documents.** A file that lies in two of the indexes counts twice in `documents`, in the length and in the frequencies of its words, though it is shown once. That is the same as in one index that holds it under two roots, and no index can know of the other's copy without comparing everything. So "the list one big index would give" means: an index that holds every stored copy.
+
+**Whose analyser and cutter.** The plan names one of each. They are those of the **first index in the set's order that is open**. An index with another analyser or cutter is `mismatch` and not asked, and its counts are not in the sum. If the odd one is the first, all the others are `mismatch`, and the report shows it at once; the host then orders its set otherwise or leaves the odd one out. The engine does not take a vote.
+
 ### The leaf's list
 
 New core file `ranked.zig`. One channel's list:
@@ -51,6 +55,8 @@ Extra  { order values i64 × 8 at most, hash [16], counts for each word found } 
 ```
 
 `Item` is small and always the same; everything seldom used stands in `extra`. S6-T27 measured what a grown result record costs, and this keeps to its lesson. Two rules of the specification come on top. In a **message** every hit of the word channel carries its counts and lengths (SPEC-ANSWER-05, SPEC-ANSWER-07), so they are gathered for the hits that are sent, never for those that lost. And `group` is a short hash for speed only: equal hashes are compared by their text before a hit is dropped.
+
+**A passage id names a passage inside one index and nothing beyond it.** Today's id is ten bytes of a hash over path, lines and text ([`chunker.zig`](../../../zig/src/core/chunker.zig), `chunkId`). Two libraries that hold the same `readme.md` give the same id for two passages. So in a set a result is named by index *and* id, and ids are never compared to find doubles.
 
 ### Joining: `merge.zig`
 
@@ -88,13 +94,13 @@ PartReport { partition u32, state u8, generation u64, exact bool, best_possible 
 
 The ten states are the specification's (SPEC-ANSWER-10): `answered`, `partial` (stopped on its budget), `skipped`, `not_asked`, `too_old`, `late`, `unreachable`, `refused`, `mismatch`, `invalid`. In one process a damaged index that would not open is `unreachable`, one with another analyser `mismatch`. `exact` is never false by itself: `why_not_exact` names each reason (SPEC-ANSWER-09). **The sum must be the number of indexes the caller named.** Inside each, the file states of [part d](evidence.md).
 
-`missing_could_change`: `no`, `no_as_of_cards` or `yes` (SPEC-ANSWER-15). In one process no card is known for an index that did not open; the bound from the plan alone holds, and is seldom below the k-th result. So it is nearly always `yes`.
+`missing_could_change`: `no`, `no_as_of_cards` or `yes` (SPEC-ANSWER-15). In one process no card is known for an index that did not open; and the bound of the plan alone lies above every score the plan can give. So it is `yes`, whenever a part that was not refused by a filter of its own did not answer.
 
 `require_complete` with a part missing: error `INCOMPLETE`. This is a wish of the local caller and an error of the local call; no message knows it.
 
 ### Pages
 
-The cursor is the specification's (SPEC-MERGE-09): the plan's id, the place of the last result **without its partition**, each group shown *by its name* with its number, and `data_digest`; given to the caller as text: `c1.` and then the cursor object in canonical JSON (SPEC-MSG-07), in base64 for addresses (`A–Z a–z 0–9 - _`, no `=`). `c1` names this form; another is refused. It holds paths and group names in the clear, so a host treats it like the answer itself. At most 1 MiB; a cursor that would be longer ends the list as 1,000 groups do (SPEC-MERGE-17). A question that no message could carry (`both`, a restriction by roots) gets a plan id over the plan **and** a member `local` with those fields, so it can never pass for a plan of the specification. The next page is the same plan with `after`: each leaf offers only what comes after the last place, and nothing from full groups. If any index has another generation than in the digest, the answer is still given, with `moved` among its reasons (a single index's `find` keeps refusing, as now). At most 1,000 groups may have been shown; without a cap there is no such end, but the design stops at 1,000 results as well; beyond that: `scan`, `find` or an export.
+The cursor is the specification's (SPEC-MERGE-09): the plan's id, the place of the last result **without its partition**, each group shown *by its name* with its number, `data_digest`, and `labels_digest`, the digest of the labels the question was asked with; given to the caller as text: `c1.` and then the cursor object **as ordinary JSON**, in base64 for addresses (`A–Z a–z 0–9 - _`, no `=`). `c1` names this form; another is refused. It holds paths and group names in the clear, so a host treats it like the answer itself. (The canonical form of SPEC-MSG-07 is only for hashing: it writes numbers as bare hexadecimal digits, which no JSON reader takes back. The first text of this page put it here.) At most 262,144 bytes in canonical form, by which SPEC-MERGE-17 counts; a cursor that would be longer ends the list as 1,000 groups do. Both numbers are choices, not measurements ([VD-90](../decisions.md#asked-after-the-outside-review)). **Under other labels the cursor is refused,** for its place and its groups may be ones the new labels do not show. A question that no message could carry (`both`, a restriction by roots) gets a plan id over the plan **and** a member `local` with those fields, so it can never pass for a plan of the specification. `top_k` is part of the plan, so every page is as long as the first. The next page is the same plan with `after`: each leaf offers only what comes after the last place, and nothing from full groups. If any index has another generation than in the digest, the answer is still given, with `moved` among its reasons (a single index's `find` keeps refusing, as now). At most 1,000 groups may have been shown; without a cap there is no such end, but the design stops at 1,000 results as well; beyond that: `scan`, `find` or an export.
 
 ### The calls
 
@@ -119,10 +125,10 @@ int32_t ss_set_close(ss_set *set);
 | `per_index` | none | `{"<name>": {"roots": […], "path_prefix": "…"}}`. Roots stand here and not beside, since two indexes may use one root id for different things |
 | `path_prefix` | none | for all parts; not together with one in `per_index` |
 | `per_file` | none | at most so many passages of a file |
-| `cursor` | none | the text above. `top_k` may differ from page to page; everything else must be the same question, or the cursor is refused |
+| `cursor` | none | the text above. The question, `top_k` and the labels must be those of the first page, or the cursor is refused |
 | `require_complete` | false | a missing part is then an error |
 
-**The answer** is that of `ss_query`, and: `index` (the name) in each result; `also_at` (names) where copies were joined; `parts`, one for each name given, in the order given; `exact`, `why_not_exact`, `missing_could_change`; `cursor`, text or null, with `list_ends: "groups"` when 1,000 groups end it. `index` as the snapshot's own description moves into each part. A set with one handle gives the results of `ss_query`, bit for bit.
+**The answer** is that of `ss_query`, and: `index` (the name) in each result; `also_at` (names) where copies were joined; `parts`, one for each name given, in the order given; `exact`, `why_not_exact`, `missing_could_change`; `cursor`, text or null, with `list_ends` when the list goes on and no cursor can: `"groups"` (1,000 groups shown), `"results"` (1,000 results shown) or `"cursor_size"` (the next cursor would be too long). `index` as the snapshot's own description moves into each part. A set with one handle gives the results of `ss_query`, bit for bit.
 
 **`ss_set_evidence_pack`** takes the request of [part d](evidence.md#the-call) and adds `per_index` and `index` in each passage. Its answer has `parts` beside `coverage`, which is the sum.
 
@@ -130,7 +136,7 @@ int32_t ss_set_close(ss_set *set);
 
 | Error | When |
 | --- | --- |
-| `INVALID_ARGUMENT` | no handle, over 256, two equal names; an unknown field; a name in `per_index` that is not in the set; a cursor that is damaged, of another question, or of another set of names |
+| `INVALID_ARGUMENT` | no handle, over 256, two equal names; an unknown field; a name in `per_index` that is not in the set; a cursor that is damaged, too long, of another question or `top_k`, of other labels, or of another set of names |
 | `CAPACITY` | `question_bytes` reached; the message says how much was asked |
 | `INCOMPLETE` (−8, new) | `require_complete`, and a part is not `answered`. `ss_last_error` holds the parts as JSON; there are no results |
 | `INTERNAL`, `OUT_OF_MEMORY` | as today |
@@ -149,7 +155,7 @@ Each handle keeps its own cache and tables, so seven handles may hold seven time
 - **`question_bytes` of the set** is one bounded allocator for the whole question. Parts are asked in turn and give back what they borrowed before the next begins; what stays is each part's list (32 bytes a hit and channel). With `threads` above 1 each thread gets its part of the sum before it starts.
 - `ss_trim` works on a handle, in a set or not.
 
-**All other operations** (`find`, `scan`, `read_span`, `outline`, `list_files`, `profile`) have no set: the host asks each index and puts the answers one after another ([why that is enough](today-and-later.md)).
+**All other operations** (`find`, `scan`, `read_span`, `outline`, `list_files`, `profile`) have no set: the host asks each index and puts the answers one after another. For `find` that is **not** one index's order: there it ranks by score, and scores of two indexes cannot be compared ([what each gives](today-and-later.md#the-rule)).
 
 ### Concurrency
 
@@ -173,7 +179,7 @@ Handles are read in turn by default; with `threads` above 1 several at once. `jo
 1. **Reference first**: the Python reference gets planner, leaf and join; the vectors of the specification's parts *merging*, *the plan* and *the answer* run through both.
 2. One collection as 1, 2, 7 and 50 indexes, cut by file: **results equal byte for byte** (score bits, order, reasons), for all J2 questions, with spelling and forms on, on arm64 and x86-64. The project's own text and WANDS.
 3. 10,000 random trees of joins (depth up to 4), ties, doubles, one cap (nested ones if VD-55 is yes), pages: equal to one sort.
-4. Each part damaged, missing, of another analyser or another cutter in turn: right state, right sum. Copies with a hash, without one, and with one side damaged: joined only in the first case.
+4. Each part damaged, missing, of another analyser or another cutter in turn: right state, right sum. Copies with a hash, without one, and with one side damaged: joined only in the first case. A collection with copies in two parts against one index that holds both under two roots: the same score bits.
 5. Rights: an index with hidden files gives the same bytes as one without them.
 6. 7 parts under +30 % time. `j2_gate.py` passes. *Stop:* results cannot be made equal, or quality falls by the title part (then VD-22 goes back to the maintainer).
 

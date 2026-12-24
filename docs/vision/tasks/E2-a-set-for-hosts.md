@@ -24,25 +24,25 @@ By [the calls](../design/several-indexes.md#the-calls), [what was not searched](
 **Part 1. The time, then stop.** Seven parts of D-PROSE 24,000 through E1's join, without any new call. If the median is over 1.30 times one index's, find out where before the calls are built: searching a word seven times in smaller lists is expected to be most of it.
 
 1. *New* `ops/set.zig`, and the four calls in `abi.zig`. 1 to 256 handles, a name for each, **a null handle allowed**: that part is `unreachable` and counted. Every error by the design's table.
-2. `parts`, one for each name, in the order given; the ten states; `exact`, `why_not_exact`, `missing_could_change`. The sum must be the number the caller named.
-3. Pages: the cursor `c1.`, tied to plan, place and digest; `moved` when a part has changed; at most 1,000 results and 1 MiB.
+2. `parts`, one for each name, in the order given; the ten states; `exact`, `why_not_exact`, `missing_could_change`. The first open index names analyser and cutter; the others are `mismatch` if theirs differ. The sum must be the number the caller named.
+3. Pages: the cursor `c1.`, ordinary JSON in base64, tied to the plan (**with its `top_k`**), the place, the digest of the data and that of the labels; `moved` when a part has changed; at most 1,000 results and 262,144 bytes, and `list_ends` says which limit ended it.
 4. Memory: one sum shared out at the open, at least 256 KiB each; a handle's own limit comes back at the close. Without B3's budgets there is nothing to share: **if B3 is not built, this part waits, and the header says so.**
 5. `ss_set_evidence_pack`, if C2 is built; else the call is left out and not half made.
 6. `explain`: plan and one document in, the first reason why it is not in the list out. For one's own index only ([seeing inside](../design/seeing-inside.md)).
-7. All doors, through T-03's file. `searchd` opens several folders.
+7. All doors, through T-03's file. `searchd` opens several folders. In Dart a set stays in the isolate that made it, with its handles.
 
 ## Not in this task
 
-`find`, `scan`, `list_files` for a set: the host asks each and puts them one after another, and VT-SET-12 shows that this is enough. Threads (F3). Vectors over a set, unless C4 is built.
+`find`, `scan`, `list_files` for a set: the host asks each and puts them one after another. VT-SET-12 shows that no place is lost; for `find` it is a list for each index and not one order, and the header says so. Threads (F3). Vectors over a set, unless C4 is built.
 
 ## Acceptance
 
 1. VT-SET-05: each of 7 parts damaged, missing, or made with another analyser: **21 of 21** states right, the sum right, never `no` where a result was lost.
-2. VT-SET-06: the 25 vectors of the kinds `cover`, `state`, `fresh`, `recompute`.
+2. VT-SET-06: the 30 vectors of the kinds `cover`, `state`, `fresh`, `recompute`.
 3. VT-SET-07: 1,200 random runs of pages against one long list, an update between two pages: equal, or `moved` said.
 4. VT-SET-08: an update between plan and run, 10,000 rounds: the answer names the states it read and equals that state's.
 5. VT-SET-09: a part the caller may see nothing of: every byte equal but the number of parts he named himself.
-6. VT-SET-10: every error of the table, cursors changed by one byte, of another question, over 1 MiB. VT-SET-11: held bytes of all handles under the sum; after closing each has its own limit. VT-SET-12: `find`, `scan`, `list_files` over seven, one after another, equal to one index.
+6. VT-SET-10: every error of the table, cursors changed by one byte, of another question, another `top_k` or other labels, over 262,144 bytes. VT-SET-11: held bytes of all handles under the sum; after closing each has its own limit. VT-SET-12: `find`, `scan`, `list_files` over seven, one after another: the same places as sets and the same totals; for the last two the same order.
 7. A set with one handle gives `ss_query`'s results, bit for bit.
 8. VT-TIME-05: the median of seven parts under **1.30** times one index. VT-PHONE-05: three libraries on one phone, memory under the sum the host set.
 
@@ -72,8 +72,8 @@ By [the calls](../design/several-indexes.md#the-calls), [what was not searched](
 - **Parts changed and closed while asked:** an update every 50 ms in one part; a set closed during a question; a handle closed before its set (the host's fault: does it end in a named error or in a crash? Write down which).
 - **One handle in two sets;** the same handle twice in one; two names that differ only in the spelling of an accent.
 - **Rights over parts:** `per_index` with a root the caller may not see; a name in it that is not in the set.
-- **Cursors:** take one apart, change the place, a group, the digest; one of a set of the same names over other folders.
-- **`missing_could_change`:** find a case where it says `yes` and nothing could change, and, far worse, one the other way round.
+- **Cursors:** read one with an ordinary JSON reader; take one apart, change the place, a group, the digest; one of a set of the same names over other folders.
+- **`missing_could_change`:** find a case where it says `no` or `no_as_of_cards` and the list would have changed.
 - **Planted faults:** a damaged part left out of the sum; the limit of a handle not given back; the names' order taken for the answer's.
 - **256 parts,** by time and by open files. The bar speaks of seven.
 - **Explain:** take a document out by each reason in turn; does it name the *first* one?
@@ -89,4 +89,4 @@ VT-PHONE-05: three libraries, one question: highest memory under the sum set, th
 
 ## Least sure of
 
-`missing_could_change`. For a part that did not open it is nearly always `yes`, and an answer that is always the same is soon not read (VQ-103).
+`missing_could_change`. For a part that did not open it is `yes`, since without a card nothing smaller than the plan's own bound is known, and an answer that is always the same is soon not read (VQ-103).

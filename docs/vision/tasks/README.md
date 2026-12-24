@@ -177,7 +177,7 @@ Small things that belong to no step:
 
 - **The Kelvin sign** ([VQ-300](../open-questions.md)). For the ending of a name the Python reference folds letters by Unicode and the engine only A to Z, so a file whose ending `.markdown` is written with the sign U+212A for its k is Markdown for one and plain text for the other. The specification means the engine's reading. **A small task for the reference and its tests:** `chunker_for_path` in `src/search_platform/core.py`, about five lines and two tests; no engine, no version. Ready now.
 - **An underline is used once.** By the words of SPEC-PASS-11 the second line of `a`, `==`, `==` is a heading, since it stands above a line of only `=`. Reference and engine both say no: they step over the underline. The rule needs half a sentence and a vector.
-- **37 more vectors for part 13** lie in `tests/fixtures/vision-cut-vectors.json`, with a test of their own, since the specification was being corrected when they were written. They belong in `docs/vision/spec/vectors/passages.json`, after V-CUT-017.
+- **37 more vectors for part 13** were written here and stand in `docs/vision/spec/vectors/passages.json` now, as V-CUT-018 to V-CUT-054 (S8-T8).
 
 ## Rules for every task
 

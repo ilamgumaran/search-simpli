@@ -2,7 +2,7 @@
 
 **Status: Proposed.** Every row of the [failure register](../failure-register.md), once: the test that would catch it, or why no test can and what is done instead. Data and pass mark of each test stand under its id in [by step](by-step.md). None of these tests exists yet.
 
-**Counted:** 109 failures; 93 have a test, 16 have none.
+**Counted:** 113 failures; 97 have a test, 16 have none.
 
 ## Answers that are wrong
 
@@ -162,6 +162,15 @@
 | F-107 | A file that many generations name is damaged | VT-STORE-23 | crash | B1 | One byte of a kept file changed; `fresh` into the same folder; open |
 | F-108 | The saved table of an older generation cannot be read | VT-STORE-11 | crash | B1 | One table unreadable under ten more publishes: the rest is still pruned, the report says it |
 | F-109 | A library from before the tables imports into the folder | VT-STORE-21 | compatibility | B1 | The last library before B1 imports with `keep_generations` 2; then B1's library updates: no fault of the current generation |
+
+## Found by the outside review, open before the network
+
+| Failure | What | Test | Layer | Step | How it shows, or what is done instead |
+| --- | --- | --- | --- | --- | --- |
+| F-110 | `erased` said while a kept generation or an open handle holds the text | VT-NET-13 | property | H3 | `pending` with the right reason for each; `done` only when files and handles are free of it. **Cannot be run before the store can end a kept generation** |
+| F-111 | More instances than one right can name | VT-NET-03 | vectors | H1 | The 1,000th receiver passes, the 1,001st is refused. That a *wider* question works: no test, for nothing is designed (VQ-311) |
+| F-112 | One partition counted twice, one left out, and the numbers add up | VT-NET-11 | simulator | H2 | Written down as **not caught**; tried again with a state for each partition (VQ-310) |
+| F-113 | A restarted device counts age from zero | VT-NET-13 | property | H3 | Stopped, clock set on by a month, started: age `null`, `too_old` for every demand |
 
 ## Weakest point, by its author
 
