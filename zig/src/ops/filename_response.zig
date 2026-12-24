@@ -110,7 +110,7 @@ fn writeEvidenceInternal(
     try json.endObject();
     try json.objectField("results");
     try json.beginArray();
-    const copies = try engine.hitCopies(allocator, hits, field, options);
+    const copies: []const passages.Copies = if (options.collapse == .exact) try engine.hitCopies(allocator, hits, field, options) else &.{};
     for (hits, 0..) |hit, position| {
         if (hit.document_index >= engine.documents.len) return error.InvalidFilenameHit;
         const document = engine.documents[hit.document_index];
@@ -183,7 +183,9 @@ fn writeEvidenceInternal(
             try json.write(.{ .score = hit.title_score });
         }
         try json.endObject();
-        try writePassageFields(&json, engine.documents, hit.same_file_rank, if (copies.len != 0) copies[position] else null);
+        // S6-T27: nothing to do, and nothing called, without the fields.
+        if (hit.same_file_rank != null or copies.len != 0)
+            try @call(.never_inline, writePassageFields, .{ &json, engine.documents, hit.same_file_rank, if (copies.len != 0) copies[position] else null });
         try json.endObject();
     }
     try json.endArray();

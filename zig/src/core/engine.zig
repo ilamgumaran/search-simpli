@@ -273,6 +273,13 @@ pub const Engine = struct {
         options: hybrid.SearchOptions,
         trace: ?*hybrid.Trace,
     ) ![]hybrid.Result {
+        // `queryTraced`, through a pointer the optimiser does not follow. A
+        // second direct call of it changes the code compiled for a query
+        // without `collapse` (with Zig 0.16.0, ReleaseFast, a `content`
+        // query was about 5 % slower on natural text; docs/tasks/S6-T27.md,
+        // the report's table of steps). Measure before making it direct.
+        var ranking: *const @TypeOf(Engine.queryTraced) = &Engine.queryTraced;
+        std.mem.doNotOptimizeAway(&ranking);
         const count = engine.documents.len;
         const want = @min(options.top_k, result_output.len);
         var inner = options;
@@ -291,7 +298,7 @@ pub const Engine = struct {
             inner.top_k = @max(if (one_channel) depth else @min(2 * depth, count), 1);
             const buffer = try allocator.alloc(hybrid.Result, inner.top_k);
             defer allocator.free(buffer);
-            const ranked = try engine.queryTraced(allocator, query_text, query_vector, buffer, inner, round_trace);
+            const ranked = try ranking(engine, allocator, query_text, query_vector, buffer, inner, round_trace);
             round_trace = null;
             kept = try passages.collapseInto(allocator, engine.documents, ranked, result_output[0..want], with_vector);
             if (kept >= want or !one_channel or ranked.len < inner.top_k or depth >= count) break;
