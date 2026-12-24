@@ -2,7 +2,7 @@
 
 - **Step:** C4 of the [order of work](../design/order.md)
 - **State:** Proposed, not started
-- **Ready:** waits for B2, A2, VD-58, VD-60, CAP-21's questions O-1 to O-6, D-PARA, VQ-329 and VQ-332
+- **Ready:** waits for B2, A2, VD-58, VD-60, CAP-21's questions O-1 to O-6, D-PARA and VQ-332
 - **Depends on:** A2, B2
 - **Tools first:** T-01, T-04, T-06, T-07, T-10
 - **Needs from the maintainer:** VD-58, VD-60, and CAP-21 approved by [the process](../../capability-process.md) (table below)

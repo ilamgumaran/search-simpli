@@ -2,7 +2,7 @@
 
 - **Step:** H1 of the [order of work](../design/order.md)
 - **State:** Proposed, not started
-- **Ready:** waits for E2, H0's numbers, VD-59, VQ-310, VQ-329 and VQ-332
+- **Ready:** waits for E2, H0's numbers, VD-59, VQ-310 and VQ-329
 - **Depends on:** E2, H0
 - **Needs from the maintainer:** [VD-59](../decisions.md) (written on: network logic is a build option and not in every phone); VD-07 (the core holds no socket, clock or thread)
 - **Size:** L: 3,000 to 5,000 lines for all of `net/`, and 1,500 to 2,500 for the simulator (guesses). To be cut in several
