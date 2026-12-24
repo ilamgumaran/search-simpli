@@ -144,9 +144,9 @@ The [vectors](vectors/README.md#what-a-schema-alone-lets-through) name every mes
 *Why:* two spellings that look alike must not be one key here and two there.
 *Test:* V-MSG-022, V-MSG-025.
 
-**SPEC-MSG-05.** A number whose value is whole MUST NOT exceed 2^53 − 1 in size, either way and however it is written; and a receiver MUST read it as that whole number, so that `7`, `7.0` and `70e-1` are one.
-*Why:* JavaScript, and much that reads JSON, cannot tell larger ones apart. The outline's 64 bits would break in silence. A limit on the *spelling* would let 2^53 in as `9007199254740992.0`, and a language that keeps `0.0` apart from `0` would fail where it counts.
-*Test:* V-MSG-023, V-MSG-082 to V-MSG-086.
+**SPEC-MSG-05.** A number whose value is whole MUST NOT exceed 2^53 − 1 in size, either way and however it is written; and a receiver MUST read it as that whole number, so that `7`, `7.0` and `70e-1` are one; the value of a number is the binary64 number nearest to what is written.
+*Why:* JavaScript, and much that reads JSON, cannot tell larger ones apart. The outline's 64 bits would break in silence. A limit on the *spelling* would let 2^53 in as `9007199254740992.0`, and a language that keeps `0.0` apart from `0` would fail where it counts. Reading the digits exactly would ask every implementer for a parser of his own; an ordinary one rounds, so `1.00000000000000001` is 1, `1e-400` is 0 and `9007199254740991.4` is 2^53 − 1.
+*Test:* V-MSG-023, V-MSG-082 to V-MSG-086, V-CAN-009 to V-CAN-011.
 
 **SPEC-MSG-06.** A number this specification calls binary32 MUST be written so that the binary64 number nearest to it *is* a binary32 number, and a receiver MUST refuse any other.
 *Why:* `1.2` is no binary32 number. One reader would round it and another compute on with `1.2`. Written `1.2000000476837158` it means one thing to everyone. A language's usual way of printing a binary32 value widened to binary64 does it.

@@ -162,7 +162,7 @@
 | SPEC-MSG-02 | V-MSG-017–021 | VT-NET-03 | vectors | H1 | A name twice, NaN, 1e400 |
 | SPEC-MSG-03 | V-MSG-024, 026 | VT-NET-04 | fuzz | H1 | One byte over the size, one level too deep, and the memory used to find out |
 | SPEC-MSG-04 | V-MSG-022, 025 | VT-NET-03 | vectors | H1 | Half a surrogate; two spellings of é stay two texts |
-| SPEC-MSG-05 | V-MSG-023, 082–086 | VT-NET-03 | vectors | H1 | 2^53 is refused |
+| SPEC-MSG-05 | V-CAN-009–011; V-MSG-023, 082–086 | VT-NET-03 | vectors | H1 | 2^53 is refused |
 | SPEC-MSG-06 | V-MSG-052, 057; V-NUM-001–010; V-PLAN-016 | VT-KERN-01 | vectors | A1 | The 16 vectors of numbers; 0.1 refused in VT-NET-03 |
 | SPEC-MSG-07 | V-CAN-001–007; V-MSG-102 | VT-PLAN-01 | vectors | A2 | The eight canonical vectors |
 | SPEC-MSG-08 | V-MSG-030, 033, 043, 067 | VT-NET-03 | vectors | H1 | Messages with two faults: the earlier one is named |

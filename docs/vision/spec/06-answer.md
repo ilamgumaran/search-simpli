@@ -31,8 +31,8 @@ tells "there is nothing" from "nothing was found where we could look". An answer
 *Why:* who says so, from which state, and how fresh: the three questions a careful reader asks of a source.
 *Test:* V-MSG-006.
 
-**SPEC-ANSWER-07.** The evidence MUST hold, for every word of the plan found, its group, its number in the group and its count, with the lengths of the fields, so that anyone holding the plan can compute the score again; an asker SHOULD do so and MUST drop a hit whose score its own counts do not give.
-*Why:* a wrong or invented score is found by arithmetic. Invented **counts** are not; for that there is the signed text (SPEC-RIGHTS-17).
+**SPEC-ANSWER-07.** The evidence MUST hold, for every word of the plan found, its group, its number in the group and its count, with the lengths of the fields, so that anyone holding the plan can compute the score again; an asker SHOULD do so and MUST drop a hit whose score its own counts do not give; the evidence holds what made this passage's score, a title's counts only where the bonus was given, and does not prove that the document passes the plan's `must` or its filters.
+*Why:* a wrong or invented score is found by arithmetic. Invented **counts** are not; for that there is the signed text (SPEC-RIGHTS-17). A passage that is a hit because its document's title holds a required word, while the bonus went to another passage, shows nothing of that word (V-TREE-015).
 *Test:* V-REC-001 to V-REC-003.
 
 **SPEC-ANSWER-08.** `also_at` MUST name the other partitions in which the same result was seen, the first eight by their bytes.
