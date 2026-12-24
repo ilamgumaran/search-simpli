@@ -68,7 +68,7 @@ The [decisions](../decisions.md) are the maintainer's and are not taken here. Un
 | VD-31 | A real value over 2^53 − 1. An event |
 | VD-32 | VT-NET-21: the same field refused in two moves of a realm in a row |
 | VD-33 | A claim of conformance nobody can place. An event |
-| VD-34 | VT-NET-09: what the digest tells of hidden changes, written down and judged (second reading, finding 3) |
+| VD-34 | VT-NET-09: what the digest tells of hidden changes, written down and judged ([VQ-108](../open-questions.md)) |
 | VD-35 | VQ-103's count: the share of partial answers that say `yes` where nothing would have changed; over nine in ten makes it noise *(a proposal)* |
 | VD-36 | How often two ages of one document stand on one page, in VT-NET-12 |
 | VD-37 | None: wording of a principle |

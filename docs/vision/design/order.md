@@ -74,6 +74,34 @@ D4 writes the state section too (at least 36 bytes a record: 3 to 10 MB at 80,00
 | **E1** | `Counts` summed; join of many lists; doubles; in the reference too | A3 | 1, 2, 7, 50 parts equal byte for byte on both processors. *Stop:* not to be had | 500 | E2 |
 | **E2** | `ss_set_*`, reports, pages, all doors | E1, A0, VD-04 | 7 parts under +30 % | 500 | H1 |
 
+## Is each step deep enough to build?
+
+Asked after the [second reading](../reviews/2026-12-23-second-reading-spec-and-design.md). "Yes" means: a builder who has read the part need not invent a rule that another step or a user would meet. It does not mean that the step is approved, or that its sizes are right. Every step also waits for what its row above names.
+
+| Step | Deep enough? | Still missing |
+| --- | --- | --- |
+| **A0** | Yes | Nothing |
+| **A1** | Yes | Nothing |
+| **A2** | Yes, for all three fields, roots and prefix | The count behind VQ-201: how many orders really move. It is the step's own first result, and the step may stop on it |
+| **A3** | Yes | Nothing |
+| **B1** | Yes on paper. **It is the step with the most new behaviour where a fault loses data** | The true size of `meta` on a phone (VQ-211); the space for the first update (VT-STORE-22). Its task should be cut in three: table and forms, retention, the short record; one release |
+| **B2** | Yes | Nothing |
+| **B3** | Yes | The default of `question_bytes`: measured in the step (VD-85) |
+| **C0** | Method and tool, yes | The place and the persons (VD-84). The 40 to 80 hours of reading that [data](../test-plan/data.md) guesses, which nobody has promised |
+| **C1** | Yes | S7-T5's approval of the words. The size of `not_read` counts is trivial; a host's own list of kinds is not used |
+| **C2** | Yes | The half-score rule and turns among questions are first values (VQ-204), to be set on the tuning half |
+| **C3** | Yes | Nothing. The sentence's table of rules is written in the step, with a case for each |
+| **C4** | The store, the calls and the arithmetic, yes | CAP-21's six open questions; the judged paraphrases (D-PARA); the form (VD-58) |
+| **D0** | Yes | D-CAT's spread is a guess until a shop shows one |
+| **D1** | **Not quite** | How a long record is cut (`record-v1`, VQ-119) and whether a field may have several values (VQ-113). Both change what is written to disk, so they come before the task is cut |
+| **D2, D3** | Yes, once D1 is | Several values again, for counts and order |
+| **D4** | Yes | Nothing |
+| **D5** | Yes with one cap | Nested caps wait for VD-55 and VQ-102 |
+| **D6** | **Not quite** | The share that makes a coarse step (VQ-206), and what a place is worth to a shop |
+| **D7** | Yes | D-MISS, the set of misspellings |
+| **E1** | Yes | Nothing |
+| **E2** | Yes | Nothing |
+
 ## F. The machine (phase 5)
 
 | Step | Builds | Needs | Measure, and reason to stop | Size | Opens |

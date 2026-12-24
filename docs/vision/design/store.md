@@ -126,7 +126,7 @@ And for every library before B1 the table itself is one-way.
 
 (Source and names could be `kept` too. Then an index whose name section alone has a new form would open, and every search in `both` would fail. A host handles "does not open" better than "half of it works", so they are `required`.)
 
-So this is not "the last step". Looking back, two of the eight would have been free, the two new kinds; one more, `state_v3`, would have left search working; and five would have been one-way in this format too. Nobody can say how many such changes will come. Two are thinkable today: a lexical form with a way to skip in long lists, and whatever S6-T48 (on its branch, not merged) teaches about reading lists where they lie.
+So this is not "the last step". Looking back, two of the eight would have been free for reading, the two new kinds; one more, `state_v3`, would have left search working; and five would have been one-way in this format too. Nobody can say how many such changes will come. Two are thinkable today: a lexical form with a way to skip in long lists, and whatever S6-T48 (on its branch, not merged) teaches about reading lists where they lie.
 
 **What can be done against the rest: old and new side by side.** A new form may be written as a **new kind beside the old one** for a stated number of releases. The old kind stays `required`, the new one is `derived`; new readers prefer the new one. After the stated releases the old kind is no longer written, and that release is the one-way step, taken when hardly any phone still has a library from before.
 

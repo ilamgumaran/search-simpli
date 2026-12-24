@@ -67,7 +67,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 
 | Test | Layer | What is done | Data | Pass mark |
 | --- | --- | --- | --- | --- |
-| **VT-PLAN-01** | vectors | The engine against the kinds `plan`, `plan_id`, `score`, `step`, `bound`, `words`, `canonical` | D-VEC, 112 vectors | All equal. Needs plans read from bytes, at first in the test build only |
+| **VT-PLAN-01** | vectors | The engine against the kinds `plan`, `plan_id`, `score`, `step`, `bound`, `words`, `canonical` | D-VEC, 123 vectors | All equal. Needs plans read from bytes, at first in the test build only |
 | **VT-PLAN-02** | differential | The engine's planner against the reference's, same counts | all questions of D-J2, D-TEXT, D-LOCAL | Same groups in the same order, every weight the same 32 bits |
 | **VT-PLAN-03** | property | Random small indexes and random plans: the engine's leaf, the reference model and a plain walk | 10,000 pairs, up to 60 passages, 8 groups, ties made on purpose | Lists equal in full: bits, order, counts |
 | **VT-PLAN-04** | differential | Order, cited passage and score before and after, each question in `content`, `both` and `filename`, with each cause of a change named | D-J2, D-TEXT, D-LOCAL, D-WANDS 480 | A pair changes places only if its old scores lay within 4 units in the last place; another passage of one file only on an equal score, listed |
@@ -94,7 +94,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 | Test | Layer | What is done | Data | Pass mark |
 | --- | --- | --- | --- | --- |
 | **VT-LIST-01** | differential | Whole answers before and after the one join is in the loop | D-J2, D-TEXT, D-LOCAL | Every byte equal |
-| **VT-LIST-02** | vectors | The engine against the vectors of the kind `tree` with one partition or one level | D-VEC, 54 vectors, those without values | All equal; the rest named as "needs D2" or "needs E1" by the runner, none skipped in silence |
+| **VT-LIST-02** | vectors | The engine against the vectors of the kind `tree` that need no values and no vectors | D-VEC, from the 66 of that kind; the runner prints which it left to D2 and C4 | All equal; the rest named as "needs D2" or "needs E1" by the runner, none skipped in silence |
 | **VT-LIST-03** | property | Join of random sorted lists with doubles, ties and `beat`, against one sort | 100,000 draws, 1 to 9 lists | Equal; and with the score to beat, nothing equal or better lost |
 
 ## B1. Section table and the lean list (one-way)
@@ -217,7 +217,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 | --- | --- | --- | --- | --- |
 | **VT-VEC-01** | vectors | The engine against the vectors on vectors: forms, refusals, order of sums | D-VEC: V-TREE-027, V-TREE-041, V-PLAN-029, 030, 048, 058 to 061 | All equal |
 | **VT-VEC-02** | property | The engine's scan against the model and against exact fractions, every kernel | 100,000 random pairs, lengths 1 to 4,096, tiny and large numbers | Bits equal (`binary32`) or numbers equal (`whole`) |
-| **VT-VEC-03** | compatibility | An index without vectors; an index with them and an older library | D-J2; the last release | Without: every byte equal. Older library: opens, searches words, refuses to update (under correction: second reading, finding 16) |
+| **VT-VEC-03** | compatibility | An index without vectors; an index with them and an older library | D-J2; the last release | Without: every byte equal. B1's library over an index with vectors: opens, searches by words when asked by words, **refuses a question that brings a vector** (VD-81), refuses to update. A library before B1: refuses the folder |
 | **VT-QUAL-08** | quality | Questions that share no word with their answer; and names and numbers with vectors on | D-PARA; D-J2, D-TEXT | Lower end of the 95 % paired interval above 0 on the first; no complete answer lost on names and numbers |
 | **VT-VEC-04** | quality | The two forms compared on one set, before VD-58 is final | D-PARA, one model of the host | Reported with a paired interval: the figure VD-58 lacks |
 
@@ -338,7 +338,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 | Test | Layer | What is done | Data | Pass mark |
 | --- | --- | --- | --- | --- |
 | **VT-SET-01** | differential | One collection as 1, 2, 7 and 50 indexes against one | D-J2, D-TEXT, D-WANDS; arm64 and x86-64 | Results equal byte for byte: bits, order, reasons |
-| **VT-SET-02** | vectors | The engine's join against the kinds `tree`, `pages`, `unlike` | D-VEC, 60 vectors | All equal |
+| **VT-SET-02** | vectors | The engine's join against the kinds `tree`, `pages`, `unlike` | D-VEC, 72 vectors | All equal |
 | **VT-SET-03** | property | Random trees of joins, depth to 4, doubles, copies of different age, a cap | 10,000 trees, small indexes built for them | Equal to one sort, for every shape and every order of arrival |
 | **VT-SET-04** | unit | Two libraries with the same paths: equal texts, unequal texts, a text kept in one only, a damaged source section | made folders | Unequal: both shown. Equal: one, the other in `also_at`. No hash on one side: both shown, and the warning `copies_not_compared`; a set without equal paths loads no source section |
 
@@ -474,7 +474,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 
 | Test | Layer | What is done | Data | Pass mark |
 | --- | --- | --- | --- | --- |
-| **VT-NET-03** | vectors | The engine against the kind `message`; both ways of writing | D-VEC, 57 vectors | All equal, refusals in the order of SPEC-MSG-08 |
+| **VT-NET-03** | vectors | The engine against the kind `message`; both ways of writing | D-VEC, 75 vectors, and the 4 of the kind `fetch` | All equal, refusals in the order of SPEC-MSG-08 |
 | **VT-NET-04** | fuzz | Random and mutated bytes to every reader of a message | the message vectors as seeds; 10 million inputs or 8 hours | A code of part 8 or a right reading; work bounded; no crash |
 | **VT-NET-05** | simulator | 10,000 questions at 2 to 1,000 nodes with delay, loss, doubles, disorder, crash, old cards, late cancels | D-SIM, seeds kept | Every sum of coverage right; no partition twice; each list equal to one sort over what answered |
 | **VT-NET-06** | simulator | The same events twice; the same events in 32 orders | 100 runs of D-SIM | Same events: same actions, byte for byte |
@@ -483,7 +483,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 
 ## H2. Rights and cards
 
-- **First:** H1; VD-05, VD-06; what a right binds in each message (second reading, finding 5).
+- **First:** H1; VD-05, VD-06; the table of [part 9](../spec/09-rights-ownership-freshness.md): what a right must say for each message. With a stand-in for signatures until VQ-109 is answered.
 - **Data and machines:** D-SIM with hostile nodes.
 - **Measure:** Documents of another's right in any answer: 0 of 10,000 questions with each of six faults of a right. *Stop:* one.
 - **Who:** Builder: rights, cards. Tester: the lying nodes.
@@ -491,7 +491,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 
 | Test | Layer | What is done | Data | Pass mark |
 | --- | --- | --- | --- | --- |
-| **VT-NET-08** | rights | Rights that ended, name another plan, another receiver, another person; a merger with more rights than its asker; a reused right | D-SIM with hostile nodes | Each refused by its code; no document of another's right in any answer (under correction: second reading, finding 5, for messages other than `search`) |
+| **VT-NET-08** | rights | Rights that ended, name another plan, another receiver, another person; a merger with more rights than its asker; a reused right | D-SIM with hostile nodes | Each refused by its code, **in every message that carries a right**: `search`, `fetch`, `words`, `cards`, `changes`; no document of another's right in any answer |
 | **VT-NET-09** | rights | Word counts for each asker against counts over only what he may see | 200 made folders, two labels on one document | Equal; and what a card of rare words tells, listed for the reviewer |
 | **VT-NET-10** | property | Skipping by card against asking everyone | 10,000 questions with a required word, cards fresh and old | No result lost with fresh cards; with old ones, `no_as_of_cards` and never `no` |
 | **VT-NET-11** | simulator | Nodes that lie: made-up scores, dropped results, false counts, false cards, answers for others' partitions | D-SIM, one liar in ten | What a rule can catch is caught and marked; what it cannot is written down for each lie |

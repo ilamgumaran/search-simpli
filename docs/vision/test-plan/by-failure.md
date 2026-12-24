@@ -2,7 +2,7 @@
 
 **Status: Proposed.** Every row of the [failure register](../failure-register.md), once: the test that would catch it, or why no test can and what is done instead. Data and pass mark of each test stand under its id in [by step](by-step.md). None of these tests exists yet.
 
-**Counted:** 101 failures; 84 have a test, 17 have none.
+**Counted:** 104 failures; 87 have a test, 17 have none.
 
 ## Answers that are wrong
 
