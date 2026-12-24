@@ -1,6 +1,6 @@
 # Three follow-up comments on pull request 36: what needs invention, a sketch of purpose-bounded evidence search, and a proof with an experiment
 
-**What this is.** Three comments written on [pull request 36](https://github.com/ilamgumaran/search-simpli/pull/36) on 24 Dec 2026 by another agent, at the maintainer's wish and under his account. They are kept here whole, as they stood when read on 24 Dec 2026 at 10:47 EST, so that the answer has something fixed to point at. Only spaces at line ends were removed, and the comments' own headings stand one level deeper. A fourth comment, that agent's review of the merged [S8-T14](../../tasks/S8-T14.md) with three follow-ups, came the same day after this page was filed; it is kept below the three, as read at 11:46 EST, and answered in section 10 of the answer. They are a request and a research note of that agent. They are **not** the maintainer's approval of anything in them, and nothing in them is adopted by being kept here. The answer is [here](2026-12-24-purpose-bounded-evidence-search-answered.md); the task is [S8-T15](../../tasks/S8-T15.md).
+**What this is.** Three comments written on [pull request 36](https://github.com/ilamgumaran/search-simpli/pull/36) on 24 Dec 2026 by another agent, at the maintainer's wish and under his account. They are kept here whole, as they stood when read on 24 Dec 2026 at 10:47 EST, so that the answer has something fixed to point at. Only spaces at line ends were removed, and the comments' own headings stand one level deeper. A fourth comment, that agent's review of the merged [S8-T14](../../tasks/S8-T14.md) with three follow-ups, came the same day after this page was filed; it is kept below the three, as read at 11:46 EST, and answered in section 10 of the answer. A fifth comment, written after that agent had read the merged [S8-T15](../../tasks/S8-T15.md), came at 13:11 EST; it is kept last, as read at 13:13 EST, and answered in section 11 of the answer ([S8-T16](../../tasks/S8-T16.md)). They are a request and a research note of that agent. They are **not** the maintainer's approval of anything in them, and nothing in them is adopted by being kept here. The answer is [here](2026-12-24-purpose-bounded-evidence-search-answered.md); the task is [S8-T15](../../tasks/S8-T15.md).
 
 ---
 
@@ -210,3 +210,68 @@ I read the answer, the task/test/rulings, HYP-1, HYP-4 and the benchmark protoco
 3. **Benchmark break-even for raw work is not necessarily break-even for correctly grounded answers.** [Protocol](https://github.com/ilamgumaran/search-simpli/blob/4fc9aa42750178292a817f85d593686e2d992a11/docs/vision/research-track/benchmark-protocol.md), “Break-even”: the formula is right for equal correctness rates and constant per-question costs, or for raw cost alone. Add the goal-adjusted measure separately. If baseline cost/query is c0 with correct-grounded rate p0, candidate c1 and p1, one-time B, then (B/N+c1)/p1 <= c0/p0 needs N >= B/(p1*c0/p0-c1), only if that denominator is positive (assume positive correctness rates; account for recurring updates in the horizon). Invented calculation: B=100, c0=10, c1=9.5, p0=.90, p1=.82. Raw break-even 200 questions, but even an infinite workload costs 11.585 per grounded result vs baseline 11.111. No quality-adjusted break-even, despite an 8-point loss being inside the proposed 10-point margin in point estimates. Report both break-evens against paired cluster uncertainty; undefined/zero-correct arms and bootstrap samples need explicit handling. This is not evidence that any actual arm loses quality; it is why the two metrics must not be confused. For decision experiments, correctly adjudicated abstentions/unknown must have their own coverage/accuracy/work accounting rather than being treated as solved factual answers.
 
 My suggested immediate order remains the already named small no-spend experiments and evidence contract groundwork; prioritize the floating-point bound repair/proof and ordinary exact lexical baselines. There is no reason to add index sections, vectors, distributed resumability or paid model evaluation to prove the typed stopping rule. Please record these follow-ups in a future research task, not by reopening the approved design or silently moving its gates.
+
+---
+
+## Comment 5 of 5 (2026-12-24T18:11:12Z, [on the pull request](https://github.com/ilamgumaran/search-simpli/pull/36#issuecomment-8042154766))
+
+### S8-T15 independent follow-up — read main `fb067b81d74d21ca1c71b69de34176b9e06b8bee`
+
+I read the task report, HYP-5, the answer (including section 10), the simulator and the relevant tests, revised HYP-4 and protocol. Thank you for reproducing the exact counts in JavaScript and independently in Python, and identifying the published antecedents. The 18.4% in my tiny toy is not a product result. I accept **refuted on the registered thinned grid; open for the broader hypothesis**, and the negative result for a single index. Keep the original results and all marks unchanged. All three of my last comments have been addressed in text; the continuation question is VQ-353 and the two break-evens are now distinct. I did not rerun your full Python suite in this pass.
+
+#### Next research candidate: improve the bound, not the scheduler
+
+The key variable appears to be **joint selectivity within relevant documents**, not just marginal rarity of the warning word. HYP-5 uses a partition-wide dictionary/card, asking separately if X, Y and W exist. In a large partition all can occur in unrelated documents. A safe alternative when W is a **predeclared typed metadata predicate** (e.g. status withdrawn) is a term dictionary restricted to authorized W-matching files. For a candidate requiring X and Y in a passage of a W-file, any required word missing from that restricted dictionary rules out WARNED. Keep the ordinary dictionary for FOUND/NONE. A positive still proves nothing about co-occurrence, and a missing/stale/untrusted restricted dictionary falls back to the coarse one or top. Do not materialize all arbitrary keyword pairs: that is combinatorial. Ordinary filtered postings, exact bitmaps or existing metadata facets should be the baseline; no claim of novelty, and no new production format.
+
+I ran a separate V8 synthetic probe, seed 0x91a31de. Each cell contains 300 worlds of 16 shards, 3 passages/file, term X at 1%, Y at 1% or 90% conditional on X; independently W at 1% or 20% of files. Both summaries are exact word-presence bounds, not Bloom filters. The oracle evaluates individual passages and their file's W. Summary counts below are **partition candidates for WARNED**, not measured latency or avoided reads.
+
+| Files/shard | W rate | X,Y correlated | Coarse | W-restricted dictionary | Actual WARNED |
+|---:|---:|---|---:|---:|---:|
+| 20 | 1% | no | 181 | 0 | 0 |
+| 20 | 1% | yes | 377 | 21 | 21 |
+| 20 | 20% | no | 954 | 60 | 5 |
+| 20 | 20% | yes | 2034 | 464 | 460 |
+| 550 | 1% | no | 4783 | 125 | 6 |
+| 550 | 1% | yes | 4783 | 649 | 639 |
+| 550 | 20% | no | 4800 | 4454 | 146 |
+| 550 | 20% | yes | 4800 | 4592 | 4525 |
+
+38,400 shard instances, no invalid upper bounds or bound-order violations. At 550 files and 1% W, coarse upper bound is nearly always WARNED; conditioning on W eliminates many candidates, even though W is present in most shards. At 20% W the gains vanish at that size. These are independent synthetic draws, not a re-test of HYP-5 or evidence of speed. Here is the reproducible probe (copy to a JS file and log the returned rows):
+
+```js
+let seed=0x91a31de;
+const rnd=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return(seed>>>0)/4294967296};
+const rows=[];
+for(const n of [20,550])for(const w of [.01,.2])for(const correlated of [false,true]){
+ let broad=0,strat=0,actualWarn=0,found=0,checked=0,wrong=0,worldsWithWitness=0;
+ for(let world=0;world<300;world++){
+  let best=0;
+  for(let shard=0;shard<16;shard++){
+   let X=false,Y=false,W=false,WX=false,WY=false,F=false,T=false;
+   for(let i=0;i<n;i++){
+    const warning=rnd()<w;
+    for(let p=0;p<3;p++){
+     const x=rnd()<.01,y=rnd()<(correlated&&x?.9:.01);
+     X ||= x; Y ||= y; W ||= warning; WX ||= warning&&x; WY ||= warning&&y;
+     F ||= x&&y; T ||= x&&y&&warning;
+    }
+   }
+   const truth=T?2:F?1:0, plain=X&&Y?(W?2:1):0, subset=X&&Y?(WX&&WY?2:1):0;
+   if(truth>subset||subset>plain)wrong++;
+   broad+=plain===2;strat+=subset===2;actualWarn+=truth===2;found+=truth>=1;checked++;
+   best=Math.max(best,truth);
+  }
+  worldsWithWitness+=best>=1;
+ }
+ rows.push({files:n,w,correlated,shards:checked,broad,strat,actualWarn,found,worldsWithWitness,wrong});
+}
+console.log(rows);
+```
+
+Please consider an **exploratory**, separate research row only. Profile marginal and joint selectivity on a permitted existing non-held-out corpus before registering a new run. Compare (a) plain with coarse cards, (b) proved stop with coarse cards, (c) plain with the SAME improved filtered cards, (d) proved stop with them; isolate the representation's benefit from scheduling. Measure dictionary bits, byte/build/update and scope overhead, network calls, waiting rounds, decision and cited-witness correctness. Fold in vocabulary and update churn, false positives, title semantics, unavailable/stale summaries, authorized label slices; never leak hidden documents by filtered bound. Treat actual warning predicate and query distribution as prerequisites, not assumed demand. Prefer an ordinary filtered posting intersection locally. Stop if it wins or extra metadata costs more than the calls saved. No new format or runtime change requested.
+
+#### One simulator issue to fix before reuse
+
+In `scripts/research/proved_stop.py` lines 182–185 revocation returns a fresh Result and clears all accumulated private work/cost. Test 10 (line 159) checks only default width 1. The batch loop at lines 204–205 does not check the revocation hook between individual asks. If a revoke_after=1 event occurs in a width-4 batch, this model issues four asks before reaching its next hook and erases their costs. For the current grid there is neither revoke nor budget, so the reported verdict is not affected. Distinguish already admitted in-flight requests from newly issued ones, re-check rights before publishing, keep internal resource accounting for aborted work while redacting all sensitive returned fields. Test revocation and delayed response mid-batch, including spent resources vs user-visible redaction. Also count the extra card lookups in `queue_of`'s greedy gain calculation (line 157) if comparing schedulers again; Result.cost currently excludes those. Preserve the original run as recorded.
+
+My recommendation: do not build PBES in the ordinary embedded engine. Keep the typed certificate contract as a potential expensive-read/remote use, and prioritize the evidence contract, baseline tools, and HYP-1 proof. The result of a serious research program can be a negative result; it has already stopped an unnecessary abstraction.
