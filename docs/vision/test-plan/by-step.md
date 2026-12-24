@@ -175,7 +175,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 
 - **First:** A2, C1, VD-54, **C0 frozen**.
 - **Data and machines:** D-EVID; Mac.
-- **Measure:** Difference in the share of complete answers inside 6,000 bytes, pack against ten cut passages, on the held-out half: lower end of the 95 % paired bootstrap interval (10,000 draws) above 0. With 160 cases about ten points can be seen, not less. *Stop:* two attempts without it. At 2,000 and 20,000 not below −3 points: **not yet exact**, that margin needs the maintainer's word.
+- **Measure:** Difference in the share of complete answers inside 6,000 bytes, pack against ten cut passages, on the held-out half: lower end of the 95 % paired bootstrap interval (10,000 draws) above 0. With 160 cases about ten points can be seen, not less. *Stop:* two attempts without it. "Not worse" at 2,000 and 20,000 is **not yet exact**: with 160 cases the interval is about 7 points to each side, so a loss of three points could not be ruled out. Missing is the maintainer's word on the margin; until then won and lost cases are counted and shown.
 - **Who:** Builder: works on the tuning half only. Tester: plain checker over 5,000 packs; runs the held-out half, once for each attempt, and reports counts only.
 - **Phone again:** Yes: VT-PHONE-01.
 
@@ -184,7 +184,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 | **VT-EVID-04** | property | Every pack taken apart by a plain checker: bytes, lines equal to the file, no line twice, any beginning a valid smaller pack | 5,000 random questions and budgets over D-TEXT and D-LOCAL | No violation; the same request gives the same bytes |
 | **VT-EVID-05** | differential | The calls that exist, before and after | D-J2, D-TEXT, D-LOCAL; five-run rule | Every byte equal; no cell slower |
 | **VT-EVID-06** | unit | Budgets below the first passage; packs with passages left out; the sentence for each state | made cases, one for each rule of the sentence | `left_out` and its reason always there; the sentence never says "none" when something was left out or not searched |
-| **VT-QUAL-06** | quality | Complete answers inside 2,000, 6,000 and 20,000 bytes: the pack against ten passages cut to the same bytes | D-EVID held-out half, run once for each attempt, at most two attempts | At 6,000 the lower end of the 95 % paired interval above 0; at the other two not below −3 points *(that margin is a proposal)* |
+| **VT-QUAL-06** | quality | Complete answers inside 2,000, 6,000 and 20,000 bytes: the pack against ten passages cut to the same bytes | D-EVID held-out half, run once for each attempt, at most two attempts | At 6,000 the lower end of the 95 % paired interval above 0; at the other two not worse, with a margin that is **not yet exact**, see C2 |
 
 ## C3. Several questions, all doors
 
@@ -543,4 +543,4 @@ No test id is defined for this step.
 
 ## Weakest point, by its author
 
-The bars that are not in the design were set at a desk: ten million inputs, 95 % agreement, 7.5 MB for B2, three points. They are there so that a step can fail, and none has been tried on real spread. Two steps rest on numbers the project may not reach: C2 needs a gain of about ten points, since 160 cases show no smaller one; and all of H4 and H5 needs machines nobody has. And a tester of the same family of models as the builder shares some of his blind spots; planted faults help against that only as far as someone thinks of the right fault.
+The bars that are not in the design were set at a desk: ten million inputs, 95 % agreement, 7.5 MB for B2, a minute to recover. They are there so that a step can fail, and none has been tried on real spread. Two steps rest on numbers the project may not reach: C2 needs a gain of about ten points, since 160 cases show no smaller one; and all of H4 and H5 needs machines nobody has. And a tester of the same family of models as the builder shares some of his blind spots; planted faults help against that only as far as someone thinks of the right fault.
