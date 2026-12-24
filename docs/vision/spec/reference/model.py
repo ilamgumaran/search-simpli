@@ -32,6 +32,12 @@ MISSING_LIMIT = 32               # SPEC-ANSWER-14
 SCHEMAS = Path(__file__).resolve().parent.parent / "schemas"
 
 
+# SPEC-MSG-13: how a parent counts the partitions of a child that refused.
+STATE_OF_REFUSAL = {"busy": "refused", "no_retry_busy": "refused", "not_allowed": "refused", "too_expensive": "refused",
+                    "no_depth": "refused", "unknown_partition": "refused", "invalid": "refused",
+                    "cannot_run_plan": "mismatch", "cannot_speak": "mismatch", "too_old": "too_old", "no_time": "late"}
+
+
 class Refused(Exception):
     """A refusal: one of the codes of SPEC-MSG-12, and a reason for people."""
 
@@ -274,7 +280,7 @@ def plan_id(plan: dict) -> str:
 
 def check_plan(plan: dict, can: dict | None = None) -> None:
     """SPEC-PLAN: raise `Refused` unless this plan can be run in full. `can` is what the
-    instance has: `scorings`, `options`, `limits`, and `collections`, by name, each a
+    instance has: `me`, `scorings`, `options`, `limits`, and `collections`, by name, each a
     declaration as in schemas/collection.schema.json."""
     def no(reason: str, code: str = "invalid") -> None:
         raise Refused(code, reason)
@@ -363,6 +369,8 @@ def check_plan(plan: dict, can: dict | None = None) -> None:
     for name in needed + ordered:
         if name not in values:
             cannot(f"no value {name}")
+    if plan["group_cap"] and values.get(plan["group_cap"]["by"], {"side": False})["side"]:
+        cannot("a group may not be a side value: two copies could disagree")
     for name in ordered:
         if values[name]["kind"] not in ("whole", "decimal", "day", "instant"):
             cannot(f"{name} has no order")
@@ -410,6 +418,8 @@ def check_message(data: bytes, can: dict | None = None, now: int | None = None) 
             raise Refused("not_allowed", "the right is for another question")
         if now is not None and rights["ends"] <= now:
             raise Refused("not_allowed", "the right has ended")
+        if can is not None and can.get("me") and can["me"] not in rights["for"]:
+            raise Refused("not_allowed", "the right names other instances")
         if message["reach"] == "wide" and not rights["wide"]:
             raise Refused("not_allowed", "no right to a wide question")
     elif message["reach"] == "wide":
@@ -730,6 +740,20 @@ def merge_facets(facet: dict, parts: list) -> dict:
 
 MISSING = ("partial", "not_asked", "too_old", "late", "unreachable", "refused", "mismatch", "invalid")
 STATES = ("answered", "skipped") + MISSING
+
+
+def freshness(fresh: dict, row: dict) -> str:
+    """SPEC-RIGHTS-12: the state of a partition whose copy has this term, sequence and age."""
+    if fresh["kind"] == "max_age":
+        return "answered" if row["age_seconds"] <= fresh["seconds"] else "too_old"
+    if fresh["kind"] == "at_least" and row["partition"] in fresh["at_least"]:
+        return "answered" if [row["term"], row["sequence"]] >= fresh["at_least"][row["partition"]] else "too_old"
+    return "answered"
+
+
+def document_hash(fields: dict, values: dict) -> str:
+    """SPEC-DATA-08."""
+    return digest({"fields": fields, "values": values})[:32]
 
 
 def empty_coverage() -> dict:

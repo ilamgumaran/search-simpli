@@ -314,7 +314,15 @@ def run_recompute(i):
     return {"agrees": m.score_from_evidence(i["plan"], i["evidence"]) == given}
 
 
-KINDS = {"number": run_number, "contribution": run_contribution, "score": run_score, "step": run_step,
+def run_fresh(i):
+    return {"state": m.freshness(i["fresh"], i["row"])}
+
+
+def run_state(i):
+    return {"state": m.STATE_OF_REFUSAL[i["code"]]}
+
+
+KINDS = {"state": run_state, "fresh": run_fresh, "number": run_number, "contribution": run_contribution, "score": run_score, "step": run_step,
          "bound": run_bound, "words": run_words, "canonical": run_canonical, "plan_id": run_plan_id,
          "tree": run_tree_vector, "pages": run_pages, "cover": run_cover, "unlike": run_unlike, "plan": run_plan,
          "message": run_message, "recompute": run_recompute}
@@ -383,6 +391,22 @@ class SchemaTests(unittest.TestCase):
                 message["extra"] = {"surprise": 1}
                 raw = json.dumps(message).encode()
                 m.check_message(raw, v["input"].get("can"), v["input"].get("now"))
+
+    def test_the_declarations_and_the_hashes_in_the_vectors_are_right(self):
+        declared = {json.dumps(c) for v in VECTORS for c in (v["input"].get("can") or {"collections": {}})["collections"].values()}
+        self.assertGreater(len(declared), 0)
+        for text in declared:
+            self.assertEqual(m.problems(json.loads(text), m.schema("collection"), m.schema("collection")), [])
+        sent = [d for v in VECTORS if v["kind"] == "message" and isinstance(v["input"].get("message"), dict)
+                and v["input"]["message"].get("type") == "changed" for d in v["input"]["message"]["documents"]]
+        self.assertGreater(len(sent), 0)
+        for d in sent:
+            self.assertEqual(d["hash"], m.document_hash(d["fields"], d["values"]))
+
+    def test_every_refusal_has_a_state(self):
+        codes = m.schema("refusal")["properties"]["code"]["enum"]
+        self.assertEqual(set(codes), set(m.STATE_OF_REFUSAL))
+        self.assertEqual({v["input"]["code"] for v in VECTORS if v["kind"] == "state"}, set(codes))
 
     def test_the_model_writes_answers_its_own_schema_takes(self):
         for v in VECTORS:
@@ -734,6 +758,62 @@ class TodayTests(unittest.TestCase):
         # of two passages with equal scores (conformance-of-today.md). Not fixed here: J2 may grow.
         self.assertGreater(asked, 200)
         self.assertGreater(compared, 1000)
+
+
+class TextTests(unittest.TestCase):
+    """The rules: SPEC-<PART>-<nn>, one sentence with a word of force, a reason, a test."""
+
+    RULE = re.compile(r"^\*\*(SPEC-[A-Z]+-\d\d)\.\*\* (.+?)(?=^\*\*SPEC-|^## |\Z)", re.M | re.S)
+
+    @classmethod
+    def setUpClass(cls):
+        cls.rules, cls.doubled = {}, []
+        for path in sorted(SPEC.glob("[0-9][0-9]-*.md")):
+            for name, body in cls.RULE.findall(path.read_text(encoding="utf-8")):
+                if name in cls.rules:
+                    cls.doubled.append(name)
+                cls.rules[name] = body
+
+    def test_every_rule_has_a_force_a_reason_and_a_test(self):
+        self.assertGreater(len(self.rules), 100)
+        self.assertEqual(self.doubled, [])
+        for name, body in self.rules.items():
+            self.assertRegex(body.split("*Why:*")[0], r"\b(MUST|SHOULD|MAY)\b", name)
+            self.assertIn("*Why:*", body, name)
+            self.assertIn("*Test:*", body, name)
+
+    def test_rules_and_vectors_name_each_other(self):
+        """What a rule lists under Test is exactly the vectors that name the rule."""
+        by_rule = {}
+        for v in VECTORS:
+            for rule in v["rules"]:
+                self.assertIn(rule, self.rules, v["id"])
+                by_rule.setdefault(rule, set()).add(v["id"])
+        for name, body in self.rules.items():
+            test = body.split("*Test:*")[1].split("\n\n")[0]
+            named = set()
+            for first, last in re.findall(r"(V-[A-Z]+-\d{3})(?: to (V-[A-Z]+-\d{3}))?", test):
+                kind, low = first.rsplit("-", 1)
+                named |= {f"{kind}-{n:03d}" for n in range(int(low), int((last or first).rsplit("-", 1)[1]) + 1)}
+            self.assertEqual(named, by_rule.get(name, set()), name)
+            if not named and "not testable by vector" not in test and "`test_" not in test:
+                self.fail(f"{name}: no vector, no test and no word that there is none")
+
+    def test_a_rule_is_one_sentence(self):
+        for name, body in self.rules.items():
+            sentence = re.sub(r"```.*?```", "", body.split("*Why:*")[0], flags=re.S).strip()
+            self.assertNotRegex(sentence, r"[.!?]\s+[A-Z`]", name)
+
+    def test_every_rule_named_in_the_folder_exists(self):
+        for path in list(SPEC.rglob("*.md")) + list(SPEC.rglob("*.py")):
+            for name in re.findall(r"SPEC-[A-Z]+-\d\d", path.read_text(encoding="utf-8")):
+                self.assertIn(name, self.rules, path.name)
+
+    def test_every_test_named_in_the_text_exists(self):
+        source = Path(__file__).read_text(encoding="utf-8")
+        for path in SPEC.glob("*.md"):
+            for name in re.findall(r"`(test_[a-z_]+)`", path.read_text(encoding="utf-8")):
+                self.assertIn(f"def {name}(", source, path.name)
 
 
 if __name__ == "__main__":
