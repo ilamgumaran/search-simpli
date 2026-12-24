@@ -15,7 +15,7 @@ Rules that hold for every task: [here](README.md#rules-for-every-task).
 
 ## Why
 
-The specification has 518 worked examples, *vectors*, and a small Python model passes all of them. The engine has never been asked one. So the text and the engine can drift apart and nobody would see it. This program reads the vectors and puts each to the engine's own function.
+The specification has 519 worked examples, *vectors*, and a small Python model passes all of them. The engine has never been asked one. So the text and the engine can drift apart and nobody would see it. This program reads the vectors and puts each to the engine's own function.
 
 ## What
 

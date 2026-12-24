@@ -504,6 +504,12 @@ class SchemaTests(unittest.TestCase):
         self.assertTrue(all(isinstance(m.read_json(t.encode()), int) for t in ("7.0", "70e-1", "-0.0", "9007199254740991.0")))
         self.assertEqual(refusal_of(lambda: m.read_json(b"[" * 100000)), "invalid")
 
+    def test_a_protocol_is_digits_of_ascii_on_both_sides_of_the_point(self):
+        """S9-T9: V-MSG-120 has foreign digits on both sides, and so would pass a pattern mended on one only."""
+        for protocol in ("0.\u0663", "\u0660.3", "00000.3", "0.3\n"):
+            data = json.dumps({"type": "cancel", "protocol": protocol, "id": "q1"}).encode()
+            self.assertEqual(refusal_of(lambda: m.check_message(data)), "invalid", ascii(protocol))
+
     def test_a_form_ends_where_the_text_ends(self):
         """`$` in a pattern: Python lets a U+000A stand after it, JavaScript does not."""
         self.assertEqual(refusal_of(lambda: m.check_message(b'{"type":"cancel","protocol":"0.3","id":"q1\\n"}')), "invalid")
