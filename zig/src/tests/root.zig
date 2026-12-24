@@ -52,6 +52,7 @@ pub const query_utf8_test = @import("query_utf8_test.zig");
 pub const filename_field_test = @import("core").filename_field_test;
 pub const title_field_test = @import("title_field_test.zig");
 pub const fuzzy_test = @import("fuzzy_test.zig");
+pub const handle_checks_test = @import("handle_checks_test.zig");
 pub const fold_test = @import("core").fold_test;
 pub const verb_forms = @import("core").verb_forms;
 pub const verb_forms_test = @import("core").verb_forms_test;
@@ -180,6 +181,7 @@ test "load every engine module test suite" {
     _ = filename_field_test;
     _ = title_field_test;
     _ = fuzzy_test;
+    _ = handle_checks_test;
     _ = fold_test;
     _ = verb_forms;
     _ = verb_forms_test;

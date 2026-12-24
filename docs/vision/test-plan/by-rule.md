@@ -158,13 +158,13 @@
 
 | Rule | Vectors | Engine test | Layer | Step | Judgement |
 | --- | --- | --- | --- | --- | --- |
-| SPEC-MSG-01 | V-MSG-001–004, 006–011, 013–014, 027–028, 036, 080–081, 115–119 | VT-NET-03 | vectors | H1 | Every type of message |
+| SPEC-MSG-01 | V-MSG-001–004, 006–011, 013–014, 027–028, 036, 080–081, 115–120 | VT-NET-03 | vectors | H1 | Every type of message |
 | SPEC-MSG-02 | V-MSG-017–021 | VT-NET-03 | vectors | H1 | A name twice, NaN, 1e400 |
 | SPEC-MSG-03 | V-MSG-024, 026 | VT-NET-04 | fuzz | H1 | One byte over the size, one level too deep, and the memory used to find out |
 | SPEC-MSG-04 | V-MSG-022, 025 | VT-NET-03 | vectors | H1 | Half a surrogate; two spellings of é stay two texts |
 | SPEC-MSG-05 | V-CAN-009–012; V-MSG-023, 082–086 | VT-NET-03 | vectors | H1 | 2^53 is refused |
 | SPEC-MSG-06 | V-MSG-052, 057; V-NUM-001–010; V-PLAN-016 | VT-KERN-01 | vectors | A1 | The 16 vectors of numbers; 0.1 refused in VT-NET-03 |
-| SPEC-MSG-07 | V-CAN-001–007; V-MSG-102 | VT-PLAN-01 | vectors | A2 | The eight canonical vectors |
+| SPEC-MSG-07 | V-CAN-001–007; V-MSG-102 | VT-PLAN-01 | vectors | A2 | The 12 canonical vectors |
 | SPEC-MSG-08 | V-MSG-030, 033, 043, 067 | VT-NET-03 | vectors | H1 | Messages with two faults: the earlier one is named |
 | SPEC-MSG-09 | V-MSG-029–030, 114 | VT-NET-03 | vectors | H1 | A later protocol: `cannot_speak` with the list |
 | SPEC-MSG-10 | V-MSG-031 | VT-NET-03 | vectors | H1 | Unknown field at each level; `extra` unchanged through a merger in VT-NET-05 |

@@ -151,7 +151,7 @@ fn context(corpus: *const Corpus, options: hybrid.SearchOptions) fuzzy.Context {
 }
 
 fn expectMembers(a: std.mem.Allocator, ctx: fuzzy.Context, typed: []const u8, expected: []const []const u8) !void {
-    const members = try fuzzy.scan(a, ctx, typed);
+    const members = (try fuzzy.scan(a, ctx, typed)).members;
     if (members.len != expected.len) {
         std.debug.print("{s}: got", .{typed});
         for (members) |m| std.debug.print(" {s}({d},{d})", .{ m.term, m.distance, m.key_df });
@@ -168,14 +168,14 @@ test "trigger: 5 code points and Latin script; never below, never Tamil or mixed
     defer arena.deinit();
     const corpus = try sortedCorpus(arena.allocator(), &docs);
     const ctx = context(&corpus, .{});
-    try std.testing.expect(!ctx.triggers("dino")); // 4 code points
-    try std.testing.expect(ctx.triggers("dinox")); // 5
-    try std.testing.expect(ctx.triggers("fruhling"));
-    try std.testing.expect(ctx.triggers("naïve")); // accented Latin, df 0
-    try std.testing.expect(!ctx.triggers("naive")); // held
-    try std.testing.expect(!ctx.triggers("பழங்கல்")); // Tamil
-    try std.testing.expect(!ctx.triggers("caféபழ")); // mixed script
-    try std.testing.expect(!ctx.triggers("dinosaur")); // held in scope
+    try std.testing.expect(!(try ctx.triggers("dino"))); // 4 code points
+    try std.testing.expect((try ctx.triggers("dinox"))); // 5
+    try std.testing.expect((try ctx.triggers("fruhling")));
+    try std.testing.expect((try ctx.triggers("naïve"))); // accented Latin, df 0
+    try std.testing.expect(!(try ctx.triggers("naive"))); // held
+    try std.testing.expect(!(try ctx.triggers("பழங்கல்"))); // Tamil
+    try std.testing.expect(!(try ctx.triggers("caféபழ"))); // mixed script
+    try std.testing.expect(!(try ctx.triggers("dinosaur"))); // held in scope
 }
 
 test "trigger: a term held only outside the scope triggers; a visible title guards, a hidden one does not" {
@@ -185,15 +185,15 @@ test "trigger: a term held only outside the scope triggers; a visible title guar
     // `bones` is only under school/ (and in no file's name): outside the
     // prefix it is unmatched. `fossils` is also a visible file's name, so
     // the title guard (roots and labels, no prefix) holds it.
-    try std.testing.expect(!context(&corpus, .{}).triggers("bones"));
-    try std.testing.expect(context(&corpus, .{ .path_prefix = "r-home/home/" }).triggers("bones"));
-    try std.testing.expect(!context(&corpus, .{ .path_prefix = "r-home/home/" }).triggers("fossils"));
+    try std.testing.expect(!(try context(&corpus, .{}).triggers("bones")));
+    try std.testing.expect((try context(&corpus, .{ .path_prefix = "r-home/home/" }).triggers("bones")));
+    try std.testing.expect(!(try context(&corpus, .{ .path_prefix = "r-home/home/" }).triggers("fossils")));
     // `health` is only a visible file's folder name: the title guard holds.
-    try std.testing.expect(!context(&corpus, .{}).triggers("health"));
+    try std.testing.expect(!(try context(&corpus, .{}).triggers("health")));
     // `helicopter` is only in a label-hidden file's name: it triggers
     // without the label, and is guarded with it.
-    try std.testing.expect(context(&corpus, .{}).triggers("helicopter"));
-    try std.testing.expect(!context(&corpus, .{ .principal_labels = &.{"private"} }).triggers("helicopter"));
+    try std.testing.expect((try context(&corpus, .{}).triggers("helicopter")));
+    try std.testing.expect(!(try context(&corpus, .{ .principal_labels = &.{"private"} }).triggers("helicopter")));
 }
 
 // --------------------------------------------------------------- the scan
@@ -212,11 +212,11 @@ test "scan: the first-letter range, the order (distance, key df, bytes) and N = 
         try expectMembers(a, ctx, "ecolz", &.{});
         // baker (df 3) first, then df 1 by bytes: baked, bakel; bakes is cut.
         try expectMembers(a, ctx, "bakex", &.{ "baker", "baked", "bakel" });
-        const members = try fuzzy.scan(a, ctx, "bakex");
+        const members = (try fuzzy.scan(a, ctx, "bakex")).members;
         try std.testing.expectEqual(@as(u32, 3), members[0].key_df);
         for (members) |m| try std.testing.expectEqual(@as(f32, 1.0), m.weight);
         // Distance 2 weighs 0.5.
-        const two = try fuzzy.scan(a, ctx, "dinosuar");
+        const two = (try fuzzy.scan(a, ctx, "dinosuar")).members;
         try std.testing.expectEqual(@as(f32, 0.5), two[1].weight);
     }
 }
@@ -253,7 +253,7 @@ test "scan: a title-only candidate at key df 1, after a body word at a higher df
     defer arena.deinit();
     const a = arena.allocator();
     const corpus = try sortedCorpus(a, &docs);
-    const members = try fuzzy.scan(a, context(&corpus, .{}), "helth");
+    const members = (try fuzzy.scan(a, context(&corpus, .{}), "helth")).members;
     try std.testing.expectEqual(@as(usize, 2), members.len);
     try std.testing.expectEqualStrings("heath", members[0].term);
     try std.testing.expectEqual(@as(u32, 2), members[0].key_df);
@@ -623,4 +623,121 @@ test "the expansions and the lexical and title scores match the Python reference
     }
     try std.testing.expect(compared > 1000 and expanded_queries > 30 and planted >= 9);
     std.debug.print("S5-T3 fuzzy golden: {d} chunk scores in {d} expanded queries ({d} planted cases) within 1e-4\n", .{ compared, expanded_queries, planted });
+}
+
+// ------------------------------------------------- S6-T48: the run skip
+
+const lexical_segment = @import("core").lexical_segment;
+
+/// The members `scan` must give, by the definition: every dictionary term
+/// that shares the typed word's first code point, within the distance.
+fn bruteMembers(a: std.mem.Allocator, index: postings.Index, typed: []const u8, k: u8) ![]const []const u8 {
+    const first = typed[0..try std.unicode.utf8ByteSequenceLength(typed[0])];
+    const Found = struct { term: []const u8, distance: u8, df: u32 };
+    var found = std.ArrayList(Found).empty;
+    for (index.terms) |entry| {
+        if (!std.mem.startsWith(u8, entry.term, first)) continue;
+        const d = (try fuzzy.distanceWithin(a, typed, entry.term, k)) orelse continue;
+        if (d != 0) try found.append(a, .{ .term = entry.term, .distance = d, .df = entry.document_frequency });
+    }
+    std.mem.sort(Found, found.items, {}, struct {
+        fn less(_: void, x: Found, y: Found) bool {
+            if (x.distance != y.distance) return x.distance < y.distance;
+            if (x.df != y.df) return x.df > y.df;
+            return std.mem.order(u8, x.term, y.term) == .lt;
+        }
+    }.less);
+    const out = try a.alloc([]const u8, @min(found.items.len, fuzzy.max_expansions));
+    for (out, found.items[0..out.len]) |*to, from| to.* = from.term;
+    return out;
+}
+
+test "S6-T48: the scan over an encoded dictionary, which skips the runs a prefix rules out, finds what measuring every term finds" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var prng = std.Random.DefaultPrng.init(6);
+    const random = prng.random();
+    // Few letters, so that many terms are near each other and prefixes are long runs.
+    const letters = [_][]const u8{ "a", "b", "c", "d", "é", "ß" };
+    var words = std.ArrayList([]const u8).empty;
+    for (0..4000) |_| {
+        var word = std.ArrayList(u8).empty;
+        for (0..3 + random.uintLessThan(usize, 9)) |_| try word.appendSlice(a, letters[random.uintLessThan(usize, if (random.boolean()) 3 else letters.len)]);
+        try words.append(a, try word.toOwnedSlice(a));
+    }
+    const documents = try a.alloc(hybrid.Document, 40);
+    const tokens = try a.alloc([][]const u8, documents.len);
+    for (documents, tokens, 0..) |*document, *list, i| {
+        list.* = try a.alloc([]const u8, 100);
+        for (list.*) |*token| token.* = words.items[random.uintLessThan(usize, words.items.len)];
+        document.* = .{ .id = try std.fmt.allocPrint(a, "d{d}", .{i}), .text = "", .path = "r-home/x.md", .start_line = 1, .end_line = 1 };
+    }
+    const built = try lexical_segment.sortedForV3(a, try lexical_build.build(a, documents, tokens));
+    const bytes = try lexical_segment.encodeV3Alloc(a, built);
+    var no_terms: [0]postings.TermEntry = .{};
+    var no_postings: [0]postings.Posting = .{};
+    const opened = try lexical_segment.decodeWith(bytes, &no_terms, &no_postings, try a.alloc(u32, documents.len), .{ .encoded = .{ .io = std.testing.io, .allocator = std.testing.allocator } });
+    defer opened.dictionary.?.destroy();
+    try std.testing.expect(built.terms.len > 64 * 20);
+    var with_members: usize = 0;
+    for (0..600) |round| {
+        var word = std.ArrayList(u8).empty;
+        if (round % 3 == 0) {
+            for (0..5 + random.uintLessThan(usize, 7)) |_| try word.appendSlice(a, letters[random.uintLessThan(usize, letters.len)]);
+        } else {
+            // A dictionary word with a letter added or one put in front of its end.
+            const base = words.items[random.uintLessThan(usize, words.items.len)];
+            try word.appendSlice(a, base);
+            if (round % 3 == 1) try word.appendSlice(a, "d") else try word.appendSlice(a, "éa");
+        }
+        const typed = word.items;
+        const k = fuzzy.maxDistance(fuzzy.codePointCount(typed));
+        if (k == 0) continue;
+        const want = try bruteMembers(a, built, typed, k);
+        const got = (try fuzzy.scan(a, .{ .allocator = a, .index = opened, .documents = documents, .options = .{} }, typed)).members;
+        try std.testing.expectEqual(want.len, got.len);
+        for (want, got) |w, g| try std.testing.expectEqualStrings(w, g.term);
+        if (got.len != 0) with_members += 1;
+    }
+    try std.testing.expect(with_members > 100);
+}
+
+test "S6-T48 ruling 31: a mistyped word over terms changed under the handle answers or errs, never ends the process" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var prng = std.Random.DefaultPrng.init(31);
+    const random = prng.random();
+    const letters = [_][]const u8{ "a", "b", "c", "d", "é" };
+    const documents = try a.alloc(hybrid.Document, 4);
+    const tokens = try a.alloc([][]const u8, documents.len);
+    for (documents, tokens, 0..) |*document, *list, i| {
+        list.* = try a.alloc([]const u8, 300);
+        for (list.*) |*token| {
+            var word = std.ArrayList(u8).empty;
+            for (0..3 + random.uintLessThan(usize, 6)) |_| try word.appendSlice(a, letters[random.uintLessThan(usize, letters.len)]);
+            token.* = try word.toOwnedSlice(a);
+        }
+        document.* = .{ .id = try std.fmt.allocPrint(a, "d{d}", .{i}), .text = "", .path = "r-home/x.md", .start_line = 1, .end_line = 1 };
+    }
+    const built = try lexical_segment.sortedForV3(a, try lexical_build.build(a, documents, tokens));
+    const bytes = try lexical_segment.encodeV3Alloc(a, built);
+    var no_terms: [0]postings.TermEntry = .{};
+    var no_postings: [0]postings.Posting = .{};
+    const opened = try lexical_segment.decodeWith(bytes, &no_terms, &no_postings, try a.alloc(u32, documents.len), .{ .encoded = .{ .io = std.testing.io, .allocator = std.testing.allocator } });
+    defer opened.dictionary.?.destroy();
+    const entries: []u8 = @constCast(opened.dictionary.?.entries);
+    const copy = try a.dupe(u8, entries);
+    var refused: usize = 0;
+    for (0..1500) |_| {
+        @memcpy(entries, copy);
+        const bad = [_]u8{ 0x80, 0xC3, 0xE0, 0xF0, 0xFF };
+        for (0..1 + random.uintLessThan(usize, 8)) |_| entries[random.uintLessThan(usize, entries.len)] = bad[random.uintLessThan(usize, bad.len)];
+        var typed = std.ArrayList(u8).empty;
+        for (0..6) |_| try typed.appendSlice(a, letters[random.uintLessThan(usize, letters.len)]);
+        if (fuzzy.scan(a, .{ .allocator = a, .index = opened, .documents = documents, .options = .{} }, typed.items)) |_| {} else |_| refused += 1;
+    }
+    @memcpy(entries, copy);
+    try std.testing.expect(refused > 100);
 }

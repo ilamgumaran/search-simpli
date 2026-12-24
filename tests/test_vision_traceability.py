@@ -48,6 +48,102 @@ def rules() -> Counter:
     return Counter(rule for path in SPEC.glob("[0-9][0-9]-*.md") for rule in RULE.findall(read(path)))
 
 
+WORDS = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split()
+
+
+def number(said: str) -> int | str:
+    """`16` or `sixteen` as 16; any other word as itself, which equals no count."""
+    if said.isdigit():
+        return int(said)
+    return WORDS.index(said.lower()) + 1 if said.lower() in WORDS else said
+
+
+def vectors() -> list[dict]:
+    return [vector for path in sorted((SPEC / "vectors").glob("*.json")) for vector in json.loads(read(path))["vectors"]]
+
+
+def dicts(value: object):
+    """Every object inside a value, itself included."""
+    if isinstance(value, dict):
+        yield value
+        value = list(value.values())
+    if isinstance(value, list):
+        for part in value:
+            yield from dicts(part)
+
+
+def counted_places() -> list[tuple[str, str, list[int]]]:
+    """(page, sentence, true numbers) for each place under `docs/vision` that says how many vectors of a kind,
+    or with a property, there are (S9-T13). Each pair of parentheses in the sentence is one number."""
+    all_vectors = vectors()
+    kinds = Counter(vector["kind"] for vector in all_vectors)
+
+    def of(*names: str) -> int:
+        return sum(kinds[name] for name in names)
+
+    titled = sum(vector["kind"] == "score" and vector["input"]["evidence"]["title_length"] is not None for vector in all_vectors)
+
+    def values_of_b(plan: dict) -> set:
+        """The `b` of each field of `norms`, and of the title part where the plan has one."""
+        title = plan.get("title_part")
+        fields = [*plan["norms"].values(), *([title] if isinstance(title, dict) else [])]
+        return {field.get("b") for field in fields}
+
+    unlike_b = sum(
+        any(len(values_of_b(part)) > 1 for part in dicts(vector["input"]) if isinstance(part.get("norms"), dict))
+        for vector in all_vectors
+    )
+    scoring = of("contribution", "number")
+    plans = of("plan", "plan_id", "score", "step", "bound", "words", "canonical")
+    joins = [of(name) for name in ("tree", "pages", "unlike", "askers", "beat")]
+    sets = of("cover", "state", "fresh", "recompute")
+    messages = of("message", "fetch", "children")
+    a1, a2, a3 = "tasks/A1-prepared-kernel.md", "tasks/A2-plan-and-one-loop.md", "tasks/A3-one-join.md"
+    e1, e2 = "tasks/E1-several-indexes-one-ranking.md", "tasks/E2-a-set-for-hosts.md"
+    h1, t01 = "tasks/H1-node-and-simulator.md", "tasks/T-01-vector-runner.md"
+    by_rule, by_step = "test-plan/by-rule.md", "test-plan/by-step.md"
+
+    def step_row(test: str, sentence: str) -> str:
+        return rf"(?m)^\| \*\*{test}\*\* \|.*{sentence}"
+
+    def rule_row(rule: str, sentence: str) -> str:
+        return rf"(?m)^\| {rule} \|.*{sentence}"
+
+    return [
+        ("open-questions.md", r"(?m)^\| VQ-106 \|.*?(\d+) vectors since suite 0\.3", [of("cut")]),
+        ("spec/13-passages.md", r"\(V-CUT-001 to V-CUT-(\d+)\)", [of("cut")]),
+        (a1, r"all (\d+) vectors of the kinds `contribution` and `number`", [scoring]),
+        (a1, r"\| D-VEC, (\d+) vectors \|", [scoring]),
+        (a2, r"since (\d+) vectors of the specification use different ones", [unlike_b]),
+        (a2, r"VT-PLAN-01: (\d+) vectors", [plans]),
+        (a3, r"of the (\d+) vectors of the kind `tree`", [of("tree")]),
+        (a3, r"the two numbers add up to (\d+)", [of("tree")]),
+        (e1, r"the (\d+) vectors of the kinds `tree` \((\d+)\), `pages` \((\d+)\), `unlike` \((\d+)\), `askers` \((\d+)\) and `beat` \((\d+)\)", [sum(joins), *joins]),
+        (e2, r"the (\d+) vectors of the kinds `cover`, `state`, `fresh`, `recompute`", [sets]),
+        (h1, r"the (\d+) vectors of the kinds `message`, `fetch` and `children`", [messages]),
+        (t01, r"claims `number` \((\d+)\)", [of("number")]),
+        (t01, r"and `contribution` \((\d+)\)", [of("contribution")]),
+        (t01, r"`cut` \((\d+)\)", [of("cut")]),
+        (t01, r"(\d+) vectors of `number` and `contribution`", [scoring]),
+        (by_rule, rule_row("SPEC-TEXT-03", r"the (\w+) vectors in VT-PLAN-01"), [of("words")]),
+        (by_rule, rule_row("SPEC-SCORE-06", r"All (\w+) vectors of one word's part"), [of("contribution")]),
+        (by_rule, rule_row("SPEC-SCORE-09", r"The (\w+) vectors with a title"), [titled]),
+        (by_rule, rule_row("SPEC-SCORE-10", r"The (\w+) vectors at the edges of a step"), [of("step")]),
+        (by_rule, rule_row("SPEC-SCORE-12", r"The (\w+) bounds;"), [of("bound")]),
+        (by_rule, rule_row("SPEC-MSG-06", r"The (\w+) vectors of numbers"), [of("number")]),
+        (by_rule, rule_row("SPEC-MSG-07", r"The (\w+) canonical vectors"), [of("canonical")]),
+        (by_rule, rule_row("SPEC-MSG-13", r"The (\w+) vectors of states"), [of("state")]),
+        (by_rule, rule_row("SPEC-RIGHTS-12", r"The (\w+) vectors of freshness"), [of("fresh")]),
+        (by_step, step_row("VT-KERN-01", r"D-VEC, (\d+) vectors"), [scoring]),
+        (by_step, step_row("VT-PLAN-01", r"D-VEC, (\d+) vectors"), [plans]),
+        (by_step, step_row("VT-LIST-02", r"D-VEC, from the (\d+) of that kind"), [of("tree")]),
+        (by_step, step_row("VT-SET-02", r"D-VEC, (\d+) vectors"), [sum(joins)]),
+        (by_step, step_row("VT-SET-06", r"D-VEC, (\d+) vectors"), [sets]),
+        (by_step, step_row("VT-NET-03", r"D-VEC, (\d+) vectors"), [messages]),
+        (by_step, step_row("VT-NET-13", r"`erase`, D-VEC, (\d+) vectors"), [of("erase")]),
+    ]
+
+
 class TestPlanNamesEverything(unittest.TestCase):
     def assert_once_each(self, wanted: Counter, found: Counter) -> None:
         self.assertGreater(len(wanted), 0, "the source names nothing: the pattern no longer fits it")
@@ -110,6 +206,8 @@ class TestPlanNamesEverything(unittest.TestCase):
 
 class TablesAgree(unittest.TestCase):
     """What one table says of a test, a count or a tool, against the table it was taken from (S8-T9, rulings 1 and 10)."""
+
+    maxDiff = None  # a failure names every page (S9-T13, ruling 9)
 
     @staticmethod
     def sections() -> list[tuple[str, str]]:
@@ -198,6 +296,21 @@ class TablesAgree(unittest.TestCase):
             "tasks/T-01-vector-runner.md", "tasks/H1-node-and-simulator.md",
         }
         self.assertEqual([], sorted(today - set(found)), f"no count read here; pages found: {sorted(found)}")
+
+    def test_every_count_of_vectors_by_kind_is_the_files_own(self) -> None:
+        """S9-T13. The places are listed in `counted_places`: a sentence reworded or gone fails here, it does not
+        leave the test. A count in a new place is held only once it is listed there."""
+        unread, wrong = [], []
+        for page, sentence, true in counted_places():
+            found = re.findall(sentence, read(VISION / page))
+            if not found:
+                unread.append(f"{page}: {sentence}")
+            for match in found:
+                said = [number(word) for word in (match if isinstance(match, tuple) else (match,))]
+                if said != true:
+                    wrong.append(f"{page}: says {said}, there are {true}: {sentence}")
+        self.assertEqual([], wrong)
+        self.assertEqual([], unread, "no count read at these places")
 
     def test_every_kind_of_vector_has_a_step_and_its_true_count(self) -> None:
         kinds: dict[str, int] = {}
