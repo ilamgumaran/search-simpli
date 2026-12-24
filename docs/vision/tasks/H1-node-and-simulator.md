@@ -22,7 +22,7 @@ By [an instance among others](../design/instance-among-others.md): `net/node.zig
 
 ## Tests named in the plan
 
-VT-NET-03 (the 135 vectors of the kinds `message`, `fetch` and `children`), VT-NET-04 (random bytes to every reader), VT-NET-05 (10,000 questions at 2 to 1,000 nodes: every sum of coverage right, lists equal to one sort), VT-NET-06 (same events, same actions), VT-NET-07 (a million invented leaves, for counting and memory; no right can name so many), VT-NET-23 (what a node writes down holds no word of a question; twenty planted faults are traced), VT-NET-24 (a refusal with nothing but its code), VT-NET-25 (a small test host sends no byte over an open or unproved connection), VT-PHONE-01 for the library's bytes. Tools: TB-01, TB-11, TB-18.
+VT-NET-03 (the 149 vectors of the kinds `message`, `fetch` and `children`), VT-NET-04 (random bytes to every reader), VT-NET-05 (10,000 questions at 2 to 1,000 nodes: every sum of coverage right, lists equal to one sort), VT-NET-06 (same events, same actions), VT-NET-07 (a million invented leaves, for counting and memory; no right can name so many), VT-NET-23 (what a node writes down holds no word of a question; twenty planted faults are traced), VT-NET-24 (a refusal with nothing but its code), VT-NET-25 (a small test host sends no byte over an open or unproved connection), VT-PHONE-01 for the library's bytes. Tools: TB-01, TB-11, TB-18.
 
 ## What must be designed before this is cut in detail
 

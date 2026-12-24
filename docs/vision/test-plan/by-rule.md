@@ -116,20 +116,20 @@
 | SPEC-ANSWER-04 | V-MSG-047–048 | VT-SET-02 | vectors | E1 | The table sorted, each partition once |
 | SPEC-ANSWER-05 | V-MSG-006, 052–053 | VT-SET-02 | vectors | E1 | Nothing left out of a hit |
 | SPEC-ANSWER-06 | V-MSG-006 | VT-NET-13 | property | H3 | Owner, server, term, sequence and age of a copy |
-| SPEC-ANSWER-07 | V-REC-001–003 | VT-NET-11 | simulator | H2 | A made-up score does not come out of the hit's own counts: dropped |
+| SPEC-ANSWER-07 | V-CHILD-028–031; V-REC-001–003 | VT-NET-11 | simulator | H2 | A made-up score does not come out of the hit's own counts: dropped |
 | SPEC-ANSWER-08 | V-TREE-008 | VT-SET-03 | property | E1 | Ten copies: the first eight by name |
-| SPEC-ANSWER-09 | V-MSG-046; V-PAGE-004; V-TREE-013; V-UNL-001 | VT-SET-03 | property | E1 | Every reason appears in the draws, and `exact` never without its cause |
+| SPEC-ANSWER-09 | V-CHILD-028–032; V-MSG-046; V-PAGE-004; V-TREE-013; V-UNL-001 | VT-SET-03 | property | E1 | Every reason appears in the draws, and `exact` never without its cause |
 | SPEC-ANSWER-10 | V-COVER-001–002, 007–008; V-MSG-044, 050 | VT-SET-05 | unit | E2 | Ten states, one part each |
 | SPEC-ANSWER-11 | V-COVER-001–002, 014 | VT-NET-05 | simulator | H1 | The sums hold at every level of every tree |
 | SPEC-ANSWER-12 | none | VT-NET-17 | simulator | H4 | A node with an old map says so, or is found out by the count |
 | SPEC-ANSWER-13 | V-ASK-001; V-BEAT-001–002; V-COVER-001–002; V-PAGE-003 | VT-SET-02 | vectors | E1 | The digests of the vectors; two askers with unlike labels, one digest, two lists; two values of `beat`, the same |
 | SPEC-ANSWER-14 | V-CHILD-018; V-COVER-003, 009; V-MSG-045 | VT-SET-06 | vectors | E2 | Forty missing parts, 32 named, the bound over all |
-| SPEC-ANSWER-15 | V-CHILD-014; V-COVER-003–006, 010, 013 | VT-SET-05 | unit | E2 | Each missing part searched afterwards: where something would have changed, `no` was not said |
+| SPEC-ANSWER-15 | V-CHILD-014, 028–032; V-COVER-003–006, 010, 013 | VT-SET-05 | unit | E2 | Each missing part searched afterwards: where something would have changed, `no` was not said |
 | SPEC-ANSWER-16 | V-ASK-002–004; V-TREE-023 | VT-SET-02 | vectors | E1 | Three askers, the word itself: `none` only with a declared list and all its labels. Before a list can be declared it is always `possible`: VT-EVID-03 at C1 |
 | SPEC-ANSWER-18 | V-MSG-075; V-TREE-046–048 | VT-SET-05 | unit | E2 | A part taken away: the counts stand, and the word is `answered` |
 | SPEC-ANSWER-17 | V-COVER-011–012 | VT-EVID-06 | unit | C2 | The sentence for "nothing matches" and that for "nothing found in what answered" |
 | SPEC-ANSWER-19 | V-CHILD-013–014; V-MSG-087–101, 108 | VT-NET-11 | simulator | H2 | Each lie of list A told by a child: found, and named |
-| SPEC-ANSWER-20 | V-CHILD-002–012, 017–018 | VT-NET-11 | simulator | H2 | Each lie of list B told by a child: found, and named |
+| SPEC-ANSWER-20 | V-CHILD-002–012, 017–032 | VT-NET-11 | simulator | H2 | Each lie of list B told by a child: found, and named |
 
 ## [Part 7. Merging](../spec/07-merging.md)
 
@@ -146,13 +146,13 @@
 | SPEC-MERGE-09 | V-PAGE-001–002, 004–007 | VT-SET-07 | property | E2 | Page after page equals the long list |
 | SPEC-MERGE-10 | V-PAGE-003 | VT-SET-07 | property | E2 | An update between two pages |
 | SPEC-MERGE-11 | V-TREE-001, 028–035, 042–043 | VT-SET-03 | property | E1 | Every shape and order of arrival, copies with unlike side values too |
-| SPEC-MERGE-12 | V-TREE-027 | VT-SET-02 | vectors | E1 | Two channels through a tree stay two |
+| SPEC-MERGE-12 | V-CHILD-023–025; V-TREE-027 | VT-SET-02 | vectors | E1 | Two channels through a tree stay two |
 | SPEC-MERGE-13 | V-BEAT-001–002 | VT-LIST-03 | property | A3 | Nothing equal to the score to beat is left out |
 | SPEC-MERGE-14 | none | VT-SET-02 | vectors | E1 | No list of a third kind leaves a leaf or a join |
 | SPEC-MERGE-15 | V-TREE-024–026, 038, 046, 054–055 | VT-VALUE-06 | property | D3 | Joined counts hold the truth over the parts that answered |
 | SPEC-MERGE-17 | V-PLAN-067 | VT-SET-07 | property | E2 | The 1,001st group: no cursor, and the answer says the list goes on |
 | SPEC-MERGE-16 | V-CHILD-016; V-COVER-002, 008, 011–012 | VT-NET-05 | simulator | H1 | Silent and refusing children are counted, and the answer comes in time |
-| SPEC-MERGE-18 | V-CHILD-001–015, 017–018 | VT-NET-11 | simulator | H2 | One liar among honest children: his partitions `invalid`, their hits all there |
+| SPEC-MERGE-18 | V-CHILD-001–015, 017–027 | VT-NET-11 | simulator | H2 | One liar among honest children: his partitions `invalid`, their hits all there |
 
 ## [Part 8. Messages](../spec/08-messages.md)
 
@@ -162,7 +162,7 @@
 | SPEC-MSG-02 | V-MSG-017–021 | VT-NET-03 | vectors | H1 | A name twice, NaN, 1e400 |
 | SPEC-MSG-03 | V-MSG-024, 026 | VT-NET-04 | fuzz | H1 | One byte over the size, one level too deep, and the memory used to find out |
 | SPEC-MSG-04 | V-MSG-022, 025 | VT-NET-03 | vectors | H1 | Half a surrogate; two spellings of é stay two texts |
-| SPEC-MSG-05 | V-MSG-023, 082–086 | VT-NET-03 | vectors | H1 | 2^53 is refused |
+| SPEC-MSG-05 | V-CAN-009–012; V-MSG-023, 082–086 | VT-NET-03 | vectors | H1 | 2^53 is refused |
 | SPEC-MSG-06 | V-MSG-052, 057; V-NUM-001–010; V-PLAN-016 | VT-KERN-01 | vectors | A1 | The 16 vectors of numbers; 0.1 refused in VT-NET-03 |
 | SPEC-MSG-07 | V-CAN-001–007; V-MSG-102 | VT-PLAN-01 | vectors | A2 | The eight canonical vectors |
 | SPEC-MSG-08 | V-MSG-030, 033, 043, 067 | VT-NET-03 | vectors | H1 | Messages with two faults: the earlier one is named |
@@ -196,7 +196,7 @@
 | SPEC-RIGHTS-09 | none | VT-NET-22 | simulator | H5 | The old owner comes back and is refused |
 | SPEC-RIGHTS-10 | none | VT-NET-13 | property | H3 | Changes of a lower term, after a higher one was seen |
 | SPEC-RIGHTS-11 | V-CHILD-017; V-COVER-014; V-FRESH-008–010; V-MSG-006, 107–108 | VT-NET-13 | property | H3 | The age by a clock that is set, over two copies in a row |
-| SPEC-RIGHTS-12 | V-CHILD-010, 017; V-FRESH-001–010 | VT-SET-06 | vectors | E2 | The seven vectors of freshness |
+| SPEC-RIGHTS-12 | V-CHILD-010, 017, 019–022; V-FRESH-001–010 | VT-SET-06 | vectors | E2 | The ten vectors of freshness |
 | SPEC-RIGHTS-13 | V-MSG-014, 070 | VT-NET-13 | property | H3 | A copy without leave is not made; labels applied. The leave itself is asked in review |
 | SPEC-RIGHTS-14 | V-ERASE-001–004; V-MSG-015–016, 111–113 | VT-NET-13 | property | H3 | Text looked for in every file of the copy after `erased` |
 | SPEC-RIGHTS-15 | none | VT-NET-13 | property | H3 | The clock set one second past the day |
