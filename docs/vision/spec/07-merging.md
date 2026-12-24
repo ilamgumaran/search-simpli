@@ -55,8 +55,15 @@ The merge classes are those of the [vision](../distributed-search.md#10-when-one
 ## 3. One path for each partition
 
 **SPEC-MERGE-08.** A parent MUST name to each child the partitions it is to cover, MUST NOT name one partition to two children, and MUST treat a child that answers for another partition, or whose coverage does not add up to what it was given, as `invalid`.
-*Why:* once two branches have cut their lists, results of a stale copy cannot be taken out again; and a partition counted twice makes the report false.
-*Test:* V-MSG-035, V-PATH-001 to V-PATH-004.
+*Why:* once two branches have cut their lists, results of a stale copy cannot be taken out again; and a partition counted twice makes the report false. For the same reason there is one answer, or a noted silence, for each child asked, and neither more nor fewer.
+*Test:* V-MSG-035, V-PATH-001 to V-PATH-004, V-CHILD-008, V-CHILD-009, V-PATH-005, V-PATH-006.
+
+**What a parent can check of this, and what not.** An answer gives a *number* for each state. It names only the partitions its hits come from, the first 32 missing ones and the oldest. So a parent sees a wrong sum, a partition from outside the cover, and one that is named as searched and as missing. It does **not** see which partitions a child means by `answered` or by `skipped` when no hit names them. A child that searched one part twice and
+another not at all, or that calls a part skipped that it never looked at, sends the same bytes as an honest one. `test_what_a_parent_cannot_see` shows it. A list of states, one for each partition of the cover, would let a parent check that every part has exactly one; it would still be the child's word. Whether to send it, and what it costs, is VQ-310.
+
+**SPEC-MERGE-18.** A parent MUST make the checks of SPEC-ANSWER-19 and SPEC-ANSWER-20 on each child's answer before it joins it, MUST count every partition it gave to a child whose answer fails one as `invalid`, with the bound of the plan, and MUST let the answers of the other children stand.
+*Why:* one false child must cost its own part and nothing else. Refusing the whole question would let any child end every question; joining what is false would spoil the hits of all.
+*Test:* V-CHILD-001 to V-CHILD-015; `test_an_honest_answer_passes_every_check`.
 
 **SPEC-MERGE-11.** The joined answer, its cut counts and an answer labelled `unlike_doubles` excepted, MUST be the same for every shape of tree, every order of arrival, and when one child's answer arrives twice.
 *Why:* then the shape can be chosen for speed alone. Every other freedom in this specification rests on this rule.
@@ -68,7 +75,7 @@ The merge classes are those of the [vision](../distributed-search.md#10-when-one
 
 **SPEC-MERGE-16.** A merger whose child is silent, late or refuses MUST answer in time with what it has and count each of that child's partitions in the state that fits; it MUST NOT fail as a whole, and MUST NOT leave the child out of the report.
 *Why:* in a thousand parts one is always missing.
-*Test:* V-COVER-002, V-COVER-008, V-COVER-011, V-COVER-012.
+*Test:* V-COVER-002, V-COVER-008, V-COVER-011, V-COVER-012, V-CHILD-016.
 
 ## 4. Page two
 

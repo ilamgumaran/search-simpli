@@ -19,6 +19,7 @@ import math
 import re
 import struct
 import unicodedata
+from collections import Counter
 from pathlib import Path
 
 PROTOCOL = "0.3"
@@ -570,7 +571,11 @@ def title_score(plan: dict, counts: list, length: int) -> float:
 
 def score_from_evidence(plan: dict, evidence: dict) -> float:
     """SPEC-ANSWER-07: what the asker recomputes from the counts in a hit."""
+    def no(reason: str) -> None:
+        raise Refused("invalid", reason)
+
     plan = full_plan(plan)
+    _check_evidence(plan, evidence, no)
     score = body_score(plan, evidence["counts"], evidence["lengths"])
     if evidence["title_length"] is not None:
         score = add(score, title_score(plan, evidence["title_counts"], evidence["title_length"]))
@@ -871,7 +876,7 @@ def over_of(coverage: dict) -> str:
 def merge_facets(facet: dict, parts: list, over: str = "all") -> dict:
     """SPEC-MERGE-15: every count has a least and a most, over the parts that answered.
     What a part did not list may still be there, up to what that part says it left out."""
-    counts = {}
+    counts = {n: [0, 0] for n in range(len(facet["ranges"] or []))}          # listed also when nobody answered
     for value in {row[0] for part in parts for row in part["counts"]}:
         rows = [next((r[1:] for r in part["counts"] if r[0] == value), [0, part["others_at_most"]]) for part in parts]
         low = sum(r[0] for r in rows) if facet["adds_up"] else max(r[0] for r in rows)
@@ -994,6 +999,8 @@ def merge(plan: dict, parts: list, covers: list | None = None) -> dict:
     the partitions the parent named to each child."""
     plan = full_plan(plan)
     if covers is not None:
+        if len(parts) != len(covers):
+            raise Refused("invalid", "not one answer, or silence, for each child that was asked")
         every = [p for cover in covers for p in cover]
         if len(set(every)) != len(every):
             raise Refused("invalid", "one partition was given to two children")
@@ -1042,32 +1049,189 @@ def to_message(plan: dict, joined: dict, sender: str, question: str) -> dict:
             "facets": joined["facets"], "coverage": {"known": known(joined["coverage"]), **joined["coverage"]}}
 
 
+def _rising(names: list) -> bool:
+    """Each once, sorted by their UTF-8 bytes."""
+    return names == sorted(set(names), key=lambda p: p.encode("utf-8"))
+
+
 def check_answer(message: dict) -> None:
-    """SPEC-ANSWER: what a schema cannot say about an answer."""
+    """SPEC-ANSWER-19: what is wrong with an answer by itself, whoever reads it. A schema
+    cannot say these. What needs the question stands in `check_answer_to`."""
+    def no(reason: str) -> None:
+        raise Refused("invalid", reason)
+
     coverage = message["coverage"]
-    if coverage["known"] != known(coverage):
-        raise Refused("invalid", "the coverage does not add up")
-    missing = sum(coverage[state] for state in MISSING)
-    if len(coverage["missing"]) > missing or bool(missing) != (coverage["missing_bound"] is not None):
-        raise Refused("invalid", "the missing parts do not add up")
-    if any(facet["over"] != over_of(coverage) for facet in message["facets"]):
-        raise Refused("invalid", "a facet does not say what its counts are over")
+    _check_coverage(coverage, no)
     names = [row["partition"] for row in message["partitions"]]
-    if names != sorted(set(names), key=lambda p: p.encode("utf-8")):
-        raise Refused("invalid", "the partitions are not in order, or one stands twice")
+    if not _rising(names):
+        no("the partitions are not in order, or one stands twice")
+    if len(names) > coverage["answered"] + coverage["partial"]:
+        no("more partitions with hits than answered")
+    if set(names) & {row["partition"] for row in coverage["missing"] if row["state"] != "partial"}:
+        no("a partition with hits is reported as missing")
+    for facet in message["facets"]:
+        if facet["over"] != over_of(coverage):
+            no("a facet does not say what its counts are over")
+        rows = facet["counts"]
+        if not all(_is(low, "integer") and _is(high, "integer") and low <= high for _, low, high in rows):
+            no("a count has no least and most, or the least is above the most")
+        if len({(isinstance(name, str), name) for name, _, _ in rows}) != len(rows):
+            no("one value counted twice in a facet")
+    if len({entry["channel"] for entry in message["lists"]}) != len(message["lists"]):
+        no("two lists of one channel")
     for entry in message["lists"]:
         if entry["exact"] == bool(entry["why_not_exact"]):
-            raise Refused("invalid", "exact and its reasons do not agree")
+            no("exact and its reasons do not agree")
+        if {"rescored": "rescored", "rank": "ranks_only"}.get(entry["merge"]) not in (None, *entry["why_not_exact"]):
+            no("a list of another merge class does not say so")
         seen = set()
         for hit in entry["hits"]:
             if entry["channel"] == "words" and not (hit["score"] >= 0 and is_binary32(hit["score"])) \
                     or entry["channel"] == "vectors" and not (_is(hit["score"], "integer") or is_binary32(hit["score"])):
-                raise Refused("invalid", "a score of another kind than its list's")
-            if any(p >= len(names) for p in [hit["p"], *hit["also_at"]]):
-                raise Refused("invalid", "a hit names no partition")
+                no("a score of another kind than its list's")
+            if (hit["evidence"] is None) != (entry["channel"] == "vectors"):
+                no("evidence belongs to the list of words, and only there")
+            places = [hit["p"], *hit["also_at"]]
+            if places[-1] >= len(names) or any(a >= b for a, b in zip(places, places[1:])):
+                no("a hit names no partition, one twice, or not the first by its bytes")
+            if hit["lines"] is not None and hit["lines"][0] > hit["lines"][1]:
+                no("the last line stands before the first")
             if identity(hit) in seen:
-                raise Refused("invalid", "one result twice in a list")
+                no("one result twice in a list")
             seen.add(identity(hit))
+
+
+def _check_coverage(coverage: dict, no) -> None:
+    """The report of an answer: numbers that no search can have produced."""
+    if coverage["known"] != known(coverage):
+        no("the coverage does not add up")
+    if coverage["documents_covered"] > coverage["documents_known"]:
+        no("more documents covered than known")
+    if not coverage["answered"] and coverage["data_digest"] != "0" * 64:
+        no("a digest of the data of parts, and no part answered")
+    if not coverage["answered"] + coverage["partial"] and (coverage["documents_covered"] or coverage["oldest"]):
+        no("documents covered or a copy's age, and no part answered")
+    if coverage["answered"] and not coverage["oldest"]:
+        no("parts answered, and the oldest is not named")
+    rows, count = coverage["missing"], Counter(row["state"] for row in coverage["missing"])
+    missing = sum(coverage[state] for state in MISSING)
+    if len(rows) != min(MISSING_LIMIT, missing) or any(n > coverage[state] for state, n in count.items()):
+        no("the missing parts do not add up")
+    if not _rising([row["partition"] for row in rows]):
+        no("the missing parts are not in order, or one stands twice")
+    worst = coverage["missing_bound"]
+    if bool(missing) != (worst is not None):
+        no("a bound for missing parts, and none is missing, or the other way round")
+    if any(row["bound"] > worst["bound"] or (row["basis"], worst["basis"]) == ("card", "plan") for row in rows):
+        no("the bound over all missing parts is weaker than that of one of them")
+
+
+def check_answer_to(message: dict, plan: dict, cover: list, fresh: dict) -> None:
+    """SPEC-ANSWER-20: does this answer fit what was asked? For whoever sent the question:
+    the asker, or a merger to each of its children. `check_answer` comes first."""
+    def no(reason: str) -> None:
+        raise Refused("invalid", reason)
+
+    plan, coverage = full_plan(plan), message["coverage"]
+    if message["plan_id"] != plan_id(plan):
+        no("the answer names another plan")
+    names = [row["partition"] for row in message["partitions"]]
+    spoken = {*names, *(row["partition"] for row in coverage["missing"])}
+    if coverage["oldest"]:
+        spoken.add(coverage["oldest"]["partition"])
+    if coverage["known"] != len(cover) or not spoken <= set(cover):
+        no("the answer speaks of more or less than it was asked to cover")
+    if any(freshness(fresh, row) != "answered" for row in message["partitions"]):
+        no("a copy older than was asked for was searched")
+    channels = ["words"] * bool(plan["groups"] or plan["vector"] is None) + ["vectors"] * (plan["vector"] is not None)
+    if [entry["channel"] for entry in message["lists"]] != channels:
+        no("not the lists the plan asks for")
+    for entry in message["lists"]:
+        _check_list(plan, entry, no)
+    if [(f["value"], f["counted"]) for f in message["facets"]] != [(f["value"], f["counted"]) for f in plan["facets"]]:
+        no("not the facets the plan asks for")
+    for asked, facet in zip(plan["facets"], message["facets"]):
+        rows = [row[0] for row in facet["counts"]]
+        if rows != list(range(len(asked["ranges"]))) if asked["ranges"] is not None \
+                else len(rows) > asked["most"] or not all(isinstance(name, str) for name in rows):
+            no("a facet lists something else than was asked")
+
+
+def _check_list(plan: dict, entry: dict, no) -> None:
+    channel, hits, cap = entry["channel"], entry["hits"], plan["group_cap"]
+    values = sum(e["by"] == "value" for e in _entries(plan, channel))
+    if len(hits) > plan["k"]:
+        no("a list longer than k")
+    if any(len(hit["order_values"]) != values for hit in hits):
+        no("a hit has not one value for each value in the order")
+    ranks = [rank_of(plan, channel, place_of(plan, channel, hit)) for hit in hits]
+    if plan["after"] is not None:
+        ranks.insert(0, rank_of(plan, channel, plan["after"]["place"]))
+    if entry["merge"] != "rank" and any(a >= b for a, b in zip(ranks, ranks[1:])):
+        no("the hits are not in the plan's order, or one stands before the cursor's place")
+    shown = Counter(dict(map(tuple, plan["after"]["groups"])) if plan["after"] else {})
+    for hit in hits:
+        group = hit["group"]
+        if cap is None and group is not None or cap is not None and cap["by"] == "document" and group != hit["key"]:
+            no("a hit in a group the plan does not make")
+        shown[group] += 1
+        if cap is not None and group is not None and shown[group] > cap["most"]:
+            no("more hits of one group than the cap allows")
+        if channel == "words":
+            _check_evidence(plan, hit["evidence"], no)
+
+
+def _check_evidence(plan: dict, evidence: dict, no) -> None:
+    """The counts speak of words and fields of this plan. That the score comes out of them is
+    SPEC-ANSWER-07: there the hit falls and not the whole answer."""
+    for part, rows in (("words", evidence["counts"]), ("title", evidence["title_counts"])):
+        if len({(g, w) for g, w, _ in rows}) != len(rows):
+            no("one word counted twice in the evidence")
+        if any(g >= len(plan["groups"]) or w >= len(plan["groups"][g][part]) or n == 0 for g, w, n in rows):
+            no("the evidence names a word the plan does not have, or one that was not found")
+    needed = {plan["groups"][g]["words"][w]["field"] for g, w, _ in evidence["counts"]}
+    if not needed <= set(evidence["lengths"]) or not set(evidence["lengths"]) <= set(plan["norms"]):
+        no("the evidence lacks the length of a field, or names one the plan does not have")
+    if bool(evidence["title_counts"]) != (evidence["title_length"] is not None):
+        no("words of a title without its length, or the other way round")
+
+
+def from_message(message: dict) -> dict:
+    """The other way round from `to_message`: a child's answer as `merge` takes it."""
+    names = [row["partition"] for row in message["partitions"]]
+    lists = [{"channel": e["channel"], "merge": e["merge"], "why_not_exact": e["why_not_exact"],
+              "hits": [{**{k: v for k, v in h.items() if k != "p"}, "partition": names[h["p"]],
+                        "also_at": [names[p] for p in h["also_at"]]} for h in e["hits"]]} for e in message["lists"]]
+    return {"lists": lists, "partitions": {row["partition"]: row for row in message["partitions"]},
+            "facets": message["facets"], "coverage": {k: v for k, v in message["coverage"].items() if k != "known"}}
+
+
+def join_children(plan: dict, covers: list, messages: list, fresh: dict) -> tuple:
+    """SPEC-MERGE-16 and SPEC-MERGE-18: what a parent makes of what its children sent, which is
+    bytes, or None for a child that was silent. A child whose answer breaks a rule loses its
+    own part and no other. Returns the joined answer and, for each child, the state its
+    partitions got, or None when its answer was taken."""
+    if len(covers) != len(messages):
+        raise Refused("invalid", "not one answer, or silence, for each child that was asked")
+    parts, states = [], []
+    for cover, data in zip(covers, messages):
+        state = "late"
+        if data is not None:
+            try:
+                message = check_message(data)
+                if message["type"] == "refusal":
+                    state = STATE_OF_REFUSAL[message["code"]]
+                elif message["type"] == "answer":
+                    check_answer_to(message, plan, cover, fresh)
+                    state = None
+                else:
+                    state = "invalid"
+            except Refused:
+                state = "invalid"
+        states.append(state)
+        parts.append(from_message(message) if state is None else
+                     {"coverage": merge_coverage([missing_part(p, state, score_bound(plan)) for p in cover])})
+    return merge(plan, parts, covers), states
 
 
 # ------------------------------------------------------- pages and the asker --

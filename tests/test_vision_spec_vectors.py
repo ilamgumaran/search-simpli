@@ -307,6 +307,15 @@ def run_cover(i):
     return {"refused": refusal_of(lambda: m.merge(i["plan"], parts, i["covers"]))}
 
 
+def run_children(i):
+    """What a parent makes of what its children sent: a message, a text that is none, or null for silence."""
+    sent = [None if a is None else (a if isinstance(a, str) else json.dumps(a, ensure_ascii=False)).encode("utf-8") for a in i["answers"]]
+    joined, states = m.join_children(i["plan"], i["covers"], sent, i["fresh"])
+    page, coverage = m.finish(i["plan"], joined), joined["coverage"]
+    return {"states": states, "hits": shown(page["hits"]), "count": {s: coverage[s] for s in m.STATES if coverage[s]},
+            "missing": [[row["partition"], row["state"]] for row in coverage["missing"]], "missing_could_change": page["missing_could_change"]}
+
+
 def run_unlike(i):
     """Lists given by hand, for what an honest leaf never sends."""
     parts = []
@@ -354,7 +363,7 @@ def run_state(i):
 
 KINDS = {"cut": run_cut, "askers": run_askers, "fetch": run_fetch, "state": run_state, "fresh": run_fresh, "number": run_number, "contribution": run_contribution, "score": run_score, "step": run_step,
          "bound": run_bound, "words": run_words, "canonical": run_canonical, "plan_id": run_plan_id,
-         "tree": run_tree_vector, "pages": run_pages, "cover": run_cover, "unlike": run_unlike, "plan": run_plan,
+         "tree": run_tree_vector, "pages": run_pages, "cover": run_cover, "children": run_children, "unlike": run_unlike, "plan": run_plan,
          "message": run_message, "recompute": run_recompute}
 
 
@@ -432,7 +441,14 @@ class SchemaTests(unittest.TestCase):
             for name, member in value.items() if isinstance(value, dict) else enumerate(value) if isinstance(value, list) else ():
                 yield from places(member, path + (name,))
 
-        rng, tried, refused, seen = random.Random(8), 0, 0, Counter()
+        question = next(v["input"]["plan"] for v in VECTORS if v["id"] == "V-COVER-001")
+
+        def take(answer):
+            """What an asker does next with an answer that is good by itself."""
+            m.check_answer_to(answer, question, ["p1", "p2", "p3"], {"kind": "any"})
+            m.finish(question, m.merge(question, [m.from_message(answer)], [["p1", "p2", "p3"]]))
+
+        rng, tried, refused, with_plan, seen = random.Random(8), 0, 0, 0, Counter()
         for v in VECTORS:
             if v["kind"] != "message" or v["expected"]["refused"] is not None or "message" not in v["input"]:
                 continue
@@ -452,8 +468,11 @@ class SchemaTests(unittest.TestCase):
                         inner[path[-1]] = value
                     code = refusal_of(lambda: m._checked(json.dumps(broken).encode(), i.get("can"), i.get("now")))
                     tried, refused = tried + 1, refused + (code is not None)
+                    if code is None and broken["type"] == "answer":
+                        with_plan += refusal_of(lambda: take(broken)) is not None
         self.assertGreater(tried, 5000)
         self.assertGreater(refused, tried // 2)
+        self.assertGreater(with_plan, 50)
 
     def test_a_number_no_parser_takes_is_refused_before_it_is_read(self):
         """SPEC-MSG-05, SPEC-MSG-21. From 3.11 on Python raises an error at 4,300 digits; before, it counts them all."""
@@ -650,6 +669,48 @@ class TreeTests(unittest.TestCase):
             truth = one_sort(plan, partitions, labels)
             self.assertEqual([r[:4] for r in flat(a)], [r[:4] for r in truth], n)
             self.assertEqual([sorted(r[4])[:m.ALSO_AT_LIMIT] for r in truth], [r[4] for r in flat(a)], n)
+
+    def test_an_honest_answer_passes_every_check(self):
+        """SPEC-ANSWER-19, SPEC-ANSWER-20, SPEC-MERGE-18: over random trees, at every level and on
+        two pages, no answer of an honest child is taken for a false one, and joining the
+        messages gives what joining the parts gives."""
+        def ask(plan, by_name, tree, silent):
+            if isinstance(tree, str):
+                joined = m.search_partition(plan, by_name[tree])
+            else:
+                covers = [sorted(names_of(child)) for child in tree]
+                sent = [None if isinstance(child, str) and child in silent else ask(plan, by_name, child, silent) for child in tree]
+                joined, states = m.join_children(plan, covers, sent, {"kind": "max_age", "seconds": 3})
+                self.assertEqual(states, ["late" if raw is None else None for raw in sent])
+            message = m.to_message(m.full_plan(plan), joined, "test:m", "q")
+            m.check_answer_to(message, plan, sorted(names_of(tree)), {"kind": "any"})
+            return json.dumps(message).encode()
+
+        rng, pages = random.Random(81), 0
+        for n in range(150):
+            plan, partitions = invent(rng)
+            by_name = {p["partition"]: p for p in partitions}
+            tree, silent = grow(rng, by_name), set(rng.sample(sorted(by_name), 1)) if n % 3 == 0 else set()
+            told = json.loads(ask(plan, by_name, tree, silent))
+            joined = run_tree(plan, partitions, tree, silent={name: {"state": "late"} for name in silent})
+            self.assertEqual(told, json.loads(json.dumps(m.to_message(m.full_plan(plan), joined, "test:m", "q"))))
+            page = m.finish(plan, joined)
+            if page["hits"]:
+                pages += 1
+                ask(m.next_plan(plan, page, joined), by_name, tree, set())
+        self.assertGreater(pages, 50)
+
+    def test_what_a_parent_cannot_see(self):
+        """The limit named under SPEC-MERGE-08, kept as a test so that nobody forgets it: a child says
+        that it skipped a part it never looked at, though the part holds a hit."""
+        v = next(v for v in VECTORS if v["id"] == "V-COVER-001")
+        plan, partitions = v["input"]["plan"], v["input"]["partitions"]
+        lied = run_tree(plan, partitions, ["p1", "p2", "p3"], silent={"p3": {"state": "skipped"}})
+        raw = json.dumps(m.to_message(m.full_plan(plan), lied, "test:m", "q")).encode()
+        joined, states = m.join_children(plan, [["p1", "p2", "p3"]], [raw], {"kind": "any"})
+        self.assertEqual(states, [None])
+        self.assertEqual(m.finish(plan, joined)["missing_could_change"], "no")
+        self.assertNotEqual(shown(joined["lists"][0]["hits"]), v["expected"]["hits"])
 
     def test_copies_with_unlike_side_values_give_one_answer_for_every_shape(self):
         """SPEC-MERGE-03, SPEC-DATA-17: two ages of a price in two partitions are two results."""

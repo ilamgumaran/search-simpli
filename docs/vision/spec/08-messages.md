@@ -165,7 +165,7 @@ And an answer with two of three partitions (V-MSG-006, one hit shown):
 
 **SPEC-MSG-13.** A parent MUST count the partitions of a child that refused in the state given below.
 *Why:* the report at the top should say the true cause.
-*Test:* V-COVER-008, V-STATE-001 to V-STATE-011, `test_every_refusal_has_a_state`.
+*Test:* V-COVER-008, V-STATE-001 to V-STATE-011, V-CHILD-016, `test_every_refusal_has_a_state`.
 
 | Code | Means | Ask again? | State |
 | --- | --- | --- | --- |
@@ -215,7 +215,7 @@ And an answer with two of three partitions (V-MSG-006, one hit shown):
 
 **SPEC-MSG-21.** A receiver MUST refuse as `invalid` whatever it cannot read or check, whatever bytes arrive, and MUST go on working afterwards.
 *Why:* a stranger's message that ends an instance is an attack that costs one line. A number of 5,000 digits, a list where a name belongs or nesting without end is a broken message and not an error of the receiver.
-*Test:* V-MSG-085, V-PLAN-081, `test_whatever_arrives_the_answer_is_a_message_or_a_refusal`, `test_a_number_no_parser_takes_is_refused_before_it_is_read`.
+*Test:* V-MSG-085, V-PLAN-081, V-CHILD-015, `test_whatever_arrives_the_answer_is_a_message_or_a_refusal`, `test_a_number_no_parser_takes_is_refused_before_it_is_read`.
 
 **The byte limit binds before the others.** An answer with 1,000 hits and much evidence, or a cover of 100,000 long names, may not fit into 1,048,576 bytes. A sender whose answer does not fit refuses as `too_expensive`; a parent splits the cover. A document whose text alone does not fit cannot be copied by `changed` yet ([VQ-105](../open-questions.md)).
 

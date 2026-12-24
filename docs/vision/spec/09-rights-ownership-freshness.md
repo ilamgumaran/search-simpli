@@ -92,7 +92,7 @@ A document that by law must be *kept* until a day is a different wish; `erased` 
 
 **SPEC-RIGHTS-12.** A partition whose copy does not meet the question's `fresh` MUST NOT be searched and MUST be counted as `too_old`: with `max_age` its age is at most `seconds`; with `at_least` its (`term`, `sequence`) is not before the pair named, term first.
 *Why:* the asker chose. An old answer passed off as new is worse than none.
-*Test:* V-FRESH-001 to V-FRESH-007.
+*Test:* V-FRESH-001 to V-FRESH-007, V-CHILD-010.
 
 To see one's own writes, a device asks with `at_least` and the pair it was given when it wrote.
 

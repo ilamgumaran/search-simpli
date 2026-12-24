@@ -128,6 +128,8 @@
 | SPEC-ANSWER-16 | V-ASK-002–004; V-TREE-023 | VT-EVID-03 | rights | C1 | The word `possible` with and without hidden files: worked out from the right and the declared list |
 | SPEC-ANSWER-18 | V-MSG-075; V-TREE-046–048 | VT-SET-05 | unit | E2 | A part taken away: the counts stand, and the word is `answered` |
 | SPEC-ANSWER-17 | V-COVER-011–012 | VT-EVID-06 | unit | C2 | The sentence for "nothing matches" and that for "nothing found in what answered" |
+| SPEC-ANSWER-19 | V-CHILD-013–014; V-MSG-087–101 | VT-NET-11 | simulator | H2 | Each lie of list A told by a child: found, and named |
+| SPEC-ANSWER-20 | V-CHILD-002–012 | VT-NET-11 | simulator | H2 | Each lie of list B told by a child: found, and named |
 
 ## [Part 7. Merging](../spec/07-merging.md)
 
@@ -150,6 +152,7 @@
 | SPEC-MERGE-15 | V-TREE-024–026, 038, 046 | VT-VALUE-06 | property | D3 | Joined counts hold the truth over the parts that answered |
 | SPEC-MERGE-17 | V-PLAN-067 | VT-SET-07 | property | E2 | The 1,001st group: no cursor, and the answer says the list goes on |
 | SPEC-MERGE-16 | V-COVER-002, 008, 011–012 | VT-NET-05 | simulator | H1 | Silent and refusing children are counted, and the answer comes in time |
+| SPEC-MERGE-18 | V-CHILD-001–015 | VT-NET-11 | simulator | H2 | One liar among honest children: his partitions `invalid`, their hits all there |
 
 ## [Part 8. Messages](../spec/08-messages.md)
 
