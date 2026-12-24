@@ -218,7 +218,7 @@ The three heavy cells are 4.4 times as slow as the first run's mean. If the tabl
 
 - **Data and licence:** invented; the repository's own.
 - **Cost:** the change to the program with its test, and the nights above.
-- **The maintainer's before it starts:** nothing by the track's rules, since all data is invented. The nights of a Mac are the orchestrator's to grant.
+- **The maintainer's before it starts:** the nights of a Mac. *(Changed at the orchestrator's review, 24 December 2026, before any run: time on this scale is his to grant, and it is asked only after the count on a real collection has been read.)* By the track's rules nothing else, since all data is invented.
 
 ## What each result would mean
 
