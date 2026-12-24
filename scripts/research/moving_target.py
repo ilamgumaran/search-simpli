@@ -30,6 +30,23 @@ from collections import namedtuple
 CHOOSE_SEEDS = tuple(range(101, 111))      # ten to choose settings
 JUDGE_SEEDS = tuple(range(111, 121))       # ten to judge
 REGISTERED_SEEDS = CHOOSE_SEEDS + JUDGE_SEEDS
+OPEN_CHOOSING, OPEN_JUDGING = "choosing", "judging"     # the two words that open them
+
+
+class Locked(ValueError):
+    """A registered seed, and not the word that opens it."""
+
+
+def opened_by(seed, word):
+    """The word under which `seed` is used: "" for a seed that is not registered,
+    else `word` where it is the one for that seed. Raises `Locked` where it is not."""
+    for seeds, its_word in ((CHOOSE_SEEDS, OPEN_CHOOSING), (JUDGE_SEEDS, OPEN_JUDGING)):
+        if seed in seeds:
+            if word != its_word:
+                raise Locked("seed %d is a registered seed for %s: kept for the registered run, "
+                             "and used only with the word %r" % (seed, its_word, its_word))
+            return its_word
+    return ""
 
 # ---------------------------------------------------------------- the invented table
 
@@ -403,6 +420,8 @@ class Ledger:
     def go_on(self, ticket):
         if ticket.state != PAUSED:
             return "ended"
+        if self.closing:                         # as `ask`: nothing more is let in
+            return self._refuse(ticket, "closing").state
         ticket.state, ticket.passes = WAITING, 0
         self.lines[ticket.cls].append(ticket)
         self.pump()
@@ -586,7 +605,8 @@ class Watch:
             return
         limit = ledger.limit()
         kept = ledger._kept()
-        if kept is not None and ledger.held + kept.bytes + ledger.gate.extra(kept) > limit >= kept.bytes:
+        need = None if kept is None else ledger.fits(kept, limit)[1]     # its handle's bytes with its own
+        if kept is not None and ledger.held + need > limit >= need:
             if not self.would_fit(ledger, kept, limit):
                 return                           # the room is kept for a job that can still fit
         people, back = ledger.lines
@@ -654,11 +674,10 @@ class Simulator:
 
     def __init__(self, cell, way, setting=0, seed=1, *, log=False, controller=None, period_ms=1000,
                  phase_ms=PHASE_MS, phases=None, ledger_class=None, route=None, room=None, offered=None,
-                 allow_registered=False):
+                 open_seeds=None):
         if way not in WAYS:
             raise ValueError("no such way: %s" % way)
-        if seed in REGISTERED_SEEDS and not allow_registered:
-            raise ValueError("seed %d is one of the 20 registered seeds: kept for the registered run" % seed)
+        self.opened = opened_by(seed, open_seeds)
         if controller is not None and way != "ceiling-mean":
             raise ValueError("a controller takes over from ceiling-mean, and from nothing else")
         self.cell, self.way, self.setting, self.seed = cell, way, setting, seed
@@ -732,7 +751,8 @@ class Simulator:
             "offered_person", "offered_background", "offered_notes", "on_time_person", "on_time_background",
             "within_person", "within_background", "cancelled", "handle_opens",
             "refused_person_never_fits", "refused_person_line_full", "refused_person_closing",
-            "refused_background_never_fits", "refused_background_line_full", "refused_background_closing")}
+            "refused_background_never_fits", "refused_background_line_full", "refused_background_closing",
+            "refused_notes_never_fits", "refused_notes_line_full", "refused_notes_closing")}
         self.controller_calls = 0                # not among the figures: a way that never moves must equal them
         self.times = ([], [])
         self.notes = []
@@ -743,7 +763,7 @@ class Simulator:
 
     def allowed(self, ticket):
         job = ticket.data
-        if job.cls == BACKGROUND and self.back_running >= self.cap_back:
+        if not self.class_open(job.cls):
             return False
         h = job.handle
         if self.open[h] is None and self.open_count >= self.cap_handles:
@@ -916,7 +936,8 @@ class Simulator:
         self.ledger.enter(ticket)
         if ticket.state == REFUSED:
             del self.unfinished[job.number]
-            c["refused_%s_%s" % ("person" if job.cls == PERSON else "background", ticket.reason)] += 1
+            name = "notes" if kind == "write" else "person" if job.cls == PERSON else "background"
+            c["refused_%s_%s" % (name, ticket.reason)] += 1
             if self.log is not None:
                 self.log.append("X %d %d %s" % (self.now, job.number, ticket.reason))
         elif cancel_after is not None:
@@ -1106,6 +1127,7 @@ class Simulator:
     def header(self):
         cell = self.cell
         return "H " + json.dumps({"cell": list(cell), "way": self.way, "setting": self.setting, "seed": self.seed,
+                                  "opened": self.opened,
                                   "phase_ms": self.phase_ms, "phases": self.order, "period_ms": self.period_ms},
                                  sort_keys=True)
 
@@ -1147,9 +1169,15 @@ class Simulator:
             waiting = [self.total - t.data.asked for t in ledger.lines[cls]]
             out["%s_longest_wait_ms" % name] = max([self.waits[cls]] + waiting)
         never = {PERSON: 0, BACKGROUND: 0}
+        notes_never = 0
         for job in self.unfinished.values():
-            if job.kind != "write" and job.ticket.state != CANCELLING:
+            if job.ticket.state == CANCELLING:
+                continue
+            if job.kind == "write":
+                notes_never += 1
+            else:
                 never[job.cls] += 1
+        out["notes_never_done"] = notes_never
         out["never_done_person"], out["never_done_background"] = never[PERSON], never[BACKGROUND]
         notes = sorted(self.notes)
         out["notes_found"] = len(notes)
@@ -1179,12 +1207,17 @@ def simulate(cell, way, setting=0, seed=1, **kw):
 
 def play_back(text, **kw):
     """Run again what the log's header says and compare the whole log, byte for byte.
-    True where the same bytes come out; False where the log was changed or cannot be read."""
+    True where the same bytes come out; False where the log was changed or cannot be read.
+    A log of a registered seed raises `Locked` unless the caller gives the word itself
+    (`open_seeds`): the header's own word opens nothing."""
     try:
         head = json.loads(text.split("\n", 1)[0][2:])
+        opened_by(head["seed"], kw.get("open_seeds"))
         cell = Cell(*head["cell"])
         _, again = simulate(cell, head["way"], head["setting"], head["seed"], log=True, phase_ms=head["phase_ms"],
                             phases=head["phases"], period_ms=head["period_ms"], **kw)
+    except Locked:
+        raise
     except (ValueError, KeyError, TypeError, IndexError, Fault):
         return False
     return again == text
@@ -1270,7 +1303,11 @@ def main(argv=None):
     grid = cells()
     if args.play_back:
         with open(args.play_back, encoding="utf-8", newline="") as f:
-            same = play_back(f.read())
+            try:
+                same = play_back(f.read())
+            except Locked as locked:
+                print("REFUSED: %s" % locked)
+                return 1
         print("the same bytes" if same else "REFUSED: the log does not play back")
         return 0 if same else 1
     if args.cells:
