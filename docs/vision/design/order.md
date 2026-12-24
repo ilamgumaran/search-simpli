@@ -1,0 +1,104 @@
+# The order of work
+
+**Status: Proposed.** Part of the [design](README.md). Written for S8-T4, which cuts the tasks. Each step leaves a working engine, has one measure, and can be the last. "Size" is a guess in product lines, tests not counted.
+
+**Rules for every step:** the present answers do not change unless the step says so; the timing rule of the project's machines holds; `scripts/j2_gate.py` passes; library size, open, memory and first question on a real phone are reported; the Python reference and the specification's vectors move with the engine.
+
+```mermaid
+flowchart LR
+  A0 --> A1 --> A2 --> A3 --> E1 --> E2
+  B1 --> B2
+  B2 --> D4
+  B1 --> C4
+  A2 --> C2
+  C1 --> C2 --> C3
+  A3 --> D2
+  B1 --> D1 --> D2 --> D3 --> D5
+  D3 --> D6
+  A2 --> D7
+  E2 --> H1
+  B3
+  F1 --> F2 --> F3
+```
+
+## A. The ruler (phase 0, and the ground of phases 1 to 3)
+
+| Step | Builds | Needs | Measure, and reason to stop | Size | Opens |
+| --- | --- | --- | --- | --- | --- |
+| **A0** | Interface debts paid: writer and `Generation` into `ops/` | nothing | All answers byte-equal; checker's debt list empty | 400 moved | C2, E2 |
+| **A1** | Prepared kernel, logarithm once a word, in today's loops | nothing | **All bytes equal.** Words in over 10 % of files at least 5 % faster. *Stop:* no gain or a byte differs; then it comes with A2 | 150 | A2 |
+| **A2** | Plan, planner, one loop, own logarithm; `content` and `both` through it | A1; VD-03, VD-22, VD-50; S6-T48 merged or refused | Order changes only between scores within 4 units in the last place, except `both` with prefix; bits equal on arm64 and x86-64. *Stop:* another change of order, or a class slower | 900 new, 500 gone | C2, A3, D7 |
+| **A3** | `ranked` and `merge.join` with one list | A2 | Byte-equal; not slower | 300 | D2, E1 |
+
+A2 is the largest single risk to today's behaviour. It can be cut in two: first `content`, then `both`, with one release at the end.
+
+## B. The store and the handle (phase 4 step 1; any time)
+
+| Step | Builds | Needs | Measure, and reason to stop | Size | Opens |
+| --- | --- | --- | --- | --- | --- |
+| **B1** | Section table; waiting list in one place; counts; readers for all of it, kept files and d3 included; **prune by the table from the start**, since this library may one day update a folder that B2 has written. The short record for waiting files. **One-way** | VD-08, VD-51, VD-52, VD-62, S6-T68's choice; S6-T48 settled | Phone base: one change under 15 MB (about 11.9 expected; plain ds would give 15.1), open and highest memory not worse, answers equal, older library refuses by name. *Stop:* memory or open worse | 1,000 to 1,400 (with d3's reader) | B2, C4, D1 |
+| **B2** | Writer keeps unchanged files; status by counts (VD-53) | B1 | Waiting entries only: about 6.7 MB (ds). Crash and prune tests through ten generations | 400 | D4 |
+| **B3** | `ss_open_with`, budgets, `ss_trim`, `ss_prepare` | S6-T48; VD-61 | Default path byte-equal and not slower; trimmed to within 1 MiB of the base | 400 | phones |
+
+B1's reader must be complete at its first release: what it cannot read then is a second step later.
+
+## C. Evidence (phase 1)
+
+| Step | Builds | Needs | Measure, and reason to stop | Size | Opens |
+| --- | --- | --- | --- | --- | --- |
+| **C0** | **The held-out set, at least 160 cases**, and the plan of measuring | nothing | Frozen before C2 is run on it | no code | C2 |
+| **C1** | Coverage words and account; filter by exact paths, whole-folder prefix, kind, time | S7-T5 approved | Sum of states right on made folders; hidden files change no byte | 400 | C2 |
+| **C2** | `evidence_pack` for one question; pieces joined, copies joined | A2, C1, VD-54 | More facts within 6,000 bytes, beyond the 95 % interval, not worse at 2,000 and 20,000; `search_knowledge` byte-equal and not slower. *Stop:* two honest attempts without gain | 700 | C3 |
+| **C3** | Several questions; navigation; `require_complete`; all front doors | C2 | Parity of all doors; right silence not worse | 300 | |
+| **C4** | Host vectors: section, two calls, fusion at the end | B1, VD-58, VD-60, CAP-21's questions | A judged set of paraphrases better; names and numbers not worse; an index without vectors byte-equal | 1,200 | |
+
+## D. Commerce (phase 2)
+
+| Step | Builds | Needs | Measure, and reason to stop | Size | Opens |
+| --- | --- | --- | --- | --- | --- |
+| **D0** | Phase 0's WANDS run on all 480 questions; a generated catalogue of 100,000 and a million | nothing | Baseline written down | scripts | all D |
+| **D1** | Records, declaration, `HYBVAL01`, title of a record | B1, VD-57 | nDCG@10 on 480 above D0's beyond noise; update = fresh build | 1,200 | D2 |
+| **D2** | Filters and order keys in plan and walk | A3, D1 | Equal to a plain walk, 10,000 random catalogues; file index not slower | 600 | D3 |
+| **D3** | Facets | D2 | p95 under 50 ms: 100,000 items, 3 filters, 5 facets. *Stop:* library a third larger, or a phone slower: make it a build option | 500 | D5, D6 |
+| **D4** | Side values | B2, D1, VD-56 | 100,000 prices: under 2 MB written, not counting the state; readers see all old or all new | 250 | |
+| **D5** | Groups and nested caps, group counts | D3, VD-55 | Equal to sorting everything, with nested caps in random trees | 400 | |
+| **D6** | Steps, synonyms, placed results | D3 | Shop's order as asked; reasons shown | 500 | |
+| **D7** | `fuzzy-v2` | A2; a set of 200 words | No true rare word lost. *Stop:* one class lost | 200 | |
+
+D4 writes the state section too (at least 36 bytes a record: 3 to 10 MB at 80,000). If a shop's prices change every minute, that is the cost to look at first: a record index needs no waiting list and a leaner state, to be settled in D1.
+
+## E. Several indexes (phase 3)
+
+| Step | Builds | Needs | Measure, and reason to stop | Size | Opens |
+| --- | --- | --- | --- | --- | --- |
+| **E1** | `Counts` summed; join of many lists; doubles; in the reference too | A3 | 1, 2, 7, 50 parts equal byte for byte on both processors. *Stop:* not to be had | 500 | E2 |
+| **E2** | `ss_set_*`, reports, pages, all doors | E1, A0, VD-04 | 7 parts under +30 % | 500 | H1 |
+
+## F. The machine (phase 5)
+
+| Step | Builds | Needs | Measure, and reason to stop | Size | Opens |
+| --- | --- | --- | --- | --- | --- |
+| **F1** | Switch, detection, report, plain table, `adapt_equal.py` | VD-11, VD-12 | `off` byte-equal and not slower | 500 | F2 |
+| **F2** | First kernels: `dot_f32`, `find_byte` | F1; VD-58 | 10 % on a named class on a real device. *Stop:* neither phone nor server gains | 400 | F3 |
+| **F3** | Threads for builds, `scan`, several indexes | F1; for sets E2 | Files and answers equal for 1 to 16 threads; highest memory within budget | 500 | |
+
+## G. Segments (phase 4 step 2): only by [its trigger](small-writes.md#step-2-segments-drawn)
+
+G1 several segments read; G2 removal marks and corrections; G3 merging; G4 the month's test. Needs E1, B2, and a one-way step for those who use it. About 3,000 lines.
+
+## H. The network (phases 6 to 8)
+
+H0 the routing measurement (VQ-03) and a paper trial with the host app (VQ-215), **any time, no product code**; H1 `net/` with two nodes and the simulator (needs E2, VD-59); H2 rights and cards; H3 a circle with a host app; H4 managed devices, trees; H5 a fleet (needs G); H6 stop.
+
+## What I would do first
+
+**Three at a time, by how they touch files:** A0 or A1, C0, and D0 with H0 can start now and meet nowhere. A0 and A1 before A2. B1 is ready the day the maintainer has chosen; it must not run beside A2's work on `snapshot_open` and `engine` without care, nor beside S6-T48.
+Then A2 → C1, C2 (phase 1) → A3, D1, D2, D3 → E1, E2.
+
+**The shortest way to something new for a user:** A1, A2, C1, C2. **To a lighter phone:** B1, B2. **To "one search over all my libraries":** A1, A2, A3, E1, E2: about 2,350 new lines.
+
+**Where phases move against the roadmap:** A1 to A3 are phase 3's ground laid in phase 0, since phases 1 and 2 stand on the same loop; building filters into today's two loops would mean doing it twice.
+
+## Weakest point, by its author
+
+Sizes are guesses by someone who will not write the code, and this project's tasks have usually grown in review. C0 looks small and is not: 160 honest cases are weeks of a careful person's reading or a good deal of an agent's, and all of phase 1 hangs on them.

@@ -1,0 +1,127 @@
+# The design: from one device to the network
+
+**Status: Proposed. Nothing here is approved, built or run.** Written for task [S8-T3](../../tasks/S8-T3.md) by Claude Opus 5.6 on 23 December 2026, against package 0.13.24.
+
+The [vision](../README.md) says what the engine should become and why. This folder says **how**, part by part, so that tasks can be cut from it. It assumes the *recommended* answers of the maintainer's [decisions](../decisions.md) and says so where it matters. If an answer differs, the part says what changes.
+
+## The idea in five sentences
+
+1. **Decide once, then only count.** A *plan* holds the words of a question with one weight each; every index scores by the same plan, so scores can be compared.
+2. **One loop, one join.** The code that searches one index, and the code that joins lists, are the same for a phone, for several libraries, for segments and for a network.
+3. **One last format change for every phone:** a table of contents in which later kinds of data can be added without locking out older libraries.
+4. **An unused ability costs nothing:** no values, no vectors, no network means no file, no memory, no slower loop.
+5. **Every answer says what was not looked at.**
+
+## The engine today
+
+```mermaid
+flowchart TB
+  subgraph I["Interfaces"]
+    ABI[C ABI, 19 calls] --- RPC[serve] --- MCP[mcp] --- CLI[searchd]
+  end
+  I --> OPS["Operations: ops.zig, service.zig"]
+  OPS --> ENG["engine.zig"]
+  ENG --> C1["content: SparseScorer + Titled"]
+  ENG --> C2["both, filename: filename_field"]
+  C1 --> W[fuzzy, fold, scope counts]
+  C2 --> W
+  OPS --> AP["apply, indexer: write"]
+  AP --> D[("MANIFEST with the waiting list; documents, lexical, source, state, names, profile")]
+  ENG --> D
+```
+
+Two loops for scoring; logarithms inside them; every write writes all; one index a question.
+
+## The engine at the end of each phase
+
+| After | New or changed in the core | On disk | Across the C ABI |
+| --- | --- | --- | --- |
+| **0, ground** | `plan`, `planner`, `leaf`, `kernel_bm25`, `ranked`, `merge` (one list); budgets | nothing | open with options, trim |
+| **1, evidence** | `passages`, `pack`, `coverage`; vectors | vectors, if the host gives them | `evidence_pack`; attach vectors |
+| **2, commerce** | records, `values`, `facets`, order, caps | values, side values, if declared | same calls, more fields |
+| **3, several indexes** | counts summed; join of many; reports; pages | nothing | a set of handles |
+| **4, small writes** | step 1: section table, list once, kept files (may come first of all). Step 2, on its trigger: segments | **step 1: the one-way step** | merge, with step 2 |
+| **5, machine** | `machine`, `kernels/`, threads | nothing (a hint file elsewhere, if allowed) | configure, report |
+| **6 to 8, network** | `net/`: `node`, `router`, `card`, `message` | origin; label counts | events in, actions out |
+
+At the end of phase 5 on one device, and the network beside it:
+
+```mermaid
+flowchart TB
+  subgraph H["Host: app or server"]
+    X[transport, keys, clock, models]
+  end
+  subgraph I["7 Interfaces"]
+    ABI[C ABI] --- OTH[serve, mcp, searchd, Dart]
+  end
+  H --> I --> OPS[Operations]
+  OPS --> PL["3 Planner: question + counts = plan"]
+  OPS --> ND["5 Node and router: optional"]
+  ND --> LF
+  PL --> LF["2 Leaf: rights, filter, score, top k, facets"]
+  LF --> MG["4 Merge: join lists, caps, coverage"]
+  ND --> MG
+  MG --> FN["Finish: join channels, second cap, pack"]
+  LF --> KN["0 Kernels: bm25, dot, find; plain or fast, same bits"]
+  LF --> SG[("1 Store: sections named by MANIFEST; required, kept, derived")]
+  WR[Writer: apply, publish, prune] --> SG
+```
+
+The numbers are the layers of the [architecture](../architecture.md#3-layers). In the repository's own [layers](../../layers.md), 0 to 4 are `core`, 5 is a new optional layer `net`, and 7 is `operations` and `interfaces`. Layer 6, the transport, is not ours.
+
+## Reading order
+
+For the maintainer: this page, [decisions asked for](decisions-proposed.md), [what is one-way](from-today.md#what-is-one-way-for-an-index-on-a-phone), [the order](order.md#what-i-would-do-first).
+For whoever cuts tasks: [the order](order.md), [from today](from-today.md), then the part of each step.
+For whoever builds: the part, its "How it is proven", and [a](plan-and-scoring.md) and [b](store.md) in any case.
+
+## The parts
+
+Each has the same form: what it is for, what exists, the design, its cost, what could go wrong, how it is proven, what it needs, what was refused.
+
+| File | Part | Depth | Weakest point, by its author |
+| --- | --- | --- | --- |
+| [plan-and-scoring](plan-and-scoring.md) | a | Cuttable | That order changes only between almost equal scores was read, not run |
+| [store](store.md) | b | Cuttable | A new kind can be given the wrong class; only review stands against it |
+| [memory-and-handle](memory-and-handle.md) | c | Cuttable | Whether phones close the app less often was never measured |
+| [evidence](evidence.md) | d | Cuttable | The gain rests on 11 cases of one kind |
+| [commerce](commerce.md) | e | Cuttable | All speeds are guesses; the relevance step is my own rule |
+| [several-indexes](several-indexes.md) | f | Cuttable | Near spellings need uncut lists: free in one process, not in a network |
+| [small-writes](small-writes.md) | g | Step 1 cuttable; step 2 structures | Corrections for removed text cost most where files change most |
+| [machine](machine.md) | h | Structures and calls | The self-check sees 256 inputs |
+| [instance-among-others](instance-among-others.md) | i | Parts and messages | How much of the hard part it hands to the host |
+| [interfaces](interfaces.md) | j | Names of calls | 35 functions are a wide door |
+| [other-searches](other-searches.md) | k | Review only | "None" is easily written for a use nobody has |
+| [from-today](from-today.md) | | File by file | `apply.zig` is more work than its line says |
+| [order](order.md) | | Steps | Sizes are guesses; the held-out set is a large task |
+| [decisions-proposed](decisions-proposed.md) | | VD-50 to VD-62 | VD-52 pays only if later data is seldom `required` |
+| [open-questions](open-questions.md) | | VQ-200 to VQ-216 | The two that decide most have no answer yet |
+| [failures-proposed](failures-proposed.md) | | F-P01 to F-P18 | Thought up, not suffered |
+
+## What cannot be had together
+
+Said first, as the task asks:
+
+- **"Every match for certain" and "work that stays flat as the network grows"**, for questions in plain language. The design counts what was not asked ([part i](instance-among-others.md)).
+- **"An update equals a fresh build, byte for byte" and "a small write"**, once there are segments or a file of changes. Then the *answers* are equal, and the files not ([part g](small-writes.md)).
+- **"No score ever changes" and "one ruler".** Last bits move once, and `both` with a path prefix more than that ([part a](plan-and-scoring.md)).
+
+## Beside the draft specification
+
+The specification is written at the same time in task S8-T2. Its reference model, schemas and vectors (its commit `03afe30a`) appeared when this design was nearly done; its text had not. A reading of the model, no run:
+
+**The same:** the kernel's operations and their order; the best word of a group; groups added in the plan's order from 0; the title part; score steps; missing values last; the counts of coverage that must add up.
+**Taken over from it:** the content hash in the order and in the test for doubles; the states `partial` and `invalid`; the margin on the largest possible score; ids of 32 bytes.
+
+**Still different, to be settled before tasks are cut:**
+
+| Matter | Its model | This design | What I would do |
+| --- | --- | --- | --- |
+| Facet of a field that is also filtered | Counts what passes *all* filters | Leaves that field's own filter out ([part e](commerce.md)) | A mark on the facet in the specification; shops expect the second |
+| Caps in the tree | One | Nested ones too (VD-55) | Keep one in version 1.0, unless VD-55 is yes |
+| `not_any` as a filter, ranges in a facet | None | Both | Add to the specification or drop here |
+| Vectors | Whole numbers, exact products | f32 in eight running sums, as CAP-21 stores them | A decision with VD-58. Whole numbers are equal on every machine without care, and a quarter of the size; what they cost in quality was not measured here |
+
+## Words
+
+Terms are those of the [architecture](../architecture.md#2-the-words-used-in-all-these-documents). Four more: a **section** is one file of an index; a **generation** one complete state of it; **waiting** files are known by name only; a **bit-equal** score is the same 32 bits. "Guess", "arithmetic" and "measured" are used strictly: measured means someone ran it, and the source is named.
