@@ -28,6 +28,11 @@ SMALL_DIGESTS = {
     "files_sha256": "ccd93d8cbb481e18b4263c4dfc945ac58b5adee969d1d59ffe0a0756cbddca08",
     "requests_sha256": "e1b37dc08179bcc84f46a9009b68f02a278540f4f729f08ad12e791fb73f286d",
 }
+LONG_NAMES = SMALL + ["--path-mean", "155"]
+LONG_NAMES_DIGESTS = {
+    "files_sha256": "ccd93d8cbb481e18b4263c4dfc945ac58b5adee969d1d59ffe0a0756cbddca08",
+    "requests_sha256": "f54eb973f143b92a76826acd8c3c0e84d82f1cd7bf68a1055b3a168d92c23225",
+}
 FULL_DIGESTS = {
     "files_sha256": "138e493f38a58e9f45891a602a128c278119b2a811a99877d8d1a92acadbfeaf",
     "requests_sha256": "2b0ea153c32c1534178b475171ec615dcd20941e88e99e5917dd844b5a250ff8",
@@ -86,6 +91,12 @@ class SameBytesTests(Scratch):
         one, two, first, second = self.two_runs("small", SMALL)
         self.check_same(one, two, first, second)
         self.assertEqual(digests(one), SMALL_DIGESTS)
+
+    def test_long_names_write_the_kept_bytes(self) -> None:
+        one, two, first, second = self.two_runs("long-names", LONG_NAMES)
+        self.check_same(one, two, first, second)
+        self.assertEqual(digests(one), LONG_NAMES_DIGESTS)
+        self.assertAlmostEqual(one["waiting_path_bytes"]["mean"], 155, delta=2)
 
     def test_a_run_that_differs_the_second_time_is_caught(self) -> None:
         """The planted fault: a copy of the script whose draws depend on the

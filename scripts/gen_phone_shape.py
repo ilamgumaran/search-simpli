@@ -7,13 +7,22 @@ files and the requests for `searchd apply`; the engine under test builds the
 index. The script runs no engine and builds nothing.
 
 The shape is that of the reports of S6-T58 and S6-T68: 1,700 read files of
-up to 3,000 bytes (1,000 to 3,000 before the last word is cut) named `dNNNN/fNNNNNN.md` in 150 folders, and 80,000
-waiting entries at paths of 48 bytes in the mean in 1,500 folders, fed in
-slices (the read files first, then the waiting entries 5,000 at a time).
-Unlike theirs it has four roots, labels on some entries, and a few names that
-are hard to carry (Tamil, an accent in both spellings, 240 bytes, a leading
-dot). Every root, label and name is made from the seed out of the ordinary
-words of `gen_prose_corpus.py`; nothing comes from a real folder.
+up to 3,000 bytes (1,000 to 3,000 before the last word is cut) named
+`dNNNN/fNNNNNN.md` in 150 folders, and 80,000 waiting entries at paths of
+48 bytes in the mean in 1,500 folders, fed in slices (the read files first,
+then the waiting entries 5,000 at a time). Unlike theirs it has four roots,
+labels on some entries, and a few names that are hard to carry (Tamil, an
+accent in both spellings, 240 bytes, a leading dot). Every root, label and
+name is made from the seed out of the ordinary words of `gen_prose_corpus.py`;
+nothing comes from a real folder. `--path-mean` makes the waiting paths longer
+(S6-T58's long names).
+
+Two limits. The form of the read text (one block, no heading) was chosen to
+reach the bytes S6-T58 reports for one small change; the lexical section is
+still 0.7 MB larger than S6-T58's, because the words here are ordinary English
+and there were made of syllables. Path lengths are narrow (at the default,
+nearly all between 40 and 55 bytes) and S6-T58 gives no distribution to
+compare with: the shape is S6-T58's, not a phone's read again.
 
 Written under <out_dir>, which must be new or empty:
 
@@ -31,7 +40,7 @@ file), `rename` (a read file) and `nothing` (an empty list). `remove` and
 Deterministic: the same arguments write the same bytes.
 
 Usage: python3 scripts/gen_phone_shape.py <out_dir> [--read N] [--waiting N]
-           [--seed N] [--read-slice N] [--waiting-slice N]
+           [--seed N] [--read-slice N] [--waiting-slice N] [--path-mean N]
 """
 import argparse
 import base64
@@ -53,6 +62,8 @@ WAITING_SLICE = 5000
 SEED = 20261224
 MAX_CHANGES = 10000  # the engine's cap on one request
 LONG_PATH_BYTES = 240
+PATH_MEAN = 48
+MAX_PATH_MEAN = 200
 # Which root a folder belongs to, by its number: half, a fifth, a fifth, a tenth.
 ROOT_OF_FOLDER = (0, 1, 0, 2, 0, 1, 0, 2, 0, 3)
 EXTENSIONS = (".pdf", ".docx", ".xlsx", ".pptx", ".jpg", ".png", ".mp4")
@@ -63,7 +74,8 @@ TAMIL_SIGNS = ("", "ா", "ி", "ீ", "ு", "ூ", "ெ", "ே", "ொ", "ோ"
 class Shape:
     """Every name and text of one run, drawn from the seed."""
 
-    def __init__(self, seed: int):
+    def __init__(self, seed: int, path_mean: int = PATH_MEAN):
+        self.path_mean = path_mean
         self.rng = random.Random(seed)
         vocabulary = build_vocabulary()
         self.sampler = ZipfSampler(vocabulary)
@@ -93,12 +105,16 @@ class Shape:
         return f"{self.word(self.rng.randint(4, 7))}-{self.word(self.rng.randint(4, 7))}-{number:04d}"
 
     def waiting_path(self, folder: str, number: int) -> str:
-        """A path whose length is near 48 bytes: the mean of two even draws."""
+        """A path whose length is near `path_mean` bytes: the mean of two even
+        draws. A longer mean takes more words, one more for each 8 bytes."""
         target = (self.rng.randint(42, 54) + self.rng.randint(42, 54) + self.rng.randint(0, 1)) // 2
+        target += self.path_mean - PATH_MEAN
         extension = self.rng.choice(EXTENSIONS)
         fixed = len(folder) + len("/--000000") + len(extension)
-        first, second = self.split(target - fixed, 2)
-        return f"{folder}/{self.word(first)}-{self.word(second)}-{number:06d}{extension}"
+        more = (self.path_mean - PATH_MEAN) // 8
+        lengths = self.split(target - fixed - more, 2 + more)
+        words = "-".join(self.word(length) for length in lengths)
+        return f"{folder}/{words}-{number:06d}{extension}"
 
     def tamil(self) -> str:
         return "".join(self.rng.choice(TAMIL_CONSONANTS) + self.rng.choice(TAMIL_SIGNS)
@@ -185,18 +201,21 @@ def path_lengths(paths: list) -> dict:
 
 
 def generate(out_dir: Path, read: int = READ_FILES, waiting: int = WAITING_ENTRIES, seed: int = SEED,
-             read_slice: int = READ_SLICE, waiting_slice: int = WAITING_SLICE) -> dict:
+             read_slice: int = READ_SLICE, waiting_slice: int = WAITING_SLICE,
+             path_mean: int = PATH_MEAN) -> dict:
     """Write the files, the requests and `summary.json`; return the summary."""
     if read < 1 or waiting < 0:
         raise ValueError("at least one read file, and no negative count")
     if not (1 <= read_slice <= MAX_CHANGES and 1 <= waiting_slice <= MAX_CHANGES):
         raise ValueError(f"a slice holds 1 to {MAX_CHANGES} changes")
+    if not PATH_MEAN <= path_mean <= MAX_PATH_MEAN:
+        raise ValueError(f"the mean path length is {PATH_MEAN} to {MAX_PATH_MEAN} bytes")
     if out_dir.exists() and any(out_dir.iterdir()):
         raise FileExistsError(f"{out_dir} is not empty; nothing is written over")
     files, requests = out_dir / "files", out_dir / "requests"
     files.mkdir(parents=True)
     requests.mkdir()
-    shape = Shape(seed)
+    shape = Shape(seed, path_mean)
 
     reads = []
     for number in range(read):
@@ -296,10 +315,12 @@ def main() -> int:
     parser.add_argument("--read-slice", type=int, default=READ_SLICE, help="read files in one request")
     parser.add_argument("--waiting-slice", type=int, default=WAITING_SLICE,
                         help="waiting entries in one request")
+    parser.add_argument("--path-mean", type=int, default=PATH_MEAN,
+                        help="mean bytes of a waiting path")
     args = parser.parse_args()
     try:
         summary = generate(args.out_dir, args.read, args.waiting, args.seed,
-                           args.read_slice, args.waiting_slice)
+                           args.read_slice, args.waiting_slice, args.path_mean)
     except (ValueError, FileExistsError) as refusal:
         print(f"gen_phone_shape: {refusal}", file=sys.stderr)
         return 2
