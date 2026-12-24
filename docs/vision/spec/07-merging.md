@@ -105,7 +105,7 @@ The length is that of the canonical form because the same cursor has another len
 *Why:* a leaf sends only its most frequent values, so a rare one may be missing from its row, and a document in two partitions would be counted twice. Under two names, `1` and `1.0`, one value would be two rows, each with half the count.
 *Test:* V-TREE-024 to V-TREE-026, V-TREE-038, V-TREE-046, V-TREE-054, V-TREE-055, `test_counts_hold_the_truth_between_least_and_most`.
 
-In a facet without ranges, rows stand by their counts, highest first (V-TREE-024), and rows with the same counts by their names' bytes, rising (V-TREE-036, V-TREE-055); `most` cuts from the end of that order, and `others_at_most` is not below the count of any value cut off (V-TREE-025).
+In a facet without ranges, rows stand by their counts, highest first (V-TREE-024; which count decides where least and most disagree is [VQ-338](../open-questions.md)), and rows with the same counts by their names' bytes, rising (V-TREE-036, V-TREE-055); `most` cuts from the end of that order, and `others_at_most` is not below the count of any value cut off (V-TREE-025).
 
 Unlike the list of hits, a cut count **does** depend on the tree: another shape may give a wider interval. Both intervals are true. With no value cut, all shapes agree.
 

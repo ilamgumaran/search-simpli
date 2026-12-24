@@ -42,7 +42,7 @@ A weight such as 1.2 is written `1.2000000476837158`, for a reason given in SPEC
 
 | Field | Type and range | Default |
 | --- | --- | --- |
-| `scoring` | Name with version, such as `bm25-w1`, 1 to 64 characters | required |
+| `scoring` | Name with version, such as `bm25-w1`: 1 to 64 characters, lower-case ASCII letters, digits, `.` or `-`, a letter first | required |
 | `collection` | Name, 1 to 128 characters | required |
 | `fields_version` | Whole number from 1 | required |
 | `analyzer`, `cutter` | Names with versions, 1 to 128 characters | required |
@@ -67,7 +67,7 @@ The exact form is `plan` in [`search.schema.json`](schemas/search.schema.json). 
 
 In a plan, the name of a field or of a value (`field`, `value`, `name`, and `by` in `group_cap`) is 1 to 64 characters of lower-case ASCII: a letter first, then letters, digits, `_`, `.` or `-` ([`search.schema.json`](schemas/search.schema.json)).
 
-A number in a plan, such as a `to` or a `step`, is read as [SPEC-MSG-05 and SPEC-MSG-06](08-messages.md) say (V-MSG-023, V-MSG-082, V-PLAN-016).
+A number in a plan, such as a `to` or a `step`, is read as [SPEC-MSG-05 and SPEC-MSG-06](08-messages.md) say (V-MSG-086, V-CAN-009 to V-CAN-011, V-PLAN-016).
 
 ## 3. What a plan is
 
@@ -97,7 +97,7 @@ A value of a collection is not meant here: a filter on a name that the collectio
 *Why:* words made in another way do not match in silence: the plan looks right and finds nothing.
 *Test:* V-PLAN-005 to V-PLAN-008.
 
-The vectors tell two refusals apart. A plan broken by itself is `invalid` (V-PLAN-031, V-PLAN-034). A plan that is well formed and asks of this collection what it cannot do is `cannot_run_plan`: a norm, a filter or a cap on a name that the collection does not declare (V-PLAN-019, V-PLAN-032, V-PLAN-042), and a filter, an order, a cap or ranges that the value does not allow (V-PLAN-036, V-PLAN-040, V-PLAN-049, V-PLAN-056, V-PLAN-069).
+The vectors tell two refusals apart. A plan broken by itself is `invalid` (V-PLAN-031, V-PLAN-034). In the vectors, a plan that is well formed and asks of this collection what it cannot do is `cannot_run_plan`: a norm, a filter or a cap on a name that the collection does not declare (V-PLAN-019, V-PLAN-032, V-PLAN-042), a title field that is not the collection's (V-PLAN-023), and a filter, an order, a cap or ranges that the value does not allow (V-PLAN-036, V-PLAN-040, V-PLAN-049, V-PLAN-056, V-PLAN-069). What they do not show is [VQ-333](../open-questions.md).
 
 **SPEC-PLAN-07.** `k` MUST be from 1 to 1,000, and an instance that gives less than the plan asks MUST refuse as `too_expensive` rather than send fewer hits.
 *Why:* a shorter list breaks the merge above it. The asker can read the limit in the instance's card.
@@ -151,7 +151,7 @@ For `is`, a `to` of another kind than the value's, such as a number for a tag, i
 *Why:* it is how one folder of a tree is chosen. Whoever wants the whole folder and not its neighbour writes the stroke at the end; a leaf that adds one itself gives another answer than one that does not.
 *Test:* V-PLAN-068 to V-PLAN-072, V-TREE-049, V-TREE-050.
 
-**SPEC-PLAN-15.** `order` MUST hold each entry once, `score_step` with its `step`, `value` with its `name` and, if wanted, its `direction`, which is rising by default; and a part an entry has no use for, such as the `direction` of a score, MUST be refused as `invalid`.
+**SPEC-PLAN-15.** `order` MUST hold each entry once, `score_step` with its `step`, `value` with its `name` and, if wanted, its `direction`, which is rising by default (`ascending` or `descending`, [section 2](#2-the-fields)); and a part an entry has no use for, such as the `direction` of a score, MUST be refused as `invalid`.
 *Why:* an entry twice has no effect or a hidden one; both are mistakes worth telling. A score that asks to rise would be a wish passed over, and two ways of writing one order would give two plan ids.
 *Test:* V-PLAN-037 to V-PLAN-039, V-TREE-005, V-TREE-006, V-PLAN-083 to V-PLAN-086.
 
