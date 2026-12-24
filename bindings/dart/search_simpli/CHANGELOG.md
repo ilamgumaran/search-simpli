@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased (S6-T48; version named when packaged; contract 2.12.0 unchanged; no API change)
+
+**An open handle no longer holds the decoded dictionary and posting lists.** It maps the lexical section and decodes a term or a list when a query asks, with a cache of at most 8 MiB. No answer, published byte or format changes. On a Mac (not a phone): after an open 211.5 to 5.8 MiB at 24,000 small files of mostly new terms, 29.5 to 3.9 MiB at 24,000 files of text with natural word frequencies; the highest point of a host that writes with a handle open and opens again 429 to 50 MiB on the former. An open is not slower.
+
+**What is slower, said plainly**: the first query of a handle (108 to 127 ms at 24,000 files of mostly new terms, 2.5 to 2.7 ms on natural text), and on natural text some later queries by up to 8 % (0.25 to 0.27 ms).
+
 ## 0.13.24 (S6-T66; contract 2.12.0 unchanged; patch: a first build from nothing is 20 to 46 % shorter through `searchd` and 10 to 41 % through this library's slices, on a Mac; no API change)
 
 **What this is, and what it is not.** Three changes to how text becomes an index. A text that is ASCII throughout is split into words on a direct path. A build with no previous generation takes each word's number while it reads the chunks, and keeps no list of tokens beside them. The same build gives the chunker working memory that lives for one file. **No published byte, no answer, no contract and no C ABI symbol changed**: the exported names are the same 21, every file of a first build is byte-identical to the previous code's (six corpora, with and without file-name sections, through `searchd index` and through this library in slices of 2,000 files), and so are the answers (24 calls a corpus, 35 on the mixed one).

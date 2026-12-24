@@ -22,25 +22,33 @@
  *          and the source and file-name sections through files the handle
  *          keeps open and reads at their first use. ss_close() unmaps and
  *          frees it. There is no engine-wide global mutable state:
- *          everything a query needs lives either in the handle (the decoded
- *          snapshot and its mappings) or in memory allocated fresh for that
- *          one call.
+ *          everything a query needs lives either in the handle (the
+ *          snapshot and its mappings; its cache of decoded posting lists is
+ *          under a lock) or in memory allocated fresh for that one call.
  *
  * Allocation: every JSON string this library returns comes from the C
  *          allocator (malloc/free), so `ss_free()` is exactly `free()`.
- *          The handle's decoded snapshot and the working memory of a write
+ *          The handle's snapshot and the working memory of a write
  *          (ss_apply_changes, ss_index_folder, ss_import_json) do not: they
  *          are pages the library maps itself and returns to the system at
  *          ss_close() and when the call returns, so malloc statistics do
- *          not count them. An open handle holds the decoded dictionary and
- *          posting lists, and maps the documents and lexical section
- *          files read-only instead of reading them (S6-T35; macOS arm64,
- *          physical footprint): 211.5 MiB at 24,000 small text files of
- *          invented words with a number (almost every term new: the case
- *          that holds most; 299.3 before), 29.5 MiB at 24,000 files of
- *          Zipf-weighted words, as in text (91.1 before). A handle still
- *          grows with the number of distinct terms, and a host that writes
- *          while a handle is open pays both. Never let anything rewrite,
+ *          not count them. An open handle maps the documents and lexical
+ *          section files read-only instead of reading them (S6-T35) and
+ *          does not hold the decoded dictionary or posting lists (S6-T48):
+ *          it holds the document records, a table of one record per 64
+ *          terms over the mapped dictionary, and a cache of decoded posting
+ *          lists of at most 8 MiB; a term or a list is decoded when a query
+ *          asks for it. ss_open checks every entry and posting as before.
+ *          (A version 1 or 2 lexical section is still opened decoded.)
+ *          macOS arm64, physical footprint after ss_open, a Mac's figures,
+ *          not a phone's: 5.8 MiB at 24,000 small text files of invented
+ *          words with a number (almost every term new; 211.5 decoded),
+ *          11.6 MiB at 48,000 (421.1), 3.9 MiB at 24,000 files of
+ *          Zipf-weighted words, as in text (29.5); after 200 queries run
+ *          six times 7.0, 13.6 and 16.1 MiB. The first query of a handle
+ *          walks the dictionary to build the folded-key map and is slower
+ *          for it (127 ms against 108 at 24,000 term-heavy files, 2.7
+ *          against 2.5 on the Zipf corpus). Never let anything rewrite,
  *          truncate, restore or sync an index's files in place while a
  *          handle is open (close it first), and keep the index on storage
  *          that stays: a truncation can end the process with a bus error on
