@@ -175,9 +175,9 @@ Ranges may overlap ("4 stars and more", "3 stars and more"), and a document is c
 *Why:* when two askers get different lists for the same words, this tells them why.
 *Test:* V-PLAN-001 for the field; that the name is true is not testable by vector, and is checked by asking for those counts.
 
-**SPEC-PLAN-21.** A cursor MUST be refused as `invalid` if its `plan_id` is not that of the same plan without a cursor, if its place does not fit the order, if it names a group twice, or if the plan has a vector; and a place fits when it has one entry for each entry of the order and the score, a binary32 number of 0 or more for a score, a whole number for a step, and a whole number or `null` for a value.
-*Why:* a place in one order means nothing in another, and a `null` where a score must stand has no place at all. A page two of a fused list is the asker's to make, from longer lists.
-*Test:* V-PLAN-045 to V-PLAN-048, V-PLAN-062 to V-PLAN-066.
+**SPEC-PLAN-21.** A cursor MUST be refused as `invalid` if its `plan_id` is not that of the same plan without a cursor, if its place does not fit the order, if its groups do not fit the cap, or if the plan has a vector; a place fits when it has one entry for each entry of the order and the score, a binary32 number of 0 or more for a score, a whole number for a step, and a whole number or `null` for a value; and the groups fit when the plan has a `group_cap` or there are none, each name is a text and stands once, and each number is whole and from 1 to the cap's `most`.
+*Why:* a place in one order means nothing in another, and a `null` where a score must stand has no place at all. A group shown minus one time would let one hit too many through. A page two of a fused list is the asker's to make, from longer lists.
+*Test:* V-PLAN-045 to V-PLAN-048, V-PLAN-062 to V-PLAN-066, V-PLAN-073 to V-PLAN-082.
 
 **SPEC-PLAN-22.** A plan beyond a limit of section 2 MUST be refused as `invalid` before any work is done on it.
 *Why:* a limit that is checked late protects nothing.

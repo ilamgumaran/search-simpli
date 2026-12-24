@@ -175,6 +175,7 @@
 | SPEC-MSG-18 | V-MSG-002–003 | VT-NET-03 | vectors | H1 | The card is compared with the runner's report of the same build |
 | SPEC-MSG-19 | none | VT-NET-05 | simulator | H1 | Doubled answers, one kept |
 | SPEC-MSG-20 | none | — | review | — | About the connection, which is the host's. Security review VT-NET-15 |
+| SPEC-MSG-21 | V-MSG-085; V-PLAN-081 | VT-NET-04 | fuzz | H1 | Random and mutated bytes: a refusal each time, and the next good message answered |
 
 ## [Part 9. Rights, ownership and freshness](../spec/09-rights-ownership-freshness.md)
 

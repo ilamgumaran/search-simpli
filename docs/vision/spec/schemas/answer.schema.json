@@ -566,7 +566,7 @@
         "title": "binary32",
         "description": "No hit of this part scores more (SPEC-SCORE-12).",
         "minimum": 0,
-        "maximum": 1.152921504606847e+18
+        "maximum": 9007199254740991
        },
        "basis": {
         "description": "What the bound rests on: the plan alone, which always holds, or a card, which holds as of that card.",
@@ -594,7 +594,7 @@
        "title": "binary32",
        "description": "No hit of this part scores more (SPEC-SCORE-12).",
        "minimum": 0,
-       "maximum": 1.152921504606847e+18
+       "maximum": 9007199254740991
       },
       "basis": {
        "description": "What the bound rests on: the plan alone, which always holds, or a card, which holds as of that card.",

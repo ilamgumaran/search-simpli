@@ -129,9 +129,9 @@ And an answer with two of three partitions (V-MSG-006, one hit shown):
 *Why:* two spellings that look alike must not be one key here and two there.
 *Test:* V-MSG-022, V-MSG-025.
 
-**SPEC-MSG-05.** A whole number MUST NOT exceed 2^53 − 1 in size, either way.
-*Why:* JavaScript, and much that reads JSON, cannot tell larger ones apart. The outline's 64 bits would break in silence.
-*Test:* V-MSG-023.
+**SPEC-MSG-05.** A number whose value is whole MUST NOT exceed 2^53 − 1 in size, either way and however it is written; and a receiver MUST read it as that whole number, so that `7`, `7.0` and `70e-1` are one.
+*Why:* JavaScript, and much that reads JSON, cannot tell larger ones apart. The outline's 64 bits would break in silence. A limit on the *spelling* would let 2^53 in as `9007199254740992.0`, and a language that keeps `0.0` apart from `0` would fail where it counts.
+*Test:* V-MSG-023, V-MSG-082 to V-MSG-086.
 
 **SPEC-MSG-06.** A number this specification calls binary32 MUST be written so that the binary64 number nearest to it *is* a binary32 number, and a receiver MUST refuse any other.
 *Why:* `1.2` is no binary32 number. One reader would round it and another compute on with `1.2`. Written `1.2000000476837158` it means one thing to everyone. A language's usual way of printing a binary32 value widened to binary64 does it.
@@ -212,6 +212,10 @@ And an answer with two of three partitions (V-MSG-006, one hit shown):
 **SPEC-MSG-20.** Messages between two machines MUST travel over a connection that carries bytes whole and in order, is encrypted, and proves both ends.
 *Why:* a question tells much about the person who asks. Which transport does this is left free; HTTP over TLS is the first proposed.
 *Test:* not testable by vector; checked in the security review of a transport.
+
+**SPEC-MSG-21.** A receiver MUST refuse as `invalid` whatever it cannot read or check, whatever bytes arrive, and MUST go on working afterwards.
+*Why:* a stranger's message that ends an instance is an attack that costs one line. A number of 5,000 digits, a list where a name belongs or nesting without end is a broken message and not an error of the receiver.
+*Test:* V-MSG-085, V-PLAN-081, `test_whatever_arrives_the_answer_is_a_message_or_a_refusal`, `test_a_number_no_parser_takes_is_refused_before_it_is_read`.
 
 **The byte limit binds before the others.** An answer with 1,000 hits and much evidence, or a cover of 100,000 long names, may not fit into 1,048,576 bytes. A sender whose answer does not fit refuses as `too_expensive`; a parent splits the cover. A document whose text alone does not fit cannot be copied by `changed` yet ([VQ-105](../open-questions.md)).
 

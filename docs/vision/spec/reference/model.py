@@ -30,6 +30,7 @@ NESTING = 32
 ALSO_AT_LIMIT = 8                # SPEC-ANSWER-08
 MISSING_LIMIT = 32               # SPEC-ANSWER-14
 CURSOR_GROUPS = 1000             # SPEC-MERGE-17
+WHOLE_DIGITS = 16                # no whole number of 2^53 - 1 or less has more
 SCHEMAS = Path(__file__).resolve().parent.parent / "schemas"
 
 
@@ -93,35 +94,44 @@ def _constant(name: str) -> None:
     raise Refused("invalid", f"{name} is not a number of JSON")
 
 
+def _digits(text: str) -> int:
+    """A number written without a point or an exponent. One with too many digits is
+    refused before it is read: some versions of Python raise an error at 4,300 digits."""
+    if len(text.lstrip("-")) > WHOLE_DIGITS:
+        raise Refused("invalid", "a whole number beyond 2^53 - 1")
+    return int(text)
+
+
 def read_json(data: bytes) -> object:
-    """SPEC-MSG-02 to SPEC-MSG-05: strict JSON, or a refusal."""
+    """SPEC-MSG-02 to SPEC-MSG-05: strict JSON, or a refusal. A number whose value is
+    whole comes back as a whole number, however it was written: 7, 7.0 and 70e-1."""
     if len(data) > MESSAGE_BYTES:
         raise Refused("invalid", "the message is too large")
     try:
-        value = json.loads(data.decode("utf-8"), object_pairs_hook=_object, parse_constant=_constant)
-    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as error:
+        value = json.loads(data.decode("utf-8"), object_pairs_hook=_object, parse_constant=_constant, parse_int=_digits)
+    except (ValueError, RecursionError) as error:          # both the errors of UTF-8 and of JSON are ValueErrors
         raise Refused("invalid", "not JSON in UTF-8") from error
-    _check_values(value, 0)
-    return value
+    return _settled(value, 0)
 
 
-def _check_values(value: object, depth: int) -> None:
+def _settled(value: object, depth: int) -> object:
     if depth > NESTING:
         raise Refused("invalid", "nested too deeply")
     if isinstance(value, str):
         if any(0xD800 <= ord(c) <= 0xDFFF for c in value):
             raise Refused("invalid", "half of a surrogate pair")
-    elif isinstance(value, float) and not math.isfinite(value):
-        raise Refused("invalid", "a number too large")
+    elif isinstance(value, float):
+        if not math.isfinite(value):
+            raise Refused("invalid", "a number too large")
+        if value.is_integer():
+            return _settled(int(value), depth)
     elif isinstance(value, int) and not isinstance(value, bool) and abs(value) > WHOLE_LIMIT:
         raise Refused("invalid", "a whole number beyond 2^53 - 1")
     elif isinstance(value, dict):
-        for name, member in value.items():
-            _check_values(name, depth + 1)
-            _check_values(member, depth + 1)
+        return {_settled(name, depth + 1): _settled(member, depth + 1) for name, member in value.items()}
     elif isinstance(value, list):
-        for member in value:
-            _check_values(member, depth + 1)
+        return [_settled(member, depth + 1) for member in value]
+    return value
 
 
 def canonical(value: object) -> str:
@@ -173,7 +183,7 @@ def _is(value: object, kind: str) -> bool:
     number = isinstance(value, (int, float)) and not isinstance(value, bool)
     return {"null": value is None, "boolean": isinstance(value, bool), "string": isinstance(value, str),
             "array": isinstance(value, list), "object": isinstance(value, dict), "number": number,
-            "integer": number and float(value).is_integer()}[kind]
+            "integer": number and (isinstance(value, int) or value.is_integer())}[kind]
 
 
 def _same(a: object, b: object) -> bool:
@@ -203,7 +213,8 @@ def problems(value: object, node: dict, root: dict, at: str = "$") -> list:
     if isinstance(value, str):
         if not node.get("minLength", 0) <= len(value) <= node.get("maxLength", len(value)):
             out.append(f"{at}: length")
-        if "pattern" in node and not re.search(node["pattern"], value):
+        # `$` is the end of the text, as in JavaScript; Python's own also stands before a last U+000A.
+        if "pattern" in node and not re.search(re.sub(r"\$$", r"\\Z", node["pattern"]), value):
             out.append(f"{at}: form")
     if isinstance(value, list):
         if not node.get("minItems", 0) <= len(value) <= node.get("maxItems", len(value)):
@@ -349,8 +360,12 @@ def check_plan(plan: dict, can: dict | None = None) -> None:
         entries, place = _entries(plan, "words"), plan["after"]["place"]["order"]
         if len(place) != len(entries) or not all(map(_fits, entries, place)):
             no("the cursor's place does not fit the order")
-        named = [name for name, _ in plan["after"]["groups"]]
-        if len(set(named)) != len(named):
+        rows, cap = plan["after"]["groups"], plan["group_cap"]
+        if rows and cap is None:
+            no("groups in the cursor of a plan without a cap")
+        if not all(isinstance(name, str) and _is(shown, "integer") and 1 <= shown <= cap["most"] for name, shown in rows):
+            no("a group in the cursor is not a name and a number from 1 to the cap's most")
+        if len({name for name, _ in rows}) != len(rows):
             no("one group twice in the cursor")
     if can is None:
         return
@@ -445,7 +460,17 @@ def check_message(data: bytes, can: dict | None = None, now: int | None = None) 
     """SPEC-MSG: the checks of an arriving message, in their fixed order. Returns the
     message, or raises `Refused`. `now` is the receiver's clock, in milliseconds, used
     for nothing but the end of a right. `can` may say `anyone_may_ask`, as the card
-    does; without it a message without a right is refused."""
+    does; without it a message without a right is refused.
+
+    SPEC-MSG-21: whatever arrives, nothing but `Refused` comes out. The net below is for
+    what nobody thought of; the tests run `_checked` without it."""
+    try:
+        return _checked(data, can, now)
+    except (ArithmeticError, AttributeError, LookupError, RecursionError, TypeError, ValueError) as error:
+        raise Refused("invalid", "a check of this message could not be made") from error
+
+
+def _checked(data: bytes, can: dict | None, now: int | None) -> dict:
     message = read_json(data)
     if not isinstance(message, dict):
         raise Refused("invalid", "not an object")

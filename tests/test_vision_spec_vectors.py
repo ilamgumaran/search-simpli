@@ -289,6 +289,7 @@ def run_askers(i):
 
 
 def run_fetch(i):
+    i = m.read_json(json.dumps(i, ensure_ascii=False).encode("utf-8"))       # as it would arrive: 0.0 is 0
     sent, missing = m.serve_fetch(i["partitions"], i["labels"], i["hits"], i["bytes_at_most"])
     return {"sent": [[s["partition"], s["key"], s["passage"], s["text"]] for s in sent],
             "missing": [[s["partition"], s["key"], s["passage"], s["reason"]] for s in missing]}
@@ -420,6 +421,53 @@ class SchemaTests(unittest.TestCase):
                 message["extra"] = {"surprise": 1}
                 raw = json.dumps(message).encode()
                 m.check_message(raw, v["input"].get("can"), v["input"].get("now"))
+
+    def test_whatever_arrives_the_answer_is_a_message_or_a_refusal(self):
+        """SPEC-MSG-21. Every good message, broken at every place by a value of every kind. Run
+        without the net of `check_message`, so that a check that can fail is seen here."""
+        strange = [None, True, -1, 0, 1.5, 0.1, 2**60, "", "\n", "x", [], [[]], {}, {"x": [None]}, ["x", 1]]
+
+        def places(value, path=()):
+            yield path
+            for name, member in value.items() if isinstance(value, dict) else enumerate(value) if isinstance(value, list) else ():
+                yield from places(member, path + (name,))
+
+        rng, tried, refused, seen = random.Random(8), 0, 0, Counter()
+        for v in VECTORS:
+            if v["kind"] != "message" or v["expected"]["refused"] is not None or "message" not in v["input"]:
+                continue
+            i, message = v["input"], v["input"]["message"]
+            seen[message["type"]] += 1
+            if seen[message["type"]] > 2:                  # two of each type say what there is to say
+                continue
+            for path in list(places(message))[1:]:
+                for value in strange:
+                    broken = copy.deepcopy(message)
+                    inner = broken
+                    for step in path[:-1]:
+                        inner = inner[step]
+                    if value == "x" and rng.random() < 0.5:
+                        del inner[path[-1]]
+                    else:
+                        inner[path[-1]] = value
+                    code = refusal_of(lambda: m._checked(json.dumps(broken).encode(), i.get("can"), i.get("now")))
+                    tried, refused = tried + 1, refused + (code is not None)
+        self.assertGreater(tried, 5000)
+        self.assertGreater(refused, tried // 2)
+
+    def test_a_number_no_parser_takes_is_refused_before_it_is_read(self):
+        """SPEC-MSG-05, SPEC-MSG-21. From 3.11 on Python raises an error at 4,300 digits; before, it counts them all."""
+        for text in ("7" * 17, "7" * 4301, "-" + "7" * 5000, "7" * 5000 + ".0", "7" * 5000 + "e-4999", "0." + "0" * 400 + "1e402"):
+            self.assertIn(refusal_of(lambda: m.read_json(text.encode())), ("invalid", None), text[:20])
+        self.assertEqual(refusal_of(lambda: m._digits("7" * 5000)), "invalid")
+        self.assertEqual(m._digits("-9007199254740991"), -m.WHOLE_LIMIT)
+        self.assertEqual([m.read_json(t.encode()) for t in ("7", "7.0", "70e-1", "-0.0")], [7, 7, 7, 0])
+        self.assertTrue(all(isinstance(m.read_json(t.encode()), int) for t in ("7.0", "70e-1", "-0.0", "9007199254740991.0")))
+        self.assertEqual(refusal_of(lambda: m.read_json(b"[" * 100000)), "invalid")
+
+    def test_a_form_ends_where_the_text_ends(self):
+        """`$` in a pattern: Python lets a U+000A stand after it, JavaScript does not."""
+        self.assertEqual(refusal_of(lambda: m.check_message(b'{"type":"cancel","protocol":"0.3","id":"q1\\n"}')), "invalid")
 
     def test_the_declarations_and_the_hashes_in_the_vectors_are_right(self):
         declared = {json.dumps(c) for v in VECTORS for c in (v["input"].get("can") or {"collections": {}})["collections"].values()}
