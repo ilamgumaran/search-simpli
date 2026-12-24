@@ -46,7 +46,7 @@ an unmatched word may still be in a file's or a folder's name, and that file may
 under any field, so under `both` a file matched only by its folder's name is listed beside the
 warning (an open question: [docs/journey/03-next.md](docs/journey/03-next.md), "Should
 a folder name count as holding a word").
-Two options, off by default, change which passages fill the list (contract 2.11.0,
+Two options, off by default, change which passages fill the list (contract 2.13.0,
 [CAP-26](docs/requirements/cap-26-passages.md)): `--per-file N` (1 to 5) lets a file give up to N
 passages under `--search-field both`, each after the file's first; `--collapse exact` keeps one of
 each set of matching passages equal once runs of whitespace are one space, and names the others' files

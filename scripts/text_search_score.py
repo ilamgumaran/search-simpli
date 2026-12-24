@@ -21,7 +21,7 @@ table are typed / query.
   `searchd evidence DIR/index QUERY --search-field F --top-k K`.
 
 S6-T27: `--per-file N` and `--collapse exact` are passed to both surfaces as
-`searchd`'s own flags (contract 2.11.0) and recorded in the result as
+`searchd`'s own flags (contract 2.13.0) and recorded in the result as
 `passages`; at their defaults (1 and none) nothing is passed or recorded, so
 the run is the one before S6-T27.
 

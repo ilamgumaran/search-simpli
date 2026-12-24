@@ -16,7 +16,7 @@ searchd search <folder> "<query>" [--top-k N] [--json] [--evidence]
                [--max-file-bytes N] [--max-total-bytes N]
 ```
 
-`--per-file` and `--collapse` (contract 2.11.0, [CAP-26](requirements/cap-26-passages.md)) are
+`--per-file` and `--collapse` (contract 2.13.0, [CAP-26](requirements/cap-26-passages.md)) are
 `query`'s: off by default, and the same over a folder as over an index of it.
 
 One command answers a query over a folder. There is no index directory: the

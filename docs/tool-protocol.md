@@ -177,7 +177,7 @@ optional boolean (null/absent preserves the current channel). See
 are byte-fed and cannot change root/label policy or grant filesystem reads;
 unscoped --allow-write is an index-administration grant.
 
-## Contract 2.11.0: `per_file` and `collapse` (S6-T27)
+## Contract 2.13.0: `per_file` and `collapse` (S6-T27)
 
 `search_knowledge` accepts two optional fields ([CAP-26](requirements/cap-26-passages.md)); a JSON null is
 the default, and with neither field, or both at their defaults, the result is byte for byte the one before.
@@ -210,6 +210,7 @@ the default, and with neither field, or both at their defaults, the result is by
   (each hashed whole, about 1.7 to 3.4 ms a MB) and with the bytes of copies (about 11 to 17 ms a MB). For example
   (sizing runs): about 1 ms a query on 10,000 ordinary files, about 26 ms on 10,000 distinct 1.5 KB chunks with the
   same ends, about 1 s on 1,000 copies of one 64 KB line.
+  On the head brought up to `main` (23 Dec 2026, one sizing run on an awake Mac) the same cases cost about 0.5 to 0.7 ms a MB hashed and about 3 to 5 ms a MB of copies.
 - Kept as built (S6-T27 ruling R10): with a query vector the fetch stays within `candidate_k`, so fewer than `top_k`
   results can come back when copies fill the depth; and which of two copies with equal scores is kept follows the
   engine's tie order under `content` (document order), which the Python reference does not share (it breaks ties
@@ -219,3 +220,8 @@ the default, and with neither field, or both at their defaults, the result is by
 
 MCP's `search_knowledge` tool takes the same fields; the command line's `--per-file N` and
 `--collapse none|exact` (on `query`, `evidence` and `search`) send them.
+
+Against the operations added since: `profile` and `folder_profile` take neither field (they are not searches, and
+refuse both as unknown fields; a profile's `same_as` is whole-file copies). A file that is waiting to be read is
+never a result and never in `also_in`. A running server answers from the newest published generation, so a copy
+published after it started is named in `also_in`.

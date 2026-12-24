@@ -1,6 +1,6 @@
 # CAP-26 — More than one passage per file, and exact copies collapse
 
-Status: Implemented on `task/S6-T27` (S6-T27 Part 2; verified PASS with findings, Rework 1 done), awaiting timing, a second pass and merge · filed by the
+Status: Implemented on `task/S6-T27` (S6-T27; two Verdicts PASS with findings, two reworks; brought up to `main` and timed on 23 Dec 2026), awaiting its tester and merge · filed by the
 orchestrator on 30 Nov 2026 from the implementation specification's H5, items 1 and 3; recorded for the
 maintainer's review · measured in the [note](../tasks/S6-T27-note.md), built by [S6-T27](../tasks/S6-T27.md).
 Not Validated
@@ -40,8 +40,8 @@ CFT.
 
 | ID | Requirement / impact | Target or constraint |
 |---|---|---|
-| NFR-21 | With neither field sent, or both at their defaults, every answer on every interface is byte for byte `main`'s, and no index byte changes. The cost of a field at its default is judged by the timing rule of 2026-11-17; the cost of a set field is measured and stated, not bounded. | S6-T27 Report: the three 10k corpora (index folders `cmp`-identical; `query`, `evidence`, `serve`, `mcp`, `search` outputs identical), the judged set (724 raw outputs identical; the scorer's output differs in the binary's digest only), the usage scenarios, J2 (engine and reference), `capture_query_outputs.py --filename-fields` and `capture_find_pages.py` (identical). |
-| Latency (set field) | `per_file` adds up to 0.1 ms a query under `both` on the 10k corpora. `collapse = exact` visits every chunk once: it tests the chunk's scope, then looks it up among the kept passages by its first bytes, both ends and, only when those match, a hash and a byte comparison (no key is stored: none may be added to the index under NFR-21; Rework 1, ruling R3). **The cost is a rate, not a bound** (Rework 2, ruling S1; sizing runs, not timing evidence, the verifier's and the builder's): it grows with the bytes of in-scope text that share a kept passage's first and last 15 normalised bytes, each such chunk hashed whole (about 1.7 to 3.4 ms a MB), and with the bytes of copies, each hashed and then compared (about 11 to 17 ms a MB of copies); it is larger at `top_k` 100 than at 10 on long chunks. Examples, not a worst case: about 0.8 to 1.0 ms a query on the 10k corpora; 10,000 distinct 1.5 KB chunks with the same ends and no copy, about 26 ms; 1,000 copies of one 64 KB line, about 0.9 to 1.1 s; 10,000 copies of one short note, about 18 to 23 ms under `content` and 60 to 64 ms under `both`, most of that `main`'s merge rounds as the fetch deepens (not changed here). | S6-T27 Report, "Costs", "Report (Rework 1)" and "Report (Rework 2)". |
+| NFR-21 | With neither field sent, or both at their defaults, every answer on every interface is byte for byte `main`'s, and no index byte changes. The cost of a field at its default is judged by the timing rule of 2026-11-17; the cost of a set field is measured and stated, not bounded. | With neither field sent, timed on 23 Dec 2026 against `main` on a Mac (two 10,400-file corpora, 210 requests, 40 pairs, repeated): not slower for the whole set, `content`, `both` or `filename` (S6-T27 Report, "brought up to main"; one run of the `content` set on term-heavy text read +0.31 % and its repeat held zero). S6-T27 Report: the three 10k corpora (index folders `cmp`-identical; `query`, `evidence`, `serve`, `mcp`, `search` outputs identical), the judged set (724 raw outputs identical; the scorer's output differs in the binary's digest only), the usage scenarios, J2 (engine and reference), `capture_query_outputs.py --filename-fields` and `capture_find_pages.py` (identical). |
+| Latency (set field) | `per_file` adds up to 0.1 ms a query under `both` on the 10k corpora. `collapse = exact` visits every chunk once: it tests the chunk's scope, then looks it up among the kept passages by its first bytes, both ends and, only when those match, a hash and a byte comparison (no key is stored: none may be added to the index under NFR-21; Rework 1, ruling R3). **The cost is a rate, not a bound** (Rework 2, ruling S1; sizing runs, not timing evidence, the verifier's and the builder's): it grows with the bytes of in-scope text that share a kept passage's first and last 15 normalised bytes, each such chunk hashed whole (about 1.7 to 3.4 ms a MB), and with the bytes of copies, each hashed and then compared (about 11 to 17 ms a MB of copies); it is larger at `top_k` 100 than at 10 on long chunks. Examples, not a worst case: about 0.8 to 1.0 ms a query on the 10k corpora; 10,000 distinct 1.5 KB chunks with the same ends and no copy, about 26 ms; 1,000 copies of one 64 KB line, about 0.9 to 1.1 s; 10,000 copies of one short note, about 18 to 23 ms under `content` and 60 to 64 ms under `both`, most of that `main`'s merge rounds as the fetch deepens (not changed here). On the head brought up to `main` (23 Dec 2026, sizing runs, awake Mac): `collapse = exact` added about 0.7 ms a `content` query (median) on the 10k corpora, `per_file` 0.01 ms under `both`; about 8 ms on the 10,000 1.5 KB chunks; about 0.32 s on the 1,000 copies; 0.5 to 0.7 ms a MB hashed and 3 to 5 ms a MB of copies. | S6-T27 Report, "Costs", "Report (Rework 1)", "Report (Rework 2)" and "Report (brought up to main)". |
 | NFR-05 / INV-03 | `also_in` crosses no wall: a copy is listed only when the candidate test admits it, and a chunk's scope is tested before its text is read, so hidden copies change neither the answer nor the work done (texts read, hashed and compared, counted in a test). `collapse`'s cost still grows with the number of chunks, whose scope it tests ([authorization.md](../authorization.md)). | Tests on every interface with a scope or a principal (`tests/test_passages_interfaces.py`, `zig/src/tests/passages_test.zig`, Dart `test/passages_test.dart`). |
 | NFR-03 / INV-08 | Deterministic: `also_in` is fully ordered; the extra chunks are ordered by body score, then reading order (first line, last line), then chunk id, in the engine and the reference alike. | Same tests. |
 | NFR-01 / INV-06 | No dependency added. | Zig and Python standard libraries. |
@@ -52,8 +52,8 @@ CFT.
   `collapse` (optional, nullable). `contracts/tools/search_knowledge.result.schema.json` and
   `contracts/search-tool.schema.json` (CON-01): in each result `same_file_rank`, `also_in`, `also_in_more`
   (optional); CON-01's request echo `per_file` and `collapse`.
-- C header: a "Contract 2.11.0" paragraph, `ss_query`'s options and result comments; no declaration changes.
-- Backward compatibility: contracts 2.10.0 → **2.11.0** and Dart 0.12.0 → **0.13.0**, minor steps (additive
+- C header: a "Contract 2.13.0" paragraph, `ss_query`'s options and result comments; no declaration changes.
+- Backward compatibility: contracts 2.12.0 → **2.13.0** and Dart 0.13.24 → **0.14.0** (numbered when the branch was brought up to `main`, 23 Dec 2026), minor steps (additive
   optional fields; `CONTRIBUTING.md`). A caller that sends neither field gets the same bytes; the new result fields
   are written last in each result, so no existing key moves. No index format change and no rebuild.
 
@@ -110,7 +110,8 @@ scorer `scripts/text_search_score.py`):
   20 (the verifier's measurement, repeated): `per_file = 3` gives `both`/typed 124 and 128 complete against the
   defaults' 111 and 116, `both`/query 139 and 139 against 128 and 128; at 20 it loses syn-06 and table-06 typed.
 - Security / isolation: `also_in` in scope only, tested on every interface with a scope or a principal.
-- Performance: NFR-21; the timing orders are `scripts/prototypes/s6t27/part2/orders.txt` (Rework 1's builds).
+- Performance: NFR-21; timed on 23 Dec 2026 (S6-T27 ruling U6). The acceptance figures above are unchanged on
+  the head brought up to `main` (the judged set's outputs run again).
 
 ## 10. Evidence plan (step 8)
 
@@ -119,7 +120,9 @@ scorer `scripts/text_search_score.py`):
   requests over the C interface, `serve`, HTTP, MCP, the command line and the reference),
   `bindings/dart/search_simpli/test/passages_test.dart`.
 - `PROJECT-STATE.md` and `docs/journey/03-next.md` updated.
-- Status advances to Verified with the verifier's pass and the timing runs; to Validated with use on real folders.
+- Surfaces added on `main` since (U2): `profile` and `folder_profile` refuse both fields; a waiting file is never a
+  result nor in `also_in`; a running server names a newly published copy (`tests/test_passages_interfaces.py`).
+- Status advances to Verified with the tester's pass; to Validated with use on real folders.
 
 ## 11. Open decisions
 
