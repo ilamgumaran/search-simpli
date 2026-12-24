@@ -213,8 +213,20 @@ class Refusals(Scratch):
 
     def test_a_bad_argument_does_not_echo_it(self):
         folder = self.tmp / "set"
-        code, out, err = self.call("--set", folder, folder)
+        code, out, err = self.call("--set", folder, "--searchd", self.tmp / "s", "--work", self.tmp / "work",
+                                   "--out-json", self.tmp / "out.json", folder)
         self.assertEqual(code, 2)
+        self.assert_nothing_of_the_set(out + err, folder)
+
+    def test_a_folder_of_out_json_that_is_not_there(self):
+        folder = write_set(self.tmp / "set")
+        fake = self.tmp / "searchd"
+        fake.write_text("")
+        code, out, err = self.call("--set", folder, "--searchd", fake, "--work", self.tmp / "work",
+                                   "--out-json", self.tmp / "no-folder" / "out.json")
+        self.assertEqual(code, 1)
+        self.assertIn("folder of --out-json is not there", err)
+        self.assertFalse((self.tmp / "work").exists())
         self.assert_nothing_of_the_set(out + err, folder)
 
 
@@ -252,6 +264,9 @@ class WithSearchd(Scratch):
         written = out_json.read_text(encoding="utf-8")
         self.assert_nothing_of_the_set(out + written, folder)
         result = json.loads(written)
+        self.assertEqual(result["schema"], "public-set-run-v2")
+        self.assertNotIn("published_by_others", result)
+        self.assertNotIn("Published", out)
         self.assertEqual((result["documents"], result["documents_indexed"], result["questions"],
                           result["judgements"]), (3, 3, 3, 3))
         self.assertTrue(result["engine_version"].startswith("search-simpli "))
@@ -266,6 +281,50 @@ class WithSearchd(Scratch):
         self.assertEqual((work / "corpus" / "doc-00002.md").read_text(encoding="utf-8"), DOCUMENTS["zqx-doc-b"])
         self.assertEqual(result["results"]["content"]["questions"][0]["first_relevant_rank"], 1)
         self.assertIn("| nDCG@10 |", out)
+
+    def run_set(self, folder, *extra):
+        out_json = self.tmp / "out.json"
+        code, out, err = self.call("--set", folder, "--searchd", self.binary, "--work", self.tmp / "work",
+                                   "--out-json", out_json, *extra)
+        self.assertEqual((code, err), (0, ""))
+        self.assert_nothing_of_the_set(out + out_json.read_text(encoding="utf-8"), folder)
+        return json.loads(out_json.read_text(encoding="utf-8"))["results"]
+
+    def test_a_file_with_two_hits_is_ranked_once(self):
+        documents = dict(DOCUMENTS)
+        documents["zqx-doc-a"] = "# One\n\nThe vorlan is here.\n\n# Two\n\nThe vorlan is there.\n"
+        folder = write_set(self.tmp / "set", documents=documents_rows(documents),
+                           questions=[{"_id": "zqx-ask-1", "text": "vorlan"}],
+                           judgements=[("zqx-ask-1", "zqx-doc-a")])
+        results = self.run_set(folder, "--fields", "content")
+        hits = subprocess.run([str(self.binary), *script.question_args(self.tmp / "work" / "index",
+                                                                       "vorlan", "content")],
+                              capture_output=True, timeout=120, check=True)
+        paths = [hit["path"] for hit in json.loads(hits.stdout)["evidence"]]
+        self.assertEqual((paths.count("doc-00001.md"), len(set(paths))), (2, 2))
+        row = results["content"]["questions"][0]
+        self.assertEqual(row["ranked_documents"], 2)
+        self.assertEqual(len(row["relevant_ranks"]), 1)
+
+    def test_each_field_is_asked_under_its_own_name(self):
+        # "00003" is in no document, only in the third file's name; "marrowick"
+        # is in the third document and in no name. The engine's `content` also
+        # matches a name, so the second question tells the two fields apart.
+        folder = write_set(self.tmp / "set", questions=[{"_id": "zqx-ask-1", "text": "00003"},
+                                                        {"_id": "zqx-ask-2", "text": "marrowick"}],
+                           judgements=[("zqx-ask-1", "zqx-doc-c"), ("zqx-ask-2", "zqx-doc-c")])
+        results = self.run_set(folder, "--fields", "content,filename")
+        ranks = {field: [q["first_relevant_rank"] for q in results[field]["questions"]]
+                 for field in ("content", "filename")}
+        self.assertEqual(ranks, {"content": [1, 1], "filename": [1, None]})
+
+    def test_a_question_too_long_for_a_command_counts_as_refused(self):
+        questions = dict(QUESTIONS)
+        questions["zqx-ask-3"] = "xylofrant " * 150_000
+        folder = write_set(self.tmp / "set", questions=documents_rows(questions))
+        results = self.run_set(folder, "--fields", "content")
+        self.assertEqual(results["content"]["totals"]["refused"], 1)
+        self.assertEqual(results["content"]["totals"]["no_hit"], 1)
 
     def test_an_engine_that_fails_says_nothing_of_the_set(self):
         folder = write_set(self.tmp / "set")

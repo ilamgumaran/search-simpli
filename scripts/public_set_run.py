@@ -54,7 +54,7 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCHEMA = "public-set-run-v1"
+SCHEMA = "public-set-run-v2"
 KINDS = ("corpus", "queries", "qrels")
 FIELDS = ("content", "filename", "both")
 TOP_K = 100
@@ -63,10 +63,6 @@ B = 0.75
 REFUSED_LIMIT = 5
 CALL_TIMEOUT_S = 600
 CONTROL = "control (plain BM25)"
-# Figures published on the set's page by its maker (HAKARI), not measured here.
-PUBLISHED = {"BM25 (theirs)": {"ndcg@10": 0.293, "recall@100": 0.741},
-             "small dense model (theirs)": {"ndcg@10": 0.642, "recall@100": 0.940},
-             "the two joined (theirs)": {"ndcg@10": 0.455, "recall@100": 0.950}}
 
 
 class Refused(Exception):
@@ -296,7 +292,10 @@ def run(set_folder: Path, binary: Path, work: Path, fields: list[str]) -> dict:
     for field in fields:
         ranked_lists, refused[field] = [], 0
         for text in data["questions"]:
-            done = searchd(binary, question_args(index, text, field), work) if "\0" not in text else None
+            try:
+                done = searchd(binary, question_args(index, text, field), work)
+            except (OSError, ValueError):  # the system refuses the command: too long, or a NUL
+                done = None
             if done is None or done.returncode != 0:
                 refused[field] += 1
                 if refused[field] > REFUSED_LIMIT:
@@ -314,7 +313,7 @@ def run(set_folder: Path, binary: Path, work: Path, fields: list[str]) -> dict:
             "engine_version": engine_version(binary, index, work),
             "documents": len(data["documents"]), "documents_indexed": indexed,
             "questions": len(data["questions"]), "judgements": data["judgements"],
-            "digests": data["digests"], "top_k": TOP_K, "results": results, "published_by_others": PUBLISHED}
+            "digests": data["digests"], "top_k": TOP_K, "results": results}
 
 
 # ---------------------------------------------------------------- printing
@@ -337,9 +336,6 @@ def report(result: dict) -> str:
     for label, key in ROWS:
         values = [result["results"][c]["totals"][key] for c in columns]
         lines.append(f"| {label} | " + " | ".join(f"{v:.3f}" if isinstance(v, float) else str(v) for v in values) + " |")
-    lines += ["", "Published for this set by others, not measured here (nDCG@10 / recall@100):"]
-    lines += [f"  {name}: {v['ndcg@10']:.3f} / {v['recall@100']:.3f}"
-              for name, v in result["published_by_others"].items()]
     return "\n".join(lines)
 
 
@@ -366,6 +362,8 @@ def main(argv=None) -> int:
             raise Refused("--out-json exists already.")
         if inside(args.out_json.resolve(), args.set_folder.resolve()):
             raise Refused("--out-json lies inside the set's folder.")
+        if not args.out_json.resolve().parent.is_dir():
+            raise Refused("The folder of --out-json is not there.")
         result = run(args.set_folder, args.searchd, args.work, fields)
         with args.out_json.open("x", encoding="utf-8") as out:
             out.write(json.dumps(result, indent=1) + "\n")
