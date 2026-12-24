@@ -2,7 +2,7 @@
 
 **Status: Proposed.** Every row of the [failure register](../failure-register.md), once: the test that would catch it, or why no test can and what is done instead. Data and pass mark of each test stand under its id in [by step](by-step.md). None of these tests exists yet.
 
-**Counted:** 113 failures; 98 have a test, 15 have none.
+**Counted:** 114 failures; 98 have a test, 16 have none.
 
 ## Answers that are wrong
 
@@ -162,6 +162,7 @@
 | F-107 | A file that many generations name is damaged | VT-STORE-23 | crash | B1 | One byte of a kept file changed; `fresh` into the same folder; open |
 | F-108 | The saved table of an older generation cannot be read | VT-STORE-11 | crash | B1 | One table unreadable under ten more publishes: the rest is still pruned, the report says it |
 | F-109 | A library from before the tables imports into the folder | VT-STORE-21 | compatibility | B1 | The last library before B1 imports with `keep_generations` 2; then B1's library updates: no fault of the current generation |
+| F-114 | A stored bound of a block lies below a real score in binary32 | — | — | — | The bounds of a block are not built, so no step has a test. Instead: the program and test of [HYP-1](../research-track/hyp-1-bounds-for-any-plan.md), step 1a, before anything skips by them |
 
 ## Found by the outside review, open before the network
 
