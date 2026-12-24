@@ -7,6 +7,7 @@ that need the history run where the checkout holds it. Each says why it skips.
 
 import importlib.util
 import io
+import json
 import os
 import platform
 import re
@@ -16,6 +17,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 _SPEC = importlib.util.spec_from_file_location("keep_libraries", ROOT / "scripts" / "keep_libraries.py")
@@ -88,6 +90,107 @@ class ListAndCorpusTest(unittest.TestCase):
             self.assertEqual(snapshot(folder), before)
 
 
+class RefusalTest(unittest.TestCase):
+    def main_says(self, folder: Path) -> str:
+        """`main --keep-only` on this folder, as on the libraries' platform."""
+        said = io.StringIO()
+        with mock.patch.object(keeper.platform, "system", return_value="Darwin"), \
+                mock.patch.object(keeper.platform, "machine", return_value="arm64"), redirect_stderr(said):
+            self.assertEqual(keeper.main([str(folder), "--keep-only"]), 2)
+        self.assertEqual(len(said.getvalue().splitlines()), 1, said.getvalue())
+        return said.getvalue()
+
+    def test_an_error_of_the_system_is_status_2_and_one_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            keeper.kept_path(folder, keeper.NUMBERS[0]).mkdir()
+            self.assertIn("could not run", self.main_says(folder))
+
+    def test_a_folder_in_a_git_working_tree_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(["git", "init", "-q", tmp], check=True)
+            self.assertIn("in a git working tree", self.main_says(Path(tmp) / "not" / "yet"))
+            self.assertEqual([p.name for p in Path(tmp).iterdir()], [".git"])
+
+    def test_a_kept_library_that_is_a_link_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "elsewhere").write_bytes(b"not a library")
+            keeper.kept_path(folder, keeper.NUMBERS[0]).symlink_to(folder / "elsewhere")
+            with self.assertRaisesRegex(keeper.Refused, "is a link"):
+                keeper.keep(folder)
+
+
+class ComparisonTest(unittest.TestCase):
+    """`compare` with a stand-in for the libraries' processes: it needs none."""
+
+    ORDERED, REORDERED = '{"first":1,"second":2}', '{"second":2,"first":1}'
+
+    def run_compare(self, folder: Path, odd=None):
+        """`odd`: (library, index folder's name) that answers `find` in another order."""
+        calls, checked = [], []
+
+        def stand_in(role, library, *rest):
+            self.assertEqual(checked, list(keeper.NUMBERS), "a library used before the six were checked")
+            if role == "_write":
+                index, corpus, variant = rest
+                self.assertEqual(Path(corpus), folder / f"corpus-{keeper.SEED}")
+                self.assertTrue(index.endswith(f"-{variant}"))
+                calls.append((role, library, Path(index).name))
+                return json.dumps("written")
+            index = Path(rest[0]).name
+            calls.append((role, library, index))
+            answers = [[f"{kind} x", self.ORDERED] for kind in keeper.KINDS]
+            answers[0][0] = "status"  # the one key without a name after it
+            answers[0][1] = '{"filename_policy_id":"f"}' if index.endswith("-names") else "{}"
+            if (library, index) == odd:
+                answers[keeper.KINDS.index("find")][1] = self.REORDERED
+            return json.dumps(answers)
+
+        out = io.StringIO()
+        with mock.patch.object(keeper, "child", stand_in), \
+                mock.patch.object(keeper, "check_file", lambda _, entry: checked.append(entry["package"])):
+            status = keeper.compare(folder, out)
+        return status, out.getvalue(), calls
+
+    def expected_calls(self, folder: Path) -> list:
+        """Each folder written by its own library; each older library asked over
+        its own two, today's over every folder."""
+        today = str(keeper.ROOT / keeper.LIBRARY)
+        digest = keeper.sha256((keeper.ROOT / keeper.LIBRARY).read_bytes())
+        entries = keeper.load_list()
+        tag = next((e["package"] for e in entries if e["sha256"] == digest), f"today-{digest[:12]}")
+        calls = []
+        for variant in keeper.VARIANTS:
+            own = f"index-{tag}-{variant}"
+            calls += [("_write", today, own), ("_ask", today, own)]
+            for entry in entries:
+                if entry["sha256"] != digest:
+                    library = str(keeper.kept_path(folder, entry["package"]))
+                    index = f"index-{entry['package']}-{variant}"
+                    calls += [("_write", library, index), ("_ask", library, index), ("_ask", today, index)]
+        return sorted(calls)
+
+    def test_answers_that_differ_in_order_only_are_named_and_status_1(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            odd = (str(keeper.ROOT / keeper.LIBRARY), "index-0.13.21-plain")
+            status, said, calls = self.run_compare(folder, odd)
+            self.assertEqual(status, 1, said)
+            self.assertIn("DIFFERENT plain 0.13.21 own / today on 0.13.21's: find x", said)
+            self.assertIn("DIFFERENT plain today on 0.13.21's / today on own: find x", said)
+            self.assertIn("differing: 2\n", said)
+            self.assertEqual(sorted(calls), self.expected_calls(folder))
+
+    def test_equal_answers_are_status_0(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            status, said, calls = self.run_compare(folder)
+            self.assertEqual(status, 0, said)
+            self.assertIn("differing: 0\n", said)
+            self.assertEqual(sorted(calls), self.expected_calls(folder))
+
+
 @unittest.skipIf(history_missing(), history_missing() or "")
 class HistoryTest(unittest.TestCase):
     def test_history_gives_the_lists_commits_and_libraries(self):
@@ -131,10 +234,22 @@ class KeptLibrariesTest(unittest.TestCase):
         self.assertEqual(snapshot(self.folder), real)
 
     def test_every_library_and_todays_answer_alike(self):
+        real, names = snapshot(self.folder), sorted(p.name for p in self.folder.iterdir())
         out = io.StringIO()
-        status = keeper.compare(self.folder, out)
-        self.assertEqual(status, 0, out.getvalue()[-4000:])
-        self.assertRegex(out.getvalue(), r"comparisons: [1-9]\d*; differing: 0")
+        with tempfile.TemporaryDirectory() as tmp:
+            # a new folder every run, so that every run shows the libraries writing
+            scratch = Path(tmp)
+            for entry in self.entries:
+                shutil.copy(keeper.kept_path(self.folder, entry["package"]), keeper.kept_path(scratch, entry["package"]))
+            status = keeper.compare(scratch, out)
+        said = out.getvalue()
+        self.assertEqual(status, 0, said[-4000:])
+        counts = re.findall(r"(?:its own answers |on its own folder: )(\d+)", said)
+        older = sum(e["sha256"] != keeper.sha256((keeper.ROOT / keeper.LIBRARY).read_bytes()) for e in self.entries)
+        self.assertEqual(counts, ["319"] * (len(keeper.VARIANTS) * (1 + older)), said[-4000:])
+        self.assertIn(f"comparisons: {len(keeper.VARIANTS) * older * 2 * 319}; differing: 0", said)
+        self.assertEqual(snapshot(self.folder), real)
+        self.assertEqual(sorted(p.name for p in self.folder.iterdir()), names)
 
 
 if __name__ == "__main__":

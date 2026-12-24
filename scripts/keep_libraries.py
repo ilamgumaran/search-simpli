@@ -7,12 +7,15 @@ Usage (from a checkout with the whole history, on macOS arm64):
     python3 scripts/keep_libraries.py FOLDER --keep-only  # keep the six only
     python3 scripts/keep_libraries.py --write-list NEW    # the list, from history
 
-FOLDER is a folder outside the repository. The six are the package numbers of
+FOLDER is a folder outside the repository, in no git working tree. The six are the package numbers of
 `NUMBERS`, each the library of the newest commit of `--ref` (default `HEAD`)
 that changed it while the pubspec said that number. Their commits, digests,
 lengths and `ss_version` answers stand in tests/fixtures/kept-libraries.json,
-and a kept file that is not the list's is refused. Nothing is written over: a
-library, the corpus or an index folder already there is left as it is.
+and a kept file that is a link or not the list's is refused. It is read and
+checked again before it is loaded; a file exchanged after its check, while the
+tool runs, is not found: the folder is the user's own. Nothing is written over:
+a library, the corpus or an index folder already there is left as it is, and an
+index folder already there is taken on the presence of its `MANIFEST`.
 
 Then one small corpus of invented words, made from a seed, is written into an
 index folder by each library through its own `ss_index_folder`, with and
@@ -115,14 +118,21 @@ def kept_path(folder: Path, number: str) -> Path:
     return folder / f"libsearch_simpli-{number}.dylib"
 
 
+def check_file(folder: Path, entry: dict) -> None:
+    """Reads one kept library; refuses a link and anything not the list's."""
+    path = kept_path(folder, entry["package"])
+    if path.is_symlink():
+        raise Refused(f"the kept library of {entry['package']} is a link; left as it is")
+    data = path.read_bytes()
+    if len(data) != entry["bytes"] or sha256(data) != entry["sha256"]:
+        raise Refused(f"the kept library of {entry['package']} is not the list's (digest or length); left as it is")
+
+
 def check_kept(folder: Path, entries: list[dict]) -> None:
-    """Refuses any kept file that is not the list's, before anything is written."""
+    """Every kept file already there, checked before anything is written."""
     for entry in entries:
-        path = kept_path(folder, entry["package"])
-        if os.path.lexists(path):
-            data = path.read_bytes()
-            if len(data) != entry["bytes"] or sha256(data) != entry["sha256"]:
-                raise Refused(f"the kept library of {entry['package']} is not the list's (digest or length); left as it is")
+        if os.path.lexists(kept_path(folder, entry["package"])):
+            check_file(folder, entry)
 
 
 def child(*args: str) -> str:
@@ -157,6 +167,7 @@ def keep(folder: Path, ref: str = "HEAD") -> list[dict]:
                 raise Refused(f"{entry['package']}: the library of history is not the list's")
             with open(path, "xb") as out:  # never over a file
                 out.write(data)
+        check_file(folder, entry)
         answer = version_of(path)
         if answer != entry["ss_version"]:
             raise Refused(f"{entry['package']}: ss_version answers {answer!r}, the list {entry['ss_version']!r}")
@@ -394,6 +405,8 @@ def index_folder(folder: Path, library: Path, tag: str, variant: str) -> Path:
 def compare(folder: Path, out=sys.stdout) -> int:
     """Part 2, over a folder `keep` has filled. Returns the exit status."""
     entries = load_list()
+    for entry in entries:
+        check_file(folder, entry)
     today = ROOT / LIBRARY
     digest = sha256(today.read_bytes())
     tag = next((e["package"] for e in entries if e["sha256"] == digest), f"today-{digest[:12]}")
@@ -462,6 +475,9 @@ def main(argv: list[str]) -> int:
         folder = Path(args.folder).resolve()
         if folder == ROOT or ROOT in folder.parents:
             raise Refused("the folder must be outside the repository")
+        there = next(p for p in (folder, *folder.parents) if p.exists())
+        if subprocess.run(["git", "-C", str(there), "rev-parse", "--show-toplevel"], capture_output=True).returncode == 0:
+            raise Refused("the folder lies in a git working tree")
         if platform.system() != "Darwin" or platform.machine() != "arm64":
             raise Refused("the libraries are macOS arm64")
         for entry in keep(folder, args.ref):
@@ -470,6 +486,9 @@ def main(argv: list[str]) -> int:
         return 0 if args.keep_only else compare(folder)
     except Refused as why:
         print(f"refused: {why}", file=sys.stderr)
+        return 2
+    except OSError as why:
+        print(f"could not run: {why}", file=sys.stderr)
         return 2
 
 
