@@ -44,6 +44,14 @@ recognised, one annotation holds the output's last 40 non-empty lines. At most 9
 printed and then one saying how many more there are (GitHub keeps 10 errors a step;
 ci_annotations.Annotations), each message one line (`%0A` for breaks) of at most 3,000
 characters.
+
+What a failure's message carries (S6-T72 ruling 5). The build runner's block for a failing test
+holds everything the test binary wrote to standard error since the last failure, so the lines of
+tests that passed come first and the failing test's own lines last. A message therefore carries, in
+this order: the header and step; the lines that name an error or an expected or found value; the
+frames; and the last lines written before the failure, as many as fit. A block of at most
+EXPECTATION_LINES lines is carried whole. A release build prints no error return trace, so a bare
+`expect` leaves no line number there.
 """
 
 from __future__ import annotations
@@ -146,6 +154,10 @@ TITLE_MAX = 200
 MESSAGE_MAX = 3000
 LINE_MAX = 300
 EXPECTATION_LINES = 6
+KEY_LINES = 8
+OWN_LINES = 30
+# room kept under MESSAGE_MAX for the two lines that introduce the tail
+MARGIN = 160
 FRAMES = 3
 TAIL = 40
 
@@ -160,6 +172,11 @@ _COMMAND = re.compile(r"^error: the following (?:test )?command (?:terminated|ex
 _RUNNER = re.compile(r"^(?P<n>\d+/\d+) (?P<name>.*?)\.\.\.(?P<rest>.*)$")
 _FAILED_COMMAND = re.compile(r"^failed command: (?P<command>.*)$")
 _LIBRARY = ("/lib/std/", "/lib/compiler/", "???")
+# a line that says what failed: std.testing's expected/found and difference lines, a panic, a test
+# runner's FAIL, an error's name, a helper's `unexpected ...`
+_KEY = re.compile(r"expected .*found|^(?:expected|found)\b|[Ff]irst difference|differ\b|incorrect\b"
+                  r"|^=+ .*(?:expected|found)|panic:|^FAIL\b|\berror[.:]|Test(?:Unexpected|Expected)\w*"
+                  r"|^unexpected\b|leaked")
 
 
 def cut(text: str, limit: int) -> str:
@@ -167,10 +184,11 @@ def cut(text: str, limit: int) -> str:
 
 
 def _block_message(header, step, body, shorten):
-    """One failure's annotation message lines: the header, its step, the expectation (the
-    body's lines before the first frame), the first FRAMES frames and the first frame
-    that is not Zig's own library, with the source line the frame prints."""
-    expectation, frames = [], []
+    """One failure's annotation message lines: the header, its step, what the block says of the
+    error (the module's note above), the first FRAMES frames and the first frame that is not Zig's
+    own library, with the source line the frame prints, and then the last lines written before the
+    failure."""
+    output, frames, after_frame = [], [], False
     for raw in body:
         text = raw.strip()
         if not text:
@@ -179,25 +197,43 @@ def _block_message(header, step, body, shorten):
         if match:
             frames.append({"where": f"{shorten(match.group('file'))}:{match.group('line')}:{match.group('col')}",
                            "fn": match.group("fn"), "file": match.group("file"), "src": None})
-        elif frames:
-            if frames[-1]["src"] is None:
-                frames[-1]["src"] = text
+            after_frame = True
+        elif after_frame and set(text) <= set("^~ "):
+            after_frame = False
+        elif after_frame and frames[-1]["src"] is None:
+            frames[-1]["src"] = text
         else:
-            expectation.append(text)
-    lines = [header]
-    if step:
-        lines.append(f"step: {step}")
-    lines += [cut(shorten(line), LINE_MAX) for line in expectation[:EXPECTATION_LINES]]
-    if len(expectation) > EXPECTATION_LINES:
-        lines.append(f"... ({len(expectation) - EXPECTATION_LINES} more lines in the log)")
-    for frame in frames[:FRAMES]:
-        lines.append(cut(f"at {frame['where']} in {frame['fn']}", LINE_MAX))
+            after_frame = False
+            output.append(text)
+    output = [cut(shorten(line), LINE_MAX) for line in output]
+    head = [header] + ([f"step: {step}"] if step else [])
+    where = [cut(f"at {f['where']} in {f['fn']}", LINE_MAX) for f in frames[:FRAMES]]
     own = next((f for f in frames if not any(mark in f["file"] for mark in _LIBRARY)), None)
     if own is not None and own not in frames[:FRAMES]:
-        lines.append(cut(f"code: {own['where']} in {own['fn']}", LINE_MAX))
+        where.append(cut(f"code: {own['where']} in {own['fn']}", LINE_MAX))
     if own is not None and own["src"]:
-        lines.append(cut(f"source: {own['src']}", LINE_MAX))
-    return lines
+        where.append(cut(f"source: {own['src']}", LINE_MAX))
+    if len(output) <= EXPECTATION_LINES:
+        return head + output + where
+    # the key lines nearest the end, then as long a tail as the room left holds
+    keys = [i for i, line in enumerate(output) if _KEY.search(line)][-KEY_LINES:]
+    room = MESSAGE_MAX - MARGIN - sum(len(line) + 1 for line in head + where)
+    room -= sum(len(output[i]) + 1 for i in keys)
+    first = len(output)
+    while first > 0 and len(output) - first < OWN_LINES:
+        line = output[first - 1]
+        # a key line already counted takes no more room in the tail
+        cost = 0 if first - 1 in keys else len(line) + 1
+        if cost > room:
+            break
+        room -= cost
+        first -= 1
+    named = [output[i] for i in keys if i < first]
+    left = first - len(named)
+    lines = head + named + where
+    lines.append(f"last output before the failure ({left} more lines in the log, earlier tests' among them):"
+                 if left else "last output before the failure:")
+    return lines + output[first:]
 
 
 def find_failures(text: str, step: str = "", shorten=lambda s: s):

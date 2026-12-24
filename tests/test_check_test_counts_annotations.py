@@ -114,6 +114,24 @@ test success
 """
 
 
+def noisy(own: str, trace: str = "", noise: int = 90, width: int = 60) -> str:
+    """A failing test's block as the build runner prints it: what earlier, passing tests wrote to
+    standard error comes first, the failing test's own lines last (S6-T72)."""
+    before = "".join(f"       conformance: invented count line {n:03d} {'.' * width}\n" for n in range(noise))
+    body = "".join(f"       {line}\n" for line in own.splitlines())
+    return "error: 'p.test.sweep' failed:\n" + before + body + trace + SUMMARY
+
+
+TRACE = """\
+       /opt/zig/lib/std/testing.zig:615:14: 0x102e499cb in expect (test)
+           if (!ok) return error.TestUnexpectedResult;
+                    ^
+       /work/zig/p.zig:110:9: 0x102e49a47 in test.sweep (test)
+           try std.testing.expect(!after_release_mapped);
+           ^
+"""
+
+
 def listing_lines() -> str:
     """A Build Summary tree of the repository's listing, every step as listed, so no count problem arises."""
     expected, _ = check_test_counts.listing(REPO)
@@ -236,6 +254,34 @@ class ZigAnnotationTests(unittest.TestCase):
         for line in errors:
             self.assertLessEqual(len(unescape(line).split("::", 1)[1]), check_test_counts.MESSAGE_MAX)
         self.assertIn("more lines in the log", unescape(errors[0]))
+
+    def test_the_failing_tests_last_lines_reach_the_note_though_other_tests_wrote_first(self):
+        note = self.zig_notes(noisy("sweep: sequence 5 done\nsweep: step 0 of sequence 6"))[0]
+        self.assertIn("sweep: sequence 5 done\nsweep: step 0 of sequence 6", note)
+        self.assertIn("more lines in the log", note)
+        self.assertNotIn("count line 000", note)
+
+    def test_an_expected_and_found_line_far_above_the_end_is_still_carried(self):
+        own = "expected 3, found 4\n" + "\n".join(f"sweep: after the difference {n}" for n in range(60))
+        note = self.zig_notes(noisy(own))[0]
+        self.assertIn("expected 3, found 4", note)
+        self.assertIn("sweep: after the difference 59", note)
+        self.assertLess(note.index("expected 3, found 4"), note.index("sweep: after the difference 59"))
+
+    def test_the_line_of_the_failing_check_comes_before_the_tail_and_none_of_the_trace_is_lost(self):
+        note = self.zig_notes(noisy("sweep: the test's own last line", TRACE))[0]
+        self.assertIn("source: try std.testing.expect(!after_release_mapped);", note)
+        self.assertIn("at /work/zig/p.zig:110:9 in test.sweep (test)", note)
+        self.assertIn("sweep: the test's own last line", note)
+        self.assertLess(note.index("/work/zig/p.zig:110:9"), note.index("sweep: the test's own last line"))
+
+    def test_long_lines_do_not_push_the_last_line_out_of_the_message(self):
+        own = "\n".join(f"sweep: long {n:02d} {'y' * 280}" for n in range(40)) + "\nsweep: THE LAST LINE"
+        _, out = self.run_log(noisy(own, TRACE, width=280))
+        message = unescape(next(line for line in out.splitlines() if line.startswith("::error"))).split("::", 1)[1]
+        self.assertLessEqual(len(message), check_test_counts.MESSAGE_MAX)
+        self.assertIn("sweep: THE LAST LINE", message)
+        self.assertNotIn("...\n", message[-4:])
 
     def test_count_problems_are_annotated_too(self):
         errors = self.errors(PASSING.replace("core 253 pass (253 total)", "core 252 pass (252 total)"))
