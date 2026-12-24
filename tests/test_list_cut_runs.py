@@ -157,6 +157,24 @@ class Rules(Scratch):
         self.assertTrue(unanswered)
         self.assertEqual({q["relevant_judged"] for q in unanswered}, {0})
 
+    def test_bytes_are_those_of_utf_8(self):
+        row = {"score": 1.0, "lexical": 1.0, "content": "a \u00e9 \u0bb4"}  # 1, 2 and 3 bytes a letter
+        self.assertEqual(script.result_row(row, lambda r: (None, "u"))["bytes"], 8)
+
+    def test_the_relevant_of_the_text_set_are_counted_by_file_and_part(self):
+        real = json.loads(script.scorer.DEFAULT_JUDGMENTS.read_text(encoding="utf-8"))
+        rng = lambda path, line: {"path": path, "start_line": line, "end_line": line, "keys": ["zqx"]}
+        question = {"id": "zqx-1", "kind": "zqx", "question": "zqx?", "query": "zqx",
+                    "files": ["a.md", "b.md"], "single_source": False, "readable_now": True,
+                    # one part in two files, and a second part with two ranges in one file
+                    "parts": [{"ranges": [rng("a.md", 1), rng("b.md", 1)]},
+                              {"ranges": [rng("a.md", 5), rng("a.md", 9)]}]}
+        judgments = self.tmp / "judgments.json"
+        judgments.write_text(json.dumps({"schema": real["schema"], "corpus": real["corpus"],
+                                         "kinds": {"zqx": {"questions": 1}}, "questions": [question]}))
+        loaded = script.load_text(judgments)
+        self.assertEqual([q[0]["relevant_judged"] for q in loaded["sets"].values()], [3, 3])
+
     def test_the_rows_of_both_answers(self):
         both = {"results": [{"citation": {"path": "a.md", "start_line": 1, "end_line": 2}, "content": "x",
                              "score": 0.7, "ranking": {"lexical": {"score": 0.2}}}]}
@@ -268,7 +286,8 @@ class WithSearchd(Scratch):
             record = records[f"products-{field}"]
             self.assertEqual((record["schema"], record["set"], record["field"], record["top_k"],
                               record["judged_twice"]), ("list-cut-run-v2", "products", field, 100, 0))
-            self.assertEqual(record["units_checked"], {"asked": 0, "equal": 0, "differing": 0, "above_tight": 0})
+            self.assertEqual(record["units_checked"], {"asked": 0, "equal": 0, "differing": 0, "above_tight": 0, "filled": 0})
+            self.assertIsNone(record["engine"]["bound_binary_sha256"])
             self.assertEqual(record["engine"]["searchd_sha256"],
                              hashlib.sha256(self.binary.read_bytes()).hexdigest())
             self.assertEqual([q["q"] for q in record["questions"]], sorted(digest(q[0]) for q in QUERIES))
@@ -315,6 +334,22 @@ class WithSearchd(Scratch):
         self.assertEqual(len(records["tamil-both"]["questions"][0]["results"]), 2)
         self.assertEqual(self.engine_answer("vorlan", "both")["retrieval"]["candidate_k"], 100)
 
+    def test_rows_are_not_sorted_by_lexical_under_both(self):
+        # "00003" is only in the third file's name: that file stands first and
+        # nothing of its text matched. "vorlan", in every other file, weighs less.
+        documents = [{"_id": f"zqx-doc-{n}", "text": "drimmel\n" if n == 3 else "vorlan " + "pad " * 40 + "\n"}
+                     for n in range(1, 7)]
+        folder = write_set(self.tmp / "set", documents=documents,
+                           questions=[{"_id": "zqx-ask-1", "text": "00003 vorlan"}],
+                           judgements=[("zqx-ask-1", "zqx-doc-3")])
+        records, _, _ = self.run_set("tamil", "--set", folder)
+        answered = self.engine_answer("00003 vorlan", "both")["results"]
+        lexical = [r["ranking"]["lexical"]["score"] for r in answered]
+        self.assertNotEqual(lexical, sorted(lexical, reverse=True))  # or the test shows nothing
+        rows = records["tamil-both"]["questions"][0]["results"]
+        self.assertEqual([(r["score"], r["lexical"]) for r in rows],
+                         [(r["score"], r["ranking"]["lexical"]["score"]) for r in answered])
+
     def test_the_tamil_count_of_differing_content_rows(self):
         folder = write_set(self.tmp / "set")
         _, out, _ = self.run_set("tamil", "--set", folder)
@@ -352,12 +387,16 @@ class WithSearchd(Scratch):
 
     def test_the_second_pass(self):
         folder = write_products(self.tmp / "set")
-        records, out, written = self.run_set("products", "--set", folder,
-                                             extra=("--bound-binary", self.stand_in()))
+        bound = self.stand_in()
+        records, out, written = self.run_set("products", "--set", folder, extra=("--bound-binary", bound))
         self.assert_nothing_of_the_set(out + written, folder)
         for record in records.values():
             self.assertEqual([q["units"] for q in record["questions"]], [UNITS] * 3)
-            self.assertEqual(record["units_checked"], {"asked": 3, "equal": 3, "differing": 0, "above_tight": 0})
+            self.assertEqual(record["units_checked"],
+                             {"asked": 3, "equal": 3, "differing": 0, "above_tight": 0, "filled": 3})
+            self.assertEqual(record["engine"]["bound_binary_sha256"], hashlib.sha256(bound.read_bytes()).hexdigest())
+            self.assertEqual(record["engine"]["searchd_sha256"],
+                             hashlib.sha256(self.binary.read_bytes()).hexdigest())
 
     def test_rows_above_tight_are_counted(self):
         folder = write_products(self.tmp / "set")
@@ -395,7 +434,8 @@ class WithSearchd(Scratch):
         folder = write_products(self.tmp / "set")
         records, _, _ = self.run_set("products", "--set", folder, extra=("--bound-binary", self.binary))
         for record in records.values():
-            self.assertEqual((record["units_checked"]["equal"], record["units_checked"]["differing"]), (3, 0))
+            checked = record["units_checked"]
+            self.assertEqual((checked["equal"], checked["differing"], checked["filled"]), (3, 0, 0))
             self.assertEqual([q["units"] for q in record["questions"]], [None] * 3)
 
     def test_the_repository_set_runs(self):

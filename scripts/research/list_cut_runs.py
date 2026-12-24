@@ -33,8 +33,10 @@ in the set. `asked` counts the questions that were answered; `questions` is
 With `--bound-binary` each answered question is asked a second time of that
 program, whose answer holds four more members. Where the rest of the second
 answer equals the first, the four are the question's `units`. `units_checked`
-counts the second asks, the equal and the differing ones, and the rows whose
-`lexical` is above `tight` by more than one part in 65,536.
+counts the second asks, the equal and the differing ones, the rows whose
+`lexical` is above `tight` by more than one part in 65,536, and, as `filled`,
+the questions that got `units`. `engine` holds the digest of `--searchd` and,
+as `bound_binary_sha256`, of `--bound-binary` (null without one).
 
 For the `tamil` set the program also prints of how many questions the `content`
 rows differ from those of an index written without `--filename-index`.
@@ -216,7 +218,7 @@ def result_row(row: dict, judge) -> dict:
 def ask(questions: list[dict], index: Path, field: str, binary: Path, work: Path,
         bound_binary: Path | None) -> tuple[list[dict], dict]:
     """The run file's `questions`, in the order of `q`, and its `units_checked`."""
-    checked = {"asked": 0, "equal": 0, "differing": 0, "above_tight": 0}
+    checked = {"asked": 0, "equal": 0, "differing": 0, "above_tight": 0, "filled": 0}
     out, refused = [], 0
     for question in questions:
         args = public.question_args(index, question["text"], field)
@@ -233,6 +235,7 @@ def ask(questions: list[dict], index: Path, field: str, binary: Path, work: Path
                 checked["asked"] += 1
                 checked["equal" if equal else "differing"] += 1
                 if units is not None:
+                    checked["filled"] += 1
                     checked["above_tight"] += sum(1 for r in results
                                                   if r["lexical"] is not None and r["lexical"] > units["tight"] * ABOVE)
         q = sha256_hex(question["id"])
@@ -275,7 +278,9 @@ def run(loaded: dict, binary: Path, work: Path, bound_binary: Path | None) -> tu
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
     index, indexed = write_index(loaded["files"], work, binary, "index", ["--filename-index"], loaded["all_read"])
-    engine = {"searchd_sha256": hashlib.sha256(binary.read_bytes()).hexdigest()}
+    engine = {"searchd_sha256": hashlib.sha256(binary.read_bytes()).hexdigest(),
+              "bound_binary_sha256": (None if bound_binary is None
+                                      else hashlib.sha256(bound_binary.read_bytes()).hexdigest())}
     records = {}
     for set_name, questions in loaded["sets"].items():
         for field in FIELDS:
