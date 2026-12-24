@@ -56,7 +56,7 @@ Budgets { kept_bytes u64 = 8 MiB + tables,  question_bytes u64 = 0 (no limit),
 
 ### Status without reading the waiting list
 
-`index_status` reads the whole list today, after every open. With the counts in `MANIFEST` ([part b](store.md)) the option `"waiting": "counts"` answers from memory ([VD-53](decisions-proposed.md)). The default keeps today's shape.
+`index_status` reads the whole list today, after every open. With the counts in `MANIFEST` ([part b](store.md)) the option `"waiting": "counts"` answers from memory ([VD-53](../decisions.md)). The default keeps today's shape.
 
 ### The first question
 
@@ -80,7 +80,7 @@ About 400 product lines *(guess)*; 24 bytes a kept table for its reader count; n
 
 ## What could go wrong
 
-[F-63](../failure-register.md) (closed for using too much), F-66. New: [F-P06, F-P07](failures-proposed.md).
+[F-63](../failure-register.md) (closed for using too much), F-66. New: [F-89, F-90](../failure-register.md#inside-one-engine-added-by-the-design).
 
 ## How it is proven
 
@@ -92,7 +92,7 @@ About 400 product lines *(guess)*; 24 bytes a kept table for its reader count; n
 
 ## What it needs from the maintainer
 
-S6-T48 merged or refused; [VD-53, VD-61](decisions-proposed.md).
+S6-T48 merged or refused; [VD-53, VD-61](../decisions.md).
 
 ## Alternatives refused
 

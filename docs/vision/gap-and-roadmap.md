@@ -150,6 +150,9 @@ The small first steps are not lost for the sake of the large ones:
 Phases 1 and 2 are first by the maintainer's word: LLM applications and general commerce. Phase 1 goes before 2 since it is planned already and fixes the coverage words. Phase 4's first step can be taken at any time, as it stands alone. Its second step comes before phase 7, since copying whole generations is hopeless there.
 **If only one thing were built after phase 2, it should be phase 3:** it is small, helps one device with several libraries, and fixes the rules. The first draft said phase 4; its ground did not hold for a phone ([VD-08](decisions.md#vd-08-rewrite-the-way-we-write-to-disk)).
 
+**Where the design's order departs from the phases.** The [order of work](design/order.md) takes three things out of their phase, each for one reason. *The ruler first:* steps A1 to A3, the plan and one scoring loop, are phase 3's ground, and go before phases 1 and 2, because evidence and filters stand on the same loop and would otherwise be built into two loops and then again into one.
+*The store at any time:* step B1 is phase 4's first step and waits only for the maintainer's choice of the waiting list, since it helps today's phone and shares its one-way step with the values of phase 2. *The routing count at once:* step H0 is phase 0's measurement, with no product code. No phase's measure or reason to stop is changed by this.
+
 **Present work goes on.** The queue in [next](../journey/03-next.md) keeps its place. Phases 1 and 2 take it up; nothing in it is dropped.
 
 **Size, honestly.** Phases 1 to 5 are the kind of work this project has done. Phase 6 needs work in host apps too. Phase 7 needs machines, long tests and people who run systems at night. One maintainer with agents can build it and

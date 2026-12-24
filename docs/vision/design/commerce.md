@@ -32,7 +32,7 @@ An index without values has neither the file nor the look.
 
 - A record becomes **one passage** (cut only above 1,600 characters, as text is). Its key is its record path. It has no lines; a result names the key.
 - `title` is stored as the first field of the record's text and marked, and feeds the title part in place of the file's name (`title_field.zig` takes the title from the record if there is one).
-- A shop's index is its own folder ([VD-57](decisions-proposed.md)).
+- A shop's index is its own folder ([VD-57](../decisions.md)).
 
 ### The declaration
 
@@ -60,7 +60,7 @@ Header, 64 bytes: magic (8), version and flags (4), field count (4), record coun
 
 Everything is in **record order**, fixed width, so value *i* is read by one address. 100,000 items with ten fields: about 2 to 3 MB *(arithmetic)*.
 
-**Side values** have the same form in a file of their own. A price change writes that file, the state and `MANIFEST`; the rest is kept. 100,000 prices: 0.4 MB; a million: 4 MB. **It is a new small generation, not a write in place** ([VD-56](decisions-proposed.md)); so a reader sees all old prices or all new ones. The answer gives `values_generation` and, if the host sent it, the prices' own time.
+**Side values** have the same form in a file of their own. A price change writes that file, the state and `MANIFEST`; the rest is kept. 100,000 prices: 0.4 MB; a million: 4 MB. **It is a new small generation, not a write in place** ([VD-56](../decisions.md)); so a reader sees all old prices or all new ones. The answer gives `values_generation` and, if the host sent it, the prices' own time.
 
 **Checked at open:** header, declaration, bounds of each part, counts. **At first use of a field:** every tag number inside the word list, runs rising. Then reads need no check.
 
@@ -68,9 +68,9 @@ Everything is in **record order**, fixed width, so value *i* is read by one addr
 
 ```
 Filter   { clauses []Clause }                     all must hold
-Clause   { field u16, op u8 (is_any, not_any, range, has), first u32, count u32, low i64, high i64 }    32 bytes
+Clause   { field u16, op u8 (any_of, none_of, range, has), first u32, count u32, low i64, high i64 }    32 bytes
 OrderKey { field u16, direction u8, missing u8 (last) }                                                   4 bytes
-Facet    { field u16, top u16 (first value 100), ranges []i64 }
+Facet    { field u16, most u16 (first value 100), own_filter u8 (counts, left_out), counted u8, adds_up u8, ranges []Range }
 Cap      { field u16, per_group u8 }
 ```
 
@@ -84,8 +84,12 @@ For each match, after rights and before the top:
 
 1. Test each clause. Count how many fail and remember one that failed.
 2. **None failed:** the record is a result. Offer it to the top; add 1 in every facet.
-3. **Exactly one failed, and its field is a facet:** add 1 in *that* facet only. So a facet's counts ignore its own filter, as every shop shows them, in one walk.
-4. Two or more failed: go on.
+3. **All that failed are on one field, and a facet of that field has the mark `own_filter: left_out`:** add 1 in *that* facet only. So it ignores its own filter, in one walk. (A price between two ends is two filters on one field; so it is the field that counts, not the number of filters that failed.)
+4. Otherwise go on.
+
+**The mark is the specification's** ([SPEC-PLAN-23](../spec/04-plan.md)). Its default counts under every filter. A shop's host asks for `left_out` on each facet beside which a person can tick, as shops show it; the page of choices then stays whole after the first tick.
+
+**Ranges** are the plan's ([SPEC-PLAN-24](../spec/04-plan.md)): from, and below. They are counted in an array of their own, one number a range, and all are listed.
 
 A question without words (a category page) walks all records instead of lists; score 0; order by the order keys.
 
@@ -104,7 +108,9 @@ A map from group to its members in the top, at most k entries, goes beside the h
 
 **Why one pass is enough, and why parts join exactly.** "At most *c* of a group and at most k in all" is a structure mathematicians call a *matroid*. For those, keeping the best allowed set and exchanging on each arrival gives the true best set at the end; and the best set of a union is found within the union of the parts' best sets. That is the [merging rule](../distributed-search.md#4-the-rule-of-merging-and-when-it-is-exact), with its reason.
 
-**It also says more than the vision's draft.** *Nested* caps (one per variant inside two per seller) are such a structure too. So they may be applied in the tree. *Crossing* caps (variant, and equal content) are not, which is why the independent reader could break them; they stay with the asker, as VD-24 says. See [VD-55](decisions-proposed.md). This is a known theorem applied, not a test: step D5 must still run it against a plain sort.
+**What the first version has: one cap** ([SPEC-PLAN-10](../spec/04-plan.md)). What follows on nested caps holds **if [VD-55](../decisions.md) is yes**, and the specification then gains them with vectors of their own.
+
+**It also says more than the vision's draft.** *Nested* caps (one per variant inside two per seller) are such a structure too. So they could be applied in the tree. *Crossing* caps (variant, and equal content) are not, which is why the independent reader could break them; they stay with the asker, as VD-24 says. This is a known theorem applied, not a test: step D5 must still run it against a plain sort.
 
 ### Sorting beside relevance
 
@@ -137,7 +143,7 @@ Build into a new folder, then the host opens it and closes the old one. The engi
 
 ## What could go wrong
 
-[F-05, F-19](../failure-register.md) (caps and pages), F-73 (false counts), F-81 (counted twice). New: [F-P10, F-P11](failures-proposed.md).
+[F-05, F-19](../failure-register.md) (caps and pages), F-73 (false counts), F-81 (counted twice). New: [F-93, F-94](../failure-register.md#inside-one-engine-added-by-the-design).
 
 ## How it is proven
 
@@ -149,7 +155,7 @@ Build into a new folder, then the host opens it and closes the old one. The engi
 
 ## What it needs from the maintainer
 
-VD-08's timing, VD-24; [VD-55 to VD-57](decisions-proposed.md).
+VD-08's timing, VD-24; [VD-55 to VD-57](../decisions.md).
 
 ## Alternatives refused
 
@@ -157,7 +163,7 @@ VD-08's timing, VD-24; [VD-55 to VD-57](decisions-proposed.md).
 - **Lists of records for each value** (as words have). Best for rare values alone; the walk looks at each match anyway. May come as `derived` when questions without words on a million items need it.
 - **Floating point values.** 0.1 + 0.2.
 - **A mixing formula in version 1.** The steps give a shop what it needs first, and one can explain them.
-- **Weights for each text field** (brand above description). Needs lengths and counts for each field. The trial's result came without. Written down as [VQ-207](open-questions.md).
+- **Weights for each text field** (brand above description). Needs lengths and counts for each field. The trial's result came without. Written down as [VQ-207](../open-questions.md).
 
 ## Weakest point, by its author
 

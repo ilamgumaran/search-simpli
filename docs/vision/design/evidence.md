@@ -24,7 +24,7 @@ Measured: facts within 6,000 bytes: 29 of 38 on the tuning half and 12 of 12 hel
 
 ### The call
 
-`evidence_pack` (operation), `ss_evidence_pack(handle, request_json, vectors, vectors_len)`. A new name; no present call changes ([VD-54](decisions-proposed.md)). Files: `core/pack.zig` (choosing and joining), `core/passages.zig` from S6-T27 (copies), `core/coverage.zig` (the account), `ops/pack.zig` (JSON).
+`evidence_pack` (operation), `ss_evidence_pack(handle, request_json, vectors, vectors_len)`. A new name; no present call changes ([VD-54](../decisions.md)). Files: `core/pack.zig` (choosing and joining), `core/passages.zig` from S6-T27 (copies), `core/coverage.zig` (the account), `ops/pack.zig` (JSON).
 
 **In:**
 
@@ -106,8 +106,8 @@ As [CAP-21](../../requirements/cap-21-host-supplied-vectors.md) proposes, in two
 
 - **No one-way step** for reading: an older library opens the index and searches by words.
 - **A kept file:** attaching vectors writes only the vector file, the state and `MANIFEST`, not the whole generation again. That removes the main cost CAP-21 found in its own recommendation (125.9 MB for a one-file update in its example).
-- **The order of the sum** in comparing 32-bit vectors becomes eight running sums joined in a fixed way ([part h](machine.md), VD-58), before anyone has vectors to lose.
-- Size: 1,536 bytes a passage at 384 numbers: about as large again as the whole index (CAP-21, section D). So it is the app's choice, off by default.
+- **The form of the numbers** is one of the specification's two, `whole` or `binary32` ([part 5](../spec/05-scoring.md#4-steps-bounds-vectors)); which one is VD-58, and it is chosen before anyone has vectors to lose. This design assumes `binary32`, whose order of sums ([part h](machine.md)) is not today's. The host brings its vectors to length 1; the engine then multiplies and adds, with no root and no division.
+- Size in `binary32`: 1,536 bytes a passage at 384 numbers (384 in `whole`): about as large again as the whole index (CAP-21, section D). So it is the app's choice, off by default.
 
 ## What it costs, and what it should give
 
@@ -122,11 +122,11 @@ As [CAP-21](../../requirements/cap-21-host-supplied-vectors.md) proposes, in two
 
 ## What could go wrong
 
-[F-13](../failure-register.md) (missing in silence), F-24 (planted text), F-79 (vectors of two models). New: [F-P08, F-P09](failures-proposed.md).
+[F-13](../failure-register.md) (missing in silence), F-24 (planted text), F-79 (vectors of two models). New: [F-91, F-92](../failure-register.md#inside-one-engine-added-by-the-design).
 
 ## How it is proven
 
-1. **First a new held-out set of at least 160 cases** ([S8-T4's work](order.md)); no one builds on it before the plan of measurement is written.
+1. **First a new held-out set of at least 160 cases** (step C0; how it is made stands in [data](../test-plan/data.md)); no one builds on it before it is frozen.
 2. Facts within 2,000, 6,000 and 20,000 bytes against today's best way (ten passages cut to the same bytes), question by question, with a paired bootstrap over the cases. **Pass:** better at 6,000 beyond the 95 % interval, not worse at the other two. *Stop:* no gain after two honest attempts; then ranking is the lack.
 3. "Right silence" (no evidence exists) not worse.
 4. Each brute-checked: never above `max_bytes`; no hidden path or count (compare with an index without those files); the sum of the states; every piece equals the file's lines; any beginning of the list is a valid packet.
@@ -135,7 +135,7 @@ As [CAP-21](../../requirements/cap-21-host-supplied-vectors.md) proposes, in two
 
 ## What it needs from the maintainer
 
-S7-T5's approval; [VD-54, VD-58, VD-60](decisions-proposed.md); CAP-21's O-1 to O-6; whether S6-T27 is merged. If it is not, `passages.zig` comes with this part, used only by the new call, and the default path is not touched at all.
+S7-T5's approval; [VD-54, VD-58, VD-60](../decisions.md); CAP-21's O-1 to O-6; whether S6-T27 is merged. If it is not, `passages.zig` comes with this part, used only by the new call, and the default path is not touched at all.
 
 ## Alternatives refused
 

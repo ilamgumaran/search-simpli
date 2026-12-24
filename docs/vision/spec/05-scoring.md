@@ -72,11 +72,24 @@ Three things follow. More of the same word helps less and less. A long field cou
 
 The margin is by arithmetic: at most some 150 roundings lie between a bound and a score, each at most 2^-24 of the value; 150 × 2^-24 is less than 2^-16 = 256 × 2^-24.
 
-**SPEC-SCORE-13.** The score in a list of vectors MUST be the exact sum of the products of whole numbers from −127 to 127, for vectors of the model and length the plan names.
+**SPEC-SCORE-13.** In the form `whole` the score in a list of vectors MUST be the exact sum of the products of whole numbers from −127 to 127, for vectors of the model and length the plan names.
 *Why:* whole numbers have no rounding, so every kernel gives one answer. −128 is left out because it breaks common fast paths.
-*Test:* V-COVER-013, V-PLAN-030, V-TREE-027.
+*Test:* V-COVER-013, V-PLAN-030, V-PLAN-060, V-TREE-027.
 
-How a model's floating point output becomes these whole numbers is part of the **model's identity**. Two instances whose vectors were made otherwise have two models.
+**SPEC-SCORE-16.** In the form `binary32` each number MUST be 0 or of a size from 2^-40 to 2^10, and the score MUST be computed in these steps, each product and each sum rounded by rule 03, where `n` is the length and `m` the largest multiple of 8 not above it:
+
+```text
+s0 … s7 = 0          for i = 0 … m − 1:  s(i mod 8) = s(i mod 8) + a(i) × b(i)
+total = ((s0 + s4) + (s2 + s6)) + ((s1 + s5) + (s3 + s7))
+                     for i = m … n − 1:  total = total + a(i) × b(i)
+```
+
+*Why:* a sum of rounded numbers depends on its order, so one order is the rule. This one lets a processor work on eight numbers at once. Below 2^-40 a product could become so small that some processors turn it into 0.
+*Test:* V-MSG-056, V-PLAN-059, V-PLAN-061, V-TREE-041, `test_vectors_in_binary_form_equal_exact_fractions`.
+
+**Two forms, each exact by its own rule.** A collection declares one (SPEC-DATA-16), and lists of the two are never joined. Whole numbers take a quarter of the room and need no care about order; what they lose in quality is not measured here. Which of the two *this project's* engine stores is the maintainer's decision ([VD-58](../decisions.md)).
+
+How a model's output becomes these numbers, whether it is brought to length 1, and that a number closer to 0 than 2^-40 is written as 0, is part of the **model's identity**. Two instances whose vectors were made otherwise have two models. Today's engine works out a cosine, with a root and a division, for each comparison; under this text vectors are brought to length 1 once, by whoever makes them.
 
 **SPEC-SCORE-14.** A planner SHOULD weigh a word by `ln(1 + (n − d + 0.5) ÷ (d + 0.5))`, with `n` passages and `d` of them holding the word, rounded once to binary32; give every member of a group the `d` of its most frequent member; and halve the weight of a guessed spelling that is two letters off.
 *Why:* this is today's ranking, and it was measured. It is not a MUST, because two planners may weigh differently and still each get one exact answer.
@@ -120,6 +133,7 @@ Option B makes the title one more field of `words`. Then rule 09 and `title_part
 ## What changed from the outline
 
 - "From left to right" is replaced by named steps; the outline's formula could be read in two ways.
+- Vectors in `binary32` are a second named form since suite 0.2; the outline had whole numbers only.
 - `score_step` is defined on the rounded quotient. The outline did not say which.
 - Ranges for all numbers are new, and so is the safety margin of the bound; the outline only said "rounded up".
 

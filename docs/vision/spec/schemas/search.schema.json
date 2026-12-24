@@ -469,10 +469,20 @@
        "minItems": 1,
        "maxItems": 4096,
        "items": {
-        "type": "integer",
-        "minimum": -127,
-        "maximum": 127
+        "type": "number",
+        "title": "binary32",
+        "description": "For whole: whole numbers. For binary32: 0, or of a size from 2^-40 to 2^10.",
+        "minimum": -1024,
+        "maximum": 1024
        }
+      },
+      "form": {
+       "enum": [
+        "whole",
+        "binary32"
+       ],
+       "description": "The form the collection declares. Default whole.",
+       "default": "whole"
       }
      },
      "description": "Option vectors. Default null.",
@@ -504,6 +514,7 @@
         "enum": [
          "is",
          "in",
+         "not_in",
          "below",
          "above",
          "at_most",
@@ -533,7 +544,8 @@
          "minimum": -9007199254740991,
          "maximum": 9007199254740991,
          "maxLength": 1024
-        }
+        },
+        "description": "One value; for in and not_in a list."
        }
       }
      }
@@ -692,6 +704,37 @@
        "adds_up": {
         "type": "boolean",
         "description": "True only if what is counted never stands in two partitions."
+       },
+       "own_filter": {
+        "enum": [
+         "counts",
+         "left_out"
+        ],
+        "description": "Whether the filters on this same value are asked before counting. Default counts.",
+        "default": "counts"
+       },
+       "ranges": {
+        "type": [
+         "array",
+         "null"
+        ],
+        "description": "Count by these ranges [from, below] and not by value; null at one end is open. Default null.",
+        "default": null,
+        "minItems": 1,
+        "maxItems": 100,
+        "items": {
+         "type": "array",
+         "minItems": 2,
+         "maxItems": 2,
+         "items": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+         }
+        }
        }
       }
      }

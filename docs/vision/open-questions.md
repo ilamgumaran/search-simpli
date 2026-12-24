@@ -4,6 +4,8 @@
 
 "Who": **M** the maintainer's to answer; **T** a test or measurement can answer; **R** more reading can.
 
+**The numbers.** VQ-01 to VQ-29 are the vision's, VQ-101 to VQ-118 the specification's, VQ-200 to VQ-216 the design's. The gaps are room that was left, not questions that were dropped.
+
 ## Where this draft reads the brief in its own way
 
 The brief of 23 December is the source. In these places the draft gives something other than its plain words. The maintainer should say whether that is right.
@@ -53,6 +55,57 @@ The brief of 23 December is the source. In these places the draft gives somethin
 | VQ-27 | Can copies merge segments for themselves and get the same bytes? | T | Prototype when the format is designed | Copying traffic, phase 7 |
 | VQ-28 | Is there a real library whose read text makes updates dear? | M, T | Ask users; measure theirs with consent | Phase 4, second step |
 | VQ-29 | Should the engine refuse, or warn about, an index folder without file protection? | M | | Phase 6, F-83 |
+
+## Questions of the specification
+
+What two instances must agree on, and what is not known of it.
+
+| Id | Question | Who | How it could be known | Waits for it |
+| --- | --- | --- | --- | --- |
+| VQ-101 | Does a plan need "must not hold this word", "or" between filters, or "no brand, or not this brand"? (`not_in` and `own_filter`, added since, answer a part) | T, M | Real questions of a shop and of a person | The first shop |
+| VQ-102 | Could nested caps (at most 5 per shop, and 1 per variant inside a shop) be allowed? By reasoning they stay exact, since each variant lies in one shop | T | The random trees of this suite with two nested caps | [VD-55](decisions.md) |
+| VQ-103 | How often does the bound from the plan alone say `yes` where nothing would have changed? If nearly always, the flag is noise | T | Judged sets cut in parts, with parts left out | SPEC-ANSWER-15 |
+| VQ-104 | May a required word be met by the title alone, as here? | T | The J2 questions and a shop's | SPEC-PLAN-08 |
+| VQ-105 | How does a document larger than one message travel to a copy? | T | Pieces with a hash each; design with the copies | Option `copies` |
+| VQ-106 | Are the rules of [part 13](spec/13-passages.md) complete, so that two builders cut one file alike? They are written down now; no vector and no second program has tried them | T | Vectors from the chunking goldens, and a second cutter written from the text alone | A second implementation that indexes files |
+| VQ-107 | How is a place given in things without lines: a page, a second in a recording, a cell? | M | Look at what hosts can say | PDF and other formats |
+| VQ-108 | `sequence` and `data_digest` tell that *something* changed, also when only hidden documents did. Is that acceptable? A sequence per set of labels would close it and cost much | M, T | Work out the cost | Shared collections |
+| VQ-109 | Which signature and which form of key? | R, M | A reader who knows the field. Not chosen here on purpose | Option `signed`, every realm |
+| VQ-110 | `keep_until` serves two opposite wishes: gone by that day, and not gone before it. Two fields? | M | Decide with the first case of law | Option `copies` |
+| VQ-111 | Does every usual language write a binary32 number as SPEC-MSG-06 asks, without special care? | T | JavaScript does: 20,028 numbers came back unchanged. A few lines each in Swift, Kotlin, Go, Rust | The second implementation |
+| VQ-112 | Does the Zig engine give the bits of the scoring vectors? For one contribution a copy of its expression does. For the title, by reading, not always: it adds in another order | T | Feed the vectors to `scoring.zig` and `title_field.zig` in a test | Phase 3 |
+| VQ-113 | May a document have several values of one name (sizes 38 to 44, tags of a note)? The specification has one; the design's store may hold many. A question that uses such a field cannot be sent today | M, T | The first real catalogue. Then a rule for equality, order, facets and caps over many values | D1, option `values` |
+| VQ-114 | Must two askers make the same plan from the same words and counts? The specification says *should* and lets the logarithm differ in the last bit; the design wants one own logarithm, so that they do | M, T | Vectors for the weight, run in the project's logarithm on every target | A2; then SPEC-SCORE-14 could become a *must* |
+| VQ-115 | How are file names searched between instances? The specification knows words in fields, and vectors; the engine has a search of names of its own, with a third list | T, M | Names as a field `name` against a list of their own, on the name questions | E2, H |
+| VQ-116 | The engine lets one question have more words, groups and filters than a message may carry. How many real questions are refused by that? | T | Count over the project's question sets, with near spellings | H |
+| VQ-117 | Folders with rights of their own (*roots*) do not travel: a right between instances names labels only. Is a label for each root enough? | M, T | The rights matrix with roots written as labels | H1 |
+| VQ-118 | What do whole numbers from −127 to 127 cost in quality against binary32, and is a dot product of vectors of length 1 the same order as today's cosine? | T | One judged set, both forms, with the host's own model | VD-58, C4 |
+
+VQ-113 to VQ-118 were found when the specification and the design were made one.
+
+## Questions of the design
+
+| Id | Question | Who | How it could be known | Waits for it |
+| --- | --- | --- | --- | --- |
+| VQ-200 | What taking the logarithm out of the inner loop gives | T | Step A1: `core_bench.py` before and after, on a quiet machine | Nothing; a gain is hoped for |
+| VQ-201 | How many scores and orders change by the one order of sums and by our own logarithm | T | Step A2: old and new side by side, all three question sets | The release of A2 |
+| VQ-202 | How many users of `both` with a path prefix there are, and whether counting over all visible files ranks better or worse there | T | The 6 `path-prefix` cases of the 58 with `field: both`; more cases must be written | VD-50 |
+| VQ-203 | Does the pack give more facts in 6,000 bytes than ten cut passages? | T | The new held-out set of at least 160 cases | Phase 1 |
+| VQ-204 | The best number of passages a file, the "half of the best score" rule, and taking turns among questions | T | On the *tuning* half only; three values each | C2 |
+| VQ-205 | In a network: near spellings over all vocabularies without sending them whole | T | Count the words within distance 1 and 2 in the project's sets; if a hundred at most, send them with counts and mark a cut | Phase 6 |
+| VQ-206 | The step "share of the largest possible score": is one share right for short and long questions? | T | WANDS with an invented shop's figure; look at how many results share a step | D6 |
+| VQ-207 | Does one length for all fields of a product cost quality against lengths for each field? | T | WANDS, reference only, before any format | Nothing planned |
+| VQ-208 | The ratio (20) of `fuzzy-v2` | T | A set of 100 misspellings and 100 rare true words | D7 |
+| VQ-209 | Time of the walk with three clauses and five facets | T | A benchmark of the loop alone, step D2 | Phase 2's target |
+| VQ-210 | How often a phone's update touches waiting entries only, so that kept files help | T | Counters in the app's own log over a week | The worth of B2's shortcut |
+| VQ-211 | Bytes of a real `MANIFEST` with the section table, and whether d3's reader is really 300 to 400 lines | T | Step B1 | VD-51 |
+| VQ-212 | Growth of corrections for removed passages in a segment | T | A generated month of changes | Segments |
+| VQ-213 | Does `sysctl`, `getauxval` or `cpuid` ever name a feature that then fails? | T | Self-check results from every device tried | Phase 5 |
+| VQ-214 | Does the model answer better when given the coverage sentence? | T, M | A small paid run with a frozen set, by the maintainer's leave (INV-01 keeps it outside the engine) | Nothing; it would tell if the sentence is worth its words |
+| VQ-215 | How much of phase 6 falls on the host app | T | A paper trial with the app's own code before `net/` is begun | Phase 6 |
+| VQ-216 | Is the order "first occurrence in the question" free of surprises for words joined by folding? | T | Vectors of the specification's part *the plan* | A2 |
+
+The two that decide most, VQ-203 (is the pack better?) and VQ-03 (does routing save?), are only questions. If either is answered with no, a good part of the design's parts d or i is not worth building.
 
 ## Disputes with the independent reading
 

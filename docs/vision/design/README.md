@@ -71,7 +71,7 @@ The numbers are the layers of the [architecture](../architecture.md#3-layers). I
 
 ## Reading order
 
-For the maintainer: this page, [decisions asked for](decisions-proposed.md), [what is one-way](from-today.md#what-is-one-way-for-an-index-on-a-phone), [the order](order.md#what-i-would-do-first).
+For the maintainer: this page, [decisions asked for](../decisions.md), [what is one-way](from-today.md#what-is-one-way-for-an-index-on-a-phone), [the order](order.md#what-i-would-do-first).
 For whoever cuts tasks: [the order](order.md), [from today](from-today.md), then the part of each step.
 For whoever builds: the part, its "How it is proven", and [a](plan-and-scoring.md) and [b](store.md) in any case.
 
@@ -94,9 +94,8 @@ Each has the same form: what it is for, what exists, the design, its cost, what 
 | [other-searches](other-searches.md) | k | Review only | "None" is easily written for a use nobody has |
 | [from-today](from-today.md) | | File by file | `apply.zig` is more work than its line says |
 | [order](order.md) | | Steps | Sizes are guesses; the held-out set is a large task |
-| [decisions-proposed](decisions-proposed.md) | | VD-50 to VD-62 | VD-52 pays only if later data is seldom `required` |
-| [open-questions](open-questions.md) | | VQ-200 to VQ-216 | The two that decide most have no answer yet |
-| [failures-proposed](failures-proposed.md) | | F-P01 to F-P18 | Thought up, not suffered |
+
+Its [decisions](../decisions.md#asked-by-the-design) (VD-50 to VD-62), [open questions](../open-questions.md#questions-of-the-design) (VQ-200 to VQ-216) and [failures](../failure-register.md#inside-one-engine-added-by-the-design) (F-84 to F-101) stand in the vision's registers.
 
 ## What cannot be had together
 
@@ -108,19 +107,30 @@ Said first, as the task asks:
 
 ## Beside the draft specification
 
-The specification is written at the same time in task S8-T2. Its reference model, schemas and vectors (its commit `03afe30a`) appeared when this design was nearly done; its text had not. A reading of the model, no run:
+The [specification](../spec/README.md) was written at the same time by another author (S8-T2). S8-T4 made the two one. **Where a word or a number of this design and of the specification still differ, the specification's holds**, and the difference is a fault to report.
 
-**The same:** the kernel's operations and their order; the best word of a group; groups added in the plan's order from 0; the title part; score steps; missing values last; the counts of coverage that must add up.
-**Taken over from it:** the content hash in the order and in the test for doubles; the states `partial` and `invalid`; the margin on the largest possible score; ids of 32 bytes.
+The four that were open, settled as **working assumptions**, none of them a decision of the maintainer:
 
-**Still different, to be settled before tasks are cut:**
+| Matter | How it is now |
+| --- | --- |
+| A facet of a field that is also filtered | A mark on the facet, `own_filter`: `counts` (the default) or `left_out`. A shop asks for the second ([part e](commerce.md)) |
+| Caps in the tree | One. Nested ones only if [VD-55](../decisions.md) is yes |
+| `not_in` as a filter, ranges in a facet | In the specification, with vectors |
+| Vectors | Two named forms, `whole` and `binary32`, each exact by its own rule. Which one this engine stores is [VD-58](../decisions.md) |
 
-| Matter | Its model | This design | What I would do |
-| --- | --- | --- | --- |
-| Facet of a field that is also filtered | Counts what passes *all* filters | Leaves that field's own filter out ([part e](commerce.md)) | A mark on the facet in the specification; shops expect the second |
-| Caps in the tree | One | Nested ones too (VD-55) | Keep one in version 1.0, unless VD-55 is yes |
-| `not_any` as a filter, ranges in a facet | None | Both | Add to the specification or drop here |
-| Vectors | Whole numbers, exact products | f32 in eight running sums, as CAP-21 stores them | A decision with VD-58. Whole numbers are equal on every machine without care, and a quarter of the size; what they cost in quality was not measured here |
+All others, some thirty, with which side moved and why: [the Report of S8-T4](../../tasks/S8-T4.md#report-author-fills-in).
+
+**The core's names and the message's.** The core keeps short names of its own in memory; at the door they are the specification's:
+
+| In the core (`plan.zig`, `ranked.zig`) | In a message | Note |
+| --- | --- | --- |
+| `k`, `k_long` | `k` with `at_asker.show` | The tree always returns the plan's `k`. With a second cap the core asks for `k_long` as `k` and shows `at_asker.show` |
+| `average`, `b` | `norms` for each field | The core has one `b`; a message may name one for each field. A plan with two is refused until the kernel takes it |
+| `Member.body`, `.title` | `words` with a `field`, and `title` | |
+| `names` channel, `Member.name` | none | Local only ([VQ-115](../open-questions.md)) |
+| `best_not_sent` | `missing_bound` | |
+| `Limits` of a local question | the limits of [part 4](../spec/04-plan.md) | A local question above them runs here and cannot be sent ([VQ-116](../open-questions.md)) |
+| roots of a scope | none | Local only ([VQ-117](../open-questions.md)) |
 
 ## Words
 

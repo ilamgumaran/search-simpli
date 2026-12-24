@@ -1,6 +1,6 @@
 # Test vectors
 
-**Status: Proposed.** Part of the [draft specification](../README.md). Suite 0.1.
+**Status: Proposed.** Part of the [draft specification](../README.md). Suite 0.2.
 
 A vector is a question with its one right answer. An implementation in any language can read these files, feed each input to its own code and compare. **Compare exactly**: a score that differs in the last bit has failed.
 
@@ -45,5 +45,14 @@ In the state `skipped` the vectors say that a part was left out, not that leavin
 
 Expected scores and bounds come from exact fractions, rounded in whole numbers. Hashes and canonical forms were written by hand, or hashed from a form written by hand. Hits of most trees come from one plain sort of everything; those of small ones, the refusals and the pages were written by hand. In each case the model was then run and had to agree. **Coverage, counts and `plan_id` were taken from the model** and looked through by the author:
 here the vector proves least. Random trees are recorded, so a run needs no random numbers.
+
+## Changes
+
+**0.2, 23 December 2026** (S8-T4), when the specification and the [design](../../design/README.md) were made one:
+
+- **23 new vectors:** V-PLAN-050 to V-PLAN-061, V-TREE-036 to V-TREE-041, V-PID-004 to V-PID-006, V-MSG-056 and V-MSG-057, for `not_in`, the mark `own_filter`, `ranges`, and vectors in binary32.
+- **The `plan_id` inside 17 vectors:** V-MSG-001, V-MSG-033 to V-MSG-043, V-MSG-054, V-MSG-055, V-PLAN-045, V-PLAN-047 and V-PLAN-048. Their plans have facets or a vector, whose new fields have defaults, and an id is taken with every default written out (SPEC-PLAN-03). **What these vectors expect did not change.**
+- **The protocol is 0.2** in every message, and 0.3 is now the later one in V-MSG-029. Declarations name `vector_form`.
+- No expected score, order, count or refusal of suite 0.1 was changed.
 
 A wrong vector is a fault like any other. Say which, and why; it is changed only with a new version of the suite (SPEC-VERS-04).

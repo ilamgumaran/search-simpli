@@ -40,6 +40,7 @@ A change that breaks one of these needs the maintainer, and says so in its first
 1. **A lone instance is complete.** The network adds; it is never required. No phase makes a phone alone worse.
 2. **Same plan, same data, same answer**, on any machine, setting or tree. The plan is the question with its weights. Another asker may weigh the same words a little differently, and the answer names the plan.
 3. **Nothing is missing in silence.** Late, refused, skipped, old, inexact: said in the answer.
+   > **Note, not part of the principle:** to the letter it contradicts principle 5, by which a document the asker may not see is not even hinted at. How principle 3 is worded there is the maintainer's: [VD-37](decisions.md#asked-by-the-specification).
 4. **Every result keeps its origin**, down to the place in the document.
 5. **Rights come before ranking**, at the place that holds the data.
 6. **The owner decides** what leaves a device, and may refuse without a reason. The default is nothing.
@@ -55,11 +56,11 @@ They stand beside the project's invariants INV-01 to INV-11 ([register](../requi
 
 | If you have | Read |
 | --- | --- |
-| Five minutes | This page, then [the decisions](decisions.md) |
+| Five minutes | This page, then [the decisions asked for first](decisions.md#asked-for-first) |
 | Half an hour | + [architecture](architecture.md) and [the roadmap](gap-and-roadmap.md) |
 | Doubts | [The failure register](failure-register.md), then [open questions](open-questions.md) |
-| To build a part | [Distributed search](distributed-search.md), [writes](writes-at-scale.md), [hardware](hardware-adaptation.md), then the present engine's [layers](../layers.md) |
-| To build your own | [The specification in outline](specification-outline.md), [what a language must offer](zig-feasibility.md#9-what-another-language-must-offer) |
+| To build a part | [Distributed search](distributed-search.md), [writes](writes-at-scale.md), [hardware](hardware-adaptation.md) for the why; [the engine's design](design/README.md) and its [order of work](design/order.md) for the how; [the test plan by step](test-plan/by-step.md) for the proof; then the present engine's [layers](../layers.md) |
+| To build your own | [The draft specification](spec/README.md) with its vectors ([in outline](specification-outline.md)), [what a language must offer](zig-feasibility.md#9-what-another-language-must-offer) |
 | To check or object | [Governance](governance.md), and [the first independent reading](reviews/2026-12-23-independent-reading.md) |
 
 ## Status of every part
@@ -70,14 +71,17 @@ They stand beside the project's invariants INV-01 to INV-11 ([register](../requi
 | [architecture.md](architecture.md) | Layers, words, four sizes of network | Proposed | Not drawn from a running system |
 | [distributed-search.md](distributed-search.md) | One question, many instances | Proposed | Whether routing keeps the number asked small, above all for plain-language questions; the 10 ms and 1 % behind the arithmetic |
 | [writes-at-scale.md](writes-at-scale.md) | Ownership, copies, freshness, load | Proposed | The load table is arithmetic; nobody has shown a real library that needs segments |
-| [failure-register.md](failure-register.md) | 83 ways to fail | Open | What nobody thought of |
+| [failure-register.md](failure-register.md) | 101 ways to fail | Open | What nobody thought of |
 | [hardware-adaptation.md](hardware-adaptation.md) | Detection, choice, switch, proof | Proposed | The gain on a phone is unknown |
 | [zig-feasibility.md](zig-feasibility.md) | What Zig 0.16.0 can do, as run | Checked on one Mac | x86-64 and phones not run |
 | [use-cases.md](use-cases.md) | What each kind of search needs, and how quality is measured | Proposed | No user of commerce, music or banking was asked |
-| [specification-outline.md](specification-outline.md) | Data, messages, scoring, merging, suite | Outline | The title part is chosen on reading, not measured |
+| [specification-outline.md](specification-outline.md) | Data, messages, scoring, merging, suite, in short | Outline, now followed by `spec/` | The title part is chosen on reading, not measured |
+| [spec/](spec/README.md) | What instances must agree on: 158 rules in 13 parts, schemas, 298 vectors, a reference model | Proposed; the vectors run in the repository's checks | One author wrote text, vectors and model. No second program has read them |
+| [design/](design/README.md) | How this engine would do it, part by part, and the order of the steps | Proposed; nobody has run it | Speeds and sizes are mostly guesses; the largest gain rests on 11 cases |
+| [test-plan/](test-plan/README.md) | How each rule, failure and step would be tested, with which data and tools | A plan. **Nobody has run it** | Its two most needed things, the held-out set and the simulator, do not exist |
 | [gap-and-roadmap.md](gap-and-roadmap.md) | Today's engine against this; phases 0 to 8 | Proposed | First targets are estimates |
 | [governance.md](governance.md) | Checking, disputing, proposing, deciding | Proposed | Tried once, by one reader of the same model as the author |
-| [decisions.md](decisions.md) | 24 recommendations; ten matter most, and VD-22 and VD-23 with them | None taken | |
+| [decisions.md](decisions.md) | 48 recommendations; twelve questions are asked first | None taken | |
 | [open-questions.md](open-questions.md) | What is not known; where the draft departs from the brief | Open | |
 
 ## What was tried for this draft

@@ -13,7 +13,7 @@ tells "there is nothing" from "nothing was found where we could look". An answer
 
 **SPEC-ANSWER-02.** Hits MUST stand in one list for each channel the plan asks, `words` or `vectors`, in the order of SPEC-MERGE-02.
 *Why:* the two kinds of score have no common measure.
-*Test:* V-MSG-051, V-TREE-027.
+*Test:* V-MSG-051, V-MSG-056, V-TREE-027.
 
 **SPEC-ANSWER-03.** An answer MUST repeat the `plan_id` it was computed under, and an asker MUST drop an answer that names another.
 *Why:* "same plan, same data, same answer" can only be checked if the answer says which plan.
@@ -90,7 +90,7 @@ tells "there is nothing" from "nothing was found where we could look". An answer
 *Why:* "3 of 40 did not answer" alarms; "and none of them could have reached this list" settles it, when it is true. A card may be older than its partition, so what rests on one is said to.
 *Test:* V-COVER-003 to V-COVER-006, V-COVER-010, V-COVER-013, `test_the_flag_no_is_never_wrong`.
 
-The bound of a missing part is that of SPEC-SCORE-12 when nothing else is known. From the plan alone it is generous, and will often give `yes` where a card would give `no_as_of_cards`. How often is not known ([VQ-103](open-questions.md)).
+The bound of a missing part is that of SPEC-SCORE-12 when nothing else is known. From the plan alone it is generous, and will often give `yes` where a card would give `no_as_of_cards`. How often is not known ([VQ-103](../open-questions.md)).
 
 **SPEC-ANSWER-16.** An answer MUST say `undisclosed: possible` whenever the asker's rights are not known to cover everything in the partitions asked, whether or not anything was in fact hidden, and MUST NOT say that something *was* hidden.
 *Why:* two principles meet here: nothing is missing in silence, and a hidden document must leave no trace. Read to the letter they contradict each other. The way out is to speak of the asker's rights, which the asker may know, and never of the documents, which he may not.

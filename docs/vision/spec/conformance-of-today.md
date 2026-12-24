@@ -29,7 +29,7 @@
 | 09, 11 title part | **Nearly**: the same formula, `weight × (sum × share)`; words of the title are added in the order of their bytes, not of the question | `title_field.zig`, lines 641 to 648 |
 | 10 coarse steps | **No** | |
 | 12 bound | **No**: lists are read whole, so nothing is skipped by a bound | [`postings-design.md`](../../postings-design.md) |
-| 13 whole-number vectors | **Other**: cosine of binary32 vectors | `cosineSimilarity`, `scoring.zig` |
+| 13, 16 vectors in two forms | **Other**: cosine of binary32 vectors, one running sum | `cosineSimilarity`, `scoring.zig` |
 | 14 weights | **Yes**: the recommendation is its formula | `scoring.zig`, `fuzzy.zig` |
 | **Answer** 01 to 08 | **Other**: a list with places and scores; no plan's id, owner, copies or evidence. `ranking` shows ranks and scores | `search_knowledge.result.schema.json` |
 | 09 exact and why | **Other**: `truncated` says that text was cut | the same |
@@ -71,7 +71,7 @@
 | Places held by another passage | 49, in 25 questions |
 | of these, where today's two scores are exactly equal | 49 |
 
-So a plan of weights with option A's title part gives today's order on this set, except where today's scores tie and the tie is broken by an identity that no other instance has. The same run cuts the index into seven parts, and the joined list equals the one from the whole. This is the **Python** reference. Of the Zig engine only the expression for one word was run, as a copy; the whole engine against these vectors is the next test worth making ([VQ-112](open-questions.md)).
+So a plan of weights with option A's title part gives today's order on this set, except where today's scores tie and the tie is broken by an identity that no other instance has. The same run cuts the index into seven parts, and the joined list equals the one from the whole. This is the **Python** reference. Of the Zig engine only the expression for one word was run, as a copy; the whole engine against these vectors is the next test worth making ([VQ-112](../open-questions.md)).
 
 ## The three largest gaps
 

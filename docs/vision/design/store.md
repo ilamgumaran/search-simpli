@@ -121,13 +121,13 @@ The list of files whose names are known and whose text is not. S6-T68 measured t
 | Folding | none | the delta is folded into a new base above max(1,024, count / 8) changes |
 | Update equals fresh build, byte for byte | **yes** | for all other files; for the list only the **content** is equal |
 
-(All figures S6-T68, prototypes, a Mac, except the entry sizes.) **This design's working choice: ds writes, and the reader knows both from its first day** ([VD-51](decisions-proposed.md)). Then d3, if ever wanted, comes with a writer only and no second one-way step for any phone that has this library or a newer one.
+(All figures S6-T68, prototypes, a Mac, except the entry sizes.) **This design's working choice: ds writes, and the reader knows both from its first day** ([VD-51](../decisions.md)). Then d3, if ever wanted, comes with a writer only and no second one-way step for any phone that has this library or a newer one.
 
 **Plain ds misses the roadmap's own measure, by a little.** On the phone-shaped base the copy in `MANIFEST` is 9.30 MB of the 24.43 (116 bytes × 80,000, [S6-T58](../../tasks/S6-T58.md)). Taking it out leaves **15.1 MB, where "under 15" is asked** *(arithmetic; the same sum gives 12.6 MB at 60,000, which is what S6-T68 measured)*.
 S6-T68 did not say so, as it measured other sizes.
 
 **The cure, inside the same one-way step:** a third, shorter record in the state section, for waiting files. The 76-byte record of `HYBSTA03` holds a SHA-256, a count of passages and a chunker, all empty for a file never read. The waiting form (flag bit 7, section magic `HYBSTA04`), 36 bytes: `root_id u32, flags u32, size u64, mtime_ms i64, label_count u32, path_length u32, moved_from_length u32`.
-40 bytes less an entry: **about 11.9 MB** for the small change, 84 bytes an entry, still equal to a fresh build. It costs perhaps 80 to 120 lines *(guess)*. Nobody has run it. It needs the maintainer's word with the choice itself ([VD-62](decisions-proposed.md)). Below, "ds" means ds with this record unless a figure is marked S6-T68.
+40 bytes less an entry: **about 11.9 MB** for the small change, 84 bytes an entry, still equal to a fresh build. It costs perhaps 80 to 120 lines *(guess)*. Nobody has run it. It needs the maintainer's word with the choice itself ([VD-62](../decisions.md)). Below, "ds" means ds with this record unless a figure is marked S6-T68.
 
 - **What reading d3 costs now:** the reader and checker of kinds 8 and 9 with test files made by a script, perhaps 300 to 400 lines *(guess)* that no phone uses at first. Against INV-09 (complexity earned by measurement) that is a small debt, taken to avoid a step that cannot be taken back.
 - **If ds alone is chosen:** these lines go; d3 later is a second one-way step (its kinds are `required`).
@@ -192,9 +192,9 @@ As today: one writer behind `WRITER.LOCK`; any number of readers, each keeping i
 
 ## What could go wrong
 
-[F-55 to F-58, F-64, F-70](../failure-register.md). New: [F-P03](failures-proposed.md) (a kept file pruned while named), F-P04 (a `derived` section goes stale: a newer writer left it, an older one updated beside it), F-P05 (a class chosen wrongly, so that an old reader gives a wrong answer instead of refusing).
+[F-55 to F-58, F-64, F-70](../failure-register.md). New: [F-86](../failure-register.md#inside-one-engine-added-by-the-design) (a kept file pruned while named), F-87 (a `derived` section goes stale: a newer writer left it, an older one updated beside it), F-88 (a class chosen wrongly, so that an old reader gives a wrong answer instead of refusing).
 
-**Why F-P04 cannot happen by the rule:** an older writer builds a new table from the kinds it knows. It copies no unknown entry. A `derived` section is thus either named by the generation it was made for, or by none.
+**Why F-87 cannot happen by the rule:** an older writer builds a new table from the kinds it knows. It copies no unknown entry. A `derived` section is thus either named by the generation it was made for, or by none.
 
 ## How it is proven
 
@@ -207,7 +207,7 @@ As today: one writer behind `WRITER.LOCK`; any number of readers, each keeping i
 
 ## What it needs from the maintainer
 
-VD-08 as assumed; the waiting-list choice of S6-T68; [VD-51](decisions-proposed.md) (reader of d3 from the start), [VD-52](decisions-proposed.md) (the table with three classes as the last common one-way step), [VD-62](decisions-proposed.md) (the short record).
+VD-08 as assumed; the waiting-list choice of S6-T68; [VD-51](../decisions.md) (reader of d3 from the start), [VD-52](../decisions.md) (the table with three classes as the last common one-way step), [VD-62](../decisions.md) (the short record).
 
 ## Alternatives refused
 

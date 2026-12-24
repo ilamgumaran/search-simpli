@@ -95,7 +95,7 @@ An instance has one or more of four roles. What each must do:
 *Test:* V-PLAN-029, V-PLAN-044; the second half by the suite's report.
 
 **SPEC-SCOPE-08.** A claim of conformance MUST name the roles, the options, the version of the suite and the scorings, and MUST come with the report of the run.
-*Why:* "conforms" alone says nothing anyone can check. Example: "leaf and merger, `values`, `facets`, `bm25-w1`, suite 0.1".
+*Why:* "conforms" alone says nothing anyone can check. Example: "leaf and merger, `values`, `facets`, `bm25-w1`, suite 0.2".
 *Test:* not testable by vector: the report is the proof.
 
 ## 6. The vision's principles, as rules
@@ -115,7 +115,7 @@ An instance has one or more of four roles. What each must do:
 | 11 The rules are open | this folder | By a second builder |
 
 **Two principles contradict each other if read to the letter: 3 and 5.** Nothing may be missing in silence, and yet a hidden document must leave no trace, not even in the report. This draft settles it in SPEC-ANSWER-16: an answer says that the asker's rights *may* leave something out, always when they may, and never that something *was* left out.
-Principle 3 would have to be worded so. That is the maintainer's to decide ([VD-37](decisions-proposed.md)).
+Principle 3 would have to be worded so. That is the maintainer's to decide ([VD-37](../decisions.md)).
 
 Principles 9 and 10 cannot be made into testable rules for a message. They bind what we build and how, not what goes over the wire.
 

@@ -467,6 +467,30 @@ class ArithmeticTests(unittest.TestCase):
         self.assertTrue(all(y == 0 or smallest <= y < 2.0**127 for y in seen))
         self.assertLess(max(steps), 2.0**53)               # so a coarse step fits a message's whole number
 
+    def test_vectors_in_binary_form_equal_exact_fractions(self):
+        """SPEC-SCORE-16: eight running sums and their join, by exact fractions rounded in
+        whole numbers; and another order gives other bits somewhere."""
+        near = lambda x: Fraction(doors.nearest(x)) if x >= 0 else -Fraction(doors.nearest(-x))
+        rng, other = random.Random(16), 0
+        for _ in range(400):
+            n = rng.choice((1, 7, 8, 9, 16, 23, 40))
+            draw = lambda: m.f32(rng.choice((0.0, rng.uniform(-1, 1), rng.uniform(-1, 1), 2.0**-40, -1024.0)))
+            a, b = [draw() for _ in range(n)], [draw() for _ in range(n)]
+            parts = [near(Fraction(x) * Fraction(y)) for x, y in zip(a, b)]
+            sums, whole = [Fraction(0)] * 8, n // 8 * 8
+            for i in range(whole):
+                sums[i % 8] = near(sums[i % 8] + parts[i])
+            pair = lambda i: near(sums[i] + sums[i + 4])
+            total = near(near(pair(0) + pair(2)) + near(pair(1) + pair(3)))
+            straight = Fraction(0)
+            for part in parts[whole:]:
+                total = near(total + part)
+            for part in parts:
+                straight = near(straight + part)
+            self.assertEqual(Fraction(m.nearness(a, b, "binary32")), total)
+            other += straight != total
+        self.assertGreater(other, 0)
+
     def test_no_score_is_above_its_bound(self):
         rng = random.Random(8)
         for _ in range(500):
@@ -663,6 +687,29 @@ class TreeTests(unittest.TestCase):
                 self.assertEqual([r[:2] + (r[3],) for r in flat(joined)],
                                  [r[:2] + (r[3],) for r in flat(run_tree(plan, partitions, tree))])
         self.assertGreater(said_no, 10)
+
+    def test_a_facet_without_its_own_filter_and_with_ranges(self):
+        """SPEC-PLAN-23 and SPEC-PLAN-24 against a plain count over a search without the
+        filter on that value."""
+        rng = random.Random(67)
+        for _ in range(150):
+            plan, partitions = invent(rng, 1)
+            plan["filters"] = [{"value": "rank", "op": rng.choice(("in", "not_in")), "to": rng.sample([1, 2, 3, 4], 2)},
+                               {"value": "kind", "op": "not_in", "to": [rng.choice("abcd")]}]
+            ranges = [[None, 2], [2, 4], [3, None]]
+            plan["facets"] = [{"value": "rank", "most": 9, "counted": "documents", "adds_up": True, "own_filter": own, "ranges": how}
+                              for own in ("counts", "left_out") for how in (None, ranges)]
+            facets = m.search_partition(plan, partitions[0])["facets"]
+            for facet, answer in zip(plan["facets"], facets):
+                asked = [f for f in plan["filters"] if facet["own_filter"] == "counts" or f["value"] != "rank"]
+                keys = {r[0] for r in one_sort({**plan, "k": 1000, "group_cap": None, "filters": asked}, partitions)}
+                ranks = [d["values"]["rank"] for d in partitions[0]["documents"] if d["key"] in keys]
+                if facet["ranges"] is None:
+                    truth = {str(r): ranks.count(r) for r in set(ranks)}
+                else:
+                    truth = {0: sum(r < 2 for r in ranks), 1: sum(2 <= r < 4 for r in ranks), 2: sum(r >= 3 for r in ranks)}
+                self.assertEqual({name: low for name, low, _ in answer["counts"]}, truth)
+                self.assertTrue(all(low == high for _, low, high in answer["counts"]))
 
     def test_counts_hold_the_truth_between_least_and_most(self):
         rng = random.Random(66)

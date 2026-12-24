@@ -1,6 +1,6 @@
 # The order of work
 
-**Status: Proposed.** Part of the [design](README.md). Written for S8-T4, which cuts the tasks. Each step leaves a working engine, has one measure, and can be the last. "Size" is a guess in product lines, tests not counted.
+**Status: Proposed.** Part of the [design](README.md). Written for S8-T5, which cuts the tasks; what each step is tested by stands in the [test plan](../test-plan/by-step.md). Each step leaves a working engine, has one measure, and can be the last. "Size" is a guess in product lines, tests not counted.
 
 **Rules for every step:** the present answers do not change unless the step says so; the timing rule of the project's machines holds; `scripts/j2_gate.py` passes; library size, open, memory and first question on a real phone are reported; the Python reference and the specification's vectors move with the engine.
 
@@ -50,7 +50,7 @@ B1's reader must be complete at its first release: what it cannot read then is a
 | **C1** | Coverage words and account; filter by exact paths, whole-folder prefix, kind, time | S7-T5 approved | Sum of states right on made folders; hidden files change no byte | 400 | C2 |
 | **C2** | `evidence_pack` for one question; pieces joined, copies joined | A2, C1, VD-54 | More facts within 6,000 bytes, beyond the 95 % interval, not worse at 2,000 and 20,000; `search_knowledge` byte-equal and not slower. *Stop:* two honest attempts without gain | 700 | C3 |
 | **C3** | Several questions; navigation; `require_complete`; all front doors | C2 | Parity of all doors; right silence not worse | 300 | |
-| **C4** | Host vectors: section, two calls, fusion at the end | B1, VD-58, VD-60, CAP-21's questions | A judged set of paraphrases better; names and numbers not worse; an index without vectors byte-equal | 1,200 | |
+| **C4** | Host vectors in the form VD-58 chooses: section, two calls, fusion at the end | B1, VD-58, VD-60, CAP-21's questions | A judged set of paraphrases better; names and numbers not worse; an index without vectors byte-equal | 1,200 | |
 
 ## D. Commerce (phase 2)
 
@@ -61,7 +61,7 @@ B1's reader must be complete at its first release: what it cannot read then is a
 | **D2** | Filters and order keys in plan and walk | A3, D1 | Equal to a plain walk, 10,000 random catalogues; file index not slower | 600 | D3 |
 | **D3** | Facets | D2 | p95 under 50 ms: 100,000 items, 3 filters, 5 facets. *Stop:* library a third larger, or a phone slower: make it a build option | 500 | D5, D6 |
 | **D4** | Side values | B2, D1, VD-56 | 100,000 prices: under 2 MB written, not counting the state; readers see all old or all new | 250 | |
-| **D5** | Groups and nested caps, group counts | D3, VD-55 | Equal to sorting everything, with nested caps in random trees | 400 | |
+| **D5** | Groups with one cap, group counts; nested caps **if VD-55 is yes** | D3; VD-55 for the nested ones only | Equal to sorting everything; if VD-55 is yes, with nested caps in random trees | 400 | |
 | **D6** | Steps, synonyms, placed results | D3 | Shop's order as asked; reasons shown | 500 | |
 | **D7** | `fuzzy-v2` | A2; a set of 200 words | No true rare word lost. *Stop:* one class lost | 200 | |
 
@@ -79,7 +79,7 @@ D4 writes the state section too (at least 36 bytes a record: 3 to 10 MB at 80,00
 | Step | Builds | Needs | Measure, and reason to stop | Size | Opens |
 | --- | --- | --- | --- | --- | --- |
 | **F1** | Switch, detection, report, plain table, `adapt_equal.py` | VD-11, VD-12 | `off` byte-equal and not slower | 500 | F2 |
-| **F2** | First kernels: `dot_f32`, `find_byte` | F1; VD-58 | 10 % on a named class on a real device. *Stop:* neither phone nor server gains | 400 | F3 |
+| **F2** | First kernels: `find_byte` and the vector kernel of the form VD-58 chooses (`dot_f32` or `dot_i8`) | F1; VD-58 | 10 % on a named class on a real device. *Stop:* neither phone nor server gains | 400 | F3 |
 | **F3** | Threads for builds, `scan`, several indexes | F1; for sets E2 | Files and answers equal for 1 to 16 threads; highest memory within budget | 500 | |
 
 ## G. Segments (phase 4 step 2): only by [its trigger](small-writes.md#step-2-segments-drawn)

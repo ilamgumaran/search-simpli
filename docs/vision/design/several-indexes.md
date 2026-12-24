@@ -58,7 +58,7 @@ Extra  { order values i64 × 2, content key u64, counts per group for the explan
 
 1. Check that all lists were made under this plan (its hash), sorted, no longer than asked, all numbers finite. One that is not: drop it and mark its partition `invalid`.
 2. Take the best head, again and again, under **the one comparison** of part a: at most k items (or `candidate_k` for a channel that is joined by rank later).
-3. **Doubles:** the same `(path, content hash, position)` twice: keep the first and name the other place in `also_at`. **Never by path alone.** That matters at once: every folder index made without roots uses `r-legacy` and bare paths, so two libraries on one phone both hold `readme.md` ([F-P12](failures-proposed.md)).
+3. **Doubles:** the same `(path, content hash, position)` twice: keep the first and name the other place in `also_at`. **Never by path alone.** That matters at once: every folder index made without roots uses `r-legacy` and bare paths, so two libraries on one phone both hold `readme.md` ([F-95](../failure-register.md#inside-one-engine-added-by-the-design)).
 4. **Cap:** as [part e](commerce.md): at most *c* of a group.
 5. `best_not_sent` = the largest among the lists' own and the first item cut here.
 6. The parts' coverage is added up.
@@ -113,20 +113,20 @@ Handles are read in turn by default; with `threads` above 1 several at once. `jo
 
 ## What could go wrong
 
-[F-05, F-10, F-13, F-19](../failure-register.md). New: [F-P12, F-P13](failures-proposed.md).
+[F-05, F-10, F-13, F-19](../failure-register.md). New: [F-95, F-96](../failure-register.md#inside-one-engine-added-by-the-design).
 
 ## How it is proven
 
 1. **Reference first**: the Python reference gets planner, leaf and join; the vectors of the specification's parts *merging*, *the plan* and *the answer* run through both.
 2. One collection as 1, 2, 7 and 50 indexes, cut by file: **results equal byte for byte** (score bits, order, reasons), for all J2 questions, with spelling and forms on, on arm64 and x86-64. The project's own text and WANDS.
-3. 10,000 random trees of joins (depth up to 4), ties, doubles, caps nested and single, pages: equal to one sort.
+3. 10,000 random trees of joins (depth up to 4), ties, doubles, one cap (nested ones if VD-55 is yes), pages: equal to one sort.
 4. Each part damaged, missing or of another analyser in turn: right state, right sum.
 5. Rights: an index with hidden files gives the same bytes as one without them.
 6. 7 parts under +30 % time. `j2_gate.py` passes. *Stop:* results cannot be made equal, or quality falls by the title part (then VD-22 goes back to the maintainer).
 
 ## What it needs from the maintainer
 
-VD-03, VD-04, VD-22, VD-24; [VD-50, VD-55](decisions-proposed.md).
+VD-03, VD-04, VD-22, VD-24; [VD-50, VD-55](../decisions.md).
 
 ## Alternatives refused
 
@@ -137,4 +137,4 @@ VD-03, VD-04, VD-22, VD-24; [VD-50, VD-55](decisions-proposed.md).
 
 ## Weakest point, by its author
 
-"Equal byte for byte" leans on the uncut `near` lists. In one process that costs nothing. In a network a helper must hold a whole vocabulary to do the same, and there I have only a bound ([VQ-205](open-questions.md)).
+"Equal byte for byte" leans on the uncut `near` lists. In one process that costs nothing. In a network a helper must hold a whole vocabulary to do the same, and there I have only a bound ([VQ-205](../open-questions.md)).

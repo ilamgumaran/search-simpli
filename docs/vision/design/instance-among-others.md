@@ -39,7 +39,7 @@ flowchart TB
 | `ss_node_event(node, now_ms, event, bytes)` | one of: `request` (from the host's own app), `message` (with the proven sender), `peer_lost`, `tick`, `power` | a list of **actions**: `send {to, bytes}`, `wake_at {ms}`, `answer {id, bytes}`, `log {counts}` | `invalid` (nothing changes) |
 | `ss_node_cards(node)` | | this node's cards as bytes | |
 
-`now_ms` counts up from any start; only differences are used. **Same events in the same order: same actions.** This is what makes a simulator of a million leaves possible with the true code. New files: `net/node.zig`, `net/router.zig`, `net/card.zig`, `net/message.zig`, in a fourth layer beside operations, a build option ([VD-59](decisions-proposed.md)); it imports `core` only.
+`now_ms` counts up from any start; only differences are used. **Same events in the same order: same actions.** This is what makes a simulator of a million leaves possible with the true code. New files: `net/node.zig`, `net/router.zig`, `net/card.zig`, `net/message.zig`, in a fourth layer beside operations, a build option ([VD-59](../decisions.md)); it imports `core` only.
 
 `leaf.run` takes milliseconds to seconds, so the node does not call it inside an event: it gives the action `run {plan, partition, limits}`, the host calls `ss_node_run` on a thread of its own choice, and hands the bytes back as an event.
 
@@ -50,7 +50,7 @@ Ask    { id [16], plan, parent, deadline_ms, depth_left u8, width u16, asked []C
 Child  { peer u32, partitions []u32, sent_ms, state u8 (waiting, answered, late, lost, refused), hedged bool }     24 bytes + partitions
 ```
 
-Bounds: at most 256 open asks, 4,096 children in all, bytes kept under one limit; above that new requests get `busy`. An answer is taken only for a waiting child of a known ask and only for partitions that child was given; anything else is dropped and counted ([F-P17](failures-proposed.md)).
+Bounds: at most 256 open asks, 4,096 children in all, bytes kept under one limit; above that new requests get `busy`. An answer is taken only for a waiting child of a known ask and only for partitions that child was given; anything else is dropped and counted ([F-100](../failure-register.md#inside-one-engine-added-by-the-design)).
 
 ### Steps of a node
 
@@ -74,7 +74,7 @@ Budget { time_ms u32, postings u64, bytes u64, class u8 (typed, collecting, back
 ```
 
 - The search loop looks at the budget every 4,096 postings; the host sets one flag to cancel. That is one add and one compare in the loop, and only in the budgeted copy of it: a local question without budget runs the plain one (S6-T27's lesson).
-- **Stopped by budget:** the list so far, `exact: false`, state `partial`, `best_not_sent` = the sum of the groups' largest possible parts (weight × (k1 + 1), title included, raised by a factor of 1 + 2⁻¹⁶ against rounding) ([F-P18](failures-proposed.md)).
+- **Stopped by budget:** the list so far, `exact: false`, state `partial`, `best_not_sent` = the sum of the groups' largest possible parts (weight × (k1 + 1), title included, raised by a factor of 1 + 2⁻¹⁶ against rounding) ([F-101](../failure-register.md#inside-one-engine-added-by-the-design)).
 - **Cost known ahead:** the sum of the lists' lengths, from the dictionary. Over the limit: `too_expensive`, before any work.
 - **Battery:** the *host* reports power and app state. `role` decides: a phone answers its circle only while its app is open (iPhone) or on power (Android), and is never a merger or helper (VD-16).
 
@@ -136,7 +136,7 @@ Strangers with their own rulers and rights. Class C: join by rank with a cap per
 
 ## What could go wrong
 
-[F-13, F-32, F-46, F-47, F-77, F-78](../failure-register.md) and most of the register's network rows. New: [F-P17, F-P18](failures-proposed.md).
+[F-13, F-32, F-46, F-47, F-77, F-78](../failure-register.md) and most of the register's network rows. New: [F-100, F-101](../failure-register.md#inside-one-engine-added-by-the-design).
 
 ## How it is proven
 
@@ -148,7 +148,7 @@ Strangers with their own rulers and rights. Class C: join by rank with a cap per
 
 ## What it needs from the maintainer
 
-VD-04 to VD-07, VD-13, VD-16 to VD-19, VD-21, VD-23; [VD-59](decisions-proposed.md); for phase 6, a battery and byte limit a day.
+VD-04 to VD-07, VD-13, VD-16 to VD-19, VD-21, VD-23; [VD-59](../decisions.md); for phase 6, a battery and byte limit a day.
 
 ## Alternatives refused
 

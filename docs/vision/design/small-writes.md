@@ -81,11 +81,11 @@ One writer. Merging holds the writer's lock; a long merge therefore delays write
 
 ## What could go wrong
 
-[F-55, F-57, F-58, F-66](../failure-register.md). New: [F-P03, F-P14](failures-proposed.md).
+[F-55, F-57, F-58, F-66](../failure-register.md). New: [F-86, F-97](../failure-register.md#inside-one-engine-added-by-the-design).
 
 ## What it needs from the maintainer
 
-VD-08; S6-T68's choice; [VD-51, VD-52, VD-62](decisions-proposed.md). For step 2, a real library or the start of phase 7.
+VD-08; S6-T68's choice; [VD-51, VD-52, VD-62](../decisions.md). For step 2, a real library or the start of phase 7.
 
 ## Alternatives refused
 

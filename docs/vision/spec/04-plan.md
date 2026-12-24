@@ -53,12 +53,12 @@ A weight such as 1.2 is written `1.2000000476837158`, for a reason given in SPEC
 | in `words` | `field`, `term` (up to 1,024 characters), `weight` 2^-20 to 2^20 | all required |
 | in `title` | `term`, `weight` | all required |
 | `title_part` | `field`, `weight` 2^-20 to 1,024, `average`, `b`, `asked` 1 to 64 | `null` |
-| `vector` | `model`, `values`: 1 to 4,096 whole numbers from −127 to 127 | `null` |
+| `vector` | `model`; `form`: `whole` or `binary32`; `values`: 1 to 4,096 numbers of that form ([part 5](05-scoring.md#4-steps-bounds-vectors)) | `null`; `form`: `whole` |
 | `filters` | Up to 32. Each: `value`, `op`, `to` | `[]` |
 | `order` | 1 to 8 entries | `[{"by": "score"}]` |
 | `group_cap` | `by`: a value or `document`; `most` 1 to 100 | `null` |
 | `at_asker` | `show` up to `k`; `cap`: `null` or by `hash`, `most` 1 to 100 | `null` |
-| `facets` | Up to 16. Each: `value`, `most` 1 to 1,000, `counted`, `adds_up` | `[]` |
+| `facets` | Up to 16. Each: `value`, `most` 1 to 1,000, `counted`, `adds_up`; `own_filter`: `counts` or `left_out`; `ranges`: up to 100 pairs | `[]`; `counts`, `null` |
 | `counts_version` | Name | `null` |
 | `after` | A cursor | `null` |
 | `extra` | Anything ([SPEC-MSG-10](08-messages.md)) | absent |
@@ -73,11 +73,11 @@ The exact form is `plan` in [`search.schema.json`](schemas/search.schema.json). 
 
 **SPEC-PLAN-02.** A field left out MUST mean the same as its default written out.
 *Why:* two askers who mean the same should have one plan, and one `plan_id`.
-*Test:* V-PID-001 to V-PID-003.
+*Test:* V-PID-001 to V-PID-005.
 
 **SPEC-PLAN-03.** `plan_id` MUST be the SHA-256, in lower-case hexadecimal, of the plan with every default written out, in the canonical form of SPEC-MSG-07, and a receiver MUST refuse a question whose `plan_id` is not that.
 *Why:* rights, cursors and answers are bound to it. A plan altered on its way no longer fits its id. Time, rights and depth stand outside the plan, in the envelope, so they do not change it.
-*Test:* V-MSG-033, V-PID-001 to V-PID-003.
+*Test:* V-MSG-033, V-PID-001 to V-PID-006.
 
 **SPEC-PLAN-04.** A plan with a field, an operator or a value this specification does not define MUST be refused as `invalid`, unless it stands under `extra` (assumes VD-17 as recommended).
 *Why:* a filter ignored is a wrong answer that looks right.
@@ -98,12 +98,12 @@ The exact form is `plan` in [`search.schema.json`](schemas/search.schema.json). 
 ## 4. Words
 
 **SPEC-PLAN-08.** A passage MUST be a hit only if every group with `need: must` has at least one of its words in the passage or in its document's title.
-*Why:* "in the passage or the title" is what a reader expects: the page of a file named "Boots" need not say boots. That this is right for every collection is an open question ([VQ-104](open-questions.md)).
+*Why:* "in the passage or the title" is what a reader expects: the page of a file named "Boots" need not say boots. That this is right for every collection is an open question ([VQ-104](../open-questions.md)).
 *Test:* V-TREE-015.
 
 **SPEC-PLAN-09.** A plan with neither groups nor a vector MUST return the first passage of every document that passes the filters, with score 0.
 *Why:* a shelf in a shop is such a question: all boots in stock, by price.
-*Test:* V-TREE-017 to V-TREE-022.
+*Test:* V-TREE-017 to V-TREE-022, V-TREE-039.
 
 **SPEC-PLAN-10.** Every group MUST hold at least one word, no word twice for the same field, every weight in range, and a norm for every field it names.
 *Why:* each of these would otherwise be read in two ways, or divide by nothing.
@@ -117,24 +117,24 @@ The exact form is `plan` in [`search.schema.json`](schemas/search.schema.json). 
 *Why:* SPEC-SCORE-05.
 *Test:* V-PLAN-024 to V-PLAN-028.
 
-**SPEC-PLAN-13.** A plan with a `vector` MUST name the model that made it, and an instance without the option `vectors` or with another model MUST refuse it as `cannot_run_plan`.
-*Why:* nearness between vectors of two models means nothing.
-*Test:* V-PLAN-029, V-PLAN-030, V-PLAN-048.
+**SPEC-PLAN-13.** A plan with a `vector` MUST name the model that made it and the form of its numbers, and an instance without the option `vectors`, with another model or with another form MUST refuse it as `cannot_run_plan`.
+*Why:* nearness between vectors of two models means nothing, and two forms round differently.
+*Test:* V-PLAN-029, V-PLAN-030, V-PLAN-048, V-PLAN-058, V-PLAN-061.
 
 ## 5. Filters, order, groups
 
 **SPEC-PLAN-14.** A document MUST pass only if every filter holds, by the exact kind and value; and a document that lacks the value fails every filter except `exists` with `false`.
 *Why:* "under 100" must not bring things without a price; whoever wants them asks for them.
-*Test:* V-PLAN-031 to V-PLAN-036, V-TREE-017 to V-TREE-022.
+*Test:* V-PLAN-031 to V-PLAN-036, V-PLAN-050, V-PLAN-051, V-TREE-017 to V-TREE-022, V-TREE-039.
 
 | `op` | `to` | For kinds |
 | --- | --- | --- |
 | `is` | one value | all |
-| `in` | 1 to 256 values | all |
+| `in`, `not_in` | 1 to 256 values | all |
 | `below`, `above`, `at_most`, `at_least` | a whole number | `whole`, `decimal`, `day`, `instant` |
 | `exists` | `true` or `false` | all |
 
-There is no "or" between filters except `in`, and no "must not contain this word" ([VQ-101](open-questions.md)).
+`not_in` is "none of these", for a shop that hides two brands. By the rule a thing without a brand fails it too. There is no "or" between filters except `in`, so "no brand, or not this one" cannot be asked; and there is no "must not contain this word" ([VQ-101](../open-questions.md)). A document has one value of a name, never several ([VQ-113](../open-questions.md)).
 
 **SPEC-PLAN-15.** `order` MUST hold each entry once, `score_step` with its `step`, `value` with its `name` and, if wanted, its `direction`, which is rising by default.
 *Why:* an entry twice has no effect or a hidden one; both are mistakes worth telling.
@@ -154,7 +154,17 @@ There is no "or" between filters except `in`, and no "must not contain this word
 
 **SPEC-PLAN-19.** A facet MUST say what it counts, `documents` or `groups`, and set `adds_up` only if what it counts never stands in two partitions, and an instance without the option `facets` MUST refuse the plan.
 *Why:* "120 boots" and "120 variants" are different claims. Only whoever cut the collection knows whether something may lie in two parts.
-*Test:* V-PLAN-044, V-TREE-024.
+*Test:* V-PLAN-044, V-TREE-024, V-TREE-040.
+
+**SPEC-PLAN-23.** With `own_filter: left_out` a facet MUST count the documents that pass the asker's rights, the plan's words and every filter except those on the facet's own value; with `counts`, the default, no filter is left out.
+*Why:* whoever has ticked "blue" wants to see how many are red. Whoever counts what is on the page wants the other. Both are asked for, so the plan says which.
+*Test:* V-PID-006, V-PLAN-057, V-TREE-036, V-TREE-037, `test_a_facet_without_its_own_filter_and_with_ranges`.
+
+**SPEC-PLAN-24.** A facet with `ranges` MUST count, for each pair `[from, below]` in the plan's order, the documents whose value is at least `from` and less than `below`, where `null` leaves that end open, and list all of them, also those with 0; a pair that holds nothing or is open at both ends, more ranges than `most`, and ranges of a `tag` or `yes_no` MUST be refused.
+*Why:* "up to 50, 50 to 100" is how a shop shows prices. An end that belongs to both neighbours would be counted twice by one builder and once by another.
+*Test:* V-PLAN-052 to V-PLAN-056, V-TREE-038, V-TREE-040.
+
+Ranges may overlap ("4 stars and more", "3 stars and more"), and a document is counted in each it lies in. In the answer the number of the range in the plan, from 0, stands where the value would.
 
 **SPEC-PLAN-20.** `counts_version` SHOULD name the word counts the weights were made from.
 *Why:* when two askers get different lists for the same words, this tells them why.
@@ -180,6 +190,7 @@ There is no "or" between filters except `in`, and no "must not contain this word
 - Rights, time, depth, `reach` and freshness moved to the envelope, so `plan_id` is simply the hash of the plan.
 - `features_needed` is gone. It asked every sender to know what an older receiver might not know. Now anything unknown is refused, and what may be ignored stands in `extra`.
 - A price limit is a whole number under the collection's declared scale, not a pair of number and scale.
+- `not_in`, `own_filter` and `ranges` came later (suite 0.2), when this text and the [design](../design/README.md) were made one. Shops need all three. That counting leaves the own filter in by default is a **working assumption**: it is what the first model did.
 - `cutter` is new. Two instances that cut one file into passages differently have different counts, lengths and places.
 
-**Weakest point, by its author.** The plan carries at most one cap, simple filters and no negation. Real shops want more: the independent reading lists choices within one facet, price per store, and category trees. Each can be added only with a new version, since what is unknown is refused.
+**Weakest point, by its author.** The plan carries at most one cap, simple filters, no word that must be absent, and one value of a name for each document. Real shops want more: the independent reading lists price per store and category trees, and the design adds things that come in several sizes. Each can be added only with a new version, since what is unknown is refused.

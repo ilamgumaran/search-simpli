@@ -98,7 +98,7 @@
        "type": "array",
        "minItems": 3,
        "maxItems": 3,
-       "description": "[value, at least, at most]"
+       "description": "[value, at least, at most]; with ranges, the number of the range in the plan, from 0, in place of the value"
       }
      },
      "others_at_most": {

@@ -18,8 +18,8 @@ New folder `core/kernels/`, each file one kernel with a plain version that **is*
 
 | Kernel | Signature in words | Used by | First? |
 | --- | --- | --- | --- |
-| `dot_i8` | two rows of signed bytes → i32 | vectors in 8 bits, if they come | with them |
-| `dot_f32` | two rows of f32 → f32, **in eight running sums**, joined as ((0+4)+(2+6))+((1+5)+(3+7)), the rest one by one | vectors | 1 |
+| `dot_i8` | two rows of signed bytes → i32 | vectors in the form `whole` ([SPEC-SCORE-13](../spec/05-scoring.md)) | 1, if VD-58 chooses it |
+| `dot_f32` | two rows of f32 → f32, **in eight running sums**, joined as ((0+4)+(2+6))+((1+5)+(3+7)), the rest one by one | vectors in the form `binary32` ([SPEC-SCORE-16](../spec/05-scoring.md)) | 1, if VD-58 chooses it |
 | `find_byte`, `find_pair` | bytes, needle → position | `scan`, line breaks | 2 |
 | `skip_varints` | bytes, n → position after n numbers | lists, positions | 3 |
 | `decode_block` | bytes → 128 numbers | lists | only with bounds |
@@ -76,7 +76,7 @@ No table row: levels are allowed by *feature*, not by name, so a new processor u
 
 ## What could go wrong
 
-[F-02, F-60 to F-62, F-66](../failure-register.md). New: [F-P15, F-P16](failures-proposed.md).
+[F-02, F-60 to F-62, F-66](../failure-register.md). New: [F-98, F-99](../failure-register.md#inside-one-engine-added-by-the-design).
 
 ## How it is proven
 
@@ -87,7 +87,7 @@ No table row: levels are allowed by *feature*, not by name, so a new processor u
 
 ## What it needs from the maintainer
 
-VD-11, VD-12, [VD-58](decisions-proposed.md) (the order of the vector sum). A phone and a server to measure on.
+VD-11, VD-12, [VD-58](../decisions.md) (which form of vectors is stored). A phone and a server to measure on.
 
 ## Alternatives refused
 

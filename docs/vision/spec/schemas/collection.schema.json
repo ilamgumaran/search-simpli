@@ -12,7 +12,8 @@
   "fields",
   "title_field",
   "values",
-  "model"
+  "model",
+  "vector_form"
  ],
  "additionalProperties": false,
  "properties": {
@@ -108,6 +109,14 @@
    "minLength": 1,
    "maxLength": 128,
    "description": "The vector model, when vectors are held."
+  },
+  "vector_form": {
+   "enum": [
+    "whole",
+    "binary32",
+    null
+   ],
+   "description": "How the numbers of a vector are held and multiplied; null when model is null."
   }
  },
  "$comment": "A search over a collection whose declaration has another version is refused."

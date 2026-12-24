@@ -67,7 +67,7 @@ One request file, run through C, Dart, `serve`, `mcp` and the command line: equa
 
 ## What it needs from the maintainer
 
-S7-T5's say on the operation's name and defaults ([VD-54](decisions-proposed.md)).
+S7-T5's say on the operation's name and defaults ([VD-54](../decisions.md)).
 
 ## Alternatives refused
 

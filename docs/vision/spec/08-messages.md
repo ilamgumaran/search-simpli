@@ -28,9 +28,9 @@ A seventeenth schema, [`collection`](schemas/collection.schema.json), describes 
 ```json
 {
   "type": "search",
-  "protocol": "0.1",
+  "protocol": "0.2",
   "id": "q1",
-  "plan_id": "ab1c034cd02e3faf179b54755d1fa8220a302d4c0c1c45667c9619760887e0f3",
+  "plan_id": "8a5fee45feff45334ab553b301ea02aecd9c33095d285d5433f7a348f9e1e980",
   "plan": {"…": "the plan of part 4"},
   "cover": ["shoes-1", "shoes-2"],
   "fresh": {"kind": "any"},
@@ -39,7 +39,7 @@ A seventeenth schema, [`collection`](schemas/collection.schema.json), describes 
   "depth_left": 3,
   "beat": null,
   "rights": {
-    "plan_id": "ab1c034cd02e3faf179b54755d1fa8220a302d4c0c1c45667c9619760887e0f3",
+    "plan_id": "8a5fee45feff45334ab553b301ea02aecd9c33095d285d5433f7a348f9e1e980",
     "collection": "boots",
     "asking": "test:asker",
     "on_behalf": null,
@@ -58,7 +58,7 @@ And an answer with two of three partitions (V-MSG-006, one hit shown):
 ```json
 {
   "type": "answer",
-  "protocol": "0.1",
+  "protocol": "0.2",
   "id": "q1",
   "plan_id": "ec888d2f7e881adc43343a021ff0a89b18ddc3abc8dd3a742aaaa9df70b7cb0e",
   "from": "test:leaf",
@@ -133,7 +133,7 @@ And an answer with two of three partitions (V-MSG-006, one hit shown):
 
 **SPEC-MSG-06.** A number this specification calls binary32 MUST be written so that the binary64 number nearest to it *is* a binary32 number, and a receiver MUST refuse any other.
 *Why:* `1.2` is no binary32 number. One reader would round it and another compute on with `1.2`. Written `1.2000000476837158` it means one thing to everyone. A language's usual way of printing a binary32 value widened to binary64 does it.
-*Test:* V-MSG-052, V-NUM-001 to V-NUM-010, V-PLAN-016.
+*Test:* V-MSG-052, V-MSG-057, V-NUM-001 to V-NUM-010, V-PLAN-016.
 
 **SPEC-MSG-07.** The canonical form, for hashes and signatures, MUST have object names sorted by their UTF-8 bytes; no spaces; every number as the 16 hexadecimal digits of its binary64 value, with −0 as 0; and in text only `"`, `\` and the signs below U+0020 written with a backslash, the last as `\u00` and two digits.
 *Why:* a hash needs one spelling. Printing decimals alike in every language is hard, and hexadecimal digits are not. This form is only hashed, never sent.
@@ -211,7 +211,7 @@ And an answer with two of three partitions (V-MSG-006, one hit shown):
 *Why:* a question tells much about the person who asks. Which transport does this is left free; HTTP over TLS is the first proposed.
 *Test:* not testable by vector; checked in the security review of a transport.
 
-**The byte limit binds before the others.** An answer with 1,000 hits and much evidence, or a cover of 100,000 long names, may not fit into 1,048,576 bytes. A sender whose answer does not fit refuses as `too_expensive`; a parent splits the cover. A document whose text alone does not fit cannot be copied by `changed` yet ([VQ-105](open-questions.md)).
+**The byte limit binds before the others.** An answer with 1,000 hits and much evidence, or a cover of 100,000 long names, may not fit into 1,048,576 bytes. A sender whose answer does not fit refuses as `too_expensive`; a parent splits the cover. A document whose text alone does not fit cannot be copied by `changed` yet ([VQ-105](../open-questions.md)).
 
 ## If a decision is taken otherwise
 

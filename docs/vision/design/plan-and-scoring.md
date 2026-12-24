@@ -153,7 +153,7 @@ A plan is read-only. Many threads may run one plan over many indexes. The kernel
 | Grouped words added in their place, not at the end (`content`) | Questions of three words or more, with a group that is not last | Last bit or two of `f32`; order only between almost equal scores |
 | Title words added in question order, not byte order | Files whose title holds three or more of the words | The same |
 | Our own logarithm | Any score | The last bit, where the platform's `logf` was not the nearest value. How many: unknown, step A2 counts them |
-| Body statistics under `both` with a path prefix follow the rule of `content` | `both` with a prefix only | **A real change of scores and maybe of order.** It needs a decision: [VD-50](decisions-proposed.md) |
+| Body statistics under `both` with a path prefix follow the rule of `content` | `both` with a prefix only | **A real change of scores and maybe of order.** It needs a decision: [VD-50](../decisions.md) |
 | Ties in `import-json` indexes | Exact ties only | Rare |
 
 They are taken **together, in one release,** so that scores move once.
@@ -170,7 +170,7 @@ They are taken **together, in one release,** so that scores move once.
 
 ## What could go wrong
 
-[F-02](../failure-register.md) (different bits), F-08 (a leaf expands words by itself: impossible here, since only the plan names words), F-09 (old counts), F-66 (a phone made worse). New: [F-P01](failures-proposed.md) (two loops remain and drift apart), F-P02 (a score digest that proves the wrong thing).
+[F-02](../failure-register.md) (different bits), F-08 (a leaf expands words by itself: impossible here, since only the plan names words), F-09 (old counts), F-66 (a phone made worse). New: [F-84](../failure-register.md#inside-one-engine-added-by-the-design) (two loops remain and drift apart), F-85 (a score digest that proves the wrong thing).
 
 ## How it is proven
 
@@ -182,7 +182,7 @@ They are taken **together, in one release,** so that scores move once.
 
 ## What it needs from the maintainer
 
-VD-03, VD-22 (as assumed), and [VD-50](decisions-proposed.md): statistics under a path prefix.
+VD-03, VD-22 (as assumed), and [VD-50](../decisions.md): statistics under a path prefix.
 
 ## Alternatives refused
 

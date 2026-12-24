@@ -21,7 +21,7 @@ import struct
 import unicodedata
 from pathlib import Path
 
-PROTOCOL = "0.1"
+PROTOCOL = "0.2"
 SCORING = "bm25-w1"
 WHOLE_LIMIT = 2**53 - 1          # SPEC-MSG-05: the largest whole number a message holds
 COUNT_LIMIT = 2**32 - 1          # SPEC-SCORE-04: the largest count or length
@@ -270,6 +270,9 @@ def full_plan(plan: dict) -> dict:
     whole = {**PLAN_DEFAULTS, **plan}
     whole["groups"] = [{"need": "should", "words": [], "title": [], **g} for g in whole["groups"]]
     whole["order"] = [({"direction": "ascending", **e} if e.get("by") == "value" else dict(e)) for e in whole["order"]]
+    whole["facets"] = [{"own_filter": "counts", "ranges": None, **f} for f in whole["facets"]]
+    if whole["vector"] is not None:
+        whole["vector"] = {"form": "whole", **whole["vector"]}
     return whole
 
 
@@ -319,12 +322,20 @@ def check_plan(plan: dict, can: dict | None = None) -> None:
         if (entry["by"] == "value") != ("name" in entry) or (entry["by"] == "score_step") != ("step" in entry):
             no("an order entry lacks its part or has another's")
     for f in plan["filters"]:
-        if f["op"] == "in" and not isinstance(f["to"], list) or f["op"] != "in" and isinstance(f["to"], list):
+        if (f["op"] in ("in", "not_in")) != isinstance(f["to"], list):
             no("a list where one value belongs, or the other way round")
         if f["op"] in ("below", "above", "at_most", "at_least") and not _is(f["to"], "integer"):
             no("a comparison needs a whole number")
         if f["op"] == "exists" and not isinstance(f["to"], bool):
             no("exists needs yes or no")
+    for facet in plan["facets"]:
+        if facet["ranges"] is not None and len(facet["ranges"]) > facet["most"]:
+            no("a facet of ranges lists them all, so most is not below their number")
+        for low, below in facet["ranges"] or []:
+            if low is None and below is None or None not in (low, below) and low >= below:
+                no("a range that holds nothing, or everything")
+    if plan["vector"] is not None and not all(may_stand(v, plan["vector"]["form"]) for v in plan["vector"]["values"]):
+        no("a number this form of vector does not hold")
     if plan["at_asker"] is not None and plan["at_asker"]["show"] > plan["k"]:
         no("the asker would show more than the plan brings")
     if plan["after"] is not None:
@@ -355,8 +366,9 @@ def check_plan(plan: dict, can: dict | None = None) -> None:
             cannot(f"no field {name}")
     if title is not None and title["field"] != declared.get("title_field"):
         cannot("no such title field")
-    if plan["vector"] is not None and ("vectors" not in options or plan["vector"]["model"] != declared.get("model")):
-        cannot("no vectors of this model")
+    if plan["vector"] is not None and ("vectors" not in options or plan["vector"]["model"] != declared.get("model")
+                                       or plan["vector"]["form"] != declared.get("vector_form")):
+        cannot("no vectors of this model in this form")
     if plan["facets"] and "facets" not in options:
         cannot("no facets here")
     values = declared["values"]
@@ -382,6 +394,9 @@ def check_plan(plan: dict, can: dict | None = None) -> None:
             cannot(f"{f['value']} is of another kind")
         if f["op"] in ("below", "above", "at_most", "at_least") and kinds[values[f["value"]]["kind"]] != "integer":
             cannot(f"{f['value']} has no order")
+    for f in plan["facets"]:
+        if f["ranges"] is not None and kinds[values[f["value"]]["kind"]] != "integer":
+            cannot(f"{f['value']} has no order, so no ranges")
 
 
 def check_message(data: bytes, can: dict | None = None, now: int | None = None) -> dict:
@@ -519,6 +534,29 @@ def score_bound(plan: dict) -> float:
     return mul(body, 1.0 + 2.0**-16)
 
 
+def may_stand(value: float, form: str) -> bool:
+    """SPEC-SCORE-13, SPEC-SCORE-16: may this number stand in a vector of this form?"""
+    if form == "whole":
+        return _is(value, "integer") and abs(value) <= 127
+    return is_binary32(value) and (value == 0 or 2.0**-40 <= abs(value) <= 2.0**10)
+
+
+def nearness(asked: list, held: list, form: str) -> float:
+    """The sum of the products of two vectors. `whole`: exact, in any order. `binary32`:
+    eight running sums, joined in one fixed way, and what is over added one by one."""
+    if form == "whole":
+        return sum(a * b for a, b in zip(asked, held))
+    sums, blocks = [0.0] * 8, len(asked) // 8 * 8
+    for i in range(blocks):
+        sums[i % 8] = add(sums[i % 8], mul(asked[i], held[i]))
+    even = add(add(sums[0], sums[4]), add(sums[2], sums[6]))
+    odd = add(add(sums[1], sums[5]), add(sums[3], sums[7]))
+    total = add(even, odd)
+    for i in range(blocks, len(asked)):
+        total = add(total, mul(asked[i], held[i]))
+    return total
+
+
 # ---------------------------------------------------------------- the order --
 
 def _entries(plan: dict, channel: str) -> list:
@@ -599,6 +637,7 @@ def _passes(document: dict, filters: list) -> bool:
                 return False
         elif have is None or not {
                 "is": lambda: _same(have, to), "in": lambda: any(_same(have, v) for v in to),
+                "not_in": lambda: not any(_same(have, v) for v in to),
                 "below": lambda: have < to, "above": lambda: have > to,
                 "at_most": lambda: have <= to, "at_least": lambda: have >= to}[f["op"]]():
             return False
@@ -660,12 +699,12 @@ def word_hits(plan: dict, partition: str, document: dict) -> list:
 
 
 def vector_hits(plan: dict, partition: str, document: dict) -> list:
-    """SPEC-SCORE-13: exact products of whole numbers."""
-    asked = plan["vector"]["values"]
+    """SPEC-SCORE-13 and SPEC-SCORE-16: every passage with a vector, by its nearness."""
+    asked, form = plan["vector"]["values"], plan["vector"]["form"]
     if any(len(p["vector"]) != len(asked) for p in document["passages"] if p.get("vector")):
         raise Refused("cannot_run_plan", "the vectors are not of one length")
     return [{"key": document["key"], "hash": document["hash"], "passage": number, "partition": partition,
-             "score": sum(a * b for a, b in zip(asked, passage["vector"])), "order_values": [],
+             "score": nearness(asked, passage["vector"], form), "order_values": [],
              "group": group_of(plan, document), "also_at": [], "lines": passage.get("lines"), "evidence": None}
             for number, passage in enumerate(document["passages"]) if passage.get("vector")]
 
@@ -677,10 +716,10 @@ def search_partition(plan: dict, partition: dict, labels: list = (), beat: float
     name = partition["partition"]
     visible = [d for d in partition["documents"] if set(d["labels"]) <= set(labels)]
     passing = [d for d in visible if _passes(d, plan["filters"])]
-    lists, matching = [], {}
+    lists, matching = [], set()
     if plan["groups"] or plan["vector"] is None:
         hits = [h for d in passing for h in word_hits(plan, name, d)]
-        matching.update({h["key"]: None for h in hits})
+        matching |= {h["key"] for h in hits}
         if beat is not None:                               # SPEC-MERGE-13: strictly below may go
             first = _entries(plan, "words")[0]
             if first["by"] == "score":
@@ -692,14 +731,14 @@ def search_partition(plan: dict, partition: dict, labels: list = (), beat: float
     if plan["vector"] is not None:
         hits = [h for d in passing for h in vector_hits(plan, name, d)]
         if not plan["groups"]:
-            matching.update({h["key"]: None for h in hits})
+            matching |= {h["key"] for h in hits}
         lists.append({"channel": "vectors", "hits": first_k(plan, "vectors", hits)})
     for entry in lists:
         entry.update(merge="score", why_not_exact=[])
     row = {k: partition[k] for k in ("partition", "owner", "served_by", "term", "sequence", "age_seconds")}
     mark = [name, partition["term"], partition["sequence"], "whole"]
     return {"lists": lists, "partitions": {name: row},
-            "facets": [_leaf_facet(f, [d for d in passing if d["key"] in matching], plan) for f in plan["facets"]],
+            "facets": [_leaf_facet(f, _counted(f, plan, name, visible, passing, matching), plan) for f in plan["facets"]],
             "coverage": {**empty_coverage(), "answered": 1, "documents_known": len(visible),
                          "documents_covered": len(visible), "data_digest": f"{int(digest(mark), 16):064x}",
                          "oldest": {"partition": name, "age_seconds": partition["age_seconds"]}}}
@@ -707,20 +746,36 @@ def search_partition(plan: dict, partition: dict, labels: list = (), beat: float
 
 # ------------------------------------------------------------------- counts --
 
+def _counted(facet: dict, plan: dict, partition: str, visible: list, passing: list, matching: set) -> list:
+    """SPEC-PLAN-23: the documents a facet counts. With `left_out` the filters on the
+    facet's own value are not asked; the words, the other filters and the rights are."""
+    if facet["own_filter"] == "counts":
+        return [d for d in passing if d["key"] in matching]
+    others = [f for f in plan["filters"] if f["value"] != facet["value"]]
+    hits = word_hits if plan["groups"] or plan["vector"] is None else vector_hits
+    return [d for d in visible if _passes(d, others) and hits(plan, partition, d)]
+
+
 def _leaf_facet(facet: dict, documents: list, plan: dict) -> dict:
-    counts: dict = {}
+    counts: dict = {n: set() for n in range(len(facet["ranges"] or []))}      # SPEC-PLAN-24: also those with 0
     for d in documents:
         value = d["values"].get(facet["value"])
-        if value is not None:
-            name = value if isinstance(value, str) else json.dumps(value)
-            unit = d["key"] if facet["counted"] == "documents" else (group_of(plan, d) or "\0" + d["key"])
+        if value is None:
+            continue
+        if facet["ranges"] is None:
+            names = [value if isinstance(value, str) else json.dumps(value)]
+        else:
+            names = [n for n, (low, below) in enumerate(facet["ranges"])
+                     if (low is None or value >= low) and (below is None or value < below)]
+        unit = d["key"] if facet["counted"] == "documents" else (group_of(plan, d) or "\0" + d["key"])
+        for name in names:
             counts.setdefault(name, set()).add(unit)
     return _cut_facet({v: [len(units), len(units)] for v, units in counts.items()}, 0, facet)
 
 
 def _cut_facet(counts: dict, others: int, facet: dict) -> dict:
-    rows = sorted(([v, low, high] for v, (low, high) in counts.items()),
-                  key=lambda r: (-r[2], -r[1], r[0].encode("utf-8")))
+    in_order = (lambda r: r[0]) if facet["ranges"] is not None else (lambda r: (-r[2], -r[1], r[0].encode("utf-8")))
+    rows = sorted(([v, low, high] for v, (low, high) in counts.items()), key=in_order)
     others = max([others] + [high for _, _, high in rows[facet["most"]:]])
     return {"value": facet["value"], "counted": facet["counted"], "counts": rows[:facet["most"]], "others_at_most": others}
 
@@ -886,7 +941,7 @@ def check_answer(message: dict) -> None:
         seen = set()
         for hit in entry["hits"]:
             if entry["channel"] == "words" and not (hit["score"] >= 0 and is_binary32(hit["score"])) \
-                    or entry["channel"] == "vectors" and not _is(hit["score"], "integer"):
+                    or entry["channel"] == "vectors" and not (_is(hit["score"], "integer") or is_binary32(hit["score"])):
                 raise Refused("invalid", "a score of another kind than its list's")
             if any(p >= len(names) for p in [hit["p"], *hit["also_at"]]):
                 raise Refused("invalid", "a hit names no partition")

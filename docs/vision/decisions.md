@@ -4,6 +4,39 @@
 
 Form: the question, the recommendation, its ground, what was refused, when to look again.
 
+**The numbers.** VD-01 to VD-24 are the vision's, VD-30 to VD-40 the [specification's](spec/README.md), VD-50 to VD-62 the [design's](design/README.md). There is no VD-25 to VD-29 and no VD-41 to VD-49: two authors wrote at one time and each left room. The numbers stay.
+
+## Asked for first
+
+In the order the work needs them ([the steps](design/order.md)). A step below its line waits for the answer. Everything above the first line of a step can go on without it: **A0, A1, C0, D0 and H0 wait for nothing here.**
+
+1. **Is this the direction, and may we design ahead and build by proof?** (VD-01, VD-02) Recommended: yes to both.
+   *No* ends the folder as a plan; the scoring vectors and the test tools would still serve the engine of today.
+2. **How is principle 3 worded, where it meets principle 5?** (VD-37) Recommended: "nothing is missing in silence, except what the asker may not know of; there the answer says only that his rights may leave something out".
+   Yours alone, since it is a principle. No step of code waits; the approval of any part of the specification does.
+3. **Before A2: do scores come from weights made once, by the asker?** (VD-03) Recommended: yes.
+   *No:* scores of two indexes stay incomparable, and steps A2, A3, E1, E2 and all of H fall.
+4. **Before A2: what becomes of the title rule?** (VD-22) Recommended: option A, today's rule as a part of its own in the plan.
+   *Option B* is simpler and changes the order of results; it needs a new round of judging.
+5. **Before A2: does a path prefix change how much a word weighs?** (VD-50) Recommended: no, in every mode, as `content` does today.
+   Scores under `both` with a prefix change once. *Yes* keeps two rules for ever.
+6. **Before B1: which form of the waiting list, and what else rides on that one step?** (the choice of [S6-T68](../tasks/S6-T68.md), with VD-08, VD-51, VD-52, VD-62) Recommended: the list once in a file of its own (ds), the table of sections, the reader for a later file of changes (d3), and the short record, together.
+   After it an older library refuses the folder. Each "later" among these is a second such step for every phone.
+7. **Before C2: a new operation for evidence, under a new name?** (VD-54, with the approval of S7-T5 before C1) Recommended: yes, and nothing changes in today's calls.
+   *No:* options on today's call, all off by default, which few will find.
+8. **Before B2: may the status give the number of waiting files without their names?** (VD-53) Recommended: yes, when asked for.
+   *No:* the first status after each open still reads the whole list.
+9. **Before B3: may a host ask an open index to give memory back?** (VD-61) Recommended: yes.
+   *No:* the host closes and opens again, and pays for the open.
+10. **Before C4: how are vectors held, and how are words and meaning joined?** (VD-58, VD-60) Recommended: 32-bit numbers in eight running sums, changed once before anyone has vectors; joined by rank until a judged set shows better.
+    Whole numbers of 8 bits are the other form: a quarter of the size, their loss in quality not measured here.
+11. **Before D1, D4, D5: a catalogue in an index of its own (VD-57); prices as a small file written anew (VD-56); nested caps in the tree (VD-55)?** Recommended: yes to all three.
+    They can be answered one by one, each before its step. Until VD-55 is answered there is **one** cap.
+12. **Before E2: what is promised when a part does not answer?** (VD-04) Recommended: exact over what answered, the rest counted, never silent.
+    *No* means either an error whenever one part fails, or silence.
+
+**Later, before phase 5:** VD-11, VD-12 (what adaptation may do). **Before phase 6:** VD-05, VD-06, VD-07, VD-16 to VD-19, VD-23, VD-59, and the specification's VD-30 to VD-36 and VD-38 to VD-40, which bind only what passes between instances. VD-39 is the exception: it names the cutter, and [part 13](spec/13-passages.md) is written on it.
+
 ## The ten that matter most
 
 ### VD-01. Is this the direction?
@@ -114,13 +147,53 @@ The brief asks for a search across hundreds and thousands of devices in parallel
 | VD-13 | Split by document or by word | By document | [Architecture 9](architecture.md#9-choices-made-here-and-what-was-rejected) |
 | VD-14 | Where words and vectors are fused | Only at the asker | [Distributed 4](distributed-search.md#4-the-rule-of-merging-and-when-it-is-exact) |
 | VD-15 | Fewer than k per level | Only on request, labelled | Same |
-| VD-24 | Two caps at once (variant and same content) | One cap in the tree; the second at the asker over a longer list, defined in that order, so that it can be exact | Same |
+| VD-24 | Two caps at once (variant and same content) | One cap in the tree; the second at the asker over a longer list, defined in that order, so that it can be exact ([SPEC-MERGE-07](spec/07-merging.md); VD-38 sharpens it) | Same |
 | VD-16 | Does a phone work for others? | Off by default. If the owner agrees: an iPhone only while its app is open, Android also on power; never for strangers by itself | [Distributed 19](distributed-search.md#19-what-a-phone-can-and-cannot-do-here) |
 | VD-17 | A leaf that does not know part of a plan | Refuses. Never ignores | [Distributed 18](distributed-search.md#18-different-versions-at-the-same-time) |
 | VD-18 | Do we promise private questions? | No. We say that whoever is asked sees them | [Distributed 16](distributed-search.md#16-who-may-ask-whom-and-what-may-be-refused) |
 | VD-19 | First encoding | JSON, a binary form after measuring | [Specification 7](specification-outline.md#7-messages) |
 | VD-20 | Is banking a goal? | Kept possible, not aimed at before phase 7, a departure from the brief ([VQ-01i](open-questions.md)); no compliance claimed | [Use cases 5](use-cases.md#5-banking) |
 | VD-21 | A global reputation score for instances | No | [Distributed 17](distributed-search.md#17-instances-that-lie-or-are-wrong) |
+
+## Asked by the specification
+
+What two instances must agree on. Ground and detail stand at the place named. A first text of these stood in `spec/decisions-proposed.md`.
+
+| Id | Question | Recommendation | Ground | Refused | Look again |
+| --- | --- | --- | --- | --- | --- |
+| VD-30 | How are weights and scores written in JSON, and how is a plan hashed? ([SPEC-MSG-06, 07](spec/08-messages.md)) | A number must *be* a binary32 number as written (`1.2000000476837158`, not `1.2`); hashes are taken over a canonical form with numbers as hexadecimal bits | No reader has to round, and no language has to print decimals like another | Bits as text everywhere (unreadable); an existing canonical JSON, which prescribes how to print decimals | When a language is met that cannot write such numbers ([VQ-111](open-questions.md)) |
+| VD-31 | How large may whole numbers be? ([SPEC-MSG-05](spec/08-messages.md)) | 2^53 − 1 | JavaScript cannot tell larger ones apart in JSON | 64 bits as the outline had; numbers as text | With a binary encoding (VD-19) |
+| VD-32 | What about a field nobody knows? ([SPEC-MSG-10](spec/08-messages.md), SPEC-PLAN-04) | Refused everywhere, except inside `extra`, which never has an effect | VD-17 carried to its end | `features_needed`, where the sender must know what an old receiver may not | After the first change of the protocol between two running versions |
+| VD-33 | A ladder of levels, or roles? ([part 1](spec/01-scope-and-conformance.md)) | Four roles (alone, leaf, merger, asker) and seven options | A phone that only asks and a server that only merges are both possible | L0 to L4: no step for either | When a second implementation claims conformance |
+| VD-34 | Shall an answer carry a digest of the data it searched? ([SPEC-ANSWER-13](spec/06-answer.md)) | Yes, 32 bytes | "Same plan, same data, same answer" can then be checked on two messages. Its price: it moves when hidden documents change ([VQ-108](open-questions.md)) | A list of all sequence numbers: long | If a realm finds that signal too much |
+| VD-35 | May "the missing could have changed this" be yes or no only? ([SPEC-ANSWER-15](spec/06-answer.md)) | Three values: `no`, `no_as_of_cards`, `yes` | A bound from an old card is weaker than one from the plan | Two values, where the weaker one would have to be `yes` and say less than is known | If nearly every answer says `yes` ([VQ-103](open-questions.md)) |
+| VD-36 | The same key with two contents: one result or two? ([SPEC-DATA-09](spec/02-data-model.md)) | Two, each with its origin | The vision says both in two places; only this makes both true | The newest wins (clocks); the highest sequence wins (two owners have no common sequence) | When people complain of old copies in their lists |
+| VD-37 | **Principles 3 and 5 contradict each other to the letter.** How is principle 3 worded? ([SPEC-ANSWER-16](spec/06-answer.md)) | "Nothing is missing in silence, **except what the asker may not know of; there the answer says only that his rights may leave something out**" | One speaks of the asker's rights, which he may know, and never of the documents, which he may not | Saying that something was hidden, which breaks 5; saying nothing, which breaks 3 | It is a principle: only by the maintainer |
+| VD-38 | When is a list with a second cap exact? ([SPEC-MERGE-07](spec/07-merging.md)) | When enough remain **or** the tree had no more. It sharpens VD-24 | Otherwise every small collection carries a warning | VD-24 as worded | With VD-24 |
+| VD-39 | Do the Unicode version and the way of cutting passages belong to a collection's identity? ([SPEC-TEXT-01](spec/03-text.md), [SPEC-DATA-10](spec/02-data-model.md), [part 13](spec/13-passages.md)) | Yes, both | Otherwise two instances disagree in silence about words and counts | Only the analyser's name | When the tables of Unicode 13.0.0 are left |
+| VD-40 | The limits: k 1,000, 64 groups, 1 MiB and so on ([part 4](spec/04-plan.md), [part 8](spec/08-messages.md)) | Take them as first values | Work must have a limit (principle 8). No measurement stands behind the numbers | None at all | After a trial network; earlier if a real question is refused ([VQ-116](open-questions.md)) |
+
+## Asked by the design
+
+How this engine is built. The choice of the waiting list's form is S6-T68's own question and is asked with VD-51, VD-52 and VD-62. A first text of these stood in `design/decisions-proposed.md`.
+
+| Id | Question | Recommendation | Ground | Refused, and its cost | Needed before | Look again |
+| --- | --- | --- | --- | --- | --- | --- |
+| VD-50 | Under `both` with a path prefix, today's body statistics count only the prefix; under `content` they count all the caller may see. One plan needs one rule. Which? ([part a](design/plan-and-scoring.md)) | The rule of `content`: a prefix chooses, it does not weigh | It is what the documents say of body and title | Keep both: a second set of counts under a prefix, for ever. It would spare a change of scores for `both` with a prefix | A2 | If the path-prefix cases rank worse ([VQ-202](open-questions.md)) |
+| VD-51 | Should the first library that writes the waiting list once also *read* the form with a file of changes (d3), though nothing writes it yet? ([part b](design/store.md)) | Yes, if ds is chosen | d3 can come later with no second one-way step; about 300 to 400 lines *(guess)* | No: fewer lines now; d3 later is one-way again for every phone | B1 | When the reader's true size is known ([VQ-211](open-questions.md)) |
+| VD-52 | Is the table of sections, with its three classes, the way all later data is added, and is it taken in the same release as the waiting list? ([part b](design/store.md)) | Yes to both | One one-way step instead of one for each addition | The list alone, by a flag: smaller now (S6-T68's 250 to 500 lines), and values then cost phones a second step | B1 | If the first real addition turns out to be `required` |
+| VD-53 | May the status answer give the *number* of waiting files without their names? ([part c](design/memory-and-handle.md)) | Yes, as an option of the request | Today every open that is followed by a status reads the whole list | No: the open gets faster, the first listing after it does not (5.9 ms today, 7.3 with ds, at 60,000; S6-T68) | B2 | If no host uses it |
+| VD-54 | A new operation for evidence in a byte budget, with several passages of a file and copies joined **by default**, and nothing changed in the present operations? ([part d](design/evidence.md)) | Yes. New behaviour under a new name | A default that is off protects old callers and is found by few | Options on `search_knowledge` | C2 | If the held-out set shows no gain ([VQ-203](open-questions.md)) |
+| VD-55 | May the tree apply several caps when they are **nested** (variant within product within shop)? ([part e](design/commerce.md)) | Yes. Caps that cross stay with the asker (VD-24) | Exact by a known theorem, not yet by a run ([VQ-102](open-questions.md)) | One cap only: simpler to explain; a shop with "two per seller, one per variant" pays a longer list. **Until this is answered the specification has one** | D5 | When nested caps have run against one sort on random trees |
+| VD-56 | Are prices and stock a small file written anew with each change, instead of numbers changed in place? ([part e](design/commerce.md)) | Yes | Safe against a crash, no half price seen | In place: less writing at a million items (4 to 8 MB a change), but new locking and new crash cases | D4 | If a shop's prices change every minute |
+| VD-57 | Do records of a catalogue live in an index of their own, never mixed with files in one? ([part e](design/commerce.md)) | Yes: own folder, same format | One question can still ask both ([part f](design/several-indexes.md)). Mixed, the average length of a product text and of a chapter share one number, which harms both | Mixed: one folder fewer | D1 | If a host needs one folder for both |
+| VD-58 | In which of the specification's two forms ([SPEC-SCORE-13, SPEC-SCORE-16](spec/05-scoring.md)) does this engine store and compare vectors, and may the way they are compared change once before host vectors ship? ([part h](design/machine.md)) | `binary32`, in eight running sums in place of today's one; changed now, once | Only imported indexes have vectors today, so nobody's scores move | Later: every phone with vectors sees its scores move. Or `whole`: a quarter of the size and equal everywhere by nature; loss of quality not measured | C4 | When both forms have been compared on one judged set |
+| VD-59 | Is the network logic (routing, roles) in the phone's library from the start of phase 6? ([part i](design/instance-among-others.md)) | No: a build option; joined in when it is approved and its size is measured. The merge core is always in | Every phone would carry what it may never use | Always in: one library to test | Phase 6 | When its size is measured |
+| VD-60 | Words and meaning are joined by rank until a judged set shows better? ([part d](design/evidence.md)) | Yes, as today (`rrf_k` 60) | Weighted scores need a tuning set nobody has ([VQ-13](open-questions.md)) | Weighted scores now | C4 | When such a set exists |
+| VD-61 | May a host ask an open index to give memory back (caches and tables that can be made again)? ([part c](design/memory-and-handle.md)) | Yes: `ss_trim` | A phone's system ends apps for memory | No: the host closes and opens again, and pays the open | B3 | If no host calls it |
+| VD-62 | Plain ds leaves 15.1 MB for one small change on the phone shape; the roadmap asks for under 15. A shorter record for waiting files gives about 11.9 *(arithmetic)*. Take it into the same step? ([part b](design/store.md)) | Yes | The 40 bytes hold nothing, and a later removal would be one-way again | Plain ds, and a measure of "under 16"; or d3, about 5 MB, 900 to 1,500 lines | B1 | When B1 has been measured |
+
+**Weakest point of this list, by the design's author:** VD-52 is presented as saving phones from steps. It does, if the list of kinds in [the store](design/store.md) is right about what is `kept` and what is `derived`.
 
 ## Taken
 

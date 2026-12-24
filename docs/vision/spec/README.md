@@ -1,6 +1,6 @@
 # The draft specification
 
-**Status: Proposed.** Part of the [draft vision](../README.md). **Nothing here binds a build, and nothing is approved.** Suite and protocol 0.1.
+**Status: Proposed.** Part of the [draft vision](../README.md). **Nothing here binds a build, and nothing is approved.** Suite and protocol 0.2 ([what changed](vectors/README.md#changes)).
 
 Many devices, each with its own documents and perhaps its own program, are to answer one question together, correctly, and say what they could not reach. This folder writes down what they must agree on. It is the long form of the [outline](../specification-outline.md).
 
@@ -9,10 +9,10 @@ Begin with [part 1](01-scope-and-conformance.md); it needs no knowledge of searc
 | Part | Says | Rules |
 | --- | --- | ---: |
 | [1. Scope, terms and levels of conformance](01-scope-and-conformance.md) `SPEC-SCOPE` | What this is about, the words used, who must do what | 8 |
-| [2. The data model](02-data-model.md) `SPEC-DATA` | Documents, passages, partitions, owners, values, identity | 15 |
+| [2. The data model](02-data-model.md) `SPEC-DATA` | Documents, passages, partitions, owners, values, identity | 16 |
 | [3. Text analysis](03-text.md) `SPEC-TEXT` | How text becomes words | 8 |
-| [4. The plan](04-plan.md) `SPEC-PLAN` | The question with its weights, complete | 22 |
-| [5. Scoring: bm25-w1](05-scoring.md) `SPEC-SCORE` | The score, to the last bit | 15 |
+| [4. The plan](04-plan.md) `SPEC-PLAN` | The question with its weights, complete | 24 |
+| [5. Scoring: bm25-w1](05-scoring.md) `SPEC-SCORE` | The score, to the last bit | 16 |
 | [6. The answer](06-answer.md) `SPEC-ANSWER` | The list, and the report on what was searched | 17 |
 | [7. Merging](07-merging.md) `SPEC-MERGE` | Many lists into one, in any tree; pages | 16 |
 | [8. Messages](08-messages.md) `SPEC-MSG` | Every message, refusals, time | 20 |
@@ -20,16 +20,17 @@ Begin with [part 1](01-scope-and-conformance.md); it needs no knowledge of searc
 | [10. Hardware](10-hardware.md) `SPEC-HW` | Faster ways that change nothing | 6 |
 | [11. Versions and change](11-versions.md) `SPEC-VERS` | How all this may change | 7 |
 | [12. What this specification leaves free](12-left-free.md) `SPEC-FREE` | What everyone may do as they like | 3 |
-| | | **154** |
+| | | **158** |
 
 | Beside them | |
 | --- | --- |
 | [`schemas/`](schemas/) | 16 messages and the declaration of a collection, as JSON Schema |
-| [`vectors/`](vectors/README.md) | 275 inputs with their one right output |
+| [`vectors/`](vectors/README.md) | 298 inputs with their one right output |
 | [`reference/`](reference/) | `model.py`, the first reader of the vectors; `doors.py`, which counts where bits can part |
 | [Conformance of today](conformance-of-today.md) | What `search-simpli` 0.13.24 does, does otherwise and lacks |
-| [Decisions proposed](decisions-proposed.md) | VD-30 to VD-40, for the maintainer. **VD-37 first**: two principles meet |
-| [Open questions](open-questions.md) | VQ-101 to VQ-112 |
+| [Decisions](../decisions.md#asked-by-the-specification) | VD-30 to VD-40, for the maintainer. **VD-37 first**: two principles meet |
+| [Open questions](../open-questions.md#questions-of-the-specification) | VQ-101 to VQ-118 |
+| [Test plan](../test-plan/by-rule.md) | For every rule, how the *engine* would be tested against it |
 
 ## Running it
 

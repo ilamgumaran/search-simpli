@@ -67,7 +67,11 @@ The vision said both "same key: one stays" ([distributed search 12](../distribut
 
 **SPEC-DATA-10.** The declaration MUST name how documents are cut into passages, and two instances with one `cutter` MUST cut the same document into the same passages.
 *Why:* passages are what is counted, scored and pointed at. Cut otherwise, one file gives two different scores.
-*Test:* V-PLAN-008 for the refusal; equal cuts are tested today by the chunking goldens in [`fixtures/`](../../../fixtures/), which are not yet vectors of this suite ([VQ-106](open-questions.md)).
+*Test:* V-PLAN-008 for the refusal; equal cuts are tested today by the chunking goldens in [`fixtures/`](../../../fixtures/), which are not yet vectors of this suite ([part 13](13-passages.md), [VQ-106](../open-questions.md)).
+
+**SPEC-DATA-16.** A collection that holds vectors MUST declare their form, `whole` or `binary32`, beside their model, and all its vectors are of that form.
+*Why:* the two forms give two numbers for one pair of vectors, and no list can hold both.
+*Test:* V-PLAN-058, V-PLAN-061.
 
 **SPEC-DATA-12.** A side value MUST be declared as such, carries a sequence number of its own, and MUST NOT be part of the hash, a group or a cap.
 *Why:* it may change without a new version of the document, so two copies may differ in it for a time.
@@ -91,7 +95,7 @@ The vision said both "same key: one stays" ([distributed search 12](../distribut
 *Why:* "where does this come from" must have an answer that a person can walk to.
 *Test:* V-MSG-008.
 
-A **record** has no lines; its origin ends at the field and the passage. Page numbers of a scanned paper are not in this version ([VQ-107](open-questions.md)).
+A **record** has no lines; its origin ends at the field and the passage. Page numbers of a scanned paper are not in this version ([VQ-107](../open-questions.md)).
 
 ## If VD-05 is decided otherwise
 

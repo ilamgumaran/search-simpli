@@ -14,7 +14,7 @@ None of these has a data set, a user or a measure in the project. Personal searc
 | "Beatels", names in other scripts | None: planner members (`fuzzy-v2`, synonyms with a weight). Sound-alike words would be one more reason code |
 | Popularity beside relevance | None: a side value and `score_step` |
 | One line for a song in ten releases, two per artist | **Yes, already taken in:** nested caps (part e). Release within artist is exact; "same recording" across artists crosses, and stays with the asker |
-| Artist weighs more than album | **Would change** the passage's one length into one for each field: lengths, averages and weights for each. Left out ([VQ-207](open-questions.md)). The plan's `body, title, name` weights have room for two more by a new plan version, not without |
+| Artist weighs more than album | **Would change** the passage's one length into one for each field: lengths, averages and weights for each. Left out ([VQ-207](../open-questions.md)). The plan's `body, title, name` weights have room for two more by a new plan version, not without |
 | Lyrics by a half-remembered line | None: phrases with gaps are `find`'s matter |
 | Sound itself | Vectors from the host. None |
 

@@ -8,7 +8,7 @@ Three questions stand behind every shared answer. **May this person see it? Who 
 
 **SPEC-RIGHTS-01.** The instance that holds the documents MUST leave out what the asker may not see before it filters, counts, scores or ranks.
 *Why:* what is removed after ranking has already pushed something else out, and the gap can be seen.
-*Test:* V-TREE-023, `test_hidden_documents_change_not_one_byte`.
+*Test:* V-TREE-023, V-TREE-037, `test_hidden_documents_change_not_one_byte`.
 
 **SPEC-RIGHTS-02.** A document with labels MUST be visible only to an asker whose right holds every one of them; a document without labels is visible to everyone who may ask the partition at all.
 *Why:* this is today's rule of the engine ([authorization](../../authorization.md)). Two readings of "labels" would open documents.
@@ -22,11 +22,11 @@ Three questions stand behind every shared answer. **May this person see it? Who 
 *Why:* scores, counts, the bound and the report can each betray a document.
 *Test:* `test_hidden_documents_change_not_one_byte`, on 80 random trees with labelled documents taken out.
 
-**What still leaks, known and not closed.** The partition's `sequence`, and with it `data_digest`, moves when only hidden documents change ([VQ-108](open-questions.md)). And time tells something, as the repository has [recorded](../../authorization.md) for one case already.
+**What still leaks, known and not closed.** The partition's `sequence`, and with it `data_digest`, moves when only hidden documents change ([VQ-108](../open-questions.md)). And time tells something, as the repository has [recorded](../../authorization.md) for one case already.
 
 **SPEC-RIGHTS-05.** A question MUST carry the asker's right, signed by the realm's authority, and a receiver MUST refuse as `not_allowed` one that has ended, is for another plan or collection, does not name the receiver, or does not allow a wide question that is one; `rights` may be `null` only where the owner lets anyone on the connection ask.
 *Why:* the default is nothing. A right that fits only one plan is of little use to a thief.
-*Test:* V-MSG-037 to V-MSG-042, V-MSG-054, V-MSG-055. The signature itself is not testable by vector here: the standard library of Python has none, and the kind is not chosen ([VQ-109](open-questions.md)).
+*Test:* V-MSG-037 to V-MSG-042, V-MSG-054, V-MSG-055. The signature itself is not testable by vector here: the standard library of Python has none, and the kind is not chosen ([VQ-109](../open-questions.md)).
 
 **SPEC-RIGHTS-06.** A right SHOULD end within minutes, and a receiver MUST judge its end by its own clock.
 *Why:* a right cannot be called back. So it must be short.
@@ -64,7 +64,7 @@ How such counts are added up over many partitions, without someone seeing them a
 *Why:* it works even if the owner is gone for good.
 *Test:* not testable by vector: it needs time to pass. The implementation tests it with a clock it can set.
 
-A document that by law must be *kept* until a day is a different wish; `erased` names it as the reason `keep_until`. That one word serves both is a fault of this draft ([VQ-110](open-questions.md)).
+A document that by law must be *kept* until a day is a different wish; `erased` names it as the reason `keep_until`. That one word serves both is a fault of this draft ([VQ-110](../open-questions.md)).
 
 ## 3. Freshness
 

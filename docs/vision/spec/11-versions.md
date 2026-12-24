@@ -11,8 +11,8 @@ Devices are updated at different times, and some never. So the rules must be abl
 | Scoring | `bm25-w1` | never; a change is a new name |
 | Analyser, cutter, vector model | `analyzer-v2` | never; same |
 | Declaration of a collection | `fields_version` | by one, by its owner |
-| Protocol: messages and refusals | `major.minor`, now `0.1` | see below |
-| The suite of vectors | `0.1` | vectors are added; an expected value never changes in silence |
+| Protocol: messages and refusals | `major.minor`, now `0.2` | see below |
+| The suite of vectors | `0.2` ([what changed](vectors/README.md#changes)) | vectors are added; an expected value never changes in silence |
 | This text | the suite's number | with it |
 
 **SPEC-VERS-01.** What a name of a scoring, an analyser, a cutter or a vector model means MUST NOT change once a version of this specification with it is approved.

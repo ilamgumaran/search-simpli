@@ -86,7 +86,7 @@ The asker also remembers what it has shown. It drops a result that comes again a
 
 **SPEC-MERGE-15.** Each counted value MUST carry the least and the most it can be, and each level MUST join them so that the truth lies between: the most is the sum of the children's most, where a child that did not list the value adds its `others_at_most`; the least is the sum of the least if the plan says the counts add up, and otherwise the largest of them.
 *Why:* a leaf sends only its most frequent values, so a rare one may be missing from its row, and a document in two partitions would be counted twice.
-*Test:* V-TREE-024 to V-TREE-026, `test_counts_hold_the_truth_between_least_and_most`.
+*Test:* V-TREE-024 to V-TREE-026, V-TREE-038, `test_counts_hold_the_truth_between_least_and_most`.
 
 Unlike the list of hits, a cut count **does** depend on the tree: another shape may give a wider interval. Both intervals are true. With no value cut, all shapes agree.
 
@@ -99,6 +99,6 @@ Unlike the list of hits, a cut count **does** depend on the tree: another shape 
 - **The partition left the order.** The outline ends the order with it, and the vision's cursor holds "the place in the order". Together they repeat a result on page two. It now only chooses among copies.
 - The **hash and the passage** entered the order and the identity: two passages of one document are two results, and one key may have two contents (SPEC-DATA-09).
 - `best_not_sent` is gone. No rule used it; `why_not_exact` and the bound of missing parts do its work.
-- Whether nested caps (per shop, and per variant inside the shop) could be allowed is [VQ-102](open-questions.md).
+- Whether nested caps (per shop, and per variant inside the shop) could be allowed is [VD-55](../decisions.md), with [VQ-102](../open-questions.md).
 
 **Weakest point, by its author.** The proof needs a document to have one score and one group wherever it lives. Side values such as a stock figure may differ between two copies for a while. Then the lists can differ from one index in ways that only `moved`, `repeat_dropped` and `unlike_doubles` hint at, and a wrong order caused by it is not always noticed.
