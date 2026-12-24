@@ -1,6 +1,6 @@
 # CAP-26 — More than one passage per file, and exact copies collapse
 
-Status: Implemented on `task/S6-T27` (S6-T27; two Verdicts PASS with findings, two reworks; brought up to `main` and timed on 23 Dec 2026), awaiting its tester and merge · filed by the
+Status: Implemented on `task/S6-T27` (S6-T27; two Verdicts PASS with findings, two reworks; brought up to `main` and timed on 23 Dec 2026; tested after a refresh and **merged on 24 Dec 2026 as `3ff17cbe`, package 0.14.0, contracts 2.13.0**) · filed by the
 orchestrator on 30 Nov 2026 from the implementation specification's H5, items 1 and 3; recorded for the
 maintainer's review · measured in the [note](../tasks/S6-T27-note.md), built by [S6-T27](../tasks/S6-T27.md).
 Not Validated
