@@ -23,10 +23,10 @@
 
 | Rule | Vectors | Engine test | Layer | Step | Judgement |
 | --- | --- | --- | --- | --- | --- |
-| SPEC-DATA-01 | V-PLAN-001 | VT-VALUE-02 | unit | D1 | A declaration outside the schema is refused and nothing is written |
+| SPEC-DATA-01 | V-PLAN-001 | VT-VALUE-02 | unit | D1 | A declaration with an unknown member, and one without its version: refused, nothing written |
 | SPEC-DATA-02 | none | VT-VALUE-02 | unit | D1 | A changed declaration without a higher version is refused. That a number never means two things is the owner's to keep: review |
-| SPEC-DATA-03 | none | VT-SEG-02 | differential | G2 | A document of many passages, changed often, always lies in one segment; for partitions the cutting tool of VT-SET-01 cuts by file |
-| SPEC-DATA-04 | none | VT-SET-03 | property | E1 | Keys with Tamil, emoji and ends that differ in one byte stand in byte order; a key twice in one index is refused |
+| SPEC-DATA-03 | none | VT-VALUE-02 | unit | D1 | Documents of two collections for one index: refused. That a document lies whole in one: the cutting tool of VT-SET-01 cuts by file, and VT-SEG-02 for segments |
+| SPEC-DATA-04 | none | VT-SET-03 | property | E1 | Keys with Tamil, emoji and ends that differ in one byte stand in byte order. One key twice in one index: VT-VALUE-02 |
 | SPEC-DATA-05 | none | — | review | — | A *should* for whoever feeds the engine; the engine cannot know that a path is private. Review of the host |
 | SPEC-DATA-06 | V-TREE-042; V-UNL-001 | VT-SET-02 | vectors | E1 | The kind `unlike`: two copies with one hash and two scores bring the reason |
 | SPEC-DATA-07 | V-PLAN-033 | VT-VALUE-02 | unit | D1 | 89.90 is refused, 8990 with scale 2 taken |
@@ -65,7 +65,7 @@
 | SPEC-PLAN-04 | V-MSG-043; V-PLAN-002–003 | VT-PLAN-01 | vectors | A2 | Unknown field, operator, value refused; also by mutation in VT-NET-04 |
 | SPEC-PLAN-05 | V-PLAN-004 | VT-PLAN-01 | vectors | A2 | `bm25-w2` is refused |
 | SPEC-PLAN-06 | V-PLAN-005–008 | VT-PLAN-01 | vectors | A2 | Each of the four names wrong by itself |
-| SPEC-PLAN-07 | V-PLAN-009–011 | VT-PLAN-01 | vectors | A2 | k of 0, 1, 1,000 and 1,001 |
+| SPEC-PLAN-07 | V-PLAN-009–011 | VT-PLAN-01 | vectors | A2 | k of 0, 1, 1,000 and 1,001; k 1,000 where the engine's own limit is 100: `too_expensive` |
 | SPEC-PLAN-08 | V-TREE-015 | VT-PLAN-03 | property | A2 | Random `must` groups, met by the title alone in some, and in some by another passage only: then the passage is no hit |
 | SPEC-PLAN-09 | V-TREE-017–022, 039 | VT-VALUE-04 | property | D2 | Plans without words walk the catalogue and give score 0 |
 | SPEC-PLAN-10 | V-PLAN-012–019 | VT-PLAN-01 | vectors | A2 | An empty group, a word twice, a field without a norm |
@@ -79,8 +79,8 @@
 | SPEC-PLAN-18 | V-PLAN-043; V-TREE-012 | VT-VALUE-08 | property | D5 | `show` larger than k refused; the leaf's answer is the same with and without `at_asker` |
 | SPEC-PLAN-19 | V-PLAN-044; V-TREE-024, 040 | VT-VALUE-06 | property | D3 | Counts of documents and of groups against a plain count; a build without facets refuses |
 | SPEC-PLAN-20 | V-PLAN-001 | VT-SET-08 | unit | E2 | The version of the counts in the plan is that of the states which were read |
-| SPEC-PLAN-21 | V-MSG-103–106; V-PLAN-045–048, 062–066, 073–082 | VT-SET-07 | property | E2 | A cursor of another plan, of another order, or with a vector is refused |
-| SPEC-PLAN-22 | V-PLAN-020, 067 | VT-NET-04 | fuzz | H1 | Plans beyond each limit are refused with no list opened, by the counter of lists. The same counter at A2 already, for local plans and the limits' vectors: VT-PLAN-01 |
+| SPEC-PLAN-21 | V-MSG-103–106; V-PLAN-045–048, 062–066, 073–082 | VT-PLAN-01 | vectors | A2 | The vectors: another plan, another order, groups twice or out of range, a null score, a vector, other labels: each refused. Through the call of a set: VT-SET-10 |
+| SPEC-PLAN-22 | V-PLAN-020, 067 | VT-PLAN-01 | vectors | A2 | Each limit and one more: refused with no list opened, by the counter of lists. For bytes from strangers again: VT-NET-04 at H1 |
 | SPEC-PLAN-23 | V-PID-006; V-PLAN-057; V-TREE-036–037 | VT-VALUE-06 | property | D3 | Both marks on one field, with two filters on it |
 | SPEC-PLAN-24 | V-PLAN-052–056; V-TREE-038, 040 | VT-VALUE-06 | property | D3 | Open ends, ranges that touch, ranges inside each other, one that is empty |
 | SPEC-PLAN-25 | V-PLAN-068–072; V-TREE-049–050 | VT-PLAN-07 | differential | A2 | Prefixes that end inside a name, at a stroke, in another case; on a value of a record with D2 |
@@ -100,7 +100,7 @@
 | SPEC-SCORE-09 | V-SCO-010–015 | VT-PLAN-01 | vectors | A2 | The six vectors with a title |
 | SPEC-SCORE-10 | V-STEP-001–007; V-TREE-007 | VT-VALUE-05 | vectors | D2 | The seven vectors at the edges of a step |
 | SPEC-SCORE-11 | V-SCO-012; V-TREE-015–016, 051–052 | VT-PLAN-03 | property | A2 | Tied passages: the earliest takes the title |
-| SPEC-SCORE-12 | V-BND-001–003 | VT-PLAN-01 | vectors | A2 | The three bounds; no score above its bound in VT-PLAN-03's draws |
+| SPEC-SCORE-12 | V-BND-001–003 | VT-PLAN-01 | vectors | A2 | The three bounds; and in VT-PLAN-03's draws no score above its own |
 | SPEC-SCORE-13 | V-COVER-013; V-PLAN-030, 060; V-TREE-027 | VT-VEC-02 | property | C4 | Whole numbers, exact, each kernel |
 | SPEC-SCORE-14 | none | VT-BITS-02 | equal bits | A2 | The engine's stricter form: the nearest binary32 number |
 | SPEC-SCORE-15 | V-SCO-005, 007, 009 | VT-BITS-01 | equal bits | A2 | Digests over bits; no tolerance anywhere in the runner |
@@ -125,7 +125,7 @@
 | SPEC-ANSWER-13 | V-ASK-001; V-BEAT-001–002; V-COVER-001–002; V-PAGE-003 | VT-SET-02 | vectors | E1 | The digests of the vectors; two askers with unlike labels, one digest, two lists; two values of `beat`, the same |
 | SPEC-ANSWER-14 | V-CHILD-018; V-COVER-003, 009; V-MSG-045 | VT-SET-06 | vectors | E2 | Forty missing parts, 32 named, the bound over all |
 | SPEC-ANSWER-15 | V-CHILD-014; V-COVER-003–006, 010, 013 | VT-SET-05 | unit | E2 | Each missing part searched afterwards: where something would have changed, `no` was not said |
-| SPEC-ANSWER-16 | V-ASK-002–004; V-TREE-023 | VT-EVID-03 | rights | C1 | The word `possible` with and without hidden files: worked out from the right and the declared list |
+| SPEC-ANSWER-16 | V-ASK-002–004; V-TREE-023 | VT-SET-02 | vectors | E1 | Three askers, the word itself: `none` only with a declared list and all its labels. Before a list can be declared it is always `possible`: VT-EVID-03 at C1 |
 | SPEC-ANSWER-18 | V-MSG-075; V-TREE-046–048 | VT-SET-05 | unit | E2 | A part taken away: the counts stand, and the word is `answered` |
 | SPEC-ANSWER-17 | V-COVER-011–012 | VT-EVID-06 | unit | C2 | The sentence for "nothing matches" and that for "nothing found in what answered" |
 | SPEC-ANSWER-19 | V-CHILD-013–014; V-MSG-087–101, 108 | VT-NET-11 | simulator | H2 | Each lie of list A told by a child: found, and named |
@@ -192,7 +192,7 @@
 | SPEC-RIGHTS-06 | V-MSG-037–038, 059 | VT-NET-08 | rights | H2 | A right that ends while the question runs |
 | SPEC-RIGHTS-07 | none | VT-NET-08 | rights | H2 | The merger may see more and the answer does not |
 | SPEC-RIGHTS-08 | V-MSG-005, 012 | VT-NET-09 | rights | H2 | Counts over the visible part only |
-| SPEC-RIGHTS-18 | V-ASK-002–003 | VT-EVID-03 | rights | C1 | With a declared list and without one; the documents are not looked at |
+| SPEC-RIGHTS-18 | V-ASK-002–003 | VT-NET-09 | rights | H2 | A document with a label outside the declared list: refused at the write; the list never worked out from the documents |
 | SPEC-RIGHTS-09 | none | VT-NET-22 | simulator | H5 | The old owner comes back and is refused |
 | SPEC-RIGHTS-10 | none | VT-NET-13 | property | H3 | Changes of a lower term, after a higher one was seen |
 | SPEC-RIGHTS-11 | V-CHILD-017; V-COVER-014; V-FRESH-008–010; V-MSG-006, 107–108 | VT-NET-13 | property | H3 | The age by a clock that is set, over two copies in a row |
@@ -208,7 +208,7 @@
 
 | Rule | Vectors | Engine test | Layer | Step | Judgement |
 | --- | --- | --- | --- | --- | --- |
-| SPEC-HW-01 | none | VT-BITS-01 | equal bits | A2 | One digest on every machine tried |
+| SPEC-HW-01 | none | VT-BITS-01 | equal bits | A2 | One digest on every machine tried, of the scores and of whole answers |
 | SPEC-HW-02 | none | VT-MACH-01 | equal bits | F1 | Each setting can be forced and is named in the report |
 | SPEC-HW-03 | none | VT-MACH-01 | equal bits | F1 | The whole suite under every setting, outputs compared |
 | SPEC-HW-04 | V-MSG-010 | VT-MACH-03 | unit | F1 | A hot or weak machine changes the time and nothing in the plan or answer |

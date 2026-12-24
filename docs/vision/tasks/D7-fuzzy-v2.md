@@ -21,7 +21,7 @@ Today a near word is tried only when nobody has written the typed one. In a shop
 
 By [words](../design/commerce.md#words).
 
-**Part 1. The set, then stop.** D-MISS by [its row](../test-plan/data.md): 100 misspellings a person really makes, and 100 rare true words that look like common ones, English and Tamil; half held out through T-04. Words from D-WANDS and D-J2, mistakes from a published list or by hand, never from anybody's log. The held-out half goes to the keeper before the builder sees the first.
+**Part 1. The set, then stop.** (100 and 100 are the whole set; 50 and 50 of them are held out.) D-MISS by [its row](../test-plan/data.md): 100 misspellings a person really makes, and 100 rare true words that look like common ones, English and Tamil; half held out through T-04. Words from D-WANDS and D-J2, mistakes from a published list or by hand, never from anybody's log. The held-out half goes to the keeper before the builder sees the first.
 
 1. A rule in `planner.zig`, and nowhere else: a near word at distance 1 joins the group with weight 0.5 if it is at least 20 times as frequent as the typed one, both of at least 5 letters, neither with digits. The typed word keeps weight 1. The ratio is chosen on the tuning half, from at most three values ([VQ-208](../open-questions.md)).
 2. The answer says that it happened, and by which word.

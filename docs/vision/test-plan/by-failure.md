@@ -2,7 +2,7 @@
 
 **Status: Proposed.** Every row of the [failure register](../failure-register.md), once: the test that would catch it, or why no test can and what is done instead. Data and pass mark of each test stand under its id in [by step](by-step.md). None of these tests exists yet.
 
-**Counted:** 113 failures; 97 have a test, 16 have none.
+**Counted:** 113 failures; 98 have a test, 15 have none.
 
 ## Answers that are wrong
 
@@ -45,7 +45,7 @@
 | F-25 | A merger drops what it dislikes | VT-NET-11 | simulator | H2 | A merger drops one leaf's results: found only when that leaf is sampled directly; the test measures how long that takes |
 | F-26 | One party, many names | — | — | — | Who a person is cannot be tested in code. Instead: membership by the realm's authority |
 | F-27 | Free riders | — | — | — | Behaviour of people over months. Instead: work given and taken, per member, watched |
-| F-28 | A stolen device or key | — | — | — | Theft cannot be tried; its two answers can: a removed member is refused (VT-NET-08), short rights end by themselves |
+| F-28 | A stolen device or key | VT-NET-08 | rights | H2 | Its two answers: a removed member and a key taken back are refused, a right ends by itself. The theft itself nobody notices |
 | F-29 | A segment damaged or altered in transit or on disk | VT-STORE-08 | fuzz | B1 | Mutated files of an index; for copies in transit VT-NET-13 |
 | F-30 | A crafted message or segment crashes many | VT-NET-04 | fuzz | H1 | Mutated messages to every reader |
 
@@ -54,7 +54,7 @@
 | Failure | What | Test | Layer | Step | How it shows, or what is done instead |
 | --- | --- | --- | --- | --- | --- |
 | F-31 | The question itself is private | — | — | — | No promise is made (VD-18), so nothing is tested. Instead: few are asked, and no text in logs (F-38) |
-| F-32 | Hidden documents leak through scores, counts or time | VT-RIGHTS-02 | rights | A2 | Hidden and absent give equal bytes; the time is only reported (VT-RIGHTS-03) |
+| F-32 | Hidden documents leak through scores, counts or time | VT-RIGHTS-02 | rights | A2 | Hidden and absent give equal bytes but for the three things that move with any change (generation, sequence, digest); the time is only reported (VT-RIGHTS-03) |
 | F-33 | Cards and counts reveal content | VT-NET-09 | rights | H2 | What a card tells of a hidden or rare word, listed for a reviewer |
 | F-34 | A merger uses its own rights for another's question | VT-NET-08 | rights | H2 | A merger with more rights than its asker |
 | F-35 | A right is withdrawn, a copy does not know | VT-NET-08 | rights | H2 | A right withdrawn, a copy with the old list: refuses when the right's life is over, not before |
@@ -69,7 +69,7 @@
 | F-39 | One slow leaf holds all | VT-NET-05 | simulator | H1 | One node ten times slower than its share of time |
 | F-40 | Retries multiply | VT-NET-20 | simulator | H5 | Attempts for each question counted under loss |
 | F-41 | Hedges under overload | VT-NET-20 | simulator | H5 | The share of hedges as the load rises |
-| F-42 | All answers arrive at once and packets drop | VT-NET-16 | real machines | H4 | Bytes that arrive at one merger at once; the simulator does not know packets |
+| F-42 | All answers arrive at once and packets drop | VT-NET-16 | real machines | H4 | All answers at one merger at once, bytes in flight under its bound; the simulator does not know packets |
 | F-43 | Long queue of work no one waits for | VT-NET-20 | simulator | H5 | The age of what is worked on; expired work done is a fault |
 | F-44 | Everybody wakes at once | VT-NET-20 | simulator | H5 | All nodes wake in one second |
 | F-45 | One popular partition | VT-NET-20 | simulator | H5 | Half of all questions to one partition |
@@ -101,7 +101,7 @@
 | F-61 | A processor lies about a feature | VT-MACH-03 | unit | F1 | A feature that is claimed and wrong |
 | F-62 | Tuning picks a worse path | VT-MACH-05 | time | F2 | Default and chosen path in turns; a chosen one that loses is dropped |
 | F-63 | The system kills the app for memory | VT-PHONE-03 | device | B3 | Endings of the app counted before and after |
-| F-64 | An index folder in a synced folder | VT-STORE-24 | unit | B1 | Only the warning, and only where the host names the folder. Two devices that write one index are not tried: the rule for the host stands; damaged files are found by checksum (VT-STORE-08) |
+| F-64 | An index folder in a synced folder | VT-STORE-24 | unit | B1 | The warning, where the host names the folder. A file that has not arrived yet: the open refuses and removes nothing (VT-STORE-23). Two devices that write one index are not tried: the rule for the host stands |
 
 ## People and process
 
@@ -138,7 +138,7 @@
 | --- | --- | --- | --- | --- | --- |
 | F-84 | Two scoring loops remain beside the plan and drift apart | VT-PLAN-05 | differential | A2 | Both callers, every shared passage |
 | F-85 | The digest of scores is equal because it covers too little | VT-BITS-01 | equal bits | A2 | A change in one bit at a rare length changes the digest: ten faults planted |
-| F-86 | A kept file is pruned while a kept generation still names it | VT-STORE-11 | crash | B1 | The model's cases first (VT-DOC-03, runs today), then the engine: thirty generations, `keep_generations` 1, 2, 3, 20 and none; each one that stays is opened from its table |
+| F-86 | A kept file is pruned while a kept generation still names it | VT-STORE-11 | crash | B1 | The model's cases first (VT-DOC-03, runs today), then the engine: thirty generations, `keep_generations` 1, 2, 3, 20 and none; each one that stays is opened from its table; a handle opened before the prune answers on |
 | F-87 | A `derived` section describes an older state | VT-STORE-06 | compatibility | B1 | A derived file of an older generation put under the present entry: the reader finds it by length and checksum. One kept while its documents changed: the writer's test finds it, and the reader too if the kind's header carries its sources' checksums |
 | F-88 | A new kind gets the wrong class | VT-STORE-06 | compatibility | B1 | Shows that classes work, not that a class was well chosen: that is asked in review of each new kind |
 | F-89 | The host trims while a question runs | VT-MEM-02 | property | B3 | Trim beside eight threads; the same in fixed steps: VT-MEM-05 |

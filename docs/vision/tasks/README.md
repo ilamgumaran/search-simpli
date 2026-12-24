@@ -86,8 +86,8 @@ Made from the files' own first lines. "Tools first" are files T-. Sizes are prod
 | **B3** | [A host can say how much memory an index keeps, and ask for it back](B3-budgets-and-trim.md) | waits for S6-T48 merged or refused, and VD-61 | — | T-06, T-12 | VD-61, VD-85 | M, 400 | VT-MEM-01, 02, 03, 04, 05; VT-PHONE-01, 03 | yes |
 | **C0** | [The held-out evidence set](C0-held-out-evidence-set.md) | yes, up to the freeze | — | T-04 | VD-84 | L | VT-QUAL-05 | no |
 | **C1** | [What was looked at, and filters for files](C1-coverage-and-file-filters.md) | waits for S7-T5 approved | — | T-02 | — | M, 400 | VT-EVID-01, 02, 03; VT-RIGHTS-02 | no |
-| **C2** | [The evidence pack, for one question](C2-evidence-pack.md) | waits for A0, A2, C1, C0 frozen, VD-54 | A2, C1, C0, A0 | T-04, T-06, T-07 | VD-54, VD-83, VD-99 | M to L, 700 | VT-EVID-04, 05, 06; VT-QUAL-06; VT-PHONE-01; VT-TIME-02 | yes |
-| **C3** | [Several questions in one pack, and a way to insist on completeness](C3-several-questions-all-doors.md) | waits for C2 | C2 | T-03, T-07 | VD-04, VD-54 | M, 300 | VT-DOOR-03; VT-EVID-07; VT-QUAL-07 | no |
+| **C2** | [The evidence pack, for one question](C2-evidence-pack.md) | waits for A0, A2, C1, C0 frozen, VD-54 | A2, C1, C0, A0 | T-04, T-06, T-07 | VD-54, VD-83, VD-99 | M to L, 700 | VT-EVID-04, 05, 06; VT-QUAL-06; VT-PHONE-01; VT-TIME-02; VT-RIGHTS-02 | yes |
+| **C3** | [Several questions in one pack, and a way to insist on completeness](C3-several-questions-all-doors.md) | waits for C2 | C2 | T-03, T-07 | VD-04, VD-54 | M, 300 | VT-DOOR-03; VT-EVID-07; VT-QUAL-07; VT-RIGHTS-02 | no |
 | **C4** | [Meaning beside words: vectors brought by the host](C4-host-vectors.md) | waits for B2, A2, VD-58, VD-60, CAP-21's questions O-1 to O-6, and D-PARA | A2, B2 | T-01, T-04, T-06, T-07, T-10 | VD-58, VD-60 | L, 1,200 | VT-VEC-01, 02, 03, 04; VT-QUAL-08; VT-PHONE-01 | yes |
 | **D0** | [The baseline of commerce](D0-baseline-of-commerce.md) | yes | — | T-13 | — | S, 100 | VT-QUAL-09; VT-DATA-01 | no |
 | **D1** | [Records with declared values](D1-records-and-values.md) | waits for B1c, D0, VD-57, and answers to VQ-113 and VQ-119 | B1c, D0 | T-10, T-11, T-13 | VD-57 | L, 1,200 | VT-VALUE-01, 02, 03; VT-QUAL-10; VT-PHONE-01 | yes |
@@ -107,9 +107,9 @@ Made from the files' own first lines. "Tools first" are files T-. Sizes are prod
 | **G3** | [Putting segments together again](G3-merging-segments.md) | waits for G2 | G2 | — | — | L | VT-SEG-03 | no |
 | **G4** | [ONE WAY for those who use it: a month of small changes](G4-a-month-of-changes.md) | waits for G3 | G3 | — | — | M | VT-SEG-04; VT-PHONE-01 | yes |
 | **H0** | [Whom not to ask, measured on paper](H0-routing-measured-on-paper.md) | yes | — | — | — | M, 400 | VT-NET-01, 02 | no |
-| **H1** | [A node that a simulator can drive](H1-node-and-simulator.md) | waits for E2, H0's numbers, VD-59 | E2, H0 | — | VD-07, VD-59 | L, 3,000 to 5,000 | VT-NET-03, 04, 05, 06, 07, 23, 24, 25; VT-PHONE-01 | no |
+| **H1** | [A node that a simulator can drive](H1-node-and-simulator.md) | waits for E2, H0's numbers, VD-59, and VQ-310 | E2, H0 | — | VD-07, VD-59 | L, 3,000 to 5,000 | VT-NET-03, 04, 05, 06, 07, 23, 24, 25; VT-PHONE-01 | no |
 | **H2** | [Rights that travel, and cards](H2-rights-and-cards.md) | waits for H1, VD-05, VD-06 | H1 | — | VD-05, VD-06 | L | VT-NET-08, 09, 10, 11 | no |
-| **H3** | [A person's own devices](H3-a-circle-of-own-devices.md) | waits for H2, a host app that carries messages, and VQ-109 answered | H2 | — | VD-16, VD-91, VD-92 | L | VT-NET-12, 13, 14, 15 | yes |
+| **H3** | [A person's own devices](H3-a-circle-of-own-devices.md) | waits for H2, a host app that carries messages, VQ-109 answered, and F-110 designed | H2 | — | VD-16, VD-91, VD-92 | L | VT-NET-12, 13, 14, 15 | yes |
 | **H4** | [A thousand managed instances](H4-a-thousand-managed.md) | waits for H3, and 20 machines nobody has | H3 | — | VD-23, VD-94 | L | VT-NET-16, 17 | no |
 | **H5** | [A fleet that loses machines every day](H5-a-fleet.md) | waits for H4, G4, VD-13, and a service that says who owns what | H4, G4 | — | VD-13 | L | VT-NET-18, 19, 20, 21, 22 | no |
 | **H6** | [Networks of strangers: stop](H6-other-realms.md) | waits for two independent parties who ask for it | H5 | — | — | not estimated | none | no |

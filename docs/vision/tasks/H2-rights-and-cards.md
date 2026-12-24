@@ -26,6 +26,7 @@ VT-NET-08 (six faults of a right, in every message that carries one: **0 documen
 
 ## What must be designed before this is cut in detail
 
+- Where an owner declares the closed list of labels his documents may need (SPEC-RIGHTS-18), and the refusal of a write outside it. No call of the engine takes such a list, so until then every answer says `undisclosed: possible`.
 - The form of signature and key. Not chosen on purpose; the project has nobody who may choose it.
 - Folders with rights of their own: is one label a root enough ([VQ-117](../open-questions.md))?
 - What a card of rare words tells a stranger, measured, before cards are given to anyone.

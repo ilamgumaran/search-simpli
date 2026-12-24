@@ -35,7 +35,7 @@ Writing in place. A price for each seller. A change of `keep_generations`' meani
 1. VT-VALUE-07: 100,000 prices of D-CAT 100,000 changed: **under 2 MB** written, the state not counted, in all five runs; and the state's bytes beside it.
 2. The same test: eight readers ask during it, 10,000 answers: each has all old prices or all new ones. **0 mixed.** A kill at each step: the old state or the new.
 3. VT-VALUE-01 again, with side values among the random changes.
-4. An answer names the sequence number it read.
+4. An answer names the sequence number it read. The document's hash, group and place under a cap do not move with a price.
 
 ## Tests to write
 

@@ -2,7 +2,7 @@
 
 - **Step:** H3 of the [order of work](../design/order.md)
 - **State:** Proposed, not started
-- **Ready:** waits for H2, a host app that carries messages, and VQ-109 answered
+- **Ready:** waits for H2, a host app that carries messages, VQ-109 answered, and F-110 designed
 - **Depends on:** H2
 - **Needs from the maintainer:** a limit for battery and bytes a day (he has set none); [VD-16, VD-91, VD-92](../decisions.md); devices; a security reader from outside
 - **Size:** L, most of it in the host app (a guess; not estimated by the design)

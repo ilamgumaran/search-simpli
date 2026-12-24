@@ -49,9 +49,9 @@ Filters, orders (D2), facets (D3), prices as a file of their own (D4). A field w
 ## Acceptance
 
 1. VT-VALUE-01: 500 random changes on D-CAT 10,000: the update equals a fresh build byte for byte in every section.
-2. VT-VALUE-02: each kind at its ends: whole numbers to 2^53 − 1 and below 0, a decimal with a point (refused), day and instant at their ends, an empty tag, a value of the wrong kind, a declaration that changes a type. Refused by name, and nothing written.
+2. VT-VALUE-02: each kind at its ends: whole numbers to 2^53 − 1 and below 0, a decimal with a point (refused), day and instant at their ends, an empty tag, a value of the wrong kind, a declaration that changes under its old version, also after a restart, one with an unknown member, one without its version, documents of two collections in one index. Refused by name, and nothing written. One key twice leaves one document.
 3. VT-VALUE-03: 10 million inputs or 8 hours.
-4. VT-QUAL-10: nDCG@10 on 480 questions with declared titles against D0's number: the lower end of the 95 % paired interval **above 0**.
+4. VT-QUAL-10: nDCG@10 on 480 questions with declared titles against D0's number: the lower end of the 95 % paired interval **above 0**. None of the 480 is held out, and nothing may be tuned on them here; the Report says so.
 5. A folder of files: every answer and every published byte as before; open not slower by the five-run rule.
 6. The bytes for 100,000 items with ten fields are in the Report beside the design's 2 to 3 MB.
 7. VT-PHONE-01.

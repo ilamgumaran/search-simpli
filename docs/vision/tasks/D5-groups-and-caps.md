@@ -44,7 +44,7 @@ Crossing caps in the tree: refused by the design with a reason (VD-24). Joining 
 
 ## Acceptance
 
-1. VT-VALUE-08: 10,000 random catalogues with groups of 1 to 40: the list, its pages and the counts of groups equal sorting everything; or the answer says `cap_ran_out`, and the plain sort shows that it did. **0 differ silently.**
+1. VT-VALUE-08: 10,000 random catalogues with groups of 1 to 40: the list, its pages and the counts of groups equal sorting everything; or the answer says `cap_ran_out`, and the plain sort shows that it did. **0 differ silently.** The leaf's list is the same with `at_asker` and without; `show` above `k` is refused.
 2. VT-VALUE-09, only for part 3: 10,000 random trees with two and three nested caps, equal to one sort. One case that differs refutes the claim, and the part ends.
 3. Questions without a cap: answers byte-equal, no cell of the five-run rule fails.
 

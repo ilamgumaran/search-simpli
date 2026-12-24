@@ -43,7 +43,7 @@ The pack, the sentence (C2). `require_complete` (C3). A change of any present na
 2. The same folders after an update by the library before this one: the key is gone, `not_text` is `null`, `complete` is false; a new walk mends both. A folder filled by a host says `known_from: host`.
 3. VT-EVID-02: 10,000 random filters over D-LOCAL's folder give the files a plain walk gives; unknown times are counted.
 4. Two folders with the same stored counts and one picture each, under `alpha/` and under `beta/`: under the prefix `alpha/` both say `not_text` `null` and `complete` false.
-5. VT-EVID-03: with hidden files and without them every byte is equal, `undisclosed` too.
+5. VT-EVID-03: with hidden files and without them every byte is equal, and `undisclosed` is `possible` in both. `none` is never said: the engine has no declared list of labels before H2.
 6. An update still equals a fresh build byte for byte; one that changes nothing still writes nothing.
 7. All present answers byte-equal, but for the new field of `index_status`.
 
