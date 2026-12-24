@@ -763,7 +763,7 @@ class Simulator:
 
     def allowed(self, ticket):
         job = ticket.data
-        if job.cls == BACKGROUND and self.back_running >= self.cap_back:
+        if not self.class_open(job.cls):
             return False
         h = job.handle
         if self.open[h] is None and self.open_count >= self.cap_handles:
