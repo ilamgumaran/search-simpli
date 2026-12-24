@@ -82,9 +82,15 @@ def counted_places() -> list[tuple[str, str, list[int]]]:
         return sum(kinds[name] for name in names)
 
     titled = sum(vector["kind"] == "score" and vector["input"]["evidence"]["title_length"] is not None for vector in all_vectors)
-    # Plans in which two fields of `norms` have another `b`; the title part's `b` is not looked at.
+
+    def values_of_b(plan: dict) -> set:
+        """The `b` of each field of `norms`, and of the title part where the plan has one."""
+        title = plan.get("title_part")
+        fields = [*plan["norms"].values(), *([title] if isinstance(title, dict) else [])]
+        return {field.get("b") for field in fields}
+
     unlike_b = sum(
-        any(len({field["b"] for field in part["norms"].values()}) > 1 for part in dicts(vector["input"]) if "norms" in part)
+        any(len(values_of_b(part)) > 1 for part in dicts(vector["input"]) if isinstance(part.get("norms"), dict))
         for vector in all_vectors
     )
     scoring = of("contribution", "number")
@@ -104,7 +110,7 @@ def counted_places() -> list[tuple[str, str, list[int]]]:
         return rf"(?m)^\| {rule} \|.*{sentence}"
 
     return [
-        ("open-questions.md", r"(\d+) vectors since suite 0\.3", [of("cut")]),
+        ("open-questions.md", r"(?m)^\| VQ-106 \|.*?(\d+) vectors since suite 0\.3", [of("cut")]),
         ("spec/13-passages.md", r"\(V-CUT-001 to V-CUT-(\d+)\)", [of("cut")]),
         (a1, r"all (\d+) vectors of the kinds `contribution` and `number`", [scoring]),
         (a1, r"\| D-VEC, (\d+) vectors \|", [scoring]),
@@ -125,6 +131,7 @@ def counted_places() -> list[tuple[str, str, list[int]]]:
         (by_rule, rule_row("SPEC-SCORE-10", r"The (\w+) vectors at the edges of a step"), [of("step")]),
         (by_rule, rule_row("SPEC-SCORE-12", r"The (\w+) bounds;"), [of("bound")]),
         (by_rule, rule_row("SPEC-MSG-06", r"The (\w+) vectors of numbers"), [of("number")]),
+        (by_rule, rule_row("SPEC-MSG-07", r"The (\w+) canonical vectors"), [of("canonical")]),
         (by_rule, rule_row("SPEC-MSG-13", r"The (\w+) vectors of states"), [of("state")]),
         (by_rule, rule_row("SPEC-RIGHTS-12", r"The (\w+) vectors of freshness"), [of("fresh")]),
         (by_step, step_row("VT-KERN-01", r"D-VEC, (\d+) vectors"), [scoring]),
@@ -199,6 +206,8 @@ class TestPlanNamesEverything(unittest.TestCase):
 
 class TablesAgree(unittest.TestCase):
     """What one table says of a test, a count or a tool, against the table it was taken from (S8-T9, rulings 1 and 10)."""
+
+    maxDiff = None  # a failure names every page (S9-T13, ruling 9)
 
     @staticmethod
     def sections() -> list[tuple[str, str]]:
