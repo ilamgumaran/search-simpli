@@ -46,7 +46,9 @@ def row(**fields):
     return "  <row " + " ".join(f"{k}={quoteattr(str(v))}" for k, v in fields.items()) + " />\n"
 
 
-def make_dump(root: Path) -> None:
+def make_dump(root: Path, titles=None, marks=()) -> dict:
+    """`titles` replaces an owner's first question's title; `marks` adds duplicate marks between
+    posts named here (`a` the owner's first answer, `qa` its first question), within one site."""
     posts = {"alpha": [], "beta": []}
     number = {"alpha": 0, "beta": 0}
 
@@ -55,7 +57,7 @@ def make_dump(root: Path) -> None:
         posts[site].append(row(Id=number[site], **fields))
         return number[site]
 
-    first = {}
+    first, asked = {}, {}
     for letter, (site, user) in OWNERS.items():
         for i in range(5):
             third = f"rare{letter}" if i < 2 else "fern" if i == 2 and letter != "d" else f"pad{letter}{i}"
@@ -64,7 +66,8 @@ def make_dump(root: Path) -> None:
             answer = post(site, PostTypeId=2, OwnerUserId=user, Body=body)
             first.setdefault(letter, answer)
         own = "fern" if letter == "d" else f"rare{letter}"
-        post(site, PostTypeId=1, OwnerUserId=user, Title=f"{own} common", Body="<p>asked</p>")
+        title = (titles or {}).get(letter, f"{own} common")
+        asked[letter] = post(site, PostTypeId=1, OwnerUserId=user, Title=title, Body="<p>asked</p>")
         post(site, PostTypeId=1, OwnerUserId=user, Title="Moss?", Body="<p>asked</p>")
     post("alpha", PostTypeId=2, OwnerUserId="-1", Body="common moss community")
     post("alpha", PostTypeId=2, Body="common moss nobody")
@@ -75,12 +78,17 @@ def make_dump(root: Path) -> None:
     links = {"alpha": [row(Id=1, PostId=ask_a, RelatedPostId=first["a"], LinkTypeId=3),
                        row(Id=2, PostId=ask_a, RelatedPostId=first["b"], LinkTypeId=1)],
              "beta": [row(Id=1, PostId=ask_moss, RelatedPostId=first["d"], LinkTypeId=3)]}
+    ids = dict(first, **{"q" + letter: n for letter, n in asked.items()}, ownerless_a=ask_a)
+    for source, target in marks:
+        site = OWNERS[target[-1]][0]
+        links[site].append(row(Id=90 + len(links[site]), PostId=ids[source], RelatedPostId=ids[target], LinkTypeId=3))
     for site in posts:
         folder = root / site
         folder.mkdir(parents=True)
         for name, tag, lines in (("Posts.xml", "posts", posts[site]), ("PostLinks.xml", "postlinks", links[site])):
             (folder / name).write_text(f'<?xml version="1.0" encoding="utf-8"?>\n<{tag}>\n{"".join(lines)}</{tag}>\n',
                                        encoding="utf-8")
+    return ids
 
 
 def owner_digest(letter):
@@ -138,6 +146,106 @@ class Pieces(unittest.TestCase):
         drawn = sets[route.MAIN_THRESHOLD]
         self.assertEqual(drawn["without"], [["often"]])
         self.assertEqual(drawn["with"], [(["rare"], "rare")])
+
+    def test_the_ruled_constants(self):
+        self.assertEqual((route.THRESHOLDS, route.MAIN_THRESHOLD), ((10000, 1000, 100), 1000))
+
+    def test_the_full_search_takes_k1_of_1_2(self):
+        # Ten texts of one length. Text 0 holds `x` and `y` once, text 1 holds `x` nine times;
+        # with k1 = 1.2 the two words outweigh the nine, with k1 = 2 they do not.
+        postings = {"x": ([0, 1], [1, 9]), "y": ([0], [1])}
+        self.assertEqual(route.first_texts(["x", "y"], postings, [10] * 10, 10.0, 10), [0, 1])
+
+    def test_the_spread_is_of_95_per_cent(self):
+        half = [0.0, 1.0] * 50
+        self.assertEqual(route.spread(half, route.mean, 20000, 1, "n"), [0.5, 0.4, 0.6])
+
+    def test_the_report_puts_each_figure_in_its_place(self):
+        number = iter(range(1001, 9000))
+
+        def count():
+            n = next(number)
+            return [n + 0.5, n - 1, n + 1]
+
+        def share():
+            n = next(number) / 10000
+            return [n, n - 0.001, n + 0.001]
+
+        def shown_count(f):
+            return f"{f[0]:,.1f} ({f[1]:,.0f} to {f[2]:,.0f})"
+
+        def shown_share(f):
+            return f"{f[0] * 100:.1f} % ({f[1] * 100:.1f} to {f[2] * 100:.1f})"
+
+        def level(parts):
+            required = {str(t): {
+                "questions": next(number), "left_median": count(), "left_p90": count(), "exact_median": count(),
+                "exact_p90": count(), "texts_left": share(), "false_alarms": share(),
+                "holding_parts_ruled_out": next(number), "holding_parts_ruled_out_exact": next(number)}
+                for t in route.THRESHOLDS}
+            ways = lambda: {way: {s: {"found": share(), "texts": share(), "questions": 1} for s in ("1", "5", "20")}
+                            for way in ("presence", "presence_exact", "counts", "control")}
+            card = {name: next(number) + 0.5 for name in
+                    ("texts_median", "words_median", "filter_bytes_median", "frequent_words_median")}
+            card["filter_bytes_total"] = next(number)
+            return {"parts": parts, "card": card, "required": required, "plain": ways(), "pairs": ways()}
+
+        levels = [level(2), level(4)]
+        general = {"sites": {"alpha": 11}, "owners_seen": 12, "owners_eligible": 13, "owners": 14, "texts": 15,
+                   "words": 16, "pool": 17, "pool_without_title_words": 18, "pool_rarest_held_by_none": 19,
+                   "pairs_marked": 20, "pairs": 21, "length_average": 22.5, "pairs_in_full_search": share(),
+                   "pool_with_word": {str(t): next(number) for t in route.THRESHOLDS},
+                   "lacks_word": {str(t): share() for t in route.THRESHOLDS}}
+        lines = route.render({"general": general, "levels": levels}).splitlines()
+        section, found = "", {}
+        for line in lines:
+            if line.startswith("### "):
+                section = line[4:]
+            elif line.startswith("| ") and not line.startswith("| Figure"):
+                cells = [c.strip() for c in line.strip("|").split("|")]
+                found[section, cells[0]] = cells[1:]
+
+        def check(section, name, value):
+            self.assertEqual(found[section, name], [value(v) for v in levels], (section, name))
+
+        self.assertEqual(found["General", "Posts, alpha"], ["11"])
+        for name, value in (("Owners with a post", "12"), ("Owners with enough texts", "13"), ("Owners drawn", "14"),
+                            ("Texts in the index", "15"), ("Different words", "16"), ("Held-out questions", "17"),
+                            ("of these, a title with no word", "18"),
+                            ("of these, with a title word held by no text", "19"),
+                            ("Duplicate marks that could be asked", "20"), ("Duplicate pairs asked", "21"),
+                            ("Words in a text, mean", "22.5")):
+            self.assertEqual(found["General", name], [value])
+        self.assertEqual(found["General", "Pairs whose original is in the full search's first 10"],
+                         [shown_share(general["pairs_in_full_search"])])
+        for t in route.THRESHOLDS:
+            self.assertEqual(found["General", f"Held-out questions with a required word at 1 in {t:,}"],
+                             [f"{general['pool_with_word'][str(t)]:,}"])
+            self.assertEqual(found["General", f"First 10 that lack the word, at 1 in {t:,}"],
+                             [shown_share(general["lacks_word"][str(t)])])
+            title = f"Required word at 1 in {t:,}"
+            for name, key, shown in (
+                    ("Questions", "questions", str), ("Parts left, median", "left_median", shown_count),
+                    ("Parts left, 90th percentile", "left_p90", shown_count),
+                    ("Exact set, median", "exact_median", shown_count),
+                    ("Exact set, 90th percentile", "exact_p90", shown_count),
+                    ("Share of all texts in the parts left, mean", "texts_left", shown_share),
+                    ("Filter's false alarms, mean", "false_alarms", shown_share),
+                    ("Holding parts ruled out by the filter", "holding_parts_ruled_out", str),
+                    ("Holding parts ruled out by the exact set", "holding_parts_ruled_out_exact", str)):
+                check(title, name, lambda v: shown(v["required"][str(t)][key]))
+        for name, key in (("Texts in a part, median", "texts_median"), ("Words on a card, median", "words_median"),
+                          ("Filter bytes, median", "filter_bytes_median"),
+                          ("Frequent words, median", "frequent_words_median")):
+            check("Cards", name, lambda v: f"{v['card'][key]:,.1f}")
+        check("Cards", "Filter bytes, all parts", lambda v: f"{v['card']['filter_bytes_total']:,}")
+        for key, title in (("plain", "No required word: first 10 found in the parts asked"),
+                           ("pairs", "Duplicate pairs: the original's part asked")):
+            for way, name in (("presence", "Presence"), ("presence_exact", "Presence, exact set"),
+                              ("counts", "Counts"), ("control", "Control")):
+                for s in ("1", "5", "20"):
+                    check(title, f"{name}, {s} %: found", lambda v: shown_share(v[key][way][s]["found"]))
+                    check(title, f"{name}, {s} %: texts in them", lambda v: shown_share(v[key][way][s]["texts"]))
 
     def test_full_search_ranks_and_breaks_ties_by_number(self):
         postings = {"x": ([0, 1, 2], [1, 3, 1]), "y": ([3], [1])}
@@ -314,12 +422,76 @@ class WholeRun(unittest.TestCase):
             route.run(self.data, work, dict(SETTINGS, cap=9))
 
     def test_an_owner_is_capped(self):
-        route.run(self.data, self.root / "capped", dict(SETTINGS, cap=5, parts=[4]), "cut")
-        cut = json.loads((self.root / "capped" / "cut.json").read_text())
-        held_out = {tuple(k) for k in cut["pool"]}
+        # Each owner has 7 posts; with 4 kept, 16 are in the cut, held out or not.
+        cut = self.cut_of("capped", cap=4)
+        self.assertEqual(len(cut["texts"]) + len(cut["pool"]), 16)
         for owner in cut["owners"]:
-            self.assertLessEqual(sum(1 for t in cut["texts"] if t[2] == owner), 5)
-        self.assertLessEqual(len(held_out), 8)
+            self.assertLessEqual(sum(1 for t in cut["texts"] if t[2] == owner), 4)
+
+    def cut_of(self, name, titles=None, marks=(), stage="cut", **settings):
+        dump = self.root / f"{name}-dump"
+        self.ids = make_dump(dump, titles, marks)
+        route.run(dump, self.root / name, dict(SETTINGS, **settings), stage)
+        return json.loads((self.root / name / "cut.json").read_text())
+
+    def test_the_least_number_of_texts_is_kept_to(self):
+        for least, eligible in ((2, 5), (3, 4), (7, 4), (8, 0)):
+            self.assertEqual(self.cut_of(f"least{least}", min_texts=least)["owners_eligible"], eligible, least)
+
+    def test_a_marked_question_is_taken_out_of_the_index(self):
+        cut = self.cut_of("marked", marks=[("qa", "a")], pool=0)
+        in_index = {(t[0], t[1]) for t in cut["texts"]}
+        self.assertIn([["alpha", self.ids["qa"]], ["alpha", self.ids["a"]]], cut["pairs"])
+        self.assertNotIn(("alpha", self.ids["qa"]), in_index)
+        self.assertIn(("alpha", self.ids["a"]), in_index)
+
+    def test_a_held_out_original_makes_no_pair(self):
+        cut = self.cut_of("heldout", marks=[("ownerless_a", "qa")])
+        self.assertIn(["alpha", self.ids["qa"]], cut["pool"])
+        self.assertEqual((cut["pairs_marked"], len(cut["pairs"])), (2, 2))
+        self.assertNotIn(["alpha", self.ids["qa"]], [target for _, target in cut["pairs"]])
+
+    def test_a_question_is_indexed_with_its_title(self):
+        self.cut_of("titled", stage="words", pool=0)
+        lines = (self.root / "titled" / "words-alpha.txt").read_text().splitlines()
+        line = next(x.split() for x in lines if int(x.split()[1]) == self.ids["qa"])
+        self.assertEqual(sorted(line[2::2]), ["asked", "common", "rarea"])
+
+    def test_the_share_lacking_the_word_is_of_the_texts_found(self):
+        # A's question is `rarea fern`: the full search finds 5 texts, 3 of them without `rarea`.
+        self.cut_of("lacking-few", titles={"a": "rarea fern"}, stage="measure", parts=[4])
+        results = json.loads((self.root / "lacking-few" / "results.json").read_text())
+        self.assertAlmostEqual(results["general"]["lacks_word"]["4"][0], (0.6 + 0.8 + 0.8 + 0.7) / 4)
+
+    def test_way_1_reads_the_filter_and_not_the_exact_set(self):
+        # Cards made to say that only A's part holds `moss`, which it does not.
+        wrong = letters_in_part_order().index("a")
+        real = route.build_cards
+
+        def lying(*args):
+            cards = real(*args)
+            cards["holding"]["moss"] = [wrong]
+            return cards
+
+        with mock.patch.object(route, "build_cards", lying):
+            route.run(self.data, self.root / "lying", dict(SETTINGS, parts=[4]))
+        plain = json.loads((self.root / "lying" / "results.json").read_text())["levels"][0]["plain"]
+        self.assertEqual(plain["presence"]["1"]["found"][0], 0.0)
+        self.assertEqual(plain["presence_exact"], self.level[4]["plain"]["presence_exact"])
+
+    def test_a_folder_of_another_dump_or_other_constants_is_refused(self):
+        work = self.root / "belongs"
+        route.run(self.data, work, dict(SETTINGS), "scan")
+        route.run(self.data, work, dict(SETTINGS), "scan")
+        other = self.root / "other-dump"
+        make_dump(other, titles={"a": "rarea common longer"})
+        with self.assertRaisesRegex(SystemExit, "other settings, constants or dump"):
+            route.run(other, work, dict(SETTINGS), "scan")
+        for constant, value in (("BITS_A_WORD", 8.0), ("HASHES", 6), ("K1", 2.0), ("B", 0.5),
+                                ("FREQUENT_ONE_IN", 10), ("THRESHOLDS", (10, 4, 2))):
+            with mock.patch.object(route, constant, value):
+                with self.assertRaisesRegex(SystemExit, "other settings, constants or dump", msg=constant):
+                    route.run(self.data, work, dict(SETTINGS), "scan")
 
     def test_too_few_questions_is_a_stop(self):
         with self.assertRaisesRegex(SystemExit, "stop point"):

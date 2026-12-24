@@ -9,8 +9,8 @@ repository's tracked files. Nothing is fetched. Standard library only.
 
 The stages run in order, up to `--stage`. Each writes its file under a new name and
 renames it when it is whole, and a stage whose file is there is not run again, so a
-run that stopped is taken up where it ended. The settings are kept in WORK; other
-settings want another WORK.
+run that stopped is taken up where it ended. WORK keeps the settings, the script's
+constants and the sizes of the dump's post files; with any of them other, name another WORK.
 
 Printed lines hold counts and totals only: no text of a post, no name, no user id.
 The files in WORK hold words of the posts and post ids, and stay there.
@@ -250,6 +250,16 @@ def rows(path: Path):
 
 def sites_of(data: Path) -> list:
     return sorted(p.name for p in data.iterdir() if (p / "Posts.xml").is_file())
+
+
+def made_from(data: Path, settings: dict) -> dict:
+    """What an output folder belongs to: the settings, the constants and the sizes of the dump's post files."""
+    return {"settings": settings,
+            "constants": {"bits": BITS_A_WORD, "hashes": HASHES, "frequent_texts": FREQUENT_TEXTS,
+                          "frequent_one_in": FREQUENT_ONE_IN, "k1": K1, "b": B, "first": FIRST,
+                          "shares": list(SHARES), "thresholds": list(THRESHOLDS), "main_threshold": MAIN_THRESHOLD},
+            "dump": {site: [(data / site / name).stat().st_size for name in ("Posts.xml", "PostLinks.xml")]
+                     for site in sites_of(data)}}
 
 
 # --------------------------------------------------------------------- stages --
@@ -680,11 +690,11 @@ def render(results: dict) -> str:
             lines.append(f"| {name} | " + " | ".join(value(level) for level in levels) + " |")
 
     table("Cards", [
-        ("Texts in a part, median", lambda v: f"{v['card']['texts_median']:,.0f}"),
-        ("Words on a card, median", lambda v: f"{v['card']['words_median']:,.0f}"),
-        ("Filter bytes, median", lambda v: f"{v['card']['filter_bytes_median']:,.0f}"),
+        ("Texts in a part, median", lambda v: _number(v['card']['texts_median'])),
+        ("Words on a card, median", lambda v: _number(v['card']['words_median'])),
+        ("Filter bytes, median", lambda v: _number(v['card']['filter_bytes_median'])),
         ("Filter bytes, all parts", lambda v: f"{v['card']['filter_bytes_total']:,}"),
-        ("Frequent words, median", lambda v: f"{v['card']['frequent_words_median']:,.0f}")])
+        ("Frequent words, median", lambda v: _number(v['card']['frequent_words_median']))])
     for one_in in THRESHOLDS:
         t = str(one_in)
 
@@ -728,14 +738,14 @@ def run(data: Path, work: Path, settings: dict, until: str = "report") -> str:
     if REPO == work.resolve() or REPO in work.resolve().parents:
         raise SystemExit("the output folder must lie outside the repository")
     work.mkdir(parents=True, exist_ok=True)
-    kept = work / "settings.json"
-    if not kept.exists():
-        write_json(kept, settings)
-    elif read_json(kept) != settings:
-        raise SystemExit("the output folder holds a run with other settings; name another")
     sites = sites_of(data)
     if not sites:
         raise SystemExit("no site folder with Posts.xml in the data folder")
+    kept, record = work / "settings.json", made_from(data, settings)
+    if not kept.exists():
+        write_json(kept, record)
+    elif read_json(kept) != record:
+        raise SystemExit("the output folder holds a run with other settings, constants or dump; name another")
     last = STAGES.index(until)
     for site in sites:
         scan(data, work, site)
