@@ -825,7 +825,7 @@ def main(argv: list[str] | None = None, out=None) -> int:
 
 
 def compare_builds(args, out) -> int:
-    own =tempfile.TemporaryDirectory() if not args.work else None
+    own = tempfile.TemporaryDirectory() if not args.work else None
     work = Path(args.work or own.name)
     work.mkdir(parents=True, exist_ok=True)
     if args.queries in SETS:

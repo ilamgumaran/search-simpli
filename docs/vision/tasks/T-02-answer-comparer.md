@@ -1,7 +1,7 @@
 # T-02. Whole answers of two builds, compared
 
 - **Tool:** TB-02 of the [tools to build](../test-plan/to-build.md)
-- **State:** Filed as [S9-T11](../../tasks/S9-T11.md) (24 Dec 2026); in work. Proposed, not approved
+- **State:** Filed as [S9-T11](../../tasks/S9-T11.md) (24 Dec 2026); built, tested, mended and merged the same day. Proposed, not approved
 - **Ready:** yes
 - **Depends on:** nothing
 - **Waits for it:** A0, A1, A2, and every step that says "byte-equal"
