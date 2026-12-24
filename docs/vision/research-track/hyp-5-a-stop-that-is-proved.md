@@ -201,6 +201,17 @@ Run on 24 December 2026 for [S8-T15](../../tasks/S8-T15.md): `python3 scripts/re
 
 **What would come next** *(proposals; nothing is begun)*: first a count on a real, public collection of how often a word of the kind "withdrawn" stands in fewer than one file of a part, at the part sizes of [H0](../h0-route-on-paper.md) (its median part held 551.5 texts at 1,000 parts); only then a second run, with the whole table, the number of workloads and the marks fixed beforehand. A run made to fit what is now known would prove nothing.
 
+### Before this program is used again
+
+*Added 24 December 2026 by [S8-T16](../../tasks/S8-T16.md), from a [fifth comment](../reviews/2026-12-24-purpose-bounded-evidence-search-answered.md#11-a-fifth-comment). The program, its test and the recorded run are unchanged.* The task that uses [proved_stop.py](../../../scripts/research/proved_stop.py) next mends these first:
+
+1. **Rights taken away.** The run returns a new, empty result, and what was spent is lost. Show the caller nothing, as now, and keep the inner count of asks, price and postings.
+2. **Rights inside a batch.** All parts of a round are asked with no look at the rights in between: 4 asks, or all of them in "plain, all at once", after rights ended at 1. Look before each new ask, tell those already on their way apart, and look again before anything is shown. Test it at a width above 1 and with a late reply.
+3. **The greedy order's look-ups** are not counted: one for each word and each part with a card that is trusted, 48 in a world of 16 parts and three words. Count them if orders are compared again.
+4. **Ruling 27 of [S8-T15](../../tasks/S8-T15.md):** held figures of a cell with words often together, with one part in eight without a card and with a part away; and a check of the witness.
+
+None of the first three touches the recorded verdict: that grid takes no rights away, and the greedy order bears no mark. **A better bound in place of a better order** is a question of its own, not registered: [the track's page](README.md#exploratory-from-the-fifth-comment).
+
 ## Not to be built, and what would reopen it
 
 | Do not build | Why | What reopens it |
