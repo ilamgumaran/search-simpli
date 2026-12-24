@@ -102,7 +102,7 @@
     "object",
     "null"
    ],
-   "description": "The asker's right, signed (SPEC-RIGHTS-05).",
+   "description": "The asker's right, signed. Null is refused unless the receiver's card says anyone_may_ask (SPEC-RIGHTS-05).",
    "required": [
     "plan_id",
     "collection",

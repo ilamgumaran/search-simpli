@@ -17,6 +17,7 @@
   "analyzers",
   "limits",
   "merges_for_others",
+  "anyone_may_ask",
   "on_power"
  ],
  "additionalProperties": false,
@@ -138,6 +139,10 @@
   },
   "merges_for_others": {
    "type": "boolean"
+  },
+  "anyone_may_ask": {
+   "type": "boolean",
+   "description": "True only if the owner of every partition held here lets anyone on the connection ask without a right (SPEC-RIGHTS-05)."
   },
   "on_power": {
    "type": [

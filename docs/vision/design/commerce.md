@@ -50,7 +50,7 @@ Types, by the specification's names ([part 2](../spec/02-data-model.md)): `whole
 
 ### On disk: `HYBVAL01` (kinds 10 and 11 of [the store](store.md))
 
-Header, 64 bytes: magic (8), version and flags (4), field count (4), record count (4), reserved (4), body bytes (8), generation of the text it belongs to (8), SHA-256 of the declaration cut to 16, checksum XXH3-64 (8). Then a table, 40 bytes a field: id u16, type u8, flags u8, width u8 + 3 reserved, offsets of its parts (4 × u64). Then each field's parts:
+Header, 64 bytes: magic (8), version and flags (4), field count (4), record count (4), reserved (4), body bytes (8), checksum of the documents file it belongs to (8), SHA-256 of the declaration cut to 16, checksum XXH3-64 (8). Then a table, 40 bytes a field: id u16, type u8, flags u8, width u8 + 3 reserved, offsets of its parts (4 × u64). Then each field's parts:
 
 | Type | Parts | Bytes a record |
 | --- | --- | --- |

@@ -59,6 +59,7 @@ here the vector proves least. Random trees are recorded, so a run needs no rando
 - **New fields, so other inputs in old vectors:** a hit and a cursor's place carry `side`; a facet says `over`; a right says `allows`, and its `plan_id` may be `null`; a filter may ask `starts_with`; a declared field may be `once`; `fetch` names its `collection`; `changed` has `label_list`. The partitions of the vectors that show coverage declare an empty `label_list`, but V-TREE-023, which declares none. No `plan_id` moved.
 - **One expected value changed:** V-TREE-023 now expects `undisclosed: possible`, by the corrected SPEC-ANSWER-16. Facets in expected answers gained `over`. No other expected score, order, count or refusal changed.
 - The protocol is 0.3 in every message, and 0.4 is the later one in V-MSG-029.
+- **Added the same day** (S8-T7, after the [third reading](../../reviews/2026-12-23-third-reading-corrections-and-retention.md)), before any 0.3 was approved or left its branch, so the number stays: V-MSG-076 to V-MSG-081. A message without a right is now refused unless the instance says `anyone_may_ask`, a new field of its card and of `can`; `rights_needed` is gone. So the inputs of V-MSG-003, 004, 007, 011, 013, 068 and 072 to 074 say or drop it. **No expected value changed.**
 
 **0.2, 23 December 2026** (S8-T4), when the specification and the [design](../../design/README.md) were made one:
 
