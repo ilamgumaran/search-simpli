@@ -1,0 +1,46 @@
+{
+  "libraries": [
+    {
+      "package": "0.13.19",
+      "commit": "dec2e1c117bd52f0a7efc3a9b29e46d08d716bf3",
+      "sha256": "b48534b8e7b071131ddc2b7710c43961585262efd2036b1add16e04828803f1c",
+      "bytes": 2111336,
+      "ss_version": "2.12.0"
+    },
+    {
+      "package": "0.13.20",
+      "commit": "1d2d5f8c6abbaf94ebd1cb2513b002d7eb2b5358",
+      "sha256": "3d21903e43c40f9e4d8fb9e686b7a13427dc777b91a6128b4a0e7e9c0bae3839",
+      "bytes": 2111336,
+      "ss_version": "2.12.0"
+    },
+    {
+      "package": "0.13.21",
+      "commit": "4e9a7127fc74e1e14e32fa02567cde7b1f0b4bdd",
+      "sha256": "a0ef8240310fa3f8ee5586c3ec139f399f0ba05b86bf13058ff96c2e1383ebb2",
+      "bytes": 2127752,
+      "ss_version": "2.12.0"
+    },
+    {
+      "package": "0.13.22",
+      "commit": "c9d523374d263c4c82d627ff4f77e75670a5b21f",
+      "sha256": "7936ccf03440613a5e375ec7df13b946ddc3b5adca65e72938cc0b46431d7256",
+      "bytes": 2127752,
+      "ss_version": "2.12.0"
+    },
+    {
+      "package": "0.13.23",
+      "commit": "ef6d2b915db2cc0fea9e9378ca0af6485f029049",
+      "sha256": "29e05f53ea8ed309aeaa0b6ac32717bea74476165ad8b794425379e1b2653277",
+      "bytes": 2127752,
+      "ss_version": "2.12.0"
+    },
+    {
+      "package": "0.13.24",
+      "commit": "6f6750ddf05634575fae0b2b4b17cc8dcf849bf2",
+      "sha256": "49805722467185072ac9756629b57073298fece819302615fed8a63c1b24ff41",
+      "bytes": 2144168,
+      "ss_version": "2.12.0"
+    }
+  ]
+}
