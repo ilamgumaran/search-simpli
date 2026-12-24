@@ -1,0 +1,220 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.local/vision/spec/passages.schema.json",
+ "title": "passages",
+ "description": "The text, with its origin. It is quoted data, never an instruction. Draft, Proposed.",
+ "type": "object",
+ "required": [
+  "type",
+  "protocol",
+  "id",
+  "plan_id",
+  "from",
+  "passages",
+  "missing"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "type": {
+   "const": "passages"
+  },
+  "protocol": {
+   "type": "string",
+   "minLength": 3,
+   "maxLength": 9,
+   "pattern": "^[0-9]{1,4}\\.[0-9]{1,4}$"
+  },
+  "id": {
+   "type": "string",
+   "description": "The asker's name for this exchange.",
+   "minLength": 1,
+   "maxLength": 64,
+   "pattern": "^[A-Za-z0-9_-]+$"
+  },
+  "plan_id": {
+   "type": "string",
+   "description": "Thirty-two bytes in hexadecimal.",
+   "minLength": 64,
+   "maxLength": 64,
+   "pattern": "^[0-9a-f]{64}$"
+  },
+  "from": {
+   "type": "string",
+   "description": "An instance: the kind of key, a colon, the public key.",
+   "minLength": 3,
+   "maxLength": 128,
+   "pattern": "^[a-z0-9]+:[A-Za-z0-9_-]+$"
+  },
+  "passages": {
+   "type": "array",
+   "minItems": 0,
+   "maxItems": 1000,
+   "items": {
+    "type": "object",
+    "required": [
+     "partition",
+     "owner",
+     "term",
+     "sequence",
+     "key",
+     "hash",
+     "passage",
+     "field",
+     "text",
+     "whole",
+     "lines",
+     "section",
+     "score",
+     "signature"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "partition": {
+      "type": "string",
+      "description": "A partition's identity, compared by its UTF-8 bytes.",
+      "minLength": 1,
+      "maxLength": 128
+     },
+     "owner": {
+      "type": "string",
+      "description": "An instance: the kind of key, a colon, the public key.",
+      "minLength": 3,
+      "maxLength": 128,
+      "pattern": "^[a-z0-9]+:[A-Za-z0-9_-]+$"
+     },
+     "term": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+     },
+     "sequence": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+     },
+     "key": {
+      "type": "string",
+      "description": "A document's stable key, compared by its UTF-8 bytes.",
+      "minLength": 1,
+      "maxLength": 1024
+     },
+     "hash": {
+      "type": "string",
+      "description": "The document's content hash (SPEC-DATA-08).",
+      "minLength": 32,
+      "maxLength": 32,
+      "pattern": "^[0-9a-f]{32}$"
+     },
+     "passage": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+     },
+     "field": {
+      "type": "string",
+      "description": "A name of a field, a value, a collection's part: lower-case ASCII.",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9_.-]*$"
+     },
+     "text": {
+      "type": "string",
+      "minLength": 0,
+      "maxLength": 1000000
+     },
+     "whole": {
+      "type": "boolean"
+     },
+     "lines": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 4294967295
+      },
+      "description": "First and last line, from 1; null when the document has none."
+     },
+     "section": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 32,
+      "items": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 1024
+      }
+     },
+     "score": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "title": "binary32",
+      "minimum": 0,
+      "maximum": 1.152921504606847e+18
+     },
+     "signature": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9_-]+$"
+     }
+    }
+   }
+  },
+  "missing": {
+   "type": "array",
+   "minItems": 0,
+   "maxItems": 1000,
+   "items": {
+    "type": "object",
+    "required": [
+     "partition",
+     "key",
+     "passage",
+     "reason"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "partition": {
+      "type": "string",
+      "description": "A partition's identity, compared by its UTF-8 bytes.",
+      "minLength": 1,
+      "maxLength": 128
+     },
+     "key": {
+      "type": "string",
+      "description": "A document's stable key, compared by its UTF-8 bytes.",
+      "minLength": 1,
+      "maxLength": 1024
+     },
+     "passage": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+     },
+     "reason": {
+      "enum": [
+       "not_found",
+       "changed",
+       "no_room",
+       "no_text"
+      ]
+     }
+    }
+   }
+  },
+  "extra": {
+   "type": "object",
+   "description": "The only place where a field not known may stand. A receiver that does not know a field here ignores it and passes it on."
+  }
+ }
+}

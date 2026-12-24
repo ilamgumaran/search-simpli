@@ -1,0 +1,80 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.local/vision/spec/erase.schema.json",
+ "title": "erase",
+ "description": "Option copies: the owner asks a copy to remove documents now. Draft, Proposed.",
+ "type": "object",
+ "required": [
+  "type",
+  "protocol",
+  "id",
+  "partition",
+  "owner",
+  "term",
+  "sequence",
+  "keys",
+  "signature"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "type": {
+   "const": "erase"
+  },
+  "protocol": {
+   "type": "string",
+   "minLength": 3,
+   "maxLength": 9,
+   "pattern": "^[0-9]{1,4}\\.[0-9]{1,4}$"
+  },
+  "id": {
+   "type": "string",
+   "description": "The asker's name for this exchange.",
+   "minLength": 1,
+   "maxLength": 64,
+   "pattern": "^[A-Za-z0-9_-]+$"
+  },
+  "partition": {
+   "type": "string",
+   "description": "A partition's identity, compared by its UTF-8 bytes.",
+   "minLength": 1,
+   "maxLength": 128
+  },
+  "owner": {
+   "type": "string",
+   "description": "An instance: the kind of key, a colon, the public key.",
+   "minLength": 3,
+   "maxLength": 128,
+   "pattern": "^[a-z0-9]+:[A-Za-z0-9_-]+$"
+  },
+  "term": {
+   "type": "integer",
+   "minimum": 0,
+   "maximum": 9007199254740991
+  },
+  "sequence": {
+   "type": "integer",
+   "minimum": 0,
+   "maximum": 9007199254740991
+  },
+  "keys": {
+   "type": "array",
+   "minItems": 1,
+   "maxItems": 10000,
+   "items": {
+    "type": "string",
+    "description": "A document's stable key, compared by its UTF-8 bytes.",
+    "minLength": 1,
+    "maxLength": 1024
+   }
+  },
+  "signature": {
+   "type": "string",
+   "minLength": 1,
+   "maxLength": 256
+  },
+  "extra": {
+   "type": "object",
+   "description": "The only place where a field not known may stand. A receiver that does not know a field here ignores it and passes it on."
+  }
+ }
+}
