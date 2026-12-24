@@ -1,4 +1,4 @@
-**READY FOR A SECOND READING.** State at 24 Dec 2026, 00:12 EST: every finding has a ruling and a mend or an open row; the texts are on this branch (`vision/second-reading`), not yet on `main`.
+**READY FOR A SECOND READING.** State at 24 Dec 2026, 00:12 EST: every finding has a ruling and a mend or an open row; the mended texts are on this branch (`vision/second-reading`) and, since 24 Dec 00:14 EST, on `main` as Proposed documents (merge `8959af22`); the review itself and this answer are on this branch only, while pull request 33 is open.
 
 # The outside peer review answered, finding by finding
 
