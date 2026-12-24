@@ -302,7 +302,7 @@ A lone phone has none. Its files stay equal between two builds, as they could no
 
 ### 6. Bounds
 
-For each list of 128 postings or more, one row for each block of 128: last passage (gap), bytes, largest count, smallest length. With any `k1 ≥ 0` and `0 ≤ b ≤ 1` the part of a word grows with its count and falls with the length, so `part(largest count, smallest length)`, rounded up, bounds the block for **any** plan. Its own file, so that the lists stay as they are.
+For each list of 128 postings or more, one row for each block of 128: last passage (gap), bytes, largest count, smallest length. With any `k1 ≥ 0` and `0 ≤ b ≤ 1` the part of a word grows with its count and falls with the length, so `part(largest count, smallest length)`, rounded up, bounds the block for **any** plan. *Computed plainly in binary32 this corner is not always a bound: it can lie a few units below a real score, so it needs a fixed margin ([HYP-1](../research-track/hyp-1-bounds-for-any-plan.md), [VQ-341](../open-questions.md)).* Its own file, so that the lists stay as they are.
 *Arithmetic:* 48,000 files with 6.2 million postings (S6-T56) give at most about 48,000 blocks, about 6 bytes each, 0.3 MB of a 133 MB index.
 **Not built in phase 2 by default.** Lists have no way to skip today and nobody has measured a need at the project's sizes; a question with facets must visit every match anyway; and a phone's lists are short. The measures that start it are in [part e](commerce.md) and [part i](instance-among-others.md).
 
