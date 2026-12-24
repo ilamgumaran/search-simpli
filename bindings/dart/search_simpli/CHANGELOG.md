@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.14.1 (S6-T69; contract 2.13.0 unchanged; patch: where some file or root requires a label, `ss_status` before the first scored query is 1.6 to 4.6 times as long in 0.14.0 as it is now, on a Mac; no API change)
+
+**Had back, for an index with required labels.** `ss_status` and `ss_roots`
+count only what the default scope (no label) sees. Where it hides something and
+no scored query has run on the handle, the count is made by walking the whole
+dictionary, on every call. Since 0.13.25 that walk decoded each posting list
+and was 1.4 to 2.4 times as long as in 0.13.24 (six indexes with a label on one
+file in ten, up to 25.8 ms at 24,000 files, on a Mac). **0.13.25's entry did not
+say this.** The walk now decodes one posting at a time against one bit for each
+passage, with every check it made before, and keeps nothing after the call.
+No answer, format, option or default changes.
+
+The first `ss_status` of a handle, medians in ms, 0.13.24 / 0.14.0 / 0.14.1, on
+a Mac (not a phone), invented text:
+
+| files | label on one in ten, ASCII | one in ten, Tamil | every file, ASCII | every file, Tamil |
+|---|---|---|---|---|
+| 1,700 | 0.86 / 1.69 / 0.97 | 0.58 / 1.44 / 0.90 | 1.35 / 2.20 / 0.93 | 0.93 / 1.74 / 0.88 |
+| 15,000 | 9.45 / 16.48 / 8.50 | 5.31 / 8.44 / 4.35 | 17.97 / 23.72 / 8.04 | 10.65 / 13.70 / 4.11 |
+| 24,000 | 16.60 / 26.09 / 13.17 | 7.80 / 13.09 / 6.47 | 40.16 / 41.82 / 12.76 | 23.84 / 29.56 / 6.43 |
+
+So it is no longer than in 0.13.24 in ten of the twelve cells; at 1,700 files with
+a label on one in ten it is still 0.11 and 0.32 ms longer. The first scored query
+is as it was in 0.14.0.
+
+An index with no required label never took that walk and is not changed. After a
+scored query of the default scope the count comes from that query's statistics,
+as before.
+
 ## 0.14.0 (S6-T27; contract 2.13.0; minor: two optional query fields)
 
 `SearchSimpli.query` gains `perFile` and `collapse`

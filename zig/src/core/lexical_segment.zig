@@ -2471,6 +2471,124 @@ test "S6-T48: reads past what the open checked answer the section's errors and n
     try std.testing.expect(failed);
 }
 
+/// S6-T69: the cases of `countPostings`'s refusals. A list of `df` postings
+/// in `coded` (its whole length taken), in a dictionary of `documents`
+/// documents, must be refused with `expected` by `countPostings` and by
+/// `listInto` alike.
+const CountCase = struct {
+    coded: []const u8,
+    df: u32,
+    documents: u32 = 60,
+    start: usize = 0,
+    length: ?usize = null,
+    expected: anyerror,
+};
+
+fn anyOne(_: void, _: postings.Posting) bool {
+    return true;
+}
+
+fn expectCountRefused(case: CountCase) !void {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const index = try dictionaryFixture(arena, 3, 60);
+    const bytes = try encodeV3Alloc(arena, index);
+    const opened = try openEncodedForTest(bytes, try arena.alloc(u32, 60));
+    defer opened.dictionary.?.destroy();
+    var dictionary = opened.dictionary.?.*;
+    dictionary.coded = case.coded;
+    dictionary.document_count = case.documents;
+    const entry = postings.TermEntry{
+        .term = "w",
+        .document_frequency = case.df,
+        .postings_start = case.start,
+        .postings_length = case.length orelse case.coded.len,
+    };
+    const out = try arena.alloc(postings.Posting, 64);
+    try std.testing.expectError(case.expected, dictionary.listInto(entry, out));
+    try std.testing.expectError(case.expected, dictionary.countPostings(entry, {}, anyOne));
+}
+
+test "S6-T69: a list that starts past the coded part is refused" {
+    try expectCountRefused(.{ .coded = &.{1}, .df = 1, .start = 2, .length = 1, .expected = error.InvalidPostingRange });
+}
+
+test "S6-T69: a list that runs past the coded part is refused" {
+    try expectCountRefused(.{ .coded = &.{1}, .df = 1, .length = 2, .expected = error.InvalidPostingRange });
+}
+
+test "S6-T69: a list shorter than its document frequency is refused" {
+    try expectCountRefused(.{ .coded = &.{ 1, 3 }, .df = 2, .length = 1, .expected = error.InvalidPostingRange });
+}
+
+test "S6-T69: a document frequency of zero is refused" {
+    try expectCountRefused(.{ .coded = &.{}, .df = 0, .expected = error.InvalidPostingRange });
+}
+
+test "S6-T69: a document frequency over the document count is refused" {
+    try expectCountRefused(.{ .coded = &.{ 1, 3, 3 }, .df = 3, .documents = 2, .expected = error.InvalidPostingRange });
+}
+
+test "S6-T69: a posting that is not a varint is refused" {
+    try expectCountRefused(.{ .coded = &.{ 0x80, 0x80 }, .df = 1, .expected = error.InvalidPosting });
+}
+
+test "S6-T69: a second posting with no gap is refused" {
+    try expectCountRefused(.{ .coded = &.{ 3, 1 }, .df = 2, .expected = error.InvalidPosting });
+}
+
+test "S6-T69: a document number that overflows is refused" {
+    // Three gaps of 2^31 - 1 in a dictionary of 2^32 - 1 documents.
+    const gap = [_]u8{ 0xFF, 0xFF, 0xFF, 0xFF, 0x0F };
+    try expectCountRefused(.{ .coded = &(gap ++ gap ++ gap), .df = 3, .documents = std.math.maxInt(u32), .expected = error.InvalidPosting });
+}
+
+test "S6-T69: a document at or past the document count is refused" {
+    try expectCountRefused(.{ .coded = &.{121}, .df = 1, .expected = error.InvalidPosting });
+}
+
+test "S6-T69: a term frequency that is not a varint is refused" {
+    try expectCountRefused(.{ .coded = &.{ 2, 0x80 }, .df = 1, .expected = error.InvalidPosting });
+    // The list ends where the tf should be: only this refusal sees it, the end check does not.
+    try expectCountRefused(.{ .coded = &.{2}, .df = 1, .expected = error.InvalidPosting });
+}
+
+test "S6-T69: a written term frequency under two is refused" {
+    try expectCountRefused(.{ .coded = &.{ 2, 1 }, .df = 1, .expected = error.InvalidPosting });
+}
+
+test "S6-T69: bytes left over after the last posting are refused" {
+    try expectCountRefused(.{ .coded = &.{ 1, 3 }, .df = 1, .expected = error.InvalidPosting });
+}
+
+fn evenDocument(_: void, posting: postings.Posting) bool {
+    return posting.document_index % 2 == 0;
+}
+
+test "S6-T69: countPostings counts what listInto lists and the predicate accepts" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const index = try dictionaryFixture(arena, 130, 60);
+    const bytes = try encodeV3Alloc(arena, index);
+    const opened = try openEncodedForTest(bytes, try arena.alloc(u32, 60));
+    defer opened.dictionary.?.destroy();
+    const d = opened.dictionary.?;
+    const text = try opened.allocTermBuffer(arena);
+    const out = try arena.alloc(postings.Posting, 60);
+    var cursor = try opened.cursorFrom(0, text);
+    var total: usize = 0;
+    while (try cursor.next()) |entry| {
+        var even: u32 = 0;
+        for (try d.listInto(entry, out)) |posting| even += @intFromBool(posting.document_index % 2 == 0);
+        try std.testing.expectEqual(even, try d.countPostings(entry, {}, evenDocument));
+        try std.testing.expectEqual(entry.document_frequency, try d.countPostings(entry, {}, anyOne));
+        total += even;
+    }
+    try std.testing.expect(total != 0);
+}
+
 /// Terms in long runs of shared prefixes (several blocks each, some shorter
 /// than a block), with a two-byte letter among them; one posting each.
 fn runFixture(arena: std.mem.Allocator) !postings.Index {
