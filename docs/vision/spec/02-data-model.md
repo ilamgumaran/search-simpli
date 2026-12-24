@@ -73,6 +73,10 @@ The vision said both "same key: one stays" ([distributed search 12](../distribut
 *Why:* the two forms give two numbers for one pair of vectors, and no list can hold both.
 *Test:* V-PLAN-058, V-PLAN-061.
 
+**SPEC-DATA-18.** A field declared with `once` MUST stand in the first passage of its document and in no other, and whatever is counted for it, the units that hold a word, all units and their mean length, is counted in documents.
+*Why:* a file has one name. If the name stood in every passage, a long file would hold its words many times, and a search in names would give the file many times.
+*Test:* V-TREE-053, `test_a_plan_keeps_todays_order_for_both_and_for_filename`.
+
 **SPEC-DATA-12.** A side value MUST be declared as such, carries the partition's sequence number at which it last changed, and MUST NOT be part of the hash, a group or a cap; and a change of a side value is a new published state of the partition like any other (SPEC-RIGHTS-10).
 *Why:* it may change without a new version of the document, so two copies may differ in it for a time. If the partition's sequence stood still, two answers with one digest could stand in two orders, and SPEC-ANSWER-13 would be false.
 *Test:* V-PLAN-049, where such a group is refused; the hash is that of SPEC-DATA-08.

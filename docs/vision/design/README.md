@@ -103,7 +103,7 @@ Said first, as the task asks:
 
 - **"Every match for certain" and "work that stays flat as the network grows"**, for questions in plain language. The design counts what was not asked ([part i](instance-among-others.md)).
 - **"An update equals a fresh build, byte for byte" and "a small write"**, once there are segments or a file of changes. Then the *answers* are equal, and the files not ([part g](small-writes.md)).
-- **"No score ever changes" and "one ruler".** Last bits move once, and `both` with a path prefix more than that ([part a](plan-and-scoring.md)).
+- **"No score ever changes" and "one ruler".** Last bits move once, and `both` or `filename` with a path prefix more than that ([part a](plan-and-scoring.md)).
 
 ## Beside the draft specification
 
@@ -127,10 +127,10 @@ All others, some thirty, with which side moved and why: [the Report of S8-T4](..
 | `k`, `k_long` | `k` with `at_asker.show` | The tree always returns the plan's `k`. With a second cap the core asks for `k_long` as `k` and shows `at_asker.show` |
 | `average`, `b` | `norms` for each field | The core has one `b`; a message may name one for each field. A plan with two is refused until the kernel takes it |
 | `Member.body`, `.title` | `words` with a `field`, and `title` | |
-| `names` channel, `Member.name` | none | Local only ([VQ-115](../open-questions.md)) |
+| `names`, `Member.name` | under `filename`: `words` in the field `filename`; under `both`: none | The report of `both` is local only ([VQ-115](../open-questions.md)) |
 | `best_not_sent` | `missing_bound` | |
 | `Limits` of a local question | the limits of [part 4](../spec/04-plan.md) | A local question above them runs here and cannot be sent ([VQ-116](../open-questions.md)) |
-| roots of a scope | none | Local only ([VQ-117](../open-questions.md)) |
+| roots of a scope, path prefix | filters on `root` and `path` | As a choice. As a right, roots are local only ([VQ-117](../open-questions.md)) |
 
 ## Words
 

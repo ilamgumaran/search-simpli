@@ -22,11 +22,13 @@
 | **Text** 03 to 07 | **Yes**, by reading, and by the model's vectors against the Python reference | `zig/src/core/analyzer_v2.zig`, `unicode_tables.zig` (13.0.0) |
 | 01, 02 name and refusal | **Other**: the name is stored; there is no plan to refuse | the same |
 | 08 the asker expands words | **Other**: spelling and folded forms are found inside, from the index's own words | [`fuzzy-v1.md`](../../fuzzy-v1.md), [`fold-groups-v3.md`](../../fold-groups-v3.md) |
-| **Plan**, all | **No**: a question is text, `top_k` (1 to 100), `candidate_k`, roots, a path prefix | `search_knowledge.request.schema.json` |
+| **Plan**, all | **No**: a question is text, `top_k` (1 to 100), `candidate_k`, roots, a path prefix, and `search_field`: `content`, `filename` or `both`. Each of the three can be written as a plan ([part 4](04-plan.md#6-the-questions-of-a-folder-of-files-written-as-plans)) | `search_knowledge.request.schema.json` |
+| **Plan** 17 one hit a document | **Yes** for `both` and `filename`: one result a file. **No** for `content`: several passages of one file | `merge`, `filename_field.zig` |
+| **Plan** 25 beginning of a path | **Yes**: by bytes, on root and path. Under `both` and `filename` it also changes the statistics | `matchesPath`, `hybrid.zig`; `scoreQuery`, `filename_field.zig` |
 | **Scoring** 01 four operations | **Other**: rarity by `@log` inside each contribution | `zig/src/core/scoring.zig`, line 30 |
 | 02, 03, 06 order, binary32 | **Yes** in Zig, once the weight is given: a copy of its expression gave the bits of the vectors ([part 5](05-scoring.md#5-the-doors-counted)). **Other** in Python: binary64, weight multiplied last | the same; `_bm25_scores` in `core.py` |
-| 07, 08 best of a group, order of sums | **Yes** for groups. Words are added in the question's order | [`fold-groups-v3.md`](../../fold-groups-v3.md) |
-| 09, 11 title part | **Nearly**: the same formula, `weight × (sum × share)`; words of the title are added in the order of their bytes, not of the question | `title_field.zig`, lines 641 to 648 |
+| 07, 08 best of a group, order of sums | **Yes** for groups. The sums: `both` adds in the question's order; `content` adds the grouped words after all others (`scorerTerms`, `fuzzy.zig`) | [`fold-groups-v3.md`](../../fold-groups-v3.md) |
+| 09, 11 title part | **Nearly**: the same formula, `weight × (sum × share)`; words of the title are added in the order of their bytes, not of the question. **Of several best passages the one with the smaller id gets the title's part, and the id is a hash; here it is the earliest** | `scoreQuery` and `Titled` in `title_field.zig` |
 | 10 coarse steps | **No** | |
 | 12 bound | **No**: lists are read whole, so nothing is skipped by a bound | [`postings-design.md`](../../postings-design.md) |
 | 13, 16 vectors in two forms | **Other**: cosine of binary32 vectors, one running sum | `cosineSimilarity`, `scoring.zig` |
@@ -70,6 +72,8 @@
 | Largest relative difference of a score | below 10^-6 |
 | Places held by another passage | 49, in 25 questions |
 | of these, where today's two scores are exactly equal | 49 |
+
+A second test does the same for the plans of `both` and `filename`: 1,211 and 188 places, the same files and scores; in 4 places of `both` another passage of the same file, with an equal score.
 
 So a plan of weights with option A's title part gives today's order on this set, except where today's scores tie and the tie is broken by an identity that no other instance has. The same run cuts the index into seven parts, and the joined list equals the one from the whole. This is the **Python** reference. Of the Zig engine only the expression for one word was run, as a copy; the whole engine against these vectors is the next test worth making ([VQ-112](../open-questions.md)).
 

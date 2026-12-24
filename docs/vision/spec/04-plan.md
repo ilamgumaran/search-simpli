@@ -125,16 +125,21 @@ The exact form is `plan` in [`search.schema.json`](schemas/search.schema.json). 
 
 **SPEC-PLAN-14.** A document MUST pass only if every filter holds, by the exact kind and value; and a document that lacks the value fails every filter except `exists` with `false`.
 *Why:* "under 100" must not bring things without a price; whoever wants them asks for them.
-*Test:* V-PLAN-031 to V-PLAN-036, V-PLAN-050, V-PLAN-051, V-TREE-017 to V-TREE-022, V-TREE-039, V-TREE-044.
+*Test:* V-PLAN-031 to V-PLAN-036, V-PLAN-050, V-PLAN-051, V-TREE-017 to V-TREE-022, V-TREE-039, V-TREE-044, V-TREE-050.
 
 | `op` | `to` | For kinds |
 | --- | --- | --- |
 | `is` | one value | all |
 | `in`, `not_in` | 1 to 256 values | all |
 | `below`, `above`, `at_most`, `at_least` | a whole number | `whole`, `decimal`, `day`, `instant` |
+| `starts_with` | one text, not empty | `tag` |
 | `exists` | `true` or `false` | all |
 
 `not_in` is "none of these", for a shop that hides two brands. By the rule a thing without a brand fails it too. There is no "or" between filters except `in`, so "no brand, or not this one" cannot be asked; and there is no "must not contain this word" ([VQ-101](../open-questions.md)). A document has one value of a name, never several ([VQ-113](../open-questions.md)).
+
+**SPEC-PLAN-25.** A filter `starts_with` MUST hold exactly when the UTF-8 bytes of the document's value begin with the UTF-8 bytes of `to`, with nothing folded or normalised, and MUST be refused for another kind than `tag` and for an empty text.
+*Why:* it is how one folder of a tree is chosen. Whoever wants the whole folder and not its neighbour writes the stroke at the end; a leaf that adds one itself gives another answer than one that does not.
+*Test:* V-PLAN-068 to V-PLAN-072, V-TREE-049, V-TREE-050.
 
 **SPEC-PLAN-15.** `order` MUST hold each entry once, `score_step` with its `step`, `value` with its `name` and, if wanted, its `direction`, which is rising by default.
 *Why:* an entry twice has no effect or a hidden one; both are mistakes worth telling.
@@ -146,7 +151,7 @@ The exact form is `plan` in [`search.schema.json`](schemas/search.schema.json). 
 
 **SPEC-PLAN-17.** `group_cap` MUST allow at most `most` hits with one value of the field `by`, or of one document if `by` is `document`; a document without that value is in no group and is never held back; and the value MUST NOT be a side value.
 *Why:* things without a variant are not all variants of one another. A side value may differ between two copies, and then the merge would not be exact.
-*Test:* V-PLAN-041, V-PLAN-042, V-PLAN-049, V-TREE-010, V-TREE-011, V-TREE-045.
+*Test:* V-PLAN-041, V-PLAN-042, V-PLAN-049, V-TREE-010, V-TREE-011, V-TREE-045, V-TREE-051.
 
 **SPEC-PLAN-18.** `at_asker` MUST be read by the asker alone, and `show` MUST NOT exceed `k`.
 *Why:* every other level would cut too soon ([part 7](07-merging.md)).
@@ -177,6 +182,30 @@ Ranges may overlap ("4 stars and more", "3 stars and more"), and a document is c
 **SPEC-PLAN-22.** A plan beyond a limit of section 2 MUST be refused as `invalid` before any work is done on it.
 *Why:* a limit that is checked late protects nothing.
 *Test:* V-PLAN-020, V-PLAN-067 for the refusal; that no work came first is not testable by vector, and is checked by timing in the implementation's own tests.
+
+## 6. The questions of a folder of files, written as plans
+
+Today's engine searches files in three ways, `content`, `filename` and `both`, and narrows by roots and by the beginning of a path. Each is a plan like any other. Nothing new is needed of a leaf but the rules 25 and SPEC-DATA-18.
+
+The collection declares the fields `body` and `filename` (`once`: the last part of the path without its ending, split into words), the title field `path`, and two values of the kind `tag`: `root` and `path`.
+
+| Asked today | In the plan |
+| --- | --- |
+| `content` | A group for each word, with its spellings, in `body` and in `title`; `title_part` |
+| `both` | **The same plan, and `group_cap`: `{"by": "document", "most": 1}`.** Nothing else (V-TREE-051, V-TREE-052) |
+| `filename` | A group for each word as typed, in the field `filename` alone. No spellings, no `title_part`. No cap: the field stands once a document (V-TREE-053) |
+| `roots` | Filter `in` on `root`: it chooses. What an asker *may* see is a matter of labels and not of the plan ([part 9](09-rights-ownership-freshness.md), [VQ-117](../open-questions.md)) |
+| `path_prefix` | Filter `starts_with` on `path`, where the value begins with the root |
+| `candidate_k` | Nothing. For words alone it changes no list today |
+
+**What the weights are counted over is the asker's to say,** and stands in no rule: a filter does not change a weight by itself. That a prefix chooses and does not weigh is a working assumption for this engine ([VD-50](../decisions.md)).
+
+**A question none of whose words is held anywhere.** Its groups would be empty, and a plan without groups is a shelf (SPEC-PLAN-09): it brings every document. So an asker who has words and finds none of them held does not send that plan; the answer is empty and is its own. Or it sends the typed word with any weight, and finds nothing.
+
+**What stays outside,** and why: how `both` *reports* a hit. Today it says for each file whether its text or its name matched, the rank of each among 100 candidates, and which typed words stand where. None of that changes the list. The words of a hit can be read from its evidence; the ranks would need a second list from every leaf, only to be shown. An engine that wants them asks a second plan, of the form `filename`, and joins the two itself
+([VQ-115](../open-questions.md)). The [design](../design/plan-and-scoring.md#both-and-filename-as-plan-and-loop) says how this engine keeps its report without that.
+
+`test_a_plan_keeps_todays_order_for_both_and_for_filename` compares both plans with today's Python reference on J2's questions: the same files in the same order, 1,211 places for `both` and 188 for `filename`, scores within one part in a million, and the same passage but in 4 places of `both`, where two passages of one file score alike.
 
 ## If a decision is taken otherwise
 

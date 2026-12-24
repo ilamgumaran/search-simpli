@@ -59,9 +59,9 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 
 ## A2. Plan, planner, one loop
 
-- **First:** A1; VD-03, VD-22, VD-50 answered; S6-T48 merged or refused; the runner reads plans; `compare_answers.py` on `main`. **`both` and `filename` written out as a rule of the plan** (second reading, finding 7).
+- **First:** A1; VD-03, VD-22, VD-50 answered; S6-T48 merged or refused; the runner reads plans; `compare_answers.py` on `main`.
 - **Data and machines:** All four question sets; Mac arm64, Linux x86-64 in the repository's checks, both phones.
-- **Measure:** Changes of order outside 4 units in the last place, `both` with a prefix apart: 0 in all questions. Digests on all targets: one. *Stop:* another change of order, a digest that the written order does not explain, or one class slower by the rule.
+- **Measure:** Changes of order outside 4 units in the last place, `both` and `filename` with a prefix, and ties inside one file, apart: 0 in all questions, each asked in all three fields. Digests on all targets: one. *Stop:* another change of order, a digest that the written order does not explain, or one class slower by the rule.
 - **Who:** Builder: `content` first, then `both`; vectors, planner against reference, quality gate. Tester: random plans, planted faults, order report judged pair by pair, times.
 - **Phone again:** **Yes: VT-PHONE-01, VT-BITS-01**.
 
@@ -70,8 +70,10 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 | **VT-PLAN-01** | vectors | The engine against the kinds `plan`, `plan_id`, `score`, `step`, `bound`, `words`, `canonical` | D-VEC, 112 vectors | All equal. Needs plans read from bytes, at first in the test build only |
 | **VT-PLAN-02** | differential | The engine's planner against the reference's, same counts | all questions of D-J2, D-TEXT, D-LOCAL | Same groups in the same order, every weight the same 32 bits |
 | **VT-PLAN-03** | property | Random small indexes and random plans: the engine's leaf, the reference model and a plain walk | 10,000 pairs, up to 60 passages, 8 groups, ties made on purpose | Lists equal in full: bits, order, counts |
-| **VT-PLAN-04** | differential | Order before and after, question by question, with each cause of a change named | D-J2, D-TEXT, D-LOCAL, D-WANDS 480 | A pair changes places only if its old scores lay within 4 units in the last place; `both` with a prefix listed apart |
-| **VT-PLAN-05** | differential | `content` and `both`: the score each gives the same passage | D-J2, D-TEXT | Equal bits for every passage that stands in both lists |
+| **VT-PLAN-04** | differential | Order, cited passage and score before and after, each question in `content`, `both` and `filename`, with each cause of a change named | D-J2, D-TEXT, D-LOCAL, D-WANDS 480 | A pair changes places only if its old scores lay within 4 units in the last place; another passage of one file only on an equal score, listed |
+| **VT-PLAN-07** | differential | `both` and `filename` under a prefix: first with the weights counted inside the prefix, as today, then with those of VD-50 | the same questions, each under a folder that holds some of its answers | First: as VT-PLAN-04. Then: every change of place listed, and the judged path-prefix cases before and after |
+| **VT-PLAN-08** | differential | What `both` reports of a hit: ranks and scores of the two channels, `matched_in`, `matched_terms`, warnings, with `candidate_k` 5, 100 and 10,000 | D-J2, D-TEXT | Equal; a rank may differ only among files whose body scores lie within 4 units |
+| **VT-PLAN-05** | differential | `content` and `both`: the sum each gives the same passage (body and title, not the reported `1 / (60 + rank)`) | D-J2, D-TEXT | Equal bits for every passage that stands in both lists |
 | **VT-PLAN-06** | differential | A build that searches by a plan which leaves out one group, or weighs one word otherwise, is caught (a planted fault) | D-J2 | VT-PLAN-02 or 03 fails for each of ten planted faults |
 | **VT-BITS-01** | equal bits | A digest over a made range of scores and weights: Debug, `ReleaseFast`, `ReleaseSmall`; macOS arm64, Linux x86-64; iPhone and Android arm64 | 1 million made inputs over counts, lengths, averages, weights; and all scores of D-J2 | One digest everywhere. Phones: by the orchestrator, from the test app |
 | **VT-BITS-02** | equal bits | The own logarithm against a value worked out with 60 digits in Python | every document count to 4,096 with every frequency; 1 million larger pairs | The nearest binary32 number in every case, or the exceptions counted and equal on all targets |

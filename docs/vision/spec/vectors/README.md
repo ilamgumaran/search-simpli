@@ -55,8 +55,8 @@ here the vector proves least. Random trees are recorded, so a run needs no rando
 
 **0.3, 23 December 2026** (S8-T6), after the [second reading](../../reviews/2026-12-23-second-reading-spec-and-design.md):
 
-- **56 new vectors:** V-TREE-042 to V-TREE-048, V-ASK-001 to V-ASK-004, V-FETCH-001 to V-FETCH-004, V-MSG-058 to V-MSG-075, V-PLAN-062 to V-PLAN-067, V-CUT-001 to V-CUT-017; three new kinds, `askers`, `fetch` and `cut`. All expected values were written by hand, but for the four digests, and the model agreed at the first run, as did today's Python reference for the kind `cut`, which the model does not know.
-- **New fields, so other inputs in old vectors:** a hit and a cursor's place carry `side`; a facet says `over`; a right says `allows`, and its `plan_id` may be `null`; `fetch` names its `collection`; `changed` has `label_list`. The partitions of the vectors that show coverage declare an empty `label_list`, but V-TREE-023, which declares none. No `plan_id` moved.
+- **66 new vectors:** V-TREE-042 to V-TREE-053, V-ASK-001 to V-ASK-004, V-FETCH-001 to V-FETCH-004, V-MSG-058 to V-MSG-075, V-PLAN-062 to V-PLAN-072, V-CUT-001 to V-CUT-017; three new kinds, `askers`, `fetch` and `cut`. All expected values were written by hand, but for the four digests, and the model agreed at the first run, as did today's Python reference for the kind `cut`, which the model does not know.
+- **New fields, so other inputs in old vectors:** a hit and a cursor's place carry `side`; a facet says `over`; a right says `allows`, and its `plan_id` may be `null`; a filter may ask `starts_with`; a declared field may be `once`; `fetch` names its `collection`; `changed` has `label_list`. The partitions of the vectors that show coverage declare an empty `label_list`, but V-TREE-023, which declares none. No `plan_id` moved.
 - **One expected value changed:** V-TREE-023 now expects `undisclosed: possible`, by the corrected SPEC-ANSWER-16. Facets in expected answers gained `over`. No other expected score, order, count or refusal changed.
 - The protocol is 0.3 in every message, and 0.4 is the later one in V-MSG-029.
 

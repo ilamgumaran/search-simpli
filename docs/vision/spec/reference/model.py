@@ -329,6 +329,8 @@ def check_plan(plan: dict, can: dict | None = None) -> None:
             no("a comparison needs a whole number")
         if f["op"] == "exists" and not isinstance(f["to"], bool):
             no("exists needs yes or no")
+        if f["op"] == "starts_with" and not (isinstance(f["to"], str) and f["to"]):
+            no("starts_with needs a text that is not empty")
     for facet in plan["facets"]:
         if facet["ranges"] is not None and len(facet["ranges"]) > facet["most"]:
             no("a facet of ranges lists them all, so most is not below their number")
@@ -397,6 +399,8 @@ def check_plan(plan: dict, can: dict | None = None) -> None:
         asked = f["to"] if isinstance(f["to"], list) else [f["to"]]
         if f["op"] != "exists" and not all(_is(v, kinds[values[f["value"]]["kind"]]) for v in asked):
             cannot(f"{f['value']} is of another kind")
+        if f["op"] == "starts_with" and kinds[values[f["value"]]["kind"]] != "string":
+            cannot(f"{f['value']} has no beginning")
         if f["op"] in ("below", "above", "at_most", "at_least") and kinds[values[f["value"]]["kind"]] != "integer":
             cannot(f"{f['value']} has no order")
     for f in plan["facets"]:
@@ -678,6 +682,7 @@ def _passes(document: dict, filters: list) -> bool:
         elif have is None or not {
                 "is": lambda: _same(have, to), "in": lambda: any(_same(have, v) for v in to),
                 "not_in": lambda: not any(_same(have, v) for v in to),
+                "starts_with": lambda: isinstance(have, str) and have.encode().startswith(to.encode()),
                 "below": lambda: have < to, "above": lambda: have > to,
                 "at_most": lambda: have <= to, "at_least": lambda: have >= to}[f["op"]]():
             return False

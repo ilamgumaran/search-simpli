@@ -75,7 +75,7 @@ The [decisions](../decisions.md) are the maintainer's and are not taken here. Un
 | VD-38 | As VD-24 |
 | VD-39 | VT-CUT-02 with a second builder; or a new Unicode version that changes words in D-J2 |
 | VD-40 | VQ-116's count: any question of the project's sets refused by a limit |
-| VD-50 | VT-PLAN-04's list for `both` with a prefix, and more judged cases of that kind than the six there are |
+| VD-50 | VT-PLAN-07's list for `both` and `filename` with a prefix, and more judged cases of that kind than the six there are |
 | VD-51 | The true lines of the d3 reader in B1, against 300 to 400 guessed |
 | VD-52 | The first real addition turns out `required`: seen at C4 or D1 |
 | VD-53 | VT-STORE-14, and whether the app uses it: a counter in its log |

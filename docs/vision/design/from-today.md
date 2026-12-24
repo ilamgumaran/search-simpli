@@ -15,7 +15,7 @@
 | `hybrid.zig` | `Document`, `inScope` stay. `searchSparseTraced`, `TopK` go to `leaf`, `merge`. The dense path stays for vectors | A2 to C4 |
 | `fuzzy.zig`, `fold.zig`, `verb_forms.zig` | Rules stay. `compute` is split: *asking the index* (behind `Counts`) and *choosing* (planner). `scorerTerms` goes | A2; `fuzzy-v2` D7 |
 | `title_field.zig` | Tables stay. `Bm25Term`, `Titled` go to kernel and leaf. A record's own title: D1 | A2, D1 |
-| `filename_field.zig` | Catalogue and section stay. `scoreQuery`, `merge` go: `both` becomes a plan with the name channel | A2 |
+| `filename_field.zig` | Catalogue and section stay. `scoreQuery`, `rankChannels`, `merge` and `fuse` go: `both` is the plan of `content` with one hit a file, `filename` a plan over names. What stays beside them: the report of `both` ([its table](plan-and-scoring.md#both-and-filename-as-plan-and-loop)) | A2 |
 | `engine.zig` | `queryTraced`, `queryFieldsTraced`, `computeGroups` shrink to: plan, run, finish. Budgets, trim | A2, B3 |
 | `scope.zig` | Stays; implements `Counts` | A2 |
 | **`budget.zig`** | New | B3 |

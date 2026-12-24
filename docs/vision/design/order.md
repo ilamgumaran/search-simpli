@@ -27,10 +27,10 @@ flowchart LR
 | --- | --- | --- | --- | --- | --- |
 | **A0** | Interface debts paid: writer and `Generation` into `ops/` | nothing | All answers byte-equal; checker's debt list empty | 400 moved | C2, E2 |
 | **A1** | Prepared kernel, logarithm once a word, in today's loops | nothing | **All bytes equal.** Words in over 10 % of files at least 5 % faster. *Stop:* no gain or a byte differs; then it comes with A2 | 150 | A2 |
-| **A2** | Plan, planner, one loop, own logarithm; `content` and `both` through it | A1; VD-03, VD-22, VD-50; S6-T48 merged or refused | Order changes only between scores within 4 units in the last place, except `both` with prefix; bits equal on arm64 and x86-64. *Stop:* another change of order, or a class slower | 900 new, 500 gone | C2, A3, D7 |
+| **A2** | Plan, planner, one loop, own logarithm; `content`, `both` and `filename` through it ([the rules](plan-and-scoring.md#both-and-filename-as-plan-and-loop)) | A1; VD-03, VD-22, VD-50; S6-T48 merged or refused | Order changes only between scores within 4 units in the last place, except `both` and `filename` with a prefix, and ties inside one file, both listed; bits equal on arm64 and x86-64. *Stop:* another change of order, or a class slower | 900 new, 500 gone | C2, A3, D7 |
 | **A3** | `ranked` and `merge.join` with one list | A2 | Byte-equal; not slower | 300 | D2, E1 |
 
-A2 is the largest single risk to today's behaviour. It can be cut in two: first `content`, then `both`, with one release at the end.
+A2 is the largest single risk to today's behaviour. It can be cut in two: first `content`, then `both` and `filename`, with one release at the end.
 
 ## B. The store and the handle (phase 4 step 1; any time)
 

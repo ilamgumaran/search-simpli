@@ -49,6 +49,10 @@
     "properties": {
      "searched": {
       "type": "boolean"
+     },
+     "once": {
+      "type": "boolean",
+      "description": "True: stands once for each document, in its first passage, and is counted in documents. Left out: false."
      }
     }
    }

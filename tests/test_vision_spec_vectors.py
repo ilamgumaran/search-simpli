@@ -800,7 +800,7 @@ class TodayTests(unittest.TestCase):
             union = Path(scratch) / "union"
             for root in cls.roots:
                 shutil.copytree(pack / root, union / root)
-            cls.index = core.build_index(union)
+            cls.index = core.build_index(union, filename_index=True)
         cls.documents = {}
         for chunk in sorted(cls.index["chunks"], key=core._first_chunk_key):
             d = cls.documents.setdefault(chunk["path"], {
@@ -862,6 +862,44 @@ class TodayTests(unittest.TestCase):
         # of two passages with equal scores (conformance-of-today.md). Not fixed here: J2 may grow.
         self.assertGreater(asked, 200)
         self.assertGreater(compared, 1000)
+
+    def test_a_plan_keeps_todays_order_for_both_and_for_filename(self):
+        """`both`: the plan of `content` and one hit a document. `filename`: words in a field
+        that stands once a document. The same files, scores and passages, but for passages of
+        one file whose scores are equal (part 4, section 6)."""
+        names = {r["path"]: r for r in self.index["filename_index"]["records"]}
+        documents = [{**d, "passages": [{**p, "fields": {**p["fields"], **({"filename": {
+            "length": names[path]["length"], "counts": dict(names[path]["terms"])}} if n == 0 else {})}} for n, p in enumerate(d["passages"])]}
+            for path, d in self.documents.items()]
+        whole = {"partition": "all", "owner": "test:o", "served_by": "test:o", "term": 1, "sequence": 1, "age_seconds": 0, "documents": documents}
+        name_df = Counter(t for r in names.values() for t in r["terms"])
+        name_average = m.f32(sum(r["length"] for r in names.values()) / len(names))
+        seen = Counter()
+        for question in self.questions:
+            words = [t for t in dict.fromkeys(core.tokenize(question)) if name_df[t]]
+            base = self.plan(question, 10)
+            plans = {"both": {**base, "group_cap": {"by": "document", "most": 1}},
+                     "filename": {**{k: base[k] for k in ("scoring", "collection", "fields_version", "analyzer", "cutter", "k")},
+                                  "norms": {"filename": {"average": name_average, "b": 0.75}},
+                                  "groups": [{"words": [{"field": "filename", "term": t, "weight": m.f32(
+                                      math.log(1.0 + (len(names) - name_df[t] + 0.5) / (name_df[t] + 0.5)))}]} for t in words]}}
+            for field, plan in plans.items():
+                today = core.search(self.index, question, top_k=10, candidate_k=100, retrieval_mode="lexical",
+                                    title_root_ids=self.roots, search_field=field)
+                if not plan["groups"]:                     # no word of the question is held: an empty plan is a shelf
+                    self.assertEqual(today, [])
+                    continue
+                m.check_plan(plan)
+                ours = m.search_partition(plan, whole)["lists"][0]["hits"]
+                self.assertEqual([h["key"] for h in ours], [t["citation"]["path"] for t in today], (field, question))
+                for h, t in zip(ours, today):
+                    self.assertAlmostEqual(h["score"] / t["score"], 1.0, delta=1e-6)
+                    seen[field, "places"] += 1
+                    seen[field, "other passage"] += self.documents[h["key"]]["ids"][h["passage"]] != t["chunk_id"]
+        self.assertGreater(seen["both", "places"], 1000)
+        self.assertGreater(seen["filename", "places"], 100)
+        self.assertEqual(seen["filename", "other passage"], 0)
+        type(self).seen = seen
 
 
 class TextTests(unittest.TestCase):

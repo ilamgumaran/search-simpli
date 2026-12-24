@@ -58,7 +58,7 @@ Three things follow. More of the same word helps less and less. A long field cou
 
 **SPEC-SCORE-11.** The hits of a document MUST be its passages that hold a word of the plan and satisfy every `must` group, each passage with its own score; the title's score is added as the last step to the best of them, the earliest if several tie; and if only the title holds a word, the document's first passage that satisfies the plan is the one hit.
 *Why:* every hit must point at a place that can be read. Adding the title to all passages would fill a list with one file.
-*Test:* V-SCO-012, V-TREE-015, V-TREE-016.
+*Test:* V-SCO-012, V-TREE-015, V-TREE-016, V-TREE-051, V-TREE-052.
 
 ## 4. Steps, bounds, vectors
 

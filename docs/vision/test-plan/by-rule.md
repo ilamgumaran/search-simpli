@@ -4,7 +4,7 @@
 
 **—** means: not testable by a test; the last column says what stands in its place.
 
-**Counted:** 174 rules; 159 have an engine test, 15 have none. 131 rules are named by a vector, 43 by none; each of these names a test of the model or says what stands in its place.
+**Counted:** 176 rules; 161 have an engine test, 15 have none. 133 rules are named by a vector, 43 by none; each of these names a test of the model or says what stands in its place.
 
 ## [Part 1. Scope, terms and levels of conformance](../spec/01-scope-and-conformance.md)
 
@@ -39,6 +39,7 @@
 | SPEC-DATA-14 | V-MSG-014 | VT-NET-13 | property | H3 | One byte of a travelling document changed: dropped and asked for again |
 | SPEC-DATA-15 | V-MSG-008 | VT-EVID-04 | property | C2 | From each piece of a pack back to the file's lines; term and owner only from H2 on |
 | SPEC-DATA-17 | V-TREE-042–045 | VT-SET-03 | property | E1 | Copies with unlike prices in random trees: two results, one answer for every shape |
+| SPEC-DATA-18 | V-TREE-053 | VT-PLAN-08 | differential | A2 | A file of many passages comes once in a search by name, and names are counted in files |
 | SPEC-DATA-16 | V-PLAN-058, 061 | VT-VEC-01 | vectors | C4 | A plan of the other form is refused by its code |
 
 ## [Part 3. Text analysis](../spec/03-text.md)
@@ -71,10 +72,10 @@
 | SPEC-PLAN-11 | V-PLAN-021–023; V-TREE-015 | VT-PLAN-01 | vectors | A2 | A title part without title words and the reverse |
 | SPEC-PLAN-12 | V-PLAN-024–028 | VT-PLAN-01 | vectors | A2 | One step outside each range |
 | SPEC-PLAN-13 | V-PLAN-029–030, 048, 058, 061 | VT-VEC-01 | vectors | C4 | Another model, another form, no vectors |
-| SPEC-PLAN-14 | V-PLAN-031–036, 050–051; V-TREE-017–022, 039, 044 | VT-VALUE-04 | property | D2 | Each operator on each kind, a third of the values missing |
+| SPEC-PLAN-14 | V-PLAN-031–036, 050–051; V-TREE-017–022, 039, 044, 050 | VT-VALUE-04 | property | D2 | Each operator on each kind, a third of the values missing |
 | SPEC-PLAN-15 | V-PLAN-037–039; V-TREE-005–006 | VT-VALUE-05 | vectors | D2 | An entry twice, a step without its number |
 | SPEC-PLAN-16 | V-PLAN-040 | VT-VALUE-05 | vectors | D2 | Order by a tag is refused |
-| SPEC-PLAN-17 | V-PLAN-041–042, 049; V-TREE-010–011, 045 | VT-VALUE-08 | property | D5 | Documents without a group are never held back |
+| SPEC-PLAN-17 | V-PLAN-041–042, 049; V-TREE-010–011, 045, 051 | VT-VALUE-08 | property | D5 | Documents without a group are never held back |
 | SPEC-PLAN-18 | V-PLAN-043; V-TREE-012 | VT-VALUE-08 | property | D5 | `show` larger than k refused; the leaf's answer is the same with and without `at_asker` |
 | SPEC-PLAN-19 | V-PLAN-044; V-TREE-024, 040 | VT-VALUE-06 | property | D3 | Counts of documents and of groups against a plain count; a build without facets refuses |
 | SPEC-PLAN-20 | V-PLAN-001 | VT-SET-08 | unit | E2 | The version of the counts in the plan is that of the states which were read |
@@ -82,6 +83,7 @@
 | SPEC-PLAN-22 | V-PLAN-020, 067 | VT-NET-04 | fuzz | H1 | Plans beyond each limit are refused with no list opened, by the counter of lists |
 | SPEC-PLAN-23 | V-PID-006; V-PLAN-057; V-TREE-036–037 | VT-VALUE-06 | property | D3 | Both marks on one field, with two filters on it |
 | SPEC-PLAN-24 | V-PLAN-052–056; V-TREE-038, 040 | VT-VALUE-06 | property | D3 | Open ends, ranges that touch, ranges inside each other, one that is empty |
+| SPEC-PLAN-25 | V-PLAN-068–072; V-TREE-049–050 | VT-PLAN-07 | differential | A2 | Prefixes that end inside a name, at a stroke, in another case; on a value of a record with D2 |
 
 ## [Part 5. Scoring: `bm25-w1`](../spec/05-scoring.md)
 
@@ -97,7 +99,7 @@
 | SPEC-SCORE-08 | V-SCO-001–009 | VT-PLAN-03 | property | A2 | Lists opened in another order, the same bits |
 | SPEC-SCORE-09 | V-SCO-010–015 | VT-PLAN-01 | vectors | A2 | The six vectors with a title |
 | SPEC-SCORE-10 | V-STEP-001–007; V-TREE-007 | VT-VALUE-05 | vectors | D2 | The seven vectors at the edges of a step |
-| SPEC-SCORE-11 | V-SCO-012; V-TREE-015–016 | VT-PLAN-03 | property | A2 | Tied passages: the earliest takes the title |
+| SPEC-SCORE-11 | V-SCO-012; V-TREE-015–016, 051–052 | VT-PLAN-03 | property | A2 | Tied passages: the earliest takes the title |
 | SPEC-SCORE-12 | V-BND-001–003 | VT-PLAN-01 | vectors | A2 | The three bounds; no score above its bound in VT-PLAN-03's draws |
 | SPEC-SCORE-13 | V-COVER-013; V-PLAN-030, 060; V-TREE-027 | VT-VEC-02 | property | C4 | Whole numbers, exact, each kernel |
 | SPEC-SCORE-14 | none | VT-BITS-02 | equal bits | A2 | The engine's stricter form: the nearest binary32 number |

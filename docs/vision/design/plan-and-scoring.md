@@ -23,11 +23,12 @@ score for the same passage in any index and on any machine. On one phone it chan
 
 Measured: a word in more than 10 % of 100,000 files takes 770 µs at the median through `serve`, a word in 1 file 8.8 µs ([measured baseline](../../measured-baseline.md), section 7.3, S7-T3, a loaded Mac).
 
-**Three things found while reading, which matter below:**
+**Four things found while reading, which matter below:**
 
 1. **The two loops add in different orders.** Under `content` a grouped word is moved behind all ungrouped ones (`fuzzy.scorerTerms` appends the groups). Under `both` it stays in its place in the question. With three or more words the last bit of a score can differ between the two.
-2. **A path prefix changes the statistics under `both` and not under `content`.** `filename_field.scoreQuery` counts its passages with `hybrid.inScope`, which includes the prefix; `scope.visibleCollection` leaves the prefix out, as [`title-field-v1`](../../title-field-v1.md) says of the body and the title. So under `both` with a prefix, body and title parts are counted over two different collections and then added.
+2. **A path prefix changes the statistics under `both` and not under `content`.** `filename_field.scoreQuery` counts its passages with `hybrid.inScope`, which includes the prefix; `scope.visibleCollection` leaves the prefix out, as [`title-field-v1`](../../title-field-v1.md) says of the body and the title. So under `both` with a prefix, body and title parts are counted over two different collections and then added. `filename` counts its names inside the prefix too.
 3. **Within one folder index the order of equal scores is already independent of the index.** Passages are stored in path order, and inside a file in the order they were cut ([record v5](../../documents-v5-source-v2-format.md)). So `document_index` order *is* (path, position in the file). It needs only to be written as such.
+4. **Inside one file a tie is broken by a hash.** Both loops give the title's part to the file's best passage, and of two with one score to the one with the **smaller id** (`Titled.better`; `rankChannels`). An id is a hash, so this choice is neither early nor late. The specification says *the earliest* (SPEC-SCORE-11), which a reader understands and another program can repeat. That moves once, with A2.
 
 ## The design
 
@@ -49,10 +50,10 @@ Plan
   groups         []Group
   members        []Member
   text           []u8       all words, end to end
-  filter         ?Filter    commerce part, null today
+  filter         ?Filter    commerce part, null today; roots, labels and prefix stand in `scope`
   order          []OrderKey empty = by score
   score_step     f32        0 = exact score
-  group_cap      ?Cap       null today
+  group_cap      ?Cap       one hit a file for `both`; else null today
   after          ?Cursor    null = first page
 
 Group   { first u32, count u16, need u8, flags u8 }                          8 bytes
@@ -131,7 +132,7 @@ coverage = f32(groups found) / f32(asked)
 title    = title_weight × (sum × coverage)
 ```
 
-It is added to the file's best visible passage, or stands alone on the file's first passage, exactly as `Titled` does. It needs one thing of the store: **all passages of a file are in one index.** That holds today and is a rule from now on ([VD-13](../decisions.md): split by document).
+It is added to the file's best visible passage, **of several with that score the earliest**, or stands alone on the file's first visible passage. `Titled` does the same but for the tie (finding 4). It needs one thing of the store: **all passages of a file are in one index.** That holds today and is a rule from now on ([VD-13](../decisions.md): split by document).
 
 **If VD-22 is decided as option B** (a new rule without coverage): `asked` and the multiplication by coverage go, about 30 lines fewer. The cost is not code: the title weight must be chosen again on the title questions and confirmed on held-out ones, and the order of results changes for good.
 
@@ -141,7 +142,73 @@ One comparison function, used by the leaf, the join and every merger:
 
 `the entries of the plan's order, one after another → score, unless an entry was it → key, bytes → document hash → passage's number`
 
-This is SPEC-MERGE-02. A shop's "step, then its own figure" is two entries of `order`. **The partition is not in it:** it chooses only which of two equal copies is kept. The key is the file's path, with its root before it where an index has more than one root. The hash decides only when two parts hold different states of one key. Within one index a key stands once, so it is never read there. `(key, position)` is what `document_index` means in a folder index now, so **no tie moves** there. In an index made by `import-json` the records may lie in any order; there an exact tie may change once.
+This is SPEC-MERGE-02. A shop's "step, then its own figure" is two entries of `order`. **The partition is not in it:** it chooses only which of two equal copies is kept. The key is the file's path, with its root before it where an index has more than one root. The hash decides only when two parts hold different states of one key. Within one index a key stands once, so it is never read there. `(key, position)` is what `document_index` means in a folder index now, so **no tie between two results moves** there. The tie *inside* a file, which passage gets the title's part, does (finding 4). In an index made by `import-json` the records may lie in any order; there an exact tie may change once.
+
+### `both` and `filename`, as plan and loop
+
+`content` is the plan above. The other two searches of today are plans of the same kind. The rules are those of [part 4, section 6](../spec/04-plan.md#6-the-questions-of-a-folder-of-files-written-as-plans); this is how the engine carries them out.
+
+**`both`**
+
+```
+plan  = make(question) as for `content`: groups, body weights, title weights, title part
+        + group_cap { by: document, most: 1 }
+names = name_plan(question), only for the report (below)
+
+for each file, its passages in the order of the index:
+    best = none
+    for each passage that passes roots, labels, prefix:
+        s = sum of its groups' best parts, in the plan's order
+        if s > best.s: best = this passage             # strictly: the earliest stays
+    t = title part of the file, or 0
+    if best:        offer (best.passage, best.s + t);  report.body.offer(file, best.s)
+    else if t > 0:  offer (first visible passage, t)
+offer keeps the best k by: score, then path, then place in the file
+```
+
+Two facts of the store make this one walk without a table for each file: a file's passages stand together, and the title part of a file is known before the walk (`title_field.scoreQuery` gives it for all files first). For an index whose files do not stand together (`import-json`; `Field.contiguous` is false) the loop keeps a table with one entry a file, as `rankChannels` does now with `slot_of_file`.
+
+**`filename`**
+
+```
+names = for each different typed word, in order: weight = idf(files whose name holds it, all visible files)
+for each file that passes roots, labels, prefix, and whose name holds a word:
+    s = sum of the words' parts; tf, length and mean length are those of the name
+    offer (first visible passage, s)
+```
+
+Same kernel, `k1`, `b` and order. The name is the last part of the path without its ending (`stem`), split by the index's own analyser. No spellings, folded forms or title part: a name search finds what was typed. **If no visible name holds any of the words, the answer is empty**; the loop is not run, since a plan without groups is a shelf that brings everything (SPEC-PLAN-09). The same holds for `content` and `both`.
+
+**The name channel under `both` only reports.** Its scores never enter a sum, and no weight joins the two channels: that was so once (reciprocal ranks) and ended with S5-T2. What the answer says of a hit, and from where:
+
+| In the answer | Is | Comes from |
+| --- | --- | --- |
+| `score` | The sum: body and title. Under `filename` the name's sum | the main list |
+| `ranking.lexical.score`, `.rank` | The file's best passage **without** the title part; its place among the first `candidate_k` files ordered by that score, then path; `null` beyond | `report.body`, a second bounded top fed in the same walk |
+| `ranking.filename.score`, `.rank` | The name's sum; its place among the first `candidate_k`, same order | `names`, run over the name lists |
+| `ranking.title.score` | The title part, or `null` | the main list |
+| `matched_in` | `content` if the body score is above 0, `filename` if the name's is | the two above |
+| `match_sections.*.matched_terms` | The words **as typed**, each once, in order, that stand in the name or in this passage's text. A spelling that was found is not listed here; it stands in `warnings` | the texts of the hits, read again by `filename_response.zig` |
+| `truncated`, `pending_files` | Of what the caller may see | the folder, as now |
+
+So `candidate_k` changes what is reported and never what is found. `leaf.run` takes the two report tops as options that `content` leaves out; nothing of them stands in a plan or crosses to another instance. The memory for a question: 8 bytes for each of `candidate_k` files, twice: 1.6 KB at the default of 100 *(arithmetic)*.
+
+**Where today's two loops differ,** all of it, and what the one loop does:
+
+| | `content` today | `both` today | One loop |
+| --- | --- | --- | --- |
+| Body counts under a path prefix | all the caller may see | only inside the prefix; `filename` too | all the caller may see ([VD-50](../decisions.md)). **Moves `both` and `filename` with a prefix** |
+| Grouped words in the sum | after all others | in their place | in their place. Moves `content` |
+| Title words in the sum | in byte order | the same function | in the question's order. Moves both |
+| Best passage of a file, on a tie | smaller id | smaller id | the earliest. Moves both |
+| Results for one file | several | one | the cap in the plan |
+| Order of equal scores | place in the index | path, then id | the one comparison below ([order](#the-order-of-results)); equal to both in a folder index |
+| `score` in the answer | `1 / (60 + rank)`, also with words alone | the sum | **each stays as it is**; the writer of the answer does it, not the loop |
+| `candidate_k` | cuts after the sum, never under `top_k` places | cuts no list; bounds the reported ranks | the same |
+| Modes | words, vectors, both joined | words only, else `InvalidRetrievalMode` | the same refusal |
+| `candidate_k` below `top_k` | allowed | `CandidateDepthTooSmall` | the same refusal |
+| Index without name sections | searches | `FilenameIndexUnavailable` | the same refusal |
+| Engine opened without its folder, so without a title field (only inside the library's own tests and tools) | no title part | reciprocal ranks of the two channels | no title part; **the old joining by rank goes** with `fuse` |
 
 ### Concurrency
 
@@ -153,8 +220,9 @@ A plan is read-only. Many threads may run one plan over many indexes. The kernel
 | --- | --- | --- |
 | Grouped words added in their place, not at the end (`content`) | Questions of three words or more, with a group that is not last | Last bit or two of `f32`; order only between almost equal scores |
 | Title words added in question order, not byte order | Files whose title holds three or more of the words | The same |
+| Of two passages of one file with the same best score, the title's part goes to the earlier and no longer to the one with the smaller id | `content`: which of the two stands higher. `both`: which passage is cited | Exact ties in one file only. In the Python reference: 4 of 1,211 places of `both` on J2's questions |
 | Our own logarithm | Any score | The last bit, where the platform's `logf` was not the nearest value. How many: unknown, step A2 counts them |
-| Body statistics under `both` with a path prefix follow the rule of `content` | `both` with a prefix only | **A real change of scores and maybe of order.** It needs a decision: [VD-50](../decisions.md) |
+| Statistics under `both` and `filename` with a path prefix follow the rule of `content` | These two with a prefix only | **A real change of scores and maybe of order.** It needs a decision: [VD-50](../decisions.md) |
 | Ties in `import-json` indexes | Exact ties only | Rare |
 
 They are taken **together, in one release,** so that scores move once.
@@ -176,14 +244,16 @@ They are taken **together, in one release,** so that scores move once.
 ## How it is proven
 
 1. **The kernel alone** (step A1): today's loops call the prepared kernel. **All bytes of all answers equal** on the J2, 181-question and 58-case sets. *Stop:* one differing byte, or under 5 % gain on words in over 10 % of files *and* any other class slower beyond the timing rule. Then A1 is dropped and the kernel comes with A2.
-2. **The plan** (step A2): old and new side by side on the same sets and on all 480 WANDS questions. For each question: equal list, equal order. Every pair that changed places must have had old scores within 4 units in the last place of each other, except the class "`both` with a prefix", listed apart. *Stop:* any other change of order.
+2. **The plan** (step A2): old and new side by side on the same sets and on all 480 WANDS questions. For each question: equal list, equal order. Every pair that changed places must have had old scores within 4 units in the last place of each other, except the class "`both` or `filename` with a prefix", listed apart, and a tie between passages of one file, listed apart with both ids. *Stop:* any other change of order.
+   **For `both` this can be measured,** and needs no judged case, since old is compared with new: every question of all sets is asked three times, as `content`, `both` and `filename`, whatever field its set uses. Compared are the files, their order, the passage cited, and `score` within 4 units. The report's own fields (ranks, `matched_in`, `matched_terms`) must be equal, but for the ranks of files whose body scores lie within 4 units.
+   **With a prefix,** the same questions are asked under the prefix of a folder that holds some of their answers, in two steps that keep the causes apart. First the test build makes its weights from counts *inside* the prefix, as `both` does today: the 4 units must hold here too. If they do, the loop is right, and what moves next moves by the rule alone. Then the weights of VD-50: every change of place is listed, and the judged path-prefix cases say whether it is better ([VQ-202](../open-questions.md)).
 3. **Quality gate**: `scripts/j2_gate.py`, 290 questions, passes; the two project sets lose no complete answer.
 4. **Bits**: a digest of all scores of a fixed set (weights, parts, sums, as hexadecimal), equal on macOS arm64, Linux x86-64 (the repository's checks), an iPhone and an Android phone, and in debug, `ReleaseFast` and `ReleaseSmall`. *Stop:* a difference that the written order of operations does not explain.
 5. **Same as the reference**: the Python reference makes the same plan (weights compared as bits) and the same scores.
 
 ## What it needs from the maintainer
 
-VD-03, VD-22 (as assumed), and [VD-50](../decisions.md): statistics under a path prefix.
+VD-03, VD-22 (as assumed), and [VD-50](../decisions.md): statistics under a path prefix, for `both` and `filename`.
 
 ## Alternatives refused
 
