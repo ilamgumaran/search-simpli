@@ -638,8 +638,12 @@ def measure(data: Path, work: Path, settings: dict) -> None:
 
 # --------------------------------------------------------------------- report --
 
+def _number(x):
+    return f"{x:,.0f}" if x == int(x) else f"{x:,.1f}"
+
+
 def _count(f):
-    return "-" if f[0] is None else f"{f[0]:,.0f} ({f[1]:,.0f} to {f[2]:,.0f})"
+    return "-" if f[0] is None else f"{_number(f[0])} ({_number(f[1])} to {_number(f[2])})"
 
 
 def _percent(f):
@@ -713,7 +717,7 @@ def render(results: dict) -> str:
         if level["parts"] == 1000:
             left = level["required"][str(MAIN_THRESHOLD)]["left_median"][0]
             lines.extend(["", f"Warning line of VT-NET-01 (more than half the parts left at 1,000, required word): "
-                              f"{'CROSSED' if left > 500 else 'not crossed'}, median {left:,.0f} of 1,000."])
+                              f"{'CROSSED' if left > 500 else 'not crossed'}, median {_number(left)} of 1,000."])
     return "\n".join(lines) + "\n"
 
 

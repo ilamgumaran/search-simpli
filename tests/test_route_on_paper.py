@@ -167,6 +167,9 @@ class Pieces(unittest.TestCase):
         self.assertEqual(route.percentile90([1, 1, 1, 3]), 3)
         self.assertEqual(route.found_share([0, 1, 2, 3], [5, 6, 5, 7], {5}), 0.5)
 
+    def test_a_median_on_a_half_is_printed_as_it_is(self):
+        self.assertEqual(route._count([70.5, 60, 1113.5]), "70.5 (60 to 1,113.5)")
+
     def test_bootstrap_spread(self):
         half = [0.0, 1.0] * 50
         figure, low, high = route.spread(half, route.mean, 2000, 1, "n")
