@@ -90,6 +90,12 @@ pub const FileListing = struct {
 
 pub const ScopeError = error{ NoFolder, OutOfMemory };
 
+/// S6-T27: each evidence record's `also_in`, from the copies held beside the
+/// results (`Engine.resultCopies`).
+fn setCopies(engine: engine_module.Engine, allocator: std.mem.Allocator, results: []const hybrid.Result, query_vector: []const f32, options: hybrid.SearchOptions, evidence_output: []engine_module.Evidence) !void {
+    for (try engine.resultCopies(allocator, results, query_vector, options), evidence_output) |copies, *evidence| evidence.also_in = copies;
+}
+
 pub const Service = struct {
     engine: engine_module.Engine,
     /// S3-T3: the generation's roots, pending files, statistics and source
@@ -141,7 +147,10 @@ pub const Service = struct {
             if (titled_options.title == null and options.retrieval_mode != .vector)
                 titled_options.title = try folder.titleField();
         }
-        const results = try engine.queryTraced(
+        // S6-T27: `collapse = exact` is its own walk over the same ranking.
+        const results = if (options.collapse == .exact)
+            try engine.queryCollapsed(allocator, query_text, query_vector, result_output, titled_options, trace)
+        else try engine.queryTraced(
             allocator,
             query_text,
             query_vector,
@@ -153,6 +162,8 @@ pub const Service = struct {
         for (results, evidence_output[0..results.len]) |result, *evidence| {
             evidence.* = service.engine.evidence(result);
         }
+        // S6-T27: the copies are held beside the results.
+        if (options.collapse == .exact) try @call(.never_inline, setCopies, .{ service.engine, allocator, results, query_vector, options, evidence_output[0..results.len] });
         return evidence_output[0..results.len];
     }
 

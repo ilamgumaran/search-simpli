@@ -1,0 +1,5 @@
+#!/bin/bash
+set -o pipefail
+n=$(mktemp <scratch>/scen-log/call.XXXXXXXX)
+printf '%s\0' "$@" > "$n.args"
+<scratch>/main-bin/bin/searchd "$@" | tee "$n.out"

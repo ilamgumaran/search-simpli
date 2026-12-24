@@ -1,0 +1,11 @@
+rounds skipped 0
+nat: 40 pairs, load 2.22 to 2.61, main first in 20
+  sum of 210 requests              main    10.114  head    10.341 ms; paired diff +0.227 [+0.207, +0.249] (96.2 %)
+  open (median of 10 a process)    main     3.512  head     3.498 ms; paired diff -0.012 [-0.033, +0.008] (96.2 %)
+  handle at rest                   main    12.016  head    12.000 MiB; paired diff +0.000 [-0.016, +0.000] (96.2 %)
+  footprint after the queries      main    16.281  head    16.375 MiB; paired diff +0.031 [-0.016, +0.094] (96.2 %)
+terms: 40 pairs, load 2.22 to 2.61, main first in 20
+  sum of 210 requests              main    13.639  head    13.736 ms; paired diff +0.113 [+0.076, +0.137] (96.2 %)
+  open (median of 10 a process)    main     3.369  head     3.337 ms; paired diff -0.009 [-0.027, +0.004] (96.2 %)
+  handle at rest                   main    10.016  head    10.016 MiB; paired diff +0.000 [+0.000, +0.000] (96.2 %)
+  footprint after the queries      main    14.313  head    14.289 MiB; paired diff -0.016 [-0.062, +0.016] (96.2 %)

@@ -1,0 +1,21 @@
+rounds skipped 0
+nat: 40 processes, load 3.25 to 3.94
+  content  per_file default median 0.010 ms; added a query: median +0.000, largest +0.003 ms; mean over the set +0.000 [-0.000, +0.000]
+  content  exact    default median 0.010 ms; added a query: median +0.687, largest +1.163 ms; mean over the set +0.683 [+0.680, +0.686]
+  content  both     default median 0.010 ms; added a query: median +0.688, largest +1.148 ms; mean over the set +0.684 [+0.679, +0.687]
+  both     per_file default median 0.037 ms; added a query: median +0.003, largest +0.049 ms; mean over the set +0.008 [+0.007, +0.010]
+  both     exact    default median 0.037 ms; added a query: median +0.709, largest +1.497 ms; mean over the set +0.713 [+0.711, +0.721]
+  both     both     default median 0.037 ms; added a query: median +0.716, largest +1.513 ms; mean over the set +0.724 [+0.721, +0.728]
+  filename per_file default median 0.017 ms; added a query: median +0.000, largest +0.000 ms; mean over the set +0.000 [+0.000, +0.000]
+  filename exact    default median 0.017 ms; added a query: median +0.000, largest +0.000 ms; mean over the set +0.000 [-0.002, +0.002]
+  filename both     default median 0.017 ms; added a query: median +0.000, largest +0.001 ms; mean over the set +0.000 [-0.000, +0.000]
+terms: 40 processes, load 3.25 to 3.94
+  content  per_file default median 0.027 ms; added a query: median -0.000, largest +0.004 ms; mean over the set +0.000 [-0.000, +0.000]
+  content  exact    default median 0.027 ms; added a query: median +0.686, largest +1.176 ms; mean over the set +0.606 [+0.604, +0.610]
+  content  both     default median 0.027 ms; added a query: median +0.685, largest +1.158 ms; mean over the set +0.607 [+0.604, +0.608]
+  both     per_file default median 0.045 ms; added a query: median +0.006, largest +0.060 ms; mean over the set +0.010 [+0.009, +0.012]
+  both     exact    default median 0.045 ms; added a query: median +0.709, largest +1.488 ms; mean over the set +0.645 [+0.638, +0.651]
+  both     both     default median 0.045 ms; added a query: median +0.717, largest +1.523 ms; mean over the set +0.652 [+0.648, +0.657]
+  filename per_file default median 0.017 ms; added a query: median +0.000, largest +0.000 ms; mean over the set +0.000 [+0.000, +0.001]
+  filename exact    default median 0.017 ms; added a query: median +0.000, largest +0.000 ms; mean over the set -0.000 [-0.002, +0.002]
+  filename both     default median 0.017 ms; added a query: median +0.000, largest +0.001 ms; mean over the set +0.000 [-0.000, +0.000]

@@ -1,0 +1,19 @@
+#!/usr/bin/env python3
+"""S6-T27 note: a rough cost of a deeper fetch, over `serve` (one process, one
+request at a time, wall time per request including the pipe; median of N)."""
+import json, subprocess, sys, time, statistics
+binary, index = sys.argv[1], sys.argv[2]
+p = subprocess.Popen([binary, "serve", index], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
+def ask(params):
+    p.stdin.write(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "search_knowledge", "params": params}) + "\n"); p.stdin.flush()
+    return p.stdout.readline()
+for query in ("system", "hybrid retrieval", "bazecha"):
+    for field in ("content", "both"):
+        for top_k, cand in ((10, 100), (100, 100), (10, 200), (100, 400)):
+            params = {"query": query, "top_k": top_k, "candidate_k": cand, "retrieval_mode": "lexical", "search_field": field}
+            for _ in range(20): ask(params)
+            times = []
+            for _ in range(200):
+                t = time.perf_counter(); ask(params); times.append(time.perf_counter() - t)
+            print(f"{query!r:20} {field:8} top_k {top_k:3} candidate_k {cand:3}: median {statistics.median(times)*1e3:.3f} ms")
+p.stdin.close(); p.wait()

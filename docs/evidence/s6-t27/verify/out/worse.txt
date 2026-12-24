@@ -1,0 +1,32 @@
+ 6:11  up 78 days, 10:13, 4 users, load averages: 2.75 3.26 3.36
+{"case": "A lastbyte top_k 10 content default", "p50_ms": 0.182, "max_ms": 0.184, "footprint_mb": 42.3, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 10 content collapse exact", "p50_ms": 270.629, "max_ms": 281.421, "footprint_mb": 42.3, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 10 content exact + per_file 5", "p50_ms": 288.586, "max_ms": 296.256, "footprint_mb": 42.3, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 10 filename default", "p50_ms": 0.541, "max_ms": 0.586, "footprint_mb": 45.2, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 10 filename collapse exact", "p50_ms": 272.931, "max_ms": 273.669, "footprint_mb": 45.3, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 10 filename exact + per_file 5", "p50_ms": 273.506, "max_ms": 283.225, "footprint_mb": 45.3, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 10 both default", "p50_ms": 0.581, "max_ms": 0.594, "footprint_mb": 45.4, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 10 both collapse exact", "p50_ms": 274.893, "max_ms": 289.474, "footprint_mb": 45.4, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 10 both exact + per_file 5", "p50_ms": 274.21, "max_ms": 274.437, "footprint_mb": 45.4, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 100 content default", "p50_ms": 0.304, "max_ms": 0.309, "footprint_mb": 45.4, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 100 content collapse exact", "p50_ms": 2842.236, "max_ms": 2873.799, "footprint_mb": 45.5, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 100 content exact + per_file 5", "p50_ms": 2874.157, "max_ms": 2914.55, "footprint_mb": 45.6, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 100 filename default", "p50_ms": 4.123, "max_ms": 4.241, "footprint_mb": 48.5, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 100 filename collapse exact", "p50_ms": 2889.531, "max_ms": 2930.617, "footprint_mb": 48.7, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 100 filename exact + per_file 5", "p50_ms": 2891.421, "max_ms": 3006.624, "footprint_mb": 48.8, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 100 both default", "p50_ms": 4.194, "max_ms": 4.314, "footprint_mb": 48.9, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 100 both collapse exact", "p50_ms": 2953.114, "max_ms": 3025.372, "footprint_mb": 49.1, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "A lastbyte top_k 100 both exact + per_file 5", "p50_ms": 2887.941, "max_ms": 2975.575, "footprint_mb": 49.1, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "B roots200 content no scope", "p50_ms": 14.689, "max_ms": 14.95, "footprint_mb": 60.3, "results": 1, "also_in": 20, "also_in_more": 9979}
+{"case": "B roots200 both no scope", "p50_ms": 56.898, "max_ms": 57.21, "footprint_mb": 60.5, "results": 1, "also_in": 20, "also_in_more": 9979}
+{"case": "B roots200 content roots [r000]", "p50_ms": 2.034, "max_ms": 2.107, "footprint_mb": 60.5, "results": 1, "also_in": 20, "also_in_more": 29}
+{"case": "B roots200 both roots [r000]", "p50_ms": 2.005, "max_ms": 2.139, "footprint_mb": 60.5, "results": 1, "also_in": 20, "also_in_more": 29}
+{"case": "B roots200 content roots all 200 stated", "p50_ms": 14.76, "max_ms": 15.066, "footprint_mb": 61.2, "results": 1, "also_in": 20, "also_in_more": 9979}
+{"case": "B roots200 both roots all 200 stated", "p50_ms": 56.263, "max_ms": 57.28, "footprint_mb": 61.2, "results": 1, "also_in": 20, "also_in_more": 9979}
+Traceback (most recent call last):
+  File "<repo>/docs/evidence/s6-t27/verify/worse.py.txt", line 157, in <module>
+    h = lib.ss_open(str(build(variant.split()[0], two, ch)).encode())
+  File "<repo>/docs/evidence/s6-t27/verify/worse.py.txt", line 132, in build
+    assert done.returncode == 0, done.stderr
+AssertionError: b'searchd: SS_ERR_CAPACITY: 10010 changes is over the 10000-change batch cap\n'
+ 6:15  up 78 days, 10:17, 4 users, load averages: 3.02 3.28 3.36

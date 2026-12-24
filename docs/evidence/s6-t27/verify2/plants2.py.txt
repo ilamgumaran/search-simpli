@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""S6-T27 verifier, second pass: faults planted one at a time in a SCRATCH COPY
+of Rework 1's head (a `git archive` of 4581b54, never a repository, never
+committed). Each plant: write the planted file(s), build what it touches (Debug
+`searchd`; `zig build lib -Doptimize=ReleaseSmall` when the library is touched,
+loaded through SEARCH_SIMPLI_LIBRARY_PATH), run the Zig suite (`zig build test`,
+Debug) when the plant is in the engine, run tests/test_passages_interfaces.py
+when asked, restore every file from its `.orig` and check it.
+
+    plants2.py PLANT_TREE OUT.txt NAMES
+
+PLANT_TREE holds `<file>.orig` beside each planted file (the head's bytes).
+"""
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+tree, out = Path(sys.argv[1]), Path(sys.argv[2])
+only = sys.argv[3].split(",")
+POISON = (Path(__file__).parent / "poison_test.zig.txt").read_text()
+
+P = "zig/src/core/passages.zig"
+F = "zig/src/core/filename_field.zig"
+SCOPE_THEN_FIND = ("            if (!hybrid.inScope(document, i, options)) continue;\n"
+                   "            const j = seen.find(document.text) orelse continue;\n")
+FIND_THEN_SCOPE = ("            const j = seen.find(document.text) orelse continue;\n"
+                   "            if (!hybrid.inScope(document, i, options)) continue;\n")
+EXTRA_CHECK = ("            if (collapse) {\n                const text = body_docs[bi].text;\n"
+               "                if (seen.find(text) != null) continue;\n"
+               "                try seen.add(allocator, text, listed.items.len);\n            }\n")
+END = None  # marker: append the replacement at the end of the file
+
+# name: ([(file, old, new), ...], zig_tests, python_test, library)
+PLANTS = {
+    "poison-head": ([(P, END, POISON)], True, False, False),
+    "poison-f1": ([(P, END, POISON), (P, SCOPE_THEN_FIND, FIND_THEN_SCOPE)], True, False, False),
+    "f1-order": ([(P, SCOPE_THEN_FIND, FIND_THEN_SCOPE)], True, True, True),
+    "f3-extra": ([(F, EXTRA_CHECK, "")], True, True, True),
+    "hash-const": ([(P, "    return hasher.final();\n", "    _ = hasher.final();\n    return 0;\n")], True, True, True),
+    "hash-const-noconfirm": ([(P, "    return hasher.final();\n", "    _ = hasher.final();\n    return 0;\n"),
+                              (P, "            if (equalNormalised(entry.text, text)) return entry.owner;\n",
+                               "            return entry.owner;\n")], True, True, True),
+    "http-labels": ([("zig/src/interfaces/main.zig", "    defer served.close();\n\n    var loopback",
+                      "    defer served.close();\n    served.server.caller.labels = &.{};\n\n    var loopback")],
+                    False, True, False),
+    "more-unscoped": ([
+        (P, "    for (chunks, takes_part, 0..) |chunk, part, j| if (part) try seen.add(allocator, documents[chunk].text, j);\n",
+         "    for (chunks, takes_part, 0..) |chunk, part, j| if (part) try seen.add(allocator, documents[chunk].text, j);\n"
+         "    const hidden_more = try allocator.alloc(usize, chunks.len);\n    @memset(hidden_more, 0);\n"),
+        (P, SCOPE_THEN_FIND,
+         "            if (!hybrid.inScope(document, i, options)) {\n"
+         "                if (seen.find(document.text)) |hj| hidden_more[hj] += 1;\n                continue;\n            }\n"
+         "            const j = seen.find(document.text) orelse continue;\n"),
+        (P, "    for (lists, out) |*list, *copies| {\n", "    for (lists, out, hidden_more) |*list, *copies, hm| {\n"),
+        (P, "        copies.* = .{ .list = list.items[0..kept], .more = list.items.len - kept };\n",
+         "        copies.* = .{ .list = list.items[0..kept], .more = list.items.len - kept + hm };\n")],
+        True, True, True),
+    "engine-r1-off": ([
+        (P, "    if (result.lexical_score > (result.title_score orelse 0)) return true;\n",
+         "    if (result.lexical_score >= 0) return true;\n"),
+        (F, "        const matched = scored.body_scores[candidate.document_index] > 0;\n",
+         "        const matched = scored.body_scores[candidate.document_index] >= 0;\n")], True, True, True),
+    "engine-vector-rule-off": ([
+        (P, "    return with_vector and result.semantic_rank != null;\n", "    _ = with_vector;\n    return false;\n")],
+        True, True, True),
+    "engine-r6-off": ([
+        (F, "    if (da.start_line != db.start_line) return da.start_line < db.start_line;\n"
+            "    if (da.end_line != db.end_line) return da.end_line < db.end_line;\n", "")], True, True, True),
+    "ref-r1-off": ([
+        ("src/search_platform/core.py",
+         "        return identifier in body_matched or (with_vector and identifier in vector_ranks)\n",
+         "        return True\n"),
+        ("src/search_platform/core.py", "        matched = raw.get(chunk[\"id\"], 0.0) > 0.0\n",
+         "        matched = True\n")], False, True, False),
+    "ref-r6-off": ([
+        ("src/search_platform/core.py",
+         'key=lambda c: (-raw[c["id"]], c["start_line"], c["end_line"], c["id"].encode("utf-8")))',
+         'key=lambda c: (-raw[c["id"]], c["id"].encode("utf-8")))')], False, True, False),
+}
+
+
+def run(argv, cwd, env=None, timeout=5400):
+    return subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True, timeout=timeout)
+
+
+log = []
+for name in only:
+    edits, zig_tests, python_test, library = PLANTS[name]
+    files = sorted({rel for rel, _, _ in edits})
+    originals = {rel: (tree / (rel + ".orig")).read_text() for rel in files}
+    planted = dict(originals)
+    for rel, old, new in edits:
+        if old is END:
+            planted[rel] += new
+        else:
+            assert planted[rel].count(old) == 1, (name, rel, planted[rel].count(old))
+            planted[rel] = planted[rel].replace(old, new)
+    for rel in files:
+        (tree / rel).write_text(planted[rel])
+    lines = [f"== {name}: {', '.join(files)}"]
+    try:
+        if zig_tests:
+            z = run(["zig", "build", "test", "--summary", "failures"], tree / "zig")
+            text = z.stdout + z.stderr
+            failed = sorted({m for m in re.findall(r"'([^']*test\.[^']*)' failed", text)})
+            crashes = [l.strip()[:160] for l in text.splitlines()
+                       if re.search(r"Segmentation|signal|panic|aborted|terminated|Bus error|exited with", l)][:4]
+            summary = [l.strip() for l in text.splitlines() if re.search(r"\d+ pass(ed)?|tests? (passed|failed)|Build Summary", l)][:6]
+            lines.append(f"  zig build test (Debug): exit {z.returncode}; failing tests named: {len(failed)}")
+            lines += [f"    {t}" for t in failed[:12]]
+            lines += [f"    crash: {c}" for c in crashes]
+            lines += [f"    {s}" for s in summary]
+            if z.returncode != 0 and not failed and not crashes:
+                lines.append("    tail: " + " | ".join(text.strip().splitlines()[-6:])[:900])
+        if python_test:
+            built = run(["zig", "build"], tree / "zig")
+            if built.returncode != 0:
+                lines.append(f"  zig build FAILED: {built.stderr[-1500:]}")
+                raise RuntimeError
+            env = dict(os.environ, SEARCHD_BINARY=str(tree / "zig/zig-out/bin/searchd"))
+            env.pop("SEARCH_SIMPLI_LIBRARY_PATH", None)
+            if library:
+                built = run(["zig", "build", "lib", "-Doptimize=ReleaseSmall"], tree / "zig")
+                if built.returncode != 0:
+                    lines.append(f"  zig build lib FAILED: {built.stderr[-1500:]}")
+                    raise RuntimeError
+                env["SEARCH_SIMPLI_LIBRARY_PATH"] = str(tree / "zig/zig-out/lib/aarch64-macos/libsearch_simpli.dylib")
+            done = run([sys.executable, "-m", "unittest", "tests.test_passages_interfaces"], tree, env)
+            found = [l for l in done.stderr.splitlines() if l.startswith(("FAIL:", "ERROR:"))]
+            tests = sorted({l.split(" (")[0].split(": ")[1] for l in found})
+            tail = [l for l in done.stderr.splitlines() if l.startswith(("Ran ", "OK", "FAILED"))]
+            lines.append(f"  test_passages_interfaces: exit {done.returncode}; {len(found)} failing (sub)tests in "
+                         f"{len(tests)} tests: {', '.join(tests) or 'none'}; {' | '.join(tail)}")
+    except RuntimeError:
+        pass
+    finally:
+        for rel in files:
+            (tree / rel).write_text(originals[rel])
+            lines.append(f"  restored {rel}: {(tree / rel).read_text() == originals[rel]}")
+    log += lines
+    print("\n".join(lines), flush=True)
+out.write_text("\n".join(log) + "\n")

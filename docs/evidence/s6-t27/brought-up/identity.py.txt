@@ -1,0 +1,156 @@
+"""Ruling U3: main's and the head's build, neither field sent (and both at their defaults), byte for byte.
+identity.py MAIN_TREE HEAD_TREE CORPUS WORK"""
+import filecmp, json, re, socket, subprocess, sys, urllib.request
+from pathlib import Path
+
+main_t, head_t, corpus, work = map(Path, sys.argv[1:5])
+drv = Path(__file__).parent
+work.mkdir(parents=True)
+B = {"main": main_t / "out/bin/searchd", "head": head_t / "out/bin/searchd"}
+LIB = {"main": main_t / "out/lib/aarch64-macos/libsearch_simpli.dylib", "head": head_t / "out/lib/aarch64-macos/libsearch_simpli.dylib"}
+FIELDS = ("content", "filename", "both")
+compared = {}
+def note(group, same, n=1):
+    c, d = compared.get(group, (0, 0))
+    compared[group] = (c + n, d + (0 if same else 1))
+def run(who, args, stdin=None):
+    p = subprocess.run([str(B[who]), *args], input=stdin, capture_output=True, timeout=1800)
+    return p.returncode, p.stdout, p.stderr
+def same_dir(a, b, group):
+    names = lambda d: sorted(p.name for p in d.iterdir() if p.name != "WRITER.LOCK")
+    note(group + " (file list)", names(a) == names(b))
+    for n in names(a):
+        note(group, (b / n).exists() and filecmp.cmp(a / n, b / n, shallow=False))
+
+idx = {}
+for who in ("main", "head"):
+    idx[who] = work / f"idx-{who}"
+    code, out, err = run(who, ["index", str(corpus), "--out", str(idx[who]), "--filename-index"])
+    assert code == 0, err
+same_dir(idx["main"], idx["head"], "index files, walk")
+
+# An index from batches: two roots, labels, waiting entries; then an update.
+import base64
+def batch(files, extra):
+    return [{"op": "add", "root_id": "home" if i % 3 else "school", "path": str(f.relative_to(corpus)),
+             "content_base64": base64.b64encode(f.read_bytes()).decode(),
+             **({"required_labels": ["tenant:acme"]} if i % 17 == 0 else {})} for i, f in files] + extra
+files = list(enumerate(sorted(corpus.glob("*/*.md"))))[:2400]
+roots = [{"root_id": r, "label": r, "kind": "host"} for r in ("home", "school")]
+pend = [{"op": "pending", "root_id": "home", "path": f"later/waiting-{i:03d}.md", "size": 100 + i} for i in range(200)]
+(work / "b1.json").write_text(json.dumps({"roots": roots, "changes": batch(files[:2000], pend)}))
+(work / "b2.json").write_text(json.dumps({"roots": roots, "changes": batch(files[2000:], [])}))
+app = {}
+for who in ("main", "head"):
+    app[who] = work / f"app-{who}"
+    for b in ("b1", "b2"):
+        code, out, err = run(who, ["apply", str(app[who]), "--changes", str(work / f"{b}.json"), "--filename-index"])
+        assert code == 0, err
+        note("apply report", True)
+        (work / f"apply-{who}-{b}.txt").write_bytes(out)
+    for b in ("b1", "b2"):
+        pass
+for b in ("b1", "b2"):
+    note("apply report", (work / f"apply-main-{b}.txt").read_bytes() == (work / f"apply-head-{b}.txt").read_bytes())
+same_dir(app["main"], app["head"], "index files, apply")
+
+# Queries: words of the corpus by frequency rank, pairs, names, a sentence piece.
+from collections import Counter
+freq = Counter()
+for _, f in files:
+    freq.update(re.findall(r"[a-z]{4,}", f.read_text()))
+ranked = [w for w, _ in freq.most_common()]
+queries = [ranked[i] for i in range(0, len(ranked), max(1, len(ranked) // 30))][:30]
+queries += [f"{ranked[i]} {ranked[i + 7]}" for i in range(0, 60, 5)]
+queries += [f.stem.rsplit("-", 1)[0] for _, f in files[5:300:25]]
+queries += ["next gathering box", "notes", "zzqqxx"]
+(work / "queries.json").write_text(json.dumps(queries))
+
+STATED = ["--per-file", "1", "--collapse", "none"]
+for q in queries:
+    for field in FIELDS:
+        for form in (["query", "--json"], ["query"], ["evidence", "--json"], ["evidence"]):
+            args = [form[0], str(idx["main"]), q, *form[1:], "--search-field", field, "--top-k", "10"]
+            m = run("main", args)
+            note("command line query/evidence, unset", run("head", args) == m)
+            note("command line query/evidence, defaults stated", run("head", args + STATED) == m)
+for q in queries[::9]:
+    for field in FIELDS:
+        for form in (["--json"], []):
+            args = ["search", str(corpus), q, *form, "--search-field", field, "--top-k", "10"]
+            m = run("main", args)
+            note("command line search, unset", run("head", args) == m)
+            note("command line search, defaults stated", run("head", args + STATED) == m)
+
+reqs = [{"query": q, "top_k": k, "retrieval_mode": "lexical", "search_field": f, **({"path_prefix": "group-1"} if k == 3 else {})}
+        for q in queries for f in FIELDS for k in (10, 3)]
+reqs += [{"query": q} for q in queries]
+def rpc(requests):
+    return ("\n".join(json.dumps({"jsonrpc": "2.0", "id": i, "method": "search_knowledge", "params": r}) for i, r in enumerate(requests)) + "\n").encode()
+stated = [r | {"per_file": 1, "collapse": "none"} for r in reqs]
+nulls = [r | {"per_file": None, "collapse": None} for r in reqs]
+for index in (idx["main"], app["main"]):
+    m = run("main", ["serve", str(index)], rpc(reqs))
+    ml = m[1].splitlines()
+    for group, rows in (("serve, unset", reqs), ("serve, defaults stated", stated), ("serve, nulls", nulls)):
+        h = run("head", ["serve", str(index)], rpc(rows)); hl = h[1].splitlines()
+        assert len(ml) == len(reqs)
+        for i in range(len(reqs)):
+            note(group, i < len(hl) and hl[i] == ml[i])
+
+def http(who, rows):
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]
+    server = subprocess.Popen([str(B[who]), "serve", str(idx["main"]), "--http", f"127.0.0.1:{port}"],
+                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    try:
+        assert server.stderr.readline().startswith("serving http")
+        return [urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}/", data=json.dumps(
+            {"jsonrpc": "2.0", "id": i, "method": "search_knowledge", "params": r}).encode()), timeout=60).read()
+            for i, r in enumerate(rows)]
+    finally:
+        server.kill(); server.wait(); server.stderr.close()
+m = http("main", reqs[:120])
+for group, rows in (("HTTP, unset", reqs[:120]), ("HTTP, defaults stated", stated[:120])):
+    for a, b in zip(m, http("head", rows)):
+        note(group, a == b)
+
+def mcp(who, rows):
+    msgs = [{"jsonrpc": "2.0", "id": "init", "method": "initialize", "params": {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "u3", "version": "0"}}},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"}, {"jsonrpc": "2.0", "id": "list", "method": "tools/list"}]
+    msgs += [{"jsonrpc": "2.0", "id": i, "method": "tools/call", "params": {"name": "search_knowledge", "arguments": r}} for i, r in enumerate(rows)]
+    p = run(who, ["mcp", str(idx["main"])], ("\n".join(json.dumps(x) for x in msgs) + "\n").encode())
+    return p[1].splitlines()
+ml = mcp("main", reqs)
+for group, rows in (("mcp call, unset", reqs), ("mcp call, defaults stated", stated)):
+    hl = mcp("head", rows)
+    for a, b in zip(ml[2:], hl[2:]):
+        note(group, a == b)
+    note(group + " (count)", len(ml) == len(hl))
+    note("mcp initialize but version", ml[0].replace(b"2.12.0", b"2.13.0") == hl[0])
+    # tools/list: the only allowed difference is search_knowledge's schemas.
+    tm, th = json.loads(ml[1])["result"]["tools"], json.loads(hl[1])["result"]["tools"]
+    others = [t for t in tm if t["name"] != "search_knowledge"]
+    note("mcp tools/list, other tools", others == [t for t in th if t["name"] != "search_knowledge"])
+    a = next(t for t in tm if t["name"] == "search_knowledge"); b = next(t for t in th if t["name"] == "search_knowledge")
+    added_in = sorted(set(b["inputSchema"]["properties"]) - set(a["inputSchema"]["properties"]))
+    print("tools/list search_knowledge: input properties added", added_in, "names", len(tm), len(th))
+
+for index, tag in ((idx["main"], "walk"), (app["main"], "apply")):
+    dumps = {}
+    for who, mode in (("main", "plain"), ("head", "plain"), ("head", "stated"), ("head", "nulls")):
+        out = work / f"lib-{tag}-{who}-{mode}.json"
+        p = subprocess.run([sys.executable, "-I", str(drv / "libdump.py"), str(LIB[who]), str(index), str(work / "queries.json"), str(out), mode], capture_output=True, text=True)
+        assert p.returncode == 0, p.stderr
+        print(tag, who, mode, p.stdout.strip())
+        dumps[(who, mode)] = json.loads(out.read_text())
+    m = dumps[("main", "plain")]
+    for mode in ("plain", "stated", "nulls"):
+        h = dumps[("head", mode)]
+        for i in range(len(h)):
+            note(f"library, {tag}, {mode}", h[i] == m[i])
+
+total = bad = 0
+for group, (c, d) in compared.items():
+    print(f"{group}: {c} compared, {d} differ"); total += c; bad += d
+print(f"TOTAL {total} compared, {bad} differ")

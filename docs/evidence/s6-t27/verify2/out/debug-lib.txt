@@ -1,0 +1,34 @@
+== main fc8058c (git archive), zig build lib (Debug):
+zig build lib: SS_ANDROID_NDK is not set; skipping the aarch64-linux-android libraries.
+lib
++- install search_simpli
+   +- compile lib search_simpli Debug aarch64-ios.17.0 1 errors
+error: undefined symbol: __dyld_get_image_header_containing_address
+    note: referenced by <scratch>/maindbg/zig/.zig-cache/o/14de956b2f94a87c0603099556bdf5db/libsearch_simpli_zcu.o:_debug.SelfInfo.MachO.findModule
+error: 1 compilation errors
+failed command: <home>/development/zig/zig-aarch64-macos-0.16.0/zig build-lib .zig-cache/o/fac3a8836cad4f572c5939c9057a957b/fastmem.o -ODebug -target aarch64-ios.17.0 -mcpu baseline -I .zig-cache/o/2fb5824d4233e9fe32370ab196a5b16d --dep core --dep operations --dep build_options -Mroot=<scratch>/maindbg/zig/src/interfaces/abi.zig -ODebug -target aarch64-ios.17.0 -mcpu baseline -Mcore=<scratch>/maindbg/zig/src/core/core.zig -ODebug -target aarch64-ios.17.0 -mcpu baseline --dep core -Moperations=<scratch>/maindbg/zig/src/ops/operations.zig -Mbuild_options=.zig-cache/c/69df97dd9213f1ecda1b802acec5e5fb/options.zig -lc --libc .zig-cache/o/01f757506181d15cb7c2ef32c45a61fc/ios-libc.txt --cache-dir .zig-cache --global-cache-dir <home>/.cache/zig --name search_simpli -dynamic -install_name @rpath/search_simpli.framework/search_simpli --zig-lib-dir <home>/development/zig/zig-aarch64-macos-0.16.0/lib/ --listen=-
+
+Build Summary: 18/21 steps succeeded (1 failed)
+lib transitive failure
++- install search_simpli transitive failure
+   +- compile lib search_simpli Debug aarch64-ios.17.0 1 errors
+
+error: the following build command failed with exit code 1:
+.zig-cache/o/9479a13be6f22959d71db253e7167e58/build <home>/development/zig/zig-aarch64-macos-0.16.0/zig <home>/development/zig/zig-aarch64-macos-0.16.0/lib <scratch>/maindbg/zig .zig-cache <home>/.cache/zig --seed 0x1d3d2154 -Z9fa81158ea504d54 lib
+== head 4581b54 (git archive), zig build lib (Debug):
+zig build lib: SS_ANDROID_NDK is not set; skipping the aarch64-linux-android libraries.
+lib
++- install search_simpli
+   +- compile lib search_simpli Debug aarch64-ios.17.0 1 errors
+error: undefined symbol: __dyld_get_image_header_containing_address
+    note: referenced by <scratch>/h2/zig/.zig-cache/o/a7fca7052256a1bb610686f754a59a5b/libsearch_simpli_zcu.o:_debug.SelfInfo.MachO.findModule
+error: 1 compilation errors
+failed command: <home>/development/zig/zig-aarch64-macos-0.16.0/zig build-lib .zig-cache/o/fac3a8836cad4f572c5939c9057a957b/fastmem.o -ODebug -target aarch64-ios.17.0 -mcpu baseline -I .zig-cache/o/2fb5824d4233e9fe32370ab196a5b16d --dep core --dep operations --dep build_options -Mroot=<scratch>/h2/zig/src/interfaces/abi.zig -ODebug -target aarch64-ios.17.0 -mcpu baseline -Mcore=<scratch>/h2/zig/src/core/core.zig -ODebug -target aarch64-ios.17.0 -mcpu baseline --dep core -Moperations=<scratch>/h2/zig/src/ops/operations.zig -Mbuild_options=.zig-cache/c/352febf8926644f9ae2359ca24afe8b4/options.zig -lc --libc .zig-cache/o/01f757506181d15cb7c2ef32c45a61fc/ios-libc.txt --cache-dir .zig-cache --global-cache-dir <home>/.cache/zig --name search_simpli -dynamic -install_name @rpath/search_simpli.framework/search_simpli --zig-lib-dir <home>/development/zig/zig-aarch64-macos-0.16.0/lib/ --listen=-
+
+Build Summary: 18/21 steps succeeded (1 failed)
+lib transitive failure
++- install search_simpli transitive failure
+   +- compile lib search_simpli Debug aarch64-ios.17.0 1 errors
+
+error: the following build command failed with exit code 1:
+.zig-cache/o/30d3daa6868d80c190f3cf9469a1d288/build <home>/development/zig/zig-aarch64-macos-0.16.0/zig <home>/development/zig/zig-aarch64-macos-0.16.0/lib <scratch>/h2/zig .zig-cache <home>/.cache/zig --seed 0xe0046a6d -Ze85c351e9f22df28 lib -p <scratch>/h2-dbg-out

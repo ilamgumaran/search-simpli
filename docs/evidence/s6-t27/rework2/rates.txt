@@ -1,0 +1,40 @@
+S6-T27 Rework 2, ruling S1: the cost collapse = exact adds (p50 with collapse exact minus p50 by default, same case),
+per MB of the case's in-scope text. SIZING RUNS, NOT TIMING EVIDENCE: one run each, no controls. 'verifier' is
+docs/evidence/s6-t27/verify2/out/worse2.txt (11:30, its second pass); 'builder' is rework2/worse2.txt (14:27, in a
+dark wake, load about 4). E: 10,000 x 1.5 KB = 15.0 MB, every chunk shares the kept passages' ends and is hashed;
+F: 1,000 x 64 KB = 65.5 MB hashed; G: 1,000 copies of one 64 KB line, 65.5 MB of copies (hashed, then compared);
+H: 1,000 x 64 KB differing in the last bytes (the ends check stops them, nothing hashed).
+
+run      case             top_k field       exact  default     added   ms/MB
+verifier E mid               10 content     25.68     0.19     25.49    1.70
+verifier E mid               10 both        26.28     0.60     25.68    1.71
+verifier E mid              100 content     26.63     0.33     26.30    1.75
+verifier E mid              100 both        29.05     4.10     24.95    1.66
+verifier F long-mid          10 content    109.26     0.53    108.73    1.66
+verifier F long-mid          10 both       124.70    16.45    108.25    1.65
+verifier F long-mid         100 content    155.94     6.79    149.15    2.28
+verifier F long-mid         100 both       316.38   169.06    147.32    2.25
+verifier G long-copies       10 content    889.89     0.52    889.37   13.57
+verifier G long-copies       10 both       874.53    16.62    857.91   13.09
+verifier G long-copies      100 content    871.22     5.42    865.80   13.21
+verifier G long-copies      100 both       883.87   167.40    716.47   10.93
+verifier H long-lastbyte     10 content      5.44     0.56      4.88    0.07
+verifier H long-lastbyte     10 both        21.41    16.73      4.69    0.07
+verifier H long-lastbyte    100 content     51.92     5.39     46.53    0.71
+verifier H long-lastbyte    100 both       213.56   168.18     45.37    0.69
+builder  E mid               10 content     26.44     0.19     26.25    1.75
+builder  E mid               10 both        28.74     0.65     28.09    1.87
+builder  E mid              100 content     29.76     0.37     29.39    1.96
+builder  E mid              100 both        35.80     4.82     30.98    2.07
+builder  F long-mid          10 content    133.49     0.66    132.83    2.03
+builder  F long-mid          10 both       153.66    20.11    133.55    2.04
+builder  F long-mid         100 content    232.17     7.53    224.65    3.43
+builder  F long-mid         100 both       389.93   210.91    179.02    2.73
+builder  G long-copies       10 content   1140.46     0.66   1139.80   17.39
+builder  G long-copies       10 both      1073.63    24.15   1049.49   16.01
+builder  G long-copies      100 content   1140.66     7.90   1132.77   17.28
+builder  G long-copies      100 both       900.74   202.12    698.62   10.66
+builder  H long-lastbyte     10 content      5.34     0.56      4.77    0.07
+builder  H long-lastbyte     10 both        21.49    16.77      4.72    0.07
+builder  H long-lastbyte    100 content     52.99     5.72     47.26    0.72
+builder  H long-lastbyte    100 both       217.81   166.71     51.10    0.78

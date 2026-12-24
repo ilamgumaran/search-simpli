@@ -1,0 +1,42 @@
+"""Rulings U3 and U5: the judged set on main's and the head's searchd. judged.py MAIN_TREE HEAD_TREE WORK"""
+import json, subprocess, sys
+from pathlib import Path
+main_t, head_t, work = map(Path, sys.argv[1:4]); drv = Path(__file__).parent
+work.mkdir(parents=True)
+B = {"main": main_t / "out/bin/searchd", "head": head_t / "out/bin/searchd"}
+def sh(argv, cwd, log):
+    p = subprocess.run(argv, cwd=cwd, capture_output=True, text=True)
+    (work / log).write_text(p.stdout + p.stderr); assert p.returncode == 0, (log, p.stderr[-800:])
+    return p.stdout
+def score(who, name, k, extra):
+    tree = main_t if who == "main" else head_t
+    sh([sys.executable, "-I", "scripts/text_search_score.py", "--searchd", str(B[who]), "--scratch", str(work / f"score-{name}"),
+        "--out-json", str(work / f"score-{name}.json"), "--out-md", str(work / f"score-{name}.md"), "--top-k", str(k), *extra], tree, f"log-{name}.txt")
+def raw(who, name, extra, k=10):
+    argv = [sys.executable, "-I", str(drv / "judged_raw.py"), "--repo", str(head_t), "--searchd", str(B[who]), "--scratch", str(work / f"raw-{name}"),
+            "--out", str(work / f"raw-{name}.json"), "--top-k", str(k)]
+    if extra: argv += ["--extra", extra]
+    sh(argv, head_t, f"log-raw-{name}.txt")
+score("main", "main-k10", 10, [])
+score("head", "default-k10", 10, [])
+score("head", "stated-k10", 10, ["--per-file", "1", "--collapse", "none"])
+for k in (10, 15, 20):
+    if k != 10: score("head", f"default-k{k}", k, [])
+    score("head", f"pf3-k{k}", k, ["--per-file", "3"])
+score("head", "exact-k10", 10, ["--collapse", "exact"])
+score("head", "both-k10", 10, ["--per-file", "3", "--collapse", "exact"])
+raw("main", "main", ""); raw("head", "none", ""); raw("head", "stated", "--per-file 1 --collapse none")
+raw("head", "exact", "--collapse exact"); raw("head", "both", "--per-file 3 --collapse exact")
+# Ruling U3 on the judged set.
+m, n, s = (json.loads((work / f"raw-{x}.json").read_text()) for x in ("main", "none", "stated"))
+print("raw evidence outputs:", len(m), "compared; differ unset", sum(m[k] != n[k] for k in m), "; differ stated", sum(m[k] != s[k] for k in m))
+def strip(p):
+    v = json.loads(p.read_text()); v.pop("engine", None); v.pop("passages", None); return v
+for name in ("default-k10", "stated-k10"):
+    print(f"scorer JSON {name} equal to main's but the searchd digest:", strip(work / "score-main-k10.json") == strip(work / f"score-{name}.json"))
+for base, run, b_raw, r_raw in (("default-k10", "pf3-k10", None, None), ("default-k10", "exact-k10", "none", "exact"), ("default-k10", "both-k10", "none", "both"),
+                               ("default-k15", "pf3-k15", None, None), ("default-k20", "pf3-k20", None, None)):
+    argv = [sys.executable, "-I", str(drv / "acceptance.py"), "--base", str(work / f"score-{base}.json"), "--run", str(work / f"score-{run}.json"),
+            "--judgments", str(head_t / "fixtures/text-search/judgments.json")]
+    if b_raw: argv += ["--base-raw", str(work / f"raw-{b_raw}.json"), "--run-raw", str(work / f"raw-{r_raw}.json")]
+    print("==", run); print(sh(argv, head_t, f"acc-{run}.txt"))

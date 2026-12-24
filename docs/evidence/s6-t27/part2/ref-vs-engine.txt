@@ -1,0 +1,13 @@
+both/1/exact: same 362, different 0; with tie order and the kept copy of a tie set aside, different 0
+both/3/exact: same 362, different 0; with tie order and the kept copy of a tie set aside, different 0
+both/3/none: same 362, different 0; with tie order and the kept copy of a tie set aside, different 0
+both/5/none: same 362, different 0; with tie order and the kept copy of a tie set aside, different 0
+content/1/exact: same 303, different 59; with tie order and the kept copy of a tie set aside, different 15
+content/1/none: same 303, different 59; with tie order and the kept copy of a tie set aside, different 17
+content/3/none: same 303, different 59; with tie order and the kept copy of a tie set aside, different 17
+filename/1/exact: same 362, different 0; with tie order and the kept copy of a tie set aside, different 0
+filename/3/none: same 362, different 0; with tie order and the kept copy of a tie set aside, different 0
+same 3081, different 177
+content/1/exact: differing texts 58, of them also differing at content's defaults 58
+content/1/none: differing texts 58, of them also differing at content's defaults 58
+content/3/none: differing texts 58, of them also differing at content's defaults 58

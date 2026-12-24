@@ -1,0 +1,1433 @@
+{
+ "engine": [
+  {
+   "query": "quibble gasket",
+   "field": "content",
+   "uncollapsed": 7,
+   "kept": 2,
+   "named": 5,
+   "named_not_matched": [],
+   "matched_lost": [],
+   "name_only_kept": [],
+   "name_only_listing_copies": [],
+   "name_only_named": [],
+   "groups": [
+    [
+     [
+      "ws/crlf.md",
+      1,
+      2
+     ],
+     [
+      [
+       "ws/ff.md",
+       1,
+       2
+      ],
+      [
+       "ws/lead.md",
+       1,
+       3
+      ],
+      [
+       "ws/lf.md",
+       1,
+       2
+      ],
+      [
+       "ws/tabs.md",
+       1,
+       1
+      ],
+      [
+       "ws/vt.md",
+       1,
+       3
+      ]
+     ]
+    ],
+    [
+     [
+      "ws/near.md",
+      1,
+      1
+     ],
+     []
+    ]
+   ]
+  },
+  {
+   "query": "quibble gasket",
+   "field": "both",
+   "uncollapsed": 7,
+   "kept": 2,
+   "named": 5,
+   "named_not_matched": [],
+   "matched_lost": [],
+   "name_only_kept": [],
+   "name_only_listing_copies": [],
+   "name_only_named": [],
+   "groups": [
+    [
+     [
+      "ws/crlf.md",
+      1,
+      2
+     ],
+     [
+      [
+       "ws/ff.md",
+       1,
+       2
+      ],
+      [
+       "ws/lead.md",
+       1,
+       3
+      ],
+      [
+       "ws/lf.md",
+       1,
+       2
+      ],
+      [
+       "ws/tabs.md",
+       1,
+       1
+      ],
+      [
+       "ws/vt.md",
+       1,
+       3
+      ]
+     ]
+    ],
+    [
+     [
+      "ws/near.md",
+      1,
+      1
+     ],
+     []
+    ]
+   ]
+  },
+  {
+   "query": "lid",
+   "field": "content",
+   "uncollapsed": 7,
+   "kept": 2,
+   "named": 5,
+   "named_not_matched": [],
+   "matched_lost": [],
+   "name_only_kept": [
+    [
+     "ws/near.md",
+     1,
+     1
+    ]
+   ],
+   "name_only_listing_copies": [],
+   "name_only_named": [],
+   "groups": [
+    [
+     [
+      "ws/crlf.md",
+      1,
+      2
+     ],
+     [
+      [
+       "ws/ff.md",
+       1,
+       2
+      ],
+      [
+       "ws/lead.md",
+       1,
+       3
+      ],
+      [
+       "ws/lf.md",
+       1,
+       2
+      ],
+      [
+       "ws/tabs.md",
+       1,
+       1
+      ],
+      [
+       "ws/vt.md",
+       1,
+       3
+      ]
+     ]
+    ],
+    [
+     [
+      "ws/near.md",
+      1,
+      1
+     ],
+     []
+    ]
+   ]
+  },
+  {
+   "query": "lid",
+   "field": "both",
+   "uncollapsed": 7,
+   "kept": 2,
+   "named": 5,
+   "named_not_matched": [],
+   "matched_lost": [],
+   "name_only_kept": [
+    [
+     "ws/near.md",
+     1,
+     1
+    ]
+   ],
+   "name_only_listing_copies": [],
+   "name_only_named": [],
+   "groups": [
+    [
+     [
+      "ws/crlf.md",
+      1,
+      2
+     ],
+     [
+      [
+       "ws/ff.md",
+       1,
+       2
+      ],
+      [
+       "ws/lead.md",
+       1,
+       3
+      ],
+      [
+       "ws/lf.md",
+       1,
+       2
+      ],
+      [
+       "ws/tabs.md",
+       1,
+       1
+      ],
+      [
+       "ws/vt.md",
+       1,
+       3
+      ]
+     ]
+    ],
+    [
+     [
+      "ws/near.md",
+      1,
+      1
+     ],
+     []
+    ]
+   ]
+  },
+  {
+   "query": "the",
+   "field": "content",
+   "uncollapsed": 14,
+   "kept": 5,
+   "named": 9,
+   "named_not_matched": [],
+   "matched_lost": [],
+   "name_only_kept": [],
+   "name_only_listing_copies": [],
+   "name_only_named": [],
+   "groups": [
+    [
+     [
+      "stop/one.md",
+      1,
+      1
+     ],
+     [
+      [
+       "stop/two.md",
+       1,
+       1
+      ]
+     ]
+    ],
+    [
+     [
+      "ws/crlf.md",
+      1,
+      2
+     ],
+     [
+      [
+       "ws/ff.md",
+       1,
+       2
+      ],
+      [
+       "ws/lead.md",
+       1,
+       3
+      ],
+      [
+       "ws/lf.md",
+       1,
+       2
+      ],
+      [
+       "ws/tabs.md",
+       1,
+       1
+      ],
+      [
+       "ws/vt.md",
+       1,
+       3
+      ]
+     ]
+    ],
+    [
+     [
+      "ws/near.md",
+      1,
+      1
+     ],
+     []
+    ],
+    [
+     [
+      "birds/hawk.md",
+      1,
+      1
+     ],
+     [
+      [
+       "birds/kestrel.md",
+       1,
+       1
+      ]
+     ]
+    ],
+    [
+     [
+      "walks/dawn.md",
+      1,
+      1
+     ],
+     [
+      [
+       "walks/kestrel-route.md",
+       1,
+       1
+      ],
+      [
+       "walks/kestrel-walk.md",
+       1,
+       1
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "the",
+   "field": "both",
+   "uncollapsed": 14,
+   "kept": 5,
+   "named": 9,
+   "named_not_matched": [],
+   "matched_lost": [],
+   "name_only_kept": [],
+   "name_only_listing_copies": [],
+   "name_only_named": [],
+   "groups": [
+    [
+     [
+      "stop/one.md",
+      1,
+      1
+     ],
+     [
+      [
+       "stop/two.md",
+       1,
+       1
+      ]
+     ]
+    ],
+    [
+     [
+      "ws/crlf.md",
+      1,
+      2
+     ],
+     [
+      [
+       "ws/ff.md",
+       1,
+       2
+      ],
+      [
+       "ws/lead.md",
+       1,
+       3
+      ],
+      [
+       "ws/lf.md",
+       1,
+       2
+      ],
+      [
+       "ws/tabs.md",
+       1,
+       1
+      ],
+      [
+       "ws/vt.md",
+       1,
+       3
+      ]
+     ]
+    ],
+    [
+     [
+      "ws/near.md",
+      1,
+      1
+     ],
+     []
+    ],
+    [
+     [
+      "birds/hawk.md",
+      1,
+      1
+     ],
+     [
+      [
+       "birds/kestrel.md",
+       1,
+       1
+      ]
+     ]
+    ],
+    [
+     [
+      "walks/dawn.md",
+      1,
+      1
+     ],
+     [
+      [
+       "walks/kestrel-route.md",
+       1,
+       1
+      ],
+      [
+       "walks/kestrel-walk.md",
+       1,
+       1
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "of",
+   "field": "content",
+   "uncollapsed": 2,
+   "kept": 1,
+   "named": 1,
+   "named_not_matched": [],
+   "matched_lost": [],
+   "name_only_kept": [],
+   "name_only_listing_copies": [],
+   "name_only_named": [],
+   "groups": [
+    [
+     [
+      "stop/one.md",
+      1,
+      1
+     ],
+     [
+      [
+       "stop/two.md",
+       1,
+       1
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "of",
+   "field": "both",
+   "uncollapsed": 2,
+   "kept": 1,
+   "named": 1,
+   "named_not_matched": [],
+   "matched_lost": [],
+   "name_only_kept": [],
+   "name_only_listing_copies": [],
+   "name_only_named": [],
+   "groups": [
+    [
+     [
+      "stop/one.md",
+      1,
+      1
+     ],
+     [
+      [
+       "stop/two.md",
+       1,
+       1
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "x",
+   "field": "content",
+   "uncollapsed": 2,
+   "kept": 1,
+   "named": 1,
+   "named_not_matched": [],
+   "matched_lost": [],
+   "name_only_kept": [],
+   "name_only_listing_copies": [],
+   "name_only_named": [],
+   "groups": [
+    [
+     [
+      "short/x1.md",
+      1,
+      1
+     ],
+     [
+      [
+       "short/x2.md",
+       1,
+       1
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "x",
+   "field": "both",
+   "uncollapsed": 2,
+   "kept": 1,
+   "named": 1,
+   "named_not_matched": [],
+   "matched_lost": [],
+   "name_only_kept": [],
+   "name_only_listing_copies": [],
+   "name_only_named": [],
+   "groups": [
+    [
+     [
+      "short/x1.md",
+      1,
+      1
+     ],
+     [
+      [
+       "short/x2.md",
+       1,
+       1
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "tide",
+   "field": "content",
+   "uncollapsed": 3,
+   "kept": 2,
+   "named": 1,
+   "named_not_matched": [],
+   "matched_lost": [],
+   "name_only_kept": [
+    [
+     "nul/n1.md",
+     1,
+     1
+    ]
+   ],
+   "name_only_listing_copies": [
+    [
+     "nul/n1.md",
+     1,
+     1
+    ]
+   ],
+   "name_only_named": [
+    [
+     "nul/n2.md",
+     1,
+     1
+    ]
+   ],
+   "groups": [
+    [
+     [
+      "nul/n1.md",
+      1,
+      1
+     ],
+     [
+      [
+       "nul/n2.md",
+       1,
+       1
+      ]
+     ]
+    ],
+    [
+     [
+      "nul/n3.md",
+      1,
+      1
+     ],
+     []
+    ]
+   ]
+  },
+  {
+   "query": "tide",
+   "field": "both",
+   "uncollapsed": 3,
+   "kept": 2,
+   "named": 1,
+   "named_not_matched": [],
+   "matched_lost": [],
+   "name_only_kept": [
+    [
+     "nul/n1.md",
+     1,
+     1
+    ]
+   ],
+   "name_only_listing_copies": [
+    [
+     "nul/n1.md",
+     1,
+     1
+    ]
+   ],
+   "name_only_named": [
+    [
+     "nul/n2.md",
+     1,
+     1
+    ]
+   ],
+   "groups": [
+    [
+     [
+      "nul/n1.md",
+      1,
+      1
+     ],
+     [
+      [
+       "nul/n2.md",
+       1,
+       1
+      ]
+     ]
+    ],
+    [
+     [
+      "nul/n3.md",
+      1,
+      1
+     ],
+     []
+    ]
+   ]
+  },
+  {
+   "query": "mark",
+   "field": "content",
+   "uncollapsed": 3,
+   "kept": 2,
+   "named": 1,
+   "named_not_matched": [],
+   "matched_lost": [],
+   "name_only_kept": [
+    [
+     "nul/n1.md",
+     1,
+     1
+    ]
+   ],
+   "name_only_listing_copies": [
+    [
+     "nul/n1.md",
+     1,
+     1
+    ]
+   ],
+   "name_only_named": [
+    [
+     "nul/n2.md",
+     1,
+     1
+    ]
+   ],
+   "groups": [
+    [
+     [
+      "nul/n1.md",
+      1,
+      1
+     ],
+     [
+      [
+       "nul/n2.md",
+       1,
+       1
+      ]
+     ]
+    ],
+    [
+     [
+      "nul/n3.md",
+      1,
+      1
+     ],
+     []
+    ]
+   ]
+  },
+  {
+   "query": "mark",
+   "field": "both",
+   "uncollapsed": 3,
+   "kept": 2,
+   "named": 1,
+   "named_not_matched": [],
+   "matched_lost": [],
+   "name_only_kept": [
+    [
+     "nul/n1.md",
+     1,
+     1
+    ]
+   ],
+   "name_only_listing_copies": [
+    [
+     "nul/n1.md",
+     1,
+     1
+    ]
+   ],
+   "name_only_named": [
+    [
+     "nul/n2.md",
+     1,
+     1
+    ]
+   ],
+   "groups": [
+    [
+     [
+      "nul/n1.md",
+      1,
+      1
+     ],
+     [
+      [
+       "nul/n2.md",
+       1,
+       1
+      ]
+     ]
+    ],
+    [
+     [
+      "nul/n3.md",
+      1,
+      1
+     ],
+     []
+    ]
+   ]
+  },
+  {
+   "query": "kestrel",
+   "field": "content",
+   "uncollapsed": 4,
+   "kept": 3,
+   "named": 1,
+   "named_not_matched": [],
+   "matched_lost": [],
+   "name_only_kept": [
+    [
+     "walks/kestrel-route.md",
+     1,
+     1
+    ],
+    [
+     "walks/kestrel-walk.md",
+     1,
+     1
+    ]
+   ],
+   "name_only_listing_copies": [],
+   "name_only_named": [],
+   "groups": [
+    [
+     [
+      "birds/kestrel.md",
+      1,
+      1
+     ],
+     [
+      [
+       "birds/hawk.md",
+       1,
+       1
+      ]
+     ]
+    ],
+    [
+     [
+      "walks/kestrel-route.md",
+      1,
+      1
+     ],
+     []
+    ],
+    [
+     [
+      "walks/kestrel-walk.md",
+      1,
+      1
+     ],
+     []
+    ]
+   ]
+  },
+  {
+   "query": "kestrel",
+   "field": "both",
+   "uncollapsed": 4,
+   "kept": 3,
+   "named": 1,
+   "named_not_matched": [],
+   "matched_lost": [],
+   "name_only_kept": [
+    [
+     "walks/kestrel-route.md",
+     1,
+     1
+    ],
+    [
+     "walks/kestrel-walk.md",
+     1,
+     1
+    ]
+   ],
+   "name_only_listing_copies": [],
+   "name_only_named": [],
+   "groups": [
+    [
+     [
+      "birds/kestrel.md",
+      1,
+      1
+     ],
+     [
+      [
+       "birds/hawk.md",
+       1,
+       1
+      ]
+     ]
+    ],
+    [
+     [
+      "walks/kestrel-route.md",
+      1,
+      1
+     ],
+     []
+    ],
+    [
+     [
+      "walks/kestrel-walk.md",
+      1,
+      1
+     ],
+     []
+    ]
+   ]
+  },
+  {
+   "query": "dawn river",
+   "field": "content",
+   "uncollapsed": 3,
+   "kept": 1,
+   "named": 2,
+   "named_not_matched": [],
+   "matched_lost": [],
+   "name_only_kept": [],
+   "name_only_listing_copies": [],
+   "name_only_named": [],
+   "groups": [
+    [
+     [
+      "walks/dawn.md",
+      1,
+      1
+     ],
+     [
+      [
+       "walks/kestrel-route.md",
+       1,
+       1
+      ],
+      [
+       "walks/kestrel-walk.md",
+       1,
+       1
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "dawn river",
+   "field": "both",
+   "uncollapsed": 3,
+   "kept": 1,
+   "named": 2,
+   "named_not_matched": [],
+   "matched_lost": [],
+   "name_only_kept": [],
+   "name_only_listing_copies": [],
+   "name_only_named": [],
+   "groups": [
+    [
+     [
+      "walks/dawn.md",
+      1,
+      1
+     ],
+     [
+      [
+       "walks/kestrel-route.md",
+       1,
+       1
+      ],
+      [
+       "walks/kestrel-walk.md",
+       1,
+       1
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "kestrel dawn",
+   "field": "content",
+   "uncollapsed": 5,
+   "kept": 2,
+   "named": 3,
+   "named_not_matched": [],
+   "matched_lost": [],
+   "name_only_kept": [],
+   "name_only_listing_copies": [],
+   "name_only_named": [],
+   "groups": [
+    [
+     [
+      "walks/dawn.md",
+      1,
+      1
+     ],
+     [
+      [
+       "walks/kestrel-route.md",
+       1,
+       1
+      ],
+      [
+       "walks/kestrel-walk.md",
+       1,
+       1
+      ]
+     ]
+    ],
+    [
+     [
+      "birds/kestrel.md",
+      1,
+      1
+     ],
+     [
+      [
+       "birds/hawk.md",
+       1,
+       1
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "kestrel dawn",
+   "field": "both",
+   "uncollapsed": 5,
+   "kept": 2,
+   "named": 3,
+   "named_not_matched": [],
+   "matched_lost": [],
+   "name_only_kept": [],
+   "name_only_listing_copies": [],
+   "name_only_named": [],
+   "groups": [
+    [
+     [
+      "walks/dawn.md",
+      1,
+      1
+     ],
+     [
+      [
+       "walks/kestrel-route.md",
+       1,
+       1
+      ],
+      [
+       "walks/kestrel-walk.md",
+       1,
+       1
+      ]
+     ]
+    ],
+    [
+     [
+      "birds/kestrel.md",
+      1,
+      1
+     ],
+     [
+      [
+       "birds/hawk.md",
+       1,
+       1
+      ]
+     ]
+    ]
+   ]
+  }
+ ],
+ "reference": [],
+ "agree": [
+  {
+   "query": "quibble gasket",
+   "field": "content",
+   "same_groups": false,
+   "same_list_in_order": false,
+   "engine_only": [
+    [
+     "('ws/crlf.md', 1, 2)",
+     "(('ws/ff.md', 1, 2), ('ws/lead.md', 1, 3), ('ws/lf.md', 1, 2), ('ws/tabs.md', 1, 1), ('ws/vt.md', 1, 3))"
+    ]
+   ],
+   "reference_only": [
+    [
+     "('ws/tabs.md', 1, 1)",
+     "(('ws/crlf.md', 1, 2), ('ws/ff.md', 1, 2), ('ws/lead.md', 1, 3), ('ws/lf.md', 1, 2), ('ws/vt.md', 1, 3))"
+    ]
+   ]
+  },
+  {
+   "query": "quibble gasket",
+   "field": "both",
+   "same_groups": true,
+   "same_list_in_order": true,
+   "engine_only": [],
+   "reference_only": []
+  },
+  {
+   "query": "lid",
+   "field": "content",
+   "same_groups": false,
+   "same_list_in_order": false,
+   "engine_only": [
+    [
+     "('ws/crlf.md', 1, 2)",
+     "(('ws/ff.md', 1, 2), ('ws/lead.md', 1, 3), ('ws/lf.md', 1, 2), ('ws/tabs.md', 1, 1), ('ws/vt.md', 1, 3))"
+    ]
+   ],
+   "reference_only": [
+    [
+     "('ws/tabs.md', 1, 1)",
+     "(('ws/crlf.md', 1, 2), ('ws/ff.md', 1, 2), ('ws/lead.md', 1, 3), ('ws/lf.md', 1, 2), ('ws/vt.md', 1, 3))"
+    ]
+   ]
+  },
+  {
+   "query": "lid",
+   "field": "both",
+   "same_groups": true,
+   "same_list_in_order": true,
+   "engine_only": [],
+   "reference_only": []
+  },
+  {
+   "query": "the",
+   "field": "content",
+   "same_groups": false,
+   "same_list_in_order": false,
+   "engine_only": [
+    [
+     "('stop/one.md', 1, 1)",
+     "(('stop/two.md', 1, 1),)"
+    ],
+    [
+     "('walks/dawn.md', 1, 1)",
+     "(('walks/kestrel-route.md', 1, 1), ('walks/kestrel-walk.md', 1, 1))"
+    ],
+    [
+     "('ws/crlf.md', 1, 2)",
+     "(('ws/ff.md', 1, 2), ('ws/lead.md', 1, 3), ('ws/lf.md', 1, 2), ('ws/tabs.md', 1, 1), ('ws/vt.md', 1, 3))"
+    ]
+   ],
+   "reference_only": [
+    [
+     "('stop/two.md', 1, 1)",
+     "(('stop/one.md', 1, 1),)"
+    ],
+    [
+     "('walks/kestrel-walk.md', 1, 1)",
+     "(('walks/dawn.md', 1, 1), ('walks/kestrel-route.md', 1, 1))"
+    ],
+    [
+     "('ws/tabs.md', 1, 1)",
+     "(('ws/crlf.md', 1, 2), ('ws/ff.md', 1, 2), ('ws/lead.md', 1, 3), ('ws/lf.md', 1, 2), ('ws/vt.md', 1, 3))"
+    ]
+   ]
+  },
+  {
+   "query": "the",
+   "field": "both",
+   "same_groups": true,
+   "same_list_in_order": true,
+   "engine_only": [],
+   "reference_only": []
+  },
+  {
+   "query": "of",
+   "field": "content",
+   "same_groups": false,
+   "same_list_in_order": false,
+   "engine_only": [
+    [
+     "('stop/one.md', 1, 1)",
+     "(('stop/two.md', 1, 1),)"
+    ]
+   ],
+   "reference_only": [
+    [
+     "('stop/two.md', 1, 1)",
+     "(('stop/one.md', 1, 1),)"
+    ]
+   ]
+  },
+  {
+   "query": "of",
+   "field": "both",
+   "same_groups": true,
+   "same_list_in_order": true,
+   "engine_only": [],
+   "reference_only": []
+  },
+  {
+   "query": "x",
+   "field": "content",
+   "same_groups": false,
+   "same_list_in_order": false,
+   "engine_only": [
+    [
+     "('short/x1.md', 1, 1)",
+     "(('short/x2.md', 1, 1),)"
+    ]
+   ],
+   "reference_only": [
+    [
+     "('short/x2.md', 1, 1)",
+     "(('short/x1.md', 1, 1),)"
+    ]
+   ]
+  },
+  {
+   "query": "x",
+   "field": "both",
+   "same_groups": true,
+   "same_list_in_order": true,
+   "engine_only": [],
+   "reference_only": []
+  },
+  {
+   "query": "tide",
+   "field": "content",
+   "same_groups": false,
+   "same_list_in_order": false,
+   "engine_only": [
+    [
+     "('nul/n1.md', 1, 1)",
+     "(('nul/n2.md', 1, 1),)"
+    ]
+   ],
+   "reference_only": [
+    [
+     "('nul/n2.md', 1, 1)",
+     "(('nul/n1.md', 1, 1),)"
+    ]
+   ]
+  },
+  {
+   "query": "tide",
+   "field": "both",
+   "same_groups": true,
+   "same_list_in_order": true,
+   "engine_only": [],
+   "reference_only": []
+  },
+  {
+   "query": "mark",
+   "field": "content",
+   "same_groups": false,
+   "same_list_in_order": false,
+   "engine_only": [
+    [
+     "('nul/n1.md', 1, 1)",
+     "(('nul/n2.md', 1, 1),)"
+    ]
+   ],
+   "reference_only": [
+    [
+     "('nul/n2.md', 1, 1)",
+     "(('nul/n1.md', 1, 1),)"
+    ]
+   ]
+  },
+  {
+   "query": "mark",
+   "field": "both",
+   "same_groups": true,
+   "same_list_in_order": true,
+   "engine_only": [],
+   "reference_only": []
+  },
+  {
+   "query": "kestrel",
+   "field": "content",
+   "same_groups": true,
+   "same_list_in_order": false,
+   "engine_only": [],
+   "reference_only": []
+  },
+  {
+   "query": "kestrel",
+   "field": "both",
+   "same_groups": true,
+   "same_list_in_order": true,
+   "engine_only": [],
+   "reference_only": []
+  },
+  {
+   "query": "dawn river",
+   "field": "content",
+   "same_groups": true,
+   "same_list_in_order": true,
+   "engine_only": [],
+   "reference_only": []
+  },
+  {
+   "query": "dawn river",
+   "field": "both",
+   "same_groups": true,
+   "same_list_in_order": true,
+   "engine_only": [],
+   "reference_only": []
+  },
+  {
+   "query": "kestrel dawn",
+   "field": "content",
+   "same_groups": true,
+   "same_list_in_order": true,
+   "engine_only": [],
+   "reference_only": []
+  },
+  {
+   "query": "kestrel dawn",
+   "field": "both",
+   "same_groups": true,
+   "same_list_in_order": true,
+   "engine_only": [],
+   "reference_only": []
+  }
+ ],
+ "problems": [],
+ "chunks": 19,
+ "vector": [
+  {
+   "mode": "hybrid",
+   "vector": [
+    1,
+    0
+   ],
+   "collapse": "none",
+   "results": [
+    [
+     "v/alpha-1.md",
+     null,
+     null
+    ],
+    [
+     "v/tide.md",
+     1,
+     null
+    ],
+    [
+     "v/alpha-2.md",
+     null,
+     null
+    ],
+    [
+     "v/tide-2.md",
+     2,
+     null
+    ]
+   ]
+  },
+  {
+   "mode": "hybrid",
+   "vector": [
+    1,
+    0
+   ],
+   "collapse": "exact",
+   "results": [
+    [
+     "v/alpha-1.md",
+     null,
+     [
+      "v/alpha-2.md",
+      "v/alpha-3.md"
+     ]
+    ],
+    [
+     "v/tide.md",
+     1,
+     [
+      "v/tide-2.md"
+     ]
+    ]
+   ]
+  },
+  {
+   "mode": "vector",
+   "vector": [
+    1,
+    0
+   ],
+   "collapse": "none",
+   "results": [
+    [
+     "v/alpha-1.md",
+     null,
+     null
+    ],
+    [
+     "v/alpha-2.md",
+     null,
+     null
+    ]
+   ]
+  },
+  {
+   "mode": "vector",
+   "vector": [
+    1,
+    0
+   ],
+   "collapse": "exact",
+   "results": [
+    [
+     "v/alpha-1.md",
+     null,
+     [
+      "v/alpha-2.md",
+      "v/alpha-3.md"
+     ]
+    ]
+   ]
+  },
+  {
+   "mode": "hybrid",
+   "vector": null,
+   "collapse": "none",
+   "error": "ERROR: ss_query: VectorDimensionMismatch"
+  },
+  {
+   "mode": "hybrid",
+   "vector": null,
+   "collapse": "exact",
+   "error": "ERROR: ss_query: VectorDimensionMismatch"
+  },
+  {
+   "mode": "lexical",
+   "vector": null,
+   "collapse": "none",
+   "results": [
+    [
+     "v/tide.md",
+     1,
+     null
+    ],
+    [
+     "v/tide-2.md",
+     2,
+     null
+    ]
+   ]
+  },
+  {
+   "mode": "lexical",
+   "vector": null,
+   "collapse": "exact",
+   "results": [
+    [
+     "v/tide.md",
+     1,
+     [
+      "v/tide-2.md"
+     ]
+    ]
+   ]
+  }
+ ]
+}

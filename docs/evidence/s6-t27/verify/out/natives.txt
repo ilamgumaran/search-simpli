@@ -1,0 +1,14 @@
+check_native.sh:
+check_native: macos-arm64 memcpy at 0x740 (269 calls against 125): word-wise (8 q-register moves, no byte loop)
+check_native: android-arm64 memcpy at 0x638f4 (574 calls against 174): word-wise (8 q-register moves, no byte loop)
+check_native: ios-arm64 memcpy at 0x587c (265 calls against 118): word-wise (8 q-register moves, no byte loop)
+check_native: ok (macos-arm64, android-arm64, ios-arm64 framework; 4 segments 16 KiB aligned; memcpy word-wise in all three)
+exit 0
+source_digest:
+4576c467c8ca5283ff9bdb660d03cd87be3b9550e04fc8e7f2e880a5050adc53
+SOURCE-SHA256:
+4576c467c8ca5283ff9bdb660d03cd87be3b9550e04fc8e7f2e880a5050adc53
+main SOURCE-SHA256:
+b55f93c35b5671065556df5d597f4549d4818ce08aa63294c09ada3bbb0a9cd0
+cmp: android/src/main/jniLibs/arm64-v8a/libsearch_simpli.so: No such file or directory
+android .so equals jniLibs copy

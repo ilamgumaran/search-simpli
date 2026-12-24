@@ -1,0 +1,15 @@
+13:45  up 78 days, 17:47, 4 users, load averages: 4.90 2.93 3.33
+dev exit 0
+14:14  up 78 days, 18:17, 4 users, load averages: 3.30 3.56 3.56
+rs exit 0
+14:16  up 78 days, 18:18, 4 users, load averages: 2.90 3.35 3.47
+nozig exit 0
+== dev
+Ran 699 tests in 218.651s
+OK
+== rs
+Ran 699 tests in 104.705s
+OK
+== nozig
+Ran 626 tests in 72.894s
+OK (skipped=90)

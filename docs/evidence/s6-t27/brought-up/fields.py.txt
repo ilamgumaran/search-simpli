@@ -1,0 +1,17 @@
+"""fields.py FILES...: the paired difference of each field's part of the set."""
+import json, statistics, sys
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).parent))
+from math import comb
+rows = [r for f in sys.argv[1:] for r in map(json.loads, open(f)) if not r.get("skipped")]
+def ci(d):
+    d = sorted(d); n = len(d); k = 0
+    while sum(comb(n, i) for i in range(k + 1)) / 2 ** n <= 0.025: k += 1
+    return statistics.median(d), d[k - 1], d[n - k]
+for c in ("nat", "terms"):
+    by = {(r["round"], r["who"]): r for r in rows if r["corpus"] == c}
+    rounds = sorted({k[0] for k in by})
+    for field, a, b in (("content (100)", 0, 100), ("both (70)", 100, 170), ("filename (40)", 170, 210)):
+        m = [sum(by[(i, "main")]["per_query"]["default"][a:b]) for i in rounds]
+        h = [sum(by[(i, "head")]["per_query"]["default"][a:b]) for i in rounds]
+        med, lo, hi = ci([y - x for x, y in zip(m, h)])
+        print(f"{c:6} {field:14} main {statistics.median(m):7.3f} ms; diff {med:+.3f} [{lo:+.3f}, {hi:+.3f}]")
