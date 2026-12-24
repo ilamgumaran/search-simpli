@@ -67,7 +67,7 @@ The [fourth file of sources](sources-4-stopping-and-sufficiency.md) has all of i
 
 ## What was not found
 
-After the 17 searches listed in the sources file, no published work was found, in what was read, that uses a search index's word cards as such bounds and binds the certificate to a version *and* to an asker's rights. **That is a gap in engineering, with every method known.** One search service, English only: weak evidence.
+After the 17 searches listed in the sources file, no published work was found, in what was read, that uses a search index's word cards as such bounds and binds the certificate to a version *and* to an asker's rights. The tester then found the first half published: search engines over several sites bound, word by word, what another site could still give, and send a question on only if that could enter the list, with the same list as a single site would give (Junqueira, Leroy, Morel, [Reactive Index Replication for Distributed Search Engines](https://static.aminer.org/pdf/20170130/pdfs/sigir/7gzc4dtlwa1fx2x60uwg3e5crjvusqi8.pdf), SIGIR 2012, *part, by the tester*). What is left without a published work, as far as was read, is the binding to a version and to rights. **That is a gap in engineering, with every method known.** One search service, English only: weak evidence.
 
 ## What the design already holds
 
@@ -157,7 +157,7 @@ A cell is one row of choices. A thousand workloads for each cell and seed; a gri
 
 Run on 24 December 2026 for [S8-T15](../../tasks/S8-T15.md): `python3 scripts/research/proved_stop.py` ([test](../../../tests/test_research_proved_stop.py)). Every input is invented. A cost is a count and never a time. Every figure here is the program's. The grid had 120 cells, 66 of them dear, three seeds, and 1,000 workloads for each cell and seed.
 
-**The verdict, by the marks above, is refuted.** The goal with a warning word cost under 10 % less than the plain way in every dear cell of every seed. No outcome was wrong. The grid sets no budget, so no read could go over one.
+**The verdict of this run, by the marks above, is refuted; and the grid decided it** (see [after the test](#5a-after-the-test)). The goal with a warning word cost under 10 % less than the plain way in every dear cell of every seed. No outcome was wrong. The grid sets no budget, so no read could go over one.
 
 | Figure, goal with a warning word (seeds 1, 2, 3) | Saving against the plain way in turn |
 | --- | --- |
@@ -176,6 +176,30 @@ Run on 24 December 2026 for [S8-T15](../../tasks/S8-T15.md): `python3 scripts/re
 - **The floor's formula** equalled the best of all subsets of reads in every world of 4 parts of the grid.
 
 **Not said by this run:** anything about real folders, real questions, time, or goals other than this one.
+
+### 5a, after the test
+
+*Written by the orchestrator, 24 December 2026, from the [test](../../tasks/S8-T15.md) (Opus 5.6).*
+
+**The grid was thinner than the table above, and that decided the verdict.** The table gives the warning word two values, 1 file in 100 and 1 in 5. To keep the run short the orchestrator's ruling 10 took 1 in 5 for the 108 core cells and put 1 in 100 into two dear cells only, both with words that come together by chance. The ruling was made before the run and nothing was bent. But in 64 of the 66 dear cells nearly every part held the warning word, and there no card can exclude a part.
+
+| With the unchanged program, outside the grid (price 100,000, cards, two words, warning word 1 in 100; 200 workloads; seeds 1, 2, 3) | Saving, 4 parts | 16 parts | 64 parts |
+| --- | --- | --- | --- |
+| Words by chance, 1 in 100 | 0.2, 2.9, 2.1 % | 5.7, 5.5, 4.6 % | 19.8, 21.8, 23.7 % |
+| Words by chance, 1 in 10 | 57.5, 57.8, 54.9 % | 80.0, 78.9, 79.5 % | 79.7, 79.3, 79.4 % |
+| Words often together, 1 in 100 | 52.2, 52.4, 48.2 % | 76.5, 76.0, 75.6 % | 77.0, 75.3, 77.9 % |
+| Words often together, 1 in 10 | 71.8, 73.2, 70.3 % | 80.7, 80.0, 79.5 % | 80.5, 81.0, 80.1 % |
+
+*(The tester's runs. The orchestrator ran the two middle figures of 16 parts again and got 80.0, 78.9, 79.5 and 76.5, 76.0, 75.6.)*
+
+- **The two warning rates exchanged in the same grid:** the program's own verdict is `open`, with 25 % or more in 20 or 21 of the 66 dear cells *(the tester at 150 and at 60 workloads a cell; the orchestrator at 60: 21, 21, 20)*.
+- **Over the whole table above,** in a model of the tester's own: of 1,944 dear cells, 325, 328 and 329 reach 25 % (150 workloads, seeds 1, 2, 3), none of them with the warning word at 1 in 5. By the marks that is *open*. It is never *passed*.
+- **"Passed" could not be reached on the grid that was run.** In 24 of its 66 dear cells the outcome is `none` in 99 of 100 workloads or more, and there no stop can save. Even the floor, which knows every outcome, saves 25 % in only 14 of the 66 *(the tester's model)*; the mark asks for 33.
+- **One choice the page left open turns the verdict:** it says "1 to 40 files in a part". Drawn evenly, as built, the verdict stays; drawn by logarithm, so that small parts are common, 8 to 10 dear cells reach 10 % *(the tester's model)* and the verdict is *open*.
+
+**What stands.** The outcome was never wrong. Inside one index the proved stop does not pay. Where nearly every part holds the warning word it saves nothing, and where fewer than about one file of a part holds it, with a passage usually found, it saves most of the cost of asking. **Which of these a real collection is, nobody has counted.** The state of this hypothesis is therefore **not decided**: the run that was registered says *refuted* on its grid, and the page's own table says *open*.
+
+**What would come next** *(proposals; nothing is begun)*: first a count on a real, public collection of how often a word of the kind "withdrawn" stands in fewer than one file of a part, at the part sizes of [H0](../h0-route-on-paper.md) (its median part held 551.5 texts at 1,000 parts); only then a second run, with the whole table, the number of workloads and the marks fixed beforehand. A run made to fit what is now known would prove nothing.
 
 ## Not to be built, and what would reopen it
 

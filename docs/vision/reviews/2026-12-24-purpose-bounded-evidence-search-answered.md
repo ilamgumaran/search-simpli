@@ -18,21 +18,21 @@
 
 - "Cheapest first" alone brings about 15 of the 19 points.
 - Skipping duplicate blocks brings between 1 and 3 on the comment's data.
-- Where a block costs more the more it holds, the saving falls to 2.5 %.
+- Where a block costs more the more it holds (one unit, and four for each fact it truly holds), the saving falls to 2.5 %.
 - Where bounds are exact, a plain rule sometimes beats the greedy one.
 
 **What we found that the comments do not say:**
 
-1. **The trust in an answer differs by answer.** `conflict` rests on what was read and needs no bound. `absent` rests wholly on bounds.
+1. **The trust in an answer differs by answer.** `conflict` rests on what was read and needs no bound. `absent` rests on what was read and found empty, on bounds for the rest, and on a scope that is sealed. With every block read it needs no bound *(mended after the test)*.
 2. **For documents the problem gets much smaller.** Every document lies whole in one part. The question "is there a passage with all these words" is then a maximum over the parts, and the best order is known.
 3. **"X and Y, but not C" can be proved too,** with the ends chosen by sign. The comments leave such goals open.
-4. **A bound can betray a hidden document.** That needs a rule before any use ([VQ-350](../open-questions.md)).
+4. **That two of our own pages do not fit on hidden documents.** The comments do warn of the danger itself (comment 3, section 5: no hidden entity may show through bounds or counters), and it is published: Büttcher and Clarke, [A Security Model for Full-Text File System Search in Multi-User Environments](https://static.usenix.org/event/fast05/tech/full_papers/buettcher/buettcher.pdf), FAST 2005 *(part, by the tester)*, show that the order of results alone betrays how many hidden files hold a word. What the comments could not know is that the specification and the design's card clash here. That needs a rule before any use ([VQ-350](../open-questions.md)) *(mended after the test)*.
 
 **Where it could pay.** Not inside one index: the word lists already know the answer in microseconds. It could pay where a read is dear, such as a part on another device, or cannot be had, such as a part that is away.
 
 **The first exact goal we chose:** *in the files this asker may see under one folder, is there one passage that holds all the words asked, and does its file hold a word the host named as a warning?* It is registered as [HYP-5](../research-track/hyp-5-a-stop-that-is-proved.md), against plain rivals that may win.
 
-**The first step has been run, and it refutes the hypothesis** *(added by the orchestrator after the run, 24 Dec 2026)*. A program by a second hand counted 120 kinds of invented worlds, three times over. By the marks registered beforehand: the proved stop cost under 10 % less than the plain way wherever asking a part is dear, 0.5 % over all such cells, 6.4 % in the best one; no outcome was wrong. Inside one index it cost 1 % more. The reason, as the builder reads it: a part of some twenty files nearly always holds the warning word somewhere, so its card can seldom rule it out. The result is in [HYP-5](../research-track/hyp-5-a-stop-that-is-proved.md#5a-as-run). It is a count on invented data and says nothing of real folders.
+**The first step has been run, and it does not decide the hypothesis** *(added by the orchestrator after the run and rewritten after the test, 24 Dec 2026)*. A program by a second hand counted 120 kinds of invented worlds, three times over. On that grid, by the marks registered beforehand, the verdict is *refuted*: the proved stop cost under 10 % less than the plain way in every cell where asking a part is dear, 0.5 % over all of them, 6.4 % in the best; no outcome was wrong. Inside one index it cost 1 % more. **But the grid decided that verdict, and the grid was the orchestrator's:** to keep the run short it held the warning word in 1 file of 5 in 64 of its 66 dear cells, and the rarer value of HYP-5's own table, 1 in 100, in two. The tester showed with the same program that where the warning word is rare in a part and the asked words stand together, the proved stop costs 48 to 81 % less; and that over the page's whole table the same marks say *open*, never *passed*. The orchestrator ran two of those figures again and got the same. So: no saving where nearly every part holds the warning word, a large one where few do, and nobody has counted which of the two real collections are. The result is in [HYP-5](../research-track/hyp-5-a-stop-that-is-proved.md#5a-as-run). All of it is counts on invented data.
 
 **What only the maintainer can decide:** [section 8](#8-for-the-maintainer). Nothing waits for it, and the first step needs no decision.
 
@@ -74,7 +74,7 @@
 | --- | --- | --- |
 | absent < supported < conflict, and D only rises | **Agree** | Tried over all 384 pairs of a set and one more fact: no fall *(run)* |
 | Equal ends make the decision certain | **Agree** | Proved again in [section 4](#4-the-proof-challenged) |
-| Equal ends are also *necessary* in the toy | **Agree, for the toy only** | It needs facts that can come alone. With one exclusion between facts, 44 of 648 states are decided and not certified *(run)* |
+| Equal ends are also *necessary* in the toy | **Agree, for the toy only** | It needs facts that can come alone. With one exclusion between facts (X of A and X of B never both), 44 of 648 states are decided and not certified *(run)*; by the tester's run other pairs give 10 to 141 |
 | For goals that are not monotone, equal ends do not work | **Agree, and more can be said** | "X and Y without C" has a working rule; "exactly one of two" has not |
 | A missing block stays in U as the whole universe | **Agree** | The safe reading |
 | A lying bound breaks the proof, and not every lie can be seen | **Agree** | Which answer breaks can be said more exactly |
@@ -145,6 +145,8 @@ Three lessons:
 2. **It nearly vanishes when a block costs what it holds.** A longer list does cost more to read. In that row greedy was better in 28 % of the workloads and worse in 27 %.
 3. With exact bounds, "cheapest first, and only what can matter" is as good or better. Counting new facts is not the point; what can still change the decision is.
 
+*After the test:* two rows hang on choices the table does not name. "Costs more the more it holds" is one unit and four for each fact truly held; with one unit for each fact the tester's greedy saved nothing (100.5). "No fact in two blocks" hangs on how the facts are dealt out: the tester's own dealing gave greedy 92.3 and 69.1 where this table has 85.5 and 55.4. The three lessons held in the tester's runs too.
+
 **By budget:** at 8 units fixed order certified 48.9 %, cheapest first 54.2 % and greedy 58.3 %. At 30 units all three certified 85.8 %. What is left there is blocks that cannot be read.
 
 ## 4. The proof, challenged
@@ -162,7 +164,7 @@ Let D be a goal with ordered outcomes, such that one more fact never lowers it. 
 | Attack | Result |
 | --- | --- |
 | **Is D monotone?** | Yes: 0 falls in 384 pairs |
-| **Are equal ends necessary?** | In the toy yes, since any subset of the unread facts can be true. Not when facts depend on each other: with one exclusion 44 of 648 states are certain and not recognised. The rule then waits too long. It is never wrong |
+| **Are equal ends necessary?** | In the toy yes, since any subset of the unread facts can be true. Not when facts depend on each other: with one exclusion (X of A and X of B never both) 44 of 648 states are certain and not recognised. The rule then waits too long. It is never wrong |
 | **Bounds that are false now and then** | One true fact dropped from a bound with chance 1 in 100 for each block: 6 wrong answers in 10,000 workloads, 3 `supported` and 3 `absent`. With 1 in 10: 52, of them 12 and 40. **`conflict` was never wrong.** The top outcome rests on L alone |
 | **What does a seen lie prove?** | That one bound is false. The others from the same maker are now in doubt. Refusing all is right for `absent` and `supported`, which lean on bounds; it is too much for a conflict already read |
 | **A goal that falls when a fact comes** | See below |
@@ -176,7 +178,7 @@ Let D be a goal with ordered outcomes, such that one more fact never lowers it. 
 
 "X and Y, but not C" falls when C comes. Equal ends then say something false in 129 of 729 states. But each fact pushes one way only: X and Y up, C down. So take for the least world what is surely there of X and Y **with every C that may be there**, and the reverse for the greatest. That rule was right in all 729 states and certified every one of the 414 that are decided *(run)*. The idea is published: approximate set difference by Smith and Liu, 1989.
 
-"Exactly one of two" has facts that push both ways. There no choice of two ends works: 81 of 405 certificates were false. Such a goal needs every completion looked at, or it is not offered.
+"Exactly one of two" has facts that push both ways. There no choice of two ends works: 81 of 405 certificates were false. Such a goal needs a check of its own, or it is not offered. For this one it is enough to see whether both facts are known: right in 729 of 729 states *(the tester's run)*.
 
 ### Rights
 
@@ -211,7 +213,7 @@ SPEC-RIGHTS-04 asks that the answer be the same byte for byte whether hidden doc
 
 ### What the plain way costs inside one index
 
-A word that is not in the dictionary is proof that no passage holds it. A word that is there is proof that one does. The lists are then intersected, the shortest first. `find` takes **6 to 10 µs** for words that are never together or for a phrase, and about 200 µs at 1,000 files for words in over a tenth of them *(repo, [measured baseline](../../measured-baseline.md) and its runs, on a Mac that was not quiet)*. Nothing is left to save. A certificate machine on top would cost more than the question.
+A word that is not in the dictionary is proof that no passage holds it. A word that is there is proof that one does. The lists are then intersected, the shortest first. `find` takes **6 to 10 µs** for words that are never together or for a phrase up to 10,000 files (a phrase takes 302 µs at 100,000 files and 588 µs on the heavy corpus), and about 200 µs at 1,000 files for words in over a tenth of them *(repo, [measured baseline](../../measured-baseline.md) and its runs, on a Mac that was not quiet)*. Nothing is left to save. A certificate machine on top would cost more than the question.
 
 Reading the *text* is dearer: `scan` took 3.5 ms for the phrase and 10.8 ms for the words never together, on the same 1,000 files. It reads text because it finds patterns that no word list holds. It has a budget and says when it stopped ([decision 0006](../../decisions/0006-pattern-search.md)). A filter by words before it was left out there on purpose; that stays as it is.
 
@@ -250,7 +252,7 @@ Everything is in [the fourth file of sources](../research-track/sources-4-stoppi
 | A proof handed to the user that a list from an index is right | Pang and Mouratidis, PVLDB 2008 | Abstract |
 | Stop a language model's search when every claim it needs is covered | HALT, 2026, a preprint; judged by a small model, no proof | Part |
 
-**Does one work hold the exact combination?** Not that we found in what we read. Nash and Ludäscher have the certificate and no price. Olston and Widom have bounds, prices and the best choice, over numbers. Put together they leave: the binding to a version and to rights, and word lists as the bound. **Those are conditions of engineering and not a new method.** We propose to take the rule of Olston and Widom as the baseline and to call nothing new.
+**Does one work hold the exact combination?** Not that we found in what we read. Nash and Ludäscher have the certificate and no price. Olston and Widom have bounds, prices and the best choice, over numbers. Put together they leave: the binding to a version and to rights, and word lists as the bound. **Word lists as the bound are published too** *(found by the tester)*: search engines spread over several sites keep, for each word, the best score another site could give, and send a question on only if a document there could still enter the list. Junqueira, Leroy and Morel, [Reactive Index Replication for Distributed Search Engines](https://static.aminer.org/pdf/20170130/pdfs/sigir/7gzc4dtlwa1fx2x60uwg3e5crjvusqi8.pdf), SIGIR 2012 *(part, by the tester)*, say of these rules that they "can generate false positives, but no false negatives", so the list is the one a single site would give. That is a bound from a word index, a dear remote read and a stop that is proved, for a ranked list. What is left is the binding to a version and to rights. **Those are conditions of engineering and not a new method.** We propose to take the rule of Olston and Widom as the baseline and to call nothing new.
 
 ### The other three
 
@@ -258,7 +260,7 @@ In the [backlog](../research-track/README.md#backlog-from-pull-request-36), each
 
 ### The sources the comments name
 
-All seventeen pages exist. **One is named loosely:** arXiv 1911.03620, "adaptive stochastic cover", is *Adaptivity in Adaptive Submodularity*; it does treat that problem. And one carries a warning: version 5 of *Adaptive Submodularity* corrects a flaw in a proof. Its bound for covering is weaker than the older versions said. A greedy guarantee taken from an old copy would be wrong.
+All seventeen pages exist. **One is named loosely:** arXiv 1911.03620, "adaptive stochastic cover", is *Adaptivity in Adaptive Submodularity*; it does treat that problem. And one carries a warning: version 5 of *Adaptive Submodularity* corrects a flaw in a proof, and its own bound for covering is weaker than the older versions said. So a *proof* taken from an old copy would be wrong. The logarithmic order itself was proved again later: the abstract of arXiv 1911.03620 (version 2, 2020) says that the greedy policy "achieves the asymptotically tight logarithmic approximation guarantee without resorting to stronger notions of adaptivity" *(mended after the test)*.
 
 ## 7. The orchestrator's three readings
 
