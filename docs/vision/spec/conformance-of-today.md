@@ -45,7 +45,7 @@
 | 03 size | **Other**: 8 MiB a line | `max_line_bytes`, `zig/src/interfaces/rpc.zig` |
 | 05 to 07 numbers, canonical form | **No** | |
 | 10 unknown fields refused | **Yes** | closed schemas |
-| 12 codes | **Other**: −32700 to −32005 of JSON-RPC, and names for tools | `rpc.zig`, [`tool-protocol.md`](../../tool-protocol.md) |
+| 12 codes | **Other**: JSON-RPC numbers such as −32700 and −32006, and names for tools | `rpc.zig`, [`tool-protocol.md`](../../tool-protocol.md) |
 | 14 to 16 time, cancel, depth | **No** | |
 | 17 text by a second question | **Yes** in kind: `read_chunk`, `read_span`; rights are looked at again | [`contracts/tools/`](../../../contracts/tools/) |
 | **Rights** 01, 02, 04, 08 | **Yes**, and well tested: labels before ranking, all of them required, statistics of the visible only | [`authorization.md`](../../authorization.md), `zig/src/core/scope.zig` |
