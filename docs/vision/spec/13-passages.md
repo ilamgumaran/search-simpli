@@ -12,16 +12,18 @@ It says what the engine and its Python reference **do**, read from `zig/src/core
 | --- | --- | --- |
 | `line-window-v1` | Windows of whole lines, at most 1,600 characters, 3 lines shared | Plain text |
 | `md-section-v1` | The same inside each section of a Markdown text | Notes, documents |
-| `folder-v1` | Each document by the ending of its name | A folder of files |
+| `folder-v1` | Each document by what its owner declares, or else by the ending of its name | A folder of files |
 | `record-v1` | **Not fixed.** The vectors use the name; no text says what it means ([VQ-119](../open-questions.md)) | Records of a catalogue |
 
 **SPEC-PASS-01.** The name of a cutter MUST stand for all its rules and all its numbers, and a change of any of them MUST have a new name.
 *Why:* a plan carries the name and nothing else (SPEC-PLAN-06). Whoever changes 1,600 to 1,200 under the old name is not found out.
 *Test:* not testable by vector: by review of a change; the numbers stand in the goldens' heads.
 
-**SPEC-PASS-02.** Under the cutter `folder-v1` a document MUST be cut by `md-section-v1` if the last part of its key ends in `.md` or `.markdown`, in upper or lower case and with something before the point, and by `line-window-v1` otherwise.
-*Why:* a folder holds both kinds, and a collection names one cutter. The name `folder-v1` is a **working assumption** of this part; the engine has the rule and no name for it.
-*Test:* V-CUT-001 to V-CUT-003; beside them, `kindForPath` in `chunker.zig` and `chunker_for_path` in `core.py` do it, each with a test of its own.
+**SPEC-PASS-02.** Under the cutter `folder-v1` a document MUST be cut by the cutter its owner declares for it, or else by `md-section-v1` if the last part of its name ends in `.md` or `.markdown`, in upper or lower case and with something before the point, and by `line-window-v1` otherwise; the name is what the document is called at its source, before a key is made from it; and a copy MUST cut as the owner's `cut_as` says and MUST NOT look at the key.
+*Why:* a folder holds both kinds, and a collection names one cutter. A key may be a keyed hash of the path (SPEC-DATA-05), and a hash has no ending: by the key, one text would be cut in two ways, and give other passages, counts and places. The name `folder-v1` is a **working assumption** of this part; the engine has the rule and no name for it.
+*Test:* V-CUT-001 to V-CUT-003, V-CUT-018 to V-CUT-020; beside them, `kindForPath` in `chunker.zig` and `chunker_for_path` in `core.py` do it, each with a test of its own.
+
+Where the key is the path, as in today's engine, name and key are one and nothing changes. In `changed` each document carries `cut_as`: under `folder-v1` the name of the cutter used, under every other cutter `null`. It is no part of the document's hash, so an owner that changes it sends the document again. **The field is a working assumption** (VD-93).
 
 ## 2. Lines
 

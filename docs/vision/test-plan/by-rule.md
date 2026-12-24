@@ -202,6 +202,7 @@
 | SPEC-RIGHTS-15 | none | VT-NET-13 | property | H3 | The clock set one second past the day |
 | SPEC-RIGHTS-16 | none | — | review | — | What a program does with a text cannot be seen from here. The text stands in a field of its own; the host's prompt is read in review |
 | SPEC-RIGHTS-17 | V-MSG-008 | — | review | — | Needs a signature the project has not chosen (VQ-109). The bytes to be signed are in VT-PLAN-01 |
+| SPEC-RIGHTS-19 | V-MSG-109–110 | VT-NET-03 | vectors | H1 | The 1,000th receiver passes, the 1,001st is refused; a cover too long for a message is refused before it is sent |
 
 ## [Part 10. Hardware](../spec/10-hardware.md)
 

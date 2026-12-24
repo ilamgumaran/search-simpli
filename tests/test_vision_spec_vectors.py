@@ -298,8 +298,10 @@ def run_fetch(i):
 
 def run_cut(i):
     """Part 13, by today's Python reference: the model has no cutter. The expected lines were written by hand."""
+    cutter = m.cutter_of(i.get("name", i["key"]), i.get("cut_as"))           # SPEC-PASS-02: from the name, never from a made key
+    path = {"md-section-v1": "x.md", "line-window-v1": "x.txt"}[cutter]
     out = [[first, last, len(text)] + [text] * ("text" in i.get("report", []))
-           for first, last, text, *_ in core.file_chunks(i["key"], i["text"])]
+           for first, last, text, *_ in core.file_chunks(path, i["text"])]
     return {"passages": out}
 
 
@@ -358,6 +360,16 @@ def run_fresh(i):
     return {"state": m.freshness(i["fresh"], i["row"])}
 
 
+def run_erase(i):
+    return m.serve_erase(i["keys"], i["kept"], i["current"], i["retained"], i["handles"])
+
+
+def run_beat(i):
+    """One plan over one state of the data, asked with several values of `beat`."""
+    out = [m.merge(i["plan"], [m.search_partition(i["plan"], p, beat=beat) for p in i["partitions"]]) for beat in i["beats"]]
+    return {"one_digest": len({j["coverage"]["data_digest"] for j in out}) == 1, "hits": [shown(j["lists"][0]["hits"]) for j in out]}
+
+
 def run_state(i):
     return {"state": m.STATE_OF_REFUSAL[i["code"]]}
 
@@ -365,7 +377,7 @@ def run_state(i):
 KINDS = {"cut": run_cut, "askers": run_askers, "fetch": run_fetch, "state": run_state, "fresh": run_fresh, "number": run_number, "contribution": run_contribution, "score": run_score, "step": run_step,
          "bound": run_bound, "words": run_words, "canonical": run_canonical, "plan_id": run_plan_id,
          "tree": run_tree_vector, "pages": run_pages, "cover": run_cover, "children": run_children, "unlike": run_unlike, "plan": run_plan,
-         "message": run_message, "recompute": run_recompute}
+         "message": run_message, "erase": run_erase, "beat": run_beat, "recompute": run_recompute}
 
 
 # ---------------------------------------------------------------- the tests --
@@ -499,6 +511,30 @@ class SchemaTests(unittest.TestCase):
         self.assertGreater(len(sent), 0)
         for d in sent:
             self.assertEqual(d["hash"], m.document_hash(d["fields"], d["values"]))
+
+    def test_the_cutter_of_a_name_is_that_of_todays_reference(self):
+        """SPEC-PASS-02: where the key is the path, nothing changed."""
+        for name in ("a.md", "a.MD", "x/a.markdown", ".md", "x/.md", "a.md.txt", "md", "a.", "x.md/readme", "a b.Md", "notes", "a..md", ""):
+            self.assertEqual(m.cutter_of(name), {core.MD_CHUNKER_ID: "md-section-v1", core.CHUNKER_ID: "line-window-v1"}[core.chunker_for_path(name)], name)
+
+    def test_the_list_of_what_a_schema_lets_through_is_whole(self):
+        """vectors/README.md: the plans and messages the schema passes and the rules refuse as `invalid`."""
+        found = []
+        plan_schema = {**m.schema("search")["$defs"]["plan"], "$defs": m.schema("search")["$defs"]}
+        for v in VECTORS:
+            if v["kind"] in ("plan", "message") and v["expected"]["refused"] == "invalid":
+                value = v["input"].get(v["kind"])
+                kind = value.get("type") if v["kind"] == "message" and isinstance(value, dict) else None
+                rules = plan_schema if v["kind"] == "plan" else m.schema(kind) if kind in self.names() else None
+                if value is not None and rules is not None and "spaces" not in v["input"] and not validate(value, rules):
+                    found.append(v["id"])
+        text = (SPEC / "vectors" / "README.md").read_text(encoding="utf-8")
+        section = text.split("## What a schema alone lets through", 1)[1].split("\n## ", 1)[0]
+        listed = []
+        for first, last in re.findall(r"(V-[A-Z]+-\d+)(?: to (V-[A-Z]+-\d+))?", section):
+            stem, start = first.rsplit("-", 1)
+            listed += [f"{stem}-{n:03d}" for n in range(int(start), int((last or first).rsplit("-", 1)[1]) + 1)]
+        self.assertEqual(sorted(found), sorted(listed))
 
     def test_every_refusal_has_a_state(self):
         codes = m.schema("refusal")["properties"]["code"]["enum"]

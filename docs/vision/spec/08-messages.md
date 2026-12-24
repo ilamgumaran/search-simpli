@@ -115,6 +115,21 @@ And an answer with two of three partitions (V-MSG-006, one hit shown):
 }
 ```
 
+**The schemas are not the whole check.** They catch a missing field, a wrong type and a number out of range, and they pass much that this specification refuses. A receiver that stops after them accepts broken messages. Beside them stand:
+
+| What no schema here says | Rule |
+| --- | --- |
+| A number called binary32 is exactly one; the schemas only carry the word as a title, which a validator passes over | SPEC-MSG-06 |
+| A name twice in one object, size, depth, half surrogates, whole numbers beyond 2^53 − 1 in `extra` | SPEC-MSG-02 to 05 |
+| `plan_id` fits the plan; no partition twice in a cover | SPEC-PLAN-03, SPEC-MERGE-08 |
+| The parts of a plan fit each other: norms for every field, one value or a list by the operator, an order entry's own parts, ranges, `show` | [part 4](04-plan.md) |
+| A cursor fits its plan, its cap, its labels and its length | SPEC-PLAN-21, SPEC-MERGE-17 |
+| An answer does not contradict itself, and answers the question | SPEC-ANSWER-19, SPEC-ANSWER-20 |
+| In `erased` each document has one fate | SPEC-RIGHTS-14 |
+| Rights, and what the instance can do | SPEC-RIGHTS-05, SPEC-MSG-11 |
+
+The [vectors](vectors/README.md#what-a-schema-alone-lets-through) name every message and plan that a schema passes and this specification refuses.
+
 ## 2. JSON, more strictly
 
 **SPEC-MSG-02.** A receiver MUST refuse, as `invalid`, what is not JSON, is not an object, holds a name twice in one object, or holds `NaN`, an infinity or a number too large for binary64.
@@ -217,7 +232,7 @@ And an answer with two of three partitions (V-MSG-006, one hit shown):
 *Why:* a stranger's message that ends an instance is an attack that costs one line. A number of 5,000 digits, a list where a name belongs or nesting without end is a broken message and not an error of the receiver.
 *Test:* V-MSG-085, V-PLAN-081, V-CHILD-015, `test_whatever_arrives_the_answer_is_a_message_or_a_refusal`, `test_a_number_no_parser_takes_is_refused_before_it_is_read`.
 
-**The byte limit binds before the others.** An answer with 1,000 hits and much evidence, or a cover of 100,000 long names, may not fit into 1,048,576 bytes. A sender whose answer does not fit refuses as `too_expensive`; a parent splits the cover. A document whose text alone does not fit cannot be copied by `changed` yet ([VQ-105](../open-questions.md)).
+**The byte limit binds before the others.** An answer with 1,000 hits and much evidence, or a cover of 100,000 long names, may not fit into 1,048,576 bytes. **One question reaches at most 1,000 instances** (SPEC-RIGHTS-19), and a wider one is not designed in this version: [part 9](09-rights-ownership-freshness.md) says what it would need. A sender whose answer does not fit refuses as `too_expensive`; a parent splits the cover. A document whose text alone does not fit cannot be copied by `changed` yet ([VQ-105](../open-questions.md)).
 
 ## If a decision is taken otherwise
 

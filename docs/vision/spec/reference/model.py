@@ -272,6 +272,16 @@ def words(text: str) -> list:
     return out + ([word] if word else [])
 
 
+def cutter_of(name: str, cut_as: str | None = None) -> str:
+    """SPEC-PASS-02: which cutter `folder-v1` takes for one document. `name` is what the
+    document is called at its source, before a key is made from it; `cut_as` what its owner
+    says, and the only thing a copy goes by."""
+    if cut_as is not None:
+        return cut_as
+    before, _, ending = name.rsplit("/", 1)[-1].rpartition(".")
+    return "md-section-v1" if before and ending.lower() in ("md", "markdown") else "line-window-v1"
+
+
 # --------------------------------------------------------- plans and messages --
 
 PLAN_DEFAULTS = {"k1": 1.2000000476837158, "norms": {}, "groups": [], "title_part": None, "vector": None,
@@ -506,6 +516,10 @@ def _checked(data: bytes, can: dict | None, now: int | None) -> dict:
         raise Refused("invalid", wrong[0])
     if kind == "answer":
         check_answer(message)
+    if kind == "erased":                                  # SPEC-RIGHTS-14: each document has one fate
+        fates = message["done"] + [row["key"] for row in message["kept"] + message["pending"]]
+        if len(set(fates)) != len(fates):
+            raise Refused("invalid", "one document both erased and not")
     if kind == "search":
         if message["plan_id"] != plan_id(message["plan"]):
             raise Refused("invalid", "plan_id is not this plan's")
@@ -912,12 +926,18 @@ STATES = ("answered", "skipped") + MISSING
 
 
 def freshness(fresh: dict, row: dict) -> str:
-    """SPEC-RIGHTS-12: the state of a partition whose copy has this term, sequence and age."""
+    """SPEC-RIGHTS-12: the state of a partition whose copy has this term, sequence and age. An
+    age of None is not known (SPEC-RIGHTS-11), and passes no demand on the age."""
     if fresh["kind"] == "max_age":
-        return "answered" if row["age_seconds"] <= fresh["seconds"] else "too_old"
+        return "answered" if row["age_seconds"] is not None and row["age_seconds"] <= fresh["seconds"] else "too_old"
     if fresh["kind"] == "at_least" and row["partition"] in fresh["at_least"]:
         return "answered" if [row["term"], row["sequence"]] >= fresh["at_least"][row["partition"]] else "too_old"
     return "answered"
+
+
+def older(age: int | None) -> tuple:
+    """A key that sorts ages with the oldest first. One that is not known comes before all."""
+    return (0, 0) if age is None else (1, -age)
 
 
 def document_hash(fields: dict, values: dict) -> str:
@@ -949,7 +969,7 @@ def merge_coverage(parts: list) -> dict:
     out["data_digest"] = f"{sum(int(p['data_digest'], 16) for p in parts) % 2**256:064x}"
     ages = [p["oldest"] for p in parts if p["oldest"]]
     if ages:
-        out["oldest"] = min(ages, key=lambda a: (-a["age_seconds"], a["partition"].encode("utf-8")))
+        out["oldest"] = min(ages, key=lambda a: (older(a["age_seconds"]), a["partition"].encode("utf-8")))
     rows = [row for p in parts for row in p["missing"]]
     out["missing"] = sorted(rows, key=lambda r: r["partition"].encode("utf-8"))[:MISSING_LIMIT]
     bounds = [p["missing_bound"] for p in parts if p["missing_bound"]]
@@ -1010,6 +1030,25 @@ def serve_fetch(partitions: list, labels: list, hits: list, room: int) -> tuple:
             continue
         missing.append({"partition": hit["partition"], "key": hit["key"], "passage": hit["passage"], "reason": why})
     return sent, missing
+
+
+def serve_erase(keys: list, kept: list, current: list, retained: list, handles: list) -> dict:
+    """SPEC-RIGHTS-14: what a copy says about documents it was told to erase. `current` are the
+    keys of the newest generation, `retained` and `handles` one list of keys for each older
+    generation still stored and for each one still held open, `kept` those the law keeps."""
+    out: dict = {"done": [], "kept": [], "pending": []}
+    for key in keys:
+        if key in kept:
+            out["kept"].append({"key": key, "reason": "keep_until"})
+        elif key in current:
+            out["pending"].append({"key": key, "reason": "in_current_generation"})
+        elif any(key in generation for generation in retained):
+            out["pending"].append({"key": key, "reason": "in_retained_generation"})
+        elif any(key in generation for generation in handles):
+            out["pending"].append({"key": key, "reason": "in_open_handle"})
+        else:
+            out["done"].append(key)
+    return out
 
 
 # ----------------------------------------------------------------- a merger --
@@ -1090,6 +1129,9 @@ def check_answer(message: dict) -> None:
         no("more partitions with hits than answered")
     if set(names) & {row["partition"] for row in coverage["missing"] if row["state"] != "partial"}:
         no("a partition with hits is reported as missing")
+    if coverage["answered"] and any(older(row["age_seconds"]) < older(coverage["oldest"]["age_seconds"])
+                                    for row in message["partitions"]):
+        no("a partition with hits is older than the oldest")
     for facet in message["facets"]:
         if facet["over"] != over_of(coverage):
             no("a facet does not say what its counts are over")

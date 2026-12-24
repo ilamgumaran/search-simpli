@@ -72,15 +72,15 @@ tells "there is nothing" from "nothing was found where we could look". An answer
 
 **SPEC-ANSWER-11.** A merger MUST add its children's numbers state by state, together with the documents known and covered, and its own.
 *Why:* the report at the top is then true for the whole tree, and does not depend on its shape.
-*Test:* V-COVER-001, V-COVER-002.
+*Test:* V-COVER-001, V-COVER-002, V-COVER-014.
 
 **SPEC-ANSWER-12.** `map_complete` MUST be false when the sender knows, or cannot rule out, that partitions of the asked collection exist which it does not know, and an application MUST NOT then show a share of the whole.
 *Why:* a percentage of an unknown number is invented.
 *Test:* not testable by vector: what an instance cannot know is not in its input. A reviewer asks where the map came from; the model joins the flag by "all must be true".
 
-**SPEC-ANSWER-13.** `data_digest` MUST be the sum, modulo 2^256, of the SHA-256 of `[partition, term, sequence, "whole"]` in canonical form over the partitions in state `answered`; and two answers with the same `plan_id` and the same `data_digest`, to askers who hold the same labels, to questions with the same `beat`, with no part `partial`, MUST hold the same lists, byte for byte.
-*Why:* it says in 32 bytes which state of which data was searched. The promise behind it makes the second principle something anyone can check on two messages. A sum does not depend on the order.
-*Test:* V-ASK-001, V-COVER-001, V-COVER-002, V-PAGE-003, `test_the_promise_of_equal_lists_needs_the_same_beat`.
+**SPEC-ANSWER-13.** `data_digest` MUST be the sum, modulo 2^256, of the SHA-256 of `[partition, term, sequence, "whole"]` in canonical form over the partitions in state `answered`; and two answers with the same `plan_id` and the same `data_digest`, to askers who hold the same labels, to questions with the same `beat`, with no part `partial`, MUST hold the same lists, byte for byte in canonical form, as far as a list is `exact` in both.
+*Why:* it says in 32 bytes which state of which data was searched. The promise behind it makes the second principle something anyone can check on two messages. A sum does not depend on the order. A list that is not `exact` says itself that chance or a lack of room had a hand in it.
+*Test:* V-ASK-001, V-COVER-001, V-COVER-002, V-PAGE-003, V-BEAT-001, V-BEAT-002, `test_the_promise_of_equal_lists_needs_the_same_beat`.
 
 **What else a question says, and why it is not in the promise.** `beat` lets a child leave hits out (SPEC-MERGE-13), and it stands in the envelope and not in the plan, so `plan_id` does not show it. `cover`, `fresh`, `reach`, `time_ms` and `depth_left` change only *which* parts answer: then the digest differs, or a part is `partial`. `id`, `extra` and the rest of the right change no list.
 
@@ -117,7 +117,7 @@ A schema says which fields an answer has. It cannot say whether the numbers in i
 
 **SPEC-ANSWER-19.** A receiver MUST refuse as `invalid` an answer that contradicts itself, and it does so when one of the sentences in list A is false.
 *Why:* a false report does the most harm where nobody looks: a bound of 0 over missing parts would say that nothing missing could have changed the list.
-*Test:* V-MSG-087 to V-MSG-101, V-CHILD-013, V-CHILD-014; `test_an_honest_answer_passes_every_check`.
+*Test:* V-MSG-087 to V-MSG-101, V-CHILD-013, V-CHILD-014, V-MSG-108; `test_an_honest_answer_passes_every_check`.
 
 **A. What must be true of any answer:**
 
@@ -125,13 +125,13 @@ A schema says which fields an answer has. It cannot say whether the numbers in i
 - Hits of words carry evidence and hits of vectors none; a score is of its list's kind; the first line is not after the last; no result stands twice (SPEC-MERGE-03).
 - The table of partitions is sorted, and each stands once. A hit's own partition comes first by its bytes, then `also_at`, sorted, each once, all in the table.
 - The table has no more rows than `answered` and `partial` together, and no row of it is named in `missing`, unless as `partial`.
-- `known` is the sum of the ten states; `documents_covered` is not above `documents_known`. If no part answered in full, `data_digest` is 0; if none answered even in part, nothing is covered and `oldest` is `null`; if one answered in full, `oldest` is not `null`.
+- `known` is the sum of the ten states; `documents_covered` is not above `documents_known`. If no part answered in full, `data_digest` is 0; if none answered even in part, nothing is covered and `oldest` is `null`; if one answered in full, `oldest` is not `null`, and no row of the table is older; an age that is not known counts as older than any (SPEC-RIGHTS-11).
 - `missing` has as many rows as there are missing parts, or 32 if there are more, sorted, each partition once, and of no state more than its number. `missing_bound` stands exactly when a part is missing, is not below the bound of any row, and says `card` if a row does.
 - In a facet each value stands once, its least is not above its most, and `over` agrees with the report (SPEC-ANSWER-18).
 
 **SPEC-ANSWER-20.** Whoever sent a question, the asker or a merger to its child, MUST refuse as `invalid` an answer that does not fit the question, and it does so when one of the sentences in list B is false.
 *Why:* only the sender knows the plan, the cover and the demand for freshness. The receiver of an answer cannot check what it was not told, so this is not a part of the checks of a message.
-*Test:* V-CHILD-002 to V-CHILD-012; `test_an_honest_answer_passes_every_check`.
+*Test:* V-CHILD-002 to V-CHILD-012, V-CHILD-017; `test_an_honest_answer_passes_every_check`.
 
 **B. What must be true of an answer to this question:**
 

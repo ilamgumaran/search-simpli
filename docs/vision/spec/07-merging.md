@@ -63,7 +63,7 @@ another not at all, or that calls a part skipped that it never looked at, sends 
 
 **SPEC-MERGE-18.** A parent MUST make the checks of SPEC-ANSWER-19 and SPEC-ANSWER-20 on each child's answer before it joins it, MUST count every partition it gave to a child whose answer fails one as `invalid`, with the bound of the plan, and MUST let the answers of the other children stand.
 *Why:* one false child must cost its own part and nothing else. Refusing the whole question would let any child end every question; joining what is false would spoil the hits of all.
-*Test:* V-CHILD-001 to V-CHILD-015; `test_an_honest_answer_passes_every_check`.
+*Test:* V-CHILD-001 to V-CHILD-015, V-CHILD-017; `test_an_honest_answer_passes_every_check`.
 
 **SPEC-MERGE-11.** The joined answer, its cut counts and an answer labelled `unlike_doubles` excepted, MUST be the same for every shape of tree, every order of arrival, and when one child's answer arrives twice.
 *Why:* then the shape can be chosen for speed alone. Every other freedom in this specification rests on this rule.
@@ -71,7 +71,7 @@ another not at all, or that calls a part skipped that it never looked at, sends 
 
 **SPEC-MERGE-13.** A child given a score in `beat` MAY leave out hits whose score, or coarse step if the plan's order begins with one, is strictly below it, and MUST NOT leave out one that equals it; if the plan's order begins with a value, `beat` has no effect.
 *Why:* `k` hits at that score or better already exist, so those below cannot enter; an equal one can, by its key.
-*Test:* `test_the_score_to_beat_changes_nothing`.
+*Test:* V-BEAT-001, V-BEAT-002, `test_the_score_to_beat_changes_nothing`.
 
 **SPEC-MERGE-16.** A merger whose child is silent, late or refuses MUST answer in time with what it has and count each of that child's partitions in the state that fits; it MUST NOT fail as a whole, and MUST NOT leave the child out of the report.
 *Why:* in a thousand parts one is always missing.

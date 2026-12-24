@@ -400,7 +400,11 @@
      "maximum": 9007199254740991
     },
     "age_seconds": {
-     "type": "integer",
+     "type": [
+      "integer",
+      "null"
+     ],
+     "description": "null: not known (SPEC-RIGHTS-11).",
      "minimum": 0,
      "maximum": 9007199254740991
     }
@@ -532,7 +536,11 @@
        "maxLength": 128
       },
       "age_seconds": {
-       "type": "integer",
+       "type": [
+        "integer",
+        "null"
+       ],
+       "description": "null: not known (SPEC-RIGHTS-11).",
        "minimum": 0,
        "maximum": 9007199254740991
       }
