@@ -153,7 +153,7 @@ class UnseenFaultTests(unittest.TestCase):
 
     def test_a_joined_list_longer_than_the_whole_s_is_counted(self) -> None:
         both = [hit("a.md", 3.0), hit("b.md", 2.0)]
-        found = cut_collection.count([both[:1]], [[both]])
+        found = cut_collection.count([both[:1], both], [[both, both]])  # the second is as long as the whole's
         self.assertEqual((found["short"], found["long"]), (0, 1))
 
     def test_a_refused_answer_is_not_taken(self) -> None:
@@ -392,6 +392,14 @@ class RunTests(unittest.TestCase):
             status, out = self.cutter("--parts", "2")
         self.assertEqual(status, 1, out)
         self.assertIn("STOP: one part with everything does not answer as the whole does", out)
+
+    def test_a_control_that_is_refused_without_a_difference_makes_no_cut(self) -> None:
+        with mock.patch.object(cut_collection.comparer, "compare", lambda *a, **k: (2, 0, {"x": [0, 0, 0, 1, 0]})):
+            status, out = self.cutter("--parts", "2")
+        self.assertEqual(status, 2, out)
+        self.assertIn("INCOMPLETE: a door refused an answer of the whole or of one part", out)
+        self.assertNotIn("cut-", out)
+        self.assertNotIn("STOP", out)
 
     def test_a_work_folder_that_is_not_empty_is_refused(self) -> None:
         work = Path(tempfile.mkdtemp(dir=self.scratch.name))
