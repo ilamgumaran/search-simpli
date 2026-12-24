@@ -18,7 +18,7 @@ Segments pile up, and each makes every search a little slower. Merging puts neig
 
 ## What
 
-By [merging](../design/small-writes.md#merging): the host starts it with a limit of bytes; over 16 segments the next update does it and says so. Result: one new segment in a new generation, published by B1's rules. Which files stay: by [the seven rules in B1a](B1a-section-table-and-readers.md#the-rules-for-which-files-stay), whose model gains the case of several segments first.
+By [merging](../design/small-writes.md#merging): the host starts it with a limit of bytes; over 16 segments the next update does it and says so. Result: one new segment in a new generation, published by B1's rules. Which files stay: by [the nine rules in B1a](B1a-section-table-and-readers.md#the-rules-for-which-files-stay), whose model gains the case of several segments first.
 
 ## Tests named in the plan
 

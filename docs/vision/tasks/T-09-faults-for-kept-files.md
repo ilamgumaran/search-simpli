@@ -20,7 +20,7 @@ Today a publish has hooks at some of its steps, and tests that fail or kill at t
 ## What
 
 1. One counter over all file operations of a publish and a prune, in `core/publication.zig` and `core/lifecycle.zig`, `core/apply.zig` and `core/write_scratch.zig`. Today's hooks (`publication.test_before_recheck`, `test_after_rewrite`, `test_atomic_hook`; `lifecycle.test_sweep_unlink_fails`; `apply.test_before_publish` and its neighbours; `write_scratch.test_at_point`) stay and are placed in the count.
-2. Three things to do at step *n*: return an error of the system (full disk, input or output), end the process, or let a reader open the folder first.
+2. Three things to do at step *n*: return an error of the system (full disk, input or output, no memory, no free file handle, not permitted), or do the step and still say "failed", end the process, or let a reader open the folder first.
 3. A driver: run once to count the steps, then once for each step and kind; after each, open, ask, update, open again, and compare the folder's files with a list given by the caller.
 4. A list of the steps by name, printed, so that a new file operation without a number is seen. The same names serve the retention model (`tests/test_vision_retention_model.py`, S8-T7), so that a case there and a case here are one case.
 
@@ -31,7 +31,7 @@ The table files, the new prune (B1b). Any change of today's order of steps.
 ## Acceptance
 
 1. On today's `main`, every step of `searchd index`, `--update`, `apply` and `import-json` on four folder shapes: afterwards the old state or the new one, whole, and the next update works. What is found is reported, not mended here.
-2. The planted fault is caught: a prune that leaves one file, one that takes one too many, and a failed publish that removes a file it did not create.
+2. The planted fault is caught: a prune that leaves one file, one that takes one too many, a failed publish that removes a file it did not create, and one that removes anything after the renaming of `MANIFEST` was tried.
 3. A shipped build holds none of it: the natives' bytes are equal before and after, or the difference is named and ruled on.
 4. The number of steps is the same in two runs.
 

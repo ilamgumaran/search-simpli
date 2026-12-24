@@ -11,7 +11,7 @@
 - **What moves:** the package number and the natives; one option of `index_status` (`waiting: "counts"`), so the contracts' minor number. No format: B1's readers know kept files. The option is the maintainer's
 - **Phone:** yes, before release
 
-Rules that hold for every task: [here](README.md#rules-for-every-task). **Which files stay: by [the seven rules in B1a](B1a-section-table-and-readers.md#the-rules-for-which-files-stay), not by section 2a of the design as it stood; the design's text follows in S8-T7.**
+Rules that hold for every task: [here](README.md#rules-for-every-task). **Which files stay: by [the nine rules in B1a](B1a-section-table-and-readers.md#the-rules-for-which-files-stay), which are those of the design's section 2a as S8-T7 wrote it.**
 
 ## Why
 
@@ -19,11 +19,11 @@ When only the list of waiting names changes, the text and the word lists stay th
 
 ## What
 
-By [a file may stay when its bytes stay](../design/store.md#2-a-file-may-stay-when-its-bytes-stay) and the seven rules in B1a.
+By [a file may stay when its bytes stay](../design/store.md#2-a-file-may-stay-when-its-bytes-stay) and the nine rules in B1a.
 
 1. **What stays, then stop.** With B1c's library, for each named change of T-08: which section files come out equal byte for byte? A table in the Report. It says what the step can give before it is built.
-2. The writer of **updates** (`apply.buildGeneration`, `publication.publishWithScratchRecorded`): a section whose length and checksum equal the previous entry's is not written; the entry names the old file and the generation that wrote it. If no read file is added, changed or removed, documents, lexical, source and names are not even built. **A fresh build and an import keep nothing.**
-3. Before `MANIFEST` is renamed, each kept file is opened again and compared with its table entry: length and checksum. No header holds a generation number, so there is no third guard. Whether the checksum in the file's header is enough or the whole file is summed again is S8-T7's to say; measure both here. The first does not see a damaged body, the second reads tens of megabytes on a large index. A file that fails the check fails the publish and is not touched; the way out is a fresh build. A `derived` file (the profile) may be kept only when the files it was made from are kept in the same step: a rule no reader can check, so it gets a test.
+2. The writer of **updates** (`apply.buildGeneration`, `publication.publishWithScratchRecorded`): a section whose length and checksum equal the previous entry's is not written; the entry names the old file and the generation that wrote it. If no read file is added, changed or removed, documents, lexical, source and names are not even built. **A fresh build, an import, and an update that could not open the generation before keep nothing.**
+3. Before `MANIFEST` is renamed, each kept file is opened again and compared with its table entry: length and checksum. This second look does not see a damaged body. The first one does: an update opens the generation before and sums its documents, lexical, source and state files whole (`apply.openPrevious`), and refuses when one is wrong. Names and profile are not summed there today (`buildFilenames`, `loadProfileSection` make them again): **they are kept only if this update summed them whole.** A file that fails the check fails the publish and is not touched; the way out is a fresh build. A `derived` file (the profile) may be kept only when the files it was made from are kept in the same step: a rule no reader can check, so it gets a test.
 4. `index_status` with `waiting: "counts"`, answered from `pending_counts` without reading the state file (`ops.indexStatus`, `service.completeness`; contract, tool schema, Dart).
 
 ## Not in this task
@@ -33,8 +33,8 @@ Side values (D4). Changing a file in place, ever. d3's writer. Sharing between f
 ## Acceptance
 
 1. VT-STORE-12: a change of waiting names only, on D-PHONE: under **7.5 MB** in all five runs.
-2. VT-STORE-13: all crash and prune cases of B1b again, and every case of the retention model, now with the engine's own writer sharing files; thirty generations, `keep_generations` 1, 2, 3, 20, none.
-3. A byte of a kept file is damaged: the index is refused by name, a fresh build in the same folder writes every file anew, and it opens.
+2. VT-STORE-13: VT-STORE-07, VT-STORE-11 and VT-STORE-23 again, and every case of the retention model (VT-DOC-03), now with the engine's own writer sharing files; thirty generations, `keep_generations` 1, 2, 3, 20, none.
+3. In VT-STORE-23, now with the engine's own writer: a byte of a kept file is damaged: the index is refused by name, a fresh build in the same folder writes every file anew, and it opens. A kept file is removed instead: the next update keeps nothing, writes everything and succeeds.
 4. VT-STORE-14: the counted status equals the status by the whole list, for five sets of labels, and hidden entries are in neither.
 5. An update still equals a fresh build, file by file, whatever name the file has. `MANIFEST` differs only in names and generation numbers.
 6. A change of a read file is not slower and not larger in memory than B1c's, by the five-run rule.
@@ -59,11 +59,11 @@ Side values (D4). Changing a file in place, ever. d3's writer. Sharing between f
 
 ## For the tester
 
-- **The seven failures of the third reading, each shown not to happen,** again, now that the engine's own writer shares files: (1) the leftover of an older library's killed write counted as a generation; (2) an import that does not save the table it replaces; (3) a generation counted as complete with its state file gone; (4) a fresh build that keeps a damaged file; (5) the clean-up of a failed publish deleting files of the current generation; (6) one unreadable table that blocks all removal; (7) a file that arrives late in a synced folder. For the seventh there is no rule: show what happens, and that it is said.
+- **The seven failures of the third reading, each shown not to happen,** again, now that the engine's own writer shares files: (1) the leftover of an older library's killed write counted as a generation; (2) an import that does not save the table it replaces; (3) a generation counted as complete with its state file gone; (4) a fresh build that keeps a damaged file; (5) the clean-up of a failed publish deleting files of the current generation; (6) one unreadable table that blocks all removal; (7) a file that arrives late in a synced folder. For the seventh there is no rule (F-105, VQ-304): show what happens, and that it is said.
 - **Crash points and sequences of your own,** and not the builder's list.
-- **A kept file damaged on disk** after it was written: today the next update writes it anew and heals it. Now it may be kept on, damaged, for ever. What does the check before the rename see, what does the next open say, and does the fresh build really mend it?
+- **A kept file damaged on disk** after it was written: one byte, for each kind. Text, words, source and state: does every update refuse by name? Names and profile: is a new one written, and never the damaged one kept on? What does the open say, and does the fresh build really mend it, naming no old file?
 - **A chain:** one file kept for thirty generations, then changed; then `keep_generations` lowered. Then a reader on the oldest.
-- **Planted faults:** a kept profile after its documents changed (F-87); a kept file that the clean-up forgets (F-86); the check before the rename left out; a fresh build that keeps; a failed publish that removes by names.
+- **Planted faults:** a kept profile after its documents changed (F-87); a kept file that the clean-up forgets (F-86); the check before the rename left out; a fresh build that keeps; a failed publish that removes by names, or after the renaming was tried; an update that lost a file and still keeps the others.
 - **Rename of a read file; a file touched without a change; labels of a root changed; the same change twice.** Which files stay is not obvious in any of them.
 - **The status by counts** with labels: ask as someone who may see nothing.
 

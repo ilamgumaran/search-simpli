@@ -50,7 +50,7 @@ Each question once, the one that frees most work first. Lines are guesses and co
 | ---: | --- | --- | --- | ---: |
 | 0 | Is this the direction, and may we design ahead and build by proof? **VD-01, VD-02** | Yes | All below. What stands under "ready now" serves the engine of today as well | all |
 | 1 | Do scores come from weights made once (**VD-03**)? Does the title rule stay as a part of its own (**VD-22**)? Does a path prefix leave the weights alone (**VD-50**)? | Yes, yes, yes | **A2**; behind it A3, C2, C3, C4, D2, D3, D5, D6, D7, E1, E2 | 6,600 |
-| 2 | Which form has the waiting list (the choice of S6-T68), and what rides on that one step: **VD-08, VD-51, VD-52, VD-62, VD-81, VD-82**? Six answers, each by itself | The list once in the state file; the table of sections, the reader for a later form, the short record, both refusals | **B1a, B1b, B1c**; behind them B2, C4, D1 to D6 | 6,450 |
+| 2 | Which form has the waiting list (the choice of S6-T68), and what rides on that one step: **VD-08, VD-51, VD-52, VD-62, VD-81, VD-82, VD-86**? Eight answers, each by itself | The list once in the state file; the table of sections, the reader for a later form, the short record, both refusals, the rules | **B1a, B1b, B1c**; behind them B2, C4, D1 to D6 | 6,450 |
 | 3 | Does a catalogue live in an index of its own (**VD-57**), and may a field have several values (**VQ-113**)? | Yes; at first no | **D1**; behind it D2 to D6 | 3,450 |
 | 4 | Is S7-T5, evidence for language models, approved? | Yes | **C1**; behind it C2, C3 | 1,400 |
 | 5 | How are vectors held, how are words and meaning joined (**VD-58, VD-60**), and is CAP-21 approved? | 32-bit numbers; by rank | **C4** | 1,200 |
@@ -67,7 +67,7 @@ Each question once, the one that frees most work first. Lines are guesses and co
 **VD-37**, how principle 3 is worded, frees no step of code; the specification cannot be approved without it.
 **Much later:** VD-11 and VD-12 (F1); VD-59 and VD-07 (H1); VD-05 and VD-06 (H2); VD-16 (H3); VD-23 (H4); VD-13 (H5).
 
-**Waiting on other work, not on him:** A2, B1a, B3 and T-12 on S6-T48 merged or refused; B1a on S8-T7 (the rules for which files stay, and their model); C2 on what becomes of S6-T27.
+**Waiting on other work, not on him:** A2, B1a, B3 and T-12 on S6-T48 merged or refused; C2 on what becomes of S6-T27.
 
 ## The whole table
 
@@ -79,8 +79,8 @@ Made from the files' own first lines. "Tools first" are files T-. Sizes are prod
 | **A1** | [The scoring kernel, prepared once a word](A1-prepared-kernel.md) | yes | — | T-01, T-02 | — | S, 150 | VT-KERN-01, 02, 03; VT-TIME-01 | no |
 | **A2** | [The plan, the planner and one scoring loop](A2-plan-and-one-loop.md) | waits for A1, VD-03, VD-22, VD-50, and S6-T48 merged or refused | A1 | T-01, T-02, T-05, T-06, T-08 | VD-03, VD-22, VD-50 | L, 900 | VT-PLAN-01, 02, 05, 06, 08, 03, 04, 07; VT-BITS-01, 02; VT-RIGHTS-02, 03; VT-QUAL-04; VT-TIME-02; VT-PHONE-01 | yes |
 | **A3** | [One join, with one list](A3-one-join.md) | waits for A2 | A2 | T-01, T-02 | — | M, 300 | VT-LIST-01, 02, 03 | no |
-| **B1a** | [The table of sections, and every reader it needs](B1a-section-table-and-readers.md) | waits for S8-T7 merged, the choice of S6-T68, VD-08, VD-51, VD-52, VD-62, VD-81, VD-82, and S6-T48 merged or refused | — | T-10, T-11 | VD-08, VD-51, VD-52, VD-62, VD-81, VD-82 | L, 700 | VT-STORE-05, 06, 20, 21, 08 | no |
-| **B1b** | [The waiting list in one place, and a clean-up that reads tables](B1b-one-waiting-list-and-prune.md) | waits for B1a | B1a | T-08, T-09 | — | M to L, 600 | VT-STORE-04, 07, 11, 10 | no |
+| **B1a** | [The table of sections, and every reader it needs](B1a-section-table-and-readers.md) | waits for the choice of S6-T68, VD-08, VD-51, VD-52, VD-62, VD-81, VD-82, VD-86, and S6-T48 merged or refused | — | T-10, T-11 | VD-08, VD-51, VD-52, VD-62, VD-81, VD-82, VD-86 | L, 700 | VT-STORE-05, 06, 20, 21, 08; VT-DOC-03 | no |
+| **B1b** | [The waiting list in one place, and a clean-up that reads tables](B1b-one-waiting-list-and-prune.md) | waits for B1a | B1a | T-08, T-09 | — | M to L, 600 | VT-STORE-04, 07, 11, 10, 23 | no |
 | **B1c** | [ONE WAY: the shipped writer uses the new form](B1c-the-switch-one-way.md) | waits for B1a, B1b, and the maintainer's yes to the tester's report | B1a, B1b | T-06, T-08, T-10 | — | S, 100 | VT-STORE-09, 05, 21, 22; VT-PHONE-01, 02 | yes |
 | **B2** | [A file whose bytes stay is not written again](B2-unchanged-files-are-kept.md) | waits for B1c released and read back on a phone, and VD-53 | B1c | T-06, T-08, T-09 | VD-53 | M, 400 | VT-STORE-12, 13, 14; VT-PHONE-01 | yes |
 | **B3** | [A host can say how much memory an index keeps, and ask for it back](B3-budgets-and-trim.md) | waits for S6-T48 merged or refused, and VD-61 | — | T-06, T-12 | VD-61, VD-85 | M, 400 | VT-MEM-01, 02, 03, 04; VT-PHONE-01, 03 | yes |
@@ -177,7 +177,7 @@ Small things that belong to no step:
 
 - **The Kelvin sign** ([VQ-300](../open-questions.md)). For the ending of a name the Python reference folds letters by Unicode and the engine only A to Z, so a file whose ending `.markdown` is written with the sign U+212A for its k is Markdown for one and plain text for the other. The specification means the engine's reading. **A small task for the reference and its tests:** `chunker_for_path` in `src/search_platform/core.py`, about five lines and two tests; no engine, no version. Ready now.
 - **An underline is used once.** By the words of SPEC-PASS-11 the second line of `a`, `==`, `==` is a heading, since it stands above a line of only `=`. Reference and engine both say no: they step over the underline. The rule needs half a sentence and a vector.
-- **37 more vectors for part 13** lie in `tests/fixtures/vision-cut-vectors.json`, with a test of their own, since the specification was being corrected when they were written. They are to be joined to the suite's file.
+- **37 more vectors for part 13** lie in `tests/fixtures/vision-cut-vectors.json`, with a test of their own, since the specification was being corrected when they were written. They belong in `docs/vision/spec/vectors/passages.json`, after V-CUT-017.
 
 ## Rules for every task
 

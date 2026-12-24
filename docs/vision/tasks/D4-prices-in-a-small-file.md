@@ -22,7 +22,7 @@ Prices change many times a day, descriptions seldom. Today any change writes eve
 By [side values](../design/commerce.md#on-disk-hybval01-kinds-10-and-11-of-the-store).
 
 1. **What such a change writes, before a line is changed, then stop.** The side file (0.4 MB by arithmetic), `MANIFEST`, and the *state section*, which holds each record and may be the largest of the three. The bar does not count it. Report it all the same: a host pays for it.
-2. Values declared `side: true` go into kind 11, by D1's writer. Which files the next generation keeps: by B2's writer and [the seven rules in B1a](B1a-section-table-and-readers.md#the-rules-for-which-files-stay). A fresh build keeps none.
+2. Values declared `side: true` go into kind 11, by D1's writer. Which files the next generation keeps: by B2's writer and [the nine rules in B1a](B1a-section-table-and-readers.md#the-rules-for-which-files-stay). A fresh build keeps none.
 3. A change of side values only does not build text, words or titles.
 4. The sequence number (SPEC-DATA-12) and the prices' own time, if the host sent one, stand in the answer.
 

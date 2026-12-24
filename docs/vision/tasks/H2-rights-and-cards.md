@@ -18,7 +18,7 @@ A machine that holds other people's documents must answer each asker only from w
 
 ## What
 
-The right of [part 9](../spec/09-rights-ownership-freshness.md), checked at the leaf before ranking; passed on unchanged by a merger, who never uses his own; word counts by set of labels; cards by [the design](../design/instance-among-others.md#cards).
+The right of [part 9](../spec/09-rights-ownership-freshness.md), checked at the leaf before ranking; passed on unchanged by a merger, who never uses his own; word counts by set of labels; a message without a right is refused unless the card says `anyone_may_ask`; cards by [the design](../design/instance-among-others.md#cards).
 
 ## Tests named in the plan
 
