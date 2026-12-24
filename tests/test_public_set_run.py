@@ -4,6 +4,9 @@ The figures against values worked by hand, each refusal, the work folder, the
 control, and that nothing of the set comes out. Every word and id here is
 invented.
 
+`WithFakeEngine` (S9-T16) runs the whole script against a few lines of shell in
+the engine's place.
+
 The tests that need `searchd` find it as `test_compare_answers.py` does:
 `$SEARCHD_BINARY`, else one `zig build --prefix <tmp>`; `SEARCH_SIMPLI_NO_ZIG=1`
 (CI) skips them."""
@@ -126,6 +129,12 @@ class Figures(unittest.TestCase):
     def test_a_file_is_counted_at_its_first_hit(self):
         self.assertEqual(script.first_hits([3, 3, 1, 3, 2, 1]), [3, 1, 2])
 
+    def test_a_question_without_a_judgement_is_in_no_mean(self):
+        totals = script.figures([[1], [2], []], {1: {1}, 2: set(), 3: {9}})["totals"]
+        self.assertEqual((totals["questions_judged"], totals["no_hit"], totals["nowhere"]), (2, 1, 1))
+        for key in ("ndcg@10", "mrr@10", "recall@10", "recall@100"):
+            self.assertAlmostEqual(totals[key], 0.5, msg=key)
+
     def test_a_question_asks_for_a_hundred_and_nothing_else(self):
         self.assertEqual(script.question_args(Path("i"), "w", "both"),
                          ["evidence", "i", "w", "--search-field", "both", "--top-k", "100"])
@@ -149,6 +158,17 @@ class Control(unittest.TestCase):
     def test_equal_scores_go_by_place_and_no_word_means_no_hit(self):
         self.assertEqual(script.bm25_rank(["fen", "fen"], "fen"), [1, 2])
         self.assertEqual(script.bm25_rank(["fen"], "gavotin"), [])
+
+    def test_a_query_word_counts_as_often_as_it_is_written(self):
+        # Two documents alike but for their word: once each they tie and go by place.
+        documents = ["drimmel", "fen"]
+        once = script.bm25_scores(documents, "fen")
+        self.assertAlmostEqual(script.bm25_scores(documents, "fen fen")[2], 2 * once[2])
+        self.assertEqual(script.bm25_rank(documents, "fen drimmel"), [1, 2])
+        self.assertEqual(script.bm25_rank(documents, "fen fen drimmel"), [2, 1])
+
+    def test_only_the_first_hundred_are_ranked(self):
+        self.assertEqual(script.bm25_rank(["fen"] * 101, "fen"), list(range(1, 101)))
 
 
 class Refusals(Scratch):
@@ -187,6 +207,19 @@ class Refusals(Scratch):
     def test_a_judgement_of_a_question_that_is_not_there(self):
         folder = write_set(self.tmp / "set", judgements=JUDGEMENTS + [("zqx-ask-none", "zqx-doc-a")])
         self.refusal(folder, sentence="question id that is not there")
+
+    def test_a_value_that_is_not_a_string(self):
+        documents, questions = documents_rows(DOCUMENTS), documents_rows(QUESTIONS)
+        cases = (("corpus", {"documents": documents + [{"_id": "zqx-doc-d", "text": 7}]}),
+                 ("queries", {"questions": questions + [{"_id": 7, "text": "vorlan"}]}),
+                 ("qrels", {"judgements": JUDGEMENTS + [("zqx-ask-1", 7)]}))
+        for kind, rows in cases:
+            with self.subTest(kind):
+                folder = write_set(self.tmp / f"set-{kind}", **rows)
+                self.refusal(folder, sentence=f"A value is not a string in {kind} file 1.")
+
+    def test_no_question_has_a_judgement(self):
+        self.refusal(write_set(self.tmp / "set", judgements=[]), sentence="No question has a judgement.")
 
     def test_a_cell_cut_short(self):
         folder = write_set(self.tmp / "set")
@@ -228,6 +261,83 @@ class Refusals(Scratch):
         self.assertIn("folder of --out-json is not there", err)
         self.assertFalse((self.tmp / "work").exists())
         self.assert_nothing_of_the_set(out + err, folder)
+
+
+# Answers as `searchd` would, with no hit: it refuses a question that begins
+# with "refuse", and for one that begins with "stray" it gives a hit in a file
+# that was never indexed, named with words of the set.
+FAKE_ENGINE = """#!/bin/sh
+case "$1" in
+    index) ;;
+    list-files) echo '{"files": []}' ;;
+    mcp) echo '{"result": {"serverInfo": {"name": "fake", "version": "0"}}}' ;;
+    evidence)
+        case "$3" in
+            refuse*) exit 4 ;;
+            stray*) echo '{"evidence": [{"path": "vorlan zqx-doc-a"}]}' ;;
+            *) echo '{"evidence": []}' ;;
+        esac ;;
+esac
+"""
+
+
+class WithFakeEngine(Scratch):
+    """What needs a whole run but no index: no Zig, so these also run in CI."""
+
+    def run_fake(self, folder, out_json=None):
+        fake = self.tmp / "fake-searchd"
+        fake.write_text(FAKE_ENGINE)
+        fake.chmod(0o755)
+        return self.call("--set", folder, "--searchd", fake, "--work", self.tmp / "work",
+                         "--out-json", out_json or self.tmp / "out.json", "--fields", "content")
+
+    def refusing(self, count):
+        """A set of seven questions, the first `count` of which the engine refuses."""
+        questions = [{"_id": f"zqx-ask-{n}", "text": f"{'refuse' if n <= count else 'ask'} vorlan"}
+                     for n in range(1, 8)]
+        return write_set(self.tmp / "set", questions=documents_rows({q["_id"]: q["text"] for q in questions}),
+                         judgements=[("zqx-ask-1", "zqx-doc-a")])
+
+    def test_five_refused_questions_are_counted(self):
+        code, out, err = self.run_fake(self.refusing(5))
+        self.assertEqual((code, err), (0, ""))
+        totals = json.loads((self.tmp / "out.json").read_text(encoding="utf-8"))["results"]["content"]["totals"]
+        self.assertEqual(totals["refused"], 5)
+        self.assertIn("| questions refused | 5 | 0 |", out)
+
+    def test_six_refused_questions_end_the_run(self):
+        folder = self.refusing(6)
+        code, out, err = self.run_fake(folder)
+        self.assertEqual(code, 1)
+        self.assertIn("refused more than 5 questions", err)
+        self.assertFalse((self.tmp / "out.json").exists())
+        self.assert_nothing_of_the_set(out + err, folder)
+
+    def test_out_json_that_exists_is_refused_before_the_run(self):
+        folder = write_set(self.tmp / "set")
+        out_json = self.tmp / "out.json"
+        out_json.write_text("kept")
+        code, out, err = self.run_fake(folder, out_json)
+        self.assertEqual(code, 1)
+        self.assertIn("--out-json exists already.", err)
+        self.assertEqual(out_json.read_text(), "kept")
+        self.assertFalse((self.tmp / "work").exists())
+        self.assert_nothing_of_the_set(out + err, folder)
+
+    def test_out_json_inside_the_set_is_refused(self):
+        folder = write_set(self.tmp / "set")
+        code, out, err = self.run_fake(folder, folder / "out.json")
+        self.assertEqual(code, 1)
+        self.assertIn("--out-json lies inside the set's folder.", err)
+        self.assertFalse((folder / "out.json").exists())
+        self.assertFalse((self.tmp / "work").exists())
+        self.assert_nothing_of_the_set(out + err, folder)
+
+    def test_an_unforeseen_error_shows_its_kind_and_not_its_text(self):
+        folder = write_set(self.tmp / "set", questions=[{"_id": "zqx-ask-1", "text": "stray"}],
+                           judgements=[("zqx-ask-1", "zqx-doc-a")])
+        code, out, err = self.run_fake(folder)
+        self.assertEqual((code, out, err), (1, "", "public_set_run: failed (KeyError).\n"))
 
 
 def build_searchd(scratch: Path) -> Path:
