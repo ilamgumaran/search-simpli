@@ -17,7 +17,7 @@ tells "there is nothing" from "nothing was found where we could look". An answer
 
 **SPEC-ANSWER-03.** An answer MUST repeat the `plan_id` it was computed under, and an asker MUST drop an answer that names another.
 *Why:* "same plan, same data, same answer" can only be checked if the answer says which plan.
-*Test:* V-MSG-006 for the field; that an asker drops it is not testable by vector, and is tried by a hostile leaf in a trial network.
+*Test:* V-MSG-006, V-CHILD-003 for the field; that an asker drops it is not testable by vector, and is tried by a hostile leaf in a trial network.
 
 **SPEC-ANSWER-04.** The partitions that hits refer to MUST stand once, in a table sorted by identity, and a hit MUST name its partition by its row there.
 *Why:* identities are long. With them a hit takes about 400 bytes of JSON, without them about 150 (the vision's arithmetic).
@@ -72,30 +72,30 @@ tells "there is nothing" from "nothing was found where we could look". An answer
 
 **SPEC-ANSWER-11.** A merger MUST add its children's numbers state by state, together with the documents known and covered, and its own.
 *Why:* the report at the top is then true for the whole tree, and does not depend on its shape.
-*Test:* V-COVER-001, V-COVER-002.
+*Test:* V-COVER-001, V-COVER-002, V-COVER-014.
 
 **SPEC-ANSWER-12.** `map_complete` MUST be false when the sender knows, or cannot rule out, that partitions of the asked collection exist which it does not know, and an application MUST NOT then show a share of the whole.
 *Why:* a percentage of an unknown number is invented.
 *Test:* not testable by vector: what an instance cannot know is not in its input. A reviewer asks where the map came from; the model joins the flag by "all must be true".
 
-**SPEC-ANSWER-13.** `data_digest` MUST be the sum, modulo 2^256, of the SHA-256 of `[partition, term, sequence, "whole"]` in canonical form over the partitions in state `answered`; and two answers with the same `plan_id` and the same `data_digest`, to askers who hold the same labels, to questions with the same `beat`, with no part `partial`, MUST hold the same lists, byte for byte.
-*Why:* it says in 32 bytes which state of which data was searched. The promise behind it makes the second principle something anyone can check on two messages. A sum does not depend on the order.
-*Test:* V-ASK-001, V-COVER-001, V-COVER-002, V-PAGE-003, `test_the_promise_of_equal_lists_needs_the_same_beat`.
+**SPEC-ANSWER-13.** `data_digest` MUST be the sum, modulo 2^256, of the SHA-256 of `[partition, term, sequence, "whole"]` in canonical form over the partitions in state `answered`; and two answers with the same `plan_id` and the same `data_digest`, to askers who hold the same labels, to questions with the same `beat`, with no part `partial`, MUST hold the same lists, byte for byte in canonical form, as far as a list is `exact` in both.
+*Why:* it says in 32 bytes which state of which data was searched. The promise behind it makes the second principle something anyone can check on two messages. A sum does not depend on the order. A list that is not `exact` says itself that chance or a lack of room had a hand in it.
+*Test:* V-ASK-001, V-COVER-001, V-COVER-002, V-PAGE-003, V-BEAT-001, V-BEAT-002, `test_the_promise_of_equal_lists_needs_the_same_beat`.
 
 **What else a question says, and why it is not in the promise.** `beat` lets a child leave hits out (SPEC-MERGE-13), and it stands in the envelope and not in the plan, so `plan_id` does not show it. `cover`, `fresh`, `reach`, `time_ms` and `depth_left` change only *which* parts answer: then the digest differs, or a part is `partial`. `id`, `extra` and the rest of the right change no list.
 
 **The labels are part of the promise.** The digest speaks of the data and not of what an asker may see: V-ASK-001 has one plan, one digest and two lists, since one asker holds a label the other lacks. An answer does not name the labels; each asker knows his own. The other choice is a digest over the documents this asker may see. It would also close the leak named under [SPEC-RIGHTS-04](09-rights-ownership-freshness.md). Its cost, by arithmetic: a leaf
 must keep, for each set of labels in use and each state, a sum over the hashes of the documents visible to that set. Kept up as a running sum it is 32 bytes a set, and one hash and one addition for each document changed and each set; made anew when a question brings a set not seen before, it reads 16 bytes of hash for each document, 1.6 MB for 100,000. It also shows the holder of a set whether anything *he* may see has changed, which he may know. Not taken here; the choice is in [VQ-108](../open-questions.md).
 
-**SPEC-ANSWER-14.** `missing` MUST name the first 32 missing partitions by their bytes, each with its state and the most a hit of it could score, and `missing_bound` MUST be the largest such bound over all missing partitions, named or not.
-*Why:* the list is for people and is cut; the bound is for the next rule and must not be.
-*Test:* V-COVER-003, V-COVER-009, V-MSG-045.
+**SPEC-ANSWER-14.** `missing` MUST name the first 32 missing partitions by their bytes, each with its state and the most a hit of it could score, and `missing_bound` MUST be the largest such bound over all missing partitions, named or not; and a bound with the basis `plan` MUST NOT be lower than the bound SPEC-SCORE-12 computes from the plan, and an answer with a lower one is `invalid`.
+*Why:* the list is for people and is cut; the bound is for the next rule and must not be. Whoever has the plan can work its bound out, so a lower one is a mistake or a lie, and it would let the next rule say `no` wrongly. What is known beyond the plan stands on a card and is said to.
+*Test:* V-COVER-003, V-COVER-009, V-MSG-045, V-CHILD-018.
 
 **SPEC-ANSWER-15.** Whether the missing parts could have changed the list MUST be worked out and MUST NOT be guessed: `no` if nothing is missing and the map is complete, or if the list is full, the order begins with the score or its step, and `missing_bound` lies strictly below the last hit's score or step; `no_as_of_cards` if that holds only by a bound taken from a card; `yes` in every other case, and always for vectors.
 *Why:* "3 of 40 did not answer" alarms; "and none of them could have reached this list" settles it, when it is true. A card may be older than its partition, so what rests on one is said to.
-*Test:* V-COVER-003 to V-COVER-006, V-COVER-010, V-COVER-013, `test_the_flag_no_is_never_wrong`.
+*Test:* V-COVER-003 to V-COVER-006, V-COVER-010, V-COVER-013, V-CHILD-014, `test_the_flag_no_is_never_wrong`.
 
-The bound of a missing part is that of SPEC-SCORE-12 when nothing else is known. From the plan alone it is generous, and will often give `yes` where a card would give `no_as_of_cards`. How often is not known ([VQ-103](../open-questions.md)).
+The bound of a missing part is that of SPEC-SCORE-12 when nothing else is known. It lies above every score the plan can give, so from the plan alone a missing part always gives `yes`; only a card can give `no_as_of_cards`, and `no` is left for an answer from which nothing is missing. How often a card helps is not known ([VQ-103](../open-questions.md)).
 
 **SPEC-ANSWER-16.** An answer MUST say `undisclosed: none` only if every partition that answered has a declared list of labels (SPEC-RIGHTS-18) and the asker's right holds all of them, MUST say `possible` in every other case, whether or not anything was in fact hidden, and MUST NOT say that something *was* hidden.
 *Why:* a principle and a rule meet here: nothing is missing in silence, and a hidden document leaves no trace (SPEC-RIGHTS-04). Read to the letter they contradict each other. The way out is to speak of the asker's rights, which the asker may know, and never of the documents, which he may not.
@@ -110,6 +110,40 @@ A partition may be counted as `skipped` only if it holds nothing that can match 
 **SPEC-ANSWER-17.** An application that shows or passes on an empty list MUST keep apart "nothing matches in all that was asked" and "nothing was found in what answered", and for a language model MUST say it as a sentence.
 *Why:* a model that reads an empty list as "does not exist" will tell a person so.
 *Test:* V-COVER-011, V-COVER-012 for the difference in the message; the sentence is not testable by vector, and is checked in the application's own tests.
+
+## 3. What the reader of an answer checks
+
+A schema says which fields an answer has. It cannot say whether the numbers in it are possible, nor whether they answer *this* question. So there are two more looks: one that needs nothing but the answer, and one that needs the question.
+
+**SPEC-ANSWER-19.** A receiver MUST refuse as `invalid` an answer that contradicts itself, and it does so when one of the sentences in list A is false.
+*Why:* a false report does the most harm where nobody looks: a bound of 0 over missing parts would say that nothing missing could have changed the list.
+*Test:* V-MSG-087 to V-MSG-101, V-CHILD-013, V-CHILD-014, V-MSG-108; `test_an_honest_answer_passes_every_check`.
+
+**A. What must be true of any answer:**
+
+- Each channel has at most one list; a list's `exact` agrees with its reasons, and `rescored` and `rank` are among them for a list of that merge class.
+- Hits of words carry evidence and hits of vectors none; a score is of its list's kind; the first line is not after the last; no result stands twice (SPEC-MERGE-03).
+- The table of partitions is sorted, and each stands once. A hit's own partition comes first by its bytes, then `also_at`, sorted, each once, all in the table.
+- The table has no more rows than `answered` and `partial` together, and no row of it is named in `missing`, unless as `partial`.
+- `known` is the sum of the ten states; `documents_covered` is not above `documents_known`. If no part answered in full, `data_digest` is 0; if none answered even in part, nothing is covered and `oldest` is `null`; if one answered in full, `oldest` is not `null`, and no row of the table is older; an age that is not known counts as older than any (SPEC-RIGHTS-11).
+- `missing` has as many rows as there are missing parts, or 32 if there are more, sorted, each partition once, and of no state more than its number. `missing_bound` stands exactly when a part is missing, is not below the bound of any row, and says `card` if a row does.
+- In a facet each value stands once, its least is not above its most, and `over` agrees with the report (SPEC-ANSWER-18).
+
+**SPEC-ANSWER-20.** Whoever sent a question, the asker or a merger to its child, MUST refuse as `invalid` an answer that does not fit the question, and it does so when one of the sentences in list B is false.
+*Why:* only the sender knows the plan, the cover and the demand for freshness. The receiver of an answer cannot check what it was not told, so this is not a part of the checks of a message.
+*Test:* V-CHILD-002 to V-CHILD-012, V-CHILD-017, V-CHILD-018; `test_an_honest_answer_passes_every_check`.
+
+**B. What must be true of an answer to this question:**
+
+- `plan_id` is that of the plan sent; the lists are those of the channels the plan asks for, words first; the facets are the plan's, in its order, with their ranges or no more values than `most`.
+- `known` is the number of partitions in the cover, and every partition named anywhere in the answer is one of them.
+- No list is longer than `k`. Its hits stand strictly in the order of SPEC-MERGE-02 and after the cursor's place, but for a list of the class `rank`. Each has one order value for each value in the order.
+- No group has more hits than the cap allows, those shown on earlier pages counted; without a cap `group` is `null`, and with a cap by `document` it is the key.
+- No bound with the basis `plan` is lower than the plan's own (SPEC-ANSWER-14).
+- Every row of the table meets the question's `fresh` (SPEC-RIGHTS-12).
+- The evidence speaks of words, titles and fields the plan has, each word once and with a count above 0. Whether the score comes out of it is SPEC-ANSWER-07; there one hit falls, and not the whole answer.
+
+What the asker still cannot see, because an answer does not say it, stands under [SPEC-MERGE-08](07-merging.md#3-one-path-for-each-partition).
 
 ## If VD-04 is decided otherwise
 

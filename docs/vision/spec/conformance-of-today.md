@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | **Scope** 01, 06 alone, no network | **Yes** | The engine has no network code; [`docs/architecture.md`](../../architecture.md) |
 | 02 to 05 roles | **No** | One front door for a host or a model: [`zig-rpc-service.md`](../../zig-rpc-service.md), [`mcp-server.md`](../../mcp-server.md) |
-| 07 refuse what one cannot do | **Other**: unknown fields are refused by closed schemas; but a vector search without vectors falls back to words | `additionalProperties: false` in [`contracts/tools/`](../../../contracts/tools/); `retrieval_mode` in `search_knowledge.request.schema.json` |
+| 07 refuse what one cannot do | **Other**: unknown fields are refused by closed schemas. But where the index has no vectors, `hybrid` is answered by words alone, and `vector` with an empty list; neither is a refusal. A warning says so only if the caller sent a vector: asked without one, `vector` is empty without a word | `additionalProperties: false` in [`contracts/tools/`](../../../contracts/tools/); `queryVector` and the warnings `vector_ignored` in `zig/src/ops/ops.zig`; `searchSparseTraced`, `zig/src/core/hybrid.zig` |
 | **Data** 01, 02 declared collection | **No**: fields are fixed (text, title, file name) | [`title-field-v1.md`](../../title-field-v1.md) |
 | 03, 04 whole document, stable key | **Yes**: root and path; a moved file is a new document | [`incremental-indexing.md`](../../incremental-indexing.md) |
 | 05 private key | **No**: the path is the key and stands in every answer | `citation` in `search_knowledge.result.schema.json` |
@@ -31,11 +31,11 @@
 | 09, 11 title part | **Nearly**: the same formula, `weight × (sum × share)`; words of the title are added in the order of their bytes, not of the question. **Of several best passages the one with the smaller id gets the title's part, and the id is a hash; here it is the earliest** | `scoreQuery` and `Titled` in `title_field.zig` |
 | 10 coarse steps | **No** | |
 | 12 bound | **No**: lists are read whole, so nothing is skipped by a bound | [`postings-design.md`](../../postings-design.md) |
-| 13, 16 vectors in two forms | **Other**: cosine of binary32 vectors, one running sum | `cosineSimilarity`, `scoring.zig` |
+| 13, 16 vectors in two forms | **Other**: cosine of binary32 vectors, from three running sums, the products and the squares of each side, two roots and a division; again in binary64 if one of them overflows. Here it is the sum of the products alone, in eight running sums | `cosineSimilarity` and `cosineWide`, `scoring.zig` |
 | 14 weights | **Yes**: the recommendation is its formula | `scoring.zig`, `fuzzy.zig` |
 | **Answer** 01 to 08 | **Other**: a list with places and scores; no plan's id, owner, copies or evidence. `ranking` shows ranks and scores | `search_knowledge.result.schema.json` |
-| 09 exact and why | **Other**: `truncated` says that text was cut | the same |
-| 10 to 15 completeness | **Other**: `pending_files` counts files whose text is not read yet, which is the same idea inside one device | the same |
+| 09 exact and why | **No**: nothing says whether the list is exact. `truncated` does not speak of the list or of a text cut short: it is true when a file in scope was given to the engine and not indexed in full, being too large, unreadable or over a run's byte budget. It belongs to the next row | `completenessOf` and `anySkippedVisible`, `zig/src/ops/service.zig`; `search_knowledge.result.schema.json` |
+| 10 to 15 completeness | **Other**: `pending_files` counts files whose text is not read yet, and `truncated` says that at least one was passed over, not how many. The same idea inside one device | the same |
 | 16 undisclosed | **No**: hidden files are left out without a word | [`authorization.md`](../../authorization.md) |
 | 17 empty lists | **Yes** in part: `answer_policy` and `warnings` speak to a model | the same |
 | **Merging** 02 total order | **Yes** within one index; ties by position in the index (Python: by the passage's id), which no other index shares | `hybrid.zig`, `candidateBefore` |

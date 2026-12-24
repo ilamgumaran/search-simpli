@@ -106,7 +106,16 @@
        "type": "array",
        "minItems": 3,
        "maxItems": 3,
-       "description": "[value, at least, at most]; with ranges, the number of the range in the plan, from 0, in place of the value"
+       "description": "[value, at least, at most], the value by its name (SPEC-PLAN-17); with ranges, the number of the range in the plan, from 0, in place of the value",
+       "items": {
+        "type": [
+         "string",
+         "integer"
+        ],
+        "maxLength": 1024,
+        "minimum": 0,
+        "maximum": 9007199254740991
+       }
       }
      },
      "others_at_most": {
@@ -261,8 +270,8 @@
          "string",
          "null"
         ],
-        "minLength": 1,
-        "maxLength": 1024
+        "maxLength": 1024,
+        "description": "The name of the group (SPEC-PLAN-17), which may be the empty text; null when the plan has no cap or the document is in no group."
        },
        "lines": {
         "type": [
@@ -391,7 +400,11 @@
      "maximum": 9007199254740991
     },
     "age_seconds": {
-     "type": "integer",
+     "type": [
+      "integer",
+      "null"
+     ],
+     "description": "null: not known (SPEC-RIGHTS-11).",
      "minimum": 0,
      "maximum": 9007199254740991
     }
@@ -523,7 +536,11 @@
        "maxLength": 128
       },
       "age_seconds": {
-       "type": "integer",
+       "type": [
+        "integer",
+        "null"
+       ],
+       "description": "null: not known (SPEC-RIGHTS-11).",
        "minimum": 0,
        "maximum": 9007199254740991
       }
@@ -566,7 +583,7 @@
         "title": "binary32",
         "description": "No hit of this part scores more (SPEC-SCORE-12).",
         "minimum": 0,
-        "maximum": 1.152921504606847e+18
+        "maximum": 9007199254740991
        },
        "basis": {
         "description": "What the bound rests on: the plan alone, which always holds, or a card, which holds as of that card.",
@@ -594,7 +611,7 @@
        "title": "binary32",
        "description": "No hit of this part scores more (SPEC-SCORE-12).",
        "minimum": 0,
-       "maximum": 1.152921504606847e+18
+       "maximum": 9007199254740991
       },
       "basis": {
        "description": "What the bound rests on: the plan alone, which always holds, or a card, which holds as of that card.",

@@ -12,7 +12,8 @@
   "from",
   "sequence",
   "done",
-  "kept"
+  "kept",
+  "pending"
  ],
  "additionalProperties": false,
  "properties": {
@@ -59,7 +60,8 @@
     "description": "A document's stable key, compared by its UTF-8 bytes.",
     "minLength": 1,
     "maxLength": 1024
-   }
+   },
+   "description": "Nothing this instance can still open holds these."
   },
   "kept": {
    "type": "array",
@@ -82,6 +84,35 @@
      "reason": {
       "enum": [
        "keep_until"
+      ]
+     }
+    }
+   }
+  },
+  "pending": {
+   "type": "array",
+   "description": "Not found any more, or not yet, but still held; the owner asks again.",
+   "minItems": 0,
+   "maxItems": 10000,
+   "items": {
+    "type": "object",
+    "required": [
+     "key",
+     "reason"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "key": {
+      "type": "string",
+      "description": "A document's stable key, compared by its UTF-8 bytes.",
+      "minLength": 1,
+      "maxLength": 1024
+     },
+     "reason": {
+      "enum": [
+       "in_current_generation",
+       "in_retained_generation",
+       "in_open_handle"
       ]
      }
     }

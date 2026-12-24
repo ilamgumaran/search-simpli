@@ -64,7 +64,7 @@ An instance has one or more of four roles. What each must do:
 
 **SPEC-SCOPE-03.** A *merger* MUST do for a set of partitions what a leaf does for one, and MUST look the same to the one who asks.
 *Why:* then a tree can have any depth, and no one need know its shape.
-*Test:* the vectors of the kinds `tree` and `cover`, by `test_every_vector`; `test_any_tree_equals_one_sort`.
+*Test:* the vectors of the kinds `tree`, `cover` and `children`, by `test_every_vector`; `test_any_tree_equals_one_sort`.
 
 **SPEC-SCOPE-04.** An *asker* MUST make the whole plan before it sends it, MUST do the steps kept for it in part 7, and MUST show or pass on the coverage and the origin of what it shows.
 *Why:* what the asker drops, no one sees.

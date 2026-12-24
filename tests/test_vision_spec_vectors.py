@@ -273,8 +273,9 @@ def run_pages(i):
         joined = run_tree(plan, partitions, i["tree"])
         page = m.finish(plan, joined, before)
         pages.append({"hits": shown(page["hits"]), "why_not_exact": page["why_not_exact"]})
-        if page["used"]:
-            plan, before = m.next_plan(plan, page, joined), page["remember"]
+        plan, before = m.next_plan(plan, page, joined), page["remember"]
+        if plan is None:
+            break
     return {"pages": pages}
 
 
@@ -289,6 +290,7 @@ def run_askers(i):
 
 
 def run_fetch(i):
+    i = m.read_json(json.dumps(i, ensure_ascii=False).encode("utf-8"))       # as it would arrive: 0.0 is 0
     sent, missing = m.serve_fetch(i["partitions"], i["labels"], i["hits"], i["bytes_at_most"])
     return {"sent": [[s["partition"], s["key"], s["passage"], s["text"]] for s in sent],
             "missing": [[s["partition"], s["key"], s["passage"], s["reason"]] for s in missing]}
@@ -296,14 +298,25 @@ def run_fetch(i):
 
 def run_cut(i):
     """Part 13, by today's Python reference: the model has no cutter. The expected lines were written by hand."""
+    cutter = m.cutter_of(i.get("name", i["key"]), i.get("cut_as"))           # SPEC-PASS-02: from the name, never from a made key
+    path = {"md-section-v1": "x.md", "line-window-v1": "x.txt"}[cutter]
     out = [[first, last, len(text)] + [text] * ("text" in i.get("report", []))
-           for first, last, text, *_ in core.file_chunks(i["key"], i["text"])]
+           for first, last, text, *_ in core.file_chunks(path, i["text"])]
     return {"passages": out}
 
 
 def run_cover(i):
     parts = [run_tree(i["plan"], i["partitions"], tree) for tree in i["children"]]
     return {"refused": refusal_of(lambda: m.merge(i["plan"], parts, i["covers"]))}
+
+
+def run_children(i):
+    """What a parent makes of what its children sent: a message, a text that is none, or null for silence."""
+    sent = [None if a is None else (a if isinstance(a, str) else json.dumps(a, ensure_ascii=False)).encode("utf-8") for a in i["answers"]]
+    joined, states = m.join_children(i["plan"], i["covers"], sent, i["fresh"])
+    page, coverage = m.finish(i["plan"], joined), joined["coverage"]
+    return {"states": states, "hits": shown(page["hits"]), "count": {s: coverage[s] for s in m.STATES if coverage[s]},
+            "missing": [[row["partition"], row["state"]] for row in coverage["missing"]], "missing_could_change": page["missing_could_change"]}
 
 
 def run_unlike(i):
@@ -347,14 +360,24 @@ def run_fresh(i):
     return {"state": m.freshness(i["fresh"], i["row"])}
 
 
+def run_erase(i):
+    return m.serve_erase(i["keys"], i["kept"], i["current"], i["retained"], i["handles"])
+
+
+def run_beat(i):
+    """One plan over one state of the data, asked with several values of `beat`."""
+    out = [m.merge(i["plan"], [m.search_partition(i["plan"], p, beat=beat) for p in i["partitions"]]) for beat in i["beats"]]
+    return {"one_digest": len({j["coverage"]["data_digest"] for j in out}) == 1, "hits": [shown(j["lists"][0]["hits"]) for j in out]}
+
+
 def run_state(i):
     return {"state": m.STATE_OF_REFUSAL[i["code"]]}
 
 
 KINDS = {"cut": run_cut, "askers": run_askers, "fetch": run_fetch, "state": run_state, "fresh": run_fresh, "number": run_number, "contribution": run_contribution, "score": run_score, "step": run_step,
          "bound": run_bound, "words": run_words, "canonical": run_canonical, "plan_id": run_plan_id,
-         "tree": run_tree_vector, "pages": run_pages, "cover": run_cover, "unlike": run_unlike, "plan": run_plan,
-         "message": run_message, "recompute": run_recompute}
+         "tree": run_tree_vector, "pages": run_pages, "cover": run_cover, "children": run_children, "unlike": run_unlike, "plan": run_plan,
+         "message": run_message, "erase": run_erase, "beat": run_beat, "recompute": run_recompute}
 
 
 # ---------------------------------------------------------------- the tests --
@@ -421,6 +444,63 @@ class SchemaTests(unittest.TestCase):
                 raw = json.dumps(message).encode()
                 m.check_message(raw, v["input"].get("can"), v["input"].get("now"))
 
+    def test_whatever_arrives_the_answer_is_a_message_or_a_refusal(self):
+        """SPEC-MSG-21. Every good message, broken at every place by a value of every kind. Run
+        without the net of `check_message`, so that a check that can fail is seen here."""
+        strange = [None, True, -1, 0, 1.5, 0.1, 2**60, "", "\n", "x", [], [[]], {}, {"x": [None]}, ["x", 1]]
+
+        def places(value, path=()):
+            yield path
+            for name, member in value.items() if isinstance(value, dict) else enumerate(value) if isinstance(value, list) else ():
+                yield from places(member, path + (name,))
+
+        question = next(v["input"]["plan"] for v in VECTORS if v["id"] == "V-COVER-001")
+
+        def take(answer):
+            """What an asker does next with an answer that is good by itself."""
+            m.check_answer_to(answer, question, ["p1", "p2", "p3"], {"kind": "any"})
+            m.finish(question, m.merge(question, [m.from_message(answer)], [["p1", "p2", "p3"]]))
+
+        rng, tried, refused, with_plan, seen = random.Random(8), 0, 0, 0, Counter()
+        for v in VECTORS:
+            if v["kind"] != "message" or v["expected"]["refused"] is not None or "message" not in v["input"]:
+                continue
+            i, message = v["input"], v["input"]["message"]
+            seen[message["type"]] += 1
+            if seen[message["type"]] > 2:                  # two of each type say what there is to say
+                continue
+            for path in list(places(message))[1:]:
+                for value in strange:
+                    broken = copy.deepcopy(message)
+                    inner = broken
+                    for step in path[:-1]:
+                        inner = inner[step]
+                    if value == "x" and rng.random() < 0.5:
+                        del inner[path[-1]]
+                    else:
+                        inner[path[-1]] = value
+                    code = refusal_of(lambda: m._checked(json.dumps(broken).encode(), i.get("can"), i.get("now")))
+                    tried, refused = tried + 1, refused + (code is not None)
+                    if code is None and broken["type"] == "answer":
+                        with_plan += refusal_of(lambda: take(broken)) is not None
+        self.assertGreater(tried, 5000)
+        self.assertGreater(refused, tried // 2)
+        self.assertGreater(with_plan, 50)
+
+    def test_a_number_no_parser_takes_is_refused_before_it_is_read(self):
+        """SPEC-MSG-05, SPEC-MSG-21. From 3.11 on Python raises an error at 4,300 digits; before, it counts them all."""
+        for text in ("7" * 17, "7" * 4301, "-" + "7" * 5000, "7" * 5000 + ".0", "7" * 5000 + "e-4999", "0." + "0" * 400 + "1e402"):
+            self.assertIn(refusal_of(lambda: m.read_json(text.encode())), ("invalid", None), text[:20])
+        self.assertEqual(refusal_of(lambda: m._digits("7" * 5000)), "invalid")
+        self.assertEqual(m._digits("-9007199254740991"), -m.WHOLE_LIMIT)
+        self.assertEqual([m.read_json(t.encode()) for t in ("7", "7.0", "70e-1", "-0.0")], [7, 7, 7, 0])
+        self.assertTrue(all(isinstance(m.read_json(t.encode()), int) for t in ("7.0", "70e-1", "-0.0", "9007199254740991.0")))
+        self.assertEqual(refusal_of(lambda: m.read_json(b"[" * 100000)), "invalid")
+
+    def test_a_form_ends_where_the_text_ends(self):
+        """`$` in a pattern: Python lets a U+000A stand after it, JavaScript does not."""
+        self.assertEqual(refusal_of(lambda: m.check_message(b'{"type":"cancel","protocol":"0.3","id":"q1\\n"}')), "invalid")
+
     def test_the_declarations_and_the_hashes_in_the_vectors_are_right(self):
         declared = {json.dumps(c) for v in VECTORS for c in (v["input"].get("can") or {"collections": {}})["collections"].values()}
         self.assertGreater(len(declared), 0)
@@ -431,6 +511,30 @@ class SchemaTests(unittest.TestCase):
         self.assertGreater(len(sent), 0)
         for d in sent:
             self.assertEqual(d["hash"], m.document_hash(d["fields"], d["values"]))
+
+    def test_the_cutter_of_a_name_is_that_of_todays_reference(self):
+        """SPEC-PASS-02: where the key is the path, nothing changed."""
+        for name in ("a.md", "a.MD", "x/a.markdown", ".md", "x/.md", "a.md.txt", "md", "a.", "x.md/readme", "a b.Md", "notes", "a..md", ""):
+            self.assertEqual(m.cutter_of(name), {core.MD_CHUNKER_ID: "md-section-v1", core.CHUNKER_ID: "line-window-v1"}[core.chunker_for_path(name)], name)
+
+    def test_the_list_of_what_a_schema_lets_through_is_whole(self):
+        """vectors/README.md: the plans and messages the schema passes and the rules refuse as `invalid`."""
+        found = []
+        plan_schema = {**m.schema("search")["$defs"]["plan"], "$defs": m.schema("search")["$defs"]}
+        for v in VECTORS:
+            if v["kind"] in ("plan", "message") and v["expected"]["refused"] == "invalid":
+                value = v["input"].get(v["kind"])
+                kind = value.get("type") if v["kind"] == "message" and isinstance(value, dict) else None
+                rules = plan_schema if v["kind"] == "plan" else m.schema(kind) if kind in self.names() else None
+                if value is not None and rules is not None and "spaces" not in v["input"] and not validate(value, rules):
+                    found.append(v["id"])
+        text = (SPEC / "vectors" / "README.md").read_text(encoding="utf-8")
+        section = text.split("## What a schema alone lets through", 1)[1].split("\n## ", 1)[0]
+        listed = []
+        for first, last in re.findall(r"(V-[A-Z]+-\d+)(?: to (V-[A-Z]+-\d+))?", section):
+            stem, start = first.rsplit("-", 1)
+            listed += [f"{stem}-{n:03d}" for n in range(int(start), int((last or first).rsplit("-", 1)[1]) + 1)]
+        self.assertEqual(sorted(found), sorted(listed))
 
     def test_every_refusal_has_a_state(self):
         codes = m.schema("refusal")["properties"]["code"]["enum"]
@@ -603,6 +707,48 @@ class TreeTests(unittest.TestCase):
             self.assertEqual([r[:4] for r in flat(a)], [r[:4] for r in truth], n)
             self.assertEqual([sorted(r[4])[:m.ALSO_AT_LIMIT] for r in truth], [r[4] for r in flat(a)], n)
 
+    def test_an_honest_answer_passes_every_check(self):
+        """SPEC-ANSWER-19, SPEC-ANSWER-20, SPEC-MERGE-18: over random trees, at every level and on
+        two pages, no answer of an honest child is taken for a false one, and joining the
+        messages gives what joining the parts gives."""
+        def ask(plan, by_name, tree, silent):
+            if isinstance(tree, str):
+                joined = m.search_partition(plan, by_name[tree])
+            else:
+                covers = [sorted(names_of(child)) for child in tree]
+                sent = [None if isinstance(child, str) and child in silent else ask(plan, by_name, child, silent) for child in tree]
+                joined, states = m.join_children(plan, covers, sent, {"kind": "max_age", "seconds": 3})
+                self.assertEqual(states, ["late" if raw is None else None for raw in sent])
+            message = m.to_message(m.full_plan(plan), joined, "test:m", "q")
+            m.check_answer_to(message, plan, sorted(names_of(tree)), {"kind": "any"})
+            return json.dumps(message).encode()
+
+        rng, pages = random.Random(81), 0
+        for n in range(150):
+            plan, partitions = invent(rng)
+            by_name = {p["partition"]: p for p in partitions}
+            tree, silent = grow(rng, by_name), set(rng.sample(sorted(by_name), 1)) if n % 3 == 0 else set()
+            told = json.loads(ask(plan, by_name, tree, silent))
+            joined = run_tree(plan, partitions, tree, silent={name: {"state": "late"} for name in silent})
+            self.assertEqual(told, json.loads(json.dumps(m.to_message(m.full_plan(plan), joined, "test:m", "q"))))
+            page = m.finish(plan, joined)
+            if page["hits"]:
+                pages += 1
+                ask(m.next_plan(plan, page, joined), by_name, tree, set())
+        self.assertGreater(pages, 50)
+
+    def test_what_a_parent_cannot_see(self):
+        """The limit named under SPEC-MERGE-08, kept as a test so that nobody forgets it: a child says
+        that it skipped a part it never looked at, though the part holds a hit."""
+        v = next(v for v in VECTORS if v["id"] == "V-COVER-001")
+        plan, partitions = v["input"]["plan"], v["input"]["partitions"]
+        lied = run_tree(plan, partitions, ["p1", "p2", "p3"], silent={"p3": {"state": "skipped"}})
+        raw = json.dumps(m.to_message(m.full_plan(plan), lied, "test:m", "q")).encode()
+        joined, states = m.join_children(plan, [["p1", "p2", "p3"]], [raw], {"kind": "any"})
+        self.assertEqual(states, [None])
+        self.assertEqual(m.finish(plan, joined)["missing_could_change"], "no")
+        self.assertNotEqual(shown(joined["lists"][0]["hits"]), v["expected"]["hits"])
+
     def test_copies_with_unlike_side_values_give_one_answer_for_every_shape(self):
         """SPEC-MERGE-03, SPEC-DATA-17: two ages of a price in two partitions are two results."""
         rng, both_shown = random.Random(20261224), 0
@@ -629,6 +775,32 @@ class TreeTests(unittest.TestCase):
         m.check_plan(m.next_plan(second, page, joined))
         second["after"]["groups"] = rows
         self.assertEqual(refusal_of(lambda: m.next_plan(second, page, joined)), "too_expensive")
+
+    def test_a_cursor_too_long_for_a_message_ends(self):
+        """SPEC-MERGE-17: 1,000 groups with the longest names in a script of three bytes a sign. The
+        cursor that just fits goes into a message, also with every sign written as an escape."""
+        plan, partitions = invent(random.Random(1), 1)
+        plan = {**plan, "k": 1, "order": [{"by": "score"}], "group_cap": {"by": "document", "most": 1}, "groups": [], "filters": []}
+        joined = run_tree(plan, partitions, ["p00"])
+        page = m.finish(plan, joined)
+        second = m.next_plan(plan, page, joined)
+        long = [[f"{n:04d}" + "\u0b85" * 340, 1] for n in range(999)]
+        self.assertGreater(len(json.dumps({**second["after"], "groups": long}, ensure_ascii=False).encode()), 1_000_000)
+        with self.assertRaises(m.Refused) as refused:
+            m.next_plan({**second, "after": {**second["after"], "groups": long}}, page, joined)
+        self.assertEqual((refused.exception.code, "bytes" in refused.exception.reason), ("too_expensive", True))
+        self.assertEqual(refusal_of(lambda: m.check_plan({**second, "after": {**second["after"], "groups": long}})), "invalid")
+        rows, last = [], 0
+        for n in range(999):
+            rows.append([f"{n:04d}" + "\u0b85" * 340, 1])
+            if m.cursor_bytes({**second["after"], "groups": rows}) > m.CURSOR_BYTES:
+                break
+            last = len(rows)
+        fits = {**second, "after": {**second["after"], "groups": rows[:last]}}
+        m.check_plan(fits)
+        self.assertEqual(refusal_of(lambda: m.check_plan({**second, "after": {**second["after"], "groups": rows[:last + 1]}})), "invalid")
+        self.assertGreater(last, 200)
+        self.assertLess(len(json.dumps(fits).encode()), 3 * m.CURSOR_BYTES + 10_000)      # ASCII only: every sign an escape
 
     def test_half_of_k_is_wrong_somewhere(self):
         rng, wrong = random.Random(4), 0
@@ -755,9 +927,10 @@ class TreeTests(unittest.TestCase):
             out = partitions[-1]["partition"]
             top = max([h["score"] for h in m.search_partition({**plan, "k": 1000, "group_cap": None}, partitions[-1])["lists"][0]["hits"]] or [0.0])
             tree = [p["partition"] for p in partitions]
-            joined = run_tree(plan, partitions, tree, silent={out: {"state": "late", "bound": top, "basis": "plan"}})
+            joined = run_tree(plan, partitions, tree, silent={out: {"state": "late", "bound": top, "basis": "card"}})
             page = m.finish(plan, joined)
-            if page["missing_could_change"] == "no":
+            self.assertNotEqual(page["missing_could_change"], "no")            # a part is missing, so never without a card
+            if page["missing_could_change"] == "no_as_of_cards":
                 said_no += 1
                 self.assertEqual([r[:2] + (r[3],) for r in flat(joined)],
                                  [r[:2] + (r[3],) for r in flat(run_tree(plan, partitions, tree))])

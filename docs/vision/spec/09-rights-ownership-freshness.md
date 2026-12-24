@@ -40,6 +40,13 @@ Three questions stand behind every shared answer. **May this person see it? Who 
 
 What a receiver does for a message without a plan is still bounded by the right's `labels`: `words` counts, and `cards` and `changes` tell, only what those labels show.
 
+**SPEC-RIGHTS-19.** A right MUST NOT name more than 1,000 instances, and a question MUST NOT be asked as one question if it needs more, or if its cover, its plan and its right do not fit into one message (SPEC-MSG-03).
+*Why:* a right goes unchanged to every merger and leaf (SPEC-RIGHTS-07) and names each of them, and the question names each partition. These are limits of the form, whatever a machine could bear.
+*Test:* V-MSG-109, V-MSG-110; the size of a message is tried under SPEC-MSG-03.
+
+**A wider question is not designed in this version.** The vision speaks of thousands and of millions of instances; with this right and this cover one question reaches 1,000 instances at most, and by arithmetic a cover of 60,000 names of 16 characters is already larger than a message. Raising the numbers would not mend it, since each child would carry the names of all. It would need one of two things, and each needs a design and a security review of its own: a right for an
+audience that is not listed, with a cover given as a signed commitment, which each level can only make narrower; or several bounded questions, each with a right of its own, and one last merge. Until then a design that counts on more must say that it does so without this specification (VQ-311; the limit is VD-94).
+
 **SPEC-RIGHTS-06.** A right SHOULD end within minutes, and a receiver MUST judge its end by its own clock.
 *Why:* a right cannot be called back. So it must be short.
 *Test:* V-MSG-037, V-MSG-038, V-MSG-059. This is the only place where a clock decides something ([VQ-20](../open-questions.md)).
@@ -74,9 +81,12 @@ How such counts are added up over many partitions, without someone seeing them a
 *Why:* what leaves a device is its owner's to decide. A copy is as private as its most careless holder.
 *Test:* V-MSG-014, V-MSG-070 for the form; the permission is not testable by vector and is asked in review.
 
-**SPEC-RIGHTS-14.** A copy that is told to `erase` MUST remove the documents from what it can find and from what it stores, and answer with what is done and what is kept and why; an owner that gets no answer MUST report the copy as not confirmed.
-*Why:* a phone that is off erases nothing, and a person who asked to be forgotten should know.
-*Test:* V-MSG-015, V-MSG-016 for the form; the removal is tested in the implementation.
+**SPEC-RIGHTS-14.** A copy that is told to `erase` MUST remove the documents from what it can find and from what it stores, and MUST answer for each document that it is `done`, `kept` or `pending`, the last two with the reason; it MUST NOT say `done` while anything it can still open holds the document, be it the newest generation, an older one it retains or one that a running question or another handle holds open; and an owner that gets no answer, or `pending`, MUST report the copy as not confirmed.
+*Why:* a phone that is off erases nothing, and a person who asked to be forgotten should know. A document that is no longer *found* may still be read through a generation that a slow question holds open; "done" would then be untrue.
+*Test:* V-MSG-015, V-MSG-016, V-MSG-111 to V-MSG-113, V-ERASE-001 to V-ERASE-004 for the form; the removal is tested in the implementation.
+
+`pending` gives the first reason that applies of `in_current_generation`, `in_retained_generation` and `in_open_handle`. The owner asks again, with the same message, until each document is `done` or `kept`. A document the copy never held is `done`. The rule speaks of what the instance can open. It promises nothing about blocks a disk has not yet written over, or about a backup of the device: whoever needs that encrypts and throws away the key. **The form of `pending` is a working assumption,** and whether an
+erasure may *end* a running question, or waits for it, is the maintainer's to say (VD-92).
 
 **SPEC-RIGHTS-15.** A document past its `keep_until` MUST NOT be found, and a copy MUST remove it without being told.
 *Why:* it works even if the owner is gone for good.
@@ -86,13 +96,15 @@ A document that by law must be *kept* until a day is a different wish; `erased` 
 
 ## 3. Freshness
 
-**SPEC-RIGHTS-11.** `age_seconds` MUST be the time since the serving copy last knew itself to be current with the owner, measured by its own stopwatch, plus the age the owner's message then stated; an owner's own age is 0.
-*Why:* clocks of two devices are never compared, so a wrong clock harms no one.
-*Test:* V-MSG-006 for the form; the measuring is tested in the implementation.
+**SPEC-RIGHTS-11.** `age_seconds` MUST be the time since the serving copy last knew itself to be current with the owner, measured by its own stopwatch, plus the age the owner's message then stated; an owner's own age is 0; and it MUST be `null`, not known, from the moment the stopwatch may have stood still, by a restart or by a sleep it does not count, until the copy has reached its source again, and when the age stated by the source is `null`.
+*Why:* clocks of two devices are never compared, so a wrong clock harms no one. A stopwatch begins anew when a program does. A copy that was off for a month and starts at 0 would pass every demand for freshness.
+*Test:* V-MSG-006, V-MSG-107, V-MSG-108, V-FRESH-008 to V-FRESH-010, V-COVER-014, V-CHILD-017 for the form; the measuring is tested in the implementation.
 
-**SPEC-RIGHTS-12.** A partition whose copy does not meet the question's `fresh` MUST NOT be searched and MUST be counted as `too_old`: with `max_age` its age is at most `seconds`; with `at_least` its (`term`, `sequence`) is not before the pair named, term first.
+**SPEC-RIGHTS-12.** A partition whose copy does not meet the question's `fresh` MUST NOT be searched and MUST be counted as `too_old`: with `max_age` its age is at most `seconds`; with `at_least` its (`term`, `sequence`) is not before the pair named, term first; and an age of `null` meets no `max_age`.
 *Why:* the asker chose. An old answer passed off as new is worse than none.
-*Test:* V-FRESH-001 to V-FRESH-007.
+*Test:* V-FRESH-001 to V-FRESH-007, V-CHILD-010, V-FRESH-008 to V-FRESH-010, V-CHILD-017.
+
+An unknown age is older than any known one where the oldest copy is named. `any` and `at_least` do not ask for an age, so a copy that has just started can still serve them. Whether a device trusts a stopwatch that runs on through sleep is its own affair; one that is not sure says `null`. **That the unknown is written `null` is a working assumption** (VD-91).
 
 To see one's own writes, a device asks with `at_least` and the pair it was given when it wrote.
 
