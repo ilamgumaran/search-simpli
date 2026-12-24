@@ -1,7 +1,7 @@
 # T-13. Catalogues, and a plain walk over them
 
 - **Tool:** TB-13 of the [tools to build](../test-plan/to-build.md)
-- **State:** Its two makers are built, tested and merged on 24 Dec 2026 as `scripts/gen_catalogue.py` ([S9-T6](../../tasks/S9-T6.md)). The walk is not filed. Proposed, not approved
+- **State:** Filed as [S9-T6](../../tasks/S9-T6.md) (24 Dec 2026), its two makers; built, tested and merged on 24 Dec 2026 as `scripts/gen_catalogue.py`. The walk is not filed. Proposed, not approved
 - **Ready:** yes for the maker of D-CAT; the walk follows the specification's rules and is due before D2
 - **Depends on:** nothing
 - **Waits for it:** D0 (its second half), D1, D2, then D3, D4, D5
