@@ -2,7 +2,7 @@
 
 - **Step:** B1 of the [order of work](../design/order.md), first of three parts with one release ([B1b](B1b-one-waiting-list-and-prune.md), [B1c](B1c-the-switch-one-way.md))
 - **State:** Proposed, not started
-- **Ready:** waits for the choice of S6-T68, VD-08, VD-51, VD-52, VD-62, VD-81, VD-82, and S6-T48 merged or refused
+- **Ready:** waits for S8-T7 merged (the retention rules and their model), the choice of S6-T68, VD-08, VD-51, VD-52, VD-62, VD-81, VD-82, and S6-T48 merged or refused
 - **Depends on:** nothing
 - **Tools first:** T-10, T-11
 - **Needs from the maintainer:** the choice of [S6-T68](../../tasks/S6-T68.md) and VD-08, VD-51, VD-52, VD-62, VD-81, VD-82 (table below), asked together
@@ -20,18 +20,41 @@ Rules that hold for every task: [here](README.md#rules-for-every-task).
 | VD-51 | The reader knows d3's base and changes from its first day | *No:* part 4 falls, 300 to 400 lines fewer; d3 later is a second one-way step |
 | VD-52 | The table with three classes comes in the same release as the list | *The list alone:* a flag bit and 250 to 500 lines in all; B1a shrinks to the short record, and values and vectors each cost phones a step later |
 | VD-62 | The short record of 36 bytes for waiting files | *No:* part 3 falls, and B1c's bar becomes "under 16 MB", since plain ds gives 15.1 (arithmetic) |
-| VD-81 | A question with a vector over an unknown `kept` kind is refused | *Fall back:* the answer says the index has no vectors, which is untrue |
-| VD-82 | An import does not replace a `MANIFEST` that is newer than the library | *As today:* part 5's second half falls |
+| VD-81 | A library from B1 on refuses a question with a vector over an unknown `kept` kind | *Fall back:* the answer says the index has no vectors, which is untrue |
+| VD-82 | An import by a library from B1 on does not replace a `MANIFEST` that is newer than itself. Libraries already released go on doing it; nothing here can stop them | *As today:* part 5's second half falls |
 
 ## Why
 
 Each time the engine learned to store something new, every phone took a step it could not take back: an older library no longer opened the index. That happened with eight flags in six versions of the format. This task gives the index a table of contents that says, for each piece, whether a reader who does not know it may go on. New kinds of data then stop locking older libraries out. It builds only the *reading* side. What it cannot read when it is released costs a second such step later, so it has to be complete.
 
+### The rules for which files stay
+
+A reader modelled the design's [section 2a](../design/store.md#2a-which-generations-stay-once-files-are-shared) and ran 481,071 publishes: **as written there it loses files of a generation that should stay** (the third reading, 23 December 2026). The three parts of B1, and B2, are written on the rules that replace it. The design's text follows in S8-T7; until it is merged, this list stands above section 2a.
+
+1. A generation is retained only by its table file, `manifest-N.hybman`. There is no rule for generations from before the tables: at the first publish by a library with tables they are not counted, and the new prune removes them.
+2. A table file is saved at **every** replacement of `MANIFEST`, by every writer: update, fresh build, import.
+3. A fresh build keeps no file. Only an update keeps files.
+4. The clean-up after a failed publish removes only what that write itself created, by a list it holds. Never by the names in the `MANIFEST` it meant to publish.
+5. A table that cannot be read does not stop removal for ever. That generation is not retained; its table file goes, and so do files that no readable table and not the current `MANIFEST` names.
+6. No section header holds a generation number. The guard for a kept file is its length and checksum in the table.
+7. These rules are run as a model, `tests/test_vision_retention_model.py`, which S8-T7 adds.
+
 ## What
 
 By [the next format](../design/store.md#the-design-the-next-format), sections 1 and 3, and [moving an index](../design/moving-an-index.md).
 
-**Part 1. A model of the retention rule, run before any Zig. Then stop.** The rule for which files stay ([section 2a](../design/store.md#2a-which-generations-stay-once-files-are-shared)) was thought through and **never run**, and a fault in it loses data. In Python, tracked beside the tests: a folder as a set of names, a publish as its written list of steps, a crash after every step, `keep_generations` 1, 2, 20 and none and changed between calls, files kept from 1 to 25 generations back, table files damaged, missing or not readable, a folder that goes over from the old form halfway. After every state three questions: does the current generation open; does every generation that should stay open from its own table; is anything left that nobody will ever remove. Walk **all** states for small numbers of generations, and random ones for long runs. The Report says which sentences of the design were wrong. B1b's Zig is later compared with this model.
+**Part 1. The model, extended to the steps the Zig code will take, and run. Then stop.** `tests/test_vision_retention_model.py` holds the rules. First write down the exact order of single steps the code will have, from today's code: the publish (`publication.publishDecoded`: each section put, the look at what has landed, the folder's sync, `MANIFEST`, the sync again) with the table file's place in it; the clean-up of a failed publish (its `errdefer` lines); the prune (`lifecycle.pruneSupersededWithSource`); the import; the fresh build; the update that keeps files, as B2 will do it. Then extend the model to these sequences and run it:
+
+- a crash after **every** step, and an error of the disk at every step;
+- `keep_generations` 1, 2, 3, 20 and none, and changed between calls;
+- kept files shared across generations, from 1 to 25 back;
+- a reader on an old generation;
+- an older library's import in the same folder, and its killed write before the upgrade;
+- a damaged table; a damaged kept file.
+
+All sequences for small numbers of publishes, random ones for long runs. Checked after each: the current generation has all its files; so has each retained one, by its table; nothing looks complete that is not; what nobody names is gone after two prunes. The Report says how many sequences ran and which sentence of the rules had to change. **B1b runs the same cases against the engine.**
+
+One thing the rules leave open, to be asked here if S8-T7's text does not answer it: does the saved copy of a `MANIFEST` in the *old* form retain its generation? It is met at the first update over an old folder (rule 1 says no) and at the update after an import (rule 2 saves it).
 
 **Part 2. The table.** In `core/manifest.zig`: flag bit 10 (`0x0400`), header, entries of 64 bytes, names, classes, forms, `table_since`; read by `decodeV2` and `decode`. An unknown class counts as `required`. The checks at open are the design's: bounds, names safe and different, no kind twice in a segment, required kinds present, lengths, headers against entries. `validateSnapshotHeaders` and `snapshot_open.openScopedWith` take the names and lengths from the table. **The encoder exists for the tests only.**
 
@@ -55,10 +78,10 @@ Writing the table, the list in one place or the short record in a shipped librar
 
 ## Acceptance
 
-1. The model's run is in the Report: states walked, crashes, and every rule that had to be mended, before the first commit that touches `zig/`.
+1. The extended model passes in the suite, and its long run is in the Report: step sequences, crashes, cases, and every rule that had to be mended, before the first commit that touches `zig/`. Each of the third reading's seven failures is a case in it.
 2. VT-STORE-05, its first half: every kept older folder (`tests/fixtures/index-*` and six from T-10) opens and answers as before.
 3. VT-STORE-06: three made folders with an unknown kind of each class; VT-STORE-20: a known kind one form higher, for each of the seven kinds.
-4. VT-STORE-21, the half about this library: VD-81's and VD-82's refusals, and a *damaged* `MANIFEST` still replaced by an import as now.
+4. VT-STORE-21, the half about this library: its own refusals by VD-81 and VD-82, and a *damaged* `MANIFEST` still replaced by an import as now. No document says that they stop a library already released.
 5. VT-STORE-08: 10 million inputs or 8 hours, whichever is later, for each of: `MANIFEST` with a table, state in form 4, d3's base and its changes.
 6. All answers and all published bytes equal to `main`'s, on the project's question sets and the folders the update tests make: nothing new is written.
 7. The library grows by not more than 20 KB (the design's guess), and an open of an old folder is not slower by the five-run rule.
@@ -75,14 +98,17 @@ Writing the table, the list in one place or the short record in a shipped librar
 
 ## Stop and ask
 
-- After part 1, always. A rule of the design that the model breaks is mended by the orchestrator, not in the code.
+- After part 1, always. A rule that the model breaks is mended by the orchestrator, not in the code.
+- S8-T7's text and the seven rules above say different things. S8-T7's text wins, and this file is mended first.
 - The reader of d3 passes 500 lines: VD-51 was recommended at 300 to 400.
 - An older library, on a folder with the table, does anything but refuse by `UnsupportedFlags`.
 - The table needs a field the design does not have.
 
 ## For the tester
 
-- **Your own crash points in the model:** two crashes in a row; a crash during the clean-up that follows a crash; two writers one after the other with other `keep_generations`; a table file copied from another folder with a number that fits. The builder's model asks his questions, not yours.
+- **The seven failures of the third reading, each shown not to happen,** here in the model, in B1b and B1c in the engine: (1) the leftover of an older library's killed write counted as a generation; (2) an import that does not save the table it replaces; (3) a generation counted as complete with its state file gone; (4) a fresh build that keeps a damaged file; (5) the clean-up of a failed publish deleting files of the current generation; (6) one unreadable table that blocks all removal; (7) a file that arrives late in a synced folder. For the seventh there is no rule: show what happens, and that it is said.
+- **Crash points and sequences of your own in the model:** two crashes in a row; a crash during the clean-up that follows a crash; writers in turn with other `keep_generations`; an import between two updates that keep files; a table file copied from another folder with a number that fits. The builder's model asks his questions, not yours. Write your sequences down before you read his.
+- **Does the model take the code's steps?** Compare its list of steps with `publishDecoded` line by line. A model of a tidier program proves nothing.
 - **Write a reader from the format page alone** and let it read a table the test encoder wrote. Everything you had to guess is a fault of the page.
 - **Damage with the checksum made right again:** a name `../x`, a name twice, an entry count of 256 and 257, a file name that runs past the names, a length one too large, class 3, form 0, a kind in two segments, a table of format 2.
 - **Planted faults:** an unknown class taken for `derived`; a `required` kind passed over; the class `kept` that lets an update through and loses the file.
@@ -97,8 +123,9 @@ Nothing. The app's test that takes flag bit 10 for "a bit no core has assigned" 
 ## Risks
 
 - **Most likely to go wrong:** the reader is released and lacks one case, which then costs phones a second step.
+- Next to it: a retention rule that is right in the model and is not what the code does.
 - Can cause F-88 (a kind with the wrong class) and F-87. Helps against F-29, F-56 and F-103.
 
 ## Least sure of
 
-Whether this part should be released a version *before* B1c. Then an app that goes back one version could still open the new form. The ruling is one release for all three; the question costs nothing to ask again.
+Whether this part should be released a version *before* B1c. Then an app that goes back one version could still open the new form. The ruling is one release for all three; the question costs nothing to ask again. And whether a model finds what a disk does: it knows no errors of the disk, no file system that turns two renames round, and no two writers at once.

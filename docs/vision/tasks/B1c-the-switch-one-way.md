@@ -11,7 +11,7 @@
 - **What moves:** **the format on disk, for every index at its next change**; the package number, the natives, the header's text, the changelog
 - **Phone:** yes, before release
 
-Rules that hold for every task: [here](README.md#rules-for-every-task). Decisions and what else they would mean: the table of [B1a](B1a-section-table-and-readers.md).
+Rules that hold for every task: [here](README.md#rules-for-every-task). Decisions and what else they would mean: the table of [B1a](B1a-section-table-and-readers.md). **Which files stay: by [the seven rules in B1a](B1a-section-table-and-readers.md#the-rules-for-which-files-stay); the design's text follows in S8-T7.**
 
 ## Why
 
@@ -21,11 +21,11 @@ One small change on the phone's shape writes 24.4 MB today (S6-T58). With the li
 
 **Part 1. Everything measured with the switch on, then stop.** In scratch, before the switch is thrown: bytes, time and highest memory of the named changes of T-08 on D-PHONE, against `main`; the open; the highest use of space of the first update in the new form; the true size of `MANIFEST` (VQ-211).
 
-**Part 2. The switch.** `apply.zig` (`applyParsed`, `buildGeneration`), `indexer.zig` (`buildFolderDetached`) and `publication.zig` write the new form always. The switch itself is removed. **Opening never converts** ([moving an index](../design/moving-an-index.md#the-first-update-after-b1)); an update that changes nothing still writes nothing. `import-json` goes on writing what it writes today, byte for byte.
+**Part 2. The switch.** `apply.zig` (`applyParsed`, `buildGeneration`), `indexer.zig` (`buildFolderDetached`) and `publication.zig` write the new form always. The switch itself is removed. **Opening never converts** ([moving an index](../design/moving-an-index.md#the-first-update-after-b1)); an update that changes nothing still writes nothing. `import-json` goes on writing the sections and the `MANIFEST` it writes today, byte for byte, but saves the table file of the generation it replaces, as every writer does.
 
-**Part 3. The crash tests of B1b again,** now through the shipped path, first update over an old folder included.
+**Part 3. The crash tests and the model's cases of B1b again,** now through the shipped path. The first update over an old folder is a case of its own: generations from before the tables are not counted and go with the prune, whatever `keep_generations` says. A reader that holds one open: what does it see on each system?
 
-**Part 4. The documents a host needs:** in the header, in `docs/generation-lifecycle.md`, `docs/incremental-indexing.md`, `docs/publication-recovery.md` and the changelog: what is one-way, when it happens, what an older library says, that a rebuild into the same folder is refused as well, that the index must not lie in a synced folder.
+**Part 4. The documents a host needs:** in the header, in `docs/generation-lifecycle.md`, `docs/incremental-indexing.md`, `docs/publication-recovery.md` and the changelog: what is one-way, when it happens, what an older library says, that a rebuild into the same folder is refused as well, that a released library's import still replaces the newer index and nothing in B1 can stop that, that the first change gives up the older generations, that the index must not lie in a synced folder.
 
 **Part 5. Both phones, then the maintainer.**
 
@@ -36,9 +36,9 @@ Keeping unchanged files (B2). Counts in the status answer without the names (B2,
 ## Acceptance
 
 1. VT-STORE-09: one small change on D-PHONE under **15.0 MB** in all five runs (24.4 today). Time, open and highest memory of update and open not above 0.13.24's by the five-run rule.
-2. VT-STORE-04, VT-STORE-07 and VT-STORE-11 pass through the shipped path.
+2. VT-STORE-04, VT-STORE-07, VT-STORE-11 and all cases of the retention model pass through the shipped path.
 3. VT-STORE-05, both halves: the new library reads every older folder; each of the last six released libraries refuses the new folder by `UnsupportedFlags`, and the folder has not one byte changed.
-4. VT-STORE-21: the library before this one, over the new folder: open, search, update, rebuild with `fresh` all refuse and change nothing. Its import does overwrite; what comes of it is written into the documents as it is.
+4. VT-STORE-21: the library before this one, over the new folder: open, search, update, rebuild with `fresh` all refuse and change nothing. Its import does overwrite, since VD-82 binds only libraries from B1 on; what comes of it is written into the documents as it is, and the next update by this library loses no file of the current generation.
 5. VT-STORE-22: the first update with the free space cut down step by step: `NoSpaceLeft`, the old index answers, nothing left but what the next prune removes. The highest point is in the Report and in the documents.
 6. All answers equal to `main`'s on the four question sets and D-PHONE. VT-TIME-02 again: no cell fails.
 7. VT-PHONE-01 and VT-PHONE-02 on both phones.
@@ -69,11 +69,12 @@ Your report goes to the maintainer as it is. Write its first page for him.
 - **Make the four folders of a phone's life yourself:** an old index, the same after its first change, after its second, and an old library put back over each. Say in plain words what a user would see.
 - **An app killed by the system** during the first update in the new form, at random, a hundred times, on D-PHONE.
 - **A synced folder, tried by hand:** `MANIFEST` arrives before its files, and after them; two libraries that take turns. Damage must be named, never searched.
-- **A folder that was half pruned** by the old library before the new one came.
-- **Prune with every `keep_generations`** over a folder that goes over halfway: 1, 2, 3, 20, none.
+- **The seven failures of the third reading, each shown not to happen,** in the shipped library, with real older libraries where one takes part: (1) the leftover of an older library's killed write counted as a generation; (2) an import that does not save the table it replaces; (3) a generation counted as complete with its state file gone; (4) a fresh build that keeps a damaged file; (5) the clean-up of a failed publish deleting files of the current generation; (6) one unreadable table that blocks all removal; (7) a file that arrives late in a synced folder. For the seventh there is no rule: show what happens, and that it is said.
+- **A folder that was half pruned** by the old library before the new one came; one with the leftover of the old one's killed write.
+- **Prune with every `keep_generations`** over a folder that goes over halfway: 1, 2, 3, 20, none. Then crash points and sequences of your own.
 - **Bytes counted by you,** from the files' sizes and the system's own counter, and not from the engine's report.
 - **Corpora beyond the phone's shape:** nothing waiting, one file, 48,000 read files, 100,000 read files. Is any of them worse than before?
-- **Planted faults:** the writer leaves the list in `meta` as well (bytes must catch it); opening converts the index (a folder's bytes before and after an open).
+- **Planted faults:** the writer leaves the list in `meta` as well (bytes must catch it); an import that saves no table; opening converts the index (a folder's bytes before and after an open).
 - **What will be claimed:** "about half the writing". For whom is it not? Say it: an index with all its files read gains nothing.
 
 ## On a phone
