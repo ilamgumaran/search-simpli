@@ -167,6 +167,8 @@ Three aims, one for each step of [the setting](../design/where-a-list-ends.md#th
 | The named cut is less than **0.01** above, or below | **Refuted for this set:** a plain number is as good |
 | Anything else | **Open** |
 
+*(Said plainly at the orchestrator's review of the test of S8-T21, 24 Dec 2026, before any run:)* **"with the halves changed over"** means that the cut and the fixed number are chosen anew on the other half, by the same aim, and judged on the half that chose first. It does not mean the same named cut judged on the half that named it. Of the two readings this is the stricter, and it is what the program does.
+
 *The interval:* the differences question by question, drawn again 10,000 times with seed 7, the middle 95 %.
 
 **The sentence stands** if at least two sets pass. **It falls** if two sets are refuted or ended. Otherwise it is open. Each set's own verdict is printed whatever the others say.
@@ -185,6 +187,7 @@ Three aims, one for each step of [the setting](../design/where-a-list-ends.md#th
 - **The first 100 with scores:** given today.
 - **The unit of (e):** not given by the released engine. *(Changed at the orchestrator's review, 24 December 2026, before any run.)* It is taken from a **scratch build of the engine itself** (task S8-T22), which prints `held` and `asked` beside an answer that is otherwise equal, byte for byte, to the released engine's. The engine's own counts and weights are nearer to the truth than a second hand's working of them; the reference in Python is not used.
 - **It must prove that first.** For every question of a set, the scratch build's answer with the added members taken out is equal to the released build's; and no result's lexical score is above the ceiling that the same task defines and shows for it. **One failure on a set, and (e) and (eb) are not judged on it;** the rest goes on, and the report says so.
+- *(Said plainly at the same review, before any run:)* **(e) and (eb) are judged on a file only if the proof is there for every question that is counted in it:** each such question has its unit, the file's check was made for all of them, and it found every answer equal and no score above the ceiling. One counted question without a unit, or a file whose check covers fewer questions than are counted, and (e) and (eb) are not judged on that file at all; the rest goes on and the report says so. A refused question is in no figure and does not count here. A unit `held` of 0 is a unit: the threshold is then 0, the list is kept whole, and the report says for how many questions that was so.
 
 ## What each result would mean
 
