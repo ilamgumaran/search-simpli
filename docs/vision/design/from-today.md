@@ -19,13 +19,13 @@
 | `engine.zig` | `queryTraced`, `queryFieldsTraced`, `computeGroups` shrink to: plan, run, finish. Budgets, trim | A2, B3 |
 | `scope.zig` | Stays; implements `Counts` | A2 |
 | **`budget.zig`** | New | B3 |
-| `manifest.zig` | Readers of all old forms stay. New: section table, classes, `kept`, `pending_counts`. The writer of flags 0 to 9 stays for `import-json` only | B1 |
-| `state_section.zig`, `incremental_state.zig` | `HYBSTA03` stays readable; `HYBSTA04` adds the short record for waiting files (ds). `INDEX-STATE.json` stays as the number floor. (With d3: records of waiting files leave) | B1 |
+| `manifest.zig` | Readers of all old forms stay. New: section table, classes, forms, `table_since`, `pending_counts`. The writer of flags 0 to 9 stays for `import-json` only | B1 |
+| `state_section.zig`, `incremental_state.zig` | `HYBSTA03` stays readable; `HYBSTA04` adds the short record for waiting files (ds); it is a new form of the section. `INDEX-STATE.json` stays as the number floor. (With d3: records of waiting files leave) | B1 |
 | **`pending_section.zig`** | New: reader and checker of the d3 form, writer not used | B1, if VD-51 |
 | `apply.zig` | Kept files; the path "no text touched"; later records, values, [segments] | B2, D1, [G] |
-| `publication.zig` | Links only new files; checks kept ones | B2 |
-| `lifecycle.zig` | Prunes by the `kept` table, before any writer needs it | B1 |
-| `generation_alloc.zig` | Floor from all kinds' file names | B1 |
+| `publication.zig` | Writes the replaced generation's table file first (B1). Renames only new files into place; checks kept ones (B2) | B1, B2 |
+| `lifecycle.zig` | Prunes and scans by the tables of the generations that stay (`manifest-N.hybman`), before any writer shares a file ([store, 2a](store.md#2a-which-generations-stay-once-files-are-shared)) | B1 |
+| `generation_alloc.zig` | Floor from every name of the shape `name-N.hyb…`; a `MANIFEST` of a newer format is no longer taken for an absent one ([VD-82](../decisions.md)) | B1 |
 | `snapshot_open.zig` | Opens by table; kinds by class | B1 |
 | `segment_v5.zig`, `segment.zig`, `lexical_segment.zig`, `lexical_build.zig`, `source.zig`, `source_v2.zig` | **Formats unchanged.** Read-only additions: a file's bounds by section | none |
 | `profile.zig`, `profile_section.zig` | Stay. A small table (kind, time) for filters | C1 |
@@ -69,10 +69,12 @@
 
 | Change | Direction |
 | --- | --- |
-| **B1, the section table with the waiting list once** | **One-way. The only one planned.** After the first update by the new library, an older library refuses the folder by name (`UnsupportedFlags`); the way back is a fresh index |
+| **B1, the section table with the waiting list once** | **One-way, and the only such step planned, not the last there can be.** After the first update by the new library, an older one refuses the folder by name (`UnsupportedFlags`). The way back is a fresh index **in a new folder, or in this one after the host has emptied it**: a rebuild into the folder as it is reads the present `MANIFEST` first and is refused too. One call of an older library does not refuse but overwrites: `ss_import_json` ([store](store.md#what-is-one-way-for-an-index-on-a-phone)) |
+| A new form of documents, lexical, source or names, whenever one comes | One-way each time, unless both forms are written for a while ([VD-80](../decisions.md)) |
+| A new form of the state section | An older library with the table opens and searches, and refuses to update |
 | A0 to A3, B3, C1 to C3, E, F | Nothing on disk |
 | B2, kept files | Inside B1's form; must be **read** by B1's library already, so its reader **and its pruning** ship with B1 |
-| C4 vectors, D values | Older libraries *with the table* open and search; they refuse to update |
+| C4 vectors, D values | Older libraries *with the table* open and search; they refuse to update, and refuse a question that brings a vector ([VD-81](../decisions.md)) |
 | d3 instead of ds | Inside B1 if VD-51 is yes; otherwise a second one-way step |
 | [Segments, removal marks] | One-way, only for an index that uses them |
 

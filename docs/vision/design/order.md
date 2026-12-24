@@ -36,8 +36,8 @@ A2 is the largest single risk to today's behaviour. It can be cut in two: first 
 
 | Step | Builds | Needs | Measure, and reason to stop | Size | Opens |
 | --- | --- | --- | --- | --- | --- |
-| **B1** | Section table; waiting list in one place; counts; readers for all of it, kept files and d3 included; **prune by the table from the start**, since this library may one day update a folder that B2 has written. The short record for waiting files. **One-way** | VD-08, VD-51, VD-52, VD-62, S6-T68's choice; S6-T48 settled | Phone base: one change under 15 MB (about 11.9 expected; plain ds would give 15.1), open and highest memory not worse, answers equal, older library refuses by name. *Stop:* memory or open worse | 1,000 to 1,400 (with d3's reader) | B2, C4, D1 |
-| **B2** | Writer keeps unchanged files; status by counts (VD-53) | B1 | Waiting entries only: about 6.7 MB (ds). Crash and prune tests through ten generations | 400 | D4 |
+| **B1** | Section table with a class and a form for each entry; waiting list in one place; counts; readers for all of it, kept files and d3 included; **a table file for each older generation, and prune by them from the start** ([new behaviour](store.md#2a-which-generations-stay-once-files-are-shared)), since this library may one day update a folder that B2 has written. The short record for waiting files. The two refusals of VD-81 and VD-82, if they are taken. **One-way** | VD-08, VD-51, VD-52, VD-62, VD-81, VD-82, S6-T68's choice; S6-T48 settled | Phone base: one change under 15 MB (about 11.9 expected; plain ds would give 15.1), open and highest memory not worse, answers equal, older library refuses by name. *Stop:* memory or open worse | 1,000 to 1,400 (with d3's reader) | B2, C4, D1 |
+| **B2** | Writer keeps unchanged files; status by counts (VD-53) | B1 | Waiting entries only: about 6.7 MB (ds). Crash and prune tests through thirty generations, with `keep_generations` 1, 2, 20 and none | 400 | D4 |
 | **B3** | `ss_open_with`, budgets, `ss_trim`, `ss_prepare` | S6-T48; VD-61 | Default path byte-equal and not slower; trimmed to within 1 MiB of the base | 400 | phones |
 
 B1's reader must be complete at its first release: what it cannot read then is a second step later.
@@ -47,7 +47,7 @@ B1's reader must be complete at its first release: what it cannot read then is a
 | Step | Builds | Needs | Measure, and reason to stop | Size | Opens |
 | --- | --- | --- | --- | --- | --- |
 | **C0** | **The held-out set, at least 160 cases**, and the plan of measuring | nothing | Frozen before C2 is run on it | no code | C2 |
-| **C1** | Coverage words and account; filter by exact paths, whole-folder prefix, kind, time | S7-T5 approved | Sum of states right on made folders; hidden files change no byte | 400 | C2 |
+| **C1** | Coverage words and account, with the walk's counts of files not read put into `meta` ([what is stored](evidence.md#what-the-index-stores-of-files-it-did-not-search)); filter by exact paths, whole-folder prefix, kind, time | S7-T5 approved | Sum of states right on made folders; hidden files change no byte | 400 | C2 |
 | **C2** | `evidence_pack` for one question; pieces joined, copies joined | A2, C1, VD-54 | More facts within 6,000 bytes, beyond the 95 % interval, not worse at 2,000 and 20,000; `search_knowledge` byte-equal and not slower. *Stop:* two honest attempts without gain | 700 | C3 |
 | **C3** | Several questions; navigation; `require_complete`; all front doors | C2 | Parity of all doors; right silence not worse | 300 | |
 | **C4** | Host vectors in the form VD-58 chooses: section, two calls, fusion at the end | B1, VD-58, VD-60, CAP-21's questions | A judged set of paraphrases better; names and numbers not worse; an index without vectors byte-equal | 1,200 | |

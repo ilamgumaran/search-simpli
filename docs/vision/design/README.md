@@ -8,7 +8,7 @@ The [vision](../README.md) says what the engine should become and why. This fold
 
 1. **Decide once, then only count.** A *plan* holds the words of a question with one weight each; every index scores by the same plan, so scores can be compared.
 2. **One loop, one join.** The code that searches one index, and the code that joins lists, are the same for a phone, for several libraries, for segments and for a network.
-3. **One last format change for every phone:** a table of contents in which later kinds of data can be added without locking out older libraries.
+3. **One format step that ends the steps for new kinds of data:** a table of contents, in which prices, vectors and helpers are added later without locking out the library before. A changed *form* of the text or the word lists still locks it out, each time ([what is promised](store.md#what-the-step-promises-and-what-not)).
 4. **An unused ability costs nothing:** no values, no vectors, no network means no file, no memory, no slower loop.
 5. **Every answer says what was not looked at.**
 
@@ -40,7 +40,7 @@ Two loops for scoring; logarithms inside them; every write writes all; one index
 | **1, evidence** | `passages`, `pack`, `coverage`; vectors | vectors, if the host gives them | `evidence_pack`; attach vectors |
 | **2, commerce** | records, `values`, `facets`, order, caps | values, side values, if declared | same calls, more fields |
 | **3, several indexes** | counts summed; join of many; reports; pages | nothing | a set of handles |
-| **4, small writes** | step 1: section table, list once, kept files (may come first of all). Step 2, on its trigger: segments | **step 1: the one-way step** | merge, with step 2 |
+| **4, small writes** | step 1: section table, list once, kept files (may come first of all). Step 2, on its trigger: segments | **step 1: a one-way step, the only one planned** | merge, with step 2 |
 | **5, machine** | `machine`, `kernels/`, threads | nothing (a hint file elsewhere, if allowed) | configure, report |
 | **6 to 8, network** | `net/`: `node`, `router`, `card`, `message` | origin; label counts | events in, actions out |
 

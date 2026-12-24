@@ -138,8 +138,8 @@
 | --- | --- | --- | --- | --- | --- |
 | F-84 | Two scoring loops remain beside the plan and drift apart | VT-PLAN-05 | differential | A2 | Both callers, every shared passage |
 | F-85 | The digest of scores is equal because it covers too little | VT-BITS-01 | equal bits | A2 | A change in one bit at a rare length changes the digest: ten faults planted |
-| F-86 | A kept file is pruned while a kept generation still names it | VT-STORE-11 | crash | B1 | Ten generations, a reader on each |
-| F-87 | A `derived` section describes an older state | VT-STORE-06 | compatibility | B1 | An older writer between two newer ones; the reader finds no stale section (under correction: second reading, finding 17) |
+| F-86 | A kept file is pruned while a kept generation still names it | VT-STORE-11 | crash | B1 | Thirty generations, `keep_generations` 1, 2, 20 and none; each one that stays is opened from its table |
+| F-87 | A `derived` section describes an older state | VT-STORE-06 | compatibility | B1 | A derived file of an older generation put under the present entry, and one kept while its documents changed: the reader's check finds the first, the writer's test the second |
 | F-88 | A new kind gets the wrong class | VT-STORE-06 | compatibility | B1 | Shows that classes work, not that a class was well chosen: that is asked in review of each new kind |
 | F-89 | The host trims while a question runs | VT-MEM-02 | property | B3 | Trim beside eight threads |
 | F-90 | A budget is set so small that the engine is slow and nobody knows why | VT-MEM-03 | unit | B3 | A budget under the need, named in report or refused |

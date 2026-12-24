@@ -51,7 +51,7 @@ Measured: facts within 6,000 bytes: 29 of 38 on the tuning half and 12 of 12 hel
  "files_by_name": [{"path": "school/dates.md"}],
  "left_out": {"by_budget": 7, "best_left_out_rank": 9, "by_per_file": 2},
  "coverage": {"files_known": 1900, "searched": 1742, "waiting": 150, "too_large": 3, "unreadable": 0,
-              "not_text": 5, "filtered_out": 0, "unknown_time": 0, "damaged": 0,
+              "budget_exhausted": 0, "not_text": 5, "known_from": "walk", "filtered_out": 0, "unknown_time": 0,
               "channels": {"words": "exact", "meaning": {"with_vector": 0}}, "complete": false},
  "says": {"rule": "partial-1", "text": "Searched 1,742 of 1,900 files. 150 files are known by name only; their text is not on this device. …"},
  "warnings": []}
@@ -62,7 +62,7 @@ Measured: facts within 6,000 bytes: 29 of 38 on the tuning half and 12 of 12 hel
 ```
 Pick     { passage u32, file u32, rank u16, question u8, channel u8, score f32 }        16 bytes
 Piece    { file u32, start u32, end u32, first_pick u16, picks u16, bytes u32 }         20 bytes
-Coverage { u32 × 9 states, flags }                                                      40 bytes
+Coverage { u32 × 8 counts, flags }                                                      40 bytes
 ```
 
 At most 8 questions × 2 channels × 200 picks × 16 = 51 KB. The text is borrowed from the mapping until the answer is written.
@@ -87,8 +87,27 @@ The engine knows no tokeniser and will not (each model has another, and they cha
 
 ### What "complete" means
 
-**On one device:** every file the index *knows of*, inside the caller's rights and filter, was searched in full in the word channel. In formula: `files_known = searched + waiting + too_large + unreadable + not_text + damaged`, and `complete` is true when all but `searched` are 0. It never means "every file that exists".
+**On one device:** every file the index *knows of*, inside the caller's rights and filter, was searched in full in the word channel. In formula: `files_known = searched + waiting + too_large + unreadable + budget_exhausted + not_text`, and `complete` is true when all but `searched` are 0 **and none is unknown**. It never means "every file that exists".
 A file no one told the index about cannot be counted; the field `known_from` says whether a walk or the host gave the list, and at which generation.
+
+#### What the index stores of files it did not search
+
+Read in the source (`manifest.PendingEntry`, `apply.zig`, `indexer.zig`):
+
+| State | Stored today | From C1 |
+| --- | --- | --- |
+| `searched` | in the file table; blank files under `unchunked` in `meta` | the same |
+| `waiting` | `pending` in `meta` | with B1 in the state section, its counts in `MANIFEST` |
+| `too_large`, `unreadable`, `budget_exhausted` (the run's own limit of bytes was reached first) | **yes**: `skipped` in `meta`, one entry a file with path, labels and `reason`, until the path changes again | the same |
+| `not_text` (a picture, a program, a name on the list of kinds not read) | **no.** The walk counts them by kind for its report, and nothing is written | a new key `not_read` in `meta`: for each root the counts by kind, never a name, and the generation of the walk |
+| `damaged` | no such state | **left out.** No file is damaged alone: a section with a wrong checksum fails the open, or `read_span`, as a whole. In a set of indexes that part is then `invalid` or `unreachable` ([part f](several-indexes.md)) |
+
+`meta` is the right place for `not_read`: an older library ignores a key it does not know, so nothing is one-way and nothing waits for B1. The key goes with the root, and with the root's labels: who may not see the root is not told its counts. An update that is not a walk carries the key on as it is; an older library's update drops it.
+
+A file under `unreadable` or `budget_exhausted` may still have passages of its text *before* the change; they are searched, and the file is counted in that state all the same, since its present text was not.
+
+**An index that lacks the key** was walked by an older library, or last written by one: `not_text` is `null`, `complete` is false, and the sentence says "Files that are not text were not counted; index the folder again to know". An index in the oldest form (`HYBMAN01`) has no `meta`, and there `too_large`, `unreadable` and `budget_exhausted` are `null` too. **If a host names the files itself** (`apply_changes`, as the phone app), the engine never hears of a file the host left out. Then `known_from` is `host`, `not_text` is left out, and `complete` speaks of what the host named.
+
 
 - `filtered_out` and `unknown_time` stand beside this sum: those files were not asked for.
 - Complete is about **looking**, `left_out` is about **showing**. An answer can be complete with seven passages left out; the sentence says both.
@@ -96,7 +115,7 @@ A file no one told the index about cannot be counted; the field `known_from` say
 - Hidden files are not counted at all, not even as "some". Where the caller's rights are not known to cover everything, the answer says `undisclosed: possible`, **always**, whether or not anything was hidden (SPEC-ANSWER-16). It never says that something *was* hidden. The first text of this part made it a wish of the host; then its absence would have told something.
 - **A question for a number or a full list** ("how many contracts end in May"): the engine cannot tell it from others. The sentence always ends: "These are the best passages, not a full list." The way to full lists is `find`, `scan`, and later typed values ([part e](commerce.md)).
 
-**One vocabulary.** The states above are the only ones. The present names stay in their operations; a table in the contract maps each to one state. **They count files.** A network counts *partitions*, in ten other states ([part f](several-indexes.md#what-was-not-searched)); the two accounts stand side by side in an answer and are never added.
+**One vocabulary.** The six states of the sum are the only ones. The present names stay in their operations; a table in the contract maps each to one state. **They count files.** A network counts *partitions*, in ten other states ([part f](several-indexes.md#what-was-not-searched)); the two accounts stand side by side in an answer and are never added.
 
 **The sentence** is made from the numbers by a small table of rules with ids, in English. A host may write its own from the id and the numbers.
 
@@ -104,7 +123,7 @@ A file no one told the index about cannot be counted; the field `known_from` say
 
 As [CAP-21](../../requirements/cap-21-host-supplied-vectors.md) proposes, in two calls (`ss_list_unembedded`, `ss_apply_vectors`), kind 12 `vectors` of [the store](store.md), class `kept`. Changes to that draft:
 
-- **No one-way step** for reading: an older library opens the index and searches by words.
+- **No one-way step** for reading: an older library that has the section table opens the index and searches by words; asked with a vector it refuses ([VD-81](../decisions.md)).
 - **A kept file:** attaching vectors writes only the vector file, the state and `MANIFEST`, not the whole generation again. That removes the main cost CAP-21 found in its own recommendation (125.9 MB for a one-file update in its example).
 - **The form of the numbers** is one of the specification's two, `whole` or `binary32` ([part 5](../spec/05-scoring.md#4-steps-bounds-vectors)); which one is VD-58, and it is chosen before anyone has vectors to lose. This design assumes `binary32`, whose order of sums ([part h](machine.md)) is not today's. The host brings its vectors to length 1; the engine then multiplies and adds, with no root and no division.
 - Size in `binary32`: 1,536 bytes a passage at 384 numbers (384 in `whole`): about as large again as the whole index (CAP-21, section D). So it is the app's choice, off by default.

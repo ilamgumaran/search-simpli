@@ -99,7 +99,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 
 ## B1. Section table and the lean list (one-way)
 
-- **First:** The maintainer's choice of S6-T68; VD-08, VD-51, VD-52, VD-62; S6-T48 settled; D-PHONE's maker in the repository; the last six libraries kept.
+- **First:** The maintainer's choice of S6-T68; VD-08, VD-51, VD-52, VD-62, VD-81, VD-82; S6-T48 settled; D-PHONE's maker in the repository; the last six libraries kept.
 - **Data and machines:** D-PHONE, D-PROSE; Mac; one iPhone, one Android phone.
 - **Measure:** Bytes of one small change on D-PHONE: under 15.0 MB (five runs, all of them). Highest memory of update and open: not above 0.13.24 by the five-run rule. *Stop:* memory or open worse; an old library that opens the folder; any torn state.
 - **Who:** Builder: update equals fresh, compatibility, crash tests. Tester: fuzzing, crash points of his own, prune with every `keep`, bytes and memory. **One-way: the tester's report goes to the maintainer before the release**.
@@ -114,7 +114,9 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 | **VT-STORE-08** | fuzz | Random and mutated bytes to the readers of `MANIFEST`, state (short record too), and the d3 base and delta | kept folders as seeds; 10 million inputs or 8 hours, whichever is later | An error by name or a right reading; no crash, no read outside, under a checking allocator; memory bounded by the file's size |
 | **VT-STORE-09** | time | Bytes, time and highest memory of one small change, and the open | D-PHONE (1,700 read, 80,000 waiting), five runs | Under 15.0 MB written; open and highest memory not above 0.13.24's by the five-run rule |
 | **VT-STORE-10** | unit | State file missing or damaged: the counts in `MANIFEST` make the loss visible | D-PHONE, state removed | Search works, status names the lost list with its number |
-| **VT-STORE-11** | crash | Prune by the table: ten generations, a reader on each kept one | made in the tests; keep 1, 2, 8, 20 and none | No file a kept generation names is gone; none is left that none names (under correction: second reading, finding 2) |
+| **VT-STORE-11** | crash | Prune by the tables: thirty generations whose files are named up to 25 generations later; a table file damaged, missing, or not readable; a generation that crashed before its `MANIFEST`; a folder of the old form that goes over halfway. A process killed after each of the six steps of the design's table, and at each removal | made in the tests by a writer that shares files on purpose; keep 1, 2, 20 and none, and the number changed between two calls | After each publish the folder holds exactly the files of the generations that stay, by a plain count made from their tables; each of them opens from its table and answers as when it was current. A table that cannot be read: nothing removed, one failure counted |
+| **VT-STORE-20** | compatibility | A known kind in a form one higher, for each of the seven kinds | made folders | `required`: refused, with kind and form in the error, not as damage. State: opens and searches, update refused. Profile: ignored |
+| **VT-STORE-21** | compatibility | The last library before B1 over a folder of B1: open, search, update, rebuild with `fresh`, `ss_import_json` with a higher number. Then B1's library over a folder with an unknown `kept` kind, asked with a vector; and `ss_import_json` over a folder newer than itself | made folders | The old library: all refuse and change no byte, but the import, whose result is written down as it is. B1's: the refusals of VD-81 and VD-82, if taken |
 | **VT-PHONE-02** | device | An app with the old library is updated over its index; then the old app is put back | a phone's index of the test app | Update opens and rewrites once; the old app says "newer index" and offers a rebuild, and loses nothing else |
 
 ## B2. Unchanged files are kept
@@ -128,7 +130,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 | Test | Layer | What is done | Data | Pass mark |
 | --- | --- | --- | --- | --- |
 | **VT-STORE-12** | time | Bytes of a change that touches waiting entries only | D-PHONE, five runs | Under 7.5 MB (6.7 expected, arithmetic) |
-| **VT-STORE-13** | crash | VT-STORE-07 and 11 again with files kept from up to eight generations back | made in the tests | As there |
+| **VT-STORE-13** | crash | VT-STORE-07 and 11 again, now with the engine's own writer sharing files | made in the tests | As there |
 | **VT-STORE-14** | differential | Status by counts against status by the whole list | D-PHONE, five label sets | Equal numbers; hidden entries in neither |
 
 ## B3. Budgets and trim
@@ -163,13 +165,13 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 
 - **First:** S7-T5 approved.
 - **Data and machines:** D-LOCAL's folder; 500 made folders.
-- **Measure:** Folders whose file states add up to a plain walk's count: 500 of 500. *Stop:* a state no stored fact can give (second reading, finding 13).
+- **Measure:** Folders whose file states add up to a plain walk's count: 500 of 500. *Stop:* a state no stored fact can give. Each has its place now ([evidence](../design/evidence.md#what-the-index-stores-of-files-it-did-not-search)).
 - **Who:** Builder: sums and filters. Tester: folders with unreadable, huge, changed and hidden files made by him.
 - **Phone again:** No.
 
 | Test | Layer | What is done | Data | Pass mark |
 | --- | --- | --- | --- | --- |
-| **VT-EVID-01** | property | The sum of the file states, on folders with every kind of trouble | 500 made folders | `files_known` equals the sum and equals a plain walk's count (under correction: second reading, finding 13) |
+| **VT-EVID-01** | property | The sum of the file states, on folders with every kind of trouble | 500 made folders | `files_known` equals the sum and equals a plain walk's count, kind by kind. The same folder after an update by the library before C1: `not_text` is `null`, `complete` is false, and a new walk mends both. A folder filled by a host: `known_from` says so |
 | **VT-EVID-02** | property | Filters by path, folder, kind and time against a plain walk | 10,000 random filters over D-LOCAL's folder | Same files; an unknown time counted, never passed |
 | **VT-EVID-03** | rights | Coverage with hidden files and without them | as VT-RIGHTS-02 | Every byte equal, `undisclosed` too |
 

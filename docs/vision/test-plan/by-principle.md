@@ -88,6 +88,9 @@ The [decisions](../decisions.md) are the maintainer's and are not taken here. Un
 | VD-60 | VT-QUAL-08, with a tuning half for the weights |
 | VD-61 | VT-PHONE-03 |
 | VD-62 | VT-STORE-09, with and without the short record |
+| VD-80 | VT-STORE-20, and how many phones still have the release before when an old form ends: only the app can count that |
+| VD-81 | VT-STORE-21. A host that asks with a vector and wants words instead. An event |
+| VD-82 | VT-STORE-21. A host whose import over a newer index was meant. An event |
 
 ## Weakest point, by its author
 

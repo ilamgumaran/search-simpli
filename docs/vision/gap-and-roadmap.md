@@ -77,7 +77,7 @@ Each delivers something usable by itself. No dates: with one maintainer and agen
 
 ### Phase 2: commerce, one instance
 
-- **First, on paper:** the segment format **designed once**, for all that later phases need: values, upper bounds, sequence numbers, the waiting list once, room for several segments and a fixed merge rule. Phase 2 uses part of it. So a phone meets one format step and not three ([F-56](failure-register.md)). The step below in phase 4 that is ready by then goes with it.
+- **First, on paper:** the segment format **designed once**, for all that later phases need: values, upper bounds, sequence numbers, the waiting list once, room for several segments and a fixed merge rule. Phase 2 uses part of it. So a phone meets one format step and not three ([F-56](failure-register.md)). (For new kinds of data. A changed form of the text or the word lists is still a step of its own: [the store](design/store.md#what-the-step-promises-and-what-not).) The step below in phase 4 that is ready by then goes with it.
 - **Delivers:** records with declared values, filters, facets, sort, the shop's figure in coarse steps, synonyms, variant groups, a new misspelling rule; upper bounds in the lists.
 - **Measure:** nDCG@10 on all of WANDS above phase 0 by more than its noise; no result that breaks a filter; p95 under 50 ms with three filters and five facets at 100,000 items on the project's Mac (a first target; phase 0's numbers may move it); a phone opens an index without values as fast as before.
 - **Stop:** the library grows by more than a third, or a phone gets slower. Then commerce becomes an optional part of the build.
