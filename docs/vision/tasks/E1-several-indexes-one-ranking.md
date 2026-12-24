@@ -31,6 +31,17 @@ By [several indexes](../design/several-indexes.md).
 
 Rules: SPEC-MERGE-01 to 04, 11, SPEC-MERGE-09, SPEC-ANSWER-08.
 
+## Known before the start
+
+*Added 24 December 2026 with the test of [S9-T14](../../tasks/S9-T14.md), by the orchestrator. Measured with today's engine on D-J2, 290 questions in `content`. Nothing here is decided.*
+
+- **Every list differs today.** Cut into 2, 7 or 50 parts by three rules, the plain join differs from one index in 287 of the 290 questions in every cut: all the questions for which one index finds anything. Until it is 0, the count of differing questions does not tell one attempt from another; the tool's columns `files` and `order` do.
+- **Each part rewrites the question by its own words, in three ways,** so adding up the counts for the score alone does not make the lists equal:
+  1. *The limit on verb forms.* A word takes another form of itself only if that form is in no more passages than the word is (`appendVerbForms` in `zig/src/core/fold.zig`). Each part judges that by its own counts, so a part can leave out a form that one index takes, and take one that it leaves out. With that one line taken out of a scratch engine, no joined list was shorter than one index's in any cut. Uniting the forms, as point 1 of *What* has it, is not enough: **the limit must be judged on the added counts.**
+  2. *Near words for a misspelling* are chosen in each part. Point 1 of *What* has this.
+  3. *A file found by its title alone* is shown by its first passage. A part that rewrites the question can show another passage of the same file.
+- **A damaged part may open.** `searchd` refuses an index with one changed byte in its `MANIFEST`, `documents` or `lexical` file. With one changed byte in any other file it opens without a word, and in the cases tried its `content` lists were unchanged. The join cannot lean on the open to find a bad part.
+
 ## Not in this task
 
 A call for hosts, states of parts, pages for a set, memory shares (E2). Several segments (G1). Threads (F3).
