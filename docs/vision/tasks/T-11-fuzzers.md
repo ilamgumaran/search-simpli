@@ -2,7 +2,7 @@
 
 - **Tool:** TB-11 of the [tools to build](../test-plan/to-build.md)
 - **State:** Proposed, not started
-- **Ready:** yes, on today's readers
+- **Ready:** yes, on today's readers. It moves the natives' digest, so it lands with a step that makes the natives again ([VQ-324](../open-questions.md))
 - **Depends on:** nothing
 - **Waits for it:** B1a, then D1, H1
 - **Needs from the maintainer:** nothing
