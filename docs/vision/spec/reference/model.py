@@ -221,6 +221,8 @@ def problems(value: object, node: dict, root: dict, at: str = "$") -> list:
     if isinstance(value, list):
         if not node.get("minItems", 0) <= len(value) <= node.get("maxItems", len(value)):
             out.append(f"{at}: number of items")
+        if node.get("uniqueItems") and len({canonical(item) for item in value}) != len(value):
+            out.append(f"{at}: an item twice")
         for i, item in enumerate(value):
             out += problems(item, node.get("items", {}), root, f"{at}[{i}]")
     if isinstance(value, dict):
@@ -516,6 +518,10 @@ def _checked(data: bytes, can: dict | None, now: int | None) -> dict:
         raise Refused("invalid", wrong[0])
     if kind == "answer":
         check_answer(message)
+    if kind in ("hello", "instance_card") and message["protocol"] not in message["protocols"]:
+        raise Refused("invalid", "the list of protocols does not hold the message's own")
+    if kind == "refusal" and message["code"] == "cannot_speak" and not message["protocols"]:     # SPEC-MSG-09
+        raise Refused("invalid", "cannot_speak names no protocol")
     if kind == "erased":                                  # SPEC-RIGHTS-14: each document has one fate
         fates = message["done"] + [row["key"] for row in message["kept"] + message["pending"]]
         if len(set(fates)) != len(fates):

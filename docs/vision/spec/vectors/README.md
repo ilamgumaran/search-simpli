@@ -68,6 +68,7 @@ These plans and messages pass their JSON Schema in any validator, and this speci
 | V-MSG-033, V-MSG-035: `plan_id`, and the cover | SPEC-PLAN-03, SPEC-MERGE-08 |
 | V-MSG-044 to V-MSG-049, V-MSG-053, V-MSG-075, V-MSG-087 to V-MSG-101, V-MSG-108: an answer that contradicts itself | SPEC-ANSWER-19 |
 | V-MSG-112: one document with two fates | SPEC-RIGHTS-14 |
+| V-MSG-114, V-MSG-116: a `cannot_speak` that names no protocol, and a `hello` that does not list its own | SPEC-MSG-09 |
 
 Left out are the vectors given as `text`, `bytes` or `spaces`, whose fault lies in the JSON before any schema sees it, and those of the kind `children`, which need the question.
 
@@ -77,6 +78,11 @@ Expected scores and bounds come from exact fractions, rounded in whole numbers. 
 here the vector proves least. Random trees are recorded, so a run needs no random numbers.
 
 ## Changes
+
+**0.3, 24 December 2026** (S8-T11), after the [third outside reading](../../reviews/2026-12-24-durable-evolution-contract.md), before any 0.3 was approved, so the number stays:
+
+- **5 new vectors:** V-MSG-114 to V-MSG-118. A receiver now refuses as `invalid` a `cannot_speak` that names no protocol, an entry of `protocols` that has not the form of `protocol`, a `hello` or a card that does not list its own, and a card that names an option twice. The schemas of the three say the form, and the card's says once. A card with an unknown option was refused before; V-MSG-118 shows it.
+- **No input and no expected value of an old vector changed.**
 
 **0.3, 24 December 2026** (S8-T10), after the [second outside reading](../../reviews/2026-12-24-research-design-extension.md), before any 0.3 was approved, so the number stays:
 

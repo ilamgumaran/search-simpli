@@ -9,7 +9,7 @@ not fully understood.**
 
 **SPEC-MSG-01.** Every message MUST be one JSON object with `type`, `protocol` and `id`, in the form of the schema of its type (assumes VD-19 as recommended).
 *Why:* a form a program can check leaves less to argue about.
-*Test:* V-MSG-001 to V-MSG-004, V-MSG-006 to V-MSG-011, V-MSG-013, V-MSG-014, V-MSG-027, V-MSG-028, V-MSG-036, V-MSG-080, V-MSG-081, `test_a_field_not_known_is_refused_in_every_message_and_allowed_in_extra`.
+*Test:* V-MSG-001 to V-MSG-004, V-MSG-006 to V-MSG-011, V-MSG-013, V-MSG-014, V-MSG-027, V-MSG-028, V-MSG-036, V-MSG-080, V-MSG-081, V-MSG-115, V-MSG-117, V-MSG-118, `test_a_field_not_known_is_refused_in_every_message_and_allowed_in_extra`.
 
 | Question | Answer | For | Whole example |
 | --- | --- | --- | --- |
@@ -127,6 +127,7 @@ And an answer with two of three partitions (V-MSG-006, one hit shown):
 | An answer does not contradict itself, and answers the question | SPEC-ANSWER-19, SPEC-ANSWER-20 |
 | In `erased` each document has one fate | SPEC-RIGHTS-14 |
 | Rights, and what the instance can do | SPEC-RIGHTS-05, SPEC-MSG-11 |
+| A `cannot_speak` names a protocol, and a `hello` and a card list their own | SPEC-MSG-09 |
 
 The [vectors](vectors/README.md#what-a-schema-alone-lets-through) name every message and plan that a schema passes and this specification refuses.
 
@@ -164,7 +165,11 @@ The [vectors](vectors/README.md#what-a-schema-alone-lets-through) name every mes
 
 **SPEC-MSG-09.** A receiver MUST refuse a message in a protocol it does not speak as `cannot_speak`, naming those it does, and MUST answer in the protocol of the question.
 *Why:* the sender can then try again, without guessing.
-*Test:* V-MSG-029, V-MSG-030.
+*Test:* V-MSG-029, V-MSG-030, V-MSG-114, V-MSG-116.
+
+In a `hello`, a card and a refusal each entry of `protocols` has the form of `protocol`. In a `hello` and a card the list holds the message's own `protocol`, a refusal `cannot_speak` names at least one, and a card names an option once. A receiver refuses as `invalid` a message of which this does not hold (V-MSG-114 to V-MSG-117).
+
+Not settled is what crosses two versions: a child of another version that refuses in its own protocol is counted `invalid` and not `mismatch`, and nothing says what the list in `hello` is for ([VQ-329](../open-questions.md)).
 
 **SPEC-MSG-10.** A field that the schema does not know MUST be refused as `invalid`, except inside `extra`; what stands in `extra` MUST have no effect on the answer, and a merger MUST pass the plan's `extra` on unchanged.
 *Why:* an unknown field is a wish the receiver cannot fulfil. `extra` is for notes and trials, and no one may rely on it.
