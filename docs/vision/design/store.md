@@ -160,7 +160,7 @@ Each entry names the generation that wrote its file. So a new generation **may n
 6. *(added)* **The saved copy may have the form of today.** An import still writes a `MANIFEST` without a table. It is saved byte for byte like any other.
 7. *(added)* **An update that had to do without the generation before keeps nothing** (section 2).
 8. *(added)* **Once the renaming of `MANIFEST` was tried, a failed publish removes nothing.** The call may say "failed" when the name has changed.
-9. *(added)* **Want is not damage.** If a table cannot be read because the process has no memory or no free handle, the prune removes nothing this time and counts one failure.
+9. *(added)* **Want is not damage.** If a table cannot be read because the process has no memory or no free handle, the prune removes nothing this time and counts one failure, as today's does. A read error of the disk, or "not permitted", does count as a table that cannot be read (rule 5); otherwise one bad sector would again stop removal for ever.
 
 **What a prune removes** (after a successful publish, still under `WRITER.LOCK`, as now):
 
