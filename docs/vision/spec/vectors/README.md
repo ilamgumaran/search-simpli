@@ -28,7 +28,7 @@ Each file is one JSON object: `form` (1), `suite`, `part`, `status`, and `vector
 | `bound` | `plan` | bits of its bound |
 | `words` | `text` | the words of `analyzer-v2` |
 | `cut` | `key` and `text` of a document under `folder-v1`; perhaps its `name`, where the key is made and not the name, or the `cut_as` its owner declares; perhaps `report`: `text` | its passages: first line, last line, number of characters, and the text if asked |
-| `canonical` | `json`, a text | the canonical form and its SHA-256 |
+| `canonical` | `json`, a text | the canonical form and its SHA-256, or `refused` |
 | `plan_id` | `plan` | its id |
 | `tree` | `plan`; `partitions` with their documents already cut and counted; `trees`, nested lists of partition names; perhaps `labels` the asker holds; `silent`: parts that do not answer, with their state and bound; `report`: what else to show | the hits `[key, passage, partition, bits]`, the reasons for not exact, that all trees agree, and what `report` asked |
 | `pages` | `plan`, `partitions`, `tree`, how many `pages` at most, fewer when a page that read no hit ends the list; perhaps `later_partitions`, which take their place from page two on | the hits and reasons of each page |
@@ -42,6 +42,10 @@ Each file is one JSON object: `form` (1), `suite`, `part`, `status`, and `vector
 | `fresh` | what the asker demands, the row of a copy, whose age may be `null` | `answered` or `too_old` |
 | `state` | code of a refusal | how the parent counts it |
 | `plan`, `message` | the plan or message (`message`, `text`, `bytes` in hexadecimal, or `spaces` put before it), perhaps what the instance `can`, and `now` | the code of the refusal, or `null` |
+
+A `canonical` text that no receiver reads expects `refused`, with the code, in place of the form.
+
+Of the kind `children`: V-CHILD-029 holds for every receiver, since the bound is list B's and needs no counting. V-CHILD-028, 030 and 031 show a receiver that recomputes, which is an asker that follows the SHOULD of SPEC-ANSWER-07 or a merger that chooses to. A merger that does not recompute passes such a hit on as it came, keeps every MUST, and is not measured by those three.
 
 In `partitions` a document's `values` may hold any value; those in `side` are side values, whose differences make two results (SPEC-DATA-17). A partition's `label_list` is what its owner declared (SPEC-RIGHTS-18); left out, nothing is declared.
 
@@ -73,6 +77,11 @@ Expected scores and bounds come from exact fractions, rounded in whole numbers. 
 here the vector proves least. Random trees are recorded, so a run needs no random numbers.
 
 ## Changes
+
+**0.3, 24 December 2026** (S8-T10), after the [second outside reading](../../reviews/2026-12-24-research-design-extension.md), before any 0.3 was approved, so the number stays:
+
+- **18 new vectors:** V-CHILD-019 to V-CHILD-032 and V-CAN-009 to V-CAN-012. A `children` input may have `id` and `report`; a `canonical` vector may expect `refused`. `why_not_exact` gains `score_refused` (a working assumption).
+- **One old vector has a longer `about`:** V-TREE-015. **No input and no expected value of an old vector changed.**
 
 **0.3, 23 December 2026** (S8-T6), after the [second reading](../../reviews/2026-12-23-second-reading-spec-and-design.md):
 

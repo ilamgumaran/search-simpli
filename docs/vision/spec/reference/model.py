@@ -1231,7 +1231,7 @@ def _check_list(plan: dict, entry: dict, no) -> None:
     channel, hits, cap = entry["channel"], entry["hits"], plan["group_cap"]
     if entry["merge"] != "score":                          # no question of this version asks for another
         no("a list of another merge class than was asked for")
-    values =sum(e["by"] == "value" for e in _entries(plan, channel))
+    values = sum(e["by"] == "value" for e in _entries(plan, channel))
     if len(hits) > plan["k"]:
         no("a list longer than k")
     if any(len(hit["order_values"]) != values for hit in hits):

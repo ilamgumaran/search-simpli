@@ -232,7 +232,11 @@ def run_words(i):
 
 
 def run_canonical(i):
-    value = m.read_json(i["json"].encode("utf-8"))
+    """The form and hash of a text, or the refusal of a text that no receiver reads."""
+    try:
+        value = m.read_json(i["json"].encode("utf-8"))
+    except m.Refused:
+        return {"refused": refusal_of(lambda: m.read_json(i["json"].encode("utf-8")))}
     return {"canonical": m.canonical(value), "sha256": m.digest(value)}
 
 

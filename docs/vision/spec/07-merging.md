@@ -44,7 +44,7 @@ The outline called the answer exact only if enough hits remained. The second hal
 
 **SPEC-MERGE-12.** The lists of words and of vectors MUST stay apart at every level of the tree, and lists of different merge classes MUST NOT be joined into one that is called exact.
 *Why:* a place in one leaf's list says nothing about the place in the whole, and scores of two kinds have no common measure.
-*Test:* V-TREE-027 for vectors, `test_any_tree_equals_one_sort` for words; that classes do not mix is not testable by vector, since only an instance that speaks to unlike engines has them: the model refuses it, and a reviewer looks for the label.
+*Test:* V-TREE-027 for vectors, `test_any_tree_equals_one_sort` for words; V-CHILD-023 to V-CHILD-025 show that a list of a class nobody asked for is not taken; the rest of it, that classes do not mix, is not testable by vector, since only an instance that speaks to unlike engines has them: the model refuses it, and a reviewer looks for the label.
 
 **SPEC-MERGE-14.** Words and vectors MAY be fused by the asker, after both lists are merged, and by nobody else (assumes VD-14 as recommended).
 *Why:* the rank that fusion needs exists only once the whole list exists. *How* to fuse is left free; it changes no message.

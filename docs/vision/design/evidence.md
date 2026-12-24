@@ -94,7 +94,7 @@ There is a set of chosen pieces, at first empty. No two pieces of one file touch
 
 **A copy goes where its pick goes.** A pick that is left out, for the budget, the number of pieces, a too long line or behind the end, takes the copies named for it into the same count: a pick with two copies left out for the budget adds 3 to `by_budget`. Copies are no picks of the row, so they are no tries of rule 5.
 
-**After a cut a copy stays only with the lines that repeat the piece.** Its text equals the pick's after joining white space. It stays in `also_in` only if it has lines that hold exactly the words of the part that was taken, counted from the start of the text: the first of those words begins a line of the copy and the last ends one. Those are then its first and last line, and `of` is the lines of the cut piece. A copy without such lines is left out and counted under `by_budget`, since the budget made the cut.
+**After a cut a copy stays only with the lines that repeat the piece.** Its text equals the pick's after joining white space. It stays in `also_in` only if it has lines that hold exactly the words of the part that was taken, counted from the start of the text: the first of those words begins a line of the copy and the last ends one. Those are then its first and last line, and `of` is the lines of the cut piece. A copy without such lines is left out and counted under `by_budget`, since the budget made the cut. Such a copy counts there and does not set `best_left_out_rank`, which speaks of picks of the row.
 
 `by_per_file` counts what step 3 and 4 of the list above dropped for `per_file`. Every pick is so in a piece, in an `also_in`, or in exactly one of these counts. `best_left_out_rank` is the earliest place in the row that was left out.
 
@@ -122,7 +122,7 @@ Files `a`, `b` and `c` have lines of 9 bytes; ten lines are 9 × 10 + 9 breaks =
 | Copies | `x 1–3`; `y 3–4` with the same words, broken into two lines | 1,000 | `x 1–3` with `also_in` `{y, 3, 4, of [1, 3]}` |
 | A cut, and the copy has the lines | `a 1–40`, best line 15; `w 1–80`, the same words, one a line | 256 | `a 3–27`, 249 bytes, `cut`, with `also_in` `{w, 5, 54, of [3, 27]}` |
 | A cut, and the copy has not | `a 1–40`, best line 15; `t 1–20`, the same words, two lines of `a` on each | 256 | `a 3–27`, `cut`, and no `also_in`: no line of `t` ends where line 27 of `a` ends. `by_budget` 1 |
-| A left-out pick and its copy | `n 1`, the words of `a` on one line of 399 bytes; `a 1–40`, its copy | 256 | No piece; `line_too_long` 2. The copy, in short lines, could have been cut to fit, and is not: it went where the pick went |
+| A left-out pick and its copy | `n 1`, the words of `a` on one line of 399 bytes; `a 1–40`, its copy | 256 | No piece; `line_too_long` 2. The copy, in short lines, could have been cut to fit, and is not: it went where the pick went. Whether it should stand for its pick is [VQ-328](../open-questions.md) |
 
 ### Tokens
 
