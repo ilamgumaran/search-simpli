@@ -1,7 +1,7 @@
 # T-04. The keeper of held-out cases
 
 - **Tool:** TB-04 of the [tools to build](../test-plan/to-build.md)
-- **State:** Filed as [S9-T1](../../tasks/S9-T1.md) (24 Dec 2026); in work. Proposed, not approved
+- **State:** Filed as [S9-T1](../../tasks/S9-T1.md) (24 Dec 2026); built, tested and merged on 24 Dec 2026 as `scripts/held_out_keeper.py`. The place of the outside file still waits for VD-84
 - **Ready:** yes (the place of the outside file waits for VD-84, the tool does not)
 - **Depends on:** nothing
 - **Waits for it:** C0's freeze, then C2, C4, D7
