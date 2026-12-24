@@ -6,7 +6,7 @@
 
 - **Every step, beside its own tests:** VT-DOC-01, VT-DOC-02 and VT-QUAL-01 pass; the whole Python and Zig suites pass in the repository's checks; every test of an earlier step still passes. They are not repeated below.
 - **"Five-run rule"** is the project's rule for time: five gated runs on a quiet machine, orders written down before the first run, `main` built twice as a control, a control with moved code, load recorded. A cell fails only if the median difference is at least the larger of 0.010 ms and 1 %, and is larger than that of every control by as much. A cell that fails once is run again.
-- **"Paired interval"** is a bootstrap over questions: the two answers to one question stay together, 10,000 draws, 95 %.
+- **"Paired interval"** is a bootstrap over questions: the two answers to one question stay together, 95 %. Where it is drawn: 10,000 draws. The keeper of held-out cases counts it exactly over all draws instead, so that it needs no seed and two runs give one interval ([S9-T1](../../tasks/S9-T1.md)); 10,000 draws land on the same ends or one case beside them.
 - **Builder and tester:** Sonnet 5.6 builds and runs the builder's part; one Opus 5.6 tester, who has not seen the builder's reasoning, runs the tester's part from the commit; the orchestrator reviews and merges. Only the orchestrator touches a phone.
 - **Phone "yes"** means: the step may not be released before the test named has been read on a real iPhone and a real Android phone. A Mac's figure is never written as a phone's.
 
@@ -185,7 +185,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 
 - **First:** A0, A2, C1, VD-54, VD-83, **C0 frozen**.
 - **Data and machines:** D-EVID; Mac. VT-RIGHTS-02 again, with `evidence_pack` among its operations; at C3 once more.
-- **Measure:** Difference in the share of complete answers inside 6,000 bytes, pack against ten cut passages, on the held-out half: lower end of the 95 % paired bootstrap interval (10,000 draws) above 0. With 160 cases about ten points can be seen, not less. At 2,000 and 20,000 bytes: lower end of the same interval not below **−10 points**. That is the margin this set can show, not one anybody wished for: a margin of 3 points needs about 1,740 cases ([arithmetic](data.md#d-evid-in-detail)). Every report gives the three intervals and the won and lost counts beside the margin. *Stop:* two attempts without the gain. Whether the margin is accepted or the set grows is the maintainer's ([VD-83](../decisions.md)).
+- **Measure:** Difference in the share of complete answers inside 6,000 bytes, pack against ten cut passages, on the held-out half: lower end of the 95 % paired bootstrap interval (counted exactly by the keeper of held-out cases) above 0. **How little passes that is an open question ([VQ-323](../open-questions.md)).** With 160 cases about ten points can be seen, not less. At 2,000 and 20,000 bytes: lower end of the same interval not below **−10 points**. That is the margin this set can show, not one anybody wished for: a margin of 3 points needs about 1,740 cases ([arithmetic](data.md#d-evid-in-detail)). Every report gives the three intervals and the won and lost counts beside the margin. *Stop:* two attempts without the gain. Whether the margin is accepted or the set grows is the maintainer's ([VD-83](../decisions.md)).
 - **Who:** Builder: works on the tuning half only. Tester: plain checker over 5,000 packs; runs the held-out half, once for each attempt, and reports counts only.
 - **Phone again:** Yes: VT-PHONE-01.
 

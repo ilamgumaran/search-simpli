@@ -46,6 +46,7 @@ Its own. It is the tool behind VT-EVID-04, VT-QUAL-06 and VT-QUAL-07.
 
 ## Stop and ask
 
+- **Before this task is cut:** T-04 is built ([S9-T1](../../tasks/S9-T1.md)). It takes the scorer as a program on its command line, gives it the commit, the budgets and the cases, and takes back one pair of true or false for each budget of each case; it counts the interval itself, exactly. So one attempt gives one comparison, and the second opponent of point 2 and what VT-QUAL-07 counts have no place in that answer ([VQ-322](../open-questions.md)). Point 3 of "What" then holds for tuning cases only.
 - The two scorers disagree on one case of the tuning half: find out which is right before anything else.
 
 ## For the tester
