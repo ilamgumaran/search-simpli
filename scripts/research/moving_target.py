@@ -1037,6 +1037,8 @@ class Simulator:
                     state, target, reason = self.controller(state, reading, self.now)
                     age = None if reading.taken_at_ms is None else self.now - reading.taken_at_ms
                     self.set_target(int(target), reason, age)
+                    watch.step_check(ledger)
+                    watch.starved(ledger, False)
                 next_tick += self.period_ms
                 continue
             if t_now >= total:
