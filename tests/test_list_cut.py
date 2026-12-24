@@ -6,7 +6,9 @@ names, the measures and the borders of the marks, worked by hand. All lists are
 invented."""
 
 import contextlib
+import hashlib
 import importlib.util
+import itertools
 import io
 import json
 import math
@@ -28,7 +30,12 @@ def _load(name):
 
 lc = _load("list_cut")
 CUT = {cut.letter: cut for cut in lc.CUTS}
-CHECKED = {"asked": 5, "equal": 5, "differing": 0, "above_tight": 0}
+NUMBERS = itertools.count()
+
+
+def checked(n, **more):
+    """The unit's check: `n` questions asked and found equal, unless `more` says otherwise."""
+    return {"asked": n, "equal": n, "differing": 0, "above_tight": 0, **more}
 
 
 def units(held, asked=None):
@@ -47,14 +54,15 @@ def row(score, grade=None, unit="0", size=10):
     return {"score": score, "lexical": score, "bytes": size, "grade": grade, "unit": unit}
 
 
-def question(results, half="A", q="01", no_answer=False, refused=False, unit=None, relevant_judged=0):
+def question(results, half="A", q=None, no_answer=False, refused=False, unit=None, relevant_judged=0):
+    q = q or f"{'0' if half == 'A' else '8'}{next(NUMBERS):05x}"
     return {"q": q, "half": half, "no_answer": no_answer, "refused": refused, "units": unit,
             "relevant_judged": relevant_judged, "results": results}
 
 
-def run_of(*questions, field="content", label="invented", checked=None):
+def run_of(*questions, field="content", label="invented"):
     return {"schema": "list-cut-run-v2", "set": label, "field": field, "top_k": 100,
-            "units_checked": checked or CHECKED, "questions": list(questions)}
+            "units_checked": checked(len(questions)), "questions": list(questions)}
 
 
 def invented_run(label="product", seed=1, questions=480, length=100, field="content", wrong_judged=True):
@@ -81,7 +89,8 @@ def invented_run(label="product", seed=1, questions=480, length=100, field="cont
             results.append({"score": score if field == "both" else 1 / (61 + place), "lexical": score,
                             "bytes": r.randint(100, 900), "grade": grade, "unit": f"{i:x}{place:03x}"})
         held = round((scores[0] if scores else 5) * r.uniform(0.7, 1.6), 4)
-        out.append(question(results, "AB"[i % 2], f"{i:04x}", no_answer, r.random() < 0.02,
+        q = hashlib.sha256(f"{label}:{seed}:{i}".encode()).hexdigest()
+        out.append(question(results, "A" if q[0] in "01234567" else "B", q, no_answer, r.random() < 0.02,
                             units(held, held + (r.uniform(2, 8) if r.random() < 0.2 else 0))))
     return run_of(*out, field=field, label=label)
 
@@ -111,7 +120,7 @@ class Candidates(unittest.TestCase):
                          {"a": 100, "b": 20, "c": 24, "d": 16, "e": 60, "eb": 180, "f": 3})
         self.assertEqual(lc.count_settings(lc.CUTS), 403)
         self.assertEqual([s["N"] for s in CUT["a"].settings], list(range(1, 101)))
-        self.assertEqual([round(s["p"], 2) for s in CUT["b"].settings][::19], [0.05, 1.0])
+        self.assertEqual([s["p"] for s in CUT["b"].settings], [i / 20 for i in range(1, 21)])
         self.assertEqual(sorted({s["g"] for s in CUT["c"].settings}), [0, 0.05, 0.10, 0.15, 0.20, 0.30])
         self.assertEqual(sorted({s["B"] for s in CUT["c"].settings}), [0, 1, 2, 5])
         self.assertEqual([s["t"] for s in CUT["d"].settings], [j / 2 for j in range(1, 17)])
@@ -185,6 +194,38 @@ class Candidates(unittest.TestCase):
         self.assertEqual(lc.rises(both), {"lists": 0, "places": 0})
 
 
+    def test_the_unit_asked_is_not_the_unit_held(self):
+        # q = 0.5: held 12 asks for 6, asked 18 for 9
+        scores = [10, 8, 7]
+        self.assertEqual([k_of("e", scores, asked=18, q=0.5, unit=u) for u in ("held", "asked")], [3, 1])
+        self.assertEqual([k_of("eb", scores, asked=18, p=0.1, q=0.5, unit=u) for u in ("held", "asked")], [3, 1])
+
+    def test_the_last_place_of_jumps_is_compared_two_back(self):
+        # h = 0, .5-1/3, .6-2/3, 0: a jump at i = 1; at i = 3 h is above h(2) and not above h(1)
+        self.assertEqual([k_of("f", [10, 5, 4, 0], J=j) for j in (1, 2)], [1, 4])
+
+
+def by_the_steps(scores):
+    """Steps 1, 2, 6 and 7 of *Surprise*, written again from the page, on the program's fit and W."""
+    if len(scores) < 10 or len(set(scores)) == 1:
+        return None
+    x = sorted(scores)
+
+    def state(stretch):
+        y = [v - stretch[0] for v in stretch]
+        fitted = lc.fit(y)
+        return None if fitted is None else (fitted, lc.misfit(fitted, y))
+
+    now = state(x)
+    for without in (lambda v: v[:-1], lambda v: v[1:]):      # the top first, then the bottom
+        while len(without(x)) >= 5:
+            then = state(without(x))
+            if then is None or then[1] >= now[1]:
+                break
+            x, now = without(x), then
+    return [lc.surprise_of(now[0], s - x[0]) if s >= x[0] else 0.0 for s in scores]
+
+
 class Surprise(unittest.TestCase):
     def test_the_fit_gives_back_the_two_numbers_of_a_known_curve(self):
         # the quantiles of F(y) = 1 - exp(-ln(1 + theta y) / xi) with theta = 0.8, xi = 0.4
@@ -213,6 +254,15 @@ class Surprise(unittest.TestCase):
         for scores in (list(range(9, 0, -1)), [3] * 20):
             self.assertIsNone(lc.surprises(tuple(scores)))
             self.assertEqual(k_of("d", scores, t=8.0), len(scores))
+
+    def test_the_trimming_is_the_pages(self):
+        ten = (39, 39, 38, 38, 35, 31, 24, 9, 5, 1)                  # ten scores are trimmed; six is not the least
+        twelve = (38, 38, 37, 35, 33, 27, 25, 23, 22, 18, 15, 2)     # the top is trimmed first
+        for scores, k in ((ten, 8), (twelve, 11)):
+            with self.subTest(scores=scores):
+                for got, want in zip(lc.surprises(scores), by_the_steps(scores)):
+                    self.assertAlmostEqual(got, want, places=12)
+                self.assertEqual(k_of("d", list(scores), t=0.5), k)
 
     def test_what_stands_out_is_kept_and_k_may_be_0(self):
         bulk = [1 - math.log(1 - (i - 0.5) / 50) for i in range(1, 51)]    # quantiles of an exponential
@@ -252,6 +302,7 @@ class Measures(unittest.TestCase):
         depth = lc.Depth(run, None)
         got = lc.figures(depth.tables("A", "decides"), [2, 2, 0, 0], depth.questions["A"])
         self.assertEqual((got["questions"], got["kept"], got["recall"]), (1, 2, 1 / 3))
+        self.assertEqual((got["harmed"], got["harm"]), (0, 0.0))      # nothing right is not harm
         self.assertEqual(got["nothing_there"]["missed"],
                          {"questions": 2, "shown_mean": 1.0, "shown_median": 1.0, "empty_share": 0.5})
         self.assertEqual(got["nothing_there"]["no_answer"],
@@ -447,26 +498,6 @@ class WholeRun(unittest.TestCase):
             with self.assertRaises(lc.BadRun):
                 self.measure(runs)
 
-    def test_a_failed_check_of_the_unit_drops_e_and_eb(self):
-        for key in ("differing", "above_tight"):
-            run = small()
-            run["units_checked"] = dict(CHECKED, **{key: 1})
-            result, out = self.measure([(run, True)])
-            whole = result["files"][0]["depths"]["whole"]
-            self.assertEqual({x["setting"]["letter"] for x in whole["every_setting"]}, {"a", "b", "c", "d", "f"})
-            self.assertNotIn('"e"', out["named.json"])
-            self.assertIn("NOT judged", out["table.md"])
-
-    def test_a_question_without_units_is_cannot(self):
-        run = small()
-        for q in run["questions"][:6]:
-            q["units"] = None
-        result, _ = self.measure([(run, True)])
-        whole = result["files"][0]["depths"]["whole"]
-        cannot = {x["setting"]["letter"]: x["halves"]["A"]["cannot"] for x in whole["every_setting"]}
-        self.assertGreater(cannot["e"], 0)
-        self.assertEqual(cannot["b"], 0)
-
     def test_bad_files(self):
         lc.check_run(run_of(question([row(1)])))
         for change in (dict(score=float("nan")), dict(bytes=-1), dict(lexical=None)):
@@ -481,14 +512,14 @@ class WholeRun(unittest.TestCase):
             with self.assertRaises(lc.BadRun) as caught:
                 lc.check_grades(lc.check_run(bad), "B")
             self.assertNotIn("bbbb", str(caught.exception))
-        with self.assertRaisesRegex(lc.BadRun, "question aaaa"):
-            lc.check_grades(run_of(question([row(1, 3)], q="aaaa")), "A")
+        with self.assertRaisesRegex(lc.BadRun, "question 0aaa"):
+            lc.check_grades(run_of(question([row(1, 3)], q="0aaa")), "A")
 
     def test_the_command(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "run.json"
             path.write_text(json.dumps(run_of(question([row(2, 2), row(1, 0)], unit=units(2)),
-                                              question([row(2, 0), row(1, 2)], half="B", q="02", unit=units(2)))))
+                                              question([row(2, 0), row(1, 2)], half="B", q="82", unit=units(2)))))
             out = Path(folder) / "out"
             with contextlib.redirect_stdout(io.StringIO()) as said, contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(lc.main(["--deciding", str(path), "--out", str(out)]), 0)
@@ -496,6 +527,179 @@ class WholeRun(unittest.TestCase):
             self.assertNotIn(folder, said.getvalue())
             with contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(lc.main([str(path.with_name("none.json")), "--out", str(out)]), 1)
+
+
+def ranked(scores, right, half="A", unit=None, **more):
+    """A list with `scores` whose rows `right` (from 1) are grade 2 and the others grade 0."""
+    return question([row(x, 2 if i in right else 0) for i, x in enumerate(scores, 1)], half, unit=unit, **more)
+
+
+def limit_half():
+    """The best fixed number is 3 and harms nothing; a cut with a higher F takes the last right
+    result from the fifth question; two questions hold nothing right."""
+    return run_of(*[ranked([10, 2, 1], {1}) for _ in range(2)], *[ranked([10, 9, 8], {1, 2, 3}) for _ in range(2)],
+                  ranked([10, 0.1, 0.1], {3}), *[ranked([10, 9, 8], set()) for _ in range(2)])
+
+
+class Plants(unittest.TestCase):
+    """The faults the first tests let pass (the Test of S8-T21), and rulings 29 to 34."""
+
+    def chosen(self, run, aim):
+        depth = lc.Depth(run, None)
+        return depth, lc.choose(depth, "A")[aim]
+
+    def test_the_limit_of_balanced_is_the_fixed_numbers_harm(self):
+        depth, choice = self.chosen(limit_half(), "balanced")
+        self.assertEqual(lc.said(depth, choice["fixed"])["values"], {"N": 3})
+        tables, questions = depth.tables("A", "decides"), depth.questions["A"]
+        named = lc.figures(tables, depth.ks["A"][choice["cut"]], questions)
+        self.assertEqual(named["harmed"], 0)
+        # (b) harms the fifth question at every p, and its row is marked; (d) keeps these short lists whole
+        self.assertEqual((choice["over_limit"]["b"], choice["over_limit"]["d"]), (True, False))
+
+    def test_the_row_over_the_limit_says_so(self):
+        run = limit_half()
+        for q in run["questions"][:]:
+            twin = question([dict(x) for x in q["results"]], "B")
+            run["questions"].append(twin)
+        with tempfile.TemporaryDirectory() as folder:
+            result = lc.measure([(run, False)], folder, count=50)
+            text = (Path(folder) / "table.md").read_text()
+        rows = result["files"][0]["depths"]["whole"]["views"]["decides"]
+        by_letter = rows["balanced"]["by_letter"]
+        self.assertEqual((by_letter["b"]["over_limit"], by_letter["d"]["over_limit"]), (True, False))
+        self.assertNotIn("over_limit", rows["strict"]["by_letter"]["d"])
+        self.assertIn("best of (b) [over the harm limit on half A]", text)
+
+    def test_the_fixed_number_is_chosen_by_the_same_aim(self):
+        depth, _ = self.chosen(run_of(ranked([3, 2, 1], {1, 2, 3})), "balanced")
+        got = lc.choose(depth, "A")
+        self.assertEqual({aim: lc.said(depth, got[aim]["fixed"])["values"]["N"] for aim in lc.AIMS},
+                         {"balanced": 3, "broad": 3, "strict": 1})
+
+    def test_the_floor_of_broad(self):
+        depth = lc.Depth(run_of(ranked([10, 9], {1}, unit=units(100))), None)
+        at = next(i for i, x in enumerate(depth.settings) if x.cut.letter == "e")       # 0.05 x 100 = 5: both
+        high = next(i for i, x in enumerate(depth.settings) if x.values == {"q": 1.5, "unit": "held"})
+        self.assertEqual((depth.ks_of("A", at, "broad"), depth.ks_of("A", high, "broad")), ([2], [1]))
+        self.assertEqual(depth.ks_of("A", high, "balanced"), [0])
+
+    def test_which_half_is_judged_and_which_chooses_again(self):
+        # half A has three questions right at row 1; half B two right at rows 1 to 3
+        run = run_of(*[ranked([9, 5, 4, 1], {1}, "A") for _ in range(3)],
+                     *[ranked([9, 8, 7, 1], {1, 2, 3}, "B") for _ in range(2)])
+        with tempfile.TemporaryDirectory() as folder:
+            result = lc.measure([(run, False)], folder, count=50)
+            named = json.loads((Path(folder) / "named.json").read_text())
+        depth = result["files"][0]["depths"]["whole"]
+        block = depth["views"]["decides"]["balanced"]
+        self.assertEqual((block["cut"]["cut"]["questions"], block["changed_over"]["cut"]["questions"]), (2, 3))
+        on_a = named["files"][0]["depths"]["whole"]["balanced"]
+        on_b = depth["changed_over_named"]["balanced"]
+        self.assertEqual((block["cut"]["setting"], block["changed_over"]["setting"]), (on_a["cut"], on_b["cut"]))
+        self.assertEqual((on_a["fixed"]["values"], on_b["fixed"]["values"]), ({"N": 1}, {"N": 3}))
+        self.assertEqual(block["changed_over"]["fixed"]["kept"], 3.0)
+
+    def test_refused_questions_are_in_no_figure(self):
+        run = run_of(ranked([3, 1], {1}), ranked([3, 1], {2}, refused=True))
+        depth = lc.Depth(run, None)
+        self.assertEqual(len(depth.questions["A"]), 1)
+        self.assertEqual(lc.figures(depth.tables("A", "decides"), depth.ks["A"][0], depth.questions["A"])["questions"], 1)
+
+    def test_the_sentence_is_taken_from_the_whole_lists(self):
+        def judged(depth, *_):
+            word = "passed" if depth.depth is None else "refuted"
+            return {"verdict": {"balanced": word}}
+
+        runs = [(run_of(ranked([2, 1], {1}), label=name), True) for name in ("product", "text", "tamil")]
+        with mock.patch.object(lc, "judge_depth", judged), mock.patch.object(lc, "table", lambda result: ""):
+            with tempfile.TemporaryDirectory() as folder:
+                self.assertEqual(lc.measure(runs, folder)["sentence"], "the sentence stands")
+
+    # ruling 29
+    def measured(self, run):
+        with tempfile.TemporaryDirectory() as folder:
+            result = lc.measure([(run, False)], folder, count=50)
+            return result["files"][0], outputs(folder)
+
+    def test_the_unit_must_be_proved_for_every_counted_question(self):
+        def four():
+            return run_of(*[ranked([10, 9], {1}, h, unit=units(12)) for h in "AABB"])
+
+        def null(run):
+            run["questions"][1]["units"] = None
+
+        for why, change in (("a question has no units", null),
+                            ("asked is 0", lambda run: run.update(units_checked=checked(0))),
+                            ("asked is below the number", lambda run: run.update(units_checked=checked(3))),
+                            ("equal is not asked", lambda run: run.update(units_checked=checked(4, equal=3))),
+                            ("differing is not 0", lambda run: run.update(units_checked=checked(4, differing=1))),
+                            ("above_tight is not 0", lambda run: run.update(units_checked=checked(4, above_tight=1)))):
+            run = four()
+            change(run)
+            with self.subTest(why=why):
+                held, out = self.measured(run)
+                self.assertFalse(held["units_judged"])
+                self.assertTrue(any(x.startswith(why) for x in held["units_failed"]), held["units_failed"])
+                self.assertIn(why, out["table.md"])
+                letters = {x["setting"]["letter"] for x in held["depths"]["whole"]["every_setting"]}
+                self.assertEqual(letters, {"a", "b", "c", "d", "f"})
+                self.assertNotIn('"e"', out["named.json"])
+        held, _ = self.measured(four())
+        self.assertEqual((held["units_judged"], held["units_failed"]), (True, []))
+        self.assertEqual(len(held["depths"]["whole"]["every_setting"]), 403)
+
+    def test_a_refused_question_does_not_trigger_it(self):
+        run = run_of(ranked([10, 9], {1}, unit=units(12)), ranked([10, 9], {1}, "B", unit=units(12)),
+                     ranked([10, 9], {1}, refused=True))
+        run["units_checked"] = checked(2)
+        self.assertEqual(lc.units_failed(run), [])
+
+    def test_the_testers_smallest_example(self):
+        def example(second_has_units):
+            return run_of(*[q for h in "AB" for q in (ranked([10, 6.1, 1], {1}, h, unit=units(12)),
+                                                      ranked([10, 9, 8], {3}, h,
+                                                             unit=units(12) if second_has_units else None))])
+
+        for has in (True, False):
+            with self.subTest(second_has_units=has):
+                held, _ = self.measured(example(has))
+                whole = held["depths"]["whole"]
+                named = whole["views"]["decides"]["balanced"]["cut"]
+                self.assertEqual(named["setting"], {"letter": "b", "values": {"p": 0.65}})
+                self.assertEqual((named["cut"]["F"], named["cut"]["questions"]), (0.75, 2))
+                self.assertEqual(whole["verdict"]["balanced"], "open")
+
+    # ruling 30
+    def test_a_unit_of_0_is_a_unit_and_is_counted(self):
+        self.assertEqual(k_of("e", [3, 2, 1], held=0, asked=0, q=1.5, unit="held"), 3)
+        run = run_of(ranked([2, 1], {1}, unit=units(0, 4)), ranked([2, 1], {1}, unit=units(0)),
+                     ranked([2, 1], {1}, "B", unit=units(3)))
+        held, out = self.measured(run)
+        self.assertEqual([(held["counts"][h]["held_zero"], held["counts"][h]["asked_zero"]) for h in "AB"],
+                         [(2, 1), (0, 0)])
+        self.assertIn("| held_zero | 2 | 0 |", out["table.md"])
+        self.assertTrue(held["units_judged"])
+
+    # ruling 32
+    def test_the_low_end_of_the_interval_has_the_same_margin(self):
+        for low, word in ((6.5e-18, "open"), (1e-12, "open"), (2e-12, "passed")):
+            self.assertEqual(lc.balanced_verdict(0.6, 0.5, pair(0.53, 0.5, low=low), pair(0.51, 0.5)), word, low)
+
+    # ruling 34
+    def test_the_half_is_the_pages_and_no_question_is_given_twice(self):
+        lc.check_run(run_of(question([], "A", "7fff"), question([], "B", "8000")))
+        for half, q in (("A", "8000"), ("B", "7fff")):
+            with self.assertRaisesRegex(lc.BadRun, "half is not what the first digit") as caught:
+                lc.check_run(run_of(question([], half, q)))
+            self.assertNotIn(q, str(caught.exception))
+        with self.assertRaisesRegex(lc.BadRun, "question 0abc: the question is given twice"):
+            lc.check_run(run_of(question([], "A", "0abc"), question([], "A", "0abc")))
+        with self.assertRaisesRegex(lc.BadRun, "given twice") as caught:
+            lc.check_run(run_of(question([], "B", "9abc"), question([], "B", "9abc")))
+        self.assertNotIn("9abc", str(caught.exception))
+        with self.assertRaisesRegex(lc.BadRun, "not a hex string"):
+            lc.check_run(run_of(question([], "A", "zz")))
 
 
 if __name__ == "__main__":

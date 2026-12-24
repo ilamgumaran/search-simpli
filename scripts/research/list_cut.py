@@ -3,7 +3,7 @@
 
 The bench of S8-T21 (docs/tasks/S8-T21.md) for the question registered in the
 page docs/vision/research-track/hyp-7-where-a-list-ends.md (branch of S8-T19).
-That page is the specification; rulings 14 to 28 of the task file say what it
+That page is the specification; rulings 14 to 38 of the task file say what it
 changed here. The program reads run files of the schema `list-cut-run-v2`, runs
 the page's 403 settings on them, chooses on half A, judges on half B and gives
 the page's marks. It never calls the engine.
@@ -256,9 +256,17 @@ def _count(value):
     return type(value) is int and value >= 0
 
 
+def half_of(q):
+    """The split the lists' program writes: `q` is the sha256 hex of the question's id; a first digit
+    0 to 7 is half A, 8 to f half B."""
+    return "A" if q[0] in "01234567" else "B"
+
+
 def _where(question):
-    """No `q` of half B is ever printed."""
-    return f"question {question.get('q')}" if question.get("half") == "A" else "a question not of half A"
+    """No `q` of half B is ever printed, neither by the file's `half` nor by the rule's."""
+    q = question.get("q")
+    both = isinstance(q, str) and bool(q) and question.get("half") == "A" and half_of(q) == "A"
+    return f"question {q}" if both else "a question not of half A"
 
 
 def check_run(run):
@@ -275,11 +283,16 @@ def check_run(run):
                                                                               "above_tight")),
          "units_checked does not hold its four counts")
     need(isinstance(run.get("questions"), list), "questions is not a list")
+    given = set()
     for question in run["questions"]:
         need(isinstance(question, dict), "a question is not an object")
         where = _where(question)
-        need(isinstance(question.get("q"), str), f"{where}: q is not a string")
+        q = question.get("q")
+        need(isinstance(q, str) and q[:1] != "" and q[0] in "0123456789abcdef", f"{where}: q is not a hex string")
         need(question.get("half") in HALVES, f"{where}: half is not A or B")
+        need(question["half"] == half_of(q), f"{where}: half is not what the first digit of its q says")
+        need(q not in given, f"{where}: the question is given twice")
+        given.add(q)
         for key in ("no_answer", "refused"):
             need(isinstance(question.get(key), bool), f"{where}: {key} is not true or false")
         units = question.get("units")
@@ -323,8 +336,17 @@ def rises(run):
     return {"lists": lists, "places": places}
 
 
-def units_judged(run):
-    return run["units_checked"]["differing"] == 0 and run["units_checked"]["above_tight"] == 0
+def units_failed(run):
+    """The conditions of ruling 29 that do not hold; (e) and (eb) are judged only where all hold."""
+    checked = run["units_checked"]
+    counted = [q for q in run["questions"] if not q["refused"]]
+    conditions = (("a question has no units", all(q["units"] is not None for q in counted)),
+                  ("asked is 0", checked["asked"] > 0),
+                  ("asked is below the number of questions", checked["asked"] >= len(counted)),
+                  ("equal is not asked", checked["equal"] == checked["asked"]),
+                  ("differing is not 0", checked["differing"] == 0),
+                  ("above_tight is not 0", checked["above_tight"] == 0))
+    return [name for name, held in conditions if not held]
 
 
 class Depth:
@@ -335,7 +357,7 @@ class Depth:
         self.questions = {h: [q for q in run["questions"] if q["half"] == h and not q["refused"]] for h in HALVES}
         self.seen = {h: [Seen(deciding_scores(run, q, depth), q["units"]) for q in self.questions[h]]
                      for h in HALVES}
-        judged = units_judged(run)
+        judged = not units_failed(run)
         self.cuts = [cut for cut in CUTS if judged or not cut.needs_units]
         self.settings = [Setting(cut, values) for cut in self.cuts for values in cut.settings]
         self.ks = {h: [[apply_cut(x.cut, seen, x.values) for seen in self.seen[h]] for x in self.settings]
@@ -491,10 +513,13 @@ def choose(depth, half):
             return None if got is None else positions[got]
 
         letters = [cut.letter for cut in depth.cuts if cut.letter != "a"]
-        out[aim] = {"fixed": fixed, "cut": best(range(len(others))),
-                    "by_letter": {letter: best([i for i, at in enumerate(others)
-                                                if depth.settings[at].cut.letter == letter])
-                                  for letter in letters}}
+        by_letter = {letter: best([i for i, at in enumerate(others) if depth.settings[at].cut.letter == letter])
+                     for letter in letters}
+        out[aim] = {"fixed": fixed, "cut": best(range(len(others))), "by_letter": by_letter}
+        if aim == "balanced":       # for the rows' one field only: no choice reads it
+            out[aim]["over_limit"] = {letter: limit is not None and at is not None
+                                      and rows[at]["harmed"] > limit[others.index(at)]
+                                      for letter, at in by_letter.items()}
     return out
 
 
@@ -567,7 +592,7 @@ def balanced_verdict(oracle_F, fixed_F, judged, swapped):
         return "open"
     gain = judged["cut"]["F"] - judged["fixed"]["F"]
     low = judged["minus_fixed"]["F"]["low"]
-    if (gain >= 0.03 - EPS and low > 0 and judged["cut"]["harmed"] <= judged["fixed"]["harmed"]
+    if (gain >= 0.03 - EPS and low > EPS and judged["cut"]["harmed"] <= judged["fixed"]["harmed"]
             and swapped is not None and swapped["cut"]["F"] is not None
             and swapped["cut"]["F"] - swapped["fixed"]["F"] >= 0.01 - EPS
             and swapped["cut"]["harmed"] <= swapped["fixed"]["harmed"]):
@@ -608,7 +633,7 @@ def only_recall_and_harm(judged):
     """What the second reading gives where no result is judged wrong."""
     if judged is None:
         return None
-    out = {"setting": judged.get("setting")}
+    out = {key: judged[key] for key in ("setting", "over_limit") if key in judged}
     for side in ("cut", "fixed"):
         if side in judged:
             out[side] = {k: judged[side][k] for k in RECALL_AND_HARM}
@@ -637,6 +662,9 @@ def judge_depth(depth, chosen_a, has_wrong, count):
                 block["fixed"]["setting"] = said(depth, c["fixed"])
                 block["oracle"] = figures(tables, oracle_ks(tables), questions)
                 del block["oracle"]["nothing_there"]
+            for letter, over_limit in c.get("over_limit", {}).items():
+                if block["by_letter"][letter] is not None:
+                    block["by_letter"][letter]["over_limit"] = over_limit
             aims[aim] = block
         verdict = None
         if not partial:
@@ -673,7 +701,9 @@ def counts(run):
         out[half] = {"questions": len(held), "refused": len(held) - len(used),
                      "no_answer": sum(q["no_answer"] for q in used),
                      "empty_list": sum(not q["results"] for q in used),
-                     "units_null": sum(q["units"] is None for q in used)}
+                     "units_null": sum(q["units"] is None for q in used),
+                     "held_zero": sum(q["units"] is not None and q["units"]["held"] == 0 for q in used),
+                     "asked_zero": sum(q["units"] is not None and q["units"]["asked"] == 0 for q in used)}
     return out
 
 
@@ -699,7 +729,7 @@ def measure(runs, out_dir, count=DRAWS):
             depths.append((label, depth, choose(depth, "A")))
         work.append((run, deciding, depths))
         named.append({"set": run["set"], "field": run["field"], "deciding": deciding,
-                      "units_judged": units_judged(run),
+                      "units_judged": not units_failed(run),
                       "depths": {label: named_of(depth, choice) for label, depth, choice in depths}})
     _write(out_dir / "named.json", _json({"schema": NAMED_SCHEMA, "files": named}))
 
@@ -709,8 +739,8 @@ def measure(runs, out_dir, count=DRAWS):
         has_wrong = any(row["grade"] == 0 for q in run["questions"] if not q["refused"] for row in q["results"])
         files.append({
             "set": run["set"], "field": run["field"], "deciding": deciding, "counts": counts(run),
-            "rises": rises(run), "units_checked": run["units_checked"], "units_judged": units_judged(run),
-            "holds_judged_wrong": has_wrong,
+            "rises": rises(run), "units_checked": run["units_checked"], "units_judged": not units_failed(run),
+            "units_failed": units_failed(run), "holds_judged_wrong": has_wrong,
             "depths": {label: judge_depth(depth, choice, has_wrong, count) for label, depth, choice in depths},
         })
     deciding_verdicts = [f["depths"]["whole"]["verdict"]["balanced"] for f in files if f["deciding"]]
@@ -764,6 +794,8 @@ def _block(block):
     lines.append(_line(f"best fixed number {_setting(fixed and fixed['setting'])}", fixed))
     for label, held in [("**named cut**", block["cut"]), *((f"best of ({k})", v) for k, v in
                                                            block["by_letter"].items())]:
+        if held and held.get("over_limit"):
+            label += " [over the harm limit on half A]"
         lines.append(_line(f"{label} {_setting(held and held['setting'])}", held and held["cut"],
                            held and held["minus_fixed"].get("F")))
     lines.append(_line("oracle", block["oracle"]))
@@ -781,12 +813,12 @@ def table(result):
     for held in result["files"]:
         lines += ["", f"## Set {held['set']}, field {held['field']} ({'decides' if held['deciding'] else 'shown'})",
                   "", "| count | half A | half B |", "| --- | --- | --- |"]
-        for key in ("questions", "refused", "no_answer", "empty_list", "units_null"):
+        for key in ("questions", "refused", "no_answer", "empty_list", "units_null", "held_zero", "asked_zero"):
             lines.append(f"| {key} | {held['counts']['A'][key]} | {held['counts']['B'][key]} |")
         lines += ["", f"Deciding score rises: {held['rises']['places']} places in {held['rises']['lists']} lists. "
                   f"Units checked: {json.dumps(held['units_checked'], sort_keys=True)}."]
         if not held["units_judged"]:
-            lines.append("(e) and (eb) are NOT judged on this file: the unit's check failed.")
+            lines.append(f"(e) and (eb) are NOT judged on this file: {'; '.join(held['units_failed'])}.")
         for label, depth in held["depths"].items():
             for view, aims in depth["views"].items():
                 note = ""
