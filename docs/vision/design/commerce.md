@@ -74,6 +74,8 @@ Facet    { field u16, top u16 (first value 100), ranges []i64 }
 Cap      { field u16, per_group u8 }
 ```
 
+Two field numbers are kept for files: `0xFF01` time of change, `0xFF02` first date found, both from the profile section. So files sort by date without a values file.
+
 Limits as bytes: 32 clauses, 1,024 values, 4 order keys, 16 facets. A field that the index does not have, or an operation its type does not know: refused by name (VD-17), never ignored. Tags in a plan are words; each leaf looks them up once in its sorted list. A tag it does not hold matches nothing.
 
 ### The walk

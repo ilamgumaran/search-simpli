@@ -81,7 +81,7 @@ An unknown kind with an unknown class counts as `required`. So one-way steps end
 
 | Kind | Name | Class | Written from |
 | ---: | --- | --- | --- |
-| 1–7 | documents, lexical, source, names, names-lexical, state, profile | required, except profile: derived | the step itself; **the files' own formats do not change** |
+| 1–7 | documents, lexical, source, names, names-lexical, state, profile | required, except profile: derived | the step itself; **the files' own formats do not change**, but for one shorter record in the state (section 3) |
 | 8, 9 | waiting-base, waiting-delta | required | only if d3 is chosen (below) |
 | 10, 11 | values, side-values | kept | phase 2 ([part e](commerce.md)) |
 | 12 | vectors | kept | phase 1 ([part d](evidence.md)) |
@@ -102,7 +102,7 @@ Each entry names the generation that wrote its file. So a new generation **may n
 - **Pruning** needs to know what older generations still use, or it takes a file away from a reader ([S6-T68](../../tasks/S6-T68.md), finding T4). So `meta` gets `kept`: for each older generation still kept (at most 8, as now) its number and its file numbers per kind. About 100 bytes a generation. Prune removes a section file only if its number is below the current one and no kept generation names it. Files above the current number are crash leftovers, treated as now.
 - **The floor for the next number** counts every kind's file names, not only documents and lexical (S6-T68, finding T3).
 
-What it gives, *arithmetic* on the phone-shaped base: a change of waiting entries alone writes the state, about 9.9 MB (80,000 × 124 bytes), and not 24.4 MB. With d3 it writes about 0.3 MB. For shops it gives a new price list without touching the text ([part e](commerce.md)).
+What it gives, *arithmetic* on the phone-shaped base: a change of waiting entries alone writes the state, about 6.7 MB (80,000 × 84 bytes, section 3; 9.9 MB with today's record), and not 24.4 MB. With d3 it writes about 0.3 MB. For shops it gives a new price list without touching the text ([part e](commerce.md)).
 
 ### 3. The waiting list, once
 
@@ -110,7 +110,7 @@ The list of files whose names are known and whose text is not. S6-T68 measured t
 
 | | **ds**: only in the state section | **d3**: a base file and one file of changes |
 | --- | --- | --- |
-| Where | `state-N` as today, `HYBSTA03` unchanged | kinds 8 and 9; the state no longer holds waiting files |
+| Where | `state-N` as today; S6-T68 left `HYBSTA03` unchanged | kinds 8 and 9; the state no longer holds waiting files |
 | Entry | 124 bytes at 48-byte paths | 71 bytes (S6-T68, d2's form), base and delta alike |
 | In `MANIFEST` | `pending_counts`: one row for each pair of root and label set `{root_id, required_labels, count}` | the same |
 | One change writes (60,000 waiting) | 12.6 MB | 5.2 to 5.5 MB |
@@ -123,7 +123,13 @@ The list of files whose names are known and whose text is not. S6-T68 measured t
 
 (All figures S6-T68, prototypes, a Mac, except the entry sizes.) **This design's working choice: ds writes, and the reader knows both from its first day** ([VD-51](decisions-proposed.md)). Then d3, if ever wanted, comes with a writer only and no second one-way step for any phone that has this library or a newer one.
 
-- **What that costs now:** the reader and checker of kinds 8 and 9 with test files made by a script, perhaps 300 to 400 lines *(guess)* that no phone uses at first. Against INV-09 (complexity earned by measurement) that is a small debt, taken to avoid a step that cannot be taken back.
+**Plain ds misses the roadmap's own measure, by a little.** On the phone-shaped base the copy in `MANIFEST` is 9.30 MB of the 24.43 (116 bytes × 80,000, [S6-T58](../../tasks/S6-T58.md)). Taking it out leaves **15.1 MB, where "under 15" is asked** *(arithmetic; the same sum gives 12.6 MB at 60,000, which is what S6-T68 measured)*.
+S6-T68 did not say so, as it measured other sizes.
+
+**The cure, inside the same one-way step:** a third, shorter record in the state section, for waiting files. The 76-byte record of `HYBSTA03` holds a SHA-256, a count of passages and a chunker, all empty for a file never read. The waiting form (flag bit 7, section magic `HYBSTA04`), 36 bytes: `root_id u32, flags u32, size u64, mtime_ms i64, label_count u32, path_length u32, moved_from_length u32`.
+40 bytes less an entry: **about 11.9 MB** for the small change, 84 bytes an entry, still equal to a fresh build. It costs perhaps 80 to 120 lines *(guess)*. Nobody has run it. It needs the maintainer's word with the choice itself ([VD-62](decisions-proposed.md)). Below, "ds" means ds with this record unless a figure is marked S6-T68.
+
+- **What reading d3 costs now:** the reader and checker of kinds 8 and 9 with test files made by a script, perhaps 300 to 400 lines *(guess)* that no phone uses at first. Against INV-09 (complexity earned by measurement) that is a small debt, taken to avoid a step that cannot be taken back.
 - **If ds alone is chosen:** these lines go; d3 later is a second one-way step (its kinds are `required`).
 - **If d3 is chosen now:** the state section loses its waiting records; three more crash tests; the app's highest memory stays about today's.
 - **If "leave it" is chosen:** the table still stands without it, but then the step brings a phone too little. In that case, wait with the table until phase 2 needs it.
@@ -132,7 +138,7 @@ The list of files whose names are known and whose text is not. S6-T68 measured t
 
 ### 4. Counts per set of labels
 
-Needed to weigh words without betraying hidden documents ([VD-03](../decisions.md), VQ-24). Today `scope.Statistics` works them out at the first such question: a table of sets × words, 15 to 25 ms on 48,000 files (S6-T54, in the [baseline](../../measured-baseline.md)).
+Needed to weigh words without betraying hidden documents ([VD-03](../decisions.md), VQ-24). Today `scope.Statistics` works them out at the first such question: a table of sets × words, 15 to 25 ms on the bases of the [baseline](../../measured-baseline.md).
 
 **Kind 15, only when a measure asks:** header 48 bytes; the sets (root ordinal u16, packed labels); for each set its passages u32 and total length u64; then **sparse** lists, one for each set but the largest: (word ordinal gap, count), both varints. The largest set's counts are the dictionary's minus the sum of the others, so an index with one set stores nothing.
 **Built when** the first question that hides something takes over 50 ms on a real phone or server, or when cards are published (phase 6). Until then it stays worked out in memory. Above 64 sets a root: as today, counted exactly.
@@ -145,8 +151,8 @@ A lone phone has none. Its files stay equal between two builds, as they could no
 ### 6. Bounds
 
 For each list of 128 postings or more, one row for each block of 128: last passage (gap), bytes, largest count, smallest length. With any `k1 ≥ 0` and `0 ≤ b ≤ 1` the part of a word grows with its count and falls with the length, so `part(largest count, smallest length)`, rounded up, bounds the block for **any** plan. Its own file, so that the lists stay as they are.
-*Arithmetic:* 48,000 files with 6.2 million postings (S6-T56) give about 48,000 blocks, about 6 bytes each, 0.3 MB of a 139 MB index.
-**Not built in phase 2 by default.** S6-T4 found no need for skipping at the project's sizes; a question with facets must visit every match anyway; and a phone's lists are short. The measures that start it are in [part e](commerce.md) and [part i](instance-among-others.md).
+*Arithmetic:* 48,000 files with 6.2 million postings (S6-T56) give at most about 48,000 blocks, about 6 bytes each, 0.3 MB of a 133 MB index.
+**Not built in phase 2 by default.** Lists have no way to skip today and nobody has measured a need at the project's sizes; a question with facets must visit every match anyway; and a phone's lists are short. The measures that start it are in [part e](commerce.md) and [part i](instance-among-others.md).
 
 ### 7. Segments
 
@@ -176,8 +182,9 @@ As today: one writer behind `WRITER.LOCK`; any number of readers, each keeping i
 
 | What | Today | After | Kind |
 | --- | --- | --- | --- |
-| One change on the phone base, 60,000 waiting | 19.6 MB, 90 ms | 12.6 MB, 36 ms (ds) | S6-T68, prototype |
-| Waiting entries alone | the same | about 7.4 MB (ds), 0.3 MB (d3) | Arithmetic |
+| One change, 60,000 waiting | 19.6 MB, 90 ms | 12.6 MB, 36 ms (plain ds); about 10.2 MB with the short record | S6-T68, prototype; arithmetic |
+| One change on the phone base, 80,000 waiting | 24.4 MB | 15.1 MB plain, about 11.9 MB with the short record | S6-T58; arithmetic |
+| Waiting entries alone, 80,000 | the same | about 6.7 MB (ds), 0.3 MB (d3) | Arithmetic |
 | Open | 34 ms | 1.5 ms | S6-T68 |
 | `MANIFEST` size | up to megabytes | under 2 KB | Arithmetic: 64 + 7 × 64 + names + `meta` |
 | Library | | +10 to 20 KB | Guess |
@@ -200,7 +207,7 @@ As today: one writer behind `WRITER.LOCK`; any number of readers, each keeping i
 
 ## What it needs from the maintainer
 
-VD-08 as assumed; the waiting-list choice of S6-T68; [VD-51](decisions-proposed.md) (reader of d3 from the start), [VD-52](decisions-proposed.md) (the table with three classes as the last common one-way step).
+VD-08 as assumed; the waiting-list choice of S6-T68; [VD-51](decisions-proposed.md) (reader of d3 from the start), [VD-52](decisions-proposed.md) (the table with three classes as the last common one-way step), [VD-62](decisions-proposed.md) (the short record).
 
 ## Alternatives refused
 

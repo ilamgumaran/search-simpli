@@ -18,6 +18,7 @@ Each has the design's recommendation and what the other answer costs.
 | **VD-59** | Is the network logic (routing, roles) in the phone's library from the start of phase 6? | No: a build option; joined in when it is approved and its size is measured. The merge core is always in | Always in: one library to test; every phone carries what it may never use | Phase 6 |
 | **VD-60** | Words and meaning are joined by rank until a judged set shows better? | Yes, as today (`rrf_k` 60) | Weighted scores now: needs a tuning set nobody has ([VQ-13](../open-questions.md)) | Step C4 |
 | **VD-61** | May a host ask an open index to give memory back (caches and tables that can be made again)? | Yes: `ss_trim` | No: the host closes and opens again, and pays the open | Step B3 |
+| **VD-62** | Plain ds leaves 15.1 MB for one small change on the phone shape; the roadmap asks for under 15. A shorter record for waiting files gives about 11.9 *(arithmetic)*. Take it into the same step? | Yes: the 40 bytes hold nothing, and a later removal would be one-way again | Plain ds, and a measure of "under 16": nothing new to build beyond what S6-T68 tried. Or d3, about 5 MB, 900 to 1,500 lines | Step B1 |
 
 ## Weakest point, by its author
 

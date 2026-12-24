@@ -12,7 +12,7 @@ One new note should cost about one note's writing. Today it costs a whole new in
 
 ## Step 1: the waiting list once
 
-It is the format step of [part b](store.md): the section table, the list in one place (ds), counts in `MANIFEST`, kept files.
+It is the format step of [part b](store.md): the section table, the list in one place (ds, with a shorter record), counts in `MANIFEST`, kept files.
 
 The path of one update after it:
 
@@ -26,11 +26,12 @@ The path of one update after it:
 | --- | --- | --- | --- | --- |
 | 60,000 waiting: one change | 19.6 MB, 90 ms | 12.6 MB, 36 ms | 5.2 to 5.5 MB, 32–33 ms | S6-T68, prototypes |
 | 80,000, paths of 240 bytes: cycle | 343 ms, highest 233 MiB | 84 ms, 186 MiB | 73–76 ms, 207–209 MiB | S6-T68 |
-| Waiting entries only | as above | about 7.4 MB | about 0.3 MB | Arithmetic |
+| **The phone shape, 80,000 waiting: one change** | 24.4 MB | **15.1 MB** plain; **about 11.9 MB** with the short record | about 5 MB | S6-T58; arithmetic |
+| The same, waiting entries only | 24.4 MB | about 6.7 MB, short record | about 0.3 MB | Arithmetic |
 
 **Proof and stop:** [part b](store.md), "How it is proven". The gate of the roadmap: under 15 MB, highest memory not higher, open not slower.
 
-**A departure from the vision's text:** the roadmap wants the list "not rewritten with every change of text". ds rewrites it with each change (once in place of twice). Only d3 keeps the wording. ds meets the measure and keeps "equal to a fresh build".
+**A departure from the vision's text:** the roadmap wants the list "not rewritten with every change of text". ds rewrites it with each change (once in place of twice). Only d3 keeps the wording. ds keeps "equal to a fresh build". **But plain ds misses the measure by about 0.1 MB**; with the short record it passes ([part b, section 3](store.md#3-the-waiting-list-once)).
 
 ## Step 2: segments, drawn
 
@@ -84,7 +85,7 @@ One writer. Merging holds the writer's lock; a long merge therefore delays write
 
 ## What it needs from the maintainer
 
-VD-08; S6-T68's choice; [VD-51, VD-52](decisions-proposed.md). For step 2, a real library or the start of phase 7.
+VD-08; S6-T68's choice; [VD-51, VD-52, VD-62](decisions-proposed.md). For step 2, a real library or the start of phase 7.
 
 ## Alternatives refused
 

@@ -90,6 +90,7 @@ The engine knows no tokeniser and will not (each model has another, and they cha
 **On one device:** every file the index *knows of*, inside the caller's rights and filter, was searched in full in the word channel. In formula: `files_known = searched + waiting + too_large + unreadable + not_text + damaged`, and `complete` is true when all but `searched` are 0. It never means "every file that exists".
 A file no one told the index about cannot be counted; the field `known_from` says whether a walk or the host gave the list, and at which generation.
 
+- `filtered_out` and `unknown_time` stand beside this sum: those files were not asked for.
 - Complete is about **looking**, `left_out` is about **showing**. An answer can be complete with seven passages left out; the sentence says both.
 - `require_complete: true` and not complete: an error `INCOMPLETE` with the coverage part, no passages (assumes VD-04 as recommended).
 - Hidden files are not counted at all, not even as "some", unless the host asks the engine to say `undisclosed: true`.
@@ -126,7 +127,7 @@ As [CAP-21](../../requirements/cap-21-host-supplied-vectors.md) proposes, in two
 ## How it is proven
 
 1. **First a new held-out set of at least 160 cases** ([S8-T4's work](order.md)); no one builds on it before the plan of measurement is written.
-2. Facts within 2,000, 6,000 and 20,000 bytes against today's best way (ten passages cut to the same bytes), question by question, with the project's paired bootstrap. **Pass:** better at 6,000 beyond the 95 % interval, not worse at the other two. *Stop:* no gain after two honest attempts; then ranking is the lack.
+2. Facts within 2,000, 6,000 and 20,000 bytes against today's best way (ten passages cut to the same bytes), question by question, with a paired bootstrap over the cases. **Pass:** better at 6,000 beyond the 95 % interval, not worse at the other two. *Stop:* no gain after two honest attempts; then ranking is the lack.
 3. "Right silence" (no evidence exists) not worse.
 4. Each brute-checked: never above `max_bytes`; no hidden path or count (compare with an index without those files); the sum of the states; every piece equals the file's lines; any beginning of the list is a valid packet.
 5. **Present calls untouched:** answers equal byte for byte and times within the timing rule. *Stop* otherwise.
