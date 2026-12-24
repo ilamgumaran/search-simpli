@@ -1,0 +1,33 @@
+rounds skipped 0
+nat: 40 pairs, load 3.53 to 3.96
+  c3    all      ms             main    10.402 c3    10.360; paired -0.069 [-0.107, -0.020] = -0.66 % (96.2 %)
+  c3    all      instructions M main   184.023 c3   184.704; paired +0.675 [+0.649, +0.706] = +0.37 % (96.2 %)
+  c3    all      cycles M       main    44.513 c3    44.508; paired +0.034 [-0.097, +0.145] = +0.08 % (96.2 %)
+  c3    content  ms             main     4.170 c3     4.129; paired -0.066 [-0.105, -0.005] = -1.58 % (96.2 %)
+  c3    content  instructions M main    78.004 c3    78.235; paired +0.231 [+0.222, +0.245] = +0.30 % (96.2 %)
+  c3    content  cycles M       main    17.547 c3    17.374; paired -0.227 [-0.300, -0.107] = -1.29 % (96.2 %)
+  c3    both     ms             main     5.488 c3     5.520; paired -0.014 [-0.035, +0.045] = -0.26 % (96.2 %)
+  c3    both     instructions M main    88.908 c3    89.334; paired +0.425 [+0.416, +0.438] = +0.48 % (96.2 %)
+  c3    both     cycles M       main    23.773 c3    23.942; paired +0.196 [-0.015, +0.291] = +0.82 % (96.2 %)
+  c3    filename ms             main     0.758 c3     0.768; paired +0.006 [+0.001, +0.014] = +0.85 % (96.2 %)
+  c3    filename instructions M main    17.115 c3    17.134; paired +0.019 [+0.015, +0.024] = +0.11 % (96.2 %)
+  c3    filename cycles M       main     3.143 c3     3.255; paired +0.094 [+0.069, +0.130] = +2.98 % (96.2 %)
+  c3    open ms                 main     3.622 c3     3.630; paired +0.015 [-0.022, +0.039]
+  c3    at rest MiB             main    12.016 c3    12.016; paired +0.000 [+0.000, +0.000]
+  c3    after MiB               main    16.375 c3    16.391; paired +0.008 [-0.031, +0.047]
+terms: 40 pairs, load 3.53 to 3.96
+  c3    all      ms             main    14.132 c3    14.082; paired -0.027 [-0.060, -0.007] = -0.19 % (96.2 %)
+  c3    all      instructions M main   241.239 c3   242.472; paired +1.234 [+1.210, +1.257] = +0.51 % (96.2 %)
+  c3    all      cycles M       main    60.417 c3    60.366; paired -0.001 [-0.183, +0.115] = -0.00 % (96.2 %)
+  c3    content  ms             main     6.065 c3     6.057; paired +0.008 [-0.004, +0.029] = +0.14 % (96.2 %)
+  c3    content  instructions M main   118.391 c3   118.734; paired +0.342 [+0.327, +0.355] = +0.29 % (96.2 %)
+  c3    content  cycles M       main    25.795 c3    25.826; paired +0.041 [-0.079, +0.075] = +0.16 % (96.2 %)
+  c3    both     ms             main     7.326 c3     7.293; paired -0.046 [-0.082, -0.006] = -0.63 % (96.2 %)
+  c3    both     instructions M main   105.931 c3   106.807; paired +0.875 [+0.870, +0.887] = +0.83 % (96.2 %)
+  c3    both     cycles M       main    31.522 c3    31.331; paired -0.085 [-0.225, -0.038] = -0.27 % (96.2 %)
+  c3    filename ms             main     0.752 c3     0.751; paired +0.010 [+0.003, +0.017] = +1.28 % (96.2 %)
+  c3    filename instructions M main    16.916 c3    16.933; paired +0.018 [+0.013, +0.023] = +0.11 % (96.2 %)
+  c3    filename cycles M       main     3.100 c3     3.230; paired +0.106 [+0.079, +0.139] = +3.43 % (96.2 %)
+  c3    open ms                 main     3.452 c3     3.444; paired -0.007 [-0.022, +0.009]
+  c3    at rest MiB             main    10.016 c3    10.016; paired +0.000 [+0.000, +0.000]
+  c3    after MiB               main    14.266 c3    14.297; paired +0.016 [-0.031, +0.062]
