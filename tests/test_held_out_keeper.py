@@ -37,7 +37,9 @@ print(json.dumps({"results": {c["id"]: c["made_outcomes"] for c in request["case
 
 # A scorer that holds the cases, has started a process of its own, says both on its two outputs, and does not answer.
 WAITING = """
-import json, os, subprocess, sys, time
+import json, os, signal, subprocess, sys, time
+if sys.argv[2:] == ["deaf"]:
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)  # its child inherits this
 request = sys.stdin.read()
 print(request, flush=True)
 print(request, file=sys.stderr, flush=True)
@@ -46,6 +48,17 @@ with open(sys.argv[1] + ".part", "w") as handle:
     json.dump([os.getpid(), child.pid], handle)
 os.replace(sys.argv[1] + ".part", sys.argv[1])
 time.sleep(60)
+"""
+
+# A scorer that leaves a process of its own behind, with none of the scorer's outputs, and ends normally.
+LEAVING = """
+import json, subprocess, sys
+request = json.load(sys.stdin)
+quiet = subprocess.DEVNULL
+child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], stdin=quiet, stdout=quiet, stderr=quiet)
+with open(sys.argv[1], "w") as handle:
+    handle.write(str(child.pid))
+print(json.dumps({"results": {c["id"]: c["made_outcomes"] for c in request["cases"]}}))
 """
 
 
@@ -57,8 +70,8 @@ def alive(pid):
     return True
 
 
-def wait_for(condition):
-    end = time.monotonic() + 20
+def wait_for(condition, seconds=20):
+    end = time.monotonic() + seconds
     while not condition():
         if time.monotonic() > end:
             return False
@@ -457,7 +470,7 @@ class Faults(Base):
 class Signals(Base):
     """A keeper of this test's own is signalled while its scorer holds the cases."""
 
-    def signalled(self, number):
+    def signalled(self, number, *scorer_words, whole_group=False):
         record, outside = self.frozen()
         waiting, pids = self.tmp / f"waiting-{self.count}.py", self.tmp / f"pids-{self.count}.json"
         waiting.write_text(WAITING, encoding="utf-8")
@@ -467,13 +480,16 @@ class Signals(Base):
             signal.signal(signal.SIGTERM, signal.SIG_DFL)
 
         words = [sys.executable, SCRIPT, "run", "--record", record, "--outside", outside, "--commit", COMMIT,
-                 "--attempt", "1", "--who", "tester", "--scorer", sys.executable, waiting, pids]
+                 "--attempt", "1", "--who", "tester", "--scorer", sys.executable, waiting, pids, *scorer_words]
         with subprocess.Popen([str(w) for w in words], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                              preexec_fn=defaults) as tool:
+                              preexec_fn=defaults, start_new_session=True) as tool:
             self.addCleanup(tool.kill)
             self.assertTrue(wait_for(pids.exists), "the scorer did not start")
             started = json.loads(pids.read_text(encoding="utf-8"))
-            tool.send_signal(number)
+            if whole_group:  # a group of this test's own: the keeper leads it
+                os.killpg(tool.pid, number)
+            else:
+                tool.send_signal(number)
             out, err = tool.communicate(timeout=30)
         gone = wait_for(lambda: not any(alive(pid) for pid in started))
         if not gone:
@@ -492,9 +508,45 @@ class Signals(Base):
     def test_sigkill(self):
         self.assertEqual(self.signalled(signal.SIGKILL), (-signal.SIGKILL, "", ""))
 
+    def test_a_scorer_that_ignores_sigterm(self):
+        self.assertEqual(self.signalled(signal.SIGTERM, "deaf"), (-signal.SIGTERM, "", ""))
+
+    def test_the_keepers_whole_group_killed(self):
+        self.assertEqual(self.signalled(signal.SIGKILL, whole_group=True), (-signal.SIGKILL, "", ""))
+
     def test_sigint(self):
         self.assertEqual(self.signalled(signal.SIGINT),
                          (130, "", "held_out_keeper: interrupted; an attempt whose line is in the log is used\n"))
+
+
+class Guard(Base):
+    """The guard's program alone, and what the keeper tells it at a normal end."""
+
+    def guarded(self, after):
+        target = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], start_new_session=True)
+        self.addCleanup(target.wait)
+        self.addCleanup(target.kill)
+        subprocess.run([sys.executable, "-I", "-S", "-c", keeper.GUARD], input=f"{target.pid}\n".encode() + after,
+                       check=True, timeout=20)
+        return target
+
+    def test_no_byte_kills_the_group(self):
+        self.assertEqual(self.guarded(b"").wait(timeout=20), -signal.SIGKILL)
+
+    def test_the_byte_lets_the_group_live(self):
+        with self.assertRaises(subprocess.TimeoutExpired):
+            self.guarded(b".").wait(timeout=0.5)
+
+    def test_after_a_normal_end_what_the_scorer_left_lives_on(self):
+        record, outside = self.frozen()
+        leaving, pid_file = self.tmp / "leaving.py", self.tmp / "left.pid"
+        leaving.write_text(LEAVING, encoding="utf-8")
+        self.run_keeper(record, outside, scorer=[sys.executable, str(leaving), str(pid_file)])
+        left = int(pid_file.read_text(encoding="utf-8"))
+        killed = wait_for(lambda: not alive(left), 0.5)
+        if not killed:
+            os.kill(left, signal.SIGKILL)
+        self.assertFalse(killed)
 
 
 class FailedFreeze(Base):
@@ -531,6 +583,25 @@ class FailedFreeze(Base):
         finally:
             keeper.os.fsync = real
         self.assertEqual([p.name for p in folder.iterdir()], ["cases.json"])
+
+    def test_an_interrupt_at_either_write_leaves_no_file(self):
+        for at in (1, 2):  # the outside file is the first, the record the second
+            folder, source = self.source()
+            real, calls = keeper.os.fsync, []
+
+            def interrupt(fd):
+                calls.append(fd)
+                if len(calls) == at:
+                    raise KeyboardInterrupt
+                real(fd)
+
+            keeper.os.fsync = interrupt
+            try:
+                with self.assertRaises(KeyboardInterrupt):
+                    keeper.freeze(source, folder / "record.json", folder / "kept.json")
+            finally:
+                keeper.os.fsync = real
+            self.assertEqual([p.name for p in folder.iterdir()], ["cases.json"], at)
 
     def test_a_record_that_another_made_meanwhile_stays(self):
         folder, source = self.source()

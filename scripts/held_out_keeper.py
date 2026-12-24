@@ -10,15 +10,18 @@ public names, such as a language) and whatever else it holds: question, answers,
 published; everything else of a held-out case stays in O, which lies outside every git working tree.
 
 R is the public record: ids, kinds, groups, split, one SHA-256 over salt and case for each held-out case, and the tuning
-cases whole, with one SHA-256 over them. O holds the held-out cases and their salts. Beside O the tool writes the log (`O.log.jsonl`), the rows of each
-attempt (`O.attempt-N.rows.json`) and what the scorer said on its error output (`O.attempt-N.scorer-stderr`).
+cases whole, with one SHA-256 over them. O holds the held-out cases and their salts. Beside O the tool writes the log
+(`O.log.jsonl`), the rows of each attempt (`O.attempt-N.rows.json`) and what the scorer said on its error output
+(`O.attempt-N.scorer-stderr`). A freeze ended by a signal between its two writes (SIGTERM, SIGKILL, SIGHUP) leaves O, and
+the next freeze refuses until a person takes it away.
 
 The scorer is a program of the caller's. It gets {"commit": H, "budgets": [...], "cases": [...]} on its input and answers
 {"results": {id: {budget: [new way complete, old way complete]}}}. It is trusted: it sees the held-out cases.
 
 The scorer and what it starts run in a session of their own and are killed when the keeper is interrupted or ends by a
 signal, SIGKILL too (by a second small process, the guard, that sees the keeper go). Not reached: a process of the
-scorer's that leaves that session, and any process if the guard is killed as well.
+scorer's that leaves that process group, and any process if the guard is killed as well. After a normal end of the scorer
+nothing is killed, so a process it started and left lives on.
 
 An attempt is used from the moment its line is in the log: also when the run is interrupted, when the scorer ends with an
 error, and when its answer has the wrong form.
@@ -456,19 +459,18 @@ def _scored(scorer: list[str], request: bytes) -> subprocess.CompletedProcess:
     group is named to it before the first case is sent."""
     with subprocess.Popen([sys.executable, "-I", "-S", "-c", GUARD], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
                           stderr=subprocess.DEVNULL, start_new_session=True, bufsize=0) as guard:
-        try:
-            with subprocess.Popen(scorer, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                  start_new_session=True) as child:
-                try:
-                    guard.stdin.write(f"{child.pid}\n".encode("ascii"))
-                    out, err = child.communicate(request)
-                except BaseException:  # Ctrl-C reaches the keeper only: the scorer has a session of its own
-                    with contextlib.suppress(OSError):
-                        os.killpg(child.pid, signal.SIGKILL)
-                    raise
-        finally:
-            with contextlib.suppress(OSError):
-                guard.stdin.write(b".")
+        with subprocess.Popen(scorer, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              start_new_session=True) as child:
+            try:
+                guard.stdin.write(f"{child.pid}\n".encode("ascii"))
+                out, err = child.communicate(request)
+            except BaseException:  # Ctrl-C reaches the keeper only: the scorer has a session of its own
+                with contextlib.suppress(OSError):
+                    os.killpg(child.pid, signal.SIGKILL)
+                raise
+        # Only after a normal end: on every other way out the guard sees its input end and kills.
+        with contextlib.suppress(OSError):
+            guard.stdin.write(b".")
     return subprocess.CompletedProcess(scorer, child.returncode, out, err)
 
 
