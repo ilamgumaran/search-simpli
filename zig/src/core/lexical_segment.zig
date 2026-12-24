@@ -551,7 +551,7 @@ fn checkOrdinals(values: []const postings.Posting, document_lengths: []const u32
         const length = document_lengths[posting.document_index];
         var ordinal: u64 = 0;
         for (0..posting.term_frequency) |k| {
-            const value = postings.readVarint(sections.positions, at) orelse return error.InvalidPositions;
+            const value = postings.varintAt(sections.positions, at) orelse return error.InvalidPositions;
             if (k == 0) {
                 ordinal = value;
             } else {
