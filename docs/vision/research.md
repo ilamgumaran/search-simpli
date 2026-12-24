@@ -276,7 +276,8 @@ threads or less for steady traffic; practise the degraded mode, or it will not w
   citations is judged separately.
 - [MCP](https://modelcontextprotocol.io/specification/latest) [checked], version of 28 July 2026, is a common way for a model's
   host to call tools; it asks for consent before a user's data is exposed and says that tool descriptions from an untrusted server
-  are untrusted.
+  are untrusted. The engine's own [MCP page](../mcp-server.md) pins the older revision `2025-11-25`, whose handshake the newer
+  version removed ([five-year review](reviews/2026-12-24-five-year-durability.md)); the two are not the same version.
 
 **Taken.** Facts found, within a byte budget, as the first measure; citation by exact span; "not found" and "not
 searched" kept apart. **Avoided.** Generation inside the engine (INV-01).

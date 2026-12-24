@@ -313,6 +313,148 @@ Nothing has to be answered for the first step of HYP-5, a count on invented data
 
 **Its order of work** is the one this track has: the small runs that cost nothing, the ground for the evidence contract, the margin of [HYP-1](../research-track/hyp-1-bounds-for-any-plan.md) and plain exact baselines first. Nothing is added to that here.
 
+## 11. A fifth comment
+
+*Written 24 December 2026 for [S8-T16](../../tasks/S8-T16.md) by Claude Opus 5.6.* The same agent read the merged [S8-T15](../../tasks/S8-T15.md) and wrote again ([kept here](2026-12-24-purpose-bounded-evidence-search-comments.md), comment 5). *(run)* below is a program of S8-T16, on invented data, outside the repository. Nothing here is adopted.
+
+**In short.**
+
+- **Its table is right.** Every row came out the same twice: with its own program, and with one of ours.
+- **Its candidate is a true bound, under conditions, and it is not a new thing.** It is the ordinary dictionary of a part that holds only the files with the warning.
+- **It does what the better order could not.** On the comment's own worlds, where 1 file in 100 carries the warning and a part holds 550 files, a proved stop asks 1,795 parts in place of 4,729.
+- **But the proved stop is then hardly needed.** Two ordinary questions, the filtered one first, asked 1,917.
+- **Nobody has counted a real collection.** That count is described in [the track](../research-track/README.md#exploratory-from-the-fifth-comment) and was not run.
+- Its three statements about the simulator are right. Its advice, to build none of this into the embedded engine, agrees with ours.
+
+### Statement by statement
+
+| Statement | Answer | Why |
+| --- | --- | --- |
+| The run of S8-T15 stands as recorded; refuted on its grid, open beyond it | **Agree** | [HYP-5](../research-track/hyp-5-a-stop-that-is-proved.md#5a-after-the-test) says the same |
+| What matters is how often the asked words stand *together* in the files with the warning | **In part** | No dictionary sees "together". What the candidate uses is how often each word stands *somewhere* in those files. At 550 files, 1 in 5 and words by chance it leaves 4,454 parts where 146 are true. What decides is the number of passages with the warning in a part, times the chance of the rarer word. With words by chance that alone gives 109 and 4,444 *(arithmetic)*, where the table has 125 and 4,454 |
+| Improve the bound, not the order | **Agree, on these worlds** | See the asks below. The better order with the old cards saved almost nothing at 550 files |
+| A dictionary of the W-files alone is a safe bound when W is a declared piece of metadata | **Agree, with conditions** | The comment names some: authorized files, an old or missing dictionary, and titles and changes as things to study. The full list is [below](#is-it-a-true-bound) |
+| Keep the ordinary dictionary for `found` and `none` | **Agree** | |
+| A positive proves nothing about words standing together | **Agree** | |
+| If it is missing, old or not trusted: the coarse one, or the top | **In part** | *Missing:* the coarse one. *Old:* the coarse one stands on the same card and is as old, so the top. *Seen to be false:* both have one maker, so the top ([VQ-351](../open-questions.md)) |
+| Do not store all pairs of words | **Agree** | Michel and others gave the same reason in 2006 *(source, part)* |
+| Plain filtered lists, bitmaps or facets are the baseline; nothing is new | **Agree** | [What is published](#what-is-published-on-it) |
+| The table; 38,400 parts, no false bound | **Reproduced** | Below |
+| "At 20 % W the gains vanish at that size" | **Agree** | In asks too: 3,929 becomes 3,670, and 313 becomes 305 *(run)* |
+| Compare four arms to part the gain of the cards from that of the order | **The third arm must be defined first** | As HYP-5 defines the plain way, it does not read what a card says of the warning. So "plain with the better cards" asks exactly what "plain with the old cards" asks: the same in all eight rows *(run)* |
+| Rights taken away: the run returns an empty result and forgets what was spent; no check inside a batch; greedy look-ups not counted | **Agree, all three shown** | [The simulator](#the-three-statements-on-the-simulator) |
+| Do not build it into the embedded engine; stop if a plain filtered intersection wins locally | **Agree** | Inside one index that intersection gives the exact answer and not a bound. There is nothing left to rule out |
+
+### The table, run again
+
+As written, under `osascript -l JavaScript`, the program ends without an error but prints only `[object Object]` eight times. With its last line changed to print each row, and nothing else, it gives the table. The second program is in Python. It takes over the generator, the seed and the order of the draws, without which the worlds would be others. It keeps whole files and works out everything by sets.
+
+| Files in a part | W | X, Y together | Coarse | Better | True | *Same, as written* | *Same, anew* |
+| ---: | ---: | --- | ---: | ---: | ---: | --- | --- |
+| 20 | 1 % | no | 181 | 0 | 0 | yes | yes |
+| 20 | 1 % | yes | 377 | 21 | 21 | yes | yes |
+| 20 | 20 % | no | 954 | 60 | 5 | yes | yes |
+| 20 | 20 % | yes | 2,034 | 464 | 460 | yes | yes |
+| 550 | 1 % | no | 4,783 | 125 | 6 | yes | yes |
+| 550 | 1 % | yes | 4,783 | 649 | 639 | yes | yes |
+| 550 | 20 % | no | 4,800 | 4,454 | 146 | yes | yes |
+| 550 | 20 % | yes | 4,800 | 4,592 | 4,525 | yes | yes |
+
+The counts that the comment does not print agree too: parts with a passage found, worlds with a witness, and no false bound. With another generator and three other seeds the picture is the same: in the fifth row 121 to 141 for the better one, in the seventh 4,410 to 4,472 *(run)*.
+
+### What the table does not say: how many parts are asked
+
+A part that is no longer a candidate for `warned` may still have to be asked, to learn whether anything is found. So we counted asks, on the same worlds, with the unchanged [proved_stop.py](../../../scripts/research/proved_stop.py), dictionaries and equal prices. There are 4,800 parts in each row; every outcome was right *(run)*.
+
+| Files, W, together | Plain, old cards | Proved stop, old cards | Proved stop, better cards | Two ordinary questions, better cards |
+| --- | ---: | ---: | ---: | ---: |
+| 20, 1 %, no | 957 | 934 | 928 | 928 |
+| 20, 1 %, yes | 1,957 | 451 | 307 | 307 |
+| 20, 20 %, no | 960 | 959 | 932 | 986 |
+| 20, 20 %, yes | 1,015 | 1,005 | 302 | 303 |
+| **550, 1 %, no** | 4,744 | 4,729 | **1,795** | 1,917 |
+| **550, 1 %, yes** | 2,054 | 2,047 | **304** | 308 |
+| 550, 20 %, no | 3,929 | 3,929 | 3,670 | 5,040 |
+| 550, 20 %, yes | 313 | 313 | 305 | 305 |
+
+*Two ordinary questions:* first "these words, in a file with the warning", asked where the better card leaves a part, until the first hit. Only if there is none, "these words", until the first hit. It needs a filter by tag, which is designed and not built, and a limit of one. **Where the warning is rare it asks at most 7 % more than the proved stop.** Where the warning is common and nothing is found it costs more, since parts are asked twice.
+
+**A part that is away** gains most. In worlds of the fifth row with 1 part in 10 away, the outcome was proved in 6 of about 240 by the plain way, in 6 or 7 by the proved stop with old cards, and in 194 to 213 with the better ones (three seeds). In the last row it changed nothing *(run)*.
+
+These counts are now known. Whoever registers a run later must say so.
+
+### Is it anything but a part of its own?
+
+**As a bound for `warned`, no.** The words of the files with the warning *are* the dictionary of a part that holds only those files. We made both for every part of the table and of three other seeds, 153,600 in all: never a difference *(run)*. So the candidate is the design's own card, over a smaller part. What differs is where the word lists lie.
+
+| | A second dictionary on the card | The files with the warning in a part of their own |
+| --- | --- | --- |
+| Bound for `warned` | The same | The same |
+| Bound for `none` | As before | A little better: one word only in warned files and the other only in the rest is ruled out. In the third row for 209 parts, at 550 files for none *(run)* |
+| New form | Yes. The [schema of the cards](../spec/schemas/partition_cards.schema.json) has words for each set of labels and ranges of whole numbers. It has no place for a tag, so today it could not even say "no file here is withdrawn" | None. Another partition on the same instance, named in the same message |
+| When a file gets the warning | Its words join the second dictionary. An index answers "which files hold this word", not the reverse, so the file's text is read again. When a file *loses* it, a filter cannot forget: it is made anew, or stays true and too wide | The whole file moves: one part gains it, one loses it, two published states. Between them it stands in both and is shown twice, or in neither and **the warning is missed**. So it must be added first |
+| Bytes, for a part of 551.5 texts | About 400 at 1 in 100, about 2,800 at 1 in 5, beside 7,922 for the whole card *(arithmetic: H0's medians and a power law between them; rough)* | The same for the card |
+| More warnings | One dictionary for each | One part for each *combination* that occurs |
+
+**A third way nobody named.** At 1 in 100 the warned files of such a part are 5 or 6 texts, some 700 words in all *(arithmetic)*. Whoever keeps their dictionary could nearly as well keep their word lists. Then `warned` is *known* there and not bounded: 6 parts in place of 125 in the fifth row. It is a copy, with a copy's rights and age.
+
+### Is it a true bound?
+
+The rule: *a file belongs in the dictionary unless it is certain, in the very state the card names, that it does not carry the warning.* Small worlds, one for each case *(run)*:
+
+| Case | Result |
+| --- | --- |
+| **A title.** It counts for every passage of its file | True only if the titles are in the dictionary too. With passages alone: **false** |
+| **A file gets the warning, its text unchanged** | An older dictionary is **false**. It is safe where a change of the value is a new state of the part, as SPEC-DATA-12 has it even for side values. A status that a host keeps outside the index changes unseen |
+| **A file loses the warning** | True, and too wide |
+| **A warning that depends on the day,** such as "past its last day" | **False without any write,** so no sequence number helps. Only stored values may be declared. A date needs a range |
+| **A file whose status is not known** | If the host counts unknown as "may be", it must go in; left out: **false** |
+| **The warning is a word of the text** and the dictionary was made by the metadata | **False.** Made by the word itself, in the forms and with the analyser of the question, it is as true as the other; it must be chosen beforehand |
+| **Forms and spellings** of the asked word | A word is missing only if all its allowed forms are; else **false**. The coarse one has the same duty |
+| **Several warnings** | Any of them: the highest bound over one dictionary each. All of them: the lowest. Never false in 20,000 worlds; one joint dictionary for "any" was true too, and wider in 478 |
+| **A part that is away** | True for the state the card names. Whether the part has moved on cannot be asked. The same holds for every card |
+| **A file found and not yet read,** its status known | Its words are unknown, so neither dictionary may say "missing" *(reasoning)* |
+
+### Rights
+
+"Restricted to the files the asker may see" is not one dictionary. It is one for each set of labels *and* each warning: for L sets and m warnings, L × (1 + m), the ordinary ones counted. One for each set is safe and even sharper: a file has one set of labels, so all its words must be in *one* of them. In 20,000 small worlds never false, and tighter than one over all that the asker may see in 765 *(run)*.
+
+[VQ-350](../open-questions.md) holds here with more weight. If the dictionary covers hidden files, a part that is asked and not skipped can tell that a hidden file *is withdrawn* and holds the words. Its size hints at how many such files there are. With recommendation (b) there, one filter only where the asker holds every *declared* label (SPEC-RIGHTS-18), it stays at one for each warning.
+
+### What is published on it
+
+All in [the fourth file of sources](../research-track/sources-4-stopping-and-sufficiency.md#7b-a-dictionary-under-a-condition), with how much was read.
+
+- **A filter that answers "is this key there, among the rows with this attribute value?", with no false "no":** Ting and Cole, *Conditional Cuckoo Filters*, 2020. With words as keys and the status as the attribute, that is the candidate, as a structure *(part)*.
+- **An index over only the rows that meet a stated condition:** Stonebraker, 1989 *(whole)*.
+- **The files with one value in an index of their own, so that others are skipped:** the manuals of Elasticsearch and of Quickwit.
+- **The nearest in search over many places:** Michel and others, CIKM 2006: summaries for pairs of keywords or attribute values, for choosing whom to ask, only for pairs that people ask. They too find that a pair needs a summary of its own when its members seldom meet, and not when they often do. They estimate and prove nothing *(part)*.
+- **Separate summaries for sets of documents with the same readers:** Singh and others, and Bawa and others, both 2009, as Lethe (2014) reports them.
+
+Not found in what was read: this bound joined with a proved stop for an outcome, a version and rights. As in [section 6](#6-what-is-published-already), that is a list of known parts.
+
+### The three statements on the simulator
+
+Eight parts of price 1,000, rights taken away after the first ask, program unchanged *(run)*:
+
+| Statement | Shown |
+| --- | --- |
+| A run that ends on rights taken away returns a new, empty result, and what was spent is lost | One ask, 1,019 or 1,027 units spent, by the way asked; returned: no ask, cost 0 |
+| A batch is asked whole, with no look at the rights in between | Four at a time: 4 asks after rights should have ended at 1, 4,028 or 4,036 units spent, 0 returned. "All at once" does it without any setting: 8 asks, 8,040 units |
+| The greedy order's look-ups are not counted | 200 worlds of 16 parts with cards: 15,255 made, 5,655 counted. The 9,600 missing are 48 a world. The other orders count all |
+
+**The recorded run stands.** Its grid takes no rights away. The missing look-ups touch only the greedy row, by 48 units a world where one ask costs 100,000 or more in the dear cells. That the answer after such an end shows nothing is right and stays; the *inner* account of what was spent should not vanish with it. The points are kept in [HYP-5](../research-track/hyp-5-a-stop-that-is-proved.md#before-this-program-is-used-again).
+
+### Verdict
+
+1. **What it is:** a true and cheap bound, if its conditions are kept, and the same as the ordinary card of a part that holds only the files with the warning.
+2. **Whether it is published:** each piece is; we call nothing new.
+3. **What would end it:** a count on a real collection in which a part holds almost no such file, so that the coarse card rules it out already, or so many that the second dictionary holds nearly every word. Or two ordinary questions that do as well, which on these worlds they do where it matters.
+
+One question is new: [VQ-354](../open-questions.md), where such files or their words should be kept. The recommendation is to build neither before the count.
+
+**What this agreement is worth.** The author is Claude Opus 5.6 and likely of the same family as the comment's author. That a count came out the same is worth its full weight. That we find the same things sensible is worth little. All worlds are drawn by chance, and the warning is independent of the words. In a real collection, withdrawn files may be about just the thing that is asked; then the gain is smaller.
+
 ## Weakest point
 
 The author is a model of the same family as the orchestrator, and likely as the comments' author. The proof is four lines, so agreement on it is worth something. The reading of the field is one evening's, through one search service, in English. A person who knows database theory may name a work that joins the pieces. That would change nothing in the advice, which is to take such a work as the baseline.

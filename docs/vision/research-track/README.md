@@ -4,7 +4,7 @@
 
 ## What it is, and what it is not
 
-It holds what others have published on five questions that matter to this engine, and for each a question that a run could refute.
+It holds what others have published on six questions that matter to this engine, and for each a question that a run could refute.
 
 - **It is research.** Nothing here is a design, a decision, a promise or a plan with a date. The design is in [design/](../design/README.md), decisions in [decisions.md](../decisions.md).
 - **Nothing here is adopted.** A hypothesis that passes becomes a proposal like any other and goes its [usual way](../governance.md).
@@ -23,10 +23,12 @@ It holds what others have published on five questions that matter to this engine
 | [hyp-3-vectors-by-cost.md](hyp-3-vectors-by-cost.md) | A scan of bytes that proves its answer; what vectors cost by size |
 | [hyp-4-stop-and-go-on.md](hyp-4-stop-and-go-on.md) | What is final in a stopped answer, and what a token must bind |
 | [hyp-5-a-stop-that-is-proved.md](hyp-5-a-stop-that-is-proved.md) | When unread parts cannot change the outcome of a stated goal, and what proving that saves |
+| [sources-5-resources-and-control.md](sources-5-resources-and-control.md) | Sharing memory and work among many, and limits that adapt; read for [S8-T18](../../tasks/S8-T18.md) |
+| [hyp-6-a-target-that-moves.md](hyp-6-a-target-that-moves.md) | Whether a controller that moves one limit beats plain settings |
 | [benchmark-protocol.md](benchmark-protocol.md) | Total resources for each correctly grounded answer |
 | [papers.md](papers.md) | Three directions a paper could take, and what would end each |
 
-The four files of sources together are the table of related work. No joined copy is made.
+The five files of sources together are the table of related work. No joined copy is made.
 
 ## Where each hypothesis stands today
 
@@ -37,6 +39,7 @@ The four files of sources together are the table of related work. No joined copy
 | **HYP-3** | Can a scan of bytes prove that its answer is the exact one, reading one full vector in a hundred? | Registered. Not begun. One paper to be read whole first | Read FEXIPRO (SIGMOD 2017), the close counterpart found at the test; the program's arithmetic on invented vectors (3a) |
 | **HYP-4** | Is the first page final after a quarter of the work, and can the rest go on without a changed bit? | Registered. Not begun. It stands on HYP-1 | The count over ranges on the invented tree (4a) |
 | **HYP-5** | Over many parts, some dear to ask, does a proved stop cost 25 % less than the plain way, and is it never wrong? | **Not decided.** The run of 24 Dec 2026 ([5a, as run](hyp-5-a-stop-that-is-proved.md#5a-as-run)) says *refuted* on its grid: under 10 % less cost in every dear cell, no outcome wrong. But that grid held the warning word in 1 file of 5 in 64 of 66 dear cells, by the orchestrator's ruling, and that decided it. Where the word is rare in a part and the asked words stand together the same program saves 48 to 81 %, and over the page's whole table the marks say *open* ([after the test](hyp-5-a-stop-that-is-proved.md#5a-after-the-test)). The rule itself is **published** and needs no proof from us | A count on a real, public collection: how often is a warning word rare in a part? Only then a second run, fixed beforehand. The count on invented parts (5a): [proved_stop.py](../../../scripts/research/proved_stop.py) ([test](../../../tests/test_research_proved_stop.py)) |
+| **HYP-6** | Where the free room changes while a host runs, does a controller of one number finish 15 % more on time than the best plain way? | Registered. **Not begun; nothing run.** Only the reservations under it were gone through as a model ([resources across work](../design/resources-across-work.md#what-the-model-showed)) | The simulator with a clock of its own (6a) |
 
 ## Backlog, from pull request 36
 
@@ -47,6 +50,16 @@ The four files of sources together are the table of related work. No joined copy
 | **Layers by use:** a small summary for every source, finer blocks where they are asked for | Ranges with bounds (Anytime Ranking); cheap steps before the dear one (PLAID); several indexes chosen by the workload within a budget (SIEVE) | [The store](../design/store.md), its bounds and segments; [HYP-1](hyp-1-bounds-for-any-plan.md) (bounds), [HYP-2](hyp-2-a-small-delta.md) (what a change writes), [HYP-3](hyp-3-vectors-by-cost.md) (vectors only where they pay) | A real pattern of use in which most of an index is never asked for. On one device the whole index is small and searched in microseconds, so the gain would be bytes and not time |
 | **Work kept for the next question:** decoded lists, intersections, checked spans | Reuse by nearness of the question (Proximity, Grounded Cache Routing, Aker). **They reuse results. The comment asks for primitive work that is exactly the same** | The cache of decoded lists is there, at most 8 MiB ([memory](../design/memory-and-handle.md)). The semantic cache (D6) and query expansion (D7), by the names of the [plan of 6 December](../../plans/2026-12-06-local-context-retrieval-plan.md), were parked and put off on 23 December and stay so. A frontier to go on from is the token of [HYP-4](hyp-4-stop-and-go-on.md) | Questions of one agent, taken in order: how much list work repeats beyond what the cache holds. The key must bind generation, analyser and rights |
 | **Time and conflict:** the version that applies, and what speaks against it | A test set with updates and time (LongMemEval); a fixed rule that retires replaced facts (Temporal Validity) | [VQ-345](../open-questions.md) (validity), [VQ-346](../open-questions.md) (relations), [VQ-352](../open-questions.md) (a warning word); [the brief, answered](../reviews/2026-12-24-evidence-product-design-brief-answered.md), D-C and D-D | A host whose texts change with time, trying the way that needs nothing new first |
+
+## Exploratory, from the fifth comment
+
+*Added 24 December 2026 by [S8-T16](../../tasks/S8-T16.md).* **Not a hypothesis, not registered, no marks. The count below has not been run.** The candidate, its conditions and what was counted on invented worlds are in [the answer, section 11](../reviews/2026-12-24-purpose-bounded-evidence-search-answered.md#11-a-fifth-comment).
+
+| Question | What would be counted first | On what | What it prints | What would end it |
+| --- | --- | --- | --- | --- |
+| **A dictionary of only the files that carry a declared warning:** in a real collection, how many more parts does it rule out than the ordinary card, and at what price? | For each size of part: how many files and passages carry the warning; and for pairs of words, how many parts stay candidates for `warned` by the ordinary dictionary, by the better one, and in truth. Pairs drawn by digest from the indexed texts themselves: half from one passage, half apart, in bands of rarity. Beside it: the bytes of both dictionaries, and how many posts of a part get the warning in a month (the dump has the day of closing) | **D-ROUTE** ([data](../test-plan/data.md)), the dump of four public sites that [H0](../h0-route-on-paper.md) used, by H0's own cut. It is on this machine. Its texts are not held out; its 5,000 question posts taken out for H0, and their titles, are, and stay out. **A file** is a post, **a passage** one block of its body. **The warning** is a declared fact of the post: that the question was closed (`ClosedDate`); as a second, more common or rarer, a score below zero. **Parts:** H0's 100, 1,000 and 10,000, with medians of 5,594, 551.5 and 35 texts | Counts, shares and bytes only. Never a text, a word, a name or an id | A part holds almost never such a file, so the ordinary card rules it out already. Or so many that the better one leaves nearly as many parts. Or it leaves few, and keeping the word lists of those few files costs hardly more bytes and gives the exact answer |
+
+**If a later run is registered,** the comment's four arms are its form: (a) plain with the ordinary cards; (b) the proved stop with the ordinary cards; (c) plain with the better cards; (d) the proved stop with them. **Arm (c) must be defined first:** as [HYP-5](hyp-5-a-stop-that-is-proved.md) has it, the plain way does not read what a card says of the warning, so (c) would equal (a). The proposal is two ordinary questions: the words with the filter, and only without a hit the words alone. A fifth arm keeps the files with the warning in a part of their own. A closed question or a low score is not the same as "withdrawn": the count would show how rare such facts can be, not that anyone asks for them.
 
 ## Rules of evidence
 
