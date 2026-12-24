@@ -61,6 +61,7 @@ They stand beside the project's invariants INV-01 to INV-11 ([register](../requi
 | Doubts | [The failure register](failure-register.md), then [open questions](open-questions.md) |
 | To build a part | [Distributed search](distributed-search.md), [writes](writes-at-scale.md), [hardware](hardware-adaptation.md) for the why; [the engine's design](design/README.md) and its [order of work](design/order.md) for the how; [the test plan by step](test-plan/by-step.md) for the proof; then the present engine's [layers](../layers.md) |
 | To build your own | [The draft specification](spec/README.md) with its vectors ([in outline](specification-outline.md)), [what a language must offer](zig-feasibility.md#9-what-another-language-must-offer) |
+| To give out work, or decide what it waits for | [The tasks](tasks/README.md): ready now, waiting on the maintainer, the whole table |
 | To check or object | [Governance](governance.md), and [the first independent reading](reviews/2026-12-23-independent-reading.md) |
 
 ## Status of every part

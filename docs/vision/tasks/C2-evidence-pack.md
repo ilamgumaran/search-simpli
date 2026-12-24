@@ -2,8 +2,8 @@
 
 - **Step:** C2 of the [order of work](../design/order.md)
 - **State:** Proposed, not started
-- **Ready:** waits for A2, C1, C0 frozen, VD-54; VD-83 before it is judged
-- **Depends on:** A2, C1, C0
+- **Ready:** waits for A0, A2, C1, C0 frozen, VD-54; VD-83 before it is judged
+- **Depends on:** A2, C1, C0, and A0, which the order of work says opens it
 - **Tools first:** T-04, T-06, T-07
 - **Needs from the maintainer:** VD-54, VD-83 (table below); and what becomes of S6-T27, which is on its branch
 - **Size:** M to L: about 700 lines (a guess)
