@@ -78,7 +78,7 @@ Each result passes or fails by its own score, the first score and the unit. None
 
 **What an engine would do:** rank `max(top_k, 100)`, let the rule name `k` there, and return the first `min(k, top_k)`. With `collapse` the walk must go on until it has 100 *different* passages. The C interface makes room for `min(top_k, documents)` results *(code: `queryImpl` in [`abi.zig`](../../../zig/src/interfaces/abi.zig))*; that room would have to grow.
 
-> **The registration and the design page do not agree here.** [Where a list ends](where-a-list-ends.md) says that the cut works on a list "already at most `top_k` long", and that matches behind `top_k` are not in `looked_at`. HYP-7 decides on lists of up to 100. For (a), (b), (e) and (eb) both come to the same results. For (c), (d) and (f) they do not. The registration also counts each cut "once more on its first 10", and does not say whether the rule is then run anew on 10 scores or its end for 100 is cut to 10. For the same three rules these are two different things. **This must be settled before one of the three is built** ([VQ-365](../open-questions.md)).
+> **The registration and the design page do not agree here.** [Where a list ends](where-a-list-ends.md) says that the cut works on a list "already at most `top_k` long", and that matches behind `top_k` are not in `looked_at`. HYP-7 decides on lists of up to 100. For (a), (b), (e) and (eb) both come to the same results. For (c), (d) and (f) they do not. The registration also counts each cut "once more on its first 10", and does not say whether the rule is then run anew on 10 scores or its end for 100 is cut to 10. For the same three rules these are two different things. **This must be settled before one of the three is built** ([VQ-366](../open-questions.md)).
 
 ## The unit, if (e) or (eb) is named
 
@@ -92,7 +92,7 @@ Each result passes or fails by its own score, the first score and the unit. None
 
 | Reading | What today's code does | What a built engine would do |
 | --- | --- | --- |
-| **A path prefix changes which forms take part** (S8-T22). It leaves *N* and each word's own *d* alone. But forms and near spellings join only if a passage *inside the prefix* holds them. So a group's *d*, and the unit, move with the prefix | `fuzzy.Context.heldInScope` and `fold.compute` look inside the prefix; `scope.visibleCollection` does not | Take the unit from the very groups that made the scores. It then moves with the prefix as the scores do. **Open:** is a word that stands only *outside* the prefix held? The registration has no prefix and is silent ([VQ-367](../open-questions.md)) |
+| **A path prefix changes which forms take part** (S8-T22). It leaves *N* and each word's own *d* alone. But forms and near spellings join only if a passage *inside the prefix* holds them. So a group's *d*, and the unit, move with the prefix | `fuzzy.Context.heldInScope` and `fold.compute` look inside the prefix; `scope.visibleCollection` does not | Take the unit from the very groups that made the scores. It then moves with the prefix as the scores do. **Open:** is a word that stands only *outside* the prefix held? The registration has no prefix and is silent ([VQ-368](../open-questions.md)) |
 | **A unit of 0 with results.** Only a title holds the words. `held` is 0, `asked` is not | `Titled` finds results that no passage's text matched | Never divide by the unit; compare `score ≥ q × unit`. With `held` 0 everything passes. With `asked` the list may end empty. Both follow from the registered rule and should be tests |
 | **Ordinary words the library lacks.** The engine has no list of ordinary words. One that no passage holds gets the *largest* weight of all, so `asked` grows much with a word that means little | `noteUnmatched` treats all words alike | Nothing: a list of such words would be another rule than the judged one, for each language. **Stays open;** the run compares `held` and `asked`, and its answer applies to its own sets |
 | **Near spellings.** A near spelling may be another word altogether. It then counts as held, at its lower weight | `fuzzy.scorerTerms` | The same as the scores: the unit must not know better than the score. The harm by such words stays open |
@@ -106,7 +106,7 @@ Each result passes or fails by its own score, the first score and the unit. None
 
 ### Under `both`
 
-There is no unit today and no definition judged for one. `score` is there the best passage *plus* a title part, and with a prefix `both` counts passages inside the prefix only, where `content` counts all ([VD-50](../decisions.md)). If (e) or (eb) is named there are three ways: refuse the setting by name under `both`; use another judged rule there, with the answer naming it; or invent a unit and judge it first. **Recommended:** the first ([VQ-366](../open-questions.md)).
+There is no unit today and no definition judged for one. `score` is there the best passage *plus* a title part, and with a prefix `both` counts passages inside the prefix only, where `content` counts all ([VD-50](../decisions.md)). If (e) or (eb) is named there are three ways: refuse the setting by name under `both`; use another judged rule there, with the answer naming it; or invent a unit and judge it first. **Recommended:** the first ([VQ-367](../open-questions.md)).
 
 ## What is common to all rules
 
@@ -122,7 +122,7 @@ There is no unit today and no definition judged for one. `score` is there the be
 
 **What it does not cover.** Three things are refused by name in the first form:
 
-- **A search in which a vector is used,** alone or joined with words. A joined list has scores made of places only, and HYP-7 did not look at one. Mind the default: `retrieval_mode` is `hybrid` unless the caller says otherwise, also where no index has vectors *(code)*. If the *word* `hybrid` were refused, nearly every plain request with a cut would fail. **Refuse only when a query vector takes part.** Without one, `hybrid` ranks by words alone, in the same order. Over MCP a caller can give no vector at all *(code: `runTool`)*, so there nothing would be refused for this reason ([VQ-368](../open-questions.md)).
+- **A search in which a vector is used,** alone or joined with words. A joined list has scores made of places only, and HYP-7 did not look at one. Mind the default: `retrieval_mode` is `hybrid` unless the caller says otherwise, also where no index has vectors *(code)*. If the *word* `hybrid` were refused, nearly every plain request with a cut would fail. **Refuse only when a query vector takes part.** Without one, `hybrid` ranks by words alone, in the same order. Over MCP a caller can give no vector at all *(code: `runTool`)*, so there nothing would be refused for this reason ([VQ-369](../open-questions.md)).
 - **`filename`.** Not judged.
 - **`find`, `scan` and the lists of files.** They are not ranked.
 
@@ -204,7 +204,7 @@ Today two scores from two indexes cannot be compared: each index weighs words by
 | --- | --- | --- |
 | nothing | none | |
 | (b) | 1, 3, 4, 5. **The smallest** | VQ-359, 360 |
-| (c) or (f) | the same, 3 with the longer list | also VQ-365 |
+| (c) or (f) | the same, 3 with the longer list | also VQ-366 |
 | (d) | the same, and an own `ln` and `exp` | also VQ-362, 365 |
 | (e) or (eb) | all five | also VQ-361, 362, 366, 367 |
 
@@ -223,7 +223,7 @@ Today two scores from two indexes cannot be compared: each index weighs words by
 
 ## What it needs from the maintainer
 
-Nothing now. If HYP-7 names a rule: the answers in the last table, among them the questions that came with this page, [VQ-365 to VQ-368](../open-questions.md), and a yes to a minor step of the contract.
+Nothing now. If HYP-7 names a rule: the answers in the last table, among them the questions that came with this page, [VQ-366 to VQ-369](../open-questions.md), and a yes to a minor step of the contract.
 
 ## Weakest point
 
