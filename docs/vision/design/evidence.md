@@ -31,10 +31,10 @@ Measured: facts within 6,000 bytes: 29 of 38 on the tuning half and 12 of 12 hel
 | Field | Default | Limits | Meaning |
 | --- | --- | --- | --- |
 | `questions` | required | 1 to 8; each non-empty UTF-8 | text; if the index has vectors, `vector: i` points to row *i* of `vectors` with `embedding_model_id` |
-| `max_bytes` | 6,000 | 256 to 262,144 | UTF-8 bytes of passage text, the rule of the 58-case scorer |
-| `max_passages` | 40 | 1 to 200 | |
+| `max_bytes` | 6,000 | 256 to 262,144 | UTF-8 bytes of passage text ([what is counted](#what-a-byte-count-holds)), the rule of the 58-case scorer |
+| `max_passages` | 40 | 1 to 200 | most pieces in the answer, counted **after** joining |
 | `filter` | none | below | |
-| `per_file` | 3 | 1 to 5 | most passages from one file before joining |
+| `per_file` | 3 | 1 to 5 | most passages from one file **for one question,** before joining. Eight questions can so bring 24 |
 | `copies` | `join` | `join`, `keep` | exact copies, spaces ignored |
 | `navigation` | 5 | 0 to 20 | files whose *name* fits, in a list of their own, outside the budget |
 | `require_complete` | false | | see below |
@@ -47,9 +47,10 @@ Measured: facts within 6,000 bytes: 29 of 38 on the tuning half and 12 of 12 hel
 {"generation": 41, "plan_id": "…", "bytes": 5812, "envelope_bytes": 8120,
  "passages": [
    {"n": 1, "root_id": "family", "path": "school/spring-letter.md", "start_line": 4, "end_line": 31,
-    "text": "…", "for": [0], "channels": ["words"], "joined": 2, "also_in": ["old/spring-letter.md"], "cut": false}],
+    "text": "…", "for": [0], "channels": ["words"], "joined": 2, "cut": false, "file_state": "searched",
+    "also_in": [{"root_id": "family", "path": "old/spring-letter.md", "start_line": 2, "end_line": 15, "of": [4, 17]}], "also_in_more": 0}],
  "files_by_name": [{"path": "school/dates.md"}],
- "left_out": {"by_budget": 7, "best_left_out_rank": 9, "by_per_file": 2},
+ "left_out": {"by_budget": 7, "by_count": 0, "line_too_long": 0, "not_tried": 0, "by_per_file": 2, "best_left_out_rank": 9},
  "coverage": {"files_known": 1900, "searched": 1742, "waiting": 150, "too_large": 3, "unreadable": 0,
               "budget_exhausted": 0, "not_text": 5, "known_from": "walk", "filtered_out": 0, "unknown_time": 0,
               "channels": {"words": "exact", "meaning": {"with_vector": 0}}, "complete": false},
@@ -71,15 +72,50 @@ At most 8 questions × 2 channels × 200 picks × 16 = 51 KB. The text is borrow
 
 1. **Rights and filter first.** Scope as today. Kind and time come from the profile section through one table `file → (kind u8, modified i64 or unknown)`, 9 bytes a file, made at first use. The result is a bit for each file. Nothing outside it can take a place anywhere.
 2. **A plan for each question** ([part a](plan-and-scoring.md)); all from the same counts.
-3. **Lists.** For each question and channel the best 200, with at most `per_file` a file inside the bounded top (the cap of [part e](commerce.md), group = file). A further passage of a file must reach half of that file's best score (S6-T27's rule).
-4. **Join the channels** by rank (`rrf_k` 60) if there are two *(VD-14, VD-60)*.
-5. **Copies:** passages equal after joining white space become one; the others are named in `also_in` (at most 20, and a count).
-6. **Take turns among the questions:** best of the first, best of the second, …, then the second ones. A passage wanted by two questions appears once and names both.
-7. **Pack.** Take the next pick. Its cost is the number of **new** bytes: if it touches or overlaps a chosen piece of the same file (`next.start ≤ piece.end + 1`), only the new lines count and the two become one piece (`find.sharedLines` finds the shared lines). Fits: take it. Does not fit: leave it, try the next, at most 16 tries; then stop. One piece is never cut, with one exception: the very first pick is larger than the whole budget. Then the lines around the best line are kept and `cut` is true.
-8. **Order:** by the best rank inside each piece. So **any beginning of the list is a usable smaller packet**, and a host that counts in tokens drops pieces from the end until its own count fits.
-9. **Coverage and the sentence.**
+3. **Lists.** For each question and channel the best 200, with at most `per_file` a file inside the bounded top (the cap of [part e](commerce.md), group = file). In the channel of words a further passage of a file must reach half of that file's best score (S6-T27's rule). Equal scores stand by root, path and first line, as in every list.
+4. **Join the channels** by rank (`rrf_k` 60) if there are two *(VD-14, VD-60)*, and keep again at most `per_file` a file. Equal sums: the better rank among the words goes first, a passage without one last; then root, path, first line. Now each question has one list without ties.
+5. **Take turns among the questions,** in the order the request gives them: the best of the first, the best of the second, …, then the second ones. This makes one row of picks. A passage wanted by two questions stands in it once, at its first place, and names both in `for`; the second question gets nothing in its stead in that turn.
+6. **Copies:** of picks whose text is equal after joining white space the first in the row stays. The others leave the row, are named in its [`also_in`](#what-also_in-holds), and their questions join its `for`.
+7. **Pack,** by the [five rules below](#the-packing-in-rules-that-have-one-reading).
+8. **Order:** each piece stands at the place of its earliest pick in the row. So **any beginning of the list is a usable smaller packet**, and a host that counts in tokens drops pieces from the end until its own count fits. (It need not be the packet that a smaller `max_bytes` would give.)
+9. **Coverage, the sentence, and the warnings** a question of today gives (`query_term_unmatched`, `query_term_expanded`, …), each with the number of its question. A word that nothing holds is named also when other words brought passages.
 
 Same request, same generation: same bytes.
+
+#### The packing, in rules that have one reading
+
+There is a set of chosen pieces, at first empty. No two pieces of one file touch or overlap; the rules keep it so. Go through the row, one pick after the other:
+
+1. **Join with all it meets.** Take *every* chosen piece of the same file that the pick overlaps or touches (`next.start ≤ piece.end + 1` and the reverse). There may be none, one, or two and more. Pick and pieces become one piece from their first line to their last. (`find.sharedLines` finds the shared lines.)
+2. **Its cost** is the bytes of the new piece less the bytes of the pieces it swallows. A pick that lies wholly in a chosen piece costs 0.
+3. **It is taken** if the bytes chosen so far and its cost are at most `max_bytes`, and the number of pieces *after* the joining is at most `max_passages`. Otherwise it is left out, and nothing changes. It is counted under `by_count` if the number is too large, else under `by_budget`.
+4. **As long as nothing is chosen,** a pick that is larger than `max_bytes` is shortened and not left out. Its *best line* is the one that holds the most different groups of the question's plan, the earliest of equals; for a pick that only the channel of meaning brought, its first line. Around it lines are added in turn, the next one below, then the next one above, as long as each fits; a side ends at its first line that does not fit or at the passage's end. `cut` is true. **If the best line alone is larger than `max_bytes`, the pick gives no text:** it is left out and counted under `line_too_long`. No line is ever divided.
+5. **The end.** The row is through, or **16 picks one after the other** were left out. Each pick that is taken sets this count back to 0. What stands behind the end is counted under `not_tried`. A full number of pieces does not end it: a later pick may still join.
+
+`by_per_file` counts what step 3 and 4 of the list above dropped for `per_file`. Every pick is so in a piece, in an `also_in`, or in exactly one of these counts. `best_left_out_rank` is the earliest place in the row that was left out.
+
+#### What a byte count holds
+
+A piece's text is its lines as the index keeps them, with one line break (one byte) *between* two lines and none after the last. `bytes` is the sum over all pieces of the UTF-8 bytes of that text, before JSON writes it. Nothing else counts to `max_bytes`: no path, no `also_in`, no space a host puts between two pieces. The whole answer's size is `envelope_bytes`.
+
+#### What `also_in` holds
+
+One entry for each copy: `root_id`, `path`, its own first and last line, and in `of` the lines of *this* piece it repeats. The line numbers may differ in count as well, since spaces and line breaks are ignored in the comparison. At most 20 stand there, in the order of the row; `also_in_more` counts the rest. **Copies are looked for only among the picks,** and picks come only from files the asker may see and the filter lets through (step 1). So no hidden copy can be named or counted, and the list does not claim to be complete.
+
+#### Worked cases
+
+Files `a`, `b` and `c` have lines of 9 bytes; ten lines are 9 × 10 + 9 breaks = 99 bytes. `a 1–10` means lines 1 to 10 of `a`. *(Run through a small model of the rules in Python, which also packed 200,000 random rows: no packet above a limit, no two pieces that touch, every pick accounted for. The model is not the engine and is not in the repository.)*
+
+| Rule | Row of picks | Limits | Packet |
+| --- | --- | --- | --- |
+| `max_passages` | `a 1–10`, `b 1–10`, `a 11–12` | 1,000 bytes, **1** piece | `a 1–12`, 119 bytes. `b` would be a second piece: `by_count` 1. The third pick joins and is taken |
+| Two pieces met | `a 1–10`, `a 21–30`, `b 1–10`, `a 8–22` | 400 bytes, 3 pieces | `a 1–30`, then `b 1–10`: 398 bytes. The last pick costs 299 − 99 − 99 = 101 and brings three pieces down to two |
+| Bytes at the edge | `a 1–10`, `a 11–20` | 199 / 198 | 199: `a 1–20`, whose text is 199 bytes, since the break between the two now counts. 198: only `a 1–10`; `by_budget` 1 |
+| First pick too large | `a 1–40`, best line 15 | 256 | `a 3–27`, 249 bytes, `cut`: 12 lines on each side; the 26th line would make 259 |
+| Line too long | `n 1`, one line of 400 bytes; `b 1–10` | 256 | `b 1–10`; `line_too_long` 1. Without the second pick: no piece at all, and the sentence says that text was left out |
+| Questions in turn | first: `a 1–10`, `b 1–10`; second: `b 1–10`, `c 1–10` | 1,000 | `a` for 0, `b` for 0 and 1, `c` for 1 |
+| The 16 tries | a small pick, 15 too large, a small one, 15 too large, a small one | 300 | the three small ones; `by_budget` 30. With 16 too large in a row after the first: the end, `not_tried` 1 |
+| Copies | `x 1–3`; `y 3–4` with the same words, broken into two lines | 1,000 | `x 1–3` with `also_in` `{y, 3, 4, of [1, 3]}` |
 
 ### Tokens
 
@@ -87,7 +123,7 @@ The engine knows no tokeniser and will not (each model has another, and they cha
 
 ### What "complete" means
 
-**On one device:** every file the index *knows of*, inside the caller's rights and filter, was searched in full in the word channel. In formula: `files_known = searched + waiting + too_large + unreadable + budget_exhausted + not_text`, and `complete` is true when all but `searched` are 0 **and none is unknown**. It never means "every file that exists".
+**On one device:** every file the index *knows of*, inside the caller's rights and filter, was searched in full in the word channel. In formula: `files_known = searched + waiting + too_large + unreadable + budget_exhausted + not_text`, and `complete` is true when all but `searched` are 0 **and none is unknown**, under a time filter `unknown_time` too, since such a file may belong to it. It never means "every file that exists".
 A file no one told the index about cannot be counted; the field `known_from` says whether a walk or the host gave the list, and at which generation.
 
 #### What the index stores of files it did not search
@@ -104,7 +140,17 @@ Read in the source (`manifest.PendingEntry`, `apply.zig`, `indexer.zig`):
 
 `meta` is the right place for `not_read`: an older library ignores a key it does not know, so nothing is one-way and nothing waits for B1. The key goes with the root, and with the root's labels: who may not see the root is not told its counts. An update that is not a walk carries the key on as it is; an older library's update drops it.
 
-A file under `unreadable` or `budget_exhausted` may still have passages of its text *before* the change; they are searched, and the file is counted in that state all the same, since its present text was not.
+A file under `unreadable` or `budget_exhausted` may still have passages of its text *before* the change; they are searched, and the file is counted in that state all the same, since its present text was not. **A piece from such a file says so:** its `file_state` is the file's state and not `searched`, and the sentence has a rule for it ("One passage is from an older text of a file that can no longer be read").
+
+**Under a filter** the account speaks of the files the filter asks for, and there one count can be missing. `not_read` knows how many files of a root were not text; it knows neither their paths nor their times.
+
+| Filter | `not_text` | Why |
+| --- | --- | --- |
+| none, or `roots` alone | the sum over the visible roots | it is kept for each root |
+| `kinds` | 0 | the eight kinds are kinds of text. A file under another state than `searched` has no known kind: it stays in its state, and the answer is not complete |
+| `paths`, `path_prefix`, `modified_from`, `modified_to` | **`null`, and `complete` is false;** 0 if the count of every root in question is 0 | Two folders with one picture each, one under `alpha/` and one under `beta/`, store the same number; the prefix `alpha/` needs two different answers. The engine cannot tell them apart, so it does not guess |
+
+The sentence then says: "Files that are not text are not counted under this filter." So an answer under a path prefix is hardly ever `complete` in a folder with one picture, and `require_complete` refuses it: **it fails closed.** Storing one entry for each such file would mend it, at a price in every write: [VQ-321](../open-questions.md).
 
 **An index that lacks the key** was walked by an older library, or last written by one: `not_text` is `null`, `complete` is false, and the sentence says "Files that are not text were not counted; index the folder again to know". An index in the oldest form (`HYBMAN01`) has no `meta`, and there `too_large`, `unreadable` and `budget_exhausted` are `null` too. **If a host names the files itself** (`apply_changes`, as the phone app), the engine never hears of a file the host left out. Then `known_from` is `host`, `not_text` is left out, and `complete` speaks of what the host named.
 
@@ -145,9 +191,9 @@ As [CAP-21](../../requirements/cap-21-host-supplied-vectors.md) proposes, in two
 ## How it is proven
 
 1. **First a new held-out set of at least 160 cases** (step C0; how it is made stands in [data](../test-plan/data.md)); no one builds on it before it is frozen.
-2. Facts within 2,000, 6,000 and 20,000 bytes against today's best way (ten passages cut to the same bytes), question by question, with a paired bootstrap over the cases. **Pass:** better at 6,000 beyond the 95 % interval; at the other two not worse by more than 10 points, which is what 160 cases can show ([VD-83](../decisions.md)). *Stop:* no gain after two honest attempts; then ranking is the lack.
-3. "Right silence" (no evidence exists) not worse.
-4. Each brute-checked: never above `max_bytes`; no hidden path or count (compare with an index without those files); the sum of the states; every piece equals the file's lines; any beginning of the list is a valid packet.
+2. Facts within 2,000, 6,000 and 20,000 bytes against today's best way (ten passages cut to the same bytes), question by question, with a paired bootstrap over the cases. Beside it, reported and no bar: a stronger opponent, the ten passages *each with the passage before and after it*, joined and cut to the same bytes; and each kind of case, and the cases in Tamil, by themselves ([VD-99](../decisions.md#asked-after-the-outside-review)). **Pass:** better at 6,000 beyond the 95 % interval; at the other two not worse by more than 10 points, which is what 160 cases can show ([VD-83](../decisions.md)). *Stop:* no gain after two honest attempts; then ranking is the lack.
+3. "Right silence" (no evidence exists) not worse, by [a rule that a script can check](../test-plan/data.md#a-case-without-an-answer).
+4. Each brute-checked: never above `max_bytes`; every line, every `also_in` and every file name against a list of the files this asker may see, a list that comes from the maker of the test folder and not from the engine; no hidden path or count (compare with an index without those files); the sum of the states; every piece equals the file's lines; any beginning of the list is a valid packet.
 5. **Present calls untouched:** answers equal byte for byte and times within the timing rule. *Stop* otherwise.
 6. Vectors apart, by CAP-21's section F: a judged set of paraphrases first; names and numbers not worse.
 

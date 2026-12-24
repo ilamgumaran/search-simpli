@@ -158,13 +158,13 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 
 - **First:** VD-84 before the held-out half is frozen; all else can begin.
 - **Data and machines:** A new folder with invented names; two writers and two readers ([the method](data.md#d-evid-in-detail)).
-- **Measure:** At least 160 held-out and 80 tuning cases, frozen; two readers agree on 95 % of 40 drawn cases; today's way completes between one and nine in ten of the tuning cases. *Stop:* agreement under 85 %: then the rules for a case are unclear and are rewritten first.
-- **Who:** Builder: writes folder and cases. Tester: draws 40, judges them without seeing the answers, tries each check with a planted fault.
+- **Measure:** At least 160 held-out and 80 tuning cases, frozen; two readers agree on 38 of 40 drawn cases; at 34 to 37 the rules are mended and 40 new cases drawn, once ([how](data.md#d-evid-in-detail)); today's way completes between one and nine in ten of the tuning cases. *Stop:* 33 or fewer agree, or fewer than 38 in the second draw: then the rules for a case are unclear and are rewritten first.
+- **Who:** Five hands that are not one, as [the method](data.md#d-evid-in-detail) has them: one writes the folder, **another** the questions, two readers judge the drawn cases without seeing the answers, one of them a person; the tester draws the cases and tries each check with a planted fault. None of them builds C1 or C2.
 - **Phone again:** No.
 
 | Test | Layer | What is done | Data | Pass mark |
 | --- | --- | --- | --- | --- |
-| **VT-QUAL-05** | quality | The new set is what it claims: split by rule, frozen by digests, every answer in the folder on the lines named, no leak over the split, no outcome of a held-out case in any file | D-EVID | All checks green; two readers other than the writer agree on at least 95 % of 40 drawn cases |
+| **VT-QUAL-05** | quality | The new set is what it claims: split by rule, frozen by digests, every answer in the folder on the lines named; **each case without an answer** has its sort, and for the first sort its deciding word in no file the asker may see ([the rule](data.md#a-case-without-an-answer)); no leak over the split, no outcome of a held-out case in any file | D-EVID | All checks green; two readers other than the writer agree on 38 of 40 drawn cases, or of the 40 of the second and last draw; both agree on every case without an answer |
 
 ## C1. Coverage and filters for files
 
@@ -176,24 +176,24 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 
 | Test | Layer | What is done | Data | Pass mark |
 | --- | --- | --- | --- | --- |
-| **VT-EVID-01** | property | The sum of the file states, on folders with every kind of trouble | 500 made folders | `files_known` equals the sum and equals a plain walk's count, kind by kind. The same folder after an update by the library before C1: `not_text` is `null`, `complete` is false, and a new walk mends both. A folder filled by a host: `known_from` says so |
-| **VT-EVID-02** | property | Filters by path, folder, kind and time against a plain walk | 10,000 random filters over D-LOCAL's folder | Same files; an unknown time counted, never passed |
+| **VT-EVID-01** | property | The sum of the file states, on folders with every kind of trouble | 500 made folders | `files_known` equals the sum and equals a plain walk's count, kind by kind. The same folder after an update by the library before C1: `not_text` is `null`, `complete` is false, and a new walk mends both. A folder filled by a host: `known_from` says so. **Pairs of folders** with the same stored counts, a picture under `alpha/` in one and under `beta/` in the other, and the same with two times: under a filter by path, prefix or time both give `not_text` `null` and `complete` false; without the filter, 1; with no picture in either, 0 and `complete` true. A file that becomes unreadable after it was read: its old passage carries the state |
+| **VT-EVID-02** | property | Filters by path, folder, kind and time against a plain walk | 10,000 random filters over D-LOCAL's folder | Same files; an unknown time counted, never passed, and then `complete` is false |
 | **VT-EVID-03** | rights | Coverage with hidden files and without them | as VT-RIGHTS-02 | Every byte equal, `undisclosed` too |
 
 ## C2. The evidence pack
 
 - **First:** A0, A2, C1, VD-54, VD-83, **C0 frozen**.
-- **Data and machines:** D-EVID; Mac.
+- **Data and machines:** D-EVID; Mac. VT-RIGHTS-02 again, with `evidence_pack` among its operations; at C3 once more.
 - **Measure:** Difference in the share of complete answers inside 6,000 bytes, pack against ten cut passages, on the held-out half: lower end of the 95 % paired bootstrap interval (10,000 draws) above 0. With 160 cases about ten points can be seen, not less. At 2,000 and 20,000 bytes: lower end of the same interval not below **−10 points**. That is the margin this set can show, not one anybody wished for: a margin of 3 points needs about 1,740 cases ([arithmetic](data.md#d-evid-in-detail)). Every report gives the three intervals and the won and lost counts beside the margin. *Stop:* two attempts without the gain. Whether the margin is accepted or the set grows is the maintainer's ([VD-83](../decisions.md)).
 - **Who:** Builder: works on the tuning half only. Tester: plain checker over 5,000 packs; runs the held-out half, once for each attempt, and reports counts only.
 - **Phone again:** Yes: VT-PHONE-01.
 
 | Test | Layer | What is done | Data | Pass mark |
 | --- | --- | --- | --- | --- |
-| **VT-EVID-04** | property | Every pack taken apart by a plain checker: bytes, lines equal to the file, no line twice, any beginning a valid smaller pack | 5,000 random questions and budgets over D-TEXT and D-LOCAL | No violation; the same request gives the same bytes |
+| **VT-EVID-04** | property | Every pack taken apart by a plain checker that shares nothing with retrieval: bytes counted anew, lines equal to the file, no line twice, no two pieces that touch, any beginning a valid smaller pack, every pick in a piece, an `also_in` or one count. **Rights and filter:** each piece, each `also_in` and each name in `files_by_name` against the list of files this asker may see under this filter, written by the maker of the folder. And [the design's worked cases](../design/evidence.md#worked-cases) | 5,000 random questions and budgets over D-TEXT and D-LOCAL; 200 folders of VT-RIGHTS-02 with equal files, one of each pair hidden | No violation; the same request gives the same bytes; the worked cases to the byte. **Planted:** a build that looks for copies among all files is caught |
 | **VT-EVID-05** | differential | The calls that exist, before and after | D-J2, D-TEXT, D-LOCAL; five-run rule | Every byte equal; no cell slower |
 | **VT-EVID-06** | unit | Budgets below the first passage; packs with passages left out; the sentence for each state | made cases, one for each rule of the sentence | `left_out` and its reason always there; the sentence never says "none" when something was left out or not searched |
-| **VT-QUAL-06** | quality | Complete answers inside 2,000, 6,000 and 20,000 bytes: the pack against ten passages cut to the same bytes | D-EVID held-out half, run once for each attempt, at most two attempts | At 6,000 the lower end of the 95 % paired interval above 0; at the other two not below −10 points; all three intervals in the report |
+| **VT-QUAL-06** | quality | Complete answers inside 2,000, 6,000 and 20,000 bytes: the pack against ten passages cut to the same bytes | D-EVID held-out half, run once for each attempt, at most two attempts | At 6,000 the lower end of the 95 % paired interval above 0; at the other two not below −10 points; all three intervals in the report. **Reported, no bar:** won and lost by kind of case and for the Tamil cases; and the same three figures against a second opponent, ten passages each with its two neighbours, cut to the same bytes. If the pack does not beat that one, the report says so in its first line |
 
 ## C3. Several questions, all doors
 
@@ -206,8 +206,8 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 | Test | Layer | What is done | Data | Pass mark |
 | --- | --- | --- | --- | --- |
 | **VT-DOOR-03** | differential | One file of requests through all five doors | one request for every field and every error of `evidence_pack` | Equal JSON apart from the wrapping |
-| **VT-EVID-07** | unit | Several questions in turns; `require_complete` with each state not 0 | made cases | Turns as written; `INCOMPLETE` for each state, with coverage and without passages |
-| **VT-QUAL-07** | quality | Right silence: cases where nothing answers | D-EVID, its cases without an answer | Not one more case with a passage passed off as an answer than ten cut passages give |
+| **VT-EVID-07** | unit | Several questions in turns; `require_complete` with each state not 0 | made cases | Turns as written; `INCOMPLETE` for each state, with coverage and without passages; also for a filter by path or time where `not_text` is unknown |
+| **VT-QUAL-07** | quality | Right silence, by [the rule for a case without an answer](data.md#a-case-without-an-answer): the first sort is counted, the second reported | D-EVID, its cases without an answer, from the packs of C2's counted run | In the first sort not one more case with passages and without the warning for the missing word than ten cut passages give |
 
 ## C4. Vectors of the host
 

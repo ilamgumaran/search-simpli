@@ -60,7 +60,7 @@ Each question once, the one that frees most work first. Lines are guesses and co
 | 9 | May answers be given with parts missing, if they say so (**VD-04**)? | Yes | **E2** | 500 |
 | 10 | May a host ask for memory back (**VD-61**)? And, once measured, is there a limit for each question (**VD-85**)? | Yes; yes | **B3** | 400 |
 | 11 | Are prices a small file written anew (**VD-56**)? | Yes | **D4** | 250 |
-| 12 | Is a margin of ten points enough for "not worse" (**VD-83**)? | Yes | the judgement of C2 | — |
+| 12 | Is a margin of ten points enough for "not worse" (**VD-83**), and may one kind of case lose while the whole wins (**VD-99**)? | Yes; yes, but reported | the judgement of C2 | — |
 | 13 | Nested caps (**VD-55**)? | Yes, after a run | the last part of D5 | — |
 
 **One more yes, later and by itself:** before B1c is released, on its tester's report. It is the step no phone can take back, but by the one release before it.
@@ -86,7 +86,7 @@ Made from the files' own first lines. "Tools first" are files T-. Sizes are prod
 | **B3** | [A host can say how much memory an index keeps, and ask for it back](B3-budgets-and-trim.md) | waits for S6-T48 merged or refused, and VD-61 | — | T-06, T-12 | VD-61, VD-85 | M, 400 | VT-MEM-01, 02, 03, 04; VT-PHONE-01, 03 | yes |
 | **C0** | [The held-out evidence set](C0-held-out-evidence-set.md) | yes, up to the freeze | — | T-04 | VD-84 | L | VT-QUAL-05 | no |
 | **C1** | [What was looked at, and filters for files](C1-coverage-and-file-filters.md) | waits for S7-T5 approved | — | T-02 | — | M, 400 | VT-EVID-01, 02, 03; VT-RIGHTS-02 | no |
-| **C2** | [The evidence pack, for one question](C2-evidence-pack.md) | waits for A0, A2, C1, C0 frozen, VD-54 | A2, C1, C0, A0 | T-04, T-06, T-07 | VD-54, VD-83 | M to L, 700 | VT-EVID-04, 05, 06; VT-QUAL-06; VT-PHONE-01; VT-TIME-02 | yes |
+| **C2** | [The evidence pack, for one question](C2-evidence-pack.md) | waits for A0, A2, C1, C0 frozen, VD-54 | A2, C1, C0, A0 | T-04, T-06, T-07 | VD-54, VD-83, VD-99 | M to L, 700 | VT-EVID-04, 05, 06; VT-QUAL-06; VT-PHONE-01; VT-TIME-02 | yes |
 | **C3** | [Several questions in one pack, and a way to insist on completeness](C3-several-questions-all-doors.md) | waits for C2 | C2 | T-03, T-07 | VD-04, VD-54 | M, 300 | VT-DOOR-03; VT-EVID-07; VT-QUAL-07 | no |
 | **C4** | [Meaning beside words: vectors brought by the host](C4-host-vectors.md) | waits for B2, A2, VD-58, VD-60, CAP-21's questions O-1 to O-6, and D-PARA | A2, B2 | T-01, T-04, T-06, T-07, T-10 | VD-58, VD-60 | L, 1,200 | VT-VEC-01, 02, 03, 04; VT-QUAL-08; VT-PHONE-01 | yes |
 | **D0** | [The baseline of commerce](D0-baseline-of-commerce.md) | yes | — | T-13 | — | S, 100 | VT-QUAL-09; VT-DATA-01 | no |

@@ -33,10 +33,10 @@ Vectors (C4). Sets of indexes (E2). A model's judgement of the answers.
 ## Acceptance
 
 1. VT-DOOR-03: every request of the file gives equal JSON through all five doors, apart from the wrapping. Differences: **0**.
-2. VT-EVID-07: turns as written, on made cases; `INCOMPLETE` for each of the five other states and for an unknown count.
-3. VT-QUAL-07: D-EVID's cases without an answer: not one more case with a passage passed off as an answer than ten cut passages give.
+2. VT-EVID-07: turns as written, on made cases, and ties between questions as the design has them; `INCOMPLETE` for each of the five other states and for an unknown count, so also under a filter by path or time over a folder with one picture.
+3. VT-QUAL-07: D-EVID's cases without an answer: by [the rule](../test-plan/data.md#a-case-without-an-answer), not one more case with passages and without the warning for the missing word than ten cut passages give. Scored from the packs of C2's counted run.
 4. A request with one question gives the bytes C2 gave.
-5. VT-EVID-04's checker passes over packs with 2 to 8 questions.
+5. VT-EVID-04's checker passes over packs with 2 to 8 questions, and VT-RIGHTS-02 once more.
 
 ## Tests to write
 
@@ -52,7 +52,7 @@ Vectors (C4). Sets of indexes (E2). A model's judgement of the answers.
 
 - A door cannot carry the account whole.
 - "Passed off as an answer" cannot be decided by the scorer's rule for a case. Then the rule is missing, and it is C0's.
-- VT-QUAL-07 needs the held-out half a third time: it was run in C2, and the limit is two attempts for all.
+- A pack for one question is not, byte for byte, the one C2 was judged by: then VT-QUAL-07 would need the held-out half a third time, and the limit is two.
 
 ## For the tester
 

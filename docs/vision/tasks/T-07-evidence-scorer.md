@@ -20,10 +20,11 @@ C2 is judged by one figure: in how many cases are all needed facts inside the fi
 
 ## What
 
-1. Take a pack apart: bytes counted anew, each piece compared with the lines of the file, no line twice, any beginning of the list a valid smaller pack, order as promised.
-2. Count complete cases inside 2,000, 6,000 and 20,000 bytes, and the same for *today's way*: ten passages, cut to the same bytes. The rule for a fact is that of the 58-case scorer.
+1. Take a pack apart: bytes counted anew, each piece compared with the lines of the file, no line twice, any beginning of the list a valid smaller pack, order as promised, no two pieces that touch. **Every piece, every `also_in` and every file name against a list of the files the asker may see,** which the maker of the folder writes; the scorer never asks the engine for it.
+2. Count complete cases inside 2,000, 6,000 and 20,000 bytes, and the same for *today's way*: ten passages, cut to the same bytes. And for a second opponent: ten passages, each joined with the one before and the one after it in its file, cut to the same bytes. By kind of case and for Tamil as well. The rule for a fact is that of the 58-case scorer.
 3. The paired bootstrap over questions: 10,000 draws, 95 %, seed given. Won, lost and equal counts beside it.
-4. It reads cases through T-04, and prints for held-out ones only what T-04 allows.
+4. The cases without an answer by [their rule](../test-plan/data.md#a-case-without-an-answer).
+5. It reads cases through T-04, and prints for held-out ones only what T-04 allows.
 
 Ground: `measure`, `summarize` and `paired_prefix` in `scripts/evidence_pack_replay.py`; `within_budget` and `part_held` in `scripts/local_context_score.py`.
 
@@ -34,7 +35,7 @@ The pack. A judgement by a model.
 ## Acceptance
 
 1. On D-LOCAL's tuning half, today's way scored by this tool and by `local_context_score.py` gives the same count at 6,000 bytes.
-2. Planted faults are caught: a line twice; a piece whose text is not in the file; `bytes` one too small; a hidden file's line.
+2. Planted faults are caught: a line twice; a piece whose text is not in the file; `bytes` one too small; a hidden file's line; a hidden copy named in `also_in`.
 3. The interval equals one from a second implementation on made data, to the third decimal.
 
 ## Tests to write
@@ -64,4 +65,4 @@ Nothing.
 
 ## Least sure of
 
-Whether ten cut passages are a fair opponent. S6-T27's options, if merged, would be a stronger one.
+Whether ten cut passages are a fair opponent. The second one, with neighbours, is stronger and is no bar; S6-T27's options, if merged, would be a third.

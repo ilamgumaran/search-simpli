@@ -25,9 +25,9 @@ By [what "complete" means](../design/evidence.md#what-complete-means).
 
 **Part 2. The walk's counts are kept.** `indexer.walkFolder` counts them in `NotRead`; `indexer.indexFolder` hands them to the write; `manifest.writeMeta`, `writeMetaPending`, `parseMetaWith` carry `not_read`: for each root the counts by kind, never a name, and the generation of the walk. An update that is not a walk (`apply.applyParsed`) carries the key on as it is. The key goes with the root, and with the root's labels.
 
-**Part 3.** *New* `core/coverage.zig`: the six states (`searched`, `waiting`, `too_large`, `unreadable`, `budget_exhausted`, `not_text`), `known_from`, `complete`; made from what `service.completeness` and `ops.indexStatus` read today. `complete` is false when a count is unknown. `index_status` gains the account.
+**Part 3.** *New* `core/coverage.zig`: the six states (`searched`, `waiting`, `too_large`, `unreadable`, `budget_exhausted`, `not_text`), `known_from`, `complete`; made from what `service.completeness` and `ops.indexStatus` read today. `complete` is false when a count is unknown. **Under a filter by `paths`, `path_prefix` or time `not_text` is `null`,** unless every root in question has the count 0; [the design's table](../design/evidence.md#what-the-index-stores-of-files-it-did-not-search) has each filter. `index_status` gains the account.
 
-**Part 4. The filter.** `paths` (exact, at most 1,000), `path_prefix` by whole folder names (`club/safety` does not take in `club/safety-archive`), `kinds` (the profile's eight), `modified_from`, `modified_to`. One bit a file, made from a table of nine bytes a file out of the profile section (`Folder.profileSection`), at first use. A file without a known time does not pass a time filter and is counted as `unknown_time`. A filter the index cannot apply is an error.
+**Part 4. The filter.** `paths` (exact, at most 1,000), `path_prefix` by whole folder names (`club/safety` does not take in `club/safety-archive`), `kinds` (the profile's eight), `modified_from`, `modified_to`. One bit a file, made from a table of nine bytes a file out of the profile section (`Folder.profileSection`), at first use. A file without a known time does not pass a time filter and is counted as `unknown_time`, and then the answer is not complete. A filter the index cannot apply is an error.
 
 It lives in the core with a function in `ops/`. **No present call gains it:** its door is C2's new call. Until then it is reached by tests only.
 
@@ -42,9 +42,10 @@ The pack, the sentence (C2). `require_complete` (C3). A change of any present na
 1. VT-EVID-01: on **500 of 500** made folders `files_known` equals the sum of the states and equals a plain walk's count, kind by kind.
 2. The same folders after an update by the library before this one: the key is gone, `not_text` is `null`, `complete` is false; a new walk mends both. A folder filled by a host says `known_from: host`.
 3. VT-EVID-02: 10,000 random filters over D-LOCAL's folder give the files a plain walk gives; unknown times are counted.
-4. VT-EVID-03: with hidden files and without them every byte is equal, `undisclosed` too.
-5. An update still equals a fresh build byte for byte; one that changes nothing still writes nothing.
-6. All present answers byte-equal, but for the new field of `index_status`.
+4. Two folders with the same stored counts and one picture each, under `alpha/` and under `beta/`: under the prefix `alpha/` both say `not_text` `null` and `complete` false.
+5. VT-EVID-03: with hidden files and without them every byte is equal, `undisclosed` too.
+6. An update still equals a fresh build byte for byte; one that changes nothing still writes nothing.
+7. All present answers byte-equal, but for the new field of `index_status`.
 
 ## Tests to write
 
@@ -71,7 +72,7 @@ The pack, the sentence (C2). `require_complete` (C3). A change of any present na
 - **A file of tomorrow, one of 1970, one without a time.** Both ends of a range, equal ends, ends swapped.
 - **Prefixes:** `a`, `a/`, `a/b`, one with an accent in the other spelling, the empty text, one that is a file.
 - **Update by hand, by walk, by host, in every order of three.** When is `known_from` untrue?
-- **Planted faults:** the key not carried on by an update; hidden files in `files_known`; the unknown counted as 0.
+- **Planted faults:** the key not carried on by an update; hidden files in `files_known`; the unknown counted as 0; a filter by path that gives the root's whole count.
 - **The words:** give the account of three folders to a person who has not read the design, and ask what was not looked at.
 
 ## On a phone

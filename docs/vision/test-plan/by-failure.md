@@ -143,7 +143,7 @@
 | F-88 | A new kind gets the wrong class | VT-STORE-06 | compatibility | B1 | Shows that classes work, not that a class was well chosen: that is asked in review of each new kind |
 | F-89 | The host trims while a question runs | VT-MEM-02 | property | B3 | Trim beside eight threads |
 | F-90 | A budget is set so small that the engine is slow and nobody knows why | VT-MEM-03 | unit | B3 | A budget under the need, named in report or refused |
-| F-91 | Joining neighbours crosses into text the question had no right to | VT-EVID-04 | property | C2 | Every line of a pack belongs to files the asker may see |
+| F-91 | Joining neighbours crosses into text the question had no right to | VT-EVID-04 | property | C2 | Every line, copy and name of a pack is in a list of the files the asker may see, which the folder's maker wrote; a planted build that looks for copies everywhere is caught |
 | F-92 | A model reads "nothing found" where the budget was too small | VT-EVID-06 | unit | C2 | A budget below the first passage |
 | F-93 | A field is declared as text at first and as a number later | VT-VALUE-02 | unit | D1 | The same name with another kind |
 | F-94 | Facet counts are taken after the cut to k | VT-VALUE-06 | property | D3 | k of 1 beside thousands of matches |

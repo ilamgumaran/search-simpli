@@ -51,6 +51,8 @@ The last two columns hold if the two ways are truly equal. How many cases will d
 
 **What this set can and cannot say.** *Better at 6,000 bytes:* yes, if the gain is about ten points; S6-T27's gain on two-passage questions was far larger (0 to 8 of 11), but those are under half of the cases here. *Not worse at 2,000 and 20,000:* only to a margin of **10 points**, not three. The bar of C2 is written so, and each report gives the interval itself ([VD-83](../decisions.md)).
 
+**Kinds and Tamil apart.** 160 held-out cases are 48, 24, 24, 16, 16, 16 and 16 by kind. **At least a tenth of the cases of each kind are asked in Tamil,** 16 of the 160 or a few more. Each kind and the Tamil cases are reported with won, lost and equal, and none of them is a gate ([VD-99](../decisions.md#asked-after-the-outside-review)): at 16 cases the interval is ± 22 points. A total over one or two cases is withheld, as everywhere.
+
 **What.** A new folder of 200 to 300 invented files, of a kind that neither J2 nor the boat club has, so that no rule is fitted to it: some long, some tables, some nearly alike, some out of date, some in Tamil, some that cannot be read, some hidden. 80 cases for tuning and 160 held out. By kind, in both halves alike:
 
 | Kind | Share | Why |
@@ -65,15 +67,30 @@ The last two columns hold if the two ways are truly equal. How many cases will d
 
 **How.**
 
-1. The rules for a case are written first: what a fact is, how lines are marked, when two files hold the same fact.
+1. The rules for a case are written first: what a fact is, how lines are marked, when two files hold the same fact, and [what a case without an answer is](#a-case-without-an-answer).
 2. One writer makes the folder from a script. **Another** writes the questions, having read the files and not the engine's code. He writes 270, so that 240 are left after step 3 has thrown some out. Neither builds C1 or C2 later.
-3. Two readers, who are neither, mark the lines for 40 cases drawn by digest. Under 85 % agreement the rules are unclear and are written again. A case both call unclear goes out.
+3. Two readers, who are neither, mark the lines for 40 cases drawn by digest, each alone and without the writer's answers. A case both call unclear goes out. Agreement means: the same files and the same lines for every fact, or both say that nothing answers.
+   - **38 to 40 of 40 (95 % and more):** passed.
+   - **34 to 37 (85 to 94 %):** the cases that differ are sorted by the rule that let them differ; those rules are mended; every case of the 240 that a mended rule touches is judged again by its writer; then **40 new cases** are drawn by digest from those not drawn before, **once**. 38 of these 40 pass. Fewer: as in the next line.
+   - **33 or fewer:** the rules are unclear and are written again, and step 2 is gone through again.
+   - The report gives the number that agreed, of how many, in each round, and what the others differed in. **Cases without an answer are read by both readers, all of them,** since no line can be checked.
 4. The split is by digest of the id, in each kind by itself: 80 to tune, 160 held out.
 5. **Before the freeze** ten passages cut to the budget, today's way, run over the tuning half. If over nine in ten or under one in ten are complete, the cases are too easy or too hard to show anything, and 1 begins again.
 6. Folder, tuning cases, split and the digests of the held-out cases are frozen in the repository. The held-out questions and answers go to the keeper, next section.
-7. The held-out half is run by the tester once for each attempt, at most twice in all. After that it is a seen set, and the next step needs a new one.
+7. The held-out half is run by the tester once for each attempt, at most twice in all. C3's right silence is scored from the packs of C2's counted run, which C3 gives byte for byte again for one question, and is no run of its own. After that it is a seen set, and the next step needs a new one.
 
-*The hands:* writer of the folder, writer of the questions, two readers, tester: five, of whom at least the reader of the 40 drawn cases should be a person.
+*The hands:* writer of the folder, writer of the questions, two readers, tester: five, named before the first case is written. None of them builds C1 or C2. At least one of the two readers is a person. Whoever builds the script and the checks of step C0 is the writer of the folder or a sixth.
+
+### A case without an answer
+
+"No answer" is a statement about the folder and not about a passage, so it needs a rule that a script can check. Each such case names the thing that is asked for and is of one of two sorts, about half and half:
+
+| Sort | In the folder | Right silence, as VT-QUAL-07 counts it |
+| --- | --- | --- |
+| **A word is missing** | The *deciding word* of the question (a name, a number, a thing) stands in no file the asker may see, in no form the engine takes for the same word. A script proves it | The packet is empty, **or** it says for that very word that nothing holds it (the warning `query_term_unmatched` with the word). A packet with passages and without that warning *passes them off as an answer* |
+| **The fact is missing** | All words stand somewhere; no file says the thing. Both readers have looked | The engine cannot know it, and nobody counts it as a fault. Reported: bytes and pieces given, and that the sentence ends "These are the best passages, not a full list." |
+
+A file under `files_by_name` is a way to look further and is never counted as evidence, in no case. Whether a *model* then says "I do not know" is another trial, with a named model, which this plan does not have ([VQ-214](../open-questions.md)).
 
 ### The keeper of held-out cases
 
