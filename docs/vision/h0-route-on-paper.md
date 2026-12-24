@@ -1,6 +1,6 @@
 # H0: whom not to ask, counted on paper
 
-**Status: a measurement, 24 Dec 2026**, task [S9-T3](../tasks/S9-T3.md). One run on one machine by one builder; no tester has repeated it yet. No network, no product code. It draws no conclusion about building one.
+**Status: a measurement, 24 Dec 2026**, task [S9-T3](../tasks/S9-T3.md). A builder's run on one machine. A tester repeated it (the same bytes), counted again with a program of its own and made two more draws ([the test](../tasks/S9-T3.md#test-of-the-second-part-opus-56)). Figures marked *the tester's* are copied from that test and are not the script's. No network, no product code. It draws no conclusion about building one.
 
 ## The collection
 
@@ -38,11 +38,12 @@ A question is asked by its **title alone**, though title and body together are i
 | Exact set | The part's words themselves, counted beside the filter |
 | Full search | BM25 over all texts of the index, k1 1.2, b 0.75, the word's weight of SPEC-SCORE-14, title and body one field, ties by the text's id |
 | Way 1, *presence* | A part's score is the sum of the weights of the question's words its card says it holds. A word no text holds is left out |
-| Way 2, *counts* | The sum of weight × ln(1 + texts of the part that hold the word), with the part's **true** counts. The design's card carries such counts for frequent words only, so way 2 shows what a fuller card could give and way 1 what the filter alone gives |
+| Way 2, *counts* | The sum of weight × ln(1 + texts of the part that hold the word), with the part's **true** counts. The design's card does not carry these: for a frequent word it holds the largest count in one text and the smallest length ([cards](design/instance-among-others.md#cards)); how many texts hold a word is on the statistics card, for all its words ([distributed search 3](distributed-search.md#where-the-asker-gets-the-counts)). What two other rankings find is under [ways of ranking](#ways-of-ranking-the-testers) |
 | Control | Parts in the order of their digests, whatever the question |
 | Ties of parts | By a digest of the part's id |
 | Asked 1, 5, 20 % | That share of the parts, rounded up |
 | Duplicate pairs | Up to 1,000 marks (`LinkTypeId` 3, "Duplicate" in the dump's `readme.txt`) whose original is in the index, drawn by digest; each marked question's own post is taken out too |
+| The draws | By SHA-256 digests (the first 24 hex digits) of the ids, under a name for each draw. The names, the order of the text ids (site first) and the rules by which a duplicate pair is passed over are in [the script](../../scripts/route_on_paper.py) (`digest`, `cut`) |
 | Spread | Bootstrap over questions, 10,000 draws, 95 %, seed 20261224 |
 | Warning line | The median of the parts left at 1,000, for a required word at 0.1 %, is more than 500 |
 
@@ -91,11 +92,11 @@ In the tables, a figure is followed by its 95 % spread in brackets.
 
 | Figure | 100 parts | 1,000 parts | 10,000 parts |
 | --- | --- | --- | --- |
-| Texts in a part, median | 5,594 | 552 | 35 |
-| Words on a card, median | 27,210 | 6,601 | 1,109 |
+| Texts in a part, median | 5,594 | 551.5 | 35 |
+| Words on a card, median | 27,210.5 | 6,601 | 1,109 |
 | Filter bytes, median | 32,653 | 7,922 | 1,331 |
 | Filter bytes, all parts | 3,266,633 | 8,027,465 | 16,432,064 |
-| Frequent words, median | 1,078 | 1,116 | 383 |
+| Frequent words, median | 1,078.5 | 1,116 | 383 |
 
 ### Required word at 1 in 10,000
 
@@ -199,14 +200,57 @@ In the tables, a figure is followed by its 95 % spread in brackets.
 
 ## The warning line
 
-The draft's words: more than half the parts left at 1,000, for questions with a required word, means that cards are not worth building. **It is not crossed:** the median is 123.5 parts of 1,000 (97 to 148), at the 0.1 % rule. The 90th percentile is 295. At the 1 % rule, reported beside it, the median is 331.5 and the 90th percentile 912. It is a line and no bar.
+The draft's words: more than half the parts left at 1,000, for questions with a required word, means that cards are not worth building.
+
+**At the 0.1 % rule the line could hardly be crossed on a collection of this size.** A required word is then held by at most 566 of the 566,112 texts. If every question's word were held by all 566, and these lay at random, about 431 of 1,000 parts would hold it and about 437 be left: still under 500 (the tester's arithmetic).
+
+| The required word | Parts left at 1,000, median | Questions that leave more than half |
+| --- | --- | --- |
+| Held by 0.1 % of the texts at most (the rule) | 123.5 (97 to 148) | none of the 200, in three draws (the tester's) |
+| Held by 1 % at most (reported beside) | 331.5 (228 to 436.5); 90th percentile 912 | 34 % (the tester's) |
+| The rarest word, no upper limit, 4,869 questions, exact set (the tester's) | 392 | 42 % |
+
+**VT-NET-01's line is not crossed by the rule as written, and the rule as written could hardly fail here.** It is a line and no bar. What it should be measured on is put to the maintainer as [VQ-340](open-questions.md).
+
+## Ways of ranking (the tester's)
+
+Two more ways beside the script's way 1 and way 2, for the questions without a required word. *Third:* the filter for presence, the true count of texts for words frequent in the part, 1 for the others. *Design's card:* the filter, and for frequent words the most BM25 can give for the card's largest count and smallest length. Found of the first 10 at 1 / 5 / 20 % of parts:
+
+| Way | 100 parts | 1,000 parts | 10,000 parts |
+| --- | --- | --- | --- |
+| Way 1, presence | 1.0 / 5.0 / 19.9 % | 1.3 / 7.4 / 29.8 % | 15.4 / 51.2 / 87.4 % |
+| Third | 2.1 / 8.5 / 28.0 % | 7.1 / 19.8 / 47.6 % | 21.8 / 45.2 / 79.5 % |
+| Design's card | 1.2 / 6.8 / 25.9 % | 7.0 / 20.6 / 48.4 % | 31.0 / 62.3 / 90.9 % |
+| Way 2, counts | 2.6 / 9.1 / 30.5 % | 7.4 / 20.9 / 49.7 % | 21.9 / 45.3 / 79.8 % |
+
+The tester's filter has other hash functions than the script's: its way 1 reads 87.4 % where the table above has 87.3 %.
 
 ## To be read with the figures
 
-Plain facts of this run; where a reading is given it is the builder's and was not tested.
+Plain facts of this run; where a reading is given it was not tested beyond what is said.
 
-- **What skipping leaves out.** A part without the required word is skipped, and 44.6 % of the full search's first 10 do not hold that word (68.3 % at 0.01 %, 42.8 % at 1 %, each over the questions that have a required word at that rule). The asker demanded nothing: the rule reads a demand into a title.
+- **What skipping leaves out.** 44.6 % of the full search's first 10 do not hold the required word (68.3 % at 0.01 %, 42.8 % at 1 %, each over the questions that have a required word at that rule). The asker demanded nothing: the rule reads a demand into a title. A part that holds the word in some text is still asked, so what is lost is the share of the first 10 that lies in parts the card rules out, at the 0.1 % rule (the tester's):
+
+| First 10 lying in parts ruled out | 100 parts | 1,000 parts | 10,000 parts |
+| --- | --- | --- | --- |
+| This draw (spread) | 21.5 % (17.5 to 25.5) | 38.4 % (33.9 to 42.8) | 41.9 % (37.2 to 46.6) |
+| Draws 2 and 3 | 27.1, 24.3 % | 44.0, 42.1 % | 49.5, 47.4 % |
+| The first text alone, this draw | 15.0 % | 24.5 % | 26.0 % |
+
+  So the parts left say what a *real* demand would save; they do not say that a title may be routed so.
 - **Presence at 100 parts finds what the control finds** (19.9 % at 20 % of parts). Reading: nearly every part of some 5,600 texts holds each word of a question, so the parts tie and their digests decide.
+- **Way 1 finds more than way 2 at 10,000 parts** when 5 or 20 % are asked (51.2 against 45.3 %, 87.3 against 79.8 %), with fewer texts in the parts asked (10.3 against 14.8 %, 33.7 against 43.5 %).
+- **Bits a word at 10,000 parts (the tester's).** There the filter's 9.6 bits add about 98 parts to an exact median of 122. To add under a tenth would take about 13.9 bits a word with 10 hash functions; the median card would be about 1,930 bytes instead of 1,331.
 - **The control is one fixed set of parts.** The spread is over questions only and does not include the choice of that set. It shows on the duplicate pairs, where the control at 20 % finds 17.3 % to 27.4 % at the three cuts: the originals gather at few owners (574 owners for 1,000 originals; the 10 with most hold 178).
 - **The duplicate pairs** are marks by the site's users, asked by title alone; the full search itself has the original in its first 10 for 16.4 % of them.
-- **One collection, one draw.** The owners, the questions and the parts were each drawn once. No tester has repeated the run.
+- **The spreads are over questions only and do not hold for another draw.** This shows on the duplicate pairs and on the share that lacks the word; the pairs are best read as their distance from the control. Draws 2 and 3 are the tester's:
+
+| Figure | This draw (spread) | Draw 2 | Draw 3 |
+| --- | --- | --- | --- |
+| First 10 that lack the word, 0.1 % | 44.6 % (39.7 to 49.5) | 52.0 % | 50.3 % |
+| Pairs, 1,000 parts, 20 %: presence | 37.2 % (34.2 to 40.2) | 26.5 % | 31.5 % |
+| counts | 39.7 % (36.6 to 42.7) | 42.5 % | 41.1 % |
+| control | 27.4 % (24.7 to 30.2) | 15.8 % | 22.7 % |
+| presence less control, points | 9.8 | 10.7 | 8.8 |
+
+- **One collection.** No second one was counted, and no cut by likeness of owners was made.
