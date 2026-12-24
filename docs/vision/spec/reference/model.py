@@ -6,6 +6,8 @@ product code uses it. It proves that the text, the vectors and this file agree
 with each other. It does not prove that any of them is right: one author wrote
 all three.
 
+It counts on the C reader of JSON: the library's pure Python one takes `{"a":1` + U+0662 + `}` as 12 and `"\\u 041"` as `A`.
+
 The parts, in order: numbers, JSON, schemas, words, the check of a plan and of
 a message, scoring, the order, the first k, a leaf, a merger, counts, coverage,
 pages, the asker. The names SPEC-... are the rules of ../*.md.

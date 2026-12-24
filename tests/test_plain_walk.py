@@ -355,6 +355,16 @@ class RefusalTests(unittest.TestCase):
                 plain_walk.answer(declaration, records, plan())
 
 
+class CatalogueTests(unittest.TestCase):
+    def test_a_line_longer_than_a_message_may_be_is_read(self) -> None:
+        """A catalogue is no message: the limits of part 8 are not asked of its lines."""
+        long = dict(record("p/1"), text="a" * 1048576)
+        data = as_lines(DECLARATION, [long])
+        self.assertGreater(max(map(len, data.split(b"\n"))), 1048576)
+        declaration, records = plain_walk.read_catalogue(data)
+        self.assertEqual(plain_walk.answer(declaration, records, plan())["hits"], ["p/1"])
+
+
 class JsonTests(unittest.TestCase):
     def test_a_number_with_a_point_is_read_by_its_digits(self) -> None:
         for text, value in (("1.0", 1), ("-0.0", 0), ("1e2", 100), ("2500e-2", 25), ("-1.5E1", -15),
@@ -760,10 +770,14 @@ TEXT_PLANS = tuple(
        as_text('"extra":{"a":0.1}'), "{", "[]"]
     + [as_text('"extra":{"a":"\\ud800"}'), as_text('"extra":{"a":' + "[" * 40 + "]" * 40 + "}"),
        as_text('"groups":null'), as_text('"norms":null')]
+    + [as_text(more) for more in ('"groups":1', '"norms":[]', '"title_part":1', '"vector":1', '"k1":17', '"k1":-1',
+                                  '"after":1')]
+    + [as_text(f'"after":{{"place":{{"order":[{score}],"key":"p/1"}},"groups":[]}}') for score in ("0.5", "1.5")]
 )
 
 # The texts the two still answer otherwise: what the model says, and the walk.
 ANSWERED = "answered"
+# Empty since S9-T9. A difference found later, and not mended, is written here: the text, and the two answers.
 LEFT = {}
 
 
@@ -780,6 +794,18 @@ def sized(bytes_wanted: int) -> str:
     return as_text('"extra":{"a":"' + "\u00e9" * (room // 2) + "x" * (room % 2) + '"}')
 
 
+def in_the_models_form(one: dict) -> dict:
+    """A text writes a cursor in the walk's form. The model's holds the same place and groups, and beside them
+    what names the plan, the document, the data and the labels. A document of the key counts as shown."""
+    after = one.get("after")
+    if type(after) is not dict or set(after) != {"place", "groups"} or set(after["place"]) != {"order", "key"}:
+        return one
+    place = dict(after["place"], hash="f" * 32, side=None, passage=0)
+    cursor = {"plan_id": model.plan_id({**one, "after": None}), "place": place, "groups": after["groups"],
+              "data_digest": "0" * 64, "labels_digest": model.labels_digest([])}
+    return {**one, "after": cursor}
+
+
 def read_and_ask_model(world: tuple, text: str) -> list:
     try:
         one = model.read_json(text.encode("utf-8"))
@@ -790,6 +816,8 @@ def read_and_ask_model(world: tuple, text: str) -> list:
             model.check_plan(one)
         except model.Refused as refusal:
             return [{"refused": refusal.code}]
+    if type(one) is dict and one.get("after") is not None:  # that one page, as the walk is asked
+        return ask_model(world, in_the_models_form(one))[:1]
     return ask_model(world, one)
 
 
@@ -803,6 +831,13 @@ def read_and_ask_walk(declaration: dict, records: list, text: str) -> list:
             plain_walk.answer(declaration, records, one)
         except plain_walk.Refused as refusal:
             return [{"refused": refusal.kind}]
+    if type(one) is dict and one.get("after") is not None:  # `ask_walk` would write its own cursor over it
+        try:
+            got = plain_walk.answer(declaration, records, one)
+        except plain_walk.Refused as refusal:
+            return [{"refused": refusal.kind}]
+        after = got["cursor"]
+        return [{"hits": got["hits"], "facets": got["facets"], "groups": None if after is None else after["groups"]}]
     return ask_walk(declaration, records, one)
 
 

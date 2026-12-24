@@ -13,6 +13,10 @@ docs/tasks/S9-T7.md lists each change).
 ONE VALUE FOR EACH NAME (VQ-113). A record holds at most one value of a field.
 A declaration with `many` is refused.
 
+The limits of size, depth and half surrogates (SPEC-MSG-03 and 04) are a
+message's: the walk asks them of its plan file, though inside a `search` a plan
+stands one level down.
+
 It answers plans with neither word groups nor a vector (SPEC-PLAN-09: every
 document that passes, score 0): filters, order, one group cap, facets, `k` and
 later pages. A plan with words, weights or vectors is refused.
@@ -429,8 +433,12 @@ def check_cursor(cursor, order: list, cap) -> None:
         if entry["by"] == "value":
             if not (value is None or is_whole(value)):
                 raise invalid("the place of a value is a whole number or null")
-        elif not (is_whole(value) and value >= 0 and (entry["by"] != "score" or binary32_units(value) is not None)):
-            raise invalid("the place of a score or a step is 0 or more")  # a score is binary32
+        elif entry["by"] == "score":
+            units = binary32_units(value) if type(value) in (int, NotWhole) else None
+            if units is None or units < 0:
+                raise invalid("the place of a score is a binary32 number of 0 or more")
+        elif not (is_whole(value) and value >= 0):
+            raise invalid("the place of a step is a whole number of 0 or more")
     names = []
     for row in check_list(cursor["groups"], 0, CURSOR_GROUPS, "the groups of a cursor"):
         name, number = check_list(row, 2, 2, "a group of a cursor")
@@ -443,9 +451,11 @@ def check_cursor(cursor, order: list, cap) -> None:
 def check_plan(plan, fields: dict) -> dict:
     """The plan with the defaults of part 4, section 2 written out (SPEC-PLAN-02)."""
     check_members(plan, REQUIRED_FIELDS, PLAN_FIELDS, "the plan")  # SPEC-PLAN-04
-    for name in ("groups", "norms"):  # the plan's schema takes no null here; form before scope
-        if name in plan and plan[name] is None:
-            raise invalid(f"{name} is not null")
+    # Form before scope, for the members the question of scope names; what stands inside them is not looked at.
+    for name, kinds in (("groups", (list,)), ("norms", (dict,)), ("title_part", (dict, type(None))),
+                        ("vector", (dict, type(None)))):
+        if name in plan and type(plan[name]) not in kinds:
+            raise invalid(f"{name} has not the form of the plan's schema")
     scoring = plan["scoring"]
     if type(scoring) is not str or not re.fullmatch(r"[a-z][a-z0-9.-]{0,63}", scoring):
         raise invalid("scoring is a name with a version")
@@ -465,6 +475,8 @@ def check_plan(plan, fields: dict) -> dict:
         k1_units = binary32_units(plan["k1"]) if type(plan["k1"]) in (int, NotWhole) else None
         if k1_units is None:
             raise invalid("k1 is a binary32 number")  # SPEC-MSG-06: `1.2` is none
+        if k1_units != 0 and not 2 ** (UNIT_BITS - 20) <= k1_units <= 2 ** (UNIT_BITS + 4):
+            raise invalid("k1 is 0, or from 2^-20 to 16")  # the plan's schema
     if k1_units != DEFAULT_K1_UNITS or plan.get("norms", {}) != {} \
             or plan.get("groups", []) != [] or plan.get("title_part") is not None or plan.get("vector") is not None:
         raise Refused("not_in_this_walk", "a plan with words, weights or a vector")
@@ -567,7 +579,12 @@ def page(plan: dict, records: list) -> dict:
             found.append((rank(order, place, path), path, values, place))
     found.sort(key=lambda item: item[0])
 
-    start = None if after is None else rank(order, after["place"]["order"], after["place"]["key"])
+    start = None
+    if after is not None:
+        # A score of a place is compared as its count of 2^-149; the walk's own scores are all 0.
+        place = [binary32_units(value) if entry["by"] == "score" else value
+                 for entry, value in zip(entries_of(order), after["place"]["order"])]
+        start = rank(order, place, after["place"]["key"])
     shown = dict(after["groups"]) if after is not None else {}  # SPEC-MERGE-09
     hits, last = [], None
     for at, path, values, place in found:  # SPEC-MERGE-04: walk down, then cut at k
