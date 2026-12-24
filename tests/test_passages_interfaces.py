@@ -576,6 +576,18 @@ class PassagesInterfaceTests(unittest.TestCase):
                     self.assertEqual(done.returncode, 2)
                     self.assertIn(words, done.stderr)
                     self.assertEqual(done.stdout, "")
+        # `read_chunk` takes neither field: a chunk it reads without them is refused with them.
+        chunk = {"chunk_id": abi.query("folder", base)["results"][0]["chunk_id"]}
+        for extra in ({}, {"per_file": 3}, {"collapse": "exact"}):
+            line = json.dumps({"jsonrpc": "2.0", "id": 0, "method": "read_chunk", "params": chunk | extra})
+            done = subprocess.run([str(self.binary), "serve", str(self.index)], input=line + "\n",
+                                  capture_output=True, text=True, timeout=300)
+            with self.subTest(read_chunk=extra):
+                reply = json.loads(done.stdout)
+                if extra:
+                    self.assertIn(f'unknown field "{next(iter(extra))}"', reply["error"].get("data") or reply["error"]["message"])
+                else:
+                    self.assertEqual(reply["result"]["chunk_id"], chunk["chunk_id"])
 
 
     # --- rework 1 ----------------------------------------------------------------------
@@ -623,7 +635,10 @@ class PassagesInterfaceTests(unittest.TestCase):
         other = 5 if first == 1 else 1
         self.assertIn(first, (1, 5))
         self.assertEqual(plain[:3], [("notes/twice.md", first, 1), ("notes/twice.md", other, 2), ("notes/twice.md", 9, 3)])
-        exact = passages(abi.query("folder", request | {"collapse": "exact"}))
+        report = abi.query("folder", request | {"collapse": "exact"})
+        # The report echoes both fields when both are set.
+        self.assertEqual((report["request"].get("per_file"), report["request"].get("collapse")), (3, "exact"))
+        exact = passages(report)
         self.assertEqual([(r[0], r[1], r[3]) for r in exact[:2]], [("notes/twice.md", first, 1), ("notes/twice.md", 9, 2)])
         self.assertEqual(exact[0][4], [("r-legacy", "notes/twice.md", other, other + 3)])
         for value in self.reference(self.py_index, request | {"collapse": "exact"}):

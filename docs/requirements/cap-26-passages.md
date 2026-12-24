@@ -53,7 +53,7 @@ CFT.
   `contracts/search-tool.schema.json` (CON-01): in each result `same_file_rank`, `also_in`, `also_in_more`
   (optional); CON-01's request echo `per_file` and `collapse`.
 - C header: a "Contract 2.13.0" paragraph, `ss_query`'s options and result comments; no declaration changes.
-- Backward compatibility: contracts 2.12.0 → **2.13.0** and Dart 0.13.24 → **0.14.0** (numbered when the branch was brought up to `main`, 23 Dec 2026), minor steps (additive
+- Backward compatibility: contracts 2.12.0 → **2.13.0** and Dart 0.13.25 → **0.14.0** (numbered when the branch was brought up to `main`, 23 Dec 2026, and again onto 0.13.25, 24 Dec 2026), minor steps (additive
   optional fields; `CONTRIBUTING.md`). A caller that sends neither field gets the same bytes; the new result fields
   are written last in each result, so no existing key moves. No index format change and no rebuild.
 
@@ -110,8 +110,11 @@ scorer `scripts/text_search_score.py`):
   20 (the verifier's measurement, repeated): `per_file = 3` gives `both`/typed 124 and 128 complete against the
   defaults' 111 and 116, `both`/query 139 and 139 against 128 and 128; at 20 it loses syn-06 and table-06 typed.
 - Security / isolation: `also_in` in scope only, tested on every interface with a scope or a principal.
-- Performance: NFR-21; timed on 23 Dec 2026 (S6-T27 ruling U6). The acceptance figures above are unchanged on
-  the head brought up to `main` (the judged set's outputs run again).
+- Performance: NFR-21; timed on 23 Dec 2026 (S6-T27 ruling U6). On 24 Dec 2026, against `main` at 0.13.25 with neither
+  field sent (a Mac, two 10,200-file corpora, 60 pairs), `content` read +0.27 % and +0.29 % in the builder's run and
+  +0.21 % and -0.09 % in the tester's, on the natural and the term-heavy corpus; zero is inside every `content`
+  interval (S6-T27, the Report of the refresh and "Test, after the refresh"). The acceptance figures above are
+  unchanged on the head brought up to `main` (the judged set's outputs run again).
 
 ## 10. Evidence plan (step 8)
 

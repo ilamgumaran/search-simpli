@@ -740,7 +740,7 @@ test "collapse: the copy kept is the best-ranked, not the first by document orde
 }
 
 const gaskets = [_]File{
-    .{ .root = "home", .path = "quibble-gasket.md", .text = "## One\n\nA quibble gasket for the lid.\n\n## Two\n\nA quibble gasket for the pan.\n\n## Three\n\nA quibble gasket for the urn.\n" },
+    .{ .root = "home", .path = "quibble-gasket.md", .text = "## One\n\nA quibble gasket for the lid.\n\n## Two\n\nA quibble gasket for the pan.\n\n## Three\n\nA quibble gasket for the urn, with a cord and a hook.\n" },
     .{ .root = "home", .path = "tins.md", .text = "# Tins\n\nOne tin has no lid.\n" },
 };
 
@@ -777,7 +777,7 @@ const crowd = [_]File{
 test "collapse: a result found past candidate_k shows no rank" {
     var fixture = try Fixture.open(&crowd);
     defer fixture.close();
-    for ([_]usize{ 2, 10 }) |candidate_k| {
+    for ([_]usize{ 2, 4, 10 }) |candidate_k| {
         const a = std.testing.allocator;
         const options = try std.fmt.allocPrint(a, "{{\"retrieval_mode\":\"lexical\",\"search_field\":\"both\",\"collapse\":\"exact\",\"candidate_k\":{d}}}", .{candidate_k});
         defer a.free(options);
@@ -791,7 +791,7 @@ test "collapse: a result found past candidate_k shows no rank" {
         for ([_][]const u8{ "lexical", "filename" }) |channel| {
             const rank = ranking.get(channel).?.object.get("rank").?;
             try std.testing.expect(ranking.get(channel).?.object.get("score").?.float > 0);
-            std.testing.expectEqual(candidate_k == 2, rank == .null) catch |err| {
+            std.testing.expectEqual(candidate_k < 5, rank == .null) catch |err| {
                 std.debug.print("candidate_k {d}, {s}: {s}\n", .{ candidate_k, channel, report });
                 return err;
             };

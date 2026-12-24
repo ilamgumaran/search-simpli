@@ -1,7 +1,7 @@
 # Tool schemas: one request schema, three provider shapes
 
-S3-T5; twelve tools at contract 2.12.0 (nine at 2.0.0; `scan` since 2.10.0, `profile` and
-`folder_profile` since 2.11.0; since 2.12.0 `apply_changes`' result has `published`, `false` and present only when the
+S3-T5; twelve tools at contract 2.13.0 (nine at 2.0.0; `scan` since 2.10.0, `profile` and
+`folder_profile` since 2.11.0; `search_knowledge`'s `per_file` and `collapse` since 2.13.0; since 2.12.0 `apply_changes`' result has `published`, `false` and present only when the
 call changed nothing and kept its generation, whose number `generation` then is). Each of the twelve folder-knowledge tools has two JSON
 Schema 2020-12 files in `contracts/tools/`:
 
