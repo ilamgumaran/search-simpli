@@ -131,7 +131,14 @@ def hits_of(value: bytes) -> list[Hit] | None:
         hits = []
         for row in rows:
             where = row.get("citation") or row
-            score = row["score"] if "score" in row else row["ranking"]["lexical"]["score"]
+            # BM25 where the row has it: in `content` `score` is the fused rank's
+            ranking = row.get("ranking") or {}
+            if "lexical_score" in row:
+                score = row["lexical_score"]
+            elif ranking.get("lexical") and "filename" not in ranking:
+                score = ranking["lexical"]["score"]
+            else:
+                score = row["score"]
             file = (row.get("root_id"), where["path"])
             lines = (where.get("start_line"), where.get("end_line"))
             label = f"{file[0] + ':' if file[0] else ''}{file[1]}:{lines[0]}-{lines[1]}"
@@ -204,6 +211,7 @@ def order_report(answers: dict, may_differ, private, out) -> None:
             for kind in rows:
                 rows[kind] += [f"{key}: {line}" for line in found[kind]]
     print("order report: A is old, B is new; scores are f32; ulp is the distance in units in the last place", file=out)
+    print("`cli query` in content gives the fused score only: its distances there are not BM25's", file=out)
     for title, lines in (("places changed", places), ("pairs of one file", rows["one file"]),
                          ("pairs of two files", rows["two files"]), ("scores that moved", rows["moved"]),
                          ("in one list only", rows["one list only"]),

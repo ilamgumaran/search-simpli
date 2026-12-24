@@ -52,11 +52,16 @@ above changes.
   files and answers that are not JSON are compared whole.
 
 An answer whose result lists are all empty counts as one without results,
-however long it is (S9-T11 ruling 14).
+however long it is (S9-T11 ruling 14), and so does a refusal. The exit status
+of each server is one more answer; its stderr is not compared. The built-in
+set also asks `scan` with two context lines, and `find` one hit a page,
+following the first cursor once. On D-LOCAL the bytes of an answer are printed
+for no case. Every run prints the SHA-256 of the programs and libraries.
 
 Exit status: 0 every answer is the same, 1 an answer differs, 2 the run is
-vacuous (a surface gave no answer with results, so a green would say nothing)
-or could not run. Nothing is read from any path but the ones given.
+vacuous (a surface gave no answer with results, so a green would say nothing),
+a door of a named set refused an answer, there was no question, or the run
+could not be made. Nothing is read from any path but the ones given.
 """
 
 from __future__ import annotations
@@ -72,6 +77,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import traceback
 from pathlib import Path
 from typing import NamedTuple
 
@@ -153,20 +159,29 @@ class Answers:
         self.items[key] = value
 
 
-def run(argv: list[str], timeout: int = 120, stdin: bytes | None = None) -> bytes:
-    done = subprocess.run(argv, capture_output=True, input=stdin, timeout=timeout)
+def run(argv: list[str], timeout: int = 120) -> bytes:
+    done = subprocess.run(argv, capture_output=True, stdin=subprocess.DEVNULL, timeout=timeout)
     # the exit status and stderr are part of the answer: a refusal is an answer
     return done.stdout + b"\n--stderr--\n" + done.stderr + b"\n--exit " + str(done.returncode).encode() + b"\n"
 
 
-def rpc_session(argv: list[str], lines: list[dict], timeout: int = 120) -> list[bytes]:
-    """One server process, one request per line; the response lines in order."""
+def rpc_session(argv: list[str], lines: list[dict], timeout: int = 120) -> tuple[list[bytes], int]:
+    """One server process, one request per line: the response lines in order,
+    and how the process ended."""
     payload = b"".join(json.dumps(line, ensure_ascii=False).encode("utf-8") + b"\n" for line in lines)
     done = subprocess.run(argv, input=payload, capture_output=True, timeout=timeout)
     out = done.stdout.split(b"\n")
     if out and out[-1] == b"":
         out.pop()
-    return out
+    return out, done.returncode
+
+
+def next_cursor(answer: bytes) -> str | None:
+    try:
+        cursor = json.loads(answer.partition(b"\n--stderr--\n")[0]).get("next_cursor")
+    except (ValueError, AttributeError):
+        return None
+    return cursor if isinstance(cursor, str) else None
 
 
 def cli_surfaces(binary: str, index: Path, folder: Path, queries: list[str], files: list[tuple[str, str]], into: Answers) -> None:
@@ -184,6 +199,12 @@ def cli_surfaces(binary: str, index: Path, folder: Path, queries: list[str], fil
         for mode in ("phrase", "prefix"):
             into.add(f"cli find[{n}] {mode}", run([b, "find", i, q, "--mode", mode, "--json"]))
         into.add(f"cli scan[{n}]", run([b, "scan", i, q.strip('"*'), "--json"]))
+    into.add("cli scan context", run([b, "scan", i, queries[0].strip('"*'), "--json", "--context", "2"]))
+    page = [b, "find", i, queries[0], "--json", "--page-size", "1"]
+    into.add("cli find page", run(page))
+    cursor = next_cursor(into.items["cli find page"])
+    if cursor:
+        into.add("cli find next", run([*page, "--cursor", cursor]))
     into.add("cli roots", run([b, "roots", i, "--json"]))
     into.add("cli list-files", run([b, "list-files", i, "--json"]))
     into.add("cli list-files page", run([b, "list-files", i, "--json", "--page-size", "2"]))
@@ -199,7 +220,8 @@ def cli_surfaces(binary: str, index: Path, folder: Path, queries: list[str], fil
 
 def index_files_listed(binary: str, index: Path, limit: int = 4) -> list[tuple[str, str]]:
     """The first files an existing index lists, as (root_id, path)."""
-    done = subprocess.run([binary, "list-files", str(index), "--json", "--page-size", str(limit)], capture_output=True, timeout=300)
+    done = subprocess.run([binary, "list-files", str(index), "--json", "--page-size", str(limit)],
+                          capture_output=True, stdin=subprocess.DEVNULL, timeout=300)
     if done.returncode != 0:
         return []
     listed = json.loads(done.stdout)
@@ -256,13 +278,22 @@ def rpc_requests(queries: list[str], files: list[tuple[str, str]], ids: list[str
     return reqs
 
 
+def answered(server: str, lines: list[bytes], reqs: list[dict]) -> None:
+    """A server that ends early is not a shorter list of equal answers."""
+    expected = sum(1 for r in reqs if "id" in r)
+    if len(lines) < expected:
+        raise Incomplete(f"{server} ended early: {len(lines)} answers to {expected} requests")
+
+
 def serve_surfaces(binary: str, index: Path, queries: list[str], files: list[tuple[str, str]], ids: list[str], into: Answers) -> None:
     reqs = rpc_requests(queries, files, ids)
     for scope, extra in (("open", []), ("roots", ["--roots", "shelf,cellar"]), ("labels", ["--labels", "keepers"])):
-        lines = rpc_session([binary, "serve", str(index), *extra], reqs)
+        lines, status = rpc_session([binary, "serve", str(index), *extra], reqs)
+        answered(f"serve[{scope}]", lines, reqs)
         for n, (req, line) in enumerate(zip(reqs, lines)):
             into.add(f"serve[{scope}] #{n} {req['method']}", line)
         into.add(f"serve[{scope}] count", str(len(lines)).encode())
+        into.add(f"serve[{scope}] exit", str(status).encode())
 
 
 def mcp_surfaces(binary: str, index: Path, queries: list[str], files: list[tuple[str, str]], ids: list[str], into: Answers) -> None:
@@ -296,9 +327,11 @@ def mcp_surfaces(binary: str, index: Path, queries: list[str], files: list[tuple
     call("index_status", {})
     call("folder_profile", {})
     call("list_files", {})
-    lines = rpc_session([binary, "mcp", str(index), "--roots", "shelf,loft,cellar"], reqs)
+    lines, status = rpc_session([binary, "mcp", str(index), "--roots", "shelf,loft,cellar"], reqs)
+    answered("mcp", lines, reqs)
     for k, line in enumerate(lines):
         into.add(f"mcp #{k}", line)
+    into.add("mcp exit", str(status).encode())
 
 
 def library_surfaces(lib_path: str, index: Path, queries: list[str], files: list[tuple[str, str]], ids: list[str], into: Answers) -> None:
@@ -320,7 +353,7 @@ def library_surfaces(lib_path: str, index: Path, queries: list[str], files: list
         getattr(lib, name).restype = ctypes.c_void_p
     handle = lib.ss_open(str(index).encode())
     if not handle:
-        raise SystemExit(f"ss_open failed: {lib.ss_last_error().decode()}")
+        raise Incomplete(f"ss_open failed: {lib.ss_last_error().decode()}")
 
     def take(pointer: int | None) -> bytes:
         if not pointer:
@@ -389,7 +422,7 @@ def load_set(name: str, base: Path):
     if name == "D-J2":
         made = base / "made"
         done = subprocess.run([sys.executable, str(fixtures / "j2" / "generate.py"), "--out", str(made)],
-                              capture_output=True, timeout=600)
+                              capture_output=True, stdin=subprocess.DEVNULL, timeout=600)
         committed = (fixtures / "j2" / "judgments.json").read_bytes()
         if done.returncode != 0 or (made / "judgments.json").read_bytes() != committed:
             raise Incomplete("D-J2: the maker does not give the committed judgments")
@@ -505,13 +538,15 @@ def set_surfaces(binary: str, lib_path: str | None, index: Path, folder: Path, q
                  if command == "mcp" else {"jsonrpc": "2.0", "id": n, "method": method, "params": params}
                  for n, (_, _, method, params) in enumerate(chosen, 1)]
         try:
-            got = rpc_session([binary, command, str(index)], head + lines, timeout=900)[len(head):]
+            got, status = rpc_session([binary, command, str(index)], head + lines, timeout=900)
         except subprocess.TimeoutExpired:
             raise Incomplete(f"timed out: {command}") from None
+        got = got[len(head):]
         if len(got) != len(lines):
             raise Incomplete(f"{command} ended early: {len(got)} answers to {len(lines)} requests")
         for (_, name, _, _), line in zip(chosen, got):
             into.add(name, line)
+        into.add(f"{command}[run] exit", str(status).encode())
     if lib_path:
         set_library(lib_path, index, questions, into, key)
 
@@ -569,6 +604,8 @@ def not_asked(questions: list[Question], library: bool) -> list[str]:
     if scans:
         lines.append(f"scan doors: {4 * scans} askings each in another field (scan cannot say a field)")
     lines.append(f"scan doors: {6 * (n - scans)} askings each of questions that are not scan cases")
+    lines.append("outline, read_span, profile, list_files, roots, folder_profile, read_chunk, list_sources, "
+                 "index_status, ss_status, ss_evidence: no named set asks these")
     if not library:
         lines.append("C library: no --lib-a and --lib-b")
     return lines
@@ -583,10 +620,13 @@ def run_set(args, work: Path, out) -> int:
     answers, private, cleanup = {}, {}, lambda: None
     try:
         folder, questions, index, cleanup = load_set(args.queries, base)
+        if not questions:
+            raise Incomplete(f"no questions: {args.queries} holds none")
         indexes = {}
         for name, binary in (("A", args.a), ("B", args.b)):
             indexes[name] = base / f"index-{name}"
-            done = subprocess.run(index(binary, indexes[name]), capture_output=True, timeout=600)
+            done = subprocess.run(index(binary, indexes[name]), capture_output=True, stdin=subprocess.DEVNULL,
+                                  timeout=600)
             if done.returncode != 0:
                 print(f"indexing failed for {name}: {done.stderr.decode('utf-8', 'replace')[:300]}", file=out)
                 return 2
@@ -594,9 +634,6 @@ def run_set(args, work: Path, out) -> int:
         for name, binary, lib in (("A", args.a, args.lib_a), ("B", args.b, args.lib_b)):
             answers[name] = Answers(name)
             set_surfaces(binary, lib, indexes[name], folder, questions, answers[name], private)
-    except Incomplete as problem:
-        print(f"INCOMPLETE: {problem}", file=out)
-        return 2
     finally:
         cleanup()
     held = [q.qid for q in questions if q.held]
@@ -622,36 +659,71 @@ def surface_of(key: str) -> str:
     return m.group(1) if m else key
 
 
+def refused(value: bytes) -> bool:
+    """A refusal: a command that ended other than 0, an error, or an MCP result
+    with `isError`."""
+    body, mark, rest = value.decode("utf-8", "replace").partition("\n--stderr--\n")
+    if mark and not rest.endswith("\n--exit 0\n"):
+        return True
+    if body.startswith("ERROR"):
+        return True
+    try:
+        doc = json.loads(body)
+    except ValueError:
+        return False
+    if not isinstance(doc, dict):
+        return False
+    result = doc.get("result")
+    return doc.get("error") is not None or doc.get("isError") is True \
+        or (isinstance(result, dict) and result.get("isError") is True)
+
+
 def has_results(value: bytes) -> bool:
-    """An answer that says something: not an error, not an empty list."""
-    text = value.decode("utf-8", "replace")
-    if "--exit " in text:
-        text = text.split("--stderr--")[0]
-    if not text.strip() or '"error"' in text[:200] or text.startswith("ERROR"):
+    """An answer that says something: not a refusal, not an empty list."""
+    text = value.decode("utf-8", "replace").partition("\n--stderr--\n")[0]
+    if not text.strip() or refused(value):
         return False
     listed = r'"(results|hits|files|items|evidence)"\s*:\s*\[\s*'
     return not re.search(listed + r"\]", text) or bool(re.search(listed + r"[^\]\s]", text))
 
 
-def compare(a: Answers, b: Answers, out, may_differ=(), private=frozenset()) -> tuple[int, int, dict[str, list[int]]]:
+def show_difference(a_name: str, a: bytes, b_name: str, b: bytes | None, hide: bool, out) -> None:
+    """Where two answers first differ, their lengths and, unless hidden, their
+    bytes from about 100 before that place."""
+    other = b or b""
+    at = next((i for i, (x, y) in enumerate(zip(a, other)) if x != y), min(len(a), len(other)))
+    print(f"  first differing byte at offset {at}; lengths {a_name} {len(a)}, {b_name} "
+          f"{'<missing>' if b is None else len(b)}", file=out)
+    if not hide:
+        for name, value in ((a_name, a), (b_name, b if b is not None else b"<missing>")):
+            start = max(0, at - 100) if value != b"<missing>" else 0
+            print(f"  {name}: {value[start:start + 300]!r}", file=out)
+
+
+def compare(a: Answers, b: Answers, out, may_differ=(), private=frozenset(),
+            hide: bool = False) -> tuple[int, int, dict[str, list[int]]]:
     keys = list(a.items)
     differing = 0
     per: dict[str, list[int]] = {}
     for key in keys:
         s = surface_of(key)
-        rec = per.setdefault(s, [0, 0, 0])  # answers, with results, differing
+        rec = per.setdefault(s, [0, 0, 0, 0, 0])  # answers, with results, differing, refused, asked
         rec[0] += 1
-        if has_results(a.items[key]):
-            rec[1] += 1
+        if not key.endswith((" count", " exit")):  # a server's own lines answer no question
+            rec[4] += 1
+            rec[1] += has_results(a.items[key])
+            rec[3] += refused(a.items[key]) or (key in b.items and refused(b.items[key]))
         if key not in b.items or set_aside(a.items[key], may_differ) != set_aside(b.items[key], may_differ):
             rec[2] += 1
             differing += 1
             print(f"DIFFERENT {key}", file=out)
             if key in private:
                 print("  held-out case: its answers are not printed", file=out)
+            if key in private and not hide:
                 continue
-            print(f"  {a.name}: {a.items[key][:300]!r}", file=out)
-            print(f"  {b.name}: {b.items.get(key, b'<missing>')[:300]!r}", file=out)
+            other = b.items.get(key)
+            show_difference(a.name, set_aside(a.items[key], may_differ), b.name,
+                            None if other is None else set_aside(other, may_differ), hide, out)
     for key in b.items:
         if key not in a.items:
             differing += 1
@@ -686,12 +758,18 @@ def compare_index_files(indexes: dict, out) -> int:
 
 
 def report(args, answers: dict, index_difference: int, private, out) -> int:
-    total, differing, per = compare(answers["A"], answers["B"], out, args.may_differ, private)
-    vacuous = [s for s, (n, withr, d) in sorted(per.items()) if withr < args.min_with_results]
+    named = args.queries in SETS
+    total, differing, per = compare(answers["A"], answers["B"], out, args.may_differ, private,
+                                    args.queries == "D-LOCAL")
+    vacuous = [s for s, (n, withr, d, ref, asked) in sorted(per.items()) if asked and withr < args.min_with_results]
+    refusing = [s for s, rec in sorted(per.items()) if rec[3]]
     print(f"answers compared: {total}; differing: {differing}; index files differing: {index_difference}", file=out)
-    for s, (n, withr, d) in sorted(per.items()):
-        print(f"  {s:28s} answers {n:4d}  with results {withr:4d}  differing {d}", file=out)
+    for s, (n, withr, d, ref, asked) in sorted(per.items()):
+        print(f"  {s:28s} answers {n:4d}  with results {withr:4d}  differing {d}  refused {ref}", file=out)
     print(f"digest A {digest(answers['A'])} B {digest(answers['B'])}", file=out)
+    print("not compared: the stderr of `serve` and `mcp`", file=out)
+    print("not asked: vector and hybrid mode; scan in another mode or case; list_files past its first page; "
+          "read_span with context lines; an index changed by a second apply", file=out)
     if args.may_differ:
         only = sum(1 for k, v in answers["A"].items.items()
                    if v != answers["B"].items.get(k) and not differs(answers, k, args.may_differ))
@@ -701,6 +779,9 @@ def report(args, answers: dict, index_difference: int, private, out) -> int:
     if differing or index_difference:
         print("RED", file=out)
         return 1
+    if named and refusing:
+        print("REFUSED: a door of a named set refused an answer: " + ", ".join(refusing), file=out)
+        return 2
     if vacuous:
         print("VACUOUS: no answer with results on " + ", ".join(vacuous), file=out)
         return 2
@@ -725,13 +806,33 @@ def main(argv: list[str] | None = None, out=None) -> int:
     args = ap.parse_args(argv)
     if args.queries in SETS and (args.index or args.folder):
         ap.error(f"--queries {args.queries} makes its own folder: no --index or --folder")
+    try:
+        for name, path in (("a", args.a), ("b", args.b), ("lib-a", args.lib_a), ("lib-b", args.lib_b)):
+            if path:
+                content = Path(shutil.which(path) or path).read_bytes()
+                print(f"sha256 {name}: {hashlib.sha256(content).hexdigest()}", file=out)
+        return compare_builds(args, out)
+    except Incomplete as problem:
+        print(f"INCOMPLETE: {problem}", file=out)
+    except subprocess.TimeoutExpired:  # its message would print the command, question and all
+        print("INCOMPLETE: a program did not end in time", file=out)
+    except OSError as problem:  # names paths only
+        print(f"INCOMPLETE: {type(problem).__name__}: {problem}", file=out)
+    except Exception as problem:  # any other message may hold a question or an answer
+        where = traceback.extract_tb(problem.__traceback__)[-1]
+        print(f"INCOMPLETE: {type(problem).__name__} at {Path(where.filename).name}:{where.lineno}", file=out)
+    return 2
 
-    own = tempfile.TemporaryDirectory() if not args.work else None
+
+def compare_builds(args, out) -> int:
+    own =tempfile.TemporaryDirectory() if not args.work else None
     work = Path(args.work or own.name)
     work.mkdir(parents=True, exist_ok=True)
     if args.queries in SETS:
         return run_set(args, work.resolve(), out)
     queries = json.loads(Path(args.queries).read_text()) if args.queries else QUERIES
+    if not queries:
+        raise Incomplete("no questions: the list is empty")
     files = [("shelf", "notes/quillard-ledger.md"), ("shelf", "plain.txt"), ("loft", "attic/keep.md"), ("cellar", "bin/rack.md")]
     answers = {}
     builds = {"A": (args.a, args.lib_a), "B": (args.b, args.lib_b)}
@@ -748,7 +849,8 @@ def main(argv: list[str] | None = None, out=None) -> int:
         indexes = {}
         for name, (binary, _) in builds.items():
             target = work / f"index-{name}"
-            done = subprocess.run([binary, "apply", str(target), "--changes", str(request), "--filename-index"], capture_output=True, timeout=300)
+            done = subprocess.run([binary, "apply", str(target), "--changes", str(request), "--filename-index"],
+                                  capture_output=True, stdin=subprocess.DEVNULL, timeout=300)
             if done.returncode != 0:
                 print(f"apply failed for {name}: {done.stderr.decode()[:300]}", file=out)
                 return 2

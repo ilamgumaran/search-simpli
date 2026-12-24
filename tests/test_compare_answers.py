@@ -18,8 +18,11 @@ else one `zig build --prefix <tmp>`; `SEARCH_SIMPLI_NO_ZIG=1` (CI) skips. All
 content is invented."""
 
 import contextlib
+import hashlib
 import io
+import json
 import os
+import platform
 import re
 import shutil
 import stat
@@ -238,6 +241,47 @@ def script(folder: Path, name: str, text: str) -> Path:
     return path
 
 
+def local_cases() -> list[dict]:
+    return json.loads((ROOT / "fixtures" / "local-context" / "cases.json").read_text(encoding="utf-8"))["cases"]
+
+
+# A stand-in that needs no engine: every answer holds one result. `how` is the one
+# thing it does otherwise.
+PLAIN = """#!{python}
+import json, os, sys
+how = {how!r}
+full = {{"results": [1], "next_cursor": "1:1"}}
+if how == "other":
+    full["mark"] = "zq-mark"
+args = sys.argv[1:]
+if args[0] in ("apply", "index"):
+    target = args[1] if args[0] == "apply" else args[args.index("--out") + 1]
+    os.makedirs(target, exist_ok=True)
+    if how == "extra-file":
+        open(os.path.join(target, "extra"), "w").close()
+elif args[0] in ("serve", "mcp"):
+    requests = [json.loads(line) for line in sys.stdin.readlines()]
+    requests = [r for r in requests if "id" in r]
+    if how == "short":
+        requests = requests[:-1]
+    for r in requests:
+        reply = {{"jsonrpc": "2.0", "id": r["id"], "result": full}}
+        if how == "refuses" or how == "refuses-filename" and '"filename"' in json.dumps(r):
+            reply = {{"jsonrpc": "2.0", "id": r["id"], "error": {{"code": -1}}}}
+        if how == "is-error" and args[0] == "mcp":
+            reply["result"] = dict(full, isError=True)
+        print(json.dumps(reply))
+    if how == "extra-line" and args[0] == "mcp":
+        print(json.dumps(full))
+    sys.stdout.flush()
+    if how == "crashes":
+        sys.stderr.write("panic\\n")
+        sys.exit(3)
+else:
+    print(json.dumps(full))
+"""
+
+
 def run_compare(a: Path, b: Path, work: str, *options: str, take=None, plant: str = "") -> tuple[int, str]:
     """`compare_answers.main`; `take` chooses the questions of a named set."""
     out, load = io.StringIO(), compare_answers.load_set
@@ -441,22 +485,311 @@ class SetsAndFaultsTests(unittest.TestCase):
         self.assertIn("fields that may differ: generation, time_ms; answers that differ only there: 1", text)
 
     def test_a_held_out_case_is_named_by_its_id_and_nothing_else(self) -> None:
-        held: list = []
-
-        def only_held(questions):
-            held.extend([q for q in questions if q.held][:2])
-            return held[-2:]
-
-        status, text = self.run_on("--queries", "D-LOCAL", "--order-report", take=only_held, plant="query:drop")
+        cases = local_cases()
+        held = [c for c in cases if c["split"] != "tuning"][:2]
+        tuning = [c for c in cases if c["split"] == "tuning"][:2]
+        chosen = {c["id"] for c in held + tuning}
+        status, text = self.run_on("--queries", "D-LOCAL", "--order-report",
+                                   take=lambda q: [x for x in q if x.qid in chosen], plant="query:drop")
         self.assertEqual(status, 1, text)
-        self.assertIn("held-out case: its answers are not printed", text)
+        self.assertIn("set D-LOCAL: questions asked 4; held out 2\n", text)
+        lines = text.splitlines()
+        noticed = {re.search(r"\[(.*?)\]", lines[n - 1]).group(1)
+                   for n, line in enumerate(lines) if line == "  held-out case: its answers are not printed"}
         caught = {re.search(r"\[(.*?)\]", key).group(1) for key in self.differing(text)}
-        self.assertTrue(caught)
-        self.assertIn(f"held-out cases with a differing answer: {len(caught)} of 2: {', '.join(sorted(caught))}", text)
-        for question in held:
-            self.assertNotIn(question.text, text)
-        self.assertNotIn("club/", text)
-        self.assertNotIn("home/", text)
+        self.assertTrue(noticed)
+        self.assertEqual(noticed, caught & {c["id"] for c in held})
+        self.assertIn(f"held-out cases with a differing answer: {len(noticed)} of 2: {', '.join(sorted(noticed))}", text)
+        for case in held:
+            self.assertNotIn(case["request"]["query"], text)
+        for line in lines:
+            if any(f"[{c['id']}]" in line for c in held):
+                self.assertNotIn("club/", line)
+        self.assertNotIn("  A: b", text)
+        self.assertNotIn("  B: b", text)
+
+
+class JudgementTests(unittest.TestCase):
+    """Rulings 17 to 25: what GREEN may say. No engine is needed."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.scratch = tempfile.TemporaryDirectory()
+        cls.folder = Path(cls.scratch.name)
+        cls.questions = cls.folder / "questions.json"
+        cls.questions.write_text('["quillard"]', encoding="utf-8")
+        cls.made: dict[str, Path] = {}
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.scratch.cleanup()
+
+    def plain(self, how: str = "") -> Path:
+        if how not in self.made:
+            self.made[how] = script(self.folder, f"searchd-{how or 'plain'}",
+                                    PLAIN.format(python=sys.executable, how=how))
+        return self.made[how]
+
+    def run_on(self, *options: str, a: str = "", b: str = "", take=None) -> tuple[int, str]:
+        return run_compare(self.plain(a), self.plain(b), tempfile.mkdtemp(dir=self.scratch.name), *options,
+                           take=take)
+
+    def builtin(self, **how) -> tuple[int, str]:
+        return self.run_on("--queries", str(self.questions), **how)
+
+    def text_set(self, **how) -> tuple[int, str]:
+        return self.run_on("--queries", "D-TEXT", take=lambda q: q[:2], **how)
+
+    def test_the_stand_in_against_itself_is_green(self) -> None:
+        for status, text in (self.builtin(), self.text_set()):
+            self.assertEqual(status, 0, text)
+            self.assertIn("not compared: the stderr of `serve` and `mcp`", text)
+
+    def test_a_server_that_crashes_after_its_last_answer_is_red(self) -> None:
+        for (status, text), keys in ((self.builtin(b="crashes"), ("serve[open] exit", "mcp exit")),
+                                     (self.text_set(b="crashes"), ("serve[run] exit", "mcp[run] exit"))):
+            self.assertEqual(status, 1, text)
+            for key in keys:
+                self.assertIn(f"DIFFERENT {key}\n", text)
+
+    def test_no_question_is_not_green(self) -> None:
+        empty = self.folder / "none.json"
+        empty.write_text("[]", encoding="utf-8")
+        for status, text in (self.run_on("--queries", str(empty)),
+                             self.run_on("--queries", "D-TEXT", take=lambda q: [])):
+            self.assertEqual(status, 2, text)
+            self.assertIn("INCOMPLETE: no questions", text)
+            self.assertNotIn("GREEN", text)
+
+    def test_a_refusal_is_no_result(self) -> None:
+        for value in (b'{"error":{"code":-1}}', b'{"jsonrpc":"2.0","result":{"isError":true,"content":[]}}',
+                      b'{"results":[1]}\n--stderr--\n\n--exit 1\n', b"ERROR no"):
+            self.assertTrue(compare_answers.refused(value), value)
+            self.assertFalse(compare_answers.has_results(value), value)
+        said = b'{"results":[{"content":"\\"isError\\":true"}]}\n--stderr--\n\n--exit 0\n'
+        self.assertFalse(compare_answers.refused(said))
+        self.assertTrue(compare_answers.has_results(said))
+
+    def test_a_server_that_refuses_everything_is_not_carried_by_its_count_lines(self) -> None:
+        status, text = self.builtin(a="refuses", b="refuses")
+        self.assertEqual(status, 2, text)
+        self.assertIn("VACUOUS", text)
+        self.assertIn("serve[open]", text.split("VACUOUS")[1])
+
+    def test_mcp_that_says_is_error_is_not_green(self) -> None:
+        status, text = self.text_set(a="is-error", b="is-error")
+        self.assertEqual(status, 2, text)
+        self.assertRegex(text, r"mcp\[knowledge\] +answers +\d+  with results +0 ")
+
+    def test_a_named_set_with_a_refusal_ends_with_2_and_counts_it(self) -> None:
+        status, text = self.text_set(a="refuses-filename", b="refuses-filename")
+        self.assertEqual(status, 2, text)
+        self.assertIn("REFUSED: a door of a named set refused an answer: mcp[knowledge], serve[knowledge]", text)
+        self.assertRegex(text, r"serve\[knowledge\] .*refused 4\n")
+        self.assertRegex(text, r"cli query .*refused 0\n")
+
+    def test_a_server_that_ends_early_on_the_built_in_set_is_incomplete(self) -> None:
+        status, text = self.builtin(a="short", b="short")
+        self.assertEqual(status, 2, text)
+        self.assertIn("INCOMPLETE: serve[open] ended early", text)
+
+    def test_a_difference_is_shown_where_it_is(self) -> None:
+        a, b = compare_answers.Answers("A"), compare_answers.Answers("B")
+        a.add("cli roots", b"a" * 5000 + b"OLD" + b"z" * 1000)
+        b.add("cli roots", b"a" * 5000 + b"NEW" + b"z" * 900)
+        out = io.StringIO()
+        compare_answers.compare(a, b, out)
+        text = out.getvalue()
+        self.assertIn("first differing byte at offset 5000; lengths A 6003, B 5903", text)
+        self.assertIn("  A: b'" + "a" * 100 + "OLD", text)
+        self.assertIn("  B: b'" + "a" * 100 + "NEW", text)
+
+    def test_on_d_local_no_bytes_are_printed_for_any_case(self) -> None:
+        cases = local_cases()
+        chosen = {next(c["id"] for c in cases if c["split"] == split) for split in ("tuning", "held_out")}
+        status, text = self.run_on("--queries", "D-LOCAL", b="other",
+                                   take=lambda q: [x for x in q if x.qid in chosen])
+        self.assertEqual(status, 1, text)
+        keys = [line for line in text.splitlines() if line.startswith("DIFFERENT ")]
+        for case in chosen:
+            self.assertTrue([k for k in keys if f"[{case}]" in k or f" {case} " in k], case)
+        self.assertEqual(text.count("first differing byte at offset "),
+                         len([k for k in keys if "index file" not in k]))
+        self.assertNotIn("zq-mark", text)
+        control = self.text_set(b="other")[1]
+        self.assertIn("zq-mark", control)
+
+    def test_an_answer_only_the_second_side_has_is_red(self) -> None:
+        status, text = self.builtin(b="extra-line")
+        self.assertEqual(status, 1, text)
+        self.assertRegex(text, r"DIFFERENT mcp #\d+: only in B\n")
+        self.assertIn("differing: 1;", text)
+
+    def test_a_difference_in_an_index_file_alone_is_red(self) -> None:
+        status, text = self.text_set(b="extra-file")
+        self.assertEqual(status, 1, text)
+        self.assertIn("differing: 0; index files differing: 1", text)
+
+    def test_the_servers_are_asked_every_field_without_and_with_the_prefix(self) -> None:
+        sent: list = []
+        real = compare_answers.rpc_session
+
+        def spy(argv, lines, timeout=120):
+            sent.extend((argv[1], line.get("params", {})) for line in lines)
+            return real(argv, lines, timeout)
+
+        compare_answers.rpc_session = spy
+        try:
+            status, text = self.run_on("--queries", "D-TEXT", take=lambda q: q[:1])
+        finally:
+            compare_answers.rpc_session = real
+        self.assertEqual(status, 0, text)
+        asked = set()
+        for command, params in sent:
+            params = params.get("arguments", params)
+            if "search_field" in params:
+                asked.add((command, params["search_field"], "path_prefix" in params))
+        self.assertEqual(asked, {(c, f, p) for c in ("serve", "mcp") for f in ("content", "filename", "both")
+                                 for p in (False, True)})
+
+    def spied_commands(self, *options: str, take=None) -> list[list[str]]:
+        seen: list = []
+        real = compare_answers.run
+
+        def spy(argv, timeout=120):
+            seen.append(argv[1:])
+            return real(argv, timeout)
+
+        compare_answers.run = spy
+        try:
+            status, text = self.run_on(*options, take=take)
+        finally:
+            compare_answers.run = real
+        self.assertEqual(status, 0, text)
+        return seen
+
+    def test_search_is_asked_under_the_prefix_folder_too(self) -> None:
+        seen = self.spied_commands("--queries", "D-TEXT", take=lambda q: [x for x in q if x.rel.endswith("/")][:1])
+        for field in ("content", "filename", "both"):
+            targets = [a[1] for a in seen if a[0] == "search" and a[a.index("--search-field") + 1] == field]
+            self.assertEqual(len(targets), 4)  # without and with the prefix, for each side
+            for whole, under in (targets[:2], targets[2:]):
+                self.assertTrue(under.startswith(whole + "/"), targets)
+
+    def test_the_built_in_set_asks_context_lines_and_a_second_page(self) -> None:
+        kept: list = []
+        report = compare_answers.report
+
+        def keep(args, answers, *rest):
+            kept.extend(answers["A"].items)
+            return report(args, answers, *rest)
+
+        compare_answers.report = keep
+        try:
+            seen = self.spied_commands("--queries", str(self.questions))
+        finally:
+            compare_answers.report = report
+        self.assertLessEqual({"cli scan context", "cli find page", "cli find next"}, set(kept))
+        self.assertTrue([a for a in seen if a[0] == "scan" and a[-2:] == ["--context", "2"]])
+        pages = [a for a in seen if a[0] == "find" and "--page-size" in a]
+        self.assertEqual([a[a.index("--page-size") + 1:] for a in pages], [["1"], ["1", "--cursor", "1:1"]] * 2)
+        self.assertIn("not asked: vector and hybrid mode", self.builtin()[1])
+        self.assertIn("ss_evidence: no named set asks these", self.text_set()[1])
+
+    def test_every_run_prints_the_digests_of_the_programs(self) -> None:
+        status, text = self.text_set(b="other")
+        for name, how in (("a", ""), ("b", "other")):
+            digest = hashlib.sha256(self.plain(how).read_bytes()).hexdigest()
+            self.assertIn(f"sha256 {name}: {digest}\n", text)
+
+    def test_no_program_is_left_the_callers_standard_input(self) -> None:
+        calls: list = []
+        real = subprocess.run
+
+        def spy(*args, **kwargs):
+            calls.append((args[0], kwargs.get("input") is not None or kwargs.get("stdin") == subprocess.DEVNULL))
+            return real(*args, **kwargs)
+
+        subprocess.run = spy
+        try:
+            self.builtin()
+            self.text_set()
+            self.run_on("--queries", "D-J2", take=lambda q: q[:1])
+            self.run_on("--index", str(self.folder), "--folder", str(self.folder), "--queries", str(self.questions))
+        finally:
+            subprocess.run = real
+        self.assertEqual([argv for argv, closed in calls if not closed and "searchd" in str(argv)], [])
+        self.assertEqual([argv for argv, closed in calls if not closed and "generate.py" in str(argv)], [])
+        self.assertTrue(any("list-files" in argv and "--page-size" in argv for argv, _ in calls))
+
+    def test_a_run_that_cannot_be_made_ends_with_2(self) -> None:
+        def raising(name, base):
+            raise RuntimeError("zq-words of a question")
+
+        def slow(argv, timeout=120):
+            raise subprocess.TimeoutExpired(argv, 1)
+
+        status, text = run_compare(self.folder / "absent", self.plain(), tempfile.mkdtemp(dir=self.scratch.name),
+                                   "--queries", str(self.questions))
+        self.assertEqual(status, 2, text)
+        self.assertIn("INCOMPLETE: FileNotFoundError", text)
+        for name, stand_in, said, options in (
+                ("load_set", raising, "INCOMPLETE: RuntimeError at ", ("--queries", "D-TEXT")),
+                ("run", slow, "INCOMPLETE: a program did not end in time", ("--queries", str(self.questions)))):
+            real = getattr(compare_answers, name)
+            setattr(compare_answers, name, stand_in)
+            try:
+                status, text = self.run_on(*options)
+            finally:
+                setattr(compare_answers, name, real)
+            self.assertEqual(status, 2, text)
+            self.assertIn(said, text)
+            self.assertNotIn("zq-words", text)
+            self.assertNotIn("quillard", text)
+        not_a_library = str(self.questions)
+        status, text = self.run_on("--queries", str(self.questions), "--lib-a",
+                                                               not_a_library, "--lib-b", not_a_library)
+        self.assertEqual(status, 2, text)
+        self.assertIn("INCOMPLETE: OSError", text)
+
+
+class LibraryDoorOfASetTests(unittest.TestCase):
+    """Ruling 25: the C library's door of a named set, and its held-out marks."""
+
+    def test_the_library_is_asked_and_its_held_out_keys_are_marked(self) -> None:
+        if os.environ.get("SEARCH_SIMPLI_NO_ZIG") == "1":
+            self.skipTest("SEARCH_SIMPLI_NO_ZIG=1: this environment deliberately has no Zig (CI)")
+        shipped = ROOT / "bindings" / "dart" / "search_simpli" / "native" / "macos-arm64" / "libsearch_simpli.dylib"
+        library = os.environ.get("SEARCH_SIMPLI_LIBRARY_PATH")
+        if not library and platform.system() == "Darwin" and platform.machine() == "arm64" and shipped.exists():
+            library = str(shipped)
+        if not library:
+            self.skipTest("no library for this machine")
+        cases = local_cases()
+        held = next(c["id"] for c in cases if c["split"] != "tuning" and c["request"]["op"] == "scan")
+        tuning = next(c["id"] for c in cases if c["split"] == "tuning" and c["request"]["op"] == "scan")
+        marked: dict = {}
+        real = compare_answers.set_surfaces
+
+        def keep(binary, lib, index, folder, questions, into, private):
+            real(binary, lib, index, folder, questions, into, private)
+            marked.update(private)
+
+        with tempfile.TemporaryDirectory() as scratch:
+            binary = build_searchd(Path(scratch))
+            compare_answers.set_surfaces = keep
+            try:
+                status, text = run_compare(binary, binary, str(Path(scratch) / "work"), "--queries", "D-LOCAL",
+                                           "--lib-a", library, "--lib-b", library,
+                                           take=lambda q: [x for x in q if x.qid in (held, tuning)])
+            finally:
+                compare_answers.set_surfaces = real
+        self.assertEqual(status, 0, text)
+        for door, count in (("lib query", 12), ("lib find", 4), ("lib scan", 4)):
+            self.assertRegex(text, rf"  {door} +answers +{count} ")
+        keys = {k for k in marked if k.startswith("lib ")}
+        self.assertEqual(len(keys), 10, keys)
+        self.assertTrue(all(f"[{held}]" in k for k in keys), keys)
 
 
 if __name__ == "__main__":

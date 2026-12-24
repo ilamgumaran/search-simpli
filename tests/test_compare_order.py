@@ -95,6 +95,34 @@ class OrderTests(unittest.TestCase):
         self.assertIsNone(compare_order.hits_of(b"query: a (text)\n1. p.md score=1.0\n"))
 
 
+class Bm25Tests(unittest.TestCase):
+    """Ruling 16: in `content` `score` is the fused rank's, not BM25."""
+
+    @staticmethod
+    def row(chunk: str, score: float, **extra) -> dict:
+        return {"chunk_id": chunk, "path": f"{chunk}.md", "score": score, **extra}
+
+    def scores(self, *rows) -> list[float]:
+        return [h.score for h in compare_order.hits_of(json.dumps({"results": list(rows)}).encode())]
+
+    def test_bm25_is_read_where_the_row_has_it(self) -> None:
+        lexical = {"lexical": {"score": 3.0}}
+        self.assertEqual(self.scores(self.row("a", 0.5, lexical_score=2.0),
+                                     self.row("b", 0.25, ranking=lexical),
+                                     self.row("c", 4.0, ranking=dict(lexical, filename={"score": 1.0}))),
+                         [2.0, 3.0, 4.0])
+
+    def test_two_rows_of_equal_bm25_that_change_places_are_0_apart(self) -> None:
+        a = self.row("a", f32(0x3C8421C8), ranking={"lexical": {"score": 2.5}})
+        b = self.row("b", f32(0x3C842108), ranking={"lexical": {"score": 2.5}})
+        second = dict(b, score=a["score"]), dict(a, score=b["score"])
+        found = compare_order.order_of(*(compare_order.hits_of(json.dumps({"results": rows}).encode())
+                                         for rows in ([a, b], list(second))))
+        self.assertEqual(found["places"], [1, 2])
+        self.assertEqual(found["moved"], [])
+        self.assertIn("2.5 0x40200000, 0 ulp; new 2.5 0x40200000 | 2.5 0x40200000, 0 ulp", found["two files"][0])
+
+
 class MayDifferTests(unittest.TestCase):
     def same(self, a: bytes, b: bytes, *names) -> bool:
         return compare_order.set_aside(a, names) == compare_order.set_aside(b, names)
