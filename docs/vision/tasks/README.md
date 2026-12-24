@@ -42,7 +42,7 @@ No decision is needed and no earlier step is missing. In the order to start them
 | T-01 and T-11 | the test steps of `build.zig`: small, whoever is second joins them |
 | T-05 and T-06 | the test app |
 
-Work without a file here that is ready too, each a day or less and each an answer some step waits for: the rule for cutting a record (VQ-119, for D1); how wide a coarse step is (VQ-206, for D6); nested caps against one sort (VQ-102, for D5); the set of misspellings (D-MISS, for D7). The set of paraphrases (D-PARA, for C4) is larger, like a small C0.
+Work without a file here that is ready too, each a day or less and each an answer some step waits for: the rule for cutting a record (VQ-119, for D1); how wide a coarse step is (VQ-206, for D6); the set of misspellings (D-MISS, for D7). The set of paraphrases (D-PARA, for C4) is larger, like a small C0. Nested caps against one sort (VQ-102, for D5) was run on 24 Dec 2026 ([S9-T12](../../tasks/S9-T12.md)).
 
 ## Waiting on the maintainer
 
