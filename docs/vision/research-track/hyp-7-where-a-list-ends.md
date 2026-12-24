@@ -130,7 +130,7 @@ Added, since it is the one automatic cut with an exact public rule, and the near
 - If the two readings give the product set different verdicts, its verdict is *open*.
 - *(Said at the orchestrator's review, 24 December 2026, before any run:)* the cut is named once, by the first reading. The second reading counts the same named settings again, with an oracle of its own; it does not choose anew.
 
-**The questions put:** word search, `top_k` 100, `candidate_k` 100, all else as the engine's defaults, over an index of each set with nothing hidden. `content` decides; `both` is shown. Each is counted on the whole list and once more on its first 10, as most callers ask for few; the whole list decides.
+**The questions put:** word search, `top_k` 100, `candidate_k` 100, all else as the engine's defaults, over an index of each set with nothing hidden. `content` decides; `both` is shown. Each is counted on the whole list and once more on its first 10, as most callers ask for few; the whole list decides. *(Said at the orchestrator's review, 24 December 2026, before any run, as the program built for the run has it: "on its first 10" means that the list is first shortened to its first 10 results and each cut is then worked anew on those 10 scores, as for a caller who asked for 10. It is not the end found on 100, shortened to 10. For (a), (b), (e) and (eb) the two are the same; for (c), (d) and (f) they are not, and (d) keeps everything on a list of fewer than 10.)*
 
 ## What is counted
 
