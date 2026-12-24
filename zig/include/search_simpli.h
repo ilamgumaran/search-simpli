@@ -39,19 +39,33 @@
  *          does not hold the decoded dictionary or posting lists (S6-T48):
  *          it holds the document records, a table of one record per 64
  *          terms over the mapped dictionary, and a cache of decoded posting
- *          lists of at most 8 MiB; a term or a list is decoded when a query
- *          asks for it. ss_open checks every entry and posting as before.
+ *          lists in one region of at most 8 MiB, their records included,
+ *          taken when the first list is kept and returned by ss_close(); a
+ *          term or a list is decoded when a call asks for it. ss_open checks
+ *          every entry and posting as before, and a term whose bytes are
+ *          changed under the handle so that they are no longer UTF-8
+ *          answers the section's error.
  *          (A version 1 or 2 lexical section is still opened decoded.)
- *          macOS arm64, physical footprint after ss_open, a Mac's figures,
- *          not a phone's: 5.8 MiB at 24,000 small text files of invented
- *          words with a number (almost every term new; 211.5 decoded),
- *          11.6 MiB at 48,000 (421.1), 3.9 MiB at 24,000 files of
- *          Zipf-weighted words, as in text (29.5); after 200 queries run
- *          six times 7.0, 13.6 and 16.1 MiB. The first query of a handle
- *          walks the dictionary to build the folded-key map and is slower
- *          for it (127 ms against 108 at 24,000 term-heavy files, 2.7
- *          against 2.5 on the Zipf corpus). Never let anything rewrite,
- *          truncate, restore or sync an index's files in place while a
+ *          macOS arm64, physical footprint, a Mac's figures, not a phone's,
+ *          24,000 files of invented words, 0.13.24 (decoded) against this:
+ *          after ss_open 212.0 against 9.1 MiB on small term-heavy files and
+ *          37.3 against 5.9 on natural word frequencies; the highest point
+ *          after queries, finds and prefix finds of all kinds 300.6 against
+ *          97.9 and 80.1 against 54.5 MiB.
+ *          Slower than 0.13.24, said plainly. The first query of a handle
+ *          walks the dictionary (the folded-key map, and the scope
+ *          statistics where a document carries a label): with a label on one
+ *          file in ten 13.0 to 24.3 ms on natural text and 132 to 191 ms on
+ *          term-heavy files; with no labels 6.8 to 8.9 ms and 121-122 to
+ *          142-144 ms. The first ss_find of a handle also checks the
+ *          positions: 24.7 to 34.3 ms on natural text and 46 to 97 ms on
+ *          term-heavy files (labelled). On natural text later queries that
+ *          take under 0.11 ms are up to 20 % longer the first time and up to
+ *          15 % on repeats (some microseconds). A prefix of one letter is
+ *          0.023 to 0.033 ms the first time and 0.007 to 0.022 ms repeated
+ *          on natural text; on term-heavy files a prefix of one to four
+ *          letters is 1.6 to 2.9 times as long (under 0.4 ms in the mean).
+ *          Never let anything rewrite, truncate, restore or sync an index's files in place while a
  *          handle is open (close it first), and keep the index on storage
  *          that stays: a truncation can end the process with a bus error on
  *          Linux and Android (not measured), a rewrite in place may be read

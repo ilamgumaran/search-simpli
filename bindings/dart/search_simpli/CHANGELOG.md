@@ -1,10 +1,14 @@
 # Changelog
 
-## 0.13.25 (S6-T48; contract 2.12.0 unchanged; patch: at 24,000 files an open handle holds 5.8 and 3.9 MiB where it held 211.5 and 29.5, on a Mac; the first query of a handle is 10 to 18 % longer; no API change)
+## 0.13.25 (S6-T48; contract 2.12.0 unchanged; patch: at 24,000 files an open handle holds 9.1 and 5.9 MiB where it held 212.0 and 37.3, on a Mac; the first query of a handle is 16 to 87 % longer and the first `find` 1.4 to 2.1 times; no API change)
 
-**An open handle no longer holds the decoded dictionary and posting lists.** It maps the lexical section and decodes a term or a list when a query asks, with a cache of at most 8 MiB. No answer, published byte or format changes. On a Mac (not a phone): after an open 211.5 to 5.8 MiB at 24,000 small files of mostly new terms, 29.5 to 3.9 MiB at 24,000 files of text with natural word frequencies; the highest point of a host that writes with a handle open and opens again 429 to 50 MiB on the former. An open is not slower.
+**An open handle no longer holds the decoded dictionary and posting lists.** It maps the lexical section and decodes a term or a list when a call asks, with a cache of decoded lists in one region of at most 8 MiB, records included, returned at close. No answer, published byte or format changes. A term whose bytes are changed under an open handle so that they are no longer UTF-8 answers the section's error. On a Mac (not a phone), 24,000 files of invented words: after an open 212.0 to 9.1 MiB on small files of mostly new terms and 37.3 to 5.9 MiB on text with natural word frequencies; the highest point after queries, finds and prefix finds of all kinds 300.6 to 97.9 and 80.1 to 54.5 MiB. An open is not slower.
 
-**What is slower, said plainly**: the first query of a handle (108 to 127 ms at 24,000 files of mostly new terms, 2.5 to 2.7 ms on natural text), and on natural text some later queries by up to 8 % (0.25 to 0.27 ms).
+**What is slower, said plainly** (a Mac, against 0.13.24):
+- the first query of a handle: with a label on one file in ten 13.0 to 24.3 ms (natural text) and 132 to 191 ms (mostly new terms); with no labels 6.8 to 8.9 ms and 121-122 to 142-144 ms, with or without file-name sections;
+- the first `find` of a handle: 24.7 to 34.3 ms (natural) and 46 to 97 ms (mostly new terms);
+- natural text, queries under 0.11 ms: up to 20 % longer the first time a word is asked and up to 15 % on repeats (some microseconds);
+- a prefix `find`: of one letter 0.023 to 0.033 ms the first time and 0.007 to 0.022 ms repeated on natural text; on mostly new terms every length from one to four letters is 1.6 to 2.9 times as long (under 0.4 ms in the mean).
 
 **An update with a handle open, and the open after it** (a Mac): the highest point of that sequence is 429 to 50 MiB at 24,000 small files of mostly new terms, 852 to 98 MiB at 48,000 and 73 to 58 MiB on text with natural word frequencies; the open after the write is 83 to 69 ms, 154 to 128 ms and 16 to 13 ms, and the write itself is not slower.
 
