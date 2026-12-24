@@ -63,7 +63,7 @@ What two instances must agree on, and what is not known of it.
 | Id | Question | Who | How it could be known | Waits for it |
 | --- | --- | --- | --- | --- |
 | VQ-101 | Does a plan need "must not hold this word", "or" between filters, or "no brand, or not this brand"? (`not_in` and `own_filter`, added since, answer a part) | T, M | Real questions of a shop and of a person | The first shop |
-| VQ-102 | Could nested caps (at most 5 per shop, and 1 per variant inside a shop) be allowed? By reasoning they stay exact, since each variant lies in one shop | T | The random trees of this suite with two nested caps | [VD-55](decisions.md) |
+| VQ-102 | Could nested caps (at most 5 per shop, and 1 per variant inside a shop) be allowed? By reasoning they stay exact, since each variant lies in one shop | T | The random trees of this suite with two nested caps; run on the reference model on 24 Dec 2026 ([`test_vision_nested_caps_trial.py`](../../tests/test_vision_nested_caps_trial.py)): 500 of 500 trees equal to one sort, against 16 that differ with caps that cross and 138 with lower levels sending k - 1 | [VD-55](decisions.md) |
 | VQ-103 | How often does the bound from the plan alone say `yes` where nothing would have changed? If nearly always, the flag is noise | T | Judged sets cut in parts, with parts left out | SPEC-ANSWER-15 |
 | VQ-104 | May a required word be met by the title alone, as here? | T | The J2 questions and a shop's | SPEC-PLAN-08 |
 | VQ-105 | How does a document larger than one message travel to a copy? | T | Pieces with a hash each; design with the copies | Option `copies` |
