@@ -586,14 +586,14 @@ pub fn decodeList(coded: []const u8, df: usize, document_count: u32, out: []Post
 
 /// Posting `k` of a list, from `at` on; `previous` is the document before it.
 inline fn decodeOne(coded: []const u8, at: *usize, previous: *u32, k: usize, document_count: u32) ListError!Posting {
-    const value = varintAt(coded, at) orelse return error.InvalidPosting;
+    const value = readVarint(coded, at) orelse return error.InvalidPosting;
     const gap = value >> 1;
     if (k != 0 and gap == 0) return error.InvalidPosting;
     const document = std.math.add(u32, previous.*, gap) catch return error.InvalidPosting;
     if (document >= document_count) return error.InvalidPosting;
     var tf: u32 = 1;
     if (value & 1 == 0) {
-        tf = varintAt(coded, at) orelse return error.InvalidPosting;
+        tf = readVarint(coded, at) orelse return error.InvalidPosting;
         if (tf < 2) return error.InvalidPosting;
     }
     previous.* = document;
@@ -1220,7 +1220,7 @@ pub const ListLease = struct {
 
 /// A varint of at most five bytes: the one-byte case inline (almost every
 /// term's lengths), else `readVarint`.
-pub inline fn varintAt(bytes: []const u8, at: *usize) ?u32 {
+inline fn varintAt(bytes: []const u8, at: *usize) ?u32 {
     const i = at.*;
     if (i < bytes.len and bytes[i] < 0x80) {
         at.* = i + 1;
