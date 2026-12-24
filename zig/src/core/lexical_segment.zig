@@ -364,13 +364,6 @@ pub const EncodedTarget = struct {
     allocator: std.mem.Allocator,
 };
 
-/// Whether handles keep the dictionary encoded. Temporary (S6-T48): the
-/// default is encoded; `SS_DECODED_HANDLE` keeps the decoded form as the
-/// timing sets' control, until the last commit before the natives removes it.
-pub fn encodedHandles() bool {
-    return std.c.getenv("SS_DECODED_HANDLE") == null;
-}
-
 pub fn decodeWith(
     encoded: []const u8,
     term_output: []postings.TermEntry,

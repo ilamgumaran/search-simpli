@@ -105,7 +105,7 @@ const Loaded = struct {
 /// dictionary encoded (`HYBLEX03`/`HYBLEX04`, which the manifest's flag names
 /// and `validateSnapshotHeaders` checks against the section's header).
 pub fn encodedLayout(metadata: manifest.Manifest) bool {
-    return metadata.lexical_v3 and lexical_segment.encodedHandles();
+    return metadata.lexical_v3;
 }
 
 /// S4-T9: where each part of the open's one block lies, from the manifest's
