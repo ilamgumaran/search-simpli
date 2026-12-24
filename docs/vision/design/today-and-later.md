@@ -25,7 +25,7 @@ So there is no `ss_set_find` and its like. If a host asks for one over all libra
 | `profile`, `ss_profile` | stays | one handle. `same_as` counts copies in that index only | **local** |
 | `folder_profile`, `ss_folder_profile` | stays | numbers of files and kinds add up. The lists of the most frequent words do not (each index names only its first ones), so the host shows them side by side | **local**; facets (D3) are the shared way to count |
 | `list_sources`, `roots`, `ss_roots` | stays | side by side; one root id may stand in two indexes for two things | card |
-| `index_status`, `ss_status` | gains `waiting: "counts"` (B2) and `not_read` (C1) | each handle; short states in `parts` | card, and the parts of an answer |
+| `index_status`, `ss_status` | gains `waiting: "counts"` (B2; over C and Dart as an option of `ss_open_with`, B3, since `ss_status` takes no request) and `not_read` (C1) | each handle; short states in `parts` | card, and the parts of an answer |
 | `apply_changes`, `ss_apply_changes`, `ss_index_folder` | stay; records later (D1) | always one index. A change over two is two calls, and may stop between them | `changes` → `changed`, for copies |
 | `ss_import_json` | may refuse a newer `MANIFEST` (VD-82) | one index | none |
 | `ss_open`, `ss_close`, `ss_version`, `ss_last_error`, `ss_free` | stay; `ss_open_with` beside the first (B3) | | |
@@ -38,7 +38,7 @@ So there is no `ss_set_find` and its like. If a host asks for one over all libra
 | --- | --- | --- |
 | **0**: A0 to A3 | nothing. Not compare scores with ones it has kept | |
 | **B1** | know the text `UnsupportedSectionForm`; keep its index out of synced folders ([moving an index](moving-an-index.md)); **never go back to an older library without a rebuild** | |
-| **B2, B3** | nothing | ask for counts at each open; call `ss_trim` when the system warns |
+| **B2, B3** | nothing | ask for counts at the open (B3); call `ss_trim` when the system warns |
 | **1**: C1 to C3 | nothing | give its answers to a model through `evidence_pack` in place of its own cutting of ten passages; show the coverage |
 | **C4** | give the vectors, and name the model; from then on an older library cannot update the index | |
 | **2**: D | declare its fields once; keep records in a folder of their own | filters, facets, groups |

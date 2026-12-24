@@ -66,7 +66,8 @@ Counts (D3), caps (D5), the share that makes a step (D6). Lists of records for e
 
 - **Your own maker of small catalogues,** not T-13's, so that one fault is not in both. One afternoon.
 - **Filters that contradict each other; the same filter twice; `not_in` on a missing value; a range with its ends swapped; an empty list of values.**
-- **Orders:** all values equal; all missing; eight entries; an order by a field that is filtered to one value.
+- **One number in two spellings:** 1 and 1.0, 0 and −0.0, in the catalogue and in the filter: one value.
+- **Orders:** a `direction` on the score, and a `step` where none belongs (refused); an empty page (it has no cursor); all values equal; all missing; eight entries; an order by a field that is filtered to one value.
 - **Rights with filters:** what may a caller learn from "refused: field unknown" about an index he sees only half?
 - **Dates of files** that lie in the future or are missing: C1's `unknown_time` says one thing, the order "last" another. Do they fit?
 - **Planted faults:** missing first when the order falls; a clause tested before rights (and counted); the tag of another spelling.

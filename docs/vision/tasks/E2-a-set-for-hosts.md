@@ -2,10 +2,10 @@
 
 - **Step:** E2 of the [order of work](../design/order.md)
 - **State:** Proposed, not started
-- **Ready:** waits for E1, A0, VD-04
+- **Ready:** waits for E1, A0, VD-04, VD-90
 - **Depends on:** E1, A0
 - **Tools first:** T-01, T-03, T-06, T-14
-- **Needs from the maintainer:** [VD-04](../decisions.md): an answer with parts missing is given and says so. Written on the recommendation: yes. *If a missing part must be an error:* `require_complete` becomes the only way, and states and sentence shrink to one error
+- **Needs from the maintainer:** [VD-04](../decisions.md): an answer with parts missing is given and says so. Written on the recommendation: yes. *If a missing part must be an error:* `require_complete` becomes the only way, and states and sentence shrink to one error. [VD-90](../decisions.md): the cursor is tied to the asker's labels and at most 262,144 bytes. Written on yes; *if not:* one member of the cursor and one refusal fall
 - **Size:** M: about 500 lines, `explain` with its 150 among them or beside them (a guess; the design says 700 to 1,000 for E1 and E2 together)
 - **Who:** builder Sonnet 5.6, one tester Opus 5.6; the orchestrator reviews and merges, and takes the phone figures
 - **What moves:** four exported names (`ss_set_open`, `ss_set_query`, `ss_set_evidence_pack`, `ss_set_close`), Dart, contracts, tool schemas, the package number. Each is the maintainer's. No format

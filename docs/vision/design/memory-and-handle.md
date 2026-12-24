@@ -49,7 +49,7 @@ Budgets { kept_bytes ?u64 = null (lists 8 MiB, tables without limit),  question_
 
 | Call | Does | Errors |
 | --- | --- | --- |
-| `ss_open_with(dir, options_json)` | `ss_open` with `{"memory": {"kept_bytes", "question_bytes"}, "threads", "adapt"}`; unknown field refused | as `ss_open`, and `INVALID_ARGUMENT` |
+| `ss_open_with(dir, options_json)` | `ss_open` with `{"memory": {"kept_bytes", "question_bytes"}, "threads", "adapt", "status": {"waiting", "synced_paths"}}`; unknown field refused | as `ss_open`, and `INVALID_ARGUMENT` |
 | `ss_trim(handle, level)` | level 1: the cache; level 2: also all tables that can be made again. Returns the bytes freed, and those still in use | `INVALID_ARGUMENT` |
 | `ss_prepare(handle, what)` | makes the tables now (`"search"`, `"find"`), for a host that has a quiet moment | `CAPACITY` |
 
@@ -97,7 +97,7 @@ drop() Trimmed      under the lock:        no value → {0, 0}
 
 ### Status without reading the waiting list
 
-`index_status` reads the whole list today, after every open. With the counts in `MANIFEST` ([part b](store.md)) the option `"waiting": "counts"` answers from memory ([VD-53](../decisions.md)). The default keeps today's shape.
+`index_status` reads the whole list today, after every open. With the counts in `MANIFEST` ([part b](store.md)) the option `"waiting": "counts"` answers from memory ([VD-53](../decisions.md)). The default keeps today's shape. **`ss_status(handle)` takes no request;** so for the C interface and the phone app `waiting` is an option of `ss_open_with` that holds for the handle's status, beside `synced_paths` ([moving an index](moving-an-index.md)). If B2 is built before B3, the option reaches `serve`, `mcp` and the command line first.
 
 ### The first question
 

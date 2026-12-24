@@ -4,7 +4,7 @@
 - **State:** Proposed, not started
 - **Ready:** waits for H2, a host app that carries messages, VQ-109 answered, and F-110 designed
 - **Depends on:** H2
-- **Needs from the maintainer:** a limit for battery and bytes a day (he has set none); [VD-16, VD-91, VD-92](../decisions.md); devices; a security reader from outside
+- **Needs from the maintainer:** a limit for battery and bytes a day (he has set none); [VD-16, VD-91, VD-92, VD-93](../decisions.md); devices; a security reader from outside
 - **Size:** L, most of it in the host app (a guess; not estimated by the design)
 - **Who:** builder Sonnet 5.6, in the simulator only; tester Opus 5.6 writes the run book; devices by the orchestrator and the maintainer
 - **What moves:** the first real use of the messages: from here on they can only be changed with a version

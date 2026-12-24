@@ -4,7 +4,7 @@
 
 Form: the question, the recommendation, its ground, what was refused, when to look again.
 
-**The numbers.** VD-01 to VD-24 are the vision's, VD-30 to VD-40 the [specification's](spec/README.md), VD-50 to VD-62 the [design's](design/README.md), VD-80 to VD-85 those that came with the [second reading](reviews/2026-12-23-second-reading-spec-and-design.md), VD-86 with the [third](reviews/2026-12-23-third-reading-corrections-and-retention.md), VD-95 on with the outside peer review of 23 December. There is no VD-25 to VD-29, no VD-41 to VD-49 and no VD-63 to VD-79: authors wrote at one time and each left room. The numbers stay.
+**The numbers.** VD-01 to VD-24 are the vision's, VD-30 to VD-40 the [specification's](spec/README.md), VD-50 to VD-62 the [design's](design/README.md), VD-80 to VD-85 those that came with the [second reading](reviews/2026-12-23-second-reading-spec-and-design.md), VD-86 with the [third](reviews/2026-12-23-third-reading-corrections-and-retention.md), VD-90 to VD-94 came from the specification's side of the outside peer review of 23 December, VD-95 on from the design's. There is no VD-25 to VD-29, no VD-41 to VD-49, no VD-63 to VD-79 and no VD-87 to VD-89: authors wrote at one time and each left room. The numbers stay.
 
 ## Asked for first
 
@@ -56,6 +56,9 @@ In the order the work needs them ([the steps](design/order.md)). A step below it
     They can be answered one by one, each before its step. Until VD-55 is answered there is **one** cap.
 16. **Before E2: what is promised when a part does not answer?** (VD-04) Recommended: exact over what answered, the rest counted, never silent.
     *No* means either an error whenever one part fails, or silence.
+    **And: is the cursor of a list tied to the asker's labels, and at most 262,144 bytes long?** (VD-90) Recommended: yes to both. *No tie:* the second page may go on from a place, and leave out groups, that new rights do not show. The number is a choice, not a measurement.
+
+**Later, with the network,** in the order it needs them: a state for every part in an answer (VQ-310, before H1); what `erased` says while something still holds the text (VD-92), an unknown age (VD-91) and the cutter of each copied document (VD-93), before copies (H3); how a question reaches more than 1,000 instances (VD-94, VQ-311), before phase 7.
 
 **Later, before phase 5:** VD-11, VD-12 (what adaptation may do). **Before phase 6:** VD-05, VD-06, VD-07, VD-16 to VD-19, VD-23, VD-59, and the specification's VD-30 to VD-36 and VD-38 to VD-40, which bind only what passes between instances. VD-39 is the exception: it names the cutter, and [part 13](spec/13-passages.md) is written on it.
 

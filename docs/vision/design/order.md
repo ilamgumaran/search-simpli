@@ -80,31 +80,31 @@ D4 writes the state section too (at least 36 bytes a record: 3 to 10 MB at 80,00
 
 ## Is each step deep enough to build?
 
-Asked after the [second reading](../reviews/2026-12-23-second-reading-spec-and-design.md). "Yes" means: a builder who has read the part need not invent a rule that another step or a user would meet. It does not mean that the step is approved, or that its sizes are right. Every step also waits for what its row above names.
+Asked after the [second reading](../reviews/2026-12-23-second-reading-spec-and-design.md), and again after the outside review of 23 December, which called every step of this table but A0 and A1 not ready. Its findings were checked one by one; most held. What stands here is after their mending ([S8-T9](../../tasks/S8-T9.md), [S8-T8](../../tasks/S8-T8.md)), **by the hand that mended them. Nobody else has read it since.** "Yes" means: a builder who has read the part need not invent a rule that another step or a user would meet. It does not mean that the step is approved, or that its sizes are right. Every step also waits for what its row above names.
 
 | Step | Deep enough? | Still missing |
 | --- | --- | --- |
 | **A0** | Yes | Nothing |
 | **A1** | Yes | Nothing |
 | **A2** | Yes, for all three fields, roots and prefix, since the outside review: its first bar ("4 units") was false, and its logarithm had no algorithm. Now the bound is proved and the logarithm was run on every argument | VD-95 (is rounding's change of order accepted) and VD-96 (the phone's share), before the first run. The count behind VQ-201: how many orders really move. It is the step's own first result, and the step may stop on it |
-| **A3** | Yes | Nothing |
-| **B1** | Yes on paper, since the third reading: before it the rules of retention lost files in four ways. They now run as [a model](../../../tests/test_vision_retention_model.py) in the repository's checks; **the engine has none of them**. It is the step with the most new behaviour where a fault loses data | A ruling on rules 6 to 9 of [2a](store.md#2a-which-generations-stay-once-files-are-shared). The true size of `meta` on a phone (VQ-211); the space for the first update (VT-STORE-22). Its task is cut in three ([B1a](../tasks/B1a-section-table-and-readers.md), [B1b](../tasks/B1b-one-waiting-list-and-prune.md), [B1c](../tasks/B1c-the-switch-one-way.md)) |
+| **A3** | Yes, for one list | Nothing |
+| **B1** | Yes on paper, since the third reading: before it the rules of retention lost files in four ways. They now run as [a model](../../../tests/test_vision_retention_model.py) in the repository's checks; **the engine has none of them**. It is the step with the most new behaviour where a fault loses data | VD-81 for both modes with vectors, VD-97 and VD-98, new since the outside review. A ruling on rules 6 to 9 of [2a](store.md#2a-which-generations-stay-once-files-are-shared). The true size of `meta` on a phone (VQ-211); the space for the first update (VT-STORE-22). Its task is cut in three ([B1a](../tasks/B1a-section-table-and-readers.md), [B1b](../tasks/B1b-one-waiting-list-and-prune.md), [B1c](../tasks/B1c-the-switch-one-way.md)) |
 | **B2** | Yes | Nothing |
-| **B3** | Yes | The default of `question_bytes`: measured in the step (VD-85) |
-| **C0** | Method and tool, yes | The place and the persons (VD-84). The 40 to 80 hours of reading that [data](../test-plan/data.md) guesses, which nobody has promised |
-| **C1** | Yes | S7-T5's approval of the words. The size of `not_read` counts is trivial; a host's own list of kinds is not used |
-| **C2** | Yes | The half-score rule and turns among questions are first values (VQ-204), to be set on the tuning half |
-| **C3** | Yes | Nothing. The sentence's table of rules is written in the step, with a case for each |
+| **B3** | Yes, since the outside review: the lease rules as first written freed a table under its reader. They now have one reading and were run as a model, outside the repository | The default of `question_bytes`: measured in the step (VD-85) |
+| **C0** | Method and tool, yes; the marks between 85 and 95 %, the persons and the cases without an answer have rules since the outside review | The place and the persons (VD-84). The 40 to 80 hours of reading that [data](../test-plan/data.md) guesses, which nobody has promised |
+| **C1** | Yes, since the outside review: under a filter by path or time the files that are not text are *unknown*, and the answer is then not complete | S7-T5's approval of the words. The size of `not_read` counts is trivial; a host's own list of kinds is not used. Whether each such file gets an entry of its own (VQ-321) |
+| **C2** | Yes, since the outside review: the packing is five rules with worked cases, tried on 200,000 made rows by a model outside the repository | The half-score rule and turns among questions are first values (VQ-204), to be set on the tuning half |
+| **C3** | Yes | Nothing of its own. The sentence's table of rules is written in the step, with a case for each |
 | **C4** | The store, the calls and the arithmetic, yes | CAP-21's six open questions; the judged paraphrases (D-PARA); the form (VD-58) |
 | **D0** | Yes | D-CAT's spread is a guess until a shop shows one |
-| **D1** | **Not quite** | How a long record is cut (`record-v1`, VQ-119) and whether a field may have several values (VQ-113). Both change what is written to disk, so they come before the task is cut |
+| **D1** | **Not quite** | How a long record is cut (`record-v1`, VQ-119) and whether a field may have several values (VQ-113). Both change what is written to disk, so they come before the task is cut. That a file is cut by its *name* and not by its key is settled (SPEC-PASS-02, VD-93) |
 | **D2, D3** | Yes, once D1 is | Several values again, for counts and order |
 | **D4** | Yes | Nothing |
 | **D5** | Yes with one cap | Nested caps wait for VD-55 and VQ-102 |
 | **D6** | **Not quite** | The share that makes a coarse step (VQ-206), and what a place is worth to a shop |
-| **D7** | Yes | D-MISS, the set of misspellings |
-| **E1** | Yes | Nothing |
-| **E2** | Yes | Nothing |
+| **D7** | Yes | D-MISS, the set of misspellings: 100 and 100 in all, half held out |
+| **E1** | Yes, since the outside review: what is counted when a file lies in two indexes, and whose analyser holds, is said | Nothing |
+| **E2** | Yes, since the outside review: the first cursor could not be read back | VD-90. Without B3 the shared memory waits |
 
 ## F. The machine (phase 5)
 

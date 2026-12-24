@@ -72,17 +72,17 @@ They stand beside the project's invariants INV-01 to INV-11 ([register](../requi
 | [architecture.md](architecture.md) | Layers, words, four sizes of network | Proposed | Not drawn from a running system |
 | [distributed-search.md](distributed-search.md) | One question, many instances | Proposed | Whether routing keeps the number asked small, above all for plain-language questions; the 10 ms and 1 % behind the arithmetic |
 | [writes-at-scale.md](writes-at-scale.md) | Ownership, copies, freshness, load | Proposed | The load table is arithmetic; nobody has shown a real library that needs segments |
-| [failure-register.md](failure-register.md) | 109 ways to fail | Open | What nobody thought of |
+| [failure-register.md](failure-register.md) | 113 ways to fail | Open; four of them wait for design before the network | What nobody thought of |
 | [hardware-adaptation.md](hardware-adaptation.md) | Detection, choice, switch, proof | Proposed | The gain on a phone is unknown |
 | [zig-feasibility.md](zig-feasibility.md) | What Zig 0.16.0 can do, as run | Checked on one Mac | x86-64 and phones not run |
 | [use-cases.md](use-cases.md) | What each kind of search needs, and how quality is measured | Proposed | No user of commerce, music or banking was asked |
 | [specification-outline.md](specification-outline.md) | Data, messages, scoring, merging, suite, in short | Outline, now followed by `spec/` | The title part is chosen on reading, not measured |
-| [spec/](spec/README.md) | What instances must agree on: 181 rules in 13 parts, schemas, 493 vectors, a reference model | Proposed; the vectors run in the repository's checks | One author wrote text, vectors and model. No second program has read them |
-| [design/](design/README.md) | How this engine would do it, part by part, and the order of the steps | Proposed; nobody has run it | Speeds and sizes are mostly guesses; the largest gain rests on 11 cases |
-| [test-plan/](test-plan/README.md) | How each rule, failure and step would be tested, with which data and tools | A plan. **Nobody has run it** | Its two most needed things, the held-out set and the simulator, do not exist |
+| [spec/](spec/README.md) | What instances must agree on: 181 rules in 13 parts, schemas, 493 vectors, a reference model | Proposed; the vectors run in the repository's checks. Read by the outside reviewer, whose findings are mended by [S8-T8](../tasks/S8-T8.md) | One hand wrote text, vectors and model. No second program has read them |
+| [design/](design/README.md) | How this engine would do it, part by part, and the order of the steps | Proposed; nobody has run it. Read twice by the author's own kind and once from outside; mended by [S8-T6](../tasks/S8-T6.md), S8-T7 and [S8-T9](../tasks/S8-T9.md). **Which step can be begun stands in [the tasks](tasks/README.md) and nowhere else** | The last mends have had no second reader. Speeds and sizes are mostly guesses; the largest gain rests on 11 cases |
+| [test-plan/](test-plan/README.md) | How each rule, failure and step would be tested, with which data and tools | A plan. **Nobody has run it.** Read from outside too: some tables promised more than the tests' own words; mended | Its two most needed things, the held-out set and the simulator, do not exist |
 | [gap-and-roadmap.md](gap-and-roadmap.md) | Today's engine against this; phases 0 to 8 | Proposed | First targets are estimates |
-| [governance.md](governance.md) | Checking, disputing, proposing, deciding | Proposed | Tried once, by one reader of the same model as the author |
-| [decisions.md](decisions.md) | 55 recommendations; fourteen questions are asked first, the sixth in eight parts | None taken | |
+| [governance.md](governance.md) | Checking, disputing, proposing, deciding | Proposed | Tried four times: three readers of the author's own model, one of another vendor's |
+| [decisions.md](decisions.md) | 65 recommendations; sixteen questions are asked first, the eighth in ten parts | None taken | |
 | [open-questions.md](open-questions.md) | What is not known; where the draft departs from the brief | Open | |
 
 ## What was tried for this draft
@@ -94,6 +94,14 @@ Small programs, not part of the engine ([details](zig-feasibility.md)):
 - The same score formula gave **different last bits** in two builds on one machine, because of the logarithm. Without it, all builds agreed. The design follows from this.
 - Eight leaves asked at once, two silent: an answer after 202 ms that names the two.
 - One small calculation, on numbers of 8 bits, ran 2.1 times faster with a path chosen for the processor, with the same result.
+
+## What the outside review changed
+
+On 23 December a model of another vendor read the specification, the design and the test plan, ran its own counterexamples, and judged them **not fit to cut build tasks from** (pull request 33 of the repository). It listed 41 findings: 17 high, 19 of middle weight, 5 low. A second agent then ran or read each of them. Most held as written, some in part, one could not be checked without a network; nine single statements inside them did not hold.
+
+What it found, in the plainest cases: a bound on rounding that was false; an account of "searched whole" that could not be known under a filter; a rule for lending memory that freed it under a reader; a cursor that nobody could read back; a packing of evidence with several readings; a question that names more instances than a message can carry. All are answered, finding by finding, in the Reports of [S8-T8](../tasks/S8-T8.md) (specification) and [S8-T9](../tasks/S8-T9.md) (design, tests, tasks). Four are **not** solved but marked as open before the network. Ten new decisions wait for the maintainer (VD-90 to VD-99).
+
+**This makes the draft better and does not make it approved or ready.** What can be begun is [listed line by line](tasks/README.md#ready-now); when this was written nobody but their author had read the mends.
 
 ## What the independent reading changed
 

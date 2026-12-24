@@ -2,6 +2,8 @@
 
 **Status: Proposed. No task below is started, and none is approved.** Part of the [draft vision](../README.md), cut from the [order of work](../design/order.md) and the [test plan](../test-plan/by-step.md) by task S8-T5.
 
+**How far to trust "ready":** it means that the author of the mends of S8-T9 knows of nothing a builder would have to invent. Twice before he and his like said so and a reader found otherwise.
+
 One file is one task. A builder can take a ready one without asking the design's authors, and a tester can test it without asking the builder. F, G and H are only names with reasons: they are cut when their time comes. Tools that a step needs first have files of their own, T-01 to T-14.
 
 **For the maintainer:** the list to read is [waiting on you](#waiting-on-the-maintainer). Everything else on this page is for whoever gives out the work.
@@ -57,7 +59,7 @@ Each question once, the one that frees most work first. Lines are guesses and co
 | 6 | Is evidence a new operation (**VD-54**)? | Yes | **C2**, C3, T-07 | 1,000 |
 | 7 | Where do held-out questions lie, and who opens them (**VD-84**)? | One file outside the repository, with a log | the freeze of **C0**, and so C2 | 1,000 |
 | 8 | May the status give counts without names (**VD-53**)? | Yes | **B2**; behind it D4 | 650 |
-| 9 | May answers be given with parts missing, if they say so (**VD-04**)? | Yes | **E2** | 500 |
+| 9 | May answers be given with parts missing, if they say so (**VD-04**)? Is a list's cursor tied to the asker's labels and bounded (**VD-90**)? | Yes; yes to both | **E2** | 500 |
 | 10 | May a host ask for memory back (**VD-61**)? And, once measured, is there a limit for each question (**VD-85**)? | Yes; yes | **B3** | 400 |
 | 11 | Are prices a small file written anew (**VD-56**)? | Yes | **D4** | 250 |
 | 12 | Is a margin of ten points enough for "not worse" (**VD-83**), and may one kind of case lose while the whole wins (**VD-99**)? | Yes; yes, but reported | the judgement of C2 | — |
@@ -65,7 +67,7 @@ Each question once, the one that frees most work first. Lines are guesses and co
 
 **One more yes, later and by itself:** before B1c is released, on its tester's report. It is the step no phone can take back, but by the one release before it.
 **VD-37**, how principle 3 is worded, frees no step of code; the specification cannot be approved without it.
-**Much later:** VD-11 and VD-12 (F1); VD-59 and VD-07 (H1); VD-05 and VD-06 (H2); VD-16 (H3); VD-23 (H4); VD-13 (H5).
+**Much later:** VD-11 and VD-12 (F1); VD-59, VD-07 and the question VQ-310 (H1); VD-05 and VD-06 (H2); VD-16, VD-91, VD-92 and VD-93 (H3); VD-23 and VD-94 (H4); VD-13 (H5).
 
 **Waiting on other work, not on him:** A2, B1a, B3 and T-12 on S6-T48 merged or refused; C2 on what becomes of S6-T27.
 
@@ -98,7 +100,7 @@ Made from the files' own first lines. "Tools first" are files T-. Sizes are prod
 | **D6** | [The shop's own order, synonyms, placed results](D6-steps-synonyms-placed.md) | waits for D3, and an answer to VQ-206 for its first part | D3 | — | — | M, 500 | VT-VALUE-10; VT-QUAL-11 | no |
 | **D7** | [Misspellings that somebody else made too](D7-fuzzy-v2.md) | waits for A2, and the set D-MISS | A2 | T-04 | — | S, 200 | VT-QUAL-12 | no |
 | **E1** | [Several indexes, one ranking](E1-several-indexes-one-ranking.md) | waits for A3 | A3 | T-01, T-02, T-05, T-14 | VD-03, VD-22 | M, 500 | VT-SET-01, 02, 03, 04 | no |
-| **E2** | [A set of indexes that a host can ask](E2-a-set-for-hosts.md) | waits for E1, A0, VD-04 | E1, A0 | T-01, T-03, T-06, T-14 | VD-04 | M, 500 | VT-SET-05, 10, 11, 06, 07, 08, 09, 12; VT-TIME-05; VT-PHONE-05 | yes |
+| **E2** | [A set of indexes that a host can ask](E2-a-set-for-hosts.md) | waits for E1, A0, VD-04, VD-90 | E1, A0 | T-01, T-03, T-06, T-14 | VD-04, VD-90 | M, 500 | VT-SET-05, 10, 11, 06, 07, 08, 09, 12; VT-TIME-05; VT-PHONE-05 | yes |
 | **F1** | [A switch for what the processor can do](F1-the-switch.md) | waits for VD-11, VD-12 | — | — | VD-11, VD-12 | M, 500 | VT-MACH-01, 02, 03 | yes |
 | **F2** | [The first two faster kernels](F2-first-kernels.md) | waits for F1, and VD-58 for the vector kernel | F1 | — | VD-58 | M, 400 | VT-MACH-04, 05, 01 | yes |
 | **F3** | [Several threads, the same answer](F3-threads.md) | waits for F1, B3 | F1, B3, E2 | — | — | M, 500 | VT-MACH-06, 07; VT-PHONE-01 | yes |
@@ -109,7 +111,7 @@ Made from the files' own first lines. "Tools first" are files T-. Sizes are prod
 | **H0** | [Whom not to ask, measured on paper](H0-routing-measured-on-paper.md) | yes | — | — | — | M, 400 | VT-NET-01, 02 | no |
 | **H1** | [A node that a simulator can drive](H1-node-and-simulator.md) | waits for E2, H0's numbers, VD-59, and VQ-310 | E2, H0 | — | VD-07, VD-59 | L, 3,000 to 5,000 | VT-NET-03, 04, 05, 06, 07, 23, 24, 25; VT-PHONE-01 | no |
 | **H2** | [Rights that travel, and cards](H2-rights-and-cards.md) | waits for H1, VD-05, VD-06 | H1 | — | VD-05, VD-06 | L | VT-NET-08, 09, 10, 11 | no |
-| **H3** | [A person's own devices](H3-a-circle-of-own-devices.md) | waits for H2, a host app that carries messages, VQ-109 answered, and F-110 designed | H2 | — | VD-16, VD-91, VD-92 | L | VT-NET-12, 13, 14, 15 | yes |
+| **H3** | [A person's own devices](H3-a-circle-of-own-devices.md) | waits for H2, a host app that carries messages, VQ-109 answered, and F-110 designed | H2 | — | VD-16, VD-91, VD-92, VD-93 | L | VT-NET-12, 13, 14, 15 | yes |
 | **H4** | [A thousand managed instances](H4-a-thousand-managed.md) | waits for H3, and 20 machines nobody has | H3 | — | VD-23, VD-94 | L | VT-NET-16, 17 | no |
 | **H5** | [A fleet that loses machines every day](H5-a-fleet.md) | waits for H4, G4, VD-13, and a service that says who owns what | H4, G4 | — | VD-13 | L | VT-NET-18, 19, 20, 21, 22 | no |
 | **H6** | [Networks of strangers: stop](H6-other-realms.md) | waits for two independent parties who ask for it | H5 | — | — | not estimated | none | no |
@@ -152,7 +154,7 @@ The longest line to a whole shop: B1a, B1b, B1c, D1, D2, D3, D5. To several inde
 - **Batch 2: T-04, T-03, A1.** T-04 before C0 splits its cases. T-03 so that A0 can start. A1 is the first change of the engine and a small one: it tries the way of working (builder, stop point, tester) where little can break. If S6-T48 is not settled, **T-05** takes A1's place.
 - **Batch 3: A0, D0 with T-13's first half, T-08.** A0 is only moving; T-08 is due before B1 and A2; D0 is a number that needs nobody.
 
-After that T-09, T-10 and T-11 together, so that B1a finds its tools the day the maintainer has answered, and A2 as soon as its three answers are there. C0's first parts run on beside all of these; its hands are not the builders'.
+After that T-09, T-10 and T-11 together, so that B1a finds its tools the day the maintainer has answered, and A2 as soon as its five answers are there. C0's first parts run on beside all of these; its hands are not the builders'.
 
 ## How large it all is
 
@@ -176,7 +178,8 @@ After that T-09, T-10 and T-11 together, so that B1a finds its tools the day the
 Small things that belong to no step:
 
 - **The Kelvin sign** ([VQ-300](../open-questions.md)). For the ending of a name the Python reference folds letters by Unicode and the engine only A to Z, so a file whose ending `.markdown` is written with the sign U+212A for its k is Markdown for one and plain text for the other. The specification means the engine's reading. **A small task for the reference and its tests:** `chunker_for_path` in `src/search_platform/core.py`, about five lines and two tests; no engine, no version. Ready now.
-- **An underline is used once.** By the words of SPEC-PASS-11 the second line of `a`, `==`, `==` is a heading, since it stands above a line of only `=`. Reference and engine both say no: they step over the underline. The rule needs half a sentence and a vector.
+- **An underline is used once.** Found here; SPEC-PASS-11 says it now, with V-CUT-058 and 059 (S8-T8).
+- **`find` takes a cursor of another question.** Its cursor holds the generation and a place ([`find.zig`](../../../zig/src/core/find.zig), `parseCursor`), so page two of one question, sent with another, gives a page of the other without a word. `scan` refuses such a cursor by a hash of the request. **A small task for the engine of today,** outside this vision; the cursor's form changes, so the maintainer is asked.
 - **37 more vectors for part 13** were written here and stand in `docs/vision/spec/vectors/passages.json` now, as V-CUT-018 to V-CUT-054 (S8-T8).
 
 ## Rules for every task

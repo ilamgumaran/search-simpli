@@ -65,6 +65,7 @@ Counts of groups (D5). Joining counts of several indexes (E1 has the join; this 
 - **k of 1** with thousands of matches; a facet over a field nobody has; a facet over a field where everyone has the same; 16 facets of 1,000 values.
 - **Both marks at once** on two facets, with two filters on one of the fields and one on the other. Work one such case out by hand on paper.
 - **Rights:** a hidden record in no count, and no word of a hidden record in the list, not even with 0.
+- **1 and 1.0** in two records: one row with 2.
 - **65,535, 65,536 and 65,537 words** in a field: the change from array to table.
 - **Planted faults:** counts from the best k; the clause tested by number and not by field; `others_at_most` one too small.
 - **Time by skew:** a question that matches everything; a field with a million different words. The mean of 200 friendly questions hides both.

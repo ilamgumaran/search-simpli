@@ -66,6 +66,7 @@ Crossing caps in the tree: refused by the design with a reason (VD-24). Joining 
 
 - **Trees and caps with a sort of your own,** written before you read the builder's.
 - **Ties inside a group and between groups;** a group with one item; every item in one group; items without a group, which SPEC-PLAN-17 puts in none and never holds back.
+- **A group by a number** that one record writes 1 and another 1.0: one group.
 - **Two groups with equal short hashes.** Make a pair on purpose: the text must decide.
 - **Pages of one, a hundred times,** with a cap of 1 and of 3.
 - **Counts of groups with the mark `left_out`,** at the edge of `question_bytes`.

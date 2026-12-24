@@ -153,6 +153,23 @@ class TablesAgree(unittest.TestCase):
                     "the list in not-testable-yet.md",
                 )
 
+    def test_the_front_page_counts_what_there_is(self) -> None:
+        front = read(VISION / "README.md")
+        decisions = set(re.findall(r"^(?:### |\| )(VD-\d+)", read(VISION / "decisions.md"), re.M))
+        failures = set(re.findall(r"^\| (F-\d+) \|", read(VISION / "failure-register.md"), re.M))
+        vectors = sum(
+            len(json.loads(path.read_text(encoding="utf-8"))["vectors"])
+            for path in (VISION / "spec" / "vectors").glob("*.json")
+        )
+        rules = len(re.findall(r"^\| SPEC-", read(PLAN / "by-rule.md"), re.M))
+        for said in (
+            f"| {len(decisions)} recommendations;",
+            f"| {len(failures)} ways to fail |",
+            f"{rules} rules in 13 parts",
+            f"{vectors} vectors",
+        ):
+            self.assertIn(said, front)
+
     def test_every_kind_of_vector_has_a_step_and_its_true_count(self) -> None:
         kinds: dict[str, int] = {}
         for path in (VISION / "spec" / "vectors").glob("*.json"):
