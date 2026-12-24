@@ -714,6 +714,14 @@ def _passes(document: dict, filters: list) -> bool:
     return True
 
 
+def value_name(value: object) -> str:
+    """SPEC-PLAN-17: a value as the name of a group or of a counted row. One number has one
+    name, whatever it was written as: 1, 1.0 and 1e0 are `1`, and -0 is `0`."""
+    if isinstance(value, str):
+        return value
+    return ("true" if value else "false") if isinstance(value, bool) else str(int(value))
+
+
 def group_of(plan: dict, document: dict) -> str | None:
     """SPEC-PLAN-17: the group as text; None (no cap applies) when there is no value."""
     if plan["group_cap"] is None:
@@ -722,7 +730,7 @@ def group_of(plan: dict, document: dict) -> str | None:
     if by == "document":
         return document["key"]
     value = document["values"].get(by)
-    return None if value is None else value if isinstance(value, str) else json.dumps(value)
+    return None if value is None else value_name(value)
 
 
 def _find(words_of: list, held: dict) -> list:
@@ -835,11 +843,12 @@ def _leaf_facet(facet: dict, documents: list, plan: dict) -> dict:
         if value is None:
             continue
         if facet["ranges"] is None:
-            names = [value if isinstance(value, str) else json.dumps(value)]
+            names = [value_name(value)]
         else:
             names = [n for n, (low, below) in enumerate(facet["ranges"])
                      if (low is None or value >= low) and (below is None or value < below)]
-        unit = d["key"] if facet["counted"] == "documents" else (group_of(plan, d) or "\0" + d["key"])
+        group = group_of(plan, d) if facet["counted"] == "groups" else None
+        unit = (group is None, d["key"] if group is None else group)          # without a group: each counts by itself
         for name in names:
             counts.setdefault(name, set()).add(unit)
     return _cut_facet({v: [len(units), len(units)] for v, units in counts.items()}, 0, facet)

@@ -125,7 +125,7 @@ The exact form is `plan` in [`search.schema.json`](schemas/search.schema.json). 
 
 **SPEC-PLAN-14.** A document MUST pass only if every filter holds, by the exact kind and value; and a document that lacks the value fails every filter except `exists` with `false`.
 *Why:* "under 100" must not bring things without a price; whoever wants them asks for them.
-*Test:* V-PLAN-031 to V-PLAN-036, V-PLAN-050, V-PLAN-051, V-TREE-017 to V-TREE-022, V-TREE-039, V-TREE-044, V-TREE-050.
+*Test:* V-PLAN-031 to V-PLAN-036, V-PLAN-050, V-PLAN-051, V-TREE-017 to V-TREE-022, V-TREE-039, V-TREE-044, V-TREE-050, V-TREE-054.
 
 | `op` | `to` | For kinds |
 | --- | --- | --- |
@@ -149,9 +149,11 @@ The exact form is `plan` in [`search.schema.json`](schemas/search.schema.json). 
 *Why:* the order of names depends on a language and its version.
 *Test:* V-PLAN-040.
 
-**SPEC-PLAN-17.** `group_cap` MUST allow at most `most` hits with one value of the field `by`, or of one document if `by` is `document`; a document without that value is in no group and is never held back; and the value MUST NOT be a side value.
-*Why:* things without a variant are not all variants of one another. A side value may differ between two copies, and then the merge would not be exact.
-*Test:* V-PLAN-041, V-PLAN-042, V-PLAN-049, V-TREE-010, V-TREE-011, V-TREE-045, V-TREE-051.
+**SPEC-PLAN-17.** `group_cap` MUST allow at most `most` hits with one value of the field `by`, or of one document if `by` is `document`; a document without that value is in no group, `null` in its hit, and is never held back; the value MUST NOT be a side value; and the *name* of a group MUST be the text itself for a `tag`, `true` or `false` for `yes_no`, and for a number its decimal digits, with `-` before a negative one, no point, no exponent, no zero in front, and `0` for −0.
+*Why:* things without a variant are not all variants of one another. One number written 1 by one leaf and 1.0 by another is one value for a filter and for the hash, so it must be one group. A side value may differ between two copies, and then the merge would not be exact.
+*Test:* V-PLAN-041, V-PLAN-042, V-PLAN-049, V-TREE-010, V-TREE-011, V-TREE-045, V-TREE-051, V-TREE-054 to V-TREE-056, V-PAGE-006.
+
+A name is only compared with names of the same value. That value has one declared kind, a row of the table in [part 2](02-data-model.md#3-values), so the tag `1` and the number 1 never meet. The empty text is a tag like any other.
 
 **SPEC-PLAN-18.** `at_asker` MUST be read by the asker alone, and `show` MUST NOT exceed `k`.
 *Why:* every other level would cut too soon ([part 7](07-merging.md)).

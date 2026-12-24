@@ -182,7 +182,17 @@
             "type": "array",
             "minItems": 3,
             "maxItems": 3,
-            "description": "[field, term, documents]"
+            "description": "[field, term, documents]",
+            "items": {
+             "type": [
+              "string",
+              "integer"
+             ],
+             "minLength": 1,
+             "maxLength": 1024,
+             "minimum": 0,
+             "maximum": 9007199254740991
+            }
            }
           }
          }

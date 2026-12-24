@@ -74,7 +74,7 @@ The merge classes are those of the [vision](../distributed-search.md#10-when-one
 
 **SPEC-MERGE-09.** A cursor MUST hold the plan's id, the place of the last hit the asker read (its order values, key, hash, `side` and passage, but **not** its partition), every group shown so far with its number, and the digest of the data; a leaf MUST start strictly after the place and count the shown groups as used.
 *Why:* a leaf that knows only the place sends again a variant that page one has shown. A place that named the partition would let a copy of the last hit, held in a later partition, open page two.
-*Test:* V-PAGE-001, V-PAGE-002, V-PAGE-004, V-PAGE-005, `test_pages_equal_one_long_list`, `test_what_a_cursor_must_hold`.
+*Test:* V-PAGE-001, V-PAGE-002, V-PAGE-004, V-PAGE-005, V-PAGE-006, `test_pages_equal_one_long_list`, `test_what_a_cursor_must_hold`.
 
 **SPEC-MERGE-10.** The asker MUST label a page `moved` when the digest of its answer differs from the one in the cursor.
 *Why:* something changed between the pages, so a result may be missing or shown twice. In a thousand partitions one always has; refusing would mean no page two at all.
@@ -88,9 +88,9 @@ The asker also remembers what it has shown. It drops a result that comes again a
 
 ## 5. Counts over the tree
 
-**SPEC-MERGE-15.** Each counted value MUST carry the least and the most it can be over the parts that answered, and each level MUST join them so that the truth over those parts lies between: the most is the sum of the children's most, where a child that did not list the value adds its `others_at_most`; the least is the sum of the least if the plan says the counts add up, and otherwise the largest of them.
-*Why:* a leaf sends only its most frequent values, so a rare one may be missing from its row, and a document in two partitions would be counted twice.
-*Test:* V-TREE-024 to V-TREE-026, V-TREE-038, V-TREE-046, `test_counts_hold_the_truth_between_least_and_most`.
+**SPEC-MERGE-15.** Each counted value MUST stand once, by the name SPEC-PLAN-17 gives it as a group, and MUST carry the least and the most it can be over the parts that answered, and each level MUST join them so that the truth over those parts lies between: the most is the sum of the children's most, where a child that did not list the value adds its `others_at_most`; the least is the sum of the least if the plan says the counts add up, and otherwise the largest of them.
+*Why:* a leaf sends only its most frequent values, so a rare one may be missing from its row, and a document in two partitions would be counted twice. Under two names, `1` and `1.0`, one value would be two rows, each with half the count.
+*Test:* V-TREE-024 to V-TREE-026, V-TREE-038, V-TREE-046, V-TREE-054, V-TREE-055, `test_counts_hold_the_truth_between_least_and_most`.
 
 Unlike the list of hits, a cut count **does** depend on the tree: another shape may give a wider interval. Both intervals are true. With no value cut, all shapes agree.
 
