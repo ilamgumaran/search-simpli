@@ -4,7 +4,7 @@
 
 All checks were made on **23 December 2026** with Zig 0.16.0 on one Mac (Apple M5 Pro, 6 and 12 cores, macOS 26.6.2). The programs are small and were not added to the repository, as this task is
 documents only; the parts that matter are shown. The machine was busy with other work, so **times are rough**; equal or unequal outputs are not affected by that. "Source" means the file of Zig's
-standard library in the 0.16.0 download. [Release notes](https://ziglang.org/download/0.16.0/release-notes.html) were read the same day.
+standard library in the 0.16.0 download. [Release notes](https://ziglang.org/download/0.16.0/release-notes.html) were read the same day. **Newer versions exist:** by the [five-year review](reviews/2026-12-24-five-year-durability.md), 0.17.0 came on 2 October 2026 and 0.17.1 a month later. Nothing on this page was run with them.
 
 ## 1. The short answer
 
@@ -186,7 +186,7 @@ To implement the [specification](specification-outline.md), not to copy our code
 - 32-bit IEEE 754 addition, subtraction, multiplication and division, rounded to nearest, **without** hidden fusing or higher precision;
 - unsigned 64-bit whole numbers, exact (in JavaScript: `BigInt`, or typed arrays with care);
 - full control over bytes, and the Unicode tables of the stated version, not those of the platform;
-- SHA-256, and Ed25519 for signed realms;
+- SHA-256, and a signature for signed realms (Ed25519 is what was looked at here; which signature is not chosen: [VQ-109](open-questions.md));
 - a way to stop work at a time limit;
 - to be an embedded instance: a C interface, or bytes in and out.
 
