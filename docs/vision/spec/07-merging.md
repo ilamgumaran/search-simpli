@@ -15,6 +15,8 @@ whatever the shape of the tree and whatever comes in first. Where it cannot, the
 *Why:* a tie left open is broken differently on two machines, and the loser may have been cut at a lower level. Languages also disagree on how to sort text.
 *Test:* V-TREE-004 to V-TREE-007.
 
+A `score_step` runs highest first, as the score does (V-TREE-007).
+
 **SPEC-MERGE-03.** Hits with the same key, hash, `side` and passage are one hit, and each level MUST keep the copy of the partition whose identity is first by its bytes, noting the others in `also_at`; hits that differ in one of the four are not doubles, and each stands in the list with its own origin.
 *Why:* otherwise ten copies of one file fill a list and push out nine real results. True doubles have equal scores and equal order values, so they stand at one place, and which is kept changes only the name of the partition.
 *Test:* V-MSG-049, V-TREE-008, V-TREE-009, V-TREE-042, V-TREE-043.
@@ -103,6 +105,8 @@ The length is that of the canonical form because the same cursor has another len
 *Why:* a leaf sends only its most frequent values, so a rare one may be missing from its row, and a document in two partitions would be counted twice. Under two names, `1` and `1.0`, one value would be two rows, each with half the count.
 *Test:* V-TREE-024 to V-TREE-026, V-TREE-038, V-TREE-046, V-TREE-054, V-TREE-055, `test_counts_hold_the_truth_between_least_and_most`.
 
+In a facet without ranges, rows stand by their counts, highest first (V-TREE-024), and rows with the same counts by their names' bytes, rising (V-TREE-036, V-TREE-055); `most` cuts from the end of that order, and `others_at_most` is not below the count of any value cut off (V-TREE-025).
+
 Unlike the list of hits, a cut count **does** depend on the tree: another shape may give a wider interval. Both intervals are true. With no value cut, all shapes agree.
 
 ## If VD-24 or VD-15 is decided otherwise
@@ -117,5 +121,6 @@ Unlike the list of hits, a cut count **does** depend on the tree: another shape 
 - Whether nested caps (per shop, and per variant inside the shop) could be allowed is [VD-55](../decisions.md), with [VQ-102](../open-questions.md).
 
 - Since suite 0.3 copies with unlike side values are two results. Before, the model kept the best-ranked copy against rule 03, and what `also_at` named depended on the shape of the tree: a second reader found it in 212 of 3,338 random cases drawn with such copies. With the mended rule 3,362 cases from the same two seeds give one answer for every shape.
+- Sentences added by [S8-T12](../../tasks/S8-T12.md) say the direction of a `score_step` and the order of a facet's rows, as the vectors already held them; no rule changed.
 
 **Weakest point, by its author.** The proof needs a document to have one score and one group wherever it lives. A leaf that breaks this, by fault or on purpose, is noticed only when both copies meet at one merger; `unlike_doubles` then says so, and nobody says which copy was right. And between two pages a price that changes moves a thing in the order; only `moved` and `repeat_dropped` hint at it.

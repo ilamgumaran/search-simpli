@@ -42,10 +42,10 @@ A weight such as 1.2 is written `1.2000000476837158`, for a reason given in SPEC
 
 | Field | Type and range | Default |
 | --- | --- | --- |
-| `scoring` | Name with version, such as `bm25-w1` | required |
+| `scoring` | Name with version, such as `bm25-w1`, 1 to 64 characters | required |
 | `collection` | Name, 1 to 128 characters | required |
 | `fields_version` | Whole number from 1 | required |
-| `analyzer`, `cutter` | Names with versions | required |
+| `analyzer`, `cutter` | Names with versions, 1 to 128 characters | required |
 | `k` | 1 to 1,000 | required |
 | `k1` | 0, or 2^-20 to 16 | 1.2 as binary32 |
 | `norms` | Per field: `average` 2^-10 to 2^32, `b` 0 or 2^-20 to 1 | `{}` |
@@ -55,15 +55,19 @@ A weight such as 1.2 is written `1.2000000476837158`, for a reason given in SPEC
 | `title_part` | `field`, `weight` 2^-20 to 1,024, `average`, `b`, `asked` 1 to 64 | `null` |
 | `vector` | `model`; `form`: `whole` or `binary32`; `values`: 1 to 4,096 numbers of that form ([part 5](05-scoring.md#4-steps-bounds-vectors)) | `null`; `form`: `whole` |
 | `filters` | Up to 32. Each: `value`, `op`, `to` | `[]` |
-| `order` | 1 to 8 entries | `[{"by": "score"}]` |
+| `order` | 1 to 8 entries; `direction` is `ascending` or `descending`; `step` is binary32, 2^-10 to 2^20 | `[{"by": "score"}]` |
 | `group_cap` | `by`: a value or `document`; `most` 1 to 100 | `null` |
-| `at_asker` | `show` up to `k`; `cap`: `null` or by `hash`, `most` 1 to 100 | `null` |
-| `facets` | Up to 16. Each: `value`, `most` 1 to 1,000, `counted`, `adds_up`; `own_filter`: `counts` or `left_out`; `ranges`: up to 100 pairs | `[]`; `counts`, `null` |
-| `counts_version` | Name | `null` |
+| `at_asker` | `show` up to `k`; `cap`, always written: `null` or by `hash`, `most` 1 to 100 | `null` |
+| `facets` | Up to 16. Each: `value`, `most` 1 to 1,000, `counted`, `adds_up`; `own_filter`: `counts` or `left_out`; `ranges`: 1 to 100 pairs, or `null` | `[]`; `counts`, `null` |
+| `counts_version` | Name, 1 to 128 characters | `null` |
 | `after` | A cursor | `null` |
-| `extra` | Anything ([SPEC-MSG-10](08-messages.md)) | absent |
+| `extra` | An object, with anything in it ([SPEC-MSG-10](08-messages.md)) | absent |
 
 The exact form is `plan` in [`search.schema.json`](schemas/search.schema.json). The limits are **first values**, chosen by the author and measured by nobody.
+
+In a plan, the name of a field or of a value (`field`, `value`, `name`, and `by` in `group_cap`) is 1 to 64 characters of lower-case ASCII: a letter first, then letters, digits, `_`, `.` or `-` ([`search.schema.json`](schemas/search.schema.json)).
+
+A number in a plan, such as a `to` or a `step`, is read as [SPEC-MSG-05 and SPEC-MSG-06](08-messages.md) say (V-MSG-023, V-MSG-082, V-PLAN-016).
 
 ## 3. What a plan is
 
@@ -83,6 +87,8 @@ The exact form is `plan` in [`search.schema.json`](schemas/search.schema.json). 
 *Why:* a filter ignored is a wrong answer that looks right.
 *Test:* V-MSG-043, V-PLAN-002, V-PLAN-003.
 
+A value of a collection is not meant here: a filter on a name that the collection does not declare is `cannot_run_plan` (V-PLAN-032), while a setting that this specification does not list, such as a third `own_filter`, is `invalid` (V-PLAN-057).
+
 **SPEC-PLAN-05.** An instance MUST refuse, as `cannot_run_plan`, a plan whose `scoring` it does not have.
 *Why:* a score by another recipe does not belong in the same list.
 *Test:* V-PLAN-004.
@@ -90,6 +96,8 @@ The exact form is `plan` in [`search.schema.json`](schemas/search.schema.json). 
 **SPEC-PLAN-06.** An instance MUST refuse, as `cannot_run_plan`, a plan whose collection, `fields_version`, `analyzer` or `cutter` is not the one its data was made with.
 *Why:* words made in another way do not match in silence: the plan looks right and finds nothing.
 *Test:* V-PLAN-005 to V-PLAN-008.
+
+The vectors tell two refusals apart. A plan broken by itself is `invalid` (V-PLAN-031, V-PLAN-034). A plan that is well formed and asks of this collection what it cannot do is `cannot_run_plan`: a norm, a filter or a cap on a name that the collection does not declare (V-PLAN-019, V-PLAN-032, V-PLAN-042), and a filter, an order, a cap or ranges that the value does not allow (V-PLAN-036, V-PLAN-040, V-PLAN-049, V-PLAN-056, V-PLAN-069).
 
 **SPEC-PLAN-07.** `k` MUST be from 1 to 1,000, and an instance that gives less than the plan asks MUST refuse as `too_expensive` rather than send fewer hits.
 *Why:* a shorter list breaks the merge above it. The asker can read the limit in the instance's card.
@@ -127,6 +135,8 @@ The exact form is `plan` in [`search.schema.json`](schemas/search.schema.json). 
 *Why:* "under 100" must not bring things without a price; whoever wants them asks for them.
 *Test:* V-PLAN-031 to V-PLAN-036, V-PLAN-050, V-PLAN-051, V-TREE-017 to V-TREE-022, V-TREE-039, V-TREE-044, V-TREE-050, V-TREE-054.
 
+For `is`, a `to` of another kind than the value's, such as a number for a tag, is refused as `cannot_run_plan` and is not read as a filter that nothing passes (V-PLAN-035).
+
 | `op` | `to` | For kinds |
 | --- | --- | --- |
 | `is` | one value | all |
@@ -162,6 +172,8 @@ A name is only compared with names of the same value. That value has one declare
 **SPEC-PLAN-19.** A facet MUST say what it counts, `documents` or `groups`, and set `adds_up` only if what it counts never stands in two partitions, and an instance without the option `facets` MUST refuse the plan.
 *Why:* "120 boots" and "120 variants" are different claims. Only whoever cut the collection knows whether something may lie in two parts.
 *Test:* V-PLAN-044, V-TREE-024, V-TREE-040.
+
+In a facet counted in `groups`, a group is that of the plan's `group_cap`, and a document that lacks the cap's value counts by itself (V-TREE-040).
 
 **SPEC-PLAN-23.** With `own_filter: left_out` a facet MUST count the documents that pass the asker's rights, the plan's words and every filter except those on the facet's own value; with `counts`, the default, no filter is left out.
 *Why:* whoever has ticked "blue" wants to see how many are red. Whoever counts what is on the page wants the other. Both are asked for, so the plan says which.
@@ -226,5 +238,6 @@ The collection declares the fields `body` and `filename` (`once`: the last part 
 - A price limit is a whole number under the collection's declared scale, not a pair of number and scale.
 - `not_in`, `own_filter` and `ranges` came later (suite 0.2), when this text and the [design](../design/README.md) were made one. Shops need all three. That counting leaves the own filter in by default is a **working assumption**: it is what the first model did.
 - `cutter` is new. Two instances that cut one file into passages differently have different counts, lengths and places.
+- Sentences and cells added by [S8-T12](../../tasks/S8-T12.md) say what the schemas and vectors already held; no rule changed.
 
 **Weakest point, by its author.** The plan carries at most one cap, simple filters, no word that must be absent, and one value of a name for each document. Real shops want more: the independent reading lists price per store and category trees, and the design adds things that come in several sizes. Each can be added only with a new version, since what is unknown is refused.

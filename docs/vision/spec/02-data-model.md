@@ -55,7 +55,7 @@ The vision said both "same key: one stays" ([distributed search 12](../distribut
 | Kind | In JSON | Compared |
 | --- | --- | --- |
 | `tag` | text | equal or not, by bytes |
-| `whole` | whole number up to 2^53 − 1 | as numbers |
+| `whole` | whole number from −(2^53 − 1) to 2^53 − 1 | as numbers |
 | `decimal` | whole number; the scale stands in the declaration | as numbers |
 | `day` | days since 1970-01-01, without a zone | as numbers |
 | `instant` | milliseconds since 1970-01-01T00:00:00Z | as numbers |
@@ -118,5 +118,6 @@ If several instances may write one partition, `term` and `sequence` no longer or
 - The scale of a decimal stands in the declaration, not in every number.
 - The `cutter` is declared, like the analyser.
 - "Dates have a zone, or are marked as having none" became two kinds, `day` and `instant`.
+- The table of kinds says the lower end of whole numbers, which the schemas already held ([S8-T12](../../tasks/S8-T12.md)).
 
 **Weakest point, by its author.** The key. Everything hangs on it staying the same, and a file that is renamed or moved has a new path. Whether it is then a new document is left to whoever feeds the engine, and two feeders will do it differently.
