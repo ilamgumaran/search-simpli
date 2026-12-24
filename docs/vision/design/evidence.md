@@ -92,6 +92,10 @@ There is a set of chosen pieces, at first empty. No two pieces of one file touch
 4. **As long as nothing is chosen,** a pick that is larger than `max_bytes` is shortened and not left out. Its *best line* is the one that holds the most different groups of the question's plan, the earliest of equals; for a pick that only the channel of meaning brought, its first line. Around it lines are added in turn, the next one below, then the next one above, as long as each fits; a side ends at its first line that does not fit or at the passage's end. `cut` is true. **If the best line alone is larger than `max_bytes`, the pick gives no text:** it is left out and counted under `line_too_long`. No line is ever divided.
 5. **The end.** The row is through, or **16 picks one after the other** were left out. Each pick that is taken sets this count back to 0. What stands behind the end is counted under `not_tried`. A full number of pieces does not end it: a later pick may still join.
 
+**A copy goes where its pick goes.** A pick that is left out, for the budget, the number of pieces, a too long line or behind the end, takes the copies named for it into the same count: a pick with two copies left out for the budget adds 3 to `by_budget`. Copies are no picks of the row, so they are no tries of rule 5.
+
+**After a cut a copy stays only with the lines that repeat the piece.** Its text equals the pick's after joining white space. It stays in `also_in` only if it has lines that hold exactly the words of the part that was taken, counted from the start of the text: the first of those words begins a line of the copy and the last ends one. Those are then its first and last line, and `of` is the lines of the cut piece. A copy without such lines is left out and counted under `by_budget`, since the budget made the cut.
+
 `by_per_file` counts what step 3 and 4 of the list above dropped for `per_file`. Every pick is so in a piece, in an `also_in`, or in exactly one of these counts. `best_left_out_rank` is the earliest place in the row that was left out.
 
 #### What a byte count holds
@@ -100,11 +104,11 @@ A piece's text is its lines as the index keeps them, with one line break (one by
 
 #### What `also_in` holds
 
-One entry for each copy: `root_id`, `path`, its own first and last line, and in `of` the lines of *this* piece it repeats. The line numbers may differ in count as well, since spaces and line breaks are ignored in the comparison. At most 20 stand there, in the order of the row; `also_in_more` counts the rest. **Copies are looked for only among the picks,** and picks come only from files the asker may see and the filter lets through (step 1). So no hidden copy can be named or counted, and the list does not claim to be complete.
+One entry for each copy: `root_id`, `path`, its own first and last line, and in `of` the lines of *this* piece it repeats. The line numbers may differ in count as well, since spaces and line breaks are ignored in the comparison. After a cut, its own lines are those that repeat the cut piece ([above](#the-packing-in-rules-that-have-one-reading)), never the whole copy. At most 20 stand there, in the order of the row; `also_in_more` counts the rest. **Copies are looked for only among the picks,** and picks come only from files the asker may see and the filter lets through (step 1). So no hidden copy can be named or counted, and the list does not claim to be complete.
 
 #### Worked cases
 
-Files `a`, `b` and `c` have lines of 9 bytes; ten lines are 9 × 10 + 9 breaks = 99 bytes. `a 1–10` means lines 1 to 10 of `a`. *(Run through a small model of the rules in Python, which also packed 200,000 random rows: no packet above a limit, no two pieces that touch, every pick accounted for. The model is not the engine and is not in the repository.)*
+Files `a`, `b` and `c` have lines of 9 bytes; ten lines are 9 × 10 + 9 breaks = 99 bytes. `a 1–10` means lines 1 to 10 of `a`. *(Run through a small model of the rules in Python, which also packed 200,000 random rows: no packet above a limit, no two pieces that touch, every pick accounted for. The model is not the engine and is not in the repository.)* The last three rows were worked out afterwards with a few lines of Python of their own, not with that model.
 
 | Rule | Row of picks | Limits | Packet |
 | --- | --- | --- | --- |
@@ -116,6 +120,9 @@ Files `a`, `b` and `c` have lines of 9 bytes; ten lines are 9 × 10 + 9 breaks =
 | Questions in turn | first: `a 1–10`, `b 1–10`; second: `b 1–10`, `c 1–10` | 1,000 | `a` for 0, `b` for 0 and 1, `c` for 1 |
 | The 16 tries | a small pick, 15 too large, a small one, 15 too large, a small one | 300 | the three small ones; `by_budget` 30. With 16 too large in a row after the first: the end, `not_tried` 1 |
 | Copies | `x 1–3`; `y 3–4` with the same words, broken into two lines | 1,000 | `x 1–3` with `also_in` `{y, 3, 4, of [1, 3]}` |
+| A cut, and the copy has the lines | `a 1–40`, best line 15; `w 1–80`, the same words, one a line | 256 | `a 3–27`, 249 bytes, `cut`, with `also_in` `{w, 5, 54, of [3, 27]}` |
+| A cut, and the copy has not | `a 1–40`, best line 15; `t 1–20`, the same words, two lines of `a` on each | 256 | `a 3–27`, `cut`, and no `also_in`: no line of `t` ends where line 27 of `a` ends. `by_budget` 1 |
+| A left-out pick and its copy | `n 1`, the words of `a` on one line of 399 bytes; `a 1–40`, its copy | 256 | No piece; `line_too_long` 2. The copy, in short lines, could have been cut to fit, and is not: it went where the pick went |
 
 ### Tokens
 
@@ -193,7 +200,7 @@ As [CAP-21](../../requirements/cap-21-host-supplied-vectors.md) proposes, in two
 1. **First a new held-out set of at least 160 cases** (step C0; how it is made stands in [data](../test-plan/data.md)); no one builds on it before it is frozen.
 2. Facts within 2,000, 6,000 and 20,000 bytes against today's best way (ten passages cut to the same bytes), question by question, with a paired bootstrap over the cases. Beside it, reported and no bar: a stronger opponent, the ten passages *each with the passage before and after it*, joined and cut to the same bytes; and each kind of case, and the cases in Tamil, by themselves ([VD-99](../decisions.md#asked-after-the-outside-review)). **Pass:** better at 6,000 beyond the 95 % interval; at the other two not worse by more than 10 points, which is what 160 cases can show ([VD-83](../decisions.md)). *Stop:* no gain after two honest attempts; then ranking is the lack.
 3. "Right silence" (no evidence exists) not worse, by [a rule that a script can check](../test-plan/data.md#a-case-without-an-answer).
-4. Each brute-checked: never above `max_bytes`; every line, every `also_in` and every file name against a list of the files this asker may see, a list that comes from the maker of the test folder and not from the engine; no hidden path or count (compare with an index without those files); the sum of the states; every piece equals the file's lines; any beginning of the list is a valid packet.
+4. Each brute-checked: never above `max_bytes`; every line, every `also_in` and every file name against a list of the files this asker may see, a list that comes from the maker of the test folder and not from the engine; no hidden path or count (compare with an index without those files); the sum of the states; every piece equals the lines of the text the index was made from, not of a file that has changed since; any beginning of the list is a valid packet.
 5. **Present calls untouched:** answers equal byte for byte and times within the timing rule. *Stop* otherwise.
 6. Vectors apart, by CAP-21's section F: a judged set of paraphrases first; names and numbers not worse.
 
