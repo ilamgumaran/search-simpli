@@ -45,7 +45,7 @@ Any one choice can also be fixed by hand (`kernel.dot = plain`), to find a fault
 | Storage: flash or disk, speed | A few timed reads in `measured` | Read-ahead, block order | Low; caches hide the truth |
 | Power and network | Told by the host | When to merge, copy, publish cards | Only from the host |
 
-**Graphics and neural processors are left out.** They are reached only through each platform's own frameworks, their arithmetic does not promise equal bits, and starting them costs more than one small search. A host may use them to *make* vectors. This is by reasoning, not by test.
+**Graphics and neural processors are left out.** They are reached only through each platform's own frameworks, their arithmetic does not promise equal bits, and starting them costs more than one small search. A host may use them to *make* vectors. This is by reasoning, not by test. It is said of one question on a phone: for batches of questions on a server, two papers of 2026 dispute it (the [five-year review](reviews/2026-12-24-five-year-durability.md), which read their abstracts only).
 
 The library starts no detection that needs a permission, writes nothing outside its own folder, and sends nothing anywhere.
 
