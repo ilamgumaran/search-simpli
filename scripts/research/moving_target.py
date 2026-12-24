@@ -277,6 +277,10 @@ class OpenGate:
     def allowed(self, ticket):
         return True
 
+    def class_open(self, cls):
+        """False where no job of the class may go now: its line need not be read."""
+        return True
+
     def extra(self, ticket):
         return 0
 
@@ -312,6 +316,11 @@ class Ledger:
         self.people_in_row = 0
         self.refused = {"never_fits": 0, "line_full": 0, "closing": 0}
         self.released_twice = 0
+        self.passed = 0                          # waiting jobs passed twice
+
+    def _leaves_the_line(self, ticket):
+        if ticket.passes >= PASSES:
+            self.passed -= 1
 
     def limit(self):
         return self.target if self.target < self.wanted_ceiling else self.wanted_ceiling
@@ -371,6 +380,7 @@ class Ledger:
     def cancel(self, ticket):
         if ticket.state == WAITING:
             self.lines[ticket.cls].remove(ticket)
+            self._leaves_the_line(ticket)
             ticket.state = ENDED
             self.pump()
             return "ended"
@@ -426,6 +436,7 @@ class Ledger:
             for ticket in line:
                 ticket.state = ENDED
             del line[:]
+        self.passed = 0
         return "closed" if self.held == 0 else "closing"
 
     def status(self):
@@ -450,6 +461,8 @@ class Ledger:
 
     def _kept(self):
         """The first job that has been passed twice: the room is kept for it."""
+        if not self.passed:
+            return None
         for line in self.lines:
             for ticket in line:
                 if ticket.passes >= PASSES and self.open_to(ticket):
@@ -471,7 +484,12 @@ class Ledger:
         forced = self.people_in_row >= IN_A_ROW and bool(back)
         blocked = []
         for line in ((back, people) if forced else (people, back)):
+            if line is back and not self.gate.class_open(BACKGROUND):
+                continue
             for ticket in line:
+                if blocked and ticket.bytes > limit - self.held:
+                    blocked.append(ticket)       # it cannot fit; whether it counts is asked when one does
+                    continue
                 if not self.open_to(ticket):
                     continue
                 fits, need = self.fits(ticket, limit)
@@ -480,7 +498,9 @@ class Ledger:
                     fits, need = self.fits(ticket, limit)
                 if fits:
                     for other in blocked:
-                        other.passes += 1
+                        if self.open_to(other):
+                            other.passes += 1
+                            self.passed += other.passes == PASSES
                     return ticket
                 if forced and line is back:
                     return None                  # the slice goes next: the room is kept for it
@@ -506,6 +526,7 @@ class Ledger:
                 break
             line = self.lines[ticket.cls]
             line.remove(ticket)
+            self._leaves_the_line(ticket)
             ticket.state = LET_IN
             if ticket.cls == PERSON:
                 self.people_in_row = self.people_in_row + 1 if self.lines[BACKGROUND] else 0
@@ -569,6 +590,8 @@ class Watch:
             if not self.would_fit(ledger, kept, limit):
                 return                           # the room is kept for a job that can still fit
         people, back = ledger.lines
+        if not ledger.gate.class_open(BACKGROUND):
+            back = []                            # none of them may go now
         first_back = next((t for t in back if ledger.open_to(t)), None)
         forced = ledger.people_in_row >= IN_A_ROW and first_back is not None
         turn = first_back if forced else next((t for line in (people, back) for t in line if ledger.open_to(t)), None)
@@ -578,7 +601,7 @@ class Watch:
                           % (turn.bytes, ledger.held, limit))
             if forced and ledger.fits(turn, limit)[1] <= limit:
                 return                           # rule 7: the slice that can go next does
-        for line in ledger.lines:
+        for line in (people, back):
             for ticket in (line[:1] if heads_only else line):
                 if ledger.open_to(ticket) and ledger.fits(ticket, limit)[0]:
                     self.fail("a job that fits is not let in: %d bytes, %d held, limit %d"
@@ -726,6 +749,9 @@ class Simulator:
         if self.open[h] is None and self.open_count >= self.cap_handles:
             return self.idle() is not None
         return True
+
+    def class_open(self, cls):
+        return cls != BACKGROUND or self.back_running < self.cap_back
 
     def extra(self, ticket):
         return 0 if self.way == "static" or self.open[ticket.data.handle] is not None else self.handle_kib
