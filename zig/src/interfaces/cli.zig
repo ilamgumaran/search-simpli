@@ -15,6 +15,7 @@
 const apply_module = @import("core").api.apply;
 const filename_field = @import("core").api.filename_field;
 const filename_response = @import("operations").filename_response;
+const passages = @import("core").api.passages;
 const std = @import("std");
 const benchmark = @import("core").api.benchmark;
 const chunker = @import("core").api.chunker;
@@ -106,16 +107,24 @@ pub const usage_text =
         \\                       text-sniff-v1); not_read counts the rest by
         \\                       kind (bad_name, binary, image, document, ...).
         \\  query <dir> "<text>" [--json] [--top-k N]
+        \\                       [--per-file N] [--collapse none|exact]
         \\                       BM25 lexical query against a published
         \\                       snapshot; human-readable by default, or a
-        \\                       JSON result list with --json.
+        \\                       JSON result list with --json. --per-file
+        \\                       (1-5, default 1): up to N passages per file
+        \\                       under the field both; --collapse exact:
+        \\                       results whose passages are equal (runs of
+        \\                       whitespace as one space) collapse into the
+        \\                       best-ranked, which lists the others (2.13.0).
         \\  evidence <dir> "<text>" [--json] [--top-k N]
+        \\                       [--per-file N] [--collapse none|exact]
         \\                       same query, always emitted as a JSON
         \\                       evidence envelope (citation + content +
         \\                       scores) intended for an LLM tool call;
         \\                       --json adds the query's warnings to it.
         \\  search <folder> "<query>" [--top-k N] [--json] [--evidence]
         \\                       [--search-field content|filename|both]
+        \\                       [--per-file N] [--collapse none|exact]
         \\                       [--max-file-bytes N] [--max-total-bytes N]
         \\                       search a folder directly, with no index
         \\                       directory: walk and read it by index's
@@ -505,6 +514,21 @@ const Parser = struct {
     }
 };
 
+/// S6-T27: `--per-file N` (1-5) and `--collapse none|exact`, for `query`,
+/// `evidence` and `search`; false for any other flag.
+fn parsePassageFlag(p: *Parser, flag: []const u8, options: *QueryOptions) error{Usage}!bool {
+    if (std.mem.eql(u8, flag, "--per-file")) {
+        options.per_file = @intCast(try p.ranged("--per-file", passages.min_per_file, passages.max_per_file));
+        return true;
+    }
+    if (std.mem.eql(u8, flag, "--collapse")) {
+        const value = try p.valueOf("--collapse");
+        options.collapse = ops.parseCollapse(value) orelse return p.usage("invalid value for", "--collapse", value, " (expected none or exact)");
+        return true;
+    }
+    return false;
+}
+
 fn parseQueryFlags(p: *Parser, command: []const u8) error{Usage}!QueryOptions {
     var options = QueryOptions{};
     while (p.next()) |flag| {
@@ -515,6 +539,8 @@ fn parseQueryFlags(p: *Parser, command: []const u8) error{Usage}!QueryOptions {
             options.json = true;
         } else if (std.mem.eql(u8, flag, "--top-k")) {
             options.top_k = try p.positive("--top-k");
+        } else if (try parsePassageFlag(p, flag, &options)) {
+            continue;
         } else {
             return p.usage("unknown flag for", command, flag, " (see searchd --help)");
         }
@@ -789,6 +815,8 @@ fn parseSearch(p: *Parser) error{Usage}!Command {
             args.options.json = true;
         } else if (std.mem.eql(u8, flag, "--top-k")) {
             args.options.top_k = try p.positive("--top-k");
+        } else if (try parsePassageFlag(p, flag, &args.options)) {
+            continue;
         } else if (std.mem.eql(u8, flag, "--evidence")) {
             args.evidence = true;
         } else if (std.mem.eql(u8, flag, "--max-file-bytes")) {
@@ -1039,7 +1067,21 @@ pub const QueryOptions = struct {
     search_field: filename_field.Field = .content,
     top_k: usize = 10,
     json: bool = false,
+    /// S6-T27: `--per-file` and `--collapse` (contract 2.13.0).
+    per_file: u8 = passages.default_per_file,
+    collapse: passages.Collapse = .none,
 };
+
+/// S6-T27: the copies of `contentResults`' rows, held beside them.
+fn contentCopies(arena: std.mem.Allocator, engine: engine_module.Engine, results: []const hybrid.Result, options: QueryOptions) ![]passages.Copies {
+    return engine.resultCopies(arena, results, &.{}, .{ .retrieval_mode = .lexical, .collapse = options.collapse });
+}
+
+/// S6-T27: the one-shot `content` ranking, through `collapse` when set.
+fn contentResults(arena: std.mem.Allocator, engine: engine_module.Engine, query_text: []const u8, options: QueryOptions, trace: *hybrid.Trace) ![]hybrid.Result {
+    if (options.collapse == .none) return engine_module.queryOneShotTraced(engine, arena, query_text, options.top_k, trace);
+    return engine_module.queryOneShotCollapsed(engine, arena, query_text, options.top_k, options.collapse, trace);
+}
 
 pub fn runQuery(
     io: std.Io,
@@ -1120,7 +1162,7 @@ pub fn answerQuery(
 ) !void {
     var trace = hybrid.Trace{ .allocator = arena, .io = std.Io.failing };
     if (options.search_field != .content) {
-        const query_options = hybrid.SearchOptions{ .top_k = options.top_k, .candidate_k = @max(options.top_k, 100), .retrieval_mode = .lexical };
+        const query_options = hybrid.SearchOptions{ .top_k = options.top_k, .candidate_k = @max(options.top_k, 100), .retrieval_mode = .lexical, .per_file = options.per_file, .collapse = options.collapse };
         const hits = try engine.queryFieldsTraced(arena, query_text, options.search_field, query_options, &trace);
         const warnings = warningsOf(&trace, engine, query_options.top_k, query_options.candidate_k);
         try filename_response.writeEvidence(output, arena, engine, query_text, options.search_field, query_options, hits, !options.json, if (options.json) warnings else null);
@@ -1128,7 +1170,8 @@ pub fn answerQuery(
         if (!options.json) try writeWarningLines(arena, errors, warnings);
         return;
     }
-    const results = try engine_module.queryOneShotTraced(engine, arena, query_text, options.top_k, &trace);
+    const results = try contentResults(arena, engine, query_text, options, &trace);
+    const copies = try contentCopies(arena, engine, results, options);
     const warnings = warningsOf(&trace, engine, options.top_k, @max(options.top_k, engine.documents.len));
 
     if (options.json) {
@@ -1140,7 +1183,7 @@ pub fn answerQuery(
         try json.write(engine.analyzer_id);
         try json.objectField("results");
         try json.beginArray();
-        for (results) |result| {
+        for (results, 0..) |result, position| {
             const evidence = engine.evidence(result);
             try json.beginObject();
             try json.objectField("chunk_id");
@@ -1153,6 +1196,7 @@ pub fn answerQuery(
             try json.write(evidence.end_line);
             try json.objectField("score");
             try json.write(evidence.fused_score);
+            try filename_response.writePassageFields(&json, engine.documents, null, if (copies.len != 0) copies[position] else null);
             try json.endObject();
         }
         try json.endArray();
@@ -1165,6 +1209,7 @@ pub fn answerQuery(
     try output.print("query: {s} (analyzer={s})\n", .{ query_text, engine.analyzer_id });
     for (results, 0..) |result, index| {
         try output.print("{d}. {s}:{d}-{d} score={d:.6}\n", .{ index + 1, result.path, result.start_line, result.end_line, result.fused_score });
+        try filename_response.writeHumanPassageFields(output, engine.documents, null, if (copies.len != 0) copies[index] else null);
     }
     try writeWarningLines(arena, errors, warnings);
 }
@@ -1206,7 +1251,7 @@ pub fn answerEvidence(
 ) !void {
     var trace = hybrid.Trace{ .allocator = arena, .io = std.Io.failing };
     if (options.search_field != .content) {
-        const query_options = hybrid.SearchOptions{ .top_k = options.top_k, .candidate_k = @max(options.top_k, 100), .retrieval_mode = .lexical };
+        const query_options = hybrid.SearchOptions{ .top_k = options.top_k, .candidate_k = @max(options.top_k, 100), .retrieval_mode = .lexical, .per_file = options.per_file, .collapse = options.collapse };
         const hits = try engine.queryFieldsTraced(arena, query_text, options.search_field, query_options, &trace);
         const warnings = warningsOf(&trace, engine, query_options.top_k, query_options.candidate_k);
         try filename_response.writeEvidence(output, arena, engine, query_text, options.search_field, query_options, hits, false, if (options.json) warnings else null);
@@ -1214,7 +1259,8 @@ pub fn answerEvidence(
         if (!options.json) try writeWarningLines(arena, errors, warnings);
         return;
     }
-    const results = try engine_module.queryOneShotTraced(engine, arena, query_text, options.top_k, &trace);
+    const results = try contentResults(arena, engine, query_text, options, &trace);
+    const copies = try contentCopies(arena, engine, results, options);
     const warnings = warningsOf(&trace, engine, options.top_k, @max(options.top_k, engine.documents.len));
 
     var json = std.json.Stringify{ .writer = output };
@@ -1225,7 +1271,7 @@ pub fn answerEvidence(
     try json.write(engine.analyzer_id);
     try json.objectField("evidence");
     try json.beginArray();
-    for (results) |result| {
+    for (results, 0..) |result, position| {
         const evidence = engine.evidence(result);
         try json.beginObject();
         try json.objectField("chunk_id");
@@ -1242,6 +1288,7 @@ pub fn answerEvidence(
         try json.write(evidence.fused_score);
         try json.objectField("lexical_score");
         try json.write(evidence.lexical_score);
+        try filename_response.writePassageFields(&json, engine.documents, null, if (copies.len != 0) copies[position] else null);
         try json.endObject();
     }
     try json.endArray();

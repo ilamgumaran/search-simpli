@@ -1,0 +1,16 @@
+Judged set, defaults (head's ReleaseSmall searchd, final build):
+  raw evidence outputs (judged_raw.py, both and content, typed and query): 724 of 724 byte-identical to main's
+  text_search_score.py run.md: identical to main's but the searchd sha256 line
+Usage scenarios (--skip-dart, each checkout's runner): 113; identical in every field 110; differing ['S01', 'S02', 'S03'] (observed only)
+  S01 main: corpus 16.4 MB; index 1.50 s, peak RSS 207 MiB, index 27.5 MB (1.67x corpus); 5-min load 2.33
+  S01 head: corpus 16.4 MB; index 1.47 s, peak RSS 207 MiB, index 27.5 MB (1.67x corpus); 5-min load 2.68
+  S02 main: median ms: query 32, find 28, filename 17, direct search 1264 (corpus 16 MB, about twice the README's 7 MB); planted note found True
+  S02 head: median ms: query 34, find 29, filename 17, direct search 1248 (corpus 16 MB, about twice the README's 7 MB); planted note found True
+  S03 main: changed=1 in 207 ms; found ['box01/shelf00/note-00001.md']
+  S03 head: changed=1 in 211 ms; found ['box01/shelf00/note-00001.md']
+  verdicts main {'PASS': 82, 'FAIL': 12, 'SURPRISE': 19} head {'PASS': 82, 'FAIL': 12, 'SURPRISE': 19}
+J2 through searchd (ci_j2_native.py run, 290 queries x 2 variants): main's and the head's runs equal in every field but 'engine' (binary sha256 and size, the worktree's natives digest, the recorded zig version) and 'load': True
+  j2_gate.py: pass on both; ci_j2_native.py differences: 0 rows differ from the committed baseline on both
+J2, Python reference (relevance_smoke.py --pack j2): head and main runs differ only in 'load' and engine.commit; gate: pass
+capture_query_outputs.py --filename-fields (main's and the head's library, one --work): 16,490 queries, cmp-identical, sha256 1a6af632e4439f11...
+capture_find_pages.py: 829 cases, 1,568 pages, cmp-identical, outputs sha256 0e368a628932df14...

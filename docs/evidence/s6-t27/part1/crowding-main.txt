@@ -1,0 +1,70 @@
+  both/query/about-10: 2 copies ['archive/sourdough-copy.md:1-2', 'home/recipes/sourdough.md:1-2']
+  both/query/cur-02: 5 copies ['toolshare/meetings/2026-01-committee.md:13-15', 'toolshare/meetings/2026-02-committee.md:12-14', 'toolshare/meetings/2026-04-committee.md:12-14', 'toolshare/meetings/2026-05-committee.md:11-13', 'toolshare/meetings/2026-06-committee.md:13-15']
+  both/query/cur-04: 2 copies ['archive/committee-2025.md:1-2', 'toolshare/docs/committee.md:1-2']
+  both/query/phrase-05: 2 copies ['archive/sourdough-copy.md:12-14', 'home/recipes/sourdough.md:12-14']
+  both/query/phrase-09: 2 copies ['archive/sourdough-copy.md:7-11', 'home/recipes/sourdough.md:7-11']
+  both/query/span-01: 3 copies ['toolshare/meetings/2026-01-committee.md:13-15', 'toolshare/meetings/2026-02-committee.md:12-14', 'toolshare/meetings/2026-04-committee.md:12-14']
+  both/query/span-02: 2 copies ['archive/sourdough-copy.md:1-2', 'home/recipes/sourdough.md:1-2']
+  both/query/spell-04: 2 copies ['archive/sourdough-copy.md:1-2', 'home/recipes/sourdough.md:1-2']
+  both/query/syn-03: 2 copies ['archive/sourdough-copy.md:12-14', 'home/recipes/sourdough.md:12-14']
+  both/query/table-03: 2 copies ['archive/sourdough-copy.md:7-11', 'home/recipes/sourdough.md:7-11']
+  both/query/where-10: 8 copies ['toolshare/meetings/2026-01-committee.md:13-15', 'toolshare/meetings/2026-02-committee.md:12-14', 'toolshare/meetings/2026-04-committee.md:12-14', 'toolshare/meetings/2026-05-committee.md:11-13', 'toolshare/meetings/2026-06-committee.md:13-15', 'toolshare/meetings/2026-07-committee.md:13-15', 'toolshare/meetings/2026-08-committee.md:13-15', 'toolshare/meetings/2026-09-committee.md:11-13']
+  both/query/word-02: 2 copies ['archive/sourdough-copy.md:3-6', 'home/recipes/sourdough.md:3-6']
+  both/typed/about-10: 2 copies ['archive/sourdough-copy.md:1-2', 'home/recipes/sourdough.md:1-2']
+  both/typed/form-10: 2 copies ['archive/house-notes-2024.md:1-4', 'home/house/house-notes.md:1-4']
+  both/typed/name-01: 2 copies ['archive/boiler-2025.md:1-4', 'home/house/boiler.md:1-4']
+  both/typed/name-05: 2 copies ['archive/house-notes-2024.md:1-4', 'home/house/house-notes.md:1-4']
+  both/typed/phrase-05: 2 copies ['archive/sourdough-copy.md:12-14', 'home/recipes/sourdough.md:12-14']
+  both/typed/phrase-09: 2 copies ['archive/sourdough-copy.md:7-11', 'home/recipes/sourdough.md:7-11']
+  both/typed/span-02: 2 copies ['archive/sourdough-copy.md:7-11', 'home/recipes/sourdough.md:7-11']
+  both/typed/spell-04: 2 copies ['archive/sourdough-copy.md:12-14', 'home/recipes/sourdough.md:12-14']
+  both/typed/syn-08: 2 copies ['archive/house-notes-2024.md:1-4', 'home/house/house-notes.md:1-4']
+  both/typed/word-02: 2 copies ['archive/sourdough-copy.md:3-6', 'home/recipes/sourdough.md:3-6']
+  content/query/about-10: 2 copies ['archive/sourdough-copy.md:1-2', 'home/recipes/sourdough.md:1-2']
+  content/query/about-10: 2 copies ['archive/sourdough-copy.md:3-6', 'home/recipes/sourdough.md:3-6']
+  content/query/cur-02: 2 copies ['archive/boiler-2025.md:1-4', 'home/house/boiler.md:1-4']
+  content/query/cur-04: 2 copies ['archive/committee-2025.md:1-2', 'toolshare/docs/committee.md:1-2']
+  content/query/name-01: 2 copies ['archive/boiler-2025.md:1-4', 'home/house/boiler.md:1-4']
+  content/query/pair-01: 2 copies ['archive/boiler-2025.md:1-4', 'home/house/boiler.md:1-4']
+  content/query/phrase-09: 2 copies ['archive/sourdough-copy.md:7-11', 'home/recipes/sourdough.md:7-11']
+  content/query/span-02: 2 copies ['archive/sourdough-copy.md:1-2', 'home/recipes/sourdough.md:1-2']
+  content/query/span-02: 2 copies ['archive/sourdough-copy.md:7-11', 'home/recipes/sourdough.md:7-11']
+  content/query/span-02: 2 copies ['archive/sourdough-copy.md:3-6', 'home/recipes/sourdough.md:3-6']
+  content/query/span-08: 2 copies ['archive/boiler-2025.md:1-4', 'home/house/boiler.md:1-4']
+  content/query/spell-04: 2 copies ['archive/sourdough-copy.md:1-2', 'home/recipes/sourdough.md:1-2']
+  content/query/spell-04: 2 copies ['archive/sourdough-copy.md:3-6', 'home/recipes/sourdough.md:3-6']
+  content/query/syn-03: 2 copies ['archive/sourdough-copy.md:12-14', 'home/recipes/sourdough.md:12-14']
+  content/query/table-03: 2 copies ['archive/sourdough-copy.md:7-11', 'home/recipes/sourdough.md:7-11']
+  content/query/word-02: 2 copies ['archive/sourdough-copy.md:3-6', 'home/recipes/sourdough.md:3-6']
+  content/query/word-02: 2 copies ['archive/sourdough-copy.md:1-2', 'home/recipes/sourdough.md:1-2']
+  content/query/word-02: 2 copies ['archive/sourdough-copy.md:7-11', 'home/recipes/sourdough.md:7-11']
+  content/typed/about-10: 2 copies ['archive/sourdough-copy.md:1-2', 'home/recipes/sourdough.md:1-2']
+  content/typed/about-10: 2 copies ['archive/sourdough-copy.md:3-6', 'home/recipes/sourdough.md:3-6']
+  content/typed/form-10: 2 copies ['archive/house-notes-2024.md:1-4', 'home/house/house-notes.md:1-4']
+  content/typed/name-01: 2 copies ['archive/boiler-2025.md:1-4', 'home/house/boiler.md:1-4']
+  content/typed/name-05: 2 copies ['archive/house-notes-2024.md:1-4', 'home/house/house-notes.md:1-4']
+  content/typed/phrase-09: 2 copies ['archive/sourdough-copy.md:7-11', 'home/recipes/sourdough.md:7-11']
+  content/typed/span-02: 2 copies ['archive/sourdough-copy.md:7-11', 'home/recipes/sourdough.md:7-11']
+  content/typed/spell-04: 2 copies ['archive/sourdough-copy.md:12-14', 'home/recipes/sourdough.md:12-14']
+  content/typed/spell-04: 2 copies ['archive/sourdough-copy.md:1-2', 'home/recipes/sourdough.md:1-2']
+  content/typed/spell-04: 2 copies ['archive/sourdough-copy.md:7-11', 'home/recipes/sourdough.md:7-11']
+  content/typed/spell-04: 2 copies ['archive/sourdough-copy.md:3-6', 'home/recipes/sourdough.md:3-6']
+  content/typed/syn-08: 2 copies ['archive/house-notes-2024.md:1-4', 'home/house/house-notes.md:1-4']
+  content/typed/word-02: 2 copies ['archive/sourdough-copy.md:3-6', 'home/recipes/sourdough.md:3-6']
+  content/typed/word-02: 2 copies ['archive/sourdough-copy.md:1-2', 'home/recipes/sourdough.md:1-2']
+both/query: lists 181, crowded 12, places taken 22 of 1106 results, distinct files 1106
+    about-10(1) cur-02(4) cur-04(1) phrase-05(1) phrase-09(1) span-01(2) span-02(1) spell-04(1) syn-03(1) table-03(1) where-10(7) word-02(1)
+both/typed: lists 181, crowded 10, places taken 10 of 1600 results, distinct files 1600
+    about-10(1) form-10(1) name-01(1) name-05(1) phrase-05(1) phrase-09(1) span-02(1) spell-04(1) syn-08(1) word-02(1)
+content/query: lists 181, crowded 12, places taken 18 of 1158 results, distinct files 1026
+    about-10(2) cur-02(1) cur-04(1) name-01(1) pair-01(1) phrase-09(1) span-02(3) span-08(1) spell-04(2) syn-03(1) table-03(1) word-02(3)
+content/typed: lists 181, crowded 9, places taken 14 of 1617 results, distinct files 1483
+    about-10(2) form-10(1) name-01(1) name-05(1) phrase-09(1) span-02(1) spell-04(4) syn-08(1) word-02(2)
+copy groups by file set:
+   37  ('archive/sourdough-copy.md', 'home/recipes/sourdough.md')
+    6  ('archive/house-notes-2024.md', 'home/house/house-notes.md')
+    6  ('archive/boiler-2025.md', 'home/house/boiler.md')
+    2  ('archive/committee-2025.md', 'toolshare/docs/committee.md')
+    1  ('toolshare/meetings/2026-01-committee.md', 'toolshare/meetings/2026-02-committee.md', 'toolshare/meetings/2026-04-committee.md', 'toolshare/meetings/2026-05-committee.md', 'toolshare/meetings/2026-06-committee.md')
+    1  ('toolshare/meetings/2026-01-committee.md', 'toolshare/meetings/2026-02-committee.md', 'toolshare/meetings/2026-04-committee.md')
+    1  ('toolshare/meetings/2026-01-committee.md', 'toolshare/meetings/2026-02-committee.md', 'toolshare/meetings/2026-04-committee.md', 'toolshare/meetings/2026-05-committee.md', 'toolshare/meetings/2026-06-committee.md', 'toolshare/meetings/2026-07-committee.md', 'toolshare/meetings/2026-08-committee.md', 'toolshare/meetings/2026-09-committee.md')

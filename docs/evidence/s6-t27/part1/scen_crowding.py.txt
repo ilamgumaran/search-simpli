@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""S6-T27 note: crowding by byte-identical passages in the usage scenarios' result lists.
+
+    scen_crowding.py LOGDIR
+
+LOGDIR holds a wrapper's `call.X.args` (NUL-separated argv) and `call.X.out`
+(stdout). A result list is any JSON object on stdout (or any JSON-RPC line)
+with `results` (each with `content`) or `evidence` (each with `content`); the
+first ten of each are taken. Lists without passage text (plain `query`,
+`query --json` under content) are counted apart.
+"""
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from crowding import norm  # noqa: E402
+
+
+def lists_of(text: str):
+    found = []
+    def visit(obj):
+        if isinstance(obj, dict):
+            for key in ("results", "evidence"):
+                items = obj.get(key)
+                if isinstance(items, list) and items and all(isinstance(i, dict) and "content" in i for i in items):
+                    found.append(items)
+            for v in obj.values():
+                visit(v)
+        elif isinstance(obj, list):
+            for v in obj:
+                visit(v)
+    try:
+        visit(json.loads(text))
+        return found
+    except ValueError:
+        pass
+    for line in text.splitlines():
+        try:
+            visit(json.loads(line))
+        except ValueError:
+            continue
+    return found
+
+
+def main():
+    log = Path(sys.argv[1])
+    calls = sorted(log.glob("call.*.args"))
+    commands = Counter()
+    n_lists = crowded = places = results = 0
+    no_text = 0
+    detail = []
+    for a in calls:
+        argv = a.read_bytes().split(b"\0")[:-1]
+        cmd = argv[0].decode() if argv else ""
+        out_path = a.with_suffix(".out")
+        out = out_path.read_text(encoding="utf-8", errors="replace") if out_path.exists() else ""
+        ls = lists_of(out)
+        if cmd in ("query", "evidence", "search", "serve", "mcp") and not ls:
+            no_text += 1
+        for items in ls:
+            commands[cmd] += 1
+            first = items[:10]
+            keys = [norm(i["content"]) for i in first]
+            n_lists += 1
+            results += len(first)
+            d = len(keys) - len(set(keys))
+            if d:
+                crowded += 1
+                places += d
+                detail.append((cmd, [x.decode(errors='replace') for x in argv[1:4]], d))
+    print(f"calls {len(calls)}; result lists with passage text {n_lists} {dict(commands)}; "
+          f"crowded {crowded}; places taken {places} of {results}; query/evidence/search/serve/mcp calls with no passage list {no_text}")
+    for row in detail:
+        print("  ", row)
+
+
+if __name__ == "__main__":
+    main()

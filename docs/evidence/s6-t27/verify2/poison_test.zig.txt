@@ -1,0 +1,37 @@
+
+// S6-T27 verifier, second pass (scratch copy only, never committed to the source):
+// a hidden chunk's text lives in a page mapped with no access, so reading even
+// one byte of it ends the test process with a fault. No counter, no timing.
+test "verifier: findCopies never reads the text of a chunk out of scope" {
+    const a = std.testing.allocator;
+    const page = try std.posix.mmap(null, 16384, .{}, .{ .TYPE = .PRIVATE, .ANONYMOUS = true }, -1, 0);
+    defer std.posix.munmap(page);
+    var arena_state = std.heap.ArenaAllocator.init(a);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const passage = "same words  here\n";
+    const poisoned: []const u8 = page[0..passage.len];
+    var docs: [40]hybrid.Document = undefined;
+    var roots: [40]u16 = undefined;
+    for (&docs, &roots, 0..) |*d, *root, i| {
+        root.* = if (i >= 30) 1 else 0;
+        const path = if (i < 10)
+            try std.fmt.allocPrint(arena, "pub/n{d}.md", .{i})
+        else if (i < 20)
+            try std.fmt.allocPrint(arena, "hid/n{d}.md", .{i})
+        else
+            try std.fmt.allocPrint(arena, "pub/x{d}.md", .{i});
+        d.* = .{ .id = try std.fmt.allocPrint(arena, "c{d}", .{i}), .text = if (i < 10) passage else poisoned, .path = path, .start_line = 1, .end_line = 2 };
+        if (i >= 20 and i < 30) d.required_labels = "staff";
+    }
+    const allowed = [_]bool{ true, false };
+    const mask = hybrid.RootMask{ .document_roots = &roots, .allowed = &allowed };
+    // Out by prefix (10-19), by label (20-29), by root (30-39), in one request.
+    const copies = try findCopies(arena, &docs, &.{}, .{ .path_prefix = "pub/", .visible_roots = mask }, &.{0}, &.{true});
+    try std.testing.expectEqual(@as(usize, 9), copies[0].list.len);
+    try std.testing.expectEqual(@as(usize, 0), copies[0].more);
+    // Two kept passages (both visible), the second taking no part.
+    const two = try findCopies(arena, &docs, &.{}, .{ .path_prefix = "pub/", .visible_roots = mask }, &.{ 0, 1 }, &.{ true, false });
+    try std.testing.expectEqual(@as(usize, 8), two[0].list.len);
+    try std.testing.expectEqual(@as(usize, 0), two[1].list.len);
+}

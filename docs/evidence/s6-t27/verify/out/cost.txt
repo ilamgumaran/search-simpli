@@ -1,0 +1,65 @@
+ih-timing                    content  per_file 3      default p50 median 0.101 ms; added median +0.000 ms, max +0.002 ms
+ih-timing                    content  collapse exact  default p50 median 0.101 ms; added median +2.455 ms, max +2.709 ms
+ih-timing                    content  both set        default p50 median 0.101 ms; added median +2.453 ms, max +2.732 ms
+ih-timing                    filename per_file 3      default p50 median 0.003 ms; added median +0.000 ms, max +0.000 ms
+ih-timing                    filename collapse exact  default p50 median 0.003 ms; added median +0.042 ms, max +2.510 ms
+ih-timing                    filename both set        default p50 median 0.003 ms; added median +0.042 ms, max +2.509 ms
+ih-timing                    both     per_file 3      default p50 median 0.215 ms; added median +0.018 ms, max +0.033 ms
+ih-timing                    both     collapse exact  default p50 median 0.215 ms; added median +2.509 ms, max +2.621 ms
+ih-timing                    both     both set        default p50 median 0.215 ms; added median +2.458 ms, max +2.622 ms
+ih-prose                     content  per_file 3      default p50 median 0.092 ms; added median +0.000 ms, max +0.001 ms
+ih-prose                     content  collapse exact  default p50 median 0.092 ms; added median +1.534 ms, max +1.714 ms
+ih-prose                     content  both set        default p50 median 0.092 ms; added median +1.528 ms, max +1.698 ms
+ih-prose                     filename per_file 3      default p50 median 0.195 ms; added median +0.000 ms, max +0.004 ms
+ih-prose                     filename collapse exact  default p50 median 0.195 ms; added median +1.258 ms, max +1.669 ms
+ih-prose                     filename both set        default p50 median 0.195 ms; added median +1.273 ms, max +1.675 ms
+ih-prose                     both     per_file 3      default p50 median 0.347 ms; added median +0.027 ms, max +0.074 ms
+ih-prose                     both     collapse exact  default p50 median 0.347 ms; added median +1.568 ms, max +1.721 ms
+ih-prose                     both     both set        default p50 median 0.347 ms; added median +1.659 ms, max +1.839 ms
+ih-tamil                     content  per_file 3      default p50 median 0.006 ms; added median +0.000 ms, max +0.005 ms
+ih-tamil                     content  collapse exact  default p50 median 0.006 ms; added median +0.045 ms, max +4.261 ms
+ih-tamil                     content  both set        default p50 median 0.006 ms; added median +0.045 ms, max +4.177 ms
+ih-tamil                     filename per_file 3      default p50 median 0.004 ms; added median +0.000 ms, max +0.002 ms
+ih-tamil                     filename collapse exact  default p50 median 0.004 ms; added median +0.044 ms, max +3.969 ms
+ih-tamil                     filename both set        default p50 median 0.004 ms; added median +0.044 ms, max +3.975 ms
+ih-tamil                     both     per_file 3      default p50 median 0.009 ms; added median +0.001 ms, max +0.111 ms
+ih-tamil                     both     collapse exact  default p50 median 0.009 ms; added median +0.044 ms, max +4.199 ms
+ih-tamil                     both     both set        default p50 median 0.009 ms; added median +0.045 ms, max +4.222 ms
+ 6:09  up 78 days, 10:12, 4 users, load averages: 3.33 3.47 3.44
+copies-1000-1      content  default         p50     0.032 ms max     0.033 ms; 10 results, also_in 0 +0; footprint 14.7 MB
+copies-1000-1      content  collapse exact  p50     0.991 ms max     1.048 ms; 1 results, also_in 20 +979; footprint 15.2 MB
+copies-1000-1      content  both set        p50     0.986 ms max     1.072 ms; 1 results, also_in 20 +979; footprint 15.2 MB
+copies-1000-1      filename default         p50     0.090 ms max     0.101 ms; 10 results, also_in 0 +0; footprint 15.2 MB
+copies-1000-1      filename collapse exact  p50     2.277 ms max     2.431 ms; 1 results, also_in 20 +979; footprint 15.5 MB
+copies-1000-1      filename both set        p50     2.278 ms max     2.311 ms; 1 results, also_in 20 +979; footprint 15.5 MB
+copies-1000-1      both     default         p50     0.103 ms max     0.133 ms; 10 results, also_in 0 +0; footprint 15.5 MB
+copies-1000-1      both     collapse exact  p50     2.489 ms max     2.534 ms; 1 results, also_in 20 +979; footprint 15.6 MB
+copies-1000-1      both     both set        p50     2.537 ms max     2.579 ms; 1 results, also_in 20 +979; footprint 16.0 MB
+copies-10000-1     content  default         p50     0.173 ms max     0.176 ms; 10 results, also_in 0 +0; footprint 20.7 MB
+copies-10000-1     content  collapse exact  p50    10.424 ms max    10.603 ms; 1 results, also_in 20 +9979; footprint 23.9 MB
+copies-10000-1     content  both set        p50    10.364 ms max    10.585 ms; 1 results, also_in 20 +9979; footprint 23.9 MB
+copies-10000-1     filename default         p50     0.168 ms max     0.177 ms; 10 results, also_in 0 +0; footprint 24.8 MB
+copies-10000-1     filename collapse exact  p50    25.811 ms max    26.871 ms; 1 results, also_in 20 +9979; footprint 26.8 MB
+copies-10000-1     filename both set        p50    25.685 ms max    27.343 ms; 1 results, also_in 20 +9979; footprint 26.8 MB
+copies-10000-1     both     default         p50     0.223 ms max     0.231 ms; 10 results, also_in 0 +0; footprint 26.8 MB
+copies-10000-1     both     collapse exact  p50    52.827 ms max    53.264 ms; 1 results, also_in 20 +9979; footprint 29.0 MB
+copies-10000-1     both     both set        p50    53.157 ms max    53.479 ms; 1 results, also_in 20 +9979; footprint 33.3 MB
+copies-10000-10    content  default         p50     0.170 ms max     0.174 ms; 10 results, also_in 0 +0; footprint 35.0 MB
+copies-10000-10    content  collapse exact  p50    20.249 ms max    21.653 ms; 10 results, also_in 20 +979; footprint 35.1 MB
+copies-10000-10    content  both set        p50    19.868 ms max    20.145 ms; 10 results, also_in 20 +979; footprint 35.2 MB
+copies-10000-10    filename default         p50     0.187 ms max     0.217 ms; 10 results, also_in 0 +0; footprint 35.8 MB
+copies-10000-10    filename collapse exact  p50    19.976 ms max    20.262 ms; 10 results, also_in 20 +979; footprint 36.1 MB
+copies-10000-10    filename both set        p50    19.961 ms max    20.204 ms; 10 results, also_in 20 +979; footprint 36.1 MB
+copies-10000-10    both     default         p50     0.222 ms max     0.251 ms; 10 results, also_in 0 +0; footprint 36.1 MB
+copies-10000-10    both     collapse exact  p50    19.928 ms max    20.146 ms; 10 results, also_in 20 +979; footprint 36.2 MB
+copies-10000-10    both     both set        p50    19.805 ms max    20.335 ms; 10 results, also_in 20 +979; footprint 36.2 MB
+copies-10000-100   content  default         p50     0.177 ms max     0.182 ms; 10 results, also_in 0 +0; footprint 36.2 MB
+copies-10000-100   content  collapse exact  p50    19.430 ms max    19.859 ms; 10 results, also_in 20 +79; footprint 36.2 MB
+copies-10000-100   content  both set        p50    19.497 ms max    19.759 ms; 10 results, also_in 20 +79; footprint 36.2 MB
+copies-10000-100   filename default         p50     0.190 ms max     0.194 ms; 10 results, also_in 0 +0; footprint 36.2 MB
+copies-10000-100   filename collapse exact  p50    19.440 ms max    19.932 ms; 10 results, also_in 20 +79; footprint 36.2 MB
+copies-10000-100   filename both set        p50    19.459 ms max    19.764 ms; 10 results, also_in 20 +79; footprint 36.2 MB
+copies-10000-100   both     default         p50     0.222 ms max     0.234 ms; 10 results, also_in 0 +0; footprint 36.2 MB
+copies-10000-100   both     collapse exact  p50    19.440 ms max    19.754 ms; 10 results, also_in 20 +79; footprint 36.2 MB
+copies-10000-100   both     both set        p50    19.457 ms max    19.579 ms; 10 results, also_in 20 +79; footprint 36.2 MB
+ 6:10  up 78 days, 10:12, 4 users, load averages: 3.34 3.46 3.44

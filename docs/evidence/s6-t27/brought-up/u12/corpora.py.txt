@@ -1,0 +1,10 @@
+"""corpora.py NAME: the two corpora, main's indexes and the queries under runs/NAME (a new name)."""
+import subprocess, sys
+from pathlib import Path
+S = Path(__file__).resolve().parents[1]
+R = S / "runs" / sys.argv[1]; R.mkdir(parents=True)
+for corpus, kind in (("nat", "--natural"), ("terms", "--terms")):
+    subprocess.run([sys.executable, "-I", str(S / "drv/gencorpus.py"), str(R / f"corpus-{corpus}"), "10400", kind], check=True, capture_output=True)
+    subprocess.run([str(S / "trees/main/out/bin/searchd"), "index", str(R / f"corpus-{corpus}"), "--out", str(R / f"idx-{corpus}"), "--filename-index"], check=True, capture_output=True)
+    subprocess.run([sys.executable, "-I", str(S / "drv/queries.py"), str(R / f"corpus-{corpus}"), str(R / f"q-{corpus}.json")], check=True, capture_output=True)
+print("made", R)

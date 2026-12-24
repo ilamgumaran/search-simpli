@@ -77,7 +77,7 @@ wrote — see the [root README](../../../README.md) and
 
 - `SearchSimpli.open(String snapshotDir, {DynamicLibrary? library})` — opens
   a snapshot. Asserts the native library's `ss_version()` equals this
-  package's `CONTRACTS_VERSION` (`2.12.0`) and that it exports every 2.0.0
+  package's `CONTRACTS_VERSION` (`2.13.0`) and that it exports every 2.0.0
   function, `ss_scan`, `ss_profile` and `ss_folder_profile` before touching `snapshotDir` at
   all; throws `ContractsVersionMismatchException` on a mismatch (an older
   library) and
@@ -138,6 +138,19 @@ wrote — see the [root README](../../../README.md) and
   `kinds`, `scripts`, `folders`, `datedFiles`, `earliest`, `latest`,
   `terms`, `copyFiles`, `copyGroups`). Read-only. The record and its rules:
   [`docs/profile.md`](../../../docs/profile.md).
+- Contract 2.13.0: `engine.query(..., {perFile, collapse})`. `perFile` (1 to
+  5, default 1): under `SearchField.both` a file gives up to that many
+  passages, each at least half its best passage's body score, after its first
+  result, each with `sameFileRank`; no effect under the other fields.
+  `collapse: Collapse.exact`: results whose passages are equal once runs of
+  whitespace are one space collapse into the best-ranked one, whose `alsoIn`
+  (`AlsoInEntry`: `rootId`, `path`, `startLine`, `endLine`; at most 20, in
+  scope only) and `alsoInMore` name the copies; only passages whose text
+  matched the query take part (no effect under `SearchField.filename`; a
+  result found by its name or title alone is never collapsed; with a query
+  vector a result the vector channel ranked takes part too, and its copies
+  need not match either channel). Unset, the
+  answer is the one before. [CAP-26](../../../docs/requirements/cap-26-passages.md).
 - `engine.close()` — frees the native handle. Safe to call once; a second
   call throws `StateError`. Not safe to race with any other call on the
   same `SearchSimpli` instance (matches `ss_close`'s contract).

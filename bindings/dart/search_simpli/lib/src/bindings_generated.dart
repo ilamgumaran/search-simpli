@@ -25,7 +25,7 @@ class SearchSimpliBindings {
       : _lookup = lookup;
 
   /// The engine contract/build version (contracts/CONTRACTS_VERSION), e.g.
-  /// "2.12.0". The returned pointer is static storage owned by the library:
+  /// "2.13.0". The returned pointer is static storage owned by the library:
   /// never pass it to ss_free(). Cannot fail.
   ffi.Pointer<ffi.Char> ss_version() {
     return _ss_version();
@@ -216,6 +216,42 @@ class SearchSimpliBindings {
   /// damaged one fails it, ss_last_error
   /// naming the check, while content
   /// queries keep working)
+  /// "per_file"          integer 1-5, default 1 (since
+  /// 2.13.0): under "both", up to this
+  /// many chunks of one file, in score
+  /// order (a tie in reading order),
+  /// each at least half the body
+  /// score of the file's best chunk; they
+  /// follow the file's first result and
+  /// carry "same_file_rank". top_k counts
+  /// results. Accepted with no effect
+  /// under "content" and "filename".
+  /// "collapse"          "none" (default) | "exact" (since
+  /// 2.13.0): results whose chunk texts
+  /// are equal after each run of tab, LF,
+  /// VT, FF, CR and space becomes one
+  /// space and the ends are trimmed keep
+  /// only the best-ranked, which lists the
+  /// others in scope in "also_in". With
+  /// one ranking channel (lexical, or no
+  /// query vector) the engine fetches
+  /// past candidate_k until top_k
+  /// distinct chunks or the matches run
+  /// out; with a query vector it stays
+  /// within candidate_k. Applied before
+  /// per_file. Only chunks whose text
+  /// matched the query take part: no
+  /// effect under "filename"; a result
+  /// found by its file name or title
+  /// alone is never collapsed nor listed
+  /// (its "also_in" is []). Under one
+  /// ranking channel a copy is always a
+  /// chunk whose text matched; with a
+  /// query vector a result the vector
+  /// channel ranked takes part too, and
+  /// its copies need not match either
+  /// channel.
+  /// A JSON null for either is the default.
   ///
   /// Returns a heap-allocated, null-terminated JSON object on success — the
   /// caller must free it with ss_free() — with fields `tool`, `query`, `index`,
@@ -286,7 +322,20 @@ class SearchSimpliBindings {
   /// vector_ignored, then candidate_depth_cut.
   /// "request"   {"analyzer_id", "retrieval_mode", "top_k", "candidate_k",
   /// "path_prefix"}: what the engine used, defaults filled in
-  /// (path_prefix is null when none).
+  /// (path_prefix is null when none). Since 2.13.0 it ends with
+  /// "per_file" when above 1 and "collapse" when "exact".
+  ///
+  /// Since contract 2.13.0 a result may end with (each absent otherwise):
+  ///
+  /// "same_file_rank"  with per_file above 1 under "both": 1 for a file's
+  /// first result, 2.. for the chunks that follow it.
+  /// "also_in"   with collapse "exact", on every result: the other chunks in
+  /// the request's scope (roots, principal_labels, path_prefix)
+  /// with the same text, at most 20, as {"root_id", "path",
+  /// "start_line", "end_line"}, ordered by root_id, path,
+  /// start_line, end_line. A chunk out of scope is neither
+  /// read, listed nor counted. Absent under "filename".
+  /// "also_in_more"  how many more there were, only when above 0.
   /// "profile"   only when options "profile" is true: {"tokenize_us",
   /// "score_us", "rank_us", "serialize_us", "matched_chunks"}.
   /// Microseconds on a monotonic clock; matched_chunks is the
@@ -297,8 +346,10 @@ class SearchSimpliBindings {
   /// read.
   ///
   /// Returns NULL on failure — query_text that is not valid UTF-8, invalid top_k/candidate_k, a wrong-sized or
-  /// invalid (non-finite or norm-overflowing) query_vector, malformed options_json, or an unknown
-  /// retrieval_mode — see ss_last_error(). `handle` must not be NULL.
+  /// invalid (non-finite or norm-overflowing) query_vector, malformed options_json, an unknown
+  /// retrieval_mode, or (2.13.0) a per_file outside 1-5 ("ss_query: per_file must be 1..5
+  /// (InvalidPerFile)") or a collapse other than "none" or "exact" ("ss_query: collapse must be
+  /// none or exact (InvalidCollapse)") — see ss_last_error(). `handle` must not be NULL.
   ffi.Pointer<ffi.Char> ss_query(
     ffi.Pointer<ss_handle> handle,
     ffi.Pointer<ffi.Char> query_text,
@@ -548,10 +599,10 @@ class SearchSimpliBindings {
   /// Contract 2.12.0: with "update": true, a call that would publish a
   /// generation differing from the current one only in its number and what
   /// carries it writes nothing and prunes nothing: the report's "generation"
-  /// is the one that stays current, "added", "changed", "removed", "moved"
-  /// and "roots_removed" are 0, and the report ends with "published": false
-  /// (the field is absent from the report of an update that wrote a
-  /// generation). A changed modification time is a change.
+  /// is the one that stays current, "added", "changed", "removed" and
+  /// "moved" are 0, and so is "roots_removed", and the report ends with
+  /// "published": false (the field is absent from the report of an update
+  /// that wrote a generation). A changed modification time is a change.
   ///
   /// A file larger than max_file_bytes is tombstoned, not silently kept: it is
   /// counted (and named) under "too_large"/"too_large_paths", and its
@@ -879,8 +930,11 @@ class SearchSimpliBindings {
 
   /// Publish one new generation in `dir_path` (created if missing) from
   /// host-fed changes, exactly as `searchd apply` does
-  /// (docs/folder-knowledge-implementation.md section 6). Close and reopen
-  /// any handle on `dir_path` afterwards to see it. Until then a handle keeps
+  /// (docs/folder-knowledge-implementation.md section 6); since 2.12.0,
+  /// changes that change nothing publish nothing and the report ends with
+  /// "published": false. After a call that published, close and reopen any
+  /// handle on `dir_path` to see it; after one that kept its generation, a
+  /// handle open on it already answers it. Until a reopen a handle keeps
   /// answering the generation it opened, in every build mode, also after this
   /// call prunes that generation's files ("keep_generations"): the handle holds
   /// its section files from ss_open and its lazy loads read those bytes

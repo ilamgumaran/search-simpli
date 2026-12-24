@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""S6-T27 ruling 9: the worst case of the collapse fetch. Folders of N files,
+every one the same note (one passage), so a `collapse = exact` request for 10
+results keeps 1 and fetches every candidate; and N files of K distinct notes
+repeated. One process per folder (ctypes, bench.py's loader), top_k 10,
+lexical; per field and setting, 3 warm-ups and 21 timed calls, p50 and max,
+and the process's peak footprint (proc_pid_rusage) after each setting.
+
+    worst.py REPO LIB SEARCHD SCRATCH_DIR OUT.json
+"""
+import json
+import statistics
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+repo, lib_path, searchd, scratch, out_path = sys.argv[1], sys.argv[2], sys.argv[3], Path(sys.argv[4]), sys.argv[5]
+sys.path.insert(0, str(Path(repo) / "scripts/prototypes/s6t9"))
+import bench  # noqa: E402
+
+NOTE = "# Oats\n\nMelt the butter with the golden syrup, then stir in the oats and bake.\n"
+lib = bench.load(lib_path)
+results = []
+for n, distinct in ((1000, 1), (10000, 1), (10000, 10), (10000, 100)):
+    name = f"copies-{n}-{distinct}"
+    folder, index = scratch / name, scratch / f"idx-{name}"
+    if not folder.exists():
+        folder.mkdir(parents=True)
+        for i in range(n):
+            k = i % distinct
+            text = NOTE if distinct == 1 else NOTE.replace("bake.", f"bake for {k} minutes.")
+            (folder / f"note-{i:05d}.md").write_text(text)
+        subprocess.run([searchd, "index", str(folder), "--out", str(index), "--filename-index"], check=True,
+                       capture_output=True)
+    handle = lib.ss_open(str(index).encode())
+    assert handle
+    for field in ("content", "filename", "both"):
+        query = b"oats butter" if field != "filename" else b"note"
+        for label, extra in (("default", {}), ("collapse exact", {"collapse": "exact"}),
+                             ("both set", {"collapse": "exact", "per_file": 3})):
+            options = json.dumps({"retrieval_mode": "lexical", "search_field": field, **extra}).encode()
+            answer = json.loads(bench.call_query(lib, handle, query, options))
+            for _ in range(3):
+                bench.call_query(lib, handle, query, options)
+            samples = []
+            for _ in range(21):
+                start = time.perf_counter()
+                bench.call_query(lib, handle, query, options)
+                samples.append((time.perf_counter() - start) * 1000.0)
+            first = answer["results"][0] if answer["results"] else {}
+            row = {"folder": name, "field": field, "setting": label, "p50_ms": statistics.median(samples),
+                   "max_ms": max(samples), "results": len(answer["results"]),
+                   "also_in": len(first.get("also_in", [])), "also_in_more": first.get("also_in_more", 0),
+                   "footprint_mb": bench.footprint() / 1e6}
+            results.append(row)
+            print(f"{name:18} {field:8} {label:15} p50 {row['p50_ms']:9.3f} ms max {row['max_ms']:9.3f} ms; "
+                  f"{row['results']} results, also_in {row['also_in']} +{row['also_in_more']}; "
+                  f"footprint {row['footprint_mb']:.1f} MB")
+    lib.ss_close(handle)
+Path(out_path).write_text(json.dumps(results, indent=1))

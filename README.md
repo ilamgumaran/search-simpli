@@ -46,6 +46,12 @@ an unmatched word may still be in a file's or a folder's name, and that file may
 under any field, so under `both` a file matched only by its folder's name is listed beside the
 warning (an open question: [docs/journey/03-next.md](docs/journey/03-next.md), "Should
 a folder name count as holding a word").
+Two options, off by default, change which passages fill the list (contract 2.13.0,
+[CAP-26](docs/requirements/cap-26-passages.md)): `--per-file N` (1 to 5) lets a file give up to N
+passages under `--search-field both`, each after the file's first; `--collapse exact` keeps one of
+each set of matching passages equal once runs of whitespace are one space, and names the others' files
+("also in", in scope only; no effect under `--search-field filename`, and a file found by its name
+alone is never collapsed). Without them every output is as before.
 `./zig/zig-out/bin/searchd --help` lists every command. With Python 3 and no Zig, the
 reference does the same over a JSON index:
 
@@ -119,9 +125,9 @@ Measured, macOS arm64 unless stated (each number is linked to its record):
 
 - **Size.** The library ships `ReleaseFast` from Dart 0.13.1
   ([ADR 0008](docs/decisions/0008-how-the-library-is-built.md)). The arm64 libraries committed
-  in [`native/`](bindings/dart/search_simpli/native/), which are those of package 0.13.25, are
-  2,153,992 B (the iOS framework binary), 2,193,416 B (macOS) and 2,211,432 B (Android) (read with
-  `stat -f %z` on 24 Dec 2026; they change with each package version; at 0.13.24 they were 2,104,792 B, 2,144,168 B and 2,167,768 B; at 0.13.23 they were 2,104,784 B, 2,127,752 B and 2,158,584 B; at 0.13.22 the Android library was 2,156,424 B and the other two as at 0.13.23; at 0.13.21 it was 2,155,912 B; at 0.13.20 they were 2,088,400 B, 2,111,336 B and 2,142,904 B; at 0.13.19 the Android library was 2,139,576 B and the other two as at 0.13.20; at 0.13.18 they were 2,072,016 B, 2,111,336 B and 2,130,360 B; at 0.13.17 they were 2,072,008 B, 2,111,336 B and 2,128,040 B; at 0.13.16 the Android library was 2,126,104 B and the other two as at 0.13.17; at 0.13.15 they were 2,071,992 B, 2,094,920 B and 2,117,160 B; at 0.13.14 the Android library was 2,116,920 B and the other two as at 0.13.15; at 0.13.13 they were 2,071,944 B, 2,094,840 B and 2,116,768 B, at 0.13.12 the Android library was 2,115,392 B and the other two as at 0.13.13; at 0.13.11 they were 2,055,560 B, 2,094,840 B and 2,113,904 B, at 0.13.9 the Android library was
+  in [`native/`](bindings/dart/search_simpli/native/), which are those of package 0.14.0, are
+  2,219,576 B (the iOS framework binary), 2,259,080 B (macOS) and 2,281,528 B (Android) (read with
+  `stat -f %z` on 24 Dec 2026; they change with each package version; at 0.13.25 they were 2,153,992 B, 2,193,416 B and 2,211,432 B; at 0.13.24 they were 2,104,792 B, 2,144,168 B and 2,167,768 B; at 0.13.23 they were 2,104,784 B, 2,127,752 B and 2,158,584 B; at 0.13.22 the Android library was 2,156,424 B and the other two as at 0.13.23; at 0.13.21 it was 2,155,912 B; at 0.13.20 they were 2,088,400 B, 2,111,336 B and 2,142,904 B; at 0.13.19 the Android library was 2,139,576 B and the other two as at 0.13.20; at 0.13.18 they were 2,072,016 B, 2,111,336 B and 2,130,360 B; at 0.13.17 they were 2,072,008 B, 2,111,336 B and 2,128,040 B; at 0.13.16 the Android library was 2,126,104 B and the other two as at 0.13.17; at 0.13.15 they were 2,071,992 B, 2,094,920 B and 2,117,160 B; at 0.13.14 the Android library was 2,116,920 B and the other two as at 0.13.15; at 0.13.13 they were 2,071,944 B, 2,094,840 B and 2,116,768 B, at 0.13.12 the Android library was 2,115,392 B and the other two as at 0.13.13; at 0.13.11 they were 2,055,560 B, 2,094,840 B and 2,113,904 B, at 0.13.9 the Android library was
   2,105,152 B, at 0.13.8 2,104,928 B, and the iOS binary 2,055,552 B; the macOS one 2,094,840 B, as at 0.13.11). At 0.13.1, when the mode changed,
   they were 1,989,984 B, 2,012,824 B and 2,042,152 B, 749,000 to 820,192 B more per library than the
   `ReleaseSmall` build of 0.13.0 (1,221,960 to 1,243,240 B), 60 to 67 % larger, chosen by the

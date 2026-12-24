@@ -3,6 +3,7 @@ const scoring = @import("scoring.zig");
 const std = @import("std");
 const title_field = @import("title_field.zig");
 const fuzzy = @import("fuzzy.zig");
+const passages = @import("passages.zig");
 
 pub const Document = struct {
     id: []const u8,
@@ -56,6 +57,14 @@ pub const SearchOptions = struct {
     /// that share its key (`fold.zig`, fold-groups-v1); false ranks as
     /// before S5-T4.
     fold: bool = true,
+    /// S6-T27 (CAP-26): up to this many chunks per file under `both` (1 to
+    /// 5; 1 ranks as before S6-T27). No effect under `content` or `filename`.
+    per_file: u8 = passages.default_per_file,
+    /// S6-T27 (CAP-26): `exact` keeps the best-ranked of results whose
+    /// passages are copies (`passages.zig`); `none` ranks as before S6-T27.
+    /// Read by `Engine.queryCollapsed` and `queryFields`, not by
+    /// `queryTraced` or the searches below it.
+    collapse: passages.Collapse = .none,
 };
 
 /// S3-T3: which roots a request may see. `document_roots[i]` is the root

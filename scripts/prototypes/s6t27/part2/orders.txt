@@ -1,0 +1,110 @@
+# S6-T27 builder, Part 2: the timing runs ruling 10 requires (the rule of 2026-11-17, docs/process/ROLES.md; decision
+# 0003, section 7, read as S6-T24 read it). Written, committed and pushed before any timed run (30 Nov 2026). Nothing
+# below is chosen after seeing a timed number; no timed run has been taken. The builder stops here: the runs wait for
+# the orchestrator's word, given only when the maintainer has said the machine is awake and quiet. Harness: S6-T14's
+# (scripts/prototypes/s6t14/run_timing.sh, gate.sh, summarize.py) over scripts/prototypes/s6t9/bench.py bench,
+# unchanged; this file is its ORDERS.
+#
+# What changes on the measured paths. Two request fields, `per_file` and `collapse` (CAP-26), both off by default;
+# bench.py sends neither, so every timed call takes the default path. Against main (fc8058c), zig/src changes:
+#   core/passages.zig (new: the whitespace rule, findCopies, collapseInto; reached only with a field set);
+#   core/hybrid.zig: SearchOptions gains `per_file` (u8, default 1) and `collapse` (enum, default none), and
+#     Result gains `also_in` (an optional list, null by default), so every result row the ranking writes is larger
+#     (on every query, content, filename and both);
+#   core/engine.zig: Evidence gains `also_in`; queryTraced and queryFieldsTraced test the two fields before main's
+#     path (queryCollapsed and the per-file arrangement run only with a field set); a `both`/`filename` hit carries
+#     `also_in` through;
+#   core/filename_field.zig: Hit gains `same_file_rank` and `also_in`; queryDecodedTraced tests the two fields before
+#     main's merge or fuse (`arrange` runs only with a field set);
+#   core/core.zig: `api` entries, no run-time code;
+#   ops/ops.zig (parseSearch: two more optional keys, the RPC and MCP request), ops/report.zig (the request echo:
+#     two comparisons), ops/filename_response.zig (two optional fields written only when set);
+#   interfaces/abi.zig (ss_query's options JSON is parsed into a struct with two more optional fields, then checked
+#     by parsePassages on every call), cli.zig (flags).
+# Nothing on the open path or the find path changes. An index built by the head is byte-identical to main's (every
+# file but WRITER.LOCK of the three 10k corpora's index folders, cmp; docs/tasks/S6-T27.md, Report). The natives'
+# compiled code moves with the rebuild: the dylib's __text grows by 22,352 B. So: five gated runs in the Latin-square
+# orders below, main, main2 and two placement controls matching the head's compiled-code delta, one beside the open
+# path and one on the writer's path, every open, query and find cell of the three 10k corpora, judged by the rule.
+#
+# Expectation, stated before measuring: open and find do not change; a query parses its options JSON into a struct
+# with two more optional fields, tests two fields, and writes result rows larger by one optional field, which may be measurable on the
+# cheapest query cells (a few microseconds or less) and nowhere else; a move from code placement alone is what the
+# two controls, of the same __text delta, are there to bracket.
+#
+# Builds (macOS arm64 ReleaseSmall libsearch_simpli.dylib; __text from size -m):
+#   main  = fc8058c, `zig build lib -Doptimize=ReleaseSmall` in a git archive of zig/ and contracts/ with its own
+#           local and global caches: 1,100,488 B, sha256 a823dbf36a466a91... (= main's committed native), __text
+#           653,912 B
+#   main2 = fc8058c built again in another archive copy with its own caches: byte-identical to main
+#   head  = this branch's native/macos-arm64/libsearch_simpli.dylib as committed with this file
+#           (tool/build_native.sh), Rework 1: 1,137,848 B, sha256 778afa32c190e47b..., __text 682,196 B (+28,284 B)
+#   Controls: main + one never-run function (scripts/prototypes/s6t20/make_control.py, unchanged), called under a
+#   branch never true at run time, each in its own archive of fc8058c with its own caches:
+#   cl = place l, 320 blocks + 0 steps: snapshot_open.loadEngine, after the MANIFEST read (every open)
+#        1,116,824 B, sha256 9b43ad85f9e8059e..., __text 682,156 B (+28,244 B)
+#   ci = place i, 326 blocks + 0 steps: indexer.walkAndApply (the writer's path; never on an open, a query or a find)
+#        1,117,272 B, sha256 6af6d95b1a7532e9..., __text 682,292 B (+28,380 B)
+#   The head's delta is +28,284 B; the controls bracket it (+28,244 and +28,380 B). Sized before any timed run from
+#   Part 2's per-block sizes (l: 253 blocks gave +22,332 B; i: 259 gave +22,688 B), each built in a fresh archive of
+#   fc8058c with its own caches (one more i build, 324 blocks, gave +28,212 B, under the head's, and was not used).
+#
+# Rework 1 (30 Nov 2026, after the Verdict; docs/tasks/S6-T27.md, rulings R1 to R13). These orders replace Part 2's,
+# which no run used (the head was 1,120,552 B, __text +22,352 B; controls l 253 blocks +22,332 B and i 259 blocks
+# +22,688 B). The library changed only on the paths a set field takes: core/passages.zig (findCopies tests scope
+# before it reads a chunk's text and looks each chunk up once among the kept passages, `Seen`: its first bytes, both
+# ends, a hash, a byte comparison; collapseInto the same; takesPart), core/engine.zig (queryCollapsed and the `both`
+# copies pass a takes-part flag; no copies under `filename`), core/filename_field.zig (`arrange` only under `both`;
+# the walk keys passages through `Seen`, a name-only result takes no part, extras tie by reading order; Hit gains
+# a `text_matched` flag, false by default, never written, so a `both`/`filename` hit row may be larger on every such
+# query, as Part 2's `also_in` made it), and the header's comments. With neither field set, the path is otherwise
+# Part 2's: every timed call takes it. The Builds, Controls and answers above are Rework 1's; the cells, the
+# rule, the gate and the orders below are unchanged. No timed run has been taken.
+#
+# Rework 2 (30 Nov 2026, after the second Verdict; docs/tasks/S6-T27.md, rulings S1 to S7): documents and tests
+# only. The edits that feed SOURCE-SHA256 (a test inside core/passages.zig, the header's comments) were rebuilt with
+# tool/build_native.sh and restamped: the macOS dylib (sha256 778afa32...), the Android .so (8ea2bc60...) and the
+# iOS framework binary (9f7bfc94...) are byte for byte Rework 1's (4581b54), so the Builds, Controls and answers
+# above stand as Rework 1's, and so do the cells, the rule, the gate and the orders below. No timed run has been
+# taken.
+#
+# Control set (fixed now): main2, cl, ci.
+# Cells, per corpus (timing-10k, prose-10k, tamil-10k, 10,000 files each, from scripts/gen_timing_corpus.py,
+# gen_prose_corpus.py and gen_tamil_timing_corpus.py with 10000 files and the default arguments; queries from
+# bench.py queries), from bench.py bench:
+#   open    open_p50 (ss_open + ss_close, 30 timed after 3 warm-ups)
+#   query   every warm query p50 (each query of the set under content, filename and both; 300 timed calls)
+#   find    every find request p50 (100 timed calls)
+#   the first query and the first find after an open are reported beside them, not judged.
+# A set field (`per_file` above 1, `collapse = exact`) has no main to compare with and is not a cell; its cost is
+# ruling 9's measurement (docs/tasks/S6-T27.md, Report).
+# T = max(0.010 ms, 1 % of main's five-run median for the cell). A cell fails if median_r(head - main) >= T and
+# exceeds by >= T the largest median_r(control - main) over the control set (rule of 2026-11-17). Band excursions
+# (head above every other build in 3 or more of 5 runs) are tabulated, never failing.
+#
+# Indexes: main's and the head's searchd (ReleaseSmall, --filename-index) each indexed the three corpora; the two
+# sets are cmp-identical, file by file. Each build opens its own copy: head a copy of the head's, the others copies
+# of main's. Answers (bench.py answers, every query under the three fields and every find; 55, 55 and 56):
+# identical between main and every other build (main2, head, cl, ci) on the three corpora (Rework 1's builds,
+# checked again 30 Nov 2026).
+#
+# Each run, from the worktree, only when the orchestrator says the machine is awake:
+#   bash scripts/prototypes/s6t14/run_timing.sh R scripts/prototypes/s6t27/part2/orders.txt \
+#     <scratch>/t/libs <scratch>/t/idx <scratch>/t/queries <scratch>/t/out
+# then python3 -I scripts/prototypes/s6t14/summarize.py main head main2,cl,ci <scratch>/t/out/query-run*.jsonl
+#
+# The load gate (gate.sh: lock absent, 5-minute load below 4.0, no toolchain at 20 % CPU or more in top's top eight)
+# runs before every process; a refused gate stops that run, which is not retried in a loop: a run not taken is
+# reported as owed. pmset -g log is read for Sleep, Wake and DarkWake inside each run's window afterwards; a run with
+# a Sleep or Wake inside it is discarded whole and retaken as the same number with "b".
+# Latin square: builds rotated left by (r - 1) mod 5 in run r, corpora rotated left by (r - 1) mod 3.
+run1:main main2 head cl ci
+corpora1:timing-10k prose-10k tamil-10k
+run2:main2 head cl ci main
+corpora2:prose-10k tamil-10k timing-10k
+run3:head cl ci main main2
+corpora3:tamil-10k timing-10k prose-10k
+run4:cl ci main main2 head
+corpora4:timing-10k prose-10k tamil-10k
+run5:ci main main2 head cl
+corpora5:prose-10k tamil-10k timing-10k

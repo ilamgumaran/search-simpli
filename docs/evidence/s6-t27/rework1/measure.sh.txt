@@ -1,0 +1,19 @@
+#!/bin/bash
+# S6-T27 rework 1: R11 identity, R3 sizing runs (cost table, worst cases, the verifier's worse cases), on the final head.
+S=<scratch>
+R=$HOME/workspace/repos/search-simpli-wt/S6-T27
+H=$S/head-rw1/bin/searchd
+L=$R/bindings/dart/search_simpli/native/macos-arm64/libsearch_simpli.dylib
+M=$S/rw1/m
+mkdir -p $M
+cd $R || exit 1
+uptime
+pmset -g log | grep -E "UserIsActive" | tail -1
+python3 -I $S/tools/identity.py $S/main-bin/bin/searchd $H $S rw1 > $M/identity.txt 2>&1; echo "identity exit $?"
+for c in timing prose tamil; do
+  python3 -I $S/tools/cost.py $R $L $S/ident/idx-head-$c-10k $S/ident/q-$c.json $M/cost-$c.json > $M/cost-$c.txt 2>&1
+  echo "cost $c exit $?"
+done
+python3 -I $S/rw1/worst.py $R $L $H $S/worst $M/worst.json > $M/worst.txt 2>&1; echo "worst exit $?"
+python3 -I $S/rw1/worse.py $L $H $S/rw1/worse $M/worse.json > $M/worse.txt 2>&1; echo "worse exit $?"
+uptime

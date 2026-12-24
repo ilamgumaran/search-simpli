@@ -1,0 +1,53 @@
+"""child.py with instruction and cycle counts. child2.py LIB INDEX QUERIES.json OUT.json"""
+import ctypes, json, os, statistics, struct, sys, time
+lib_path, index, qpath, out = sys.argv[1:5]
+proc = ctypes.CDLL("/usr/lib/libproc.dylib")
+usage_buf = ctypes.create_string_buffer(512)
+def usage():
+    assert proc.proc_pid_rusage(os.getpid(), 4, usage_buf) == 0
+    return struct.unpack_from("QQ", usage_buf, 16 + 29 * 8)
+def footprint():
+    assert proc.proc_pid_rusage(os.getpid(), 4, usage_buf) == 0
+    return struct.unpack_from("Q", usage_buf, 72)[0]
+V, C, S = ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t
+lib = ctypes.CDLL(lib_path)
+lib.ss_open.argtypes, lib.ss_open.restype = [C], V
+lib.ss_close.argtypes = [V]
+lib.ss_query.argtypes, lib.ss_query.restype = [V, C, V, S, S, C], V
+lib.ss_free.argtypes = [V]
+lib.ss_last_error.restype = C
+queries = json.load(open(qpath))
+before = footprint()
+h = lib.ss_open(index.encode())
+assert h, lib.ss_last_error()
+at_rest = footprint() - before
+opens = []
+for _ in range(10):
+    start = time.perf_counter(); extra = lib.ss_open(index.encode()); opens.append((time.perf_counter() - start) * 1000)
+    lib.ss_close(extra)
+reqs = [(q["q"].encode(), json.dumps(q["o"]).encode()) for q in queries]
+def once(q, o):
+    start = time.perf_counter()
+    p = lib.ss_query(h, q, None, 0, 10, o)
+    took = (time.perf_counter() - start) * 1000
+    assert p, lib.ss_last_error()
+    lib.ss_free(p)
+    return took
+for q, o in reqs:
+    once(q, o)
+times = [[] for _ in queries]
+for _ in range(3):
+    for i in range(len(reqs)):
+        times[i].append(once(*reqs[i]))
+after = footprint() - before
+counts = {}
+for name, a, b in (("content", 0, 100), ("both", 100, 170), ("filename", 170, 210)):
+    part = reqs[a:b]
+    i0, c0 = usage()
+    for _ in range(5):
+        for q, o in part:
+            lib.ss_free(lib.ss_query(h, q, None, 0, 10, o))
+    i1, c1 = usage()
+    counts[name] = {"instructions": (i1 - i0) / 5, "cycles": (c1 - c0) / 5}
+med = [statistics.median(t) for t in times]
+json.dump({"open_ms": statistics.median(opens), "at_rest": at_rest, "after": after, "per_query": med, "counts": counts}, open(out, "x"))

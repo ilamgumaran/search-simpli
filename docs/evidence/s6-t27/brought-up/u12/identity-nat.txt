@@ -1,0 +1,37 @@
+tools/list search_knowledge: input properties added ['collapse', 'per_file'] names 11 11
+tools/list search_knowledge: input properties added ['collapse', 'per_file'] names 11 11
+walk main plain 557 answers 0 errors
+walk head plain 557 answers 0 errors
+walk head stated 513 answers 0 errors
+walk head nulls 513 answers 0 errors
+apply main plain 557 answers 0 errors
+apply head plain 557 answers 0 errors
+apply head stated 513 answers 0 errors
+apply head nulls 513 answers 0 errors
+index files, walk (file list): 1 compared, 0 differ
+index files, walk: 9 compared, 0 differ
+apply report: 6 compared, 0 differ
+index files, apply (file list): 1 compared, 0 differ
+index files, apply: 16 compared, 0 differ
+command line query/evidence, unset: 684 compared, 0 differ
+command line query/evidence, defaults stated: 684 compared, 0 differ
+command line search, unset: 42 compared, 0 differ
+command line search, defaults stated: 42 compared, 0 differ
+serve, unset: 798 compared, 0 differ
+serve, defaults stated: 798 compared, 0 differ
+serve, nulls: 798 compared, 0 differ
+HTTP, unset: 120 compared, 0 differ
+HTTP, defaults stated: 120 compared, 0 differ
+mcp call, unset: 399 compared, 0 differ
+mcp call, unset (count): 1 compared, 0 differ
+mcp initialize but version: 2 compared, 0 differ
+mcp tools/list, other tools: 2 compared, 0 differ
+mcp call, defaults stated: 399 compared, 0 differ
+mcp call, defaults stated (count): 1 compared, 0 differ
+library, walk, plain: 557 compared, 0 differ
+library, walk, stated: 513 compared, 0 differ
+library, walk, nulls: 513 compared, 0 differ
+library, apply, plain: 557 compared, 0 differ
+library, apply, stated: 513 compared, 0 differ
+library, apply, nulls: 513 compared, 0 differ
+TOTAL 8089 compared, 0 differ

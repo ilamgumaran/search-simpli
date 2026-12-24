@@ -1,0 +1,33 @@
+quiet: both slots after 0 s; load 3.37 4.14 5.28
+{"case": "E mid top_k 10 content default", "p50_ms": 0.119, "max_ms": 0.122, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "E mid top_k 10 content collapse exact", "p50_ms": 7.75, "max_ms": 8.758, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "E mid top_k 10 both default", "p50_ms": 0.339, "max_ms": 0.354, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "E mid top_k 10 both collapse exact", "p50_ms": 7.763, "max_ms": 7.925, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "E mid top_k 100 content default", "p50_ms": 0.195, "max_ms": 0.226, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "E mid top_k 100 content collapse exact", "p50_ms": 8.022, "max_ms": 8.169, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "E mid top_k 100 both default", "p50_ms": 2.559, "max_ms": 2.615, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "E mid top_k 100 both collapse exact", "p50_ms": 10.393, "max_ms": 10.562, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "F long-mid top_k 10 content default", "p50_ms": 0.371, "max_ms": 0.375, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "F long-mid top_k 10 content collapse exact", "p50_ms": 33.872, "max_ms": 34.118, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "F long-mid top_k 10 both default", "p50_ms": 11.029, "max_ms": 11.113, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "F long-mid top_k 10 both collapse exact", "p50_ms": 44.346, "max_ms": 45.085, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "F long-mid top_k 100 content default", "p50_ms": 3.693, "max_ms": 4.51, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "F long-mid top_k 100 content collapse exact", "p50_ms": 52.452, "max_ms": 53.012, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "F long-mid top_k 100 both default", "p50_ms": 110.617, "max_ms": 112.009, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "F long-mid top_k 100 both collapse exact", "p50_ms": 158.846, "max_ms": 159.762, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "G long-copies top_k 10 content default", "p50_ms": 0.308, "max_ms": 0.373, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "G long-copies top_k 10 content collapse exact", "p50_ms": 317.475, "max_ms": 319.321, "results": 1, "also_in": 20, "also_in_more": 979}
+{"case": "G long-copies top_k 10 both default", "p50_ms": 10.874, "max_ms": 11.049, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "G long-copies top_k 10 both collapse exact", "p50_ms": 318.151, "max_ms": 319.402, "results": 1, "also_in": 20, "also_in_more": 979}
+{"case": "G long-copies top_k 100 content default", "p50_ms": 3.112, "max_ms": 3.664, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "G long-copies top_k 100 content collapse exact", "p50_ms": 329.529, "max_ms": 333.044, "results": 1, "also_in": 20, "also_in_more": 979}
+{"case": "G long-copies top_k 100 both default", "p50_ms": 111.097, "max_ms": 112.086, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "G long-copies top_k 100 both collapse exact", "p50_ms": 329.298, "max_ms": 331.951, "results": 1, "also_in": 20, "also_in_more": 979}
+{"case": "H long-lastbyte top_k 10 content default", "p50_ms": 0.301, "max_ms": 0.318, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "H long-lastbyte top_k 10 content collapse exact", "p50_ms": 1.928, "max_ms": 1.999, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "H long-lastbyte top_k 10 both default", "p50_ms": 11.028, "max_ms": 11.223, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "H long-lastbyte top_k 10 both collapse exact", "p50_ms": 12.442, "max_ms": 12.578, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "H long-lastbyte top_k 100 content default", "p50_ms": 3.173, "max_ms": 3.316, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "H long-lastbyte top_k 100 content collapse exact", "p50_ms": 18.94, "max_ms": 20.345, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "H long-lastbyte top_k 100 both default", "p50_ms": 110.65, "max_ms": 111.611, "results": 100, "also_in": 0, "also_in_more": 0}
+{"case": "H long-lastbyte top_k 100 both collapse exact", "p50_ms": 126.353, "max_ms": 127.112, "results": 100, "also_in": 0, "also_in_more": 0}

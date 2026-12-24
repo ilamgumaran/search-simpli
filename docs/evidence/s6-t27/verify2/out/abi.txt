@@ -1,0 +1,8 @@
+PASS a filename_index directory: ss_status ends with filename_policy_id; a filename query finds the file by name; filename without lexical, filename on a directory without the channel are refused
+PASS a handle opened before ss_apply_changes on the same directory answers its own generation after the write and the pruning (read_span, find, outline, query, list_files); a fresh handle answers the new one
+abi_test: 29/29 checks passed
+debug test-abi exit 0
+PASS a filename_index directory: ss_status ends with filename_policy_id; a filename query finds the file by name; filename without lexical, filename on a directory without the channel are refused
+PASS a handle opened before ss_apply_changes on the same directory answers its own generation after the write and the pruning (read_span, find, outline, query, list_files); a fresh handle answers the new one
+abi_test: 29/29 checks passed
+rs test-abi exit 0
