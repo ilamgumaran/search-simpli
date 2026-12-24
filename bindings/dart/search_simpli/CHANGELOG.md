@@ -1,10 +1,12 @@
 # Changelog
 
-## Unreleased (S6-T48; version named when packaged; contract 2.12.0 unchanged; no API change)
+## 0.13.25 (S6-T48; contract 2.12.0 unchanged; patch: an open handle holds 5.8 to 3.9 MiB where it held 211.5 to 29.5 at 24,000 files, on a Mac; the first query of a handle is 10 to 18 % longer; no API change)
 
 **An open handle no longer holds the decoded dictionary and posting lists.** It maps the lexical section and decodes a term or a list when a query asks, with a cache of at most 8 MiB. No answer, published byte or format changes. On a Mac (not a phone): after an open 211.5 to 5.8 MiB at 24,000 small files of mostly new terms, 29.5 to 3.9 MiB at 24,000 files of text with natural word frequencies; the highest point of a host that writes with a handle open and opens again 429 to 50 MiB on the former. An open is not slower.
 
 **What is slower, said plainly**: the first query of a handle (108 to 127 ms at 24,000 files of mostly new terms, 2.5 to 2.7 ms on natural text), and on natural text some later queries by up to 8 % (0.25 to 0.27 ms).
+
+**An update with a handle open, and the open after it** (a Mac): the highest point of that sequence is 429 to 50 MiB at 24,000 small files of mostly new terms, 852 to 98 MiB at 48,000 and 73 to 58 MiB on text with natural word frequencies; the open after the write is 83 to 69 ms, 154 to 128 ms and 16 to 13 ms, and the write itself is not slower.
 
 ## 0.13.24 (S6-T66; contract 2.12.0 unchanged; patch: a first build from nothing is 20 to 46 % shorter through `searchd` and 10 to 41 % through this library's slices, on a Mac; no API change)
 
