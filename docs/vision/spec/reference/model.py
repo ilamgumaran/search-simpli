@@ -1268,6 +1268,21 @@ def _check_evidence(plan: dict, evidence: dict, no) -> None:
         no("words of a title without its length, or the other way round")
 
 
+def drop_refused(plan: dict, message: dict) -> None:
+    """SPEC-ANSWER-07 and list B of SPEC-ANSWER-20: a hit of words whose score its own counts
+    do not give, or whose score is above the plan's bound, falls alone, and the list says
+    `score_refused`. `check_answer_to` comes first."""
+    most = score_bound(plan)
+    for entry in message["lists"]:
+        if entry["channel"] != "words":
+            continue
+        kept = [hit for hit in entry["hits"]
+                if hit["score"] <= most and score_from_evidence(plan, hit["evidence"]) == hit["score"]]
+        if len(kept) < len(entry["hits"]):
+            why = sorted({*entry["why_not_exact"], "score_refused"})
+            entry.update(hits=kept, why_not_exact=why, exact=False)
+
+
 def from_message(message: dict) -> dict:
     """The other way round from `to_message`: a child's answer as `merge` takes it."""
     names = [row["partition"] for row in message["partitions"]]
@@ -1295,6 +1310,7 @@ def join_children(plan: dict, covers: list, messages: list, fresh: dict, questio
                     state = STATE_OF_REFUSAL[message["code"]]
                 elif message["type"] == "answer":
                     check_answer_to(message, plan, cover, fresh, question)
+                    drop_refused(plan, message)
                     state = None
                 else:
                     state = "invalid"
@@ -1337,7 +1353,8 @@ def finish(plan: dict, joined: dict, before: dict | None = None) -> dict:
     if has_moved(plan, joined):
         why.add("moved")
     return {"hits": out, "why_not_exact": sorted(why), "used": used, "remember": {"shown": shown, "seen": seen},
-            "missing_could_change": could_missing_change(plan, out, joined["coverage"], at_asker["show"])}
+            "missing_could_change": "yes" if "score_refused" in why          # SPEC-ANSWER-15
+            else could_missing_change(plan, out, joined["coverage"], at_asker["show"])}
 
 
 def next_plan(plan: dict, page: dict, joined: dict, labels: list = ()) -> dict | None:

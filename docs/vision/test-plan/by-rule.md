@@ -116,20 +116,20 @@
 | SPEC-ANSWER-04 | V-MSG-047–048 | VT-SET-02 | vectors | E1 | The table sorted, each partition once |
 | SPEC-ANSWER-05 | V-MSG-006, 052–053 | VT-SET-02 | vectors | E1 | Nothing left out of a hit |
 | SPEC-ANSWER-06 | V-MSG-006 | VT-NET-13 | property | H3 | Owner, server, term, sequence and age of a copy |
-| SPEC-ANSWER-07 | V-REC-001–003 | VT-NET-11 | simulator | H2 | A made-up score does not come out of the hit's own counts: dropped |
+| SPEC-ANSWER-07 | V-CHILD-028–031; V-REC-001–003 | VT-NET-11 | simulator | H2 | A made-up score does not come out of the hit's own counts: dropped |
 | SPEC-ANSWER-08 | V-TREE-008 | VT-SET-03 | property | E1 | Ten copies: the first eight by name |
-| SPEC-ANSWER-09 | V-MSG-046; V-PAGE-004; V-TREE-013; V-UNL-001 | VT-SET-03 | property | E1 | Every reason appears in the draws, and `exact` never without its cause |
+| SPEC-ANSWER-09 | V-CHILD-028–031; V-MSG-046; V-PAGE-004; V-TREE-013; V-UNL-001 | VT-SET-03 | property | E1 | Every reason appears in the draws, and `exact` never without its cause |
 | SPEC-ANSWER-10 | V-COVER-001–002, 007–008; V-MSG-044, 050 | VT-SET-05 | unit | E2 | Ten states, one part each |
 | SPEC-ANSWER-11 | V-COVER-001–002, 014 | VT-NET-05 | simulator | H1 | The sums hold at every level of every tree |
 | SPEC-ANSWER-12 | none | VT-NET-17 | simulator | H4 | A node with an old map says so, or is found out by the count |
 | SPEC-ANSWER-13 | V-ASK-001; V-BEAT-001–002; V-COVER-001–002; V-PAGE-003 | VT-SET-02 | vectors | E1 | The digests of the vectors; two askers with unlike labels, one digest, two lists; two values of `beat`, the same |
 | SPEC-ANSWER-14 | V-CHILD-018; V-COVER-003, 009; V-MSG-045 | VT-SET-06 | vectors | E2 | Forty missing parts, 32 named, the bound over all |
-| SPEC-ANSWER-15 | V-CHILD-014; V-COVER-003–006, 010, 013 | VT-SET-05 | unit | E2 | Each missing part searched afterwards: where something would have changed, `no` was not said |
+| SPEC-ANSWER-15 | V-CHILD-014, 028–031; V-COVER-003–006, 010, 013 | VT-SET-05 | unit | E2 | Each missing part searched afterwards: where something would have changed, `no` was not said |
 | SPEC-ANSWER-16 | V-ASK-002–004; V-TREE-023 | VT-SET-02 | vectors | E1 | Three askers, the word itself: `none` only with a declared list and all its labels. Before a list can be declared it is always `possible`: VT-EVID-03 at C1 |
 | SPEC-ANSWER-18 | V-MSG-075; V-TREE-046–048 | VT-SET-05 | unit | E2 | A part taken away: the counts stand, and the word is `answered` |
 | SPEC-ANSWER-17 | V-COVER-011–012 | VT-EVID-06 | unit | C2 | The sentence for "nothing matches" and that for "nothing found in what answered" |
 | SPEC-ANSWER-19 | V-CHILD-013–014; V-MSG-087–101, 108 | VT-NET-11 | simulator | H2 | Each lie of list A told by a child: found, and named |
-| SPEC-ANSWER-20 | V-CHILD-002–012, 017–027 | VT-NET-11 | simulator | H2 | Each lie of list B told by a child: found, and named |
+| SPEC-ANSWER-20 | V-CHILD-002–012, 017–031 | VT-NET-11 | simulator | H2 | Each lie of list B told by a child: found, and named |
 
 ## [Part 7. Merging](../spec/07-merging.md)
 

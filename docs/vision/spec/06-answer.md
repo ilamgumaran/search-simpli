@@ -33,15 +33,15 @@ tells "there is nothing" from "nothing was found where we could look". An answer
 
 **SPEC-ANSWER-07.** The evidence MUST hold, for every word of the plan found, its group, its number in the group and its count, with the lengths of the fields, so that anyone holding the plan can compute the score again; an asker SHOULD do so and MUST drop a hit whose score its own counts do not give; the evidence holds what made this passage's score, a title's counts only where the bonus was given, and does not prove that the document passes the plan's `must` or its filters.
 *Why:* a wrong or invented score is found by arithmetic. Invented **counts** are not; for that there is the signed text (SPEC-RIGHTS-17). A passage that is a hit because its document's title holds a required word, while the bonus went to another passage, shows nothing of that word (V-TREE-015).
-*Test:* V-REC-001 to V-REC-003.
+*Test:* V-REC-001 to V-REC-003, V-CHILD-028 to V-CHILD-031.
 
 **SPEC-ANSWER-08.** `also_at` MUST name the other partitions in which the same result was seen, the first eight by their bytes.
 *Why:* the reader should learn that a file lies in three places. The list holds what was *seen*: a copy cut at a lower level is not in it.
 *Test:* V-TREE-008.
 
-**SPEC-ANSWER-09.** `exact` MUST be true if and only if `why_not_exact` is empty, and that list MUST hold every reason that applies of: `approximate`, `cap_ran_out`, `fewer_than_k`, `moved`, `ranks_only`, `repeat_dropped`, `rescored`, `unlike_doubles`.
+**SPEC-ANSWER-09.** `exact` MUST be true if and only if `why_not_exact` is empty, and that list MUST hold every reason that applies of: `approximate`, `cap_ran_out`, `fewer_than_k`, `moved`, `ranks_only`, `repeat_dropped`, `rescored`, `score_refused`, `unlike_doubles`.
 *Why:* a bare "not exact" cannot be acted on. `exact` speaks of the parts that **answered**; what the others might have changed is rule 15.
-*Test:* V-MSG-046, V-PAGE-004, V-TREE-013, V-UNL-001.
+*Test:* V-MSG-046, V-PAGE-004, V-TREE-013, V-UNL-001, V-CHILD-028 to V-CHILD-031.
 
 | Reason | Said by | Means |
 | --- | --- | --- |
@@ -50,6 +50,9 @@ tells "there is nothing" from "nothing was found where we could look". An answer
 | `rescored`, `ranks_only` | a merger | Parts came from an unlike engine |
 | `unlike_doubles` | a merger | Two copies of one result claim different scores or groups. No honest pair does |
 | `cap_ran_out`, `moved`, `repeat_dropped` | the asker | See [part 7](07-merging.md) |
+| `score_refused` | whoever drops a hit, asker or merger | A hit fell under SPEC-ANSWER-07, or stood above the plan's bound: the list may lack a hit that the dropped one pushed out |
+
+**That a list from which a hit fell is not `exact`, and the ninth word `score_refused`, are working assumptions** ([VQ-325](../open-questions.md)). The list was cut at `k` with the false score in it, so an honest hit may have been left out below, and an empty list would read as "nothing matches". The other way is to count the whole child as `invalid` (SPEC-MERGE-18): it needs no new word, and goes against list B's own sentence that one hit falls and not the whole answer. A merger that drops does so before it joins. Whether an asker of a peer it does not trust MUST recompute, and not only SHOULD, is [VD-06](../decisions.md).
 
 ## 2. The completeness report
 
@@ -91,9 +94,9 @@ must keep, for each set of labels in use and each state, a sum over the hashes o
 *Why:* the list is for people and is cut; the bound is for the next rule and must not be. Whoever has the plan can work its bound out, so a lower one is a mistake or a lie, and it would let the next rule say `no` wrongly. What is known beyond the plan stands on a card and is said to.
 *Test:* V-COVER-003, V-COVER-009, V-MSG-045, V-CHILD-018.
 
-**SPEC-ANSWER-15.** Whether the missing parts could have changed the list MUST be worked out and MUST NOT be guessed: `no` if nothing is missing and the map is complete, or if the list is full, the order begins with the score or its step, and `missing_bound` lies strictly below the last hit's score or step; `no_as_of_cards` if that holds only by a bound taken from a card; `yes` in every other case, and always for vectors.
+**SPEC-ANSWER-15.** Whether the missing parts could have changed the list MUST be worked out and MUST NOT be guessed: `no` if nothing is missing and the map is complete, or if the list is full, the order begins with the score or its step, and `missing_bound` lies strictly below the last hit's score or step; `no_as_of_cards` if that holds only by a bound taken from a card; `yes` in every other case, always for vectors, and, before all of these, for a list that says `score_refused` (a working assumption, [VQ-325](../open-questions.md)).
 *Why:* "3 of 40 did not answer" alarms; "and none of them could have reached this list" settles it, when it is true. A card may be older than its partition, so what rests on one is said to.
-*Test:* V-COVER-003 to V-COVER-006, V-COVER-010, V-COVER-013, V-CHILD-014, `test_the_flag_no_is_never_wrong`.
+*Test:* V-COVER-003 to V-COVER-006, V-COVER-010, V-COVER-013, V-CHILD-014, V-CHILD-028 to V-CHILD-031, `test_the_flag_no_is_never_wrong`.
 
 The bound of a missing part is that of SPEC-SCORE-12 when nothing else is known. It lies above every score the plan can give, so from the plan alone a missing part always gives `yes`; only a card can give `no_as_of_cards`, and `no` is left for an answer from which nothing is missing. How often a card helps is not known ([VQ-103](../open-questions.md)).
 
@@ -131,7 +134,7 @@ A schema says which fields an answer has. It cannot say whether the numbers in i
 
 **SPEC-ANSWER-20.** Whoever sent a question, the asker or a merger to its child, MUST refuse as `invalid` an answer that does not fit the question, and it does so when one of the sentences in list B is false.
 *Why:* only the sender knows the plan, the cover and the demand for freshness. The receiver of an answer cannot check what it was not told, so this is not a part of the checks of a message.
-*Test:* V-CHILD-002 to V-CHILD-012, V-CHILD-017 to V-CHILD-027; `test_an_honest_answer_passes_every_check`.
+*Test:* V-CHILD-002 to V-CHILD-012, V-CHILD-017 to V-CHILD-031; `test_an_honest_answer_passes_every_check`.
 
 **B. What must be true of an answer to this question:**
 
@@ -144,6 +147,7 @@ A schema says which fields an answer has. It cannot say whether the numbers in i
 - A list is of the merge class the question asked for, which in this version is `score`.
 - Every row of the table, and with `max_age` also `oldest`, meets the question's `fresh` (SPEC-RIGHTS-12).
 - The evidence speaks of words, titles and fields the plan has, each word once and with a count above 0. Whether the score comes out of it is SPEC-ANSWER-07; there one hit falls, and not the whole answer.
+- No score of words is above the bound of SPEC-SCORE-12; a hit above it falls, as under SPEC-ANSWER-07, and not the whole answer.
 
 **What these sentences do not reach.** `oldest` is one number for all parts of an answer; since no row may be older than it (SPEC-ANSWER-19), it is enough for `max_age`. With `at_least` an answer names no term and no sequence for a part without a hit, and nothing can check it ([VQ-310](../open-questions.md)). A child that says a false `oldest` is not found. No question of this version asks for a class other than `score`, so what a merger made of an unlike engine's parts (`rescored`, `rank`) is not taken by a parent above it; a question that names the classes it takes would belong to [VD-03 and VD-06](../decisions.md). The reference model checks the `id`; who sent an answer it cannot see.
 

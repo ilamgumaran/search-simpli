@@ -479,7 +479,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 
 | Test | Layer | What is done | Data | Pass mark |
 | --- | --- | --- | --- | --- |
-| **VT-NET-03** | vectors | The engine against the kinds `message`, `fetch` and `children`; both ways of writing | D-VEC, 144 vectors | All equal, refusals in the order of SPEC-MSG-08 |
+| **VT-NET-03** | vectors | The engine against the kinds `message`, `fetch` and `children`; both ways of writing | D-VEC, 148 vectors | All equal, refusals in the order of SPEC-MSG-08 |
 | **VT-NET-04** | fuzz | Random and mutated bytes to every reader of a message | the message vectors as seeds; 10 million inputs or 8 hours | A code of part 8 or a right reading; work bounded; no crash |
 | **VT-NET-05** | simulator | 10,000 questions at 2 to 1,000 nodes with delay, loss, doubles, disorder, crash, old cards, late cancels, **an answer that names another plan**; **a hedge:** one partition asked of a second copy, both answers arrive, exactly one is taken and the other dropped and counted | D-SIM, seeds kept | Every sum of coverage right; no partition twice; each list equal to one sort over what answered; no hit of the answer to another plan. By the log of events, in trees of three levels and more: **each child's `time_ms` lower than what its parent had left,** and no question sent with 0 |
 | **VT-NET-06** | simulator | The same events twice; the same events in 32 orders | 100 runs of D-SIM | Same events: same actions, byte for byte |
