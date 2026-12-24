@@ -12,6 +12,7 @@ const std = @import("std");
 const abi = @import("interfaces").abi;
 const apply = @import("core").apply;
 const checksum = @import("core").checksum;
+const find = @import("core").find;
 const lexical_segment = @import("core").lexical_segment;
 const manifest = @import("core").manifest;
 const postings = @import("core").postings;
@@ -310,4 +311,62 @@ test "S6-T48 ruling 13 row 19: a coded byte after the last list" {
     var section = good;
     section.coded_extra = 1;
     try refused(section, error.InvalidPostingRange);
+}
+
+/// S6-T48 ruling 41: "k" once in a.md and twice, far in, in b.md; its list is
+/// the section's last. `list` replaces its three bytes under the open handle,
+/// after the position tables were built, and `query` asks.
+fn changedList(list: [3]u8, query: []const u8, mode: find.Mode) !void {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    var long = std.ArrayList(u8).empty;
+    for (0..30) |i| try long.appendSlice(a, try std.fmt.allocPrint(a, "f{d:0>2} ", .{i}));
+    try long.appendSlice(a, "k k\n");
+    const encoder = std.base64.standard.Encoder;
+    const b64 = try a.alloc(u8, encoder.calcSize(long.items.len));
+    const request = try std.fmt.allocPrint(a,
+        \\{{"roots":[{{"root_id":"home","label":"Home","kind":"host"}}],"changes":[
+        \\{{"op":"add","root_id":"home","path":"a.md","content_base64":"awo="}},
+        \\{{"op":"add","root_id":"home","path":"b.md","content_base64":"{s}"}}]}}
+    , .{encoder.encode(b64, long.items)});
+    switch (try apply.applyChanges(a, io, tmp.dir, request, .{})) {
+        .ok => {},
+        .failed => return error.TestUnexpectedResult,
+    }
+    const manifest_bytes = try tmp.dir.readFileAlloc(io, "MANIFEST", a, .unlimited);
+    const metadata = try manifest.decode(manifest_bytes);
+    const lexical = try tmp.dir.readFileAlloc(io, metadata.lexical_file, a, .unlimited);
+    var opened = try snapshot_open.openScopedDetached(a, io, .{
+        .manifest = manifest_bytes,
+        .documents = try tmp.dir.readFileAlloc(io, metadata.documents_file, a, .unlimited),
+        .lexical = lexical,
+        .source = if (metadata.hasSource()) try tmp.dir.readFileAlloc(io, metadata.source_file, a, .unlimited) else null,
+    });
+    const dictionary = opened.engine.lexical_index.dictionary.?;
+    defer dictionary.destroy();
+    opened.engine.position_tables = try postings.buildPositionTables(a, opened.engine.lexical_index);
+    const before = try find.find(a, opened.engine, .{ .query = query, .mode = mode });
+    try std.testing.expect(before == .ok);
+    const coded: []u8 = @constCast(dictionary.coded);
+    // Document 0 once, document 1 (gap 1) twice.
+    try std.testing.expectEqualSlices(u8, &.{ 1, 2, 2 }, coded[coded.len - 3 ..]);
+    @memcpy(coded[coded.len - 3 ..], &list);
+    try std.testing.expectError(error.InvalidPositions, find.find(a, opened.engine, .{ .query = query, .mode = mode }));
+}
+
+test "S6-T48 ruling 41: a list changed after the position tables asks for more ordinals than its run holds" {
+    try changedList(.{ 1, 2, 127 }, "k", .words);
+    try changedList(.{ 1, 2, 127 }, "f29 k", .phrase);
+}
+
+test "S6-T48 ruling 41: a list changed so that a document passed over runs past the term's run" {
+    try changedList(.{ 0, 127, 3 }, "f29 k", .phrase);
+}
+
+test "S6-T48 ruling 41: a list changed so that a chunk is given an ordinal it has no token for" {
+    // Document 0 twice (the second is the 30th token of b.md), document 1 once.
+    try changedList(.{ 0, 2, 3 }, "k", .words);
 }

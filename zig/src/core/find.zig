@@ -147,7 +147,7 @@ pub const Outcome = union(enum) {
 
 /// S6-T8: `OffsetsPastText` is rule 11 of `docs/lexical-segment-format-v4.md`
 /// (a token's end past its chunk's text), a corrupt snapshot.
-pub const Error = std.mem.Allocator.Error || analyzer_v2.Error || postings.ListLookupError || error{OffsetsPastText};
+pub const Error = std.mem.Allocator.Error || analyzer_v2.Error || postings.ListLookupError || error{ OffsetsPastText, InvalidPositions };
 
 /// One match inside a chunk: token ordinals `first..last` (inclusive) and a
 /// key naming what matched (a query term for words/prefix; 0 for a phrase).
@@ -588,7 +588,10 @@ const Context = struct {
 
     /// Every candidate's ordinals of `terms` (key = slot in `terms`), merged
     /// in ordinal order: one forward walk of each term's section-4 run over
-    /// the candidates (ascending by document).
+    /// the candidates (ascending by document). S6-T48 ruling 41: the list is
+    /// decoded from the mapping anew, so it may say more than the tables were
+    /// built from; the walk is held to the term's own run, which ends where
+    /// the next term's starts.
     fn ordinals(context: *const Context, sorted_documents: []const u32, terms: []const usize) Error![][]Match {
         const allocator = context.allocator;
         const tables = context.tables.?;
@@ -598,6 +601,7 @@ const Context = struct {
         for (terms, 0..) |term_index, key| {
             const list = try context.postingsOf(term_index);
             var at = tables.term_starts[term_index];
+            const run = bytes[0..if (term_index + 1 < tables.term_starts.len) tables.term_starts[term_index + 1] else bytes.len];
             var next: usize = 0;
             for (list) |posting| {
                 if (next >= sorted_documents.len) break;
@@ -605,11 +609,11 @@ const Context = struct {
                 if (next < sorted_documents.len and sorted_documents[next] == posting.document_index) {
                     var ordinal: u32 = 0;
                     for (0..posting.term_frequency) |k| {
-                        const value = postings.readVarint(bytes, &at).?;
-                        ordinal = if (k == 0) value else ordinal + value;
+                        const value = postings.readVarint(run, &at) orelse return error.InvalidPositions;
+                        ordinal = if (k == 0) value else std.math.add(u32, ordinal, value) catch return error.InvalidPositions;
                         try lists[next].append(allocator, .{ .first = ordinal, .last = ordinal, .key = @intCast(key) });
                     }
-                } else postings.skipVarints(bytes, &at, posting.term_frequency);
+                } else try skipOrdinals(run, &at, posting.term_frequency);
             }
         }
         const result = try allocator.alloc([]Match, sorted_documents.len);
@@ -765,6 +769,7 @@ const Context = struct {
                 if (previous.end_line < b_document.start_line) continue;
                 const b_spans = try context.spans(b.document_index, null);
                 var all_shared = b.matches.len > 0;
+                try checkOrdinals(b.matches, b_spans.len);
                 for (b.matches) |match| {
                     const end_line = lineOf(b_document.text, endOffset(b_spans, match.last));
                     var shared = false;
@@ -795,6 +800,7 @@ const Context = struct {
         const document = context.engine.documents[candidate.document_index];
         const codepoints = analysis.codepointCount(document.text);
         const token_spans = try context.spans(candidate.document_index, codepoints);
+        try checkOrdinals(candidate.matches, token_spans.len);
         const ranges = try allocator.alloc(Range, candidate.matches.len);
         const keys = try allocator.alloc(u32, candidate.matches.len);
         for (candidate.matches, ranges, keys) |match, *range, *key| {
@@ -899,6 +905,22 @@ fn rankedBefore(documents: []const hybrid.Document, a: Candidate, b: Candidate) 
     const right = documents[b.document_index];
     if (left.start_line != right.start_line) return left.start_line < right.start_line;
     return a.document_index < b.document_index;
+}
+
+/// `count` varints of `run` passed over, none past its end.
+fn skipOrdinals(run: []const u8, offset: *usize, count: u32) error{InvalidPositions}!void {
+    var remaining = count;
+    var at = offset.*;
+    while (remaining > 0) : (at += 1) {
+        if (at >= run.len) return error.InvalidPositions;
+        if (run[at] & 0x80 == 0) remaining -= 1;
+    }
+    offset.* = at;
+}
+
+/// S6-T48 ruling 41: every match of a chunk names tokens it has.
+fn checkOrdinals(matches: []const Match, tokens: usize) error{InvalidPositions}!void {
+    for (matches) |match| if (match.first >= tokens or match.last >= tokens) return error.InvalidPositions;
 }
 
 fn endOffset(token_spans: []const postings.TokenSpan, ordinal: u32) u32 {
