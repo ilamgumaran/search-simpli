@@ -622,3 +622,13 @@ test "S6-T48 ruling 11(b): Rows gives osa's answer for every term of a sorted ru
     }
     try std.testing.expect(cases > 5000 and cuts > 500 and cuts < cases);
 }
+
+test "S6-T48 ruling 31: decode refuses a term cut inside a character" {
+    var out: [4]u21 = undefined;
+    try std.testing.expectError(error.InvalidTerm, decode("a\xC3", &out));
+}
+
+test "S6-T48 ruling 31: decode refuses a term longer than its output" {
+    var out: [1]u21 = undefined;
+    try std.testing.expectError(error.InvalidTerm, decode("ab", &out));
+}

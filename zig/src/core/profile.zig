@@ -2997,3 +2997,9 @@ test "S6-T28 rework Q1: with what the chunker kept, the record and the chunks ar
         try std.testing.expect(sameFields(try fields(a, path, text), try fieldsKept(a, path, text, &kept)));
     };
 }
+
+test "S6-T48: a character cut off by the text's end is read as its one byte" {
+    const at = cpAt("a\xC3", 1);
+    try std.testing.expectEqual(@as(u21, 0xC3), at.cp);
+    try std.testing.expectEqual(@as(usize, 1), at.width);
+}

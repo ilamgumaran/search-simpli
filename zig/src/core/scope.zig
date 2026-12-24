@@ -1012,3 +1012,45 @@ test "labels pack as a sorted union and split back against the root" {
     try std.testing.expect(holdsAll(&.{ "a", "b" }, &.{ "b", "c", "a" }));
     try std.testing.expect(!holdsAll(&.{ "a", "d" }, &.{ "b", "c", "a" }));
 }
+
+test "S6-T48 ruling 44: a term's document frequency counts each document once where one root has more than 64 label sets" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    // Root 0 has one label set more than the groups hold, so its documents
+    // are counted at query time; root 1's two documents keep a group.
+    const in_exact_root = max_label_sets_per_root + 1;
+    const count = in_exact_root + 2;
+    const documents = try arena.alloc(hybrid.Document, count);
+    const document_roots = try arena.alloc(u16, count);
+    const lengths = try arena.alloc(u32, count);
+    const values = try arena.alloc(postings.Posting, count);
+    for (documents, document_roots, lengths, values, 0..) |*document, *root, *length, *value, i| {
+        document.* = .{ .id = "d", .text = "t", .required_labels = if (i < in_exact_root) try std.fmt.allocPrint(arena, "l{d:0>2}", .{i}) else "" };
+        root.* = if (i < in_exact_root) 0 else 1;
+        length.* = 1;
+        value.* = .{ .document_index = @intCast(i), .term_frequency = 1 };
+    }
+    var terms = [_]postings.TermEntry{.{ .term = "t", .document_frequency = @intCast(count), .postings_start = 0, .postings_length = @intCast(count) }};
+    const index = postings.Index{ .terms = &terms, .postings = values, .document_lengths = lengths, .average_document_length = 1, .sorted_terms = true };
+    const statistics = try Statistics.build(arena, documents, document_roots, 2, index);
+    try std.testing.expectEqual(@as(usize, in_exact_root), statistics.exact_documents.len);
+    const view = (try visibleCollection(arena, index, documents, &statistics, true, null, &.{"l00"})).?;
+    try std.testing.expectEqual(@as(u32, 3), try documentFrequency(arena, view, index, documents, terms[0]));
+}
+
+test "S6-T48: out of memory while the position tables are built is not kept as the section's damage" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var failing = std.testing.FailingAllocator.init(arena, .{ .fail_index = 0 });
+    var values = [_]postings.Posting{.{ .document_index = 0, .term_frequency = 1 }};
+    var terms = [_]postings.TermEntry{.{ .term = "t", .document_frequency = 1, .postings_start = 0, .postings_length = 1 }};
+    var lengths = [_]u32{1};
+    const index = postings.Index{ .terms = &terms, .postings = &values, .document_lengths = &lengths, .average_document_length = 1, .sorted_terms = true, .positions = .{ .positions = &.{0}, .offsets = &.{ 1, 0, 0, 0, 0, 1 } } };
+    var loads = Loads{ .io = std.testing.io, .allocator = failing.allocator(), .blocks = arena, .documents = &.{}, .index = index };
+    const folder = try Folder.build(arena, null, &loads);
+    try std.testing.expectError(error.OutOfMemory, folder.positionTables());
+    failing.fail_index = std.math.maxInt(usize);
+    try std.testing.expect((try folder.positionTables()) != null);
+}

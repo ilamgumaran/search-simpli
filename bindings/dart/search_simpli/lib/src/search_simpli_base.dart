@@ -106,14 +106,14 @@ class SearchSimpli {
   /// [ContractsVersionMismatchException] on a mismatch, without touching
   /// [snapshotDir] at all.
   ///
-  /// The handle holds the generation's decoded dictionary and posting lists
-  /// until [close] and maps its two large section files instead of reading
-  /// them: 211.5 MiB at 24,000 small text files of invented words with a
-  /// number (almost every term new), 29.5 MiB at 24,000 files of
-  /// Zipf-weighted words as in text (macOS arm64, physical footprint,
-  /// measured). It gives them back at [close]; a host that writes while a
-  /// handle is open pays both. The index files must stay readable and
-  /// unchanged while the handle is open.
+  /// The handle maps the generation's two large section files instead of
+  /// reading them and keeps the dictionary and posting lists encoded,
+  /// decoding a term or a list when a call asks: after the open 9.1 MiB at
+  /// 24,000 small text files of invented words with a number (almost every
+  /// term new) and 5.9 MiB at 24,000 files of Zipf-weighted words as in text
+  /// (macOS arm64, physical footprint, measured), plus a cache of at most
+  /// 8 MiB that queries fill. It gives them back at [close]. The index files
+  /// must stay readable and unchanged while the handle is open.
   ///
   /// Throws [SearchSimpliException] if `ss_open` fails (missing/corrupt
   /// snapshot, I/O error, out of memory — see `ss_last_error()`).

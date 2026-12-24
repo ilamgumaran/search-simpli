@@ -2896,3 +2896,161 @@ test "S6-T48 ruling 32: an encoded open refused by the positions frees each of i
     options.validate_positions = true;
     try std.testing.expectError(error.InvalidPositions, decodeWith(bytes, &no_terms, &no_postings, lengths, options));
 }
+
+/// The testing allocator, refusing one allocation by its place or its size.
+const Refusing = struct {
+    child: std.mem.Allocator,
+    /// Allocations left before the refused one.
+    before: usize = std.math.maxInt(usize),
+    at_least: usize = std.math.maxInt(usize),
+
+    fn allocator(self: *Refusing) std.mem.Allocator {
+        return .{ .ptr = self, .vtable = &.{ .alloc = alloc, .resize = resize, .remap = remap, .free = free } };
+    }
+    fn alloc(context: *anyopaque, len: usize, alignment: std.mem.Alignment, ret: usize) ?[*]u8 {
+        const self: *Refusing = @ptrCast(@alignCast(context));
+        if (len >= self.at_least or self.before == 0) return null;
+        self.before -= 1;
+        return self.child.rawAlloc(len, alignment, ret);
+    }
+    fn resize(context: *anyopaque, memory: []u8, alignment: std.mem.Alignment, new_len: usize, ret: usize) bool {
+        const self: *Refusing = @ptrCast(@alignCast(context));
+        return self.child.rawResize(memory, alignment, new_len, ret);
+    }
+    fn remap(context: *anyopaque, memory: []u8, alignment: std.mem.Alignment, new_len: usize, ret: usize) ?[*]u8 {
+        const self: *Refusing = @ptrCast(@alignCast(context));
+        return self.child.rawRemap(memory, alignment, new_len, ret);
+    }
+    fn free(context: *anyopaque, memory: []u8, alignment: std.mem.Alignment, ret: usize) void {
+        const self: *Refusing = @ptrCast(@alignCast(context));
+        self.child.rawFree(memory, alignment, ret);
+    }
+};
+
+/// One list of 40 documents read from a handle whose own allocator refuses as
+/// `refusing` says: the answer is right, nothing stays marked in the cache and
+/// (the testing allocator's check) nothing is left when the handle closes.
+fn refusedInTheCache(refusing: *Refusing, before: usize, at_least: usize) !void {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var values: [40]postings.Posting = undefined;
+    for (&values, 0..) |*value, i| value.* = .{ .document_index = @intCast(i), .term_frequency = 1 };
+    var terms = [_]postings.TermEntry{.{ .term = "t", .document_frequency = 40, .postings_start = 0, .postings_length = 40 }};
+    var all: [40]u32 = @splat(6);
+    const index = postings.Index{ .terms = &terms, .postings = &values, .document_lengths = &all, .average_document_length = 6.0, .sorted_terms = true };
+    const bytes = try encodeV3Alloc(arena, index);
+    var no_terms: [0]postings.TermEntry = .{};
+    var no_postings: [0]postings.Posting = .{};
+    const opened = try decodeWith(bytes, &no_terms, &no_postings, try arena.alloc(u32, 40), .{ .encoded = .{ .io = std.testing.io, .allocator = refusing.allocator() } });
+    const d = opened.dictionary.?;
+    defer d.destroy();
+    d.setCeilingForTest(256 * 1024);
+    refusing.before = before;
+    refusing.at_least = at_least;
+    var lease = try d.list(try opened.entryAt(0, try opened.allocTermBuffer(arena)), arena);
+    defer lease.release();
+    try std.testing.expect(samePostings(&values, lease.items));
+    try std.testing.expect(lease.pinned == null);
+    for (d.cache.used) |word| try std.testing.expectEqual(@as(u64, 0), word);
+}
+
+test "S6-T48: a cache whose region is refused leaves nothing behind" {
+    var refusing = Refusing{ .child = std.testing.allocator };
+    try refusedInTheCache(&refusing, std.math.maxInt(usize), 256 * 1024);
+}
+
+test "S6-T48: a list whose place in the map is refused gives its run back" {
+    var refusing = Refusing{ .child = std.testing.allocator };
+    // The bitmap and the region are given; the map's first growth is not.
+    try refusedInTheCache(&refusing, 2, std.math.maxInt(usize));
+}
+
+/// `lastListPositionalFixture` opened encoded with its positions unwalked, as
+/// a handle's is until its first `find`.
+fn openUnwalked(arena: std.mem.Allocator) !postings.Index {
+    const index = try lastListPositionalFixture(arena);
+    const bytes = try encodeV3Alloc(arena, index);
+    var no_terms: [0]postings.TermEntry = .{};
+    var no_postings: [0]postings.Posting = .{};
+    return decodeWith(bytes, &no_terms, &no_postings, try arena.alloc(u32, index.document_lengths.len), .{ .inspected = try inspect(bytes), .validate_positions = false, .encoded = .{ .io = std.testing.io, .allocator = std.testing.allocator } });
+}
+
+test "S6-T48: the walk that builds the position tables refuses bytes left over in a list" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const opened = try openUnwalked(arena_state.allocator());
+    defer opened.dictionary.?.destroy();
+    const coded: []u8 = @constCast(opened.dictionary.?.coded);
+    // The last list's second posting now says one occurrence, so the byte
+    // that said three is left over.
+    try std.testing.expectEqualSlices(u8, &.{ 0, 2, 2, 3 }, coded[coded.len - 4 ..]);
+    coded[coded.len - 2] = 3;
+    try std.testing.expectError(error.InvalidPosting, validateAndBuildPositionTables(std.testing.allocator, opened));
+}
+
+test "S6-T48: the walk that builds the position tables refuses a count past the documents before it reads a position" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const opened = try openUnwalked(arena_state.allocator());
+    defer opened.dictionary.?.destroy();
+    const entries: []u8 = @constCast(opened.dictionary.?.entries);
+    try std.testing.expectEqualSlices(u8, &.{ 2, 4 }, entries[entries.len - 2 ..]);
+    entries[entries.len - 2] = 3;
+    // The same term's first ordinal is damaged too: the count is refused first.
+    const positions: []u8 = @constCast(opened.positions.?.positions);
+    positions[2] = 0x7F;
+    try std.testing.expectError(error.InvalidPosting, validateAndBuildPositionTables(std.testing.allocator, opened));
+}
+
+test "S6-T48: the walk that stops at the first posting wanted refuses bytes left over" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const opened = try openUnwalked(arena);
+    defer opened.dictionary.?.destroy();
+    var found = try opened.entryAt(0, try opened.allocTermBuffer(arena));
+    found.postings_length += 1;
+    const None = struct {
+        fn wanted(_: void, _: postings.Posting) bool {
+            return false;
+        }
+    };
+    try std.testing.expectError(error.InvalidPosting, opened.dictionary.?.anyPosting(found, {}, None.wanted));
+}
+
+test "S6-T48: a block's first term that is not UTF-8 answers InvalidTerm" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const opened = try openUnwalked(arena);
+    defer opened.dictionary.?.destroy();
+    const d = opened.dictionary.?;
+    const first: []u8 = @constCast(d.first_text);
+    first[0] = 0xFF;
+    var cursor = try d.cursor(0, try opened.allocTermBuffer(arena));
+    try std.testing.expectError(error.InvalidTerm, cursor.next());
+}
+
+test "S6-T48: a term cut inside a character by its shared length answers InvalidTerm, its new bytes being ASCII" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var values = [_]postings.Posting{ .{ .document_index = 0, .term_frequency = 1 }, .{ .document_index = 0, .term_frequency = 1 } };
+    var terms = [_]postings.TermEntry{
+        .{ .term = "é", .document_frequency = 1, .postings_start = 0, .postings_length = 1 },
+        .{ .term = "éx", .document_frequency = 1, .postings_start = 1, .postings_length = 1 },
+    };
+    var lengths = [_]u32{6};
+    const bytes = try encodeV3Alloc(arena, .{ .terms = &terms, .postings = &values, .document_lengths = &lengths, .average_document_length = 6.0, .sorted_terms = true });
+    const opened = try openEncodedForTest(bytes, try arena.alloc(u32, 1));
+    defer opened.dictionary.?.destroy();
+    const d = opened.dictionary.?;
+    const entries: []u8 = @constCast(d.entries);
+    // The second term's shared length: two bytes, now one, half of the letter.
+    try std.testing.expectEqual(@as(u8, 2), entries[6]);
+    entries[6] = 1;
+    var cursor = try d.cursor(0, try opened.allocTermBuffer(arena));
+    _ = try cursor.next();
+    try std.testing.expectError(error.InvalidTerm, cursor.next());
+}

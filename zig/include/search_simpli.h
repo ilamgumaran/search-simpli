@@ -42,29 +42,37 @@
  *          lists in one region of at most 8 MiB, their records included,
  *          taken when the first list is kept and returned by ss_close(); a
  *          term or a list is decoded when a call asks for it. ss_open checks
- *          every entry and posting as before, and a term whose bytes are
- *          changed under the handle so that they are no longer UTF-8
- *          answers the section's error.
+ *          every entry and posting as before, and a term or a list whose
+ *          bytes are changed under the handle answers an error where they
+ *          would not be UTF-8 or would lead a read out of bounds (the
+ *          offsets section, checked at the first ss_find, is not checked
+ *          again).
  *          (A version 1 or 2 lexical section is still opened decoded.)
  *          macOS arm64, physical footprint, a Mac's figures, not a phone's,
  *          24,000 files of invented words, 0.13.24 (decoded) against this:
  *          after ss_open 212.0 against 9.1 MiB on small term-heavy files and
  *          37.3 against 5.9 on natural word frequencies; the highest point
  *          after queries, finds and prefix finds of all kinds 300.6 against
- *          97.9 and 80.1 against 54.5 MiB.
+ *          97.9 MiB on the first and 80 to 103 against 54 to 84 MiB on the
+ *          second (it depends on the words asked).
  *          Slower than 0.13.24, said plainly. The first query of a handle
  *          walks the dictionary (the folded-key map, and the scope
- *          statistics where a document carries a label): with a label on one
- *          file in ten 13.0 to 24.3 ms on natural text and 132 to 191 ms on
- *          term-heavy files; with no labels 6.8 to 8.9 ms and 121-122 to
- *          142-144 ms. The first ss_find of a handle also checks the
- *          positions: 24.7 to 34.3 ms on natural text and 46 to 97 ms on
- *          term-heavy files (labelled). On natural text later queries that
- *          take under 0.11 ms are up to 20 % longer the first time and up to
- *          15 % on repeats (some microseconds). A prefix of one letter is
- *          0.023 to 0.033 ms the first time and 0.007 to 0.022 ms repeated
- *          on natural text; on term-heavy files a prefix of one to four
- *          letters is 1.6 to 2.9 times as long (under 0.4 ms in the mean).
+ *          statistics where a document carries a label) and is 9 to 94 %
+ *          longer, by the kind of text and call: with a label on one file in
+ *          ten 13 to 24-25 ms on natural text and 132-141 to 191-195 ms on
+ *          term-heavy files; with no labels 7 to 9 ms and 121-136 to 142-148
+ *          ms. The first ss_find of a handle also checks the positions and
+ *          takes 1.35 to 2.2 times as long (24.7 to 34.3 ms on natural text,
+ *          46 to 97 ms on labelled term-heavy files). On natural text later
+ *          queries that take under 0.11 ms are up to 20 % longer the first
+ *          time and up to 17 % on repeats (some microseconds), and a two-word
+ *          phrase ss_find about half as long again (some thousandths of a
+ *          ms). A prefix of one letter is 0.022-0.023 to 0.028-0.033 ms the
+ *          first time and 0.006-0.007 to 0.016-0.022 ms repeated on natural
+ *          text; on term-heavy files repeats are 23 to 27 % longer (a
+ *          two-word phrase 66 %, about a microsecond each) and a prefix of
+ *          one to four letters is 1.6 to 2.8 times as long (a mean of up to
+ *          0.41 ms).
  *          Never let anything rewrite, truncate, restore or sync an index's files in place while a
  *          handle is open (close it first), and keep the index on storage
  *          that stays: a truncation can end the process with a bus error on
@@ -627,7 +635,7 @@ void ss_free(char *ptr);
  *
  * This call mutates the directory identified by `dir_path` rather than
  * operating on an already-open ss_handle: indexing publishes a *new*
- * generation, and a handle is a decoded snapshot of one already-published
+ * generation, and a handle is a snapshot of one already-published
  * generation, so there is nothing for an open handle to do here that
  * closing and reopening afterward (ss_close then ss_open) does not already
  * cover — do that to see the new generation through a handle.
