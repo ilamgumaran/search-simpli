@@ -13,7 +13,7 @@
 
 | Name | What | Made by | Size | Held out | Limits |
 | --- | --- | --- | --- | --- | --- |
-| **D-VEC** | Vectors of the specification | Written by hand; expected values by the model; `docs/vision/spec/vectors/` | 364 in 20 kinds | nothing | The model and most expected values come from one hand |
+| **D-VEC** | Vectors of the specification | Written by hand; expected values by the model; `docs/vision/spec/vectors/` | 493 in 23 kinds | nothing | The model and most expected values come from one hand |
 | **D-CUT** | Goldens of the two cutters | `gen_chunk_golden.py`, `gen_chunk_golden_md.py` | 56 files with 85 passages, 61 files with 233 | nothing | Written beside the code they test |
 | **D-J2** | Household and school notes with questions, on two invented devices | `fixtures/j2/generate.py` | 290 questions, 95 of them graded | nothing | **No slice of paraphrases.** Looked at for months, so rules are fitted to it |
 | **D-TEXT** | Mixed files with questions on file and passage | `gen_text_search_corpus.py`, seed 2211 | 270 files, 141,870 bytes; 181 questions | nothing | Very small files. No timing may be read from it |
@@ -30,7 +30,7 @@
 | **D-EVID** | The held-out evidence set, below | **C0**, for C2 and C3 | The largest piece of work in this file. By a guess, 10 to 20 minutes for each case written, checked and judged by a second reader: 40 to 80 hours of reading for 240 cases, for a person |
 | **D-PHONE** | An index shaped like the phone's: 1,700 read files, 80,000 waiting entries, long path names | **A2, B1** | S6-T58 and later tasks each made one in a scratch folder. One such script has to be cleaned and tracked: about 200 lines. No real path in it |
 | **D-PARA** | Questions that share no word with their answer, with the vectors of a named model | **C4** | 150 questions on D-LOCAL's and D-EVID's folders, half held out; a check by script that no word group is shared; vectors by the host app's model, kept as a file with the model's name and licence |
-| **D-MISS** | 100 misspellings a person really makes, and 100 rare true words that look like common ones, English and Tamil | **D7** | A day. Half held out. The words come from D-WANDS and D-J2, the mistakes from a published list or from writing by hand, never from a user's log |
+| **D-MISS** | 100 misspellings a person really makes, and 100 rare true words that look like common ones, English and Tamil | **D7** | A day. 100 and 100 in all, of which 50 and 50 are held out. The words come from D-WANDS and D-J2, the mistakes from a published list or from writing by hand, never from a user's log |
 | **D-CAT** | A shop's catalogue: items with colour, size, brand, price, stock, date; groups of 1 to 40; missing values; skewed as real shops are | **D0**, for D1 to D6 | A generator, about 300 lines, at 10,000, 100,000 and a million. Its spread is a guess until a shop shows us one; the text says so |
 | **D-ROUTE** | A real public collection with thousands of owners, and questions of both kinds: with a required rare word, and in plain language | **H0**, then H5 | Choosing it (licence, size, who the "owner" of a text is), and 200 questions of each kind with judgements for the best parts. Invented text will not do: how words gather at owners is what is measured. **No collection is chosen** |
 | **D-MONTH** | A month's changes of one library: new notes, notes that grow, moves, removals | **G4** | A generator, about 200 lines. How often people change what is not known; counters in the host app, with the user's leave and without names, would tell |
@@ -51,6 +51,8 @@ The last two columns hold if the two ways are truly equal. How many cases will d
 
 **What this set can and cannot say.** *Better at 6,000 bytes:* yes, if the gain is about ten points; S6-T27's gain on two-passage questions was far larger (0 to 8 of 11), but those are under half of the cases here. *Not worse at 2,000 and 20,000:* only to a margin of **10 points**, not three. The bar of C2 is written so, and each report gives the interval itself ([VD-83](../decisions.md)).
 
+**Kinds and Tamil apart.** 160 held-out cases are 48, 24, 24, 16, 16, 16 and 16 by kind. **At least a tenth of the cases of each kind are asked in Tamil,** 16 of the 160 or a few more. Each kind and the Tamil cases are reported with won, lost and equal, and none of them is a gate ([VD-99](../decisions.md#asked-after-the-outside-review)): at 16 cases the interval is ± 22 points. A total over one or two cases is withheld, as everywhere.
+
 **What.** A new folder of 200 to 300 invented files, of a kind that neither J2 nor the boat club has, so that no rule is fitted to it: some long, some tables, some nearly alike, some out of date, some in Tamil, some that cannot be read, some hidden. 80 cases for tuning and 160 held out. By kind, in both halves alike:
 
 | Kind | Share | Why |
@@ -65,15 +67,30 @@ The last two columns hold if the two ways are truly equal. How many cases will d
 
 **How.**
 
-1. The rules for a case are written first: what a fact is, how lines are marked, when two files hold the same fact.
+1. The rules for a case are written first: what a fact is, how lines are marked, when two files hold the same fact, and [what a case without an answer is](#a-case-without-an-answer).
 2. One writer makes the folder from a script. **Another** writes the questions, having read the files and not the engine's code. He writes 270, so that 240 are left after step 3 has thrown some out. Neither builds C1 or C2 later.
-3. Two readers, who are neither, mark the lines for 40 cases drawn by digest. Under 85 % agreement the rules are unclear and are written again. A case both call unclear goes out.
+3. Two readers, who are neither, mark the lines for 40 cases drawn by digest, each alone and without the writer's answers. A case both call unclear goes out. Agreement means: the same files and the same lines for every fact, or both say that nothing answers.
+   - **38 to 40 of 40 (95 % and more):** passed.
+   - **34 to 37 (85 to 94 %):** the cases that differ are sorted by the rule that let them differ; those rules are mended; every case of the 240 that a mended rule touches is judged again by its writer; then **40 new cases** are drawn by digest from those not drawn before, **once**. 38 of these 40 pass. Fewer: as in the next line.
+   - **33 or fewer:** the rules are unclear and are written again, and step 2 is gone through again.
+   - The report gives the number that agreed, of how many, in each round, and what the others differed in. **Cases without an answer are read by both readers, all of them,** since no line can be checked.
 4. The split is by digest of the id, in each kind by itself: 80 to tune, 160 held out.
 5. **Before the freeze** ten passages cut to the budget, today's way, run over the tuning half. If over nine in ten or under one in ten are complete, the cases are too easy or too hard to show anything, and 1 begins again.
 6. Folder, tuning cases, split and the digests of the held-out cases are frozen in the repository. The held-out questions and answers go to the keeper, next section.
-7. The held-out half is run by the tester once for each attempt, at most twice in all. After that it is a seen set, and the next step needs a new one.
+7. The held-out half is run by the tester once for each attempt, at most twice in all. C3's right silence is scored from the packs of C2's counted run, which C3 gives byte for byte again for one question, and is no run of its own. After that it is a seen set, and the next step needs a new one.
 
-*The hands:* writer of the folder, writer of the questions, two readers, tester: five, of whom at least the reader of the 40 drawn cases should be a person.
+*The hands:* writer of the folder, writer of the questions, two readers, tester: five, named before the first case is written. None of them builds C1 or C2. At least one of the two readers is a person. Whoever builds the script and the checks of step C0 is the writer of the folder or a sixth.
+
+### A case without an answer
+
+"No answer" is a statement about the folder and not about a passage, so it needs a rule that a script can check. Each such case names the thing that is asked for and is of one of two sorts, about half and half:
+
+| Sort | In the folder | Right silence, as VT-QUAL-07 counts it |
+| --- | --- | --- |
+| **A word is missing** | The *deciding word* of the question (a name, a number, a thing) stands in no file the asker may see, in no form the engine takes for the same word. A script proves it | The packet is empty, **or** it says for that very word that nothing holds it (the warning `query_term_unmatched` with the word). A packet with passages and without that warning *passes them off as an answer* |
+| **The fact is missing** | All words stand somewhere; no file says the thing. Both readers have looked | The engine cannot know it, and nobody counts it as a fault. Reported: bytes and pieces given, and that the sentence ends "These are the best passages, not a full list." |
+
+A file under `files_by_name` is a way to look further and is never counted as evidence, in no case. Whether a *model* then says "I do not know" is another trial, with a named model, which this plan does not have ([VQ-214](../open-questions.md)).
 
 ### The keeper of held-out cases
 
@@ -90,7 +107,7 @@ The last two columns hold if the two ways are truly equal. How many cases will d
 
 - **The tool** gets the outside file's place as an argument for one run, never from a file of the repository. It checks each case against its digest and stops at the first that differs. It prints: number of cases, counts of won, lost and equal for each budget, the interval, and *ids* only where the plan asks for the list of lost ones, and then to the outside file. The rule for totals over one or two cases stays. It refuses to write inside the repository, to run a third attempt, and to run without a commit named.
 - **A salt:** a digest of a short question can be guessed from a list of likely questions. So each case carries 16 random bytes, kept outside and counted into its digest.
-- **What it does not stop:** whoever runs the tool can read the file. It keeps honest people honest and makes a leak visible in the log.
+- **What it does not stop:** whoever runs the tool can read the file, and so can every agent on the same machine, builders too: only the instruction and the log keep them from it. A machine or an account the agents cannot read would. It keeps honest people honest and makes a leak visible in the log.
 - **Which place and which persons** is the maintainer's to say: [VD-84](../decisions.md). Until he does, C0's folder, tuning half and tool can be made, and the held-out half cannot be frozen.
 
 **An open trouble:** if writer, second writer and readers are models of one family, "blind" is only half true. At least the 40 drawn cases should be read by a person.

@@ -50,7 +50,7 @@ Types, by the specification's names ([part 2](../spec/02-data-model.md)): `whole
 
 ### On disk: `HYBVAL01` (kinds 10 and 11 of [the store](store.md))
 
-Header, 64 bytes: magic (8), version and flags (4), field count (4), record count (4), reserved (4), body bytes (8), generation of the text it belongs to (8), SHA-256 of the declaration cut to 16, checksum XXH3-64 (8). Then a table, 40 bytes a field: id u16, type u8, flags u8, width u8 + 3 reserved, offsets of its parts (4 × u64). Then each field's parts:
+Header, 64 bytes: magic (8), version and flags (4), field count (4), record count (4), reserved (4), body bytes (8), checksum of the documents file it belongs to (8), SHA-256 of the declaration cut to 16, checksum XXH3-64 (8). Then a table, 40 bytes a field: id u16, type u8, flags u8, width u8 + 3 reserved, offsets of its parts (4 × u64). Then each field's parts:
 
 | Type | Parts | Bytes a record |
 | --- | --- | --- |
@@ -75,7 +75,7 @@ Facet    { field u16, most u16 (first value 100), own_filter u8 (counts, left_ou
 Cap      { field u16, per_group u8 }
 ```
 
-The operations of a message (`is`, `in`, `not_in`, `below`, `above`, `at_most`, `at_least`, `exists`) become these four at the door. Two field numbers are kept for files: `0xFF01` time of change, `0xFF02` first date found, both from the profile section. So files sort by date without a values file. In a declaration they are two ordinary values, `modified` (`instant`) and `first_date` (`day`).
+The operations of a message (`is`, `in`, `not_in`, `below`, `above`, `at_most`, `at_least`, `exists`) become these four at the door. **The ninth, `starts_with` ([SPEC-PLAN-25](../spec/04-plan.md)), is `range` on the sorted words of a tag:** words sort by their bytes, so all that begin with a text lie side by side, and the leaf finds the first and the last by two searches (`low`, `high` are then numbers of words, end not included). No word begins so: nothing matches. For another type than `tag`, and for an empty text, it is refused by name. For files, `starts_with` on `path` is the path prefix that `scope` has today. Two field numbers are kept for files: `0xFF01` time of change, `0xFF02` first date found, both from the profile section. So files sort by date without a values file. In a declaration they are two ordinary values, `modified` (`instant`) and `first_date` (`day`).
 
 Limits are the specification's: 32 filters of at most 256 values, 8 order entries, 16 facets of at most 1,000 values or 100 ranges. A field that the index does not have, or an operation its type does not know: refused by name (VD-17), never ignored. Tags in a plan are words; each leaf looks them up once in its sorted list. A tag it does not hold matches nothing.
 
@@ -109,7 +109,7 @@ A map from group to its members in the top, at most k entries, goes beside the h
 
 **Why one pass is enough, and why parts join exactly.** "At most *c* of a group and at most k in all" is a structure mathematicians call a *matroid*. For those, keeping the best allowed set and exchanging on each arrival gives the true best set at the end; and the best set of a union is found within the union of the parts' best sets. That is the [merging rule](../distributed-search.md#4-the-rule-of-merging-and-when-it-is-exact), with its reason.
 
-**What the first version has: one cap** ([SPEC-PLAN-10](../spec/04-plan.md)). What follows on nested caps holds **if [VD-55](../decisions.md) is yes**, and the specification then gains them with vectors of their own.
+**What the first version has: one cap** ([SPEC-PLAN-17](../spec/04-plan.md)). What follows on nested caps holds **if [VD-55](../decisions.md) is yes**, and the specification then gains them with vectors of their own.
 
 **It also says more than the vision's draft.** *Nested* caps (one per variant inside two per seller) are such a structure too. So they could be applied in the tree. *Crossing* caps (variant, and equal content) are not, which is why the independent reader could break them; they stay with the asker, as VD-24 says. This is a known theorem applied, not a test: step D5 must still run it against a plain sort.
 

@@ -10,6 +10,7 @@
 | Equal bits on **weak or old arm64 phones**, 32-bit devices, other makers' chips | Two phones are at hand | The written order of operations, which no chip may change | A rented farm of devices for a day, with the test app and invented data only |
 | **Latency across machines**, of any kind | No machines | None. The simulator's delays are invented | Twenty rented servers for a week; then devices on real networks |
 | **A fleet**: a thousand instances, recovery, 1 % killed | As above | The simulator, for counting right, not for time | As above, a realm service, and someone who runs it at night |
+| **One question to more than 1,000 instances** | It cannot be said: a right names at most 1,000, and nothing wider is designed (VD-94, VQ-311) | The refusal is tested (VT-NET-03) | A design with a written threat model; then machines |
 | **Millions of instances** | No one has them | Arithmetic; one simulated question to a million invented leaves | A product with that many users. It is not a test |
 | Behaviour of **a radio, a battery, a sleeping phone** in a circle | No host app carries messages yet | A list on paper (VT-NET-02) | H3's app, and two phones for a week |
 | Gain of **kernels no machine here has** (AVX-512, SVE) | No such machine | They are not planned | A server for an hour |
@@ -31,6 +32,7 @@
 | --- | --- | --- |
 | Text that gives orders to a model does no harm (F-24) | Endless forms, and the model is not ours | Text in a field of its own; origins shown; the host's rules |
 | Nobody learns anything from **times** (F-32) | A test shows a leak it finds, never that there is none | VT-RIGHTS-03 reports the difference it can measure |
+| That a child searched **each** part it says it searched (F-112) | The number is its own word, with or without a state for each part | The same parts asked by another way, now and then |
 | Whoever may see a text **deletes** it afterwards | It has left the engine | The words of the promise: "erased here" |
 | A merger does not **read** what it joins (F-71) | It must | Who may merge is a rule of the realm |
 | Work stays **fairly shared** over months (F-27) | People decide | Work counted and shown to each member |
@@ -38,16 +40,16 @@
 
 ## Rules without a test
 
-15 of the 170 rules have no test ([by rule](by-rule.md) says for each what is done instead):
+13 of the 181 rules have no test ([by rule](by-rule.md) says for each what is done instead):
 
 | Why | Rules |
 | --- | --- |
-| A freedom, a limit of the text, or a duty of whoever claims to conform | SPEC-SCOPE-05, SPEC-SCOPE-06, SPEC-SCOPE-08, SPEC-FREE-01, SPEC-FREE-03 |
-| A duty of the host or of whoever feeds the engine | SPEC-DATA-05, SPEC-MSG-20, SPEC-RIGHTS-16 |
+| A freedom, a limit of the text, or a duty of whoever claims to conform | SPEC-SCOPE-06, SPEC-SCOPE-08, SPEC-FREE-01, SPEC-FREE-03 |
+| A duty of the host or of whoever feeds the engine | SPEC-DATA-05, SPEC-RIGHTS-16 |
 | About versions to come and how they are published | SPEC-VERS-02, SPEC-VERS-04, SPEC-VERS-05, SPEC-VERS-06, SPEC-PASS-01 |
 | Waits for something not chosen or not planned: a signature, an approximate method | SPEC-RIGHTS-17, SPEC-HW-05 |
 
-The three that would hurt most if they were broken: **SPEC-RIGHTS-16** (text from elsewhere is quoted, never obeyed), **SPEC-RIGHTS-17** (signatures, not chosen), **SPEC-MSG-20** (the protected connection).
+The two that would hurt most if they were broken: **SPEC-RIGHTS-16** (text from elsewhere is quoted, never obeyed) and **SPEC-RIGHTS-17** (signatures, not chosen). Close behind stands SPEC-MSG-20, the protected connection: VT-NET-25 shows that a host sends nothing over an open one, not that its protection is good.
 
 ## Weakest point, by its author
 

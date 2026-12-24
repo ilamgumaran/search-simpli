@@ -2,7 +2,7 @@
 
 **Status: Proposed.** Every row of the [failure register](../failure-register.md), once: the test that would catch it, or why no test can and what is done instead. Data and pass mark of each test stand under its id in [by step](by-step.md). None of these tests exists yet.
 
-**Counted:** 104 failures; 87 have a test, 17 have none.
+**Counted:** 113 failures; 98 have a test, 15 have none.
 
 ## Answers that are wrong
 
@@ -45,7 +45,7 @@
 | F-25 | A merger drops what it dislikes | VT-NET-11 | simulator | H2 | A merger drops one leaf's results: found only when that leaf is sampled directly; the test measures how long that takes |
 | F-26 | One party, many names | — | — | — | Who a person is cannot be tested in code. Instead: membership by the realm's authority |
 | F-27 | Free riders | — | — | — | Behaviour of people over months. Instead: work given and taken, per member, watched |
-| F-28 | A stolen device or key | — | — | — | Theft cannot be tried; its two answers can: a removed member is refused (VT-NET-08), short rights end by themselves |
+| F-28 | A stolen device or key | VT-NET-08 | rights | H2 | Its two answers: a removed member and a key taken back are refused, a right ends by itself. The theft itself nobody notices |
 | F-29 | A segment damaged or altered in transit or on disk | VT-STORE-08 | fuzz | B1 | Mutated files of an index; for copies in transit VT-NET-13 |
 | F-30 | A crafted message or segment crashes many | VT-NET-04 | fuzz | H1 | Mutated messages to every reader |
 
@@ -54,7 +54,7 @@
 | Failure | What | Test | Layer | Step | How it shows, or what is done instead |
 | --- | --- | --- | --- | --- | --- |
 | F-31 | The question itself is private | — | — | — | No promise is made (VD-18), so nothing is tested. Instead: few are asked, and no text in logs (F-38) |
-| F-32 | Hidden documents leak through scores, counts or time | VT-RIGHTS-02 | rights | A2 | Hidden and absent give equal bytes; the time is only reported (VT-RIGHTS-03) |
+| F-32 | Hidden documents leak through scores, counts or time | VT-RIGHTS-02 | rights | A2 | Hidden and absent give equal bytes but for the three things that move with any change (generation, sequence, digest); the time is only reported (VT-RIGHTS-03) |
 | F-33 | Cards and counts reveal content | VT-NET-09 | rights | H2 | What a card tells of a hidden or rare word, listed for a reviewer |
 | F-34 | A merger uses its own rights for another's question | VT-NET-08 | rights | H2 | A merger with more rights than its asker |
 | F-35 | A right is withdrawn, a copy does not know | VT-NET-08 | rights | H2 | A right withdrawn, a copy with the old list: refuses when the right's life is over, not before |
@@ -69,7 +69,7 @@
 | F-39 | One slow leaf holds all | VT-NET-05 | simulator | H1 | One node ten times slower than its share of time |
 | F-40 | Retries multiply | VT-NET-20 | simulator | H5 | Attempts for each question counted under loss |
 | F-41 | Hedges under overload | VT-NET-20 | simulator | H5 | The share of hedges as the load rises |
-| F-42 | All answers arrive at once and packets drop | VT-NET-16 | real machines | H4 | Bytes that arrive at one merger at once; the simulator does not know packets |
+| F-42 | All answers arrive at once and packets drop | VT-NET-16 | real machines | H4 | All answers at one merger at once, bytes in flight under its bound; the simulator does not know packets |
 | F-43 | Long queue of work no one waits for | VT-NET-20 | simulator | H5 | The age of what is worked on; expired work done is a fault |
 | F-44 | Everybody wakes at once | VT-NET-20 | simulator | H5 | All nodes wake in one second |
 | F-45 | One popular partition | VT-NET-20 | simulator | H5 | Half of all questions to one partition |
@@ -101,7 +101,7 @@
 | F-61 | A processor lies about a feature | VT-MACH-03 | unit | F1 | A feature that is claimed and wrong |
 | F-62 | Tuning picks a worse path | VT-MACH-05 | time | F2 | Default and chosen path in turns; a chosen one that loses is dropped |
 | F-63 | The system kills the app for memory | VT-PHONE-03 | device | B3 | Endings of the app counted before and after |
-| F-64 | An index folder in a synced folder | — | — | — | No step of the order builds the warning. Today only the host's rule stands; damaged files are found by checksum (VT-STORE-08) |
+| F-64 | An index folder in a synced folder | VT-STORE-24 | unit | B1 | The warning, where the host names the folder. A file that has not arrived yet: the open refuses and removes nothing (VT-STORE-23). Two devices that write one index are not tried: the rule for the host stands |
 
 ## People and process
 
@@ -138,12 +138,12 @@
 | --- | --- | --- | --- | --- | --- |
 | F-84 | Two scoring loops remain beside the plan and drift apart | VT-PLAN-05 | differential | A2 | Both callers, every shared passage |
 | F-85 | The digest of scores is equal because it covers too little | VT-BITS-01 | equal bits | A2 | A change in one bit at a rare length changes the digest: ten faults planted |
-| F-86 | A kept file is pruned while a kept generation still names it | VT-STORE-11 | crash | B1 | Thirty generations, `keep_generations` 1, 2, 20 and none; each one that stays is opened from its table |
-| F-87 | A `derived` section describes an older state | VT-STORE-06 | compatibility | B1 | A derived file of an older generation put under the present entry, and one kept while its documents changed: the reader's check finds the first, the writer's test the second |
+| F-86 | A kept file is pruned while a kept generation still names it | VT-STORE-11 | crash | B1 | The model's cases first (VT-DOC-03, runs today), then the engine: thirty generations, `keep_generations` 1, 2, 3, 20 and none; each one that stays is opened from its table; a handle opened before the prune answers on |
+| F-87 | A `derived` section describes an older state | VT-STORE-06 | compatibility | B1 | A derived file of an older generation put under the present entry: the reader finds it by length and checksum. One kept while its documents changed: the writer's test finds it, and the reader too if the kind's header carries its sources' checksums |
 | F-88 | A new kind gets the wrong class | VT-STORE-06 | compatibility | B1 | Shows that classes work, not that a class was well chosen: that is asked in review of each new kind |
-| F-89 | The host trims while a question runs | VT-MEM-02 | property | B3 | Trim beside eight threads |
+| F-89 | The host trims while a question runs | VT-MEM-02 | property | B3 | Trim beside eight threads; the same in fixed steps: VT-MEM-05 |
 | F-90 | A budget is set so small that the engine is slow and nobody knows why | VT-MEM-03 | unit | B3 | A budget under the need, named in report or refused |
-| F-91 | Joining neighbours crosses into text the question had no right to | VT-EVID-04 | property | C2 | Every line of a pack belongs to files the asker may see |
+| F-91 | Joining neighbours crosses into text the question had no right to | VT-EVID-04 | property | C2 | Every line, copy and name of a pack is in a list of the files the asker may see, which the folder's maker wrote; a planted build that looks for copies everywhere is caught |
 | F-92 | A model reads "nothing found" where the budget was too small | VT-EVID-06 | unit | C2 | A budget below the first passage |
 | F-93 | A field is declared as text at first and as a number later | VT-VALUE-02 | unit | D1 | The same name with another kind |
 | F-94 | Facet counts are taken after the cut to k | VT-VALUE-06 | property | D3 | k of 1 beside thousands of matches |
@@ -155,8 +155,22 @@
 | F-100 | The host's transport delivers an answer twice or out of order | VT-NET-05 | simulator | H1 | Doubles and disorder of messages |
 | F-101 | A leaf stops on its budget and its partial list looks whole | VT-NET-05 | simulator | H1 | A budget cut at a random step: always `partial`, with a bound no hidden result breaks |
 | F-102 | A log or trace lets a question be guessed | VT-NET-23 | simulator | H1 | Rare made-up words, keys and plan ids in none of a node's output |
-| F-103 | The app goes back to an older library after a write in the new form | VT-PHONE-02 | device | B1 | The present app over a new index: named, rebuilt, nothing else lost |
+| F-103 | The app goes back to an older library after a write in the new form | VT-PHONE-02 | device | B1 | The present app over a new index: named, rebuilt, nothing else lost. One version back: VT-STORE-25 |
 | F-104 | Too little space for the first update in the new form | VT-STORE-22 | crash | B1 | A folder with a limit, one step at a time |
+| F-105 | A synced folder: a file of an older generation arrives late | VT-DOC-03 | model | today | The model shows the loss and that the current generation is untouched. Not mended: VQ-304 |
+| F-106 | The cleanup of a failed publish removes files the current generation names | VT-STORE-07 | crash | B1 | A fault at each step of publishes that keep files, made by the test's own writer |
+| F-107 | A file that many generations name is damaged | VT-STORE-23 | crash | B1 | One byte of a kept file changed; `fresh` into the same folder; open |
+| F-108 | The saved table of an older generation cannot be read | VT-STORE-11 | crash | B1 | One table unreadable under ten more publishes: the rest is still pruned, the report says it |
+| F-109 | A library from before the tables imports into the folder | VT-STORE-21 | compatibility | B1 | The last library before B1 imports with `keep_generations` 2; then B1's library updates: no fault of the current generation |
+
+## Found by the outside review, open before the network
+
+| Failure | What | Test | Layer | Step | How it shows, or what is done instead |
+| --- | --- | --- | --- | --- | --- |
+| F-110 | `erased` said while a kept generation or an open handle holds the text | VT-NET-13 | property | H3 | `pending` with the right reason for each; `done` only when files and handles are free of it. **Cannot be run before the store can end a kept generation** |
+| F-111 | More instances than one right can name | VT-NET-03 | vectors | H1 | The 1,000th receiver passes, the 1,001st is refused. That a *wider* question works: no test, for nothing is designed (VQ-311) |
+| F-112 | One partition counted twice, one left out, and the numbers add up | VT-NET-11 | simulator | H2 | Written down as **not caught**; tried again with a state for each partition (VQ-310) |
+| F-113 | A restarted device counts age from zero | VT-NET-13 | property | H3 | Stopped, clock set on by a month, started: age `null`, `too_old` for every demand |
 
 ## Weakest point, by its author
 

@@ -2,14 +2,16 @@
 
 **Status: Proposed.** Part of the [design](README.md). Written for S8-T5, which cuts the tasks; what each step is tested by stands in the [test plan](../test-plan/by-step.md). Each step leaves a working engine, has one measure, and can be the last. "Size" is a guess in product lines, tests not counted.
 
-**Rules for every step:** the present answers do not change unless the step says so; the timing rule of the project's machines holds; `scripts/j2_gate.py` passes; library size, open, memory and first question on a real phone are reported; the Python reference and the specification's vectors move with the engine.
+**Rules for every step:** the present answers do not change unless the step says so; the timing rule of the project's machines holds; `scripts/j2_gate.py` passes; the library's size is reported, from the build; open, memory and first question are read on real phones **at the steps [the table of phones](../test-plan/README.md#phones-working-definitions) names**, and at no other; the Python reference and the specification's vectors move with the engine.
 
 ```mermaid
 flowchart LR
-  A0 --> A1 --> A2 --> A3 --> E1 --> E2
+  A1 --> A2 --> A3 --> E1 --> E2
+  A0 --> C2
+  A0 --> E2
   B1 --> B2
   B2 --> D4
-  B1 --> C4
+  B2 --> C4
   A2 --> C2
   C1 --> C2 --> C3
   A3 --> D2
@@ -17,8 +19,10 @@ flowchart LR
   D3 --> D6
   A2 --> D7
   E2 --> H1
-  B3
-  F1 --> F2 --> F3
+  F1 --> F2
+  F1 --> F3
+  B3 --> F3
+  E2 --> F3
 ```
 
 ## A. The ruler (phase 0, and the ground of phases 1 to 3)
@@ -26,8 +30,8 @@ flowchart LR
 | Step | Builds | Needs | Measure, and reason to stop | Size | Opens |
 | --- | --- | --- | --- | --- | --- |
 | **A0** | Interface debts paid: four small files in `ops/` ([which](interfaces.md#one-operation-one-place)) | nothing | All answers byte-equal; the checker's `ALLOWED` holds no pair of kind `debt` and no new pair | 500 moved | C2, E2 |
-| **A1** | Prepared kernel, logarithm once a word, in today's loops | nothing | **All bytes equal.** Words in over 10 % of files at least 5 % faster. *Stop:* no gain or a byte differs; then it comes with A2 | 150 | A2 |
-| **A2** | Plan, planner, one loop, own logarithm; `content`, `both` and `filename` through it ([the rules](plan-and-scoring.md#both-and-filename-as-plan-and-loop)) | A1; VD-03, VD-22, VD-50; S6-T48 merged or refused | Order changes only between scores within 4 units in the last place, except `both` and `filename` with a prefix, and ties inside one file, both listed; bits equal on arm64 and x86-64. *Stop:* another change of order, or a class slower | 900 new, 500 gone | C2, A3, D7 |
+| **A1** | Prepared kernel, logarithm once a word, in today's loops | nothing | **All bytes equal.** Words in over 10 % of files at least 5 % faster. *Stop:* one byte of an answer differs, or the median gain on words in over 10 % of files is under 5 %, or another class of question is slower by the five-run rule. Then A1 ends without a merge and the kernel comes with A2. **That counts as A1 done** for every step that waits for A1 | 150 | A2 |
+| **A2** | Plan, planner, one loop, own logarithm; `content`, `both` and `filename` through it ([the rules](plan-and-scoring.md#both-and-filename-as-plan-and-loop)) | A1; VD-03, VD-22, VD-50, VD-95, VD-96; S6-T48 merged or refused | Causes taken one at a time; every pair that changes places is listed with its cause, its two gaps and its parts, and lies within the [allowance worked out for that cause](plan-and-scoring.md#how-far-a-score-moves-and-how-far-it-may) (order of adding: `2(n − 1)` units, proved); `both` and `filename` with a prefix apart; bits equal on arm64 and x86-64. *Stop:* a pair no cause explains, a judged question worse, or a class slower | 900 new, 500 gone | C2, A3, D7 |
 | **A3** | `ranked` and `merge.join` with one list | A2 | Byte-equal; not slower | 300 | D2, E1 |
 
 A2 is the largest single risk to today's behaviour. It can be cut in two: first `content`, then `both` and `filename`, with one release at the end.
@@ -36,11 +40,11 @@ A2 is the largest single risk to today's behaviour. It can be cut in two: first 
 
 | Step | Builds | Needs | Measure, and reason to stop | Size | Opens |
 | --- | --- | --- | --- | --- | --- |
-| **B1** | Section table with a class and a form for each entry; waiting list in one place; counts; readers for all of it, kept files and d3 included; **a table file for each older generation, and prune by them from the start** ([new behaviour](store.md#2a-which-generations-stay-once-files-are-shared)), since this library may one day update a folder that B2 has written. The short record for waiting files. The two refusals of VD-81 and VD-82, if they are taken. **One-way** | VD-08, VD-51, VD-52, VD-62, VD-81, VD-82, S6-T68's choice; S6-T48 settled | Phone base: one change under 15 MB (about 11.9 expected; plain ds would give 15.1), open and highest memory not worse, answers equal, older library refuses by name. *Stop:* memory or open worse | 1,000 to 1,400 (with d3's reader) | B2, C4, D1 |
+| **B1** | Section table with a class and a form for each entry; waiting list in one place; counts; readers for all of it, kept files and d3 included; **a saved table for each older generation, written by every writer, the import too, and prune and cleanup by the nine rules from the start** ([new behaviour](store.md#2a-which-generations-stay-once-files-are-shared)), since this library may one day update a folder that B2 has written. The short record for waiting files. The warning about a synced folder in a write's report (VD-97). The two refusals of VD-81 and VD-82, if they are taken. **In two releases** ([VD-98](../decisions.md#asked-after-the-outside-review), a working assumption): first the library that only reads the new form, one release later the one that writes it. **The second is one-way** | VD-08, VD-51, VD-52, VD-62, VD-81, VD-82, VD-86, VD-97, VD-98, S6-T68's choice; S6-T48 settled | Phone base: one change under 15 MB (about 11.9 expected; plain ds would give 15.1), open and highest memory not worse, answers equal, older library refuses by name. *Stop:* memory or open worse | 1,000 to 1,400 (with d3's reader) | B2, C4, D1 |
 | **B2** | Writer keeps unchanged files; status by counts (VD-53) | B1 | Waiting entries only: about 6.7 MB (ds). Crash and prune tests through thirty generations, with `keep_generations` 1, 2, 20 and none | 400 | D4 |
 | **B3** | `ss_open_with`, budgets, tables that are lent and given back, `ss_trim`, `ss_prepare` | S6-T48; VD-61, VD-85 | Default path byte-equal and not slower; trimmed to within 1 MiB of the base | 400 | phones |
 
-B1's reader must be complete at its first release: what it cannot read then is a second step later.
+B1's reader must be complete at its first release: what it cannot read then is a second step later. **Why the reader goes out first** (VD-98): then the release before the switch can open what the switch writes, and an app that has to go back *one* version keeps its index. Going back two versions still means building anew.
 
 ## C. Evidence (phase 1)
 
@@ -48,9 +52,9 @@ B1's reader must be complete at its first release: what it cannot read then is a
 | --- | --- | --- | --- | --- | --- |
 | **C0** | **The held-out set, at least 160 cases**, by [the method](../test-plan/data.md#d-evid-in-detail), and the plan of measuring | VD-84 | Frozen before C2 is run on it | no code | C2 |
 | **C1** | Coverage words and account, with the walk's counts of files not read put into `meta` ([what is stored](evidence.md#what-the-index-stores-of-files-it-did-not-search)); filter by exact paths, whole-folder prefix, kind, time | S7-T5 approved | Sum of states right on made folders; hidden files change no byte | 400 | C2 |
-| **C2** | `evidence_pack` for one question; pieces joined, copies joined | A2, C1, C0, VD-54, VD-83 | More facts within 6,000 bytes, beyond the 95 % interval; at 2,000 and 20,000 not worse by more than the margin the set can show, 10 points (VD-83); `search_knowledge` byte-equal and not slower. *Stop:* two honest attempts without gain | 700 | C3 |
+| **C2** | `evidence_pack` for one question; pieces joined, copies joined | A0, A2, C1, C0, VD-54, VD-83 | More facts within 6,000 bytes, beyond the 95 % interval; at 2,000 and 20,000 not worse by more than the margin the set can show, 10 points (VD-83); `search_knowledge` byte-equal and not slower. *Stop:* two honest attempts without gain | 700 | C3 |
 | **C3** | Several questions; navigation; `require_complete`; all front doors | C2 | Parity of all doors; right silence not worse | 300 | |
-| **C4** | Host vectors in the form VD-58 chooses: section, two calls, fusion at the end | B1, VD-58, VD-60, CAP-21's questions | A judged set of paraphrases better; names and numbers not worse; an index without vectors byte-equal | 1,200 | |
+| **C4** | Host vectors in the form VD-58 chooses: section, two calls, fusion at the end | A2, B2 (its writer is what leaves the text alone when only vectors are added), VD-58, VD-60, CAP-21's questions | A judged set of paraphrases better; names and numbers not worse; an index without vectors byte-equal | 1,200 | |
 
 ## D. Commerce (phase 2)
 
@@ -76,31 +80,31 @@ D4 writes the state section too (at least 36 bytes a record: 3 to 10 MB at 80,00
 
 ## Is each step deep enough to build?
 
-Asked after the [second reading](../reviews/2026-12-23-second-reading-spec-and-design.md). "Yes" means: a builder who has read the part need not invent a rule that another step or a user would meet. It does not mean that the step is approved, or that its sizes are right. Every step also waits for what its row above names.
+Asked after the [second reading](../reviews/2026-12-23-second-reading-spec-and-design.md), and again after the outside review of 23 December, which called every step of this table but A0 and A1 not ready. Its findings were checked one by one; most held. What stands here is after their mending ([S8-T9](../../tasks/S8-T9.md), [S8-T8](../../tasks/S8-T8.md)), **by the hand that mended them. Nobody else has read it since.** "Yes" means: a builder who has read the part need not invent a rule that another step or a user would meet. It does not mean that the step is approved, or that its sizes are right. Every step also waits for what its row above names.
 
 | Step | Deep enough? | Still missing |
 | --- | --- | --- |
 | **A0** | Yes | Nothing |
 | **A1** | Yes | Nothing |
-| **A2** | Yes, for all three fields, roots and prefix | The count behind VQ-201: how many orders really move. It is the step's own first result, and the step may stop on it |
-| **A3** | Yes | Nothing |
-| **B1** | Yes on paper. **It is the step with the most new behaviour where a fault loses data** | The true size of `meta` on a phone (VQ-211); the space for the first update (VT-STORE-22). Its task should be cut in three: table and forms, retention, the short record; one release |
+| **A2** | Yes, for all three fields, roots and prefix, since the outside review: its first bar ("4 units") was false, and its logarithm had no algorithm. Now the bound is proved and the logarithm was run on every argument | VD-95 (is rounding's change of order accepted) and VD-96 (the phone's share), before the first run. The count behind VQ-201: how many orders really move. It is the step's own first result, and the step may stop on it |
+| **A3** | Yes, for one list | Nothing |
+| **B1** | Yes on paper, since the third reading: before it the rules of retention lost files in four ways. They now run as [a model](../../../tests/test_vision_retention_model.py) in the repository's checks; **the engine has none of them**. It is the step with the most new behaviour where a fault loses data | VD-81 for both modes with vectors, VD-97 and VD-98, new since the outside review. A ruling on rules 6 to 9 of [2a](store.md#2a-which-generations-stay-once-files-are-shared). The true size of `meta` on a phone (VQ-211); the space for the first update (VT-STORE-22). Its task is cut in three ([B1a](../tasks/B1a-section-table-and-readers.md), [B1b](../tasks/B1b-one-waiting-list-and-prune.md), [B1c](../tasks/B1c-the-switch-one-way.md)) |
 | **B2** | Yes | Nothing |
-| **B3** | Yes | The default of `question_bytes`: measured in the step (VD-85) |
-| **C0** | Method and tool, yes | The place and the persons (VD-84). The 40 to 80 hours of reading that [data](../test-plan/data.md) guesses, which nobody has promised |
-| **C1** | Yes | S7-T5's approval of the words. The size of `not_read` counts is trivial; a host's own list of kinds is not used |
-| **C2** | Yes | The half-score rule and turns among questions are first values (VQ-204), to be set on the tuning half |
-| **C3** | Yes | Nothing. The sentence's table of rules is written in the step, with a case for each |
+| **B3** | Yes, since the outside review: the lease rules as first written freed a table under its reader. They now have one reading and were run as a model, outside the repository | The default of `question_bytes`: measured in the step (VD-85) |
+| **C0** | Method and tool, yes; the marks between 85 and 95 %, the persons and the cases without an answer have rules since the outside review | The place and the persons (VD-84). The 40 to 80 hours of reading that [data](../test-plan/data.md) guesses, which nobody has promised |
+| **C1** | Yes, since the outside review: under a filter by path or time the files that are not text are *unknown*, and the answer is then not complete | S7-T5's approval of the words. The size of `not_read` counts is trivial; a host's own list of kinds is not used. Whether each such file gets an entry of its own (VQ-321) |
+| **C2** | Yes, since the outside review: the packing is five rules with worked cases, tried on 200,000 made rows by a model outside the repository | The half-score rule and turns among questions are first values (VQ-204), to be set on the tuning half |
+| **C3** | Yes | Nothing of its own. The sentence's table of rules is written in the step, with a case for each |
 | **C4** | The store, the calls and the arithmetic, yes | CAP-21's six open questions; the judged paraphrases (D-PARA); the form (VD-58) |
 | **D0** | Yes | D-CAT's spread is a guess until a shop shows one |
-| **D1** | **Not quite** | How a long record is cut (`record-v1`, VQ-119) and whether a field may have several values (VQ-113). Both change what is written to disk, so they come before the task is cut |
+| **D1** | **Not quite** | How a long record is cut (`record-v1`, VQ-119) and whether a field may have several values (VQ-113). Both change what is written to disk, so they come before the task is cut. That a file is cut by its *name* and not by its key is settled (SPEC-PASS-02, VD-93) |
 | **D2, D3** | Yes, once D1 is | Several values again, for counts and order |
 | **D4** | Yes | Nothing |
 | **D5** | Yes with one cap | Nested caps wait for VD-55 and VQ-102 |
 | **D6** | **Not quite** | The share that makes a coarse step (VQ-206), and what a place is worth to a shop |
-| **D7** | Yes | D-MISS, the set of misspellings |
-| **E1** | Yes | Nothing |
-| **E2** | Yes | Nothing |
+| **D7** | Yes | D-MISS, the set of misspellings: 100 and 100 in all, half held out |
+| **E1** | Yes, since the outside review: what is counted when a file lies in two indexes, and whose analyser holds, is said | Nothing |
+| **E2** | Yes, since the outside review: the first cursor could not be read back | VD-90. Without B3 the shared memory waits |
 
 ## F. The machine (phase 5)
 
@@ -108,7 +112,7 @@ Asked after the [second reading](../reviews/2026-12-23-second-reading-spec-and-d
 | --- | --- | --- | --- | --- | --- |
 | **F1** | Switch, detection, report, plain table, `adapt_equal.py` | VD-11, VD-12 | `off` byte-equal and not slower | 500 | F2 |
 | **F2** | First kernels: `find_byte` and the vector kernel of the form VD-58 chooses (`dot_f32` or `dot_i8`) | F1; VD-58 | 10 % on a named class on a real device. *Stop:* neither phone nor server gains | 400 | F3 |
-| **F3** | Threads for builds, `scan`, several indexes | F1; for sets E2 | Files and answers equal for 1 to 16 threads; highest memory within budget | 500 | |
+| **F3** | Threads for builds, `scan`, several indexes | F1; B3, whose budget bounds the threads' memory; for sets E2 | Files and answers equal for 1 to 16 threads; highest memory within budget | 500 | |
 
 ## G. Segments (phase 4 step 2): only by [its trigger](small-writes.md#step-2-segments-drawn)
 
@@ -120,7 +124,7 @@ H0 the routing measurement (VQ-03) and a paper trial with the host app (VQ-215),
 
 ## What I would do first
 
-**Three at a time, by how they touch files:** A0 or A1, C0, and D0 with H0 can start now and meet nowhere. A0 and A1 before A2. B1 is ready the day the maintainer has chosen; it must not run beside A2's work on `snapshot_open` and `engine` without care, nor beside S6-T48.
+**Three at a time, by how they touch files:** A0 or A1, C0, and D0 with H0 can start now and meet nowhere. A0 and A1 before A2 (A1 by its gain, or dropped by its stop rule: both count as done). B1 is ready the day the maintainer has chosen; it must not run beside A2's work on `snapshot_open` and `engine` without care, nor beside S6-T48.
 Then A2 → C1, C2 (phase 1) → A3, D1, D2, D3 → E1, E2.
 
 **The shortest way to something new for a user:** A1, A2, C1, C2. **To a lighter phone:** B1, B2. **To "one search over all my libraries":** A1, A2, A3, E1, E2: about 2,350 new lines.

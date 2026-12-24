@@ -98,6 +98,7 @@
     "required": [
      "key",
      "kind",
+     "cut_as",
      "hash",
      "fields",
      "values",
@@ -117,6 +118,14 @@
       "enum": [
        "file",
        "record"
+      ]
+     },
+     "cut_as": {
+      "description": "Under the cutter folder-v1, how the owner cut this document (SPEC-PASS-02); null under every other cutter.",
+      "enum": [
+       "md-section-v1",
+       "line-window-v1",
+       null
       ]
      },
      "hash": {

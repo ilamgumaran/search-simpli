@@ -48,7 +48,7 @@ The path of one update after it:
 
 - Each segment has its documents, lexical, source and profile sections, entries with its segment number (1, 2, …) in the table. Segment 0 means "the only one", as now.
 - The state, waiting list and declaration belong to the index, not to a segment.
-- **Kind 17, `removed`**, one file for each segment that has marks: header 48 bytes (magic, version, generation, segment, passages, marks, checksum), a bit for each passage, then the **corrections**: for each word of a removed passage (word ordinal gap, number of removed passages holding it), varints; and the sums of removed passages, files and lengths.
+- **Kind 17, `removed`**, one file for each segment that has marks: header 48 bytes (magic, version, segment, passages, marks, checksum of the segment's documents file, own checksum), a bit for each passage, then the **corrections**: for each word of a removed passage (word ordinal gap, number of removed passages holding it), varints; and the sums of removed passages, files and lengths.
 - A file is wholly in one segment. A changed file is removed in its old segment and written whole in the new one.
 
 ### Counting right

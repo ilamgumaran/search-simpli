@@ -13,7 +13,7 @@
 | **TB-05 Digest of bits** | Scores and weights over a made range; one digest for each target. In the repository's checks for macOS arm64 and Linux x86-64; in the test app for phones | 150, and 50 in the app | **A2** | F1, F2, every new processor | One operation regrouped |
 | **TB-06 Phone measures** | The four figures: library bytes, open, highest memory, first question, ten times each, by the [working definitions](README.md#phones-working-definitions); a page of the test app that runs a named list and shows text. Missing: one trial on each phone to see the spread (VQ-301) | 250 in the test app | **A2** | B1, B3, D3, E2, F2 | A build that opens with 20 MB more |
 | **TB-07 Evidence scorer** | Takes a pack apart, checks it against the files, counts complete cases inside each budget; paired bootstrap | 250, from `evidence_pack_replay.py` and `local_context_score.py` | **C2** | C3, C4, and D1 for the bootstrap | A line twice; a piece that is not in the file |
-| **TB-08 Phone-shaped index** | The maker of D-PHONE | 200 | **B1** | B2, D3, G4 | A digest that differs on the second run |
+| **TB-08 Phone-shaped index** | The maker of D-PHONE | 200 | **A2**, for the phone's figures | B1, B2, D3, G4 | A digest that differs on the second run |
 | **TB-09 Faults for kept files** | Today's hooks at syncs and renames, widened: every step by number, a killed process, a full disk, readers on old generations | 400 in Zig | **B1** | B2, D4, G3 | A prune that forgets one file |
 | **TB-10 A library that knows one kind less** | A test build with one kind of section struck from its table; and a keeper of the last six released libraries | 100 | **B1** | C4, D1, G1 | A `required` kind it passes over |
 | **TB-11 Fuzzers** | One for each reader of outside bytes, with a checking allocator; seeds from kept folders and vectors; every crash kept as a unit test. Zig's own fuzzing or a plain loop with mutation: to be tried in the task | 300, then 50 for each reader | **B1** | D1, H1 | A length read without its bound |
@@ -33,7 +33,7 @@ Together 6,000 to 8,000 lines, about a third of it for phases 6 to 8. That is no
 2. **TB-02 on `main`.** Small, nearly there, and used by almost every step.
 3. **TB-01, its first 150 lines.** From then on specification and engine cannot drift apart unseen.
 4. **TB-05.** VQ-04 has asked for it since the vision's first draft.
-5. **TB-08, TB-09, TB-10 before B1,** since B1 has no way back.
+5. **TB-08 before A2,** whose phone figures are taken on its index. **TB-09, TB-10 before B1,** since B1 has no way back.
 
 TB-06 has to be begun early for another reason: every step reports four phone figures, and the [definitions](README.md#phones-working-definitions) have not been tried on a phone yet.
 

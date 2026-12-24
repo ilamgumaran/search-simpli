@@ -17,6 +17,11 @@ PLAN = VISION / "test-plan"
 RULE = re.compile(r"^\*\*(SPEC-[A-Z]+-\d{2})\.\*\* ", re.M)
 TEST_ID = re.compile(r"\bVT-[A-Z]+-\d{2}\b")
 LINK = re.compile(r"\]\(([^()\s]+)\)")
+TASKS = VISION / "tasks"
+TASK_FILE = re.compile(r"^(?:([A-H]\d)[a-z]?|T-(\d{2}))-[a-z0-9-]+\.md$")
+HEADER = ("State", "Ready", "Depends on", "Needs from the maintainer", "Size", "Who", "What moves", "Phone")
+FULL = ["Why", "What", "Not in this task", "Acceptance", "Tests to write", "Stop and ask", "For the tester", "On a phone", "Risks", "Least sure of"]
+SHORT = ["Why", "What", "Tests named in the plan", "What must be designed before this is cut in detail", "Least sure of"]
 
 
 def read(path: Path) -> str:
@@ -26,6 +31,17 @@ def read(path: Path) -> str:
 def rows(path: Path, pattern: str) -> Counter:
     """How often each id stands in the first cell of a table's row."""
     return Counter(re.findall(rf"^\| \**({pattern})\** \|", read(path), re.M))
+
+
+def rows_starting(path: Path, pattern: str) -> list[str]:
+    """The ids of a table whose first cell goes on after the id: `| **TB-01 Vector runner** |`."""
+    return re.findall(rf"^\| \*\*({pattern}) ", read(path), re.M)
+
+
+def steps() -> set[str]:
+    order = read(VISION / "design" / "order.md")
+    # The steps of parts G and H stand in sentences: "G1 several segments read; G2 ...".
+    return set(re.findall(r"^\| \*\*([A-F]\d)\*\* \|", order, re.M)) | set(re.findall(r"(?:^|; )([GH]\d) ", order, re.M))
 
 
 def rules() -> Counter:
@@ -63,14 +79,10 @@ class TestPlanNamesEverything(unittest.TestCase):
         self.assert_once_each(decisions, rows(PLAN / "by-principle.md", r"VD-\d+"))
 
     def test_every_step_has_its_section_in_by_step(self) -> None:
-        order = read(VISION / "design" / "order.md")
-        steps = set(re.findall(r"^\| \*\*([A-F]\d)\*\* \|", order, re.M))
-        # The steps of parts G and H stand in sentences: "G1 several segments read; G2 ...".
-        steps |= set(re.findall(r"(?:^|; )([GH]\d) ", order, re.M))
         self.assert_once_each(
-            Counter(steps), Counter(re.findall(r"^## ([A-H]\d)\. ", read(PLAN / "by-step.md"), re.M))
+            Counter(steps()), Counter(re.findall(r"^## ([A-H]\d)\. ", read(PLAN / "by-step.md"), re.M))
         )
-        self.assertEqual(set("ABCDEFGH"), {step[0] for step in steps}, "a part of the order was not read")
+        self.assertEqual(set("ABCDEFGH"), {step[0] for step in steps()}, "a part of the order was not read")
 
     def test_every_test_id_is_defined_once_and_every_used_one_is_defined(self) -> None:
         defined = Counter(re.findall(r"^\| \*\*(VT-[A-Z]+-\d{2})\*\* \|", read(PLAN / "by-step.md"), re.M))
@@ -94,6 +106,227 @@ class TestPlanNamesEverything(unittest.TestCase):
                 if not (path.parent / target.split("#", 1)[0]).exists():
                     broken.append(f"{path.relative_to(VISION)}: {target}")
         self.assertEqual([], broken)
+
+
+class TablesAgree(unittest.TestCase):
+    """What one table says of a test, a count or a tool, against the table it was taken from (S8-T9, rulings 1 and 10)."""
+
+    @staticmethod
+    def sections() -> list[tuple[str, str]]:
+        """(`Today` or the step's name, its text) for each part of by-step, in its order."""
+        found = re.findall(r"^## (Today|[A-H]\d)\b(.*?)(?=^## |\Z)", read(PLAN / "by-step.md"), re.M | re.S)
+        return [(name, text) for name, text in found]
+
+    def test_step_and_layer_of_a_row_are_those_of_its_tests_definition(self) -> None:
+        defined = {
+            test: (layer, step)
+            for step, text in self.sections()
+            for test, layer in re.findall(r"^\| \*\*(VT-[A-Z]+-\d{2})\*\* \| ([^|]+) \|", text, re.M)
+        }
+        self.assertGreater(len(defined), 100)
+        wrong, seen = [], 0
+        for name in ("by-rule.md", "by-failure.md"):
+            for line in read(PLAN / name).splitlines():
+                cells = [cell.strip() for cell in line.strip("|").split("|")]
+                if len(cells) == 6 and TEST_ID.fullmatch(cells[2]):
+                    seen += 1
+                    if (cells[3], cells[4].capitalize()) != defined[cells[2]]:
+                        wrong.append(f"{name}: {cells[0]} says {cells[3]}, {cells[4]}; {cells[2]} is {defined[cells[2]]}")
+        self.assertGreater(seen, 200, "the tables have another form than this reads")
+        self.assertEqual([], wrong)
+
+    def test_counts_said_in_words_are_the_tables_own(self) -> None:
+        for name, pattern in (("by-rule.md", r"SPEC-[A-Z]+-\d{2}"), ("by-failure.md", r"F-\d+")):
+            text = read(PLAN / name)
+            said = re.search(r"^\*\*Counted:\*\* (\d+) \w+; (\d+) have (?:an engine|a) test, (\d+) have none", text, re.M)
+            self.assertIsNotNone(said, name)
+            lines = re.findall(rf"^\| (?:{pattern}) \|.*$", text, re.M)
+            without = [line for line in lines if line.split(" | ")[2].strip() == "—"]
+            self.assertEqual([len(lines), len(lines) - len(without), len(without)], [int(n) for n in said.groups()], name)
+            if name == "by-rule.md":
+                said = re.search(r"^(\d+) of the (\d+) rules have no test.*?(?=^## )", read(PLAN / "not-testable-yet.md"), re.M | re.S)
+                self.assertEqual([len(without), len(lines)], [int(said[1]), int(said[2])], "not-testable-yet.md")
+                listed = re.findall(r"^\| [^|]+ \| (SPEC-[^|]+) \|$", said[0], re.M)
+                self.assertEqual(
+                    sorted(re.match(r"\| (\S+)", line)[1] for line in without),
+                    sorted(rule for cell in listed for rule in re.findall(pattern, cell)),
+                    "the list in not-testable-yet.md",
+                )
+
+    def test_the_front_page_counts_what_there_is(self) -> None:
+        front = read(VISION / "README.md")
+        decisions = set(re.findall(r"^(?:### |\| )(VD-\d+)", read(VISION / "decisions.md"), re.M))
+        failures = set(re.findall(r"^\| (F-\d+) \|", read(VISION / "failure-register.md"), re.M))
+        vectors = sum(
+            len(json.loads(path.read_text(encoding="utf-8"))["vectors"])
+            for path in (VISION / "spec" / "vectors").glob("*.json")
+        )
+        rules = len(re.findall(r"^\| SPEC-", read(PLAN / "by-rule.md"), re.M))
+        for said in (
+            f"| {len(decisions)} recommendations;",
+            f"| {len(failures)} ways to fail |",
+            f"{rules} rules in 13 parts",
+            f"{vectors} vectors",
+        ):
+            self.assertIn(said, front)
+
+    def test_every_kind_of_vector_has_a_step_and_its_true_count(self) -> None:
+        kinds: dict[str, int] = {}
+        for path in (VISION / "spec" / "vectors").glob("*.json"):
+            for vector in json.loads(path.read_text(encoding="utf-8"))["vectors"]:
+                kinds[vector["kind"]] = kinds.get(vector["kind"], 0) + 1
+        given: set[str] = set()
+        for line in read(PLAN / "by-step.md").splitlines():
+            if not line.startswith("| **VT-"):
+                continue
+            named = {word for word in re.findall(r"`(\w+)`", line) if word in kinds}
+            stated = re.search(r"D-VEC, (\d+) vectors", line)
+            if stated:
+                kind_cell = line.split("|")[3] if " kind" in line.split("|")[3] else line
+                counted = {word for word in re.findall(r"`(\w+)`", kind_cell) if word in kinds}
+                self.assertEqual(sum(kinds[kind] for kind in counted), int(stated[1]), line[:60])
+            if re.search(r"\bkinds? ", line):
+                given |= named
+        self.assertEqual(set(kinds), given)
+
+    def test_the_vectors_of_a_rule_are_those_that_name_it(self) -> None:
+        named: dict[str, set[str]] = {}
+        for path in (VISION / "spec" / "vectors").glob("*.json"):
+            for vector in json.loads(path.read_text(encoding="utf-8"))["vectors"]:
+                for rule in vector["rules"]:
+                    named.setdefault(rule, set()).add(vector["id"])
+        by_rule = read(PLAN / "by-rule.md")
+        for rule, cell in re.findall(r"^\| (SPEC-[A-Z]+-\d\d) \| ([^|]*) \|", by_rule, re.M):
+            said = set()
+            for kind, numbers in re.findall(r"V-([A-Z]+)-((?:\d{3}(?:–\d{3})?(?:, )?)+)", cell):
+                for first, last in re.findall(r"(\d{3})(?:–(\d{3}))?", numbers):
+                    said |= {f"V-{kind}-{n:03}" for n in range(int(first), int(last or first) + 1)}
+            self.assertEqual(named.get(rule, set()), said, rule)
+        counted = re.search(r"(\d+) rules are named by a vector, (\d+) by none", by_rule)
+        total = len(re.findall(r"^\| SPEC-", by_rule, re.M))
+        self.assertEqual((len(named), total - len(named)), (int(counted[1]), int(counted[2])))
+
+    def test_the_table_of_phones_names_the_steps_that_say_phone(self) -> None:
+        table = read(PLAN / "README.md").split("**Which step asks for what", 1)[1].split("\n## ", 1)[0]
+        listed = {step: cells for cells in re.findall(r"^\| ([A-H]\d[^|]*) \| ([^|]+) \|", table, re.M) for step in self.expanded(cells[0])}
+        self.assertEqual([], [step for step, _ in self.sections()[1:] if step not in listed], "not in the table of phones")
+        for step, text in self.sections()[1:]:
+            again = re.search(r"^- \*\*Phone again:\*\* (.+)$", text, re.M)[1].strip("*")
+            self.assertEqual(again.startswith("No"), listed[step][1].startswith("nothing beyond"), f"{step}: {again}")
+
+    @staticmethod
+    def expanded(cell: str) -> list[str]:
+        """`A0, D4 to D7` as A0, D4, D5, D6, D7."""
+        out = []
+        for first, last in re.findall(r"([A-H]\d)(?: to ([A-H]\d))?", cell):
+            out += [first[0] + str(n) for n in range(int(first[1]), int((last or first)[1]) + 1)]
+        return out
+
+    def test_no_step_needs_a_tool_that_comes_later(self) -> None:
+        """A tool's first user, by its own row, stands before or at every step that names the tool or the data it makes."""
+        order = [name for name, _ in self.sections()]
+        tools = re.findall(r"^\| \*\*(TB-\d{2}) [^|]*\*\* \| ([^|]+) \| [^|]+ \| \*\*([A-H]\d)\*\*", read(PLAN / "to-build.md"), re.M)
+        self.assertEqual(len(rows_starting(PLAN / "to-build.md", r"TB-\d{2}")), len(tools), "a row whose first user is not read")
+        late = []
+        for tool, what, first in tools:
+            made = re.findall(r"[Mm]aker of (D-[A-Z]+)", what)
+            users = {name for name, text in self.sections() if any(re.search(rf"\b{word}\b", text) for word in [tool, *made])}
+            for path in TASKS.glob("[A-H][0-9]*.md"):
+                named = re.findall(r"^(?:- \*\*Tools first:\*\*|\*\*Tools needed first:\*\*) (.+)$", read(path), re.M)
+                if any(tool.replace("TB", "T") in part or tool in part for part in named):
+                    users.add(path.name[:2])
+            late += [f"{step} needs {tool}, first needed by {first}" for step in sorted(users) if order.index(step) < order.index(first)]
+        self.assertEqual([], late)
+
+
+class TasksNameEverything(unittest.TestCase):
+    """The drafts of `docs/vision/tasks/` (S8-T5, ruling 8). That a task is a good one, no test can say."""
+
+    def setUp(self) -> None:
+        self.files = {path.name: read(path) for path in sorted(TASKS.glob("*.md")) if path.name != "README.md"}
+        self.assertTrue(self.files)
+
+    @staticmethod
+    def identity(name: str) -> str:
+        """`B1a` of `B1a-section-table-and-readers.md`, `T-08` of `T-08-phone-shaped-index.md`."""
+        return re.match(r"(T-\d{2}|[A-H]\d[a-z]?)-", name).group(1)
+
+    def field(self, name: str, key: str) -> str:
+        found = re.findall(rf"^- \*\*{key}:\*\* (.+)$", self.files[name], re.M)
+        self.assertEqual(1, len(found), f"{name}: {key}")
+        return found[0]
+
+    def test_every_step_has_its_file_and_every_file_a_step_or_a_tool(self) -> None:
+        tools = Counter(rows_starting(PLAN / "to-build.md", r"TB-\d{2}"))
+        self.assertTrue(tools)
+        cut = Counter()
+        for name, text in self.files.items():
+            fits = TASK_FILE.match(name)
+            self.assertIsNotNone(fits, name)
+            step, tool = fits.groups()
+            self.assertTrue(text.startswith(f"# {self.identity(name)}. "), name)
+            if step:
+                cut[step] += 1
+                self.assertIn(step, steps(), name)
+                self.assertTrue(self.field(name, "Step").startswith(step + " "), name)
+            else:
+                self.assertIn(f"TB-{tool}", tools, name)
+                self.assertTrue(self.field(name, "Tool").startswith(f"TB-{tool} "), name)
+        self.assertEqual(set(), steps() - set(cut), "a step without a task")
+        for step, times in cut.items():
+            whole = [name for name in self.files if name.startswith(step + "-")]
+            self.assertTrue(times == len(whole) == 1 or (not whole and times > 1), f"{step}: whole and cut in parts")
+
+    def test_every_task_has_its_headings_in_order(self) -> None:
+        for name, text in self.files.items():
+            headings = re.findall(r"^## (.+)$", text, re.M)
+            if headings[:1] == ["Before this task can start"]:
+                headings = headings[1:]
+            self.assertEqual(SHORT if name[0] in "FGH" else FULL, headings, name)
+            for part in re.split(r"^## ", text, flags=re.M)[1:]:
+                self.assertGreater(len(part.split("\n", 1)[1].strip()), 3, f"{name}: nothing under {part[:30]!r}")
+            for key in HEADER:
+                self.field(name, key)
+            self.assertTrue(self.field(name, "State").startswith("Proposed, not started"), name)
+
+    def test_every_id_a_task_names_exists(self) -> None:
+        known = {
+            r"\bVD-\d+\b": rows(VISION / "decisions.md", r"VD-\d+") + Counter(re.findall(r"^### (VD-\d+)\b", read(VISION / "decisions.md"), re.M)),
+            r"\bF-\d+\b": rows(VISION / "failure-register.md", r"F-\d+"),
+            r"\bVQ-\d+\b": rows(VISION / "open-questions.md", r"VQ-\d+"),
+            r"\bSPEC-[A-Z]+-\d{2}\b": rules(),
+            r"\bTB-\d{2}\b": Counter(re.findall(r"\bTB-\d{2}\b", read(PLAN / "to-build.md"))),
+            r"\bT-\d{2}\b": Counter(self.identity(name) for name in self.files),
+        }
+        for name, text in [*self.files.items(), ("README.md", read(TASKS / "README.md"))]:
+            for pattern, there in known.items():
+                self.assertTrue(there, pattern)
+                self.assertEqual(set(), set(re.findall(pattern, text)) - set(there), name)
+            for used in re.findall(r"^- \*\*Depends on:\*\* (.+)$", text, re.M):
+                needs = set(re.findall(r"\b[A-H]\d[a-z]?\b", used))
+                self.assertEqual(set(), needs - {self.identity(other) for other in self.files}, name)
+
+    def test_every_test_of_a_step_is_named_by_its_task(self) -> None:
+        for part in re.split(r"^## (?=[A-H]\d\. )", read(PLAN / "by-step.md"), flags=re.M)[1:]:
+            wanted = set(re.findall(r"^\| \*\*(VT-[A-Z]+-\d{2})\*\* \|", part, re.M))
+            # In the task's own list of tests: a test named only in passing would not be written.
+            named = {
+                test for name, text in self.files.items() if name.startswith(part[:2])
+                for listed in re.findall(r"^## Tests (?:to write|named in the plan)$(.*?)^## ", text, re.M | re.S)
+                for test in TEST_ID.findall(listed)
+            }
+            self.assertEqual(set(), wanted - named, part[:2])
+
+    def test_the_index_lists_every_file_once(self) -> None:
+        index = read(TASKS / "README.md")
+        table = re.findall(r"^\| \*\*([\w-]+)\*\* \| \[[^\]]+\]\(([^)]+)\) \| ([^|]+) \| ([^|]+) \|", index, re.M)
+        self.assertEqual([], sorted((Counter(list(self.files)) - Counter(row[1] for row in table)).elements()), "not in the index")
+        self.assertEqual([], sorted((Counter(row[1] for row in table) - Counter(list(self.files))).elements()), "twice, or no such file")
+        for identity, name, ready, needs in table:
+            self.assertEqual(self.identity(name), identity)
+            self.assertEqual(self.field(name, "Ready").startswith("yes"), ready.startswith("yes"), name)
+            pattern = r"\b[A-H]\d[a-z]?\b"
+            self.assertEqual(set(re.findall(pattern, self.field(name, "Depends on"))), set(re.findall(pattern, needs)), name)
 
 
 if __name__ == "__main__":
