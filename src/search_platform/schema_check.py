@@ -131,7 +131,7 @@ def _walk(value: Any, schema: Any, root: dict, path: str, errors: list[str]) -> 
             errors.append(f"{path or '$'}: shorter than {schema['minLength']}")
         if "maxLength" in schema and len(value) > schema["maxLength"]:
             errors.append(f"{path or '$'}: longer than {schema['maxLength']}")
-        if "pattern" in schema and re.search(schema["pattern"], value) is None:
+        if "pattern" in schema and re.search(re.sub(r"\$$", r"\\Z", schema["pattern"]), value) is None:
             errors.append(f"{path or '$'}: does not match {schema['pattern']!r}")
     if isinstance(value, list):
         if "minItems" in schema and len(value) < schema["minItems"]:
