@@ -232,7 +232,11 @@ def run_words(i):
 
 
 def run_canonical(i):
-    value = m.read_json(i["json"].encode("utf-8"))
+    """The form and hash of a text, or the refusal of a text that no receiver reads."""
+    try:
+        value = m.read_json(i["json"].encode("utf-8"))
+    except m.Refused:
+        return {"refused": refusal_of(lambda: m.read_json(i["json"].encode("utf-8")))}
     return {"canonical": m.canonical(value), "sha256": m.digest(value)}
 
 
@@ -313,10 +317,13 @@ def run_cover(i):
 def run_children(i):
     """What a parent makes of what its children sent: a message, a text that is none, or null for silence."""
     sent = [None if a is None else (a if isinstance(a, str) else json.dumps(a, ensure_ascii=False)).encode("utf-8") for a in i["answers"]]
-    joined, states = m.join_children(i["plan"], i["covers"], sent, i["fresh"])
+    joined, states = m.join_children(i["plan"], i["covers"], sent, i["fresh"], i.get("id"))
     page, coverage = m.finish(i["plan"], joined), joined["coverage"]
-    return {"states": states, "hits": shown(page["hits"]), "count": {s: coverage[s] for s in m.STATES if coverage[s]},
-            "missing": [[row["partition"], row["state"]] for row in coverage["missing"]], "missing_could_change": page["missing_could_change"]}
+    result = {"states": states, "hits": shown(page["hits"]), "count": {s: coverage[s] for s in m.STATES if coverage[s]},
+              "missing": [[row["partition"], row["state"]] for row in coverage["missing"]], "missing_could_change": page["missing_could_change"]}
+    if "why_not_exact" in i.get("report", []):
+        result["why_not_exact"] = page["why_not_exact"]
+    return result
 
 
 def run_unlike(i):

@@ -53,7 +53,7 @@ The profile section, a new kind too, escaped by being named in `meta`, where unk
 | 12 | 8 | generation |
 | 20 | 2 | table format, `1` |
 | 22 | 2 | size of one entry, `64` |
-| 24 | 4 | number of entries, at most 256 |
+| 24 | 4 | number of entries, at most 256. A publish that would need more is refused before anything is written, and the generation before stays |
 | 28 | 4 | bytes of names |
 | 32 | 4 | bytes of `meta` |
 | 36 | 4 | passages |

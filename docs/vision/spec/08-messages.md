@@ -9,7 +9,7 @@ not fully understood.**
 
 **SPEC-MSG-01.** Every message MUST be one JSON object with `type`, `protocol` and `id`, in the form of the schema of its type (assumes VD-19 as recommended).
 *Why:* a form a program can check leaves less to argue about.
-*Test:* V-MSG-001 to V-MSG-004, V-MSG-006 to V-MSG-011, V-MSG-013, V-MSG-014, V-MSG-027, V-MSG-028, V-MSG-036, V-MSG-080, V-MSG-081, `test_a_field_not_known_is_refused_in_every_message_and_allowed_in_extra`.
+*Test:* V-MSG-001 to V-MSG-004, V-MSG-006 to V-MSG-011, V-MSG-013, V-MSG-014, V-MSG-027, V-MSG-028, V-MSG-036, V-MSG-080, V-MSG-081, V-MSG-115 to V-MSG-119, `test_a_field_not_known_is_refused_in_every_message_and_allowed_in_extra`.
 
 | Question | Answer | For | Whole example |
 | --- | --- | --- | --- |
@@ -127,6 +127,7 @@ And an answer with two of three partitions (V-MSG-006, one hit shown):
 | An answer does not contradict itself, and answers the question | SPEC-ANSWER-19, SPEC-ANSWER-20 |
 | In `erased` each document has one fate | SPEC-RIGHTS-14 |
 | Rights, and what the instance can do | SPEC-RIGHTS-05, SPEC-MSG-11 |
+| A `cannot_speak` names a protocol | SPEC-MSG-09 |
 
 The [vectors](vectors/README.md#what-a-schema-alone-lets-through) name every message and plan that a schema passes and this specification refuses.
 
@@ -144,9 +145,9 @@ The [vectors](vectors/README.md#what-a-schema-alone-lets-through) name every mes
 *Why:* two spellings that look alike must not be one key here and two there.
 *Test:* V-MSG-022, V-MSG-025.
 
-**SPEC-MSG-05.** A number whose value is whole MUST NOT exceed 2^53 − 1 in size, either way and however it is written; and a receiver MUST read it as that whole number, so that `7`, `7.0` and `70e-1` are one.
-*Why:* JavaScript, and much that reads JSON, cannot tell larger ones apart. The outline's 64 bits would break in silence. A limit on the *spelling* would let 2^53 in as `9007199254740992.0`, and a language that keeps `0.0` apart from `0` would fail where it counts.
-*Test:* V-MSG-023, V-MSG-082 to V-MSG-086.
+**SPEC-MSG-05.** A number whose value is whole MUST NOT exceed 2^53 − 1 in size, either way and however it is written; and a receiver MUST read it as that whole number, so that `7`, `7.0` and `70e-1` are one; the value of a number is the binary64 number nearest to what is written, ties to even.
+*Why:* JavaScript, and much that reads JSON, cannot tell larger ones apart. The outline's 64 bits would break in silence. A limit on the *spelling* would let 2^53 in as `9007199254740992.0`, and a language that keeps `0.0` apart from `0` would fail where it counts. Reading the digits exactly would ask every implementer for a parser of his own; an ordinary one rounds, so `1.00000000000000001` is 1, `1e-400` is 0 and `9007199254740991.4` is 2^53 − 1.
+*Test:* V-MSG-023, V-MSG-082 to V-MSG-086, V-CAN-009 to V-CAN-012.
 
 **SPEC-MSG-06.** A number this specification calls binary32 MUST be written so that the binary64 number nearest to it *is* a binary32 number, and a receiver MUST refuse any other.
 *Why:* `1.2` is no binary32 number. One reader would round it and another compute on with `1.2`. Written `1.2000000476837158` it means one thing to everyone. A language's usual way of printing a binary32 value widened to binary64 does it.
@@ -164,7 +165,11 @@ The [vectors](vectors/README.md#what-a-schema-alone-lets-through) name every mes
 
 **SPEC-MSG-09.** A receiver MUST refuse a message in a protocol it does not speak as `cannot_speak`, naming those it does, and MUST answer in the protocol of the question.
 *Why:* the sender can then try again, without guessing.
-*Test:* V-MSG-029, V-MSG-030.
+*Test:* V-MSG-029, V-MSG-030, V-MSG-114.
+
+In a `hello`, a card and a refusal each entry of `protocols` has the form of `protocol`, and a message with another is `invalid` by SPEC-MSG-01 (V-MSG-115, V-MSG-117, V-MSG-118). A refusal `cannot_speak` names at least one, and one that names none is `invalid` by this rule (V-MSG-114); a parent counts such a child as `invalid`, where it counted `mismatch` before, since what was sent is broken.
+
+Not settled is what crosses two versions: a child of another version that refuses in its own protocol is counted `invalid` and not `mismatch`, and nothing says what the list in `hello` is for ([VQ-329](../open-questions.md)).
 
 **SPEC-MSG-10.** A field that the schema does not know MUST be refused as `invalid`, except inside `extra`; what stands in `extra` MUST have no effect on the answer, and a merger MUST pass the plan's `extra` on unchanged.
 *Why:* an unknown field is a wish the receiver cannot fulfil. `extra` is for notes and trials, and no one may rely on it.

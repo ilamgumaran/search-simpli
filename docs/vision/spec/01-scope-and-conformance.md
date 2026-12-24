@@ -90,6 +90,8 @@ An instance has one or more of four roles. What each must do:
 | `signed` | Signatures over fetched text and changes |
 | `segments-v1` | Copying our index files. **A name only; not written** |
 
+A card may name the first six. `segments-v1` is a name kept for later, and a card that names it is refused.
+
 **SPEC-SCOPE-07.** An instance MUST refuse, as `cannot_run_plan`, a plan that needs an option it did not declare, and MUST NOT declare one it has not passed the vectors of.
 *Why:* a filter that is not understood must never be skipped.
 *Test:* V-PLAN-029, V-PLAN-044; the second half by the suite's report.

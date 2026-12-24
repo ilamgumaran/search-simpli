@@ -165,7 +165,7 @@
     "why_not_exact": {
      "type": "array",
      "minItems": 0,
-     "maxItems": 8,
+     "maxItems": 9,
      "items": {
       "enum": [
        "approximate",
@@ -175,6 +175,7 @@
        "ranks_only",
        "repeat_dropped",
        "rescored",
+       "score_refused",
        "unlike_doubles"
       ]
      }

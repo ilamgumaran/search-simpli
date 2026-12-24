@@ -28,20 +28,24 @@ Each file is one JSON object: `form` (1), `suite`, `part`, `status`, and `vector
 | `bound` | `plan` | bits of its bound |
 | `words` | `text` | the words of `analyzer-v2` |
 | `cut` | `key` and `text` of a document under `folder-v1`; perhaps its `name`, where the key is made and not the name, or the `cut_as` its owner declares; perhaps `report`: `text` | its passages: first line, last line, number of characters, and the text if asked |
-| `canonical` | `json`, a text | the canonical form and its SHA-256 |
+| `canonical` | `json`, a text | the canonical form and its SHA-256, or `refused` |
 | `plan_id` | `plan` | its id |
 | `tree` | `plan`; `partitions` with their documents already cut and counted; `trees`, nested lists of partition names; perhaps `labels` the asker holds; `silent`: parts that do not answer, with their state and bound; `report`: what else to show | the hits `[key, passage, partition, bits]`, the reasons for not exact, that all trees agree, and what `report` asked |
 | `pages` | `plan`, `partitions`, `tree`, how many `pages` at most, fewer when a page that read no hit ends the list; perhaps `later_partitions`, which take their place from page two on | the hits and reasons of each page |
 | `askers` | `plan`, `partitions`, `tree`; `askers`, a list of sets of labels | for each: the hits, `undisclosed`, the documents known, the digest |
 | `fetch` | `partitions` whose passages have a `text`, or `null` where none is kept; the `labels` held now; `hits` and `bytes_at_most` as in the message | what is sent, and what is not with the reason |
 | `cover` | what each child was given and what it answered for | refused or not |
-| `children` | `plan`, `fresh`; for each child in `covers` the partitions it was given, and in `answers` what it sent: a message, a text, or `null` for silence | for each child the state its partitions got, or `null` where its answer was taken; the hits, how many partitions in each state, the missing ones, and whether they could have changed the list |
+| `children` | `plan`, `fresh`; for each child in `covers` the partitions it was given, and in `answers` what it sent: a message, a text, or `null` for silence; perhaps `id`, that of the question, which each answer's must then be; perhaps `report`: `why_not_exact` | for each child the state its partitions got, or `null` where its answer was taken; the hits, how many partitions in each state, the missing ones, whether they could have changed the list, and what `report` asked |
 | `beat` | `plan`, `partitions` under one merger, and in `beats` several values of `beat` | is it one `data_digest`, and the hits for each value |
 | `erase` | the `keys` to erase; those `kept` by law; the keys in the `current` generation, in each `retained` one and in each held by an open handle | `done`, `kept`, `pending`, as in `erased` |
 | `unlike` | two honest leaves, and what is changed in one | hits and reasons |
 | `fresh` | what the asker demands, the row of a copy, whose age may be `null` | `answered` or `too_old` |
 | `state` | code of a refusal | how the parent counts it |
 | `plan`, `message` | the plan or message (`message`, `text`, `bytes` in hexadecimal, or `spaces` put before it), perhaps what the instance `can`, and `now` | the code of the refusal, or `null` |
+
+A `canonical` text that no receiver reads expects `refused`, with the code, in place of the form.
+
+Of the kind `children`: V-CHILD-029 holds for every receiver, since the bound is list B's and needs no counting. V-CHILD-028, 030 and 031 show a receiver that recomputes, which is an asker that follows the SHOULD of SPEC-ANSWER-07 or a merger that chooses to. A merger that does not recompute passes such a hit on as it came, keeps every MUST, and is not measured by those three.
 
 In `partitions` a document's `values` may hold any value; those in `side` are side values, whose differences make two results (SPEC-DATA-17). A partition's `label_list` is what its owner declared (SPEC-RIGHTS-18); left out, nothing is declared.
 
@@ -64,6 +68,7 @@ These plans and messages pass their JSON Schema in any validator, and this speci
 | V-MSG-033, V-MSG-035: `plan_id`, and the cover | SPEC-PLAN-03, SPEC-MERGE-08 |
 | V-MSG-044 to V-MSG-049, V-MSG-053, V-MSG-075, V-MSG-087 to V-MSG-101, V-MSG-108: an answer that contradicts itself | SPEC-ANSWER-19 |
 | V-MSG-112: one document with two fates | SPEC-RIGHTS-14 |
+| V-MSG-114: a `cannot_speak` that names no protocol; a parent counts such a child as `invalid`, where it counted `mismatch` before, since what was sent is broken | SPEC-MSG-09 |
 
 Left out are the vectors given as `text`, `bytes` or `spaces`, whose fault lies in the JSON before any schema sees it, and those of the kind `children`, which need the question.
 
@@ -73,6 +78,16 @@ Expected scores and bounds come from exact fractions, rounded in whole numbers. 
 here the vector proves least. Random trees are recorded, so a run needs no random numbers.
 
 ## Changes
+
+**0.3, 24 December 2026** (S8-T11), after the [third outside reading](../../reviews/2026-12-24-durable-evolution-contract.md), before any 0.3 was approved, so the number stays:
+
+- **6 new vectors:** V-MSG-114 to V-MSG-119. A receiver now refuses as `invalid` a `cannot_speak` that names no protocol, and an entry of `protocols` that has not the form of `protocol`.
+- **No input and no expected value of an old vector changed.**
+
+**0.3, 24 December 2026** (S8-T10), after the [second outside reading](../../reviews/2026-12-24-research-design-extension.md), before any 0.3 was approved, so the number stays:
+
+- **18 new vectors:** V-CHILD-019 to V-CHILD-032 and V-CAN-009 to V-CAN-012. A `children` input may have `id` and `report`; a `canonical` vector may expect `refused`. `why_not_exact` gains `score_refused` (a working assumption).
+- **One old vector has a longer `about`:** V-TREE-015. **No input and no expected value of an old vector changed.**
 
 **0.3, 23 December 2026** (S8-T6), after the [second reading](../../reviews/2026-12-23-second-reading-spec-and-design.md):
 
