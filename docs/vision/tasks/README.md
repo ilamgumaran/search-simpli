@@ -1,6 +1,6 @@
 # The tasks
 
-**Status: Proposed. None is approved.** Some that need no decision and move nothing in the product are filed since 24 Dec 2026: T-04 ([S9-T1](../../tasks/S9-T1.md)), T-08 ([S9-T2](../../tasks/S9-T2.md)), the first two parts of T-10 ([S9-T4](../../tasks/S9-T4.md)) and T-13 (its two makers, [S9-T6](../../tasks/S9-T6.md), and its plain walk, [S9-T7](../../tasks/S9-T7.md)) are built and merged; in work is the first part of H0 ([S9-T3](../../tasks/S9-T3.md)). No other task below is started. Part of the [draft vision](../README.md), cut from the [order of work](../design/order.md) and the [test plan](../test-plan/by-step.md) by task S8-T5.
+**Status: Proposed. None is approved.** Some that need no decision and move nothing in the product are filed since 24 Dec 2026: T-04 ([S9-T1](../../tasks/S9-T1.md)), T-08 ([S9-T2](../../tasks/S9-T2.md)), the first two parts of T-10 ([S9-T4](../../tasks/S9-T4.md)) T-13 (its two makers, [S9-T6](../../tasks/S9-T6.md), and its plain walk, [S9-T7](../../tasks/S9-T7.md)) and H0 (the count on paper, [S9-T3](../../tasks/S9-T3.md)) are built and merged. No other task below is started. Part of the [draft vision](../README.md), cut from the [order of work](../design/order.md) and the [test plan](../test-plan/by-step.md) by task S8-T5.
 
 **How far to trust "ready":** it means that the author of the mends of S8-T9 knows of nothing a builder would have to invent. Twice before he and his like said so and a reader found otherwise.
 
@@ -42,7 +42,7 @@ No decision is needed and no earlier step is missing. In the order to start them
 | T-01 and T-11 | the test steps of `build.zig`: small, whoever is second joins them |
 | T-05 and T-06 | the test app |
 
-Work without a file here that is ready too, each a day or less and each an answer some step waits for: the rule for cutting a record (VQ-119, for D1); how wide a coarse step is (VQ-206, for D6); nested caps against one sort (VQ-102, for D5); the set of misspellings (D-MISS, for D7). The set of paraphrases (D-PARA, for C4) is larger, like a small C0.
+Work without a file here that is ready too, each a day or less and each an answer some step waits for: the rule for cutting a record (VQ-119, for D1); how wide a coarse step is (VQ-206, for D6); the set of misspellings (D-MISS, for D7). The set of paraphrases (D-PARA, for C4) is larger, like a small C0. Nested caps against one sort (VQ-102, for D5) was run on 24 Dec 2026 ([S9-T12](../../tasks/S9-T12.md)).
 
 ## Waiting on the maintainer
 
