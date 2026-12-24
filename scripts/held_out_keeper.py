@@ -16,6 +16,13 @@ attempt (`O.attempt-N.rows.json`) and what the scorer said on its error output (
 The scorer is a program of the caller's. It gets {"commit": H, "budgets": [...], "cases": [...]} on its input and answers
 {"results": {id: {budget: [new way complete, old way complete]}}}. It is trusted: it sees the held-out cases.
 
+An attempt is used from the moment its line is in the log: also when the run is interrupted, when the scorer ends with an
+error, and when its answer has the wrong form.
+
+The withholding of small totals looks at adding and subtracting, not at counting: when few cases are won, a total can
+still fix a case of a small overlap (at the planned sizes S9-T1's tester found this for a total over two cases in 1.02 %
+of runs at 2 % won, and in none from 10 % won).
+
 What the tool prints or raises never holds a question, an answer, a path of a case or a path given to it. It keeps honest
 people honest: whoever can open O can read it, and whoever can write the log can edit it.
 """
@@ -31,6 +38,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 from fractions import Fraction
@@ -81,12 +89,12 @@ def _no_constant(_):
     raise ValueError("not a number of JSON")
 
 
-def _parse(data: bytes, what: str):
+def _parse(data: bytes, what: str, after: str = ""):
     try:
         return json.loads(data.decode("utf-8"), object_pairs_hook=_no_duplicates, parse_constant=_no_constant)
     except (ValueError, RecursionError):
         pass
-    raise KeeperError(f"{what} is not UTF-8 JSON with each key once")
+    raise KeeperError(f"{what} is not UTF-8 JSON with each key once{after}")
 
 
 def _read(path: Path, what: str):
@@ -391,7 +399,7 @@ def _take_attempt(log: Path, attempt: int, commit: str, who: str, unwritten: tup
 
 
 def _results(output: bytes, ids: set) -> dict:
-    answer = _parse(output, "the scorer's answer")
+    answer = _parse(output, "the scorer's answer", "; the attempt is used")
     results = answer.get("results") if isinstance(answer, dict) else None
     budgets = {str(b) for b in BUDGETS}
 
@@ -400,7 +408,8 @@ def _results(output: bytes, ids: set) -> dict:
                 all(isinstance(p, list) and len(p) == 2 and all(isinstance(v, bool) for v in p) for p in row.values()))
 
     if not (isinstance(results, dict) and set(results) == ids and all(good(row) for row in results.values())):
-        raise KeeperError("the scorer's answer is not one pair of true or false for each budget of each held-out case")
+        raise KeeperError("the scorer's answer is not one pair of true or false for each budget of each held-out case; "
+                          "the attempt is used")
     return results
 
 
@@ -452,6 +461,8 @@ def run(record_path: Path, outside_path: Path, commit: str, attempt: int, who: s
     errors_path = _beside(outside, f".attempt-{attempt}.scorer-stderr")
     request = canonical({"commit": commit, "budgets": list(BUDGETS), "cases": [case for _, case in checked]})
 
+    if shutil.which(scorer[0]) is None:  # before the log's line: no scorer sees a case, so nobody has looked
+        raise KeeperError("the scorer's program cannot be found; no attempt is used")
     _take_attempt(log, attempt, commit, who, (rows_path, errors_path))
     try:
         done = subprocess.run(scorer, input=request, capture_output=True, check=False)
@@ -485,7 +496,9 @@ def _parser() -> _Parser:
     commands = parser.add_subparsers(dest="command", required=True)
     for name, options in (("freeze", ("cases", "record", "outside")), ("split", ("cases",)),
                           ("run", ("record", "outside", "commit", "attempt", "who"))):
-        sub = commands.add_parser(name, allow_abbrev=False)
+        sub = commands.add_parser(name, allow_abbrev=False, description=None if name != "run" else (
+            "An attempt is used from the moment its line is in the log: also when the run is interrupted, when the "
+            "scorer ends with an error, and when its answer has the wrong form."))
         for option in options:
             sub.add_argument(f"--{option}", required=True, type=int if option == "attempt" else str)
         if name == "run":

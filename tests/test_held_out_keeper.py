@@ -137,7 +137,88 @@ class Whole(Base):
             self.assertEqual(keeper.split_of(list(reversed(cases))), split)
 
 
+class Figures(Base):
+    """The printed text and the lost lists against figures that are set down here, not asked of the tool."""
+
+    # For each kind, its held-out cases in the order of the digest of their ids; a row for each budget.
+    # W: only the new way is complete, L: only the old way, E: both or neither.
+    MADE = {"alpha": (12, ("WWWWWLEE", "LWWWWWWE", "LLWEEEEE")),
+            "beta": (9, ("LWLEEE", "WWWLEE", "EWWWWL")),
+            "gamma": (6, ("EWLL", "LEEE", "WEEE"))}
+    TAMIL = {"alpha": 3, "beta": 2, "gamma": 1}  # that many of each kind's first
+    BUDGETS = (2000, 6000, 20000)
+    # (won, lost, equal) for each budget, counted from the rows above by hand.
+    TOTALS = (("all", 18, ((7, 5, 6), (9, 3, 6), (6, 3, 9))),
+              ("kind alpha", 8, ((5, 1, 2), (6, 1, 1), (1, 2, 5))),
+              ("group tamil", 6, ((4, 1, 1), (4, 2, 0), (3, 2, 1))),
+              ("kind beta", 6, ((1, 2, 3), (3, 1, 2), (4, 1, 1))),
+              ("kind gamma", 4, ((1, 2, 1), (0, 1, 3), (1, 0, 3))))
+
+    def made(self):
+        cases, lost = [], {str(b): [] for b in self.BUDGETS}
+        for kind, (count, rows) in self.MADE.items():
+            ids = sorted((f"{kind}-{n}" for n in range(count)), key=lambda i: hashlib.sha256(i.encode()).hexdigest())
+            tuning = count - len(rows[0])
+            for place, identity in enumerate(ids):
+                held = place - tuning
+                outcomes = {}
+                for budget, row in zip(self.BUDGETS, rows):
+                    letter = row[held] if held >= 0 else "E"
+                    outcomes[str(budget)] = {"W": [True, False], "L": [False, True],
+                                             "E": [held % 2 == 0] * 2}[letter]
+                    if held >= 0 and letter == "L":
+                        lost[str(budget)].append(identity)
+                case = {"id": identity, "kind": kind, "made_outcomes": outcomes}
+                if 0 <= held < self.TAMIL[kind]:
+                    case["groups"] = ["tamil"]
+                cases.append(case)
+        return cases, {budget: sorted(ids) for budget, ids in lost.items()}
+
+    def ends(self, won, lost, equal):
+        """The two ends of the interval by the closed form over the numbers of won and lost draws."""
+        n, ways = won + lost + equal, {}
+        for a in range(n + 1):
+            for b in range(n + 1 - a):
+                count = (math.factorial(n) // (math.factorial(a) * math.factorial(b) * math.factorial(n - a - b))
+                         * won ** a * lost ** b * equal ** (n - a - b))
+                ways[a - b] = ways.get(a - b, 0) + count
+
+        def point(share):
+            seen = 0
+            for total in sorted(ways):
+                seen += ways[total]
+                if seen * 1000 >= n ** n * share:
+                    return total
+        return point(25), point(975)
+
+    def test_whole_text_and_lost_lists(self):
+        cases, lost = self.made()
+        record, outside = self.frozen(cases)
+        expected = [f"held_out_keeper: attempt 1 at commit {COMMIT}", "held-out cases: 18"]
+        for name, size, counts in self.TOTALS:
+            expected.append(f"{name} ({size} cases)")
+            for budget, (won, lost_count, equal) in zip(self.BUDGETS, counts):
+                line = f"  budget {budget}: won {won}, lost {lost_count}, equal {equal}"
+                if name == "all":
+                    low, high = self.ends(won, lost_count, equal)
+                    line += (f"; difference {100 * (won - lost_count) / size:+.1f} points, "
+                             f"95 % interval {100 * low / size:+.1f} to {100 * high / size:+.1f}")
+                expected.append(line)
+        self.assertEqual(self.run_keeper(record, outside), "\n".join(expected))
+        rows = json.loads(outside.with_name("kept.json.attempt-1.rows.json").read_text(encoding="utf-8"))
+        self.assertEqual(rows["lost"], lost)
+
+
 class Digests(Base):
+    def test_two_freezes_of_the_same_cases_have_no_salt_in_common(self):
+        salts = []
+        for _ in range(2):
+            _, outside = self.frozen()
+            salts.append({e["id"]: e["salt"] for e in json.loads(outside.read_text(encoding="utf-8"))["cases"]})
+        self.assertEqual(set(salts[0]), set(salts[1]))
+        # The same ids and cases both times: a salt that follows from either would come again.
+        self.assertFalse(set(salts[0].values()) & set(salts[1].values()))
+
     def test_digest_is_over_sixteen_salt_bytes_and_the_case(self):
         record, outside = self.frozen()
         public = {x["id"]: x.get("sha256") for x in json.loads(record.read_text(encoding="utf-8"))["cases"]}
@@ -257,6 +338,30 @@ class Faults(Base):
                 self.run_keeper(record, outside, 2)
         with self.assertRaisesRegex(keeper.KeeperError, "no third"):
             self.run_keeper(record, outside, 2)
+
+    def test_a_program_that_cannot_be_found_uses_no_attempt(self):
+        record, outside = self.frozen()
+        log = outside.with_name("kept.json.log.jsonl")
+        for program in (str(self.tmp / "no-such-program"), "no-such-program-anywhere", str(self.tmp), str(self.scorer)):
+            with self.assertRaisesRegex(keeper.KeeperError, "cannot be found; no attempt is used"):
+                self.run_keeper(record, outside, 1, [program])
+            self.assertFalse(log.exists(), program)
+        self.run_keeper(record, outside, 1)
+
+    def test_a_program_that_starts_and_fails_uses_its_attempt(self):
+        for text, words in (("raise SystemExit(1)", "status 1; the attempt is used$"),
+                            ("print('no JSON')", "each key once; the attempt is used$"),
+                            ("print('{}')", "of each held-out case; the attempt is used$")):
+            record, outside = self.frozen()
+            with self.assertRaisesRegex(keeper.KeeperError, words):
+                self.run_keeper(record, outside, 1, [sys.executable, "-c", text])
+            log = outside.with_name("kept.json.log.jsonl").read_text(encoding="utf-8")
+            self.assertEqual(len(log.splitlines()), 1, text)
+
+    def test_the_help_of_run_says_when_an_attempt_is_used(self):
+        shown = " ".join(self.command("run", "--help").stdout.split())
+        self.assertIn("An attempt is used from the moment its line is in the log: also when the run is interrupted, "
+                      "when the scorer ends with an error, and when its answer has the wrong form.", shown)
 
     def test_torn_log_is_refused(self):
         record, outside = self.frozen()
