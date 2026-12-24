@@ -73,7 +73,7 @@ They stand beside the project's invariants INV-01 to INV-11 ([register](../requi
 | [architecture.md](architecture.md) | Layers, words, four sizes of network | Proposed | Not drawn from a running system |
 | [distributed-search.md](distributed-search.md) | One question, many instances | Proposed | Whether routing keeps the number asked small, above all for plain-language questions; the 10 ms and 1 % behind the arithmetic |
 | [writes-at-scale.md](writes-at-scale.md) | Ownership, copies, freshness, load | Proposed | The load table is arithmetic; nobody has shown a real library that needs segments |
-| [failure-register.md](failure-register.md) | 113 ways to fail | Open; four of them wait for design before the network | What nobody thought of |
+| [failure-register.md](failure-register.md) | 114 ways to fail | Open; four of them wait for design before the network | What nobody thought of |
 | [hardware-adaptation.md](hardware-adaptation.md) | Detection, choice, switch, proof | Proposed | The gain on a phone is unknown |
 | [zig-feasibility.md](zig-feasibility.md) | What Zig 0.16.0 can do, as run | Checked on one Mac | x86-64 and phones not run |
 | [use-cases.md](use-cases.md) | What each kind of search needs, and how quality is measured | Proposed | No user of commerce, music or banking was asked |
