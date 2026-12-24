@@ -1,0 +1,81 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.local/vision/spec/refusal.schema.json",
+ "title": "refusal",
+ "description": "An answer that says no. Draft, Proposed.",
+ "type": "object",
+ "required": [
+  "type",
+  "protocol",
+  "id",
+  "code",
+  "reason",
+  "retry_ms",
+  "protocols"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "type": {
+   "const": "refusal"
+  },
+  "protocol": {
+   "type": "string",
+   "minLength": 3,
+   "maxLength": 9,
+   "pattern": "^[0-9]{1,4}\\.[0-9]{1,4}$"
+  },
+  "id": {
+   "type": "string",
+   "description": "The asker's name for this exchange.",
+   "minLength": 1,
+   "maxLength": 64,
+   "pattern": "^[A-Za-z0-9_-]+$"
+  },
+  "code": {
+   "enum": [
+    "busy",
+    "no_retry_busy",
+    "not_allowed",
+    "cannot_run_plan",
+    "cannot_speak",
+    "too_expensive",
+    "no_time",
+    "no_depth",
+    "too_old",
+    "unknown_partition",
+    "invalid"
+   ]
+  },
+  "reason": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "For people. It names nothing the asker may not know.",
+   "minLength": 1,
+   "maxLength": 500
+  },
+  "retry_ms": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "minimum": 0,
+   "maximum": 86400000
+  },
+  "protocols": {
+   "type": "array",
+   "minItems": 0,
+   "maxItems": 16,
+   "items": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 9
+   }
+  },
+  "extra": {
+   "type": "object",
+   "description": "The only place where a field not known may stand. A receiver that does not know a field here ignores it and passes it on."
+  }
+ }
+}

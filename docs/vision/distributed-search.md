@@ -16,7 +16,9 @@ follow from the stated assumptions. They are not measurements.
 
 ## 2. How many devices can one question reach?
 
-The brief asks for a search "across hundreds and thousands of devices in parallel". **That can be had.** What cannot be had is every question to every one of
+**A limit that stands before all of this section:** the specification lets one question reach at most **1,000 instances**, mergers counted, since the right that travels with it names each receiver ([SPEC-RIGHTS-19](spec/09-rights-ownership-freshness.md); [VD-94](decisions.md#asked-after-the-outside-review)). What follows says what the devices' *time* would bear. For everything here above 1,000, the "several thousand" as well as the wide question, a way to allow it is missing and **open before phase 7** ([VQ-311](open-questions.md)).
+
+The brief asks for a search "across hundreds and thousands of devices in parallel". **By the devices' time that can be had.** What cannot be had is every question to every one of
 *millions*. The line between the two is arithmetic, and it lies near ten thousand.
 
 ### The budget
@@ -41,7 +43,7 @@ The work grows with the **square** of the devices, since both the askers and the
 | Size ([architecture](architecture.md#6-four-sizes-of-network)) | An ordinary question goes to | At most, per question |
 | --- | --- | --- |
 | **Circle** | Every device that is awake, and the helper for those asleep | About ten |
-| **Managed devices** | **Every device that is awake and powered, in parallel, up to several thousand**; helpers for the rest. Routing makes it cheaper and is not needed for it to work | Thousands |
+| **Managed devices** | **Every device that is awake and powered, in parallel:** 1,000 as specified, several thousand by the arithmetic; helpers for the rest. Routing makes it cheaper and is not needed for it to work | Thousands |
 | **Fleet** | Every partition that may match; all of them if need be. Servers give all their cores: 1,000 servers of 16 cores can answer some 1,600 such questions a second even with no routing (*arithmetic*) | Thousands of servers |
 | **Millions** | The partitions routing names, or helpers holding their data | As the question allows; everyone only as a wide question |
 
@@ -50,7 +52,7 @@ The work grows with the **square** of the devices, since both the askers and the
 A question may ask for **everyone**: an auditor's, a safety recall's, a language model's that gathers evidence and has time. It is a mode with a name, `reach: "wide"`, and not a default.
 
 - **It is patient.** Its time is minutes or hours. Devices asleep find it at their helper when they wake. The answer comes in rounds, and its coverage grows: "61 % after a minute, 88 % after a day".
-- **It needs a right of its own**, given by the realm, and names a purpose the owners can see.
+- **It needs a right of its own**, given by the realm, and names a purpose the owners can see. *What such a right looks like is not designed: the one there is names at most 1,000 receivers.*
 - **The realm has a budget for all wide questions together**, counted in seconds of device time. With 1 % of a core per device and 10 ms a search, that is 86,400 wide questions a day, about one a second, **whatever the size of the network**
   (*arithmetic*). For a million people that is one each in about twelve days. For phones on battery the first limit is ten a day for the whole realm.
 - **Its cost is shown before it is sent.** For a million devices and k = 10: about 2.8 core-hours, 2 GB from the leaves, 0.2 MB at the asker through a tree of width 100. With k = 100, ten times the bytes.
@@ -59,7 +61,7 @@ A question may ask for **everyone**: an auditor's, a safety recall's, a language
 
 ### The rules that follow
 
-- **Route where it pays.** Up to several thousand powered devices, asking all is allowed. Above, the number asked depends on where answers can be.
+- **Route where it pays.** Up to several thousand powered devices, asking all is affordable (and up to 1,000 it can be said in a message today). Above, the number asked depends on where answers can be.
 - **Bring sleeping devices' data to helpers** before the question comes, if the owner allows it.
 - **Never promise "all".** Promise "exact over these", and name the rest.
 
@@ -462,7 +464,7 @@ The same code, on one phone with one partition, is steps 1, 3 and 6 with a list 
 | The answer is exact in full | When every partition answered, was skipped safely, or could not have changed it | A map that is not complete |
 | Missing parts are named or counted | Always inside a realm | Open federation: only for those asked |
 | Same **plan**, same data, same answer, on any hardware and tree | Class A, when the same partitions answer | When time cuts different parts; when two askers make two plans of the same words ([section 3](#3-one-ruler-the-plan-travels-with-the-question)) |
-| Several thousand powered devices asked in parallel | Managed devices and fleets, under the budget of [section 2](#2-how-many-devices-can-one-question-reach) | Phones on battery; millions, except as a wide question |
+| Several thousand powered devices asked in parallel *(1,000 as specified, the rest open: VQ-311)* | Managed devices and fleets, under the budget of [section 2](#2-how-many-devices-can-one-question-reach) | Phones on battery; millions, except as a wide question |
 | Every result has its origin | Always | |
 | An answer by the deadline | The asker always answers, perhaps with little | That it is complete |
 | An exact global ranking over millions of devices in a fixed time | **Never.** Not by us, and we found nobody who has it | |

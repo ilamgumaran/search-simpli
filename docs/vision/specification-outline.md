@@ -1,5 +1,7 @@
 # The specification, in outline
 
+**The full draft, with numbered rules and test vectors that run, is in [`spec/`](spec/README.md).** This page stays as the short form; where the two differ, the draft says why.
+
 **Status: Proposed.** Part of the [draft vision](README.md). An outline: names, numbers and encodings here are placeholders until each part is written, tested and approved. Nothing binds a build.
 
 **Aim.** Someone who has never seen our code, on a device and in a language of their choice, can build an instance that joins others, and can **prove** it by running a suite. MUST, SHOULD and MAY are

@@ -57,7 +57,7 @@ For a network with copies and for large bodies of read text: yes. **For today's 
 | | Many read files | Shaped like the project's phone |
 | --- | --- | --- |
 | The index | 100,000 invented files, all read, with an unusually large vocabulary | About 1,700 read files, 80,000 waiting entries (names known, text not fetched) |
-| One small change writes | 166.9 MB ([measured baseline](../measured-baseline.md)) | 24.4 MB, of which 19.3 MB (79 %) is the **waiting list**, held in two places ([S6-T58](../tasks/S6-T58.md)) |
+| One small change writes | 166.9 MB ([measured baseline](../measured-baseline.md); 7 December, not taken again since the write path changed) | 24.4 MB, of which 19.3 MB (79 %) is the **waiting list**, held in two places ([S6-T58](../tasks/S6-T58.md)) |
 | Would segments for documents help? | Yes, greatly | Little. The list would still be rewritten |
 | What the measurements point at | Bytes | **Memory.** Updates were 3.2 % of the phone's round (S6-T58, rulings 11 and 12) |
 

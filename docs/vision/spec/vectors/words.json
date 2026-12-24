@@ -1,0 +1,15 @@
+{"form": 1, "suite": "0.3", "part": "words", "status": "Proposed",
+ "vectors": [
+  {"id": "V-TEXT-001", "kind": "words", "rules": ["SPEC-TEXT-04", "SPEC-TEXT-06"], "about": "Letters and digits hold together; a hyphen ends a word.", "input": {"text": "The x-ray room, 2nd floor"}, "expected": {"words": ["the", "x", "ray", "room", "2nd", "floor"]}},
+  {"id": "V-TEXT-002", "kind": "words", "rules": ["SPEC-TEXT-03"], "about": "One letter written two ways is one word after NFC.", "input": {"text": "cafe\u0301 caf\u00e9"}, "expected": {"words": ["caf\u00e9", "caf\u00e9"]}},
+  {"id": "V-TEXT-003", "kind": "words", "rules": ["SPEC-TEXT-04"], "about": "Tamil vowel signs are marks and stay inside the word.", "input": {"text": "\u0b95\u0ba3\u0bbf\u0ba9\u0bbf"}, "expected": {"words": ["\u0b95\u0ba3\u0bbf\u0ba9\u0bbf"]}},
+  {"id": "V-TEXT-004", "kind": "words", "rules": ["SPEC-TEXT-03"], "about": "A variation selector is dropped; the enclosing mark ends the word.", "input": {"text": "1\ufe0f\u20e3 step"}, "expected": {"words": ["1", "step"]}},
+  {"id": "V-TEXT-005", "kind": "words", "rules": ["SPEC-TEXT-06"], "about": "Simple folding keeps the sharp s: these are two words here. A planner may join them in a group.", "input": {"text": "Stra\u00dfe STRASSE"}, "expected": {"words": ["stra\u00dfe", "strasse"]}},
+  {"id": "V-TEXT-006", "kind": "words", "rules": ["SPEC-TEXT-06"], "about": "A capital whose folding is longer than one character stays as it is.", "input": {"text": "\u0130stanbul"}, "expected": {"words": ["\u0130stanbul"]}},
+  {"id": "V-TEXT-007", "kind": "words", "rules": ["SPEC-TEXT-05"], "about": "A joiner between letters stays; one at the end does not.", "input": {"text": "\u0915\u094d\u200d\u0937 \u0915\u200d "}, "expected": {"words": ["\u0915\u094d\u200d\u0937", "\u0915"]}},
+  {"id": "V-TEXT-008", "kind": "words", "rules": ["SPEC-TEXT-04"], "about": "An underline is no letter; a raised two is a digit of the kind No.", "input": {"text": "snake_case a\u00b2"}, "expected": {"words": ["snake", "case", "a\u00b2"]}},
+  {"id": "V-TEXT-009", "kind": "words", "rules": ["SPEC-TEXT-04"], "about": "No text, no words.", "input": {"text": ""}, "expected": {"words": []}},
+  {"id": "V-TEXT-010", "kind": "words", "rules": ["SPEC-TEXT-04"], "about": "Signs alone give no word.", "input": {"text": "\u2014 \u2026 !"}, "expected": {"words": []}},
+  {"id": "V-TEXT-011", "kind": "words", "rules": ["SPEC-TEXT-04"], "about": "A script without spaces stays one word. A known weakness, and the same everywhere.", "input": {"text": "\u6771\u4eac\u90fd"}, "expected": {"words": ["\u6771\u4eac\u90fd"]}},
+  {"id": "V-TEXT-012", "kind": "words", "rules": ["SPEC-TEXT-06"], "about": "Both small forms of sigma fold to one.", "input": {"text": "\u03a3\u03af\u03c3\u03c5\u03c6\u03bf\u03c2"}, "expected": {"words": ["\u03c3\u03af\u03c3\u03c5\u03c6\u03bf\u03c3"]}}
+]}
