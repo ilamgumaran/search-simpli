@@ -27,9 +27,10 @@ What stands in for what the text asks of a whole system:
   form: the place (the order values and the key) and the groups shown. It has no
   `plan_id` and no digests, and it assumes that the asker read every hit.
 
-No fraction is made anywhere. A number written with a point or an exponent is
-read by its digits: it is the whole number it equals (SPEC-PLAN-17), or it is
-kept as text.
+A number of JSON is read as part 8 says (SPEC-MSG-05): the binary64 number
+nearest to what is written. Where that is whole, it is the whole number; else
+the text is kept. Only the reader (`number_of`, `binary32_units`) touches a
+fraction: what the walk compares, sorts and counts is whole numbers and texts.
 
 Usage:
     python3 scripts/plain_walk.py CATALOGUE PLAN
@@ -38,6 +39,7 @@ object. The answer is JSON on standard output. Exit 2 for what is refused.
 """
 import json
 import re
+import struct
 import sys
 from pathlib import Path
 
@@ -55,8 +57,10 @@ PLAN_FIELDS = ("scoring", "collection", "fields_version", "analyzer", "cutter", 
                "counts_version", "after", "extra")
 REQUIRED_FIELDS = ("scoring", "collection", "fields_version", "analyzer", "cutter", "k")
 SCORING = "bm25-w1"
-# The two spellings of the default of `k1`, 1.2 as binary32 (part 4, section 1).
-DEFAULT_K1 = ("1.2", "1.2000000476837158")
+# A binary32 number is a whole count of 2^-149; so are these (see `binary32_units`).
+UNIT_BITS = 149
+# The default of `k1`, 1.2 as binary32: 10066330 / 2^23.
+DEFAULT_K1_UNITS = 10066330 * 2 ** (UNIT_BITS - 23)
 # SPEC-MERGE-17.
 CURSOR_GROUPS = 1000
 
@@ -78,30 +82,40 @@ def cannot(message: str) -> Refused:
     return Refused("cannot_run_plan", message)
 
 
-# --- reading JSON without a fraction ----------------------------------------
+# --- reading JSON -------------------------------------------------------------
 
 
 class NotWhole(str):
-    """A JSON number that is no whole number, kept as it was written."""
+    """A JSON number whose value is not whole, kept as it was written."""
 
 
 def number_of(text: str):
-    """The whole number a JSON number with a point or an exponent equals
-    (SPEC-PLAN-17: 1 and 1.0 are one value), or else its text."""
-    sign, whole, part, power = re.fullmatch(r"(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?", text).groups()
-    digits = int(whole + (part or ""))
-    shift = int(power or "0") - len(part or "")
-    if digits == 0:
-        return 0
-    if shift > 100 or -shift > len(whole + (part or "")):
+    """SPEC-MSG-05: the value of a number is the binary64 number nearest to what
+    is written, ties to even. A whole value is that whole number (7, 7.0 and
+    70e-1 are one), at most 2^53 - 1 either way; else the text is kept."""
+    value = float(text)
+    if value in (float("inf"), float("-inf")):
+        raise invalid("a number too large for binary64")  # SPEC-MSG-02
+    if not value.is_integer():
         return NotWhole(text)
-    if shift < 0:
-        digits, rest = divmod(digits, 10 ** -shift)
-        if rest:
-            return NotWhole(text)
-    else:
-        digits *= 10 ** shift
-    return -digits if sign else digits
+    if abs(int(value)) > LIMIT:
+        raise invalid("a whole number beyond 2^53 - 1")  # SPEC-MSG-05
+    return int(value)
+
+
+def binary32_units(number):
+    """SPEC-MSG-06: a number is a binary32 number only if the binary64 number
+    nearest to it is one. It is then given as a whole count of 2^-149, and
+    otherwise as None."""
+    value = float(number)
+    try:
+        held = struct.unpack("<f", struct.pack("<f", value))[0]
+    except OverflowError:
+        return None
+    if held != value:
+        return None
+    top, bottom = value.as_integer_ratio()
+    return top * (2 ** UNIT_BITS // bottom)
 
 
 def once_each(pairs: list) -> dict:
@@ -118,7 +132,8 @@ def no_constant(text: str):
 
 def read_json(text: str):
     try:
-        return json.loads(text, parse_float=number_of, parse_constant=no_constant, object_pairs_hook=once_each)
+        return json.loads(text, parse_float=number_of, parse_int=number_of, parse_constant=no_constant,
+                          object_pairs_hook=once_each)
     except Refused:
         raise
     except (ValueError, RecursionError) as fault:
@@ -299,24 +314,10 @@ def check_filter(one, fields: dict) -> dict:
 
 
 def check_step(step) -> None:
-    """A binary32 number from 2^-10 to 2^20 (the exact form), in whole numbers:
-    the step is digits / 10^places."""
-    digits, places = 0, 0
-    if type(step) is int:
-        digits = step
-    elif type(step) is NotWhole and len(step) <= 64:
-        sign, whole, part, power = re.fullmatch(r"(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?", step).groups()
-        places = len(part or "") - int(power or "0")
-        if not sign and 0 < places <= 64:
-            digits = int(whole + (part or ""))
-    scale = 10 ** places
-    if digits <= 0 or digits * 2 ** 10 < scale or digits > scale * 2 ** 20 or digits % 5 ** places:
+    """A binary32 number (SPEC-MSG-06) from 2^-10 to 2^20 (the exact form)."""
+    units = binary32_units(step) if type(step) in (int, NotWhole) else None
+    if units is None or not 2 ** (UNIT_BITS - 10) <= units <= 2 ** (UNIT_BITS + 20):
         raise invalid("a step is a binary32 number from 2^-10 to 2^20")
-    odd = digits // 5 ** places
-    while odd % 2 == 0:
-        odd //= 2
-    if odd >= 2 ** 24:
-        raise invalid("a step is exactly a binary32 number")
 
 
 def check_order(order, fields: dict) -> list:
@@ -400,8 +401,8 @@ def check_cursor(cursor, order: list, cap) -> None:
         if entry["by"] == "value":
             if not (value is None or is_whole(value)):
                 raise invalid("the place of a value is a whole number or null")
-        elif not (is_whole(value) and value >= 0):
-            raise invalid("the place of a score or a step is 0 or more")
+        elif not (is_whole(value) and value >= 0 and (entry["by"] != "score" or binary32_units(value) is not None)):
+            raise invalid("the place of a score or a step is 0 or more")  # a score is binary32
     names = []
     for row in check_list(cursor["groups"], 0, CURSOR_GROUPS, "the groups of a cursor"):
         name, number = check_list(row, 2, 2, "a group of a cursor")
@@ -428,8 +429,12 @@ def check_plan(plan, fields: dict) -> dict:
         raise invalid("extra is an object")
     check_count(plan["k"], 1000, "k")  # SPEC-PLAN-07
 
-    k1 = plan.get("k1")
-    if ("k1" in plan and not (type(k1) is NotWhole and k1 in DEFAULT_K1)) or plan.get("norms", {}) != {} \
+    k1_units = DEFAULT_K1_UNITS
+    if "k1" in plan:
+        k1_units = binary32_units(plan["k1"]) if type(plan["k1"]) in (int, NotWhole) else None
+        if k1_units is None:
+            raise invalid("k1 is a binary32 number")  # SPEC-MSG-06: `1.2` is none
+    if k1_units != DEFAULT_K1_UNITS or plan.get("norms", {}) != {} \
             or plan.get("groups", []) != [] or plan.get("title_part") is not None or plan.get("vector") is not None:
         raise Refused("not_in_this_walk", "a plan with words, weights or a vector")
     if plan.get("counts_version") is not None and not is_name(plan["counts_version"], 128):

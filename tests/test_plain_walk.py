@@ -326,9 +326,9 @@ class RefusalTests(unittest.TestCase):
             self.assertEqual(ask_model(world, one), [{"refused": kind}], repr(one))
 
     def test_a_step_is_a_binary32_number_in_its_range(self) -> None:
-        for text in ("2", "0.5", "1048576", "0.0009765625", "1.25", "2.0"):
+        for text in ("2", "0.5", "1048576", "0.0009765625", "1.25", "2.0", "1.100000023841858"):
             ask(plan(order=[{"by": "score_step", "step": plain_walk.read_json(text)}]))
-        for text in ("0", "-1", "-0.5", "0.1", "0.0001", "1048577", "16777217", "1e999999", '"2"', "true"):
+        for text in ("0", "-1", "-0.5", "0.1", "1.1", "0.0001", "1048577", "16777217", '"2"', "true"):
             self.refused(plan(order=[{"by": "score_step", "step": plain_walk.read_json(text)}]))
 
     def test_cursor_and_asker(self) -> None:
@@ -338,6 +338,9 @@ class RefusalTests(unittest.TestCase):
                       {"place": place, "groups": [["x", 1]]}):
             self.refused(plan(after=after))
         self.refused(plan(group_cap={"by": "product", "most": 1}, after={"place": place, "groups": [["x", 2]]}))
+        # A score in a place is a binary32 number (SPEC-MSG-06, SPEC-PLAN-21).
+        self.refused(plan(after={"place": {"order": [16777217], "key": "p/1"}, "groups": []}))
+        ask(plan(after={"place": {"order": [16777216], "key": "p/1"}, "groups": []}))
         self.refused(plan(at_asker={"show": 1001, "cap": None}))
         self.assertEqual(ask(plan(at_asker={"show": 1, "cap": {"by": "hash", "most": 1}})), ask(plan()))
 
@@ -355,14 +358,25 @@ class RefusalTests(unittest.TestCase):
 class JsonTests(unittest.TestCase):
     def test_a_number_with_a_point_is_read_by_its_digits(self) -> None:
         for text, value in (("1.0", 1), ("-0.0", 0), ("1e2", 100), ("2500e-2", 25), ("-1.5E1", -15),
-                            ("9007199254740991.0", LIMIT)):
+                            ("9007199254740991.0", LIMIT), ("-9007199254740991", -LIMIT),
+                            # SPEC-MSG-05: the nearest binary64 number is the value.
+                            ("1.0000000000000000001", 1), ("1e-400", 0), ("9007199254740991.4", LIMIT)):
             got = plain_walk.read_json(text)
             self.assertEqual((type(got), got), (int, value), text)
-        for text in ("0.5", "1e-1", "1.0000000000000000001", "1e999999"):
+        for text in ("0.5", "1e-1", "1.100000023841858"):
             self.assertIs(type(plain_walk.read_json(text)), plain_walk.NotWhole, text)
 
+    def test_a_binary32_number(self) -> None:
+        units = 2 ** plain_walk.UNIT_BITS
+        for text, held in (("1", units), ("0.5", units // 2), ("1.2000000476837158", plain_walk.DEFAULT_K1_UNITS),
+                           ("1.20000004768371582", plain_walk.DEFAULT_K1_UNITS), ("1.2", None), ("16777217", None),
+                           ("1e39", None)):
+            number = plain_walk.read_json(text) if text != "1e39" else plain_walk.NotWhole(text)
+            self.assertEqual(plain_walk.binary32_units(number), held, text)
+
     def test_what_is_no_json_of_ours(self) -> None:
-        for text in ("NaN", "Infinity", '{"a":1,"a":2}', "{", ""):
+        for text in ("NaN", "Infinity", "1e400", "9007199254740992", "-9007199254740992.0", "9007199254740991.5",
+                     "1" * 5000, '{"a":1,"a":2}', "{", ""):
             with self.assertRaises(plain_walk.Refused):
                 plain_walk.read_json(text)
 
@@ -465,8 +479,12 @@ class CommandTests(unittest.TestCase):
                 self.assertNotEqual(json.loads(planted.stdout)["hits"], expected)
 
     def test_no_fraction_in_the_script(self) -> None:
+        """Only the reader of JSON may touch one (SPEC-MSG-05 and 06 read by binary64)."""
+        reader = {"number_of", "binary32_units"}
         tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
+        kept = [node for node in tree.body if not (isinstance(node, ast.FunctionDef) and node.name in reader)]
+        self.assertEqual(len(tree.body) - len(kept), len(reader), "the reader's functions have moved")
+        for node in (inner for outer in kept for inner in ast.walk(outer)):
             if isinstance(node, ast.Constant):
                 self.assertNotIsInstance(node.value, float, f"line {node.lineno}")
             if isinstance(node, (ast.BinOp, ast.AugAssign)):
@@ -592,9 +610,9 @@ SINGLE_FAULTS = tuple(
         ("Weight", "is", 1), ("price", "near", 1), ("price", "below", "1"), ("price", "below", LIMIT + 1),
         ("brand", "starts_with", ""), ("brand", "starts_with", 19), ("brand", "exists", 1), ("brand", "is", None),
         ("brand", "is", ["a"]), ("brand", "is", "a" * 1025), ("brand", "in", []), ("brand", "in", "Aba"),
-        ("brand", "in", ["a"] * 257))]
+        ("brand", "in", ["a"] * 257), ("a" * 65, "is", 1))]
     + [(only(name, op, to), "cannot_run_plan") for name, op, to in (
-        ("weight", "is", 1), ("brand", "below", 1), ("new", "at_least", 1), ("price", "starts_with", "5"),
+        ("a" * 64, "is", 1), ("weight", "is", 1), ("brand", "below", 1), ("new", "at_least", 1), ("price", "starts_with", "5"),
         ("brand", "is", 3), ("new", "is", 1), ("price", "not_in", ["500"]))]
     + [(plan(order=order), "invalid") for order in (
         [], [{"by": "score"}, {"by": "score"}], [by("price"), by("price", "descending")],
@@ -633,6 +651,167 @@ HAND_PLANS = tuple(
         facet("price", "groups", ranges=[[None, 500], [500, None], [901, 902]])])
        for k in (2, 1000) for name in ("product", "new", "stock", "document", "brand") for most in (1, 2)]
     + [plan(k=2, facets=[facet("price", "groups", most=1), facet("seen"), facet("stock", "groups")])])
+
+
+# --- a second catalogue by hand: what only bytes and whole numbers tell apart -
+
+COMPOSED, DECOMPOSED = "\u00e9", "e\u0301"  # one letter after normalising, two tags
+WIDE_Z, GOTHIC_A = "p/\uff5a", "p/\U0001d51e"  # by UTF-8 in this order, by UTF-16 units the other
+EDGE_RECORDS = [
+    record("p/1", brand=COMPOSED, price=16777217),  # one binary32 number with the next
+    record("p/2", brand=DECOMPOSED, price=16777216),
+    record("p/3", brand="Aba"),
+    record("p/4", brand="Aba "),
+    record("p/5", brand=""),
+    record("p/6", brand=""),
+    record(GOTHIC_A),
+    record(WIDE_Z),
+]
+EDGE_KEYS = ["p/1", "p/2", "p/3", "p/4", "p/5", "p/6", WIDE_Z, GOTHIC_A]
+BY_PRICE = ["p/2", "p/1", "p/3", "p/4", "p/5", "p/6", WIDE_Z, GOTHIC_A]
+
+
+class EdgeTests(unittest.TestCase):
+    def check(self, one: dict, expected: list) -> None:
+        """The hits by hand, and the model's answer to the same plan."""
+        self.assertEqual(plain_walk.answer(DECLARATION, EDGE_RECORDS, one)["hits"], expected, repr(one))
+        self.assertEqual(ask_walk(DECLARATION, EDGE_RECORDS, one),
+                         ask_model(model_world(DECLARATION, EDGE_RECORDS), one), repr(one))
+
+    def test_keys_stand_by_their_utf8_bytes(self) -> None:
+        self.check(plan(), EDGE_KEYS)
+        got = pages(DECLARATION, EDGE_RECORDS, plan(k=7))
+        self.assertEqual([one["hits"] for one in got], [EDGE_KEYS[:7], EDGE_KEYS[7:], []])
+
+    def test_a_tag_is_not_normalised(self) -> None:
+        self.check(only("brand", "is", COMPOSED), ["p/1"])
+        self.check(only("brand", "is", DECOMPOSED), ["p/2"])
+
+    def test_a_tag_keeps_its_spaces(self) -> None:
+        self.check(only("brand", "is", "Aba"), ["p/3"])
+        self.check(only("brand", "is", "Aba "), ["p/4"])
+
+    def test_numbers_are_whole_and_not_binary32(self) -> None:
+        self.check(only("price", "is", 16777216), ["p/2"])
+        self.check(only("price", "above", 16777216), ["p/1"])
+        self.check(plan(order=[by("price")]), BY_PRICE)
+        self.assertEqual(plain_walk.answer(DECLARATION, EDGE_RECORDS, plan(facets=[facet("price")]))
+                         ["facets"][0]["rows"], [["16777216", 1], ["16777217", 1]])
+
+    def test_the_empty_tag_is_a_group_that_can_be_full(self) -> None:
+        self.check(plan(group_cap={"by": "brand", "most": 1}), [key for key in EDGE_KEYS if key != "p/6"])
+
+    def test_an_order_holds_eight_entries_and_no_ninth(self) -> None:
+        names = [f"n{number}" for number in range(7)]
+        wide = {"fields": [{"id": number + 1, "name": name, "type": "whole"} for number, name in enumerate(names)]}
+        records = [record("p/1", n0=1)]
+        entries = [{"by": "score"}, {"by": "score_step", "step": 1}] + [by(name) for name in names]
+        world = model_world(wide, records)
+        eight, nine = plan(order=entries[:8]), plan(order=entries)
+        self.assertEqual(len(entries), 9)
+        self.assertEqual(ask_walk(wide, records, eight)[0]["hits"], ["p/1"])
+        self.assertEqual(ask_walk(wide, records, eight), ask_model(world, eight))
+        self.assertEqual(ask_walk(wide, records, nine), [{"refused": "invalid"}])
+        self.assertEqual(ask_model(world, nine), [{"refused": "invalid"}])
+
+
+# --- plans as text, each side reading with its own reader ----------------------
+
+
+def as_text(more: str = "", k: str = "1000") -> str:
+    """A plan written out, with `more` members after `k`."""
+    return ('{"scoring":"bm25-w1","collection":"shop","fields_version":1,"analyzer":"analyzer-v2",'
+            f'"cutter":"record-v1","k":{k}{"," if more else ""}{more}}}')
+
+
+def step_text(step: str) -> str:
+    return as_text(f'"order":[{{"by":"score_step","step":{step}}}]')
+
+
+def price_text(op: str, to: str) -> str:
+    return as_text(f'"filters":[{{"value":"price","op":"{op}","to":{to}}}]')
+
+
+TEXT_PLANS = tuple(
+    [step_text(step) for step in ("1.100000023841858", "1.1", "1.25", "0.5", "2.0", "20e-1", "0.0009765625",
+                                  "1048576.00000000000001", "1048577", "16777217")]
+    + [price_text(op, to) for op, to in (
+        ("is", "1.00000000000000001"), ("is", "1e-400"), ("is", "-0.0"), ("is", "5e2"), ("is", "NaN"),
+        ("at_most", "500.00000000000000001"), ("below", "99.99"), ("at_least", "-9007199254740991"),
+        ("at_least", "-9007199254740992"), ("at_most", "9007199254740991"), ("at_most", "9007199254740991.4"),
+        ("at_most", "9007199254740991.5"), ("at_most", "9007199254740992"), ("at_most", "9007199254740992.0"),
+        ("at_most", "1e400"), ("above", "-Infinity"))]
+    + [as_text('"k1":1.2'), as_text('"k1":1.2000000476837158'), as_text('"k1":1.20000004768371582')]
+    + [as_text(k="5.0"), as_text(k="5.00000000000000001"), as_text(k="5.5"), as_text('"k":2'),
+       as_text('"filters":[{"value":"price","op":"is","to":1,"to":2}]'),
+       as_text('"group_cap":{"by":"product","most":1.0}'),
+       as_text('"facets":[{"value":"price","most":1.5,"counted":"documents","adds_up":true}]'),
+       as_text('"facets":[{"value":"price","most":3,"counted":"documents","adds_up":true,'
+               '"ranges":[[null,5e2],[500.0,null]]}]'),
+       as_text('"extra":{"a":9007199254740991}'), as_text('"extra":{"a":9007199254740992}'),
+       as_text('"extra":{"a":0.1}'), "{", "[]"]
+)
+
+# The texts the two still answer otherwise: what the model says, and the walk.
+ANSWERED = "answered"
+LEFT = {
+    as_text('"extra":{"a":"\\ud800"}'): ("invalid", ANSWERED),  # SPEC-MSG-04
+    as_text('"extra":{"a":' + "[" * 40 + "]" * 40 + "}"): ("invalid", ANSWERED),  # SPEC-MSG-03
+    as_text('"groups":null'): ("invalid", "not_in_this_walk"),
+    as_text('"norms":null'): ("invalid", "not_in_this_walk"),
+}
+
+
+def read_and_ask_model(world: tuple, text: str) -> list:
+    try:
+        one = model.read_json(text.encode("utf-8"))
+    except model.Refused as refusal:
+        return [{"refused": refusal.code}]
+    if type(one) is not dict:  # the model's reader takes any JSON; a plan is an object
+        try:
+            model.check_plan(one)
+        except model.Refused as refusal:
+            return [{"refused": refusal.code}]
+    return ask_model(world, one)
+
+
+def read_and_ask_walk(declaration: dict, records: list, text: str) -> list:
+    try:
+        one = plain_walk.read_json(text)
+    except plain_walk.Refused as refusal:
+        return [{"refused": refusal.kind}]
+    if type(one) is not dict:
+        try:
+            plain_walk.answer(declaration, records, one)
+        except plain_walk.Refused as refusal:
+            return [{"refused": refusal.kind}]
+    return ask_walk(declaration, records, one)
+
+
+class TextTests(unittest.TestCase):
+    """Each side reads the text itself: a number is read as part 8 says."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.records = RECORDS + [record("p/6", price=1), record("p/7", price=0), record("p/8", price=LIMIT),
+                                 record("p/9", price=-LIMIT)]
+        cls.world = model_world(DECLARATION, cls.records)
+
+    def test_the_same_answer_or_the_same_refusal(self) -> None:
+        self.assertGreaterEqual(len(TEXT_PLANS), 30)
+        kinds = Counter()
+        for text in TEXT_PLANS:
+            theirs = read_and_ask_model(self.world, text)
+            self.assertEqual(read_and_ask_walk(DECLARATION, self.records, text), theirs, text)
+            kinds[theirs[0].get("refused", ANSWERED)] += 1
+        self.assertGreater(kinds[ANSWERED], 15)
+        self.assertGreater(kinds["invalid"], 15)
+
+    def test_the_differences_that_are_left(self) -> None:
+        for text, (theirs, ours) in LEFT.items():
+            got = [side[0].get("refused", ANSWERED) for side in
+                   (read_and_ask_model(self.world, text), read_and_ask_walk(DECLARATION, self.records, text))]
+            self.assertEqual(got, [theirs, ours], text)
 
 
 class ModelTests(unittest.TestCase):
