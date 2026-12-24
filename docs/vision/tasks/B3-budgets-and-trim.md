@@ -28,9 +28,9 @@ By [memory and the open handle](../design/memory-and-handle.md). It stands on S6
 
 **Part 1. Where the memory is, then stop.** With T-12, on D-PROSE 24,000: what is held after opening, after each class of question, by owner. Which tables are worth lending?
 
-**Part 2. Budgets.** *New* `core/budget.zig`: `Budgets`, read once at the top of a call and never in a loop. `ss_open_with(dir, options_json)` beside `ss_open` (`openImpl` in `abi.zig`); an unknown field is refused. `kept_bytes` bounds the list cache and the tables together. `question_bytes` is one bounded allocator for each question; over it, `SS_ERR_CAPACITY`, naming the limit.
+**Part 2. Budgets.** *New* `core/budget.zig`: `Budgets`, read once at the top of a call and never in a loop. `ss_open_with(dir, options_json)` beside `ss_open` (`openImpl` in `abi.zig`); an unknown field is refused. `kept_bytes` bounds the list cache and the tables together. `question_bytes` is one bounded allocator for each question; over it, `SS_ERR_CAPACITY`, naming the limit. **Both are limits for one thing:** the header gives the host the sum it has to work out for several handles and several questions at once.
 
-**Part 3. Tables that are lent.** `Kept(T)` with `take`, `give`, `drop`, for the tables of `scope.Loads` and `scope.Folder` that are made once and then live until the close: `keyMap`, `titleField`, `statistics`, `positionTables`, `sourceSection`, `profileSection`, the decoded names. A question takes all it needs at its beginning, in one fixed order, and gives them back in one `defer`. Then `ss_trim(handle, level)` and `ss_prepare(handle, what)`.
+**Part 3. Tables that are lent.** `Kept(T)` with `take`, `give`, `drop`, **exactly as [the design writes them](../design/memory-and-handle.md#take-give-and-drop)**: one number `held` for a handle, reserved before a block is asked for; a dropped table that is still in use is taken again and not made again; a table that finds no room is the question's own. For the tables of `scope.Loads` and `scope.Folder` that are made once and then live until the close: `keyMap`, `titleField`, `statistics`, `positionTables`, `sourceSection`, `profileSection`, the decoded names. A question takes all it needs at its beginning, in one fixed order, and gives them back in one `defer`. Then `ss_trim(handle, level)` and `ss_prepare(handle, what)`.
 
 **Part 4. The need of a question.** `question_bytes_used` in the query report; the largest for each class at 100,000 files (VT-MEM-03). **Stop:** the orchestrator takes the figure to the maintainer for VD-85.
 
@@ -49,11 +49,11 @@ The engine watching the system's memory by itself. One sum over several indexes 
 
 1. With default options every answer equal byte for byte, and VT-TIME-02 again: no cell fails.
 2. VT-MEM-01: whole answers equal at `kept_bytes` 0, 1 MiB and default.
-3. VT-MEM-02: `ss_trim` in a loop beside eight threads for 60 s on 10,000 files: no wrong answer, no leak, no read of a freed table; after level 2 the process is **within 1 MiB** of where it was after opening, by its footprint; `freed` and `in_use` add up to what was held.
-4. VT-MEM-03: a limit one byte under the need of each class gives the named error, and the handle answers the next question.
+3. VT-MEM-02: `ss_trim` in a loop beside eight threads for 60 s on 10,000 files: no wrong answer, no leak, no read of a freed table; `freed` and `in_use` add up to what was held. Then the threads stop, one more trim: `in_use` 0, and the process is **within 1 MiB** of where it was after opening, by its footprint. **VT-MEM-05:** the fixed steps, each with its planted fault.
+4. VT-MEM-03: a limit at the need of each class gives the answer; one byte under it gives the named error, and the handle answers the next question. Two questions at once do not touch each other's limit.
 5. VT-MEM-04: eight hours, a change a minute: the last hour's highest within 1 MiB of the second hour's; open files constant.
 6. VT-PHONE-01, and VT-PHONE-03 in its measured half: after trim within 2 MiB of a fresh handle.
-7. A header text from which a host knows when to call `ss_trim`, and what it costs the next question, with a figure.
+7. A header text from which a host knows when to call `ss_trim`, that a table in use at every moment is never freed, what a trim costs the next question, with a figure, and how much a process may hold with several handles and questions.
 
 ## Tests to write
 
@@ -61,6 +61,7 @@ The engine watching the system's memory by itself. One sum over several indexes 
 | --- | --- | --- |
 | VT-MEM-01 | differential | D-J2, D-TEXT, D-LOCAL |
 | VT-MEM-02 | property | 10,000 files, eight threads |
+| VT-MEM-05 | unit | made tables |
 | VT-MEM-03 | unit | D-TIMING 1,000 and 100,000 |
 | VT-MEM-04 | soak | D-PROSE 24,000, 8 hours |
 | VT-PHONE-01, VT-PHONE-03 | device | D-PHONE; the test app, two weeks before and after |

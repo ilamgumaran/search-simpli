@@ -141,7 +141,7 @@
 | F-86 | A kept file is pruned while a kept generation still names it | VT-STORE-11 | crash | B1 | The model's cases first (VT-DOC-03, runs today), then the engine: thirty generations, `keep_generations` 1, 2, 3, 20 and none; each one that stays is opened from its table |
 | F-87 | A `derived` section describes an older state | VT-STORE-06 | compatibility | B1 | A derived file of an older generation put under the present entry: the reader finds it by length and checksum. One kept while its documents changed: the writer's test finds it, and the reader too if the kind's header carries its sources' checksums |
 | F-88 | A new kind gets the wrong class | VT-STORE-06 | compatibility | B1 | Shows that classes work, not that a class was well chosen: that is asked in review of each new kind |
-| F-89 | The host trims while a question runs | VT-MEM-02 | property | B3 | Trim beside eight threads |
+| F-89 | The host trims while a question runs | VT-MEM-02 | property | B3 | Trim beside eight threads; the same in fixed steps: VT-MEM-05 |
 | F-90 | A budget is set so small that the engine is slow and nobody knows why | VT-MEM-03 | unit | B3 | A budget under the need, named in report or refused |
 | F-91 | Joining neighbours crosses into text the question had no right to | VT-EVID-04 | property | C2 | Every line, copy and name of a pack is in a list of the files the asker may see, which the folder's maker wrote; a planted build that looks for copies everywhere is caught |
 | F-92 | A model reads "nothing found" where the budget was too small | VT-EVID-06 | unit | C2 | A budget below the first passage |
