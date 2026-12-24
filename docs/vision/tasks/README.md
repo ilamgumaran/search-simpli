@@ -1,6 +1,6 @@
 # The tasks
 
-**Status: Proposed. None is approved.** Three that need no decision and move nothing in the product are filed and in work since 24 Dec 2026: T-04 ([S9-T1](../../tasks/S9-T1.md)), T-08 ([S9-T2](../../tasks/S9-T2.md)) and the first part of H0 ([S9-T3](../../tasks/S9-T3.md)). No other task below is started. Part of the [draft vision](../README.md), cut from the [order of work](../design/order.md) and the [test plan](../test-plan/by-step.md) by task S8-T5.
+**Status: Proposed. None is approved.** Some that need no decision and move nothing in the product are filed since 24 Dec 2026: T-04 ([S9-T1](../../tasks/S9-T1.md)), T-08 ([S9-T2](../../tasks/S9-T2.md)), the first two parts of T-10 ([S9-T4](../../tasks/S9-T4.md)) and T-13 (its two makers, [S9-T6](../../tasks/S9-T6.md), and its plain walk, [S9-T7](../../tasks/S9-T7.md)) are built and merged; in work is the first part of H0 ([S9-T3](../../tasks/S9-T3.md)). No other task below is started. Part of the [draft vision](../README.md), cut from the [order of work](../design/order.md) and the [test plan](../test-plan/by-step.md) by task S8-T5.
 
 **How far to trust "ready":** it means that the author of the mends of S8-T9 knows of nothing a builder would have to invent. Twice before he and his like said so and a reader found otherwise.
 
@@ -16,14 +16,14 @@ No decision is needed and no earlier step is missing. In the order to start them
 | ---: | --- | --- |
 | 1 | **C0**, held-out evidence set | It takes longest (40 to 80 hours of a person's reading, a guess), needs no engine, and the whole evidence phase is judged by it. Its freeze waits for VD-84 |
 | 2 | **T-02**, answers compared | Half a day, and eight later tasks lean on "every answer byte-equal" |
-| 3 | **T-01**, its first part | The engine's own arithmetic against the specification's vectors. A1 needs it |
+| 3 | **T-01**, its first part | The engine's own arithmetic against the specification's vectors. A1 needs it. **It lands with a step that makes the natives again** ([VQ-324](../open-questions.md)) |
 | 4 | **T-04**, keeper of held-out cases | C0 needs it when it splits its cases |
 | 5 | **T-03**, five doors | A0 moves code behind all doors at once |
 | 6 | **A1**, prepared kernel | Small, and A2 stands on it. Not beside S6-T48 |
 | 7 | **A0**, interface debts | After T-02 and T-03. Not beside S6-T27 |
 | 8 | **D0** with the first half of **T-13** | The number shops are judged by. One builder, one after the other |
 | 9 | **T-08**, phone-shaped index | B1's bar is measured on it, and A2's phone figures |
-| 10 | **T-09**, **T-11**, **T-10** | Faults, random bytes, older libraries: all three before B1. They may find faults in what is shipped today, which is a reason not to wait |
+| 10 | **T-09**, **T-11**, **T-10** | Faults, random bytes, older libraries: all three before B1. They may find faults in what is shipped today, which is a reason not to wait. T-11's and T-09's test programs move the natives' digest as T-01's does ([VQ-324](../open-questions.md)); T-10 does not |
 | 11 | **T-05**, **T-06** | For A2 and every phone release after it |
 | 12 | **T-14**, **H0** | Nobody waits for them yet. H0 is the cheapest work that can stop the dearest |
 
@@ -177,7 +177,10 @@ After that T-09, T-10 and T-11 together, so that B1a finds its tools the day the
 
 Small things that belong to no step:
 
-- **The Kelvin sign** ([VQ-300](../open-questions.md)). For the ending of a name the Python reference folds letters by Unicode and the engine only A to Z, so a file whose ending `.markdown` is written with the sign U+212A for its k is Markdown for one and plain text for the other. The specification means the engine's reading. **A small task for the reference and its tests:** `chunker_for_path` in `src/search_platform/core.py`, about five lines and two tests; no engine, no version. Ready now.
+- **The Kelvin sign** ([VQ-300](../open-questions.md)). For the ending of a name the Python reference folds letters by Unicode and the engine only A to Z, so a file whose ending `.markdown` is written with the sign U+212A for its k is Markdown for one and plain text for the other. The specification means the engine's reading. **A small task for the reference and its tests:** `chunker_for_path` in `src/search_platform/core.py`, about five lines and two tests; no engine, no version. **Done as [S9-T5](../../tasks/S9-T5.md), 24 Dec 2026;** the vector with such a name stands: V-CUT-060 ([S9-T8](../../tasks/S9-T8.md)), which found the same fault in the specification's model, mended there.
+- **28 letters fold differently in the reference and the engine.** Found by the tester of S9-T5. In the words of names and texts the reference's `simple_fold` lowers a letter whose full fold is longer than one letter; the engine leaves it as it is. They are U+1E9E, the capital sharp s, and 27 Greek capitals. A file named with the capital sharp s is not found by the engine under the small one (run); the Greek letters were read from the rule that makes the engine's table, not run. **Which side moves is the maintainer's:** if the engine does, the words of such files change in every index.
+- **An import publishes over a folder of a newer format.** Found by the tester of [S9-T4](../../tasks/S9-T4.md). A folder whose `MANIFEST` none of today's libraries can read (an unknown flag or magic, checksums right) is refused and left untouched by `ss_open`, `ss_apply_changes` and `ss_index_folder`. `ss_import_json` with a number above the folder's highest publishes: `MANIFEST` is replaced and the newer generation is no longer reachable. The header says a `MANIFEST` that cannot be decoded counts as absent. The six libraries 0.13.19 to 0.13.24 all do it, and those shipped cannot be changed; so the first format step (B1a) cannot rest on "an older library leaves the folder alone" for this call. **What a newer engine does about it is the maintainer's.**
+- **A new Zig test moves the digest of the shipped libraries** ([VQ-324](../open-questions.md)). Found at the filing of the next tools, 24 Dec 2026. `bindings/dart/search_simpli/tool/source_digest.py` takes `zig/build.zig` and every file under `zig/src` whose name does not end in `_test.zig`, so a new test root (T-01, T-11), or a line in `zig/src/tests/root.zig` that takes a new test file in, changes the digest, and `tests/test_native_freshness.py` fails until the three natives are made again. T-01's acceptance 4 ("the source digest of the natives is the same") cannot hold as written. Until the question is answered such a tool lands together with a step that makes the natives anyway.
 - **An underline is used once.** Found here; SPEC-PASS-11 says it now, with V-CUT-058 and 059 (S8-T8).
 - **`find` takes a cursor of another question.** Its cursor holds the generation and a place ([`find.zig`](../../../zig/src/core/find.zig), `parseCursor`), so page two of one question, sent with another, gives a page of the other without a word. `scan` refuses such a cursor by a hash of the request. **A small task for the engine of today,** outside this vision; the cursor's form changes, so the maintainer is asked.
 - **37 more vectors for part 13** were written here and stand in `docs/vision/spec/vectors/passages.json` now, as V-CUT-018 to V-CUT-054 (S8-T8).

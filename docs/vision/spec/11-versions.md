@@ -59,4 +59,4 @@ Another place or licence changes no rule but the paragraph after rule 06. If 1.0
 
 "Same major: must understand each other, with `features_needed`" now begins at 1.0, and options take the place of `features_needed`.
 
-**Weakest point, by its author.** Refusing the unknown (part 8) and letting minor versions add things (rule 02) pull against each other. I believe options settle it: ask only for what a card offers. No pair of versions exists to try it on.
+**Weakest point, by its author.** Refusing the unknown (part 8) and letting minor versions add things (rule 02) pull against each other. I believe options settle it: ask only for what a card offers. No pair of versions exists to try it on. What crosses two versions is written down as open ([VQ-329](../open-questions.md)).

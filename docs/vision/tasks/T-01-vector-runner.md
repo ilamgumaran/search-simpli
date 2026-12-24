@@ -2,7 +2,7 @@
 
 - **Tool:** TB-01 of the [tools to build](../test-plan/to-build.md)
 - **State:** Proposed, not started
-- **Ready:** yes (its first part; the later parts come with the steps that need them)
+- **Ready:** yes (its first part; the later parts come with the steps that need them). It moves the natives' digest, so it lands with a step that makes the natives again ([VQ-324](../open-questions.md))
 - **Depends on:** nothing
 - **Waits for it:** A1, then A2, A3, C4, D2, D3, E1, E2
 - **Needs from the maintainer:** nothing
@@ -15,7 +15,7 @@ Rules that hold for every task: [here](README.md#rules-for-every-task).
 
 ## Why
 
-The specification has 493 worked examples, *vectors*, and a small Python model passes all of them. The engine has never been asked one. So the text and the engine can drift apart and nobody would see it. This program reads the vectors and puts each to the engine's own function.
+The specification has 518 worked examples, *vectors*, and a small Python model passes all of them. The engine has never been asked one. So the text and the engine can drift apart and nobody would see it. This program reads the vectors and puts each to the engine's own function.
 
 ## What
 

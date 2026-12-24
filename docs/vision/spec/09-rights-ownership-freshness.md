@@ -102,7 +102,7 @@ A document that by law must be *kept* until a day is a different wish; `erased` 
 
 **SPEC-RIGHTS-12.** A partition whose copy does not meet the question's `fresh` MUST NOT be searched and MUST be counted as `too_old`: with `max_age` its age is at most `seconds`; with `at_least` its (`term`, `sequence`) is not before the pair named, term first; and an age of `null` meets no `max_age`.
 *Why:* the asker chose. An old answer passed off as new is worse than none.
-*Test:* V-FRESH-001 to V-FRESH-007, V-CHILD-010, V-FRESH-008 to V-FRESH-010, V-CHILD-017.
+*Test:* V-FRESH-001 to V-FRESH-007, V-CHILD-010, V-FRESH-008 to V-FRESH-010, V-CHILD-017, V-CHILD-019 to V-CHILD-022.
 
 An unknown age is older than any known one where the oldest copy is named. `any` and `at_least` do not ask for an age, so a copy that has just started can still serve them. Whether a device trusts a stopwatch that runs on through sleep is its own affair; one that is not sure says `null`. **That the unknown is written `null` is a working assumption** (VD-91).
 

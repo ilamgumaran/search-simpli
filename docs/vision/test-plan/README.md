@@ -31,7 +31,7 @@ Each layer finds what the ones above it cannot.
 | --- | --- | --- | --- |
 | **Unit** | A part that does not do what its text says; refusals | Zig tests beside the code and in `zig/src/tests/`; about seventy Python files in `tests/` | The parts of each new step |
 | **Property** | Cases nobody thought of. A slow, plain way stands beside: a sort, a walk, exact fractions | Random profile filters (`test_profile_random.py`), random text for composed letters, random trees in the vectors' own test | Makers of random plans, indexes and catalogues for the engine |
-| **Spec vectors** | Text, model and engine that say three things | 493 vectors, run against the Python model on every push | **The engine has never seen one.** The runner is drawn below |
+| **Spec vectors** | Text, model and engine that say three things | 518 vectors, run against the Python model on every push | **The engine has never seen one.** The runner is drawn below |
 | **Differential** | A change nobody meant | Engine against Python by goldens (words, cutters, scores, titles, near words); update against fresh build; answers of two builds, compared by hand in tasks | One comparer on `main` for whole answers and for the bytes of an index |
 | **Format and compatibility** | A folder that cannot be opened, or is opened and misread | Folders of five older formats are read and updated | The other direction as a kept test: *older library, newer folder*, which must refuse, open read-only or write, by the class of each section |
 | **Crash and publish** | A state neither old nor new | Faults at the syncs and renames of today's publish, killed writers, a full folder | The same at every step once files are kept over generations |

@@ -15,6 +15,8 @@ whatever the shape of the tree and whatever comes in first. Where it cannot, the
 *Why:* a tie left open is broken differently on two machines, and the loser may have been cut at a lower level. Languages also disagree on how to sort text.
 *Test:* V-TREE-004 to V-TREE-007.
 
+A `score_step` runs highest first, as the score does (V-TREE-007).
+
 **SPEC-MERGE-03.** Hits with the same key, hash, `side` and passage are one hit, and each level MUST keep the copy of the partition whose identity is first by its bytes, noting the others in `also_at`; hits that differ in one of the four are not doubles, and each stands in the list with its own origin.
 *Why:* otherwise ten copies of one file fill a list and push out nine real results. True doubles have equal scores and equal order values, so they stand at one place, and which is kept changes only the name of the partition.
 *Test:* V-MSG-049, V-TREE-008, V-TREE-009, V-TREE-042, V-TREE-043.
@@ -44,7 +46,7 @@ The outline called the answer exact only if enough hits remained. The second hal
 
 **SPEC-MERGE-12.** The lists of words and of vectors MUST stay apart at every level of the tree, and lists of different merge classes MUST NOT be joined into one that is called exact.
 *Why:* a place in one leaf's list says nothing about the place in the whole, and scores of two kinds have no common measure.
-*Test:* V-TREE-027 for vectors, `test_any_tree_equals_one_sort` for words; that classes do not mix is not testable by vector, since only an instance that speaks to unlike engines has them: the model refuses it, and a reviewer looks for the label.
+*Test:* V-TREE-027 for vectors, `test_any_tree_equals_one_sort` for words; V-CHILD-023 to V-CHILD-025 show that a list of a class nobody asked for is not taken; the rest of it, that classes do not mix, is not testable by vector, since only an instance that speaks to unlike engines has them: the model refuses it, and a reviewer looks for the label.
 
 **SPEC-MERGE-14.** Words and vectors MAY be fused by the asker, after both lists are merged, and by nobody else (assumes VD-14 as recommended).
 *Why:* the rank that fusion needs exists only once the whole list exists. *How* to fuse is left free; it changes no message.
@@ -54,16 +56,18 @@ The merge classes are those of the [vision](../distributed-search.md#10-when-one
 
 ## 3. One path for each partition
 
-**SPEC-MERGE-08.** A parent MUST name to each child the partitions it is to cover, MUST NOT name one partition to two children, and MUST treat a child that answers for another partition, or whose coverage does not add up to what it was given, as `invalid`.
+**SPEC-MERGE-08.** A parent MUST name to each child the partitions it is to cover, MUST NOT name one partition to two children, and MUST treat a child that answers for another partition, or whose coverage does not add up to what it was given, as `invalid`; a second copy asked in place of the first (a hedge) is not a second child, and exactly one of the two answers is taken, the other dropped and counted.
 *Why:* once two branches have cut their lists, results of a stale copy cannot be taken out again; and a partition counted twice makes the report false. For the same reason there is one answer, or a noted silence, for each child asked, and neither more nor fewer.
-*Test:* V-MSG-035, V-PATH-001 to V-PATH-004, V-CHILD-008, V-CHILD-009, V-PATH-005, V-PATH-006.
+*Test:* V-MSG-035, V-PATH-001 to V-PATH-004, V-CHILD-008, V-CHILD-009, V-PATH-005, V-PATH-006; a hedge is tried in a trial network.
+
+The count of dropped answers is the merger's own. The coverage counts each partition once, whichever copy's answer was taken.
 
 **What a parent can check of this, and what not.** An answer gives a *number* for each state. It names only the partitions its hits come from, the first 32 missing ones and the oldest. So a parent sees a wrong sum, a partition from outside the cover, and one that is named as searched and as missing. It does **not** see which partitions a child means by `answered` or by `skipped` when no hit names them. A child that searched one part twice and
 another not at all, or that calls a part skipped that it never looked at, sends the same bytes as an honest one. `test_what_a_parent_cannot_see` shows it. A list of states, one for each partition of the cover, would let a parent check that every part has exactly one; it would still be the child's word. Whether to send it, and what it costs, is VQ-310.
 
 **SPEC-MERGE-18.** A parent MUST make the checks of SPEC-ANSWER-19 and SPEC-ANSWER-20 on each child's answer before it joins it, MUST count every partition it gave to a child whose answer fails one as `invalid`, with the bound of the plan, and MUST let the answers of the other children stand.
 *Why:* one false child must cost its own part and nothing else. Refusing the whole question would let any child end every question; joining what is false would spoil the hits of all.
-*Test:* V-CHILD-001 to V-CHILD-015, V-CHILD-017, V-CHILD-018; `test_an_honest_answer_passes_every_check`.
+*Test:* V-CHILD-001 to V-CHILD-015, V-CHILD-017 to V-CHILD-027; `test_an_honest_answer_passes_every_check`.
 
 **SPEC-MERGE-11.** The joined answer, its cut counts and an answer labelled `unlike_doubles` excepted, MUST be the same for every shape of tree, every order of arrival, and when one child's answer arrives twice.
 *Why:* then the shape can be chosen for speed alone. Every other freedom in this specification rests on this rule.
@@ -101,6 +105,8 @@ The length is that of the canonical form because the same cursor has another len
 *Why:* a leaf sends only its most frequent values, so a rare one may be missing from its row, and a document in two partitions would be counted twice. Under two names, `1` and `1.0`, one value would be two rows, each with half the count.
 *Test:* V-TREE-024 to V-TREE-026, V-TREE-038, V-TREE-046, V-TREE-054, V-TREE-055, `test_counts_hold_the_truth_between_least_and_most`.
 
+In a facet without ranges, rows stand by their counts, highest first (V-TREE-024; which count decides where least and most disagree is [VQ-338](../open-questions.md)), and rows with the same counts by their names' bytes, rising (V-TREE-036, V-TREE-055); `most` cuts from the end of that order, and `others_at_most` is not below the count of any value cut off (V-TREE-025).
+
 Unlike the list of hits, a cut count **does** depend on the tree: another shape may give a wider interval. Both intervals are true. With no value cut, all shapes agree.
 
 ## If VD-24 or VD-15 is decided otherwise
@@ -115,5 +121,6 @@ Unlike the list of hits, a cut count **does** depend on the tree: another shape 
 - Whether nested caps (per shop, and per variant inside the shop) could be allowed is [VD-55](../decisions.md), with [VQ-102](../open-questions.md).
 
 - Since suite 0.3 copies with unlike side values are two results. Before, the model kept the best-ranked copy against rule 03, and what `also_at` named depended on the shape of the tree: a second reader found it in 212 of 3,338 random cases drawn with such copies. With the mended rule 3,362 cases from the same two seeds give one answer for every shape.
+- Sentences added by [S8-T12](../../tasks/S8-T12.md) say the direction of a `score_step` and the order of a facet's rows, as the vectors already held them; no rule changed.
 
 **Weakest point, by its author.** The proof needs a document to have one score and one group wherever it lives. A leaf that breaks this, by fault or on purpose, is noticed only when both copies meet at one merger; `unlike_doubles` then says so, and nobody says which copy was right. And between two pages a price that changes moves a thing in the order; only `moved` and `repeat_dropped` hint at it.
