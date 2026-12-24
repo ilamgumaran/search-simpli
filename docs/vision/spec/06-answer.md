@@ -87,15 +87,15 @@ tells "there is nothing" from "nothing was found where we could look". An answer
 **The labels are part of the promise.** The digest speaks of the data and not of what an asker may see: V-ASK-001 has one plan, one digest and two lists, since one asker holds a label the other lacks. An answer does not name the labels; each asker knows his own. The other choice is a digest over the documents this asker may see. It would also close the leak named under [SPEC-RIGHTS-04](09-rights-ownership-freshness.md). Its cost, by arithmetic: a leaf
 must keep, for each set of labels in use and each state, a sum over the hashes of the documents visible to that set. Kept up as a running sum it is 32 bytes a set, and one hash and one addition for each document changed and each set; made anew when a question brings a set not seen before, it reads 16 bytes of hash for each document, 1.6 MB for 100,000. It also shows the holder of a set whether anything *he* may see has changed, which he may know. Not taken here; the choice is in [VQ-108](../open-questions.md).
 
-**SPEC-ANSWER-14.** `missing` MUST name the first 32 missing partitions by their bytes, each with its state and the most a hit of it could score, and `missing_bound` MUST be the largest such bound over all missing partitions, named or not.
-*Why:* the list is for people and is cut; the bound is for the next rule and must not be.
-*Test:* V-COVER-003, V-COVER-009, V-MSG-045.
+**SPEC-ANSWER-14.** `missing` MUST name the first 32 missing partitions by their bytes, each with its state and the most a hit of it could score, and `missing_bound` MUST be the largest such bound over all missing partitions, named or not; and a bound with the basis `plan` MUST NOT be lower than the bound SPEC-SCORE-12 computes from the plan, and an answer with a lower one is `invalid`.
+*Why:* the list is for people and is cut; the bound is for the next rule and must not be. Whoever has the plan can work its bound out, so a lower one is a mistake or a lie, and it would let the next rule say `no` wrongly. What is known beyond the plan stands on a card and is said to.
+*Test:* V-COVER-003, V-COVER-009, V-MSG-045, V-CHILD-018.
 
 **SPEC-ANSWER-15.** Whether the missing parts could have changed the list MUST be worked out and MUST NOT be guessed: `no` if nothing is missing and the map is complete, or if the list is full, the order begins with the score or its step, and `missing_bound` lies strictly below the last hit's score or step; `no_as_of_cards` if that holds only by a bound taken from a card; `yes` in every other case, and always for vectors.
 *Why:* "3 of 40 did not answer" alarms; "and none of them could have reached this list" settles it, when it is true. A card may be older than its partition, so what rests on one is said to.
 *Test:* V-COVER-003 to V-COVER-006, V-COVER-010, V-COVER-013, V-CHILD-014, `test_the_flag_no_is_never_wrong`.
 
-The bound of a missing part is that of SPEC-SCORE-12 when nothing else is known. From the plan alone it is generous, and will often give `yes` where a card would give `no_as_of_cards`. How often is not known ([VQ-103](../open-questions.md)).
+The bound of a missing part is that of SPEC-SCORE-12 when nothing else is known. It lies above every score the plan can give, so from the plan alone a missing part always gives `yes`; only a card can give `no_as_of_cards`, and `no` is left for an answer from which nothing is missing. How often a card helps is not known ([VQ-103](../open-questions.md)).
 
 **SPEC-ANSWER-16.** An answer MUST say `undisclosed: none` only if every partition that answered has a declared list of labels (SPEC-RIGHTS-18) and the asker's right holds all of them, MUST say `possible` in every other case, whether or not anything was in fact hidden, and MUST NOT say that something *was* hidden.
 *Why:* a principle and a rule meet here: nothing is missing in silence, and a hidden document leaves no trace (SPEC-RIGHTS-04). Read to the letter they contradict each other. The way out is to speak of the asker's rights, which the asker may know, and never of the documents, which he may not.
@@ -131,7 +131,7 @@ A schema says which fields an answer has. It cannot say whether the numbers in i
 
 **SPEC-ANSWER-20.** Whoever sent a question, the asker or a merger to its child, MUST refuse as `invalid` an answer that does not fit the question, and it does so when one of the sentences in list B is false.
 *Why:* only the sender knows the plan, the cover and the demand for freshness. The receiver of an answer cannot check what it was not told, so this is not a part of the checks of a message.
-*Test:* V-CHILD-002 to V-CHILD-012, V-CHILD-017; `test_an_honest_answer_passes_every_check`.
+*Test:* V-CHILD-002 to V-CHILD-012, V-CHILD-017, V-CHILD-018; `test_an_honest_answer_passes_every_check`.
 
 **B. What must be true of an answer to this question:**
 
@@ -139,6 +139,7 @@ A schema says which fields an answer has. It cannot say whether the numbers in i
 - `known` is the number of partitions in the cover, and every partition named anywhere in the answer is one of them.
 - No list is longer than `k`. Its hits stand strictly in the order of SPEC-MERGE-02 and after the cursor's place, but for a list of the class `rank`. Each has one order value for each value in the order.
 - No group has more hits than the cap allows, those shown on earlier pages counted; without a cap `group` is `null`, and with a cap by `document` it is the key.
+- No bound with the basis `plan` is lower than the plan's own (SPEC-ANSWER-14).
 - Every row of the table meets the question's `fresh` (SPEC-RIGHTS-12).
 - The evidence speaks of words, titles and fields the plan has, each word once and with a count above 0. Whether the score comes out of it is SPEC-ANSWER-07; there one hit falls, and not the whole answer.
 

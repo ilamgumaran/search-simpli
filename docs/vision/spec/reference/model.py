@@ -1204,6 +1204,9 @@ def check_answer_to(message: dict, plan: dict, cover: list, fresh: dict) -> None
         spoken.add(coverage["oldest"]["partition"])
     if coverage["known"] != len(cover) or not spoken <= set(cover):
         no("the answer speaks of more or less than it was asked to cover")
+    least = score_bound(plan)
+    if any(row["basis"] == "plan" and row["bound"] < least for row in [*coverage["missing"], coverage["missing_bound"]] if row):
+        no("a bound said to be the plan's is lower than the plan's own")
     if any(freshness(fresh, row) != "answered" for row in message["partitions"]):
         no("a copy older than was asked for was searched")
     channels = ["words"] * bool(plan["groups"] or plan["vector"] is None) + ["vectors"] * (plan["vector"] is not None)

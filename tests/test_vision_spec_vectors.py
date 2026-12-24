@@ -927,9 +927,10 @@ class TreeTests(unittest.TestCase):
             out = partitions[-1]["partition"]
             top = max([h["score"] for h in m.search_partition({**plan, "k": 1000, "group_cap": None}, partitions[-1])["lists"][0]["hits"]] or [0.0])
             tree = [p["partition"] for p in partitions]
-            joined = run_tree(plan, partitions, tree, silent={out: {"state": "late", "bound": top, "basis": "plan"}})
+            joined = run_tree(plan, partitions, tree, silent={out: {"state": "late", "bound": top, "basis": "card"}})
             page = m.finish(plan, joined)
-            if page["missing_could_change"] == "no":
+            self.assertNotEqual(page["missing_could_change"], "no")            # a part is missing, so never without a card
+            if page["missing_could_change"] == "no_as_of_cards":
                 said_no += 1
                 self.assertEqual([r[:2] + (r[3],) for r in flat(joined)],
                                  [r[:2] + (r[3],) for r in flat(run_tree(plan, partitions, tree))])

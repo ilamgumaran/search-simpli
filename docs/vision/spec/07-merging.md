@@ -63,7 +63,7 @@ another not at all, or that calls a part skipped that it never looked at, sends 
 
 **SPEC-MERGE-18.** A parent MUST make the checks of SPEC-ANSWER-19 and SPEC-ANSWER-20 on each child's answer before it joins it, MUST count every partition it gave to a child whose answer fails one as `invalid`, with the bound of the plan, and MUST let the answers of the other children stand.
 *Why:* one false child must cost its own part and nothing else. Refusing the whole question would let any child end every question; joining what is false would spoil the hits of all.
-*Test:* V-CHILD-001 to V-CHILD-015, V-CHILD-017; `test_an_honest_answer_passes_every_check`.
+*Test:* V-CHILD-001 to V-CHILD-015, V-CHILD-017, V-CHILD-018; `test_an_honest_answer_passes_every_check`.
 
 **SPEC-MERGE-11.** The joined answer, its cut counts and an answer labelled `unlike_doubles` excepted, MUST be the same for every shape of tree, every order of arrival, and when one child's answer arrives twice.
 *Why:* then the shape can be chosen for speed alone. Every other freedom in this specification rests on this rule.
