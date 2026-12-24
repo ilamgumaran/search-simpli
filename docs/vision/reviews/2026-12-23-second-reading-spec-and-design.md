@@ -39,3 +39,17 @@ Checked against `zig/src/`, the format documents, the task files (S6-T48 and S6-
 | 29 | Conformance: 280 questions, 1,362 places, 49 held by another passage in 25 questions | right | re-run with a scratch script (`SCRATCH/s8r/j2counts.py`): 280, 1362, 49, 25. The test itself asserts only more than 200 and 1,000 |
 
 **Count:** 29 rows: 22 right (one of them with a gap, one of them with one cell a point outside), 6 wrong (rows 5, 10, 11, 15, 26, 27), 1 right in its figures but not in its order (13), and row 22 is right but misleading (counted among the 22). Could not check: the Android statement of part c (its own author says so), and every "guess" and "arithmetic" line, which were not counted as claims.
+
+## Block 2. The specification as something to build from (done)
+
+Run: `python3 -m unittest tests.test_vision_spec_vectors` (28 tests, OK). Counted: 154 rules, 275 vectors, 43 rules named by no vector. Own scripts, kept in `SCRATCH/s8r/`: `trees.py`, `doubles.py`, `msgs.py`, `cursor.py`.
+
+What held: 4,500 invented trees from new seeds (5, 6, 7) equal one sort and each other; 1,200 page runs of up to eight pages (771 with more than one page) equal one long list; duplicate keys, NaN, 1e400, a byte-order mark, deep nesting, huge whole numbers, a lone surrogate, unknown fields, non-binary32 weights and 65 groups are refused.
+
+What broke (details in the findings below):
+
+- Two askers with different labels, same plan, same `data_digest`, nothing partial: different lists.
+- Two copies of a document that differ in a side value: the model keeps the better-ranked copy, not the copy SPEC-MERGE-03 names; `also_at` depends on the tree's shape (109 of 1,682 and 103 of 1,656 cases).
+- `fetch`, `words`, `cards` and `changes` with an ended right, made for other instances and another plan, are accepted by the model; `fetch` with `time_ms` 0 is accepted.
+- A cursor with `null` as its score passes the schema and `check_plan`, then crashes the leaf (`TypeError`).
+- The model never says `undisclosed: possible`.
