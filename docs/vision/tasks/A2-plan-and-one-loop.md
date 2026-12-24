@@ -65,7 +65,7 @@ Plans that come from outside as bytes, in the shipped library. Filters, orders, 
 
 ## Acceptance
 
-1. VT-PLAN-01: 137 vectors, all equal; each limit and one more refused with the counter of opened lists at 0; `k` 1,000 at an engine set to 100 refused as `too_expensive`. VT-PLAN-02: the same groups and the same 32 bits in every weight as the reference's planner, all questions of D-J2, D-TEXT, D-LOCAL. VT-PLAN-03: 10,000 random pairs of index and plan, equal in full to the model and to a plain walk.
+1. VT-PLAN-01: 140 vectors, all equal; each limit and one more refused with the counter of opened lists at 0; `k` 1,000 at an engine set to 100 refused as `too_expensive`. VT-PLAN-02: the same groups and the same 32 bits in every weight as the reference's planner, all questions of D-J2, D-TEXT, D-LOCAL. VT-PLAN-03: 10,000 random pairs of index and plan, equal in full to the model and to a plain walk.
 2. VT-PLAN-04: every question in three fields, and D-WANDS 480: with the causes taken one at a time, every pair that changes places is in the list with its cause and within that cause's allowance: for groups in their place, old gap and new gap together at most `2(n − 1)` units for `n` parts. Another passage of the same file only on an equal score, or where a title's part moved with it; those stand in a list of their own. The number of pairs that moved into or out of the first ten is counted for each set. **VT-PLAN-01's counter of opened lists is 0 for every refused plan.**
 3. VT-PLAN-07, both halves; VT-PLAN-08 at `candidate_k` 5, 100 and 10,000; VT-PLAN-05: `content` and `both` give one passage the same bits.
 4. VT-PLAN-06: ten planted leaves that leave out a group or weigh it otherwise are caught, ten of ten.
