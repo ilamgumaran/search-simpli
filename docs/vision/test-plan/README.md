@@ -1,6 +1,6 @@
 # The test plan
 
-**Status: Proposed. A plan nobody has run.** Written for S8-T4 on 23 December 2026, from the [draft specification](../spec/README.md), the [design](../design/README.md) and the tests the repository has today, which were read and not run. Eleven of its tests run today and are marked so; all others wait for their step.
+**Status: Proposed. A plan nobody has run.** Written for S8-T4 on 23 December 2026, from the [draft specification](../spec/README.md), the [design](../design/README.md) and the tests the repository has today, which were read and not run. Twelve of its tests run today and are marked so; all others wait for their step.
 
 ## What it answers
 

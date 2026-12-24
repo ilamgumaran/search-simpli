@@ -16,6 +16,7 @@
 | --- | --- | --- | --- | --- |
 | **VT-DOC-01** | vectors, model | Every vector through the reference model; schemas; rules and vectors name each other; random trees, pages and counts against one plain sort (`tests/test_vision_spec_vectors.py`) | D-VEC; random, fixed seeds | All equal. **Runs today** |
 | **VT-DOC-02** | unit | The tables of this plan name every rule, failure and step once; links arrive (`tests/test_vision_traceability.py`) | this folder | No gap. **Runs today** |
+| **VT-DOC-03** | model | The rules for which generations stay ([store, 2a](../design/store.md#2a-which-generations-stay-once-files-are-shared)): publish, import, fresh build, prune and cleanup in single steps, dead or failed after each; the design's first rules beside the present ones (`tests/test_vision_retention_model.py`; a longer run with `VISION_RETENTION_LONG=1`) | made in the test, fixed seeds | No generation that stays lacks a file its table names; the seven cases of the third reading fail under the first rules. **Runs today** |
 | **VT-WORDS-01** | differential | The analyser and its Unicode tables, Zig against Python (`test_goldens_fresh`, `test_tokenize`, the job `unicode-13-goldens`) | goldens in `fixtures/` | Equal words and offsets. **Runs today** |
 | **VT-CUT-01** | differential | Both cutters, Zig against Python (`chunker_test.zig`, `chunker_md_test.zig`, `test_markdown_chunker`) | D-CUT | 117 lists of passages equal. **Runs today** |
 | **VT-RIGHTS-01** | rights | Labels and roots on every operation; hidden files change no count or statistic (`test_access`, `test_prefix_statistics`, `test_privacy`) | `fixtures/access-knowledge`; made in the tests | No hidden path, count or changed score. **Runs today** |
@@ -99,10 +100,10 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 
 ## B1. Section table and the lean list (one-way)
 
-- **First:** The maintainer's choice of S6-T68; VD-08, VD-51, VD-52, VD-62, VD-81, VD-82; S6-T48 settled; D-PHONE's maker in the repository; the last six libraries kept.
+- **First:** The maintainer's choice of S6-T68; VD-08, VD-51, VD-52, VD-62, VD-81, VD-82, VD-86; VT-DOC-03 passes; S6-T48 settled; D-PHONE's maker in the repository; the last six libraries kept.
 - **Data and machines:** D-PHONE, D-PROSE; Mac; one iPhone, one Android phone.
 - **Measure:** Bytes of one small change on D-PHONE: under 15.0 MB (five runs, all of them). Highest memory of update and open: not above 0.13.24 by the five-run rule. *Stop:* memory or open worse; an old library that opens the folder; any torn state.
-- **Who:** Builder: update equals fresh, compatibility, crash tests. Tester: fuzzing, crash points of his own, prune with every `keep`, bytes and memory. **One-way: the tester's report goes to the maintainer before the release**.
+- **Who:** Builder: update equals fresh, compatibility, crash tests. Tester: fuzzing, crash points of his own, prune with every `keep`: **the cases of VT-DOC-03 first, then the same ones against the engine**; bytes and memory. **One-way: the tester's report goes to the maintainer before the release**.
 - **Phone again:** **Yes: VT-PHONE-01, VT-PHONE-02**.
 
 | Test | Layer | What is done | Data | Pass mark |
@@ -110,14 +111,15 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 | **VT-STORE-04** | differential | An update equals a fresh build with the section table and the list in one place | made in the tests; D-PROSE 12,000; D-PHONE | Every section file equal byte for byte; `MANIFEST` equal with numbers set aside |
 | **VT-STORE-05** | compatibility | Every older folder with the new library, and the new folder with the six last released libraries | kept folders of older packages; a new folder | New reads all old, answers equal. Old refuses by name (`UnsupportedFlags`), and after the refusal the folder has not one byte changed |
 | **VT-STORE-06** | compatibility | A test library that knows one kind less, against an unknown kind of each class | three made folders | `required`: refuses to open. `kept`: opens, refuses to update. `derived`: opens, updates, leaves it out |
-| **VT-STORE-07** | crash | A fault at every write, sync, rename and removal of a publish, and a killed process at each | one folder of each shape, 1,000 changes | The next open finds the old state or the new one, whole; the next update works; nothing else is left after it |
+| **VT-STORE-07** | crash | A fault at every write, sync, rename and removal of a publish, and a killed process at each, in the cleanup too. **Half of the publishes keep files,** by the test's own writer, or a wrong cleanup is not seen | one folder of each shape, 1,000 changes | The next open finds the old state or the new one, whole; the next update works; what nobody names is gone after two prunes |
 | **VT-STORE-08** | fuzz | Random and mutated bytes to the readers of `MANIFEST`, state (short record too), and the d3 base and delta | kept folders as seeds; 10 million inputs or 8 hours, whichever is later | An error by name or a right reading; no crash, no read outside, under a checking allocator; memory bounded by the file's size |
 | **VT-STORE-09** | time | Bytes, time and highest memory of one small change, and the open | D-PHONE (1,700 read, 80,000 waiting), five runs | Under 15.0 MB written; open and highest memory not above 0.13.24's by the five-run rule |
 | **VT-STORE-10** | unit | State file missing or damaged: the counts in `MANIFEST` make the loss visible | D-PHONE, state removed | Search works, status names the lost list with its number |
-| **VT-STORE-11** | crash | Prune by the tables: thirty generations whose files are named up to 25 generations later; a table file damaged, missing, or not readable; a generation that crashed before its `MANIFEST`; a folder of the old form that goes over halfway. A process killed after each of the six steps of the design's table, and at each removal | made in the tests by a writer that shares files on purpose; keep 1, 2, 20 and none, and the number changed between two calls | After each publish the folder holds exactly the files of the generations that stay, by a plain count made from their tables; each of them opens from its table and answers as when it was current. A table that cannot be read: nothing removed, one failure counted |
+| **VT-STORE-11** | crash | Prune by the saved tables. The cases of VT-DOC-03 one by one, by their names there; then random ones: thirty generations whose files are named up to 25 generations later; a table damaged, missing, or not readable; a write of the older library killed before its `MANIFEST`, then the upgrade; an import between two updates, by B1 and by the older library. A process killed after each step of the design's table, and at each removal | made in the tests by a writer that shares files on purpose; keep 1, 2, 3, 20 and none, and the number changed between two calls | After each prune the folder holds exactly the files of the generations that stay, by a plain count made from their tables, and the engine keeps the same generations as the model; each opens from its table and answers as when it was current. A table that cannot be read: its generation goes, the others stay, the report says so |
 | **VT-STORE-20** | compatibility | A known kind in a form one higher, for each of the seven kinds | made folders | `required`: refused, with kind and form in the error, not as damage. State: opens and searches, update refused. Profile: ignored |
 | **VT-STORE-21** | compatibility | The last library before B1 over a folder of B1: open, search, update, rebuild with `fresh`, `ss_import_json` with a higher number. Then B1's library over a folder with an unknown `kept` kind, asked with a vector; and `ss_import_json` over a folder newer than itself | made folders | The old library: all refuse and change no byte, but the import, whose result is written down as it is. B1's: the refusals of VD-81 and VD-82, if taken |
 | **VT-STORE-22** | crash | The first update in the new form over a folder of the old, with free space cut down step by step; and the highest use of space with enough of it | D-PHONE, `keep_generations` 1 and 2 | Too little: the write fails with `NoSpaceLeft`, the old index answers as before, no file left but what the next prune removes. The highest point written down |
+| **VT-STORE-23** | crash | One byte changed in the body of a file that several generations name, for each kind; then open, update, `fresh` into the same folder, open. And one such file removed; then an update | made in the tests | Damaged: open or first use and the update refuse by name; after `fresh` the index opens and names no old file. Removed: the update writes every file anew and succeeds |
 | **VT-PHONE-02** | device | An app with the old library is updated over its index; then the old app is put back | a phone's index of the test app | By [moving an index](../design/moving-an-index.md): opening writes nothing; the first change writes once; the old app names a newer index, builds anew, and loses nothing it keeps |
 
 ## B2. Unchanged files are kept
@@ -125,13 +127,13 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 - **First:** B1 released and read back on a phone.
 - **Data and machines:** D-PHONE.
 - **Measure:** Bytes of a change to waiting entries only: under 7.5 MB. *Stop:* one crash case that leaves a mixed state.
-- **Who:** Builder: bytes, status. Tester: all of B1's crash cases again with kept files.
+- **Who:** Builder: bytes, status. Tester: the cases of VT-DOC-03 and all of B1's crash cases again, now with the engine's own kept files.
 - **Phone again:** Yes: VT-PHONE-01.
 
 | Test | Layer | What is done | Data | Pass mark |
 | --- | --- | --- | --- | --- |
 | **VT-STORE-12** | time | Bytes of a change that touches waiting entries only | D-PHONE, five runs | Under 7.5 MB (6.7 expected, arithmetic) |
-| **VT-STORE-13** | crash | VT-STORE-07 and 11 again, now with the engine's own writer sharing files | made in the tests | As there |
+| **VT-STORE-13** | crash | VT-STORE-07, 11 and 23 again, now with the engine's own writer sharing files | made in the tests | As there |
 | **VT-STORE-14** | differential | Status by counts against status by the whole list | D-PHONE, five label sets | Equal numbers; hidden entries in neither |
 
 ## B3. Budgets and trim

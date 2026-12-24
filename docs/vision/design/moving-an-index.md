@@ -13,7 +13,7 @@ Only B1, C4, D1 to D5 and G ([table](from-today.md#what-is-one-way-for-an-index-
 | The new app starts and opens the old index | nothing changes. All old forms stay readable | search as before |
 | It only searches, for days | nothing changes | the same |
 | The first change that writes | a whole new generation in the new form, with the next number; the old one stays until the prune | one update takes as long as today's do; no message |
-| The prune, at `keep_generations: 2` | the old generation stays as the second one, by the old rule, until the next update | nothing |
+| The prune, at `keep_generations: 2` | the generation just replaced stays as the second one, by its saved `MANIFEST`, until the next update. All older ones go: they have no saved table ([store, 2a](store.md#2a-which-generations-stay-once-files-are-shared)) | nothing |
 
 **Opening never converts.** So a user who tries the new app and goes back before any change lost nothing. The host should not force a write "to have it done".
 
@@ -27,14 +27,14 @@ After the first write in the new form an older library refuses to open the index
 - **What is lost:** nothing the app keeps. Names of files whose text was never fetched come back with the next look at the folders.
 - **A host that does not know the text** sees an open that fails for ever. The way out is a new or emptied folder; a rebuild into the same folder is refused as well.
 - **From B1 on there is a second text:** `UnsupportedSectionForm`. A host must treat it like the first. It goes into the header file and the Dart package **with B1**, though nothing sends it yet, so that the app can know it before it is needed.
-- `ss_import_json` of an older library overwrites instead of refusing. The phone app never calls it ([store](store.md#what-is-one-way-for-an-index-on-a-phone)).
+- `ss_import_json` of an older library overwrites instead of refusing, and no newer library can stop it. The phone app never calls it ([store](store.md#what-is-one-way-for-an-index-on-a-phone)).
 - A test of the app uses flag bit 10 as "a bit no core has assigned". B1 takes bit 10, so that test needs another bit.
 
-*Refused: a way back without a rebuild.* The old generation's files still lie there until the second update, and a saved copy of its `MANIFEST` would revive it. But the changes since would be missing without a word, and the way would be open for one update only.
+*Refused: a way back without a rebuild.* The files of the generation before the step still lie there until the second update, and so does the saved copy of its `MANIFEST`, which would revive it. But the changes since would be missing without a word, and the way would be open for one update only.
 
 ## An index folder that is synced or backed up
 
-The index belongs to one device. In a folder that a cloud service copies, two devices write one `MANIFEST`, and today nothing looks for that ([F-64](../failure-register.md)). With B1 it gets worse: one device has the new app and writes the new form; the other, with the old one, refuses it, throws the folder away and builds its own; the service copies that back. Each undoes the other's work for as long as their versions differ.
+The index belongs to one device. In a folder that a cloud service copies, two devices write one `MANIFEST`, and today nothing looks for that ([F-64](../failure-register.md)). With B1 it gets worse: one device has the new app and writes the new form; the other, with the old one, refuses it, throws the folder away and builds its own; the service copies that back. Each undoes the other's work for as long as their versions differ. And between two devices of one version, a file of an older generation that arrives late makes the other remove that generation ([F-105](../failure-register.md#inside-one-engine-added-by-the-design)).
 
 - **The rule for a host stays:** the index lies in the app's own space, never in a synced folder, and is left out of backups. It can always be made again from the files.
 - **What the engine adds with B1:** `ss_status` gives the warning `index_in_synced_folder` for paths it knows to be synced (F-64's proposal). The list of paths is the host's, given at open, since the engine is not to know names of services.

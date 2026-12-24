@@ -71,7 +71,7 @@ They stand beside the project's invariants INV-01 to INV-11 ([register](../requi
 | [architecture.md](architecture.md) | Layers, words, four sizes of network | Proposed | Not drawn from a running system |
 | [distributed-search.md](distributed-search.md) | One question, many instances | Proposed | Whether routing keeps the number asked small, above all for plain-language questions; the 10 ms and 1 % behind the arithmetic |
 | [writes-at-scale.md](writes-at-scale.md) | Ownership, copies, freshness, load | Proposed | The load table is arithmetic; nobody has shown a real library that needs segments |
-| [failure-register.md](failure-register.md) | 104 ways to fail | Open | What nobody thought of |
+| [failure-register.md](failure-register.md) | 109 ways to fail | Open | What nobody thought of |
 | [hardware-adaptation.md](hardware-adaptation.md) | Detection, choice, switch, proof | Proposed | The gain on a phone is unknown |
 | [zig-feasibility.md](zig-feasibility.md) | What Zig 0.16.0 can do, as run | Checked on one Mac | x86-64 and phones not run |
 | [use-cases.md](use-cases.md) | What each kind of search needs, and how quality is measured | Proposed | No user of commerce, music or banking was asked |
@@ -81,7 +81,7 @@ They stand beside the project's invariants INV-01 to INV-11 ([register](../requi
 | [test-plan/](test-plan/README.md) | How each rule, failure and step would be tested, with which data and tools | A plan. **Nobody has run it** | Its two most needed things, the held-out set and the simulator, do not exist |
 | [gap-and-roadmap.md](gap-and-roadmap.md) | Today's engine against this; phases 0 to 8 | Proposed | First targets are estimates |
 | [governance.md](governance.md) | Checking, disputing, proposing, deciding | Proposed | Tried once, by one reader of the same model as the author |
-| [decisions.md](decisions.md) | 54 recommendations; fourteen questions are asked first | None taken | |
+| [decisions.md](decisions.md) | 55 recommendations; fourteen questions are asked first, the sixth in eight parts | None taken | |
 | [open-questions.md](open-questions.md) | What is not known; where the draft departs from the brief | Open | |
 
 ## What was tried for this draft
