@@ -254,6 +254,10 @@ pub const View = struct {
     /// Group visibility, when `statistics` is set (owned by the allocator
     /// passed to `visibleCollection`; free with `deinit`).
     visible_groups: []bool = &.{},
+    /// S6-T48 ruling 29: set by a walk over every term (at least the
+    /// dictionary's `document_count` long): an encoded dictionary's list is
+    /// then decoded into it and nothing enters the handle's cache.
+    list_buffer: []postings.Posting = &.{},
 
     pub fn deinit(view: *View, allocator: std.mem.Allocator) void {
         allocator.free(view.visible_groups);
@@ -342,29 +346,28 @@ pub fn termIndex(index: postings.Index, entry: postings.TermEntry) ?usize {
 }
 
 /// `entry`'s document frequency within the view's scope. `allocator` holds
-/// the list of an encoded dictionary's entry for the call.
+/// the list of an encoded dictionary's entry for the call, unless the view
+/// carries a `list_buffer`.
 pub fn documentFrequency(allocator: std.mem.Allocator, view: View, index: postings.Index, documents: []const hybrid.Document, entry: postings.TermEntry) postings.ListLookupError!u32 {
+    var frequency: u32 = 0;
+    var exact_only = false;
     if (view.statistics) |stats| {
         if (termIndex(index, entry)) |term_index| {
-            var frequency: u32 = 0;
             for (view.visible_groups, 0..) |visible, group| {
                 if (visible) frequency += stats.frequencies[group * stats.term_count + term_index];
             }
-            if (stats.exact_documents.len != 0) {
-                var lease = try index.listOf(entry, allocator);
-                defer lease.release();
-                for (lease.items) |posting| {
-                    if (stats.document_groups[posting.document_index] == Statistics.exact and
-                        documentVisible(documents, posting.document_index, view.mask, view.labels)) frequency += 1;
-                }
-            }
-            return frequency;
+            if (stats.exact_documents.len == 0) return frequency;
+            exact_only = true;
         }
     }
-    var lease = try index.listOf(entry, allocator);
+    var lease: postings.ListLease = .{ .items = &.{} };
     defer lease.release();
-    var frequency: u32 = 0;
+    if (view.list_buffer.len != 0 and index.dictionary != null)
+        lease.items = try index.dictionary.?.listInto(entry, view.list_buffer)
+    else
+        lease = try index.listOf(entry, allocator);
     for (lease.items) |posting| {
+        if (exact_only and view.statistics.?.document_groups[posting.document_index] != Statistics.exact) continue;
         if (documentVisible(documents, posting.document_index, view.mask, view.labels)) frequency += 1;
     }
     return frequency;
@@ -927,10 +930,13 @@ pub const Folder = struct {
             defer loads.unlock();
             if (!loads.positions_done.load(.monotonic)) {
                 loads.positions_loads += 1;
-                if (lexical_segment.validatePositionSections(loads.index)) {
-                    loads.position_tables = try postings.buildPositionTables(loads.allocator, loads.index);
-                } else |err| {
-                    loads.positions_error = err;
+                if (lexical_segment.validateAndBuildPositionTables(loads.allocator, loads.index)) |tables| {
+                    loads.position_tables = tables;
+                } else |err| switch (err) {
+                    // Not the section's fault: nothing is recorded and a
+                    // later call tries again.
+                    error.OutOfMemory => return error.OutOfMemory,
+                    else => |damage| loads.positions_error = damage,
                 }
                 loads.positions_done.store(true, .release);
             }

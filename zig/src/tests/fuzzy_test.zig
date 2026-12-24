@@ -702,3 +702,42 @@ test "S6-T48: the scan over an encoded dictionary, which skips the runs a prefix
     }
     try std.testing.expect(with_members > 100);
 }
+
+test "S6-T48 ruling 31: a mistyped word over terms changed under the handle answers or errs, never ends the process" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var prng = std.Random.DefaultPrng.init(31);
+    const random = prng.random();
+    const letters = [_][]const u8{ "a", "b", "c", "d", "é" };
+    const documents = try a.alloc(hybrid.Document, 4);
+    const tokens = try a.alloc([][]const u8, documents.len);
+    for (documents, tokens, 0..) |*document, *list, i| {
+        list.* = try a.alloc([]const u8, 300);
+        for (list.*) |*token| {
+            var word = std.ArrayList(u8).empty;
+            for (0..3 + random.uintLessThan(usize, 6)) |_| try word.appendSlice(a, letters[random.uintLessThan(usize, letters.len)]);
+            token.* = try word.toOwnedSlice(a);
+        }
+        document.* = .{ .id = try std.fmt.allocPrint(a, "d{d}", .{i}), .text = "", .path = "r-home/x.md", .start_line = 1, .end_line = 1 };
+    }
+    const built = try lexical_segment.sortedForV3(a, try lexical_build.build(a, documents, tokens));
+    const bytes = try lexical_segment.encodeV3Alloc(a, built);
+    var no_terms: [0]postings.TermEntry = .{};
+    var no_postings: [0]postings.Posting = .{};
+    const opened = try lexical_segment.decodeWith(bytes, &no_terms, &no_postings, try a.alloc(u32, documents.len), .{ .encoded = .{ .io = std.testing.io, .allocator = std.testing.allocator } });
+    defer opened.dictionary.?.destroy();
+    const entries: []u8 = @constCast(opened.dictionary.?.entries);
+    const copy = try a.dupe(u8, entries);
+    var refused: usize = 0;
+    for (0..1500) |_| {
+        @memcpy(entries, copy);
+        const bad = [_]u8{ 0x80, 0xC3, 0xE0, 0xF0, 0xFF };
+        for (0..1 + random.uintLessThan(usize, 8)) |_| entries[random.uintLessThan(usize, entries.len)] = bad[random.uintLessThan(usize, bad.len)];
+        var typed = std.ArrayList(u8).empty;
+        for (0..6) |_| try typed.appendSlice(a, letters[random.uintLessThan(usize, letters.len)]);
+        if (fuzzy.scan(a, .{ .allocator = a, .index = opened, .documents = documents, .options = .{} }, typed.items)) |_| {} else |_| refused += 1;
+    }
+    @memcpy(entries, copy);
+    try std.testing.expect(refused > 100);
+}

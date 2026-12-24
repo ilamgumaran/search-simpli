@@ -440,9 +440,13 @@ pub const ScopedService = struct {
             // has no statistics row for the term.
             const text = try index.allocTermBuffer(allocator);
             defer allocator.free(text);
+            const list_buffer: []postings.Posting = if (index.dictionary) |d| try allocator.alloc(postings.Posting, d.document_count) else &.{};
+            defer allocator.free(list_buffer);
+            var walk = v.*;
+            walk.list_buffer = list_buffer;
             var cursor = try index.cursorFrom(0, text);
             while (try cursor.next()) |entry| {
-                const frequency = try scope.documentFrequency(allocator, v.*, index, engine.documents, entry);
+                const frequency = try scope.documentFrequency(allocator, walk, index, engine.documents, entry);
                 if (frequency != 0) terms += 1;
                 posting_count += frequency;
             }
@@ -902,7 +906,12 @@ fn topTerms(allocator: std.mem.Allocator, engine_value: engine_module.Engine, re
             if (member[posting.document_index]) tf += posting.term_frequency;
         }
         if (tf == 0 or !profile.termKept(entry.term)) continue;
-        const df: u64 = if (view) |v| try scope.documentFrequency(allocator, v, index, engine.documents, entry) else entry.document_frequency;
+        // `list` above is read out: the frequency may take the buffer.
+        const df: u64 = if (view) |v| frequency: {
+            var walk = v;
+            walk.list_buffer = decode_buffer;
+            break :frequency try scope.documentFrequency(allocator, walk, index, engine.documents, entry);
+        } else entry.document_frequency;
         const kept_term = if (index.dictionary != null) try allocator.dupe(u8, entry.term) else entry.term;
         try scored.append(allocator, .{ .term = kept_term, .score = @as(f64, @floatFromInt(tf)) * profile.idf(count, df) });
     }

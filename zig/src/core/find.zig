@@ -304,6 +304,17 @@ pub fn termInScope(allocator: std.mem.Allocator, engine: *const engine_module.En
 /// `termInScope` for an entry in hand (S6-T48: an encoded dictionary's
 /// cursor yields entries, not indexes).
 pub fn entryInScope(allocator: std.mem.Allocator, engine: *const engine_module.Engine, request: *const Request, entry: postings.TermEntry) Error!bool {
+    if (engine.lexical_index.dictionary) |dictionary| {
+        // S6-T48 ruling 30: up to the first posting in scope, nothing kept.
+        const Scope = struct {
+            engine: *const engine_module.Engine,
+            request: *const Request,
+            fn holds(s: @This(), posting: postings.Posting) bool {
+                return documentInScope(s.engine, s.request, posting.document_index);
+            }
+        };
+        return dictionary.anyPosting(entry, Scope{ .engine = engine, .request = request }, Scope.holds);
+    }
     var lease = try engine.lexical_index.listOf(entry, allocator);
     defer lease.release();
     for (lease.items) |posting| {

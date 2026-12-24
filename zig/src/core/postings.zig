@@ -580,21 +580,24 @@ pub const ListError = error{InvalidPosting};
 pub fn decodeList(coded: []const u8, df: usize, document_count: u32, out: []Posting) ListError!void {
     var at: usize = 0;
     var previous: u32 = 0;
-    for (out[0..df], 0..) |*posting, k| {
-        const value = readVarint(coded, &at) orelse return error.InvalidPosting;
-        const gap = value >> 1;
-        if (k != 0 and gap == 0) return error.InvalidPosting;
-        const document = std.math.add(u32, previous, gap) catch return error.InvalidPosting;
-        if (document >= document_count) return error.InvalidPosting;
-        var tf: u32 = 1;
-        if (value & 1 == 0) {
-            tf = readVarint(coded, &at) orelse return error.InvalidPosting;
-            if (tf < 2) return error.InvalidPosting;
-        }
-        posting.* = .{ .document_index = document, .term_frequency = tf };
-        previous = document;
-    }
+    for (out[0..df], 0..) |*posting, k| posting.* = try decodeOne(coded, &at, &previous, k, document_count);
     if (at != coded.len) return error.InvalidPosting;
+}
+
+/// Posting `k` of a list, from `at` on; `previous` is the document before it.
+inline fn decodeOne(coded: []const u8, at: *usize, previous: *u32, k: usize, document_count: u32) ListError!Posting {
+    const value = readVarint(coded, at) orelse return error.InvalidPosting;
+    const gap = value >> 1;
+    if (k != 0 and gap == 0) return error.InvalidPosting;
+    const document = std.math.add(u32, previous.*, gap) catch return error.InvalidPosting;
+    if (document >= document_count) return error.InvalidPosting;
+    var tf: u32 = 1;
+    if (value & 1 == 0) {
+        tf = readVarint(coded, at) orelse return error.InvalidPosting;
+        if (tf < 2) return error.InvalidPosting;
+    }
+    previous.* = document;
+    return .{ .document_index = document, .term_frequency = tf };
 }
 
 /// Skip `count` varints already validated by the segment decoder.
@@ -636,13 +639,19 @@ pub fn buildPositionTables(allocator: std.mem.Allocator, index: Index) ListLooku
         for (index.postings[entry.postings_start .. entry.postings_start + entry.postings_length]) |posting| ordinals += posting.term_frequency;
         skipVarints(sections.positions, &at, ordinals);
     }
-    const document_starts = try allocator.alloc(usize, index.document_lengths.len);
-    at = 0;
-    for (index.document_lengths, 0..) |length, document_index| {
-        document_starts[document_index] = at;
+    const document_starts = try documentStarts(allocator, index.document_lengths, sections);
+    return .{ .term_starts = term_starts, .document_starts = document_starts };
+}
+
+/// Where each document's section-5 table starts, in a validated section.
+pub fn documentStarts(allocator: std.mem.Allocator, document_lengths: []const u32, sections: PositionSections) std.mem.Allocator.Error![]usize {
+    const starts = try allocator.alloc(usize, document_lengths.len);
+    var at: usize = 0;
+    for (document_lengths, starts) |length, *start| {
+        start.* = at;
         at = skipOffsetsTable(sections, at, length);
     }
-    return .{ .term_starts = term_starts, .document_starts = document_starts };
+    return starts;
 }
 
 /// Where the validated section-5 table that starts at `at` (of a document
@@ -761,8 +770,9 @@ pub const no_ordinal: u32 = std.math.maxInt(u32);
 /// decodes at most 64 terms (about 300 ns).
 pub const dictionary_block_terms: usize = 64;
 
-/// The ceiling of a handle's cache of decoded lists, in bytes: the posting
-/// bytes plus `cache_entry_overhead` for each list kept. The largest list of
+/// The ceiling of a handle's cache of decoded lists, in bytes: for each list
+/// kept, the `cache_unit_bytes` units its record and postings take in the
+/// cache's region plus `cache_entry_overhead`. The largest list of
 /// a 100,000-chunk index holds one posting per chunk, 800 KB, so 8 MiB keeps
 /// the few dozen commonest words of a natural-text index whole and costs a
 /// handle at most 8 MiB more than its table. A constant, not a setting.
@@ -771,13 +781,21 @@ pub const cache_ceiling_bytes: usize = 8 * 1024 * 1024;
 /// never cached: decoding 32 postings costs about 1.5 microseconds, less than
 /// taking the cache's lock and finding the list in it.
 pub const cache_min_postings: usize = 32;
+/// What a kept list costs outside the region: its slot in the table and in
+/// the ring, with their spare room.
 const cache_entry_overhead: usize = 64;
+/// The region is handed out in units of this size, so a list's record and
+/// postings take their length rounded up to it, and no more.
+const cache_unit_bytes: usize = 64;
+/// Where a list's postings start in its allocation, after its record.
+const cache_record_bytes: usize = std.mem.alignForward(usize, @sizeOf(Cache.Entry), @alignOf(Posting));
 
 pub const Dictionary = struct {
     io: std.Io,
     /// The allocator of the table, the first-term text and the cache; used
     /// only under `cache.mutex` after the open (so it need not be thread
-    /// safe) and by `deinit`.
+    /// safe) and by `deinit`. Walks that decode every list allocate their
+    /// buffers elsewhere.
     allocator: std.mem.Allocator,
     /// Section 2 (front-coded terms with their df and coded length) and 3
     /// (the coded lists): slices of the mapping or of the open block.
@@ -803,12 +821,9 @@ pub const Dictionary = struct {
 
     pub fn deinit(dictionary: *Dictionary) void {
         const allocator = dictionary.allocator;
-        for (dictionary.cache.ring.items) |entry| {
-            allocator.free(entry.postings);
-            allocator.destroy(entry);
-        }
         dictionary.cache.ring.deinit(allocator);
         dictionary.cache.map.deinit(allocator);
+        dictionary.cache.freeRegion(allocator);
         allocator.free(dictionary.blocks);
         allocator.free(dictionary.first_text);
     }
@@ -915,7 +930,6 @@ pub const Dictionary = struct {
         }
         var lease = try dictionary.decodeOwned(bytes, df, allocator);
         errdefer lease.release();
-        const size = df * @sizeOf(Posting) + cache_entry_overhead;
         cache.lock(dictionary.io);
         defer cache.unlock(dictionary.io);
         if (cache.map.get(coded_at)) |hit| {
@@ -924,28 +938,27 @@ pub const Dictionary = struct {
             _ = hit;
             return lease;
         }
-        if (!cache.makeRoom(dictionary.allocator, size)) return lease;
-        const kept = dictionary.allocator.alloc(Posting, df) catch return lease;
-        const entry_slot = dictionary.allocator.create(Cache.Entry) catch {
-            dictionary.allocator.free(kept);
+        const units = cacheUnits(df);
+        const start = cache.reserve(dictionary.allocator, units) orelse return lease;
+        cache.map.ensureUnusedCapacity(dictionary.allocator, 1) catch {
+            cache.release(start, units);
             return lease;
         };
+        cache.ring.ensureUnusedCapacity(dictionary.allocator, 1) catch {
+            cache.release(start, units);
+            return lease;
+        };
+        const at = cache.region.ptr + start * cache_unit_bytes;
+        const record: *Cache.Entry = @ptrCast(@alignCast(at));
+        const after: [*]Posting = @ptrCast(@alignCast(at + cache_record_bytes));
+        const kept = after[0..df];
         @memcpy(kept, lease.items);
-        entry_slot.* = .{ .key = coded_at, .postings = kept, .pins = if (cache.plant == .no_pin) 0 else 1, .referenced = true };
-        cache.map.put(dictionary.allocator, coded_at, entry_slot) catch {
-            dictionary.allocator.free(kept);
-            dictionary.allocator.destroy(entry_slot);
-            return lease;
-        };
-        cache.ring.append(dictionary.allocator, entry_slot) catch {
-            _ = cache.map.remove(coded_at);
-            dictionary.allocator.free(kept);
-            dictionary.allocator.destroy(entry_slot);
-            return lease;
-        };
-        cache.bytes += size;
+        record.* = .{ .key = coded_at, .postings = kept, .pins = if (cache.plant == .no_pin) 0 else 1, .referenced = true };
+        cache.map.putAssumeCapacity(coded_at, record);
+        cache.ring.appendAssumeCapacity(record);
+        cache.bytes += cacheCharge(units);
         lease.release();
-        return .{ .items = kept, .pinned = entry_slot, .dictionary = dictionary };
+        return .{ .items = kept, .pinned = record, .dictionary = dictionary };
     }
 
     fn decodeOwned(dictionary: *const Dictionary, bytes: []const u8, df: usize, allocator: std.mem.Allocator) ListLookupError!ListLease {
@@ -966,6 +979,32 @@ pub const Dictionary = struct {
         return out[0..df];
     }
 
+    /// Whether `entry`'s list has a posting `wanted` accepts: decoded one
+    /// posting at a time up to the first that does, nothing kept (a prefix
+    /// `find` asks this of every matching term). The rules of `decodeList`
+    /// hold for what is read; the end of the list is checked when the walk
+    /// reaches it.
+    pub fn anyPosting(
+        dictionary: *const Dictionary,
+        entry: TermEntry,
+        context: anytype,
+        comptime wanted: fn (@TypeOf(context), Posting) bool,
+    ) DictionaryError!bool {
+        const df: usize = entry.document_frequency;
+        const coded_at = entry.postings_start;
+        if (coded_at > dictionary.coded.len or entry.postings_length > dictionary.coded.len - coded_at or
+            entry.postings_length < df or df == 0 or df > dictionary.document_count) return error.InvalidPostingRange;
+        const coded = dictionary.coded[coded_at..][0..entry.postings_length];
+        var at: usize = 0;
+        var previous: u32 = 0;
+        for (0..df) |k| {
+            const posting = try decodeOne(coded, &at, &previous, k, dictionary.document_count);
+            if (wanted(context, posting)) return true;
+        }
+        if (at != coded.len) return error.InvalidPosting;
+        return false;
+    }
+
     /// The bytes the handle holds for the dictionary now: the table, the
     /// first-term text and the cached lists (a test's and the report's view).
     pub fn residentBytes(dictionary: *Dictionary) usize {
@@ -982,12 +1021,28 @@ pub const Dictionary = struct {
     }
 };
 
-/// A handle's cache of decoded lists (S6-T48 ruling 12). One lock covers the
-/// table; a list is decoded outside it. A query pins each cached list it
-/// uses for as long as it holds the lease; eviction (a clock over the ring)
-/// passes over pinned lists, and a list that cannot be kept without evicting
-/// a pinned one is used from the query's own copy, so `bytes` never passes
-/// `ceiling`.
+/// The units a list of `df` postings takes, with its record.
+fn cacheUnits(df: usize) usize {
+    return (cache_record_bytes + df * @sizeOf(Posting) + cache_unit_bytes - 1) / cache_unit_bytes;
+}
+
+fn cacheCharge(units: usize) usize {
+    return units * cache_unit_bytes + cache_entry_overhead;
+}
+
+/// A handle's cache of decoded lists (S6-T48 rulings 12 and 27). One lock
+/// covers the table; a list is decoded outside it. A query pins each cached
+/// list it uses for as long as it holds the lease; eviction (a clock over the
+/// ring) passes over pinned lists, and a list that cannot be kept without
+/// evicting a pinned one is used from the query's own copy, so `bytes` never
+/// passes `ceiling`.
+///
+/// Every kept list, with its record, lies in one region of `ceiling` bytes,
+/// taken from the dictionary's allocator at the first list kept and handed out
+/// here in units of `cache_unit_bytes`. Small lists share pages (an
+/// allocator that maps each block, as a handle's does, would give each its
+/// own), a page is charged by the system only when a list is first written
+/// there, and `destroy` returns the whole region.
 pub const Cache = struct {
     mutex: std.Io.Mutex = .init,
     map: std.AutoHashMapUnmanaged(usize, *Entry) = .empty,
@@ -995,6 +1050,11 @@ pub const Cache = struct {
     hand: usize = 0,
     bytes: usize = 0,
     ceiling: usize = cache_ceiling_bytes,
+    region: []u8 = &.{},
+    /// One bit per unit of `region`, set while a list holds it.
+    used: []u64 = &.{},
+    /// Where the last search for free units ended.
+    next_unit: usize = 0,
     /// Test plants (NONE first): each leaves one rule of ruling 12 out.
     plant: Plant = .none,
 
@@ -1007,6 +1067,8 @@ pub const Cache = struct {
         referenced: bool,
     };
 
+    const region_alignment: std.mem.Alignment = .fromByteUnits(cache_unit_bytes);
+
     fn lock(cache: *Cache, io: std.Io) void {
         cache.mutex.lockUncancelable(io);
     }
@@ -1015,15 +1077,82 @@ pub const Cache = struct {
         cache.mutex.unlock(io);
     }
 
-    /// Evict unpinned lists until `size` more bytes fit under the ceiling;
-    /// false (nothing more evicted than needed is not promised) when they do
-    /// not.
-    fn makeRoom(cache: *Cache, allocator: std.mem.Allocator, size: usize) bool {
-        if (cache.plant == .no_ceiling) return true;
-        if (size > cache.ceiling) return false;
+    fn unitCount(cache: *const Cache) usize {
+        return cache.region.len / cache_unit_bytes;
+    }
+
+    fn isUsed(cache: *const Cache, unit: usize) bool {
+        return cache.used[unit / 64] >> @as(u6, @intCast(unit % 64)) & 1 != 0;
+    }
+
+    fn mark(cache: *Cache, start: usize, count: usize, value: bool) void {
+        for (start..start + count) |unit| {
+            const bit = @as(u64, 1) << @as(u6, @intCast(unit % 64));
+            if (value) cache.used[unit / 64] |= bit else cache.used[unit / 64] &= ~bit;
+        }
+    }
+
+    /// The first run of `count` free units from `next_unit` on, then from the
+    /// start.
+    fn findRun(cache: *const Cache, count: usize) ?usize {
+        const total = cache.unitCount();
+        var from = cache.next_unit;
+        var end = total;
+        for (0..2) |_| {
+            var run: usize = 0;
+            var unit = from;
+            while (unit < end) {
+                if (unit % 64 == 0 and cache.used[unit / 64] == std.math.maxInt(u64)) {
+                    run = 0;
+                    unit += 64;
+                    continue;
+                }
+                run = if (cache.isUsed(unit)) 0 else run + 1;
+                unit += 1;
+                if (run == count) return unit - count;
+            }
+            end = @min(total, from + count);
+            from = 0;
+        }
+        return null;
+    }
+
+    /// A run of `count` free units that holds the units just freed at
+    /// `start`, if the free units around them are that many.
+    fn runAround(cache: *const Cache, start: usize, freed: usize, count: usize) ?usize {
+        var first = start;
+        while (first > 0 and start - first < count and !cache.isUsed(first - 1)) first -= 1;
+        var last = start + freed;
+        while (last < cache.unitCount() and last - first < count and !cache.isUsed(last)) last += 1;
+        return if (last - first >= count) first else null;
+    }
+
+    /// `count` units for one more list, marked used: unpinned lists are
+    /// evicted until the units are free in one run and the new charge is
+    /// under the ceiling. Null when they cannot be.
+    fn reserve(cache: *Cache, allocator: std.mem.Allocator, count: usize) ?usize {
+        const charge = cacheCharge(count);
+        const no_ceiling = cache.plant == .no_ceiling;
+        if (charge > cache.ceiling and !no_ceiling) return null;
+        if (cache.region.len == 0) {
+            const units = (if (no_ceiling) cache_ceiling_bytes else cache.ceiling) / cache_unit_bytes;
+            if (units == 0) return null;
+            const used = allocator.alloc(u64, (units + 63) / 64) catch return null;
+            @memset(used, 0);
+            // The raw call: nothing is written over the region, so its pages
+            // are not charged before a list is.
+            const region = allocator.rawAlloc(units * cache_unit_bytes, region_alignment, @returnAddress()) orelse {
+                allocator.free(used);
+                return null;
+            };
+            cache.used = used;
+            cache.region = region[0 .. units * cache_unit_bytes];
+        }
+        if (count > cache.unitCount()) return null;
+        var found = cache.findRun(count);
         var steps: usize = 0;
-        while (cache.bytes + size > cache.ceiling) {
-            if (cache.ring.items.len == 0 or steps > 2 * cache.ring.items.len + 2) return false;
+        while (found == null or (cache.bytes + charge > cache.ceiling and !no_ceiling)) {
+            if (cache.ring.items.len == 0 or steps > 2 * cache.ring.items.len + 2) return null;
             steps += 1;
             if (cache.hand >= cache.ring.items.len) cache.hand = 0;
             const candidate = cache.ring.items[cache.hand];
@@ -1038,11 +1167,28 @@ pub const Cache = struct {
             }
             _ = cache.map.remove(candidate.key);
             _ = cache.ring.swapRemove(cache.hand);
-            cache.bytes -= candidate.postings.len * @sizeOf(Posting) + cache_entry_overhead;
-            allocator.free(candidate.postings);
-            allocator.destroy(candidate);
+            const at = (@intFromPtr(candidate) - @intFromPtr(cache.region.ptr)) / cache_unit_bytes;
+            const units = cacheUnits(candidate.postings.len);
+            cache.release(at, units);
+            cache.bytes -= cacheCharge(units);
+            if (found == null) found = cache.runAround(at, units, count);
         }
-        return true;
+        const start = found.?;
+        cache.mark(start, count, true);
+        cache.next_unit = start + count;
+        return start;
+    }
+
+    fn release(cache: *Cache, start: usize, count: usize) void {
+        cache.mark(start, count, false);
+    }
+
+    fn freeRegion(cache: *Cache, allocator: std.mem.Allocator) void {
+        if (cache.region.len == 0) return;
+        allocator.rawFree(cache.region, region_alignment, @returnAddress());
+        allocator.free(cache.used);
+        cache.region = &.{};
+        cache.used = &.{};
     }
 };
 
@@ -1101,6 +1247,9 @@ pub const TermCursor = struct {
     coded_length: u32 = 0,
     /// Bytes it shares with the term before it.
     shared: u32 = 0,
+    /// Bytes at the start of `text` that are known to be UTF-8 of the walk
+    /// (a term's, or, after `skipRun`, its prefix).
+    checked: usize = 0,
 
     pub fn advance(c: *TermCursor) DictionaryError!bool {
         const dictionary = c.dictionary;
@@ -1118,15 +1267,36 @@ pub const TermCursor = struct {
             @memcpy(c.text[0..first.len], first);
             c.text_len = first.len;
             c.shared = 0;
+            if (!std.unicode.utf8ValidateSlice(c.text[0..first.len])) return error.InvalidTerm;
         } else {
             if (shared > c.text_len or c.text.len - shared < suffix_length) return error.InvalidTerm;
             const to = c.text[shared..][0..suffix_length];
+            var high: u8 = 0;
             if (suffix_length <= 16) {
-                for (suffix, to) |from, *out| out.* = from;
-            } else @memcpy(to, suffix);
+                for (suffix, to) |from, *out| {
+                    out.* = from;
+                    high |= from;
+                }
+            } else {
+                @memcpy(to, suffix);
+                for (to) |byte| high |= byte;
+            }
             c.text_len = shared + suffix_length;
             c.shared = shared;
+            // S6-T48 ruling 31: the bytes come from the mapping after the
+            // open. An ASCII suffix after ASCII needs no look; otherwise the
+            // term is checked from the last whole character before the new
+            // bytes.
+            var from = @min(shared, c.checked);
+            if (high >= 0x80 or from != shared or (from > 0 and c.text[from - 1] >= 0x80)) {
+                while (from > 0) {
+                    from -= 1;
+                    if (c.text[from] & 0xC0 != 0x80) break;
+                }
+                if (!std.unicode.utf8ValidateSlice(c.text[from..c.text_len])) return error.InvalidTerm;
+            }
         }
+        c.checked = c.text_len;
         const document_frequency = varintAt(bytes, &at) orelse return error.InvalidTerm;
         const coded_length = varintAt(bytes, &at) orelse return error.InvalidTerm;
         if (document_frequency == 0 or coded_length < document_frequency or
@@ -1195,6 +1365,7 @@ pub const TermCursor = struct {
             c.at = at;
             c.coded_at += coded_length;
             c.ordinal += 1;
+            c.checked = length;
         }
     }
 

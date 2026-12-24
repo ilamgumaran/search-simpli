@@ -59,13 +59,16 @@ pub fn codePointCount(bytes: []const u8) usize {
     return n;
 }
 
-/// Decode valid UTF-8 `bytes` into `out` (at least `codePointCount` long).
-fn decode(bytes: []const u8, out: []u21) usize {
+/// Decode `bytes` into `out` (at least `codePointCount` long). A term's text
+/// may come from the mapped section (S6-T48 ruling 31), so bytes that are not
+/// UTF-8 answer the dictionary's `InvalidTerm`.
+fn decode(bytes: []const u8, out: []u21) error{InvalidTerm}!usize {
     var i: usize = 0;
     var n: usize = 0;
     while (i < bytes.len) : (n += 1) {
-        const len = std.unicode.utf8ByteSequenceLength(bytes[i]) catch unreachable;
-        out[n] = std.unicode.utf8Decode(bytes[i .. i + len]) catch unreachable;
+        const len = std.unicode.utf8ByteSequenceLength(bytes[i]) catch return error.InvalidTerm;
+        if (len > bytes.len - i or n >= out.len) return error.InvalidTerm;
+        out[n] = std.unicode.utf8Decode(bytes[i .. i + len]) catch return error.InvalidTerm;
         i += len;
     }
     return n;
@@ -230,8 +233,8 @@ pub fn distanceWithin(allocator: std.mem.Allocator, a: []const u8, b: []const u8
     defer allocator.free(ca);
     const cb = try allocator.alloc(u21, codePointCount(b));
     defer allocator.free(cb);
-    _ = decode(a, ca);
-    _ = decode(b, cb);
+    _ = try decode(a, ca);
+    _ = try decode(b, cb);
     const rows = try allocator.alloc(u8, 3 * (cb.len + 1));
     defer allocator.free(rows);
     const d = osa(ca, cb, k, rows);
@@ -414,7 +417,7 @@ pub fn scan(allocator: std.mem.Allocator, context: Context, typed: []const u8) !
     defer scratch_state.deinit();
     const scratch = scratch_state.allocator();
     const typed_cps = try scratch.alloc(u21, n);
-    _ = decode(typed, typed_cps);
+    _ = try decode(typed, typed_cps);
     const typed_hist = histogram(typed_cps);
     const cand = try scratch.alloc(u21, n + k);
     const rows_table = try scratch.alloc(u8, Rows.tableLength(n, k));
@@ -445,7 +448,7 @@ pub fn scan(allocator: std.mem.Allocator, context: Context, typed: []const u8) !
         const m = codePointCount(term);
         if ((if (m > n) m - n else n - m) > k) continue;
         const buffer = if (use_alt) cand_alt else cand;
-        const cps = buffer[0..decode(term, buffer)];
+        const cps = buffer[0..try decode(term, buffer)];
         const d = rows.distance(cps);
         // The buffer the rows adopted is kept; the next term decodes into the other.
         if (rows.previous.ptr == cps.ptr) use_alt = !use_alt;
@@ -468,7 +471,7 @@ pub fn scan(allocator: std.mem.Allocator, context: Context, typed: []const u8) !
             const bytes = field.termBytes(term);
             const m = codePointCount(bytes);
             if ((if (m > n) m - n else n - m) > k) continue;
-            const cps = cand[0..decode(bytes, cand)];
+            const cps = cand[0..try decode(bytes, cand)];
             if (bagDistance(typed_hist, cps) > k) continue;
             const d = osa(typed_cps, cps, k, plain_rows);
             if (d == 0 or d > k) continue;
