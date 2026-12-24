@@ -1,0 +1,55 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.local/vision/spec/hello.schema.json",
+ "title": "hello",
+ "description": "The first message on a connection. Draft, Proposed.",
+ "type": "object",
+ "required": [
+  "type",
+  "protocol",
+  "id",
+  "from",
+  "protocols"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "type": {
+   "const": "hello"
+  },
+  "protocol": {
+   "type": "string",
+   "minLength": 3,
+   "maxLength": 9,
+   "pattern": "^[0-9]{1,4}\\.[0-9]{1,4}$"
+  },
+  "id": {
+   "type": "string",
+   "description": "The asker's name for this exchange.",
+   "minLength": 1,
+   "maxLength": 64,
+   "pattern": "^[A-Za-z0-9_-]+$"
+  },
+  "from": {
+   "type": "string",
+   "description": "An instance: the kind of key, a colon, the public key.",
+   "minLength": 3,
+   "maxLength": 128,
+   "pattern": "^[a-z0-9]+:[A-Za-z0-9_-]+$"
+  },
+  "protocols": {
+   "type": "array",
+   "minItems": 1,
+   "maxItems": 16,
+   "items": {
+    "type": "string",
+    "minLength": 3,
+    "maxLength": 9,
+    "pattern": "^[0-9]{1,4}\\.[0-9]{1,4}$"
+   }
+  },
+  "extra": {
+   "type": "object",
+   "description": "The only place where a field not known may stand. A receiver that does not know a field here ignores it and passes it on."
+  }
+ }
+}

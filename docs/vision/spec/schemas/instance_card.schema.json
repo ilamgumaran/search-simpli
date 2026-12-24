@@ -1,0 +1,159 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.local/vision/spec/instance_card.schema.json",
+ "title": "instance_card",
+ "description": "The answer to hello: what this instance can do and will do. Draft, Proposed.",
+ "type": "object",
+ "required": [
+  "type",
+  "protocol",
+  "id",
+  "from",
+  "label",
+  "protocols",
+  "roles",
+  "options",
+  "scorings",
+  "analyzers",
+  "limits",
+  "merges_for_others",
+  "anyone_may_ask",
+  "on_power"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "type": {
+   "const": "instance_card"
+  },
+  "protocol": {
+   "type": "string",
+   "minLength": 3,
+   "maxLength": 9,
+   "pattern": "^[0-9]{1,4}\\.[0-9]{1,4}$"
+  },
+  "id": {
+   "type": "string",
+   "description": "The asker's name for this exchange.",
+   "minLength": 1,
+   "maxLength": 64,
+   "pattern": "^[A-Za-z0-9_-]+$"
+  },
+  "from": {
+   "type": "string",
+   "description": "An instance: the kind of key, a colon, the public key.",
+   "minLength": 3,
+   "maxLength": 128,
+   "pattern": "^[a-z0-9]+:[A-Za-z0-9_-]+$"
+  },
+  "label": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "minLength": 1,
+   "maxLength": 128
+  },
+  "protocols": {
+   "type": "array",
+   "minItems": 1,
+   "maxItems": 16,
+   "items": {
+    "type": "string",
+    "minLength": 3,
+    "maxLength": 9,
+    "pattern": "^[0-9]{1,4}\\.[0-9]{1,4}$"
+   }
+  },
+  "roles": {
+   "type": "array",
+   "minItems": 1,
+   "maxItems": 4,
+   "items": {
+    "enum": [
+     "alone",
+     "leaf",
+     "merger",
+     "asker"
+    ]
+   }
+  },
+  "options": {
+   "type": "array",
+   "minItems": 0,
+   "maxItems": 6,
+   "items": {
+    "enum": [
+     "values",
+     "facets",
+     "vectors",
+     "router",
+     "copies",
+     "signed"
+    ]
+   }
+  },
+  "scorings": {
+   "type": "array",
+   "minItems": 0,
+   "maxItems": 16,
+   "items": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 64
+   }
+  },
+  "analyzers": {
+   "type": "array",
+   "minItems": 0,
+   "maxItems": 64,
+   "items": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 128
+   }
+  },
+  "limits": {
+   "type": "object",
+   "required": [
+    "k",
+    "cover",
+    "message_bytes"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "k": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1000
+    },
+    "cover": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 100000
+    },
+    "message_bytes": {
+     "type": "integer",
+     "minimum": 1024,
+     "maximum": 1048576
+    }
+   }
+  },
+  "merges_for_others": {
+   "type": "boolean"
+  },
+  "anyone_may_ask": {
+   "type": "boolean",
+   "description": "True only if the owner of every partition held here lets anyone on the connection ask without a right (SPEC-RIGHTS-05)."
+  },
+  "on_power": {
+   "type": [
+    "boolean",
+    "null"
+   ]
+  },
+  "extra": {
+   "type": "object",
+   "description": "The only place where a field not known may stand. A receiver that does not know a field here ignores it and passes it on."
+  }
+ }
+}

@@ -97,8 +97,8 @@ Not guesses to build on; places to **measure** first, from the project's own fig
 | Words in more than 10 % of 100,000 files | 0.77 ms p50 | Skipping by upper bounds, a **data** change, not hardware |
 | `scan` over 100,000 files | about 800 ms | Threads; wider compare |
 | `find` | up to 27 ms | Threads; skipping |
-| Full build of 100,000 files | 7.2 s | Threads; faster hashing |
-| Exact vector scan | Small sets only today | Dot-product instructions: 2.1 times in a small check ([here](zig-feasibility.md#3-several-versions-of-one-kernel)) |
+| Full build of 100,000 files | 7.2 s (7 December, files not yet in memory; out of date) | Threads; faster hashing |
+| Exact vector scan | Small sets only today | Dot-product instructions: 2.1 times in a small check **on numbers of 8 bits**; the vectors stored today are binary32, for which nothing was measured ([here](zig-feasibility.md#3-several-versions-of-one-kernel)) |
 
 **The honest expectation:** for word search on one device, better data layout will bring more than processor tricks. Hardware paths matter most for vectors, scanning, hashing and building.
 The maintainer's first point is met either way, but its largest gains may not come from where the name suggests.

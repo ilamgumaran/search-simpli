@@ -41,12 +41,12 @@ spend a year reaching today's care. If the second step of phase 4 shows that `ap
 
 | Figure | Why it matters |
 | --- | --- |
-| One small change at 100,000 files writes 166.9 MB; `index --update` 1,979 ms | Rules out copying whole generations. Invented files, all read, many rare words: not a real library's shape |
+| One small change at 100,000 files writes 166.9 MB; `index --update` 1,979 ms (7 December, before S6-T39 and later; **not taken again**) | Rules out copying whole generations. Invented files, all read, many rare words: not a real library's shape |
 | **On an index shaped like the project's phone** (about 1,700 read files, 80,000 waiting entries) one small change writes 24.4 MB, 79 % of it the waiting list ([S6-T58](../tasks/S6-T58.md)) | The list first, not the documents. Updates were 3.2 % of the phone's round; memory was the pressing thing |
 | At 10,000 files an apply takes 56 ms; ten make the folder grow from 17.8 to 196.2 MB | The growth is ten kept generations, a setting |
 | A word in more than 10 % of 100,000 files: 0.77 ms p50 | Already fast. The network's cost will be the network |
 | `searchd query` as a new process: 196 to 214 ms at 100,000 files | A held-open service is needed for a leaf |
-| Full build of 100,000 files: 7.2 s, 1.47 GB at the highest point | **Out of date**: measured on 7 December, before [S6-T36](../tasks/S6-T36.md) (1,122 to 599 MiB at 24,000 files), S6-T49 and S6-T51. No newer figure at 100,000 |
+| Full build of 100,000 files: 7.2 s, 1.47 GB at the highest point | **Out of date, and from a run whose files were not in memory yet** (marked NOT WARM): measured on 7 December, before [S6-T36](../tasks/S6-T36.md) (1,122 to 599 MiB at 24,000 files), S6-T49 and S6-T51. No newer figure at 100,000 |
 | An update's highest point: 92.3 MiB at 80,000 waiting files, 1,700 read ones and 48-byte paths; 152.1 with 240-byte paths ([S6-T63](../tasks/S6-T63.md)) | Shows what careful work already brought down |
 
 ## 3. A conflict to settle first
@@ -77,7 +77,7 @@ Each delivers something usable by itself. No dates: with one maintainer and agen
 
 ### Phase 2: commerce, one instance
 
-- **First, on paper:** the segment format **designed once**, for all that later phases need: values, upper bounds, sequence numbers, the waiting list once, room for several segments and a fixed merge rule. Phase 2 uses part of it. So a phone meets one format step and not three ([F-56](failure-register.md)). The step below in phase 4 that is ready by then goes with it.
+- **First, on paper:** the segment format **designed once**, for all that later phases need: values, upper bounds, sequence numbers, the waiting list once, room for several segments and a fixed merge rule. Phase 2 uses part of it. So a phone meets one format step and not three ([F-56](failure-register.md)). (For new kinds of data. A changed form of the text or the word lists is still a step of its own: [the store](design/store.md#what-the-step-promises-and-what-not).) The step below in phase 4 that is ready by then goes with it.
 - **Delivers:** records with declared values, filters, facets, sort, the shop's figure in coarse steps, synonyms, variant groups, a new misspelling rule; upper bounds in the lists.
 - **Measure:** nDCG@10 on all of WANDS above phase 0 by more than its noise; no result that breaks a filter; p95 under 50 ms with three filters and five facets at 100,000 items on the project's Mac (a first target; phase 0's numbers may move it); a phone opens an index without values as fast as before.
 - **Stop:** the library grows by more than a third, or a phone gets slower. Then commerce becomes an optional part of the build.
@@ -100,7 +100,7 @@ Each delivers something usable by itself. No dates: with one maintainer and agen
 **Step 2, small segments. Built only if** copies are to be sent as segments (phase 7; a circle can start with changed documents), **or** a real library is shown whose read text makes updates dear.
 
 - **Delivers:** small segments, deletion marks, merging with a bound, a way back.
-- **Measure:** one small change at 100,000 read files writes **under 1 MB** (today 166.9) and is searchable in under 100 ms on the Mac; bytes written per byte changed over a month's changes under 10; answers equal to a fresh index's; search not more than 15 % slower at the bound; the crash tests pass. **And on the phone-shaped base:** bytes, highest memory and time to open not worse than after step 1.
+- **Measure:** one small change at 100,000 read files writes **under 1 MB** (166.9 on 7 December) and is searchable in under 100 ms on the Mac; bytes written per byte changed over a month's changes under 10; answers equal to a fresh index's; search not more than 15 % slower at the bound; the crash tests pass. **And on the phone-shaped base:** bytes, highest memory and time to open not worse than after step 1.
 - **Stop:** after merging, the gain over the present way is under tenfold; or the phone-shaped base gets worse. Then segments stay an option of the server build.
 
 ### Phase 5: the machine
@@ -120,7 +120,8 @@ Each delivers something usable by itself. No dates: with one maintainer and agen
 ### Phase 7: managed devices, then a fleet
 
 - **First part, managed devices:** hundreds, then thousands of powered computers under one authority, **all asked in parallel**; helpers for those asleep; the wide question with its right and its budget. It needs trees and coverage, and no takeover or copies in the devices.
-  **Measure:** 1,000 instances on real machines answer one question with a right count of the missing; the work per device agrees with [the arithmetic](distributed-search.md#2-how-many-devices-can-one-question-reach) within a factor of two.
+  **Above 1,000 instances a question cannot be sent as the specification stands,** and the wide question has no form at all ([VD-94](decisions.md#asked-after-the-outside-review), [VQ-311](open-questions.md)). That is to be settled by a written threat model before this phase begins.
+  **Measure:** 1,000 instances on real machines, the mergers among them, answer one question with a right count of the missing; the work per device agrees with [the arithmetic](distributed-search.md#2-how-many-devices-can-one-question-reach) within a factor of two.
 - **Second part, a fleet, delivers:** owners, copies, takeover, trees, hedges, shedding, mixed versions. A **simulator** that runs the true merge and routing logic with a million invented leaves, before any real thousand.
 - **Measure:** 1,000 real instances (many per machine) with 1 % killed at any time: coverage right, p99 within the budget, no confirmed write lost. **Leaves asked per question stays flat as the data grows tenfold**, for questions with required words. For plain-language questions the loss of recall at a stated share asked is reported.
 - **Stop:** it does not stay flat ([F-47](failure-register.md)); phase 0 gives the first warning. Then the honest product is a network of a stated size, some thousands with all asked, and we state it.
@@ -149,6 +150,9 @@ The small first steps are not lost for the sake of the large ones:
 
 Phases 1 and 2 are first by the maintainer's word: LLM applications and general commerce. Phase 1 goes before 2 since it is planned already and fixes the coverage words. Phase 4's first step can be taken at any time, as it stands alone. Its second step comes before phase 7, since copying whole generations is hopeless there.
 **If only one thing were built after phase 2, it should be phase 3:** it is small, helps one device with several libraries, and fixes the rules. The first draft said phase 4; its ground did not hold for a phone ([VD-08](decisions.md#vd-08-rewrite-the-way-we-write-to-disk)).
+
+**Where the design's order departs from the phases.** The [order of work](design/order.md) takes three things out of their phase, each for one reason. *The ruler first:* steps A1 to A3, the plan and one scoring loop, are phase 3's ground, and go before phases 1 and 2, because evidence and filters stand on the same loop and would otherwise be built into two loops and then again into one.
+*The store at any time:* step B1 is phase 4's first step and waits only for the maintainer's choice of the waiting list, since it helps today's phone and shares its one-way step with the values of phase 2. *The routing count at once:* step H0 is phase 0's measurement, with no product code. No phase's measure or reason to stop is changed by this.
 
 **Present work goes on.** The queue in [next](../journey/03-next.md) keeps its place. Phases 1 and 2 take it up; nothing in it is dropped.
 
