@@ -181,10 +181,13 @@ fn cpDigit(cp: u21) bool {
     return cp >= '0' and cp <= '9';
 }
 
-/// The code point at byte `i` of valid UTF-8 and its width.
+/// The code point at byte `i` of UTF-8 and its width; a byte that begins no
+/// whole character is one of width 1 (S6-T48 ruling 31: a dictionary's term
+/// may come from a mapped or damaged section).
 fn cpAt(bytes: []const u8, i: usize) struct { cp: u21, width: usize } {
     if (bytes[i] < 0x80) return .{ .cp = bytes[i], .width = 1 };
     const width = std.unicode.utf8ByteSequenceLength(bytes[i]) catch 1;
+    if (width > bytes.len - i) return .{ .cp = bytes[i], .width = 1 };
     const cp = std.unicode.utf8Decode(bytes[i..][0..width]) catch bytes[i];
     return .{ .cp = cp, .width = width };
 }
@@ -2993,4 +2996,10 @@ test "S6-T28 rework Q1: with what the chunker kept, the record and the chunks ar
         try std.testing.expect(kept.lines != null or kept.structure != null);
         try std.testing.expect(sameFields(try fields(a, path, text), try fieldsKept(a, path, text, &kept)));
     };
+}
+
+test "S6-T48: a character cut off by the text's end is read as its one byte" {
+    const at = cpAt("a\xC3", 1);
+    try std.testing.expectEqual(@as(u21, 0xC3), at.cp);
+    try std.testing.expectEqual(@as(usize, 1), at.width);
 }

@@ -353,6 +353,7 @@ pub fn buildPositional(
 /// without re-running the analyzer. Token bytes borrow the dictionary.
 pub fn reconstructPositioned(allocator: std.mem.Allocator, index: postings.Index) std.mem.Allocator.Error!?[][]analysis.PositionedToken {
     const sections = index.positions orelse return null;
+    std.debug.assert(index.dictionary == null); // the writer's decoded index, never a handle's
     const lists = try allocator.alloc([]analysis.PositionedToken, index.document_lengths.len);
     for (lists, index.document_lengths) |*list, length| list.* = try allocator.alloc(analysis.PositionedToken, length);
     var at: usize = 0;
@@ -391,6 +392,8 @@ pub fn scoreQuery(
     const scores = score_output[0..index.document_lengths.len];
     @memset(scores, 0);
 
+    const text = try index.allocTermBuffer(std.heap.page_allocator);
+    defer std.heap.page_allocator.free(text);
     for (query_tokens, 0..) |query_token, position| {
         var already_scored = false;
         for (query_tokens[0..position]) |earlier| {
@@ -401,9 +404,10 @@ pub fn scoreQuery(
         }
         if (already_scored) continue;
 
-        const term_index = postings.lookupExact(index, query_token) orelse continue;
-        const entry = index.terms[term_index];
-        for (index.postings[entry.postings_start .. entry.postings_start + entry.postings_length]) |posting| {
+        const entry = (try index.lookup(query_token, text)) orelse continue;
+        var lease = try index.listOf(entry, std.heap.page_allocator);
+        defer lease.release();
+        for (lease.items) |posting| {
             const document_index: usize = posting.document_index;
             scores[document_index] += scoring.bm25Contribution(
                 @floatFromInt(posting.term_frequency),
@@ -425,7 +429,7 @@ pub fn resolveTokens(
     allocator: std.mem.Allocator,
     index: postings.Index,
     query_tokens: []const []const u8,
-) std.mem.Allocator.Error![]postings.TermEntry {
+) postings.ListLookupError![]postings.TermEntry {
     return resolveTokensTraced(allocator, index, query_tokens, null, true);
 }
 
@@ -437,9 +441,11 @@ pub fn resolveTokensTraced(
     query_tokens: []const []const u8,
     trace: ?*hybrid.Trace,
     lookup: bool,
-) std.mem.Allocator.Error![]postings.TermEntry {
+) postings.ListLookupError![]postings.TermEntry {
     var resolved = std.ArrayList(postings.TermEntry).empty;
     errdefer resolved.deinit(allocator);
+    const text = try index.allocTermBuffer(allocator);
+    defer allocator.free(text);
     for (query_tokens, 0..) |query_token, position| {
         var already_scored = false;
         for (query_tokens[0..position]) |earlier| {
@@ -451,14 +457,17 @@ pub fn resolveTokensTraced(
         if (already_scored) continue;
         if (trace) |t| t.unique_terms += 1;
         if (!lookup) continue;
-        const term_index = postings.lookupExact(index, query_token) orelse {
+        var entry = (try index.lookup(query_token, text)) orelse {
             if (trace) |t| try postings.noteUnmatched(t, query_token, false);
             continue;
         };
+        // An encoded entry's text is the lookup buffer's: the query's own
+        // token, the same bytes, outlives the resolved list.
+        if (index.dictionary != null) entry.term = query_token;
         if (trace) |t| {
-            if (!postings.hasInScopePosting(index, index.terms[term_index], t)) try postings.noteUnmatched(t, query_token, false);
+            if (!try postings.hasInScopePosting(index, entry, t)) try postings.noteUnmatched(t, query_token, false);
         }
-        try resolved.append(allocator, index.terms[term_index]);
+        try resolved.append(allocator, entry);
     }
     return resolved.toOwnedSlice(allocator);
 }
