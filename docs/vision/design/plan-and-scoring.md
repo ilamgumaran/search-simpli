@@ -138,9 +138,9 @@ It is added to the file's best visible passage, or stands alone on the file's fi
 
 One comparison function, used by the leaf, the join and every merger:
 
-`score step (if the plan has one) → order values → score → record path, bytes → passage's position in its file → partition key`
+`score step (if the plan has one) → order values → score → record path, bytes → content hash of the file → passage's position in its file → partition key`
 
-`(record path, position)` is what `document_index` means in a folder index now, so **no tie moves** there. In an index made by `import-json` the records may lie in any order; there an exact tie may change once.
+The hash decides only when two parts hold different states of one path. Within one index a path stands once, so it is never read there. `(record path, position)` is what `document_index` means in a folder index now, so **no tie moves** there. In an index made by `import-json` the records may lie in any order; there an exact tie may change once.
 
 ### Concurrency
 

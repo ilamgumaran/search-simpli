@@ -74,7 +74,7 @@ Budget { time_ms u32, postings u64, bytes u64, class u8 (typed, collecting, back
 ```
 
 - The search loop looks at the budget every 4,096 postings; the host sets one flag to cancel. That is one add and one compare in the loop, and only in the budgeted copy of it: a local question without budget runs the plain one (S6-T27's lesson).
-- **Stopped by budget:** the list so far, `exact: false`, state `late`, `best_not_sent` = the sum of the groups' largest possible parts (weight × (k1 + 1)) ([F-P18](failures-proposed.md)).
+- **Stopped by budget:** the list so far, `exact: false`, state `partial`, `best_not_sent` = the sum of the groups' largest possible parts (weight × (k1 + 1), title included, raised by a factor of 1 + 2⁻¹⁶ against rounding) ([F-P18](failures-proposed.md)).
 - **Cost known ahead:** the sum of the lists' lengths, from the dictionary. Over the limit: `too_expensive`, before any work.
 - **Battery:** the *host* reports power and app state. `role` decides: a phone answers its circle only while its app is open (iPhone) or on power (Android), and is never a merger or helper (VD-16).
 

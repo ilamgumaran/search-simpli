@@ -15,13 +15,13 @@
 | F-P09 | A model reads "nothing found" where the budget was too small | It answers "there is none" | The pack says `left_out` and why; the sentence for the model is made by rule | The model may not heed it | [d](evidence.md) |
 | F-P10 | A field is declared as text at first and as a number later | Filters miss old records | A field's type is fixed for the life of an index; a change needs a new index and a switch | | [e](commerce.md) |
 | F-P11 | Facet counts are taken after the cut to k | "Red 12" where 1,204 exist | Counting happens in the walk, before the bounded top; test against a full count | | [e](commerce.md) |
-| F-P12 | Two libraries on one phone hold the same relative path, and one hides the other as a double | A file is never found | Doubles are removed only between partitions that declare the same `partition_id`. Never by path alone | Content copies are a separate, named step | [f](several-indexes.md) |
+| F-P12 | Two libraries on one phone hold the same relative path, and one hides the other as a double | A file is never found | A double needs the same path **and** the same content hash; the other place is named in `also_at`. Never by path alone | Equal path and equal text in two libraries show once | [f](several-indexes.md) |
 | F-P13 | One index of several changes between plan and run | Weights and lists from different states | Handles keep their generation; the answer names each | | [f](several-indexes.md) |
 | F-P14 | Corrections for removed passages drift from the truth | Scores slowly differ from a fresh index's | The correction is worked out from the removed text itself; every merge drops it; test against a fresh index after 1,000 random changes | | [g](small-writes.md) |
 | F-P15 | The table of paths names a kernel that crashes on a new processor | The process dies in the self-check | Features are asked of the system first; the plain path runs until the check has passed; `off` always works | A processor that lies about itself | [h](machine.md) |
 | F-P16 | A thread count from the host is higher than the memory allows | Killed by the phone's system | The number of threads is cut by the memory budget first | | [h](machine.md) |
 | F-P17 | The host's transport delivers an answer twice or out of order | A partition counted twice | Each request has an id; the node's record of it takes one answer | | [i](instance-among-others.md) |
-| F-P18 | A leaf stops on its budget and its partial list looks whole | A good result is missing with `exact: true` | A stop by budget marks the partition `late` with the best score it might still have had | | [i](instance-among-others.md) |
+| F-P18 | A leaf stops on its budget and its partial list looks whole | A good result is missing with `exact: true` | A stop by budget marks the partition `partial` with the best score it might still have had | | [i](instance-among-others.md) |
 
 ## Weakest point, by its author
 

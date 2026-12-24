@@ -106,6 +106,22 @@ Said first, as the task asks:
 - **"An update equals a fresh build, byte for byte" and "a small write"**, once there are segments or a file of changes. Then the *answers* are equal, and the files not ([part g](small-writes.md)).
 - **"No score ever changes" and "one ruler".** Last bits move once, and `both` with a path prefix more than that ([part a](plan-and-scoring.md)).
 
+## Beside the draft specification
+
+The specification is written at the same time in task S8-T2. Its reference model, schemas and vectors (its commit `03afe30a`) appeared when this design was nearly done; its text had not. A reading of the model, no run:
+
+**The same:** the kernel's operations and their order; the best word of a group; groups added in the plan's order from 0; the title part; score steps; missing values last; the counts of coverage that must add up.
+**Taken over from it:** the content hash in the order and in the test for doubles; the states `partial` and `invalid`; the margin on the largest possible score; ids of 32 bytes.
+
+**Still different, to be settled before tasks are cut:**
+
+| Matter | Its model | This design | What I would do |
+| --- | --- | --- | --- |
+| Facet of a field that is also filtered | Counts what passes *all* filters | Leaves that field's own filter out ([part e](commerce.md)) | A mark on the facet in the specification; shops expect the second |
+| Caps in the tree | One | Nested ones too (VD-55) | Keep one in version 1.0, unless VD-55 is yes |
+| `not_any` as a filter, ranges in a facet | None | Both | Add to the specification or drop here |
+| Vectors | Whole numbers, exact products | f32 in eight running sums, as CAP-21 stores them | A decision with VD-58. Whole numbers are equal on every machine without care, and a quarter of the size; what they cost in quality was not measured here |
+
 ## Words
 
 Terms are those of the [architecture](../architecture.md#2-the-words-used-in-all-these-documents). Four more: a **section** is one file of an index; a **generation** one complete state of it; **waiting** files are known by name only; a **bit-equal** score is the same 32 bits. "Guess", "arithmetic" and "measured" are used strictly: measured means someone ran it, and the source is named.
