@@ -26,7 +26,7 @@ Begin with [part 1](01-scope-and-conformance.md); it needs no knowledge of searc
 | Beside them | |
 | --- | --- |
 | [`schemas/`](schemas/) | 16 messages and the declaration of a collection, as JSON Schema |
-| [`vectors/`](vectors/README.md) | 516 inputs with their one right output |
+| [`vectors/`](vectors/README.md) | 517 inputs with their one right output |
 | [`reference/`](reference/) | `model.py`, the first reader of the vectors; `doors.py`, which counts where bits can part |
 | [Conformance of today](conformance-of-today.md) | What `search-simpli` 0.13.24 does, does otherwise and lacks |
 | [Decisions](../decisions.md#asked-by-the-specification) | VD-30 to VD-40, for the maintainer. **VD-37 first**: a principle and the rule of no trace meet |
