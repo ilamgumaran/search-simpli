@@ -507,6 +507,17 @@ class SchemaTests(unittest.TestCase):
     def test_a_form_ends_where_the_text_ends(self):
         """`$` in a pattern: Python lets a U+000A stand after it, JavaScript does not."""
         self.assertEqual(refusal_of(lambda: m.check_message(b'{"type":"cancel","protocol":"0.3","id":"q1\\n"}')), "invalid")
+        # A protocol's name, alone and in the list, by the model and by the repository's own reader of schemas.
+        for of_type, vector in (("hello", "V-MSG-002"), ("refusal", "V-MSG-010")):
+            good = next(v["input"]["message"] for v in VECTORS if v["id"] == vector)
+            self.assertEqual(good["type"], of_type)
+            rules = m.schema(of_type)
+            self.assertEqual(validate(good, rules), [])
+            for field, bad in (("protocol", "0.3\n"), ("protocols", ["0.3\n"])):
+                with self.subTest(of_type=of_type, field=field):
+                    message = {**good, field: bad}
+                    self.assertNotEqual(m.problems(message, rules, rules), [], "the model")
+                    self.assertNotEqual(validate(message, rules), [], "schema_check")
 
     def test_the_declarations_and_the_hashes_in_the_vectors_are_right(self):
         declared = {json.dumps(c) for v in VECTORS for c in (v["input"].get("can") or {"collections": {}})["collections"].values()}
@@ -521,7 +532,7 @@ class SchemaTests(unittest.TestCase):
 
     def test_the_cutter_of_a_name_is_that_of_todays_reference(self):
         """SPEC-PASS-02: where the key is the path, nothing changed."""
-        for name in ("a.md", "a.MD", "x/a.markdown", ".md", "x/.md", "a.md.txt", "md", "a.", "x.md/readme", "a b.Md", "notes", "a..md", ""):
+        for name in ("a.md", "a.MD", "x/a.markdown", ".md", "x/.md", "a.md.txt", "md", "a.", "x.md/readme", "a b.Md", "notes", "a..md", "", "a.mar\u212Adown"):
             self.assertEqual(m.cutter_of(name), {core.MD_CHUNKER_ID: "md-section-v1", core.CHUNKER_ID: "line-window-v1"}[core.chunker_for_path(name)], name)
 
     def test_the_list_of_what_a_schema_lets_through_is_whole(self):

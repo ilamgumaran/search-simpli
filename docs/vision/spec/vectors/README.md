@@ -79,6 +79,11 @@ here the vector proves least. Random trees are recorded, so a run needs no rando
 
 ## Changes
 
+**0.3, 24 December 2026** (S9-T8), before any 0.3 was approved, so the number stays:
+
+- **1 new vector:** V-CUT-060, a name whose ending `.markdown` is written with the Kelvin sign: plain text. The Python reference cuts it so since S9-T5; the model, which folded the ending by Unicode, since this task.
+- **No input and no expected value of an old vector changed.**
+
 **0.3, 24 December 2026** (S8-T11), after the [third outside reading](../../reviews/2026-12-24-durable-evolution-contract.md), before any 0.3 was approved, so the number stays:
 
 - **6 new vectors:** V-MSG-114 to V-MSG-119. A receiver now refuses as `invalid` a `cannot_speak` that names no protocol, and an entry of `protocols` that has not the form of `protocol`.
