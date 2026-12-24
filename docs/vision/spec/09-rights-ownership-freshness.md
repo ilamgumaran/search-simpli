@@ -8,29 +8,41 @@ Three questions stand behind every shared answer. **May this person see it? Who 
 
 **SPEC-RIGHTS-01.** The instance that holds the documents MUST leave out what the asker may not see before it filters, counts, scores or ranks.
 *Why:* what is removed after ranking has already pushed something else out, and the gap can be seen.
-*Test:* V-TREE-023, V-TREE-037, `test_hidden_documents_change_not_one_byte`.
+*Test:* V-FETCH-002, V-TREE-023, V-TREE-037, `test_hidden_documents_change_not_one_byte`.
 
 **SPEC-RIGHTS-02.** A document with labels MUST be visible only to an asker whose right holds every one of them; a document without labels is visible to everyone who may ask the partition at all.
 *Why:* this is today's rule of the engine ([authorization](../../authorization.md)). Two readings of "labels" would open documents.
-*Test:* V-TREE-023.
+*Test:* V-ASK-001, V-TREE-023.
 
 **SPEC-RIGHTS-03.** An instance asked about a partition or document the asker may not know of MUST answer exactly as if it did not exist.
 *Why:* "you may not see this" tells that it is there.
 *Test:* not testable by vector: the implementation compares both answers byte for byte; the codes `unknown_partition` and `not_found` stand for both cases on purpose.
 
-**SPEC-RIGHTS-04.** Under one plan and one state of the data, an answer MUST be the same, byte for byte, whether hidden documents are there or not.
+**SPEC-RIGHTS-04.** Under one plan, one right and one state of what the asker may see, an answer MUST be the same, byte for byte, whether hidden documents are there or not, the partitions' `sequence` and the `data_digest` made from it excepted.
 *Why:* scores, counts, the bound and the report can each betray a document.
-*Test:* `test_hidden_documents_change_not_one_byte`, on 80 random trees with labelled documents taken out.
+*Test:* V-ASK-001, V-ASK-003; `test_hidden_documents_change_not_one_byte`, on 80 random trees with labelled documents taken out.
 
-**What still leaks, known and not closed.** The partition's `sequence`, and with it `data_digest`, moves when only hidden documents change ([VQ-108](../open-questions.md)). And time tells something, as the repository has [recorded](../../authorization.md) for one case already.
+**What still leaks, known and not closed.** The partition's `sequence`, and with it `data_digest`, moves when only hidden documents change ([VQ-108](../open-questions.md)): an asker who sees it move while his own list stands still knows that something he may not see was written. A digest for each set of labels would close it; its cost stands under [SPEC-ANSWER-13](06-answer.md). And time tells something, as the repository has [recorded](../../authorization.md) for one case already.
 
-**SPEC-RIGHTS-05.** A question MUST carry the asker's right, signed by the realm's authority, and a receiver MUST refuse as `not_allowed` one that has ended, is for another plan or collection, does not name the receiver, or does not allow a wide question that is one; `rights` may be `null` only where the owner lets anyone on the connection ask.
-*Why:* the default is nothing. A right that fits only one plan is of little use to a thief.
-*Test:* V-MSG-037 to V-MSG-042, V-MSG-054, V-MSG-055. The signature itself is not testable by vector here: the standard library of Python has none, and the kind is not chosen ([VQ-109](../open-questions.md)).
+**SPEC-RIGHTS-05.** Every `search`, `fetch`, `words`, `cards` and `changes` MUST carry the asker's right, signed by the realm's authority, and a receiver MUST refuse as `not_allowed` one that does not allow this message, is for another collection, has ended, does not name the receiver, is for another plan where the message has one, names a plan where it has none, or does not allow a wide question that is one; `rights` may be `null` only where the owner lets anyone on the connection ask.
+*Why:* the default is nothing. A right that fits only one plan is of little use to a thief. A message without a plan cannot be bound to one, so the right says instead which messages it opens: leave to count words is not leave to copy the documents.
+*Test:* V-MSG-037 to V-MSG-042, V-MSG-054, V-MSG-055, V-MSG-058 to V-MSG-062, V-MSG-064 to V-MSG-066, V-MSG-069 to V-MSG-074. The signature itself is not testable by vector here: the standard library of Python has none, and the kind is not chosen ([VQ-109](../open-questions.md)).
+
+| Message | `allows` | `plan_id` in the right | Collection | Receiver, end | Time |
+| --- | --- | --- | --- | --- | --- |
+| `search` | `search`; `wide` too, if it is wide | the question's | the plan's | yes | `time_ms` |
+| `fetch` | `fetch` | the message's, so that of the search | `collection` | yes | `time_ms` |
+| `words` | `words` | `null` | `collection` | yes | `time_ms` |
+| `cards` | `cards` | `null` | `collection` | yes | none |
+| `changes` | `changes`, and the owner's permission (rule 13) | `null` | `collection` | yes | none |
+| `hello`, `cancel` | no right: `hello` tells nothing but the card; a `cancel` counts only on the connection that brought the question | | | | |
+| `erase` | no right: the owner's own signature over the message | | | | |
+
+What a receiver does for a message without a plan is still bounded by the right's `labels`: `words` counts, and `cards` and `changes` tell, only what those labels show.
 
 **SPEC-RIGHTS-06.** A right SHOULD end within minutes, and a receiver MUST judge its end by its own clock.
 *Why:* a right cannot be called back. So it must be short.
-*Test:* V-MSG-037, V-MSG-038. This is the only place where a clock decides something ([VQ-20](../open-questions.md)).
+*Test:* V-MSG-037, V-MSG-038, V-MSG-059. This is the only place where a clock decides something ([VQ-20](../open-questions.md)).
 
 **SPEC-RIGHTS-07.** A merger MUST pass the asker's right on unchanged and MUST NOT use its own in its place.
 *Why:* a merger that may see more would lend its eyes to everyone who asks it.
@@ -39,6 +51,12 @@ Three questions stand behind every shared answer. **May this person see it? Who 
 **SPEC-RIGHTS-08.** Counts of words or documents MUST be given only over what the asker may see, and an instance that holds back counts of small groups MUST say so always and not only when it does.
 *Why:* the weight of a rare word would otherwise tell that a hidden document holds it.
 *Test:* V-MSG-005, V-MSG-012 for the form; that counts leave out the hidden is tested in the implementation, as today's scoped statistics are.
+
+**SPEC-RIGHTS-18.** The owner of a partition MAY declare the closed list of labels its documents can need, MUST then not publish a document with another label before the list is changed, and that list MUST NOT be worked out from the documents that are there.
+*Why:* with the list, an answer can say truthfully that nothing was held back. If it were computed, it would change on the day a hidden document came or went, and tell of it.
+*Test:* V-ASK-002, V-ASK-003; that the list is not computed is asked in review.
+
+The list travels to copies in `changed`, as `label_list`; `null` there means not declared. A changed list is a new state of the partition.
 
 How such counts are added up over many partitions, without someone seeing them all, is open ([VQ-24](../open-questions.md)).
 
@@ -54,7 +72,7 @@ How such counts are added up over many partitions, without someone seeing them a
 
 **SPEC-RIGHTS-13.** An instance MUST hold a copy only with the owner's permission, which is none unless given, and MUST apply the labels that came with the documents.
 *Why:* what leaves a device is its owner's to decide. A copy is as private as its most careless holder.
-*Test:* V-MSG-014 for the form; the permission is not testable by vector and is asked in review.
+*Test:* V-MSG-014, V-MSG-070 for the form; the permission is not testable by vector and is asked in review.
 
 **SPEC-RIGHTS-14.** A copy that is told to `erase` MUST remove the documents from what it can find and from what it stores, and answer with what is done and what is kept and why; an owner that gets no answer MUST report the copy as not confirmed.
 *Why:* a phone that is off erases nothing, and a person who asked to be forgotten should know.

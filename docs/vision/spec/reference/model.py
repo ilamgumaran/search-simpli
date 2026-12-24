@@ -21,7 +21,7 @@ import struct
 import unicodedata
 from pathlib import Path
 
-PROTOCOL = "0.2"
+PROTOCOL = "0.3"
 SCORING = "bm25-w1"
 WHOLE_LIMIT = 2**53 - 1          # SPEC-MSG-05: the largest whole number a message holds
 COUNT_LIMIT = 2**32 - 1          # SPEC-SCORE-04: the largest count or length
@@ -29,6 +29,7 @@ MESSAGE_BYTES = 1 << 20          # SPEC-MSG-03: the largest message
 NESTING = 32
 ALSO_AT_LIMIT = 8                # SPEC-ANSWER-08
 MISSING_LIMIT = 32               # SPEC-ANSWER-14
+CURSOR_GROUPS = 1000             # SPEC-MERGE-17
 SCHEMAS = Path(__file__).resolve().parent.parent / "schemas"
 
 
@@ -343,8 +344,12 @@ def check_plan(plan: dict, can: dict | None = None) -> None:
             no("a cursor goes on in the list of words; a plan with a vector has none")
         if plan["after"]["plan_id"] != plan_id({**plan, "after": None}):
             no("the cursor belongs to another plan")
-        if len(plan["after"]["place"]["order"]) != len(_entries(plan, "words")):
+        entries, place = _entries(plan, "words"), plan["after"]["place"]["order"]
+        if len(place) != len(entries) or not all(map(_fits, entries, place)):
             no("the cursor's place does not fit the order")
+        named = [name for name, _ in plan["after"]["groups"]]
+        if len(set(named)) != len(named):
+            no("one group twice in the cursor")
     if can is None:
         return
     def cannot(reason: str) -> None:
@@ -399,10 +404,44 @@ def check_plan(plan: dict, can: dict | None = None) -> None:
             cannot(f"{f['value']} has no order, so no ranges")
 
 
+def _fits(entry: dict, value: object) -> bool:
+    """SPEC-PLAN-21: may this stand at the place of this order entry? Only a value may be absent."""
+    if entry["by"] == "score":
+        return _is(value, "number") and value >= 0 and is_binary32(value)
+    return _is(value, "integer") or (value is None and entry["by"] == "value")
+
+
+BY_PLAN = ("search", "fetch")                    # SPEC-RIGHTS-05: a right for these names their plan
+BY_COLLECTION = ("words", "cards", "changes")    # and for these it names none
+TIMED = ("search", "fetch", "words")             # SPEC-MSG-14: the messages that carry `time_ms`
+
+
+def check_right(message: dict, can: dict | None, now: int | None) -> None:
+    """SPEC-RIGHTS-05: what a right must fit, for every message that carries one."""
+    kind, right = message["type"], message["rights"]
+    wide = kind == "search" and message["reach"] == "wide"
+    if right is None:
+        if wide or can is not None and can.get("rights_needed"):
+            raise Refused("not_allowed", "no right came with the message")
+        return
+    if kind not in right["allows"]:
+        raise Refused("not_allowed", "the right does not allow this message")
+    collection = message["plan"]["collection"] if kind == "search" else message["collection"]
+    if right["plan_id"] != (message["plan_id"] if kind in BY_PLAN else None) or right["collection"] != collection:
+        raise Refused("not_allowed", "the right is for another question")
+    if now is not None and right["ends"] <= now:
+        raise Refused("not_allowed", "the right has ended")
+    if can is not None and can.get("me") and can["me"] not in right["for"]:
+        raise Refused("not_allowed", "the right names other instances")
+    if wide and not right["wide"]:
+        raise Refused("not_allowed", "no right to a wide question")
+
+
 def check_message(data: bytes, can: dict | None = None, now: int | None = None) -> dict:
     """SPEC-MSG: the checks of an arriving message, in their fixed order. Returns the
     message, or raises `Refused`. `now` is the receiver's clock, in milliseconds, used
-    for nothing but the end of a right."""
+    for nothing but the end of a right. `can` may say `rights_needed`: this instance
+    lets nobody ask without a right."""
     message = read_json(data)
     if not isinstance(message, dict):
         raise Refused("invalid", "not an object")
@@ -421,27 +460,17 @@ def check_message(data: bytes, can: dict | None = None, now: int | None = None) 
         raise Refused("invalid", wrong[0])
     if kind == "answer":
         check_answer(message)
-    if kind != "search":
-        return message
-    if message["plan_id"] != plan_id(message["plan"]):
-        raise Refused("invalid", "plan_id is not this plan's")
-    if len(set(message["cover"])) != len(message["cover"]):
-        raise Refused("invalid", "one partition twice in the cover")
-    rights = message["rights"]
-    if rights is not None:
-        if rights["plan_id"] != message["plan_id"] or rights["collection"] != message["plan"]["collection"]:
-            raise Refused("not_allowed", "the right is for another question")
-        if now is not None and rights["ends"] <= now:
-            raise Refused("not_allowed", "the right has ended")
-        if can is not None and can.get("me") and can["me"] not in rights["for"]:
-            raise Refused("not_allowed", "the right names other instances")
-        if message["reach"] == "wide" and not rights["wide"]:
-            raise Refused("not_allowed", "no right to a wide question")
-    elif message["reach"] == "wide":
-        raise Refused("not_allowed", "no right to a wide question")
-    if message["time_ms"] == 0:
+    if kind == "search":
+        if message["plan_id"] != plan_id(message["plan"]):
+            raise Refused("invalid", "plan_id is not this plan's")
+        if len(set(message["cover"])) != len(message["cover"]):
+            raise Refused("invalid", "one partition twice in the cover")
+    if kind in BY_PLAN + BY_COLLECTION:
+        check_right(message, can, now)
+    if kind in TIMED and message["time_ms"] == 0:
         raise Refused("no_time", "no time left")
-    check_plan(message["plan"], can)
+    if kind == "search":
+        check_plan(message["plan"], can)
     return message
 
 
@@ -578,7 +607,7 @@ def place_of(plan: dict, channel: str, hit: dict) -> dict:
             order.append(math.floor(div(hit["score"], entry["step"])))        # SPEC-SCORE-10
         else:
             order.append(next(values))
-    return {"order": order, "key": hit["key"], "hash": hit["hash"], "passage": hit["passage"]}
+    return {"order": order, "key": hit["key"], "hash": hit["hash"], "side": hit["side"], "passage": hit["passage"]}
 
 
 def rank_of(plan: dict, channel: str, place: dict) -> tuple:
@@ -590,7 +619,12 @@ def rank_of(plan: dict, channel: str, place: dict) -> tuple:
             out.append((1, 0) if value is None else (0, value if up else -value))
         else:
             out.append(-value)
-    return (*out, place["key"].encode("utf-8"), place["hash"], place["passage"])
+    return (*out, place["key"].encode("utf-8"), place["hash"], place["side"] or "", place["passage"])
+
+
+def identity(hit: dict) -> tuple:
+    """SPEC-MERGE-03: what makes two hits one result."""
+    return hit["key"], hit["hash"], hit["side"], hit["passage"]
 
 
 def first_k(plan: dict, channel: str, hits: list) -> list:
@@ -600,19 +634,15 @@ def first_k(plan: dict, channel: str, hits: list) -> list:
     after, cap = plan["after"], plan["group_cap"]
     start = rank_of(plan, channel, after["place"]) if after else None
     shown = {name: n for name, n in after["groups"]} if after else {}
-    ranked = sorted(((rank_of(plan, channel, place_of(plan, channel, h)), h["partition"].encode("utf-8"), i)
-                     for i, h in enumerate(hits)))
-    kept, by_identity = [], {}
-    for rank, _, i in ranked:
-        hit = dict(hits[i])
-        identity = (hit["key"], hit["hash"], hit["passage"])
-        first = by_identity.get(identity)
-        if first is not None:                              # a double: only its place is noted
-            places = {first["partition"], hit["partition"], *first["also_at"], *hit["also_at"]}
-            others = sorted(places - {first["partition"]}, key=lambda p: p.encode("utf-8"))
-            first["also_at"] = others[:ALSO_AT_LIMIT]
-            continue
-        by_identity[identity] = hit
+    single: dict = {}
+    for hit in sorted(hits, key=lambda h: h["partition"].encode("utf-8")):
+        first = single.setdefault(identity(hit), dict(hit))
+        if first["partition"] != hit["partition"]:         # a double: only its place is noted
+            places = {hit["partition"], *first["also_at"], *hit["also_at"]} - {first["partition"]}
+            first["also_at"] = sorted(places, key=lambda p: p.encode("utf-8"))[:ALSO_AT_LIMIT]
+    ranked = sorted(((rank_of(plan, channel, place_of(plan, channel, h)), h) for h in single.values()), key=lambda r: r[0])
+    kept = []
+    for rank, hit in ranked:
         if start is not None and rank <= start:
             continue
         if len(kept) == plan["k"]:
@@ -628,10 +658,20 @@ def first_k(plan: dict, channel: str, hits: list) -> list:
 
 # ------------------------------------------------------------------- a leaf --
 
+def values_of(document: dict) -> dict:
+    """A document's values and side values: a plan names both alike."""
+    return {**document["values"], **document.get("side", {})}
+
+
+def side_digest(document: dict) -> str | None:
+    """SPEC-DATA-17: which side values this copy has; None when it has none."""
+    return digest(document["side"])[:32] if document.get("side") else None
+
+
 def _passes(document: dict, filters: list) -> bool:
     """SPEC-PLAN-14: every filter holds; a document without the value fails."""
     for f in filters:
-        have, to = document["values"].get(f["value"]), f["to"]
+        have, to = values_of(document).get(f["value"]), f["to"]
         if f["op"] == "exists":
             if (have is not None) != to:
                 return False
@@ -661,7 +701,7 @@ def _find(words_of: list, held: dict) -> list:
 
 def word_hits(plan: dict, partition: str, document: dict) -> list:
     """SPEC-SCORE-11: the passages of one document that answer the plan, with scores."""
-    values = [document["values"].get(e["name"]) for e in plan["order"] if e["by"] == "value"]
+    values = [values_of(document).get(e["name"]) for e in plan["order"] if e["by"] == "value"]
     title = document.get("title") or {"length": 0, "counts": {}}
     title_counts = [[g, w, n] for g, group in enumerate(plan["groups"]) for w, n in _find(group["title"], title["counts"])]
     in_title = {g for g, _, _ in title_counts}
@@ -690,7 +730,7 @@ def word_hits(plan: dict, partition: str, document: dict) -> list:
         best["score"] = add(best["score"], title_score(plan, title_counts, title["length"]))
     if not plan["groups"] and found:
         hits = [found[0]]                                                     # SPEC-PLAN-09
-    return [{"key": document["key"], "hash": document["hash"], "passage": f["number"], "partition": partition,
+    return [{"key": document["key"], "hash": document["hash"], "side": side_digest(document), "passage": f["number"], "partition": partition,
              "score": f["score"], "order_values": values, "group": group_of(plan, document), "also_at": [],
              "lines": f["lines"],
              "evidence": {"counts": f["counts"], "lengths": f["lengths"],
@@ -703,7 +743,7 @@ def vector_hits(plan: dict, partition: str, document: dict) -> list:
     asked, form = plan["vector"]["values"], plan["vector"]["form"]
     if any(len(p["vector"]) != len(asked) for p in document["passages"] if p.get("vector")):
         raise Refused("cannot_run_plan", "the vectors are not of one length")
-    return [{"key": document["key"], "hash": document["hash"], "passage": number, "partition": partition,
+    return [{"key": document["key"], "hash": document["hash"], "side": side_digest(document), "passage": number, "partition": partition,
              "score": nearness(asked, passage["vector"], form), "order_values": [],
              "group": group_of(plan, document), "also_at": [], "lines": passage.get("lines"), "evidence": None}
             for number, passage in enumerate(document["passages"]) if passage.get("vector")]
@@ -735,11 +775,13 @@ def search_partition(plan: dict, partition: dict, labels: list = (), beat: float
         lists.append({"channel": "vectors", "hits": first_k(plan, "vectors", hits)})
     for entry in lists:
         entry.update(merge="score", why_not_exact=[])
+    declared = partition.get("label_list")                 # SPEC-ANSWER-16: from the right and this list alone
+    told = "none" if declared is not None and set(declared) <= set(labels) else "possible"
     row = {k: partition[k] for k in ("partition", "owner", "served_by", "term", "sequence", "age_seconds")}
     mark = [name, partition["term"], partition["sequence"], "whole"]
     return {"lists": lists, "partitions": {name: row},
             "facets": [_leaf_facet(f, _counted(f, plan, name, visible, passing, matching), plan) for f in plan["facets"]],
-            "coverage": {**empty_coverage(), "answered": 1, "documents_known": len(visible),
+            "coverage": {**empty_coverage(), "answered": 1, "undisclosed": told, "documents_known": len(visible),
                          "documents_covered": len(visible), "data_digest": f"{int(digest(mark), 16):064x}",
                          "oldest": {"partition": name, "age_seconds": partition["age_seconds"]}}}
 
@@ -759,7 +801,7 @@ def _counted(facet: dict, plan: dict, partition: str, visible: list, passing: li
 def _leaf_facet(facet: dict, documents: list, plan: dict) -> dict:
     counts: dict = {n: set() for n in range(len(facet["ranges"] or []))}      # SPEC-PLAN-24: also those with 0
     for d in documents:
-        value = d["values"].get(facet["value"])
+        value = values_of(d).get(facet["value"])
         if value is None:
             continue
         if facet["ranges"] is None:
@@ -773,22 +815,29 @@ def _leaf_facet(facet: dict, documents: list, plan: dict) -> dict:
     return _cut_facet({v: [len(units), len(units)] for v, units in counts.items()}, 0, facet)
 
 
-def _cut_facet(counts: dict, others: int, facet: dict) -> dict:
+def _cut_facet(counts: dict, others: int, facet: dict, over: str = "all") -> dict:
     in_order = (lambda r: r[0]) if facet["ranges"] is not None else (lambda r: (-r[2], -r[1], r[0].encode("utf-8")))
     rows = sorted(([v, low, high] for v, (low, high) in counts.items()), key=in_order)
     others = max([others] + [high for _, _, high in rows[facet["most"]:]])
-    return {"value": facet["value"], "counted": facet["counted"], "counts": rows[:facet["most"]], "others_at_most": others}
+    return {"value": facet["value"], "counted": facet["counted"], "over": over, "counts": rows[:facet["most"]],
+            "others_at_most": others}
 
 
-def merge_facets(facet: dict, parts: list) -> dict:
-    """SPEC-MERGE-15: every count has a least and a most. What a part did not list may
-    still be there, up to what that part says it left out."""
+def over_of(coverage: dict) -> str:
+    """SPEC-ANSWER-18: do the counts of a facet speak of all that was asked?"""
+    whole = coverage["map_complete"] and not any(coverage[state] for state in MISSING)
+    return "all" if whole else "answered"
+
+
+def merge_facets(facet: dict, parts: list, over: str = "all") -> dict:
+    """SPEC-MERGE-15: every count has a least and a most, over the parts that answered.
+    What a part did not list may still be there, up to what that part says it left out."""
     counts = {}
     for value in {row[0] for part in parts for row in part["counts"]}:
         rows = [next((r[1:] for r in part["counts"] if r[0] == value), [0, part["others_at_most"]]) for part in parts]
         low = sum(r[0] for r in rows) if facet["adds_up"] else max(r[0] for r in rows)
         counts[value] = [low, sum(r[1] for r in rows)]
-    return _cut_facet(counts, sum(part["others_at_most"] for part in parts), facet)
+    return _cut_facet(counts, sum(part["others_at_most"] for part in parts), facet, over)
 
 
 # ----------------------------------------------------------------- coverage --
@@ -869,6 +918,35 @@ def could_missing_change(plan: dict, hits: list, coverage: dict, wanted: int) ->
     return "yes" if reaches else "no_as_of_cards" if worst["basis"] == "card" else "no"
 
 
+# -------------------------------------------------------------- the text --
+
+def serve_fetch(partitions: list, labels: list, hits: list, room: int) -> tuple:
+    """SPEC-MSG-17: the passages a holder sends, and for each it does not send the reason.
+    `labels` are those of the right that came with `fetch`, not those of the search."""
+    held = {(p["partition"], d["key"]): d for p in partitions for d in p["documents"] if set(d["labels"]) <= set(labels)}
+    sent, missing = [], []
+    for hit in hits:
+        document = held.get((hit["partition"], hit["key"]))
+        passages = document["passages"] if document else []
+        if document is None:
+            why = "not_found"
+        elif document["hash"] != hit["hash"]:
+            why = "changed"
+        elif hit["passage"] >= len(passages):
+            why = "not_found"
+        elif passages[hit["passage"]].get("text") is None:
+            why = "no_text"
+        elif len(passages[hit["passage"]]["text"].encode("utf-8")) > room:
+            why = "no_room"
+        else:
+            text = passages[hit["passage"]]["text"]
+            room -= len(text.encode("utf-8"))
+            sent.append({**hit, "text": text})
+            continue
+        missing.append({"partition": hit["partition"], "key": hit["key"], "passage": hit["passage"], "reason": why})
+    return sent, missing
+
+
 # ----------------------------------------------------------------- a merger --
 
 def merge(plan: dict, parts: list, covers: list | None = None) -> dict:
@@ -892,7 +970,7 @@ def merge(plan: dict, parts: list, covers: list | None = None) -> dict:
         why = {code for e in mine for code in e["why_not_exact"]}
         groups: dict = {}
         for h in hits:
-            groups.setdefault((h["key"], h["hash"], h["passage"]), set()).add((h["group"], h["score"]))
+            groups.setdefault(identity(h), set()).add((h["group"], h["score"]))
         if any(len(g) > 1 for g in groups.values()):
             why.add("unlike_doubles")
         kinds = {e["merge"] for e in mine} or {"score"}
@@ -902,9 +980,10 @@ def merge(plan: dict, parts: list, covers: list | None = None) -> dict:
                       "why_not_exact": sorted(why)})
     named = {p for e in lists for h in e["hits"] for p in [h["partition"], *h["also_at"]]}
     rows = {name: row for p in answers for name, row in p["partitions"].items() if name in named}
-    return {"lists": lists, "partitions": rows,
-            "facets": [merge_facets(f, [p["facets"][i] for p in answers]) for i, f in enumerate(plan["facets"])],
-            "coverage": merge_coverage([p["coverage"] for p in parts])}
+    coverage = merge_coverage([p["coverage"] for p in parts])
+    return {"lists": lists, "partitions": rows, "coverage": coverage,
+            "facets": [merge_facets(f, [p["facets"][i] for p in answers], over_of(coverage))
+                       for i, f in enumerate(plan["facets"])]}
 
 
 def to_message(plan: dict, joined: dict, sender: str, question: str) -> dict:
@@ -932,6 +1011,8 @@ def check_answer(message: dict) -> None:
     missing = sum(coverage[state] for state in MISSING)
     if len(coverage["missing"]) > missing or bool(missing) != (coverage["missing_bound"] is not None):
         raise Refused("invalid", "the missing parts do not add up")
+    if any(facet["over"] != over_of(coverage) for facet in message["facets"]):
+        raise Refused("invalid", "a facet does not say what its counts are over")
     names = [row["partition"] for row in message["partitions"]]
     if names != sorted(set(names), key=lambda p: p.encode("utf-8")):
         raise Refused("invalid", "the partitions are not in order, or one stands twice")
@@ -945,10 +1026,9 @@ def check_answer(message: dict) -> None:
                 raise Refused("invalid", "a score of another kind than its list's")
             if any(p >= len(names) for p in [hit["p"], *hit["also_at"]]):
                 raise Refused("invalid", "a hit names no partition")
-            identity = (hit["key"], hit["hash"], hit["passage"])
-            if identity in seen:
+            if identity(hit) in seen:
                 raise Refused("invalid", "one result twice in a list")
-            seen.add(identity)
+            seen.add(identity(hit))
 
 
 # ------------------------------------------------------- pages and the asker --
@@ -967,7 +1047,7 @@ def finish(plan: dict, joined: dict, before: dict | None = None) -> dict:
         if len(out) == at_asker["show"]:
             break
         used += 1
-        if (hit["key"], hit["hash"], hit["passage"]) in shown:
+        if identity(hit) in shown:
             why.add("repeat_dropped")
             continue
         if at_asker["cap"]:
@@ -976,7 +1056,7 @@ def finish(plan: dict, joined: dict, before: dict | None = None) -> dict:
                 continue
             seen[name] = seen.get(name, 0) + 1
         out.append(hit)
-        shown.add((hit["key"], hit["hash"], hit["passage"]))
+        shown.add(identity(hit))
     if len(out) < at_asker["show"] and len(entry["hits"]) == plan["k"]:
         why.add("cap_ran_out")                             # the tree may hold more
     if has_moved(plan, joined):
@@ -987,13 +1067,16 @@ def finish(plan: dict, joined: dict, before: dict | None = None) -> dict:
 
 def next_plan(plan: dict, page: dict, joined: dict) -> dict:
     """SPEC-MERGE-09: the plan of the next page. The cursor holds the place of the last
-    hit read, the groups used up so far, and the digest of the data that answered."""
+    hit read, the groups used up so far, and the digest of the data that answered.
+    SPEC-MERGE-17: more groups than a cursor holds, and there is no next page."""
     whole = full_plan(plan)
     groups = {name: n for name, n in whole["after"]["groups"]} if whole["after"] else {}
     if whole["group_cap"]:
         for hit in joined["lists"][0]["hits"][:page["used"]]:
             if hit["group"] is not None:
                 groups[hit["group"]] = groups.get(hit["group"], 0) + 1
+    if len(groups) > CURSOR_GROUPS:
+        raise Refused("too_expensive", "more groups were shown than a cursor holds")
     base = {**whole, "after": None}
     return {**base, "after": {
         "plan_id": plan_id(base), "place": place_of(whole, "words", joined["lists"][0]["hits"][page["used"] - 1]),

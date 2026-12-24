@@ -21,53 +21,53 @@ It says what the engine and its Python reference **do**, read from `zig/src/core
 
 **SPEC-PASS-02.** Under the cutter `folder-v1` a document MUST be cut by `md-section-v1` if the last part of its key ends in `.md` or `.markdown`, in upper or lower case and with something before the point, and by `line-window-v1` otherwise.
 *Why:* a folder holds both kinds, and a collection names one cutter. The name `folder-v1` is a **working assumption** of this part; the engine has the rule and no name for it.
-*Test:* not testable by vector yet: vectors are owed to task S8-T5; today `kindForPath` in `chunker.zig` and `chunker_for_path` in `core.py` do it, each with a test of its own.
+*Test:* V-CUT-001 to V-CUT-003; beside them, `kindForPath` in `chunker.zig` and `chunker_for_path` in `core.py` do it, each with a test of its own.
 
 ## 2. Lines
 
 **SPEC-PASS-03.** Lines MUST end at each of the ten characters U+000A, U+000B, U+000C, U+000D, U+001C, U+001D, U+001E, U+0085, U+2028 and U+2029, where U+000D followed by U+000A is one end, a text's last line needs no end, an end at the very end of the text opens no further line, and lines are counted from 1.
 *Why:* a line number is the reader's way back to the source. These ten are what Python's `splitlines` takes; an editor that counts only U+000A will show another number in rare files.
-*Test:* not testable by vector yet: vectors are owed to task S8-T5; today [`chunk-golden.json`](../../../fixtures/chunk-golden.json) holds the Python reference and the engine to it.
+*Test:* V-CUT-004; beside them, [`chunk-golden.json`](../../../fixtures/chunk-golden.json) holds the Python reference and the engine to it.
 
 **SPEC-PASS-04.** The size of a line MUST be its number of Unicode code points plus 1, the end of the line not counted by itself.
 *Why:* bytes would cut Tamil text three times as fine as English; UTF-16 units would differ between languages of programming.
-*Test:* not testable by vector yet: vectors are owed to task S8-T5; today [`chunk-golden.json`](../../../fixtures/chunk-golden.json) holds the Python reference and the engine to it.
+*Test:* V-CUT-005; beside them, [`chunk-golden.json`](../../../fixtures/chunk-golden.json) holds the Python reference and the engine to it.
 
 ## 3. Windows of lines: `line-window-v1`
 
 **SPEC-PASS-05.** A window of `line-window-v1` MUST take its first line whatever its size, and then each following line as long as the sum of sizes is at most 1,600.
 *Why:* no line is ever cut, so that a passage is always whole lines. The price: a file that is one long line is one long passage ([VQ-121](../open-questions.md)).
-*Test:* not testable by vector yet: vectors are owed to task S8-T5; today [`chunk-golden.json`](../../../fixtures/chunk-golden.json) holds the Python reference and the engine to it.
+*Test:* V-CUT-005 to V-CUT-007; beside them, [`chunk-golden.json`](../../../fixtures/chunk-golden.json) holds the Python reference and the engine to it.
 
 **SPEC-PASS-06.** The first window MUST begin at the first line, each further one 3 lines before the line after the last window's end but at least one line after that window's beginning, and the window that takes the last line is the last.
 *Why:* a sentence that falls on a cut stands whole in one of the two. The words of the shared lines count in both passages.
-*Test:* not testable by vector yet: vectors are owed to task S8-T5; today [`chunk-golden.json`](../../../fixtures/chunk-golden.json) holds the Python reference and the engine to it.
+*Test:* V-CUT-008, V-CUT-009; beside them, [`chunk-golden.json`](../../../fixtures/chunk-golden.json) holds the Python reference and the engine to it.
 
 **SPEC-PASS-07.** The text of a passage MUST be its lines joined by one U+000A each, without the white space at both ends, and a window that is then empty gives no passage and takes no number.
 *Why:* the same text on two systems with other ends of lines is the same passage.
-*Test:* not testable by vector yet: vectors are owed to task S8-T5; today [`chunk-golden.json`](../../../fixtures/chunk-golden.json) holds the Python reference and the engine to it.
+*Test:* V-CUT-010, V-CUT-011; beside them, [`chunk-golden.json`](../../../fixtures/chunk-golden.json) holds the Python reference and the engine to it.
 
 **SPEC-PASS-08.** The lines named with a passage MUST be the first and last line of its window, also where these are blank, and passages are numbered from 0 in the order in which they were cut.
 *Why:* both numbers are sent and compared (SPEC-ANSWER-05, SPEC-MERGE-02). Trimmed line numbers would be as good a rule; it is not the one in use.
-*Test:* not testable by vector yet: vectors are owed to task S8-T5; today [`chunk-golden.json`](../../../fixtures/chunk-golden.json) holds the Python reference and the engine to it, for the lines; the number is their order in the file.
+*Test:* V-CUT-011; beside them, [`chunk-golden.json`](../../../fixtures/chunk-golden.json) holds the Python reference and the engine to it, for the lines; the number is their order in the file.
 
 ## 4. Sections: `md-section-v1`
 
 **SPEC-PASS-09.** `md-section-v1` MUST first drop a U+FEFF at the very beginning, and then leave out the front matter: a first line that is exactly `---`, up to the next line that is exactly `---` among the first 100 lines.
 *Why:* front matter is about the note and not its text. `line-window-v1` keeps the U+FEFF as a character of line 1.
-*Test:* not testable by vector yet: vectors are owed to task S8-T5; today [`chunk-golden-md.json`](../../../fixtures/chunk-golden-md.json) holds the Python reference and the engine to it.
+*Test:* V-CUT-012, V-CUT-013; beside them, [`chunk-golden-md.json`](../../../fixtures/chunk-golden-md.json) holds the Python reference and the engine to it.
 
 **SPEC-PASS-10.** A fence MUST open at a line that begins with three or more of the same character, backtick or tilde, and close at the next line that begins with at least as many of that character and has only white space after them, or else at the end of the text; nothing inside it is a heading.
 *Why:* a `#` in a program is a remark, not a chapter.
-*Test:* not testable by vector yet: vectors are owed to task S8-T5; today [`chunk-golden-md.json`](../../../fixtures/chunk-golden-md.json) holds the Python reference and the engine to it.
+*Test:* V-CUT-014; beside them, [`chunk-golden-md.json`](../../../fixtures/chunk-golden-md.json) holds the Python reference and the engine to it.
 
 **SPEC-PASS-11.** A heading MUST be either a line of one to six `#` followed by a space or a tab, or a line that is not blank, does not begin with `-`, `*`, `+`, `#` or a backtick, and stands directly above a line of only `=` or only `-` with nothing but spaces or tabs after them.
 *Why:* these are the two forms of headings in Markdown, without its rarer cases, such as headings indented by a space.
-*Test:* not testable by vector yet: vectors are owed to task S8-T5; today [`chunk-golden-md.json`](../../../fixtures/chunk-golden-md.json) holds the Python reference and the engine to it.
+*Test:* V-CUT-015; beside them, [`chunk-golden-md.json`](../../../fixtures/chunk-golden-md.json) holds the Python reference and the engine to it.
 
 **SPEC-PASS-12.** Each heading MUST begin a section that ends before the next heading of any level, the lines before the first heading are a section of their own, and each section is cut by rules 05 to 08 by itself, except that a fence of a size of at most 1,600 is taken whole or not at all, and a window that would begin inside such a fence begins at the fence instead, or after it if the last window began there or later.
 *Why:* a passage that begins in one chapter and ends in the next answers neither. A program cut in half helps nobody, unless it is longer than a passage may be.
-*Test:* not testable by vector yet: vectors are owed to task S8-T5; today [`chunk-golden-md.json`](../../../fixtures/chunk-golden-md.json) holds the Python reference and the engine to it.
+*Test:* V-CUT-001, V-CUT-016, V-CUT-017; beside them, [`chunk-golden-md.json`](../../../fixtures/chunk-golden-md.json) holds the Python reference and the engine to it.
 
 **White space** here is the set of 29 characters that Python 3.9 calls so (Unicode 13.0.0): U+0009 to U+000D, U+001C to U+0020, U+0085, U+00A0, U+1680, U+2000 to U+200A, U+2028, U+2029, U+202F, U+205F and U+3000. It is part of both cutters' names.
 
@@ -92,6 +92,7 @@ For each passage of a Markdown text the engine also keeps the headings above it,
 - **How records are cut:** [VQ-119](../open-questions.md).
 - **What to do with a line longer than a message:** [VQ-121](../open-questions.md).
 - **Whether these rules are complete:** [VQ-106](../open-questions.md). The two goldens hold 117 lists of passages from invented files, made by the Python reference. They hold the engine to the reference. A small third cutter, written in scratch from the twelve rules, gave the same passages as the reference on all 117 and on 20,000 random texts of awkward lines; but its writer had read the code.
+- **A few cases of each rule are vectors** since suite 0.3 (V-CUT-001 to V-CUT-017), written by hand from the rules. The Python reference gives the same lines. They are few; the goldens are many.
 - **One place where reference and engine differ**, found while writing this: for the ending of a name the reference folds letters by Unicode and the engine only A to Z. A file whose ending is written with the Kelvin sign (U+212A) in place of the k of `.markdown` is Markdown for one and plain text for the other. Rule 02 means the engine's reading. No real file is likely to show it.
 
 ## If a decision is taken otherwise

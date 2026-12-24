@@ -80,6 +80,11 @@ def second_score(plan, document, passage, with_title):
     return float(near(total + near(Fraction(title["weight"]) * near(part * share))))
 
 
+def side_of(document):
+    """What tells two copies with unlike side values apart (SPEC-DATA-17)."""
+    return m.digest(document["side"])[:32] if document.get("side") else ""
+
+
 def one_sort(plan, partitions, labels=()):
     """The answer of one index holding everything: score all, sort once, walk down.
     Returns [(key, passage, partition, score, also)]."""
@@ -114,9 +119,9 @@ def one_sort(plan, partitions, labels=()):
             elif e["by"] == "score_step":
                 out.append(-math.floor(doors.nearest(Fraction(score) / Fraction(e["step"]))) if score else 0)
             else:
-                have = d["values"].get(e["name"])
+                have = {**d["values"], **d.get("side", {})}.get(e["name"])
                 out.append((have is None, 0 if have is None else have if e["direction"] == "ascending" else -have))
-        return out + [d["key"].encode(), d["hash"], n]
+        return out + [d["key"].encode(), d["hash"], side_of(d), n]
 
     found.sort(key=lambda row: (place(row), row[2].encode()))
     out, seen, used = [], {}, Counter(dict(map(tuple, plan["after"]["groups"])) if plan["after"] else {})
@@ -124,13 +129,14 @@ def one_sort(plan, partitions, labels=()):
     if plan["after"]:
         at = plan["after"]["place"]
         start = [(-v if e["by"] != "value" else (v is None, 0 if v is None else v if e["direction"] == "ascending" else -v))
-                 for e, v in zip(m._entries(plan, "words"), at["order"])] + [at["key"].encode(), at["hash"], at["passage"]]
+                 for e, v in zip(m._entries(plan, "words"), at["order"])] + [at["key"].encode(), at["hash"], at["side"] or "", at["passage"]]
     for row in found:
         d, n, name, score = row
-        if (d["key"], d["hash"], n) in seen:
-            seen[(d["key"], d["hash"], n)].append(name)
+        one = (d["key"], d["hash"], side_of(d), n)
+        if one in seen:
+            seen[one].append(name)
             continue
-        also = seen[(d["key"], d["hash"], n)] = []
+        also = seen[one] = []
         if start is not None and place(row) <= start:
             continue
         cap = plan["group_cap"]
@@ -272,6 +278,29 @@ def run_pages(i):
     return {"pages": pages}
 
 
+def run_askers(i):
+    """One plan and one state of the data, asked with several rights."""
+    out = []
+    for labels in i["askers"]:
+        joined = run_tree(i["plan"], i["partitions"], i["tree"], labels)
+        out.append({"hits": shown(m.finish(i["plan"], joined)["hits"]), "undisclosed": joined["coverage"]["undisclosed"],
+                    "documents_known": joined["coverage"]["documents_known"], "data_digest": joined["coverage"]["data_digest"]})
+    return {"answers": out}
+
+
+def run_fetch(i):
+    sent, missing = m.serve_fetch(i["partitions"], i["labels"], i["hits"], i["bytes_at_most"])
+    return {"sent": [[s["partition"], s["key"], s["passage"], s["text"]] for s in sent],
+            "missing": [[s["partition"], s["key"], s["passage"], s["reason"]] for s in missing]}
+
+
+def run_cut(i):
+    """Part 13, by today's Python reference: the model has no cutter. The expected lines were written by hand."""
+    out = [[first, last, len(text)] + [text] * ("text" in i.get("report", []))
+           for first, last, text, *_ in core.file_chunks(i["key"], i["text"])]
+    return {"passages": out}
+
+
 def run_cover(i):
     parts = [run_tree(i["plan"], i["partitions"], tree) for tree in i["children"]]
     return {"refused": refusal_of(lambda: m.merge(i["plan"], parts, i["covers"]))}
@@ -322,7 +351,7 @@ def run_state(i):
     return {"state": m.STATE_OF_REFUSAL[i["code"]]}
 
 
-KINDS = {"state": run_state, "fresh": run_fresh, "number": run_number, "contribution": run_contribution, "score": run_score, "step": run_step,
+KINDS = {"cut": run_cut, "askers": run_askers, "fetch": run_fetch, "state": run_state, "fresh": run_fresh, "number": run_number, "contribution": run_contribution, "score": run_score, "step": run_step,
          "bound": run_bound, "words": run_words, "canonical": run_canonical, "plan_id": run_plan_id,
          "tree": run_tree_vector, "pages": run_pages, "cover": run_cover, "unlike": run_unlike, "plan": run_plan,
          "message": run_message, "recompute": run_recompute}
@@ -542,7 +571,8 @@ def invent(rng, partitions=None, unlike_side_values=False):
         for name in rng.sample(names, min(len(names), rng.choice((1, 1, 1, 2, 3)))):
             copy_ = copy.deepcopy(d)
             if unlike_side_values:
-                copy_["values"]["rank"] = rng.randint(1, 4)
+                del copy_["values"]["rank"]
+                copy_["side"] = {"rank": rng.randint(1, 4)}
             out[name].append(copy_)
     return plan, [{"partition": name, "owner": "test:o", "served_by": "test:s", "term": 1, "sequence": n + 1,
                    "age_seconds": n % 4, "documents": out[name]} for n, name in enumerate(names)]
@@ -572,6 +602,33 @@ class TreeTests(unittest.TestCase):
             truth = one_sort(plan, partitions, labels)
             self.assertEqual([r[:4] for r in flat(a)], [r[:4] for r in truth], n)
             self.assertEqual([sorted(r[4])[:m.ALSO_AT_LIMIT] for r in truth], [r[4] for r in flat(a)], n)
+
+    def test_copies_with_unlike_side_values_give_one_answer_for_every_shape(self):
+        """SPEC-MERGE-03, SPEC-DATA-17: two ages of a price in two partitions are two results."""
+        rng, both_shown = random.Random(20261224), 0
+        for n in range(150):
+            plan, partitions = invent(rng, unlike_side_values=True)
+            names = [p["partition"] for p in partitions]
+            a, b = (run_tree(plan, partitions, grow(rng, names)) for _ in range(2))
+            self.assertEqual(a, b, n)
+            self.assertEqual([r[:4] for r in flat(a)], [r[:4] for r in one_sort(plan, partitions)], n)
+            self.assertEqual(a["lists"][0]["why_not_exact"], [])
+            hits = a["lists"][0]["hits"]
+            both_shown += len({m.identity(h) for h in hits}) > len({(h["key"], h["hash"], h["passage"]) for h in hits})
+        self.assertGreater(both_shown, 10)
+
+    def test_a_list_of_groups_too_long_for_a_cursor_ends(self):
+        """SPEC-MERGE-17."""
+        plan, partitions = invent(random.Random(1), 1)
+        plan = {**plan, "k": 1, "order": [{"by": "score"}], "group_cap": {"by": "document", "most": 1}, "groups": [], "filters": []}
+        joined = run_tree(plan, partitions, ["p00"])
+        page = m.finish(plan, joined)
+        second = m.next_plan(plan, page, joined)
+        rows = [[f"g{n:04d}", 1] for n in range(m.CURSOR_GROUPS)]
+        second["after"]["groups"] = rows[1:]
+        m.check_plan(m.next_plan(second, page, joined))
+        second["after"]["groups"] = rows
+        self.assertEqual(refusal_of(lambda: m.next_plan(second, page, joined)), "too_expensive")
 
     def test_half_of_k_is_wrong_somewhere(self):
         rng, wrong = random.Random(4), 0

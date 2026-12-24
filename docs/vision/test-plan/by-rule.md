@@ -2,9 +2,9 @@
 
 **Status: Proposed.** Every rule of the [draft specification](../spec/README.md), once. The column *Vectors* says what the reference model is tested by today; *none* means none names the rule. The column *Engine test* is the test that would hold the **engine** to the rule; its data, bar and step stand under its id in [by step](by-step.md). None of these engine tests exists yet but those of the step "today". *Judgement* says what in that test shows this rule.
 
-**—** means: not testable by a test; the last column says what stands in its place. "Under correction" means that a second reading found fault with the text as it stands, and that a later task will rule on it.
+**—** means: not testable by a test; the last column says what stands in its place.
 
-**Counted:** 170 rules; 155 have an engine test, 15 have none. 115 rules are named by a vector, 55 by none; the 12 of part 13 among these are S8-T5's to write.
+**Counted:** 174 rules; 159 have an engine test, 15 have none. 131 rules are named by a vector, 43 by none; each of these names a test of the model or says what stands in its place.
 
 ## [Part 1. Scope, terms and levels of conformance](../spec/01-scope-and-conformance.md)
 
@@ -28,7 +28,7 @@
 | SPEC-DATA-03 | none | VT-SEG-02 | differential | G2 | A document of many passages, changed often, always lies in one segment; for partitions the cutting tool of VT-SET-01 cuts by file |
 | SPEC-DATA-04 | none | VT-SET-03 | property | E1 | Keys with Tamil, emoji and ends that differ in one byte stand in byte order; a key twice in one index is refused |
 | SPEC-DATA-05 | none | — | review | — | A *should* for whoever feeds the engine; the engine cannot know that a path is private. Review of the host |
-| SPEC-DATA-06 | V-UNL-001 | VT-SET-02 | vectors | E1 | The kind `unlike`: two copies with one hash and two scores bring the reason |
+| SPEC-DATA-06 | V-TREE-042; V-UNL-001 | VT-SET-02 | vectors | E1 | The kind `unlike`: two copies with one hash and two scores bring the reason |
 | SPEC-DATA-07 | V-PLAN-033 | VT-VALUE-02 | unit | D1 | 89.90 is refused, 8990 with scale 2 taken |
 | SPEC-DATA-08 | V-CAN-008 | VT-NET-13 | property | H3 | A copy works out the hash itself, over fields and values, without side values |
 | SPEC-DATA-09 | V-TREE-009 | VT-SET-03 | property | E1 | Two ages of one document both stand, each with its origin |
@@ -38,6 +38,7 @@
 | SPEC-DATA-13 | V-MSG-014 | VT-NET-13 | property | H3 | A change with half a document is refused by the schema, a whole one applied |
 | SPEC-DATA-14 | V-MSG-014 | VT-NET-13 | property | H3 | One byte of a travelling document changed: dropped and asked for again |
 | SPEC-DATA-15 | V-MSG-008 | VT-EVID-04 | property | C2 | From each piece of a pack back to the file's lines; term and owner only from H2 on |
+| SPEC-DATA-17 | V-TREE-042–045 | VT-SET-03 | property | E1 | Copies with unlike prices in random trees: two results, one answer for every shape |
 | SPEC-DATA-16 | V-PLAN-058, 061 | VT-VEC-01 | vectors | C4 | A plan of the other form is refused by its code |
 
 ## [Part 3. Text analysis](../spec/03-text.md)
@@ -70,15 +71,15 @@
 | SPEC-PLAN-11 | V-PLAN-021–023; V-TREE-015 | VT-PLAN-01 | vectors | A2 | A title part without title words and the reverse |
 | SPEC-PLAN-12 | V-PLAN-024–028 | VT-PLAN-01 | vectors | A2 | One step outside each range |
 | SPEC-PLAN-13 | V-PLAN-029–030, 048, 058, 061 | VT-VEC-01 | vectors | C4 | Another model, another form, no vectors |
-| SPEC-PLAN-14 | V-PLAN-031–036, 050–051; V-TREE-017–022, 039 | VT-VALUE-04 | property | D2 | Each operator on each kind, a third of the values missing |
+| SPEC-PLAN-14 | V-PLAN-031–036, 050–051; V-TREE-017–022, 039, 044 | VT-VALUE-04 | property | D2 | Each operator on each kind, a third of the values missing |
 | SPEC-PLAN-15 | V-PLAN-037–039; V-TREE-005–006 | VT-VALUE-05 | vectors | D2 | An entry twice, a step without its number |
 | SPEC-PLAN-16 | V-PLAN-040 | VT-VALUE-05 | vectors | D2 | Order by a tag is refused |
-| SPEC-PLAN-17 | V-PLAN-041–042, 049; V-TREE-010–011 | VT-VALUE-08 | property | D5 | Documents without a group are never held back |
+| SPEC-PLAN-17 | V-PLAN-041–042, 049; V-TREE-010–011, 045 | VT-VALUE-08 | property | D5 | Documents without a group are never held back |
 | SPEC-PLAN-18 | V-PLAN-043; V-TREE-012 | VT-VALUE-08 | property | D5 | `show` larger than k refused; the leaf's answer is the same with and without `at_asker` |
 | SPEC-PLAN-19 | V-PLAN-044; V-TREE-024, 040 | VT-VALUE-06 | property | D3 | Counts of documents and of groups against a plain count; a build without facets refuses |
 | SPEC-PLAN-20 | V-PLAN-001 | VT-SET-08 | unit | E2 | The version of the counts in the plan is that of the states which were read |
-| SPEC-PLAN-21 | V-PLAN-045–048 | VT-SET-07 | property | E2 | A cursor of another plan, of another order, or with a vector is refused |
-| SPEC-PLAN-22 | V-PLAN-020 | VT-NET-04 | fuzz | H1 | Plans beyond each limit are refused with no list opened, by the counter of lists |
+| SPEC-PLAN-21 | V-PLAN-045–048, 062–066 | VT-SET-07 | property | E2 | A cursor of another plan, of another order, or with a vector is refused |
+| SPEC-PLAN-22 | V-PLAN-020, 067 | VT-NET-04 | fuzz | H1 | Plans beyond each limit are refused with no list opened, by the counter of lists |
 | SPEC-PLAN-23 | V-PID-006; V-PLAN-057; V-TREE-036–037 | VT-VALUE-06 | property | D3 | Both marks on one field, with two filters on it |
 | SPEC-PLAN-24 | V-PLAN-052–056; V-TREE-038, 040 | VT-VALUE-06 | property | D3 | Open ends, ranges that touch, ranges inside each other, one that is empty |
 
@@ -96,7 +97,7 @@
 | SPEC-SCORE-08 | V-SCO-001–009 | VT-PLAN-03 | property | A2 | Lists opened in another order, the same bits |
 | SPEC-SCORE-09 | V-SCO-010–015 | VT-PLAN-01 | vectors | A2 | The six vectors with a title |
 | SPEC-SCORE-10 | V-STEP-001–007; V-TREE-007 | VT-VALUE-05 | vectors | D2 | The seven vectors at the edges of a step |
-| SPEC-SCORE-11 | V-SCO-012; V-TREE-015–016 | VT-PLAN-03 | property | A2 | Tied passages: the earliest takes the title (under correction: second reading, finding 9) |
+| SPEC-SCORE-11 | V-SCO-012; V-TREE-015–016 | VT-PLAN-03 | property | A2 | Tied passages: the earliest takes the title |
 | SPEC-SCORE-12 | V-BND-001–003 | VT-PLAN-01 | vectors | A2 | The three bounds; no score above its bound in VT-PLAN-03's draws |
 | SPEC-SCORE-13 | V-COVER-013; V-PLAN-030, 060; V-TREE-027 | VT-VEC-02 | property | C4 | Whole numbers, exact, each kernel |
 | SPEC-SCORE-14 | none | VT-BITS-02 | equal bits | A2 | The engine's stricter form: the nearest binary32 number |
@@ -119,10 +120,11 @@
 | SPEC-ANSWER-10 | V-COVER-001–002, 007–008; V-MSG-044, 050 | VT-SET-05 | unit | E2 | Ten states, one part each |
 | SPEC-ANSWER-11 | V-COVER-001–002 | VT-NET-05 | simulator | H1 | The sums hold at every level of every tree |
 | SPEC-ANSWER-12 | none | VT-NET-17 | simulator | H4 | A node with an old map says so, or is found out by the count |
-| SPEC-ANSWER-13 | V-COVER-001–002; V-PAGE-003 | VT-SET-02 | vectors | E1 | The digests of the vectors (under correction: second reading, finding 3) |
+| SPEC-ANSWER-13 | V-ASK-001; V-COVER-001–002; V-PAGE-003 | VT-SET-02 | vectors | E1 | The digests of the vectors; two askers with unlike labels, one digest, two lists |
 | SPEC-ANSWER-14 | V-COVER-003, 009; V-MSG-045 | VT-SET-06 | vectors | E2 | Forty missing parts, 32 named, the bound over all |
 | SPEC-ANSWER-15 | V-COVER-003–006, 010, 013 | VT-SET-05 | unit | E2 | Each missing part searched afterwards: where something would have changed, `no` was not said |
-| SPEC-ANSWER-16 | V-TREE-023 | VT-EVID-03 | rights | C1 | The word `possible` with and without hidden files (under correction: second reading, finding 10) |
+| SPEC-ANSWER-16 | V-ASK-002–004; V-TREE-023 | VT-EVID-03 | rights | C1 | The word `possible` with and without hidden files: worked out from the right and the declared list |
+| SPEC-ANSWER-18 | V-MSG-075; V-TREE-046–048 | VT-SET-05 | unit | E2 | A part taken away: the counts stand, and the word is `answered` |
 | SPEC-ANSWER-17 | V-COVER-011–012 | VT-EVID-06 | unit | C2 | The sentence for "nothing matches" and that for "nothing found in what answered" |
 
 ## [Part 7. Merging](../spec/07-merging.md)
@@ -131,7 +133,7 @@
 | --- | --- | --- | --- | --- | --- |
 | SPEC-MERGE-01 | V-TREE-001–003, 028–035 | VT-SET-03 | property | E1 | One sort |
 | SPEC-MERGE-02 | V-TREE-004–007 | VT-SET-03 | property | E1 | Ties at each place of the order; a tie broken by partition fails |
-| SPEC-MERGE-03 | V-MSG-049; V-TREE-008–009 | VT-SET-03 | property | E1 | Which copy stays (under correction: second reading, finding 4) |
+| SPEC-MERGE-03 | V-MSG-049; V-TREE-008–009, 042–043 | VT-SET-03 | property | E1 | Which copy stays: the partition first by bytes, among true doubles |
 | SPEC-MERGE-04 | V-TREE-010–011 | VT-VALUE-08 | property | D5 | Cap after doubles, before the cut |
 | SPEC-MERGE-05 | V-TREE-001 | VT-SET-03 | property | E1 | No list shorter than k without its reason |
 | SPEC-MERGE-06 | none | VT-SET-03 | property | E1 | Every field of a hit compared before and after a join |
@@ -139,11 +141,12 @@
 | SPEC-MERGE-08 | V-MSG-035; V-PATH-001–004 | VT-SET-06 | vectors | E2 | A part covered twice, one not asked for; and with lying nodes in VT-NET-11 |
 | SPEC-MERGE-09 | V-PAGE-001–002, 004–005 | VT-SET-07 | property | E2 | Page after page equals the long list |
 | SPEC-MERGE-10 | V-PAGE-003 | VT-SET-07 | property | E2 | An update between two pages |
-| SPEC-MERGE-11 | V-TREE-001, 028–035 | VT-SET-03 | property | E1 | Every shape and order of arrival (under correction: second reading, finding 4, for copies with unlike side values) |
+| SPEC-MERGE-11 | V-TREE-001, 028–035, 042–043 | VT-SET-03 | property | E1 | Every shape and order of arrival, copies with unlike side values too |
 | SPEC-MERGE-12 | V-TREE-027 | VT-SET-02 | vectors | E1 | Two channels through a tree stay two |
 | SPEC-MERGE-13 | none | VT-LIST-03 | property | A3 | Nothing equal to the score to beat is left out |
 | SPEC-MERGE-14 | none | VT-SET-02 | vectors | E1 | No list of a third kind leaves a leaf or a join |
-| SPEC-MERGE-15 | V-TREE-024–026, 038 | VT-VALUE-06 | property | D3 | Joined counts hold the truth between them (under correction: second reading, finding 6, when a part is missing) |
+| SPEC-MERGE-15 | V-TREE-024–026, 038, 046 | VT-VALUE-06 | property | D3 | Joined counts hold the truth over the parts that answered |
+| SPEC-MERGE-17 | V-PLAN-067 | VT-SET-07 | property | E2 | The 1,001st group: no cursor, and the answer says the list goes on |
 | SPEC-MERGE-16 | V-COVER-002, 008, 011–012 | VT-NET-05 | simulator | H1 | Silent and refusing children are counted, and the answer comes in time |
 
 ## [Part 8. Messages](../spec/08-messages.md)
@@ -157,16 +160,16 @@
 | SPEC-MSG-05 | V-MSG-023 | VT-NET-03 | vectors | H1 | 2^53 is refused |
 | SPEC-MSG-06 | V-MSG-052, 057; V-NUM-001–010; V-PLAN-016 | VT-KERN-01 | vectors | A1 | The 16 vectors of numbers; 0.1 refused in VT-NET-03 |
 | SPEC-MSG-07 | V-CAN-001–007 | VT-PLAN-01 | vectors | A2 | The eight canonical vectors |
-| SPEC-MSG-08 | V-MSG-030, 033, 043 | VT-NET-03 | vectors | H1 | Messages with two faults: the earlier one is named |
+| SPEC-MSG-08 | V-MSG-030, 033, 043, 067 | VT-NET-03 | vectors | H1 | Messages with two faults: the earlier one is named |
 | SPEC-MSG-09 | V-MSG-029–030 | VT-NET-03 | vectors | H1 | A later protocol: `cannot_speak` with the list |
 | SPEC-MSG-10 | V-MSG-031 | VT-NET-03 | vectors | H1 | Unknown field at each level; `extra` unchanged through a merger in VT-NET-05 |
 | SPEC-MSG-11 | V-MSG-043; V-PLAN-002, 004 | VT-NET-03 | vectors | H1 | A question with one thing the node cannot do is refused whole |
 | SPEC-MSG-12 | V-MSG-010, 032 | VT-NET-03 | vectors | H1 | Codes only from the list; the reasons read in review |
 | SPEC-MSG-13 | V-COVER-008; V-STATE-001–011 | VT-SET-06 | vectors | E2 | The eleven vectors of states |
-| SPEC-MSG-14 | V-MSG-034 | VT-NET-05 | simulator | H1 | Each child's time less than its parent's, by the events' log |
+| SPEC-MSG-14 | V-MSG-034, 063, 068 | VT-NET-05 | simulator | H1 | Each child's time less than its parent's, by the events' log |
 | SPEC-MSG-15 | V-MSG-009 | VT-NET-05 | simulator | H1 | Cancel before, during and after the answer |
 | SPEC-MSG-16 | none | VT-NET-17 | simulator | H4 | A circle ends in `no_depth` |
-| SPEC-MSG-17 | V-MSG-007–008 | VT-NET-08 | rights | H2 | A right taken away between search and fetch: `not_found` (under correction: second reading, finding 5) |
+| SPEC-MSG-17 | V-FETCH-001–004; V-MSG-007–008 | VT-NET-08 | rights | H2 | A right taken away between search and fetch: `not_found` |
 | SPEC-MSG-18 | V-MSG-002–003 | VT-NET-03 | vectors | H1 | The card is compared with the runner's report of the same build |
 | SPEC-MSG-19 | none | VT-NET-05 | simulator | H1 | Doubled answers, one kept |
 | SPEC-MSG-20 | none | — | review | — | About the connection, which is the host's. Security review VT-NET-15 |
@@ -175,19 +178,20 @@
 
 | Rule | Vectors | Engine test | Layer | Step | Judgement |
 | --- | --- | --- | --- | --- | --- |
-| SPEC-RIGHTS-01 | V-TREE-023, 037 | VT-RIGHTS-02 | rights | A2 | Equal answers with and without hidden documents, before any counting |
-| SPEC-RIGHTS-02 | V-TREE-023 | VT-RIGHTS-02 | rights | A2 | Documents that need two labels, askers who hold one |
+| SPEC-RIGHTS-01 | V-FETCH-002; V-TREE-023, 037 | VT-RIGHTS-02 | rights | A2 | Equal answers with and without hidden documents, before any counting |
+| SPEC-RIGHTS-02 | V-ASK-001; V-TREE-023 | VT-RIGHTS-02 | rights | A2 | Documents that need two labels, askers who hold one |
 | SPEC-RIGHTS-03 | none | VT-NET-08 | rights | H2 | A hidden and a missing partition get the same bytes |
-| SPEC-RIGHTS-04 | none | VT-RIGHTS-02 | rights | A2 | Byte for byte, sequence set aside (under correction: second reading, finding 3) |
-| SPEC-RIGHTS-05 | V-MSG-037–042, 054–055 | VT-NET-08 | rights | H2 | Each fault of a right by itself; the signature is the host's |
-| SPEC-RIGHTS-06 | V-MSG-037–038 | VT-NET-08 | rights | H2 | A right that ends while the question runs |
+| SPEC-RIGHTS-04 | V-ASK-001, 003 | VT-RIGHTS-02 | rights | A2 | Byte for byte, sequence and digest set aside |
+| SPEC-RIGHTS-05 | V-MSG-037–042, 054–055, 058–062, 064–066, 069–074 | VT-NET-08 | rights | H2 | Each fault of a right by itself; the signature is the host's |
+| SPEC-RIGHTS-06 | V-MSG-037–038, 059 | VT-NET-08 | rights | H2 | A right that ends while the question runs |
 | SPEC-RIGHTS-07 | none | VT-NET-08 | rights | H2 | The merger may see more and the answer does not |
 | SPEC-RIGHTS-08 | V-MSG-005, 012 | VT-NET-09 | rights | H2 | Counts over the visible part only |
+| SPEC-RIGHTS-18 | V-ASK-002–003 | VT-EVID-03 | rights | C1 | With a declared list and without one; the documents are not looked at |
 | SPEC-RIGHTS-09 | none | VT-NET-22 | simulator | H5 | The old owner comes back and is refused |
 | SPEC-RIGHTS-10 | none | VT-NET-13 | property | H3 | Changes of a lower term, after a higher one was seen |
 | SPEC-RIGHTS-11 | V-MSG-006 | VT-NET-13 | property | H3 | The age by a clock that is set, over two copies in a row |
 | SPEC-RIGHTS-12 | V-FRESH-001–007 | VT-SET-06 | vectors | E2 | The seven vectors of freshness |
-| SPEC-RIGHTS-13 | V-MSG-014 | VT-NET-13 | property | H3 | A copy without leave is not made; labels applied. The leave itself is asked in review |
+| SPEC-RIGHTS-13 | V-MSG-014, 070 | VT-NET-13 | property | H3 | A copy without leave is not made; labels applied. The leave itself is asked in review |
 | SPEC-RIGHTS-14 | V-MSG-015–016 | VT-NET-13 | property | H3 | Text looked for in every file of the copy after `erased` |
 | SPEC-RIGHTS-15 | none | VT-NET-13 | property | H3 | The clock set one second past the day |
 | SPEC-RIGHTS-16 | none | — | review | — | What a program does with a text cannot be seen from here. The text stands in a field of its own; the host's prompt is read in review |
@@ -229,17 +233,17 @@
 | Rule | Vectors | Engine test | Layer | Step | Judgement |
 | --- | --- | --- | --- | --- | --- |
 | SPEC-PASS-01 | none | — | review | — | About names over time. Review of any change of a number in a cutter |
-| SPEC-PASS-02 | none | VT-CUT-02 | vectors | A0 | Endings in capitals, no ending, a name that is only an ending |
-| SPEC-PASS-03 | none | VT-CUT-02 | vectors | A0 | Each of the ten ends of lines, by itself and in pairs |
-| SPEC-PASS-04 | none | VT-CUT-02 | vectors | A0 | Tamil and emoji at the size limit |
-| SPEC-PASS-05 | none | VT-CUT-02 | vectors | A0 | Sums of 1,600 and 1,601; a line of 5,000 |
-| SPEC-PASS-06 | none | VT-CUT-02 | vectors | A0 | Short windows where three lines back would stand still |
-| SPEC-PASS-07 | none | VT-CUT-02 | vectors | A0 | Windows that are blank; mixed ends of lines |
-| SPEC-PASS-08 | none | VT-CUT-02 | vectors | A0 | Blank first and last lines keep their numbers |
-| SPEC-PASS-09 | none | VT-CUT-02 | vectors | A0 | The closing line at 100 and at 101; the mark at the beginning in both cutters |
-| SPEC-PASS-10 | none | VT-CUT-02 | vectors | A0 | A shorter closing run, another character, no end |
-| SPEC-PASS-11 | none | VT-CUT-02 | vectors | A0 | Seven signs, no space, a list item above a line of `-` |
-| SPEC-PASS-12 | none | VT-CUT-02 | vectors | A0 | Fences of 1,600 and 1,601 across a window's edge |
+| SPEC-PASS-02 | V-CUT-001–003 | VT-CUT-02 | vectors | A0 | Endings in capitals, no ending, a name that is only an ending |
+| SPEC-PASS-03 | V-CUT-004 | VT-CUT-02 | vectors | A0 | Each of the ten ends of lines, by itself and in pairs |
+| SPEC-PASS-04 | V-CUT-005 | VT-CUT-02 | vectors | A0 | Tamil and emoji at the size limit |
+| SPEC-PASS-05 | V-CUT-005–007 | VT-CUT-02 | vectors | A0 | Sums of 1,600 and 1,601; a line of 5,000 |
+| SPEC-PASS-06 | V-CUT-008–009 | VT-CUT-02 | vectors | A0 | Short windows where three lines back would stand still |
+| SPEC-PASS-07 | V-CUT-010–011 | VT-CUT-02 | vectors | A0 | Windows that are blank; mixed ends of lines |
+| SPEC-PASS-08 | V-CUT-011 | VT-CUT-02 | vectors | A0 | Blank first and last lines keep their numbers |
+| SPEC-PASS-09 | V-CUT-012–013 | VT-CUT-02 | vectors | A0 | The closing line at 100 and at 101; the mark at the beginning in both cutters |
+| SPEC-PASS-10 | V-CUT-014 | VT-CUT-02 | vectors | A0 | A shorter closing run, another character, no end |
+| SPEC-PASS-11 | V-CUT-015 | VT-CUT-02 | vectors | A0 | Seven signs, no space, a list item above a line of `-` |
+| SPEC-PASS-12 | V-CUT-001, 016–017 | VT-CUT-02 | vectors | A0 | Fences of 1,600 and 1,601 across a window's edge |
 
 ## Weakest point, by its author
 

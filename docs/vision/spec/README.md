@@ -1,6 +1,6 @@
 # The draft specification
 
-**Status: Proposed.** Part of the [draft vision](../README.md). **Nothing here binds a build, and nothing is approved.** Suite and protocol 0.2 ([what changed](vectors/README.md#changes)).
+**Status: Proposed.** Part of the [draft vision](../README.md). **Nothing here binds a build, and nothing is approved.** Suite and protocol 0.3 ([what changed](vectors/README.md#changes)).
 
 Many devices, each with its own documents and perhaps its own program, are to answer one question together, correctly, and say what they could not reach. This folder writes down what they must agree on. It is the long form of the [outline](../specification-outline.md).
 

@@ -1,4 +1,4 @@
-{"form": 1, "suite": "0.2", "part": "words", "status": "Proposed",
+{"form": 1, "suite": "0.3", "part": "words", "status": "Proposed",
  "vectors": [
   {"id": "V-TEXT-001", "kind": "words", "rules": ["SPEC-TEXT-04", "SPEC-TEXT-06"], "about": "Letters and digits hold together; a hyphen ends a word.", "input": {"text": "The x-ray room, 2nd floor"}, "expected": {"words": ["the", "x", "ray", "room", "2nd", "floor"]}},
   {"id": "V-TEXT-002", "kind": "words", "rules": ["SPEC-TEXT-03"], "about": "One letter written two ways is one word after NFC.", "input": {"text": "cafe\u0301 caf\u00e9"}, "expected": {"words": ["caf\u00e9", "caf\u00e9"]}},

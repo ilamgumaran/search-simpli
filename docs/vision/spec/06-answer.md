@@ -23,7 +23,7 @@ tells "there is nothing" from "nothing was found where we could look". An answer
 *Why:* identities are long. With them a hit takes about 400 bytes of JSON, without them about 150 (the vision's arithmetic).
 *Test:* V-MSG-047, V-MSG-048.
 
-**SPEC-ANSWER-05.** Every hit MUST carry the document's key and hash, the passage's number, the lines when the document has lines, its score, its order values, its group if the plan caps by group, and in the list of words the evidence of rule 07.
+**SPEC-ANSWER-05.** Every hit MUST carry the document's key, hash and `side` (SPEC-DATA-17), the passage's number, the lines when the document has lines, its score, its order values, its group if the plan caps by group, and in the list of words the evidence of rule 07.
 *Why:* this is the origin down to the place in the document, and all a merger needs to put the hit in order.
 *Test:* V-MSG-006, V-MSG-052, V-MSG-053.
 
@@ -79,8 +79,11 @@ tells "there is nothing" from "nothing was found where we could look". An answer
 *Test:* not testable by vector: what an instance cannot know is not in its input. A reviewer asks where the map came from; the model joins the flag by "all must be true".
 
 **SPEC-ANSWER-13.** `data_digest` MUST be the sum, modulo 2^256, of the SHA-256 of `[partition, term, sequence, "whole"]` in canonical form over the partitions in state `answered`.
-*Why:* it says in 32 bytes which state of which data was searched. **Two answers with the same `plan_id` and the same `data_digest`, and nothing `partial`, must hold the same lists, byte for byte.** That makes the second principle something anyone can check on two messages. A sum does not depend on the order.
-*Test:* V-COVER-001, V-COVER-002, V-PAGE-003.
+*Why:* it says in 32 bytes which state of which data was searched. **Two answers with the same `plan_id` and the same `data_digest`, to askers who hold the same labels, with no part `partial`, must hold the same lists, byte for byte.** That makes the second principle something anyone can check on two messages. A sum does not depend on the order.
+*Test:* V-ASK-001, V-COVER-001, V-COVER-002, V-PAGE-003.
+
+**The labels are part of the promise.** The digest speaks of the data and not of what an asker may see: V-ASK-001 has one plan, one digest and two lists, since one asker holds a label the other lacks. An answer does not name the labels; each asker knows his own. The other choice is a digest over the documents this asker may see. It would also close the leak named under [SPEC-RIGHTS-04](09-rights-ownership-freshness.md). Its cost, by arithmetic: a leaf
+must keep, for each set of labels in use and each state, a sum over the hashes of the documents visible to that set. Kept up as a running sum it is 32 bytes a set, and one hash and one addition for each document changed and each set; made anew when a question brings a set not seen before, it reads 16 bytes of hash for each document, 1.6 MB for 100,000. It also shows the holder of a set whether anything *he* may see has changed, which he may know. Not taken here; the choice is in [VQ-108](../open-questions.md).
 
 **SPEC-ANSWER-14.** `missing` MUST name the first 32 missing partitions by their bytes, each with its state and the most a hit of it could score, and `missing_bound` MUST be the largest such bound over all missing partitions, named or not.
 *Why:* the list is for people and is cut; the bound is for the next rule and must not be.
@@ -92,9 +95,15 @@ tells "there is nothing" from "nothing was found where we could look". An answer
 
 The bound of a missing part is that of SPEC-SCORE-12 when nothing else is known. From the plan alone it is generous, and will often give `yes` where a card would give `no_as_of_cards`. How often is not known ([VQ-103](../open-questions.md)).
 
-**SPEC-ANSWER-16.** An answer MUST say `undisclosed: possible` whenever the asker's rights are not known to cover everything in the partitions asked, whether or not anything was in fact hidden, and MUST NOT say that something *was* hidden.
+**SPEC-ANSWER-16.** An answer MUST say `undisclosed: none` only if every partition that answered has a declared list of labels (SPEC-RIGHTS-18) and the asker's right holds all of them, MUST say `possible` in every other case, whether or not anything was in fact hidden, and MUST NOT say that something *was* hidden.
 *Why:* two principles meet here: nothing is missing in silence, and a hidden document must leave no trace. Read to the letter they contradict each other. The way out is to speak of the asker's rights, which the asker may know, and never of the documents, which he may not.
-*Test:* V-TREE-023, `test_hidden_documents_change_not_one_byte`. That the flag itself is set from the rights is not testable by vector, and is asked in review.
+*Test:* V-ASK-002 to V-ASK-004, V-TREE-023, `test_hidden_documents_change_not_one_byte`. The flag is worked out from the right and the declared list alone; that an engine does not look at its documents for it is asked in review.
+
+**SPEC-ANSWER-18.** Every facet in an answer MUST say in `over` what its counts are over: `all` when no partition is missing and the map is complete, and otherwise `answered`; and a sender MUST NOT raise a count for a part that did not answer.
+*Why:* "at most 40 boots" is false when a shop did not answer. A guess at what it holds would not make it true. The counts stay true of what was searched, and the word says so. In both cases they are over what the asker may see.
+*Test:* V-MSG-075, V-TREE-046 to V-TREE-048.
+
+A partition may be counted as `skipped` only if it holds nothing that can match **and** nothing that a facet of the plan would count; with `own_filter: left_out` a facet counts more than what matches. A part that holds such documents must be asked.
 
 **SPEC-ANSWER-17.** An application that shows or passes on an empty list MUST keep apart "nothing matches in all that was asked" and "nothing was found in what answered", and for a language model MUST say it as a sentence.
 *Why:* a model that reads an empty list as "does not exist" will tell a person so.
@@ -108,6 +117,7 @@ If a missing part should fail the whole question, the message stays and the aske
 
 - Two states are new, `partial` and `invalid`. The independent reading found the sum left cases out; a part searched by half, or one whose answer was thrown away, had no place.
 - The yes-or-no `missing_could_change_answer` has three values, because a bound from an old card is weaker than one from the plan.
+- `over` is new in suite 0.3, and so is the declared list of labels behind `undisclosed`: the first text left the second to a reviewer, and the model always said `none`.
 - `data_digest` is new. The age of the word counts left the answer: the asker made the plan and knows it.
 
-**Weakest point, by its author.** The report is only as honest as those who write it. A merger that lies about a child it never asked is caught only if the child, or a second path, is asked. And `undisclosed: possible` will stand in most answers of a shared collection, where people may stop reading it.
+**Weakest point, by its author.** The report is only as honest as those who write it. A merger that lies about a child it never asked is caught only if the child, or a second path, is asked. And `undisclosed: possible` will stand in most answers of a shared collection, and in every answer of a partition whose owner declared no list, where people may stop reading it.

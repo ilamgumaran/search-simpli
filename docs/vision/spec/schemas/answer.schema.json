@@ -72,6 +72,7 @@
     "required": [
      "value",
      "counted",
+     "over",
      "counts",
      "others_at_most"
     ],
@@ -88,6 +89,13 @@
       "enum": [
        "documents",
        "groups"
+      ]
+     },
+     "over": {
+      "description": "What the counts are over: all that was asked, or only what answered (SPEC-ANSWER-18).",
+      "enum": [
+       "all",
+       "answered"
       ]
      },
      "counts": {
@@ -171,6 +179,7 @@
       "required": [
        "key",
        "hash",
+       "side",
        "passage",
        "p",
        "also_at",
@@ -191,6 +200,16 @@
        "hash": {
         "type": "string",
         "description": "The document's content hash (SPEC-DATA-08).",
+        "minLength": 32,
+        "maxLength": 32,
+        "pattern": "^[0-9a-f]{32}$"
+       },
+       "side": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Which side values this copy has (SPEC-DATA-17); null when it has none.",
         "minLength": 32,
         "maxLength": 32,
         "pattern": "^[0-9a-f]{32}$"

@@ -14,6 +14,7 @@
   "from_sequence",
   "to_sequence",
   "whole",
+  "label_list",
   "more",
   "documents",
   "removed",
@@ -68,6 +69,21 @@
   "whole": {
    "type": "boolean",
    "description": "True: this is everything; forget the rest."
+  },
+  "label_list": {
+   "type": [
+    "array",
+    "null"
+   ],
+   "description": "Every label a document of this partition may need, as the owner declares it (SPEC-RIGHTS-18); null: not declared.",
+   "minItems": 0,
+   "maxItems": 64,
+   "items": {
+    "type": "string",
+    "description": "A required label.",
+    "minLength": 1,
+    "maxLength": 128
+   }
   },
   "more": {
    "type": "boolean"

@@ -28,7 +28,7 @@ A seventeenth schema, [`collection`](schemas/collection.schema.json), describes 
 ```json
 {
   "type": "search",
-  "protocol": "0.2",
+  "protocol": "0.3",
   "id": "q1",
   "plan_id": "8a5fee45feff45334ab553b301ea02aecd9c33095d285d5433f7a348f9e1e980",
   "plan": {"…": "the plan of part 4"},
@@ -41,6 +41,7 @@ A seventeenth schema, [`collection`](schemas/collection.schema.json), describes 
   "rights": {
     "plan_id": "8a5fee45feff45334ab553b301ea02aecd9c33095d285d5433f7a348f9e1e980",
     "collection": "boots",
+    "allows": ["search", "fetch"],
     "asking": "test:asker",
     "on_behalf": null,
     "labels": ["staff"],
@@ -58,7 +59,7 @@ And an answer with two of three partitions (V-MSG-006, one hit shown):
 ```json
 {
   "type": "answer",
-  "protocol": "0.2",
+  "protocol": "0.3",
   "id": "q1",
   "plan_id": "ec888d2f7e881adc43343a021ff0a89b18ddc3abc8dd3a742aaaa9df70b7cb0e",
   "from": "test:leaf",
@@ -72,6 +73,7 @@ And an answer with two of three partitions (V-MSG-006, one hit shown):
         {
           "key": "b",
           "hash": "00000000000000000000000000000002",
+          "side": null,
           "passage": 0,
           "score": 4.5360822677612305,
           "order_values": [],
@@ -141,9 +143,9 @@ And an answer with two of three partitions (V-MSG-006, one hit shown):
 
 ## 3. What is understood, and what is not
 
-**SPEC-MSG-08.** A receiver MUST check in this order, and answer with the first fault: size, JSON, `protocol`, `type`, the schema, `plan_id` and the cover, rights, time, whether it can run the plan.
+**SPEC-MSG-08.** A receiver MUST check in this order, and answer with the first fault: size, JSON, `protocol`, `type`, the schema, `plan_id` and the cover where the message has a plan, rights, time where the message has one, whether it can run the plan.
 *Why:* then two implementations refuse alike. Rights come before ability, so that a stranger does not learn what is here.
-*Test:* V-MSG-030, V-MSG-033, V-MSG-043.
+*Test:* V-MSG-030, V-MSG-033, V-MSG-043, V-MSG-067.
 
 **SPEC-MSG-09.** A receiver MUST refuse a message in a protocol it does not speak as `cannot_speak`, naming those it does, and MUST answer in the protocol of the question.
 *Why:* the sender can then try again, without guessing.
@@ -183,9 +185,9 @@ And an answer with two of three partitions (V-MSG-006, one hit shown):
 
 ## 4. Time, depth and stopping
 
-**SPEC-MSG-14.** `time_ms` MUST be the time left as a duration, a merger MUST give each child less than it has left, and a receiver MUST refuse with `no_time` when nothing is left.
-*Why:* a duration needs no clocks that agree. Work whose answer nobody waits for is waste.
-*Test:* V-MSG-034 for no time left; that a child gets less is tested in a trial network.
+**SPEC-MSG-14.** `time_ms` in `search`, `fetch` and `words` MUST be the time left as a duration, a merger MUST give each child less than it has left, and a receiver MUST refuse with `no_time` when nothing is left.
+*Why:* a duration needs no clocks that agree. Work whose answer nobody waits for is waste. `cards` and `changes` carry no time: they run beside the questions, and `bytes_at_most` or the list of partitions bounds their work.
+*Test:* V-MSG-034, V-MSG-063, V-MSG-068 for no time left; that a child gets less is tested in a trial network.
 
 **SPEC-MSG-15.** After `cancel` a receiver SHOULD stop the work named by `id` and MUST NOT answer it any more; the canceller MUST be ready for an answer that was already on its way.
 *Why:* a cancel can always cross the answer.
@@ -196,8 +198,8 @@ And an answer with two of three partitions (V-MSG-006, one hit shown):
 *Test:* not testable by vector, since it needs an instance with a map: tried in a trial network with a circle built on purpose.
 
 **SPEC-MSG-17.** `fetch` MUST name the hits by partition, key, hash and passage; the holder MUST check the asker's rights again, and MUST say of each it does not send why: `not_found` (which covers "not for you"), `changed`, `no_room` or `no_text`.
-*Why:* time has passed since the search. A text that has changed is not the one that was found.
-*Test:* V-MSG-007, V-MSG-008; the second look at rights is tested in the implementation, with a right taken away between the two.
+*Why:* time has passed since the search. A text that has changed is not the one that was found. A document hidden now is `not_found` even if it also changed, since `changed` would say that it is there.
+*Test:* V-FETCH-001 to V-FETCH-004, V-MSG-007, V-MSG-008; the second look at rights is tested in the implementation, with a right taken away between the two.
 
 **SPEC-MSG-18.** The first message on a connection SHOULD be `hello`, and its answer, the instance's card, MUST state only roles, options, scorings and limits the instance has.
 *Why:* it saves a question that would be refused.
@@ -219,6 +221,8 @@ And an answer with two of three partitions (V-MSG-006, one hit shown):
 - **VD-17, ignore the unknown:** rules 10 and 11 fall, and each answer has to list what it ignored.
 
 ## What changed from the outline
+
+- Since suite 0.3 a right says which messages it `allows`, names a plan only for `search` and `fetch`, and `fetch` names its collection. Before, `words`, `cards` and `changes` needed a right bound to a plan they do not have, and only `search` was checked.
 
 - `cannot_speak` and `no_depth` are new codes. The outline had no answer for a wrong version or a used-up depth.
 - `segments` are gone from the first version. Copies are made by documents; `segments-v1` is a name kept for later.

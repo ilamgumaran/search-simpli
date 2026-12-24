@@ -1,6 +1,6 @@
 # Test vectors
 
-**Status: Proposed.** Part of the [draft specification](../README.md). Suite 0.2.
+**Status: Proposed.** Part of the [draft specification](../README.md). Suite 0.3.
 
 A vector is a question with its one right answer. An implementation in any language can read these files, feed each input to its own code and compare. **Compare exactly**: a score that differs in the last bit has failed.
 
@@ -27,15 +27,20 @@ Each file is one JSON object: `form` (1), `suite`, `part`, `status`, and `vector
 | `step` | `score`, `width` as bits | the coarse step |
 | `bound` | `plan` | bits of its bound |
 | `words` | `text` | the words of `analyzer-v2` |
+| `cut` | `key` and `text` of a document under `folder-v1`; perhaps `report`: `text` | its passages: first line, last line, number of characters, and the text if asked |
 | `canonical` | `json`, a text | the canonical form and its SHA-256 |
 | `plan_id` | `plan` | its id |
 | `tree` | `plan`; `partitions` with their documents already cut and counted; `trees`, nested lists of partition names; perhaps `labels` the asker holds; `silent`: parts that do not answer, with their state and bound; `report`: what else to show | the hits `[key, passage, partition, bits]`, the reasons for not exact, that all trees agree, and what `report` asked |
 | `pages` | `plan`, `partitions`, `tree`, how many `pages`; perhaps `later_partitions`, which take their place from page two on | the hits and reasons of each page |
+| `askers` | `plan`, `partitions`, `tree`; `askers`, a list of sets of labels | for each: the hits, `undisclosed`, the documents known, the digest |
+| `fetch` | `partitions` whose passages have a `text`, or `null` where none is kept; the `labels` held now; `hits` and `bytes_at_most` as in the message | what is sent, and what is not with the reason |
 | `cover` | what each child was given and what it answered for | refused or not |
 | `unlike` | two honest leaves, and what is changed in one | hits and reasons |
 | `fresh` | what the asker demands, the row of a copy | `answered` or `too_old` |
 | `state` | code of a refusal | how the parent counts it |
 | `plan`, `message` | the plan or message (`message`, `text`, `bytes` in hexadecimal, or `spaces` put before it), perhaps what the instance `can`, and `now` | the code of the refusal, or `null` |
+
+In `partitions` a document's `values` may hold any value; those in `side` are side values, whose differences make two results (SPEC-DATA-17). A partition's `label_list` is what its owner declared (SPEC-RIGHTS-18); left out, nothing is declared.
 
 `two_caps_inside` in V-TREE-012 shows the *wrong* answer of a tree that applies both caps itself. It is there to be avoided.
 
@@ -47,6 +52,13 @@ Expected scores and bounds come from exact fractions, rounded in whole numbers. 
 here the vector proves least. Random trees are recorded, so a run needs no random numbers.
 
 ## Changes
+
+**0.3, 23 December 2026** (S8-T6), after the [second reading](../../reviews/2026-12-23-second-reading-spec-and-design.md):
+
+- **56 new vectors:** V-TREE-042 to V-TREE-048, V-ASK-001 to V-ASK-004, V-FETCH-001 to V-FETCH-004, V-MSG-058 to V-MSG-075, V-PLAN-062 to V-PLAN-067, V-CUT-001 to V-CUT-017; three new kinds, `askers`, `fetch` and `cut`. All expected values were written by hand, but for the four digests, and the model agreed at the first run, as did today's Python reference for the kind `cut`, which the model does not know.
+- **New fields, so other inputs in old vectors:** a hit and a cursor's place carry `side`; a facet says `over`; a right says `allows`, and its `plan_id` may be `null`; `fetch` names its `collection`; `changed` has `label_list`. The partitions of the vectors that show coverage declare an empty `label_list`, but V-TREE-023, which declares none. No `plan_id` moved.
+- **One expected value changed:** V-TREE-023 now expects `undisclosed: possible`, by the corrected SPEC-ANSWER-16. Facets in expected answers gained `over`. No other expected score, order, count or refusal changed.
+- The protocol is 0.3 in every message, and 0.4 is the later one in V-MSG-029.
 
 **0.2, 23 December 2026** (S8-T4), when the specification and the [design](../../design/README.md) were made one:
 

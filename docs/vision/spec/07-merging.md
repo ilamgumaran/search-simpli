@@ -11,13 +11,13 @@ whatever the shape of the tree and whatever comes in first. Where it cannot, the
 *Why:* a result among the first `k` of all is beaten by fewer than `k` others, so no level below can have dropped it.
 *Test:* V-TREE-001 to V-TREE-003, V-TREE-028 to V-TREE-035, `test_any_tree_equals_one_sort`; that fewer than `k` is not enough, `test_half_of_k_is_wrong_somewhere`.
 
-**SPEC-MERGE-02.** Hits MUST stand in this order: the entries of the plan's `order`, one after another; then the score, highest first, unless `order` named it; then the document's key, its hash and the passage's number, each rising; keys are compared by their UTF-8 bytes, and a document without a value stands after all that have one, whichever way that entry runs.
+**SPEC-MERGE-02.** Hits MUST stand in this order: the entries of the plan's `order`, one after another; then the score, highest first, unless `order` named it; then the document's key, its hash, its `side` (`null` first) and the passage's number, each rising; keys are compared by their UTF-8 bytes, and a document without a value stands after all that have one, whichever way that entry runs.
 *Why:* a tie left open is broken differently on two machines, and the loser may have been cut at a lower level. Languages also disagree on how to sort text.
 *Test:* V-TREE-004 to V-TREE-007.
 
-**SPEC-MERGE-03.** Hits with the same key, hash and passage are one hit, and each level MUST keep the copy of the partition whose identity is first by its bytes, noting the others in `also_at`.
-*Why:* otherwise ten copies of one file fill a list and push out nine real results.
-*Test:* V-MSG-049, V-TREE-008, V-TREE-009.
+**SPEC-MERGE-03.** Hits with the same key, hash, `side` and passage are one hit, and each level MUST keep the copy of the partition whose identity is first by its bytes, noting the others in `also_at`; hits that differ in one of the four are not doubles, and each stands in the list with its own origin.
+*Why:* otherwise ten copies of one file fill a list and push out nine real results. True doubles have equal scores and equal order values, so they stand at one place, and which is kept changes only the name of the partition.
+*Test:* V-MSG-049, V-TREE-008, V-TREE-009, V-TREE-042, V-TREE-043.
 
 **SPEC-MERGE-04.** When the plan has a `group_cap`, each level MUST walk down the order and leave out a hit whose group already has `most` hits above it, and MUST do this after doubles are removed and before cutting at `k`.
 *Why:* a hit left out has enough better hits of its own group above it, and those still stand above it at every higher level.
@@ -58,9 +58,9 @@ The merge classes are those of the [vision](../distributed-search.md#10-when-one
 *Why:* once two branches have cut their lists, results of a stale copy cannot be taken out again; and a partition counted twice makes the report false.
 *Test:* V-MSG-035, V-PATH-001 to V-PATH-004.
 
-**SPEC-MERGE-11.** The joined answer MUST be the same for every shape of tree, every order of arrival, and when one child's answer arrives twice.
+**SPEC-MERGE-11.** The joined answer, its cut counts and an answer labelled `unlike_doubles` excepted, MUST be the same for every shape of tree, every order of arrival, and when one child's answer arrives twice.
 *Why:* then the shape can be chosen for speed alone. Every other freedom in this specification rests on this rule.
-*Test:* V-TREE-001, V-TREE-028 to V-TREE-035, `test_any_tree_equals_one_sort`; a repeated answer carries the same `id` and child and is dropped by SPEC-MSG-19.
+*Test:* V-TREE-001, V-TREE-028 to V-TREE-035, V-TREE-042, V-TREE-043, `test_any_tree_equals_one_sort`; a repeated answer carries the same `id` and child and is dropped by SPEC-MSG-19.
 
 **SPEC-MERGE-13.** A child given a score in `beat` MAY leave out hits whose score, or coarse step if the plan's order begins with one, is strictly below it, and MUST NOT leave out one that equals it; if the plan's order begins with a value, `beat` has no effect.
 *Why:* `k` hits at that score or better already exist, so those below cannot enter; an equal one can, by its key.
@@ -72,7 +72,7 @@ The merge classes are those of the [vision](../distributed-search.md#10-when-one
 
 ## 4. Page two
 
-**SPEC-MERGE-09.** A cursor MUST hold the plan's id, the place of the last hit the asker read (its order values, key, hash and passage, but **not** its partition), every group shown so far with its number, and the digest of the data; a leaf MUST start strictly after the place and count the shown groups as used.
+**SPEC-MERGE-09.** A cursor MUST hold the plan's id, the place of the last hit the asker read (its order values, key, hash, `side` and passage, but **not** its partition), every group shown so far with its number, and the digest of the data; a leaf MUST start strictly after the place and count the shown groups as used.
 *Why:* a leaf that knows only the place sends again a variant that page one has shown. A place that named the partition would let a copy of the last hit, held in a later partition, open page two.
 *Test:* V-PAGE-001, V-PAGE-002, V-PAGE-004, V-PAGE-005, `test_pages_equal_one_long_list`, `test_what_a_cursor_must_hold`.
 
@@ -80,13 +80,17 @@ The merge classes are those of the [vision](../distributed-search.md#10-when-one
 *Why:* something changed between the pages, so a result may be missing or shown twice. In a thousand partitions one always has; refusing would mean no page two at all.
 *Test:* V-PAGE-003.
 
-The asker also remembers what it has shown. It drops a result that comes again and says `repeat_dropped` (V-PAGE-004). That memory never travels. The cursor grows by one row per group shown and may hold 1,000.
+The asker also remembers what it has shown. It drops a result that comes again and says `repeat_dropped` (V-PAGE-004). That memory never travels. The cursor grows by one row per group shown.
+
+**SPEC-MERGE-17.** A cursor MUST NOT hold more than 1,000 groups, and an asker whose next cursor would need more MUST make none and say that the list goes on.
+*Why:* groups left out of the cursor would come again on the next page as if new. A shelf of more than 1,000 variants, one hit each, ends there; a narrower question goes on.
+*Test:* V-PLAN-067; `test_a_list_of_groups_too_long_for_a_cursor_ends`.
 
 ## 5. Counts over the tree
 
-**SPEC-MERGE-15.** Each counted value MUST carry the least and the most it can be, and each level MUST join them so that the truth lies between: the most is the sum of the children's most, where a child that did not list the value adds its `others_at_most`; the least is the sum of the least if the plan says the counts add up, and otherwise the largest of them.
+**SPEC-MERGE-15.** Each counted value MUST carry the least and the most it can be over the parts that answered, and each level MUST join them so that the truth over those parts lies between: the most is the sum of the children's most, where a child that did not list the value adds its `others_at_most`; the least is the sum of the least if the plan says the counts add up, and otherwise the largest of them.
 *Why:* a leaf sends only its most frequent values, so a rare one may be missing from its row, and a document in two partitions would be counted twice.
-*Test:* V-TREE-024 to V-TREE-026, V-TREE-038, `test_counts_hold_the_truth_between_least_and_most`.
+*Test:* V-TREE-024 to V-TREE-026, V-TREE-038, V-TREE-046, `test_counts_hold_the_truth_between_least_and_most`.
 
 Unlike the list of hits, a cut count **does** depend on the tree: another shape may give a wider interval. Both intervals are true. With no value cut, all shapes agree.
 
@@ -101,4 +105,6 @@ Unlike the list of hits, a cut count **does** depend on the tree: another shape 
 - `best_not_sent` is gone. No rule used it; `why_not_exact` and the bound of missing parts do its work.
 - Whether nested caps (per shop, and per variant inside the shop) could be allowed is [VD-55](../decisions.md), with [VQ-102](../open-questions.md).
 
-**Weakest point, by its author.** The proof needs a document to have one score and one group wherever it lives. Side values such as a stock figure may differ between two copies for a while. Then the lists can differ from one index in ways that only `moved`, `repeat_dropped` and `unlike_doubles` hint at, and a wrong order caused by it is not always noticed.
+- Since suite 0.3 copies with unlike side values are two results. Before, the model kept the best-ranked copy against rule 03, and what `also_at` named depended on the shape of the tree: a second reader found it in 212 of 3,338 random cases drawn with such copies. With the mended rule 3,362 cases from the same two seeds give one answer for every shape.
+
+**Weakest point, by its author.** The proof needs a document to have one score and one group wherever it lives. A leaf that breaks this, by fault or on purpose, is noticed only when both copies meet at one merger; `unlike_doubles` then says so, and nobody says which copy was right. And between two pages a price that changes moves a thing in the order; only `moved` and `repeat_dropped` hint at it.

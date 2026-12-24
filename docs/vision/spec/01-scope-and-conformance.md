@@ -95,7 +95,7 @@ An instance has one or more of four roles. What each must do:
 *Test:* V-PLAN-029, V-PLAN-044; the second half by the suite's report.
 
 **SPEC-SCOPE-08.** A claim of conformance MUST name the roles, the options, the version of the suite and the scorings, and MUST come with the report of the run.
-*Why:* "conforms" alone says nothing anyone can check. Example: "leaf and merger, `values`, `facets`, `bm25-w1`, suite 0.2".
+*Why:* "conforms" alone says nothing anyone can check. Example: "leaf and merger, `values`, `facets`, `bm25-w1`, suite 0.3".
 *Test:* not testable by vector: the report is the proof.
 
 ## 6. The vision's principles, as rules

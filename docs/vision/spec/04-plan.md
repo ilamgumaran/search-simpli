@@ -125,7 +125,7 @@ The exact form is `plan` in [`search.schema.json`](schemas/search.schema.json). 
 
 **SPEC-PLAN-14.** A document MUST pass only if every filter holds, by the exact kind and value; and a document that lacks the value fails every filter except `exists` with `false`.
 *Why:* "under 100" must not bring things without a price; whoever wants them asks for them.
-*Test:* V-PLAN-031 to V-PLAN-036, V-PLAN-050, V-PLAN-051, V-TREE-017 to V-TREE-022, V-TREE-039.
+*Test:* V-PLAN-031 to V-PLAN-036, V-PLAN-050, V-PLAN-051, V-TREE-017 to V-TREE-022, V-TREE-039, V-TREE-044.
 
 | `op` | `to` | For kinds |
 | --- | --- | --- |
@@ -146,7 +146,7 @@ The exact form is `plan` in [`search.schema.json`](schemas/search.schema.json). 
 
 **SPEC-PLAN-17.** `group_cap` MUST allow at most `most` hits with one value of the field `by`, or of one document if `by` is `document`; a document without that value is in no group and is never held back; and the value MUST NOT be a side value.
 *Why:* things without a variant are not all variants of one another. A side value may differ between two copies, and then the merge would not be exact.
-*Test:* V-PLAN-041, V-PLAN-042, V-PLAN-049, V-TREE-010, V-TREE-011.
+*Test:* V-PLAN-041, V-PLAN-042, V-PLAN-049, V-TREE-010, V-TREE-011, V-TREE-045.
 
 **SPEC-PLAN-18.** `at_asker` MUST be read by the asker alone, and `show` MUST NOT exceed `k`.
 *Why:* every other level would cut too soon ([part 7](07-merging.md)).
@@ -170,13 +170,13 @@ Ranges may overlap ("4 stars and more", "3 stars and more"), and a document is c
 *Why:* when two askers get different lists for the same words, this tells them why.
 *Test:* V-PLAN-001 for the field; that the name is true is not testable by vector, and is checked by asking for those counts.
 
-**SPEC-PLAN-21.** A cursor MUST be refused as `invalid` if its `plan_id` is not that of the same plan without a cursor, if its place does not fit the order, or if the plan has a vector.
-*Why:* a place in one order means nothing in another. A page two of a fused list is the asker's to make, from longer lists.
-*Test:* V-PLAN-045 to V-PLAN-048.
+**SPEC-PLAN-21.** A cursor MUST be refused as `invalid` if its `plan_id` is not that of the same plan without a cursor, if its place does not fit the order, if it names a group twice, or if the plan has a vector; and a place fits when it has one entry for each entry of the order and the score, a binary32 number of 0 or more for a score, a whole number for a step, and a whole number or `null` for a value.
+*Why:* a place in one order means nothing in another, and a `null` where a score must stand has no place at all. A page two of a fused list is the asker's to make, from longer lists.
+*Test:* V-PLAN-045 to V-PLAN-048, V-PLAN-062 to V-PLAN-066.
 
 **SPEC-PLAN-22.** A plan beyond a limit of section 2 MUST be refused as `invalid` before any work is done on it.
 *Why:* a limit that is checked late protects nothing.
-*Test:* V-PLAN-020 for the refusal; that no work came first is not testable by vector, and is checked by timing in the implementation's own tests.
+*Test:* V-PLAN-020, V-PLAN-067 for the refusal; that no work came first is not testable by vector, and is checked by timing in the implementation's own tests.
 
 ## If a decision is taken otherwise
 

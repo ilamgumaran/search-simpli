@@ -40,9 +40,9 @@ Realm
 *Why:* it says whether two copies are the same content, without a clock and without asking. Prices change by the hour and would make every copy a new document.
 *Test:* V-CAN-008. 128 bits are enough against chance; against someone who builds two contents with one hash, only the signature helps.
 
-**SPEC-DATA-06.** Two documents with the same key and the same hash are the same document and MUST give the same score, title and group under one plan; a merger that sees otherwise says `unlike_doubles`.
+**SPEC-DATA-06.** Two documents with the same key, the same hash and the same side values are the same document and MUST give the same score, title, order values and group under one plan; a merger that sees another score or group says `unlike_doubles`.
 *Why:* only then may one of two copies be dropped.
-*Test:* V-UNL-001.
+*Test:* V-TREE-042, V-UNL-001.
 
 **SPEC-DATA-09.** Two documents with the same key and different hashes are two versions, and both MUST be able to stand in a list, each with its origin (assumes VD-05 as recommended).
 *Why:* a file edited on two devices is a person's to settle. An engine that picks one by the clock loses someone's work.
@@ -67,15 +67,21 @@ The vision said both "same key: one stays" ([distributed search 12](../distribut
 
 **SPEC-DATA-10.** The declaration MUST name how documents are cut into passages, and two instances with one `cutter` MUST cut the same document into the same passages.
 *Why:* passages are what is counted, scored and pointed at. Cut otherwise, one file gives two different scores.
-*Test:* V-PLAN-008 for the refusal; equal cuts are tested today by the chunking goldens in [`fixtures/`](../../../fixtures/), which are not yet vectors of this suite ([part 13](13-passages.md), [VQ-106](../open-questions.md)).
+*Test:* V-PLAN-008 for the refusal; equal cuts by the vectors of [part 13](13-passages.md) and the chunking goldens in [`fixtures/`](../../../fixtures/).
 
 **SPEC-DATA-16.** A collection that holds vectors MUST declare their form, `whole` or `binary32`, beside their model, and all its vectors are of that form.
 *Why:* the two forms give two numbers for one pair of vectors, and no list can hold both.
 *Test:* V-PLAN-058, V-PLAN-061.
 
-**SPEC-DATA-12.** A side value MUST be declared as such, carries a sequence number of its own, and MUST NOT be part of the hash, a group or a cap.
-*Why:* it may change without a new version of the document, so two copies may differ in it for a time.
+**SPEC-DATA-12.** A side value MUST be declared as such, carries the partition's sequence number at which it last changed, and MUST NOT be part of the hash, a group or a cap; and a change of a side value is a new published state of the partition like any other (SPEC-RIGHTS-10).
+*Why:* it may change without a new version of the document, so two copies may differ in it for a time. If the partition's sequence stood still, two answers with one digest could stand in two orders, and SPEC-ANSWER-13 would be false.
 *Test:* V-PLAN-049, where such a group is refused; the hash is that of SPEC-DATA-08.
+
+**SPEC-DATA-17.** A hit MUST carry `side`: `null` when its document has no side values, and otherwise the first 32 hexadecimal digits of the SHA-256 of the object of all its side values, name to value, in canonical form; and two copies whose `side` differs are two results, each with its origin (assumes VD-36 as recommended).
+*Why:* a plan can order and filter by a side value, so two copies with unlike prices stand at two places of the order. If they were one result, which one stays would depend on who met whom first, and with it the answer on the shape of the tree.
+*Test:* V-TREE-042 to V-TREE-045, `test_copies_with_unlike_side_values_give_one_answer_for_every_shape`.
+
+The price is honest and visible: while a copy lags behind, a thing whose stock changed is shown twice, also to a question that does not ask for stock. A cap of one hit per `document` joins the two again, since a key is no side value (V-TREE-045). The other way, to compare only the side values a plan names, shows less twice and makes identity depend on the plan; it is not taken here.
 
 ## 4. Partitions, copies, origin
 
@@ -103,7 +109,7 @@ If several instances may write one partition, `term` and `sequence` no longer or
 
 ## What changed from the outline
 
-- Identity is key **and** hash.
+- Identity is key **and** hash; since suite 0.3 the side values too, so that copies of two ages are two results.
 - Whole numbers end at 2^53 − 1, not 64 bits (SPEC-MSG-05).
 - The scale of a decimal stands in the declaration, not in every number.
 - The `cutter` is declared, like the analyser.

@@ -59,6 +59,7 @@
    "required": [
     "plan_id",
     "collection",
+    "allows",
     "asking",
     "on_behalf",
     "labels",
@@ -71,8 +72,11 @@
    "additionalProperties": false,
    "properties": {
     "plan_id": {
-     "type": "string",
-     "description": "Thirty-two bytes in hexadecimal.",
+     "type": [
+      "string",
+      "null"
+     ],
+     "description": "The one plan this right is for; null in a right for messages without a plan (SPEC-RIGHTS-05).",
      "minLength": 64,
      "maxLength": 64,
      "pattern": "^[0-9a-f]{64}$"
@@ -81,6 +85,21 @@
      "type": "string",
      "minLength": 1,
      "maxLength": 128
+    },
+    "allows": {
+     "type": "array",
+     "description": "The messages it may be used for.",
+     "minItems": 1,
+     "maxItems": 5,
+     "items": {
+      "enum": [
+       "search",
+       "fetch",
+       "words",
+       "cards",
+       "changes"
+      ]
+     }
     },
     "asking": {
      "type": "string",
