@@ -6,9 +6,12 @@ import io
 import itertools
 import json
 import math
+import os
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import traceback
 import unittest
 from pathlib import Path
@@ -30,6 +33,37 @@ import json, sys
 request = json.load(sys.stdin)
 print(json.dumps({"results": {c["id"]: c["made_outcomes"] for c in request["cases"]}}))
 """
+
+
+# A scorer that holds the cases, has started a process of its own, says both on its two outputs, and does not answer.
+WAITING = """
+import json, os, subprocess, sys, time
+request = sys.stdin.read()
+print(request, flush=True)
+print(request, file=sys.stderr, flush=True)
+child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+with open(sys.argv[1] + ".part", "w") as handle:
+    json.dump([os.getpid(), child.pid], handle)
+os.replace(sys.argv[1] + ".part", sys.argv[1])
+time.sleep(60)
+"""
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def wait_for(condition):
+    end = time.monotonic() + 20
+    while not condition():
+        if time.monotonic() > end:
+            return False
+        time.sleep(0.01)
+    return True
 
 
 def made_case(number, kind, groups=()):
@@ -331,7 +365,7 @@ class Faults(Base):
             self.run_keeper(record, outside, 1, [sys.executable, str(bad)])
         self.assert_clean(str(caught.exception))
         self.assertIn("QMARK", outside.with_name("kept.json.attempt-1.scorer-stderr").read_text(encoding="utf-8"))
-        with self.assertRaisesRegex(keeper.KeeperError, "this one is number 2"):
+        with self.assertRaisesRegex(keeper.KeeperError, "holds 1 attempt; this one is number 2$"):
             self.run_keeper(record, outside, 1)
         with mock_interrupt():
             with self.assertRaises(KeyboardInterrupt):
@@ -420,18 +454,192 @@ class Faults(Base):
         self.assertFalse((folder / "new3.json").exists())
 
 
+class Signals(Base):
+    """A keeper of this test's own is signalled while its scorer holds the cases."""
+
+    def signalled(self, number):
+        record, outside = self.frozen()
+        waiting, pids = self.tmp / f"waiting-{self.count}.py", self.tmp / f"pids-{self.count}.json"
+        waiting.write_text(WAITING, encoding="utf-8")
+
+        def defaults():  # a test run in the background may hand down "ignored"
+            signal.signal(signal.SIGINT, signal.SIG_DFL)
+            signal.signal(signal.SIGTERM, signal.SIG_DFL)
+
+        words = [sys.executable, SCRIPT, "run", "--record", record, "--outside", outside, "--commit", COMMIT,
+                 "--attempt", "1", "--who", "tester", "--scorer", sys.executable, waiting, pids]
+        with subprocess.Popen([str(w) for w in words], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                              preexec_fn=defaults) as tool:
+            self.addCleanup(tool.kill)
+            self.assertTrue(wait_for(pids.exists), "the scorer did not start")
+            started = json.loads(pids.read_text(encoding="utf-8"))
+            tool.send_signal(number)
+            out, err = tool.communicate(timeout=30)
+        gone = wait_for(lambda: not any(alive(pid) for pid in started))
+        if not gone:
+            for pid in filter(alive, started):
+                os.kill(pid, signal.SIGKILL)
+        self.assertTrue(gone, "the scorer, or what it started, outlived the keeper")
+        self.assert_clean(out + err, str(self.tmp), "made-0", "Traceback")
+        self.assertEqual(len(outside.with_name("kept.json.log.jsonl").read_text(encoding="utf-8").splitlines()), 1)
+        self.assertEqual(sorted(p.name for p in outside.parent.iterdir()),
+                         ["cases.json", "kept.json", "kept.json.log.jsonl", "record.json"])
+        return tool.returncode, out, err
+
+    def test_sigterm(self):
+        self.assertEqual(self.signalled(signal.SIGTERM), (-signal.SIGTERM, "", ""))
+
+    def test_sigkill(self):
+        self.assertEqual(self.signalled(signal.SIGKILL), (-signal.SIGKILL, "", ""))
+
+    def test_sigint(self):
+        self.assertEqual(self.signalled(signal.SIGINT),
+                         (130, "", "held_out_keeper: interrupted; an attempt whose line is in the log is used\n"))
+
+
+class FailedFreeze(Base):
+    def source(self):
+        folder = self.fresh()
+        return folder, self.write(folder / "cases.json", {"cases": thirty()})
+
+    def refused_at_the_record(self, source, record, outside):
+        with self.assertRaises(keeper.KeeperError) as caught:
+            keeper.freeze(source, record, outside)
+        self.assertEqual(str(caught.exception), "the record cannot be written in the record's folder; "
+                                                "the outside file made by this freeze is taken away")
+        self.assertFalse(outside.exists())
+
+    def test_a_record_that_cannot_be_made(self):
+        folder, source = self.source()
+        self.refused_at_the_record(source, folder / ("r" * 300), folder / "kept.json")  # a name too long to be made
+        self.assertEqual([p.name for p in folder.iterdir()], ["cases.json"])
+        keeper.freeze(source, folder / "record.json", folder / "kept.json")  # nothing is in the way of the next one
+
+    def test_a_record_that_cannot_be_written_whole(self):
+        folder, source = self.source()
+        real, calls = keeper.os.fsync, []
+
+        def full(fd):
+            calls.append(fd)
+            if len(calls) == 2:  # the outside file is the first, the record the second
+                raise OSError("disk full")
+            real(fd)
+
+        keeper.os.fsync = full
+        try:
+            self.refused_at_the_record(source, folder / "record.json", folder / "kept.json")
+        finally:
+            keeper.os.fsync = real
+        self.assertEqual([p.name for p in folder.iterdir()], ["cases.json"])
+
+    def test_a_record_that_another_made_meanwhile_stays(self):
+        folder, source = self.source()
+        real = keeper._create
+
+        def create(path, *rest):
+            if path.name == "record.json":
+                path.write_text("another's", encoding="utf-8")
+            real(path, *rest)
+
+        keeper._create = create
+        try:
+            self.refused_at_the_record(source, folder / "record.json", folder / "kept.json")
+        finally:
+            keeper._create = real
+        self.assertEqual((folder / "record.json").read_text(encoding="utf-8"), "another's")
+
+
+class CasesInATree(Base):
+    WARNING = ("held_out_keeper: warning: the cases file is inside a git working tree; "
+               "one commit of it ends the blindness\n")
+
+    def freeze_in(self, source):
+        folder = self.fresh()
+        return self.command("freeze", "--cases", source, "--record", folder / "record.json",
+                            "--outside", folder / "kept.json")
+
+    def test_a_warning_and_the_freeze_goes_on(self):
+        tree = self.fresh()
+        (tree / ".git").mkdir()
+        (tree / "deep").mkdir()
+        inside = self.write(tree / "deep" / "cases.json", {"cases": thirty()})
+        link = self.tmp / "link.json"
+        link.symlink_to(inside)
+        for source in (inside, link):
+            done = self.freeze_in(source)
+            self.assertEqual((done.returncode, done.stderr), (0, self.WARNING))
+            self.assert_clean(done.stdout)
+
+    def test_no_warning_outside_a_tree(self):
+        done = self.freeze_in(self.write(self.fresh() / "cases.json", {"cases": thirty()}))
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+
+
+class TuningCases(Base):
+    REFUSAL = "the record's tuning cases differ from their frozen digest"
+
+    def public(self, record):
+        return json.loads(record.read_text(encoding="utf-8"))
+
+    def test_an_edit_after_the_freeze_is_refused_and_uses_no_attempt(self):
+        record, outside = self.frozen()
+        frozen = self.public(record)
+        edits = (lambda t: t[0].update(question="changed"), lambda t: t.pop(), lambda t: t.append(t[0]),
+                 lambda t: t[0].update(question="\udce9"))
+        for edit in edits:
+            public = json.loads(json.dumps(frozen))
+            edit(public["tuning_cases"])
+            record.write_text(json.dumps(public), encoding="utf-8")
+            with self.assertRaisesRegex(keeper.KeeperError, self.REFUSAL):
+                self.run_keeper(record, outside)
+        self.write(record, {k: v for k, v in frozen.items() if k != "tuning_cases"})
+        with self.assertRaisesRegex(keeper.KeeperError, self.REFUSAL):
+            self.run_keeper(record, outside)
+        self.assertFalse(outside.with_name("kept.json.log.jsonl").exists())
+        frozen["tuning_cases"].reverse()  # another order is the same cases
+        self.write(record, frozen)
+        self.run_keeper(record, outside)
+
+    def test_the_digest_cannot_be_renewed_or_left_out(self):
+        record, outside = self.frozen()
+        frozen = self.public(record)
+        public = json.loads(json.dumps(frozen))
+        public["tuning_cases"][0]["question"] = "changed"
+        public["tuning_sha256"] = keeper._tuning_digest(public["tuning_cases"])
+        for changed in (public, {k: v for k, v in frozen.items() if k != "tuning_sha256"}):
+            self.write(record, changed)
+            with self.assertRaisesRegex(keeper.KeeperError, "not the one that was frozen"):
+                self.run_keeper(record, outside)
+
+    def test_a_record_without_the_digest_is_read_and_told(self):
+        record, outside = self.frozen()
+        public, kept = self.public(record), json.loads(outside.read_text(encoding="utf-8"))
+        # As frozen before there was a digest of the tuning cases: the outside file covers the lines alone.
+        del public["tuning_sha256"]
+        lines = json.dumps(sorted(public["cases"], key=lambda x: x["id"]), ensure_ascii=False, sort_keys=True,
+                           separators=(",", ":")).encode()
+        kept["record_sha256"] = hashlib.sha256(lines).hexdigest()
+        self.write(record, public)
+        self.write(outside, kept)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertIn("held-out cases: 20", self.run_keeper(record, outside))
+        self.assertEqual(err.getvalue(), "held_out_keeper: note: this record holds no digest of its tuning cases; "
+                                         "an edit of them is not seen\n")
+
+
 @contextlib.contextmanager
 def mock_interrupt():
-    real = keeper.subprocess.run
+    real = keeper._scored
 
     def stop(*args, **kwargs):
         raise KeyboardInterrupt
 
-    keeper.subprocess.run = stop
+    keeper._scored = stop
     try:
         yield
     finally:
-        keeper.subprocess.run = real
+        keeper._scored = real
 
 
 class Totals(Base):
