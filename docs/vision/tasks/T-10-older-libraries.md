@@ -1,7 +1,7 @@
 # T-10. The last six libraries, and one that knows one kind less
 
 - **Tool:** TB-10 of the [tools to build](../test-plan/to-build.md)
-- **State:** Filed as [S9-T4](../../tasks/S9-T4.md) (24 Dec 2026), its first two parts; in work. Proposed, not approved
+- **State:** Filed as [S9-T4](../../tasks/S9-T4.md) (24 Dec 2026), its first two parts; built, tested and merged on 24 Dec 2026 as `scripts/keep_libraries.py` (the six macOS libraries 0.13.19 to 0.13.24). The other parts are not started. Proposed, not approved
 - **Ready:** yes, for the keeper of older libraries; the library that knows less comes with B1a's table
 - **Depends on:** nothing
 - **Waits for it:** B1a, B1c, then C4, D1, G1
