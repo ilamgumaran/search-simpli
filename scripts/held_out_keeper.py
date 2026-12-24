@@ -10,11 +10,18 @@ public names, such as a language) and whatever else it holds: question, answers,
 published; everything else of a held-out case stays in O, which lies outside every git working tree.
 
 R is the public record: ids, kinds, groups, split, one SHA-256 over salt and case for each held-out case, and the tuning
-cases whole. O holds the held-out cases and their salts. Beside O the tool writes the log (`O.log.jsonl`), the rows of each
-attempt (`O.attempt-N.rows.json`) and what the scorer said on its error output (`O.attempt-N.scorer-stderr`).
+cases whole, with one SHA-256 over them. O holds the held-out cases and their salts. Beside O the tool writes the log
+(`O.log.jsonl`), the rows of each attempt (`O.attempt-N.rows.json`) and what the scorer said on its error output
+(`O.attempt-N.scorer-stderr`). A freeze ended by a signal between its two writes (SIGTERM, SIGKILL, SIGHUP) leaves O, and
+the next freeze refuses until a person takes it away.
 
 The scorer is a program of the caller's. It gets {"commit": H, "budgets": [...], "cases": [...]} on its input and answers
 {"results": {id: {budget: [new way complete, old way complete]}}}. It is trusted: it sees the held-out cases.
+
+The scorer and what it starts run in a session of their own and are killed when the keeper is interrupted or ends by a
+signal, SIGKILL too (by a second small process, the guard, that sees the keeper go). Not reached: a process of the
+scorer's that leaves that process group, and any process if the guard is killed as well. After a normal end of the scorer
+nothing is killed, so a process it started and left lives on.
 
 An attempt is used from the moment its line is in the log: also when the run is interrupted, when the scorer ends with an
 error, and when its answer has the wrong form.
@@ -30,6 +37,7 @@ people honest: whoever can open O can read it, and whoever can write the log can
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime
 import fcntl
 import functools
@@ -39,6 +47,7 @@ import os
 import re
 import secrets
 import shutil
+import signal
 import subprocess
 import sys
 from fractions import Fraction
@@ -57,6 +66,17 @@ ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 ID_MAX = 40
 COMMIT = re.compile(r"[0-9a-f]{7,40}")
 WHO = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,31}")
+# The guard of the scorer: it reads the scorer's process group, then waits. A byte says the keeper is done with the scorer;
+# the end of the input without one says the keeper is gone, and the group is killed.
+GUARD = """
+import os, signal, sys
+group = sys.stdin.buffer.readline()
+if group[-1:].isspace() and not sys.stdin.buffer.read(1):  # a whole line, or no scorer was started
+    try:
+        os.killpg(int(group), signal.SIGKILL)
+    except OSError:
+        pass
+"""
 
 
 class KeeperError(Exception):
@@ -120,13 +140,19 @@ def _writable(value) -> bool:
         return False
 
 
+def _in_git_tree(target: Path) -> bool:
+    """True in this repository or any git working tree. Folders are compared as files, so another spelling of their names
+    is no way in."""
+    return any((folder / ".git").exists() or (folder.exists() and os.path.samefile(folder, ROOT))
+               for folder in (target, *target.parents))
+
+
 def _outside(path: Path) -> Path:
     """The resolved path, refused if it lies in this repository or in any git working tree (another checkout of the public
-    repository is as public as this one). Folders are compared as files, so another spelling of their names is no way in."""
+    repository is as public as this one)."""
     target = Path(path).resolve()
-    for folder in (target, *target.parents):
-        if (folder / ".git").exists() or (folder.exists() and os.path.samefile(folder, ROOT)):
-            raise KeeperError("the outside place is inside the repository or another git working tree")
+    if _in_git_tree(target):
+        raise KeeperError("the outside place is inside the repository or another git working tree")
     return target
 
 
@@ -135,17 +161,21 @@ def _beside(outside: Path, suffix: str) -> Path:
 
 
 def _create(path: Path, data: bytes, mode: int, what: str) -> None:
-    """Writes a new file; nothing is ever overwritten."""
+    """Writes a new file; nothing is ever overwritten. A file that cannot be written whole is taken away again."""
     try:
         fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
     except OSError:
         fd = None
     if fd is None:
         raise KeeperError(f"{what} cannot be made: it is there already, or its folder is not")
-    with os.fdopen(fd, "wb") as handle:
-        handle.write(data)
-        handle.flush()
-        os.fsync(handle.fileno())
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+    except BaseException:
+        os.unlink(str(path))  # O_EXCL: this call made it
+        raise
 
 
 def _pretty(value) -> bytes:
@@ -207,6 +237,9 @@ def freeze(cases_path: Path, record_path: Path, outside_path: Path) -> tuple[int
     """Returns (tuning, held out)."""
     outside = _outside(outside_path)
     cases = sorted(read_cases(cases_path), key=lambda c: c["id"])
+    if _in_git_tree(Path(cases_path).resolve()):
+        print("held_out_keeper: warning: the cases file is inside a git working tree; one commit of it ends the blindness",
+              file=sys.stderr)
     split = split_of(cases)
     record = {"schema": RECORD_SCHEMA, "cases": [], "tuning_cases": [c for c in cases if split[c["id"]] == "tuning"]}
     held = []
@@ -219,6 +252,7 @@ def freeze(cases_path: Path, record_path: Path, outside_path: Path) -> tuple[int
         record["cases"].append(line)
     if not held:
         raise KeeperError("the rule holds no case out")
+    record["tuning_sha256"] = _tuning_digest(record["tuning_cases"])
     if os.path.lexists(str(record_path)) or os.path.lexists(str(outside_path)):
         raise KeeperError("the record or the outside file is there already; a frozen set is never written over")
     kept = {"schema": OUTSIDE_SCHEMA, "record_sha256": _record_digest(record), "cases": held}
@@ -226,13 +260,30 @@ def freeze(cases_path: Path, record_path: Path, outside_path: Path) -> tuple[int
     if not Path(record_path).resolve().parent.is_dir():  # before the outside file is made, not after
         raise KeeperError("the record's folder is not there")
     _create(outside, kept_bytes, 0o600, "the outside file")
-    _create(Path(record_path), record_bytes, 0o644, "the record")
+    try:
+        _create(Path(record_path), record_bytes, 0o644, "the record")
+    except BaseException as error:
+        os.unlink(str(outside))  # made just above by this freeze, so never a file that was there before
+        if not isinstance(error, Exception):
+            raise
+        raise KeeperError("the record cannot be written in the record's folder; "
+                          "the outside file made by this freeze is taken away") from None
     return len(cases) - len(held), len(held)
 
 
 def _record_digest(record: dict) -> str:
-    """Over the public lines, in the order of their ids, so that a reordered file is the same record."""
-    return hashlib.sha256(canonical(sorted(record["cases"], key=lambda line: line["id"]))).hexdigest()
+    """Over the public lines, in the order of their ids, so that a reordered file is the same record, and over the digest
+    of the tuning cases if the record holds one (a record frozen before there was one does not)."""
+    lines = sorted(record["cases"], key=lambda line: line["id"])
+    covered = [lines, record["tuning_sha256"]] if "tuning_sha256" in record else lines
+    return hashlib.sha256(canonical(covered)).hexdigest()
+
+
+def _tuning_digest(cases) -> str | None:
+    """Over the tuning cases in any order; None for what is no list that could have been frozen."""
+    if not (isinstance(cases, list) and _writable(cases)):
+        return None
+    return hashlib.sha256(b"\n".join(sorted(canonical(case) for case in cases))).hexdigest()
 
 
 # Check ------------------------------------------------------------------------------------------------------------------
@@ -249,6 +300,10 @@ def _read_record(path: Path) -> dict:
     split = split_of(lines)
     if any(line.get("split") != split[line["id"]] for line in lines):
         raise KeeperError("the record's split is not the rule's")
+    if "tuning_sha256" in record:
+        digest = _tuning_digest(record.get("tuning_cases"))
+        if digest is None or record["tuning_sha256"] != digest:
+            raise KeeperError("the record's tuning cases differ from their frozen digest")
     return record
 
 
@@ -388,7 +443,8 @@ def _take_attempt(log: Path, attempt: int, commit: str, who: str, unwritten: tup
         if len(entries) >= MAX_ATTEMPTS:
             raise KeeperError(f"the log holds {len(entries)} attempts; there is no third")
         if attempt != len(entries) + 1:
-            raise KeeperError(f"the log holds {len(entries)} attempts; this one is number {len(entries) + 1}")
+            held = f"{len(entries)} attempt{'' if len(entries) == 1 else 's'}"
+            raise KeeperError(f"the log holds {held}; this one is number {len(entries) + 1}")
         if any(os.path.lexists(str(path)) for path in unwritten):
             raise KeeperError("this attempt has left files beside the outside file already")
         line = {"date": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
@@ -396,6 +452,26 @@ def _take_attempt(log: Path, attempt: int, commit: str, who: str, unwritten: tup
         handle.write(canonical(line) + b"\n")
         handle.flush()
         os.fsync(handle.fileno())
+
+
+def _scored(scorer: list[str], request: bytes) -> subprocess.CompletedProcess:
+    """Runs the scorer so that it does not outlive the keeper. The guard is there before the scorer is, and the scorer's
+    group is named to it before the first case is sent."""
+    with subprocess.Popen([sys.executable, "-I", "-S", "-c", GUARD], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL, start_new_session=True, bufsize=0) as guard:
+        with subprocess.Popen(scorer, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              start_new_session=True) as child:
+            try:
+                guard.stdin.write(f"{child.pid}\n".encode("ascii"))
+                out, err = child.communicate(request)
+            except BaseException:  # Ctrl-C reaches the keeper only: the scorer has a session of its own
+                with contextlib.suppress(OSError):
+                    os.killpg(child.pid, signal.SIGKILL)
+                raise
+        # Only after a normal end: on every other way out the guard sees its input end and kills.
+        with contextlib.suppress(OSError):
+            guard.stdin.write(b".")
+    return subprocess.CompletedProcess(scorer, child.returncode, out, err)
 
 
 def _results(output: bytes, ids: set) -> dict:
@@ -456,6 +532,9 @@ def run(record_path: Path, outside_path: Path, commit: str, attempt: int, who: s
     outside = _outside(outside_path)
     record = _read_record(record_path)
     checked = _checked_cases(record, outside)
+    if "tuning_sha256" not in record:
+        print("held_out_keeper: note: this record holds no digest of its tuning cases; an edit of them is not seen",
+              file=sys.stderr)
     log = _beside(outside, ".log.jsonl")
     rows_path = _beside(outside, f".attempt-{attempt}.rows.json")
     errors_path = _beside(outside, f".attempt-{attempt}.scorer-stderr")
@@ -465,7 +544,7 @@ def run(record_path: Path, outside_path: Path, commit: str, attempt: int, who: s
         raise KeeperError("the scorer's program cannot be found; no attempt is used")
     _take_attempt(log, attempt, commit, who, (rows_path, errors_path))
     try:
-        done = subprocess.run(scorer, input=request, capture_output=True, check=False)
+        done = _scored(scorer, request)
     except (OSError, ValueError):
         done = None
     if done is None:
