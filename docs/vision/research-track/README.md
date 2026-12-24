@@ -4,7 +4,7 @@
 
 ## What it is, and what it is not
 
-It holds what others have published on six questions that matter to this engine, and for each a question that a run could refute.
+It holds what others have published on seven questions that matter to this engine, and for each a question that a run could refute.
 
 - **It is research.** Nothing here is a design, a decision, a promise or a plan with a date. The design is in [design/](../design/README.md), decisions in [decisions.md](../decisions.md).
 - **Nothing here is adopted.** A hypothesis that passes becomes a proposal like any other and goes its [usual way](../governance.md).
@@ -25,10 +25,12 @@ It holds what others have published on six questions that matter to this engine,
 | [hyp-5-a-stop-that-is-proved.md](hyp-5-a-stop-that-is-proved.md) | When unread parts cannot change the outcome of a stated goal, and what proving that saves |
 | [sources-5-resources-and-control.md](sources-5-resources-and-control.md) | Sharing memory and work among many, and limits that adapt; read for [S8-T18](../../tasks/S8-T18.md) |
 | [hyp-6-a-target-that-moves.md](hyp-6-a-target-that-moves.md) | Whether a controller that moves one limit beats plain settings |
+| [sources-6-where-a-list-ends.md](sources-6-where-a-list-ends.md) | Ending a ranked list: fixed numbers, gaps, knees, score models, learned cuts, products; read for [S8-T19](../../tasks/S8-T19.md) |
+| [hyp-7-where-a-list-ends.md](hyp-7-where-a-list-ends.md) | Whether a cut that looks at the scores beats the best fixed number |
 | [benchmark-protocol.md](benchmark-protocol.md) | Total resources for each correctly grounded answer |
 | [papers.md](papers.md) | Three directions a paper could take, and what would end each |
 
-The five files of sources together are the table of related work. No joined copy is made.
+The six files of sources together are the table of related work. No joined copy is made.
 
 ## Where each hypothesis stands today
 
@@ -40,6 +42,7 @@ The five files of sources together are the table of related work. No joined copy
 | **HYP-4** | Is the first page final after a quarter of the work, and can the rest go on without a changed bit? | Registered. Not begun. It stands on HYP-1 | The count over ranges on the invented tree (4a) |
 | **HYP-5** | Over many parts, some dear to ask, does a proved stop cost 25 % less than the plain way, and is it never wrong? | **Not decided.** The run of 24 Dec 2026 ([5a, as run](hyp-5-a-stop-that-is-proved.md#5a-as-run)) says *refuted* on its grid: under 10 % less cost in every dear cell, no outcome wrong. But that grid held the warning word in 1 file of 5 in 64 of 66 dear cells, by the orchestrator's ruling, and that decided it. Where the word is rare in a part and the asked words stand together the same program saves 48 to 81 %, and over the page's whole table the marks say *open* ([after the test](hyp-5-a-stop-that-is-proved.md#5a-after-the-test)). The rule itself is **published** and needs no proof from us | A count on a real, public collection: how often is a warning word rare in a part? Only then a second run, fixed beforehand. The count on invented parts (5a): [proved_stop.py](../../../scripts/research/proved_stop.py) ([test](../../../tests/test_research_proved_stop.py)) |
 | **HYP-6** | Where the free room changes while a host runs, does a controller of one number finish 15 % more on time than the best plain way? | Registered. **Not begun; nothing run.** Only the reservations under it were gone through as a model ([resources across work](../design/resources-across-work.md#what-the-model-showed)) | The simulator with a clock of its own (6a) |
+| **HYP-7** | Chosen on one half of the questions, does a cut by the scores beat the best fixed number on the other half by 0.03 in F, and hide the last right result no more often? | Registered. **Not begun; nothing run.** The best published way without training gained 0.003 to 0.005 over a fixed number on one collection ([sources 6](sources-6-where-a-list-ends.md)) | The program over three judged sets: 403 settings, all run ([S8-T19](../../tasks/S8-T19.md), step 2) |
 
 ## Backlog, from pull request 36
 
