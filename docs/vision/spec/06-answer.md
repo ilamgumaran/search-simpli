@@ -78,9 +78,11 @@ tells "there is nothing" from "nothing was found where we could look". An answer
 *Why:* a percentage of an unknown number is invented.
 *Test:* not testable by vector: what an instance cannot know is not in its input. A reviewer asks where the map came from; the model joins the flag by "all must be true".
 
-**SPEC-ANSWER-13.** `data_digest` MUST be the sum, modulo 2^256, of the SHA-256 of `[partition, term, sequence, "whole"]` in canonical form over the partitions in state `answered`.
-*Why:* it says in 32 bytes which state of which data was searched. **Two answers with the same `plan_id` and the same `data_digest`, to askers who hold the same labels, with no part `partial`, must hold the same lists, byte for byte.** That makes the second principle something anyone can check on two messages. A sum does not depend on the order.
-*Test:* V-ASK-001, V-COVER-001, V-COVER-002, V-PAGE-003.
+**SPEC-ANSWER-13.** `data_digest` MUST be the sum, modulo 2^256, of the SHA-256 of `[partition, term, sequence, "whole"]` in canonical form over the partitions in state `answered`; and two answers with the same `plan_id` and the same `data_digest`, to askers who hold the same labels, to questions with the same `beat`, with no part `partial`, MUST hold the same lists, byte for byte.
+*Why:* it says in 32 bytes which state of which data was searched. The promise behind it makes the second principle something anyone can check on two messages. A sum does not depend on the order.
+*Test:* V-ASK-001, V-COVER-001, V-COVER-002, V-PAGE-003, `test_the_promise_of_equal_lists_needs_the_same_beat`.
+
+**What else a question says, and why it is not in the promise.** `beat` lets a child leave hits out (SPEC-MERGE-13), and it stands in the envelope and not in the plan, so `plan_id` does not show it. `cover`, `fresh`, `reach`, `time_ms` and `depth_left` change only *which* parts answer: then the digest differs, or a part is `partial`. `id`, `extra` and the rest of the right change no list.
 
 **The labels are part of the promise.** The digest speaks of the data and not of what an asker may see: V-ASK-001 has one plan, one digest and two lists, since one asker holds a label the other lacks. An answer does not name the labels; each asker knows his own. The other choice is a digest over the documents this asker may see. It would also close the leak named under [SPEC-RIGHTS-04](09-rights-ownership-freshness.md). Its cost, by arithmetic: a leaf
 must keep, for each set of labels in use and each state, a sum over the hashes of the documents visible to that set. Kept up as a running sum it is 32 bytes a set, and one hash and one addition for each document changed and each set; made anew when a question brings a set not seen before, it reads 16 bytes of hash for each document, 1.6 MB for 100,000. It also shows the holder of a set whether anything *he* may see has changed, which he may know. Not taken here; the choice is in [VQ-108](../open-questions.md).

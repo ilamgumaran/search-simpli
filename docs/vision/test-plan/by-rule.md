@@ -122,7 +122,7 @@
 | SPEC-ANSWER-10 | V-COVER-001–002, 007–008; V-MSG-044, 050 | VT-SET-05 | unit | E2 | Ten states, one part each |
 | SPEC-ANSWER-11 | V-COVER-001–002 | VT-NET-05 | simulator | H1 | The sums hold at every level of every tree |
 | SPEC-ANSWER-12 | none | VT-NET-17 | simulator | H4 | A node with an old map says so, or is found out by the count |
-| SPEC-ANSWER-13 | V-ASK-001; V-COVER-001–002; V-PAGE-003 | VT-SET-02 | vectors | E1 | The digests of the vectors; two askers with unlike labels, one digest, two lists |
+| SPEC-ANSWER-13 | V-ASK-001; V-COVER-001–002; V-PAGE-003 | VT-SET-02 | vectors | E1 | The digests of the vectors; two askers with unlike labels, one digest, two lists; two values of `beat`, the same |
 | SPEC-ANSWER-14 | V-COVER-003, 009; V-MSG-045 | VT-SET-06 | vectors | E2 | Forty missing parts, 32 named, the bound over all |
 | SPEC-ANSWER-15 | V-COVER-003–006, 010, 013 | VT-SET-05 | unit | E2 | Each missing part searched afterwards: where something would have changed, `no` was not said |
 | SPEC-ANSWER-16 | V-ASK-002–004; V-TREE-023 | VT-EVID-03 | rights | C1 | The word `possible` with and without hidden files: worked out from the right and the declared list |
@@ -184,7 +184,7 @@
 | SPEC-RIGHTS-02 | V-ASK-001; V-TREE-023 | VT-RIGHTS-02 | rights | A2 | Documents that need two labels, askers who hold one |
 | SPEC-RIGHTS-03 | none | VT-NET-08 | rights | H2 | A hidden and a missing partition get the same bytes |
 | SPEC-RIGHTS-04 | V-ASK-001, 003 | VT-RIGHTS-02 | rights | A2 | Byte for byte, sequence and digest set aside |
-| SPEC-RIGHTS-05 | V-MSG-037–042, 054–055, 058–062, 064–066, 069–074 | VT-NET-08 | rights | H2 | Each fault of a right by itself; the signature is the host's |
+| SPEC-RIGHTS-05 | V-MSG-037–042, 054–055, 058–062, 064–066, 069–074, 076–081 | VT-NET-08 | rights | H2 | Each fault of a right by itself; the signature is the host's |
 | SPEC-RIGHTS-06 | V-MSG-037–038, 059 | VT-NET-08 | rights | H2 | A right that ends while the question runs |
 | SPEC-RIGHTS-07 | none | VT-NET-08 | rights | H2 | The merger may see more and the answer does not |
 | SPEC-RIGHTS-08 | V-MSG-005, 012 | VT-NET-09 | rights | H2 | Counts over the visible part only |

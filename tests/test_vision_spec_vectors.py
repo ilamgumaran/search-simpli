@@ -717,6 +717,24 @@ class TreeTests(unittest.TestCase):
             keep = lambda parts: [r[:4] for r in flat(m.merge(plan, parts))]
             self.assertEqual(keep([first] + rest), keep([first] + whole))
 
+    def test_the_promise_of_equal_lists_needs_the_same_beat(self):
+        """SPEC-ANSWER-13: one plan, one state, one right, nothing `partial`; two values of `beat`."""
+        rng, unlike = random.Random(47), 0
+        for _ in range(80):
+            plan, partitions = invent(rng, 3)
+            free = [m.search_partition(plan, p) for p in partitions]
+            hits = m.merge(plan, free)["lists"][0]["hits"]
+            if not hits:
+                continue
+            beat = hits[0]["score"]
+            twice = [[m.search_partition(plan, p, beat=beat) for p in partitions] for _ in range(2)]
+            self.assertEqual(m.merge(plan, twice[0]), m.merge(plan, twice[1]))
+            whole, cut = m.merge(plan, free), m.merge(plan, twice[0])
+            self.assertEqual(whole["coverage"]["data_digest"], cut["coverage"]["data_digest"])
+            self.assertEqual(0, cut["coverage"]["partial"])
+            unlike += flat(whole) != flat(cut)
+        self.assertGreater(unlike, 0, "then `beat` need not stand in the promise")
+
     def test_hidden_documents_change_not_one_byte(self):
         rng = random.Random(55)
         for _ in range(80):
