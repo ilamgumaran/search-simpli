@@ -44,7 +44,7 @@ The outline called the answer exact only if enough hits remained. The second hal
 
 **SPEC-MERGE-12.** The lists of words and of vectors MUST stay apart at every level of the tree, and lists of different merge classes MUST NOT be joined into one that is called exact.
 *Why:* a place in one leaf's list says nothing about the place in the whole, and scores of two kinds have no common measure.
-*Test:* V-TREE-027 for vectors, `test_any_tree_equals_one_sort` for words; that classes do not mix is not testable by vector, since only an instance that speaks to unlike engines has them: the model refuses it, and a reviewer looks for the label.
+*Test:* V-TREE-027 for vectors, `test_any_tree_equals_one_sort` for words; V-CHILD-023 to V-CHILD-025 show that a list of a class nobody asked for is not taken; the rest of it, that classes do not mix, is not testable by vector, since only an instance that speaks to unlike engines has them: the model refuses it, and a reviewer looks for the label.
 
 **SPEC-MERGE-14.** Words and vectors MAY be fused by the asker, after both lists are merged, and by nobody else (assumes VD-14 as recommended).
 *Why:* the rank that fusion needs exists only once the whole list exists. *How* to fuse is left free; it changes no message.
@@ -54,16 +54,18 @@ The merge classes are those of the [vision](../distributed-search.md#10-when-one
 
 ## 3. One path for each partition
 
-**SPEC-MERGE-08.** A parent MUST name to each child the partitions it is to cover, MUST NOT name one partition to two children, and MUST treat a child that answers for another partition, or whose coverage does not add up to what it was given, as `invalid`.
+**SPEC-MERGE-08.** A parent MUST name to each child the partitions it is to cover, MUST NOT name one partition to two children, and MUST treat a child that answers for another partition, or whose coverage does not add up to what it was given, as `invalid`; a second copy asked in place of the first (a hedge) is not a second child, and exactly one of the two answers is taken, the other dropped and counted.
 *Why:* once two branches have cut their lists, results of a stale copy cannot be taken out again; and a partition counted twice makes the report false. For the same reason there is one answer, or a noted silence, for each child asked, and neither more nor fewer.
-*Test:* V-MSG-035, V-PATH-001 to V-PATH-004, V-CHILD-008, V-CHILD-009, V-PATH-005, V-PATH-006.
+*Test:* V-MSG-035, V-PATH-001 to V-PATH-004, V-CHILD-008, V-CHILD-009, V-PATH-005, V-PATH-006; a hedge is tried in a trial network.
+
+The count of dropped answers is the merger's own. The coverage counts each partition once, whichever copy's answer was taken.
 
 **What a parent can check of this, and what not.** An answer gives a *number* for each state. It names only the partitions its hits come from, the first 32 missing ones and the oldest. So a parent sees a wrong sum, a partition from outside the cover, and one that is named as searched and as missing. It does **not** see which partitions a child means by `answered` or by `skipped` when no hit names them. A child that searched one part twice and
 another not at all, or that calls a part skipped that it never looked at, sends the same bytes as an honest one. `test_what_a_parent_cannot_see` shows it. A list of states, one for each partition of the cover, would let a parent check that every part has exactly one; it would still be the child's word. Whether to send it, and what it costs, is VQ-310.
 
 **SPEC-MERGE-18.** A parent MUST make the checks of SPEC-ANSWER-19 and SPEC-ANSWER-20 on each child's answer before it joins it, MUST count every partition it gave to a child whose answer fails one as `invalid`, with the bound of the plan, and MUST let the answers of the other children stand.
 *Why:* one false child must cost its own part and nothing else. Refusing the whole question would let any child end every question; joining what is false would spoil the hits of all.
-*Test:* V-CHILD-001 to V-CHILD-015, V-CHILD-017, V-CHILD-018; `test_an_honest_answer_passes_every_check`.
+*Test:* V-CHILD-001 to V-CHILD-015, V-CHILD-017 to V-CHILD-027; `test_an_honest_answer_passes_every_check`.
 
 **SPEC-MERGE-11.** The joined answer, its cut counts and an answer labelled `unlike_doubles` excepted, MUST be the same for every shape of tree, every order of arrival, and when one child's answer arrives twice.
 *Why:* then the shape can be chosen for speed alone. Every other freedom in this specification rests on this rule.
