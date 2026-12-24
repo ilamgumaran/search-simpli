@@ -1189,13 +1189,16 @@ def _check_coverage(coverage: dict, no) -> None:
         no("the bound over all missing parts is weaker than that of one of them")
 
 
-def check_answer_to(message: dict, plan: dict, cover: list, fresh: dict) -> None:
+def check_answer_to(message: dict, plan: dict, cover: list, fresh: dict, question: str | None = None) -> None:
     """SPEC-ANSWER-20: does this answer fit what was asked? For whoever sent the question:
-    the asker, or a merger to each of its children. `check_answer` comes first."""
+    the asker, or a merger to each of its children. `check_answer` comes first. `question` is
+    the `id` the question had; who sent the answer the model cannot see."""
     def no(reason: str) -> None:
         raise Refused("invalid", reason)
 
     plan, coverage = full_plan(plan), message["coverage"]
+    if question is not None and message["id"] != question:
+        no("the answer is to another question")
     if message["plan_id"] != plan_id(plan):
         no("the answer names another plan")
     names = [row["partition"] for row in message["partitions"]]
@@ -1207,7 +1210,8 @@ def check_answer_to(message: dict, plan: dict, cover: list, fresh: dict) -> None
     least = score_bound(plan)
     if any(row["basis"] == "plan" and row["bound"] < least for row in [*coverage["missing"], coverage["missing_bound"]] if row):
         no("a bound said to be the plan's is lower than the plan's own")
-    if any(freshness(fresh, row) != "answered" for row in message["partitions"]):
+    aged = [coverage["oldest"]] if fresh["kind"] == "max_age" and coverage["oldest"] else []    # also a part without a hit
+    if any(freshness(fresh, row) != "answered" for row in [*message["partitions"], *aged]):
         no("a copy older than was asked for was searched")
     channels = ["words"] * bool(plan["groups"] or plan["vector"] is None) + ["vectors"] * (plan["vector"] is not None)
     if [entry["channel"] for entry in message["lists"]] != channels:
@@ -1225,7 +1229,9 @@ def check_answer_to(message: dict, plan: dict, cover: list, fresh: dict) -> None
 
 def _check_list(plan: dict, entry: dict, no) -> None:
     channel, hits, cap = entry["channel"], entry["hits"], plan["group_cap"]
-    values = sum(e["by"] == "value" for e in _entries(plan, channel))
+    if entry["merge"] != "score":                          # no question of this version asks for another
+        no("a list of another merge class than was asked for")
+    values =sum(e["by"] == "value" for e in _entries(plan, channel))
     if len(hits) > plan["k"]:
         no("a list longer than k")
     if any(len(hit["order_values"]) != values for hit in hits):
@@ -1272,7 +1278,7 @@ def from_message(message: dict) -> dict:
             "facets": message["facets"], "coverage": {k: v for k, v in message["coverage"].items() if k != "known"}}
 
 
-def join_children(plan: dict, covers: list, messages: list, fresh: dict) -> tuple:
+def join_children(plan: dict, covers: list, messages: list, fresh: dict, question: str | None = None) -> tuple:
     """SPEC-MERGE-16 and SPEC-MERGE-18: what a parent makes of what its children sent, which is
     bytes, or None for a child that was silent. A child whose answer breaks a rule loses its
     own part and no other. Returns the joined answer and, for each child, the state its
@@ -1288,7 +1294,7 @@ def join_children(plan: dict, covers: list, messages: list, fresh: dict) -> tupl
                 if message["type"] == "refusal":
                     state = STATE_OF_REFUSAL[message["code"]]
                 elif message["type"] == "answer":
-                    check_answer_to(message, plan, cover, fresh)
+                    check_answer_to(message, plan, cover, fresh, question)
                     state = None
                 else:
                     state = "invalid"

@@ -35,7 +35,7 @@ Each file is one JSON object: `form` (1), `suite`, `part`, `status`, and `vector
 | `askers` | `plan`, `partitions`, `tree`; `askers`, a list of sets of labels | for each: the hits, `undisclosed`, the documents known, the digest |
 | `fetch` | `partitions` whose passages have a `text`, or `null` where none is kept; the `labels` held now; `hits` and `bytes_at_most` as in the message | what is sent, and what is not with the reason |
 | `cover` | what each child was given and what it answered for | refused or not |
-| `children` | `plan`, `fresh`; for each child in `covers` the partitions it was given, and in `answers` what it sent: a message, a text, or `null` for silence | for each child the state its partitions got, or `null` where its answer was taken; the hits, how many partitions in each state, the missing ones, and whether they could have changed the list |
+| `children` | `plan`, `fresh`; for each child in `covers` the partitions it was given, and in `answers` what it sent: a message, a text, or `null` for silence; perhaps `id`, that of the question, which each answer's must then be; perhaps `report`: `why_not_exact` | for each child the state its partitions got, or `null` where its answer was taken; the hits, how many partitions in each state, the missing ones, whether they could have changed the list, and what `report` asked |
 | `beat` | `plan`, `partitions` under one merger, and in `beats` several values of `beat` | is it one `data_digest`, and the hits for each value |
 | `erase` | the `keys` to erase; those `kept` by law; the keys in the `current` generation, in each `retained` one and in each held by an open handle | `done`, `kept`, `pending`, as in `erased` |
 | `unlike` | two honest leaves, and what is changed in one | hits and reasons |

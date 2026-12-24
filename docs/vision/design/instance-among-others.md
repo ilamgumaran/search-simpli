@@ -47,7 +47,7 @@ flowchart TB
 ### One question's record
 
 ```
-Ask    { id (text, 1 to 128 characters), plan, parent, deadline_ms, depth_left u8, width u16, asked []Child, list Ranked, coverage }
+Ask    { id (text, 1 to 64 characters, as the messages' schemas), plan, parent, deadline_ms, depth_left u8, width u16, asked []Child, list Ranked, coverage }
 Child  { peer u32, partitions []u32, sent_ms, state u8 (waiting, answered, late, lost, refused), hedged bool }     24 bytes + partitions
 ```
 

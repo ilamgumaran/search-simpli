@@ -131,7 +131,7 @@ A schema says which fields an answer has. It cannot say whether the numbers in i
 
 **SPEC-ANSWER-20.** Whoever sent a question, the asker or a merger to its child, MUST refuse as `invalid` an answer that does not fit the question, and it does so when one of the sentences in list B is false.
 *Why:* only the sender knows the plan, the cover and the demand for freshness. The receiver of an answer cannot check what it was not told, so this is not a part of the checks of a message.
-*Test:* V-CHILD-002 to V-CHILD-012, V-CHILD-017, V-CHILD-018; `test_an_honest_answer_passes_every_check`.
+*Test:* V-CHILD-002 to V-CHILD-012, V-CHILD-017 to V-CHILD-027; `test_an_honest_answer_passes_every_check`.
 
 **B. What must be true of an answer to this question:**
 
@@ -140,8 +140,12 @@ A schema says which fields an answer has. It cannot say whether the numbers in i
 - No list is longer than `k`. Its hits stand strictly in the order of SPEC-MERGE-02 and after the cursor's place, but for a list of the class `rank`. Each has one order value for each value in the order.
 - No group has more hits than the cap allows, those shown on earlier pages counted; without a cap `group` is `null`, and with a cap by `document` it is the key.
 - No bound with the basis `plan` is lower than the plan's own (SPEC-ANSWER-14).
-- Every row of the table meets the question's `fresh` (SPEC-RIGHTS-12).
+- `id` is that of the question, and the sender is the child that was asked, as the connection proves it (SPEC-MSG-20).
+- A list is of the merge class the question asked for, which in this version is `score`.
+- Every row of the table, and with `max_age` also `oldest`, meets the question's `fresh` (SPEC-RIGHTS-12).
 - The evidence speaks of words, titles and fields the plan has, each word once and with a count above 0. Whether the score comes out of it is SPEC-ANSWER-07; there one hit falls, and not the whole answer.
+
+**What these sentences do not reach.** `oldest` is one number for all parts of an answer; since no row may be older than it (SPEC-ANSWER-19), it is enough for `max_age`. With `at_least` an answer names no term and no sequence for a part without a hit, and nothing can check it ([VQ-310](../open-questions.md)). A child that says a false `oldest` is not found. No question of this version asks for a class other than `score`, so what a merger made of an unlike engine's parts (`rescored`, `rank`) is not taken by a parent above it; a question that names the classes it takes would belong to [VD-03 and VD-06](../decisions.md). The reference model checks the `id`; who sent an answer it cannot see.
 
 What the asker still cannot see, because an answer does not say it, stands under [SPEC-MERGE-08](07-merging.md#3-one-path-for-each-partition).
 
