@@ -54,6 +54,33 @@ class MarkdownChunkerGoldenTest(unittest.TestCase):
         self.assertEqual(core.chunker_for_path("notes.txt"), core.CHUNKER_ID)
         self.assertEqual(core.chunker_for_path(".md"), core.CHUNKER_ID)
 
+    def test_an_ending_with_the_kelvin_sign_is_plain_text(self):
+        # VQ-300: Unicode folds U+212A to `k`, the engine folds A to Z only.
+        self.assertEqual(core.chunker_for_path("notes.mar\u212adown"), core.CHUNKER_ID)
+
+    def test_endings_are_read_as_the_engine_reads_them(self):
+        markdown, plain = core.MD_CHUNKER_ID, core.CHUNKER_ID
+        cases = [
+            # ordinary endings, upper and mixed case
+            ("notes.md", markdown), ("notes.MD", markdown), ("notes.Md", markdown),
+            ("notes.markdown", markdown), ("notes.MARKDOWN", markdown), ("notes.MarkDown", markdown),
+            ("notes.mdx", plain), ("notes.TXT", plain),
+            # letters that look like, or that Unicode folds onto, ASCII ones
+            ("notes.MAR\u212aDOWN", plain),                        # Kelvin sign
+            ("notes.markdow\u017f", plain), ("notes.\u017fmd", plain),  # long s
+            ("notes.m\u0131", plain), ("notes.MARKDOWN\u0131", plain),  # dotless i
+            ("notes.\uff4d\uff44", plain), ("notes.\uff2d\uff24", plain),  # full-width md, MD
+            ("notes.\uff4darkdown", plain),
+            # where the ending starts
+            (".md", plain), ("week/.md", plain), ("..md", markdown), ("notes..md", markdown),
+            ("notes.md.", plain), ("notes.", plain), ("", plain), ("md", plain),
+            ("week.md/notes", plain), ("notes.md/", plain), ("notes.md/.", plain),
+            ("week\\.md", markdown), ("notes.md ", plain),
+        ]
+        for path, kind in cases:
+            with self.subTest(path=path):
+                self.assertEqual(core.chunker_for_path(path), kind)
+
     def test_sections_never_cross_and_fences_stay_whole(self):
         text = (REPO / "fixtures" / "markdown" / "fences.md").read_text(encoding="utf-8")
         lines = text.splitlines()
