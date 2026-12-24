@@ -1,0 +1,90 @@
+# B1c. ONE WAY: the shipped writer uses the new form
+
+- **Step:** B1 of the [order of work](../design/order.md), last of three parts with one release ([B1a](B1a-section-table-and-readers.md), [B1b](B1b-one-waiting-list-and-prune.md)). **This is the part that cannot be taken back on a phone.**
+- **State:** Proposed, not started
+- **Ready:** waits for B1a, B1b, and the maintainer's yes to the tester's report
+- **Depends on:** B1a, B1b
+- **Tools first:** T-06, T-08, T-10
+- **Needs from the maintainer:** what B1a needs; and **a yes of its own before the release, given on the tester's report**. Written as if it comes. If it does not, B1a and B1b stay on `main` unused, and nothing is lost
+- **Size:** S: about 100 lines, most of the work is measuring (a guess)
+- **Who:** builder Sonnet 5.6, one tester Opus 5.6; the orchestrator reviews, takes the phone figures, and merges only after the maintainer's word
+- **What moves:** **the format on disk, for every index at its next change**; the package number, the natives, the header's text, the changelog
+- **Phone:** yes, before release
+
+Rules that hold for every task: [here](README.md#rules-for-every-task). Decisions and what else they would mean: the table of [B1a](B1a-section-table-and-readers.md).
+
+## Why
+
+One small change on the phone's shape writes 24.4 MB today (S6-T58). With the list written once, in the short record, about 11.9 MB is expected; that is arithmetic and not a measurement. Opening gets faster too: 34 to 1.5 ms at 60,000 waiting files in S6-T68's prototype on a Mac. The price is that an older library refuses the index after the first change, and the host then builds it anew.
+
+## What
+
+**Part 1. Everything measured with the switch on, then stop.** In scratch, before the switch is thrown: bytes, time and highest memory of the named changes of T-08 on D-PHONE, against `main`; the open; the highest use of space of the first update in the new form; the true size of `MANIFEST` (VQ-211).
+
+**Part 2. The switch.** `apply.zig` (`applyParsed`, `buildGeneration`), `indexer.zig` (`buildFolderDetached`) and `publication.zig` write the new form always. The switch itself is removed. **Opening never converts** ([moving an index](../design/moving-an-index.md#the-first-update-after-b1)); an update that changes nothing still writes nothing. `import-json` goes on writing what it writes today, byte for byte.
+
+**Part 3. The crash tests of B1b again,** now through the shipped path, first update over an old folder included.
+
+**Part 4. The documents a host needs:** in the header, in `docs/generation-lifecycle.md`, `docs/incremental-indexing.md`, `docs/publication-recovery.md` and the changelog: what is one-way, when it happens, what an older library says, that a rebuild into the same folder is refused as well, that the index must not lie in a synced folder.
+
+**Part 5. Both phones, then the maintainer.**
+
+## Not in this task
+
+Keeping unchanged files (B2). Counts in the status answer without the names (B2, VD-53). Any new kind of section.
+
+## Acceptance
+
+1. VT-STORE-09: one small change on D-PHONE under **15.0 MB** in all five runs (24.4 today). Time, open and highest memory of update and open not above 0.13.24's by the five-run rule.
+2. VT-STORE-04, VT-STORE-07 and VT-STORE-11 pass through the shipped path.
+3. VT-STORE-05, both halves: the new library reads every older folder; each of the last six released libraries refuses the new folder by `UnsupportedFlags`, and the folder has not one byte changed.
+4. VT-STORE-21: the library before this one, over the new folder: open, search, update, rebuild with `fresh` all refuse and change nothing. Its import does overwrite; what comes of it is written into the documents as it is.
+5. VT-STORE-22: the first update with the free space cut down step by step: `NoSpaceLeft`, the old index answers, nothing left but what the next prune removes. The highest point is in the Report and in the documents.
+6. All answers equal to `main`'s on the four question sets and D-PHONE. VT-TIME-02 again: no cell fails.
+7. VT-PHONE-01 and VT-PHONE-02 on both phones.
+
+## Tests to write
+
+| Test | Layer | Data |
+| --- | --- | --- |
+| VT-STORE-09 | time | D-PHONE, five runs |
+| VT-STORE-05, VT-STORE-21 (the older library's half) | compatibility | D-DEVICE; made folders |
+| VT-STORE-22 | crash | D-PHONE, `keep_generations` 1 and 2 |
+| VT-PHONE-01, VT-PHONE-02 | device | D-PHONE; an index of the test app |
+
+**Tools needed first:** TB-06 ([T-06](T-06-phone-measures.md)), TB-08 ([T-08](T-08-phone-shaped-index.md)), TB-10 ([T-10](T-10-older-libraries.md)).
+
+## Stop and ask
+
+- 15.0 MB or more in one of the five runs.
+- Memory or open worse by the rule: the design's own reason to stop.
+- One older library that opens the folder, or changes a byte of it.
+- Any torn state, once. Do not mend and go on: report.
+- Always, before the merge: the maintainer's yes.
+
+## For the tester
+
+Your report goes to the maintainer as it is. Write its first page for him.
+
+- **Make the four folders of a phone's life yourself:** an old index, the same after its first change, after its second, and an old library put back over each. Say in plain words what a user would see.
+- **An app killed by the system** during the first update in the new form, at random, a hundred times, on D-PHONE.
+- **A synced folder, tried by hand:** `MANIFEST` arrives before its files, and after them; two libraries that take turns. Damage must be named, never searched.
+- **A folder that was half pruned** by the old library before the new one came.
+- **Prune with every `keep_generations`** over a folder that goes over halfway: 1, 2, 3, 20, none.
+- **Bytes counted by you,** from the files' sizes and the system's own counter, and not from the engine's report.
+- **Corpora beyond the phone's shape:** nothing waiting, one file, 48,000 read files, 100,000 read files. Is any of them worse than before?
+- **Planted faults:** the writer leaves the list in `meta` as well (bytes must catch it); opening converts the index (a folder's bytes before and after an open).
+- **What will be claimed:** "about half the writing". For whom is it not? Say it: an index with all its files read gains nothing.
+
+## On a phone
+
+VT-PHONE-01: the four figures, old and new build in turns on one day. VT-PHONE-02: the new app over an old index (opening writes nothing, the first change writes once); then the old app put back (it names a newer index, builds anew, loses nothing it keeps). By the orchestrator, on both phones, **before** the maintainer is asked.
+
+## Risks
+
+- **Most likely to go wrong:** not the bytes, but a host. Another app than the known one may meet `UnsupportedFlags` and show "damaged".
+- Can cause F-103, F-104, F-86, F-64 (worse than before, when two devices with different versions share a folder) and F-66. Closes F-57 for the phone's shape and gives F-56 its test.
+
+## Least sure of
+
+Whether 11.9 MB is what a real phone writes. The size of `MANIFEST`'s other lists (`skipped`, `unchunked`) on a phone has never been counted.
