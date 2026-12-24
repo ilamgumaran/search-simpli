@@ -24,7 +24,7 @@ Until 10 Dec 2026 these entries were one paragraph on the "Last updated" line ab
 - **What:** [HYP-5b](docs/vision/research-track/hyp-5b-where-the-warning-is-rare.md), a second registration of the pilot of a stop that is proved, for the collections the first one's grid left thin: many parts, and a file that carries a warning in fewer than one part. Merged as `5bc9076f`, documents only. **Registered, not run.**
 - **Why:** HYP-5's verdict leaned on a grid thinned at the setting the question depends on. The second page keeps every value of that setting, names its seeds and its marks before any run, and registers a rival by hand that can end the idea.
 - **Counted by the orchestrator** with a program of its own: 64,800 cells, 2,538 of them the cells the verdict is read in; equal to the page.
-- **Not done:** no run. By the page's own arithmetic a run is 200 to 900 hours of one process; that is the maintainer's to grant, and the count on a real collection ([S8-T24](docs/tasks/S8-T24.md)) comes first, since it says whether such collections exist.
+- **Not done:** no run. By the page's own arithmetic a run is 200 to 900 hours of one process; that is the maintainer's to grant, and the count on a real collection (S8-T24, on its branch) comes first, since it says whether such collections exist.
 - **Open:** VQ-365.
 
 ### 2026-12-24 — S8-T22: a question's highest possible score, and a unit to measure scores by
