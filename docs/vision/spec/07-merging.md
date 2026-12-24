@@ -11,7 +11,7 @@ whatever the shape of the tree and whatever comes in first. Where it cannot, the
 *Why:* a result among the first `k` of all is beaten by fewer than `k` others, so no level below can have dropped it.
 *Test:* V-TREE-001 to V-TREE-003, V-TREE-028 to V-TREE-035, `test_any_tree_equals_one_sort`; that fewer than `k` is not enough, `test_half_of_k_is_wrong_somewhere`.
 
-**SPEC-MERGE-02.** Hits MUST stand in this order: the entries of the plan's `order`, one after another; then the score, highest first, unless `order` named it; then the document's key, its hash, its `side` (`null` first) and the passage's number, each rising; keys are compared by their UTF-8 bytes, and a document without a value stands after all that have one, whichever way that entry runs.
+**SPEC-MERGE-02.** Hits MUST stand in this order: the entries of the plan's `order`, one after another; then the score, highest first, unless `order` named it; then the document's key, its hash, its `side` (`null` first) and the passage's number, each rising; keys are compared by their UTF-8 bytes, and a document without a value stands after all that have one, whichever way that entry runs; and the score added here stands in the comparing and in the cursor's place, not in the plan or its id.
 *Why:* a tie left open is broken differently on two machines, and the loser may have been cut at a lower level. Languages also disagree on how to sort text.
 *Test:* V-TREE-004 to V-TREE-007.
 
@@ -79,9 +79,9 @@ another not at all, or that calls a part skipped that it never looked at, sends 
 
 ## 4. Page two
 
-**SPEC-MERGE-09.** A cursor MUST hold the plan's id, the place of the last hit the asker read (its order values, key, hash, `side` and passage, but **not** its partition), every group shown so far with its number, and the digest of the data; a leaf MUST start strictly after the place and count the shown groups as used.
+**SPEC-MERGE-09.** A cursor MUST hold the plan's id, the place of the last hit the asker read (its order values, key, hash, `side` and passage, but **not** its partition), every group shown so far with its number, the digest of the data and that of the asker's labels (SPEC-PLAN-21); a page on which the asker read no hit MUST have no cursor, and the list has ended; a leaf MUST start strictly after the place and count the shown groups as used.
 *Why:* a leaf that knows only the place sends again a variant that page one has shown. A place that named the partition would let a copy of the last hit, held in a later partition, open page two.
-*Test:* V-PAGE-001, V-PAGE-002, V-PAGE-004, V-PAGE-005, V-PAGE-006, `test_pages_equal_one_long_list`, `test_what_a_cursor_must_hold`.
+*Test:* V-PAGE-001, V-PAGE-002, V-PAGE-004, V-PAGE-005, V-PAGE-006, V-PAGE-007, `test_pages_equal_one_long_list`, `test_what_a_cursor_must_hold`.
 
 **SPEC-MERGE-10.** The asker MUST label a page `moved` when the digest of its answer differs from the one in the cursor.
 *Why:* something changed between the pages, so a result may be missing or shown twice. In a thousand partitions one always has; refusing would mean no page two at all.
@@ -89,9 +89,11 @@ another not at all, or that calls a part skipped that it never looked at, sends 
 
 The asker also remembers what it has shown. It drops a result that comes again and says `repeat_dropped` (V-PAGE-004). That memory never travels. The cursor grows by one row per group shown.
 
-**SPEC-MERGE-17.** A cursor MUST NOT hold more than 1,000 groups, and an asker whose next cursor would need more MUST make none and say that the list goes on.
-*Why:* groups left out of the cursor would come again on the next page as if new. A shelf of more than 1,000 variants, one hit each, ends there; a narrower question goes on.
+**SPEC-MERGE-17.** A cursor MUST NOT hold more than 1,000 groups, nor be longer than 262,144 bytes in canonical form, and an asker whose next cursor would be MUST make none and say that the list goes on and which of the two limits ended it.
+*Why:* groups left out of the cursor would come again on the next page as if new. A shelf of more than 1,000 variants, one hit each, ends there; a narrower question goes on. Names are up to 1,024 bytes, so 1,000 groups alone can take more than a whole message; without the second limit page two would be refused by every receiver.
 *Test:* V-PLAN-067; `test_a_list_of_groups_too_long_for_a_cursor_ends`.
+
+The length is that of the canonical form because the same cursor has another length in the JSON of every language. Its largest JSON, with every sign written as `\u` and four digits, is three times as long, 786,432 bytes, and still leaves a quarter of a message for the rest. By arithmetic a row takes the name and 22 bytes, so 1,000 groups fit if their names have 239 bytes on average. The limit itself is a **working assumption** (VD-90).
 
 ## 5. Counts over the tree
 

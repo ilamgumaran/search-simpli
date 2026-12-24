@@ -273,8 +273,9 @@ def run_pages(i):
         joined = run_tree(plan, partitions, i["tree"])
         page = m.finish(plan, joined, before)
         pages.append({"hits": shown(page["hits"]), "why_not_exact": page["why_not_exact"]})
-        if page["used"]:
-            plan, before = m.next_plan(plan, page, joined), page["remember"]
+        plan, before = m.next_plan(plan, page, joined), page["remember"]
+        if plan is None:
+            break
     return {"pages": pages}
 
 
@@ -738,6 +739,32 @@ class TreeTests(unittest.TestCase):
         m.check_plan(m.next_plan(second, page, joined))
         second["after"]["groups"] = rows
         self.assertEqual(refusal_of(lambda: m.next_plan(second, page, joined)), "too_expensive")
+
+    def test_a_cursor_too_long_for_a_message_ends(self):
+        """SPEC-MERGE-17: 1,000 groups with the longest names in a script of three bytes a sign. The
+        cursor that just fits goes into a message, also with every sign written as an escape."""
+        plan, partitions = invent(random.Random(1), 1)
+        plan = {**plan, "k": 1, "order": [{"by": "score"}], "group_cap": {"by": "document", "most": 1}, "groups": [], "filters": []}
+        joined = run_tree(plan, partitions, ["p00"])
+        page = m.finish(plan, joined)
+        second = m.next_plan(plan, page, joined)
+        long = [[f"{n:04d}" + "\u0b85" * 340, 1] for n in range(999)]
+        self.assertGreater(len(json.dumps({**second["after"], "groups": long}, ensure_ascii=False).encode()), 1_000_000)
+        with self.assertRaises(m.Refused) as refused:
+            m.next_plan({**second, "after": {**second["after"], "groups": long}}, page, joined)
+        self.assertEqual((refused.exception.code, "bytes" in refused.exception.reason), ("too_expensive", True))
+        self.assertEqual(refusal_of(lambda: m.check_plan({**second, "after": {**second["after"], "groups": long}})), "invalid")
+        rows, last = [], 0
+        for n in range(999):
+            rows.append([f"{n:04d}" + "\u0b85" * 340, 1])
+            if m.cursor_bytes({**second["after"], "groups": rows}) > m.CURSOR_BYTES:
+                break
+            last = len(rows)
+        fits = {**second, "after": {**second["after"], "groups": rows[:last]}}
+        m.check_plan(fits)
+        self.assertEqual(refusal_of(lambda: m.check_plan({**second, "after": {**second["after"], "groups": rows[:last + 1]}})), "invalid")
+        self.assertGreater(last, 200)
+        self.assertLess(len(json.dumps(fits).encode()), 3 * m.CURSOR_BYTES + 10_000)      # ASCII only: every sign an escape
 
     def test_half_of_k_is_wrong_somewhere(self):
         rng, wrong = random.Random(4), 0

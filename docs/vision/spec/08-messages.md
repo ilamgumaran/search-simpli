@@ -137,13 +137,13 @@ And an answer with two of three partitions (V-MSG-006, one hit shown):
 *Why:* `1.2` is no binary32 number. One reader would round it and another compute on with `1.2`. Written `1.2000000476837158` it means one thing to everyone. A language's usual way of printing a binary32 value widened to binary64 does it.
 *Test:* V-MSG-052, V-MSG-057, V-NUM-001 to V-NUM-010, V-PLAN-016.
 
-**SPEC-MSG-07.** The canonical form, for hashes and signatures, MUST have object names sorted by their UTF-8 bytes; no spaces; every number as the 16 hexadecimal digits of its binary64 value, with −0 as 0; and in text only `"`, `\` and the signs below U+0020 written with a backslash, the last as `\u00` and two digits.
-*Why:* a hash needs one spelling. Printing decimals alike in every language is hard, and hexadecimal digits are not. This form is only hashed, never sent.
-*Test:* V-CAN-001 to V-CAN-007.
+**SPEC-MSG-07.** The canonical form, for hashes and signatures, MUST have object names sorted by their UTF-8 bytes; no spaces; every number as the 16 hexadecimal digits of its binary64 value, with −0 as 0; and in text only `"`, `\` and the signs below U+0020 written with a backslash, the last as `\u00` and two digits; and it MUST NOT be sent or stored in place of JSON.
+*Why:* a hash needs one spelling. Printing decimals alike in every language is hard, and hexadecimal digits are not. It is not JSON: a reader of JSON stops at the first number, so a message, a cursor given to a caller and a file hold ordinary JSON.
+*Test:* V-CAN-001 to V-CAN-007, V-MSG-102.
 
 ## 3. What is understood, and what is not
 
-**SPEC-MSG-08.** A receiver MUST check in this order, and answer with the first fault: size, JSON, `protocol`, `type`, the schema, `plan_id` and the cover where the message has a plan, rights, time where the message has one, whether it can run the plan.
+**SPEC-MSG-08.** A receiver MUST check in this order, and answer with the first fault: size, JSON, `protocol`, `type`, the schema, `plan_id` and the cover where the message has a plan, rights and with them the labels of a cursor, time where the message has one, whether it can run the plan.
 *Why:* then two implementations refuse alike. Rights come before ability, so that a stranger does not learn what is here.
 *Test:* V-MSG-030, V-MSG-033, V-MSG-043, V-MSG-067.
 

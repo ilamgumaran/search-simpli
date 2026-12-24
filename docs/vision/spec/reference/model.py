@@ -31,6 +31,7 @@ NESTING = 32
 ALSO_AT_LIMIT = 8                # SPEC-ANSWER-08
 MISSING_LIMIT = 32               # SPEC-ANSWER-14
 CURSOR_GROUPS = 1000             # SPEC-MERGE-17
+CURSOR_BYTES = 1 << 18           # SPEC-MERGE-17: of its canonical form
 WHOLE_DIGITS = 16                # no whole number of 2^53 - 1 or less has more
 SCHEMAS = Path(__file__).resolve().parent.parent / "schemas"
 
@@ -334,6 +335,8 @@ def check_plan(plan: dict, can: dict | None = None) -> None:
     for entry in plan["order"]:
         if (entry["by"] == "value") != ("name" in entry) or (entry["by"] == "score_step") != ("step" in entry):
             no("an order entry lacks its part or has another's")
+        if entry["by"] != "value" and "direction" in entry:
+            no("only a value has a direction: a score runs from the highest down")
     for f in plan["filters"]:
         if (f["op"] in ("in", "not_in")) != isinstance(f["to"], list):
             no("a list where one value belongs, or the other way round")
@@ -368,6 +371,8 @@ def check_plan(plan: dict, can: dict | None = None) -> None:
             no("a group in the cursor is not a name and a number from 1 to the cap's most")
         if len({name for name, _ in rows}) != len(rows):
             no("one group twice in the cursor")
+        if cursor_bytes(plan["after"]) > CURSOR_BYTES:
+            no("the cursor is too long")
     if can is None:
         return
     def cannot(reason: str) -> None:
@@ -422,6 +427,17 @@ def check_plan(plan: dict, can: dict | None = None) -> None:
     for f in plan["facets"]:
         if f["ranges"] is not None and kinds[values[f["value"]]["kind"]] != "integer":
             cannot(f"{f['value']} has no order, so no ranges")
+
+
+def cursor_bytes(cursor: dict) -> int:
+    """SPEC-MERGE-17: the length that counts. A cursor's JSON has another length in every
+    language; its canonical form has one."""
+    return len(canonical(cursor).encode("utf-8"))
+
+
+def labels_digest(labels: list) -> str:
+    """SPEC-PLAN-21: under which labels a list was begun, without naming them."""
+    return digest(sorted(set(labels), key=lambda label: label.encode("utf-8")))
 
 
 def _fits(entry: dict, value: object) -> bool:
@@ -497,6 +513,10 @@ def _checked(data: bytes, can: dict | None, now: int | None) -> dict:
             raise Refused("invalid", "one partition twice in the cover")
     if kind in BY_PLAN + BY_COLLECTION:
         check_right(message, can, now)
+    if kind == "search" and message["plan"].get("after"):
+        held = message["rights"]["labels"] if message["rights"] else []
+        if message["plan"]["after"]["labels_digest"] != labels_digest(held):
+            raise Refused("invalid", "the cursor was made under other labels")
     if kind in TIMED and message["time_ms"] == 0:
         raise Refused("no_time", "no time left")
     if kind == "search":
@@ -623,11 +643,12 @@ def nearness(asked: list, held: list, form: str) -> float:
 # ---------------------------------------------------------------- the order --
 
 def _entries(plan: dict, channel: str) -> list:
-    """SPEC-MERGE-02: the plan's order, with the score added when it is not named."""
+    """SPEC-MERGE-02: the plan's order, and after it the score when the plan does not name it.
+    The plan itself is not changed, nor is its id."""
     if channel == "vectors":
         return [{"by": "score"}]
     entries = list(plan["order"])
-    return entries if {"by": "score"} in entries else entries + [{"by": "score"}]
+    return entries if any(e["by"] == "score" for e in entries) else entries + [{"by": "score"}]
 
 
 def place_of(plan: dict, channel: str, hit: dict) -> dict:
@@ -1268,10 +1289,14 @@ def finish(plan: dict, joined: dict, before: dict | None = None) -> dict:
             "missing_could_change": could_missing_change(plan, out, joined["coverage"], at_asker["show"])}
 
 
-def next_plan(plan: dict, page: dict, joined: dict) -> dict:
-    """SPEC-MERGE-09: the plan of the next page. The cursor holds the place of the last
-    hit read, the groups used up so far, and the digest of the data that answered.
-    SPEC-MERGE-17: more groups than a cursor holds, and there is no next page."""
+def next_plan(plan: dict, page: dict, joined: dict, labels: list = ()) -> dict | None:
+    """SPEC-MERGE-09: the plan of the next page, or None when this one read no hit: then the
+    list has ended. The cursor holds the place of the last hit read, the groups used up so
+    far, the digest of the data that answered and that of the asker's `labels`.
+    SPEC-MERGE-17: more groups or bytes than a cursor holds, and there is no next page
+    although the list goes on; the reason says which of the two."""
+    if not page["used"]:
+        return None
     whole = full_plan(plan)
     groups = {name: n for name, n in whole["after"]["groups"]} if whole["after"] else {}
     if whole["group_cap"]:
@@ -1281,10 +1306,12 @@ def next_plan(plan: dict, page: dict, joined: dict) -> dict:
     if len(groups) > CURSOR_GROUPS:
         raise Refused("too_expensive", "more groups were shown than a cursor holds")
     base = {**whole, "after": None}
-    return {**base, "after": {
-        "plan_id": plan_id(base), "place": place_of(whole, "words", joined["lists"][0]["hits"][page["used"] - 1]),
-        "groups": [[g, groups[g]] for g in sorted(groups, key=lambda g: g.encode("utf-8"))],
-        "data_digest": joined["coverage"]["data_digest"]}}
+    cursor = {"plan_id": plan_id(base), "place": place_of(whole, "words", joined["lists"][0]["hits"][page["used"] - 1]),
+              "groups": [[g, groups[g]] for g in sorted(groups, key=lambda g: g.encode("utf-8"))],
+              "data_digest": joined["coverage"]["data_digest"], "labels_digest": labels_digest(labels)}
+    if cursor_bytes(cursor) > CURSOR_BYTES:
+        raise Refused("too_expensive", "the groups shown take more bytes than a cursor holds")
+    return {**base, "after": cursor}
 
 
 def has_moved(plan: dict, joined: dict) -> bool:

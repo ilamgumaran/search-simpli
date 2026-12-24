@@ -612,7 +612,8 @@
         "enum": [
          "ascending",
          "descending"
-        ]
+        ],
+        "description": "Only with `value`. Default ascending."
        }
       }
      }
@@ -774,12 +775,13 @@
       "object",
       "null"
      ],
-     "description": "The cursor of the page before. Default null.",
+     "description": "The cursor of the page before, at most 262,144 bytes in canonical form (SPEC-MERGE-17). Default null.",
      "required": [
       "plan_id",
       "place",
       "groups",
-      "data_digest"
+      "data_digest",
+      "labels_digest"
      ],
      "additionalProperties": false,
      "properties": {
@@ -867,6 +869,13 @@
       "data_digest": {
        "type": "string",
        "description": "Thirty-two bytes in hexadecimal.",
+       "minLength": 64,
+       "maxLength": 64,
+       "pattern": "^[0-9a-f]{64}$"
+      },
+      "labels_digest": {
+       "type": "string",
+       "description": "SHA-256 of the canonical form of the asker's labels, each once, sorted by their bytes (SPEC-PLAN-21).",
        "minLength": 64,
        "maxLength": 64,
        "pattern": "^[0-9a-f]{64}$"

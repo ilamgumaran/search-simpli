@@ -141,9 +141,9 @@ The exact form is `plan` in [`search.schema.json`](schemas/search.schema.json). 
 *Why:* it is how one folder of a tree is chosen. Whoever wants the whole folder and not its neighbour writes the stroke at the end; a leaf that adds one itself gives another answer than one that does not.
 *Test:* V-PLAN-068 to V-PLAN-072, V-TREE-049, V-TREE-050.
 
-**SPEC-PLAN-15.** `order` MUST hold each entry once, `score_step` with its `step`, `value` with its `name` and, if wanted, its `direction`, which is rising by default.
-*Why:* an entry twice has no effect or a hidden one; both are mistakes worth telling.
-*Test:* V-PLAN-037 to V-PLAN-039, V-TREE-005, V-TREE-006.
+**SPEC-PLAN-15.** `order` MUST hold each entry once, `score_step` with its `step`, `value` with its `name` and, if wanted, its `direction`, which is rising by default; and a part an entry has no use for, such as the `direction` of a score, MUST be refused as `invalid`.
+*Why:* an entry twice has no effect or a hidden one; both are mistakes worth telling. A score that asks to rise would be a wish passed over, and two ways of writing one order would give two plan ids.
+*Test:* V-PLAN-037 to V-PLAN-039, V-TREE-005, V-TREE-006, V-PLAN-083 to V-PLAN-086.
 
 **SPEC-PLAN-16.** A plan MUST NOT order by a value of the kinds `tag` or `yes_no`.
 *Why:* the order of names depends on a language and its version.
@@ -177,9 +177,12 @@ Ranges may overlap ("4 stars and more", "3 stars and more"), and a document is c
 *Why:* when two askers get different lists for the same words, this tells them why.
 *Test:* V-PLAN-001 for the field; that the name is true is not testable by vector, and is checked by asking for those counts.
 
-**SPEC-PLAN-21.** A cursor MUST be refused as `invalid` if its `plan_id` is not that of the same plan without a cursor, if its place does not fit the order, if its groups do not fit the cap, or if the plan has a vector; a place fits when it has one entry for each entry of the order and the score, a binary32 number of 0 or more for a score, a whole number for a step, and a whole number or `null` for a value; and the groups fit when the plan has a `group_cap` or there are none, each name is a text and stands once, and each number is whole and from 1 to the cap's `most`.
-*Why:* a place in one order means nothing in another, and a `null` where a score must stand has no place at all. A group shown minus one time would let one hit too many through. A page two of a fused list is the asker's to make, from longer lists.
-*Test:* V-PLAN-045 to V-PLAN-048, V-PLAN-062 to V-PLAN-066, V-PLAN-073 to V-PLAN-082.
+**SPEC-PLAN-21.** A cursor MUST be refused as `invalid` if its `plan_id` is not that of the same plan without a cursor, if its place does not fit the order, if its groups do not fit the cap, if its `labels_digest` is not that of the labels in the asker's right, or if the plan has a vector; a place fits when it has one entry for each entry of the order and the score, a binary32 number of 0 or more for a score, a whole number for a step, and a whole number or `null` for a value; and the groups fit when the plan has a `group_cap` or there are none, each name is a text and stands once, and each number is whole and from 1 to the cap's `most`.
+*Why:* a place in one order means nothing in another, and a `null` where a score must stand has no place at all. A group shown minus one time would let one hit too many through. A cursor made under other labels points into another list. A page two of a fused list is the asker's to make, from longer lists.
+*Test:* V-PLAN-045 to V-PLAN-048, V-PLAN-062 to V-PLAN-066, V-PLAN-073 to V-PLAN-082, V-MSG-103 to V-MSG-106.
+
+`k` is part of the plan, and so of `plan_id`: every page of a list is as long as the first, and who wants another length begins anew. `labels_digest` is the SHA-256 of the asker's labels, each once, sorted by their bytes, as a list in canonical form; without a right, or with one that has none, it is that of the empty list. A new right with the same labels goes on with the old cursor. The digest does not name the labels, but whoever can guess them can check his guess, so a cursor is
+no place to keep them secret from its bearer. **That the cursor carries this digest is a working assumption** (VD-90).
 
 **SPEC-PLAN-22.** A plan beyond a limit of section 2 MUST be refused as `invalid` before any work is done on it.
 *Why:* a limit that is checked late protects nothing.
