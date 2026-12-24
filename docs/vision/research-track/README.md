@@ -4,7 +4,7 @@
 
 ## What it is, and what it is not
 
-It holds what others have published on five questions that matter to this engine, and for each a question that a run could refute.
+It holds what others have published on six questions that matter to this engine, and for each a question that a run could refute.
 
 - **It is research.** Nothing here is a design, a decision, a promise or a plan with a date. The design is in [design/](../design/README.md), decisions in [decisions.md](../decisions.md).
 - **Nothing here is adopted.** A hypothesis that passes becomes a proposal like any other and goes its [usual way](../governance.md).
@@ -23,10 +23,12 @@ It holds what others have published on five questions that matter to this engine
 | [hyp-3-vectors-by-cost.md](hyp-3-vectors-by-cost.md) | A scan of bytes that proves its answer; what vectors cost by size |
 | [hyp-4-stop-and-go-on.md](hyp-4-stop-and-go-on.md) | What is final in a stopped answer, and what a token must bind |
 | [hyp-5-a-stop-that-is-proved.md](hyp-5-a-stop-that-is-proved.md) | When unread parts cannot change the outcome of a stated goal, and what proving that saves |
+| [sources-5-resources-and-control.md](sources-5-resources-and-control.md) | Sharing memory and work among many, and limits that adapt; read for [S8-T18](../../tasks/S8-T18.md) |
+| [hyp-6-a-target-that-moves.md](hyp-6-a-target-that-moves.md) | Whether a controller that moves one limit beats plain settings |
 | [benchmark-protocol.md](benchmark-protocol.md) | Total resources for each correctly grounded answer |
 | [papers.md](papers.md) | Three directions a paper could take, and what would end each |
 
-The four files of sources together are the table of related work. No joined copy is made.
+The five files of sources together are the table of related work. No joined copy is made.
 
 ## Where each hypothesis stands today
 
@@ -37,6 +39,7 @@ The four files of sources together are the table of related work. No joined copy
 | **HYP-3** | Can a scan of bytes prove that its answer is the exact one, reading one full vector in a hundred? | Registered. Not begun. One paper to be read whole first | Read FEXIPRO (SIGMOD 2017), the close counterpart found at the test; the program's arithmetic on invented vectors (3a) |
 | **HYP-4** | Is the first page final after a quarter of the work, and can the rest go on without a changed bit? | Registered. Not begun. It stands on HYP-1 | The count over ranges on the invented tree (4a) |
 | **HYP-5** | Over many parts, some dear to ask, does a proved stop cost 25 % less than the plain way, and is it never wrong? | **Not decided.** The run of 24 Dec 2026 ([5a, as run](hyp-5-a-stop-that-is-proved.md#5a-as-run)) says *refuted* on its grid: under 10 % less cost in every dear cell, no outcome wrong. But that grid held the warning word in 1 file of 5 in 64 of 66 dear cells, by the orchestrator's ruling, and that decided it. Where the word is rare in a part and the asked words stand together the same program saves 48 to 81 %, and over the page's whole table the marks say *open* ([after the test](hyp-5-a-stop-that-is-proved.md#5a-after-the-test)). The rule itself is **published** and needs no proof from us | A count on a real, public collection: how often is a warning word rare in a part? Only then a second run, fixed beforehand. The count on invented parts (5a): [proved_stop.py](../../../scripts/research/proved_stop.py) ([test](../../../tests/test_research_proved_stop.py)) |
+| **HYP-6** | Where the free room changes while a host runs, does a controller of one number finish 15 % more on time than the best plain way? | Registered. **Not begun; nothing run.** Only the reservations under it were gone through as a model ([resources across work](../design/resources-across-work.md#what-the-model-showed)) | The simulator with a clock of its own (6a) |
 
 ## Backlog, from pull request 36
 
