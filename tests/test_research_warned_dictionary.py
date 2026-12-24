@@ -50,7 +50,7 @@ HAND = [
     post(2, 12, "<p>zqxo</p>\n<pre>zqyo</pre>", closed="2024-01"),
     post(3, 13, "<p>zqxo</p>", closed="2023-05"),
     post(4, 13, "<p>zqyo</p>"),
-    post(5, 14, "<p>zqxo zqyo</p>"),
+    post(5, 14, "<p>zqxo zqyo</p>", score=0),     # nought is not below nought
     post(6, 14, "<p>zqot</p>", score=-1),
 ]
 
