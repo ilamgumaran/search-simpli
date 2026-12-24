@@ -277,11 +277,15 @@ pub const Engine = struct {
         options: hybrid.SearchOptions,
         trace: ?*hybrid.Trace,
     ) ![]hybrid.Result {
-        // `queryTraced`, through a pointer the optimiser does not follow. A
-        // second direct call of it changes the code compiled for a query
-        // without `collapse` (with Zig 0.16.0, ReleaseFast, a `content`
-        // query was about 5 % slower on natural text; docs/tasks/S6-T27.md,
-        // the report's table of steps). Measure before making it direct.
+        // `queryTraced`, through a pointer the optimiser does not follow. With
+        // Zig 0.16.0, ReleaseFast, the compiler has at least two forms of
+        // `queryTraced`'s code, and an edit near it can choose the slower one
+        // for a query without `collapse`: a second direct call did (`content`
+        // 3.5 to 10 % longer), and so did one unreachable line added to
+        // `queryTraced` itself, in a build without this function. The pointer
+        // is one edit that chose the faster form in this build, not a cure
+        // (docs/tasks/S6-T27.md, the Test of 23 Dec 2026, finding 1). Time the
+        // shipped library after any edit here.
         var ranking: *const @TypeOf(Engine.queryTraced) = &Engine.queryTraced;
         std.mem.doNotOptimizeAway(&ranking);
         const count = engine.documents.len;
