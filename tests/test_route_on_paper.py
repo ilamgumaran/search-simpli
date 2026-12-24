@@ -127,6 +127,18 @@ class Pieces(unittest.TestCase):
         self.assertIsNone(route.required_word(["e"], held, 2000, 1000))
         self.assertIsNone(route.required_word([], held, 2000, 1000))
 
+    def test_a_question_whose_rarest_word_no_text_holds_is_in_neither_set(self):
+        class Held:
+            texts = 2000
+
+            def holding(self, word):
+                return {"often": 50, "rare": 1, "never": 0}[word]
+
+        sets = route.draw_questions([["often", "never"], ["often"], ["rare"], []], Held(), {"questions": 5})
+        drawn = sets[route.MAIN_THRESHOLD]
+        self.assertEqual(drawn["without"], [["often"]])
+        self.assertEqual(drawn["with"], [(["rare"], "rare")])
+
     def test_full_search_ranks_and_breaks_ties_by_number(self):
         postings = {"x": ([0, 1, 2], [1, 3, 1]), "y": ([3], [1])}
         lengths = [4, 4, 4, 4]

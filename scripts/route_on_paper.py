@@ -19,7 +19,7 @@ What is fixed before a run (docs/vision/h0-route-on-paper.md says the same):
 
 * a text is one post that has an owner; the Community account (id -1) is not an owner;
   an owner is one user of one site, named by a digest; a question's text is its title
-  and body, another post's its body;
+  and body, another post's its body; as a question it is asked by its title alone;
 * from a body, every run `<...>` becomes a space and then the character references are
   decoded; the words are those of the specification's reference analyser;
 * owners with 20 texts or more, drawn by digest; 200 texts of each at the most, drawn
@@ -435,14 +435,15 @@ def questions_of(work: Path, sites: list, chosen: dict) -> tuple:
 
 
 def draw_questions(pool: list, index: Index, settings: dict) -> dict:
-    """For each threshold the first questions with a required word; for the main one also without."""
+    """For each threshold the first questions with a required word; for the main one also without.
+    A question whose rarest word no text holds is in neither set; it is only counted."""
     want = settings["questions"]
     sets = {}
     for one_in in THRESHOLDS:
         with_word, without = [], []
         have = 0
         for q in pool:
-            if not q:
+            if not q or min(index.holding(w) for w in q) == 0:
                 continue
             word = required_word(q, index.holding, index.texts, one_in)
             if word is None:
