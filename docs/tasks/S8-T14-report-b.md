@@ -37,7 +37,7 @@ Each was made by a small Python program that replaces exact strings, each of whi
 
 - **[The store, section 6](../vision/design/store.md#6-bounds):** one sentence after the claim it corrects.
 - **VQ-341** (the margin), **VQ-342** (the order of writes on Apple devices), **VQ-343** (two parts or segments, and the target for bytes written), **VQ-344** (what counts say once a search skips), in [the open questions](../vision/open-questions.md), with one sentence in the paragraph that says where rows came from.
-- **F-114** in [the failure register](../vision/failure-register.md). F-80 is near it: "an upper bound was rounded down". I judged that it does not cover this. Its limit is "bounds are rounded up", and this fault passes that limit, since rounding up by one unit leaves up to about three.
+- **F-114** in [the failure register](../vision/failure-register.md). F-80 is near it: "an upper bound was rounded down". I judged that it does not cover this. Its limit is "bounds are rounded up", and this fault passes that limit, since a corner rounded up by one unit in the last place can still lie below a real score.
 
 **Two files outside my list had to change,** because a test of the repository counts the failures: [by failure](../vision/test-plan/by-failure.md) got a row for F-114 and its count (114; 98 with a test, 16 with none), and `docs/vision/README.md` its number of ways to fail (113 to 114). Nothing else moved in either. If another branch files a failure too, these counts meet at the merge.
 
