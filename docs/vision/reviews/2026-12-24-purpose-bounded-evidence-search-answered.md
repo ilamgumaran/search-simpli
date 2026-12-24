@@ -32,6 +32,8 @@
 
 **The first exact goal we chose:** *in the files this asker may see under one folder, is there one passage that holds all the words asked, and does its file hold a word the host named as a warning?* It is registered as [HYP-5](../research-track/hyp-5-a-stop-that-is-proved.md), against plain rivals that may win.
 
+**The first step has been run, and it refutes the hypothesis** *(added by the orchestrator after the run, 24 Dec 2026)*. A program by a second hand counted 120 kinds of invented worlds, three times over. By the marks registered beforehand: the proved stop cost under 10 % less than the plain way wherever asking a part is dear, 0.5 % over all such cells, 6.4 % in the best one; no outcome was wrong. Inside one index it cost 1 % more. The reason, as the builder reads it: a part of some twenty files nearly always holds the warning word somewhere, so its card can seldom rule it out. The result is in [HYP-5](../research-track/hyp-5-a-stop-that-is-proved.md#5a-as-run). It is a count on invented data and says nothing of real folders.
+
 **What only the maintainer can decide:** [section 8](#8-for-the-maintainer). Nothing waits for it, and the first step needs no decision.
 
 ## 2. The comments, statement by statement
