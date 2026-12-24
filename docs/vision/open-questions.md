@@ -4,7 +4,7 @@
 
 "Who": **M** the maintainer's to answer; **T** a test or measurement can answer; **R** more reading can.
 
-**The numbers.** VQ-01 to VQ-29 are the vision's, VQ-101 to VQ-118 the specification's, VQ-200 to VQ-216 the design's. The gaps are room that was left, not questions that were dropped.
+**The numbers.** VQ-01 to VQ-29 are the vision's, VQ-101 to VQ-121 the specification's, VQ-200 to VQ-216 the design's. The gaps are room that was left, not questions that were dropped.
 
 ## Where this draft reads the brief in its own way
 
@@ -67,7 +67,7 @@ What two instances must agree on, and what is not known of it.
 | VQ-103 | How often does the bound from the plan alone say `yes` where nothing would have changed? If nearly always, the flag is noise | T | Judged sets cut in parts, with parts left out | SPEC-ANSWER-15 |
 | VQ-104 | May a required word be met by the title alone, as here? | T | The J2 questions and a shop's | SPEC-PLAN-08 |
 | VQ-105 | How does a document larger than one message travel to a copy? | T | Pieces with a hash each; design with the copies | Option `copies` |
-| VQ-106 | Are the rules of [part 13](spec/13-passages.md) complete, so that two builders cut one file alike? They are written down now; no vector and no second program has tried them | T | Vectors from the chunking goldens, and a second cutter written from the text alone | A second implementation that indexes files |
+| VQ-106 | Are the rules of [part 13](spec/13-passages.md) complete, so that two builders cut one file alike? They are written down now. One cutter written from them agreed with the reference on 117 goldens and 20,000 random texts, but by an author who knew the code; there is no vector | T | Vectors from the chunking goldens, and a second cutter written from the text alone | A second implementation that indexes files |
 | VQ-107 | How is a place given in things without lines: a page, a second in a recording, a cell? | M | Look at what hosts can say | PDF and other formats |
 | VQ-108 | `sequence` and `data_digest` tell that *something* changed, also when only hidden documents did. Is that acceptable? A sequence per set of labels would close it and cost much | M, T | Work out the cost | Shared collections |
 | VQ-109 | Which signature and which form of key? | R, M | A reader who knows the field. Not chosen here on purpose | Option `signed`, every realm |
@@ -80,8 +80,11 @@ What two instances must agree on, and what is not known of it.
 | VQ-116 | The engine lets one question have more words, groups and filters than a message may carry. How many real questions are refused by that? | T | Count over the project's question sets, with near spellings | H |
 | VQ-117 | Folders with rights of their own (*roots*) do not travel: a right between instances names labels only. Is a label for each root enough? | M, T | The rights matrix with roots written as labels | H1 |
 | VQ-118 | What do whole numbers from −127 to 127 cost in quality against binary32, and is a dot product of vectors of length 1 the same order as today's cosine? | T | One judged set, both forms, with the host's own model | VD-58, C4 |
+| VQ-119 | How is a record of a catalogue cut, and what does its cutter's name fix? The vectors use the name `record-v1` and no text says what it means. The design cuts above 1,600 characters | M, T | Written as a rule when step D1 is cut, with vectors | D1 |
+| VQ-120 | How does a *file* become a document: which fields, a title from its name by which rule, a key when an index has several roots, what of bytes that are not UTF-8? [Part 13](spec/13-passages.md) starts from a text and does not say | M, T | Written from the engine's rules (`title-field-v1`, `path-tokenizer-v1`); then one folder through two programs | A second implementation that indexes files, VQ-106 |
+| VQ-121 | One line of any length is one passage: a file without line breaks gives a passage of its whole size, longer than a message may be. Cut such lines, or refuse them on the way? | T, M | Count lines over 1,600 characters in real folders; a new cutter's name, since it changes passages | A second cutter; `fetch` |
 
-VQ-113 to VQ-118 were found when the specification and the design were made one.
+VQ-113 to VQ-121 were found when the specification and the design were made one.
 
 ## Questions of the design
 

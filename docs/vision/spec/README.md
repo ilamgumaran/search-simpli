@@ -20,7 +20,8 @@ Begin with [part 1](01-scope-and-conformance.md); it needs no knowledge of searc
 | [10. Hardware](10-hardware.md) `SPEC-HW` | Faster ways that change nothing | 6 |
 | [11. Versions and change](11-versions.md) `SPEC-VERS` | How all this may change | 7 |
 | [12. What this specification leaves free](12-left-free.md) `SPEC-FREE` | What everyone may do as they like | 3 |
-| | | **158** |
+| [13. How documents are cut into passages](13-passages.md) `SPEC-PASS` | Lines, windows, headings, fences: the two cutters of today | 12 |
+| | | **170** |
 
 | Beside them | |
 | --- | --- |
@@ -29,7 +30,7 @@ Begin with [part 1](01-scope-and-conformance.md); it needs no knowledge of searc
 | [`reference/`](reference/) | `model.py`, the first reader of the vectors; `doors.py`, which counts where bits can part |
 | [Conformance of today](conformance-of-today.md) | What `search-simpli` 0.13.24 does, does otherwise and lacks |
 | [Decisions](../decisions.md#asked-by-the-specification) | VD-30 to VD-40, for the maintainer. **VD-37 first**: two principles meet |
-| [Open questions](../open-questions.md#questions-of-the-specification) | VQ-101 to VQ-118 |
+| [Open questions](../open-questions.md#questions-of-the-specification) | VQ-101 to VQ-121 |
 | [Test plan](../test-plan/by-rule.md) | For every rule, how the *engine* would be tested against it |
 
 ## Running it

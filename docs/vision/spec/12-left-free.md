@@ -31,7 +31,7 @@ Whoever reads the documents of our engine sees many choices: one file per genera
 *Why:* trials are how the next version is found.
 *Test:* not testable by vector: by reading a claim.
 
-**Two choices that look free and are not.** The **cutter**: passages are counted and scored, so two instances that share a list must cut alike. And the **length** of a field: storing it rounded, as some engines do to save room, changes the score.
+**Two choices that look free and are not.** The **cutter**: passages are counted and scored, so two instances that share a list must cut alike ([part 13](13-passages.md)). And the **length** of a field: storing it rounded, as some engines do to save room, changes the score.
 
 ## If a decision is taken otherwise
 

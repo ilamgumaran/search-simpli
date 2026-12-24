@@ -16,7 +16,7 @@
 | 05 private key | **No**: the path is the key and stands in every answer | `citation` in `search_knowledge.result.schema.json` |
 | 06, 08, 09 content hash, two versions | **Other**: SHA-256 of a file's bytes, for integrity and for spotting change; not in ranked answers | `zig/src/core/source_v2.zig` |
 | 07, 12 typed values, side values | **No** | No such field in the contracts |
-| 10 named cutter | **Yes** in the index, **no** in a question | `chunking` in `build_index`, `src/search_platform/core.py` |
+| 10 named cutter ([part 13](13-passages.md)) | **Yes** in the index, **no** in a question | `chunking` in `build_index`, `src/search_platform/core.py` |
 | 11, 13, 14 partitions and their changes | **Other**: whole generations with rising numbers, no term, no owner's name | [`generation-lifecycle.md`](../../generation-lifecycle.md) |
 | 15 origin down to the lines | **Yes** within one instance: path, lines, section, generation. **No** owner or term | `citation`, `section_path`, `index` in the result schema |
 | **Text** 03 to 07 | **Yes**, by reading, and by the model's vectors against the Python reference | `zig/src/core/analyzer_v2.zig`, `unicode_tables.zig` (13.0.0) |

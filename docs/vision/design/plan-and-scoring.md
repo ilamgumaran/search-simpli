@@ -38,6 +38,7 @@ New core file `plan.zig`. A plan is one block, owned by the caller, never change
 ```
 Plan
   scoring        u16        1 = bm25-w1
+  shared         Names      collection, fields_version, analyzer, cutter, counts_version: what a leaf must share
   k              u16        1..1000 (the C ABI keeps 1..100 for now)
   k_long         u16        the longer list for steps done only at the asker (first value 2k)
   channels       u8         bits: words, names, meaning
@@ -53,21 +54,21 @@ Plan
   score_step     f32        0 = exact score
   group_cap      ?Cap       null today
   after          ?Cursor    null = first page
-  budget         Budget     work the leaf may spend; zero = no limit
 
 Group   { first u32, count u16, need u8, flags u8 }                          8 bytes
 Member  { text_start u32, text_length u16, reason u8, reserved u8,
           body f32, title f32, name f32 }                                   20 bytes
 ```
 
-- `need`: `may` or `must`. Today every group is `may`.
-- `reason`: typed, folded, verb form, near spelling, synonym. It exists for the explanation of a result and never touches the score.
+- `need`: `should` or `must`. Today every group is `should`.
+- `reason`: typed, folded, verb form, near spelling, synonym. It exists for the explanation of a result and never touches the score. A message has no field for it: it stays with the asker, who made the plan, and is not part of the plan's id.
+- **What a leaf may spend is not in the plan.** Time and budget stand beside it, in the request ([part i](instance-among-others.md#the-leafs-budget)), as in the specification's messages. Else a second try with more time would be another plan, and page two would not follow page one.
 - `body`, `title`, `name`: **the finished weight** in that field: rarity × member weight. 0 means "do not look there".
-- The plan carries the names of the rules it was made by (`analyzer-v2`, `fold-groups-v3`, `fuzzy-v1`, `title-field-v1`). A leaf with another analyser refuses (part d of the specification, *the plan*).
+- The plan carries what a leaf must share: `scoring`, collection, `fields_version`, `analyzer`, `cutter` and `counts_version`. A leaf with another one refuses (SPEC-PLAN-05, SPEC-PLAN-06). How the words were found (`fold-groups-v3`, `fuzzy-v1`, `title-field-v1`) concerns only the planner: it stands in the local report, and in a message under `extra`, which has no effect.
 
 **Size** *(arithmetic)*: a question of 8 words with 3 members each: 8 × 8 + 24 × 20 + about 200 bytes of text + 80 fixed = about 830 bytes. It lives in the request's own memory, as the resolved words do today.
 
-**Limits.** In memory none beyond `u32` counts: a local question is as long as it is today. Where a plan **arrives as bytes** (from phase 6): at most 256 groups, 4,096 members, 64 KiB of text; above that `too_expensive`. Every number is checked on arrival: finite, not negative, `k1 ≥ 0`, `0 ≤ b ≤ 1`, averages above 0 wherever a weight in that field is above 0. Otherwise `invalid`.
+**Limits.** In memory none beyond `u32` counts: a local question is as long as it is today. Where a plan **arrives as bytes** (from phase 6), the limits are the specification's ([part 4](../spec/04-plan.md)): 64 groups of 32 words each, 32 filters and so on. A plan over one of them, or with a number outside its range there, is `invalid`, not `too_expensive`: that word is for a well-formed plan that costs too much *here*. So a local question of more than 64 words cannot be sent ([VQ-116](../open-questions.md)).
 
 ### Making a plan
 
@@ -98,7 +99,7 @@ Steps:
 5. Averages: `f32(total) / f32(units)`, the formula of `scope.zig` now.
 
 **The logarithm.** `idf = ln(1 + (N − df + 0.5) / (df + 0.5))`. The argument is computed in `f32`, as today. The logarithm itself is a **function of our own** in `plan_math.zig`, about 40 lines: take the number apart into exponent and fraction by its bits, then a fixed series of additions, multiplications and divisions in `f64`,
-in a written order, rounded once to `f32`. So two planners with the same counts make the same weights on any machine, and no scoring depends on the platform's `logf`, whose last bits [differed between two builds](../zig-feasibility.md#4-the-same-score-on-every-machine).
+in a written order, rounded once to `f32`. The specification asks only that the logarithm be rounded once, and lets two askers differ in the last bit (SPEC-SCORE-14); a plan names its weights, so nothing depends on it. **This engine keeps the stricter promise for itself** ([VQ-114](../open-questions.md)): two of its planners with the same counts make the same weights on any machine, and no scoring depends on the platform's `logf`, whose last bits [differed between two builds](../zig-feasibility.md#4-the-same-score-on-every-machine).
 
 ### The kernel
 
@@ -113,9 +114,9 @@ All in `f32`, evaluated exactly as bracketed, no fused multiply-add, `k1 + 1` wo
 
 **Moving the member's weight into the plan changes no bit.** Today a member's part is `m × ((idf × …) / …)`. In the plan it is `((m × idf) × …) / …`. All `m` in use are 1.0 or 0.5, and halving a binary number is exact. A later rule with, say, 0.8 is no trouble either: it has no "before" to equal.
 
-**One loop for all callers.** `leaf.zig` holds `run(index, plan, scope, out) !void`:
+**One loop for all callers.** `leaf.zig` holds `run(index, plan, scope, limits, out) !void`, where `limits` is the request's budget, zero for none:
 
-1. Look each member's text up in this index's dictionary. Not there: drop it. A `must` group with no member left: the answer is empty.
+1. Look each member's text up in this index's dictionary. Not there: drop it. A `must` group with no member left in the body and in the titles: the answer is empty (SPEC-PLAN-08: a title may meet it).
 2. Open the lists (from the encoded lists after S6-T48, through its cursor).
 3. Walk them together, one passage at a time, lowest first, as `SparseScorer.next`.
 4. In the plan's group order: the group's best part (compare, keep the larger); add it to the sum, which starts at 0.
@@ -138,9 +139,9 @@ It is added to the file's best visible passage, or stands alone on the file's fi
 
 One comparison function, used by the leaf, the join and every merger:
 
-`score step (if the plan has one) → order values → score → record path, bytes → content hash of the file → passage's position in its file → partition key`
+`the entries of the plan's order, one after another → score, unless an entry was it → key, bytes → document hash → passage's number`
 
-The hash decides only when two parts hold different states of one path. Within one index a path stands once, so it is never read there. `(record path, position)` is what `document_index` means in a folder index now, so **no tie moves** there. In an index made by `import-json` the records may lie in any order; there an exact tie may change once.
+This is SPEC-MERGE-02. A shop's "step, then its own figure" is two entries of `order`. **The partition is not in it:** it chooses only which of two equal copies is kept. The key is the file's path, with its root before it where an index has more than one root. The hash decides only when two parts hold different states of one key. Within one index a key stands once, so it is never read there. `(key, position)` is what `document_index` means in a folder index now, so **no tie moves** there. In an index made by `import-json` the records may lie in any order; there an exact tie may change once.
 
 ### Concurrency
 

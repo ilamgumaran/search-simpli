@@ -47,10 +47,10 @@ Ranked { partition u32, channel u8, sorted_by u8, exact bool,
          items []Item, extra []Extra }
 Item   { score f32, position u32, path_start u32, path_length u16, step_or_flags u16,
          partition u32, group u64 }                                                32 bytes
-Extra  { order values i64 × 2, content key u64, counts per group for the explanation }   only if asked
+Extra  { order values i64 × 8 at most, hash [16], counts for each word found }     where the plan or a message needs them
 ```
 
-`Item` is small and always the same; everything seldom used stands in `extra`. S6-T27 measured what a grown result record costs, and this keeps to its lesson.
+`Item` is small and always the same; everything seldom used stands in `extra`. S6-T27 measured what a grown result record costs, and this keeps to its lesson. Two rules of the specification come on top. In a **message** every hit of the word channel carries its counts and lengths (SPEC-ANSWER-05, SPEC-ANSWER-07), so they are gathered for the hits that are sent, never for those that lost. And `group` is a short hash for speed only: equal hashes are compared by their text before a hit is dropped.
 
 ### Joining: `merge.zig`
 
@@ -58,9 +58,9 @@ Extra  { order values i64 × 2, content key u64, counts per group for the explan
 
 1. Check that all lists were made under this plan (its hash), sorted, no longer than asked, all numbers finite. One that is not: drop it and mark its partition `invalid`.
 2. Take the best head, again and again, under **the one comparison** of part a: at most k items (or `candidate_k` for a channel that is joined by rank later).
-3. **Doubles:** the same `(path, content hash, position)` twice: keep the first and name the other place in `also_at`. **Never by path alone.** That matters at once: every folder index made without roots uses `r-legacy` and bare paths, so two libraries on one phone both hold `readme.md` ([F-95](../failure-register.md#inside-one-engine-added-by-the-design)).
+3. **Doubles:** the same `(key, document hash, passage)` twice: keep the one whose partition name is first by its bytes, and name the others in `also_at`, at most eight (SPEC-MERGE-03, SPEC-ANSWER-08). Not "the first that came": that would change with the order of arrival. **Never by path alone.** That matters at once: every folder index made without roots uses `r-legacy` and bare paths, so two libraries on one phone both hold `readme.md` ([F-95](../failure-register.md#inside-one-engine-added-by-the-design)).
 4. **Cap:** as [part e](commerce.md): at most *c* of a group.
-5. `best_not_sent` = the largest among the lists' own and the first item cut here.
+5. `best_not_sent` = the largest among the lists' own and the first item cut here. It stays inside; a message carries it only as the bound of a part that is `partial` or missing (`missing_bound`).
 6. The parts' coverage is added up.
 
 Lists of lists join the same way, in any shape. The work is about *(items returned) × log(lists)*; for 7 lists of 100 a few microseconds *(guess)*.
@@ -69,7 +69,7 @@ Lists of lists join the same way, in any shape. The work is about *(items return
 
 ### Finish, once
 
-In this order, only at the asker: join channels by rank; the second cap over the longer list (`k_long`), giving `exact: false` if it runs out; placed results; then text for the winners from their own handles.
+In this order, only at the asker: join channels by rank; the second cap over the longer list (`k_long`), giving the reason `cap_ran_out` if it runs out; placed results; then text for the winners from their own handles.
 
 ### What was not searched
 
@@ -77,15 +77,15 @@ In this order, only at the asker: join channels by rank; the second cap over the
 PartReport { partition u32, state u8, generation u64, exact bool, best_possible f32, files Coverage }
 ```
 
-States, the vision's words: `answered, skipped_cannot_match, not_asked, too_old, late, unreachable, refused, version_mismatch`; and two from the draft specification's model: `partial` (stopped on its budget) and `invalid`. In one process a damaged index that would not open is `unreachable`, one with another analyser `version_mismatch`. **The sum must be the number of indexes the caller named.** Inside each, the file states of [part d](evidence.md).
+The ten states are the specification's (SPEC-ANSWER-10): `answered`, `partial` (stopped on its budget), `skipped`, `not_asked`, `too_old`, `late`, `unreachable`, `refused`, `mismatch`, `invalid`. In one process a damaged index that would not open is `unreachable`, one with another analyser `mismatch`. `exact` is never false by itself: `why_not_exact` names each reason (SPEC-ANSWER-09). **The sum must be the number of indexes the caller named.** Inside each, the file states of [part d](evidence.md).
 
-`missing_could_change_answer`: false only if for each missing part a bound is known and lies below the k-th result. In one process no bound is known for an index that did not open, so it is true.
+`missing_could_change`: `no`, `no_as_of_cards` or `yes` (SPEC-ANSWER-15). In one process no card is known for an index that did not open; the bound from the plan alone holds, and is seldom below the k-th result. So it is nearly always `yes`.
 
-`require_complete` with a part missing: error `INCOMPLETE`.
+`require_complete` with a part missing: error `INCOMPLETE`. This is a wish of the local caller and an error of the local call; no message knows it.
 
 ### Pages
 
-`Cursor { plan_id [32], states digest [32], last Item key, groups []{key u64, shown u8} }`, given to the caller as text. The next page is the same plan with `after`: each leaf offers only what comes after the last place, and nothing from full groups. If any index has another generation than in the digest, the answer is still given and marked `moved: true` (a single index's `find` keeps refusing, as now). At most 1,000 results deep; beyond that: `scan`, `find` or an export.
+The cursor is the specification's (SPEC-MERGE-09): the plan's id, the place of the last result **without its partition**, each group shown *by its name* with its number, and `data_digest`; given to the caller as text. The next page is the same plan with `after`: each leaf offers only what comes after the last place, and nothing from full groups. If any index has another generation than in the digest, the answer is still given, with `moved` among its reasons (a single index's `find` keeps refusing, as now). At most 1,000 groups may have been shown; without a cap there is no such end, but the design stops at 1,000 results as well; beyond that: `scan`, `find` or an export.
 
 ### The calls
 

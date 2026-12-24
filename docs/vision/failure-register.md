@@ -151,7 +151,7 @@ From the [engine's design](design/README.md); the letter names its part. These r
 | F-98 | The table of paths names a kernel that crashes on a new processor | The process dies in the self-check | Self-check results from every device tried | Features are asked of the system first; the plain path runs until the check has passed; `off` always works ([h](design/machine.md)) | A processor that lies about itself |
 | F-99 | A thread count from the host is higher than the memory allows | Killed by the phone's system | The highest point with 1, 2 and 8 threads under one budget | The number of threads is cut by the memory budget first ([h](design/machine.md)) | The budget itself may be set too high |
 | F-100 | The host's transport delivers an answer twice or out of order | A partition counted twice | The simulator repeats and reorders | Each request has an id; the node's record of it takes one answer ([i](design/instance-among-others.md)) | None known |
-| F-101 | A leaf stops on its budget and its partial list looks whole | A good result is missing with `exact: true` | A budget cut at every step of the walk | A stop by budget marks the partition `partial` with the best score it might still have had ([i](design/instance-among-others.md)) | A bound that says `yes` nearly always (VQ-103) |
+| F-101 | A leaf stops on its budget and its partial list looks whole | A good result is missing, and the report counts the partition as `answered` | A budget cut at every step of the walk | A stop by budget marks the partition `partial` with the best score it might still have had ([i](design/instance-among-others.md)) | A bound that says `yes` nearly always (VQ-103) |
 
 ## People and process
 

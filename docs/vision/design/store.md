@@ -145,7 +145,7 @@ Needed to weigh words without betraying hidden documents ([VD-03](../decisions.m
 
 ### 5. Origin
 
-A generation number orders one index's states. For several instances two more facts are needed: whose index, and which owner's term. **Kind 16**, 64 bytes: magic and version (16), partition id (16 random bytes, **given by the host**, never made by the core), owner's key (32); `term` and `sequence` stand in the entry's two counts, and sequence = generation.
+A generation number orders one index's states. For several instances two more facts are needed: whose index, and which owner's term. **Kind 16**, 64 bytes: magic and version (16), partition id (16 random bytes, **given by the host**, never made by the core; in a message it is a name in text, so these bytes in hexadecimal after a kind and a colon), owner's key (32); `term` and `sequence` stand in the entry's two counts, and sequence = generation.
 A lone phone has none. Its files stay equal between two builds, as they could not with a random number inside.
 
 ### 6. Bounds

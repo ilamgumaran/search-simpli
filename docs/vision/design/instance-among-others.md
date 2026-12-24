@@ -46,7 +46,7 @@ flowchart TB
 ### One question's record
 
 ```
-Ask    { id [16], plan, parent, deadline_ms, depth_left u8, width u16, asked []Child, list Ranked, coverage }
+Ask    { id (text, 1 to 128 characters), plan, parent, deadline_ms, depth_left u8, width u16, asked []Child, list Ranked, coverage }
 Child  { peer u32, partitions []u32, sent_ms, state u8 (waiting, answered, late, lost, refused), hedged bool }     24 bytes + partitions
 ```
 
@@ -55,7 +55,7 @@ Bounds: at most 256 open asks, 4,096 children in all, bytes kept under one limit
 ### Steps of a node
 
 1. **Admit.** Version known? Right valid (below)? Plan within limits? Time left? Else a refusal by its name, before any work.
-2. **Split** the named partitions: own; cannot match by card (`skipped_cannot_match`); too old for the request; no copy reachable; the rest to children.
+2. **Split** the named partitions: own; cannot match by card (`skipped`); too old for the request; no copy reachable; the rest to children.
 3. **Shape.** Width F = the smallest of: bytes it may receive ÷ (k × 200), merging it can do in time, connections allowed, policy (first value 100, phone 8). Rest ≤ F: ask directly. More: group by cell and hand each group to one strong member, chosen by rendezvous hashing of (question, cell). **So the network, not a setting, decides the levels.**
 4. **Time.** Child's time = own remaining − the measured way there − a share for merging, 20 % at first.
 5. **Run** own partitions.
@@ -65,7 +65,7 @@ Bounds: at most 256 open asks, 4,096 children in all, bytes kept under one limit
 
 ### Messages by name
 
-The specification's part *messages* defines them; here is who uses them: `hello` (versions, limits, role), `words` (counts for a planner), `search` (plan, partitions, time left, depth → list, coverage), `fetch` (winners' text within a byte budget), `cancel`, `card`, `segments`/`segment`, `erase`/`erased`. JSON first (VD-19). A node ignores nothing it does not know in a plan: `cannot_run_plan` (VD-17).
+The specification's [part 8](../spec/08-messages.md) defines them; here is who uses them: `hello` → `instance_card` (versions, limits, role), `words` → `word_counts` (for a planner), `search` → `answer` (plan, partitions, time left, depth → list, coverage), `fetch` → `text` (winners' text within a byte budget), `cancel`, `cards` → `partition_cards`, `changes` → `changed` (documents for a copy), `erase` → `erased`, and `refusal`. **Segments have no message yet:** how files of an index travel between two of *our* instances is this engine's own affair, and is designed with part g. JSON first (VD-19). A node ignores nothing it does not know in a plan: `cannot_run_plan` (VD-17).
 
 ### The leaf's budget
 
@@ -74,7 +74,7 @@ Budget { time_ms u32, postings u64, bytes u64, class u8 (typed, collecting, back
 ```
 
 - The search loop looks at the budget every 4,096 postings; the host sets one flag to cancel. That is one add and one compare in the loop, and only in the budgeted copy of it: a local question without budget runs the plain one (S6-T27's lesson).
-- **Stopped by budget:** the list so far, `exact: false`, state `partial`, `best_not_sent` = the sum of the groups' largest possible parts (weight × (k1 + 1), title included, raised by a factor of 1 + 2⁻¹⁶ against rounding) ([F-101](../failure-register.md#inside-one-engine-added-by-the-design)).
+- **Stopped by budget:** the list so far and the state `partial`, which counts among the missing. (`exact` speaks only of what answered whole: SPEC-ANSWER-09.) And as its bound (`best_not_sent` here, `missing_bound` in the message) the sum of the groups' largest possible parts (weight × (k1 + 1), title included, raised by a factor of 1 + 2⁻¹⁶ against rounding) ([F-101](../failure-register.md#inside-one-engine-added-by-the-design)).
 - **Cost known ahead:** the sum of the lists' lengths, from the dictionary. Over the limit: `too_expensive`, before any work.
 - **Battery:** the *host* reports power and app state. `role` decides: a phone answers its circle only while its app is open (iPhone) or on power (Android), and is never a merger or helper (VD-16).
 
@@ -84,14 +84,14 @@ One queue for each class, short. When full: background work is refused first, th
 
 ### Rights, before ranking, at the leaf
 
-The host proves who is speaking and gives the core a **right**: `{realm, asker, on_behalf_of, roots, labels, plan_hash, not_after, signature_checked}`. The core trusts its host for the signature and nobody else. It checks the plan's hash, the end time and the audience, turns roots and labels into today's scope, and runs. A merger passes the right on unchanged and never uses its own.
+The host proves who is speaking and gives the core the **right** of the message, as [part 9](../spec/09-rights-ownership-freshness.md) has it (`plan_id`, `collection`, `asking`, `on_behalf`, `labels`, `for`, `wide`, `ends`, `issuer`, `signature`), and one word of its own: that the signature was checked. The core trusts its host for that and nobody else. It checks the plan's id, the end time and whom the right is for, turns the labels into today's scope, and runs. **Roots do not travel**; a root that needs a right of its own gets a label ([VQ-117](../open-questions.md)). A merger passes the right on unchanged and never uses its own.
 
 **Counts** are given per distinct *set of required labels* and only to a member allowed to hold them; a phone gets sums over the sets it satisfies.
 
 ### Cards
 
 ```
-Card { partition [16], term, sequence, files, passages, total length for each label set,
+Card { partition, term, sequence, files, passages, total length for each label set,
        ranges of values and dates, filter of words held (9.6 bits a word: 1 % false),
        for frequent words: (largest count, smallest length) }
 ```
@@ -101,18 +101,18 @@ Made from sections the store has (label counts, bounds, values), when it is publ
 ### Copies and their age
 
 - **Before segments:** a circle's helper holds copies by fetching the whole generation: 17.8 MB for 10,000 small files ([baseline](../../measured-baseline.md)), so not after each note, or the device sends *files* and the helper indexes them itself. The second is the design's choice for phase 6: it is `apply_changes`, which exists.
-- **With segments (phase 7):** `segments` lists names and checksums, `segment` sends one. A copy checks, writes, syncs, and switches by `MANIFEST`, exactly as a local update.
+- **With segments (phase 7):** the owner lists names and checksums, then sends one segment at a time, by two messages still to be designed. A copy checks, writes, syncs, and switches by `MANIFEST`, exactly as a local update.
 - Order of states: `(term, sequence)` from the origin section. A higher term wins; the old owner's writes are refused. Who becomes owner is decided by the host's realm service, not by the core.
 - Each answer names the state and its age; a request may set a largest age; older copies count as `too_old`.
 - **Erasure:** `erase` with keys; the node applies it as a removal, merges the segment that held it, and only then answers `erased`. A device that was off is asked again and listed as open until it confirms.
 
 ### Versions side by side
 
-`hello` tells the range of plan, message and scoring versions. A plan names one of each. A realm moves in three steps: all can read the new; the planner writes the new; the old is dropped. Partitions that cannot are `version_mismatch`, not silently lost.
+`hello` tells the range of plan, message and scoring versions. A plan names one of each. A realm moves in three steps: all can read the new; the planner writes the new; the old is dropped. Partitions that cannot are `mismatch`, not silently lost.
 
 ### Two-instance example *(invented)*
 
-A phone asks its circle: itself, a laptop (awake), a tablet (off). Plan made from own counts + the laptop's `words`. Own part 9 ms, laptop 40 ms, tablet never. At 300 ms: joined list; coverage known 3 = answered 2 + unreachable 1; `missing_could_change_answer: true`, "The tablet was off; last seen yesterday."
+A phone asks its circle: itself, a laptop (awake), a tablet (off). Plan made from own counts + the laptop's `words`. Own part 9 ms, laptop 40 ms, tablet never. At 300 ms: joined list; coverage known 3 = answered 2 + unreachable 1; `missing_could_change: yes`, "The tablet was off; last seen yesterday."
 
 ### Phase 8, outline
 

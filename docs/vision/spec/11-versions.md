@@ -9,7 +9,7 @@ Devices are updated at different times, and some never. So the rules must be abl
 | Thing | Name | Changes |
 | --- | --- | --- |
 | Scoring | `bm25-w1` | never; a change is a new name |
-| Analyser, cutter, vector model | `analyzer-v2` | never; same |
+| Analyser, cutter, vector model | `analyzer-v2`, `md-section-v1` | never; same |
 | Declaration of a collection | `fields_version` | by one, by its owner |
 | Protocol: messages and refusals | `major.minor`, now `0.2` | see below |
 | The suite of vectors | `0.2` ([what changed](vectors/README.md#changes)) | vectors are added; an expected value never changes in silence |

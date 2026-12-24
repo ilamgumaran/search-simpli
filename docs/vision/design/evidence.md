@@ -93,10 +93,10 @@ A file no one told the index about cannot be counted; the field `known_from` say
 - `filtered_out` and `unknown_time` stand beside this sum: those files were not asked for.
 - Complete is about **looking**, `left_out` is about **showing**. An answer can be complete with seven passages left out; the sentence says both.
 - `require_complete: true` and not complete: an error `INCOMPLETE` with the coverage part, no passages (assumes VD-04 as recommended).
-- Hidden files are not counted at all, not even as "some", unless the host asks the engine to say `undisclosed: true`.
+- Hidden files are not counted at all, not even as "some". Where the caller's rights are not known to cover everything, the answer says `undisclosed: possible`, **always**, whether or not anything was hidden (SPEC-ANSWER-16). It never says that something *was* hidden. The first text of this part made it a wish of the host; then its absence would have told something.
 - **A question for a number or a full list** ("how many contracts end in May"): the engine cannot tell it from others. The sentence always ends: "These are the best passages, not a full list." The way to full lists is `find`, `scan`, and later typed values ([part e](commerce.md)).
 
-**One vocabulary.** The states above are the only ones. The present names stay in their operations; a table in the contract maps each to one state. In a network the same words count partitions ([part i](instance-among-others.md)).
+**One vocabulary.** The states above are the only ones. The present names stay in their operations; a table in the contract maps each to one state. **They count files.** A network counts *partitions*, in ten other states ([part f](several-indexes.md#what-was-not-searched)); the two accounts stand side by side in an answer and are never added.
 
 **The sentence** is made from the numbers by a small table of rules with ids, in English. A host may write its own from the id and the numbers.
 

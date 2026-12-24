@@ -27,10 +27,11 @@ An index without values has neither the file nor the look.
 
 ```json
 {"op": "put_record", "root_id": "shop", "path": "p/8841", "title": "Trail boot Kestrel, blue",
- "text": "Waterproof leather boot …", "values": {"price": "89.90", "stock": 4, "brand": "Kestrel", "size": ["41", "42"], "product": "8841"}}
+ "text": "Waterproof leather boot …", "values": {"price": 8990, "stock": 4, "brand": "Kestrel", "size": ["41", "42"], "product": "8841"}}
 ```
 
-- A record becomes **one passage** (cut only above 1,600 characters, as text is). Its key is its record path. It has no lines; a result names the key.
+- `price` is 8990 with scale 2: a decimal is a whole number in every message and every plan (SPEC-DATA-07). A host may show 89.90; the engine never reads it.
+- A record becomes **one passage** (cut only above 1,600 characters, as text is; the name and rules of that cutter are not fixed: [VQ-119](../open-questions.md)). Its key is its record path. It has no lines; a result names the key.
 - `title` is stored as the first field of the record's text and marked, and feeds the title part in place of the file's name (`title_field.zig` takes the title from the record if there is one).
 - A shop's index is its own folder ([VD-57](../decisions.md)).
 
@@ -45,7 +46,7 @@ Given when the index is made, kept in `meta`, at most 64 fields. The type of a f
             {"id": 4, "name": "product", "type": "tag", "group": true}]}
 ```
 
-Types: `i64`, `decimal` (whole number and a fixed scale), `date` (days), `tag`, `yes_no`. No floating point: two shops must agree on 89.90. `search: true` also puts the value into the record's searchable text. `side: true` puts it into the second file.
+Types, by the specification's names ([part 2](../spec/02-data-model.md)): `whole`, `decimal` (whole number and a fixed scale), `day`, `instant`, `tag`, `yes_no`; whole numbers up to 2^53 − 1. No floating point: two shops must agree on 89.90. **`many: true` is this engine's own:** the specification has one value of a name for each document, so a question that filters, counts or groups by such a field runs here and cannot be sent ([VQ-113](../open-questions.md)). `search: true` also puts the value into the record's searchable text. `side: true` puts it into the second file.
 
 ### On disk: `HYBVAL01` (kinds 10 and 11 of [the store](store.md))
 
@@ -60,7 +61,7 @@ Header, 64 bytes: magic (8), version and flags (4), field count (4), record coun
 
 Everything is in **record order**, fixed width, so value *i* is read by one address. 100,000 items with ten fields: about 2 to 3 MB *(arithmetic)*.
 
-**Side values** have the same form in a file of their own. A price change writes that file, the state and `MANIFEST`; the rest is kept. 100,000 prices: 0.4 MB; a million: 4 MB. **It is a new small generation, not a write in place** ([VD-56](../decisions.md)); so a reader sees all old prices or all new ones. The answer gives `values_generation` and, if the host sent it, the prices' own time.
+**Side values** have the same form in a file of their own. A price change writes that file, the state and `MANIFEST`; the rest is kept. 100,000 prices: 0.4 MB; a million: 4 MB. **It is a new small generation, not a write in place** ([VD-56](../decisions.md)); so a reader sees all old prices or all new ones. The side values have a sequence number of their own (SPEC-DATA-12), which the answer gives, with the prices' own time if the host sent it.
 
 **Checked at open:** header, declaration, bounds of each part, counts. **At first use of a field:** every tag number inside the word list, runs rising. Then reads need no check.
 
@@ -74,9 +75,9 @@ Facet    { field u16, most u16 (first value 100), own_filter u8 (counts, left_ou
 Cap      { field u16, per_group u8 }
 ```
 
-Two field numbers are kept for files: `0xFF01` time of change, `0xFF02` first date found, both from the profile section. So files sort by date without a values file.
+The operations of a message (`is`, `in`, `not_in`, `below`, `above`, `at_most`, `at_least`, `exists`) become these four at the door. Two field numbers are kept for files: `0xFF01` time of change, `0xFF02` first date found, both from the profile section. So files sort by date without a values file. In a declaration they are two ordinary values, `modified` (`instant`) and `first_date` (`day`).
 
-Limits as bytes: 32 clauses, 1,024 values, 4 order keys, 16 facets. A field that the index does not have, or an operation its type does not know: refused by name (VD-17), never ignored. Tags in a plan are words; each leaf looks them up once in its sorted list. A tag it does not hold matches nothing.
+Limits are the specification's: 32 filters of at most 256 values, 8 order entries, 16 facets of at most 1,000 values or 100 ranges. A field that the index does not have, or an operation its type does not know: refused by name (VD-17), never ignored. Tags in a plan are words; each leaf looks them up once in its sorted list. A tag it does not hold matches nothing.
 
 ### The walk
 
@@ -93,9 +94,9 @@ For each match, after rights and before the top:
 
 A question without words (a category page) walks all records instead of lists; score 0; order by the order keys.
 
-**Facet counts** are kept in one `u32` array over the field's words: 10,000 brands are 40 KB. Above 65,536 words: a table by hash of those met. The answer gives the first `top` by count, ties by word, the total number of words, and the count not listed. On one index they are exact. In a join each part sends all when there are at most 1,024, else its first `4 × top` and the largest it left out.
+**Facet counts** are kept in one `u32` array over the field's words: 10,000 brands are 40 KB. Above 65,536 words: a table by hash of those met. The answer gives the first `most` by count, ties by word, and `others_at_most`, the most any value not listed can have. On one index the counts are exact. In a join every value carries the least and the most it can be, by SPEC-MERGE-15; a host that wants tight counts from many parts asks for a larger `most`, up to 1,000, and shows fewer. Whether counts of several parts may simply be added is `adds_up`, which the *plan* says: true for counts of documents in parts that share none, false for groups that may lie in two.
 
-**With a cap:** the count is of **groups** if the facet says `count: "groups"`: a bit for each (value, group) already counted. That needs memory for each pair met and is bounded by `question_bytes`; over it, the count is of records and says so.
+**With a cap:** the count is of **groups** if the facet says `counted: groups`: a bit for each (value, group) already counted. That needs memory for each pair met and is bounded by `question_bytes`; over it, the question is refused as `too_expensive`: a count of another kind than the plan asked for would be another answer.
 
 ### The top with a cap
 
@@ -114,8 +115,8 @@ A map from group to its members in the top, at most k entries, goes beside the h
 
 ### Sorting beside relevance
 
-- **By a value:** order keys first, then score, then key. Missing last.
-- **By relevance with the shop's figure:** `score_step` s: compare `floor(score / s)` first, then the figure, then the exact score. `s` is a number in the plan. The planner sets it as a share of the question's **largest possible score** (the sum over groups of weight × (k1 + 1)), first value 1/20. A step fixed in points would be coarse for one-word questions and fine for long ones. The share is to be measured (VQ-25).
+- **By a value:** order entries first, then score, then key. Missing last, whichever way the entry runs.
+- **By relevance with the shop's figure:** `score_step` s: compare the whole part of the quotient `score / s`, rounded to `f32` first (SPEC-SCORE-10), then the figure, then the exact score. `s` is a number in the plan. The planner sets it as a share of the question's **largest possible score** (the sum over groups of weight × (k1 + 1)), first value 1/20. A step fixed in points would be coarse for one-word questions and fine for long ones. The share is to be measured (VQ-25). **It is this planner's own rule:** the specification knows only the number in the plan, and a leaf never sees the share.
 - The reasons of a result show step, figure and score.
 
 ### Words
