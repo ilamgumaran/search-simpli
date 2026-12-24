@@ -1,0 +1,45 @@
+"""One timed process: one library, one index. child.py LIB INDEX QUERIES.json OUT.json SETTING[,SETTING...]"""
+import ctypes, json, os, statistics, struct, sys, time
+lib_path, index, qpath, out, names = sys.argv[1:6]
+SET = {"default": {}, "per_file": {"per_file": 3}, "exact": {"collapse": "exact"}, "both": {"per_file": 3, "collapse": "exact"}}
+names = names.split(",")
+proc = ctypes.CDLL("/usr/lib/libproc.dylib")
+def footprint():
+    buf = ctypes.create_string_buffer(256)
+    assert proc.proc_pid_rusage(os.getpid(), 0, buf) == 0
+    return struct.unpack_from("Q", buf, 72)[0]
+V, C, S = ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t
+lib = ctypes.CDLL(lib_path)
+lib.ss_open.argtypes, lib.ss_open.restype = [C], V
+lib.ss_close.argtypes = [V]
+lib.ss_query.argtypes, lib.ss_query.restype = [V, C, V, S, S, C], V
+lib.ss_free.argtypes = [V]
+lib.ss_last_error.restype = C
+queries = json.load(open(qpath))
+before = footprint()
+start = time.perf_counter(); h = lib.ss_open(index.encode()); first_open = (time.perf_counter() - start) * 1000
+assert h, lib.ss_last_error()
+at_rest = footprint() - before
+opens = []
+for _ in range(10):
+    start = time.perf_counter(); extra = lib.ss_open(index.encode()); opens.append((time.perf_counter() - start) * 1000)
+    lib.ss_close(extra)
+reqs = {n: [(q["q"].encode(), json.dumps({**q["o"], **SET[n]}).encode()) for q in queries] for n in names}
+def once(q, o):
+    start = time.perf_counter()
+    p = lib.ss_query(h, q, None, 0, 10, o)
+    took = (time.perf_counter() - start) * 1000
+    assert p, lib.ss_last_error()
+    lib.ss_free(p)
+    return took
+for n in names:
+    for q, o in reqs[n]:
+        once(q, o)
+times = {n: [[] for _ in queries] for n in names}
+for p in range(3):
+    for i in range(len(queries)):
+        for n in (names if (p + i) % 2 == 0 else names[::-1]):
+            times[n][i].append(once(*reqs[n][i]))
+med = {n: [statistics.median(t) for t in times[n]] for n in names}
+json.dump({"open_ms": statistics.median(opens), "first_open_ms": first_open, "at_rest": at_rest, "after": footprint() - before,
+           "sum": {n: sum(med[n]) for n in names}, "per_query": med}, open(out, "x"))

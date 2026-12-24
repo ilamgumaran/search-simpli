@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""S6-T27: the Python reference against the engine (`searchd serve`) with
+`per_file` and `collapse`, over every judged question in both forms.
+
+    ref_vs_engine.py REPO SEARCHD INDEX_DIR REF_INDEX.json JUDGMENTS.json
+
+Compares, per result: path, lines, same_file_rank, also_in, also_in_more.
+"""
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[1] + "/src")
+from search_platform.core import search, load_index  # noqa: E402
+
+binary, index_dir, ref_path, judgments = sys.argv[2:6]
+index = load_index(Path(ref_path))
+qs = json.load(open(judgments))["questions"]
+configs = [("both", 3, "none"), ("both", 1, "exact"), ("both", 3, "exact"), ("content", 1, "exact"),
+           ("filename", 1, "exact"), ("content", 3, "none"), ("content", 1, "none"), ("both", 5, "none"), ("filename", 3, "none")]
+reqs, keys = [], []
+for q in qs:
+    for text in (q["question"], q["query"]):
+        for field, pf, col in configs:
+            params = {"query": text, "top_k": 10, "retrieval_mode": "lexical", "search_field": field,
+                      "per_file": pf, "collapse": col}
+            reqs.append({"jsonrpc": "2.0", "id": len(reqs), "method": "search_knowledge", "params": params})
+            keys.append(params)
+out = subprocess.run([binary, "serve", index_dir], input="\n".join(json.dumps(r) for r in reqs) + "\n",
+                     capture_output=True, text=True, check=True).stdout.splitlines()
+
+
+def sig(r):
+    also = tuple((a["root_id"], a["path"], a["start_line"], a["end_line"]) for a in r["also_in"]) if "also_in" in r else None
+    return (r["citation"]["path"], r["citation"]["start_line"], r["citation"]["end_line"], r.get("same_file_rank"),
+            also, r.get("also_in_more"))
+
+
+def family(r):
+    """A result with its copies, order set aside: the kept passage and its also_in as one set."""
+    own = (r["citation"]["path"], r["citation"]["start_line"], r["citation"]["end_line"])
+    rest = [(a["path"], a["start_line"], a["end_line"]) for a in r.get("also_in", [])]
+    return (tuple(sorted([own, *rest])), r.get("same_file_rank") is not None, r.get("also_in_more"))
+
+
+diff = same = 0
+by_config = {}
+loose = {}
+differing = {}
+for params, line in zip(keys, out):
+    eng = json.loads(line)["result"]["results"]
+    ref = search(index, params["query"], top_k=10, retrieval_mode="lexical", search_field=params["search_field"],
+                 per_file=params["per_file"], collapse=params["collapse"])
+    a = [sig(r) for r in eng]
+    b = [sig(r) for r in ref]
+    cfg = f"{params['search_field']}/{params['per_file']}/{params['collapse']}"
+    by_config.setdefault(cfg, [0, 0])
+    loose.setdefault(cfg, 0)
+    loose[cfg] += sorted(map(repr, map(family, eng))) != sorted(map(repr, map(family, ref)))
+    if a != b:
+        differing.setdefault(cfg, set()).add(params["query"])
+    if a == b:
+        same += 1
+        by_config[cfg][0] += 1
+    else:
+        diff += 1
+        by_config[cfg][1] += 1
+        if diff <= 6:
+            print("DIFF", params)
+            print("  engine", a)
+            print("  ref   ", b)
+for cfg, (s, d) in sorted(by_config.items()):
+    print(f"{cfg}: same {s}, different {d}; with tie order and the kept copy of a tie set aside, different {loose[cfg]}")
+print(f"same {same}, different {diff}")
+base = differing.get("content/1/none", set())
+for cfg, qs in sorted(differing.items()):
+    print(f"{cfg}: differing texts {len(qs)}, of them also differing at content's defaults {len(qs & base)}")

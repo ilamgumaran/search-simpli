@@ -1,0 +1,7 @@
+"""Build searchd and the library (ReleaseFast) of one tree copy with its own caches."""
+import subprocess, sys
+tree = sys.argv[1]; opt = sys.argv[2] if len(sys.argv) > 2 else "ReleaseFast"
+common = ["--cache-dir", f"{tree}/.cc", "--global-cache-dir", f"{tree}/.gc", "--prefix", f"{tree}/out", f"-Doptimize={opt}"]
+for step in ([], ["lib"]):
+    done = subprocess.run(["zig", "build", *step, *common], cwd=f"{tree}/zig", capture_output=True, text=True)
+    print(step or "default", done.returncode, done.stderr[-600:])

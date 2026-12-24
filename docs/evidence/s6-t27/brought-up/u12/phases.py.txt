@@ -1,0 +1,32 @@
+"""phases.py OUT_ROUNDS INDEX QUERIES TREE...: median per-phase sums (tokenize, score, rank, the rest) over content requests."""
+import ctypes, json, statistics, subprocess, sys, time
+from pathlib import Path
+S = Path(__file__).resolve().parents[1]
+if sys.argv[1] == "child":
+    V, C, Z = ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t
+    lib = ctypes.CDLL(sys.argv[2])
+    lib.ss_open.argtypes, lib.ss_open.restype = [C], V
+    lib.ss_query.argtypes, lib.ss_query.restype = [V, C, V, Z, Z, C], V
+    lib.ss_free.argtypes = [V]
+    h = lib.ss_open(sys.argv[3].encode()); assert h
+    qs = json.load(open(sys.argv[4]))[:100]
+    reqs = [(q["q"].encode(), json.dumps({**q["o"], "profile": True}).encode()) for q in qs]
+    totals = []
+    for p in range(6):
+        t = {"tokenize_us": 0, "score_us": 0, "rank_us": 0, "serialize_us": 0, "wall_us": 0}
+        for q, o in reqs:
+            a = time.perf_counter(); r = lib.ss_query(h, q, None, 0, 10, o); t["wall_us"] += (time.perf_counter() - a) * 1e6
+            prof = json.loads(ctypes.string_at(r))["profile"]; lib.ss_free(r)
+            for k in prof: t[k] = t.get(k, 0) + prof[k]
+        if p: totals.append(t)
+    print(json.dumps({k: statistics.median(x[k] for x in totals) for k in totals[0]}))
+else:
+    rounds, index, queries, trees = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4:]
+    got = {t: [] for t in trees}
+    for r in range(rounds):
+        for t in (trees if r % 2 == 0 else trees[::-1]):
+            lib = str(S / f"trees/{t}/out/lib/aarch64-macos/libsearch_simpli.dylib")
+            out = subprocess.run([sys.executable, "-I", __file__, "child", lib, index, queries], capture_output=True, text=True, check=True).stdout
+            got[t].append(json.loads(out))
+    for t in trees:
+        print(t, {k: round(statistics.median(x[k] for x in got[t])) for k in got[t][0]})

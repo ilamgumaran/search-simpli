@@ -1,0 +1,31 @@
+"""U8: each plant alone in a tree copy with its own caches; `zig build test` there; the failed tests named.
+plants.py NAME..."""
+import re, subprocess, sys
+from pathlib import Path
+S = Path(__file__).resolve().parents[1]
+W = Path.home() / "workspace/repos/search-simpli-wt/S6-T27"
+PLANTS = {
+    "none": [],
+    "takes-part-no-vector": [("zig/src/core/passages.zig", "    return with_vector and result.semantic_rank != null;\n", "    _ = with_vector;\n    return false;\n")],
+    "copy-out-of-scope": [("zig/src/core/passages.zig", "            if (!hybrid.inScope(document, i, options)) continue;\n", "            _ = options;\n")],
+    "half-rule": [("zig/src/core/filename_field.zig", "            if (score < floor) break;\n", "            _ = floor;\n")],
+    "default-differs": [("zig/src/core/engine.zig", "            .title_score = result.title_score,\n", "            .title_score = result.title_score,\n            .also_in = .{},\n")],
+    "beside-no-vector": [("zig/src/core/engine.zig", "const with_vector = options.retrieval_mode != .lexical and query_vector.len != 0;", "const with_vector = false;\n        _ = query_vector;")],
+}
+for name in sys.argv[1:]:
+    tree = S / f"trees/plant-{name}"
+    tree.mkdir()
+    a = subprocess.Popen(["git", "-C", str(W), "archive", "HEAD"], stdout=subprocess.PIPE)
+    subprocess.run(["tar", "-x", "-C", str(tree)], stdin=a.stdout, check=True)
+    assert a.wait() == 0
+    for f, old, new in PLANTS[name]:
+        p = tree / f; t = p.read_text()
+        assert t.count(old) == 1, (name, f, old, t.count(old))
+        p.write_text(t.replace(old, new))
+    r = subprocess.run([sys.executable, str(Path.home() / "workspace/repos/agent-gate/heavy.py"), "zig", "build", "test", "--summary", "failures",
+                        "--cache-dir", f"{tree}/.cc", "--global-cache-dir", f"{tree}/.gc", "--prefix", f"{tree}/out"],
+                       cwd=tree / "zig", capture_output=True, text=True, timeout=3000)
+    (S / f"res/plant-{name}.log").write_text(r.stdout + r.stderr)
+    failed = sorted(set(re.findall(r"error: '([^']+)' failed", r.stdout + r.stderr)))
+    compile_errors = re.findall(r"^src/\S+: error: .*$", r.stderr, re.M)
+    print(name, "exit", r.returncode, "failed tests", len(failed), failed[:8], compile_errors[:3], flush=True)

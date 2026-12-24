@@ -1,0 +1,29 @@
+"""pairs_step.py FIRST LAST OUT.jsonl TREE...: rounds FIRST..LAST-1, one process a tree a corpus, the
+order rotated (and reversed every other turn). Waits (at most 180 s) for the one-minute load under 4."""
+import json, os, subprocess, sys, time
+from pathlib import Path
+first, last, out, trees = int(sys.argv[1]), int(sys.argv[2]), Path(sys.argv[3]), sys.argv[4:]
+S = Path(__file__).resolve().parents[1]
+skipped = 0
+with out.open("x") as log:
+    for r in range(first, last):
+        waited = 0
+        while os.getloadavg()[0] >= 4 and waited < 180:
+            time.sleep(5); waited += 5
+        load = os.getloadavg()[0]
+        if load >= 4:
+            skipped += 1; log.write(json.dumps({"round": r, "skipped": True, "load": load}) + "\n"); continue
+        k = r % len(trees)
+        order = trees[k:] + trees[:k]
+        if (r // len(trees)) % 2: order.reverse()
+        for corpus in ("nat", "terms"):
+            for who in order:
+                res = S / f"runs/t/{out.stem}-{r}-{corpus}-{who}.json"
+                lib = S / f"trees/{who}/out/lib/aarch64-macos/libsearch_simpli.dylib"
+                subprocess.run([sys.executable, "-I", str(S / "drv/child2.py"), str(lib), str(S / f"runs/idx-{corpus}"),
+                                str(S / f"runs/q-{corpus}.json"), str(res)], check=True, timeout=600)
+                v = json.loads(res.read_text())
+                log.write(json.dumps({"round": r, "load": load, "corpus": corpus, "who": who, "order": order, **v}) + "\n")
+        log.flush()
+        print("round", r, "load", round(load, 2), flush=True)
+print("skipped", skipped)

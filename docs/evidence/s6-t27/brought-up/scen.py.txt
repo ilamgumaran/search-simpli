@@ -1,0 +1,22 @@
+"""Ruling U3: the usage scenarios with each tree's runner and searchd. scen.py MAIN_TREE HEAD_TREE WORK"""
+import json, subprocess, sys
+from pathlib import Path
+trees = {"main": Path(sys.argv[1]), "head": Path(sys.argv[2])}; work = Path(sys.argv[3]); work.mkdir(parents=True)
+for who, t in trees.items():
+    p = subprocess.run([sys.executable, "-I", str(t / "docs/testing/scenarios-engine/run_scenarios.py"), "--searchd", str(t / "out/bin/searchd"),
+                        "--scratch", str(work / who), "--skip-dart"], capture_output=True, text=True, timeout=1500)
+    (work / f"log-{who}.txt").write_text(p.stdout + p.stderr); print(who, p.returncode, flush=True)
+a, b = (json.loads((work / who / "results.json").read_text()) for who in ("main", "head"))
+def rows(v): return v if isinstance(v, list) else v.get("results", v.get("rows", []))
+ra, rb = rows(a), rows(b)
+print("top keys", list(a) if isinstance(a, dict) else "list", len(ra), len(rb), list(ra[0]))
+import collections
+def mask(who, row):
+    s = json.dumps(row, sort_keys=True).replace(str(work / who), "<work>").replace(str(trees[who]), "<tree>")
+    return s.replace("2.12.0", "<ver>").replace("2.13.0", "<ver>").replace("0.13.24", "<pkg>").replace("0.14.0", "<pkg>")
+diff = [(x.get("id"), x, y) for x, y in zip(ra, rb) if mask("main", x) != mask("head", y)]
+print("identical", len(ra) - len(diff), "differ", [d[0] for d in diff])
+for i, x, y in diff:
+    print(i, {k: (str(x.get(k))[:160], str(y.get(k))[:160]) for k in x if mask("main", x.get(k)) != mask("head", y.get(k))})
+for who, r in (("main", ra), ("head", rb)):
+    print(who, collections.Counter(x.get("verdict") for x in r))

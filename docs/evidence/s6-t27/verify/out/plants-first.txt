@@ -1,0 +1,62 @@
+rpc-per-file (zig/src/ops/ops.zig): test_passages_interfaces exit 1; 15 failing subtests in 3 tests: test_mcp, test_serve_http, test_serve_stdio; Ran 13 tests in 2.476s | FAILED (failures=15)
+  zig build test: exit 0; passages_test lines naming a failure: 0
+  restored zig/src/ops/ops.zig: True
+cli-per-file (zig/src/interfaces/cli.zig): test_passages_interfaces exit 1; 16 failing subtests in 2 tests: test_command_line, test_command_line_text_names_the_copies_and_the_rank; Ran 13 tests in 2.605s | FAILED (failures=16)
+  restored zig/src/interfaces/cli.zig: True
+abi-per-file: zig build lib FAILED
+o/e0552c1fea58a49d94d0293054f74f32/libsearch_simpli_zcu.o:_debug.SelfInfo.MachO.findModule
+error: 1 compilation errors
+failed command: <home>/development/zig/zig-aarch64-macos-0.16.0/zig build-lib .zig-cache/o/fac3a8836cad4f572c5939c9057a957b/fastmem.o -ODebug -target aarch64-ios.17.0 -mcpu baseline -I .zig-cache/o/2fb5824d4233e9fe32370ab196a5b16d --dep core --dep operations --dep build_options -Mroot=<scratch>/plant/zig/src/interfaces/abi.zig -ODebug -target aarch64-ios.17.0 -mcpu baseline -Mcore=<scratch>/plant/zig/src/core/core.zig -ODebug -target aarch64-ios.17.0 -mcpu baseline --dep core -Moperations=<scratch>/plant/zig/src/ops/operations.zig -Mbuild_options=.zig-cache/c/352febf8926644f9ae2359ca24afe8b4/options.zig -lc --libc .zig-cache/o/01f757506181d15cb7c2ef32c45a61fc/ios-libc.txt --cache-dir .zig-cache --global-cache-dir <home>/.cache/zig --name search_simpli -dynamic -install_name @rpath/search_simpli.framework/search_simpli --zig-lib-dir <home>/development/zig/zig-aarch64-macos-0.16.0/lib/ --listen=-
+
+Build Summary: 18/21 steps succeeded (1 failed)
+lib transitive failure
++- install search_simpli transitive failure
+   +- compile lib search_simpli Debug aarch64-ios.17.0 1 errors
+
+error: the following build command failed with exit code 1:
+.zig-cache/o/abca8e7df0e513966cae82d040f2c02c/build <home>/development/zig/zig-aarch64-macos-0.16.0/zig <home>/development/zig/zig-aarch64-macos-0.16.0/lib <scratch>/plant/zig .zig-cache <home>/.cache/zig --seed 0x7f7880c3 -Z29e1c742bfe87962 lib
+
+  restored zig/src/interfaces/abi.zig: True
+core-scope: zig build lib FAILED
+o/e79853385b4f03073056d85b931fb033/libsearch_simpli_zcu.o:_debug.SelfInfo.MachO.findModule
+error: 1 compilation errors
+failed command: <home>/development/zig/zig-aarch64-macos-0.16.0/zig build-lib .zig-cache/o/fac3a8836cad4f572c5939c9057a957b/fastmem.o -ODebug -target aarch64-ios.17.0 -mcpu baseline -I .zig-cache/o/2fb5824d4233e9fe32370ab196a5b16d --dep core --dep operations --dep build_options -Mroot=<scratch>/plant/zig/src/interfaces/abi.zig -ODebug -target aarch64-ios.17.0 -mcpu baseline -Mcore=<scratch>/plant/zig/src/core/core.zig -ODebug -target aarch64-ios.17.0 -mcpu baseline --dep core -Moperations=<scratch>/plant/zig/src/ops/operations.zig -Mbuild_options=.zig-cache/c/352febf8926644f9ae2359ca24afe8b4/options.zig -lc --libc .zig-cache/o/01f757506181d15cb7c2ef32c45a61fc/ios-libc.txt --cache-dir .zig-cache --global-cache-dir <home>/.cache/zig --name search_simpli -dynamic -install_name @rpath/search_simpli.framework/search_simpli --zig-lib-dir <home>/development/zig/zig-aarch64-macos-0.16.0/lib/ --listen=-
+
+Build Summary: 18/21 steps succeeded (1 failed)
+lib transitive failure
++- install search_simpli transitive failure
+   +- compile lib search_simpli Debug aarch64-ios.17.0 1 errors
+
+error: the following build command failed with exit code 1:
+.zig-cache/o/abca8e7df0e513966cae82d040f2c02c/build <home>/development/zig/zig-aarch64-macos-0.16.0/zig <home>/development/zig/zig-aarch64-macos-0.16.0/lib <scratch>/plant/zig .zig-cache <home>/.cache/zig --seed 0x9708f263 -Z8b04584b141cc5e1 lib
+
+  restored zig/src/core/passages.zig: True
+core-order: zig build lib FAILED
+o/7b3c5b420b22d169c27a89f284923058/libsearch_simpli_zcu.o:_debug.SelfInfo.MachO.findModule
+error: 1 compilation errors
+failed command: <home>/development/zig/zig-aarch64-macos-0.16.0/zig build-lib .zig-cache/o/fac3a8836cad4f572c5939c9057a957b/fastmem.o -ODebug -target aarch64-ios.17.0 -mcpu baseline -I .zig-cache/o/2fb5824d4233e9fe32370ab196a5b16d --dep core --dep operations --dep build_options -Mroot=<scratch>/plant/zig/src/interfaces/abi.zig -ODebug -target aarch64-ios.17.0 -mcpu baseline -Mcore=<scratch>/plant/zig/src/core/core.zig -ODebug -target aarch64-ios.17.0 -mcpu baseline --dep core -Moperations=<scratch>/plant/zig/src/ops/operations.zig -Mbuild_options=.zig-cache/c/352febf8926644f9ae2359ca24afe8b4/options.zig -lc --libc .zig-cache/o/01f757506181d15cb7c2ef32c45a61fc/ios-libc.txt --cache-dir .zig-cache --global-cache-dir <home>/.cache/zig --name search_simpli -dynamic -install_name @rpath/search_simpli.framework/search_simpli --zig-lib-dir <home>/development/zig/zig-aarch64-macos-0.16.0/lib/ --listen=-
+
+Build Summary: 18/21 steps succeeded (1 failed)
+lib transitive failure
++- install search_simpli transitive failure
+   +- compile lib search_simpli Debug aarch64-ios.17.0 1 errors
+
+error: the following build command failed with exit code 1:
+.zig-cache/o/abca8e7df0e513966cae82d040f2c02c/build <home>/development/zig/zig-aarch64-macos-0.16.0/zig <home>/development/zig/zig-aarch64-macos-0.16.0/lib <scratch>/plant/zig .zig-cache <home>/.cache/zig --seed 0x4c2ade33 -Zc38d7ff6a5f84b2f lib
+
+  restored zig/src/core/filename_field.zig: True
+writer-order: zig build lib FAILED
+o/1f514220f9826b071d81b497d55a0a53/libsearch_simpli_zcu.o:_debug.SelfInfo.MachO.findModule
+error: 1 compilation errors
+failed command: <home>/development/zig/zig-aarch64-macos-0.16.0/zig build-lib .zig-cache/o/fac3a8836cad4f572c5939c9057a957b/fastmem.o -ODebug -target aarch64-ios.17.0 -mcpu baseline -I .zig-cache/o/2fb5824d4233e9fe32370ab196a5b16d --dep core --dep operations --dep build_options -Mroot=<scratch>/plant/zig/src/interfaces/abi.zig -ODebug -target aarch64-ios.17.0 -mcpu baseline -Mcore=<scratch>/plant/zig/src/core/core.zig -ODebug -target aarch64-ios.17.0 -mcpu baseline --dep core -Moperations=<scratch>/plant/zig/src/ops/operations.zig -Mbuild_options=.zig-cache/c/352febf8926644f9ae2359ca24afe8b4/options.zig -lc --libc .zig-cache/o/01f757506181d15cb7c2ef32c45a61fc/ios-libc.txt --cache-dir .zig-cache --global-cache-dir <home>/.cache/zig --name search_simpli -dynamic -install_name @rpath/search_simpli.framework/search_simpli --zig-lib-dir <home>/development/zig/zig-aarch64-macos-0.16.0/lib/ --listen=-
+
+Build Summary: 18/21 steps succeeded (1 failed)
+lib transitive failure
++- install search_simpli transitive failure
+   +- compile lib search_simpli Debug aarch64-ios.17.0 1 errors
+
+error: the following build command failed with exit code 1:
+.zig-cache/o/abca8e7df0e513966cae82d040f2c02c/build <home>/development/zig/zig-aarch64-macos-0.16.0/zig <home>/development/zig/zig-aarch64-macos-0.16.0/lib <scratch>/plant/zig .zig-cache <home>/.cache/zig --seed 0x263be670 -Za0c84a6cf110e9d8 lib
+
+  restored zig/src/ops/filename_response.zig: True
+restored tree, shipped library: exit 0; OK

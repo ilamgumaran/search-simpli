@@ -1,0 +1,20 @@
+ 6:16  up 78 days, 10:18, 4 users, load averages: 2.22 3.02 3.26
+{"case": "C1 hidden copies content roots [pub] default", "p50_ms": 0.271, "max_ms": 0.279, "footprint_mb": 143.2, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "C1 hidden copies content roots [pub] collapse exact", "p50_ms": 31.19, "max_ms": 31.559, "footprint_mb": 143.2, "results": 1, "also_in": 9, "also_in_more": 0}
+{"case": "C1 hidden copies both roots [pub] default", "p50_ms": 0.629, "max_ms": 0.675, "footprint_mb": 146.5, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "C1 hidden copies both roots [pub] collapse exact", "p50_ms": 31.261, "max_ms": 31.651, "footprint_mb": 146.5, "results": 1, "also_in": 9, "also_in_more": 0}
+{"case": "C2 hidden first byte differs content roots [pub] default", "p50_ms": 0.292, "max_ms": 0.296, "footprint_mb": 122.8, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "C2 hidden first byte differs content roots [pub] collapse exact", "p50_ms": 0.404, "max_ms": 0.408, "footprint_mb": 122.8, "results": 1, "also_in": 9, "also_in_more": 0}
+{"case": "C2 hidden first byte differs both roots [pub] default", "p50_ms": 0.672, "max_ms": 0.712, "footprint_mb": 125.2, "results": 10, "also_in": 0, "also_in_more": 0}
+{"case": "C2 hidden first byte differs both roots [pub] collapse exact", "p50_ms": 0.426, "max_ms": 0.429, "footprint_mb": 125.2, "results": 1, "also_in": 9, "also_in_more": 0}
+{"case": "D1 labelled copies content no labels, collapse exact", "p50_ms": 31.567, "max_ms": 33.447, "footprint_mb": 175.5, "results": 1, "also_in": 9, "also_in_more": 0}
+{"case": "D1 labelled copies both no labels, collapse exact", "p50_ms": 31.525, "max_ms": 31.955, "footprint_mb": 175.5, "results": 1, "also_in": 9, "also_in_more": 0}
+{"case": "D2 labelled first byte differs content no labels, collapse exact", "p50_ms": 0.317, "max_ms": 0.32, "footprint_mb": 200.4, "results": 1, "also_in": 9, "also_in_more": 0}
+{"case": "D2 labelled first byte differs both no labels, collapse exact", "p50_ms": 0.513, "max_ms": 0.546, "footprint_mb": 200.4, "results": 1, "also_in": 9, "also_in_more": 0}
+answers equal across the two hidden variants, content roots [pub] default: True
+answers equal across the two hidden variants, content roots [pub] collapse exact: True
+answers equal across the two hidden variants, both roots [pub] default: True
+answers equal across the two hidden variants, both roots [pub] collapse exact: True
+answers equal across the two hidden variants, labels content: True
+answers equal across the two hidden variants, labels both: True
+ 6:16  up 78 days, 10:18, 4 users, load averages: 2.26 3.00 3.25

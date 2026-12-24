@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""S6-T27 verifier, ruling 7: the four schemas are valid and additive, and the
+answers with the fields set validate.
+
+    schemas.py MAIN_TREE HEAD_TREE MAIN_SEARCHD HEAD_SEARCHD HEAD_DYLIB INDEX FOLDER
+
+1. Each changed schema passes the repository's `schema_check.check_schema`.
+2. Each head schema with the added properties removed (and the request
+   schemas' new `per_file`/`collapse`, the result items' `same_file_rank`,
+   `also_in`, `also_in_more`, the echo's `per_file`/`collapse`) equals main's,
+   key for key.
+3. MCP `tools/list`: main's and the head's equal once the same additions are
+   removed.
+4. Answers with every setting (per_file 1..5 by 2, collapse none/exact) under
+   each field, from `serve` (`search_knowledge.result.schema.json`, also MCP's
+   outputSchema) and `ss_query` (the report schema in `search-tool.schema.json`
+   if one is named there), validate; the requests validate against the request
+   schemas.
+"""
+import copy
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+main_tree, head_tree, main_bin, head_bin, dylib, index, folder = sys.argv[1:8]
+sys.path.insert(0, head_tree)
+from src.search_platform import schema_check  # noqa: E402
+
+NEW = {"per_file", "collapse", "same_file_rank", "also_in", "also_in_more"}
+FILES = ["contracts/search-tool.schema.json", "contracts/tool-request.schema.json",
+         "contracts/tools/search_knowledge.request.schema.json", "contracts/tools/search_knowledge.result.schema.json"]
+
+
+def strip(value, removed):
+    if isinstance(value, dict):
+        out = {}
+        for k, v in value.items():
+            if k == "properties" and isinstance(v, dict):
+                kept = {}
+                for name, sub in v.items():
+                    if name in NEW:
+                        removed.append(name)
+                        continue
+                    kept[name] = strip(sub, removed)
+                out[k] = kept
+            else:
+                out[k] = strip(v, removed)
+        return out
+    if isinstance(value, list):
+        return [strip(v, removed) for v in value]
+    return value
+
+
+for rel in FILES:
+    head = json.loads((Path(head_tree) / rel).read_text())
+    main = json.loads((Path(main_tree) / rel).read_text())
+    try:
+        schema_check.check_schema(head)
+        valid = "valid"
+    except Exception as e:  # noqa: BLE001
+        valid = f"INVALID: {e}"
+    removed = []
+    same = strip(head, removed) == strip(main, [])
+    print(f"{rel}: {valid}; with the new properties removed ({len(removed)}: {sorted(set(removed))}) "
+          f"{'equal to main' if same else 'DIFFERENT from main'}")
+
+
+def mcp_list(binary):
+    msgs = [{"jsonrpc": "2.0", "id": 1, "method": "initialize",
+             "params": {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "v", "version": "0"}}},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}]
+    done = subprocess.run([binary, "mcp", index], input="".join(json.dumps(m) + "\n" for m in msgs).encode(),
+                          capture_output=True, timeout=300)
+    return [json.loads(x) for x in done.stdout.splitlines()][1]["result"]
+
+
+a, b = mcp_list(main_bin), mcp_list(head_bin)
+removed = []
+print(f"mcp tools/list: {'equal' if a == b else 'differs'}; with the new properties removed "
+      f"({sorted(set(removed))}) {'equal' if strip(b, removed) == strip(a, []) else 'DIFFERENT'}")
+tool = [t for t in b["tools"] if t["name"] == "search_knowledge"][0]
+
+result_schema = json.loads((Path(head_tree) / "contracts/tools/search_knowledge.result.schema.json").read_text())
+request_schema = json.loads((Path(head_tree) / "contracts/tools/search_knowledge.request.schema.json").read_text())
+print("mcp outputSchema is the result schema:", tool.get("outputSchema") == result_schema,
+      "; inputSchema is the request schema:", tool.get("inputSchema") == request_schema)
+requests = []
+for query in ("kettle descale vinegar", "minutes", "quibble gasket", "zzqqxx"):
+    for field in ("content", "both", "filename"):
+        for per_file in (None, 1, 3, 5):
+            for collapse in (None, "none", "exact"):
+                r = {"query": query, "top_k": 10, "retrieval_mode": "lexical", "search_field": field}
+                if per_file is not None:
+                    r["per_file"] = per_file
+                if collapse is not None:
+                    r["collapse"] = collapse
+                requests.append(r)
+lines = "".join(json.dumps({"jsonrpc": "2.0", "id": i, "method": "search_knowledge", "params": r}) + "\n"
+                for i, r in enumerate(requests))
+done = subprocess.run([head_bin, "serve", index], input=lines.encode(), capture_output=True, timeout=600)
+replies = [json.loads(x) for x in done.stdout.splitlines()]
+bad = 0
+for r, reply in zip(requests, replies):
+    errors = schema_check.validate(reply["result"], result_schema) + schema_check.validate(r, request_schema)
+    if errors:
+        bad += 1
+        if bad <= 5:
+            print("  INVALID", r, errors[:3])
+print(f"serve answers and requests against the tool schemas: {len(requests)} checked, {bad} invalid")
+null_req = {"query": "kettle", "per_file": None, "collapse": None}
+print("a request with nulls against the request schema:", schema_check.validate(null_req, request_schema) or "valid")
+tool_req = json.loads((Path(head_tree) / "contracts/tool-request.schema.json").read_text())
+print("tool-request.schema.json definitions naming per_file:",
+      [k for k, v in tool_req.get("$defs", tool_req.get("definitions", {})).items() if "per_file" in json.dumps(v)])
+# ss_query's report against search-tool.schema.json's report definition, when it names one.
+search_tool = json.loads((Path(head_tree) / "contracts/search-tool.schema.json").read_text())
+defs = search_tool.get("$defs", search_tool.get("definitions", {}))
+print("search-tool.schema.json definitions:", sorted(defs))

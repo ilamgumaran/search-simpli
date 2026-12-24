@@ -1,0 +1,33 @@
+"""stats2.py FILES...: every tree against main, paired by round."""
+import json, statistics, sys
+from math import comb
+def ci(d):
+    d = sorted(d); n = len(d); k = 0
+    while sum(comb(n, i) for i in range(k + 1)) / 2 ** n <= 0.025: k += 1
+    return statistics.median(d), d[k - 1], d[n - k], 1 - 2 * sum(comb(n, i) for i in range(k)) / 2 ** n
+rows = [json.loads(l) for f in sys.argv[1:] for l in open(f)]
+print("rounds skipped", sum(1 for r in rows if r.get("skipped")))
+rows = [r for r in rows if not r.get("skipped")]
+trees = sorted({r["who"] for r in rows} - {"main"})
+SEG = {"all": (0, 210), "content": (0, 100), "both": (100, 170), "filename": (170, 210)}
+for c in ("nat", "terms"):
+    rs = [r for r in rows if r["corpus"] == c]
+    by = {(r["round"], r["who"]): r for r in rs}
+    rounds = sorted({r["round"] for r in rs})
+    loads = [r["load"] for r in rs]
+    print(f"{c}: {len(rounds)} pairs, load {min(loads):.2f} to {max(loads):.2f}")
+    for t in trees:
+        for seg, (a, b) in SEG.items():
+            names = ["content", "both", "filename"] if seg == "all" else [seg]
+            get = {"ms": lambda v: sum(v["per_query"][a:b]),
+                   "instructions M": lambda v: sum(v["counts"][n]["instructions"] for n in names) / 1e6,
+                   "cycles M": lambda v: sum(v["counts"][n]["cycles"] for n in names) / 1e6}
+            for unit, g in get.items():
+                m = [g(by[(i, "main")]) for i in rounds]; h = [g(by[(i, t)]) for i in rounds]
+                med, lo, hi, cov = ci([y - x for x, y in zip(m, h)])
+                base = statistics.median(m)
+                print(f"  {t:5} {seg:8} {unit:14} main {base:9.3f} {t} {statistics.median(h):9.3f}; paired {med:+.3f} [{lo:+.3f}, {hi:+.3f}] = {med/base*100:+.2f} % ({cov*100:.1f} %)")
+        for name, g in (("open ms", lambda v: v["open_ms"]), ("at rest MiB", lambda v: v["at_rest"] / 2**20), ("after MiB", lambda v: v["after"] / 2**20)):
+            m = [g(by[(i, "main")]) for i in rounds]; h = [g(by[(i, t)]) for i in rounds]
+            med, lo, hi, cov = ci([y - x for x, y in zip(m, h)])
+            print(f"  {t:5} {name:23} main {statistics.median(m):9.3f} {t} {statistics.median(h):9.3f}; paired {med:+.3f} [{lo:+.3f}, {hi:+.3f}]")

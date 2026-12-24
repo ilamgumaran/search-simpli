@@ -1,0 +1,2 @@
+calls 246; result lists with passage text 69 {'evidence': 47, 'query': 11, 'search': 2, 'serve': 3, 'mcp': 6}; crowded 0; places taken 0 of 84; query/evidence/search/serve/mcp calls with no passage list 102
+re-asked 75 (failed 10, unparsed 0); crowded 0; places 0 of 95

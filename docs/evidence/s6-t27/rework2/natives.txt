@@ -1,0 +1,16 @@
+S6-T27 Rework 2, ruling S7: the natives before (4581b54, as committed) and after tool/build_native.sh on the Rework 2 tree.
+== before:
+778afa32c190e47b1084c5d95456679ea8d5552c812df3e7477440d851ead2af libsearch_simpli.dylib
+8ea2bc6052867861808b39e5552a2808a06509466b2104c47b58508e99fa0baf libsearch_simpli.so
+9f7bfc94f723d13ce2d256941a410d1b54c195b55a5d3034df0ebfd140cf4d95 search_simpli
+8ea2bc6052867861808b39e5552a2808a06509466b2104c47b58508e99fa0baf libsearch_simpli.so
+SOURCE-SHA256 b363281b361b16a35bb63c83e6651348aef41b0aabf26f650940c533c9eca979
+== after:
+778afa32c190e47b1084c5d95456679ea8d5552c812df3e7477440d851ead2af  native/macos-arm64/libsearch_simpli.dylib
+8ea2bc6052867861808b39e5552a2808a06509466b2104c47b58508e99fa0baf  native/android-arm64/libsearch_simpli.so
+9f7bfc94f723d13ce2d256941a410d1b54c195b55a5d3034df0ebfd140cf4d95  native/ios-arm64/search_simpli.framework/search_simpli
+8ea2bc6052867861808b39e5552a2808a06509466b2104c47b58508e99fa0baf  example/android/app/src/main/jniLibs/arm64-v8a/libsearch_simpli.so
+SOURCE-SHA256 e65836a25cc840f512e0238772669ae5cedae019de82e00ee57641c79e61e0b1
+== git diff --stat on the natives after the rebuild:
+ bindings/dart/search_simpli/native/SOURCE-SHA256 | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)

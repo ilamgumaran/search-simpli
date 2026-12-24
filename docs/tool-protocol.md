@@ -176,3 +176,52 @@ optional boolean (null/absent preserves the current channel). See
 [task/evidence](tasks/recovery-filename-integration.md). Scoped RPC/MCP writers
 are byte-fed and cannot change root/label policy or grant filesystem reads;
 unscoped --allow-write is an index-administration grant.
+
+## Contract 2.13.0: `per_file` and `collapse` (S6-T27)
+
+`search_knowledge` accepts two optional fields ([CAP-26](requirements/cap-26-passages.md)); a JSON null is
+the default, and with neither field, or both at their defaults, the result is byte for byte the one before.
+
+- `per_file` (integer 1–5, default 1). Under `search_field: "both"` a file gives up to that many results: after
+  its first, its next chunks in body score order, each with a body score at least half its best chunk's, each
+  result carrying `same_file_rank` (1 for the file's first); a tie on body score is in reading order (first line,
+  then last line). `top_k` counts results. Under `content` and `filename` a value above 1 is accepted and changes
+  nothing. Outside 1–5: `-32602` "Invalid params: per_file
+  must be 1..5".
+- `collapse` (`"none"` default, or `"exact"`). Results whose passages are equal once each run of tab, line feed,
+  vertical tab, form feed, carriage return and space is one space (ends trimmed; nothing else changes) collapse
+  into the best-ranked one. Under `content` and `both` every result then carries `also_in` (`[{root_id, path, start_line, end_line}]`, at
+  most 20, ordered by root id, path, first line, last line; only chunks in the request's roots, labels and path
+  prefix) and `also_in_more` when there were more. With one channel (lexical, or no query vector) the server
+  fetches again until `top_k` distinct passages are kept or the matches run out; with a query vector it stays
+  within `candidate_k`. Any other value, `"near"` included: `-32602` "Invalid params: collapse must be none or
+  exact".
+- `collapse` is about passages that matched the query's text. Under `filename` it is accepted and has no effect
+  (no result changes and no `also_in` is written). Under `both` (and under `content`), a result found by its file
+  name or title alone, with no match in its text, is never collapsed into another result and never listed in
+  `also_in`, and its own `also_in` is `[]`: two files with different names that open with the same section stay
+  two results. Under one ranking channel (lexical, or no query vector) a copy is therefore always a chunk whose
+  text matched the query, in the request's scope. With a query vector a result the vector channel ranked takes
+  part too, and its copies (in scope) need not match either channel.
+- The server tests a chunk's scope before it reads its text, and looks each chunk in scope up once among the kept
+  passages (a copy is read twice: hashed, then compared), so the work of `collapse` grows with the chunks in scope,
+  not with hidden ones (see [authorization.md](authorization.md)). Its cost is a rate, not a
+  bound: it grows with the bytes of in-scope text that share a kept passage's first and last 15 normalised bytes
+  (each hashed whole, about 1.7 to 3.4 ms a MB) and with the bytes of copies (about 11 to 17 ms a MB). For example
+  (sizing runs): about 1 ms a query on 10,000 ordinary files, about 26 ms on 10,000 distinct 1.5 KB chunks with the
+  same ends, about 1 s on 1,000 copies of one 64 KB line.
+  On the head brought up to `main` (23 Dec 2026, one sizing run on an awake Mac) the same cases cost about 0.5 to 0.7 ms a MB hashed and about 3 to 5 ms a MB of copies.
+- Kept as built (S6-T27 ruling R10): with a query vector the fetch stays within `candidate_k`, so fewer than `top_k`
+  results can come back when copies fill the depth; and which of two copies with equal scores is kept follows the
+  engine's tie order under `content` (document order), which the Python reference does not share (it breaks ties
+  by chunk id, on `main` already).
+- With both: collapse first, then per file. `search_knowledge` has no `request` echo; the C ABI's `ss_query`
+  report echoes a value other than the default in its `request`.
+
+MCP's `search_knowledge` tool takes the same fields; the command line's `--per-file N` and
+`--collapse none|exact` (on `query`, `evidence` and `search`) send them.
+
+Against the operations added since: `profile` and `folder_profile` take neither field (they are not searches, and
+refuse both as unknown fields; a profile's `same_as` is whole-file copies). A file that is waiting to be read is
+never a result and never in `also_in`. A running server answers from the newest published generation, so a copy
+published after it started is named in `also_in`.

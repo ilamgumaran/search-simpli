@@ -1,0 +1,6 @@
+nat    content (100)  main   4.003 ms; diff +0.246 [+0.232, +0.263]
+nat    both (70)      main   5.402 ms; diff -0.032 [-0.054, -0.017]
+nat    filename (40)  main   0.720 ms; diff +0.007 [+0.004, +0.014]
+terms  content (100)  main   5.861 ms; diff +0.125 [+0.103, +0.149]
+terms  both (70)      main   7.057 ms; diff -0.040 [-0.051, -0.006]
+terms  filename (40)  main   0.718 ms; diff +0.008 [+0.006, +0.013]

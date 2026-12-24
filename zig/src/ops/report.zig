@@ -16,6 +16,7 @@
 //! | `candidate_depth_cut`        | only if candidate_k < top_k | each channel, when both channels offered candidates | only if candidate_k < top_k |
 
 const hybrid = @import("core").api.hybrid;
+const passages = @import("core").api.passages;
 const std = @import("std");
 
 pub const Extras = struct {
@@ -29,6 +30,9 @@ pub const Extras = struct {
     vector_ignored: ?VectorIgnored = null,
     /// `trace.stamp` taken when serialization began (0 with profile off).
     serialize_start: u64 = 0,
+    /// S6-T27: echoed in `request` only when set away from the default.
+    per_file: u8 = passages.default_per_file,
+    collapse: passages.Collapse = .none,
 };
 
 pub const VectorIgnored = enum {
@@ -201,10 +205,23 @@ pub fn write(json: *std.json.Stringify, extras: Extras) !void {
     // field-by-field `Stringify` calls cost measurably more than the lexical
     // search of a one-word query. Strings still go through the JSON encoder.
     try json.objectFieldRaw("\"request\"");
-    try json.print(
-        "{{\"analyzer_id\":{f},\"retrieval_mode\":\"{s}\",\"top_k\":{d},\"candidate_k\":{d},\"path_prefix\":{f}}}",
-        .{ std.json.fmt(extras.analyzer_id, .{}), @tagName(extras.mode), extras.top_k, extras.candidate_k, std.json.fmt(extras.path_prefix, .{}) },
-    );
+    if (extras.per_file == passages.default_per_file and extras.collapse == .none) {
+        try json.print(
+            "{{\"analyzer_id\":{f},\"retrieval_mode\":\"{s}\",\"top_k\":{d},\"candidate_k\":{d},\"path_prefix\":{f}}}",
+            .{ std.json.fmt(extras.analyzer_id, .{}), @tagName(extras.mode), extras.top_k, extras.candidate_k, std.json.fmt(extras.path_prefix, .{}) },
+        );
+    } else {
+        // S6-T27: `per_file` and `collapse`, each only when set.
+        try json.print(
+            "{{\"analyzer_id\":{f},\"retrieval_mode\":\"{s}\",\"top_k\":{d},\"candidate_k\":{d},\"path_prefix\":{f}",
+            .{ std.json.fmt(extras.analyzer_id, .{}), @tagName(extras.mode), extras.top_k, extras.candidate_k, std.json.fmt(extras.path_prefix, .{}) },
+        );
+        // The rest of the same value, straight to the writer (the
+        // encoder holds `request`'s value as written).
+        if (extras.per_file != passages.default_per_file) try json.writer.print(",\"per_file\":{d}", .{extras.per_file});
+        if (extras.collapse != .none) try json.writer.print(",\"collapse\":\"{s}\"", .{@tagName(extras.collapse)});
+        try json.writer.writeByte('}');
+    }
 
     if (trace.profile) {
         // `serialize_us` is the time to write everything before this field;

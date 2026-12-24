@@ -1,0 +1,38 @@
+S6-T27 Rework 2, ruling S3: the verifier's plant (the vector clause of takesPart disabled) once in a scratch copy of the
+worktree (rsync, without .git and the Zig caches), in the engine (zig/src/core/passages.zig: takesPart returns false
+after the text check) and the reference (src/search_platform/core.py: takes_part without the vector clause).
+
+== zig build test (the plant):
+7:error: 'passages_test.test.collapse under content: with a query vector a result the vector channel ranked takes part (rework 2, ruling S3)' failed:
+8-       S3-T1 family-folder: 8 read_span exact, 5 outlines exact, 42 files read back whole (1150039 bytes retained); chunks line-window-v1 855, md-section-v1 143
+9-       S6-T7 ruling 3: 24 files rebuilt exactly (resident and streamed); kept whole: a-crlf.md b-lone-cr.txt e-empty.txt f-blank.txt g-controls.txt; 1000 read_span ranges equal HYBSRC01's
+10-       S6-T7 overlaps: recipe values 1 and 3 and an overlap of the whole previous chunk rebuilt exactly; 228 read_span ranges equal HYBSRC01's
+11-       S6-T7 byte-order mark: m-bom-only.md kept whole (no chunk), m-bom-text.md rebuilt (mark in the gap), m-bom-text.txt kept whole (mark in its chunk); 72 read_span ranges equal HYBSRC01's
+12-       S6-T7 ruling 11: 40 documents v5 rules refused with their errors; an overlong varint accepted
+13-       S6-T7 ruling 11: 26 HYBSRC02 rules refused with their errors, resident and streamed (two of them at a read)
+14-       S3-T3 family-folder lifecycle through apply_changes: 3/3 scenarios
+15-       S4-T16 finding 14: the most stage slots one apply_changes call used: 54
+16-       S6-T8: 27 damaged sections 5 refused with their rules' errors (rules 1-10 and 12), eager and lazy; an overlong escape and an end of 2^32 - 1 accepted
+17-       S4-T1 NFR-13 family-folder under a 67108864 B cap, peak live bytes: open 4696806 find 5274055 read_span 5286177 outline 5288291 list_files 5292947 search_knowledge 5312500
+18-       S4-T10 NFR-13 family-folder: source section resident 20086 B (header, files table, line maps), text 1036 B read per call
+19-       S4-T9 NFR-13 open by table, family-folder (requested/held B): manifest 869/869 block 4486003/4486003 decode 106351/209934 manifest_freed -869/-869 meta 4744/0 folder 3588/0; block 4486003: d
+20-       S4-T9 NFR-13 formula bar, family-folder: open peak 4696806 <= manifest 869 + documents section 1357366 + lexical section 853640 + decoded tables 2380479 + 1048576 = 5640930 (margin 944124)
+21-       S4-T1 NFR-13 10k generated under a 67108864 B cap, peak live bytes: open 25303923 find 35751706 read_span 27697462 outline 27661588 list_files 34699730 search_knowledge 29815446
+22-       S4-T10 NFR-13 10k generated: source section resident 509604 B (header, files table, line maps), text 39778 B read per call
+23-       S4-T9 NFR-13 open by table, 10k generated (requested/held B): manifest 653/653 block 23917810/23917810 decode 761276/1385460 manifest_freed -653/-653 meta 2791/0 folder 41444/0; block 239178
+Build Summary: 13/15 steps succeeded (1 failed); 662/672 tests passed (9 skipped, 1 failed)
+
+== python3 -m unittest tests.test_passages_interfaces.VectorClauseReferenceTest (the plant, SEARCH_SIMPLI_NO_ZIG=1):
+F
+======================================================================
+FAIL: test_a_result_the_vector_ranked_takes_part (tests.test_passages_interfaces.VectorClauseReferenceTest)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<scratch>/plant-s3/tests/test_passages_interfaces.py", line 744, in test_a_result_the_vector_ranked_takes_part
+    self.assertEqual(len(results), 2, paths)
+AssertionError: 3 != 2 : ['harbour-2.md', 'tide.md', 'harbour-1.md']
+
+----------------------------------------------------------------------
+Ran 1 test in 0.011s
+
+FAILED (failures=1)
