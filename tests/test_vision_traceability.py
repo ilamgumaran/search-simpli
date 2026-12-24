@@ -17,6 +17,11 @@ PLAN = VISION / "test-plan"
 RULE = re.compile(r"^\*\*(SPEC-[A-Z]+-\d{2})\.\*\* ", re.M)
 TEST_ID = re.compile(r"\bVT-[A-Z]+-\d{2}\b")
 LINK = re.compile(r"\]\(([^()\s]+)\)")
+TASKS = VISION / "tasks"
+TASK_FILE = re.compile(r"^(?:([A-H]\d)[a-z]?|T-(\d{2}))-[a-z0-9-]+\.md$")
+HEADER = ("State", "Ready", "Depends on", "Needs from the maintainer", "Size", "Who", "What moves", "Phone")
+FULL = ["Why", "What", "Not in this task", "Acceptance", "Tests to write", "Stop and ask", "For the tester", "On a phone", "Risks", "Least sure of"]
+SHORT = ["Why", "What", "Tests named in the plan", "What must be designed before this is cut in detail", "Least sure of"]
 
 
 def read(path: Path) -> str:
@@ -26,6 +31,12 @@ def read(path: Path) -> str:
 def rows(path: Path, pattern: str) -> Counter:
     """How often each id stands in the first cell of a table's row."""
     return Counter(re.findall(rf"^\| \**({pattern})\** \|", read(path), re.M))
+
+
+def steps() -> set[str]:
+    order = read(VISION / "design" / "order.md")
+    # The steps of parts G and H stand in sentences: "G1 several segments read; G2 ...".
+    return set(re.findall(r"^\| \*\*([A-F]\d)\*\* \|", order, re.M)) | set(re.findall(r"(?:^|; )([GH]\d) ", order, re.M))
 
 
 def rules() -> Counter:
@@ -63,14 +74,10 @@ class TestPlanNamesEverything(unittest.TestCase):
         self.assert_once_each(decisions, rows(PLAN / "by-principle.md", r"VD-\d+"))
 
     def test_every_step_has_its_section_in_by_step(self) -> None:
-        order = read(VISION / "design" / "order.md")
-        steps = set(re.findall(r"^\| \*\*([A-F]\d)\*\* \|", order, re.M))
-        # The steps of parts G and H stand in sentences: "G1 several segments read; G2 ...".
-        steps |= set(re.findall(r"(?:^|; )([GH]\d) ", order, re.M))
         self.assert_once_each(
-            Counter(steps), Counter(re.findall(r"^## ([A-H]\d)\. ", read(PLAN / "by-step.md"), re.M))
+            Counter(steps()), Counter(re.findall(r"^## ([A-H]\d)\. ", read(PLAN / "by-step.md"), re.M))
         )
-        self.assertEqual(set("ABCDEFGH"), {step[0] for step in steps}, "a part of the order was not read")
+        self.assertEqual(set("ABCDEFGH"), {step[0] for step in steps()}, "a part of the order was not read")
 
     def test_every_test_id_is_defined_once_and_every_used_one_is_defined(self) -> None:
         defined = Counter(re.findall(r"^\| \*\*(VT-[A-Z]+-\d{2})\*\* \|", read(PLAN / "by-step.md"), re.M))
@@ -94,6 +101,96 @@ class TestPlanNamesEverything(unittest.TestCase):
                 if not (path.parent / target.split("#", 1)[0]).exists():
                     broken.append(f"{path.relative_to(VISION)}: {target}")
         self.assertEqual([], broken)
+
+
+class TasksNameEverything(unittest.TestCase):
+    """The drafts of `docs/vision/tasks/` (S8-T5, ruling 8). That a task is a good one, no test can say."""
+
+    def setUp(self) -> None:
+        self.files = {path.name: read(path) for path in sorted(TASKS.glob("*.md")) if path.name != "README.md"}
+        self.assertTrue(self.files)
+
+    @staticmethod
+    def identity(name: str) -> str:
+        """`B1a` of `B1a-section-table-and-readers.md`, `T-08` of `T-08-phone-shaped-index.md`."""
+        return re.match(r"(T-\d{2}|[A-H]\d[a-z]?)-", name).group(1)
+
+    def field(self, name: str, key: str) -> str:
+        found = re.findall(rf"^- \*\*{key}:\*\* (.+)$", self.files[name], re.M)
+        self.assertEqual(1, len(found), f"{name}: {key}")
+        return found[0]
+
+    def test_every_step_has_its_file_and_every_file_a_step_or_a_tool(self) -> None:
+        tools = rows(PLAN / "to-build.md", r"TB-\d{2}") or Counter(re.findall(r"^\| \*\*(TB-\d{2}) ", read(PLAN / "to-build.md"), re.M))
+        self.assertTrue(tools)
+        cut = Counter()
+        for name, text in self.files.items():
+            fits = TASK_FILE.match(name)
+            self.assertIsNotNone(fits, name)
+            step, tool = fits.groups()
+            self.assertTrue(text.startswith(f"# {self.identity(name)}. "), name)
+            if step:
+                cut[step] += 1
+                self.assertIn(step, steps(), name)
+                self.assertTrue(self.field(name, "Step").startswith(step + " "), name)
+            else:
+                self.assertIn(f"TB-{tool}", tools, name)
+                self.assertTrue(self.field(name, "Tool").startswith(f"TB-{tool} "), name)
+        self.assertEqual(set(), steps() - set(cut), "a step without a task")
+        for step, times in cut.items():
+            whole = [name for name in self.files if name.startswith(step + "-")]
+            self.assertTrue(times == len(whole) == 1 or (not whole and times > 1), f"{step}: whole and cut in parts")
+
+    def test_every_task_has_its_headings_in_order(self) -> None:
+        for name, text in self.files.items():
+            headings = re.findall(r"^## (.+)$", text, re.M)
+            if headings[:1] == ["Before this task can start"]:
+                headings = headings[1:]
+            self.assertEqual(SHORT if name[0] in "FGH" else FULL, headings, name)
+            for part in re.split(r"^## ", text, flags=re.M)[1:]:
+                self.assertGreater(len(part.split("\n", 1)[1].strip()), 3, f"{name}: nothing under {part[:30]!r}")
+            for key in HEADER:
+                self.field(name, key)
+            self.assertTrue(self.field(name, "State").startswith("Proposed, not started"), name)
+
+    def test_every_id_a_task_names_exists(self) -> None:
+        known = {
+            r"\bVD-\d+\b": rows(VISION / "decisions.md", r"VD-\d+") + Counter(re.findall(r"^### (VD-\d+)\b", read(VISION / "decisions.md"), re.M)),
+            r"\bF-\d+\b": rows(VISION / "failure-register.md", r"F-\d+"),
+            r"\bVQ-\d+\b": rows(VISION / "open-questions.md", r"VQ-\d+"),
+            r"\bSPEC-[A-Z]+-\d{2}\b": rules(),
+            r"\bTB-\d{2}\b": Counter(re.findall(r"\bTB-\d{2}\b", read(PLAN / "to-build.md"))),
+            r"\bT-\d{2}\b": Counter(self.identity(name) for name in self.files),
+        }
+        for name, text in [*self.files.items(), ("README.md", read(TASKS / "README.md"))]:
+            for pattern, there in known.items():
+                self.assertTrue(there, pattern)
+                self.assertEqual(set(), set(re.findall(pattern, text)) - set(there), name)
+            for used in re.findall(r"^- \*\*Depends on:\*\* (.+)$", text, re.M):
+                needs = set(re.findall(r"\b[A-H]\d[a-z]?\b", used))
+                self.assertEqual(set(), needs - {self.identity(other) for other in self.files}, name)
+
+    def test_every_test_of_a_step_is_named_by_its_task(self) -> None:
+        for part in re.split(r"^## (?=[A-H]\d\. )", read(PLAN / "by-step.md"), flags=re.M)[1:]:
+            wanted = set(re.findall(r"^\| \*\*(VT-[A-Z]+-\d{2})\*\* \|", part, re.M))
+            # In the task's own list of tests: a test named only in passing would not be written.
+            named = {
+                test for name, text in self.files.items() if name.startswith(part[:2])
+                for listed in re.findall(r"^## Tests (?:to write|named in the plan)$(.*?)^## ", text, re.M | re.S)
+                for test in TEST_ID.findall(listed)
+            }
+            self.assertEqual(set(), wanted - named, part[:2])
+
+    def test_the_index_lists_every_file_once(self) -> None:
+        index = read(TASKS / "README.md")
+        table = re.findall(r"^\| \*\*([\w-]+)\*\* \| \[[^\]]+\]\(([^)]+)\) \| ([^|]+) \| ([^|]+) \|", index, re.M)
+        self.assertEqual([], sorted((Counter(list(self.files)) - Counter(row[1] for row in table)).elements()), "not in the index")
+        self.assertEqual([], sorted((Counter(row[1] for row in table) - Counter(list(self.files))).elements()), "twice, or no such file")
+        for identity, name, ready, needs in table:
+            self.assertEqual(self.identity(name), identity)
+            self.assertEqual(self.field(name, "Ready").startswith("yes"), ready.startswith("yes"), name)
+            pattern = r"\b[A-H]\d[a-z]?\b"
+            self.assertEqual(set(re.findall(pattern, self.field(name, "Depends on"))), set(re.findall(pattern, needs)), name)
 
 
 if __name__ == "__main__":
