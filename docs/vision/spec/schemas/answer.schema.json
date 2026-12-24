@@ -1,0 +1,629 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.local/vision/spec/answer.schema.json",
+ "title": "answer",
+ "description": "The answer of a leaf or of a merger: the same form. Draft, Proposed.",
+ "type": "object",
+ "required": [
+  "type",
+  "protocol",
+  "id",
+  "plan_id",
+  "from",
+  "lists",
+  "partitions",
+  "facets",
+  "coverage"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "type": {
+   "const": "answer"
+  },
+  "protocol": {
+   "type": "string",
+   "minLength": 3,
+   "maxLength": 9,
+   "pattern": "^[0-9]{1,4}\\.[0-9]{1,4}$"
+  },
+  "id": {
+   "type": "string",
+   "description": "The asker's name for this exchange.",
+   "minLength": 1,
+   "maxLength": 64,
+   "pattern": "^[A-Za-z0-9_-]+$"
+  },
+  "plan_id": {
+   "type": "string",
+   "description": "Thirty-two bytes in hexadecimal.",
+   "minLength": 64,
+   "maxLength": 64,
+   "pattern": "^[0-9a-f]{64}$"
+  },
+  "from": {
+   "type": "string",
+   "description": "An instance: the kind of key, a colon, the public key.",
+   "minLength": 3,
+   "maxLength": 128,
+   "pattern": "^[a-z0-9]+:[A-Za-z0-9_-]+$"
+  },
+  "lists": {
+   "type": "array",
+   "minItems": 0,
+   "maxItems": 2,
+   "items": {
+    "$ref": "#/$defs/list"
+   }
+  },
+  "partitions": {
+   "type": "array",
+   "minItems": 0,
+   "maxItems": 100000,
+   "items": {
+    "$ref": "#/$defs/partition"
+   }
+  },
+  "facets": {
+   "type": "array",
+   "minItems": 0,
+   "maxItems": 16,
+   "items": {
+    "type": "object",
+    "required": [
+     "value",
+     "counted",
+     "over",
+     "counts",
+     "others_at_most"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "value": {
+      "type": "string",
+      "description": "A name of a field, a value, a collection's part: lower-case ASCII.",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9_.-]*$"
+     },
+     "counted": {
+      "enum": [
+       "documents",
+       "groups"
+      ]
+     },
+     "over": {
+      "description": "What the counts are over: all that was asked, or only what answered (SPEC-ANSWER-18).",
+      "enum": [
+       "all",
+       "answered"
+      ]
+     },
+     "counts": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 1000,
+      "items": {
+       "type": "array",
+       "minItems": 3,
+       "maxItems": 3,
+       "description": "[value, at least, at most], the value by its name (SPEC-PLAN-17); with ranges, the number of the range in the plan, from 0, in place of the value",
+       "items": {
+        "type": [
+         "string",
+         "integer"
+        ],
+        "maxLength": 1024,
+        "minimum": 0,
+        "maximum": 9007199254740991
+       }
+      }
+     },
+     "others_at_most": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+     }
+    }
+   }
+  },
+  "coverage": {
+   "$ref": "#/$defs/coverage"
+  },
+  "extra": {
+   "type": "object",
+   "description": "The only place where a field not known may stand. A receiver that does not know a field here ignores it and passes it on."
+  }
+ },
+ "$defs": {
+  "list": {
+   "type": "object",
+   "required": [
+    "channel",
+    "merge",
+    "exact",
+    "why_not_exact",
+    "hits"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "channel": {
+     "enum": [
+      "words",
+      "vectors"
+     ]
+    },
+    "merge": {
+     "enum": [
+      "score",
+      "rescored",
+      "rank"
+     ]
+    },
+    "exact": {
+     "type": "boolean"
+    },
+    "why_not_exact": {
+     "type": "array",
+     "minItems": 0,
+     "maxItems": 9,
+     "items": {
+      "enum": [
+       "approximate",
+       "cap_ran_out",
+       "fewer_than_k",
+       "moved",
+       "ranks_only",
+       "repeat_dropped",
+       "rescored",
+       "score_refused",
+       "unlike_doubles"
+      ]
+     }
+    },
+    "hits": {
+     "type": "array",
+     "minItems": 0,
+     "maxItems": 1000,
+     "items": {
+      "type": "object",
+      "required": [
+       "key",
+       "hash",
+       "side",
+       "passage",
+       "p",
+       "also_at",
+       "score",
+       "order_values",
+       "group",
+       "lines",
+       "evidence"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "key": {
+        "type": "string",
+        "description": "A document's stable key, compared by its UTF-8 bytes.",
+        "minLength": 1,
+        "maxLength": 1024
+       },
+       "hash": {
+        "type": "string",
+        "description": "The document's content hash (SPEC-DATA-08).",
+        "minLength": 32,
+        "maxLength": 32,
+        "pattern": "^[0-9a-f]{32}$"
+       },
+       "side": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Which side values this copy has (SPEC-DATA-17); null when it has none.",
+        "minLength": 32,
+        "maxLength": 32,
+        "pattern": "^[0-9a-f]{32}$"
+       },
+       "passage": {
+        "type": "integer",
+        "description": "The passage's number in its document, from 0.",
+        "minimum": 0,
+        "maximum": 4294967295
+       },
+       "p": {
+        "type": "integer",
+        "description": "Which row of `partitions`.",
+        "minimum": 0,
+        "maximum": 99999
+       },
+       "also_at": {
+        "type": "array",
+        "description": "Other partitions holding the same document; the first eight.",
+        "minItems": 0,
+        "maxItems": 8,
+        "items": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 99999
+        }
+       },
+       "score": {
+        "type": "number",
+        "description": "binary32 in the list of words; a whole number in the list of vectors.",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+       },
+       "order_values": {
+        "type": "array",
+        "minItems": 0,
+        "maxItems": 8,
+        "items": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "minimum": -9007199254740991,
+         "maximum": 9007199254740991
+        }
+       },
+       "group": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "maxLength": 1024,
+        "description": "The name of the group (SPEC-PLAN-17), which may be the empty text; null when the plan has no cap or the document is in no group."
+       },
+       "lines": {
+        "type": [
+         "array",
+         "null"
+        ],
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 4294967295
+        },
+        "description": "First and last line, from 1; null when the document has none."
+       },
+       "evidence": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "required": [
+         "counts",
+         "lengths",
+         "title_counts",
+         "title_length"
+        ],
+        "additionalProperties": false,
+        "properties": {
+         "counts": {
+          "type": "array",
+          "description": "[group, word, count], both numbers from 0 as in the plan.",
+          "minItems": 0,
+          "maxItems": 2048,
+          "items": {
+           "type": "array",
+           "minItems": 3,
+           "maxItems": 3,
+           "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+           }
+          }
+         },
+         "lengths": {
+          "type": "object",
+          "additionalProperties": {
+           "type": "integer",
+           "minimum": 0,
+           "maximum": 4294967295
+          }
+         },
+         "title_counts": {
+          "type": "array",
+          "description": "[group, word, count], both numbers from 0 as in the plan.",
+          "minItems": 0,
+          "maxItems": 2048,
+          "items": {
+           "type": "array",
+           "minItems": 3,
+           "maxItems": 3,
+           "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+           }
+          }
+         },
+         "title_length": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "minimum": 0,
+          "maximum": 4294967295
+         }
+        },
+        "description": "What the score was made from; null in the list of vectors."
+       }
+      }
+     }
+    }
+   }
+  },
+  "partition": {
+   "type": "object",
+   "description": "Where a hit came from. Stands once for all hits.",
+   "required": [
+    "partition",
+    "owner",
+    "served_by",
+    "term",
+    "sequence",
+    "age_seconds"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "partition": {
+     "type": "string",
+     "description": "A partition's identity, compared by its UTF-8 bytes.",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "owner": {
+     "type": "string",
+     "description": "An instance: the kind of key, a colon, the public key.",
+     "minLength": 3,
+     "maxLength": 128,
+     "pattern": "^[a-z0-9]+:[A-Za-z0-9_-]+$"
+    },
+    "served_by": {
+     "type": "string",
+     "description": "An instance: the kind of key, a colon, the public key.",
+     "minLength": 3,
+     "maxLength": 128,
+     "pattern": "^[a-z0-9]+:[A-Za-z0-9_-]+$"
+    },
+    "term": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 9007199254740991
+    },
+    "sequence": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 9007199254740991
+    },
+    "age_seconds": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "description": "null: not known (SPEC-RIGHTS-11).",
+     "minimum": 0,
+     "maximum": 9007199254740991
+    }
+   }
+  },
+  "coverage": {
+   "type": "object",
+   "description": "What was searched and what was not. known = the sum of the ten states.",
+   "required": [
+    "known",
+    "answered",
+    "skipped",
+    "partial",
+    "not_asked",
+    "too_old",
+    "late",
+    "unreachable",
+    "refused",
+    "mismatch",
+    "invalid",
+    "documents_known",
+    "documents_covered",
+    "map_complete",
+    "undisclosed",
+    "data_digest",
+    "oldest",
+    "missing",
+    "missing_bound"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "known": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 9007199254740991
+    },
+    "answered": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 9007199254740991
+    },
+    "skipped": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 9007199254740991
+    },
+    "partial": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 9007199254740991
+    },
+    "not_asked": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 9007199254740991
+    },
+    "too_old": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 9007199254740991
+    },
+    "late": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 9007199254740991
+    },
+    "unreachable": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 9007199254740991
+    },
+    "refused": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 9007199254740991
+    },
+    "mismatch": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 9007199254740991
+    },
+    "invalid": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 9007199254740991
+    },
+    "documents_known": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 9007199254740991
+    },
+    "documents_covered": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 9007199254740991
+    },
+    "map_complete": {
+     "type": "boolean"
+    },
+    "undisclosed": {
+     "description": "`possible` whenever the asker's rights are not known to cover everything, whether or not something was hidden.",
+     "enum": [
+      "none",
+      "possible"
+     ]
+    },
+    "data_digest": {
+     "type": "string",
+     "description": "Thirty-two bytes in hexadecimal.",
+     "minLength": 64,
+     "maxLength": 64,
+     "pattern": "^[0-9a-f]{64}$"
+    },
+    "oldest": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "required": [
+      "partition",
+      "age_seconds"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "partition": {
+       "type": "string",
+       "description": "A partition's identity, compared by its UTF-8 bytes.",
+       "minLength": 1,
+       "maxLength": 128
+      },
+      "age_seconds": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "description": "null: not known (SPEC-RIGHTS-11).",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      }
+     }
+    },
+    "missing": {
+     "type": "array",
+     "minItems": 0,
+     "maxItems": 32,
+     "items": {
+      "type": "object",
+      "required": [
+       "partition",
+       "state",
+       "bound",
+       "basis"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "partition": {
+        "type": "string",
+        "description": "A partition's identity, compared by its UTF-8 bytes.",
+        "minLength": 1,
+        "maxLength": 128
+       },
+       "state": {
+        "enum": [
+         "partial",
+         "not_asked",
+         "too_old",
+         "late",
+         "unreachable",
+         "refused",
+         "mismatch",
+         "invalid"
+        ]
+       },
+       "bound": {
+        "type": "number",
+        "title": "binary32",
+        "description": "No hit of this part scores more (SPEC-SCORE-12).",
+        "minimum": 0,
+        "maximum": 9007199254740991
+       },
+       "basis": {
+        "description": "What the bound rests on: the plan alone, which always holds, or a card, which holds as of that card.",
+        "enum": [
+         "plan",
+         "card"
+        ]
+       }
+      }
+     }
+    },
+    "missing_bound": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "required": [
+      "bound",
+      "basis"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "bound": {
+       "type": "number",
+       "title": "binary32",
+       "description": "No hit of this part scores more (SPEC-SCORE-12).",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      },
+      "basis": {
+       "description": "What the bound rests on: the plan alone, which always holds, or a card, which holds as of that card.",
+       "enum": [
+        "plan",
+        "card"
+       ]
+      }
+     }
+    }
+   }
+  }
+ }
+}

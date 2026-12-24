@@ -204,10 +204,24 @@ pub const Statistics = struct {
             group.total_length += index.document_lengths[document_index];
             document_groups[document_index] = slot.*;
         }
-        const term_count = index.terms.len;
+        const term_count = index.termCount();
         const frequencies = try allocator.alloc(u32, groups.items.len * term_count);
         @memset(frequencies, 0);
-        for (index.terms, 0..) |entry, term_index| {
+        if (index.dictionary) |dictionary| {
+            // S6-T48: one walk over the encoded dictionary, each list
+            // decoded into one buffer and dropped.
+            const text = try allocator.alloc(u8, dictionary.max_term);
+            defer allocator.free(text);
+            const out = try allocator.alloc(postings.Posting, dictionary.document_count);
+            defer allocator.free(out);
+            var cursor = try dictionary.cursor(0, text);
+            while (try cursor.next()) |entry| {
+                for (try dictionary.listInto(entry, out)) |posting| {
+                    const group = document_groups[posting.document_index];
+                    if (group != exact) frequencies[@as(usize, group) * term_count + entry.ordinal] += 1;
+                }
+            }
+        } else for (index.terms, 0..) |entry, term_index| {
             for (index.postings[entry.postings_start .. entry.postings_start + entry.postings_length]) |posting| {
                 const group = document_groups[posting.document_index];
                 if (group != exact) frequencies[@as(usize, group) * term_count + term_index] += 1;
@@ -240,6 +254,10 @@ pub const View = struct {
     /// Group visibility, when `statistics` is set (owned by the allocator
     /// passed to `visibleCollection`; free with `deinit`).
     visible_groups: []bool = &.{},
+    /// S6-T48 ruling 29: set by a walk over every term (at least the
+    /// dictionary's `document_count` long): an encoded dictionary's list is
+    /// then decoded into it and nothing enters the handle's cache.
+    list_buffer: []postings.Posting = &.{},
 
     pub fn deinit(view: *View, allocator: std.mem.Allocator) void {
         allocator.free(view.visible_groups);
@@ -321,42 +339,35 @@ pub fn visibleCollection(
     };
 }
 
-/// The position of `entry` in `index.terms` (postings are laid out in term
+/// The position of `entry` in the dictionary (postings are laid out in term
 /// order, so `postings_start` is strictly increasing), or null.
 pub fn termIndex(index: postings.Index, entry: postings.TermEntry) ?usize {
-    var low: usize = 0;
-    var high: usize = index.terms.len;
-    while (low < high) {
-        const middle = low + (high - low) / 2;
-        const start = index.terms[middle].postings_start;
-        if (start == entry.postings_start) {
-            return if (index.terms[middle].postings_length == entry.postings_length) middle else null;
-        }
-        if (start < entry.postings_start) low = middle + 1 else high = middle;
-    }
-    return null;
+    return index.ordinalOf(entry);
 }
 
-/// `entry`'s document frequency within the view's scope.
-pub fn documentFrequency(view: View, index: postings.Index, documents: []const hybrid.Document, entry: postings.TermEntry) u32 {
-    const list = index.postings[entry.postings_start .. entry.postings_start + entry.postings_length];
+/// `entry`'s document frequency within the view's scope. `allocator` holds
+/// the list of an encoded dictionary's entry for the call, unless the view
+/// carries a `list_buffer`.
+pub fn documentFrequency(allocator: std.mem.Allocator, view: View, index: postings.Index, documents: []const hybrid.Document, entry: postings.TermEntry) postings.ListLookupError!u32 {
+    var frequency: u32 = 0;
+    var exact_only = false;
     if (view.statistics) |stats| {
         if (termIndex(index, entry)) |term_index| {
-            var frequency: u32 = 0;
             for (view.visible_groups, 0..) |visible, group| {
                 if (visible) frequency += stats.frequencies[group * stats.term_count + term_index];
             }
-            if (stats.exact_documents.len != 0) {
-                for (list) |posting| {
-                    if (stats.document_groups[posting.document_index] == Statistics.exact and
-                        documentVisible(documents, posting.document_index, view.mask, view.labels)) frequency += 1;
-                }
-            }
-            return frequency;
+            if (stats.exact_documents.len == 0) return frequency;
+            exact_only = true;
         }
     }
-    var frequency: u32 = 0;
-    for (list) |posting| {
+    var lease: postings.ListLease = .{ .items = &.{} };
+    defer lease.release();
+    if (view.list_buffer.len != 0 and index.dictionary != null)
+        lease.items = try index.dictionary.?.listInto(entry, view.list_buffer)
+    else
+        lease = try index.listOf(entry, allocator);
+    for (lease.items) |posting| {
+        if (exact_only and view.statistics.?.document_groups[posting.document_index] != Statistics.exact) continue;
         if (documentVisible(documents, posting.document_index, view.mask, view.labels)) frequency += 1;
     }
     return frequency;
@@ -893,7 +904,7 @@ pub const Folder = struct {
     }
 
     /// The statistics groups, built at the first call.
-    pub fn statistics(folder: Folder) error{OutOfMemory}!*const Statistics {
+    pub fn statistics(folder: Folder) postings.ListLookupError!*const Statistics {
         const loads = folder.loads;
         if (!loads.statistics_done.load(.acquire)) {
             loads.lock();
@@ -919,10 +930,13 @@ pub const Folder = struct {
             defer loads.unlock();
             if (!loads.positions_done.load(.monotonic)) {
                 loads.positions_loads += 1;
-                if (lexical_segment.validatePositionSections(loads.index)) {
-                    loads.position_tables = try postings.buildPositionTables(loads.allocator, loads.index);
-                } else |err| {
-                    loads.positions_error = err;
+                if (lexical_segment.validateAndBuildPositionTables(loads.allocator, loads.index)) |tables| {
+                    loads.position_tables = tables;
+                } else |err| switch (err) {
+                    // Not the section's fault: nothing is recorded and a
+                    // later call tries again.
+                    error.OutOfMemory => return error.OutOfMemory,
+                    else => |damage| loads.positions_error = damage,
                 }
                 loads.positions_done.store(true, .release);
             }
@@ -997,4 +1011,46 @@ test "labels pack as a sorted union and split back against the root" {
     try std.testing.expectEqualStrings("adults", own[0]);
     try std.testing.expect(holdsAll(&.{ "a", "b" }, &.{ "b", "c", "a" }));
     try std.testing.expect(!holdsAll(&.{ "a", "d" }, &.{ "b", "c", "a" }));
+}
+
+test "S6-T48 ruling 44: a term's document frequency counts each document once where one root has more than 64 label sets" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    // Root 0 has one label set more than the groups hold, so its documents
+    // are counted at query time; root 1's two documents keep a group.
+    const in_exact_root = max_label_sets_per_root + 1;
+    const count = in_exact_root + 2;
+    const documents = try arena.alloc(hybrid.Document, count);
+    const document_roots = try arena.alloc(u16, count);
+    const lengths = try arena.alloc(u32, count);
+    const values = try arena.alloc(postings.Posting, count);
+    for (documents, document_roots, lengths, values, 0..) |*document, *root, *length, *value, i| {
+        document.* = .{ .id = "d", .text = "t", .required_labels = if (i < in_exact_root) try std.fmt.allocPrint(arena, "l{d:0>2}", .{i}) else "" };
+        root.* = if (i < in_exact_root) 0 else 1;
+        length.* = 1;
+        value.* = .{ .document_index = @intCast(i), .term_frequency = 1 };
+    }
+    var terms = [_]postings.TermEntry{.{ .term = "t", .document_frequency = @intCast(count), .postings_start = 0, .postings_length = @intCast(count) }};
+    const index = postings.Index{ .terms = &terms, .postings = values, .document_lengths = lengths, .average_document_length = 1, .sorted_terms = true };
+    const statistics = try Statistics.build(arena, documents, document_roots, 2, index);
+    try std.testing.expectEqual(@as(usize, in_exact_root), statistics.exact_documents.len);
+    const view = (try visibleCollection(arena, index, documents, &statistics, true, null, &.{"l00"})).?;
+    try std.testing.expectEqual(@as(u32, 3), try documentFrequency(arena, view, index, documents, terms[0]));
+}
+
+test "S6-T48: out of memory while the position tables are built is not kept as the section's damage" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var failing = std.testing.FailingAllocator.init(arena, .{ .fail_index = 0 });
+    var values = [_]postings.Posting{.{ .document_index = 0, .term_frequency = 1 }};
+    var terms = [_]postings.TermEntry{.{ .term = "t", .document_frequency = 1, .postings_start = 0, .postings_length = 1 }};
+    var lengths = [_]u32{1};
+    const index = postings.Index{ .terms = &terms, .postings = &values, .document_lengths = &lengths, .average_document_length = 1, .sorted_terms = true, .positions = .{ .positions = &.{0}, .offsets = &.{ 1, 0, 0, 0, 0, 1 } } };
+    var loads = Loads{ .io = std.testing.io, .allocator = failing.allocator(), .blocks = arena, .documents = &.{}, .index = index };
+    const folder = try Folder.build(arena, null, &loads);
+    try std.testing.expectError(error.OutOfMemory, folder.positionTables());
+    failing.fail_index = std.math.maxInt(usize);
+    try std.testing.expect((try folder.positionTables()) != null);
 }

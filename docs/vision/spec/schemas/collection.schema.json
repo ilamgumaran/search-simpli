@@ -1,0 +1,127 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.local/vision/spec/collection.schema.json",
+ "title": "collection",
+ "description": "The declaration of a collection. Not a message. Draft, Proposed.",
+ "type": "object",
+ "required": [
+  "collection",
+  "fields_version",
+  "analyzer",
+  "cutter",
+  "fields",
+  "title_field",
+  "values",
+  "model",
+  "vector_form"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "collection": {
+   "type": "string",
+   "minLength": 1,
+   "maxLength": 128
+  },
+  "fields_version": {
+   "type": "integer",
+   "minimum": 1,
+   "maximum": 9007199254740991
+  },
+  "analyzer": {
+   "type": "string",
+   "minLength": 1,
+   "maxLength": 128
+  },
+  "cutter": {
+   "type": "string",
+   "minLength": 1,
+   "maxLength": 128
+  },
+  "fields": {
+   "type": "object",
+   "description": "Fields of text cut into passages.",
+   "additionalProperties": {
+    "type": "object",
+    "required": [
+     "searched"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "searched": {
+      "type": "boolean"
+     },
+     "once": {
+      "type": "boolean",
+      "description": "True: stands once for each document, in its first passage, and is counted in documents. Left out: false."
+     }
+    }
+   }
+  },
+  "title_field": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "A field of the whole document, made from its key; used by the title part.",
+   "minLength": 1,
+   "maxLength": 64,
+   "pattern": "^[a-z][a-z0-9_.-]*$"
+  },
+  "values": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "required": [
+     "kind",
+     "side"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "kind": {
+      "enum": [
+       "tag",
+       "whole",
+       "decimal",
+       "day",
+       "instant",
+       "yes_no"
+      ]
+     },
+     "scale": {
+      "type": "integer",
+      "description": "Only for decimal: 1999 with scale 2 is 19.99.",
+      "minimum": 0,
+      "maximum": 9
+     },
+     "unit": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32
+     },
+     "side": {
+      "type": "boolean",
+      "description": "True: changes apart from the document and is outside its hash."
+     }
+    }
+   }
+  },
+  "model": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "minLength": 1,
+   "maxLength": 128,
+   "description": "The vector model, when vectors are held."
+  },
+  "vector_form": {
+   "enum": [
+    "whole",
+    "binary32",
+    null
+   ],
+   "description": "How the numbers of a vector are held and multiplied; null when model is null."
+  }
+ },
+ "$comment": "A search over a collection whose declaration has another version is refused."
+}

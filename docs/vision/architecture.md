@@ -103,14 +103,14 @@ These are different products with different promises. Treating them as one is ho
 | Members | Known, often asleep | Hundreds to many thousands, **one authority**, partly asleep | One owner, always on | Independent; some unknown |
 | Partition map | Complete, often stale | Complete, partly stale | Complete | Not known in full |
 | Scores | One ruler | One ruler | One ruler | One ruler inside a member; ranks between members |
-| Asked in parallel by one question | All that are awake: about ten | **All that are awake and powered: up to several thousand** | All that may match: thousands of servers | Many members, few asked |
+| Asked in parallel by one question | All that are awake: about ten | **All that are awake and powered:** 1,000 as specified, several thousand by the arithmetic ([open](open-questions.md): VQ-311) | All that may match: thousands of servers | Many members, few asked |
 | Limited by | Sleep | The devices' own time: 1 % of a core carries about 86,400 all-device questions a day | Cores and bytes at the asker | Trust |
 | Promise | Exact over what answered; missing devices named | Exact over what answered; missing ones counted, and named to those who may know | Exact over what answered; normally all | Best effort; shares capped per source |
 | Phase | 6 | 7, first part | 7, second part | 8, and only if the evidence asks for it |
 
 **Managed devices** were missing from the first draft. They are the brief's "hundreds and thousands of devices in parallel", and they can be had: one authority solves identity and the map, and most such devices are computers with power. Those asleep are answered for by helpers.
 
-**What about millions?** Millions of devices can belong to a realm and write and search at the same time. **One question does not go to millions by default.** A **wide question** may: it is patient, needs a right of its own, and the realm allows a stated
+**What about millions?** Millions of devices can belong to a realm and write and search at the same time. **One question does not go to millions by default.** A **wide question** may, once it is designed ([VQ-311](open-questions.md); today's right names at most 1,000 receivers): it is patient, needs a right of its own, and the realm allows a stated
 number of them, about one a second for everyone together. The arithmetic is in [distributed search](distributed-search.md#2-how-many-devices-can-one-question-reach).
 
 ## 7. Three ways to deploy, one engine

@@ -15,33 +15,65 @@
  *          and returns an opaque handle. It maps the documents and lexical
  *          section files read-only and private (a section whose mapping the
  *          system refuses, for any reason, is read into memory instead),
- *          checks them through the mapping, and decodes the dictionary, the
- *          posting lists and the document records into freshly allocated,
- *          immutable memory. Later calls read that memory and the mapped
- *          pages (the document text and the positions are read from them),
+ *          checks them through the mapping, and writes the document records and
+ *          a table over the dictionary into freshly allocated memory. The
+ *          dictionary and the posting lists stay encoded in the mapping and
+ *          are decoded when a call asks (a version 1 or 2 lexical section is
+ *          decoded whole at the open). Later calls read that memory and the
+ *          mapped pages (the document text and the positions are read from them),
  *          and the source and file-name sections through files the handle
  *          keeps open and reads at their first use. ss_close() unmaps and
  *          frees it. There is no engine-wide global mutable state:
- *          everything a query needs lives either in the handle (the decoded
- *          snapshot and its mappings) or in memory allocated fresh for that
- *          one call.
+ *          everything a query needs lives either in the handle (the
+ *          snapshot and its mappings; its cache of decoded posting lists is
+ *          under a lock) or in memory allocated fresh for that one call.
  *
  * Allocation: every JSON string this library returns comes from the C
  *          allocator (malloc/free), so `ss_free()` is exactly `free()`.
- *          The handle's decoded snapshot and the working memory of a write
+ *          The handle's snapshot and the working memory of a write
  *          (ss_apply_changes, ss_index_folder, ss_import_json) do not: they
  *          are pages the library maps itself and returns to the system at
  *          ss_close() and when the call returns, so malloc statistics do
- *          not count them. An open handle holds the decoded dictionary and
- *          posting lists, and maps the documents and lexical section
- *          files read-only instead of reading them (S6-T35; macOS arm64,
- *          physical footprint): 211.5 MiB at 24,000 small text files of
- *          invented words with a number (almost every term new: the case
- *          that holds most; 299.3 before), 29.5 MiB at 24,000 files of
- *          Zipf-weighted words, as in text (91.1 before). A handle still
- *          grows with the number of distinct terms, and a host that writes
- *          while a handle is open pays both. Never let anything rewrite,
- *          truncate, restore or sync an index's files in place while a
+ *          not count them. An open handle maps the documents and lexical
+ *          section files read-only instead of reading them (S6-T35) and
+ *          does not hold the decoded dictionary or posting lists (S6-T48):
+ *          it holds the document records, a table of one record per 64
+ *          terms over the mapped dictionary, and a cache of decoded posting
+ *          lists in one region of at most 8 MiB, their records included,
+ *          taken when the first list is kept and returned by ss_close(); a
+ *          term or a list is decoded when a call asks for it. ss_open checks
+ *          every entry and posting as before, and a term or a list whose
+ *          bytes are changed under the handle answers an error where they
+ *          would not be UTF-8 or would lead a read out of bounds (the
+ *          offsets section, checked at the first ss_find, is not checked
+ *          again).
+ *          (A version 1 or 2 lexical section is still opened decoded.)
+ *          macOS arm64, physical footprint, a Mac's figures, not a phone's,
+ *          24,000 files of invented words, 0.13.24 (decoded) against this:
+ *          after ss_open 212.0 against 9.1 MiB on small term-heavy files and
+ *          37.3 against 5.9 on natural word frequencies; the highest point
+ *          after queries, finds and prefix finds of all kinds 300.6 against
+ *          97.9 MiB on the first and 80 to 103 against 54 to 84 MiB on the
+ *          second (it depends on the words asked).
+ *          Slower than 0.13.24, said plainly. The first query of a handle
+ *          walks the dictionary (the folded-key map, and the scope
+ *          statistics where a document carries a label) and is 9 to 94 %
+ *          longer, by the kind of text and call: with a label on one file in
+ *          ten 13 to 24-25 ms on natural text and 132-141 to 191-195 ms on
+ *          term-heavy files; with no labels 7 to 9 ms and 121-136 to 142-148
+ *          ms. The first ss_find of a handle also checks the positions and
+ *          takes 1.35 to 2.2 times as long (24.7-26.5 to 34.3-36.6 ms on
+ *          natural text, 45-50 to 97-101 ms on term-heavy files). On natural text later
+ *          queries that take under 0.11 ms are up to 20 % longer the first
+ *          time and up to 17 % on repeats (some microseconds), and a two-word
+ *          phrase ss_find about half as long again (some thousandths of a
+ *          ms). A prefix of one letter is 0.022-0.023 to 0.028-0.033 ms the
+ *          first time and 0.006-0.007 to 0.016-0.022 ms repeated on natural
+ *          text; on term-heavy files repeats are 23 to 27 % longer (a
+ *          two-word phrase 66 %, about a microsecond each) and a prefix of
+ *          one to four letters is 1.6 to 2.8 times as long (a mean of up to
+ *          0.41 ms).
+ *          Never let anything rewrite, truncate, restore or sync an index's files in place while a
  *          handle is open (close it first), and keep the index on storage
  *          that stays: a truncation can end the process with a bus error on
  *          Linux and Android (not measured), a rewrite in place may be read
@@ -85,9 +117,10 @@
  * Threads: a single ss_handle may be read concurrently from multiple
  *          threads: ss_status/ss_query/ss_evidence and the 2.0.0 read
  *          functions (ss_find, ss_outline, ss_read_span, ss_list_files,
- *          ss_roots) only read the handle's
- *          immutable decoded snapshot and allocate fresh scratch memory per
- *          call. ss_close() must not race with any other call on the same
+ *          ss_roots) read the handle's
+ *          immutable snapshot and its mappings and allocate fresh scratch
+ *          memory per call; the one thing they change is its cache of
+ *          decoded posting lists, under a lock. ss_close() must not race with any other call on the same
  *          handle. ss_last_error() is thread-local. ss_open()/
  *          ss_import_json() may be called concurrently with unrelated
  *          directories; behavior when two callers import into the *same*
@@ -290,11 +323,12 @@ const char *ss_last_error(void);
 
 /*
  * Open the published snapshot directory at `dir_path` (a null-terminated
- * path, absolute or relative to the process's current directory) and decode
+ * path, absolute or relative to the process's current directory) and open
  * its current generation: the documents and lexical section files are
  * mapped read-only (read into memory where the system refuses a mapping),
- * checked through the mapping, and the dictionary, lists and records
- * decoded into freshly allocated workspaces. Those files must stay
+ * checked through the mapping, and the document records and a table over
+ * the dictionary written into freshly allocated workspaces (terms and lists
+ * are decoded when a call asks). Those files must stay
  * unchanged until ss_close() (docs/generation-lifecycle.md).
  *
  * Returns an opaque handle on success, or NULL on any I/O or validation
@@ -658,7 +692,7 @@ void ss_free(char *ptr);
  *
  * This call mutates the directory identified by `dir_path` rather than
  * operating on an already-open ss_handle: indexing publishes a *new*
- * generation, and a handle is a decoded snapshot of one already-published
+ * generation, and a handle is a snapshot of one already-published
  * generation, so there is nothing for an open handle to do here that
  * closing and reopening afterward (ss_close then ss_open) does not already
  * cover — do that to see the new generation through a handle.

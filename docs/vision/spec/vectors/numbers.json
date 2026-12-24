@@ -1,0 +1,19 @@
+{"form": 1, "suite": "0.3", "part": "numbers", "status": "Proposed",
+ "vectors": [
+  {"id": "V-NUM-001", "kind": "number", "rules": ["SPEC-MSG-06"], "about": "A number that is a binary32 number as it stands.", "input": {"decimal": "7.25"}, "expected": {"accepted": true, "bits": "40e80000"}},
+  {"id": "V-NUM-002", "kind": "number", "rules": ["SPEC-MSG-06"], "about": "A whole number is a binary32 number too.", "input": {"decimal": "7"}, "expected": {"accepted": true, "bits": "40e00000"}},
+  {"id": "V-NUM-003", "kind": "number", "rules": ["SPEC-MSG-06"], "about": "1.2 as binary32, written so that its nearest binary64 number is it.", "input": {"decimal": "1.2000000476837158"}, "expected": {"accepted": true, "bits": "3f99999a"}},
+  {"id": "V-NUM-004", "kind": "number", "rules": ["SPEC-MSG-06"], "about": "1.2 is not a binary32 number: one reader would round it, another would not.", "input": {"decimal": "1.2"}, "expected": {"accepted": false, "bits": null}},
+  {"id": "V-NUM-005", "kind": "number", "rules": ["SPEC-MSG-06"], "about": "Read straight into binary32 it rounds up, read through binary64 it falls on the middle and rounds to even. Refused, so no reader has to choose.", "input": {"decimal": "1.00000017881393432617187500000001"}, "expected": {"accepted": false, "bits": null}},
+  {"id": "V-NUM-006", "kind": "number", "rules": ["SPEC-MSG-06"], "about": "2^24 + 1 has no binary32 number.", "input": {"decimal": "16777217"}, "expected": {"accepted": false, "bits": null}},
+  {"id": "V-NUM-007", "kind": "number", "rules": ["SPEC-MSG-06"], "about": "2^24 + 2 has.", "input": {"decimal": "16777218"}, "expected": {"accepted": true, "bits": "4b800001"}},
+  {"id": "V-NUM-008", "kind": "number", "rules": ["SPEC-MSG-06"], "about": "The smallest binary32 number is exact, so the number itself is accepted; the ranges of a plan refuse it.", "input": {"decimal": "1.401298464324817e-45"}, "expected": {"accepted": true, "bits": "00000001"}},
+  {"id": "V-NUM-009", "kind": "number", "rules": ["SPEC-MSG-06"], "about": "The largest binary32 number.", "input": {"decimal": "3.4028234663852886e38"}, "expected": {"accepted": true, "bits": "7f7fffff"}},
+  {"id": "V-NUM-010", "kind": "number", "rules": ["SPEC-MSG-06"], "about": "Too large for binary32.", "input": {"decimal": "3.5e38"}, "expected": {"accepted": false, "bits": null}},
+  {"id": "V-NUM-011", "kind": "number", "rules": ["SPEC-SCORE-04"], "about": "2^24: the last count before gaps.", "input": {"count": 16777216}, "expected": {"bits": "4b800000"}},
+  {"id": "V-NUM-012", "kind": "number", "rules": ["SPEC-SCORE-04"], "about": "2^24 + 1 lies in the middle: to even, down.", "input": {"count": 16777217}, "expected": {"bits": "4b800000"}},
+  {"id": "V-NUM-013", "kind": "number", "rules": ["SPEC-SCORE-04"], "about": "2^24 + 3 lies in the middle: to even, up.", "input": {"count": 16777219}, "expected": {"bits": "4b800002"}},
+  {"id": "V-NUM-014", "kind": "number", "rules": ["SPEC-SCORE-04"], "about": "The largest count, 2^32 - 1, becomes 2^32.", "input": {"count": 4294967295}, "expected": {"bits": "4f800000"}},
+  {"id": "V-NUM-015", "kind": "number", "rules": ["SPEC-SCORE-04"], "about": "Just below a middle: down.", "input": {"count": 4294967167}, "expected": {"bits": "4f7fffff"}},
+  {"id": "V-NUM-016", "kind": "number", "rules": ["SPEC-SCORE-04"], "about": "On the middle: to even, up.", "input": {"count": 4294967168}, "expected": {"bits": "4f800000"}}
+]}
