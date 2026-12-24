@@ -64,6 +64,7 @@ They stand beside the project's invariants INV-01 to INV-11 ([register](../requi
 | To give out work, or decide what it waits for | [The tasks](tasks/README.md): ready now, waiting on the maintainer, the whole table |
 | To check or object | [Governance](governance.md), and [the first independent reading](reviews/2026-12-23-independent-reading.md) |
 | To know if it will last | [Will the design hold for five years?](reviews/2026-12-24-five-year-durability.md) A judgement by outside evidence, choice by choice, with proposals. None is adopted |
+| To see what is being researched | [The research track](research-track/README.md): four hypotheses, each with the run that could refute it, three pages of sources, and [a design brief, answered](reviews/2026-12-24-evidence-product-design-brief-answered.md). None is adopted |
 
 ## Status of every part
 
@@ -73,7 +74,7 @@ They stand beside the project's invariants INV-01 to INV-11 ([register](../requi
 | [architecture.md](architecture.md) | Layers, words, four sizes of network | Proposed | Not drawn from a running system |
 | [distributed-search.md](distributed-search.md) | One question, many instances | Proposed | Whether routing keeps the number asked small, above all for plain-language questions; the 10 ms and 1 % behind the arithmetic |
 | [writes-at-scale.md](writes-at-scale.md) | Ownership, copies, freshness, load | Proposed | The load table is arithmetic; nobody has shown a real library that needs segments |
-| [failure-register.md](failure-register.md) | 113 ways to fail | Open; four of them wait for design before the network | What nobody thought of |
+| [failure-register.md](failure-register.md) | 114 ways to fail | Open; four of them wait for design before the network | What nobody thought of |
 | [hardware-adaptation.md](hardware-adaptation.md) | Detection, choice, switch, proof | Proposed | The gain on a phone is unknown |
 | [zig-feasibility.md](zig-feasibility.md) | What Zig 0.16.0 can do, as run | Checked on one Mac | x86-64 and phones not run |
 | [use-cases.md](use-cases.md) | What each kind of search needs, and how quality is measured | Proposed | No user of commerce, music or banking was asked |
