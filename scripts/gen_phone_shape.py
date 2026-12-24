@@ -14,8 +14,15 @@ then the waiting entries 5,000 at a time). Unlike theirs it has four roots,
 labels on some entries, and a few names that are hard to carry (Tamil, an
 accent in both spellings, 240 bytes, a leading dot). Every root, label and
 name is made from the seed out of the ordinary words of `gen_prose_corpus.py`;
-nothing comes from a real folder. `--path-mean` makes the waiting paths longer
-(S6-T58's long names).
+nothing comes from a real folder. `--path-mean` makes the waiting paths longer.
+S6-T58's long names are `--path-mean 148` (by its own byte counts, not the
+"about 155" its text says): there `MANIFEST` is 0.2 % under S6-T58's and the
+state section 0.3 % over.
+
+Labels: 20,425 of the 81,700 entries (425 of them read files) carry a required
+label, their own or their root's, so a listing or a search that states no
+labels sees 61,275. S6-T58 had no labels: bytes written compare with its
+figures; counts and times taken without labels do not.
 
 Two limits. The form of the read text (one block, no heading) was chosen to
 reach the bytes S6-T58 reports for one small change; the lexical section is
@@ -316,7 +323,7 @@ def main() -> int:
     parser.add_argument("--waiting-slice", type=int, default=WAITING_SLICE,
                         help="waiting entries in one request")
     parser.add_argument("--path-mean", type=int, default=PATH_MEAN,
-                        help="mean bytes of a waiting path")
+                        help="mean bytes of a waiting path (S6-T58's long names are 148)")
     args = parser.parse_args()
     try:
         summary = generate(args.out_dir, args.read, args.waiting, args.seed,

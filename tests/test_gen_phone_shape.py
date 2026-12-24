@@ -1,13 +1,16 @@
 """S9-T2 (the vision's tool T-08): `scripts/gen_phone_shape.py`.
 
-The script writes the same bytes every time. The kept digests below are of a
-small shape; `PHONE_SHAPE_LONG=1` adds the full one (1,700 read files and
-80,000 waiting entries), its digests, and, with an engine, the bytes each
-named change writes, printed on stderr. No figure is a bar here.
+The script writes the same bytes every time. The kept digests below are of
+two small shapes and of the full one (1,700 read files and 80,000 waiting
+entries), which is made once on every run to hold the script's defaults.
+`PHONE_SHAPE_LONG=1` makes the full one twice and compares the runs, and, with
+an engine, prints on stderr the bytes each named change writes. No figure is a
+bar here.
 
 The engine part builds `searchd` (or takes `$SEARCHD_BINARY`) and applies the
 requests; `SEARCH_SIMPLI_NO_ZIG=1` skips it. All names are invented."""
 
+import base64
 import json
 import os
 import shutil
@@ -125,7 +128,13 @@ class SameBytesTests(Scratch):
         (top / "a" / "one").write_bytes(b"onf")
         self.assertEqual(len({before, with_two, tree_digest(top)}), 3)
 
-    @unittest.skipUnless(LONG, "PHONE_SHAPE_LONG=1 makes the full shape")
+    def test_the_defaults_write_the_kept_full_shape(self) -> None:
+        """One run with no argument: the only thing that holds the script's
+        own counts, folders and slices."""
+        summary = generate(self.tmp / "defaults", [])
+        self.assertEqual(digests(summary), FULL_DIGESTS)
+
+    @unittest.skipUnless(LONG, "PHONE_SHAPE_LONG=1 makes the full shape twice")
     def test_the_full_shape_writes_the_kept_bytes(self) -> None:
         one, two, first, second = self.two_runs("full", [])
         self.check_same(one, two, first, second)
@@ -162,6 +171,27 @@ class ShapeTests(Scratch):
         written = contents(self.out / "files")
         self.assertEqual(sorted(written), sorted(f"{c['root_id']}/{c['path']}" for c in self.reads))
         self.assertTrue(all(950 <= len(data) <= 3001 for data in written.values()))
+        for c in self.reads:
+            self.assertEqual(written[f"{c['root_id']}/{c['path']}"], base64.b64decode(c["content_base64"]),
+                             f"{c['path']}: the file is not the request's text")
+
+    def test_waiting_entries_carry_the_labels_of_the_rule(self) -> None:
+        """By the entry's place among the waiting ones: one in 50 has two
+        labels, one in 20 the second, one in 10 the first, the others none."""
+        labels = [c.get("required_labels", []) for c in self.waits]
+        first, second = labels[3], labels[7]
+        self.assertEqual((len(first), len(second)), (1, 1), "a waiting entry lost its label")
+        self.assertNotEqual(first, second)
+        for number, got in enumerate(labels):
+            if number % 50 == 9:
+                wanted = first + second
+            elif number % 20 == 7:
+                wanted = second
+            elif number % 10 == 3:
+                wanted = first
+            else:
+                wanted = []
+            self.assertEqual(got, wanted, f"waiting entry {number}")
 
     def test_the_hard_names(self) -> None:
         paths = [c["path"] for c in self.waits]
@@ -184,6 +214,11 @@ class ShapeTests(Scratch):
         for name, op in (("remove", "remove"), ("read", "add")):
             (one,) = change_of(self.out, name)
             self.assertEqual((one["op"], held[one["root_id"], one["path"]]), (op, "pending"))
+        (one,) = change_of(self.out, "read")
+        self.assertTrue(base64.b64decode(one["content_base64"]).strip(), "change-read has no text")
+        (one,) = change_of(self.out, "remove")
+        self.assertRegex(one["path"], r"\A[a-z]+-[a-z]+-\d{4}/[a-z]+-[a-z]+-\d{6}\.[a-z0-9]+\Z",
+                         "change-remove takes a name that is not ordinary")
         (one,) = change_of(self.out, "rename")
         self.assertEqual((one["op"], held[one["root_id"], one["moved_from"]]), ("move", "add"))
         self.assertNotIn((one["root_id"], one["path"]), held)
