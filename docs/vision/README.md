@@ -63,6 +63,7 @@ They stand beside the project's invariants INV-01 to INV-11 ([register](../requi
 | To build your own | [The draft specification](spec/README.md) with its vectors ([in outline](specification-outline.md)), [what a language must offer](zig-feasibility.md#9-what-another-language-must-offer) |
 | To give out work, or decide what it waits for | [The tasks](tasks/README.md): ready now, waiting on the maintainer, the whole table |
 | To check or object | [Governance](governance.md), and [the first independent reading](reviews/2026-12-23-independent-reading.md) |
+| To know if it will last | [Will the design hold for five years?](reviews/2026-12-24-five-year-durability.md) A judgement by outside evidence, choice by choice, with proposals. None is adopted |
 
 ## Status of every part
 
