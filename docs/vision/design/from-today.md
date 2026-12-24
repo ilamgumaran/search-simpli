@@ -44,8 +44,7 @@
 
 | File | What happens | Step |
 | --- | --- | --- |
-| `ops/service.zig` | Gets `Generation` from `rpc.zig` | A0 |
-| **`ops/search_response.zig`** | New: the result writer from `rpc.zig` | A0 |
+| **`ops/search_response.zig`, `ops/generation.zig`, `ops/line_protocol.zig`, `ops/server_options.zig`** | New, all moved out of `rpc.zig` and `cli.zig` ([which part where](interfaces.md#one-operation-one-place)) | A0 |
 | `ops/filename_response.zig` | Stays; its names are mapped to one coverage vocabulary | C1 |
 | `ops/ops.zig`, `ops/report.zig` | Stay; status by counts | B2 |
 | **`ops/pack.zig`, `ops/records.zig`, `ops/set.zig`, `ops/hardware.zig`** | New | C2, D1, E2, F1 |

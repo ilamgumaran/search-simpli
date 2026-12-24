@@ -93,7 +93,7 @@ For each passage of a Markdown text the engine also keeps the headings above it,
 - **What to do with a line longer than a message:** [VQ-121](../open-questions.md).
 - **Whether these rules are complete:** [VQ-106](../open-questions.md). The two goldens hold 117 lists of passages from invented files, made by the Python reference. They hold the engine to the reference. A small third cutter, written in scratch from the twelve rules, gave the same passages as the reference on all 117 and on 20,000 random texts of awkward lines; but its writer had read the code.
 - **A few cases of each rule are vectors** since suite 0.3 (V-CUT-001 to V-CUT-017), written by hand from the rules. The Python reference gives the same lines. They are few; the goldens are many.
-- **One place where reference and engine differ**, found while writing this: for the ending of a name the reference folds letters by Unicode and the engine only A to Z. A file whose ending is written with the Kelvin sign (U+212A) in place of the k of `.markdown` is Markdown for one and plain text for the other. Rule 02 means the engine's reading. No real file is likely to show it.
+- **One place where reference and engine differ**, found while writing this: for the ending of a name the reference folds letters by Unicode and the engine only A to Z. A file whose ending is written with the Kelvin sign (U+212A) in place of the k of `.markdown` is Markdown for one and plain text for the other. Rule 02 means the engine's reading. No real file is likely to show it. Known, left as it is, and asked in [VQ-300](../open-questions.md).
 
 ## If a decision is taken otherwise
 

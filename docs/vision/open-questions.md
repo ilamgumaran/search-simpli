@@ -86,6 +86,26 @@ What two instances must agree on, and what is not known of it.
 
 VQ-113 to VQ-121 were found when the specification and the design were made one.
 
+### What waits for keys and signatures (VQ-109)
+
+Nobody here may choose them; the project has no one who knows the field. This is what stands still until someone does.
+
+| Waits | What of it can be built and tested before | What cannot |
+| --- | --- | --- |
+| [SPEC-RIGHTS-05](spec/09-rights-ownership-freshness.md), a right is signed by the realm | Everything a right *says*: plan, asker, receiver, labels, end; each refusal has a vector | That it was the realm who said it |
+| SPEC-RIGHTS-09, SPEC-RIGHTS-10, one owner, and his order of states | The order of `term` and `sequence`; a lower term is refused | That a change came from the owner |
+| [F-76](failure-register.md), the realm's key lost or stolen; a member removed | nothing | How keys are given out, changed and taken back |
+| SPEC-RIGHTS-14, `erase` carries the owner's own signature | Erasing, and the report of it | That the order came from the owner |
+| SPEC-RIGHTS-17, signed text (option `signed`) | The canonical bytes to be signed (SPEC-MSG-07, with vectors) | Signing and checking. **No instance may declare the option** |
+| SPEC-ANSWER-07, invented counts | Arithmetic: a score that does not fit its counts | Counts that are invented together with the score |
+| SPEC-DATA-08, 128 bits of a hash | Against chance | Against someone who builds two documents with one hash |
+| Design [part i](design/instance-among-others.md) | The core takes "the signature was checked" from its host | The host's side |
+| **Step H2** | With a stand-in for signatures inside the simulator, plainly named so | Its release |
+| **Step H3**, a circle on real devices | Nothing but the run book | All of it. H4, H5 follow |
+| VT-NET-08, VT-NET-12, VT-NET-15 | The first, with the stand-in | The second and the third |
+
+**Nothing in A, B, C, D, E, F or G waits for them.**
+
 ## Questions of the design
 
 | Id | Question | Who | How it could be known | Waits for it |
@@ -107,6 +127,13 @@ VQ-113 to VQ-121 were found when the specification and the design were made one.
 | VQ-214 | Does the model answer better when given the coverage sentence? | T, M | A small paid run with a frozen set, by the maintainer's leave (INV-01 keeps it outside the engine) | Nothing; it would tell if the sentence is worth its words |
 | VQ-215 | How much of phase 6 falls on the host app | T | A paper trial with the app's own code before `net/` is begun | Phase 6 |
 | VQ-216 | Is the order "first occurrence in the question" free of surprises for words joined by folding? | T | Vectors of the specification's part *the plan* | A2 |
+
+| VQ-300 | A file name whose ending is written with the Kelvin sign (U+212A) for the k of `.markdown`: Markdown for the Python reference, plain text for the engine. Which is mended? The specification's rule means the engine's reading ([part 13](spec/13-passages.md)) | T | Change the reference to fold A to Z only; one vector with such a name in both | A second cutter; nothing on a phone |
+| VQ-301 | How far do ten runs of the four phone figures spread, on each of the two phones? | T | One trial by the orchestrator with [the definitions](test-plan/README.md#phones-working-definitions) | Every pass mark that says "not above its spread" |
+| VQ-302 | Does a person need a *phrase*, or every place of a word, over several of his devices? A plan has required words and no phrase | M, T | Ask the app's users what they do with `find` | H3; then a new kind of need in the plan |
+| VQ-303 | After a hit from another device, may one read the lines around it? `fetch` gives the passage only | M, T | The first circle; a field `around` in `fetch`, within the same rights and bytes | H3 |
+
+VQ-300 and above came with the [second reading](reviews/2026-12-23-second-reading-spec-and-design.md).
 
 The two that decide most, VQ-203 (is the pack better?) and VQ-03 (does routing save?), are only questions. If either is answered with no, a good part of the design's parts d or i is not worth building.
 

@@ -41,12 +41,12 @@ spend a year reaching today's care. If the second step of phase 4 shows that `ap
 
 | Figure | Why it matters |
 | --- | --- |
-| One small change at 100,000 files writes 166.9 MB; `index --update` 1,979 ms | Rules out copying whole generations. Invented files, all read, many rare words: not a real library's shape |
+| One small change at 100,000 files writes 166.9 MB; `index --update` 1,979 ms (7 December, before S6-T39 and later; **not taken again**) | Rules out copying whole generations. Invented files, all read, many rare words: not a real library's shape |
 | **On an index shaped like the project's phone** (about 1,700 read files, 80,000 waiting entries) one small change writes 24.4 MB, 79 % of it the waiting list ([S6-T58](../tasks/S6-T58.md)) | The list first, not the documents. Updates were 3.2 % of the phone's round; memory was the pressing thing |
 | At 10,000 files an apply takes 56 ms; ten make the folder grow from 17.8 to 196.2 MB | The growth is ten kept generations, a setting |
 | A word in more than 10 % of 100,000 files: 0.77 ms p50 | Already fast. The network's cost will be the network |
 | `searchd query` as a new process: 196 to 214 ms at 100,000 files | A held-open service is needed for a leaf |
-| Full build of 100,000 files: 7.2 s, 1.47 GB at the highest point | **Out of date**: measured on 7 December, before [S6-T36](../tasks/S6-T36.md) (1,122 to 599 MiB at 24,000 files), S6-T49 and S6-T51. No newer figure at 100,000 |
+| Full build of 100,000 files: 7.2 s, 1.47 GB at the highest point | **Out of date, and from a run whose files were not in memory yet** (marked NOT WARM): measured on 7 December, before [S6-T36](../tasks/S6-T36.md) (1,122 to 599 MiB at 24,000 files), S6-T49 and S6-T51. No newer figure at 100,000 |
 | An update's highest point: 92.3 MiB at 80,000 waiting files, 1,700 read ones and 48-byte paths; 152.1 with 240-byte paths ([S6-T63](../tasks/S6-T63.md)) | Shows what careful work already brought down |
 
 ## 3. A conflict to settle first
@@ -100,7 +100,7 @@ Each delivers something usable by itself. No dates: with one maintainer and agen
 **Step 2, small segments. Built only if** copies are to be sent as segments (phase 7; a circle can start with changed documents), **or** a real library is shown whose read text makes updates dear.
 
 - **Delivers:** small segments, deletion marks, merging with a bound, a way back.
-- **Measure:** one small change at 100,000 read files writes **under 1 MB** (today 166.9) and is searchable in under 100 ms on the Mac; bytes written per byte changed over a month's changes under 10; answers equal to a fresh index's; search not more than 15 % slower at the bound; the crash tests pass. **And on the phone-shaped base:** bytes, highest memory and time to open not worse than after step 1.
+- **Measure:** one small change at 100,000 read files writes **under 1 MB** (166.9 on 7 December) and is searchable in under 100 ms on the Mac; bytes written per byte changed over a month's changes under 10; answers equal to a fresh index's; search not more than 15 % slower at the bound; the crash tests pass. **And on the phone-shaped base:** bytes, highest memory and time to open not worse than after step 1.
 - **Stop:** after merging, the gain over the present way is under tenfold; or the phone-shaped base gets worse. Then segments stay an option of the server build.
 
 ### Phase 5: the machine

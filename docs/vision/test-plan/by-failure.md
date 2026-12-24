@@ -154,6 +154,9 @@
 | F-99 | A thread count from the host is higher than the memory allows | VT-MACH-07 | time | F3 | Eight threads with a budget for two |
 | F-100 | The host's transport delivers an answer twice or out of order | VT-NET-05 | simulator | H1 | Doubles and disorder of messages |
 | F-101 | A leaf stops on its budget and its partial list looks whole | VT-NET-05 | simulator | H1 | A budget cut at a random step: always `partial`, with a bound no hidden result breaks |
+| F-102 | A log or trace lets a question be guessed | VT-NET-23 | simulator | H1 | Rare made-up words, keys and plan ids in none of a node's output |
+| F-103 | The app goes back to an older library after a write in the new form | VT-PHONE-02 | device | B1 | The present app over a new index: named, rebuilt, nothing else lost |
+| F-104 | Too little space for the first update in the new form | VT-STORE-22 | crash | B1 | A folder with a limit, one step at a time |
 
 ## Weakest point, by its author
 

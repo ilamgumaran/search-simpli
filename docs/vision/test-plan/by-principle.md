@@ -8,12 +8,12 @@
 | --- | --- | --- |
 | 1. A lone instance is complete | VT-PHONE-01, VT-TIME-02, VT-VALUE-01 | No figure of a lone phone worse after any step; the network part is not in its library |
 | 2. Same plan, same data, same answer | VT-BITS-01, VT-SET-01, VT-SET-03, VT-MACH-01, VT-MACH-06 | Machines, trees, settings, threads |
-| 3. Nothing is missing in silence | VT-EVID-01, VT-EVID-06, VT-SET-05, VT-NET-05 | Files on one device, parts in a set, partitions in a network. How the principle is worded beside principle 5: VD-37 |
+| 3. Nothing is missing in silence | VT-EVID-01, VT-EVID-06, VT-SET-05, VT-NET-05 | Files on one device, parts in a set, partitions in a network. How the principle is worded beside the rule of no trace: VD-37 |
 | 4. Every result keeps its origin | VT-EVID-04, VT-SET-02, VT-NET-13 | Back to the lines of the file; owner, term and age of a copy |
 | 5. Rights come before ranking | VT-RIGHTS-02, VT-EVID-03, VT-SET-09, VT-NET-08 | Hidden and absent look the same. Time is only reported (VT-RIGHTS-03) |
 | 6. The owner decides | VT-NET-13, VT-NET-12 | No copy without leave; a stranger gets nothing. That the default is *nothing* is read in review of the host |
 | 7. One owner writes | VT-NET-22 | Old owners, equal terms, a split network |
-| 8. Work has a limit | VT-MEM-03, VT-NET-04, VT-NET-20, VT-NET-14 | Memory, a dear plan, overload, battery. `question_bytes` has no limit by default: the design should say why (second reading, finding 20) |
+| 8. Work has a limit | VT-MEM-03, VT-NET-04, VT-NET-20, VT-NET-14 | Memory, a dear plan, overload, battery. `question_bytes` has no limit by default until VT-MEM-03 has measured the need: a gap against this principle, open and named (VD-85) |
 | 9. Finding and answering stay apart | — | Review: no step brings a model or a prompt into `core/`; `check_layers.py` names what may be imported |
 | 10. Built by proof | — | Review: every step in [by step](by-step.md) has a number, a set, a method and a reason to stop; the orchestrator stops it, not the builder |
 | 11. The rules are open | VT-DOC-01, VT-CUT-02 | The vectors run without our engine. That a stranger can build from the text alone: nobody has tried |
@@ -91,6 +91,9 @@ The [decisions](../decisions.md) are the maintainer's and are not taken here. Un
 | VD-80 | VT-STORE-20, and how many phones still have the release before when an old form ends: only the app can count that |
 | VD-81 | VT-STORE-21. A host that asks with a vector and wants words instead. An event |
 | VD-82 | VT-STORE-21. A host whose import over a newer index was meant. An event |
+| VD-83 | VT-QUAL-06 on the tuning half: over three tenths of the cases differ, and even 10 points cannot be shown |
+| VD-84 | The keeper's log: an entry nobody can explain |
+| VD-85 | VT-MEM-03: a class of question that needs more than the default |
 
 ## Weakest point, by its author
 

@@ -40,7 +40,7 @@ A change that breaks one of these needs the maintainer, and says so in its first
 1. **A lone instance is complete.** The network adds; it is never required. No phase makes a phone alone worse.
 2. **Same plan, same data, same answer**, on any machine, setting or tree. The plan is the question with its weights. Another asker may weigh the same words a little differently, and the answer names the plan.
 3. **Nothing is missing in silence.** Late, refused, skipped, old, inexact: said in the answer.
-   > **Note, not part of the principle:** to the letter it contradicts principle 5, by which a document the asker may not see is not even hinted at. How principle 3 is worded there is the maintainer's: [VD-37](decisions.md#asked-by-the-specification).
+   > **Note, not part of the principle:** it meets the rule that a document the asker may not see leaves no trace ([SPEC-RIGHTS-04](spec/09-rights-ownership-freshness.md)). How principle 3 is worded there is the maintainer's: [VD-37](decisions.md#asked-by-the-specification).
 4. **Every result keeps its origin**, down to the place in the document.
 5. **Rights come before ranking**, at the place that holds the data.
 6. **The owner decides** what leaves a device, and may refuse without a reason. The default is nothing.
@@ -92,7 +92,7 @@ Small programs, not part of the engine ([details](zig-feasibility.md)):
 - Page two was wrong in 398 of 400 trees when the cursor held only the place, and in none when it also held the groups shown.
 - The same score formula gave **different last bits** in two builds on one machine, because of the logarithm. Without it, all builds agreed. The design follows from this.
 - Eight leaves asked at once, two silent: an answer after 202 ms that names the two.
-- One small calculation ran 2.1 times faster with a path chosen for the processor, with the same result.
+- One small calculation, on numbers of 8 bits, ran 2.1 times faster with a path chosen for the processor, with the same result.
 
 ## What the independent reading changed
 

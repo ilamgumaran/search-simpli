@@ -8,7 +8,7 @@ The same library runs on a six-year-old phone and on a new server. Newer process
 
 ## What exists today
 
-One path for each platform's lowest processor ([`zig/build.zig`](../../../zig/build.zig)). Fixed vector widths in [`fastmem.zig`](../../../zig/src/core/fastmem.zig), [`pattern.zig`](../../../zig/src/core/pattern.zig), [`postings.zig`](../../../zig/src/core/postings.zig), [`source.zig`](../../../zig/src/core/source.zig), [`fuzzy.zig`](../../../zig/src/core/fuzzy.zig). No detection, no threads. `fastmem.zig` and `profile.zig` are already compiled as objects of their own, so the way to build one file for another level exists. A check gave 2.1 times for a dot product with the newer instruction ([feasibility 3](../zig-feasibility.md#3-several-versions-of-one-kernel)).
+One path for each platform's lowest processor ([`zig/build.zig`](../../../zig/build.zig)). Fixed vector widths in [`fastmem.zig`](../../../zig/src/core/fastmem.zig), [`pattern.zig`](../../../zig/src/core/pattern.zig), [`postings.zig`](../../../zig/src/core/postings.zig), [`source.zig`](../../../zig/src/core/source.zig), [`fuzzy.zig`](../../../zig/src/core/fuzzy.zig). No detection, no threads. `fastmem.zig` and `profile.zig` are already compiled as objects of their own, so the way to build one file for another level exists. A check gave 2.1 times for a dot product **of 8-bit numbers** with the newer instruction, which exists for them only (binary32, the form stored today, was not tried) ([feasibility 3](../zig-feasibility.md#3-several-versions-of-one-kernel)).
 
 ## The design
 
@@ -68,10 +68,11 @@ No table row: levels are allowed by *feature*, not by name, so a new processor u
 
 | What | Figure | Kind |
 | --- | --- | --- |
-| Dot product | 2.1 times | Measured in a small check, one Mac |
+| Dot product of 8-bit numbers (`dot_i8`) | 2.1 times | Measured in a small check, one Mac |
+| Dot product of binary32 (`dot_f32`) | not known | Eight running sums let a wide instruction be used; nobody measured it |
 | Word search on one device | near nothing from kernels | Reasoned: the time goes into lists and memory |
 | `scan` over 100,000 files, 796 ms | perhaps 3 to 6 times with 8 threads | Guess |
-| Build of 100,000 files, 7.2 s | perhaps 2 to 3 times with 4 threads; analysing is one part of it | Guess |
+| Build of 100,000 files, 7.2 s on 7 December from files not yet in memory (out of date) | perhaps 2 to 3 times with 4 threads; analysing is one part of it | Guess |
 | Library | +10 to 30 KB for each extra level | Guess |
 
 ## What could go wrong

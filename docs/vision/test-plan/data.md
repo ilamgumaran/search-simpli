@@ -13,7 +13,7 @@
 
 | Name | What | Made by | Size | Held out | Limits |
 | --- | --- | --- | --- | --- | --- |
-| **D-VEC** | Vectors of the specification | Written by hand; expected values by the model; `docs/vision/spec/vectors/` | 298 in 17 kinds | nothing | None for part 13. The model and most expected values come from one hand |
+| **D-VEC** | Vectors of the specification | Written by hand; expected values by the model; `docs/vision/spec/vectors/` | 364 in 20 kinds | nothing | The model and most expected values come from one hand |
 | **D-CUT** | Goldens of the two cutters | `gen_chunk_golden.py`, `gen_chunk_golden_md.py` | 56 files with 85 passages, 61 files with 233 | nothing | Written beside the code they test |
 | **D-J2** | Household and school notes with questions, on two invented devices | `fixtures/j2/generate.py` | 290 questions, 95 of them graded | nothing | **No slice of paraphrases.** Looked at for months, so rules are fitted to it |
 | **D-TEXT** | Mixed files with questions on file and passage | `gen_text_search_corpus.py`, seed 2211 | 270 files, 141,870 bytes; 181 questions | nothing | Very small files. No timing may be read from it |
@@ -39,7 +39,17 @@
 
 ## D-EVID in detail
 
-**Why 160.** The two ways are compared case by case. If they differ on a fifth of the cases, a gain of about ten points is seen four times in five with 160 cases (arithmetic, not a trial). To see five points would take four times as many. This also means that "not worse" at the other two budgets cannot be shown closer than about seven points to each side.
+**Why 160.** The two ways are compared case by case, and only cases where they differ count. All of this is arithmetic, not a trial: with `n` cases of which a share `p` differs, the 95 % interval of the difference reaches 1.96 × √(p/n) to each side, and a true difference is seen four times in five if it is 2.8 × √(p/n) or more.
+
+| Share that differs | Interval at 160 cases | Gain seen 4 times in 5 at 160 | Cases to show "not worse by 3 points", 4 times in 5 | The same, 1 time in 2 |
+| --- | --- | --- | --- | --- |
+| a tenth | ± 4.9 points | 7.0 points | 871 | 427 |
+| **a fifth** | **± 6.9** | **9.9** | **1,742** | **854** |
+| three tenths | ± 8.5 | 12.1 | 2,613 | 1,281 |
+
+The last two columns hold if the two ways are truly equal. How many cases will differ is not known before the first run; on the tuning half it can be read, and `n` is then checked once more **before** the held-out half is frozen.
+
+**What this set can and cannot say.** *Better at 6,000 bytes:* yes, if the gain is about ten points; S6-T27's gain on two-passage questions was far larger (0 to 8 of 11), but those are under half of the cases here. *Not worse at 2,000 and 20,000:* only to a margin of **10 points**, not three. The bar of C2 is written so, and each report gives the interval itself ([VD-83](../decisions.md)).
 
 **What.** A new folder of 200 to 300 invented files, of a kind that neither J2 nor the boat club has, so that no rule is fitted to it: some long, some tables, some nearly alike, some out of date, some in Tamil, some that cannot be read, some hidden. 80 cases for tuning and 160 held out. By kind, in both halves alike:
 
@@ -56,14 +66,35 @@
 **How.**
 
 1. The rules for a case are written first: what a fact is, how lines are marked, when two files hold the same fact.
-2. One writer makes the folder from a script. **Another** writes the questions, having read the files and not the engine's code.
-3. Two readers, who are neither, mark the lines for 40 cases drawn by digest. Under 85 % agreement the rules are unclear and are written again.
-4. The split is by digest of the id, in each kind by itself.
-5. Folder, cases and split are frozen by digests in the repository. The held-out questions and answers are **not** in the public repository; only their digests are. Where they lie, and who may open them, the orchestrator decides and writes down.
-6. The held-out half is run by the tester once for each attempt, at most twice in all. After that it is a seen set, and the next step needs a new one.
+2. One writer makes the folder from a script. **Another** writes the questions, having read the files and not the engine's code. He writes 270, so that 240 are left after step 3 has thrown some out. Neither builds C1 or C2 later.
+3. Two readers, who are neither, mark the lines for 40 cases drawn by digest. Under 85 % agreement the rules are unclear and are written again. A case both call unclear goes out.
+4. The split is by digest of the id, in each kind by itself: 80 to tune, 160 held out.
+5. **Before the freeze** ten passages cut to the budget, today's way, run over the tuning half. If over nine in ten or under one in ten are complete, the cases are too easy or too hard to show anything, and 1 begins again.
+6. Folder, tuning cases, split and the digests of the held-out cases are frozen in the repository. The held-out questions and answers go to the keeper, next section.
+7. The held-out half is run by the tester once for each attempt, at most twice in all. After that it is a seen set, and the next step needs a new one.
+
+*The hands:* writer of the folder, writer of the questions, two readers, tester: five, of whom at least the reader of the 40 drawn cases should be a person.
+
+### The keeper of held-out cases
+
+**What the repository does today,** for the 58 cases of D-LOCAL ([local-context score](../../local-context-score.md)): `cases.json` marks each case `tuning` or `held_out` by the digest of its id. All questions and answers are in the public file. Held out means that the *outcomes* are kept back: the scorer prints rows for tuning cases, one row of totals for the held-out ones, and withholds a total over one or two cases or one that a difference would lay open. `--reveal-held-out` writes the rows into a file outside the repository and refuses a path inside it. Seven cases were seen while the scorer was built, are named by id and count as tuning ones; 14 are left. The page says itself that this is not blind.
+
+**What is added for D-EVID,** since a public answer can be learnt by a builder and by a model:
+
+| In the public repository | Outside it, with the keeper |
+| --- | --- |
+| The folder's files (they are searched, so the builder may see them) | Questions, expected facts and lines of the 160 held-out cases, one file |
+| Ids and kinds of all 240 cases, the split, a SHA-256 for each held-out case | A log: date, commit, attempt, who |
+| The 80 tuning cases, whole | The rows by case of each run, never copied elsewhere |
+| The scoring tool TB-04 and its tests, with made cases | |
+
+- **The tool** gets the outside file's place as an argument for one run, never from a file of the repository. It checks each case against its digest and stops at the first that differs. It prints: number of cases, counts of won, lost and equal for each budget, the interval, and *ids* only where the plan asks for the list of lost ones, and then to the outside file. The rule for totals over one or two cases stays. It refuses to write inside the repository, to run a third attempt, and to run without a commit named.
+- **A salt:** a digest of a short question can be guessed from a list of likely questions. So each case carries 16 random bytes, kept outside and counted into its digest.
+- **What it does not stop:** whoever runs the tool can read the file. It keeps honest people honest and makes a leak visible in the log.
+- **Which place and which persons** is the maintainer's to say: [VD-84](../decisions.md). Until he does, C0's folder, tuning half and tool can be made, and the held-out half cannot be frozen.
 
 **An open trouble:** if writer, second writer and readers are models of one family, "blind" is only half true. At least the 40 drawn cases should be read by a person.
 
 ## Weakest point, by its author
 
-Every set the project judges itself by is invented by the project, and good search on invented households may be poor search in a real one. The two public sets help for goods and for owners only. The hours for D-EVID are a guess, and point 5 needs a place outside this repository that does not exist yet.
+Every set the project judges itself by is invented by the project, and good search on invented households may be poor search in a real one. The two public sets help for goods and for owners only. The hours for D-EVID are a guess, and the keeper needs a place outside this repository that does not exist yet.

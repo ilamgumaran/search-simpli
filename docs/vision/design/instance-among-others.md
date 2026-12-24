@@ -78,6 +78,10 @@ Budget { time_ms u32, postings u64, bytes u64, class u8 (typed, collecting, back
 - **Cost known ahead:** the sum of the lists' lengths, from the dictionary. Over the limit: `too_expensive`, before any work.
 - **Battery:** the *host* reports power and app state. `role` decides: a phone answers its circle only while its app is open (iPhone) or on power (Android), and is never a merger or helper (VD-16).
 
+### Counting and tracing
+
+What a node counts, what it must never write down, and how a wrong merger is found: [seeing inside](seeing-inside.md).
+
 ### Too much work
 
 One queue for each class, short. When full: background work is refused first, then hedges, then collecting, a person's typed question last. Refusals cost less than 1 ms. Each asker has a share, so one cannot fill the queue.

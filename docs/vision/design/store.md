@@ -26,7 +26,7 @@ One *generation* is a set of files named with its number, and `MANIFEST`, which 
 
 **"An update equals a fresh build, byte for byte"**, except recorded times and moves in the state. It is the strongest test the project has.
 
-**What it costs:** 166.9 MB for one changed file at 100,000 read files ([baseline](../../measured-baseline.md), S7-T3). 24.4 MB on the phone-shaped base (1,700 read files, 80,000 waiting), 79 % of it the waiting list ([S6-T58](../../tasks/S6-T58.md)). An update that changes nothing writes nothing ([S6-T56](../../tasks/S6-T56.md)).
+**What it costs:** 166.9 MB for one changed file at 100,000 read files ([baseline](../../measured-baseline.md), S7-T3; measured **before** S6-T39 and later changes to the write path, and not taken again. That every section is written whole has not changed, so the size of an index is still the size of a change). 24.4 MB on the phone-shaped base (1,700 read files, 80,000 waiting), 79 % of it the waiting list ([S6-T58](../../tasks/S6-T58.md)). An update that changes nothing writes nothing ([S6-T56](../../tasks/S6-T56.md)).
 
 **How one-way steps happen:** a reader refuses a manifest flag it does not know. The eight ([`manifest.zig`](../../../zig/src/core/manifest.zig), `flag_…`):
 
@@ -93,7 +93,7 @@ An unknown kind with an unknown class counts as `required`. (File systems use su
 **What happens to a question that needs a section this library cannot read,** such as one with a vector:
 
 - A library that knows the kind but not the form refuses it by name.
-- A library that does not even know the kind cannot tell that the question needs it. For filters, facets and order there is no danger: these are new fields of the request, and unknown fields are refused. **For vectors there is:** `ss_query` has always taken a vector, and where the index has none it searches by words and adds the warning `no_vectors_in_snapshot`. Over an index with vectors of kind 12 that warning would be untrue. So the library of B1, which is out before any vectors, gets one more rule: *an index with a `kept` kind I do not know, asked with a vector, is refused* ([VD-81](../decisions.md)). Libraries before B1 refuse such a folder altogether.
+- A library that does not even know the kind cannot tell that the question needs it. For filters, facets and order there is no danger: these are new fields of the request, and unknown fields are refused. **For vectors there is:** `ss_query` has always taken a vector, and where the index has none it searches by words and adds the warning `vector_ignored` ("this snapshot stores no vectors"). Over an index with vectors of kind 12 that warning would be untrue. So the library of B1, which is out before any vectors, gets one more rule: *an index with a `kept` kind I do not know, asked with a vector in the mode `hybrid` or `vector`, is refused* ([VD-81](../decisions.md)). Libraries before B1 refuse such a folder altogether.
 
 **Kinds.** The first library to write the table writes only 1 to 7.
 
@@ -220,10 +220,10 @@ S6-T68 did not say so, as it measured other sizes.
 
 ### 4. Counts per set of labels
 
-Needed to weigh words without betraying hidden documents ([VD-03](../decisions.md), VQ-24). Today `scope.Statistics` works them out at the first such question: a table of sets × words, 15 to 25 ms on the bases of the [baseline](../../measured-baseline.md).
+Needed to weigh words without betraying hidden documents ([VD-03](../decisions.md), VQ-24). Today `scope.Statistics` works them out at the first such question: a table of sets × words. It takes 8.6 to 13.1 ms at 48,000 files; the whole first search after an open, with roots named, 15 to 25 ms ([review of S6-T54](../../reviews/2026-12-18-s6-t54-what-the-text-is-made-of.md)).
 
 **Kind 15, only when a measure asks:** header 48 bytes; the sets (root ordinal u16, packed labels); for each set its passages u32 and total length u64; then **sparse** lists, one for each set but the largest: (word ordinal gap, count), both varints. The largest set's counts are the dictionary's minus the sum of the others, so an index with one set stores nothing.
-**Built when** the first question that hides something takes over 50 ms on a real phone or server, or when cards are published (phase 6). Until then it stays worked out in memory. Above 64 sets a root: as today, counted exactly.
+**Built when** *this table* takes over 50 ms on a real phone or server (today a quarter of that on a Mac, so nothing presses), or when cards are published (phase 6). Until then it stays worked out in memory. Above 64 sets a root: as today, counted exactly.
 
 ### 5. Origin
 
@@ -263,6 +263,8 @@ Reserved by the segment column and kind 17, designed in [part g](small-writes.md
 - **refuses the folder in every call that opens it or updates it,** by name, and changes nothing. That includes a full rebuild into the same folder: also with `fresh`, `apply.zig` reads the present `MANIFEST` first. So "a fresh index" means **a new folder, or this one emptied by the host**. The phone app does that today: on `UnsupportedFlags` it discards its index folder and feeds a new one.
 - **does overwrite it in one call: `ss_import_json`** (and `searchd import-json`, `init-demo`). The importer asks only that its number be above all numbers in the folder, and there a `MANIFEST` it cannot decode counts as absent (`generation_alloc.requireAboveFloor`). It then puts its own in place: the newer index is lost to every reader, though its section files stay. Libraries already out cannot be mended. From B1 on the importer should tell "newer than I am" from "damaged" and refuse the first; that changes what a call promises, so it is a question ([VD-82](../decisions.md)).
 
+What the host and its user see, step by step: [moving an index](moving-an-index.md).
+
 *Which hosts can meet either,* read in the phone app's source: it calls no import, and asks only in the mode for words, never with a vector. So neither door touches it. A host that imports JSON over a folder it also updates, or that brings vectors of its own, can.
 
 ## Concurrency
@@ -280,7 +282,7 @@ As today: one writer behind `WRITER.LOCK`; any number of readers, each keeping i
 | `MANIFEST` size | up to megabytes | about 1.2 KB with one root; 114 bytes more for each further root and 57 for each pair of root and label set; about 100 bytes for each file listed under `skipped` or `unchunked` | Arithmetic: 64 + 7 × 64 + 167 for names + 502 for `meta` as `searchd index` writes it with one root and one count. No list of older generations is in it |
 | A table file for each older generation kept | none | the same size: 1.2 KB at `keep_generations: 2`, 23 KB at 20 | Arithmetic |
 | Library | | +10 to 20 KB | Guess |
-| One changed file at 100,000 read files | 166.9 MB | **the same** | Not helped before segments |
+| One changed file at 100,000 read files | 166.9 MB (7 December, not retaken) | **the same** | Not helped before segments |
 
 ## What could go wrong
 

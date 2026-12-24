@@ -9,9 +9,9 @@
 | **TB-01 Vector runner for the engine** | As drawn in the [plan](README.md#how-the-vectors-reach-the-engine). Grows with the steps: numbers and one word's part; plans; joins; states; messages | 600 to 900 in Zig, 150 of them for A1 | **A1** | A2, A3, C4, D2, D3, E1, E2, H1 | One vector's last bit changed; one kind not claimed |
 | **TB-02 Comparer of answers** | Two builds, one list of requests, whole answers byte for byte, and where order changed: by which scores. `compare_answers.py` was written on the branch of S6-T48 and is not on `main` | 200, mostly there | **A0** | every step that says "byte-equal" | A score changed by one unit; a field left out |
 | **TB-03 Doors in parallel** | One file of requests through C, Dart, `serve`, `mcp` and command line; differences after the wrapping is taken off | 300 | **A0** | C3, E2 | One door that drops a warning |
-| **TB-04 Held-out keeper** | Freezes a set by digests, splits by rule, runs the held-out half once, writes counts only, keeps a log of runs | 200; much of it stands in `local_context_score.py` | **C0** | C2, C4, D7 | A case's outcome in the public output |
+| **TB-04 Held-out keeper** | Freezes a set by salted digests, splits by rule, reads the held-out half from outside the repository, runs it once an attempt, prints counts and intervals only, keeps a log ([the keeper](data.md#the-keeper-of-held-out-cases)) | 250; much of it stands in `local_context_score.py` | **C0** | C2, C4, D7 | A case's outcome in the public output; a case changed after the freeze; a third attempt |
 | **TB-05 Digest of bits** | Scores and weights over a made range; one digest for each target. In the repository's checks for macOS arm64 and Linux x86-64; in the test app for phones | 150, and 50 in the app | **A2** | F1, F2, every new processor | One operation regrouped |
-| **TB-06 Phone measures** | The four figures: library bytes, open, highest memory, first question, ten times each, with device, system and build. *Not yet exact:* the devices, how "first" is made cold, and which reading of memory. Missing: one trial on each phone to see the spread | 250 in the test app | **A2** | B1, B3, D3, E2, F2 | A build that opens with 20 MB more |
+| **TB-06 Phone measures** | The four figures: library bytes, open, highest memory, first question, ten times each, by the [working definitions](README.md#phones-working-definitions); a page of the test app that runs a named list and shows text. Missing: one trial on each phone to see the spread (VQ-301) | 250 in the test app | **A2** | B1, B3, D3, E2, F2 | A build that opens with 20 MB more |
 | **TB-07 Evidence scorer** | Takes a pack apart, checks it against the files, counts complete cases inside each budget; paired bootstrap | 250, from `evidence_pack_replay.py` and `local_context_score.py` | **C2** | C3, C4, and D1 for the bootstrap | A line twice; a piece that is not in the file |
 | **TB-08 Phone-shaped index** | The maker of D-PHONE | 200 | **B1** | B2, D3, G4 | A digest that differs on the second run |
 | **TB-09 Faults for kept files** | Today's hooks at syncs and renames, widened: every step by number, a killed process, a full disk, readers on old generations | 400 in Zig | **B1** | B2, D4, G3 | A prune that forgets one file |
@@ -35,7 +35,7 @@ Together 6,000 to 8,000 lines, about a third of it for phases 6 to 8. That is no
 4. **TB-05.** VQ-04 has asked for it since the vision's first draft.
 5. **TB-08, TB-09, TB-10 before B1,** since B1 has no way back.
 
-TB-06 has to be begun early for another reason: every step reports four phone figures, and nobody has said yet how they are taken.
+TB-06 has to be begun early for another reason: every step reports four phone figures, and the [definitions](README.md#phones-working-definitions) have not been tried on a phone yet.
 
 ## What needs no new tool
 

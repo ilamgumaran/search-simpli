@@ -96,7 +96,7 @@ must keep, for each set of labels in use and each state, a sum over the hashes o
 The bound of a missing part is that of SPEC-SCORE-12 when nothing else is known. From the plan alone it is generous, and will often give `yes` where a card would give `no_as_of_cards`. How often is not known ([VQ-103](../open-questions.md)).
 
 **SPEC-ANSWER-16.** An answer MUST say `undisclosed: none` only if every partition that answered has a declared list of labels (SPEC-RIGHTS-18) and the asker's right holds all of them, MUST say `possible` in every other case, whether or not anything was in fact hidden, and MUST NOT say that something *was* hidden.
-*Why:* two principles meet here: nothing is missing in silence, and a hidden document must leave no trace. Read to the letter they contradict each other. The way out is to speak of the asker's rights, which the asker may know, and never of the documents, which he may not.
+*Why:* a principle and a rule meet here: nothing is missing in silence, and a hidden document leaves no trace (SPEC-RIGHTS-04). Read to the letter they contradict each other. The way out is to speak of the asker's rights, which the asker may know, and never of the documents, which he may not.
 *Test:* V-ASK-002 to V-ASK-004, V-TREE-023, `test_hidden_documents_change_not_one_byte`. The flag is worked out from the right and the declared list alone; that an engine does not look at its documents for it is asked in review.
 
 **SPEC-ANSWER-18.** Every facet in an answer MUST say in `over` what its counts are over: `all` when no partition is missing and the map is complete, and otherwise `answered`; and a sender MUST NOT raise a count for a part that did not answer.

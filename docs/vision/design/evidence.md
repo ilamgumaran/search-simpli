@@ -108,7 +108,6 @@ A file under `unreadable` or `budget_exhausted` may still have passages of its t
 
 **An index that lacks the key** was walked by an older library, or last written by one: `not_text` is `null`, `complete` is false, and the sentence says "Files that are not text were not counted; index the folder again to know". An index in the oldest form (`HYBMAN01`) has no `meta`, and there `too_large`, `unreadable` and `budget_exhausted` are `null` too. **If a host names the files itself** (`apply_changes`, as the phone app), the engine never hears of a file the host left out. Then `known_from` is `host`, `not_text` is left out, and `complete` speaks of what the host named.
 
-
 - `filtered_out` and `unknown_time` stand beside this sum: those files were not asked for.
 - Complete is about **looking**, `left_out` is about **showing**. An answer can be complete with seven passages left out; the sentence says both.
 - `require_complete: true` and not complete: an error `INCOMPLETE` with the coverage part, no passages (assumes VD-04 as recommended).
@@ -146,7 +145,7 @@ As [CAP-21](../../requirements/cap-21-host-supplied-vectors.md) proposes, in two
 ## How it is proven
 
 1. **First a new held-out set of at least 160 cases** (step C0; how it is made stands in [data](../test-plan/data.md)); no one builds on it before it is frozen.
-2. Facts within 2,000, 6,000 and 20,000 bytes against today's best way (ten passages cut to the same bytes), question by question, with a paired bootstrap over the cases. **Pass:** better at 6,000 beyond the 95 % interval, not worse at the other two. *Stop:* no gain after two honest attempts; then ranking is the lack.
+2. Facts within 2,000, 6,000 and 20,000 bytes against today's best way (ten passages cut to the same bytes), question by question, with a paired bootstrap over the cases. **Pass:** better at 6,000 beyond the 95 % interval; at the other two not worse by more than 10 points, which is what 160 cases can show ([VD-83](../decisions.md)). *Stop:* no gain after two honest attempts; then ranking is the lack.
 3. "Right silence" (no evidence exists) not worse.
 4. Each brute-checked: never above `max_bytes`; no hidden path or count (compare with an index without those files); the sum of the states; every piece equals the file's lines; any beginning of the list is a valid packet.
 5. **Present calls untouched:** answers equal byte for byte and times within the timing rule. *Stop* otherwise.

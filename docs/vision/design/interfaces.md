@@ -17,7 +17,16 @@ Three imports between interfaces are allowed as **debts**: `abi → rpc` (it bor
 
 Every new ability is one function in `ops/` that takes parsed JSON and writes JSON. The C interface, `serve`, `mcp` and the command line call it and add nothing. So each gives the same bytes for the same request, and one parity test checks it. The new files: `ops/pack.zig`, `ops/records.zig`, `ops/set.zig`, `ops/hardware.zig`.
 
-**Paying the debts** (step A0): `rpc.writeSearchResultValueWith` and `rpc.parseMode` move to `ops/`; `Generation` (open and reload) moves to `ops/service.zig`; `McpArgs` to `mcp.zig`. The two debt pairs of `rpc` and the one of `cli` leave the checker's list. No byte of an answer changes.
+**Paying the debts** (step A0). All three go down to `ops/`, none sideways. What each file really borrows, read in the source:
+
+| Debt in [`check_layers.py`](../../../scripts/check_layers.py) | What is borrowed | Goes to |
+| --- | --- | --- |
+| `abi → rpc` | `parseMode`, `writeSearchResultValueWith` (and `writeSearchResultValue`, `writeChunkFields` under them) | `ops/search_response.zig` |
+| `mcp → rpc` | `Generation`, `Current` with `ManifestIdentity` (open, notice a new `MANIFEST`, reload) | `ops/generation.zig` |
+| | `errorCodeOf`, `unavailable_code`, `max_line_bytes`, `large_request_bytes`, `lineTooLongMessage` | `ops/line_protocol.zig`: what two servers that speak JSON-RPC by lines share |
+| `mcp → cli` | `McpArgs` | `ops/server_options.zig`. **Not** into `mcp.zig`: the command line fills it, so `cli` would have to import `mcp`, a pair the checker does not allow either |
+
+The checker's list `ALLOWED` then holds only the three pairs of kind `entry`, by which `main.zig` starts things. That is the measure, and the checker can already say it: a listed pair that no longer occurs is an error, so none can stay by oversight. Four new files enter its table of files, and `--write-doc` renews `docs/layers.md`. `check_test_counts.py` compares the tests of each build step, and some move from the step of the interfaces to that of the operations. Tests of `Current` that also send a line through `handleLine` stay in `rpc.zig`. The error numbers of JSON-RPC in `ops/` are a small stain; two copies of them in two servers would be a larger one. No byte of an answer changes.
 
 ### What each gains, by phase
 
@@ -33,6 +42,7 @@ All additions; no function changes its form. Struct growth is avoided: options t
 | 5 | `ss_configure`, `ss_machine_report` | the same | shown in status | `searchd hardware` |
 | 6 on | `ss_node_open`, `_event`, `_run`, `_cards`, `_close` | the app's own transport over them | an HTTP and TLS program beside `serve`, not in it | `searchd node` for tests |
 
+- **Every operation of today,** what it becomes over several indexes and between instances, and what a host changes in each phase: [today and later](today-and-later.md).
 - **Results in Dart:** the package calls on a helper isolate, as today; `trim` may be called from any.
 - **Versions:** each row raises the minor number of the contracts; the tools' schemas in `contracts/tools/` come first, then code.
 - **The Python reference** follows with planner, leaf, join, filters and the pack: it is the second reading of each rule. It needs no store format, kernels or network.
@@ -55,7 +65,7 @@ And the reverse: **never outside the core:** order, ties, merging, rights, count
 
 ## What it costs, and what it should give
 
-Paying the debts: about 400 lines moved. Each new function: 60 to 150 lines at the C interface and as many in Dart, with tests *(guess)*. The number of functions goes from 19 to about 35 by phase 6.
+Paying the debts: about 500 lines moved. Each new function: 60 to 150 lines at the C interface and as many in Dart, with tests *(guess)*. The number of functions goes from 19 to about 35 by phase 6.
 
 ## What could go wrong
 

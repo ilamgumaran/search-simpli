@@ -40,7 +40,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 | --- | --- | --- | --- | --- |
 | **VT-CUT-02** | vectors | The vectors of part 13 (owed by S8-T5), through the reference, the engine and a third cutter written from the text alone by someone who has not read the code | vectors of part 13; 20,000 random texts, new seed | All three equal |
 | **VT-DOOR-01** | differential | Whole answers of the build before and after, through all five doors (C, Dart, `serve`, `mcp`, command line) | D-J2, D-TEXT, D-LOCAL questions, and one request of each operation | Every byte equal; and no word of a question in any log or report |
-| **VT-DOOR-02** | unit | `check_layers.py` with the debts removed | the source | Its list of debts is empty (under correction: second reading, finding 12) |
+| **VT-DOOR-02** | unit | `check_layers.py` with the three debts taken from `ALLOWED`, and `check_test_counts.py` | the source | Green, with three pairs left, all of kind `entry`; no pair `cli` → `mcp`; as many tests as before |
 
 ## A1. Prepared kernel
 
@@ -81,7 +81,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 | **VT-RIGHTS-03** | time | The same two indexes, timed: can the time tell that something is hidden? | the pair with 0 and with 50 % hidden, 10,000 files | Difference reported with its spread. No bar yet: what is missing is a maintainer's word on how much may show |
 | **VT-QUAL-04** | quality | The three project sets, before and after | D-J2, D-TEXT, D-LOCAL | VT-QUAL-01 passes; no complete answer lost in the other two |
 | **VT-TIME-02** | time | All classes of question of the measured baseline, five-run rule; memory of a question | D-TIMING 1,000, 10,000, 100,000; D-PROSE 24,000 | No cell fails; highest memory not above `main` by more than 1 MiB. Run again at A3, B1, B3, C2, D2 and E1 |
-| **VT-PHONE-01** | device | The four figures on an iPhone and an Android phone: library bytes, open, highest memory, first question | the app's own index shape (D-PHONE), release build | No figure above the version before by more than its spread over ten runs. Run again wherever `by step` says "phone" |
+| **VT-PHONE-01** | device | The four figures on the family iPhone and the Android phone: library bytes, open, highest memory, cold first question, by the [definitions](README.md#phones-working-definitions) | D-PHONE, release build, old and new in turns on one day | No median above the largest of the old build's ten runs. Run again wherever `by step` says "phone" |
 
 ## A3. One join, with one list
 
@@ -117,7 +117,8 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 | **VT-STORE-11** | crash | Prune by the tables: thirty generations whose files are named up to 25 generations later; a table file damaged, missing, or not readable; a generation that crashed before its `MANIFEST`; a folder of the old form that goes over halfway. A process killed after each of the six steps of the design's table, and at each removal | made in the tests by a writer that shares files on purpose; keep 1, 2, 20 and none, and the number changed between two calls | After each publish the folder holds exactly the files of the generations that stay, by a plain count made from their tables; each of them opens from its table and answers as when it was current. A table that cannot be read: nothing removed, one failure counted |
 | **VT-STORE-20** | compatibility | A known kind in a form one higher, for each of the seven kinds | made folders | `required`: refused, with kind and form in the error, not as damage. State: opens and searches, update refused. Profile: ignored |
 | **VT-STORE-21** | compatibility | The last library before B1 over a folder of B1: open, search, update, rebuild with `fresh`, `ss_import_json` with a higher number. Then B1's library over a folder with an unknown `kept` kind, asked with a vector; and `ss_import_json` over a folder newer than itself | made folders | The old library: all refuse and change no byte, but the import, whose result is written down as it is. B1's: the refusals of VD-81 and VD-82, if taken |
-| **VT-PHONE-02** | device | An app with the old library is updated over its index; then the old app is put back | a phone's index of the test app | Update opens and rewrites once; the old app says "newer index" and offers a rebuild, and loses nothing else |
+| **VT-STORE-22** | crash | The first update in the new form over a folder of the old, with free space cut down step by step; and the highest use of space with enough of it | D-PHONE, `keep_generations` 1 and 2 | Too little: the write fails with `NoSpaceLeft`, the old index answers as before, no file left but what the next prune removes. The highest point written down |
+| **VT-PHONE-02** | device | An app with the old library is updated over its index; then the old app is put back | a phone's index of the test app | By [moving an index](../design/moving-an-index.md): opening writes nothing; the first change writes once; the old app names a newer index, builds anew, and loses nothing it keeps |
 
 ## B2. Unchanged files are kept
 
@@ -135,7 +136,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 
 ## B3. Budgets and trim
 
-- **First:** S6-T48 merged; VD-61.
+- **First:** S6-T48 merged; VD-61. VD-85 after VT-MEM-03.
 - **Data and machines:** D-PROSE 24,000, D-TIMING; Mac; phones.
 - **Measure:** Held bytes after `ss_trim` level 2 minus the base after open: at most 1 MiB. Default path: no cell of the five-run rule fails. *Stop:* a default class slower.
 - **Who:** Builder: equal answers at three budgets, limits. Tester: 8 threads and trim under a thread checker, the 8-hour run.
@@ -144,16 +145,16 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 | Test | Layer | What is done | Data | Pass mark |
 | --- | --- | --- | --- | --- |
 | **VT-MEM-01** | differential | Whole answers at `kept_bytes` 0, 1 MiB and default | D-J2, D-TEXT, D-LOCAL | Every byte equal |
-| **VT-MEM-02** | property | `ss_trim` in a loop beside 8 threads that ask | 60 s, 10,000 files, under a checking allocator and a thread checker | No wrong answer, no leak, no race; after level 2 within 1 MiB of the base |
-| **VT-MEM-03** | unit | `question_bytes` one byte under the need, for each class of question; `kept_bytes` under the lowest value | D-TIMING 1,000 | The error names the limit; the handle works after it; the low value is refused or shown in the status |
+| **VT-MEM-02** | property | `ss_trim` in a loop beside 8 threads that ask | 60 s, 10,000 files, under a checking allocator and a thread checker | No wrong answer, no leak, no race, no read of a freed table; after level 2 within 1 MiB of the base; `freed` and `in_use` add up to what was held |
+| **VT-MEM-03** | unit | `question_bytes` one byte under the need, for each class of question; `kept_bytes` under the lowest value | D-TIMING 1,000 | The error names the limit; the handle works after it; the low value is refused or shown in the status. **The largest need of each class at 100,000 files is written down,** which gives the default of VD-85 |
 | **VT-MEM-04** | soak | One handle, a changing index, a week's questions pressed into 8 hours | D-PROSE 24,000, one change a minute | Held memory flat: the last hour's highest within 1 MiB of the second hour's; open files constant |
-| **VT-PHONE-03** | device | Memory after a system warning, and whether the app is ended less often | the test app, two weeks before and after | After trim within 2 MiB of a fresh handle. "Less often" is not yet exact: nobody has counted today's endings |
+| **VT-PHONE-03** | device | Memory after a system warning, and whether the app is ended less often | the test app, two weeks before and after | After trim within 2 MiB of a fresh handle. "Less often" is not yet exact: nobody has counted today's endings, so the two weeks before give the first count and no bar |
 
 ## C0. The held-out evidence set
 
-- **First:** Nothing.
-- **Data and machines:** A new folder with invented names, a writer and two readers who did not write.
-- **Measure:** At least 160 held-out and 80 tuning cases, frozen; two readers agree on 95 % of 40 drawn cases. *Stop:* agreement under 85 %: then the rules for a case are unclear and are rewritten first.
+- **First:** VD-84 before the held-out half is frozen; all else can begin.
+- **Data and machines:** A new folder with invented names; two writers and two readers ([the method](data.md#d-evid-in-detail)).
+- **Measure:** At least 160 held-out and 80 tuning cases, frozen; two readers agree on 95 % of 40 drawn cases; today's way completes between one and nine in ten of the tuning cases. *Stop:* agreement under 85 %: then the rules for a case are unclear and are rewritten first.
 - **Who:** Builder: writes folder and cases. Tester: draws 40, judges them without seeing the answers, tries each check with a planted fault.
 - **Phone again:** No.
 
@@ -177,9 +178,9 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 
 ## C2. The evidence pack
 
-- **First:** A2, C1, VD-54, **C0 frozen**.
+- **First:** A2, C1, VD-54, VD-83, **C0 frozen**.
 - **Data and machines:** D-EVID; Mac.
-- **Measure:** Difference in the share of complete answers inside 6,000 bytes, pack against ten cut passages, on the held-out half: lower end of the 95 % paired bootstrap interval (10,000 draws) above 0. With 160 cases about ten points can be seen, not less. *Stop:* two attempts without it. "Not worse" at 2,000 and 20,000 is **not yet exact**: with 160 cases the interval is about 7 points to each side, so a loss of three points could not be ruled out. Missing is the maintainer's word on the margin; until then won and lost cases are counted and shown.
+- **Measure:** Difference in the share of complete answers inside 6,000 bytes, pack against ten cut passages, on the held-out half: lower end of the 95 % paired bootstrap interval (10,000 draws) above 0. With 160 cases about ten points can be seen, not less. At 2,000 and 20,000 bytes: lower end of the same interval not below **−10 points**. That is the margin this set can show, not one anybody wished for: a margin of 3 points needs about 1,740 cases ([arithmetic](data.md#d-evid-in-detail)). Every report gives the three intervals and the won and lost counts beside the margin. *Stop:* two attempts without the gain. Whether the margin is accepted or the set grows is the maintainer's ([VD-83](../decisions.md)).
 - **Who:** Builder: works on the tuning half only. Tester: plain checker over 5,000 packs; runs the held-out half, once for each attempt, and reports counts only.
 - **Phone again:** Yes: VT-PHONE-01.
 
@@ -188,7 +189,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 | **VT-EVID-04** | property | Every pack taken apart by a plain checker: bytes, lines equal to the file, no line twice, any beginning a valid smaller pack | 5,000 random questions and budgets over D-TEXT and D-LOCAL | No violation; the same request gives the same bytes |
 | **VT-EVID-05** | differential | The calls that exist, before and after | D-J2, D-TEXT, D-LOCAL; five-run rule | Every byte equal; no cell slower |
 | **VT-EVID-06** | unit | Budgets below the first passage; packs with passages left out; the sentence for each state | made cases, one for each rule of the sentence | `left_out` and its reason always there; the sentence never says "none" when something was left out or not searched |
-| **VT-QUAL-06** | quality | Complete answers inside 2,000, 6,000 and 20,000 bytes: the pack against ten passages cut to the same bytes | D-EVID held-out half, run once for each attempt, at most two attempts | At 6,000 the lower end of the 95 % paired interval above 0; at the other two not worse, with a margin that is **not yet exact**, see C2 |
+| **VT-QUAL-06** | quality | Complete answers inside 2,000, 6,000 and 20,000 bytes: the pack against ten passages cut to the same bytes | D-EVID held-out half, run once for each attempt, at most two attempts | At 6,000 the lower end of the 95 % paired interval above 0; at the other two not below −10 points; all three intervals in the report |
 
 ## C3. Several questions, all doors
 
@@ -339,7 +340,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 | **VT-SET-01** | differential | One collection as 1, 2, 7 and 50 indexes against one | D-J2, D-TEXT, D-WANDS; arm64 and x86-64 | Results equal byte for byte: bits, order, reasons |
 | **VT-SET-02** | vectors | The engine's join against the kinds `tree`, `pages`, `unlike` | D-VEC, 60 vectors | All equal |
 | **VT-SET-03** | property | Random trees of joins, depth to 4, doubles, copies of different age, a cap | 10,000 trees, small indexes built for them | Equal to one sort, for every shape and every order of arrival |
-| **VT-SET-04** | unit | Two libraries with the same paths: equal texts, unequal texts | two made folders | Unequal: both shown. Equal: one, the other in `also_at` |
+| **VT-SET-04** | unit | Two libraries with the same paths: equal texts, unequal texts, a text kept in one only, a damaged source section | made folders | Unequal: both shown. Equal: one, the other in `also_at`. No hash on one side: both shown, and the warning `copies_not_compared`; a set without equal paths loads no source section |
 
 ## E2. A set of indexes as an interface
 
@@ -356,6 +357,9 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 | **VT-SET-07** | property | Pages of a set against one long list; an update between two pages | 1,200 random runs | Equal; or `moved` said |
 | **VT-SET-08** | unit | An update published between plan and run | two threads, 10,000 rounds | The answer names the states it read, and equals that state's answer |
 | **VT-SET-09** | rights | A set with a part the caller may not see at all, and one without it | as VT-RIGHTS-02 | Every byte equal but the number of parts the caller himself named |
+| **VT-SET-10** | unit | Every error of the table of calls; null handles; names; cursors altered by one byte, of another question, over 1 MiB; `per_index` | made folders | The named error or state, never a list without a word |
+| **VT-SET-11** | unit | Memory of a set: shares of 1, 7 and 256 handles, one handle in two sets, a set closed while the other stays | D-PROSE cut in parts | Held bytes of all handles together under `kept_bytes`; after closing each handle has its own limit again |
+| **VT-SET-12** | differential | `find`, `scan` and `list_files` over seven indexes, one after another by the host's loop, against one index of all | D-J2 cut by top folder | The same places and the same totals |
 | **VT-TIME-05** | time | Seven parts against one | D-PROSE 24,000, five-run rule | Median under 1.30 times |
 | **VT-PHONE-05** | device | Three libraries on one phone, one question | the test app | Memory under the sum the host set; time reported |
 
@@ -474,6 +478,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 | **VT-NET-04** | fuzz | Random and mutated bytes to every reader of a message | the message vectors as seeds; 10 million inputs or 8 hours | A code of part 8 or a right reading; work bounded; no crash |
 | **VT-NET-05** | simulator | 10,000 questions at 2 to 1,000 nodes with delay, loss, doubles, disorder, crash, old cards, late cancels | D-SIM, seeds kept | Every sum of coverage right; no partition twice; each list equal to one sort over what answered |
 | **VT-NET-06** | simulator | The same events twice; the same events in 32 orders | 100 runs of D-SIM | Same events: same actions, byte for byte |
+| **VT-NET-23** | simulator | What a node writes, counts and sends about questions; and twenty planted faults traced by [asking again](../design/seeing-inside.md) | 10,000 questions with rare made-up words, tracing on | No word, key or plan id in any output; the right node named in twenty of twenty |
 | **VT-NET-07** | scale | One question to a million invented leaves | D-SIM, one machine | Ends; coverage right; memory for each open question within its bound. It says nothing of time in a real network |
 
 ## H2. Rights and cards

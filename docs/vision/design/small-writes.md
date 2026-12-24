@@ -4,7 +4,7 @@
 
 ## What it is for
 
-One new note should cost about one note's writing. Today it costs a whole new index: 24.4 MB on the project's phone shape, 166.9 MB at 100,000 read files. On the phone most of that is the list of files whose text is *not* there; so step 1 takes that list out. Only large bodies of read text, or copies sent to other instances, need step 2: an index made of several smaller ones.
+One new note should cost about one note's writing. Today it costs a whole new index: 24.4 MB on the project's phone shape, 166.9 MB at 100,000 read files (7 December, not taken again). On the phone most of that is the list of files whose text is *not* there; so step 1 takes that list out. Only large bodies of read text, or copies sent to other instances, need step 2: an index made of several smaller ones.
 
 ## What exists today
 
