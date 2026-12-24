@@ -9,7 +9,7 @@ not fully understood.**
 
 **SPEC-MSG-01.** Every message MUST be one JSON object with `type`, `protocol` and `id`, in the form of the schema of its type (assumes VD-19 as recommended).
 *Why:* a form a program can check leaves less to argue about.
-*Test:* V-MSG-001 to V-MSG-004, V-MSG-006 to V-MSG-011, V-MSG-013, V-MSG-014, V-MSG-027, V-MSG-028, V-MSG-036, V-MSG-080, V-MSG-081, V-MSG-115 to V-MSG-119, `test_a_field_not_known_is_refused_in_every_message_and_allowed_in_extra`.
+*Test:* V-MSG-001 to V-MSG-004, V-MSG-006 to V-MSG-011, V-MSG-013, V-MSG-014, V-MSG-027, V-MSG-028, V-MSG-036, V-MSG-080, V-MSG-081, V-MSG-115 to V-MSG-120, `test_a_field_not_known_is_refused_in_every_message_and_allowed_in_extra`.
 
 | Question | Answer | For | Whole example |
 | --- | --- | --- | --- |
