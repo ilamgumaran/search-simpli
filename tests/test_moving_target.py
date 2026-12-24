@@ -419,7 +419,8 @@ class TheScript(unittest.TestCase):
                 self.assertGreater(first.count("common"), first.count("rare"))
                 self.assertNotIn("common", [j[1] for j in got if j[0] % 20000 >= 10000])
             if name == "steady":
-                self.assertGreater(kinds.count("write"), 3 * len(by_phase[order.index("quiet")]) // 100)
+                usual_writes = [j[1] for j in by_phase[order.index("missing")]].count("write")
+                self.assertGreater(kinds.count("write"), 3 * max(1, usual_writes))
             if name == "tenants":
                 greedy = sum(j[2] % 8 == 0 for j in got) / len(got)
                 self.assertGreater(greedy, 0.5)
