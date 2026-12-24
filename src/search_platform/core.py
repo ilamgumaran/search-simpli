@@ -405,8 +405,11 @@ _SETEXT_EXCLUDED_STARTS = ("-", "*", "+", "#", "`")
 
 
 def chunker_for_path(path: str) -> str:
-    """The chunker id `index_folder` selects for a (relative) path."""
-    return MD_CHUNKER_ID if Path(path).suffix.casefold() in MARKDOWN_EXTENSIONS else CHUNKER_ID
+    """The chunker id `index_folder` selects for a (relative) path, read as the engine's `kindForPath` reads it:
+    the name after the last `/`, its ending from its last `.` (none when the name starts with it), A to Z folded."""
+    name = path.rsplit("/", 1)[-1]
+    markdown = name.rfind(".") > 0 and _lower_extension(name) in MARKDOWN_EXTENSIONS
+    return MD_CHUNKER_ID if markdown else CHUNKER_ID
 
 
 def _markdown_lines(text: str) -> list[str]:
