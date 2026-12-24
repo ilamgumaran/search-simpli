@@ -166,8 +166,9 @@ and used instead of computed IDF values", and it offers models of word rarity sh
 cache "shared between requests" ([distributed requests](https://solr.apache.org/guide/solr/latest/deployment-guide/solrcloud-distributed-requests.html) [checked]).
 Lucene's searcher documents the place to put such counts in ([IndexSearcher](https://lucene.apache.org/core/9_9_0/core/org/apache/lucene/search/IndexSearcher.html), named by the independent reader).
 
-**Taken.** The asker decides each word's weight once and sends it **with** the question, as Vespa allows. We go further in two ways: *everything* that
-depends on an index travels (spelling variants, folded forms, average lengths), and the scores must agree to the last bit. Every leaf then uses the same ruler by construction
+**Taken.** The asker decides each word's weight once and sends it **with** the question, as Vespa allows. That other spellings of a word travel with weights of
+their own is **not new either**: by the outside review of 23 December the same page of Vespa's allows alternative forms with a weight for each and a count for the group, taking the largest count by default and a union by choice. *(Its reading; we had no network to open the page again.)*
+What we ask for beyond that is the whole: the average lengths and the title's part travel too, the order of the sums is fixed, and the scores must agree to the last bit. We know of no source that asks for the last; that is no proof that there is none. Every leaf then uses the same ruler by construction
 ([distributed search](distributed-search.md#3-one-ruler-the-plan-travels-with-the-question)). Where that is impossible, the merge goes by rank
 and says so. **Avoided.** Comparing scores of unlike systems as if they were alike.
 

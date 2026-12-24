@@ -38,16 +38,16 @@
 
 ## Rules without a test
 
-15 of the 181 rules have no test ([by rule](by-rule.md) says for each what is done instead):
+13 of the 181 rules have no test ([by rule](by-rule.md) says for each what is done instead):
 
 | Why | Rules |
 | --- | --- |
-| A freedom, a limit of the text, or a duty of whoever claims to conform | SPEC-SCOPE-05, SPEC-SCOPE-06, SPEC-SCOPE-08, SPEC-FREE-01, SPEC-FREE-03 |
-| A duty of the host or of whoever feeds the engine | SPEC-DATA-05, SPEC-MSG-20, SPEC-RIGHTS-16 |
+| A freedom, a limit of the text, or a duty of whoever claims to conform | SPEC-SCOPE-06, SPEC-SCOPE-08, SPEC-FREE-01, SPEC-FREE-03 |
+| A duty of the host or of whoever feeds the engine | SPEC-DATA-05, SPEC-RIGHTS-16 |
 | About versions to come and how they are published | SPEC-VERS-02, SPEC-VERS-04, SPEC-VERS-05, SPEC-VERS-06, SPEC-PASS-01 |
 | Waits for something not chosen or not planned: a signature, an approximate method | SPEC-RIGHTS-17, SPEC-HW-05 |
 
-The three that would hurt most if they were broken: **SPEC-RIGHTS-16** (text from elsewhere is quoted, never obeyed), **SPEC-RIGHTS-17** (signatures, not chosen), **SPEC-MSG-20** (the protected connection).
+The two that would hurt most if they were broken: **SPEC-RIGHTS-16** (text from elsewhere is quoted, never obeyed) and **SPEC-RIGHTS-17** (signatures, not chosen). Close behind stands SPEC-MSG-20, the protected connection: VT-NET-25 shows that a host sends nothing over an open one, not that its protection is good.
 
 ## Weakest point, by its author
 

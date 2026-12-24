@@ -4,7 +4,7 @@
 
 **—** means: not testable by a test; the last column says what stands in its place.
 
-**Counted:** 181 rules; 166 have an engine test, 15 have none. 139 rules are named by a vector, 42 by none; each of these names a test of the model or says what stands in its place.
+**Counted:** 181 rules; 168 have an engine test, 13 have none. 139 rules are named by a vector, 42 by none; each of these names a test of the model or says what stands in its place.
 
 ## [Part 1. Scope, terms and levels of conformance](../spec/01-scope-and-conformance.md)
 
@@ -14,7 +14,7 @@
 | SPEC-SCOPE-02 | none | VT-NET-03 | vectors | H1 | Each of the four messages is answered or refused by a code, by the engine's node |
 | SPEC-SCOPE-03 | none | VT-SET-02 | vectors | E1 | The joined answer has the leaf's form, and its asker cannot tell the two apart by schema |
 | SPEC-SCOPE-04 | none | VT-SET-07 | property | E2 | Plan first, then pages and second cap by the asker; that coverage is shown is seen in VT-DOOR-03 |
-| SPEC-SCOPE-05 | none | — | review | — | A freedom, no duty. Review: no rule demands a reason beyond the code |
+| SPEC-SCOPE-05 | none | VT-NET-24 | unit | H1 | One refused message of each kind, with the code and nothing else: a valid refusal, and the asker goes on |
 | SPEC-SCOPE-06 | none | — | review | — | Limits the text, not a program. Review: no rule of parts 4 to 9 names a call inside an instance |
 | SPEC-SCOPE-07 | V-PLAN-029, 044 | VT-PLAN-01 | vectors | A2 | A build without values or vectors refuses the plans that need them; the runner's report lists what the build claims |
 | SPEC-SCOPE-08 | none | — | review | — | A duty of whoever claims. Review of the claim: roles, options, suite, scorings, and the runner's report with it |
@@ -177,7 +177,7 @@
 | SPEC-MSG-17 | V-FETCH-001–004; V-MSG-007–008 | VT-NET-08 | rights | H2 | A right taken away between search and fetch: `not_found` |
 | SPEC-MSG-18 | V-MSG-002–003 | VT-NET-03 | vectors | H1 | The card is compared with the runner's report of the same build |
 | SPEC-MSG-19 | none | VT-NET-05 | simulator | H1 | Doubled answers, one kept |
-| SPEC-MSG-20 | none | — | review | — | About the connection, which is the host's. Security review VT-NET-15 |
+| SPEC-MSG-20 | none | VT-NET-25 | unit | H1 | A host offered a connection that is open, or whose other end is not proved, sends no byte of the question. How good the protection is: the review VT-NET-15 |
 | SPEC-MSG-21 | V-CHILD-015; V-MSG-085; V-PLAN-081 | VT-NET-04 | fuzz | H1 | Random and mutated bytes: a refusal each time, and the next good message answered |
 
 ## [Part 9. Rights, ownership and freshness](../spec/09-rights-ownership-freshness.md)

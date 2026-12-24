@@ -484,6 +484,8 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 | **VT-NET-05** | simulator | 10,000 questions at 2 to 1,000 nodes with delay, loss, doubles, disorder, crash, old cards, late cancels | D-SIM, seeds kept | Every sum of coverage right; no partition twice; each list equal to one sort over what answered |
 | **VT-NET-06** | simulator | The same events twice; the same events in 32 orders | 100 runs of D-SIM | Same events: same actions, byte for byte |
 | **VT-NET-23** | simulator | What a node writes, counts and sends about questions; and twenty planted faults traced by [asking again](../design/seeing-inside.md) | 10,000 questions with rare made-up words, tracing on | No word, key or plan id in any output; the right node named in twenty of twenty |
+| **VT-NET-24** | unit | One message of each kind, refused by an instance that gives no reason beyond the code | made messages, through the engine's writer and reader | The refusal is valid, carries the code and an empty reason, and the asker counts its partitions as `refused` |
+| **VT-NET-25** | unit | The project's own small test host is offered a connection without encryption, one whose other end is not proved, and a good one; what it writes to each is recorded | two processes on one machine | No byte of a question, a right or an id on the first two; the message whole on the third. A host of somebody else runs the same test |
 | **VT-NET-07** | scale | One question to a million invented leaves | D-SIM, one machine | Ends; coverage right; memory for each open question within its bound. It says nothing of time in a real network |
 
 ## H2. Rights and cards
