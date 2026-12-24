@@ -98,7 +98,7 @@ Each has the same form: what it is for, what exists, the design, its cost, what 
 | [from-today](from-today.md) | | File by file | `apply.zig` is more work than its line says |
 | [order](order.md) | | Steps | Sizes are guesses; the held-out set is a large task |
 
-Its [decisions](../decisions.md#asked-by-the-design) (VD-50 to VD-62, VD-80 to VD-86), [open questions](../open-questions.md#questions-of-the-design) (VQ-200 to VQ-216, VQ-300 on) and [failures](../failure-register.md#inside-one-engine-added-by-the-design) (F-84 to F-109) stand in the vision's registers.
+Its [decisions](../decisions.md#asked-by-the-design) (VD-50 to VD-62, VD-80 to VD-86, VD-95 on), [open questions](../open-questions.md#questions-of-the-design) (VQ-200 to VQ-216, VQ-300 on) and [failures](../failure-register.md#inside-one-engine-added-by-the-design) (F-84 to F-109) stand in the vision's registers.
 
 ## What cannot be had together
 
@@ -106,7 +106,7 @@ Said first, as the task asks:
 
 - **"Every match for certain" and "work that stays flat as the network grows"**, for questions in plain language. The design counts what was not asked ([part i](instance-among-others.md)).
 - **"An update equals a fresh build, byte for byte" and "a small write"**, once there are segments or a file of changes. Then the *answers* are equal, and the files not ([part g](small-writes.md)).
-- **"No score ever changes" and "one ruler".** Last bits move once, and `both` or `filename` with a path prefix more than that ([part a](plan-and-scoring.md)).
+- **"No score ever changes" and "one ruler".** Scores move once, by rounding: by a few units in the last place with short questions, by at most one unit less than the number of parts for the order of adding, and here and there two results that nearly tie change places. `both` or `filename` with a path prefix move by more ([part a](plan-and-scoring.md#how-far-a-score-moves-and-how-far-it-may)).
 
 ## Beside the draft specification
 

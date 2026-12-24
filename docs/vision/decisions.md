@@ -4,7 +4,7 @@
 
 Form: the question, the recommendation, its ground, what was refused, when to look again.
 
-**The numbers.** VD-01 to VD-24 are the vision's, VD-30 to VD-40 the [specification's](spec/README.md), VD-50 to VD-62 the [design's](design/README.md), VD-80 to VD-85 those that came with the [second reading](reviews/2026-12-23-second-reading-spec-and-design.md), VD-86 with the [third](reviews/2026-12-23-third-reading-corrections-and-retention.md). There is no VD-25 to VD-29, no VD-41 to VD-49 and no VD-63 to VD-79: authors wrote at one time and each left room. The numbers stay.
+**The numbers.** VD-01 to VD-24 are the vision's, VD-30 to VD-40 the [specification's](spec/README.md), VD-50 to VD-62 the [design's](design/README.md), VD-80 to VD-85 those that came with the [second reading](reviews/2026-12-23-second-reading-spec-and-design.md), VD-86 with the [third](reviews/2026-12-23-third-reading-corrections-and-retention.md), VD-95 on with the outside peer review of 23 December. There is no VD-25 to VD-29, no VD-41 to VD-49 and no VD-63 to VD-79: authors wrote at one time and each left room. The numbers stay.
 
 ## Asked for first
 
@@ -18,9 +18,13 @@ In the order the work needs them ([the steps](design/order.md)). A step below it
    *No:* scores of two indexes stay incomparable, and steps A2, A3, E1, E2 and all of H fall.
 4. **Before A2: what becomes of the title rule?** (VD-22) Recommended: option A, today's rule as a part of its own in the plan.
    *Option B* is simpler and changes the order of results; it needs a new round of judging.
-5. **Before A2: does a path prefix change how much a word weighs?** (VD-50) Recommended: no, in every mode, as `content` does today.
+5. **Before A2: may two results that nearly tie change places once, by rounding, however long the question?** (VD-95) Recommended: yes, each case listed and within a bound that is proved.
+   *No:* today's order of adding is kept as a second rule for ever, in every plan and message.
+6. **Before A2's phone figures: by how much may a phone's figure rise before it counts as worse?** (VD-96) Recommended: a tenth, median against median.
+   *No share* means that no phone figure can ever stop a step.
+7. **Before A2: does a path prefix change how much a word weighs?** (VD-50) Recommended: no, in every mode, as `content` does today.
    Scores under `both` and `filename` with a prefix change once. *Yes* keeps two rules for ever.
-6. **Before B1, the step after which an older library refuses the folder.** Eight answers, each for itself. Whatever of a to e is left for later may cost every phone a second such step.
+8. **Before B1, the step after which an older library refuses the folder.** Eight answers, each for itself. Whatever of a to e is left for later may cost every phone a second such step.
    - **a. May the waiting list be written once and not twice, at the price of this step?** (VD-08) Recommended: yes. *No:* one small change goes on writing 24.4 MB on the phone's shape; B1 waits, and with it B2, C4 and part D.
    - **b. Where does the list then lie: only in the state file (ds), or in a base file with a file of changes (d3)?** (the choice of [S6-T68](../tasks/S6-T68.md)) Recommended: ds. *d3* writes less in each change, takes more code (900 to 1,500 lines against 250 to 500), and the list is then no longer equal to a fresh build byte for byte.
    - **c. If ds: may the library already read d3, though nothing writes it?** (VD-51) Recommended: yes. *No:* 300 to 400 lines fewer *(guess)*; d3 later is a second step.
@@ -31,22 +35,22 @@ In the order the work needs them ([the steps](design/order.md)). A step below it
    - **h. May a library from B1 on refuse to import over an index newer than itself?** (VD-82) Recommended: yes. *No:* an old command line can throw a newer index away.
 
    **g and h bind libraries from B1 on, and only those.** The ones already out can still import over a newer index, and nothing in this design can stop that. Who can meet it: a host where programs of two ages share one folder. The phone app ships one library and never imports.
-7. **Before C0's held-out half is frozen: where do its questions and answers lie, and who may open them?** (VD-84) Recommended: one file outside the public repository, at a place you name; opened by you and the tester of an attempt, with a line in a log.
+9. **Before C0's held-out half is frozen: where do its questions and answers lie, and who may open them?** (VD-84) Recommended: one file outside the public repository, at a place you name; opened by you and the tester of an attempt, with a line in a log.
    Builders and testers here are agents on one machine: **only their instruction and the log keep a builder from the file.** Better would be a place they cannot read, such as another machine or an account of yours, and you or a program under that account running the score.
    *No:* they lie open in the repository, as the 58 cases do today, and a builder or a model can learn them.
-8. **Before C2: a new operation for evidence, under a new name?** (VD-54, with the approval of S7-T5 before C1) Recommended: yes, and nothing changes in today's calls.
+10. **Before C2: a new operation for evidence, under a new name?** (VD-54, with the approval of S7-T5 before C1) Recommended: yes, and nothing changes in today's calls.
    *No:* options on today's call, all off by default, which few will find.
-9. **Before C2 is judged: is a margin of ten points enough for "not worse"?** (VD-83) Recommended: yes, with the interval in every report.
+11. **Before C2 is judged: is a margin of ten points enough for "not worse"?** (VD-83) Recommended: yes, with the interval in every report.
    In plain words: a change that is worse in several cases of a hundred can pass. *No:* a margin of three points needs about 1,740 cases instead of 160; at 10 to 20 minutes a case (a guess) that is 290 to 580 hours of a person's reading.
-10. **Before B2: may the status give the number of waiting files without their names?** (VD-53) Recommended: yes, when asked for.
+12. **Before B2: may the status give the number of waiting files without their names?** (VD-53) Recommended: yes, when asked for.
    *No:* the first status after each open still reads the whole list.
-11. **Before B3: may a host ask an open index to give memory back (VD-61), and has a question a limit of memory by default (VD-85)?** Recommended: yes to both, the second once the need has been measured.
+13. **Before B3: may a host ask an open index to give memory back (VD-61), and has a question a limit of memory by default (VD-85)?** Recommended: yes to both, the second once the need has been measured.
    *No:* the host closes and opens again, and pays for the open.
-12. **Before C4: how are vectors held, and how are words and meaning joined?** (VD-58, VD-60) Recommended: 32-bit numbers in eight running sums, changed once before anyone has vectors; joined by rank until a judged set shows better.
+14. **Before C4: how are vectors held, and how are words and meaning joined?** (VD-58, VD-60) Recommended: 32-bit numbers in eight running sums, changed once before anyone has vectors; joined by rank until a judged set shows better.
     Whole numbers of 8 bits are the other form: a quarter of the size, their loss in quality not measured here.
-13. **Before D1, D4, D5: a catalogue in an index of its own (VD-57); prices as a small file written anew (VD-56); nested caps in the tree (VD-55)?** Recommended: yes to all three.
+15. **Before D1, D4, D5: a catalogue in an index of its own (VD-57); prices as a small file written anew (VD-56); nested caps in the tree (VD-55)?** Recommended: yes to all three.
     They can be answered one by one, each before its step. Until VD-55 is answered there is **one** cap.
-14. **Before E2: what is promised when a part does not answer?** (VD-04) Recommended: exact over what answered, the rest counted, never silent.
+16. **Before E2: what is promised when a part does not answer?** (VD-04) Recommended: exact over what answered, the rest counted, never silent.
     *No* means either an error whenever one part fails, or silence.
 
 **Later, before phase 5:** VD-11, VD-12 (what adaptation may do). **Before phase 6:** VD-05, VD-06, VD-07, VD-16 to VD-19, VD-23, VD-59, and the specification's VD-30 to VD-36 and VD-38 to VD-40, which bind only what passes between instances. VD-39 is the exception: it names the cutter, and [part 13](spec/13-passages.md) is written on it.
@@ -133,7 +137,7 @@ No fixed weights give all three.
 | | **Option A: a title part in the plan** | **Option B: a new rule without it** |
 | --- | --- | --- |
 | What it is | The scoring gets one more part: title weight × (sum of the title's words) × (words matched ÷ words asked). One count, one multiplication, one division, still no logarithm | The title is one more field with weights, like the body |
-| Today's answers | The same order, but for last bits: weights are worked out once and rounded there | They change. Without the share, the control row `c02` of the judged set loses rank 1, and other questions that name a title are at risk |
+| Today's answers | The same order, but where two results nearly tie: rounding moves scores by a hair ([VD-95](#asked-after-the-outside-review)) | They change. Without the share, the control row `c02` of the judged set loses rank 1, and other questions that name a title are at risk |
 | What it needs | Counts of titles over the *visible files* in the cards, beside those of passages. A fixed rule for where the part is added (the file's best passage; for a file found by title alone, its first). A whole file in one partition | A new measurement on all judged sets |
 | For other builders | One more rule in the specification, some lines of code | Simpler |
 
@@ -214,6 +218,15 @@ How this engine is built. The choice of the waiting list's form is S6-T68's own 
 | VD-83 | Step C2 must show "better at 6,000 bytes" and "not worse at 2,000 and 20,000". 160 held-out cases can show the second only to a margin of about 10 points. Accept the margin, or grow the set? ([arithmetic](test-plan/data.md#d-evid-in-detail)) | Accept it, and say it in every report with the interval itself. **It means that a change which is worse in several cases of a hundred can pass** | A margin of 3 points needs about 1,740 held-out cases: at the 10 to 20 minutes a case guessed in [data](test-plan/data.md), 290 to 580 hours of a person's reading | Grow the set. Or drop the two other budgets from the bar and only report them | C2 is judged | When the tuning half shows how many cases differ |
 | VD-84 | Where do the held-out questions and answers of the new evidence set lie, and who may open them? ([the keeper](test-plan/data.md#the-keeper-of-held-out-cases)) | One file outside the public repository, in a place the maintainer names; opened by him and by the tester of the attempt, each time with a line in the log. A builder is told not to open it. **Nothing enforces that:** builders and testers here are agents on one machine, and only the instruction and the log stand between them and the file | Today's 58 cases lie open in the repository, and only their outcomes are held back; a builder or a model can learn an open answer. Better than this: another machine or an account the agents cannot read, where the maintainer, or a program he starts, runs the score and gives out counts only | In the repository, as today: simpler, and not blind. A second, private repository: more to keep | C0's freeze | If a case is seen by a builder |
 | VD-86 | Once a file may serve many generations, today's rule for removing old ones would take files still in use. Are the nine new rules of [the store, 2a](design/store.md#2a-which-generations-stay-once-files-are-shared) taken? In short: an older generation stays only by a saved copy of its `MANIFEST`, which every writer makes; a failed write removes only what it made; a fresh build keeps nothing | Yes, and released only after the engine has passed the model's cases and the maintainer has the tester's report | Kept files are what makes small changes small. The rules run as [a model](../../tests/test_vision_retention_model.py): 2,685,646 publishes without a fault, where the first text failed in seven ways. A model is not the engine | No kept files: today's rule stays right, B2 and D4 fall. Today's rule with kept files: loses data | B1 | If the engine and the model ever disagree |
+
+### Asked after the outside review
+
+A model of another vendor read the vision on 23 December and found 41 faults; these are the questions its mending left to the maintainer. VD-90 to VD-94 are kept for the specification's side ([S8-T8](../tasks/S8-T8.md)).
+
+| Id | Question | Recommendation | Ground | Refused, and its cost | Needed before | Look again |
+| --- | --- | --- | --- | --- | --- | --- |
+| VD-95 | A2 adds the parts of a score in another order than today. Rounding then moves scores by a hair, and two results that nearly tie may change places. Is that accepted **once, however long the question**? ([how far](design/plan-and-scoring.md#how-far-a-score-moves-and-how-far-it-may)) | Yes. Each such pair is listed with its cause and must lie within a bound proved beforehand: for the order of adding, `2(n − 1)` units in the last place for `n` parts, so about one part in a million for ten words | One rule for all three searches, for several indexes and for any other program. No judged question may become worse: that stops the step | *No:* today's order of adding stays as a second rule for ever. A field in every plan and message, a second path in the loop, each scoring vector twice, and lists of two indexes that may not be joined if their rules differ. Or a fixed bar such as "4 units": a right build with seven words can break it | A2 | If one pair is found that people can see |
+| VD-96 | By what share may a phone's figure rise from one release to the next before it counts as worse? ([definitions](test-plan/README.md#phones-working-definitions)) | A tenth, new median against old median, for open, highest memory and the first cold question; each step's own bar stands above it | The old rule compared the new median with the *largest* old run, so one slow run let anything pass. No spread of these figures has been measured ([VQ-301](open-questions.md)): the tenth is a first value | Smaller: likely to fail by noise. Larger: ten steps of a tenth each make 2.6 times. *No share at all:* figures are only shown, and no step is ever stopped by a phone | A2 | When the old build has been run against itself on both phones |
 
 **Weakest point of this list, by the design's author:** VD-52 is presented as saving phones from steps. It does, if the list of kinds in [the store](design/store.md) is right about what is `kept` and what is `derived`.
 

@@ -153,6 +153,22 @@ class TablesAgree(unittest.TestCase):
                     "the list in not-testable-yet.md",
                 )
 
+    def test_the_table_of_phones_names_the_steps_that_say_phone(self) -> None:
+        table = read(PLAN / "README.md").split("**Which step asks for what", 1)[1].split("\n## ", 1)[0]
+        listed = {step: cells for cells in re.findall(r"^\| ([A-H]\d[^|]*) \| ([^|]+) \|", table, re.M) for step in self.expanded(cells[0])}
+        self.assertEqual([], [step for step, _ in self.sections()[1:] if step not in listed], "not in the table of phones")
+        for step, text in self.sections()[1:]:
+            again = re.search(r"^- \*\*Phone again:\*\* (.+)$", text, re.M)[1].strip("*")
+            self.assertEqual(again.startswith("No"), listed[step][1].startswith("nothing beyond"), f"{step}: {again}")
+
+    @staticmethod
+    def expanded(cell: str) -> list[str]:
+        """`A0, D4 to D7` as A0, D4, D5, D6, D7."""
+        out = []
+        for first, last in re.findall(r"([A-H]\d)(?: to ([A-H]\d))?", cell):
+            out += [first[0] + str(n) for n in range(int(first[1]), int((last or first)[1]) + 1)]
+        return out
+
     def test_no_step_needs_a_tool_that_comes_later(self) -> None:
         """A tool's first user, by its own row, stands before or at every step that names the tool or the data it makes."""
         order = [name for name, _ in self.sections()]

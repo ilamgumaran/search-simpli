@@ -66,7 +66,7 @@
 | SPEC-PLAN-05 | V-PLAN-004 | VT-PLAN-01 | vectors | A2 | `bm25-w2` is refused |
 | SPEC-PLAN-06 | V-PLAN-005–008 | VT-PLAN-01 | vectors | A2 | Each of the four names wrong by itself |
 | SPEC-PLAN-07 | V-PLAN-009–011 | VT-PLAN-01 | vectors | A2 | k of 0, 1, 1,000 and 1,001 |
-| SPEC-PLAN-08 | V-TREE-015 | VT-PLAN-03 | property | A2 | Random `must` groups, met by the title alone in some |
+| SPEC-PLAN-08 | V-TREE-015 | VT-PLAN-03 | property | A2 | Random `must` groups, met by the title alone in some, and in some by another passage only: then the passage is no hit |
 | SPEC-PLAN-09 | V-TREE-017–022, 039 | VT-VALUE-04 | property | D2 | Plans without words walk the catalogue and give score 0 |
 | SPEC-PLAN-10 | V-PLAN-012–019 | VT-PLAN-01 | vectors | A2 | An empty group, a word twice, a field without a norm |
 | SPEC-PLAN-11 | V-PLAN-021–023; V-TREE-015 | VT-PLAN-01 | vectors | A2 | A title part without title words and the reverse |
@@ -80,7 +80,7 @@
 | SPEC-PLAN-19 | V-PLAN-044; V-TREE-024, 040 | VT-VALUE-06 | property | D3 | Counts of documents and of groups against a plain count; a build without facets refuses |
 | SPEC-PLAN-20 | V-PLAN-001 | VT-SET-08 | unit | E2 | The version of the counts in the plan is that of the states which were read |
 | SPEC-PLAN-21 | V-PLAN-045–048, 062–066 | VT-SET-07 | property | E2 | A cursor of another plan, of another order, or with a vector is refused |
-| SPEC-PLAN-22 | V-PLAN-020, 067 | VT-NET-04 | fuzz | H1 | Plans beyond each limit are refused with no list opened, by the counter of lists |
+| SPEC-PLAN-22 | V-PLAN-020, 067 | VT-NET-04 | fuzz | H1 | Plans beyond each limit are refused with no list opened, by the counter of lists. The same counter at A2 already, for local plans and the limits' vectors: VT-PLAN-01 |
 | SPEC-PLAN-23 | V-PID-006; V-PLAN-057; V-TREE-036–037 | VT-VALUE-06 | property | D3 | Both marks on one field, with two filters on it |
 | SPEC-PLAN-24 | V-PLAN-052–056; V-TREE-038, 040 | VT-VALUE-06 | property | D3 | Open ends, ranges that touch, ranges inside each other, one that is empty |
 | SPEC-PLAN-25 | V-PLAN-068–072; V-TREE-049–050 | VT-PLAN-07 | differential | A2 | Prefixes that end inside a name, at a stroke, in another case; on a value of a record with D2 |

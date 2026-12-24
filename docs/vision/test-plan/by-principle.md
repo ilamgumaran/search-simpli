@@ -95,6 +95,8 @@ The [decisions](../decisions.md) are the maintainer's and are not taken here. Un
 | VD-84 | The keeper's log: an entry nobody can explain |
 | VD-85 | VT-MEM-03: a class of question that needs more than the default |
 | VD-86 | VT-DOC-03 and VT-STORE-11: any sequence that loses a file a kept generation names |
+| VD-95 | VT-PLAN-04's lists: a pair no cause explains, a judged question worse, or a pair a person can tell apart |
+| VD-96 | VT-PHONE-01, the old build against itself: its two medians lie further apart than the share, or so near that a smaller share would hold |
 
 ## Weakest point, by its author
 

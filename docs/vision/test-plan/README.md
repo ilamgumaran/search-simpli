@@ -81,26 +81,30 @@ Fixed here so that two readings mean one thing; to be changed after the first tr
 | **Cold first question** | The first question after **the app's process was ended, started again, and the index opened.** The system may still hold the files in memory. So it is cold for the engine and not for the storage; the first run after the phone itself was started is written down apart, once |
 | **Memory** | The platform's own figure for the app's process. iPhone: `phys_footprint` of `task_info` (`TASK_VM_INFO`), and its peak. Android: total PSS of `Debug.MemoryInfo`, read 20 times a second while the work runs, the largest taken. **The two are not compared with each other,** nor with a Mac's |
 | **When memory is read** | Before open, after open, after the first question, after twenty questions, after `ss_trim` |
-| **Figure** | Ten runs; the median, the smallest and the largest |
-| **Pass mark, if a step gives none** | The new median is not above the old build's largest of ten, on the same phone and the same day. An old build measured last month does not count |
+| **Figure** | Ten runs; the median, the smallest and the largest, **all three shown for both builds** |
+| **Pass mark, if a step gives none** | Open, highest memory and cold first question: **the new median is not above the old median by more than a share fixed before the first run**, on the same phone and the same day, old and new in turns. The working assumption is a tenth ([VD-96](../decisions.md)). Library bytes are exact and need no share: they are reported, and judged where a step gives a bar. An old build measured last month does not count |
+| **Can the phone tell?** | Once for each phone, before the first step: the old build against itself, ten runs and ten. If those two medians lie further apart than the share, the phone cannot show it. The figure is then reported as *cannot tell*, and never as passed |
 | **Index** | D-PHONE, made on a Mac and copied into the test app. The family's own index is never measured for a file in this repository |
 
 **What the app must be able to report,** a tool to build (TB-06): a hidden page of the test app that runs a named list, *open, first question, twenty questions, update, trim*, reads clock and memory at the points above, checks the answers' digest (TB-05), and shows the figures as text to be copied by hand. It sends nothing, and writes neither question nor path. To end and start the process ten times is work by hand, or by the developer tools of each platform.
 
-**Which step asks for what:**
+**Which step asks for what.** This table is the only one that says so; the [order of work](../design/order.md) and each step's line "Phone again" follow it.
 
 | Step | On the phones | Pass mark |
 | --- | --- | --- |
 | A2 | Four figures; digest of bits | As above; digests equal |
 | B1 | Four figures; update by the new library over an old index; the old app put back | As above; [moving an index](../design/moving-an-index.md) as written |
-| B2 | Four figures, and bytes written by an update that touches waiting entries only | As above; under 7.5 MB |
+| B2 | Four figures; bytes written by an update that touches waiting entries only | As above; under 7.5 MB |
 | B3 | Four figures; memory after `ss_trim` | Within 2 MiB of a fresh handle |
 | C2 | Four figures; time of one pack | As above; the pack's time reported, no bar yet |
 | C4 | Four figures; one question with a vector at 10,000 passages | As above; reported |
 | D1, D3 | Four figures on an index **of files** | Library under 1.33 times C3's; the rest as above |
 | E2 | Three indexes, one question | Memory under the sum given to `ss_set_open` |
 | F1, F2, F3 | Report and digest; the gain on one class; four figures with 2 threads | Digests equal; 10 % on one class on one device |
-| A0, A1, A3, C0, C1, C3, D2, D4 to D7, E1 | nothing beyond library bytes, from the build | |
+| G4 | Four figures after a month of changes | As above |
+| H1 | Library bytes with and without `net/` | reported |
+| H3 | A circle of own devices; battery for a day | In its task, when it is cut |
+| A0, A1, A3, C0, C1, C3, D0, D2, D4 to D7, E1, G1 to G3, H0, H2, H4 to H6 | nothing beyond library bytes, from the build | |
 
 ## The network without a network
 

@@ -2,7 +2,7 @@
 
 **Status: Proposed.** Part of the [design](README.md). Written for S8-T5, which cuts the tasks; what each step is tested by stands in the [test plan](../test-plan/by-step.md). Each step leaves a working engine, has one measure, and can be the last. "Size" is a guess in product lines, tests not counted.
 
-**Rules for every step:** the present answers do not change unless the step says so; the timing rule of the project's machines holds; `scripts/j2_gate.py` passes; library size, open, memory and first question on a real phone are reported; the Python reference and the specification's vectors move with the engine.
+**Rules for every step:** the present answers do not change unless the step says so; the timing rule of the project's machines holds; `scripts/j2_gate.py` passes; the library's size is reported, from the build; open, memory and first question are read on real phones **at the steps [the table of phones](../test-plan/README.md#phones-working-definitions) names**, and at no other; the Python reference and the specification's vectors move with the engine.
 
 ```mermaid
 flowchart LR
@@ -27,7 +27,7 @@ flowchart LR
 | --- | --- | --- | --- | --- | --- |
 | **A0** | Interface debts paid: four small files in `ops/` ([which](interfaces.md#one-operation-one-place)) | nothing | All answers byte-equal; the checker's `ALLOWED` holds no pair of kind `debt` and no new pair | 500 moved | C2, E2 |
 | **A1** | Prepared kernel, logarithm once a word, in today's loops | nothing | **All bytes equal.** Words in over 10 % of files at least 5 % faster. *Stop:* one byte of an answer differs, or the median gain on words in over 10 % of files is under 5 %, or another class of question is slower by the five-run rule. Then A1 ends without a merge and the kernel comes with A2. **That counts as A1 done** for every step that waits for A1 | 150 | A2 |
-| **A2** | Plan, planner, one loop, own logarithm; `content`, `both` and `filename` through it ([the rules](plan-and-scoring.md#both-and-filename-as-plan-and-loop)) | A1; VD-03, VD-22, VD-50; S6-T48 merged or refused | Order changes only between scores within 4 units in the last place, except `both` and `filename` with a prefix, and ties inside one file, both listed; bits equal on arm64 and x86-64. *Stop:* another change of order, or a class slower | 900 new, 500 gone | C2, A3, D7 |
+| **A2** | Plan, planner, one loop, own logarithm; `content`, `both` and `filename` through it ([the rules](plan-and-scoring.md#both-and-filename-as-plan-and-loop)) | A1; VD-03, VD-22, VD-50, VD-95, VD-96; S6-T48 merged or refused | Causes taken one at a time; every pair that changes places is listed with its cause, its two gaps and its parts, and lies within the [allowance worked out for that cause](plan-and-scoring.md#how-far-a-score-moves-and-how-far-it-may) (order of adding: `2(n − 1)` units, proved); `both` and `filename` with a prefix apart; bits equal on arm64 and x86-64. *Stop:* a pair no cause explains, a judged question worse, or a class slower | 900 new, 500 gone | C2, A3, D7 |
 | **A3** | `ranked` and `merge.join` with one list | A2 | Byte-equal; not slower | 300 | D2, E1 |
 
 A2 is the largest single risk to today's behaviour. It can be cut in two: first `content`, then `both` and `filename`, with one release at the end.
@@ -82,7 +82,7 @@ Asked after the [second reading](../reviews/2026-12-23-second-reading-spec-and-d
 | --- | --- | --- |
 | **A0** | Yes | Nothing |
 | **A1** | Yes | Nothing |
-| **A2** | Yes, for all three fields, roots and prefix | The count behind VQ-201: how many orders really move. It is the step's own first result, and the step may stop on it |
+| **A2** | Yes, for all three fields, roots and prefix, since the outside review: its first bar ("4 units") was false, and its logarithm had no algorithm. Now the bound is proved and the logarithm was run on every argument | VD-95 (is rounding's change of order accepted) and VD-96 (the phone's share), before the first run. The count behind VQ-201: how many orders really move. It is the step's own first result, and the step may stop on it |
 | **A3** | Yes | Nothing |
 | **B1** | Yes on paper, since the third reading: before it the rules of retention lost files in four ways. They now run as [a model](../../../tests/test_vision_retention_model.py) in the repository's checks; **the engine has none of them**. It is the step with the most new behaviour where a fault loses data | A ruling on rules 6 to 9 of [2a](store.md#2a-which-generations-stay-once-files-are-shared). The true size of `meta` on a phone (VQ-211); the space for the first update (VT-STORE-22). Its task should be cut in three: table and forms, retention (the model's cases first), the short record; one release |
 | **B2** | Yes | Nothing |

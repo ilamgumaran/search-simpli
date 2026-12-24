@@ -25,7 +25,7 @@
 | `ss_import_json` | may refuse a newer `MANIFEST` (VD-82) | one index | none |
 | `ss_open`, `ss_close`, `ss_version`, `ss_last_error`, `ss_free` | stay; `ss_open_with` beside the first (B3) | | |
 
-**One thing changes for a caller who does nothing:** scores' last bits, and with a prefix under `both` or `filename` the order (VD-50), both at A2. A host that stores scores and compares them later has to know it.
+**One thing changes for a caller who does nothing:** scores' last bits, and with them the place of two results that nearly tie ([how far](plan-and-scoring.md#how-far-a-score-moves-and-how-far-it-may)), and with a prefix under `both` or `filename` the order (VD-50), both at A2. A host that stores scores and compares them later has to know it.
 
 ## What a host changes, by phase
 

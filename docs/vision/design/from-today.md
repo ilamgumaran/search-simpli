@@ -58,7 +58,7 @@
 | --- | --- | --- |
 | C header | Additions only | B3 on |
 | `search_knowledge`, `find`, `scan`, `outline`, `read_span`, `list_files`, `evidence` | **No change** of shape | |
-| Scores' last bits | Once | A2 |
+| Scores, by rounding; now and then the place of two results that nearly tie ([how far](plan-and-scoring.md#how-far-a-score-moves-and-how-far-it-may)) | Once | A2 |
 | `index_status` | Option `waiting: "counts"`; `pending_counts` | B2 |
 | `evidence_pack`, records, filter, facets, order, group, set, hardware | New schemas under `contracts/tools/` | C to F |
 | Manifest document | New chapter: section table | B1 |
