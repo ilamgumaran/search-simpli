@@ -20,7 +20,9 @@ plainer reading is taken:
 - A missing value is a member left out of `values`; `null` is never written.
 - The flags are those of the design's example for its four fields (price
   `side`, brand `facet` and `search`, size `facet`, product `group`); colour
-  is a `facet` like size; stock and date have none.
+  is a `facet` like size; date has none. Stock is `side` as price is: the task
+  D4 keeps prices and stock in a file of their own (VD-56 asks the maintainer;
+  if it falls, both flags fall together).
 
 ONE VALUE FOR EACH NAME (VQ-113). The design's example gives a record several
 sizes (`many`). This maker does not: a variant is one record with one size and
@@ -29,6 +31,18 @@ one colour, and the variants of a product share the value of `product`.
 The same arguments give the same bytes on any machine and any Python from 3.9:
 the only source of chance is `random.Random(seed).getrandbits`, and all
 arithmetic is on whole numbers.
+
+Three things that a reader of the figures must know. A missing value is drawn
+for each item by itself, so the variants of one product differ in what they
+lack. A title of the large catalogue names the brand, colour and size even
+where the value is missing, so a search for a brand's name finds more than its
+filter counts. A write that stops part way (a full disk) leaves a partial file:
+compare the digest.
+
+Made words that stand as names (brands, models, kinds of product, the first
+word of a small title) have three syllables and an ending, so that none is a
+short real name; the words of the texts have one to three syllables. A made
+word that holds one of RUDE_PIECES is drawn again.
 
 A catalogue of N items is, byte for byte, the first N records of every larger
 one with the same seed (the last product may be cut short).
@@ -87,13 +101,16 @@ COLOUR_TOP = 1000
 
 SMALL_MOST = 200
 SMALL_FEWEST = 16  # so that a seed asked for `ties` has them beside the planted values
-# Each edge is asked of a seed by itself, with this percent.
+# Each edge is asked of a seed by itself, with this percent. `ties`: an order may
+# use price, stock and date only (SPEC-PLAN-16); the three tags tie as well,
+# which asks more and not less.
 SMALL_EDGES = {
     "ties": 50,  # every one of colour, size, brand, price, stock, date has a value twice
     "half_missing": 25,  # one of those fields is missing in exactly half the items
     "one_value": 20,  # one of those fields has one value for all items
     "groups_of_one": 15,  # every product has one item
     "group_of_40": 25,
+    "no_product": 25,  # at least two items, not all, have no `product` (SPEC-PLAN-17: in no group)
     "price_max": 20,  # 2^53 - 1
     "price_min": 20,  # -(2^53 - 1)
     "price_negative": 25,  # below zero, not the lowest
@@ -112,7 +129,7 @@ DECLARATION = {"fields": [
     {"id": 2, "name": "size", "type": "tag", "facet": True},
     {"id": 3, "name": "brand", "type": "tag", "facet": True, "search": True},
     {"id": 4, "name": "price", "type": "decimal", "scale": 2, "side": True},
-    {"id": 5, "name": "stock", "type": "whole"},
+    {"id": 5, "name": "stock", "type": "whole", "side": True},
     {"id": 6, "name": "date", "type": "day"},
     {"id": 7, "name": "product", "type": "tag", "group": True},
 ]}
@@ -123,6 +140,9 @@ TAG_FIELDS = ("colour", "size", "brand")
 ONSETS = ("b", "d", "f", "g", "k", "l", "m", "n", "p", "r", "s", "t", "v", "z", "br", "dr", "kl", "tr")
 VOWELS = ("a", "e", "i", "o", "u", "ai", "oa")
 BRAND_ENDS = ("rn", "sk", "lt", "mp", "x", "nd")
+NAME_ENDS = ("rk", "ft", "lm", "sp", "ng", "lk")  # models, kinds, small titles
+RUDE_PIECES = ("nazi", "pedo", "rape", "puta", "puto", "porn", "anus", "anal", "peni",
+               "vagi", "titi", "kaka", "kike", "niga", "paki", "fag", "fuk", "suka")
 TAMIL_CONSONANTS = "கசடதபறமயரலவழளனண"
 TAMIL_SIGNS = ("", "ா", "ி", "ீ", "ு", "ூ", "ெ", "ே", "ொ", "ோ")
 
@@ -179,9 +199,16 @@ class Weighted:
         return self.items[bisect_right(self.sums, draw.below(self.sums[-1]))]
 
 
+def refused(word: str) -> bool:
+    return any(piece in word for piece in RUDE_PIECES)
+
+
 def made_word(draw: Draw, syllables: int, end: str = "") -> str:
-    return "".join(ONSETS[draw.below(len(ONSETS))] + VOWELS[draw.below(len(VOWELS))]
-                   for _ in range(syllables)) + end
+    while True:
+        word = "".join(ONSETS[draw.below(len(ONSETS))] + VOWELS[draw.below(len(VOWELS))]
+                       for _ in range(syllables)) + end
+        if not refused(word):
+            return word
 
 
 def made_words(draw: Draw, count: int, make) -> list:
@@ -197,6 +224,11 @@ def made_words(draw: Draw, count: int, make) -> list:
 
 def brand_name(draw: Draw) -> str:
     return made_word(draw, 3, BRAND_ENDS[draw.below(len(BRAND_ENDS))]).capitalize()
+
+
+def name_word(draw: Draw) -> str:
+    """A model, a kind of product or the first word of a small title."""
+    return made_word(draw, 3, NAME_ENDS[draw.below(len(NAME_ENDS))])
 
 
 def plain_word(draw: Draw) -> str:
@@ -227,7 +259,7 @@ def _catalogue(items: int, draw: Draw):
     words = Weighted(made_words(draw, VOCABULARY, plain_word),
                      [WORD_TOP // rank for rank in range(1, VOCABULARY + 1)])
     kinds = [(kind, SIZE_SYSTEMS[number % len(SIZE_SYSTEMS)]) for number, kind in
-             enumerate(made_words(draw, KINDS, lambda d: made_word(d, 2)))]
+             enumerate(made_words(draw, KINDS, name_word))]
     colour_weights = Weighted(range(len(COLOURS)), [COLOUR_TOP // (rank + 2) for rank in range(1, len(COLOURS) + 1)])
     number = product = 0
     while number < items:
@@ -235,7 +267,7 @@ def _catalogue(items: int, draw: Draw):
         group = draw.band(GROUP_SIZES)
         brand = brands.pick(draw)
         kind, sizes = kinds[draw.below(KINDS)]
-        model = made_word(draw, 2).capitalize()
+        model = name_word(draw).capitalize()
         text = " ".join(words.pick(draw) for _ in range(draw.between(*TEXT_WORDS)))
         price = draw.band(PRICE_BANDS)
         if draw.percent(PRICE_ENDS_IN_99_PERCENT):
@@ -273,7 +305,8 @@ def small_records(seed: int) -> list:
     if {"group_of_40", "groups_of_one"} <= wanted:
         wanted.discard("group_of_40" if draw.percent(50) else "groups_of_one")
     if "group_of_40" in wanted:
-        count = draw.between(40, SMALL_MOST)
+        # 42: two items beside the forty for `no_product`.
+        count = draw.between(42 if "no_product" in wanted else 40, SMALL_MOST)
     else:
         count = draw.between(SMALL_FEWEST, 40 if draw.percent(50) else SMALL_MOST)
     if "half_missing" in wanted:
@@ -351,12 +384,20 @@ def small_records(seed: int) -> list:
         for index in draw.shuffled(others)[:count // 2]:
             items[index][name] = None
 
+    if "no_product" in wanted:
+        # Never one of the forty (the items of product "1").
+        free = [index for index in range(count)
+                if "group_of_40" not in wanted or items[index]["product"] != "1"]
+        without = draw.between(2, max(2, len(free) // 4))
+        for index in draw.shuffled(free)[:without]:
+            items[index]["product"] = None
+
     empty = set()
     if "empty_title" in wanted:
         empty = set(draw.shuffled(range(count))[:draw.between(1, 3)])
     out = []
     for index, values in enumerate(items):
-        title = " ".join([made_word(draw, 2).capitalize()]
+        title = " ".join([name_word(draw).capitalize()]
                          + [values[name] for name in ("brand", "colour", "size") if values[name] is not None])
         text = " ".join(made_word(draw, 1 + draw.below(2)) for _ in range(draw.between(1, 8)))
         out.append(record(index + 1, "" if index in empty else title, text, values))
@@ -389,8 +430,9 @@ def edges_of(records: list) -> list:
         "half_missing": count > 0 and any(2 * len(columns[name]) == count for name in ORDER_FIELDS),
         "one_value": count > 1 and any(len(columns[name]) == count and len(set(columns[name])) == 1
                                        for name in ORDER_FIELDS),
-        "groups_of_one": count > 1 and len(groups) == count,
+        "groups_of_one": len(columns["product"]) > 1 and len(groups) == len(columns["product"]),
         "group_of_40": 40 in groups.values(),
+        "no_product": 2 <= count - len(columns["product"]) < count,
         "price_max": PRICE_LIMIT in prices,
         "price_min": -PRICE_LIMIT in prices,
         "price_negative": any(-PRICE_LIMIT < price < 0 for price in prices),

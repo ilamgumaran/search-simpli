@@ -1,7 +1,8 @@
 """S9-T6 (the vision's tool T-13, its two makers): `scripts/gen_catalogue.py`.
 
 The script writes the same bytes every time (VT-DATA-01): the digests below are
-held for 10,000 and 100,000 items and for 500 small catalogues together. No
+held for 10,000, 100,000 and a million items and for 500 small catalogues
+together. No
 engine is run. All names are invented.
 
 `spread()` gives the figures of a catalogue's shape; for the million of the
@@ -17,9 +18,11 @@ import hashlib
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
+import tracemalloc
 import unittest
 from collections import Counter
 from pathlib import Path
@@ -30,11 +33,12 @@ sys.path.insert(0, str(SCRIPT.parent))
 import gen_catalogue  # noqa: E402
 
 KEPT = {
-    10000: ("14ee4ffc4f084339a510ab492c2281677a44e3ce7bd040190d51909020362744", 3065932),
-    100000: ("c36e372673369f2d90ba29f007234ae91c3d5451793132be1e0a7dcc2154e8ae", 30920713),
+    10000: ("d115800c40fdfcf83b3500393a93cfc3f79fe4e43d034df3922e6d31135d9f73", 3171442),
+    100000: ("dfe55c53b97a8ecedcaa09869c0dbd9792d4b21c395d5d7fbd1d82b4f9ec0fd2", 31829888),
 }
+MILLION = ("3b888400caf98c8a241a9dfaed7917cd7f351b9c5baa488cdd2c695e226fdf63", 320963161)
 SMALL_SEEDS = range(500)
-KEPT_SMALL = "5465696b884f978486514dfb05fe8459f6dd1ec3ef7d71062843d551166789dc"
+KEPT_SMALL = "08b7f63fc5fb52443ab0db12b00e4b78ee67afed73068ce43b9ccbf644c5097e"
 
 MEMBERS = ["op", "root_id", "path", "title", "text", "values"]
 NAMES = ["colour", "size", "brand", "price", "stock", "date", "product"]
@@ -42,6 +46,22 @@ WHOLE = ("price", "stock", "date")
 ORDER_FIELDS = NAMES[:-1]
 TAGS = ("colour", "size", "brand")
 LIMIT = 9007199254740991
+# The declaration, written out again: a flag or a scale that moves is seen here.
+DECLARATION = (
+    '{"fields":[{"id":1,"name":"colour","type":"tag","facet":true},'
+    '{"id":2,"name":"size","type":"tag","facet":true},'
+    '{"id":3,"name":"brand","type":"tag","facet":true,"search":true},'
+    '{"id":4,"name":"price","type":"decimal","scale":2,"side":true},'
+    '{"id":5,"name":"stock","type":"whole","side":true},'
+    '{"id":6,"name":"date","type":"day"},'
+    '{"id":7,"name":"product","type":"tag","group":true}]}\n'
+).encode("utf-8")
+RUDE = ("nazi", "pedo", "rape", "puta", "puto", "porn", "anus", "anal", "peni",
+        "vagi", "titi", "kaka", "kike", "niga", "paki", "fag", "fuk", "suka")
+SYLLABLES = "(?:(?:br|dr|kl|tr|b|d|f|g|k|l|m|n|p|r|s|t|v|z)(?:ai|oa|a|e|i|o|u)){3}"
+NAME = re.compile(SYLLABLES + "(?:rk|ft|lm|sp|ng|lk)")  # a model, a kind, a small title's first word
+BRAND = re.compile(SYLLABLES + "(?:rn|sk|lt|mp|x|nd)")
+LETTER_SIZES = ("XS", "S", "M", "L", "XL", "XXL", "XXXL")
 # Percent of 100,000 items without the value: (lowest, highest) allowed.
 MISSING_BOUNDS = {"colour": (5.6, 6.4), "size": (9.6, 10.4), "brand": (2.7, 3.3), "price": (0.8, 1.2),
                   "stock": (4.6, 5.4), "date": (14.5, 15.5), "product": (0.0, 0.0)}
@@ -123,8 +143,9 @@ EDGES = {
     "half_missing": lambda rs: any(len(column(rs, n)) * 2 == len(rs) for n in ORDER_FIELDS),
     "one_value": lambda rs: any(len(column(rs, n)) == len(rs) and len(set(column(rs, n))) == 1
                                 for n in ORDER_FIELDS),
-    "groups_of_one": lambda rs: max(Counter(column(rs, "product")).values()) == 1,
+    "groups_of_one": lambda rs: len(column(rs, "product")) > 1 and max(Counter(column(rs, "product")).values()) == 1,
     "group_of_40": lambda rs: max(Counter(column(rs, "product")).values()) == 40,
+    "no_product": lambda rs: 2 <= sum("product" not in r["values"] for r in rs) < len(rs),
     "price_max": lambda rs: LIMIT in column(rs, "price"),
     "price_min": lambda rs: -LIMIT in column(rs, "price"),
     "price_negative": lambda rs: any(-LIMIT < p < 0 for p in column(rs, "price")),
@@ -151,15 +172,7 @@ class FormChecks(unittest.TestCase):
             self.assertTrue(line.endswith(b"\n") and line.count(b"\n") == 1)
             again = json.dumps(json.loads(line), ensure_ascii=False, separators=(",", ":")) + "\n"
             self.assertEqual(again.encode("utf-8"), line)
-        declaration = json.loads(lines[0])
-        self.assertEqual(list(declaration), ["fields"])
-        self.assertEqual([f["name"] for f in declaration["fields"]], NAMES)
-        self.assertEqual([f["id"] for f in declaration["fields"]], list(range(1, 8)))
-        self.assertEqual([f["type"] for f in declaration["fields"]],
-                         ["tag", "tag", "tag", "decimal", "whole", "day", "tag"])
-        self.assertEqual(declaration["fields"][3]["scale"], 2)
-        self.assertEqual([f["name"] for f in declaration["fields"] if f.get("group")], ["product"])
-        self.assertFalse(any("many" in f for f in declaration["fields"]))
+        self.assertEqual(lines[0], DECLARATION)
         records = [json.loads(line) for line in lines[1:]]
         for one in records:
             self.assertEqual(list(one), MEMBERS)
@@ -197,6 +210,19 @@ class SameBytesTests(Scratch):
 
     def test_a_hundred_thousand_items(self) -> None:
         self.assertEqual(gen_catalogue.digest_of(gen_catalogue.catalogue(100000)), KEPT[100000])
+
+    def test_a_million_items(self) -> None:
+        self.assertEqual(gen_catalogue.digest_of(gen_catalogue.catalogue(1000000)), MILLION)
+
+    def test_the_lines_are_handed_out_one_at_a_time(self) -> None:
+        """30,000 items are over 9 MB of lines; the maker's own lists of brands
+        and words are far below 4 MB."""
+        tracemalloc.start()
+        self.addCleanup(tracemalloc.stop)
+        size = sum(len(line) for line in gen_catalogue.catalogue(30000))
+        peak = tracemalloc.get_traced_memory()[1]
+        self.assertGreater(size, 9000000)
+        self.assertLess(peak, 4000000, "the lines are held")
 
     def test_a_smaller_catalogue_is_the_start_of_a_larger(self) -> None:
         small = list(gen_catalogue.catalogue(1003))
@@ -277,9 +303,45 @@ class LargeCatalogueTests(FormChecks):
         self.assertGreater(price["mean"], 2 * price["median"])
         self.assertTrue(12.5 < self.spread["stock_zero_percent"] < 16)
 
-    def test_dates_lie_in_their_span(self) -> None:
+    def test_dates_lie_in_their_span_more_of_them_late(self) -> None:
         dates = column(self.records, "date")
         self.assertTrue(20800 - 1826 < min(dates) and max(dates) <= 20800)
+        late = sum(date > 20800 - 913 for date in dates)
+        self.assertGreater(late, len(dates) - late)
+
+    def test_some_variants_are_dearer(self) -> None:
+        prices = {}
+        for one in self.records:
+            prices.setdefault(one["values"]["product"], []).append(one["values"].get("price"))
+        variants = dearer = 0
+        for of_one in prices.values():
+            held = [price for price in of_one if price is not None]
+            if len(of_one) > 1 and held:
+                variants += len(held)
+                dearer += sum(price > min(held) for price in held)
+        self.assertTrue(10 * variants < 100 * dearer < 20 * variants, f"{dearer} of {variants}")
+
+    def test_both_size_systems_are_there(self) -> None:
+        sizes = set(column(self.records, "size"))
+        self.assertEqual(sizes, set(LETTER_SIZES) | {str(number) for number in range(36, 48)})
+
+    def test_a_text_has_6_to_24_words(self) -> None:
+        lengths = {len(one["text"].split(" ")) for one in self.records}
+        self.assertEqual((min(lengths), max(lengths)), (6, 24))
+
+    def test_made_names_are_long_and_hold_no_rude_piece(self) -> None:
+        self.assertEqual(gen_catalogue.RUDE_PIECES, RUDE)
+        kinds, models = set(), set()
+        for one in self.records:
+            kind, model, brand = one["title"].split(",")[0].split(" ")
+            kinds.add(kind.lower())
+            models.add(model.lower())
+            self.assertRegex(brand.lower(), rf"\A{BRAND.pattern}\Z")
+            lower = f"{one['title']} {one['text']} {one['values'].get('brand', '')}".lower()
+            self.assertFalse([piece for piece in RUDE if piece in lower], one["path"])
+        self.assertEqual(len(kinds), 40)
+        for word in kinds | models:
+            self.assertRegex(word, rf"\A{NAME.pattern}\Z")
 
 
 class SmallCatalogueTests(FormChecks):
@@ -293,6 +355,27 @@ class SmallCatalogueTests(FormChecks):
             self.assertTrue(16 <= len(records) <= 200, f"seed {seed}: {len(records)} items")
             self.assertLessEqual(max(Counter(column(records, "product")).values()), 40, f"seed {seed}")
 
+    def test_made_names_are_long_and_hold_no_rude_piece(self) -> None:
+        for seed, lines in self.all.items():
+            for one in records_of(lines):
+                brand = one["values"].get("brand", "")
+                if one["title"]:
+                    self.assertRegex(one["title"].split(" ")[0].lower(), rf"\A{NAME.pattern}\Z")
+                lower = f"{one['title']} {one['text']} {brand}".lower()
+                self.assertFalse([piece for piece in RUDE if piece in lower], f"seed {seed} {one['path']}")
+
+    def test_the_items_of_a_product_do_not_stand_together(self) -> None:
+        able = split = 0
+        for lines in self.all.values():
+            products = column(records_of(lines), "product")
+            held = Counter(products)
+            if len(held) > 1 and max(held.values()) > 1:
+                runs = 1 + sum(a != b for a, b in zip(products, products[1:]))
+                able += 1
+                split += runs > len(held)
+        self.assertGreater(able, 300)
+        self.assertGreater(10 * split, 9 * able, f"{split} of {able}")
+
     def test_every_edge_is_made_and_named_as_it_is(self) -> None:
         self.assertEqual(list(gen_catalogue.SMALL_EDGES), list(EDGES))
         made = Counter()
@@ -302,7 +385,7 @@ class SmallCatalogueTests(FormChecks):
             self.assertEqual(gen_catalogue.edges_of(records), found, f"seed {seed}")
             made.update(found)
         for name in EDGES:
-            self.assertGreater(made[name], 0, f"no seed made {name}")
+            self.assertGreaterEqual(made[name], 40, f"{name}: {made[name]} of 500 seeds")
 
     def test_edges_are_printed(self) -> None:
         done = run("--small", "3", "--edges")
