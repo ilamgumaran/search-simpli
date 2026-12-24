@@ -40,7 +40,7 @@ Two loops for scoring; logarithms inside them; every write writes all; one index
 | **1, evidence** | `passages`, `pack`, `coverage`; vectors | vectors, if the host gives them | `evidence_pack`; attach vectors |
 | **2, commerce** | records, `values`, `facets`, order, caps | values, side values, if declared | same calls, more fields |
 | **3, several indexes** | counts summed; join of many; reports; pages | nothing | a set of handles |
-| **4, small writes** | step 1: section table, list once, kept files (may come first of all). Step 2, on its trigger: segments | **step 1: a one-way step, the only one planned** | merge, with step 2 |
+| **4, small writes** | step 1: section table, list once, kept files (may come first of all). Step 2, on its trigger: segments | **step 1: a one-way step.** After it new *kinds* of data need none; a new *form* of a file every reader needs still does ([what is promised](store.md#what-the-step-promises-and-what-not)) | merge, with step 2 |
 | **5, machine** | `machine`, `kernels/`, threads | nothing (a hint file elsewhere, if allowed) | configure, report |
 | **6 to 8, network** | `net/`: `node`, `router`, `card`, `message` | origin; label counts | events in, actions out |
 

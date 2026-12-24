@@ -33,6 +33,11 @@ def rows(path: Path, pattern: str) -> Counter:
     return Counter(re.findall(rf"^\| \**({pattern})\** \|", read(path), re.M))
 
 
+def rows_starting(path: Path, pattern: str) -> list[str]:
+    """The ids of a table whose first cell goes on after the id: `| **TB-01 Vector runner** |`."""
+    return re.findall(rf"^\| \*\*({pattern}) ", read(path), re.M)
+
+
 def steps() -> set[str]:
     order = read(VISION / "design" / "order.md")
     # The steps of parts G and H stand in sentences: "G1 several segments read; G2 ...".
@@ -103,6 +108,68 @@ class TestPlanNamesEverything(unittest.TestCase):
         self.assertEqual([], broken)
 
 
+class TablesAgree(unittest.TestCase):
+    """What one table says of a test, a count or a tool, against the table it was taken from (S8-T9, rulings 1 and 10)."""
+
+    @staticmethod
+    def sections() -> list[tuple[str, str]]:
+        """(`Today` or the step's name, its text) for each part of by-step, in its order."""
+        found = re.findall(r"^## (Today|[A-H]\d)\b(.*?)(?=^## |\Z)", read(PLAN / "by-step.md"), re.M | re.S)
+        return [(name, text) for name, text in found]
+
+    def test_step_and_layer_of_a_row_are_those_of_its_tests_definition(self) -> None:
+        defined = {
+            test: (layer, step)
+            for step, text in self.sections()
+            for test, layer in re.findall(r"^\| \*\*(VT-[A-Z]+-\d{2})\*\* \| ([^|]+) \|", text, re.M)
+        }
+        self.assertGreater(len(defined), 100)
+        wrong, seen = [], 0
+        for name in ("by-rule.md", "by-failure.md"):
+            for line in read(PLAN / name).splitlines():
+                cells = [cell.strip() for cell in line.strip("|").split("|")]
+                if len(cells) == 6 and TEST_ID.fullmatch(cells[2]):
+                    seen += 1
+                    if (cells[3], cells[4].capitalize()) != defined[cells[2]]:
+                        wrong.append(f"{name}: {cells[0]} says {cells[3]}, {cells[4]}; {cells[2]} is {defined[cells[2]]}")
+        self.assertGreater(seen, 200, "the tables have another form than this reads")
+        self.assertEqual([], wrong)
+
+    def test_counts_said_in_words_are_the_tables_own(self) -> None:
+        for name, pattern in (("by-rule.md", r"SPEC-[A-Z]+-\d{2}"), ("by-failure.md", r"F-\d+")):
+            text = read(PLAN / name)
+            said = re.search(r"^\*\*Counted:\*\* (\d+) \w+; (\d+) have (?:an engine|a) test, (\d+) have none", text, re.M)
+            self.assertIsNotNone(said, name)
+            lines = re.findall(rf"^\| (?:{pattern}) \|.*$", text, re.M)
+            without = [line for line in lines if line.split(" | ")[2].strip() == "—"]
+            self.assertEqual([len(lines), len(lines) - len(without), len(without)], [int(n) for n in said.groups()], name)
+            if name == "by-rule.md":
+                said = re.search(r"^(\d+) of the (\d+) rules have no test.*?(?=^## )", read(PLAN / "not-testable-yet.md"), re.M | re.S)
+                self.assertEqual([len(without), len(lines)], [int(said[1]), int(said[2])], "not-testable-yet.md")
+                listed = re.findall(r"^\| [^|]+ \| (SPEC-[^|]+) \|$", said[0], re.M)
+                self.assertEqual(
+                    sorted(re.match(r"\| (\S+)", line)[1] for line in without),
+                    sorted(rule for cell in listed for rule in re.findall(pattern, cell)),
+                    "the list in not-testable-yet.md",
+                )
+
+    def test_no_step_needs_a_tool_that_comes_later(self) -> None:
+        """A tool's first user, by its own row, stands before or at every step that names the tool or the data it makes."""
+        order = [name for name, _ in self.sections()]
+        tools = re.findall(r"^\| \*\*(TB-\d{2}) [^|]*\*\* \| ([^|]+) \| [^|]+ \| \*\*([A-H]\d)\*\*", read(PLAN / "to-build.md"), re.M)
+        self.assertEqual(len(rows_starting(PLAN / "to-build.md", r"TB-\d{2}")), len(tools), "a row whose first user is not read")
+        late = []
+        for tool, what, first in tools:
+            made = re.findall(r"[Mm]aker of (D-[A-Z]+)", what)
+            users = {name for name, text in self.sections() if any(re.search(rf"\b{word}\b", text) for word in [tool, *made])}
+            for path in TASKS.glob("[A-H][0-9]*.md"):
+                named = re.findall(r"^(?:- \*\*Tools first:\*\*|\*\*Tools needed first:\*\*) (.+)$", read(path), re.M)
+                if any(tool.replace("TB", "T") in part or tool in part for part in named):
+                    users.add(path.name[:2])
+            late += [f"{step} needs {tool}, first needed by {first}" for step in sorted(users) if order.index(step) < order.index(first)]
+        self.assertEqual([], late)
+
+
 class TasksNameEverything(unittest.TestCase):
     """The drafts of `docs/vision/tasks/` (S8-T5, ruling 8). That a task is a good one, no test can say."""
 
@@ -121,7 +188,7 @@ class TasksNameEverything(unittest.TestCase):
         return found[0]
 
     def test_every_step_has_its_file_and_every_file_a_step_or_a_tool(self) -> None:
-        tools = rows(PLAN / "to-build.md", r"TB-\d{2}") or Counter(re.findall(r"^\| \*\*(TB-\d{2}) ", read(PLAN / "to-build.md"), re.M))
+        tools = Counter(rows_starting(PLAN / "to-build.md", r"TB-\d{2}"))
         self.assertTrue(tools)
         cut = Counter()
         for name, text in self.files.items():

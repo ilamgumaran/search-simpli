@@ -47,20 +47,20 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 
 - **First:** VT-KERN-01 needs the runner's first part ([to build](to-build.md)).
 - **Data and machines:** D-TIMING at 100,000; a quiet Mac.
-- **Measure:** Median time of the words in over 10 % of files, by the five-run rule: at least 5 % lower. Every answer byte-equal. *Stop:* one byte, or no gain: then the kernel comes with A2.
+- **Measure:** Median time of the words in over 10 % of files, by the five-run rule: at least 5 % lower. Every answer byte-equal. *Stop:* one byte of an answer differs, or the median gain on words in over 10 % of files is under 5 %, or another class of question is slower by the five-run rule. Then A1 ends without a merge and the kernel comes with A2. **That counts as A1 done** for every step that waits for A1.
 - **Who:** Builder: the kernel's draws, byte comparison, one gated run. Tester: five runs with controls, draws with other seeds, three planted faults in the order of operations.
 - **Phone again:** No.
 
 | Test | Layer | What is done | Data | Pass mark |
 | --- | --- | --- | --- | --- |
-| **VT-KERN-01** | vectors | The engine's scoring kernel against the vectors of the kinds `contribution` and `number`, by the vector runner | D-VEC, 44 vectors | Bits equal, in all five builds of VT-BITS-01 |
+| **VT-KERN-01** | vectors | The engine's scoring kernel against the vectors of the kinds `contribution` and `number`, by the vector runner | D-VEC, 44 vectors | Bits equal in the three host builds, Debug, `ReleaseFast` and `ReleaseSmall`, on macOS arm64 and on Linux x86-64 in the repository's checks. No phone: that is VT-BITS-01 at A2 |
 | **VT-KERN-02** | property | The prepared kernel against `bm25Contribution` and against exact fractions, on random weight, count, length, average, b, k1; corners forced in one draw of ten | 10 million draws in Zig, 100,000 against fractions, seeds in the test | Bits equal in every draw |
 | **VT-KERN-03** | differential | Whole answers of today's loops, old kernel against new | D-J2, D-TEXT, D-LOCAL | Every byte equal |
 | **VT-TIME-01** | time | Words in more than 10 % of the files, and all other classes of question, by the five-run rule | D-TIMING 100,000 files, quiet Mac | Median of the common class at least 5 % lower; no other cell fails the rule |
 
 ## A2. Plan, planner, one loop
 
-- **First:** A1; VD-03, VD-22, VD-50 answered; S6-T48 merged or refused; the runner reads plans; `compare_answers.py` on `main`.
+- **First:** A1 done, or dropped by its own stop rule; VD-03, VD-22, VD-50 answered; S6-T48 merged or refused; the runner reads plans; `compare_answers.py` on `main`.
 - **Data and machines:** All four question sets; Mac arm64, Linux x86-64 in the repository's checks, both phones.
 - **Measure:** Changes of order outside 4 units in the last place, `both` and `filename` with a prefix, and ties inside one file, apart: 0 in all questions, each asked in all three fields. Digests on all targets: one. *Stop:* another change of order, a digest that the written order does not explain, or one class slower by the rule.
 - **Who:** Builder: `content` first, then `both`; vectors, planner against reference, quality gate. Tester: random plans, planted faults, order report judged pair by pair, times.
@@ -95,7 +95,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 | Test | Layer | What is done | Data | Pass mark |
 | --- | --- | --- | --- | --- |
 | **VT-LIST-01** | differential | Whole answers before and after the one join is in the loop | D-J2, D-TEXT, D-LOCAL | Every byte equal |
-| **VT-LIST-02** | vectors | The engine against the vectors of the kind `tree` that need no values and no vectors | D-VEC, from the 66 of that kind; the runner prints which it left to D2 and C4 | All equal; the rest named as "needs D2" or "needs E1" by the runner, none skipped in silence |
+| **VT-LIST-02** | vectors | The engine against the vectors of the kind `tree` that need no values and no vectors | D-VEC, from the 66 of that kind; the runner prints which it left, and to which step: D2 (values), C4 (vectors) or E1 (several leaves) | All equal; each of the rest printed with the step that brings it, none skipped in silence |
 | **VT-LIST-03** | property | Join of random sorted lists with doubles, ties and `beat`, against one sort | 100,000 draws, 1 to 9 lists | Equal; and with the score to beat, nothing equal or better lost |
 
 ## B1. Section table and the lean list (one-way)

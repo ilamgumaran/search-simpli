@@ -68,7 +68,7 @@
 
 | Change | Direction |
 | --- | --- |
-| **B1, the section table with the waiting list once** | **One-way, and the only such step planned, not the last there can be.** After the first update by the new library, an older one refuses the folder by name (`UnsupportedFlags`). The way back is a fresh index **in a new folder, or in this one after the host has emptied it**: a rebuild into the folder as it is reads the present `MANIFEST` first and is refused too. One call of an older library does not refuse but overwrites: `ss_import_json` ([store](store.md#what-is-one-way-for-an-index-on-a-phone)) |
+| **B1, the section table with the waiting list once** | **One-way.** After it a new kind of data needs no such step; a new form of a file every reader needs still does. After the first update by the new library, an older one refuses the folder by name (`UnsupportedFlags`). The way back is a fresh index **in a new folder, or in this one after the host has emptied it**: a rebuild into the folder as it is reads the present `MANIFEST` first and is refused too. One call of an older library does not refuse but overwrites: `ss_import_json` ([store](store.md#what-is-one-way-for-an-index-on-a-phone)) |
 | A new form of documents, lexical, source or names, whenever one comes | One-way each time, unless both forms are written for a while ([VD-80](../decisions.md)) |
 | A new form of the state section | An older library with the table opens and searches, and refuses to update |
 | A0 to A3, B3, C1 to C3, E, F | Nothing on disk |

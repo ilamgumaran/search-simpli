@@ -26,7 +26,7 @@ flowchart LR
 | Step | Builds | Needs | Measure, and reason to stop | Size | Opens |
 | --- | --- | --- | --- | --- | --- |
 | **A0** | Interface debts paid: four small files in `ops/` ([which](interfaces.md#one-operation-one-place)) | nothing | All answers byte-equal; the checker's `ALLOWED` holds no pair of kind `debt` and no new pair | 500 moved | C2, E2 |
-| **A1** | Prepared kernel, logarithm once a word, in today's loops | nothing | **All bytes equal.** Words in over 10 % of files at least 5 % faster. *Stop:* no gain or a byte differs; then it comes with A2 | 150 | A2 |
+| **A1** | Prepared kernel, logarithm once a word, in today's loops | nothing | **All bytes equal.** Words in over 10 % of files at least 5 % faster. *Stop:* one byte of an answer differs, or the median gain on words in over 10 % of files is under 5 %, or another class of question is slower by the five-run rule. Then A1 ends without a merge and the kernel comes with A2. **That counts as A1 done** for every step that waits for A1 | 150 | A2 |
 | **A2** | Plan, planner, one loop, own logarithm; `content`, `both` and `filename` through it ([the rules](plan-and-scoring.md#both-and-filename-as-plan-and-loop)) | A1; VD-03, VD-22, VD-50; S6-T48 merged or refused | Order changes only between scores within 4 units in the last place, except `both` and `filename` with a prefix, and ties inside one file, both listed; bits equal on arm64 and x86-64. *Stop:* another change of order, or a class slower | 900 new, 500 gone | C2, A3, D7 |
 | **A3** | `ranked` and `merge.join` with one list | A2 | Byte-equal; not slower | 300 | D2, E1 |
 
@@ -120,7 +120,7 @@ H0 the routing measurement (VQ-03) and a paper trial with the host app (VQ-215),
 
 ## What I would do first
 
-**Three at a time, by how they touch files:** A0 or A1, C0, and D0 with H0 can start now and meet nowhere. A0 and A1 before A2. B1 is ready the day the maintainer has chosen; it must not run beside A2's work on `snapshot_open` and `engine` without care, nor beside S6-T48.
+**Three at a time, by how they touch files:** A0 or A1, C0, and D0 with H0 can start now and meet nowhere. A0 and A1 before A2 (A1 by its gain, or dropped by its stop rule: both count as done). B1 is ready the day the maintainer has chosen; it must not run beside A2's work on `snapshot_open` and `engine` without care, nor beside S6-T48.
 Then A2 → C1, C2 (phase 1) → A3, D1, D2, D3 → E1, E2.
 
 **The shortest way to something new for a user:** A1, A2, C1, C2. **To a lighter phone:** B1, B2. **To "one search over all my libraries":** A1, A2, A3, E1, E2: about 2,350 new lines.

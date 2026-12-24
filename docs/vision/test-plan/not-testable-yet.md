@@ -38,7 +38,7 @@
 
 ## Rules without a test
 
-15 of the 170 rules have no test ([by rule](by-rule.md) says for each what is done instead):
+15 of the 176 rules have no test ([by rule](by-rule.md) says for each what is done instead):
 
 | Why | Rules |
 | --- | --- |
