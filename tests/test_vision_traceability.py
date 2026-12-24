@@ -170,6 +170,35 @@ class TablesAgree(unittest.TestCase):
         ):
             self.assertIn(said, front)
 
+    def test_every_page_that_counts_the_vectors_has_todays_count(self) -> None:
+        """S9-T8. `reviews/` holds dated records and is left out. A count of some kinds only is far below half of
+        all, and is not read as the total; H1's, of three named kinds, is held by itself."""
+        kinds = Counter(
+            vector["kind"] for path in (SPEC / "vectors").glob("*.json") for vector in json.loads(read(path))["vectors"]
+        )
+        total = sum(kinds.values())
+        found: dict[str, list[int]] = {}
+        wrong = []
+        for path in sorted(VISION.rglob("*.md")):
+            name = path.relative_to(VISION).as_posix()
+            if name.startswith("reviews/"):
+                continue
+            text = read(path)
+            said = [(int(n), total) for n in re.findall(
+                r"(?<![\d,.])(\d+) (?:vectors\b|worked examples\b|inputs with\b|in \d+ kinds\b)", text)]
+            said = [(n, true) for n, true in said if total // 2 <= n <= 2 * total]
+            said += [(int(n), kinds["message"] + kinds["fetch"] + kinds["children"]) for n in re.findall(
+                r"(\d+) vectors of the kinds `message`, `fetch` and `children`", text)]
+            if said:
+                found[name] = [n for n, _ in said]
+                wrong += [f"{name}: says {n}, there are {true}" for n, true in said if n != true]
+        self.assertEqual([], wrong)
+        today = {
+            "README.md", "spec/README.md", "test-plan/README.md", "test-plan/data.md",
+            "tasks/T-01-vector-runner.md", "tasks/H1-node-and-simulator.md",
+        }
+        self.assertEqual([], sorted(today - set(found)), f"no count read here; pages found: {sorted(found)}")
+
     def test_every_kind_of_vector_has_a_step_and_its_true_count(self) -> None:
         kinds: dict[str, int] = {}
         for path in (VISION / "spec" / "vectors").glob("*.json"):

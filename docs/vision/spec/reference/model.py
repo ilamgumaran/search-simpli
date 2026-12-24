@@ -279,7 +279,7 @@ def cutter_of(name: str, cut_as: str | None = None) -> str:
     if cut_as is not None:
         return cut_as
     before, _, ending = name.rsplit("/", 1)[-1].rpartition(".")
-    return "md-section-v1" if before and ending.lower() in ("md", "markdown") else "line-window-v1"
+    return "md-section-v1" if before and ending.isascii() and ending.lower() in ("md", "markdown") else "line-window-v1"
 
 
 # --------------------------------------------------------- plans and messages --

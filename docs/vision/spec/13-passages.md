@@ -21,7 +21,7 @@ It says what the engine and its Python reference **do**, read from `zig/src/core
 
 **SPEC-PASS-02.** Under the cutter `folder-v1` a document MUST be cut by the cutter its owner declares for it, or else by `md-section-v1` if the last part of its name ends in `.md` or `.markdown`, in upper or lower case and with something before the point, and by `line-window-v1` otherwise; the name is what the document is called at its source, before a key is made from it; and a copy MUST cut as the owner's `cut_as` says and MUST NOT look at the key.
 *Why:* a folder holds both kinds, and a collection names one cutter. A key may be a keyed hash of the path (SPEC-DATA-05), and a hash has no ending: by the key, one text would be cut in two ways, and give other passages, counts and places. The name `folder-v1` is a **working assumption** of this part; the engine has the rule and no name for it.
-*Test:* V-CUT-001 to V-CUT-003, V-CUT-018, V-CUT-019, V-CUT-055 to V-CUT-057; beside them, `kindForPath` in `chunker.zig` and `chunker_for_path` in `core.py` do it, each with a test of its own.
+*Test:* V-CUT-001 to V-CUT-003, V-CUT-018, V-CUT-019, V-CUT-055 to V-CUT-057, V-CUT-060; beside them, `kindForPath` in `chunker.zig` and `chunker_for_path` in `core.py` do it, each with a test of its own.
 
 Where the key is the path, as in today's engine, name and key are one and nothing changes. In `changed` each document carries `cut_as`: under `folder-v1` the name of the cutter used, under every other cutter `null`. It is no part of the document's hash, so an owner that changes it sends the document again. **The field is a working assumption** (VD-93).
 
@@ -94,8 +94,8 @@ For each passage of a Markdown text the engine also keeps the headings above it,
 - **How records are cut:** [VQ-119](../open-questions.md).
 - **What to do with a line longer than a message:** [VQ-121](../open-questions.md).
 - **Whether these rules are complete:** [VQ-106](../open-questions.md). The two goldens hold 117 lists of passages from invented files, made by the Python reference. They hold the engine to the reference. A small third cutter, written in scratch from the twelve rules, gave the same passages as the reference on all 117 and on 20,000 random texts of awkward lines; but its writer had read the code.
-- **A few cases of each rule are vectors** since suite 0.3 (V-CUT-001 to V-CUT-059), written by hand from the rules but for V-CUT-047 to V-CUT-054, which are taken from the goldens. The Python reference gives the same lines. The goldens are more.
-- **One place where reference and engine differ**, found while writing this: for the ending of a name the reference folds letters by Unicode and the engine only A to Z. A file whose ending is written with the Kelvin sign (U+212A) in place of the k of `.markdown` is Markdown for one and plain text for the other. Rule 02 means the engine's reading. No real file is likely to show it. Known, left as it is, and asked in [VQ-300](../open-questions.md).
+- **A few cases of each rule are vectors** since suite 0.3 (V-CUT-001 to V-CUT-060), written by hand from the rules but for V-CUT-047 to V-CUT-054, which are taken from the goldens. The Python reference gives the same lines. The goldens are more.
+- **One place where reference and engine differed**, found while writing this and mended since: for the ending of a name the reference folded letters by Unicode and the engine only A to Z, so a file whose ending is written with the Kelvin sign (U+212A) in place of the k of `.markdown` was Markdown for one and plain text for the other. Rule 02 means the engine's reading. No real file is likely to show it. The reference folds A to Z only since S9-T5, and the model, which had the same fault, since S9-T8; V-CUT-060 holds it ([VQ-300](../open-questions.md)).
 
 ## If a decision is taken otherwise
 

@@ -240,7 +240,7 @@
 | Rule | Vectors | Engine test | Layer | Step | Judgement |
 | --- | --- | --- | --- | --- | --- |
 | SPEC-PASS-01 | none | — | review | — | About names over time. Review of any change of a number in a cutter |
-| SPEC-PASS-02 | V-CUT-001–003, 018–019, 055–057 | VT-CUT-02 | vectors | A1 | Endings in capitals, no ending, a name that is only an ending |
+| SPEC-PASS-02 | V-CUT-001–003, 018–019, 055–057, 060 | VT-CUT-02 | vectors | A1 | Endings in capitals, no ending, a name that is only an ending |
 | SPEC-PASS-03 | V-CUT-004, 020–023, 050–051 | VT-CUT-02 | vectors | A1 | Each of the ten ends of lines, by itself and in pairs |
 | SPEC-PASS-04 | V-CUT-005, 024, 048, 054 | VT-CUT-02 | vectors | A1 | Tamil and emoji at the size limit |
 | SPEC-PASS-05 | V-CUT-005–007, 024–027, 047 | VT-CUT-02 | vectors | A1 | Sums of 1,600 and 1,601; a line of 5,000 |
