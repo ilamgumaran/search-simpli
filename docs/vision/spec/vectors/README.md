@@ -79,6 +79,11 @@ here the vector proves least. Random trees are recorded, so a run needs no rando
 
 ## Changes
 
+**0.3, 24 December 2026** (S9-T9), before any 0.3 was approved, so the number stays:
+
+- **1 new vector:** V-MSG-120, a `protocol` written with Arabic-Indic digits: `invalid`, since a version's digits are those of ASCII. The model, which read the digits of any script and answered `cannot_speak`, takes ASCII only since this task.
+- **No input and no expected value of an old vector changed.**
+
 **0.3, 24 December 2026** (S9-T8), before any 0.3 was approved, so the number stays:
 
 - **1 new vector:** V-CUT-060, a name whose ending `.markdown` is written with the Kelvin sign: plain text. The Python reference cuts it so since S9-T5; the model, which folded the ending by Unicode, since this task.

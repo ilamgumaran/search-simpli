@@ -13,6 +13,10 @@ docs/tasks/S9-T7.md lists each change).
 ONE VALUE FOR EACH NAME (VQ-113). A record holds at most one value of a field.
 A declaration with `many` is refused.
 
+The limits of size, depth and half surrogates (SPEC-MSG-03 and 04) are a
+message's: the walk asks them of its plan file, though inside a `search` a plan
+stands one level down.
+
 It answers plans with neither word groups nor a vector (SPEC-PLAN-09: every
 document that passes, score 0): filters, order, one group cap, facets, `k` and
 later pages. A plan with words, weights or vectors is refused.
@@ -63,6 +67,9 @@ UNIT_BITS = 149
 DEFAULT_K1_UNITS = 10066330 * 2 ** (UNIT_BITS - 23)
 # SPEC-MERGE-17.
 CURSOR_GROUPS = 1000
+# SPEC-MSG-03: the largest message, and how deep a value may stand (the top is 0).
+MESSAGE_BYTES = 1 << 20
+NESTING = 32
 
 
 class Refused(ValueError):
@@ -130,7 +137,8 @@ def no_constant(text: str):
     raise invalid(f"{text} is no JSON number")
 
 
-def read_json(text: str):
+def parse_json(text: str):
+    """Strict JSON (SPEC-MSG-02 and 05), without the limits of a message."""
     try:
         return json.loads(text, parse_float=number_of, parse_int=number_of, parse_constant=no_constant,
                           object_pairs_hook=once_each)
@@ -138,6 +146,30 @@ def read_json(text: str):
         raise
     except (ValueError, RecursionError) as fault:
         raise invalid(f"not JSON: {fault}")
+
+
+def check_nested(value, depth: int) -> None:
+    """SPEC-MSG-03 and 04, wherever a value or a name stands, also in `extra`."""
+    if depth > NESTING:
+        raise invalid("nested deeper than 32")
+    if type(value) is str and not is_text(value):
+        raise invalid("half of a surrogate pair")
+    if type(value) is dict:
+        for name, member in value.items():
+            check_nested(name, depth + 1)
+            check_nested(member, depth + 1)
+    elif type(value) is list:
+        for member in value:
+            check_nested(member, depth + 1)
+
+
+def read_json(text: str):
+    """The text of a message or plan, read as part 8 says."""
+    if len(text.encode("utf-8", "surrogatepass")) > MESSAGE_BYTES:  # before it is read as JSON
+        raise invalid("over 1,048,576 bytes")
+    value = parse_json(text)
+    check_nested(value, 0)
+    return value
 
 
 # --- values -------------------------------------------------------------------
@@ -243,7 +275,7 @@ def read_catalogue(data: bytes) -> tuple:
         texts = [line.decode("utf-8") for line in lines]
     except UnicodeDecodeError:
         raise invalid("the catalogue is not UTF-8")
-    return read_json(texts[0]), [read_json(text) for text in texts[1:]]
+    return parse_json(texts[0]), [parse_json(text) for text in texts[1:]]  # a catalogue is no message
 
 
 # --- the plan -----------------------------------------------------------------
@@ -401,8 +433,12 @@ def check_cursor(cursor, order: list, cap) -> None:
         if entry["by"] == "value":
             if not (value is None or is_whole(value)):
                 raise invalid("the place of a value is a whole number or null")
-        elif not (is_whole(value) and value >= 0 and (entry["by"] != "score" or binary32_units(value) is not None)):
-            raise invalid("the place of a score or a step is 0 or more")  # a score is binary32
+        elif entry["by"] == "score":
+            units = binary32_units(value) if type(value) in (int, NotWhole) else None
+            if units is None or units < 0:
+                raise invalid("the place of a score is a binary32 number of 0 or more")
+        elif not (is_whole(value) and value >= 0):
+            raise invalid("the place of a step is a whole number of 0 or more")
     names = []
     for row in check_list(cursor["groups"], 0, CURSOR_GROUPS, "the groups of a cursor"):
         name, number = check_list(row, 2, 2, "a group of a cursor")
@@ -415,6 +451,11 @@ def check_cursor(cursor, order: list, cap) -> None:
 def check_plan(plan, fields: dict) -> dict:
     """The plan with the defaults of part 4, section 2 written out (SPEC-PLAN-02)."""
     check_members(plan, REQUIRED_FIELDS, PLAN_FIELDS, "the plan")  # SPEC-PLAN-04
+    # Form before scope, for the members the question of scope names; what stands inside them is not looked at.
+    for name, kinds in (("groups", (list,)), ("norms", (dict,)), ("title_part", (dict, type(None))),
+                        ("vector", (dict, type(None)))):
+        if name in plan and type(plan[name]) not in kinds:
+            raise invalid(f"{name} has not the form of the plan's schema")
     scoring = plan["scoring"]
     if type(scoring) is not str or not re.fullmatch(r"[a-z][a-z0-9.-]{0,63}", scoring):
         raise invalid("scoring is a name with a version")
@@ -434,6 +475,8 @@ def check_plan(plan, fields: dict) -> dict:
         k1_units = binary32_units(plan["k1"]) if type(plan["k1"]) in (int, NotWhole) else None
         if k1_units is None:
             raise invalid("k1 is a binary32 number")  # SPEC-MSG-06: `1.2` is none
+        if k1_units != 0 and not 2 ** (UNIT_BITS - 20) <= k1_units <= 2 ** (UNIT_BITS + 4):
+            raise invalid("k1 is 0, or from 2^-20 to 16")  # the plan's schema
     if k1_units != DEFAULT_K1_UNITS or plan.get("norms", {}) != {} \
             or plan.get("groups", []) != [] or plan.get("title_part") is not None or plan.get("vector") is not None:
         raise Refused("not_in_this_walk", "a plan with words, weights or a vector")
@@ -536,7 +579,12 @@ def page(plan: dict, records: list) -> dict:
             found.append((rank(order, place, path), path, values, place))
     found.sort(key=lambda item: item[0])
 
-    start = None if after is None else rank(order, after["place"]["order"], after["place"]["key"])
+    start = None
+    if after is not None:
+        # A score of a place is compared as its count of 2^-149; the walk's own scores are all 0.
+        place = [binary32_units(value) if entry["by"] == "score" else value
+                 for entry, value in zip(entries_of(order), after["place"]["order"])]
+        start = rank(order, place, after["place"]["key"])
     shown = dict(after["groups"]) if after is not None else {}  # SPEC-MERGE-09
     hits, last = [], None
     for at, path, values, place in found:  # SPEC-MERGE-04: walk down, then cut at k
@@ -737,7 +785,7 @@ def main(argv=None) -> int:
         return 2
     try:
         declaration, records = read_catalogue(Path(arguments[0]).read_bytes())
-        plan = read_json(Path(arguments[1]).read_text(encoding="utf-8"))
+        plan = read_json(Path(arguments[1]).read_bytes().decode("utf-8"))  # the bytes as they are
         out = answer(declaration, records, plan)
     except (ValueError, OSError) as refusal:
         print(f"plain_walk: {refusal}", file=sys.stderr)
