@@ -1,7 +1,7 @@
 # T-14. One collection, cut into many indexes
 
 - **Tool:** TB-14 of the [tools to build](../test-plan/to-build.md)
-- **State:** Filed as [S9-T14](../../tasks/S9-T14.md), 24 Dec 2026; built on its branch, not yet tested or merged
+- **State:** Filed as [S9-T14](../../tasks/S9-T14.md) (24 Dec 2026); built, tested, mended and merged the same day. Proposed, not approved
 - **Ready:** yes, though nothing uses it before E1
 - **Depends on:** nothing
 - **Tools first:** T-02
