@@ -1,4 +1,4 @@
-**Answered.** State at 24 Dec 2026: R1 to R8 and the three found on the way each have a mend, a marked working assumption or an open question, on the branch of [S8-T10](../../tasks/S8-T10.md); nothing here is approved. The ten proposals are neither adopted nor refused.
+**Answered.** State at 24 Dec 2026: R1 to R8 and the three found on the way each have a mend, a marked working assumption or an open question, on the branch of [S8-T10](../../tasks/S8-T10.md); nothing here is approved. The ten proposals are neither adopted nor refused. A third reading followed and is [answered too](2026-12-24-durable-evolution-contract-answered.md).
 
 # The research-led design extensions answered, number by number
 

@@ -516,6 +516,8 @@ def _checked(data: bytes, can: dict | None, now: int | None) -> dict:
         raise Refused("invalid", wrong[0])
     if kind == "answer":
         check_answer(message)
+    if kind == "refusal" and message["code"] == "cannot_speak" and not message["protocols"]:     # SPEC-MSG-09
+        raise Refused("invalid", "cannot_speak names no protocol")
     if kind == "erased":                                  # SPEC-RIGHTS-14: each document has one fate
         fates = message["done"] + [row["key"] for row in message["kept"] + message["pending"]]
         if len(set(fates)) != len(fates):
