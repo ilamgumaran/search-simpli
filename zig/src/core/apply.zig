@@ -3859,7 +3859,7 @@ fn mergeStreamedMode(comptime spilled: bool, scratch_files: if (spilled) *write_
 
     // The rest of the validation: the offsets walk, and the order and the
     // size `encodeV3AllocMarked` holds the dictionary and the documents to.
-    postings.validateOneByteOffsets(output[offsets_start..], document_lengths) catch Refusals.note(&refusals.positions, error.InvalidPositions);
+    postings.validateOneByteOffsets(output[offsets_start..], document_lengths, null) catch Refusals.note(&refusals.positions, error.InvalidPositions);
     if (unsorted) refusals.positions = error.UnsortedTerms;
     if (sources.len > std.math.maxInt(u32) / 2) refusals.late = error.CountOverflow;
     return .{ .encoded = output, .term_count = term_count, .posting_count = posting_count, .refusal = refusals.first() };
