@@ -1,4 +1,4 @@
-**Answered; a second outside reading followed.** State at 24 Dec 2026: every finding has a ruling and a mend or an open row; the mended texts are on `main` as Proposed documents since merge `8959af22`; the review itself (pull request 33) and this answer are on `main` since 24 Dec 2026. The second reading arrived as pull request 34 and is being verified.
+**Answered; a second outside reading followed.** State at 24 Dec 2026: every finding has a ruling and a mend or an open row; the mended texts are on `main` as Proposed documents since merge `8959af22`; the review itself (pull request 33) and this answer are on `main` since 24 Dec 2026. The second reading arrived as pull request 34 and is [answered](2026-12-24-research-design-extension-answered.md).
 
 # The outside peer review answered, finding by finding
 
