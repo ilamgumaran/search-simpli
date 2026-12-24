@@ -108,7 +108,8 @@ How a model's floating point output becomes these whole numbers is part of the *
 
 The shares depend on the inputs drawn and say nothing about real text. That a door exists does not. The last row is a warning about the method: a double rounding of a large count is possible by reasoning, and 100,000 random draws did not meet one. The limit of rule 04 closes that door by arithmetic, not by the run.
 
-**What this closes and what it does not.** The model uses one processor and one language. That Zig, Swift or JavaScript on another processor gives the same bits is what IEEE 754 promises for these operations. Here it was not run.
+**Two more languages, once.** The 28 vectors of kind `contribution` and 20,000 more inputs from `doors.py` were also computed by hand-written programs outside this repository: in Zig 0.16.0 with the expression of today's `scoring.zig`, the weight given (built as `Debug` and as `ReleaseFast`), and in JavaScript with the steps of rule 06. **None of the 20,028 differed**, in either. That covers one
+part of a score, not sums or titles, on one arm64 Mac. Another kind of processor gives the same bits by the promise of IEEE 754; here it was not run.
 
 ## If VD-22 is decided otherwise
 
@@ -122,4 +123,4 @@ Option B makes the title one more field of `words`. Then rule 09 and `title_part
 - `score_step` is defined on the rounded quotient. The outline did not say which.
 - Ranges for all numbers are new, and so is the safety margin of the bound; the outline only said "rounded up".
 
-**Weakest point, by its author.** The constants of the ranges are chosen, not measured: wide enough for any plan I could think of and narrow enough for the corner test. And the vectors were made on one kind of processor.
+**Weakest point, by its author.** The constants of the ranges are chosen, not measured: wide enough for any plan I could think of and narrow enough for the corner test. And everything ran on one kind of processor.

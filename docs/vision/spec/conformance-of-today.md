@@ -24,7 +24,7 @@
 | 08 the asker expands words | **Other**: spelling and folded forms are found inside, from the index's own words | [`fuzzy-v1.md`](../../fuzzy-v1.md), [`fold-groups-v3.md`](../../fold-groups-v3.md) |
 | **Plan**, all | **No**: a question is text, `top_k` (1 to 100), `candidate_k`, roots, a path prefix | `search_knowledge.request.schema.json` |
 | **Scoring** 01 four operations | **Other**: rarity by `@log` inside each contribution | `zig/src/core/scoring.zig`, line 30 |
-| 02, 03, 06 order, binary32 | **Yes** in Zig, once the weight is given, by reading. **Other** in Python: binary64, weight multiplied last | the same; `_bm25_scores` in `core.py` |
+| 02, 03, 06 order, binary32 | **Yes** in Zig, once the weight is given: a copy of its expression gave the bits of the vectors ([part 5](05-scoring.md#5-the-doors-counted)). **Other** in Python: binary64, weight multiplied last | the same; `_bm25_scores` in `core.py` |
 | 07, 08 best of a group, order of sums | **Yes** for groups. Words are added in the question's order | [`fold-groups-v3.md`](../../fold-groups-v3.md) |
 | 09, 11 title part | **Nearly**: the same formula, `weight × (sum × share)`; words of the title are added in the order of their bytes, not of the question | `title_field.zig`, lines 641 to 648 |
 | 10 coarse steps | **No** | |
@@ -71,7 +71,7 @@
 | Places held by another passage | 49, in 25 questions |
 | of these, where today's two scores are exactly equal | 49 |
 
-So a plan of weights with option A's title part gives today's order on this set, except where today's scores tie and the tie is broken by an identity that no other instance has. The same run cuts the index into seven parts, and the joined list equals the one from the whole. This is the **Python** reference. The Zig engine was compared only by reading; that is the next test worth making ([VQ-112](open-questions.md)).
+So a plan of weights with option A's title part gives today's order on this set, except where today's scores tie and the tie is broken by an identity that no other instance has. The same run cuts the index into seven parts, and the joined list equals the one from the whole. This is the **Python** reference. Of the Zig engine only the expression for one word was run, as a copy; the whole engine against these vectors is the next test worth making ([VQ-112](open-questions.md)).
 
 ## The three largest gaps
 

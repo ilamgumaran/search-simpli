@@ -14,5 +14,5 @@
 | **VQ-108** | `sequence` and `data_digest` tell that *something* changed, also when only hidden documents did. Is that acceptable? A sequence per set of labels would close it and cost much | M, T | Work out the cost | Shared collections |
 | **VQ-109** | Which signature and which form of key? | R, M | A reader who knows the field. Not chosen here on purpose | Option `signed`, every realm |
 | **VQ-110** | `keep_until` serves two opposite wishes: gone by that day, and not gone before it. Two fields? | M | Decide with the first case of law | Option `copies` |
-| **VQ-111** | Does every usual language write a binary32 number as SPEC-MSG-06 asks, without special care? | T | A few lines in Swift, Kotlin, JavaScript, Go, Rust | The second implementation |
-| **VQ-112** | Does the Zig engine give the bits of the scoring vectors? By reading, yes for one contribution; for the title, no, as it adds in another order | T | Feed the vectors to `scoring.zig` in a test | Phase 3 |
+| **VQ-111** | Does every usual language write a binary32 number as SPEC-MSG-06 asks, without special care? | T | JavaScript does: 20,028 numbers came back unchanged. A few lines each in Swift, Kotlin, Go, Rust | The second implementation |
+| **VQ-112** | Does the Zig engine give the bits of the scoring vectors? For one contribution a copy of its expression does. For the title, by reading, not always: it adds in another order | T | Feed the vectors to `scoring.zig` and `title_field.zig` in a test | Phase 3 |

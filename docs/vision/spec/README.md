@@ -40,7 +40,7 @@ python3 docs/vision/spec/reference/doors.py           # where bits can part; som
 
 ## What this proves, and what it does not
 
-**One author wrote the text, the vectors, the model and the test. That they agree shows that they agree, not that any of them is right.** Three things soften it. Scores were made a second time with exact fractions, by code that shares no arithmetic with the model. Merging is compared with one plain sort written separately. And the order was compared with today's Python reference, which is not this author's.
+**One author wrote the text, the vectors, the model and the test. That they agree shows that they agree, not that any of them is right.** Four things soften it. Scores were made a second time with exact fractions, by code that shares no arithmetic with the model. Merging is compared with one plain sort written separately. And the order was compared with today's Python reference, which is not this author's. One word's part of a score was computed once in Zig and in JavaScript with the same bits.
 None of it replaces a second builder in another language who has only the text. Nothing here ran on a network, and nothing on a second kind of processor.
 
 ## What it rests on
