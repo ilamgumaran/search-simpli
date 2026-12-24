@@ -94,6 +94,7 @@ The [decisions](../decisions.md) are the maintainer's and are not taken here. Un
 | VD-83 | VT-QUAL-06 on the tuning half: over three tenths of the cases differ, and even 10 points cannot be shown |
 | VD-84 | The keeper's log: an entry nobody can explain |
 | VD-85 | VT-MEM-03: a class of question that needs more than the default |
+| VD-86 | VT-DOC-03 and VT-STORE-11: any sequence that loses a file a kept generation names |
 
 ## Weakest point, by its author
 

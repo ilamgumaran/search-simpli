@@ -2,7 +2,7 @@
 
 **Status: Proposed.** Every row of the [failure register](../failure-register.md), once: the test that would catch it, or why no test can and what is done instead. Data and pass mark of each test stand under its id in [by step](by-step.md). None of these tests exists yet.
 
-**Counted:** 104 failures; 87 have a test, 17 have none.
+**Counted:** 109 failures; 92 have a test, 17 have none.
 
 ## Answers that are wrong
 
@@ -138,8 +138,8 @@
 | --- | --- | --- | --- | --- | --- |
 | F-84 | Two scoring loops remain beside the plan and drift apart | VT-PLAN-05 | differential | A2 | Both callers, every shared passage |
 | F-85 | The digest of scores is equal because it covers too little | VT-BITS-01 | equal bits | A2 | A change in one bit at a rare length changes the digest: ten faults planted |
-| F-86 | A kept file is pruned while a kept generation still names it | VT-STORE-11 | crash | B1 | Thirty generations, `keep_generations` 1, 2, 20 and none; each one that stays is opened from its table |
-| F-87 | A `derived` section describes an older state | VT-STORE-06 | compatibility | B1 | A derived file of an older generation put under the present entry, and one kept while its documents changed: the reader's check finds the first, the writer's test the second |
+| F-86 | A kept file is pruned while a kept generation still names it | VT-STORE-11 | crash | B1 | The model's cases first (VT-DOC-03, runs today), then the engine: thirty generations, `keep_generations` 1, 2, 3, 20 and none; each one that stays is opened from its table |
+| F-87 | A `derived` section describes an older state | VT-STORE-06 | compatibility | B1 | A derived file of an older generation put under the present entry: the reader finds it by length and checksum. One kept while its documents changed: the writer's test finds it, and the reader too if the kind's header carries its sources' checksums |
 | F-88 | A new kind gets the wrong class | VT-STORE-06 | compatibility | B1 | Shows that classes work, not that a class was well chosen: that is asked in review of each new kind |
 | F-89 | The host trims while a question runs | VT-MEM-02 | property | B3 | Trim beside eight threads |
 | F-90 | A budget is set so small that the engine is slow and nobody knows why | VT-MEM-03 | unit | B3 | A budget under the need, named in report or refused |
@@ -157,6 +157,11 @@
 | F-102 | A log or trace lets a question be guessed | VT-NET-23 | simulator | H1 | Rare made-up words, keys and plan ids in none of a node's output |
 | F-103 | The app goes back to an older library after a write in the new form | VT-PHONE-02 | device | B1 | The present app over a new index: named, rebuilt, nothing else lost |
 | F-104 | Too little space for the first update in the new form | VT-STORE-22 | crash | B1 | A folder with a limit, one step at a time |
+| F-105 | A synced folder: a file of an older generation arrives late | VT-DOC-03 | model | today | The model shows the loss and that the current generation is untouched. Not mended: VQ-304 |
+| F-106 | The cleanup of a failed publish removes files the current generation names | VT-STORE-07 | crash | B1 | A fault at each step of publishes that keep files, made by the test's own writer |
+| F-107 | A file that many generations name is damaged | VT-STORE-23 | crash | B1 | One byte of a kept file changed; `fresh` into the same folder; open |
+| F-108 | The saved table of an older generation cannot be read | VT-STORE-11 | crash | B1 | One table unreadable under ten more publishes: the rest is still pruned, the report says it |
+| F-109 | A library from before the tables imports into the folder | VT-STORE-21 | compatibility | B1 | The last library before B1 imports with `keep_generations` 2; then B1's library updates: no fault of the current generation |
 
 ## Weakest point, by its author
 

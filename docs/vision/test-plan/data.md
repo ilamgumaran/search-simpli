@@ -13,7 +13,7 @@
 
 | Name | What | Made by | Size | Held out | Limits |
 | --- | --- | --- | --- | --- | --- |
-| **D-VEC** | Vectors of the specification | Written by hand; expected values by the model; `docs/vision/spec/vectors/` | 364 in 20 kinds | nothing | The model and most expected values come from one hand |
+| **D-VEC** | Vectors of the specification | Written by hand; expected values by the model; `docs/vision/spec/vectors/` | 370 in 20 kinds | nothing | The model and most expected values come from one hand |
 | **D-CUT** | Goldens of the two cutters | `gen_chunk_golden.py`, `gen_chunk_golden_md.py` | 56 files with 85 passages, 61 files with 233 | nothing | Written beside the code they test |
 | **D-J2** | Household and school notes with questions, on two invented devices | `fixtures/j2/generate.py` | 290 questions, 95 of them graded | nothing | **No slice of paraphrases.** Looked at for months, so rules are fitted to it |
 | **D-TEXT** | Mixed files with questions on file and passage | `gen_text_search_corpus.py`, seed 2211 | 270 files, 141,870 bytes; 181 questions | nothing | Very small files. No timing may be read from it |
@@ -90,7 +90,7 @@ The last two columns hold if the two ways are truly equal. How many cases will d
 
 - **The tool** gets the outside file's place as an argument for one run, never from a file of the repository. It checks each case against its digest and stops at the first that differs. It prints: number of cases, counts of won, lost and equal for each budget, the interval, and *ids* only where the plan asks for the list of lost ones, and then to the outside file. The rule for totals over one or two cases stays. It refuses to write inside the repository, to run a third attempt, and to run without a commit named.
 - **A salt:** a digest of a short question can be guessed from a list of likely questions. So each case carries 16 random bytes, kept outside and counted into its digest.
-- **What it does not stop:** whoever runs the tool can read the file. It keeps honest people honest and makes a leak visible in the log.
+- **What it does not stop:** whoever runs the tool can read the file, and so can every agent on the same machine, builders too: only the instruction and the log keep them from it. A machine or an account the agents cannot read would. It keeps honest people honest and makes a leak visible in the log.
 - **Which place and which persons** is the maintainer's to say: [VD-84](../decisions.md). Until he does, C0's folder, tuning half and tool can be made, and the held-out half cannot be frozen.
 
 **An open trouble:** if writer, second writer and readers are models of one family, "blind" is only half true. At least the 40 drawn cases should be read by a person.

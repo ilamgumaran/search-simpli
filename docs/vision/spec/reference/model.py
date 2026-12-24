@@ -425,7 +425,7 @@ def check_right(message: dict, can: dict | None, now: int | None) -> None:
     kind, right = message["type"], message["rights"]
     wide = kind == "search" and message["reach"] == "wide"
     if right is None:
-        if wide or can is not None and can.get("rights_needed"):
+        if wide or can is None or not can.get("anyone_may_ask"):
             raise Refused("not_allowed", "no right came with the message")
         return
     if kind not in right["allows"]:
@@ -444,8 +444,8 @@ def check_right(message: dict, can: dict | None, now: int | None) -> None:
 def check_message(data: bytes, can: dict | None = None, now: int | None = None) -> dict:
     """SPEC-MSG: the checks of an arriving message, in their fixed order. Returns the
     message, or raises `Refused`. `now` is the receiver's clock, in milliseconds, used
-    for nothing but the end of a right. `can` may say `rights_needed`: this instance
-    lets nobody ask without a right."""
+    for nothing but the end of a right. `can` may say `anyone_may_ask`, as the card
+    does; without it a message without a right is refused."""
     message = read_json(data)
     if not isinstance(message, dict):
         raise Refused("invalid", "not an object")

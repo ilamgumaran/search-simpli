@@ -98,7 +98,7 @@ Each has the same form: what it is for, what exists, the design, its cost, what 
 | [from-today](from-today.md) | | File by file | `apply.zig` is more work than its line says |
 | [order](order.md) | | Steps | Sizes are guesses; the held-out set is a large task |
 
-Its [decisions](../decisions.md#asked-by-the-design) (VD-50 to VD-62, VD-80 to VD-85), [open questions](../open-questions.md#questions-of-the-design) (VQ-200 to VQ-216, VQ-300 on) and [failures](../failure-register.md#inside-one-engine-added-by-the-design) (F-84 to F-104) stand in the vision's registers.
+Its [decisions](../decisions.md#asked-by-the-design) (VD-50 to VD-62, VD-80 to VD-86), [open questions](../open-questions.md#questions-of-the-design) (VQ-200 to VQ-216, VQ-300 on) and [failures](../failure-register.md#inside-one-engine-added-by-the-design) (F-84 to F-109) stand in the vision's registers.
 
 ## What cannot be had together
 

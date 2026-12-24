@@ -132,8 +132,9 @@ Nobody here may choose them; the project has no one who knows the field. This is
 | VQ-301 | How far do ten runs of the four phone figures spread, on each of the two phones? | T | One trial by the orchestrator with [the definitions](test-plan/README.md#phones-working-definitions) | Every pass mark that says "not above its spread" |
 | VQ-302 | Does a person need a *phrase*, or every place of a word, over several of his devices? A plan has required words and no phrase | M, T | Ask the app's users what they do with `find` | H3; then a new kind of need in the plan |
 | VQ-303 | After a hit from another device, may one read the lines around it? `fetch` gives the passage only | M, T | The first circle; a field `around` in `fetch`, within the same rights and bytes | H3 |
+| VQ-304 | In a folder that is synced after all, may a prune take a file that has not arrived for one that is lost? A writer cannot tell them apart. In the third reading's model two of three sets of late files made it remove a generation that was whole elsewhere ([F-105](failure-register.md)) | M, T | First whether any host does it: the warning `index_in_synced_folder`, counted. Then perhaps: no prune in such a folder, which lets it grow | Nothing in B1. A host that wants to sync an index |
 
-VQ-300 and above came with the [second reading](reviews/2026-12-23-second-reading-spec-and-design.md).
+VQ-300 to VQ-303 came with the [second reading](reviews/2026-12-23-second-reading-spec-and-design.md), VQ-304 with the [third](reviews/2026-12-23-third-reading-corrections-and-retention.md).
 
 The two that decide most, VQ-203 (is the pack better?) and VQ-03 (does routing save?), are only questions. If either is answered with no, a good part of the design's parts d or i is not worth building.
 

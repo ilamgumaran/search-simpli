@@ -9,7 +9,7 @@ not fully understood.**
 
 **SPEC-MSG-01.** Every message MUST be one JSON object with `type`, `protocol` and `id`, in the form of the schema of its type (assumes VD-19 as recommended).
 *Why:* a form a program can check leaves less to argue about.
-*Test:* V-MSG-001 to V-MSG-004, V-MSG-006 to V-MSG-011, V-MSG-013, V-MSG-014, V-MSG-027, V-MSG-028, V-MSG-036, `test_a_field_not_known_is_refused_in_every_message_and_allowed_in_extra`.
+*Test:* V-MSG-001 to V-MSG-004, V-MSG-006 to V-MSG-011, V-MSG-013, V-MSG-014, V-MSG-027, V-MSG-028, V-MSG-036, V-MSG-080, V-MSG-081, `test_a_field_not_known_is_refused_in_every_message_and_allowed_in_extra`.
 
 | Question | Answer | For | Whole example |
 | --- | --- | --- | --- |
@@ -222,6 +222,7 @@ And an answer with two of three partitions (V-MSG-006, one hit shown):
 
 ## What changed from the outline
 
+- A message without a right is refused unless the receiver's card says `anyone_may_ask`. The first text of 0.3 let it pass unless told otherwise.
 - Since suite 0.3 a right says which messages it `allows`, names a plan only for `search` and `fetch`, and `fetch` names its collection. Before, `words`, `cards` and `changes` needed a right bound to a plan they do not have, and only `search` was checked.
 
 - `cannot_speak` and `no_depth` are new codes. The outline had no answer for a wrong version or a used-up depth.
