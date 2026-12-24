@@ -169,6 +169,15 @@ def cli_surfaces(binary: str, index: Path, folder: Path, queries: list[str], fil
         into.add(f"cli profile {root}/{rel}", run([b, "profile", i, root, rel, "--json"]))
 
 
+def index_files_listed(binary: str, index: Path, limit: int = 4) -> list[tuple[str, str]]:
+    """The first files an existing index lists, as (root_id, path)."""
+    done = subprocess.run([binary, "list-files", str(index), "--json", "--page-size", str(limit)], capture_output=True, timeout=300)
+    if done.returncode != 0:
+        return []
+    listed = json.loads(done.stdout)
+    return [(f["root_id"], f["path"]) for f in listed.get("files", [])][:limit]
+
+
 def chunk_ids(answers: Answers, limit: int = 12) -> list[str]:
     """The first chunk ids the `query --json` answers name."""
     ids: list[str] = []
@@ -402,6 +411,7 @@ def main(argv: list[str] | None = None, out=None) -> int:
         index = Path(args.index)
         folder = Path(args.folder or work / "none")
         indexes = {"A": index, "B": index}
+        files = index_files_listed(args.a, index) or files
     else:
         folder = work / "folder"
         folder.mkdir(parents=True, exist_ok=True)
