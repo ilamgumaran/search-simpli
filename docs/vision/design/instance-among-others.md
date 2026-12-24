@@ -57,7 +57,7 @@ Bounds: at most 256 open asks, 4,096 children in all, bytes kept under one limit
 
 1. **Admit.** Version known? Right valid (below)? Plan within limits? Time left? Else a refusal by its name, before any work.
 2. **Split** the named partitions: own; cannot match by card (`skipped`); too old for the request; no copy reachable; the rest to children.
-3. **Shape.** Width F = the smallest of: bytes it may receive ÷ (k × 200), merging it can do in time, connections allowed, policy (first value 100, phone 8). Rest ≤ F: ask directly. More: group by cell and hand each group to one strong member, chosen by rendezvous hashing of (question, cell). **So the network, not a setting, decides the levels.**
+3. **Shape.** Width F = the smallest of: bytes it may receive ÷ (k × 200), merging it can do in time, connections allowed, policy (first value 100, phone 8). Rest ≤ F: ask directly. More: group by cell and hand each group to one strong member, chosen by rendezvous hashing of (question, cell). **So the network, not a setting, decides the levels.** However many levels: all instances a question reaches, mergers counted, are named in its right, so 1,000 at most ([open](#open-and-not-designed-here)).
 4. **Time.** Child's time = own remaining − the measured way there − a share for merging, 20 % at first.
 5. **Run** own partitions.
 6. **As answers come:** join them at once (merging is the same in any order), raise the *score to beat*.
@@ -108,7 +108,7 @@ Made from sections the store has (label counts, bounds, values), when it is publ
 - **Before segments:** a circle's helper holds copies by fetching the whole generation: 17.8 MB for 10,000 small files ([baseline](../../measured-baseline.md)), so not after each note, or the device sends *files* and the helper indexes them itself. The second is the design's choice for phase 6: it is `apply_changes`, which exists.
 - **With segments (phase 7):** the owner lists names and checksums, then sends one segment at a time, by two messages still to be designed. A copy checks, writes, syncs, and switches by `MANIFEST`, exactly as a local update.
 - Order of states: `(term, sequence)` from the origin section. A higher term wins; the old owner's writes are refused. Who becomes owner is decided by the host's realm service, not by the core.
-- Each answer names the state and its age; a request may set a largest age; older copies count as `too_old`.
+- Each answer names the state and its age; a request may set a largest age; older copies count as `too_old`. **After a restart without contact the age is not known:** it is `null` and passes no demand (SPEC-RIGHTS-11, 12; [VD-91](../decisions.md#asked-after-the-outside-review)). The host tells the node how long it was away, or that it does not know.
 - **Erasure:** `erase` with keys; the node applies it as a removal, merges the segment that held it, and ends every older generation it had kept that still holds the document, whatever `keep_generations` says. `erased` says `done` for a key only when **no current or older generation and no open handle** holds it. Until then the key stands under `pending` with its reason, and the owner asks again (SPEC-RIGHTS-14; [VD-92](../decisions.md#asked-after-the-outside-review)). A running question is not ended for it. A device that was off is asked again and listed as open until it confirms.
   - *Open, before H3:* how the store ends one kept generation at once, and how it knows of handles in *other* processes that have the folder open. Today it knows of neither ([F-110](../failure-register.md#found-by-the-outside-review-open-before-the-network)).
 
@@ -123,6 +123,17 @@ A phone asks its circle: itself, a laptop (awake), a tablet (off). Plan made fro
 ### Phase 8, outline
 
 Strangers with their own rulers and rights. Class C: join by rank with a cap per vouching member, or rescore text at the asker with one's own counts (class B). Shown text is checked against its score by the asker. No reputation score (VD-21). Nothing is designed further. **Start only** when two independent parties ask for it and phases 6 and 7 passed.
+
+## Open, and not designed here
+
+The outside review of 23 December found four places where this part promised more than it has. They are put down as open. No step of phases 0 to 5 needs them.
+
+| Before | Open | What stands until then | Where it is kept |
+| --- | --- | --- | --- |
+| **H1's messages are fixed** | An answer gives numbers for each state and not which partition has which. A part counted twice and another left out add up | A child's sums are checked, hits outside its cover refused. In one process the set names every part itself, so E1 and E2 do not wait | [F-112](../failure-register.md#found-by-the-outside-review-open-before-the-network), [VQ-310](../open-questions.md); VT-NET-11 writes it down as not caught |
+| **H3** | How the store ends one kept generation at once, and learns of open handles in other processes; a longest life for a handle | `erased` says `pending` with its reason | [F-110](../failure-register.md#found-by-the-outside-review-open-before-the-network), [VD-92](../decisions.md#asked-after-the-outside-review); VT-NET-13 waits for it |
+| **H3** | Which systems' stopwatches go on through sleep | A device that is not sure says `null` | [F-113](../failure-register.md#found-by-the-outside-review-open-before-the-network), [VD-91](../decisions.md#asked-after-the-outside-review) |
+| **Phase 7** | How a question is allowed to reach more than 1,000 instances | It is refused before it is sent. A cover with too many names for a message (at 16 characters some 55,000 partitions) as well | [F-111](../failure-register.md#found-by-the-outside-review-open-before-the-network), [VD-94](../decisions.md#asked-after-the-outside-review), [VQ-311](../open-questions.md); no test beyond 1,000 |
 
 ## What would start each part
 
@@ -146,15 +157,15 @@ Strangers with their own rulers and rights. Class C: join by rank with a cap per
 
 ## How it is proven
 
-1. **Simulator** in the test tree: true `node`, `router`, `merge`; invented leaves; events drawn at random (loss, delay, double, order, crash, old cards). 10,000 questions at up to 1,000 nodes: no wrong sum of coverage, no partition twice, list equal to one sort over what answered. One run with a million leaves.
+1. **Simulator** in the test tree: true `node`, `router`, `merge`; invented leaves; events drawn at random (loss, delay, double, order, crash, old cards). 10,000 questions at up to 1,000 nodes: no wrong sum of coverage, no partition twice, list equal to one sort over what answered. One run with a million leaves, which shows counting and memory only: no right can name so many.
 2. **Circle:** 10,000 questions with devices switched off at random: no wrong coverage. A stranger gets a refusal and nothing else, not even a different time.
-3. **Managed:** 1,000 instances answer one question with a right count of the missing; work per device within a factor of two of the arithmetic.
+3. **Managed:** 1,000 instances, mergers among them, answer one question with a right count of the missing; work per device within a factor of two of the arithmetic.
 4. **Fleet:** 1 % killed at any time; leaves asked stay flat as data grows tenfold, for questions with a required word.
 5. *Stop:* as the roadmap says for each phase. If 4 fails, the honest product is some thousands, all asked (VD-23).
 
 ## What it needs from the maintainer
 
-VD-04 to VD-07, VD-13, VD-16 to VD-19, VD-21, VD-23; [VD-59](../decisions.md); for phase 6, a battery and byte limit a day.
+VD-04 to VD-07, VD-13, VD-16 to VD-19, VD-21, VD-23, VD-91, VD-92, VD-94; [VD-59](../decisions.md); for phase 6, a battery and byte limit a day.
 
 ## Alternatives refused
 

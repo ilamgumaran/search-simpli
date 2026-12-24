@@ -25,7 +25,7 @@ joined by rank, and the answer says so.
 
 ## What it is not
 
-- **Not a promise to ask a million devices every question.** Several **thousand** powered devices under one authority can all be asked in parallel. A million can belong; there a question goes to the few that may know, and to everyone only as a rare, budgeted *wide question*. [The arithmetic](distributed-search.md#2-how-many-devices-can-one-question-reach).
+- **Not a promise to ask a million devices every question.** By the arithmetic several **thousand** powered devices under one authority can all be asked in parallel; **the specification as it stands lets one question name at most 1,000 instances,** and how a wider one is allowed is not designed ([VD-94](decisions.md#asked-after-the-outside-review), [VQ-311](open-questions.md)). A million can belong; there a question goes to the few that may know, and to everyone only as a rare, budgeted *wide question*. [The arithmetic](distributed-search.md#2-how-many-devices-can-one-question-reach).
 - **Not an exact ranking of everything, everywhere, in a fixed time.** That does not exist. We promise exactness over what answered, and name the rest.
 - **Not a writer of answers.** It finds and cites. Models and people conclude.
 - **Not a judge of truth.** It shows who said it. It cannot tell a lie that is well written.

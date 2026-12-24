@@ -107,10 +107,10 @@ Made from the files' own first lines. "Tools first" are files T-. Sizes are prod
 | **G3** | [Putting segments together again](G3-merging-segments.md) | waits for G2 | G2 | — | — | L | VT-SEG-03 | no |
 | **G4** | [ONE WAY for those who use it: a month of small changes](G4-a-month-of-changes.md) | waits for G3 | G3 | — | — | M | VT-SEG-04; VT-PHONE-01 | yes |
 | **H0** | [Whom not to ask, measured on paper](H0-routing-measured-on-paper.md) | yes | — | — | — | M, 400 | VT-NET-01, 02 | no |
-| **H1** | [A node that a simulator can drive](H1-node-and-simulator.md) | waits for E2, H0's numbers, VD-59 | E2, H0 | — | VD-07, VD-59 | L, 3,000 to 5,000 | VT-NET-03, 04, 05, 06, 07, 23; VT-PHONE-01 | no |
+| **H1** | [A node that a simulator can drive](H1-node-and-simulator.md) | waits for E2, H0's numbers, VD-59 | E2, H0 | — | VD-07, VD-59 | L, 3,000 to 5,000 | VT-NET-03, 04, 05, 06, 07, 23, 24, 25; VT-PHONE-01 | no |
 | **H2** | [Rights that travel, and cards](H2-rights-and-cards.md) | waits for H1, VD-05, VD-06 | H1 | — | VD-05, VD-06 | L | VT-NET-08, 09, 10, 11 | no |
-| **H3** | [A person's own devices](H3-a-circle-of-own-devices.md) | waits for H2, a host app that carries messages, and VQ-109 answered | H2 | — | VD-16 | L | VT-NET-12, 13, 14, 15 | yes |
-| **H4** | [A thousand managed instances](H4-a-thousand-managed.md) | waits for H3, and 20 machines nobody has | H3 | — | VD-23 | L | VT-NET-16, 17 | no |
+| **H3** | [A person's own devices](H3-a-circle-of-own-devices.md) | waits for H2, a host app that carries messages, and VQ-109 answered | H2 | — | VD-16, VD-91, VD-92 | L | VT-NET-12, 13, 14, 15 | yes |
+| **H4** | [A thousand managed instances](H4-a-thousand-managed.md) | waits for H3, and 20 machines nobody has | H3 | — | VD-23, VD-94 | L | VT-NET-16, 17 | no |
 | **H5** | [A fleet that loses machines every day](H5-a-fleet.md) | waits for H4, G4, VD-13, and a service that says who owns what | H4, G4 | — | VD-13 | L | VT-NET-18, 19, 20, 21, 22 | no |
 | **H6** | [Networks of strangers: stop](H6-other-realms.md) | waits for two independent parties who ask for it | H5 | — | — | not estimated | none | no |
 | **T-01** | [The engine runs the specification's vectors](T-01-vector-runner.md) | yes | — | — | — | S, 150 | its own | no |

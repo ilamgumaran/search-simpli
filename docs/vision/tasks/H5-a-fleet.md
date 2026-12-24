@@ -26,6 +26,7 @@ VT-NET-18 (1 % killed at any time for 24 hours, **no confirmed write lost**), VT
 
 ## What must be designed before this is cut in detail
 
+- A question to more than 1,000 instances, if the fleet is larger ([VQ-311](../open-questions.md)).
 - The two messages that carry a segment, and what is checked on arrival.
 - The service that decides who owns a part: a proven one, chosen by somebody who has run one.
 - What "confirmed" means, to the reader and to the disk.

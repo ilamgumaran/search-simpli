@@ -157,6 +157,7 @@ The brief asks for a search across hundreds and thousands of devices in parallel
 **Recommendation: yes, up to several thousand powered devices under one authority, all asked in parallel** ("managed devices", phase 7, first part). **Above that, route; and allow a wide question** to everyone, patient, with a right of its own, within a budget of the whole realm.
 **Ground:** if a search takes 10 ms and a device gives 1 % of one core, a network carries 86,400 all-device questions a day, whatever its size. For 5,000 devices whose people ask ten questions a day, 50,000 are needed: it fits. For a million, 10 million: it does not ([arithmetic](distributed-search.md#2-how-many-devices-can-one-question-reach)).
 **Refused:** "route first" for every size, which gives away good answers where asking all is affordable; everyone asked by default.
+**Since the outside review:** the specification lets a question name 1,000 instances and no more ([VD-94](#asked-after-the-outside-review)). A yes here is a yes to the aim; the way above 1,000 is open ([VQ-311](open-questions.md)).
 **Yours to set:** the 1 %, the realm's budget, who may ask widely.
 **Look again:** when phase 0 has measured the 10 ms and what routing saves.
 

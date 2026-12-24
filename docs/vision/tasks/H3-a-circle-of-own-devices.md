@@ -4,7 +4,7 @@
 - **State:** Proposed, not started
 - **Ready:** waits for H2, a host app that carries messages, and VQ-109 answered
 - **Depends on:** H2
-- **Needs from the maintainer:** a limit for battery and bytes a day (he has set none); [VD-16](../decisions.md); devices; a security reader from outside
+- **Needs from the maintainer:** a limit for battery and bytes a day (he has set none); [VD-16, VD-91, VD-92](../decisions.md); devices; a security reader from outside
 - **Size:** L, most of it in the host app (a guess; not estimated by the design)
 - **Who:** builder Sonnet 5.6, in the simulator only; tester Opus 5.6 writes the run book; devices by the orchestrator and the maintainer
 - **What moves:** the first real use of the messages: from here on they can only be changed with a version
@@ -26,6 +26,8 @@ VT-NET-12 (10,000 questions with devices switched off at random: no wrong covera
 
 ## What must be designed before this is cut in detail
 
+- **Erasing for certain** ([F-110](../failure-register.md#found-by-the-outside-review-open-before-the-network), [VD-92](../decisions.md)): how the store ends one kept generation at once, how it learns of open handles in other processes, and whether a handle has a longest life.
+- **The age after a restart** ([F-113](../failure-register.md#found-by-the-outside-review-open-before-the-network), [VD-91](../decisions.md)): which systems' stopwatches go on through sleep.
 - The host's part: H0's paper trial says what it is. Pairing, waking, carrying.
 - Keys: making, losing, taking back a stolen phone's.
 - What a phone may do while its app is closed, by each system's rules of that day.

@@ -120,7 +120,8 @@ Each delivers something usable by itself. No dates: with one maintainer and agen
 ### Phase 7: managed devices, then a fleet
 
 - **First part, managed devices:** hundreds, then thousands of powered computers under one authority, **all asked in parallel**; helpers for those asleep; the wide question with its right and its budget. It needs trees and coverage, and no takeover or copies in the devices.
-  **Measure:** 1,000 instances on real machines answer one question with a right count of the missing; the work per device agrees with [the arithmetic](distributed-search.md#2-how-many-devices-can-one-question-reach) within a factor of two.
+  **Above 1,000 instances a question cannot be sent as the specification stands,** and the wide question has no form at all ([VD-94](decisions.md#asked-after-the-outside-review), [VQ-311](open-questions.md)). That is to be settled by a written threat model before this phase begins.
+  **Measure:** 1,000 instances on real machines, the mergers among them, answer one question with a right count of the missing; the work per device agrees with [the arithmetic](distributed-search.md#2-how-many-devices-can-one-question-reach) within a factor of two.
 - **Second part, a fleet, delivers:** owners, copies, takeover, trees, hedges, shedding, mixed versions. A **simulator** that runs the true merge and routing logic with a million invented leaves, before any real thousand.
 - **Measure:** 1,000 real instances (many per machine) with 1 % killed at any time: coverage right, p99 within the budget, no confirmed write lost. **Leaves asked per question stays flat as the data grows tenfold**, for questions with required words. For plain-language questions the loss of recall at a stated share asked is reported.
 - **Stop:** it does not stay flat ([F-47](failure-register.md)); phase 0 gives the first warning. Then the honest product is a network of a stated size, some thousands with all asked, and we state it.

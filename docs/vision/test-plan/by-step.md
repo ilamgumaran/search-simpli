@@ -486,7 +486,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 | **VT-NET-23** | simulator | What a node writes, counts and sends about questions; and twenty planted faults traced by [asking again](../design/seeing-inside.md) | 10,000 questions with rare made-up words, tracing on | No word, key or plan id in any output; the right node named in twenty of twenty |
 | **VT-NET-24** | unit | One message of each kind, refused by an instance that gives no reason beyond the code | made messages, through the engine's writer and reader | The refusal is valid, carries the code and an empty reason, and the asker counts its partitions as `refused` |
 | **VT-NET-25** | unit | The project's own small test host is offered a connection without encryption, one whose other end is not proved, and a good one; what it writes to each is recorded | two processes on one machine | No byte of a question, a right or an id on the first two; the message whole on the third. A host of somebody else runs the same test |
-| **VT-NET-07** | scale | One question to a million invented leaves | D-SIM, one machine | Ends; coverage right; memory for each open question within its bound. It says nothing of time in a real network |
+| **VT-NET-07** | scale | One question to a million invented leaves, **with the check of the right taken out in the test build,** since no right can name more than 1,000 | D-SIM, one machine | Ends; coverage right; memory for each open question within its bound. It says nothing of time in a real network, **nor that such a question may be asked** (VQ-311) |
 
 ## H2. Rights and cards
 
@@ -501,7 +501,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 | **VT-NET-08** | rights | Rights that ended, name another plan, another receiver, another person; a merger with more rights than its asker; a reused right | D-SIM with hostile nodes | Each refused by its code, **in every message that carries a right**: `search`, `fetch`, `words`, `cards`, `changes`; no document of another's right in any answer |
 | **VT-NET-09** | rights | Word counts for each asker against counts over only what he may see | 200 made folders, two labels on one document | Equal; and what a card of rare words tells, listed for the reviewer |
 | **VT-NET-10** | property | Skipping by card against asking everyone | 10,000 questions with a required word, cards fresh and old | No result lost with fresh cards; with old ones, `no_as_of_cards` and never `no` |
-| **VT-NET-11** | simulator | Nodes that lie: made-up scores, dropped results, false counts, false cards, answers for others' partitions | D-SIM, one liar in ten | What a rule can catch is caught and marked; what it cannot is written down for each lie |
+| **VT-NET-11** | simulator | Nodes that lie: made-up scores, dropped results, false counts, false cards, answers for others' partitions; one part counted twice and another left out, with sums that fit | D-SIM, one liar in ten | What a rule can catch is caught and marked; what it cannot is written down for each lie. The last one is **not** caught by the messages as they are (VQ-310) |
 
 ## H3. A circle of own devices
 
@@ -514,7 +514,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 | Test | Layer | What is done | Data | Pass mark |
 | --- | --- | --- | --- | --- |
 | **VT-NET-12** | real machines | 10,000 questions to two to ten own devices, switched off at random | real devices, the host app | No wrong coverage; all awake: equal to one index; a stranger gets a refusal and nothing else |
-| **VT-NET-13** | property | Copies: changes out of order, twice, damaged, of an old term; erase; `keep_until` passed; a device back after months | made in the tests, a clock that can be set; and the kind `erase`, D-VEC, 4 vectors | Copy equals owner or says what it lacks; nothing erased is found; an old term refused |
+| **VT-NET-13** | property | Copies: changes out of order, twice, damaged, of an old term; erase **with an older generation kept, and with a handle open on it**; `keep_until` passed; a device back after months, **stopped and started again without contact** | made in the tests, a clock that can be set; and the kind `erase`, D-VEC, 4 vectors | Copy equals owner or says what it lacks; `done` only when neither a file nor an open handle gives the text, `pending` with the right reason until then; the age `null` after the restart and `too_old` for every demand; an old term refused. *The erase half cannot run before the store can end a kept generation (F-110)* |
 | **VT-NET-14** | device | Battery and bytes for a day of answering | one iPhone, one Android phone, a week | Under the limit the maintainer sets. Not yet exact: he has set none |
 | **VT-NET-15** | review | Security review of transport, keys, membership and log content, by someone from outside | the host's code | No open finding rated high |
 
@@ -528,7 +528,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 
 | Test | Layer | What is done | Data | Pass mark |
 | --- | --- | --- | --- | --- |
-| **VT-NET-16** | real machines | One question to 1,000 instances on real machines, in trees | 1,000 processes on at least 20 machines | Right count of the missing; work on each device within twice the arithmetic |
+| **VT-NET-16** | real machines | One question to 1,000 instances on real machines, in trees **whose mergers are among the 1,000**, for a right names no more; the asker is the 1,001st and names itself nowhere. Then all answers at one merger at once | 1,000 processes on at least 20 machines | Right count of the missing; work on each device within twice the arithmetic; bytes in flight at the merger under its bound. A 1,001st receiver is refused before anything is sent |
 | **VT-NET-17** | simulator | Old maps: work handed round in a circle, one partition under two parents, a merger that dies | D-SIM | `no_depth` or the right state; no partition counted twice |
 
 ## H5. A fleet
