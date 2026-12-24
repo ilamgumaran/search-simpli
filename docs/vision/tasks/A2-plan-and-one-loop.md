@@ -41,7 +41,7 @@ The design is [part a](../design/plan-and-scoring.md); the rules are parts [4](.
 | `planner.zig` | `make(question, counts)`; `Counts` as the only sight of an index | the deciding in `Engine.queryTraced`, `Engine.computeGroups`, `filename_field.scoreQuery` |
 | `leaf.zig` | `run(index, plan, scope, limits, out)` | `SparseScorer.next`, `title_field.Titled`, `filename_field.scoreQuery`, `scoreBodyGroup`, `rankChannels` |
 
-`b` is one number for each of the three fields (0.75 in all until D1), since 104 vectors of the specification use different ones. A plan inside the library and a plan of a message have [different limits](../design/plan-and-scoring.md#making-a-plan); each limit passed is refused by its own name, before a list is opened. The runner of T-01 learns the kinds `plan`, `plan_id`, `score`, `step`, `bound`, `words` and `canonical`. Plans are read from bytes in the test build only.
+`b` is one number for each of the three fields (0.75 in all until D1), since 110 vectors of the specification use different ones. A plan inside the library and a plan of a message have [different limits](../design/plan-and-scoring.md#making-a-plan); each limit passed is refused by its own name, before a list is opened. The runner of T-01 learns the kinds `plan`, `plan_id`, `score`, `step`, `bound`, `words` and `canonical`. Plans are read from bytes in the test build only.
 
 **Part 3. `content` through the plan.** `Engine.queryTraced` makes a plan and runs the leaf. `scope.visibleCollection` and `scope.documentFrequency` answer `Counts`; `fold.compute`, `verb_forms.forms`, `fuzzy.compute` give the members; `fuzzy.scorerTerms` and `fold.merge` are no longer needed. The trace keeps what the query report shows today. **Stop** with the order report and the times.
 

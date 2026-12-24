@@ -101,10 +101,13 @@ arithmetic of before S5-T3 bit for bit.
 ## Cost
 
 Nothing is kept between queries and nothing is written. One triggering word
-scans its first letter's range with a 64-bucket bag-distance prefilter before
-the banded OSA: on the 10k timing corpus about 0.55 ms for one word and
-1.1 ms for two (`ReleaseSmall`, S5-T3's Report); one scan's working memory is
-under 1 KiB.
+scans its first letter's range with the banded OSA, keeping the rows of the
+prefix a term shares with the one before it and, when a prefix alone rules a
+term out, passing over every term that begins with it (S6-T48; the file-name
+and title fields keep their 64-bucket bag-distance prefilter): on the 10k
+timing corpus about 0.55 ms for one word and 1.1 ms for two before that change
+(`ReleaseSmall`, S5-T3's Report; S6-T48's Report has its own figures); one
+scan's working memory is under 1 KiB.
 
 ## Known residuals
 

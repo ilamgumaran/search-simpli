@@ -355,6 +355,16 @@ class RefusalTests(unittest.TestCase):
                 plain_walk.answer(declaration, records, plan())
 
 
+class CatalogueTests(unittest.TestCase):
+    def test_a_line_longer_than_a_message_may_be_is_read(self) -> None:
+        """A catalogue is no message: the limits of part 8 are not asked of its lines."""
+        long = dict(record("p/1"), text="a" * 1048576)
+        data = as_lines(DECLARATION, [long])
+        self.assertGreater(max(map(len, data.split(b"\n"))), 1048576)
+        declaration, records = plain_walk.read_catalogue(data)
+        self.assertEqual(plain_walk.answer(declaration, records, plan())["hits"], ["p/1"])
+
+
 class JsonTests(unittest.TestCase):
     def test_a_number_with_a_point_is_read_by_its_digits(self) -> None:
         for text, value in (("1.0", 1), ("-0.0", 0), ("1e2", 100), ("2500e-2", 25), ("-1.5E1", -15),
@@ -453,6 +463,14 @@ class CommandTests(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(plain_walk.main([]), 2)
             self.assertEqual(plain_walk.main([str(self.catalogue), str(self.tmp / "none.json")]), 2)
+
+    def test_the_size_of_a_plan_file_is_that_of_its_bytes(self) -> None:
+        """Line ends of two bytes count as two."""
+        path = self.tmp / "crlf.json"
+        path.write_bytes(json.dumps(plan()).encode("utf-8") + b"\r\n" * 524288)
+        done = self.run_script(SCRIPT, str(path))
+        self.assertEqual((done.returncode, done.stdout), (2, ""))
+        self.assertIn("1,048,576 bytes", done.stderr)
 
     def test_planted_faults_are_caught(self) -> None:
         """A copy of the script with one line made wrong gives another answer."""
@@ -750,16 +768,42 @@ TEXT_PLANS = tuple(
                '"ranges":[[null,5e2],[500.0,null]]}]'),
        as_text('"extra":{"a":9007199254740991}'), as_text('"extra":{"a":9007199254740992}'),
        as_text('"extra":{"a":0.1}'), "{", "[]"]
+    + [as_text('"extra":{"a":"\\ud800"}'), as_text('"extra":{"a":' + "[" * 40 + "]" * 40 + "}"),
+       as_text('"groups":null'), as_text('"norms":null')]
+    + [as_text(more) for more in ('"groups":1', '"norms":[]', '"title_part":1', '"vector":1', '"k1":17', '"k1":-1',
+                                  '"after":1')]
+    + [as_text(f'"after":{{"place":{{"order":[{score}],"key":"p/1"}},"groups":[]}}') for score in ("0.5", "1.5")]
 )
 
 # The texts the two still answer otherwise: what the model says, and the walk.
 ANSWERED = "answered"
-LEFT = {
-    as_text('"extra":{"a":"\\ud800"}'): ("invalid", ANSWERED),  # SPEC-MSG-04
-    as_text('"extra":{"a":' + "[" * 40 + "]" * 40 + "}"): ("invalid", ANSWERED),  # SPEC-MSG-03
-    as_text('"groups":null'): ("invalid", "not_in_this_walk"),
-    as_text('"norms":null'): ("invalid", "not_in_this_walk"),
-}
+# Empty since S9-T9. A difference found later, and not mended, is written here: the text, and the two answers.
+LEFT = {}
+
+
+def deep(levels: int, inner: str = "") -> str:
+    """A plan whose `extra` holds a value at depth `levels`, the plan itself at 0: the `extra` object is at 1,
+    the list under `a` at 2."""
+    arrays = levels - 1
+    return as_text('"extra":{"a":' + "[" * arrays + inner + "]" * arrays + "}")
+
+
+def sized(bytes_wanted: int) -> str:
+    """A plan of exactly so many bytes, most of them in two-byte letters."""
+    room = bytes_wanted - len(as_text('"extra":{"a":""}').encode("utf-8"))
+    return as_text('"extra":{"a":"' + "\u00e9" * (room // 2) + "x" * (room % 2) + '"}')
+
+
+def in_the_models_form(one: dict) -> dict:
+    """A text writes a cursor in the walk's form. The model's holds the same place and groups, and beside them
+    what names the plan, the document, the data and the labels. A document of the key counts as shown."""
+    after = one.get("after")
+    if type(after) is not dict or set(after) != {"place", "groups"} or set(after["place"]) != {"order", "key"}:
+        return one
+    place = dict(after["place"], hash="f" * 32, side=None, passage=0)
+    cursor = {"plan_id": model.plan_id({**one, "after": None}), "place": place, "groups": after["groups"],
+              "data_digest": "0" * 64, "labels_digest": model.labels_digest([])}
+    return {**one, "after": cursor}
 
 
 def read_and_ask_model(world: tuple, text: str) -> list:
@@ -772,6 +816,8 @@ def read_and_ask_model(world: tuple, text: str) -> list:
             model.check_plan(one)
         except model.Refused as refusal:
             return [{"refused": refusal.code}]
+    if type(one) is dict and one.get("after") is not None:  # that one page, as the walk is asked
+        return ask_model(world, in_the_models_form(one))[:1]
     return ask_model(world, one)
 
 
@@ -785,6 +831,13 @@ def read_and_ask_walk(declaration: dict, records: list, text: str) -> list:
             plain_walk.answer(declaration, records, one)
         except plain_walk.Refused as refusal:
             return [{"refused": refusal.kind}]
+    if type(one) is dict and one.get("after") is not None:  # `ask_walk` would write its own cursor over it
+        try:
+            got = plain_walk.answer(declaration, records, one)
+        except plain_walk.Refused as refusal:
+            return [{"refused": refusal.kind}]
+        after = got["cursor"]
+        return [{"hits": got["hits"], "facets": got["facets"], "groups": None if after is None else after["groups"]}]
     return ask_walk(declaration, records, one)
 
 
@@ -812,6 +865,49 @@ class TextTests(unittest.TestCase):
             got = [side[0].get("refused", ANSWERED) for side in
                    (read_and_ask_model(self.world, text), read_and_ask_walk(DECLARATION, self.records, text))]
             self.assertEqual(got, [theirs, ours], text)
+
+
+class PartEightTests(unittest.TestCase):
+    """SPEC-MSG-03 and 04 on the text of a plan, the walk beside the model."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.world = model_world(DECLARATION, RECORDS)
+
+    def both(self, text: str, expected: str) -> None:
+        for name, got in (("model", read_and_ask_model(self.world, text)),
+                          ("walk", read_and_ask_walk(DECLARATION, RECORDS, text))):
+            self.assertEqual(got[0].get("refused", ANSWERED), expected, f"{name}: {text[:200]}")
+
+    def test_the_size_is_counted_in_bytes_before_the_text_is_read(self) -> None:
+        largest, larger = sized(1048576), sized(1048577)
+        self.assertEqual((len(largest.encode("utf-8")), len(larger.encode("utf-8"))), (1048576, 1048577))
+        self.assertLess(len(larger), 1048576)  # fewer characters than the limit
+        self.both(largest, ANSWERED)
+        self.both(larger, "invalid")
+        # Not JSON and too large: the size is the fault that is told.
+        with self.assertRaisesRegex(plain_walk.Refused, "1,048,576 bytes"):
+            plain_walk.read_json("{" + " " * 1048576)
+
+    def test_depth_32_is_taken_and_33_is_not(self) -> None:
+        self.both(deep(32), ANSWERED)
+        self.both(deep(33), "invalid")
+        self.both(deep(31, "1"), ANSWERED)  # a number one below the list at 31
+        self.both(deep(32, "1"), "invalid")
+        # Outside `extra` the plan's form is wrong too; the walk's reader says depth first.
+        outside = as_text('"filters":' + "[" * 33 + "]" * 33)
+        self.both(outside, "invalid")
+        with self.assertRaisesRegex(plain_walk.Refused, "deeper than 32"):
+            plain_walk.read_json(outside)
+
+    def test_half_a_surrogate_pair_anywhere(self) -> None:
+        for text in (as_text('"extra":{"a":["\\ud800"]}'), as_text('"extra":{"\\udc00":1}'),
+                     as_text().replace('"shop"', '"shop\\ud800"'), price_text("is", '"\\udfff"'),
+                     as_text('"counts_version":"\\ud800"')):
+            self.both(text, "invalid")
+            with self.assertRaisesRegex(plain_walk.Refused, "surrogate"):
+                plain_walk.read_json(text)
+        self.both(as_text('"extra":{"a":"\\ud83d\\ude00"}'), ANSWERED)  # a whole pair
 
 
 class ModelTests(unittest.TestCase):
