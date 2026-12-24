@@ -83,4 +83,4 @@ Nothing beyond the library's size.
 
 ## Least sure of
 
-Nested caps. A theorem says they are exact, the author applied it, and nobody has run it.
+Nested caps. A theorem says they are exact, the author applied it, and it has been run only on the reference model, with the second cap added by the test: 500 random trees with two nested caps ([S9-T12](../../tasks/S9-T12.md)), not the engine.
