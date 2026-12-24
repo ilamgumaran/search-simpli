@@ -7,6 +7,7 @@ are 9000 and up, the phases are cut short, and the work is invented."""
 
 import importlib.util
 import io
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -54,13 +55,43 @@ class Grid(unittest.TestCase):
         self.assertEqual(out.getvalue().splitlines()[-1], "2340 cells")
 
     def test_the_registered_seeds_are_refused(self):
+        """No registered seed is run here: the words are asked of `opened_by`, and the
+        simulator is only ever given a wrong word, which it refuses before anything."""
         self.assertEqual(len(set(mt.CHOOSE_SEEDS)), 10)
         self.assertEqual(len(set(mt.JUDGE_SEEDS)), 10)
         self.assertEqual(len(set(mt.REGISTERED_SEEDS)), 20)
         self.assertNotIn(SEED, mt.REGISTERED_SEEDS)
-        for seed in mt.REGISTERED_SEEDS:
-            with self.assertRaises(ValueError):
-                mt.Simulator(cell(), "told", 0, seed)
+        self.assertNotEqual(mt.OPEN_CHOOSING, mt.OPEN_JUDGING)
+        for seeds, word, other in ((mt.CHOOSE_SEEDS, mt.OPEN_CHOOSING, mt.OPEN_JUDGING),
+                                   (mt.JUDGE_SEEDS, mt.OPEN_JUDGING, mt.OPEN_CHOOSING)):
+            for seed in seeds:
+                self.assertEqual(mt.opened_by(seed, word), word)
+                for wrong in (None, other, "", True):
+                    with self.assertRaises(mt.Locked):
+                        mt.Simulator(cell(), "told", 0, seed, open_seeds=wrong)
+        self.assertEqual(mt.opened_by(SEED, None), "")
+        self.assertEqual(mt.opened_by(SEED, mt.OPEN_JUDGING), "")
+
+    def test_a_log_of_a_registered_run_is_refused_for_that_reason(self):
+        """The header of an ordinary log is changed to say a registered seed; nothing is run."""
+        _, log = run(cell(), "told", log=True, phases=["quiet"])
+        self.assertIn('"opened": ""', log.split("\n")[0])
+        head, rest = log.split("\n", 1)
+        for seeds, word in ((mt.CHOOSE_SEEDS, mt.OPEN_CHOOSING), (mt.JUDGE_SEEDS, mt.OPEN_JUDGING)):
+            changed = head.replace('"seed": %d' % SEED, '"seed": %d' % seeds[0])
+            changed = changed.replace('"opened": ""', '"opened": "%s"' % word)
+            self.assertNotEqual(changed, head)
+            with self.assertRaises(mt.Locked) as got:
+                mt.play_back(changed + "\n" + rest)
+            self.assertIn("registered seed for %s" % word, str(got.exception))
+            with tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / "registered.log"
+                path.write_text(changed + "\n" + rest, encoding="utf-8")
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    self.assertEqual(mt.main(["--play-back", str(path)]), 1)
+                self.assertIn("registered seed for %s" % word, out.getvalue())
+        self.assertFalse(mt.play_back(log.replace('"opened": ""', '"opened": "judging"')))
 
     def test_the_same_number_of_settings_for_every_way(self):
         self.assertEqual(sorted(mt.SETTINGS), sorted(mt.WAYS))
@@ -125,6 +156,15 @@ class ByHand(unittest.TestCase):
         led.pause(a)
         self.assertEqual(led.cancel(a), "ended")
         self.assertEqual(led.go_on(a), "ended")
+
+    def test_nothing_is_let_in_after_close(self):
+        led = self.ledger()
+        a = led.ask(60)
+        led.pause(a)
+        self.assertEqual(led.close(), "closed")
+        self.assertEqual(led.go_on(a), mt.REFUSED)
+        self.assertEqual((a.state, a.reason, led.held, led.running), (mt.REFUSED, "closing", 0, 0))
+        self.assertEqual(led.refused["closing"], 1)
 
     def test_a_falling_target_stops_nothing(self):
         led = self.ledger()
@@ -274,6 +314,18 @@ class Faults(unittest.TestCase):
         self.assertEqual((small.state, led.held), (mt.WAITING, 0))
         with self.assertRaises(mt.Fault):
             watch.starved(led, False)
+
+    def test_a_target_between_the_largest_job_and_the_floor_is_caught(self):
+        """The tester's case: 40 to 47 MiB under a floor of 48. A passed job whose handle is
+        shut needs 48, the room is kept for it for good, and everything waits."""
+        for target in (47, 44, 40):
+            def low(state, reading, now, target=target):
+                return state, target * MIB, "low"
+
+            with self.assertRaises(mt.Fault) as got:
+                run(cell("middle", "never", None, load=1.2, bg=0), "ceiling-mean", 0, controller=low,
+                    phase_ms=60000, phases=["surge", "common-rare"])
+            self.assertIn("not let in", got.exception.what, target)
 
     def test_the_plain_ways_keep_the_floor(self):
         sim = mt.Simulator(cell("middle", "jolts", 25), "told", 3, SEED, phase_ms=SHORT)
@@ -521,6 +573,122 @@ class TheControllersPlace(unittest.TestCase):
     def test_only_ceiling_mean_is_taken_over(self):
         with self.assertRaises(ValueError):
             mt.Simulator(cell(), "told", 0, SEED, controller=keep_still)
+
+
+class Exactly(unittest.TestCase):
+    """What the tester's plants showed no test to hold."""
+
+    def sim(self, way, offered, setting=0, host="middle", room=((0, 100),), phase_ms=4000, **kw):
+        c = cell(host, "planned", 25, load=0.5, bg=0)
+        sim = mt.Simulator(c, way, setting, SEED, phases=["quiet"], phase_ms=phase_ms, room=list(room),
+                           offered=offered, **kw)
+        return sim, sim.run()
+
+    def test_each_of_the_eight_tenants_has_a_quarter(self):
+        sim = mt.Simulator(cell("large"), "told", 0, SEED, phase_ms=SHORT)
+        self.assertEqual(sim.ledger.tenant_ceilings, [256 * MIB] * 8)
+
+    def test_seconds_over_the_room_by_bytes_held_are_not_those_by_promise(self):
+        """static: 64 MiB of handles and 80 of jobs promised, 45 and 48 held; the room is 102."""
+        jobs = [(1100, "common", 0, 150, None), (1100, "common", 1, 150, None)]
+        _, out = self.sim("static", jobs, 3, room=((0, 100), (1000, 40)))
+        self.assertEqual((out["over_room_promised_ms"], out["over_room_held_ms"]), (150, 0))
+
+    def test_a_tick_is_taken_before_any_later_event(self):
+        seen = []
+
+        def look(state, reading, now):
+            seen.append((now, max((j.asked for j in sim.unfinished.values()), default=0), sim.number))
+            return state, state["target"], ""
+
+        sim = mt.Simulator(cell("large", "never", None, load=2.0), "ceiling-mean", 0, SEED, phase_ms=20000,
+                           phases=["surge"], controller=look)
+        sim.run()
+        self.assertEqual([now for now, _, _ in seen], list(range(1000, 20000, 1000)))
+        arrivals = [j[0] for j in mt.work(sim.cell, SEED, sim.order, 20000)]
+        for now, newest, offered in seen:
+            self.assertLessEqual(newest, now)
+            self.assertLessEqual(offered, sum(t <= now for t in arrivals))
+
+    def test_the_signal_is_of_the_room_as_it_is(self):
+        """The room falls to a quarter at 10 s; a slice of 40 MiB runs through it."""
+        seen = {}
+
+        def look(state, reading, now):
+            seen[now] = reading.pressure
+            return state, state["target"], ""
+
+        self.sim("ceiling-mean", [(8000, "build", 0, 5000, None)], room=((0, 100), (10000, 25)),
+                 phase_ms=20000, controller=look)
+        self.assertEqual((seen[9000], seen[10000]), ("none", "high"))
+
+    def test_ceiling_mean_holds_the_mean(self):
+        sim, _ = self.sim("ceiling-mean", [], room=((0, 100), (1000, 25)))
+        self.assertEqual(sim.target_points, [(0, 256 * MIB * 43 // 100)])
+
+    def test_schedule_follows_the_plan_and_not_the_surprise(self):
+        """Five minutes whole and five at three quarters; the phase halved lies over two changes."""
+        sim = mt.Simulator(cell("middle", "planned", 75, load=0.5, bg=0), "schedule", 0, SEED,
+                           phases=["halved"], phase_ms=1200000, offered=[])
+        sim.run()
+        planned = dict(sim.planned_points)
+        self.assertIn(256 * MIB // 2, [v for _, v in sim.room_points])
+        self.assertGreater(len(sim.target_points), 2)
+        for t, value in sim.target_points:
+            self.assertEqual(value, planned[t])
+
+    def test_static_holds_the_background_to_its_share(self):
+        jobs = [(100, "merge", 0, 1000, None), (100, "merge", 1, 1000, None)]
+        for setting, times in ((0, [1000, 2000]), (3, [1000, 1000])):
+            sim, _ = self.sim("static", jobs, setting)
+            self.assertEqual(sorted(sim.times[mt.BACKGROUND]), times, setting)
+
+    def test_work_never_done_and_those_still_waiting(self):
+        jobs = [(100, "common", 0, 5000, None), (101, "common", 0, 5000, None)]
+        _, out = self.sim("told", jobs, host="small", phase_ms=2000)
+        self.assertEqual((out["offered_person"], out["person_done"], out["never_done_person"]), (2, 0, 2))
+        self.assertEqual(out["person_longest_wait_ms"], 1899)
+
+    def test_a_cancelled_question_is_asked_once_more(self):
+        _, out = self.sim("told", [(100, "common", 0, 150, 50)])
+        self.assertEqual((out["offered_person"], out["cancelled"], out["person_done"]), (2, 1, 1))
+
+    def test_every_job_offered_is_done_refused_cancelled_or_never_done(self):
+        seen = dict.fromkeys(("refused_notes", "notes_never_done", "refused", "cancelled", "never"), 0)
+        for host in ("small", "middle"):
+            for way in mt.WAYS:
+                out, _ = run(cell(host, load=2.0, bg=50), way, phases=["steady", "cancels"], phase_ms=40000)
+                person, back, notes = (sum(out["refused_%s_%s" % (name, why)]
+                                           for why in ("never_fits", "line_full", "closing"))
+                                       for name in ("person", "background", "notes"))
+                self.assertEqual(out["offered_person"], out["person_done"] + person + out["cancelled"]
+                                 + out["never_done_person"], (host, way))
+                self.assertEqual(out["offered_background"],
+                                 out["background_done"] + back + out["never_done_background"], (host, way))
+                self.assertEqual(out["offered_notes"],
+                                 out["notes_found"] + notes + out["notes_never_done"], (host, way))
+                for key, value in (("refused_notes", notes), ("notes_never_done", out["notes_never_done"]),
+                                   ("refused", person), ("cancelled", out["cancelled"]),
+                                   ("never", out["never_done_person"])):
+                    seen[key] += value
+        self.assertTrue(all(seen.values()), seen)          # each count was put to the test
+
+    def test_a_turn_is_a_change_of_direction(self):
+        """Up, up, down, down, up: five changes and two turns."""
+        steps = iter((150000, 200000, 180000, 160000, 190000))
+
+        def move(state, reading, now):
+            return state, next(steps, 190000), "move"
+
+        _, out = self.sim("ceiling-mean", [(100, "build", 0, 9000, None)], room=((0, 50),), phase_ms=8000,
+                          controller=move)
+        self.assertEqual((out["target_changes"], out["target_turns"]), (5, 2))
+
+    def test_settling_on_two_rooms(self):
+        """ceiling-low holds 64 MiB: never near the room of 256, at once at the room of 64."""
+        _, out = self.sim("ceiling-low", [], room=((0, 100), (1000, 25)))
+        self.assertEqual((out["target_settled"], out["target_unsettled"], out["target_settle_ms"],
+                          out["target_above_room_kib"]), (1, 1, 0, 0))
 
 
 class PlayBack(unittest.TestCase):
