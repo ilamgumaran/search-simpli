@@ -54,7 +54,7 @@ Counters: a few hundred bytes a handle, an addition here and there at the end of
 
 ## How it is proven
 
-VT-DOOR-01 already looks for a word of a question in any log or report. **VT-NET-23:** 10,000 questions with rare made-up words through the simulator, tracing on; then every counter, ring, action and error text of every node is searched for those words, for the documents' keys and for the plan ids: none. And of twenty faults planted in a merger or a leaf, the steps above name the right node each time.
+VT-DOOR-01 (planned, step A0) looks for a word of a question in any log or report. **VT-NET-23:** 10,000 questions with rare made-up words through the simulator, tracing on; then every counter, ring, action and error text of every node is searched for those words, for the documents' keys and for the plan ids: none. And of twenty faults planted in a merger or a leaf, the steps above name the right node each time.
 
 ## Alternatives refused
 

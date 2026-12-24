@@ -24,7 +24,7 @@ Every step promises that a phone does not get worse, and nobody can check it: th
 2. The clock of the app. Memory by the platform: `phys_footprint` and its peak on iOS, total PSS sampled 20 times a second on Android. Read before open, after open, after the first question, after twenty.
 3. The result as text to be copied by hand, with the library's version and the digests of the answers. It sends nothing and shows neither question nor path.
 4. Written steps for the orchestrator: how the process is ended and started ten times on each platform.
-5. **The trial:** ten runs on each phone, with the library of `main`, twice on one day. The spread is the result. It says whether "not above the old build's largest of ten" is a bar one can use.
+5. **The trial:** ten runs on each phone, with the library of `main`, twice on one day. The spread is the result. It says whether [the pass mark](../test-plan/README.md#phones-working-definitions) can be used: the two halves are one library against itself, and if their medians lie further apart than the share of [VD-96](../decisions.md#asked-after-the-outside-review), a tenth, the phone cannot tell.
 
 ## Not in this task
 

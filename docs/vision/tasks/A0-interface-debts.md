@@ -33,10 +33,10 @@ The engine has five front doors: the C interface, the Dart package, `serve`, `mc
 Three traps, seen in the source:
 
 - `ops/ops.zig` already has a `writeChunkFields` of its own. Compare the two first. If they write the same bytes, one stays; if not, both stay, each with a comment that says how they differ.
-- `mcp.zig` also calls `cli.writePathFailure`. The design's table does not name it. It is part of the same debt, so it moves too: propose the place in the Report (`server_options.zig` is about options and may not be the right one).
+- `mcp.zig` also calls `cli.writePathFailure`. The design's table names it since S8-T9 and leaves the place open. It is part of the same debt, so it moves too: propose the place in the Report (`server_options.zig` is about options and may not be the right one).
 - `ops/` reaches the core only through `core.api` (rule `API_FOLDERS` of `check_layers.py`). What `Current` and `Generation` use of the core must be in that list or be added to it, and `docs/core-api.md` follows.
 
-**Part 3. The checker says so.** In `scripts/check_layers.py` take the three `debt` pairs out of `ALLOWED`; three pairs of kind `entry` remain (`main.zig` to `cli.zig`, `rpc.zig`, `mcp.zig`). Enter the four files, run `--write-doc` for `docs/layers.md`, and mend its text.
+**Part 3. The checker says so.** In `scripts/check_layers.py` take the three `debt` pairs out of `ALLOWED`; three pairs of kind `entry` remain (`main.zig` to `cli.zig`, `rpc.zig`, `mcp.zig`). Enter the new files, run `--write-doc` for `docs/layers.md`, and mend its text.
 
 **Part 4. The tests move with their code.** The tests named `S6-T31: rpc.Current, …` in `rpc.zig` go with `Current`, except those that send a line through `handleLine`: they stay. `scripts/check_test_counts.py --run` shows the same sum over all steps as before, with some moved from `interfaces` to `operations`.
 
@@ -49,8 +49,7 @@ A new operation. Any change of an error text or number. The three rules the desi
 1. VT-DOOR-01: all answers equal byte for byte through all five doors, build before against build after, on D-J2, D-TEXT and D-LOCAL and one request of each operation. Shown by T-02 and T-03. And no word of any question in any log or report of the run (F-38).
 2. VT-DOOR-02: `check_layers.py` green with three pairs in `ALLOWED`, all of kind `entry`, and no pair `cli` to `mcp`.
 3. The number of Zig tests, summed over all steps, is not below today's; each test that moved is named in the Report.
-4. VT-CUT-02: the vectors of [part 13](../spec/13-passages.md) through the reference, the engine and a third cutter written by the tester from the text alone; and 20,000 random texts through all three.
-5. `ss_query`'s time: one gated run of the ordinary question classes against `main`; no cell beyond the rule. Only code is moved, but a moved result writer can be inlined otherwise.
+4. `ss_query`'s time: one gated run of the ordinary question classes against `main`; no cell beyond the rule. Only code is moved, but a moved result writer can be inlined otherwise.
 
 ## Tests to write
 
@@ -58,7 +57,6 @@ A new operation. Any change of an error text or number. The three rules the desi
 | --- | --- | --- |
 | VT-DOOR-01 | differential | D-J2, D-TEXT, D-LOCAL; one request of each operation |
 | VT-DOOR-02 | unit | the source |
-| VT-CUT-02 | vectors | the vectors of part 13; 20,000 random texts, new seed. **The tester's**, and not a condition for Parts 1 to 4 |
 
 **Tools needed first:** TB-02 ([T-02](T-02-answer-comparer.md)), TB-03 ([T-03](T-03-doors-in-parallel.md)).
 
@@ -75,7 +73,6 @@ A new operation. Any change of an error text or number. The three rules the desi
 - **A server that lives through changes.** `serve` and `mcp` over an index that another process publishes to, removes, and publishes again: the moved `Current` holds file handles, and a wrong lifetime shows only here. Watch the number of open files over 1,000 publishes.
 - **Lines at the limit:** one byte under `max_line_bytes`, at it, over it, and a last line without its end, for `serve`, its HTTP form and `mcp`.
 - **Planted faults:** put a debt back (the checker must name it); leave a pair in `ALLOWED` that no longer occurs (it must say so); make one door drop a warning; change one error number in `line_protocol.zig`. Each must be caught by a named check.
-- **The third cutter** of VT-CUT-02: write it from part 13 before you look at `chunker.zig` or `core.py`, and write down every place where you had to guess (VQ-106).
 - **Documents:** `docs/layers.md`, `docs/core-api.md`, `docs/mcp-server.md` and the header comments of the moved files: do they still describe where things are?
 
 ## On a phone

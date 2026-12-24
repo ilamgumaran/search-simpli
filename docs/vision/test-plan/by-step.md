@@ -39,7 +39,6 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 
 | Test | Layer | What is done | Data | Pass mark |
 | --- | --- | --- | --- | --- |
-| **VT-CUT-02** | vectors | The vectors of part 13 (owed by S8-T5), through the reference, the engine and a third cutter written from the text alone by someone who has not read the code | vectors of part 13; 20,000 random texts, new seed | All three equal |
 | **VT-DOOR-01** | differential | Whole answers of the build before and after, through all five doors (C, Dart, `serve`, `mcp`, command line) | D-J2, D-TEXT, D-LOCAL questions, and one request of each operation | Every byte equal; and no word of a question in any log or report |
 | **VT-DOOR-02** | unit | `check_layers.py` with the three debts taken from `ALLOWED`, and `check_test_counts.py` | the source | Green, with three pairs left, all of kind `entry`; no pair `cli` → `mcp`; as many tests as before |
 
@@ -53,6 +52,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 
 | Test | Layer | What is done | Data | Pass mark |
 | --- | --- | --- | --- | --- |
+| **VT-CUT-02** | vectors | The vectors of part 13 through the reference and the engine (the runner's kind `cut`); and a third cutter, which the tester writes in Python from the text alone before he reads the code. 20,000 random texts, new seed: the reference writes them with its passages as vectors into a scratch file, and the runner and the third cutter read that file | the kind `cut` of D-VEC; random texts | All three equal. A difference is a finding about the text, the reference or the engine, and does not hold up the kernel; this test is merged even if the kernel is not |
 | **VT-KERN-01** | vectors | The engine's scoring kernel against the vectors of the kinds `contribution` and `number`, by the vector runner | D-VEC, 44 vectors | Bits equal in the three host builds, Debug, `ReleaseFast` and `ReleaseSmall`, on macOS arm64 and on Linux x86-64 in the repository's checks. No phone: that is VT-BITS-01 at A2 |
 | **VT-KERN-02** | property | The prepared kernel against `bm25Contribution` and against exact fractions, on random weight, count, length, average, b, k1; corners forced in one draw of ten | 10 million draws in Zig, 100,000 against fractions, seeds in the test | Bits equal in every draw |
 | **VT-KERN-03** | differential | Whole answers of today's loops, old kernel against new | D-J2, D-TEXT, D-LOCAL | Every byte equal |
@@ -100,7 +100,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 
 ## B1. Section table and the lean list (one-way)
 
-- **First:** The maintainer's choice of S6-T68; VD-08, VD-51, VD-52, VD-62, VD-81, VD-82, VD-86; VT-DOC-03 passes; S6-T48 settled; D-PHONE's maker in the repository; the last six libraries kept.
+- **First:** The maintainer's choice of S6-T68; VD-08, VD-51, VD-52, VD-62, VD-81, VD-82, VD-86, VD-97, VD-98; VT-DOC-03 passes; S6-T48 settled; D-PHONE's maker in the repository; the last six libraries kept.
 - **Data and machines:** D-PHONE, D-PROSE; Mac; one iPhone, one Android phone.
 - **Measure:** Bytes of one small change on D-PHONE: under 15.0 MB (five runs, all of them). Highest memory of update and open: not above 0.13.24 by the five-run rule. *Stop:* memory or open worse; an old library that opens the folder; any torn state.
 - **Who:** Builder: update equals fresh, compatibility, crash tests. Tester: fuzzing, crash points of his own, prune with every `keep`: **the cases of VT-DOC-03 first, then the same ones against the engine**; bytes and memory. **One-way: the tester's report goes to the maintainer before the release**.
@@ -109,17 +109,19 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 | Test | Layer | What is done | Data | Pass mark |
 | --- | --- | --- | --- | --- |
 | **VT-STORE-04** | differential | An update equals a fresh build with the section table and the list in one place | made in the tests; D-PROSE 12,000; D-PHONE | Every section file equal byte for byte; `MANIFEST` equal with numbers set aside |
-| **VT-STORE-05** | compatibility | Every older folder with the new library, and the new folder with the six last released libraries | kept folders of older packages; a new folder | New reads all old, answers equal. Old refuses by name (`UnsupportedFlags`), and after the refusal the folder has not one byte changed |
-| **VT-STORE-06** | compatibility | A test library that knows one kind less, against an unknown kind of each class | three made folders | `required`: refuses to open. `kept`: opens, refuses to update. `derived`: opens, updates, leaves it out |
+| **VT-STORE-05** | compatibility | Every older folder with the new library, and the new folder with the six last libraries released before B1 | kept folders of older packages; a new folder | New reads all old, answers equal. Old refuses by name (`UnsupportedFlags`), and after the refusal the folder has not one byte changed |
+| **VT-STORE-06** | compatibility | A test library that knows one kind less, against an unknown kind of each class. And a planted case: a `derived` file of the generation before is put into the new one **together with its matching old entry**, so that length and checksum agree with each other | four made folders | `required`: refuses to open. `kept`: opens, refuses to update. `derived`: opens, updates, leaves it out. The planted file: refused as stale by the checksums in its header of the files it was made from, where its kind has them (13 to 15). For the profile, which has none, no reader can see it: the test shows that the writer never makes such a pair (it keeps a profile only with the files it was made from) |
 | **VT-STORE-07** | crash | A fault at every write, sync, rename and removal of a publish, and a killed process at each, in the cleanup too. **Half of the publishes keep files,** by the test's own writer, or a wrong cleanup is not seen | one folder of each shape, 1,000 changes | The next open finds the old state or the new one, whole; the next update works; what nobody names is gone after two prunes |
 | **VT-STORE-08** | fuzz | Random and mutated bytes to the readers of `MANIFEST`, state (short record too), and the d3 base and delta | kept folders as seeds; 10 million inputs or 8 hours, whichever is later | An error by name or a right reading; no crash, no read outside, under a checking allocator; memory bounded by the file's size |
 | **VT-STORE-09** | time | Bytes, time and highest memory of one small change, and the open | D-PHONE (1,700 read, 80,000 waiting), five runs | Under 15.0 MB written; open and highest memory not above 0.13.24's by the five-run rule |
-| **VT-STORE-10** | unit | State file missing or damaged: the counts in `MANIFEST` make the loss visible | D-PHONE, state removed | Search works, status names the lost list with its number |
+| **VT-STORE-10** | unit | Every row of [the table of a lost or damaged list](../design/store.md#a-lost-or-damaged-list): state file missing, damaged, in an unknown form; kinds 8 and 9 the same, in made folders; against open, search, listing, update. A counter of reads of the list's file | D-PHONE, state removed or changed; made folders | Each cell as the table has it. Search works wherever the open does, and its counter is 0. The status names the lost list with its number; the error tells missing, damaged and newer apart |
 | **VT-STORE-11** | crash | Prune by the saved tables. The cases of VT-DOC-03 one by one, by their names there; then random ones: thirty generations whose files are named up to 25 generations later; a table damaged, missing, or not readable; a write of the older library killed before its `MANIFEST`, then the upgrade; an import between two updates, by B1 and by the older library. A process killed after each step of the design's table, and at each removal | made in the tests by a writer that shares files on purpose; keep 1, 2, 3, 20 and none, and the number changed between two calls | After each prune the folder holds exactly the files of the generations that stay, by a plain count made from their tables, and the engine keeps the same generations as the model; each opens from its table and answers as when it was current. A table that cannot be read: its generation goes, the others stay, the report says so |
 | **VT-STORE-20** | compatibility | A known kind in a form one higher, for each of the seven kinds | made folders | `required`: refused, with kind and form in the error, not as damage. State: opens and searches, update refused. Profile: ignored |
-| **VT-STORE-21** | compatibility | The last library before B1 over a folder of B1: open, search, update, rebuild with `fresh`, `ss_import_json` with a higher number. Then B1's library over a folder with an unknown `kept` kind, asked with a vector; and `ss_import_json` over a folder newer than itself. And the old library's import with `keep_generations` 2 over kept files, then B1's update | made folders | The old library: all refuse and change no byte, but the import, whose result is written down as it is. B1's: the refusals of VD-81 and VD-82, if taken. After the import and after the update the current generation is whole |
+| **VT-STORE-21** | compatibility | The last library before B1 over a folder of B1: open, search, update, rebuild with `fresh`, `ss_import_json` with a higher number. Then B1's library over a folder with an unknown `kept` kind, asked in the modes `vector` and `hybrid`, each with a vector and without, and in `lexical`; and `ss_import_json` over a folder newer than itself. And the old library's import with `keep_generations` 2 over kept files, then B1's update | made folders | The old library: all refuse and change no byte, but the import, whose result is written down as it is. B1's: the refusals of VD-81 (three of the five questions) and VD-82, if taken. After the import and after the update the current generation is whole |
 | **VT-STORE-22** | crash | The first update in the new form over a folder of the old, with free space cut down step by step; and the highest use of space with enough of it | D-PHONE, `keep_generations` 1 and 2 | Too little: the write fails with `NoSpaceLeft`, the old index answers as before, no file left but what the next prune removes. The highest point written down |
 | **VT-STORE-23** | crash | One byte changed in the body of a file that several generations name, for each kind; then open, update, `fresh` into the same folder, open. And one such file removed; then an update | made in the tests | Damaged: open or first use and the update refuse by name; after `fresh` the index opens and names no old file. Removed: the update writes every file anew and succeeds |
+| **VT-STORE-25** | compatibility | One version back: the library released before the switch (B1a's) over a folder written by the switched one: open, all question sets, an update, then the switched one again, with `keep_generations` 2; the same with a process killed in each update | made folders; D-PHONE | Answers equal byte for byte; after its update the index has today's form and both generations open; the switched library goes over again; no torn state |
+| **VT-STORE-24** | unit | A write, and a request of `index_status`, that names synced folders: the index in one, below one, beside one (`/a/bc` against `/a/b`), reached by a link; no list; 33 paths | made folders | The warning `index_in_synced_folder` in the report and in the status for the first two and the fourth, not for the others; 33 paths refused; the write is done (or refused, if VD-97 is answered so); published bytes equal with the list and without |
 | **VT-PHONE-02** | device | An app with the old library is updated over its index; then the old app is put back | a phone's index of the test app | By [moving an index](../design/moving-an-index.md): opening writes nothing; the first change writes once; the old app names a newer index, builds anew, and loses nothing it keeps |
 
 ## B2. Unchanged files are kept
@@ -180,7 +182,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 
 ## C2. The evidence pack
 
-- **First:** A2, C1, VD-54, VD-83, **C0 frozen**.
+- **First:** A0, A2, C1, VD-54, VD-83, **C0 frozen**.
 - **Data and machines:** D-EVID; Mac.
 - **Measure:** Difference in the share of complete answers inside 6,000 bytes, pack against ten cut passages, on the held-out half: lower end of the 95 % paired bootstrap interval (10,000 draws) above 0. With 160 cases about ten points can be seen, not less. At 2,000 and 20,000 bytes: lower end of the same interval not below **−10 points**. That is the margin this set can show, not one anybody wished for: a margin of 3 points needs about 1,740 cases ([arithmetic](data.md#d-evid-in-detail)). Every report gives the three intervals and the won and lost counts beside the margin. *Stop:* two attempts without the gain. Whether the margin is accepted or the set grows is the maintainer's ([VD-83](../decisions.md)).
 - **Who:** Builder: works on the tuning half only. Tester: plain checker over 5,000 packs; runs the held-out half, once for each attempt, and reports counts only.
@@ -209,7 +211,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 
 ## C4. Vectors of the host
 
-- **First:** B1; VD-58, VD-60; CAP-21's questions; D-PARA; vectors from the host's own model.
+- **First:** A2, B2; VD-58, VD-60; CAP-21's questions; D-PARA; vectors from the host's own model.
 - **Data and machines:** D-PARA, D-J2, D-TEXT; Mac; time on a phone.
 - **Measure:** Complete answers on D-PARA, words and vectors against words: lower end of the 95 % paired interval above 0. Names and numbers: none lost. *Stop:* names or numbers lost.
 - **Who:** Builder: vectors' forms, crash tests of the new file. Tester: exact fractions, an older library, the held-out half.
@@ -219,7 +221,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 | --- | --- | --- | --- | --- |
 | **VT-VEC-01** | vectors | The engine against the vectors on vectors: forms, refusals, order of sums | D-VEC: V-TREE-027, V-TREE-041, V-PLAN-029, 030, 048, 058 to 061 | All equal |
 | **VT-VEC-02** | property | The engine's scan against the model and against exact fractions, every kernel | 100,000 random pairs, lengths 1 to 4,096, tiny and large numbers | Bits equal (`binary32`) or numbers equal (`whole`) |
-| **VT-VEC-03** | compatibility | An index without vectors; an index with them and an older library | D-J2; the last release | Without: every byte equal. B1's library over an index with vectors: opens, searches by words when asked by words, **refuses a question that brings a vector** (VD-81), refuses to update. A library before B1: refuses the folder |
+| **VT-VEC-03** | compatibility | An index without vectors; an index with them and an older library | D-J2; the last release | Without: every byte equal. B1's library over an index with vectors: opens, searches by words when asked by words, **refuses a question that brings a vector or asks in the mode `vector`** (VD-81), refuses to update. A library before B1: refuses the folder |
 | **VT-QUAL-08** | quality | Questions that share no word with their answer; and names and numbers with vectors on | D-PARA; D-J2, D-TEXT | Lower end of the 95 % paired interval above 0 on the first; no complete answer lost on names and numbers |
 | **VT-VEC-04** | quality | The two forms compared on one set, before VD-58 is final | D-PARA, one model of the host | Reported with a paired interval: the figure VD-58 lacks |
 
@@ -394,7 +396,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 
 ## F3. Threads
 
-- **First:** F1; for sets E2.
+- **First:** F1, B3; for sets E2.
 - **Data and machines:** D-PROSE 12,000 and 24,000; Mac with at least 8 cores.
 - **Measure:** Files and answers that differ between 1 and 16 threads: 0. Highest memory: within the budget given. *Stop:* memory over it.
 - **Who:** Builder: equality. Tester: thread checker, odd numbers of threads, a machine under load.

@@ -56,7 +56,7 @@ Nothing.
 
 ## Risks
 
-- **Most likely to go wrong:** "the last six" moves with each release, and nobody moves the list.
+- **Most likely to go wrong:** "the last six" moves with each release, and nobody moves the list. From B1a's release on that library is kept as well, as a seventh: it is the only older one that must *open* B1c's folder (VT-STORE-25).
 - Helps against F-56, F-87, F-88 and F-103.
 
 ## Least sure of

@@ -2,7 +2,7 @@
 
 **Status: Proposed.** Every row of the [failure register](../failure-register.md), once: the test that would catch it, or why no test can and what is done instead. Data and pass mark of each test stand under its id in [by step](by-step.md). None of these tests exists yet.
 
-**Counted:** 109 failures; 92 have a test, 17 have none.
+**Counted:** 109 failures; 93 have a test, 16 have none.
 
 ## Answers that are wrong
 
@@ -101,7 +101,7 @@
 | F-61 | A processor lies about a feature | VT-MACH-03 | unit | F1 | A feature that is claimed and wrong |
 | F-62 | Tuning picks a worse path | VT-MACH-05 | time | F2 | Default and chosen path in turns; a chosen one that loses is dropped |
 | F-63 | The system kills the app for memory | VT-PHONE-03 | device | B3 | Endings of the app counted before and after |
-| F-64 | An index folder in a synced folder | — | — | — | No step of the order builds the warning. Today only the host's rule stands; damaged files are found by checksum (VT-STORE-08) |
+| F-64 | An index folder in a synced folder | VT-STORE-24 | unit | B1 | Only the warning, and only where the host names the folder. Two devices that write one index are not tried: the rule for the host stands; damaged files are found by checksum (VT-STORE-08) |
 
 ## People and process
 
@@ -155,7 +155,7 @@
 | F-100 | The host's transport delivers an answer twice or out of order | VT-NET-05 | simulator | H1 | Doubles and disorder of messages |
 | F-101 | A leaf stops on its budget and its partial list looks whole | VT-NET-05 | simulator | H1 | A budget cut at a random step: always `partial`, with a bound no hidden result breaks |
 | F-102 | A log or trace lets a question be guessed | VT-NET-23 | simulator | H1 | Rare made-up words, keys and plan ids in none of a node's output |
-| F-103 | The app goes back to an older library after a write in the new form | VT-PHONE-02 | device | B1 | The present app over a new index: named, rebuilt, nothing else lost |
+| F-103 | The app goes back to an older library after a write in the new form | VT-PHONE-02 | device | B1 | The present app over a new index: named, rebuilt, nothing else lost. One version back: VT-STORE-25 |
 | F-104 | Too little space for the first update in the new form | VT-STORE-22 | crash | B1 | A folder with a limit, one step at a time |
 | F-105 | A synced folder: a file of an older generation arrives late | VT-DOC-03 | model | today | The model shows the loss and that the current generation is untouched. Not mended: VQ-304 |
 | F-106 | The cleanup of a failed publish removes files the current generation names | VT-STORE-07 | crash | B1 | A fault at each step of publishes that keep files, made by the test's own writer |

@@ -2,8 +2,8 @@
 
 - **Step:** C4 of the [order of work](../design/order.md)
 - **State:** Proposed, not started
-- **Ready:** waits for B1c, A2, VD-58, VD-60, CAP-21's questions O-1 to O-6, and D-PARA
-- **Depends on:** A2, B1c
+- **Ready:** waits for B2, A2, VD-58, VD-60, CAP-21's questions O-1 to O-6, and D-PARA
+- **Depends on:** A2, B2
 - **Tools first:** T-01, T-04, T-06, T-07, T-10
 - **Needs from the maintainer:** VD-58, VD-60, and CAP-21 approved by [the process](../../capability-process.md) (table below)
 - **Size:** L: about 1,200 lines (a guess)
@@ -37,9 +37,9 @@ By [meaning: host vectors](../design/evidence.md#meaning-host-vectors) and SPEC-
 
 1. **The two forms compared** (VT-VEC-04), in Python on D-PARA's tuning half. **Stop** for VD-58.
 2. *New* `core/vectors_section.zig`: kind 12, class `kept`, tied to its model's name and to the passages. The plain kernel in the order of sums of SPEC-SCORE-16 in place of `scoring.cosineSimilarity` and `cosineWide`, which `hybrid.semanticScore` uses.
-3. `ss_list_unembedded` and `ss_apply_vectors`, by CAP-21's two-phase form. A call writes the vector file, the state and `MANIFEST`; everything else is kept, which needs B2's writer or a part of it, and [the nine rules in B1a](B1a-section-table-and-readers.md#the-rules-for-which-files-stay). **Which one is a question for the orchestrator:** the order of work names only B1 before this step.
+3. `ss_list_unembedded` and `ss_apply_vectors`, by CAP-21's two-phase form. A call writes the vector file, the state and `MANIFEST`; everything else is kept, by B2's writer, and [the nine rules in B1a](B1a-section-table-and-readers.md#the-rules-for-which-files-stay).
 4. The channel in `leaf.zig`; joining at the end, by rank, by the function that does it today (`hybrid.searchSparseTraced`'s last part), now in `merge.zig`'s neighbourhood.
-5. Other libraries: those from B1 on refuse an update, and a question with a vector (VD-81); those before B1 refuse to open the folder, and can still replace the index by an import.
+5. Other libraries: those from B1 on refuse an update, a question with a vector, and the mode `vector` at all (VD-81); those before B1 refuse to open the folder, and can still replace the index by an import.
 
 ## Not in this task
 

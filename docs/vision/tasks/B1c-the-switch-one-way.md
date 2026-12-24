@@ -1,8 +1,8 @@
 # B1c. ONE WAY: the shipped writer uses the new form
 
-- **Step:** B1 of the [order of work](../design/order.md), last of three parts with one release ([B1a](B1a-section-table-and-readers.md), [B1b](B1b-one-waiting-list-and-prune.md)). **This is the part that cannot be taken back on a phone.**
+- **Step:** B1 of the [order of work](../design/order.md), last of three parts, released with B1b and **one version after B1a** (VD-98, a working assumption) ([B1a](B1a-section-table-and-readers.md), [B1b](B1b-one-waiting-list-and-prune.md)). **This is the part that cannot be taken back on a phone,** but by the one release that already reads the new form.
 - **State:** Proposed, not started
-- **Ready:** waits for B1a, B1b, and the maintainer's yes to the tester's report
+- **Ready:** waits for B1a released and on both phones, B1b, and the maintainer's yes to the tester's report
 - **Depends on:** B1a, B1b
 - **Tools first:** T-06, T-08, T-10
 - **Needs from the maintainer:** what B1a needs; and **a yes of its own before the release, given on the tester's report**. Written as if it comes. If it does not, B1a and B1b stay on `main` unused, and nothing is lost
@@ -38,11 +38,12 @@ Keeping unchanged files (B2). Counts in the status answer without the names (B2,
 1. VT-STORE-09: one small change on D-PHONE under **15.0 MB** in all five runs (24.4 today). Time, open and highest memory of update and open not above 0.13.24's by the five-run rule.
 2. VT-STORE-04, VT-STORE-07, VT-STORE-11, VT-STORE-23 and all cases of the retention model (VT-DOC-03) pass through the shipped path: among them a renaming that reports wrongly, want of memory in the prune, an import between two updates, and an update after a file was lost, which keeps nothing.
    At the upgrade with `keep_generations: 2` the replaced generation is still there and opens by its saved copy.
-3. VT-STORE-05, both halves: the new library reads every older folder; each of the last six released libraries refuses the new folder by `UnsupportedFlags`, and the folder has not one byte changed.
-4. VT-STORE-21: the library before this one, over the new folder: open, search, update, rebuild with `fresh` all refuse and change nothing. Its import does overwrite, since VD-82 binds only libraries from B1 on; what comes of it is written into the documents as it is, and after it, and after the next update by this library, the current generation is whole (F-109): tried with `keep_generations: 2` over kept files, made by B1b's test writer.
+3. VT-STORE-05, both halves: the new library reads every older folder; each of the last six libraries released before B1a refuses the new folder by `UnsupportedFlags`, and the folder has not one byte changed.
+4. VT-STORE-21: the last library before B1a, over the new folder: open, search, update, rebuild with `fresh` all refuse and change nothing. Its import does overwrite, since VD-82 binds only libraries from B1 on; what comes of it is written into the documents as it is, and after it, and after the next update by this library, the current generation is whole (F-109): tried with `keep_generations: 2` over kept files, made by B1b's test writer.
 5. VT-STORE-22: the first update with the free space cut down step by step: `NoSpaceLeft`, the old index answers, nothing left but what the next prune removes. The highest point is in the Report and in the documents.
 6. All answers equal to `main`'s on the four question sets and D-PHONE. VT-TIME-02 again: no cell fails.
-7. VT-PHONE-01 and VT-PHONE-02 on both phones.
+7. VT-STORE-25: B1a's library, one version back, opens the new folder, answers the same, updates it in today's form, and this one goes over again.
+8. VT-PHONE-01 and VT-PHONE-02 on both phones; VT-PHONE-02 with two older apps, the one with B1a's library and one from before it.
 
 ## Tests to write
 
@@ -50,6 +51,7 @@ Keeping unchanged files (B2). Counts in the status answer without the names (B2,
 | --- | --- | --- |
 | VT-STORE-09 | time | D-PHONE, five runs |
 | VT-STORE-05, VT-STORE-21 (the older library's half) | compatibility | D-DEVICE; made folders |
+| VT-STORE-25 | compatibility | made folders; D-PHONE |
 | VT-STORE-22 | crash | D-PHONE, `keep_generations` 1 and 2 |
 | VT-PHONE-01, VT-PHONE-02 | device | D-PHONE; an index of the test app |
 
@@ -80,7 +82,7 @@ Your report goes to the maintainer as it is. Write its first page for him.
 
 ## On a phone
 
-VT-PHONE-01: the four figures, old and new build in turns on one day. VT-PHONE-02: the new app over an old index (opening writes nothing, the first change writes once); then the old app put back (it names a newer index, builds anew, loses nothing it keeps). By the orchestrator, on both phones, **before** the maintainer is asked.
+VT-PHONE-01: the four figures, old and new build in turns on one day. VT-PHONE-02: the new app over an old index (opening writes nothing, the first change writes once); then the app before put back (B1a's library: it opens the index and goes on); then an app from before B1a (it names a newer index, builds anew, loses nothing it keeps). By the orchestrator, on both phones, **before** the maintainer is asked.
 
 ## Risks
 

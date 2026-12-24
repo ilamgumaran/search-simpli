@@ -4,7 +4,7 @@
 - **State:** Proposed, not started
 - **Ready:** yes
 - **Depends on:** nothing
-- **Waits for it:** T-06 and A2 (for the phone figures), B1a to B1c, then B2, D3, G4
+- **Waits for it:** T-06 and A2 (for the phone figures; A2 is the first step that needs it), B1a to B1c, then B2, D3, G4
 - **Needs from the maintainer:** nothing
 - **Size:** S: about 200 lines (a guess)
 - **Who:** builder Sonnet 5.6, one tester Opus 5.6; the orchestrator reviews and merges

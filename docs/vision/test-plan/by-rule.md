@@ -32,7 +32,7 @@
 | SPEC-DATA-07 | V-PLAN-033 | VT-VALUE-02 | unit | D1 | 89.90 is refused, 8990 with scale 2 taken |
 | SPEC-DATA-08 | V-CAN-008 | VT-NET-13 | property | H3 | A copy works out the hash itself, over fields and values, without side values |
 | SPEC-DATA-09 | V-TREE-009 | VT-SET-03 | property | E1 | Two ages of one document both stand, each with its origin |
-| SPEC-DATA-10 | V-PLAN-008 | VT-CUT-02 | vectors | A0 | One document, three cutters, the same passages |
+| SPEC-DATA-10 | V-PLAN-008 | VT-CUT-02 | vectors | A1 | One document, three cutters, the same passages |
 | SPEC-DATA-11 | V-MSG-012 | VT-NET-13 | property | H3 | No statement about a copy without term and sequence; one without them is refused |
 | SPEC-DATA-12 | V-PLAN-049 | VT-VALUE-07 | crash | D4 | A price change moves its own number and leaves the document's hash as it was |
 | SPEC-DATA-13 | V-MSG-014 | VT-NET-13 | property | H3 | A change with half a document is refused by the schema, a whole one applied |
@@ -235,17 +235,17 @@
 | Rule | Vectors | Engine test | Layer | Step | Judgement |
 | --- | --- | --- | --- | --- | --- |
 | SPEC-PASS-01 | none | — | review | — | About names over time. Review of any change of a number in a cutter |
-| SPEC-PASS-02 | V-CUT-001–003 | VT-CUT-02 | vectors | A0 | Endings in capitals, no ending, a name that is only an ending |
-| SPEC-PASS-03 | V-CUT-004 | VT-CUT-02 | vectors | A0 | Each of the ten ends of lines, by itself and in pairs |
-| SPEC-PASS-04 | V-CUT-005 | VT-CUT-02 | vectors | A0 | Tamil and emoji at the size limit |
-| SPEC-PASS-05 | V-CUT-005–007 | VT-CUT-02 | vectors | A0 | Sums of 1,600 and 1,601; a line of 5,000 |
-| SPEC-PASS-06 | V-CUT-008–009 | VT-CUT-02 | vectors | A0 | Short windows where three lines back would stand still |
-| SPEC-PASS-07 | V-CUT-010–011 | VT-CUT-02 | vectors | A0 | Windows that are blank; mixed ends of lines |
-| SPEC-PASS-08 | V-CUT-011 | VT-CUT-02 | vectors | A0 | Blank first and last lines keep their numbers |
-| SPEC-PASS-09 | V-CUT-012–013 | VT-CUT-02 | vectors | A0 | The closing line at 100 and at 101; the mark at the beginning in both cutters |
-| SPEC-PASS-10 | V-CUT-014 | VT-CUT-02 | vectors | A0 | A shorter closing run, another character, no end |
-| SPEC-PASS-11 | V-CUT-015 | VT-CUT-02 | vectors | A0 | Seven signs, no space, a list item above a line of `-` |
-| SPEC-PASS-12 | V-CUT-001, 016–017 | VT-CUT-02 | vectors | A0 | Fences of 1,600 and 1,601 across a window's edge |
+| SPEC-PASS-02 | V-CUT-001–003 | VT-CUT-02 | vectors | A1 | Endings in capitals, no ending, a name that is only an ending |
+| SPEC-PASS-03 | V-CUT-004 | VT-CUT-02 | vectors | A1 | Each of the ten ends of lines, by itself and in pairs |
+| SPEC-PASS-04 | V-CUT-005 | VT-CUT-02 | vectors | A1 | Tamil and emoji at the size limit |
+| SPEC-PASS-05 | V-CUT-005–007 | VT-CUT-02 | vectors | A1 | Sums of 1,600 and 1,601; a line of 5,000 |
+| SPEC-PASS-06 | V-CUT-008–009 | VT-CUT-02 | vectors | A1 | Short windows where three lines back would stand still |
+| SPEC-PASS-07 | V-CUT-010–011 | VT-CUT-02 | vectors | A1 | Windows that are blank; mixed ends of lines |
+| SPEC-PASS-08 | V-CUT-011 | VT-CUT-02 | vectors | A1 | Blank first and last lines keep their numbers |
+| SPEC-PASS-09 | V-CUT-012–013 | VT-CUT-02 | vectors | A1 | The closing line at 100 and at 101; the mark at the beginning in both cutters |
+| SPEC-PASS-10 | V-CUT-014 | VT-CUT-02 | vectors | A1 | A shorter closing run, another character, no end |
+| SPEC-PASS-11 | V-CUT-015 | VT-CUT-02 | vectors | A1 | Seven signs, no space, a list item above a line of `-` |
+| SPEC-PASS-12 | V-CUT-001, 016–017 | VT-CUT-02 | vectors | A1 | Fences of 1,600 and 1,601 across a window's edge |
 
 ## Weakest point, by its author
 

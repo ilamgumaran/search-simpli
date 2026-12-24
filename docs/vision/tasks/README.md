@@ -49,8 +49,8 @@ Each question once, the one that frees most work first. Lines are guesses and co
 | | Question | Recommended | Frees | Lines behind it |
 | ---: | --- | --- | --- | ---: |
 | 0 | Is this the direction, and may we design ahead and build by proof? **VD-01, VD-02** | Yes | All below. What stands under "ready now" serves the engine of today as well | all |
-| 1 | Do scores come from weights made once (**VD-03**)? Does the title rule stay as a part of its own (**VD-22**)? Does a path prefix leave the weights alone (**VD-50**)? | Yes, yes, yes | **A2**; behind it A3, C2, C3, C4, D2, D3, D5, D6, D7, E1, E2 | 6,600 |
-| 2 | Which form has the waiting list (the choice of S6-T68), and what rides on that one step: **VD-08, VD-51, VD-52, VD-62, VD-81, VD-82, VD-86**? Eight answers, each by itself | The list once in the state file; the table of sections, the reader for a later form, the short record, both refusals, the rules | **B1a, B1b, B1c**; behind them B2, C4, D1 to D6 | 6,450 |
+| 1 | Do scores come from weights made once (**VD-03**)? Does the title rule stay as a part of its own (**VD-22**)? Does a path prefix leave the weights alone (**VD-50**)? May two results that nearly tie change places once, by rounding (**VD-95**)? By how much may a phone's figure rise (**VD-96**)? | Yes, yes, yes, yes, a tenth | **A2**; behind it A3, C2, C3, C4, D2, D3, D5, D6, D7, E1, E2 | 6,600 |
+| 2 | Which form has the waiting list (the choice of S6-T68), and what rides on that one step: **VD-08, VD-51, VD-52, VD-62, VD-81, VD-82, VD-86**; does the reader go out one release before the writer (**VD-98**); is a write into a synced folder refused (**VD-97**)? Ten answers, each by itself | The list once in the state file; the table of sections, the reader for a later form, the short record, both refusals, the rules; the reader first; no, a warning | **B1a, B1b, B1c**; behind them B2, C4, D1 to D6 | 6,450 |
 | 3 | Does a catalogue live in an index of its own (**VD-57**), and may a field have several values (**VQ-113**)? | Yes; at first no | **D1**; behind it D2 to D6 | 3,450 |
 | 4 | Is S7-T5, evidence for language models, approved? | Yes | **C1**; behind it C2, C3 | 1,400 |
 | 5 | How are vectors held, how are words and meaning joined (**VD-58, VD-60**), and is CAP-21 approved? | 32-bit numbers; by rank | **C4** | 1,200 |
@@ -63,7 +63,7 @@ Each question once, the one that frees most work first. Lines are guesses and co
 | 12 | Is a margin of ten points enough for "not worse" (**VD-83**)? | Yes | the judgement of C2 | — |
 | 13 | Nested caps (**VD-55**)? | Yes, after a run | the last part of D5 | — |
 
-**One more yes, later and by itself:** before B1c is released, on its tester's report. It is the step no phone can take back.
+**One more yes, later and by itself:** before B1c is released, on its tester's report. It is the step no phone can take back, but by the one release before it.
 **VD-37**, how principle 3 is worded, frees no step of code; the specification cannot be approved without it.
 **Much later:** VD-11 and VD-12 (F1); VD-59 and VD-07 (H1); VD-05 and VD-06 (H2); VD-16 (H3); VD-23 (H4); VD-13 (H5).
 
@@ -75,20 +75,20 @@ Made from the files' own first lines. "Tools first" are files T-. Sizes are prod
 
 | Step or tool | Task | Ready | Depends on | Tools first | Decisions | Size, a guess | Tests | Phone |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **A0** | [Interface debts paid](A0-interface-debts.md) | yes | — | T-02, T-03 | — | M, 500 | VT-DOOR-01, 02; VT-CUT-02 | no |
-| **A1** | [The scoring kernel, prepared once a word](A1-prepared-kernel.md) | yes | — | T-01, T-02 | — | S, 150 | VT-KERN-01, 02, 03; VT-TIME-01 | no |
-| **A2** | [The plan, the planner and one scoring loop](A2-plan-and-one-loop.md) | waits for A1, VD-03, VD-22, VD-50, and S6-T48 merged or refused | A1 | T-01, T-02, T-05, T-06, T-08 | VD-03, VD-22, VD-50 | L, 900 | VT-PLAN-01, 02, 05, 06, 08, 03, 04, 07; VT-BITS-01, 02; VT-RIGHTS-02, 03; VT-QUAL-04; VT-TIME-02; VT-PHONE-01 | yes |
+| **A0** | [Interface debts paid](A0-interface-debts.md) | yes | — | T-02, T-03 | — | M, 500 | VT-DOOR-01, 02 | no |
+| **A1** | [The scoring kernel, prepared once a word](A1-prepared-kernel.md) | yes | — | T-01, T-02 | — | S, 150 | VT-CUT-02; VT-KERN-01, 02, 03; VT-TIME-01 | no |
+| **A2** | [The plan, the planner and one scoring loop](A2-plan-and-one-loop.md) | waits for A1, VD-03, VD-22, VD-50, VD-95, VD-96, and S6-T48 merged or refused | A1 | T-01, T-02, T-05, T-06, T-08 | VD-03, VD-22, VD-50, VD-95, VD-96 | L, 900 | VT-PLAN-01, 02, 05, 06, 08, 03, 04, 07; VT-BITS-01, 02; VT-RIGHTS-02, 03; VT-QUAL-04; VT-TIME-02; VT-PHONE-01 | yes |
 | **A3** | [One join, with one list](A3-one-join.md) | waits for A2 | A2 | T-01, T-02 | — | M, 300 | VT-LIST-01, 02, 03 | no |
-| **B1a** | [The table of sections, and every reader it needs](B1a-section-table-and-readers.md) | waits for the choice of S6-T68, VD-08, VD-51, VD-52, VD-62, VD-81, VD-82, VD-86, and S6-T48 merged or refused | — | T-10, T-11 | VD-08, VD-51, VD-52, VD-62, VD-81, VD-82, VD-86 | L, 700 | VT-STORE-05, 06, 20, 21, 08; VT-DOC-03 | no |
-| **B1b** | [The waiting list in one place, and a clean-up that reads tables](B1b-one-waiting-list-and-prune.md) | waits for B1a | B1a | T-08, T-09 | — | M to L, 600 | VT-STORE-04, 07, 11, 10, 23 | no |
-| **B1c** | [ONE WAY: the shipped writer uses the new form](B1c-the-switch-one-way.md) | waits for B1a, B1b, and the maintainer's yes to the tester's report | B1a, B1b | T-06, T-08, T-10 | — | S, 100 | VT-STORE-09, 05, 21, 22; VT-PHONE-01, 02 | yes |
+| **B1a** | [The table of sections, and every reader it needs](B1a-section-table-and-readers.md) | waits for the choice of S6-T68, VD-08, VD-51, VD-52, VD-62, VD-81, VD-82, VD-86, VD-98, and S6-T48 merged or refused | — | T-10, T-11 | VD-08, VD-51, VD-52, VD-62, VD-81, VD-82, VD-86, VD-98 | L, 700 | VT-STORE-05, 06, 10, 20, 21, 08; VT-DOC-03 | no |
+| **B1b** | [The waiting list in one place, and a clean-up that reads tables](B1b-one-waiting-list-and-prune.md) | waits for B1a and VD-97 | B1a | T-08, T-09 | VD-97 | M to L, 650 | VT-STORE-04, 07, 11, 10, 23, 24 | no |
+| **B1c** | [ONE WAY: the shipped writer uses the new form](B1c-the-switch-one-way.md) | waits for B1a released and on both phones, B1b, and the maintainer's yes to the tester's report | B1a, B1b | T-06, T-08, T-10 | VD-98 | S, 100 | VT-STORE-09, 05, 21, 22, 25; VT-PHONE-01, 02 | yes |
 | **B2** | [A file whose bytes stay is not written again](B2-unchanged-files-are-kept.md) | waits for B1c released and read back on a phone, and VD-53 | B1c | T-06, T-08, T-09 | VD-53 | M, 400 | VT-STORE-12, 13, 14; VT-PHONE-01 | yes |
 | **B3** | [A host can say how much memory an index keeps, and ask for it back](B3-budgets-and-trim.md) | waits for S6-T48 merged or refused, and VD-61 | — | T-06, T-12 | VD-61, VD-85 | M, 400 | VT-MEM-01, 02, 03, 04; VT-PHONE-01, 03 | yes |
 | **C0** | [The held-out evidence set](C0-held-out-evidence-set.md) | yes, up to the freeze | — | T-04 | VD-84 | L | VT-QUAL-05 | no |
 | **C1** | [What was looked at, and filters for files](C1-coverage-and-file-filters.md) | waits for S7-T5 approved | — | T-02 | — | M, 400 | VT-EVID-01, 02, 03; VT-RIGHTS-02 | no |
 | **C2** | [The evidence pack, for one question](C2-evidence-pack.md) | waits for A0, A2, C1, C0 frozen, VD-54 | A2, C1, C0, A0 | T-04, T-06, T-07 | VD-54, VD-83 | M to L, 700 | VT-EVID-04, 05, 06; VT-QUAL-06; VT-PHONE-01; VT-TIME-02 | yes |
 | **C3** | [Several questions in one pack, and a way to insist on completeness](C3-several-questions-all-doors.md) | waits for C2 | C2 | T-03, T-07 | VD-04, VD-54 | M, 300 | VT-DOOR-03; VT-EVID-07; VT-QUAL-07 | no |
-| **C4** | [Meaning beside words: vectors brought by the host](C4-host-vectors.md) | waits for B1c, A2, VD-58, VD-60, CAP-21's questions O-1 to O-6, and D-PARA | A2, B1c | T-01, T-04, T-06, T-07, T-10 | VD-58, VD-60 | L, 1,200 | VT-VEC-01, 02, 03, 04; VT-QUAL-08; VT-PHONE-01 | yes |
+| **C4** | [Meaning beside words: vectors brought by the host](C4-host-vectors.md) | waits for B2, A2, VD-58, VD-60, CAP-21's questions O-1 to O-6, and D-PARA | A2, B2 | T-01, T-04, T-06, T-07, T-10 | VD-58, VD-60 | L, 1,200 | VT-VEC-01, 02, 03, 04; VT-QUAL-08; VT-PHONE-01 | yes |
 | **D0** | [The baseline of commerce](D0-baseline-of-commerce.md) | yes | — | T-13 | — | S, 100 | VT-QUAL-09; VT-DATA-01 | no |
 | **D1** | [Records with declared values](D1-records-and-values.md) | waits for B1c, D0, VD-57, and answers to VQ-113 and VQ-119 | B1c, D0 | T-10, T-11, T-13 | VD-57 | L, 1,200 | VT-VALUE-01, 02, 03; VT-QUAL-10; VT-PHONE-01 | yes |
 | **D2** | [Filters and orders](D2-filters-and-orders.md) | waits for A3 and D1 | A3, D1 | T-01, T-05, T-13 | — | M, 600 | VT-VALUE-04, 05; VT-TIME-03 | no |
@@ -135,8 +135,8 @@ By needs alone, as if every decision were there and every tool built:
 1. A0, A1, B1a, B3, C0, C1, D0, F1, H0
 2. A2, B1b, F2
 3. A3, B1c, C2, D7
-4. B2, C3, C4, D1, E1
-5. D2, D4, E2, G1
+4. B2, C3, D1, E1
+5. C4, D2, D4, E2, G1
 6. D3, F3, G2, H1
 7. D5, D6, G3, H2
 8. G4, H3

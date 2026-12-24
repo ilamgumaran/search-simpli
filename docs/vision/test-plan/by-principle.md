@@ -96,6 +96,8 @@ The [decisions](../decisions.md) are the maintainer's and are not taken here. Un
 | VD-85 | VT-MEM-03: a class of question that needs more than the default |
 | VD-86 | VT-DOC-03 and VT-STORE-11: any sequence that loses a file a kept generation names |
 | VD-95 | VT-PLAN-04's lists: a pair no cause explains, a judged question worse, or a pair a person can tell apart |
+| VD-98 | VT-STORE-25; and whether anyone ever goes back one version. An event |
+| VD-97 | VT-STORE-24; and a damaged index reported from a folder that the host had named. An event |
 | VD-96 | VT-PHONE-01, the old build against itself: its two medians lie further apart than the share, or so near that a smaller share would hold |
 
 ## Weakest point, by its author

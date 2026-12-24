@@ -27,7 +27,6 @@ VT-NET-03 (the message and `fetch` vectors), VT-NET-04 (random bytes to every re
 ## What must be designed before this is cut in detail
 
 - The cut into tasks: messages; one node; the simulator; routing. The simulator first, since it judges the rest.
-- `ss_node_run` stands in one sentence of the design and in no table of calls.
 - The budgeted copy of the search loop, and its price for the one without a budget.
 - Who writes the checker that knows the truth, if not the builder of the node?
 

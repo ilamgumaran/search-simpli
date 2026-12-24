@@ -27,7 +27,7 @@ By [the plan](../design/commerce.md#in-the-plan), [the walk](../design/commerce.
 
 **Part 1. The loop, alone, then stop.** A benchmark of `leaf.run` with three clauses over 100,000 matches (VQ-209), and of a file index with the new code in and unused. The second must cost nothing: S6-T27 lost 6 % to a field nobody used.
 
-1. `Filter`, `Clause`, `OrderKey` in `plan.zig`; the design's eight operations of a message become four at the door. The specification has a ninth, `starts_with` (SPEC-PLAN-25), for which the design's clause has no operation: **ask** whether it is one more operation or a refusal by name. Limits: 32 filters of 256 values, 8 order entries.
+1. `Filter`, `Clause`, `OrderKey` in `plan.zig`; the nine operations of a message become four at the door, as [the design](../design/commerce.md#in-the-plan) maps them; `starts_with` (SPEC-PLAN-25) is a range of neighbouring words. Limits: 32 filters of 256 values, 8 order entries.
 2. The look at values in the walk of `leaf.zig`, after rights and before the top. An index without values takes a loop without it: one test before the loop, none in it.
 3. Order entries first, then score, then key; a missing value last in both directions; an order by a `tag` or a `yes_no` is refused. By relevance with `score_step`, the quotient rounded to `f32` first.
 4. For files: `0xFF01` time of change, `0xFF02` first date, from the profile section.

@@ -1,15 +1,15 @@
 # B1a. The table of sections, and every reader it needs
 
-- **Step:** B1 of the [order of work](../design/order.md), first of three parts with one release ([B1b](B1b-one-waiting-list-and-prune.md), [B1c](B1c-the-switch-one-way.md))
+- **Step:** B1 of the [order of work](../design/order.md), first of three parts, **released one version before the switch** (a working assumption, VD-98) ([B1b](B1b-one-waiting-list-and-prune.md), [B1c](B1c-the-switch-one-way.md))
 - **State:** Proposed, not started
-- **Ready:** waits for the choice of S6-T68, VD-08, VD-51, VD-52, VD-62, VD-81, VD-82, VD-86, and S6-T48 merged or refused
+- **Ready:** waits for the choice of S6-T68, VD-08, VD-51, VD-52, VD-62, VD-81, VD-82, VD-86, VD-98, and S6-T48 merged or refused
 - **Depends on:** nothing
 - **Tools first:** T-10, T-11
-- **Needs from the maintainer:** the choice of [S6-T68](../../tasks/S6-T68.md) and VD-08, VD-51, VD-52, VD-62, VD-81, VD-82, VD-86 (table below), asked together
+- **Needs from the maintainer:** the choice of [S6-T68](../../tasks/S6-T68.md) and VD-08, VD-51, VD-52, VD-62, VD-81, VD-82, VD-86, VD-98 (table below), asked together
 - **Size:** L: about 700 lines, 300 to 400 of them the reader of a later form (a guess; the design says 1,000 to 1,400 for all of B1)
 - **Who:** builder Sonnet 5.6, one tester Opus 5.6; the orchestrator reviews and merges
 - **What moves:** the package number and the natives; two new errors in the header and the Dart package (`UnsupportedSectionForm`; the refusal of VD-81). **Nothing is written in the new form.** Each of these is the maintainer's
-- **Phone:** no; the phone reads B1c
+- **Phone:** one ordinary install, since it is released; no figures, since nothing is written in the new form. The phone reads B1c
 
 Rules that hold for every task: [here](README.md#rules-for-every-task).
 
@@ -20,8 +20,9 @@ Rules that hold for every task: [here](README.md#rules-for-every-task).
 | VD-51 | The reader knows d3's base and changes from its first day | *No:* part 4 falls, 300 to 400 lines fewer; d3 later is a second one-way step |
 | VD-52 | The table with three classes comes in the same release as the list | *The list alone:* a flag bit and 250 to 500 lines in all; B1a shrinks to the short record, and values and vectors each cost phones a step later |
 | VD-62 | The short record of 36 bytes for waiting files | *No:* part 3 falls, and B1c's bar becomes "under 16 MB", since plain ds gives 15.1 (arithmetic) |
-| VD-81 | A library from B1 on refuses a question with a vector over an unknown `kept` kind | *Fall back:* the answer says the index has no vectors, which is untrue |
+| VD-81 | A library from B1 on refuses, over an unknown `kept` kind, the mode `vector` with a vector or without, and `hybrid` with one | *As today:* `hybrid` answers by words and says the index has no vectors, which is untrue; `vector` gives an empty list |
 | VD-82 | An import by a library from B1 on does not replace a `MANIFEST` that is newer than itself. Libraries already released go on doing it; nothing here can stop them | *As today:* part 5's second half falls |
+| VD-98 | This part is released by itself, one version before B1c | *One release for all three:* nothing here changes; B1c's VT-STORE-25 falls, and an app that goes back builds anew |
 | VD-86 | Old files go by the nine rules below, and a file may be kept for the next generation | *No:* no file is ever kept. Part 1, B1b's parts 4 to 6 and B2 fall, and so does what D4 and C4 save |
 
 ## Why
@@ -65,9 +66,9 @@ All sequences for small numbers of publishes, random ones for long runs. Checked
 
 **Part 3. The short record.** `core/state_section.zig` and `core/incremental_state.zig` read `HYBSTA04`, form 4: the 36-byte waiting record under flag bit 7 (`inspect`, `formOf`, `decodeSectionInto`, `decodeBinaryInto`).
 
-**Part 4. The reader of d3.** *New* `core/pending_section.zig` for kinds 8 and 9, a base and one file of changes, with test files made by a script. No phone uses it at first. Report its true size (VQ-211).
+**Part 4. The reader of d3.** *New* `core/pending_section.zig` for kinds 8 and 9, a base and one file of changes, with test files made by a script. No phone uses it at first. **The open reads only the table's entries for these kinds; the files are looked at when a call first needs a name from the list.** What each call does with a missing file, a damaged one and an unknown form: [the design's table](../design/store.md#a-lost-or-damaged-list), row by row. Report its true size (VQ-211).
 
-**Part 5. What a library does with what it does not know.** An unknown `required` kind, or a known one in a higher form: refuse the open and name kind and form. `kept`: open, refuse the update; refuse a question with a vector (VD-81) at the door of `ss_query` (`queryImpl` in `abi.zig`) and in `ops.searchKnowledge`, where `vector_ignored` is made today. `derived`: open, update, leave it out. An import (`importer.importJsonKeeping`, `generation_alloc.requireAboveFloor` with `decodableManifestGeneration`) tells *newer than I am* from *damaged*, and refuses the first (VD-82). The new errors enter `errorCode` in `abi.zig`, `search_simpli.h` and the Dart package.
+**Part 5. What a library does with what it does not know.** An unknown `required` kind, or a known one in a higher form: refuse the open and name kind and form. `kept`: open, refuse the update; refuse the mode `vector`, with a vector or without, and `hybrid` with a vector (VD-81), at the door of `ss_query` (`queryImpl` in `abi.zig`) and in `ops.searchKnowledge`, where `vector_ignored` is made today. `derived`: open, update, leave it out. An import (`importer.importJsonKeeping`, `generation_alloc.requireAboveFloor` with `decodableManifestGeneration`) tells *newer than I am* from *damaged*, and refuses the first (VD-82). The new errors enter `errorCode` in `abi.zig`, `search_simpli.h` and the Dart package.
 
 Traps, from S6-T68's test and the source:
 
@@ -75,7 +76,7 @@ Traps, from S6-T68's test and the source:
 - `lifecycle.zig` keeps the current files in arrays of eight, and seven names are in use (T8). More names pass the end.
 - `decodableManifestGeneration` answers 0 for every `MANIFEST` it cannot decode, whatever the reason.
 
-**Left out on purpose:** the warning `index_in_synced_folder` that [moving an index](../design/moving-an-index.md#an-index-folder-that-is-synced-or-backed-up) gives to B1. It needs a list from the host at open, and no call takes one before B3's `ss_open_with`. The orchestrator says where it goes.
+**Not here:** the warning `index_in_synced_folder`. It comes with B1b, whose prune is what can lose a late file.
 
 ## Not in this task
 
@@ -85,18 +86,20 @@ Writing the table, the list in one place or the short record in a shipped librar
 
 1. The extended model passes in the suite, and its long run is in the Report: step sequences, crashes, cases, and every rule that had to be mended, before the first commit that touches `zig/`. Each of the third reading's seven failures is a case in it.
 2. VT-STORE-05, its first half: every kept older folder (`tests/fixtures/index-*` and six from T-10) opens and answers as before.
-3. VT-STORE-06: three made folders with an unknown kind of each class; VT-STORE-20: a known kind one form higher, for each of the seven kinds.
+3. VT-STORE-06: three made folders with an unknown kind of each class, and the fourth with an old `derived` file beside its own old entry; VT-STORE-20: a known kind one form higher, for each of the seven kinds.
 4. VT-STORE-21, the half about this library: its own refusals by VD-81 and VD-82, and a *damaged* `MANIFEST` still replaced by an import as now. No document says that they stop a library already released.
 5. VT-STORE-08: 10 million inputs or 8 hours, whichever is later, for each of: `MANIFEST` with a table, state in form 4, d3's base and its changes.
 6. All answers and all published bytes equal to `main`'s, on the project's question sets and the folders the update tests make: nothing new is written.
-7. The library grows by not more than 20 KB (the design's guess), and an open of an old folder is not slower by the five-run rule.
-8. New format pages beside `docs/manifest-format-v2.md` and `docs/state-section-format-v3.md`, from which the tester can write a reader without the source.
+7. VT-STORE-10, the half that needs no writer: every row of the design's table for kinds 8 and 9 and for the state in an unknown form, on made folders; a search reads the list's file not once.
+8. The library grows by not more than 20 KB (the design's guess), and an open of an old folder is not slower by the five-run rule.
+9. New format pages beside `docs/manifest-format-v2.md` and `docs/state-section-format-v3.md`, from which the tester can write a reader without the source.
 
 ## Tests to write
 
 | Test | Layer | Data |
 | --- | --- | --- |
-| VT-STORE-05 (old folders, new library), VT-STORE-06, VT-STORE-20, VT-STORE-21 (this library's half) | compatibility | D-DEVICE; made folders |
+| VT-STORE-05 (old folders, new library), VT-STORE-06 (with the planted old pair), VT-STORE-20, VT-STORE-21 (this library's half) | compatibility | D-DEVICE; made folders |
+| VT-STORE-10 (made folders; the state's half is B1b's) | unit | made folders |
 | VT-STORE-08 | fuzz | kept folders as seeds |
 | VT-DOC-03, extended to the steps of the code | model | made in the test, fixed seeds; the longer run with `VISION_RETENTION_LONG=1` |
 
@@ -135,4 +138,4 @@ Nothing. The app's test that takes flag bit 10 for "a bit no core has assigned" 
 
 ## Least sure of
 
-Whether this part should be released a version *before* B1c. Then an app that goes back one version could still open the new form. The ruling is one release for all three; the question costs nothing to ask again. And whether a model finds what a disk does: it knows no errors of the disk, no file system that turns two renames round, and no two writers at once.
+Whether the library of this part, released alone, does right over a folder that B1c has written: it reads the new form and writes today's (VT-STORE-25, in B1c, asks it). And whether a model finds what a disk does: it knows no errors of the disk, no file system that turns two renames round, and no two writers at once.

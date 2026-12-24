@@ -122,7 +122,7 @@ A file under `unreadable` or `budget_exhausted` may still have passages of its t
 
 As [CAP-21](../../requirements/cap-21-host-supplied-vectors.md) proposes, in two calls (`ss_list_unembedded`, `ss_apply_vectors`), kind 12 `vectors` of [the store](store.md), class `kept`. Changes to that draft:
 
-- **No one-way step** for reading: an older library that has the section table opens the index and searches by words; asked with a vector it refuses ([VD-81](../decisions.md)).
+- **No one-way step** for reading: an older library that has the section table opens the index and searches by words; asked with a vector, or in the mode `vector` at all, it refuses ([VD-81](../decisions.md)).
 - **A kept file:** attaching vectors writes only the vector file, the state and `MANIFEST`, not the whole generation again. That removes the main cost CAP-21 found in its own recommendation (125.9 MB for a one-file update in its example).
 - **The form of the numbers** is one of the specification's two, `whole` or `binary32` ([part 5](../spec/05-scoring.md#4-steps-bounds-vectors)); which one is VD-58, and it is chosen before anyone has vectors to lose. This design assumes `binary32`, whose order of sums ([part h](machine.md)) is not today's. The host brings its vectors to length 1; the engine then multiplies and adds, with no root and no division.
 - Size in `binary32`: 1,536 bytes a passage at 384 numbers (384 in `whole`): about as large again as the whole index (CAP-21, section D). So it is the app's choice, off by default.

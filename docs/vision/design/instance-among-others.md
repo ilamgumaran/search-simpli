@@ -36,7 +36,8 @@ flowchart TB
 | Call | In | Out | Errors |
 | --- | --- | --- | --- |
 | `ss_node_open(config)` | own partitions (set of handles with ids), limits, role | node | invalid |
-| `ss_node_event(node, now_ms, event, bytes)` | one of: `request` (from the host's own app), `message` (with the proven sender), `peer_lost`, `tick`, `power` | a list of **actions**: `send {to, bytes}`, `wake_at {ms}`, `answer {id, bytes}`, `log {counts}` | `invalid` (nothing changes) |
+| `ss_node_event(node, now_ms, event, bytes)` | one of: `request` (from the host's own app), `message` (with the proven sender), `done` (what `ss_node_run` gave), `peer_lost`, `tick`, `power` | a list of **actions**: `send {to, bytes}`, `wake_at {ms}`, `answer {id, bytes}`, `run {plan, partition, limits}`, `log {counts}` | `invalid` (nothing changes) |
+| `ss_node_run(node, run, bytes)` | the bytes of an action `run`; on a thread the host chooses; may run beside `ss_node_event` | the partition's answer as bytes, which the host hands back by `ss_node_event` as the event `done` | `invalid`; whatever the leaf refuses is an answer and no error |
 | `ss_node_cards(node)` | | this node's cards as bytes | |
 
 `now_ms` counts up from any start; only differences are used. **Same events in the same order: same actions.** This is what makes a simulator of a million leaves possible with the true code. New files: `net/node.zig`, `net/router.zig`, `net/card.zig`, `net/message.zig`, in a fourth layer beside operations, a build option ([VD-59](../decisions.md)); it imports `core` only.

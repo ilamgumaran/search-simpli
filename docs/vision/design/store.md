@@ -92,14 +92,22 @@ An unknown kind with an unknown class counts as `required`. (File systems use su
 **What happens to a question that needs a section this library cannot read,** such as one with a vector:
 
 - A library that knows the kind but not the form refuses it by name.
-- A library that does not even know the kind cannot tell that the question needs it. For filters, facets and order there is no danger: these are new fields of the request, and unknown fields are refused. **For vectors there is:** `ss_query` has always taken a vector, and where the index has none it searches by words and adds the warning `vector_ignored` ("this snapshot stores no vectors"). Over an index with vectors of kind 12 that warning would be untrue. So the library of B1, which is out before any vectors, gets one more rule: *an index with a `kept` kind I do not know, asked with a vector in the mode `hybrid` or `vector`, is refused* ([VD-81](../decisions.md)). Libraries before B1 refuse such a folder altogether.
+- A library that does not even know the kind cannot tell that the question needs it. For filters, facets and order there is no danger: these are new fields of the request, and unknown fields are refused. **For vectors there is.** `ss_query` and `search_knowledge` have always taken a vector and a mode. What they do today over an index that stores no vectors (`hybrid.searchSparseTraced`, `ops.queryVector`, `abi.queryImpl`):
+
+| Mode | With a vector | Without one |
+| --- | --- | --- |
+| `hybrid` (the default) | searches by words, with the warning `vector_ignored`: "this snapshot stores no vectors" | searches by words |
+| `vector` | **an empty list**, with the same warning | **an empty list and no word about it** |
+| `lexical` | searches by words; `vector_ignored`: the mode is lexical | searches by words |
+
+  Over an index with vectors of kind 12 the first warning would be untrue, and the empty lists would say "nothing is like this" where nobody looked. So the library of B1, which is out before any vectors, gets one more rule: *an index with a `kept` kind I do not know refuses the mode `vector`, with a vector or without, and the mode `hybrid` when a vector comes with it* ([VD-81](../decisions.md)). `hybrid` without a vector, which is what a host gets that says nothing, goes on by words. Over an index of today nothing changes. Libraries before B1 refuse such a folder altogether.
 
 **Kinds.** The first library to write the table writes only 1 to 7.
 
 | Kind | Name | Class | Written from |
 | ---: | --- | --- | --- |
 | 1–7 | documents, lexical, source, names, names-lexical, state, profile | required; but **state: kept**, since only an update reads it, and profile: derived | the step itself; **the files' own formats do not change**, but for one shorter record in the state (section 3), which is a new form, `HYBSTA04` |
-| 8, 9 | waiting-base, waiting-delta | required | only if d3 is chosen (below) |
+| 8, 9 | waiting-base, waiting-delta | required, **but read at first use and not at open** ([table](#a-lost-or-damaged-list)) | only if d3 is chosen (below) |
 | 10, 11 | values, side-values | kept | phase 2 ([part e](commerce.md)) |
 | 12 | vectors | kept | phase 1 ([part d](evidence.md)) |
 | 13 | passage-keys: 8 bytes a passage | derived | when collapsing copies is used and is too slow |
@@ -261,7 +269,24 @@ S6-T68 did not say so, as it measured other sizes.
 
 **What stays in `MANIFEST`:** the lists `skipped` and `unchunked` of its `meta` (files too large or unreadable; blank files). They are short in the folders seen so far, and nobody has counted them on a phone. If a folder has ten thousand unreadable files, they are a megabyte there, as today.
 
-**A lost or damaged list.** With ds a lost state section behaves as today: opening and searching work, an update recovers and says `recovered: "missing_section"`, and the *list* it writes then holds only what that call named. The counts in `MANIFEST` make the loss visible for the first time: `index_status` can say "80,000 known, list lost". With d3 a missing file must refuse the *listing* and not the open (S6-T68, T5).
+#### A lost or damaged list
+
+What happens to each call, for a library from B1 on. *(A working assumption, with [VD-51](../decisions.md). The first text gave kinds 8 and 9 the class `required` and also said that a missing file does not refuse the open; both can be true only if the open does not look at the file.)*
+
+| The file of the list | Open | Search | Listing, and status with names | Update |
+| --- | --- | --- | --- | --- |
+| **ds**, `state-N` missing | opens | answers | refused by name; the counts stay: "80,000 known, list lost" | writes everything anew and says `recovered: "missing_section"`; the new list holds only what that call named |
+| **ds**, `state-N` damaged | opens | answers | refused by name | refused by name (`apply.openPrevious` sums the file); the way out is a fresh build |
+| **ds**, state in an unknown form | opens (class `kept`) | answers | refused by name | refused by name |
+| **d3**, kind 8 or 9 missing | opens | answers | refused by name; the counts stay | **refused by name**; the way out is a fresh build |
+| **d3**, kind 8 or 9 damaged | opens | answers | refused by name | refused by name |
+| **d3**, kind 8 or 9 in an unknown form | **refused**, with kind and form | – | – | refused |
+| **d3**, and the library does not know the kinds (VD-51 answered *no*) | **refused**, with kind and class | – | – | refused |
+
+- **The open reads only the table's entries** for kinds 8 and 9: class, form, name, length as written. It does not open the files. Their presence, length and checksum are looked at when the first call needs a name from the list.
+- **No search reads the list,** in any mode: what a search says of waiting files are the counts in `MANIFEST`. So nothing wrong with the list can touch an answer or its coverage.
+- An error is one of three words: missing, damaged, or *newer than this library*. A host may repair the first two and must not repair the third.
+- A library from before B1 refuses the folder in every row, since it does not know the table.
 
 ### 4. Counts per set of labels
 
@@ -344,13 +369,13 @@ No section header of today holds the number of its generation, and the formats d
 1. Every section file of an update equals a fresh build's, byte for byte (ds). `MANIFEST` equal after generation numbers are set aside.
 2. All answers of the conformance sets equal before and after, over the six fixture folders of older formats.
 3. A crash at each step of publishing, by the present method of fault injection, with kept files included; then open, search, update.
-4. A test library that knows one kind less, against an index with a `required`, `kept` and `derived` unknown kind: refuse, read-only, read and write.
+4. A test library that knows one kind less, against an index with a `required`, `kept` and `derived` unknown kind: refuse, read-only, read and write. And an old `derived` file put back **with** its own old entry (VT-STORE-06).
 5. **Retention, twice.** First the model of the rules, which runs today. Then the engine through the same cases: the reader's seven, the four of rules 6 to 9, and random sequences with `keep_generations` 1, 2, 3, 20 and none through thirty generations. After each prune, exactly the files of the generations that stay are there, and each of those can be opened from its table. A process killed between any two steps, a fault at each, and a cleanup killed halfway.
 6. **On the phone-shaped base**: bytes of one small change under 15 MB, highest memory of update and open not higher than 0.13.24, open not slower, answers equal. *Stop:* memory or opening worse. That is the measure of the roadmap's phase 4, first step.
 
 ## What it needs from the maintainer
 
-VD-08 as assumed; the waiting-list choice of S6-T68; [VD-51](../decisions.md) (reader of d3 from the start), [VD-52](../decisions.md) (the table with three classes), [VD-62](../decisions.md) (the short record), [VD-80](../decisions.md) (how long an old form is written beside a new one), [VD-81 and VD-82](../decisions.md) (two refusals that change what a call promises, for libraries from B1 on), [VD-86](../decisions.md) (the new pruning).
+VD-08 as assumed; the waiting-list choice of S6-T68; [VD-51](../decisions.md) (reader of d3 from the start), [VD-52](../decisions.md) (the table with three classes), [VD-62](../decisions.md) (the short record), [VD-80](../decisions.md) (how long an old form is written beside a new one), [VD-81 and VD-82](../decisions.md) (two refusals that change what a call promises, for libraries from B1 on), [VD-97](../decisions.md#asked-after-the-outside-review) (a write into a folder that is synced), [VD-86](../decisions.md) (the new pruning).
 
 ## Alternatives refused
 

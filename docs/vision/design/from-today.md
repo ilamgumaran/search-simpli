@@ -73,7 +73,7 @@
 | A new form of the state section | An older library with the table opens and searches, and refuses to update |
 | A0 to A3, B3, C1 to C3, E, F | Nothing on disk |
 | B2, kept files | Inside B1's form; must be **read** by B1's library already, so its reader **and its pruning** ship with B1 |
-| C4 vectors, D values | Older libraries *with the table* open and search; they refuse to update, and refuse a question that brings a vector ([VD-81](../decisions.md)) |
+| C4 vectors, D values | Older libraries *with the table* open and search; they refuse to update, and refuse a question that brings a vector or asks in the mode `vector` ([VD-81](../decisions.md)) |
 | d3 instead of ds | Inside B1 if VD-51 is yes; otherwise a second one-way step |
 | [Segments, removal marks] | One-way, only for an index that uses them |
 

@@ -110,7 +110,7 @@ Nobody here may choose them; the project has no one who knows the field. This is
 
 | Id | Question | Who | How it could be known | Waits for it |
 | --- | --- | --- | --- | --- |
-| VQ-200 | What taking the logarithm out of the inner loop gives | T | Step A1: `core_bench.py` before and after, on a quiet machine | Nothing; a gain is hoped for |
+| VQ-200 | What taking the logarithm out of the inner loop gives | T | Step A1: VT-TIME-01, before and after, on a quiet machine | Nothing; a gain is hoped for |
 | VQ-201 | How many scores and orders change by the one order of sums and by our own logarithm | T | Step A2: old and new side by side, all three question sets | The release of A2 |
 | VQ-202 | How many users of `both` with a path prefix there are, and whether counting over all visible files ranks better or worse there | T | The 6 `path-prefix` cases of the 58 with `field: both`; more cases must be written | VD-50 |
 | VQ-203 | Does the pack give more facts in 6,000 bytes than ten cut passages? | T | The new held-out set of at least 160 cases | Phase 1 |

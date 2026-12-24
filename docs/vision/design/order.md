@@ -6,10 +6,12 @@
 
 ```mermaid
 flowchart LR
-  A0 --> A1 --> A2 --> A3 --> E1 --> E2
+  A1 --> A2 --> A3 --> E1 --> E2
+  A0 --> C2
+  A0 --> E2
   B1 --> B2
   B2 --> D4
-  B1 --> C4
+  B2 --> C4
   A2 --> C2
   C1 --> C2 --> C3
   A3 --> D2
@@ -17,8 +19,10 @@ flowchart LR
   D3 --> D6
   A2 --> D7
   E2 --> H1
-  B3
-  F1 --> F2 --> F3
+  F1 --> F2
+  F1 --> F3
+  B3 --> F3
+  E2 --> F3
 ```
 
 ## A. The ruler (phase 0, and the ground of phases 1 to 3)
@@ -36,11 +40,11 @@ A2 is the largest single risk to today's behaviour. It can be cut in two: first 
 
 | Step | Builds | Needs | Measure, and reason to stop | Size | Opens |
 | --- | --- | --- | --- | --- | --- |
-| **B1** | Section table with a class and a form for each entry; waiting list in one place; counts; readers for all of it, kept files and d3 included; **a saved table for each older generation, written by every writer, the import too, and prune and cleanup by the nine rules from the start** ([new behaviour](store.md#2a-which-generations-stay-once-files-are-shared)), since this library may one day update a folder that B2 has written. The short record for waiting files. The two refusals of VD-81 and VD-82, if they are taken. **One-way** | VD-08, VD-51, VD-52, VD-62, VD-81, VD-82, VD-86, S6-T68's choice; S6-T48 settled | Phone base: one change under 15 MB (about 11.9 expected; plain ds would give 15.1), open and highest memory not worse, answers equal, older library refuses by name. *Stop:* memory or open worse | 1,000 to 1,400 (with d3's reader) | B2, C4, D1 |
+| **B1** | Section table with a class and a form for each entry; waiting list in one place; counts; readers for all of it, kept files and d3 included; **a saved table for each older generation, written by every writer, the import too, and prune and cleanup by the nine rules from the start** ([new behaviour](store.md#2a-which-generations-stay-once-files-are-shared)), since this library may one day update a folder that B2 has written. The short record for waiting files. The warning about a synced folder in a write's report (VD-97). The two refusals of VD-81 and VD-82, if they are taken. **In two releases** ([VD-98](../decisions.md#asked-after-the-outside-review), a working assumption): first the library that only reads the new form, one release later the one that writes it. **The second is one-way** | VD-08, VD-51, VD-52, VD-62, VD-81, VD-82, VD-86, VD-97, VD-98, S6-T68's choice; S6-T48 settled | Phone base: one change under 15 MB (about 11.9 expected; plain ds would give 15.1), open and highest memory not worse, answers equal, older library refuses by name. *Stop:* memory or open worse | 1,000 to 1,400 (with d3's reader) | B2, C4, D1 |
 | **B2** | Writer keeps unchanged files; status by counts (VD-53) | B1 | Waiting entries only: about 6.7 MB (ds). Crash and prune tests through thirty generations, with `keep_generations` 1, 2, 20 and none | 400 | D4 |
 | **B3** | `ss_open_with`, budgets, tables that are lent and given back, `ss_trim`, `ss_prepare` | S6-T48; VD-61, VD-85 | Default path byte-equal and not slower; trimmed to within 1 MiB of the base | 400 | phones |
 
-B1's reader must be complete at its first release: what it cannot read then is a second step later.
+B1's reader must be complete at its first release: what it cannot read then is a second step later. **Why the reader goes out first** (VD-98): then the release before the switch can open what the switch writes, and an app that has to go back *one* version keeps its index. Going back two versions still means building anew.
 
 ## C. Evidence (phase 1)
 
@@ -48,9 +52,9 @@ B1's reader must be complete at its first release: what it cannot read then is a
 | --- | --- | --- | --- | --- | --- |
 | **C0** | **The held-out set, at least 160 cases**, by [the method](../test-plan/data.md#d-evid-in-detail), and the plan of measuring | VD-84 | Frozen before C2 is run on it | no code | C2 |
 | **C1** | Coverage words and account, with the walk's counts of files not read put into `meta` ([what is stored](evidence.md#what-the-index-stores-of-files-it-did-not-search)); filter by exact paths, whole-folder prefix, kind, time | S7-T5 approved | Sum of states right on made folders; hidden files change no byte | 400 | C2 |
-| **C2** | `evidence_pack` for one question; pieces joined, copies joined | A2, C1, C0, VD-54, VD-83 | More facts within 6,000 bytes, beyond the 95 % interval; at 2,000 and 20,000 not worse by more than the margin the set can show, 10 points (VD-83); `search_knowledge` byte-equal and not slower. *Stop:* two honest attempts without gain | 700 | C3 |
+| **C2** | `evidence_pack` for one question; pieces joined, copies joined | A0, A2, C1, C0, VD-54, VD-83 | More facts within 6,000 bytes, beyond the 95 % interval; at 2,000 and 20,000 not worse by more than the margin the set can show, 10 points (VD-83); `search_knowledge` byte-equal and not slower. *Stop:* two honest attempts without gain | 700 | C3 |
 | **C3** | Several questions; navigation; `require_complete`; all front doors | C2 | Parity of all doors; right silence not worse | 300 | |
-| **C4** | Host vectors in the form VD-58 chooses: section, two calls, fusion at the end | B1, VD-58, VD-60, CAP-21's questions | A judged set of paraphrases better; names and numbers not worse; an index without vectors byte-equal | 1,200 | |
+| **C4** | Host vectors in the form VD-58 chooses: section, two calls, fusion at the end | A2, B2 (its writer is what leaves the text alone when only vectors are added), VD-58, VD-60, CAP-21's questions | A judged set of paraphrases better; names and numbers not worse; an index without vectors byte-equal | 1,200 | |
 
 ## D. Commerce (phase 2)
 
@@ -84,7 +88,7 @@ Asked after the [second reading](../reviews/2026-12-23-second-reading-spec-and-d
 | **A1** | Yes | Nothing |
 | **A2** | Yes, for all three fields, roots and prefix, since the outside review: its first bar ("4 units") was false, and its logarithm had no algorithm. Now the bound is proved and the logarithm was run on every argument | VD-95 (is rounding's change of order accepted) and VD-96 (the phone's share), before the first run. The count behind VQ-201: how many orders really move. It is the step's own first result, and the step may stop on it |
 | **A3** | Yes | Nothing |
-| **B1** | Yes on paper, since the third reading: before it the rules of retention lost files in four ways. They now run as [a model](../../../tests/test_vision_retention_model.py) in the repository's checks; **the engine has none of them**. It is the step with the most new behaviour where a fault loses data | A ruling on rules 6 to 9 of [2a](store.md#2a-which-generations-stay-once-files-are-shared). The true size of `meta` on a phone (VQ-211); the space for the first update (VT-STORE-22). Its task should be cut in three: table and forms, retention (the model's cases first), the short record; one release |
+| **B1** | Yes on paper, since the third reading: before it the rules of retention lost files in four ways. They now run as [a model](../../../tests/test_vision_retention_model.py) in the repository's checks; **the engine has none of them**. It is the step with the most new behaviour where a fault loses data | A ruling on rules 6 to 9 of [2a](store.md#2a-which-generations-stay-once-files-are-shared). The true size of `meta` on a phone (VQ-211); the space for the first update (VT-STORE-22). Its task is cut in three ([B1a](../tasks/B1a-section-table-and-readers.md), [B1b](../tasks/B1b-one-waiting-list-and-prune.md), [B1c](../tasks/B1c-the-switch-one-way.md)) |
 | **B2** | Yes | Nothing |
 | **B3** | Yes | The default of `question_bytes`: measured in the step (VD-85) |
 | **C0** | Method and tool, yes | The place and the persons (VD-84). The 40 to 80 hours of reading that [data](../test-plan/data.md) guesses, which nobody has promised |
@@ -108,7 +112,7 @@ Asked after the [second reading](../reviews/2026-12-23-second-reading-spec-and-d
 | --- | --- | --- | --- | --- | --- |
 | **F1** | Switch, detection, report, plain table, `adapt_equal.py` | VD-11, VD-12 | `off` byte-equal and not slower | 500 | F2 |
 | **F2** | First kernels: `find_byte` and the vector kernel of the form VD-58 chooses (`dot_f32` or `dot_i8`) | F1; VD-58 | 10 % on a named class on a real device. *Stop:* neither phone nor server gains | 400 | F3 |
-| **F3** | Threads for builds, `scan`, several indexes | F1; for sets E2 | Files and answers equal for 1 to 16 threads; highest memory within budget | 500 | |
+| **F3** | Threads for builds, `scan`, several indexes | F1; B3, whose budget bounds the threads' memory; for sets E2 | Files and answers equal for 1 to 16 threads; highest memory within budget | 500 | |
 
 ## G. Segments (phase 4 step 2): only by [its trigger](small-writes.md#step-2-segments-drawn)
 

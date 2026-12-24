@@ -1,14 +1,14 @@
 # B1b. The waiting list in one place, and a clean-up that reads tables
 
-- **Step:** B1 of the [order of work](../design/order.md), second of three parts with one release ([B1a](B1a-section-table-and-readers.md), [B1c](B1c-the-switch-one-way.md))
+- **Step:** B1 of the [order of work](../design/order.md), second of three parts, released with the third ([B1a](B1a-section-table-and-readers.md), [B1c](B1c-the-switch-one-way.md))
 - **State:** Proposed, not started
-- **Ready:** waits for B1a
+- **Ready:** waits for B1a and VD-97
 - **Depends on:** B1a
 - **Tools first:** T-08, T-09
-- **Needs from the maintainer:** what B1a needs, nothing more
-- **Size:** M to L: about 600 lines (a guess; 500 before the clean-up after a failed publish came in)
+- **Needs from the maintainer:** what B1a needs, and [VD-97](../decisions.md#asked-after-the-outside-review): is a write into a folder the host has named as synced refused? Written on the recommendation: no, it is done and its report warns. *Yes:* part 7 gives an error in place of the warning, and VT-STORE-24's mark turns round
+- **Size:** M to L: about 650 lines (a guess; 500 before the clean-up after a failed publish came in)
 - **Who:** builder Sonnet 5.6, one tester Opus 5.6; the orchestrator reviews and merges
-- **What moves:** nothing a shipped library does. The new form is written **only when a test asks for it**
+- **What moves:** one optional field of a request, `synced_paths`, and one warning, `index_in_synced_folder`, so the contracts' minor number: the maintainer's. Beside that nothing a shipped library does: the new form is written **only when a test asks for it**
 - **Phone:** no
 
 Rules that hold for every task: [here](README.md#rules-for-every-task). Decisions and what else they would mean: the table of [B1a](B1a-section-table-and-readers.md). **Which files stay: by [the nine rules in B1a](B1a-section-table-and-readers.md#the-rules-for-which-files-stay), which are those of the design's section 2a as S8-T7 wrote it.**
@@ -33,6 +33,8 @@ By [the store](../design/store.md), section 3, and the nine rules in B1a. All be
 
 **Part 6. The fresh build keeps nothing** (`indexer.buildFolderDetached` and the rebuild in one folder): it is the way out of a damaged kept file, so it writes all files anew. So does an update that could not open the generation before (`recovered: "missing_section"`). A test holds each.
 
+**Part 7. The warning about a synced folder,** by [moving an index](../design/moving-an-index.md#an-index-folder-that-is-synced-or-backed-up): `synced_paths` in the requests of `ss_apply_changes`, `ss_index_folder` and `index_status`; at most 32; compared with the index folder's real path by whole names. The warning stands in the write's report, so a host that writes first reads it first. The schemas in `contracts/tools/`, the header and the Dart package with it. `ss_status` and `ss_import_json` cannot say it, and the header says so.
+
 Traps, from S6-T68's test and the source:
 
 - The clean-up of a failed publish goes today by the names in the `MANIFEST` it meant to publish (the `errdefer` lines of `publishDecoded`). That is right while every file is new. With one kept file, a full disk at the state file would delete the current documents.
@@ -52,9 +54,10 @@ Keeping an unchanged file in the shipped writer (B2); here only a test writer do
 3. **The cases of B1a's model (VT-DOC-03), one by one and by their names there, against the engine:** a crash after every step; `keep_generations` 1, 2, 3, 20 and none; shared files; a reader on an old generation; an older library's import; a damaged table; a damaged kept file; a renaming reported as failed that was done; want of memory and of file handles in the prune. After each the folder holds exactly the files the model says.
 4. VT-STORE-11: thirty generations, a test writer that shares files up to 25 back, `keep_generations` 1, 2, 3, 20 and none and changed between calls, an import and a killed write of an older library among them. Each generation that stays, the one an import wrote in the old form among them, opens from its own table and answers as when it was current.
 5. VT-STORE-23: one byte changed in the body of a file that several generations name, for each kind: the open or the first use refuses by name, and so does the update; after `fresh` into the same folder the index opens and names no old file. One such file removed: the update writes every file anew and succeeds.
-6. VT-STORE-10: without a state file, search works and the status names the lost list with its number.
+6. VT-STORE-10: every row for the state file of [the design's table](../design/store.md#a-lost-or-damaged-list): search works, the status names the lost list with its number, missing and damaged are told apart, and no search reads the list.
 7. Every answer equal with the switch on and off, `index_status` and `list_files` in full, hidden files included.
 8. With the switch off every published byte equals `main`'s.
+9. VT-STORE-24: the warning in the report and in the status where it belongs and nowhere else; published bytes the same with it and without.
 
 ## Tests to write
 
@@ -62,7 +65,8 @@ Keeping an unchanged file in the shipped writer (B2); here only a test writer do
 | --- | --- | --- |
 | VT-STORE-04 | differential | made in the tests; D-PROSE 12,000; D-PHONE |
 | VT-STORE-07, VT-STORE-11 | crash | made in the tests; the numbered steps of T-09 |
-| VT-STORE-10 | unit | D-PHONE, state removed |
+| VT-STORE-10 | unit | D-PHONE, state removed or changed |
+| VT-STORE-24 | unit | made folders |
 | VT-STORE-23 (a kept file damaged in one byte, or removed, for each kind) | crash | made in the tests, by the test's own writer |
 
 **Tools needed first:** TB-08 ([T-08](T-08-phone-shaped-index.md)), TB-09 ([T-09](T-09-faults-for-kept-files.md)).
