@@ -11,7 +11,9 @@ import collections
 import io
 import json
 import os
+import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -117,6 +119,71 @@ class JoinTests(unittest.TestCase):
         self.assertEqual((found["differ"], found["order"], found["scores"], found["short"]), (1, 1, 0, 0))
 
 
+def pages(*files_of_each_page):
+    """A stand-in for `list-files`: one call, one page."""
+    left = list(files_of_each_page)
+
+    def run(argv, **_):
+        files = [{"path": p, "size": 1, "chunks": 1} for p in left.pop(0)]
+        page = {"files": files, "next_cursor": "1:1" if left else None}
+        return subprocess.CompletedProcess(argv, 0, json.dumps(page).encode(), b"")
+
+    return run
+
+
+class UnseenFaultTests(unittest.TestCase):
+    """Rulings 15 and 16: what no engine is needed for."""
+
+    def test_a_folder_is_the_first_one_however_deep_the_file(self) -> None:
+        parts = cut_collection.cut(["a/b/c/x.md", "a/d/y.md", "a/z.md", "b/q.md"], 7, "folder", 1)
+        self.assertEqual(parts[:2], [["a/b/c/x.md", "a/d/y.md", "a/z.md"], ["b/q.md"]])
+
+    def test_every_page_of_the_list_is_counted(self) -> None:
+        with mock.patch.object(cut_collection.subprocess, "run", pages(["a.md"], ["b.md"])):
+            found = cut_collection.listed("searchd", Path("index"))
+        self.assertEqual(sorted(key[0] for key in found), ["a.md", "b.md"])
+
+    def test_a_score_one_bit_off_differs(self) -> None:
+        above = struct.unpack(">f", struct.pack(">I", struct.unpack(">I", struct.pack(">f", 3.0))[0] + 1))[0]
+        self.assertEqual(cut_collection.kind_of([hit("a.md", 3.0)], [hit("a.md", above)]), "scores")
+
+    def test_a_passage_held_twice_is_a_difference_of_files(self) -> None:
+        whole = [hit("a.md", 3.0), hit("b.md", 2.0)]
+        self.assertEqual(cut_collection.kind_of(whole, [whole[0], whole[0], whole[1]]), "files")
+
+    def test_a_joined_list_longer_than_the_whole_s_is_counted(self) -> None:
+        both = [hit("a.md", 3.0), hit("b.md", 2.0)]
+        found = cut_collection.count([both[:1]], [[both]])
+        self.assertEqual((found["short"], found["long"]), (0, 1))
+
+    def test_a_refused_answer_is_not_taken(self) -> None:
+        question = [cut_collection.comparer.Question("q1", "zq", "", "a/")]
+        for line in (b'{"result":{"isError":true,"results":[]}}', b'{"error":{"code":-1}}'):
+            with mock.patch.object(cut_collection.comparer, "rpc_session", lambda *a, **k: ([line], 0)):
+                with self.assertRaisesRegex(cut_collection.comparer.Incomplete, "q1 was refused"):
+                    cut_collection.ask("searchd", Path("index"), question)
+
+    def failing(self, problem: Exception) -> tuple[int, str]:
+        out = io.StringIO()
+
+        def run(args, out):
+            raise problem
+
+        with mock.patch.object(cut_collection, "run", run):
+            status = cut_collection.main(["--searchd", "s", "--work", "w", "--queries", "D-J2"], out)
+        return status, out.getvalue()
+
+    def test_the_text_of_an_unforeseen_error_is_not_printed(self) -> None:
+        status, out = self.failing(RuntimeError("zq-words of a question"))
+        self.assertEqual(status, 2)
+        self.assertIn("INCOMPLETE: RuntimeError at ", out)
+        self.assertNotIn("zq-words", out)
+
+    def test_an_error_of_the_system_names_no_path(self) -> None:
+        status, out = self.failing(PermissionError(13, "Permission denied", "zq-name.md"))
+        self.assertEqual((status, out), (2, "INCOMPLETE: PermissionError: Permission denied\n"))
+
+
 FOLDER = {
     "shelf/quill.md": "# Quill\n\nThe quillard ledger lists vorbelin entries.\n",
     "shelf/plan.md": "# Day plan\n\nPlumbex and tarnish are listed twice. The ledger stays open.\n",
@@ -125,8 +192,9 @@ FOLDER = {
     "cellar/rack.md": "# Rack\n\nquillard quillard tarnish plumbex.\n",
     "cellar/old.md": "# Old\n\nThe tarnoz ledger and vorbelot.\n",
     "top.md": "# Top\n\nA ledger of plumbex lies on top.\n",
+    "shelf/deep/walk.md": "# Walk\n\nShe walked to the harbour with the lanterns.\n",
 }
-QUERIES = ["quillard", "ledger", "plumbex tarnish", "tarnoz ledger", "vorbelin", "zzlorp"]
+QUERIES = ["quillard", "ledger", "plumbex tarnish", "tarnoz ledger", "vorbelin", "zzlorp", "walking lantern"]
 
 
 class RunTests(unittest.TestCase):
@@ -168,7 +236,7 @@ class RunTests(unittest.TestCase):
         self.assertIn("one part (the stand-in's own order): differ 0,", out)
         for rule in cut_collection.RULES:
             for n in (1, 2, 7):
-                self.assertRegex(out, rf"cut-{rule}-{n}: parts {n},.*files counted 7\+0 = whole; questions 6; ")
+                self.assertRegex(out, rf"cut-{rule}-{n}: parts {n},.*files counted 8\+0 = whole; questions 7; ")
             self.assertRegex(out, rf"cut-{rule}-1: .* differ 0,")
         self.assertRegex(out, r"cut-random-7: .* differ [1-9]")
         self.assertNotIn("quillard", out)
@@ -176,7 +244,7 @@ class RunTests(unittest.TestCase):
     def test_doubles_an_empty_part_and_another_analyser(self) -> None:
         status, out = self.cutter("--parts", "2", "--rule", "random", "--double", "--empty", "--other-analyser")
         self.assertEqual(status, 0, out)
-        self.assertRegex(out, r"cut-random-2: parts 3, .*doubled 1; part [01] analyzer v1; files counted 7\+1 = whole")
+        self.assertRegex(out, r"cut-random-2: parts 3, .*doubled 1; part [01] analyzer v1; files counted 8\+1 = whole")
 
     def test_a_damaged_part_is_named_and_not_joined(self) -> None:
         status, out = self.cutter("--parts", "2", "--rule", "uneven", "--damage")
@@ -194,7 +262,7 @@ class RunTests(unittest.TestCase):
         with mock.patch.object(cut_collection, "lay_out", losing):
             status, out = self.cutter("--parts", "2", "--rule", "uneven")
         self.assertEqual(status, 1, out)
-        self.assertRegex(out, r"cut-uneven-2: FILES WRONG \(1\): lost: ")
+        self.assertRegex(out, r"cut-uneven-2: FILES WRONG \(1\): ")
 
     def test_one_part_that_does_not_answer_as_the_whole_stops_the_run(self) -> None:
         real = cut_collection.lay_out
@@ -216,6 +284,114 @@ class RunTests(unittest.TestCase):
         status, out = self.cutter(queries=nothing)
         self.assertEqual(status, 2, out)
         self.assertIn("finds nothing", out)
+
+    def test_a_damaged_part_is_never_asked(self) -> None:
+        real, asked = cut_collection.ask, []
+
+        def spy(searchd, index, questions):
+            asked.append(index.name)
+            return real(searchd, index, questions)
+
+        with mock.patch.object(cut_collection, "ask", spy):
+            status, out = self.cutter("--parts", "2", "--rule", "uneven", "--damage")
+        self.assertEqual(status, 2, out)
+        self.assertEqual(asked, ["index-whole", "index-one-part"])
+        self.assertNotIn("INCOMPLETE", out)
+
+    def test_analyzer_v1_is_given_to_one_part_and_to_no_other_index(self) -> None:
+        real, given = cut_collection.build, []
+
+        def spy(searchd, folder, index, extra):
+            given.append((index.name, extra))
+            return real(searchd, folder, index, extra)
+
+        with mock.patch.object(cut_collection, "build", spy):
+            status, out = self.cutter("--parts", "2", "--rule", "random", "--other-analyser")
+        self.assertEqual(status, 0, out)
+        self.assertEqual([name[:6] for name, extra in given if extra], ["index-"])
+        self.assertEqual([extra for _, extra in given if extra], [["--analyzer", "v1"]])
+        self.assertNotIn(given[[bool(e) for _, e in given].index(True)][0], ("index-whole", "index-one-part"))
+
+    def test_a_list_of_more_than_five_is_asked_whole(self) -> None:
+        index = Path(tempfile.mkdtemp(dir=self.scratch.name)) / "index"
+        cut_collection.build(self.binary, self.folder, index, [])
+        question = [cut_collection.comparer.Question("q1", "ledger plumbex", "", "shelf/")]
+        self.assertGreater(len(cut_collection.ask(self.binary, index, question)[0]), 5)
+
+    def test_the_control_row_reads_the_one_part_s_own_index(self) -> None:
+        real = cut_collection.ask
+
+        def nothing_from_one_part(searchd, index, questions):
+            lists = real(searchd, index, questions)
+            return [[] for _ in lists] if index.name == "index-one-part" else lists
+
+        with mock.patch.object(cut_collection, "ask", nothing_from_one_part):
+            status, out = self.cutter("--parts", "1", "--rule", "uneven")
+        self.assertEqual(status, 0, out)
+        self.assertRegex(out, r"one part \(the stand-in's own order\): differ [1-9]")
+
+    def test_a_file_the_whole_does_not_list_is_neither_cut_nor_counted(self) -> None:
+        folder = Path(tempfile.mkdtemp(dir=self.scratch.name))
+        (folder / "a").mkdir()
+        (folder / ".hidden").mkdir()
+        (folder / "a" / "kept.md").write_text("# Kept\n\nA quillard.\n", encoding="utf-8")
+        (folder / "a" / "also.md").write_text("# Also\n\nA ledger.\n", encoding="utf-8")
+        (folder / ".hidden" / "note.md").write_text("# Hidden\n\nA quillard.\n", encoding="utf-8")
+        (folder / "a" / "blob.bin").write_bytes(bytes(range(256)) * 4)
+        for seed in ("1", "2", "3", "4"):
+            out = io.StringIO()
+            status = cut_collection.main(
+                ["--searchd", self.binary, "--work", tempfile.mkdtemp(dir=self.scratch.name), "--folder", str(folder),
+                 "--queries", str(self.queries), "--parts", "2", "--rule", "folder", "--double", "--seed", seed], out)
+            listed = int(re.search(r"; files (\d+);", out.getvalue()).group(1))
+            self.assertEqual(status, 0, out.getvalue())
+            self.assertLess(listed, 4)
+            self.assertIn(f"largest {listed}; doubled 1; files counted {listed}+1 = whole", out.getvalue()
+                          .replace("parts 2, with files 2, largest", "parts 2, largest"))
+
+    def test_wrongly_counted_names_go_to_a_file_and_not_to_the_output(self) -> None:
+        real = cut_collection.lay_out
+
+        def losing(folder, files, target):
+            real(folder, files[1:] if target.name == "part-0" else files, target)
+
+        work = Path(tempfile.mkdtemp(dir=self.scratch.name))
+        out = io.StringIO()
+        with mock.patch.object(cut_collection, "lay_out", losing):
+            status = cut_collection.main(["--searchd", self.binary, "--work", str(work), "--folder", str(self.folder),
+                                          "--queries", str(self.queries), "--parts", "2", "--rule", "uneven"], out)
+        self.assertEqual(status, 1, out.getvalue())
+        self.assertNotIn(".md", out.getvalue())
+        names_of = (work / "cut-uneven-2-files-wrong.txt").read_text(encoding="utf-8")
+        self.assertRegex(names_of, r"^lost: \('[a-z/]+\.md', \d+, \d+\)\n$")
+
+    def test_a_part_with_another_text_under_the_same_path_is_counted_wrong(self) -> None:
+        real = cut_collection.lay_out
+
+        def changing(folder, files, target):
+            real(folder, files, target)
+            if target.name == "part-0":
+                (target / files[0]).write_text("# Other\n\nquillard\n", encoding="utf-8")
+
+        with mock.patch.object(cut_collection, "lay_out", changing):
+            status, out = self.cutter("--parts", "2", "--rule", "uneven")
+        self.assertEqual(status, 1, out)
+        self.assertIn("cut-uneven-2: FILES WRONG (2)", out)
+
+    def test_work_inside_the_folder_is_refused_and_nothing_is_made(self) -> None:
+        out = io.StringIO()
+        for work in (self.folder, self.folder / "shelf" / "zq-work"):
+            status = cut_collection.main(["--searchd", self.binary, "--work", str(work), "--folder", str(self.folder),
+                                          "--queries", str(self.queries)], out)
+            self.assertEqual(status, 2, out.getvalue())
+        self.assertIn("INCOMPLETE: --work lies inside --folder", out.getvalue())
+        self.assertFalse((self.folder / "shelf" / "zq-work").exists())
+
+    def test_a_control_that_differs_says_stop_even_when_a_door_refused(self) -> None:
+        with mock.patch.object(cut_collection.comparer, "compare", lambda *a, **k: (2, 1, {"x": [0, 0, 0, 1, 0]})):
+            status, out = self.cutter("--parts", "2")
+        self.assertEqual(status, 1, out)
+        self.assertIn("STOP: one part with everything does not answer as the whole does", out)
 
     def test_a_work_folder_that_is_not_empty_is_refused(self) -> None:
         work = Path(tempfile.mkdtemp(dir=self.scratch.name))

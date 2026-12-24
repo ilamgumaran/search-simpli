@@ -8,9 +8,13 @@ files, the rest dealt to the others), builds each part and the whole with
 `searchd index --filename-index`, and shows with whole answers that today's
 lists do not join.
 
-First (ruling 8) the whole is compared, on every door `compare_answers.py`
-asks, with one part that holds everything. Then, for every cut, the files of
-the parts are counted against the files of the whole (`list-files`), every
+First (ruling 8) the whole is compared with one part that holds everything, on
+what `compare_answers.py` asks of a named set: `query`, `evidence`, `search`,
+`find`, `serve` and `mcp` (not `outline`, `read-span`, `profile`,
+`folder-profile`, `list-files`, `roots`, `read_chunk`, `list_sources`,
+`index_status` or the C library). The files cut are those the whole's index
+lists. Then, for every cut, the files of the parts, each by path, size and
+passages, are counted against the whole's (`list-files`), every
 question is asked in `content` mode of each part and of the whole
 (`search_knowledge`), and a plain stand-in join, no part of the engine, takes
 the parts' lists, sorts by the BM25 score from high to low, then by path, then
@@ -18,7 +22,8 @@ by first line, and cuts at k = 10. Each question whose joined list differs from
 the whole's is counted once, in the first of: `files` (the files of the list,
 counted, differ), `passages` (same files, other passages of them), `order`
 (same passages, another order), `scores` (same order, a score differs in its
-f32 bits). `short` counts joined lists shorter than the whole's. The row
+f32 bits). `short` and `long` count joined lists shorter and longer than the
+whole's. The row
 `one part` is the join of one part's lists: what the stand-in's own order of
 equal scores makes differ.
 
@@ -31,7 +36,10 @@ Usage:
 `--double` copies one file into a second part; `--empty` adds one empty part;
 `--other-analyser` builds one part with `--analyzer v1`; `--damage` changes one
 byte in a copy of one part's index, which is then named as failing and its cut
-is not joined. No question's text and no answer is printed.
+is not joined. No question's text, no answer and no name of a file of the
+folder is printed; the names of wrongly counted files go to a file in `--work`.
+`--work` keeps a full copy of the folder for every cut and one more; nothing
+removes them. It may not lie inside `--folder`.
 
 Exit status: 0 every cut was made and measured (a difference of a joined list
 is not judged), 1 the files of a cut's parts are not the whole's, or one part
@@ -146,7 +154,7 @@ def kind_of(whole: list, joined: list) -> str | None:
 
 def count(whole: list[list], per_part: list[list[list]]) -> dict[str, int]:
     """Over all questions: `whole[q]` and `per_part[p][q]` are lists of hits."""
-    found = dict.fromkeys(("differ", *KINDS, "short"), 0)
+    found = dict.fromkeys(("differ", *KINDS, "short", "long"), 0)
     for q, expected in enumerate(whole):
         joined = join([lists[q] for lists in per_part])
         kind = kind_of(expected, joined)
@@ -154,6 +162,7 @@ def count(whole: list[list], per_part: list[list[list]]) -> dict[str, int]:
             found["differ"] += 1
             found[kind] += 1
         found["short"] += len(joined) < len(expected)
+        found["long"] += len(joined) > len(expected)
     return found
 
 
@@ -168,7 +177,7 @@ def build(searchd: str, folder: Path, index: Path, extra: list[str]) -> None:
 
 
 def listed(searchd: str, index: Path) -> collections.Counter:
-    """The files an index lists, every page of them."""
+    """The files an index lists, every page: (path, size, passages)."""
     found: collections.Counter = collections.Counter()
     cursor = None
     while True:
@@ -178,7 +187,7 @@ def listed(searchd: str, index: Path) -> collections.Counter:
         if done.returncode != 0:
             raise comparer.Incomplete(f"list-files ended {done.returncode}: {index.name}")
         page = json.loads(done.stdout)
-        found.update(f["path"] for f in page["files"])
+        found.update((f["path"], f["size"], f["chunks"]) for f in page["files"])
         cursor = page["next_cursor"]
         if not cursor:
             return found
@@ -216,7 +225,7 @@ def damage(index: Path, copy: Path) -> str:
     return target.name
 
 
-def whole_against_one(args, whole: tuple[Path, Path], one: tuple[Path, Path], questions: list, out) -> bool:
+def whole_against_one(args, whole: tuple[Path, Path], one: tuple[Path, Path], questions: list, out) -> tuple:
     """Ruling 8: every answer of the whole and of one part with everything."""
     answers = {}
     for name, (folder, index) in (("whole", whole), ("one part", one)):
@@ -228,9 +237,7 @@ def whole_against_one(args, whole: tuple[Path, Path], one: tuple[Path, Path], qu
     aside = ", ".join(args.may_differ) or "none"
     print(f"whole against one part with everything: answers {total}, differing {differing}, "
           f"refused {refused}, fields set aside: {aside}", file=out)
-    if refused:
-        raise comparer.Incomplete("a door refused an answer of the whole or of one part")
-    return differing == 0
+    return differing, refused
 
 
 # ------------------------------------------------------------------- run ----
@@ -255,7 +262,8 @@ def load(args, work: Path):
 def one_cut(args, work: Path, folder: Path, questions: list, whole_files, whole_lists, rule: str, n: int, out) -> int:
     name = f"cut-{rule}-{n}"
     base = work / name
-    parts = cut(files_of(folder), n, rule, args.seed)
+    keys = {key[0]: key for key in whole_files}
+    parts = cut(sorted(keys), n, rule, args.seed)
     doubled = [double(parts, args.seed)] if args.double else []
     if args.empty:
         parts.append([])
@@ -266,9 +274,10 @@ def one_cut(args, work: Path, folder: Path, questions: list, whole_files, whole_
         indexes.append(base / f"index-{i}")
         build(args.searchd, base / f"part-{i}", indexes[i], ["--analyzer", "v1"] if i == other else [])
     built = [digests(index) for index in indexes]
-    wrong = check_files(whole_files, [listed(args.searchd, i) for i in indexes], doubled)
+    wrong = check_files(whole_files, [listed(args.searchd, i) for i in indexes], [keys[f] for f in doubled])
     if wrong:
-        print(f"{name}: FILES WRONG ({len(wrong)}): " + "; ".join(wrong[:5]), file=out)
+        (work / f"{name}-files-wrong.txt").write_text("\n".join(wrong) + "\n", encoding="utf-8")
+        print(f"{name}: FILES WRONG ({len(wrong)}): the names are in {name}-files-wrong.txt in --work", file=out)
         return 1
     sizes = [len(p) for p in parts]
     shape = f"parts {len(parts)}, with files {sum(1 for s in sizes if s)}, largest {max(sizes)}"
@@ -296,6 +305,8 @@ def one_cut(args, work: Path, folder: Path, questions: list, whole_files, whole_
 
 def run(args, out) -> int:
     work = Path(args.work).resolve()
+    if args.folder and Path(args.folder).resolve() in (work, *work.parents):
+        raise comparer.Incomplete("--work lies inside --folder")
     if work.exists() and any(work.iterdir()):
         raise comparer.Incomplete(f"not empty: {work}")
     work.mkdir(parents=True, exist_ok=True)
@@ -307,12 +318,15 @@ def run(args, out) -> int:
     lay_out(folder, files, work / "one-part" / "folder")
     for side, source in (("whole", folder), ("one-part", work / "one-part" / "folder")):
         build(args.searchd, source, work / f"index-{side}", [])
-    print(f"seed {args.seed}; files {len(files)}; questions {len(questions)}; k {K}", file=out)
-    if not whole_against_one(args, (folder, work / "index-whole"),
-                             (work / "one-part" / "folder", work / "index-one-part"), questions, out):
+    whole_files = listed(args.searchd, work / "index-whole")
+    print(f"seed {args.seed}; files {len(whole_files)}; questions {len(questions)}; k {K}", file=out)
+    differing, refused = whole_against_one(args, (folder, work / "index-whole"),
+                                           (work / "one-part" / "folder", work / "index-one-part"), questions, out)
+    if differing:
         print("STOP: one part with everything does not answer as the whole does", file=out)
         return 1
-    whole_files = listed(args.searchd, work / "index-whole")
+    if refused:
+        raise comparer.Incomplete("a door refused an answer of the whole or of one part")
     whole_lists = ask(args.searchd, work / "index-whole", questions)
     if not any(whole_lists):
         raise comparer.Incomplete("the whole finds nothing for any question")
@@ -356,8 +370,8 @@ def main(argv: list[str] | None = None, out=None) -> int:
         print(f"INCOMPLETE: {problem}", file=out)
     except subprocess.TimeoutExpired:  # its message would print the command, question and all
         print("INCOMPLETE: a program did not end in time", file=out)
-    except OSError as problem:
-        print(f"INCOMPLETE: {type(problem).__name__}: {problem}", file=out)
+    except OSError as problem:  # its message would print a path
+        print(f"INCOMPLETE: {type(problem).__name__}: {problem.strerror}", file=out)
     except Exception as problem:  # any other message may hold a question or an answer
         where = traceback.extract_tb(problem.__traceback__)[-1]
         print(f"INCOMPLETE: {type(problem).__name__} at {Path(where.filename).name}:{where.lineno}", file=out)
