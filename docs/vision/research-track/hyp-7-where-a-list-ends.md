@@ -114,7 +114,7 @@ Added, since it is the one automatic cut with an exact public rule, and the near
 | **text** | The repository's own, [`judgments.json`](../../../fixtures/text-search/judgments.json), 270 files, 16 kinds | The passage is of the named file and holds one of the answer's ranges **whole**. A range marked stale is not right | 181, of which 12 have no answer. The form `question` decides; the form `query` is shown |
 | **tamil** | The public Tamil set of S9-T15 (on its own branch), outside the repository | The judged document. 201 judgements for 200 questions, so mostly **one** right result | 200 |
 
-**The halves.** SHA-256 of the UTF-8 text `hyp-7|<set>|<id>`, with the set's name as in the table; the last bit of the first byte: 0 is the **choosing** half, 1 the **judged** half. No set's own marks of tuning and held out are used. Of the judged half only totals are printed, never a row or an id. *Steps D6 and D7 of the plan want a half of the product set unseen. If this run comes first, theirs must be drawn knowing it.*
+**The halves.** SHA-256 of the UTF-8 text of the question's id; its first hex digit: 0 to 7 is the **choosing** half (`A` in the run files), 8 to f the **judged** half (`B`). *(Changed at the orchestrator's review, 24 December 2026, before any cut was worked on any list: the files of lists were ruled with this rule while this page was being written, and one rule is better than two. No result existed under either.)* No set's own marks of tuning and held out are used. Of the judged half only totals are printed, never a row or an id. *Steps D6 and D7 of the plan want a half of the product set unseen. If this run comes first, theirs must be drawn knowing it.*
 
 **What an unjudged result counts as, both ways:**
 
@@ -175,8 +175,8 @@ Three aims, one for each step of [the setting](../design/where-a-list-ends.md#th
 ## What the run needs from the engine
 
 - **The first 100 with scores:** given today.
-- **The unit of (e):** not given. The program works it out from the index's own passages with the reference in Python, `src/search_platform/`, as the engine does: its words, its forms, its `N` and `d`.
-- **It must prove that first.** For every result of every question the same program works out the score again. Equal means apart by no more than one part in 100,000, since the reference counts in binary64 and the engine in binary32. And no text part may be above 2.2 × `held`, plus a 65,536th for rounding. **One failure on a set, and (e) and (eb) are not judged on it;** the rest goes on, and the report says so.
+- **The unit of (e):** not given by the released engine. *(Changed at the orchestrator's review, 24 December 2026, before any run.)* It is taken from a **scratch build of the engine itself** (task S8-T22), which prints `held` and `asked` beside an answer that is otherwise equal, byte for byte, to the released engine's. The engine's own counts and weights are nearer to the truth than a second hand's working of them; the reference in Python is not used.
+- **It must prove that first.** For every question of a set, the scratch build's answer with the added members taken out is equal to the released build's; and no result's lexical score is above the ceiling that the same task defines and shows for it. **One failure on a set, and (e) and (eb) are not judged on it;** the rest goes on, and the report says so.
 
 ## What each result would mean
 
