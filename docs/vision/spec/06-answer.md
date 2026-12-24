@@ -1,0 +1,113 @@
+# Part 6. The answer
+
+**Status: Proposed.** Part of the [draft specification](README.md). Nothing here binds a build.
+
+An answer has two halves. The first is the list: which places in which documents, in which order, and where each came from. The second is the report on the search itself: how many parts were asked, which did not answer, and whether those could have changed the list. The second half is what
+tells "there is nothing" from "nothing was found where we could look". An answer without it is not an answer under this specification.
+
+## 1. The list
+
+**SPEC-ANSWER-01.** An answer MUST have the form of [`answer.schema.json`](schemas/answer.schema.json), the same from a leaf and from a merger.
+*Why:* a parent need not know which of the two it spoke to; so any depth of tree works.
+*Test:* V-MSG-006, `test_the_model_writes_answers_its_own_schema_takes`.
+
+**SPEC-ANSWER-02.** Hits MUST stand in one list for each channel the plan asks, `words` or `vectors`, in the order of SPEC-MERGE-02.
+*Why:* the two kinds of score have no common measure.
+*Test:* V-MSG-051, V-TREE-027.
+
+**SPEC-ANSWER-03.** An answer MUST repeat the `plan_id` it was computed under, and an asker MUST drop an answer that names another.
+*Why:* "same plan, same data, same answer" can only be checked if the answer says which plan.
+*Test:* V-MSG-006 for the field; that an asker drops it is not testable by vector, and is tried by a hostile leaf in a trial network.
+
+**SPEC-ANSWER-04.** The partitions that hits refer to MUST stand once, in a table sorted by identity, and a hit MUST name its partition by its row there.
+*Why:* identities are long. With them a hit takes about 400 bytes of JSON, without them about 150 (the vision's arithmetic).
+*Test:* V-MSG-047, V-MSG-048.
+
+**SPEC-ANSWER-05.** Every hit MUST carry the document's key and hash, the passage's number, the lines when the document has lines, its score, its order values, its group if the plan caps by group, and in the list of words the evidence of rule 07.
+*Why:* this is the origin down to the place in the document, and all a merger needs to put the hit in order.
+*Test:* V-MSG-006, V-MSG-052, V-MSG-053.
+
+**SPEC-ANSWER-06.** Every row of the table MUST name the partition, its owner, the instance that served it, the owner's term and sequence number, and the age of the copy.
+*Why:* who says so, from which state, and how fresh: the three questions a careful reader asks of a source.
+*Test:* V-MSG-006.
+
+**SPEC-ANSWER-07.** The evidence MUST hold, for every word of the plan found, its group, its number in the group and its count, with the lengths of the fields, so that anyone holding the plan can compute the score again; an asker SHOULD do so and MUST drop a hit whose score its own counts do not give.
+*Why:* a wrong or invented score is found by arithmetic. Invented **counts** are not; for that there is the signed text (SPEC-RIGHTS-17).
+*Test:* V-REC-001 to V-REC-003.
+
+**SPEC-ANSWER-08.** `also_at` MUST name the other partitions in which the same result was seen, the first eight by their bytes.
+*Why:* the reader should learn that a file lies in three places. The list holds what was *seen*: a copy cut at a lower level is not in it.
+*Test:* V-TREE-008.
+
+**SPEC-ANSWER-09.** `exact` MUST be true if and only if `why_not_exact` is empty, and that list MUST hold every reason that applies of: `approximate`, `cap_ran_out`, `fewer_than_k`, `moved`, `ranks_only`, `repeat_dropped`, `rescored`, `unlike_doubles`.
+*Why:* a bare "not exact" cannot be acted on. `exact` speaks of the parts that **answered**; what the others might have changed is rule 15.
+*Test:* V-MSG-046, V-PAGE-004, V-TREE-013, V-UNL-001.
+
+| Reason | Said by | Means |
+| --- | --- | --- |
+| `approximate` | a leaf | Candidates were found by a method that may miss some, such as a graph of vectors |
+| `fewer_than_k` | leaf or merger | It sent fewer than it had, on request or for lack of room |
+| `rescored`, `ranks_only` | a merger | Parts came from an unlike engine |
+| `unlike_doubles` | a merger | Two copies of one result claim different scores or groups. No honest pair does |
+| `cap_ran_out`, `moved`, `repeat_dropped` | the asker | See [part 7](07-merging.md) |
+
+## 2. The completeness report
+
+**SPEC-ANSWER-10.** The report MUST count every partition the question was to cover in exactly one of ten states, and `known` MUST be their sum (assumes VD-04 as recommended).
+*Why:* a sum that must hold leaves no room for a part to go missing quietly.
+*Test:* V-COVER-001, V-COVER-002, V-COVER-007, V-COVER-008, V-MSG-044, V-MSG-050.
+
+| State | Means | Missing? |
+| --- | --- | --- |
+| `answered` | Searched whole | no |
+| `skipped` | Shown to hold nothing that can match | no |
+| `partial` | Searched in part, then stopped | yes |
+| `not_asked` | Left out by choice, such as a router's | yes |
+| `too_old` | Its copy did not meet the demand for freshness | yes |
+| `late` | Asked; no answer in time | yes |
+| `unreachable` | Nobody holding it could be reached | yes |
+| `refused` | Would not answer | yes |
+| `mismatch` | Could not run this plan or speak this protocol | yes |
+| `invalid` | What it sent broke a rule of this specification | yes |
+
+**SPEC-ANSWER-11.** A merger MUST add its children's numbers state by state, together with the documents known and covered, and its own.
+*Why:* the report at the top is then true for the whole tree, and does not depend on its shape.
+*Test:* V-COVER-001, V-COVER-002.
+
+**SPEC-ANSWER-12.** `map_complete` MUST be false when the sender knows, or cannot rule out, that partitions of the asked collection exist which it does not know, and an application MUST NOT then show a share of the whole.
+*Why:* a percentage of an unknown number is invented.
+*Test:* not testable by vector: what an instance cannot know is not in its input. A reviewer asks where the map came from; the model joins the flag by "all must be true".
+
+**SPEC-ANSWER-13.** `data_digest` MUST be the sum, modulo 2^256, of the SHA-256 of `[partition, term, sequence, "whole"]` in canonical form over the partitions in state `answered`.
+*Why:* it says in 32 bytes which state of which data was searched. **Two answers with the same `plan_id` and the same `data_digest`, and nothing `partial`, must hold the same lists, byte for byte.** That makes the second principle something anyone can check on two messages. A sum does not depend on the order.
+*Test:* V-COVER-001, V-COVER-002, V-PAGE-003.
+
+**SPEC-ANSWER-14.** `missing` MUST name the first 32 missing partitions by their bytes, each with its state and the most a hit of it could score, and `missing_bound` MUST be the largest such bound over all missing partitions, named or not.
+*Why:* the list is for people and is cut; the bound is for the next rule and must not be.
+*Test:* V-COVER-003, V-COVER-009, V-MSG-045.
+
+**SPEC-ANSWER-15.** Whether the missing parts could have changed the list MUST be worked out and MUST NOT be guessed: `no` if nothing is missing and the map is complete, or if the list is full, the order begins with the score or its step, and `missing_bound` lies strictly below the last hit's score or step; `no_as_of_cards` if that holds only by a bound taken from a card; `yes` in every other case, and always for vectors.
+*Why:* "3 of 40 did not answer" alarms; "and none of them could have reached this list" settles it, when it is true. A card may be older than its partition, so what rests on one is said to.
+*Test:* V-COVER-003 to V-COVER-006, V-COVER-010, V-COVER-013, `test_the_flag_no_is_never_wrong`.
+
+The bound of a missing part is that of SPEC-SCORE-12 when nothing else is known. From the plan alone it is generous, and will often give `yes` where a card would give `no_as_of_cards`. How often is not known ([VQ-103](open-questions.md)).
+
+**SPEC-ANSWER-16.** An answer MUST say `undisclosed: possible` whenever the asker's rights are not known to cover everything in the partitions asked, whether or not anything was in fact hidden, and MUST NOT say that something *was* hidden.
+*Why:* two principles meet here: nothing is missing in silence, and a hidden document must leave no trace. Read to the letter they contradict each other. The way out is to speak of the asker's rights, which the asker may know, and never of the documents, which he may not.
+*Test:* V-TREE-023, `test_hidden_documents_change_not_one_byte`. That the flag itself is set from the rights is not testable by vector, and is asked in review.
+
+**SPEC-ANSWER-17.** An application that shows or passes on an empty list MUST keep apart "nothing matches in all that was asked" and "nothing was found in what answered", and for a language model MUST say it as a sentence.
+*Why:* a model that reads an empty list as "does not exist" will tell a person so.
+*Test:* V-COVER-011, V-COVER-012 for the difference in the message; the sentence is not testable by vector, and is checked in the application's own tests.
+
+## If VD-04 is decided otherwise
+
+If a missing part should fail the whole question, the message stays and the asker turns any missing state into an error (`require_complete` in the vision). If missing parts need not be told, rules 10 to 17 fall, and with them the third principle.
+
+## What changed from the outline
+
+- Two states are new, `partial` and `invalid`. The independent reading found the sum left cases out; a part searched by half, or one whose answer was thrown away, had no place.
+- The yes-or-no `missing_could_change_answer` has three values, because a bound from an old card is weaker than one from the plan.
+- `data_digest` is new. The age of the word counts left the answer: the asker made the plan and knows it.
+
+**Weakest point, by its author.** The report is only as honest as those who write it. A merger that lies about a child it never asked is caught only if the child, or a second path, is asked. And `undisclosed: possible` will stand in most answers of a shared collection, where people may stop reading it.

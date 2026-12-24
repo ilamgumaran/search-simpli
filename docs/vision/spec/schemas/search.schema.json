@@ -1,0 +1,801 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.local/vision/spec/search.schema.json",
+ "title": "search",
+ "description": "The question. Draft, Proposed.",
+ "type": "object",
+ "required": [
+  "type",
+  "protocol",
+  "id",
+  "plan_id",
+  "plan",
+  "cover",
+  "fresh",
+  "reach",
+  "time_ms",
+  "depth_left",
+  "beat",
+  "rights"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "type": {
+   "const": "search"
+  },
+  "protocol": {
+   "type": "string",
+   "minLength": 3,
+   "maxLength": 9,
+   "pattern": "^[0-9]{1,4}\\.[0-9]{1,4}$"
+  },
+  "id": {
+   "type": "string",
+   "description": "The asker's name for this exchange.",
+   "minLength": 1,
+   "maxLength": 64,
+   "pattern": "^[A-Za-z0-9_-]+$"
+  },
+  "plan_id": {
+   "type": "string",
+   "description": "Thirty-two bytes in hexadecimal.",
+   "minLength": 64,
+   "maxLength": 64,
+   "pattern": "^[0-9a-f]{64}$"
+  },
+  "plan": {
+   "$ref": "#/$defs/plan"
+  },
+  "cover": {
+   "type": "array",
+   "description": "The partitions this instance must answer for, and no others.",
+   "minItems": 1,
+   "maxItems": 100000,
+   "items": {
+    "type": "string",
+    "description": "A partition's identity, compared by its UTF-8 bytes.",
+    "minLength": 1,
+    "maxLength": 128
+   }
+  },
+  "fresh": {
+   "type": "object",
+   "required": [
+    "kind"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "enum": [
+      "any",
+      "max_age",
+      "at_least"
+     ]
+    },
+    "seconds": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 9007199254740991
+    },
+    "at_least": {
+     "type": "object",
+     "description": "For each partition named: [term, sequence].",
+     "additionalProperties": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      }
+     }
+    }
+   }
+  },
+  "reach": {
+   "enum": [
+    "routed",
+    "all",
+    "wide"
+   ]
+  },
+  "time_ms": {
+   "type": "integer",
+   "description": "Time left, in milliseconds. A duration, not a clock time.",
+   "minimum": 0,
+   "maximum": 86400000
+  },
+  "depth_left": {
+   "type": "integer",
+   "minimum": 0,
+   "maximum": 16
+  },
+  "beat": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "title": "binary32",
+   "minimum": 0,
+   "maximum": 1.152921504606847e+18,
+   "description": "A score already reached by k hits. Hits strictly below may be left out."
+  },
+  "rights": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "description": "The asker's right, signed (SPEC-RIGHTS-05).",
+   "required": [
+    "plan_id",
+    "collection",
+    "asking",
+    "on_behalf",
+    "labels",
+    "for",
+    "wide",
+    "ends",
+    "issuer",
+    "signature"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "plan_id": {
+     "type": "string",
+     "description": "Thirty-two bytes in hexadecimal.",
+     "minLength": 64,
+     "maxLength": 64,
+     "pattern": "^[0-9a-f]{64}$"
+    },
+    "collection": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "asking": {
+     "type": "string",
+     "description": "An instance: the kind of key, a colon, the public key.",
+     "minLength": 3,
+     "maxLength": 128,
+     "pattern": "^[a-z0-9]+:[A-Za-z0-9_-]+$"
+    },
+    "on_behalf": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "minLength": 1,
+     "maxLength": 128,
+     "description": "The person or service, as the realm names it; null when a leaf need not know."
+    },
+    "labels": {
+     "type": "array",
+     "minItems": 0,
+     "maxItems": 64,
+     "items": {
+      "type": "string",
+      "description": "A required label.",
+      "minLength": 1,
+      "maxLength": 128
+     }
+    },
+    "for": {
+     "type": "array",
+     "description": "Who may use this right: the leaves and mergers asked.",
+     "minItems": 1,
+     "maxItems": 1000,
+     "items": {
+      "type": "string",
+      "description": "An instance: the kind of key, a colon, the public key.",
+      "minLength": 3,
+      "maxLength": 128,
+      "pattern": "^[a-z0-9]+:[A-Za-z0-9_-]+$"
+     }
+    },
+    "wide": {
+     "type": "boolean"
+    },
+    "ends": {
+     "type": "integer",
+     "description": "Milliseconds since 1970-01-01T00:00:00Z.",
+     "minimum": 0,
+     "maximum": 9007199254740991
+    },
+    "issuer": {
+     "type": "string",
+     "description": "An instance: the kind of key, a colon, the public key.",
+     "minLength": 3,
+     "maxLength": 128,
+     "pattern": "^[a-z0-9]+:[A-Za-z0-9_-]+$"
+    },
+    "signature": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 256,
+     "pattern": "^[A-Za-z0-9_-]+$"
+    }
+   }
+  },
+  "extra": {
+   "type": "object",
+   "description": "The only place where a field not known may stand. A receiver that does not know a field here ignores it and passes it on."
+  }
+ },
+ "$defs": {
+  "plan": {
+   "type": "object",
+   "description": "The question after all decisions. Its hash is plan_id.",
+   "required": [
+    "scoring",
+    "collection",
+    "fields_version",
+    "analyzer",
+    "cutter",
+    "k"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "scoring": {
+     "type": "string",
+     "description": "The scoring, by name and version: bm25-w1.",
+     "minLength": 1,
+     "maxLength": 64,
+     "pattern": "^[a-z][a-z0-9.-]*$"
+    },
+    "collection": {
+     "type": "string",
+     "description": "The collection asked.",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "fields_version": {
+     "type": "integer",
+     "description": "The version of the collection's declaration.",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "analyzer": {
+     "type": "string",
+     "description": "How text became words.",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "cutter": {
+     "type": "string",
+     "description": "How documents were cut into passages.",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "k": {
+     "type": "integer",
+     "description": "How many hits each level returns.",
+     "minimum": 1,
+     "maximum": 1000
+    },
+    "k1": {
+     "type": "number",
+     "title": "binary32",
+     "description": "How soon repetition stops counting: 0, or from 2^-20 to 16. Default 1.2 as binary32.",
+     "default": 1.2000000476837158,
+     "minimum": 0,
+     "maximum": 16
+    },
+    "norms": {
+     "type": "object",
+     "description": "For each field a word names: its average length and b. Default {}.",
+     "additionalProperties": {
+      "type": "object",
+      "required": [
+       "average",
+       "b"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "average": {
+        "type": "number",
+        "title": "binary32",
+        "description": "The average length of the field, in words.",
+        "minimum": 0.0009765625,
+        "maximum": 4294967296.0
+       },
+       "b": {
+        "type": "number",
+        "title": "binary32",
+        "description": "How much length counts: 0, or from 2^-20 to 1.",
+        "minimum": 0,
+        "maximum": 1
+       }
+      }
+     },
+     "default": {}
+    },
+    "groups": {
+     "type": "array",
+     "description": "One group for each word asked, in the order the scores are added. Default [].",
+     "default": [],
+     "minItems": 0,
+     "maxItems": 64,
+     "items": {
+      "type": "object",
+      "required": [],
+      "additionalProperties": false,
+      "properties": {
+       "need": {
+        "default": "should",
+        "enum": [
+         "must",
+         "should"
+        ]
+       },
+       "words": {
+        "type": "array",
+        "description": "The best of these counts, never their sum. Default [].",
+        "minItems": 0,
+        "maxItems": 32,
+        "items": {
+         "type": "object",
+         "required": [
+          "field",
+          "term",
+          "weight"
+         ],
+         "additionalProperties": false,
+         "properties": {
+          "field": {
+           "type": "string",
+           "description": "A name of a field, a value, a collection's part: lower-case ASCII.",
+           "minLength": 1,
+           "maxLength": 64,
+           "pattern": "^[a-z][a-z0-9_.-]*$"
+          },
+          "term": {
+           "type": "string",
+           "description": "One word as the analyser gives it, compared by its UTF-8 bytes.",
+           "minLength": 1,
+           "maxLength": 1024
+          },
+          "weight": {
+           "type": "number",
+           "title": "binary32",
+           "description": "The weight of a word: rarity and everything else already in it.",
+           "minimum": 9.5367431640625e-07,
+           "maximum": 1048576.0
+          }
+         }
+        }
+       },
+       "title": {
+        "type": "array",
+        "description": "The same for the title part. Default [].",
+        "minItems": 0,
+        "maxItems": 32,
+        "items": {
+         "type": "object",
+         "required": [
+          "term",
+          "weight"
+         ],
+         "additionalProperties": false,
+         "properties": {
+          "term": {
+           "type": "string",
+           "description": "One word as the analyser gives it, compared by its UTF-8 bytes.",
+           "minLength": 1,
+           "maxLength": 1024
+          },
+          "weight": {
+           "type": "number",
+           "title": "binary32",
+           "description": "The weight of a word: rarity and everything else already in it.",
+           "minimum": 9.5367431640625e-07,
+           "maximum": 1048576.0
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "title_part": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "required": [
+      "field",
+      "weight",
+      "average",
+      "b",
+      "asked"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "field": {
+       "type": "string",
+       "description": "A name of a field, a value, a collection's part: lower-case ASCII.",
+       "minLength": 1,
+       "maxLength": 64,
+       "pattern": "^[a-z][a-z0-9_.-]*$"
+      },
+      "weight": {
+       "type": "number",
+       "title": "binary32",
+       "minimum": 9.5367431640625e-07,
+       "maximum": 1024
+      },
+      "average": {
+       "type": "number",
+       "title": "binary32",
+       "description": "The average length of the field, in words.",
+       "minimum": 0.0009765625,
+       "maximum": 4294967296.0
+      },
+      "b": {
+       "type": "number",
+       "title": "binary32",
+       "description": "How much length counts: 0, or from 2^-20 to 1.",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "asked": {
+       "type": "integer",
+       "description": "How many words the question has.",
+       "minimum": 1,
+       "maximum": 64
+      }
+     },
+     "description": "The title part (assumes VD-22, option A). Default null.",
+     "default": null
+    },
+    "vector": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "required": [
+      "model",
+      "values"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "model": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 128
+      },
+      "values": {
+       "type": "array",
+       "minItems": 1,
+       "maxItems": 4096,
+       "items": {
+        "type": "integer",
+        "minimum": -127,
+        "maximum": 127
+       }
+      }
+     },
+     "description": "Option vectors. Default null.",
+     "default": null
+    },
+    "filters": {
+     "type": "array",
+     "description": "All must hold. Default [].",
+     "default": [],
+     "minItems": 0,
+     "maxItems": 32,
+     "items": {
+      "type": "object",
+      "required": [
+       "value",
+       "op",
+       "to"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "value": {
+        "type": "string",
+        "description": "A name of a field, a value, a collection's part: lower-case ASCII.",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^[a-z][a-z0-9_.-]*$"
+       },
+       "op": {
+        "enum": [
+         "is",
+         "in",
+         "below",
+         "above",
+         "at_most",
+         "at_least",
+         "exists"
+        ]
+       },
+       "to": {
+        "type": [
+         "string",
+         "integer",
+         "boolean",
+         "array"
+        ],
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "maxLength": 1024,
+        "minItems": 1,
+        "maxItems": 256,
+        "items": {
+         "type": [
+          "string",
+          "integer",
+          "boolean"
+         ],
+         "description": "A tag; or a whole number (also for decimal, day, instant); or yes/no.",
+         "minimum": -9007199254740991,
+         "maximum": 9007199254740991,
+         "maxLength": 1024
+        }
+       }
+      }
+     }
+    },
+    "order": {
+     "type": "array",
+     "description": "The order of hits. Score, key, hash and passage are always added. Default: the score.",
+     "default": [
+      {
+       "by": "score"
+      }
+     ],
+     "minItems": 1,
+     "maxItems": 8,
+     "items": {
+      "type": "object",
+      "required": [
+       "by"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "by": {
+        "enum": [
+         "score",
+         "score_step",
+         "value"
+        ]
+       },
+       "step": {
+        "type": "number",
+        "title": "binary32",
+        "minimum": 0.0009765625,
+        "maximum": 1048576.0
+       },
+       "name": {
+        "type": "string",
+        "description": "A name of a field, a value, a collection's part: lower-case ASCII.",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^[a-z][a-z0-9_.-]*$"
+       },
+       "direction": {
+        "default": "ascending",
+        "enum": [
+         "ascending",
+         "descending"
+        ]
+       }
+      }
+     }
+    },
+    "group_cap": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "required": [
+      "by",
+      "most"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "by": {
+       "type": "string",
+       "description": "A name of a field, a value, a collection's part: lower-case ASCII.",
+       "minLength": 1,
+       "maxLength": 64,
+       "pattern": "^[a-z][a-z0-9_.-]*$"
+      },
+      "most": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100
+      }
+     },
+     "description": "At most so many hits of one group, by a value or by `document`. Applied at every level. Default null.",
+     "default": null
+    },
+    "at_asker": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "required": [
+      "show",
+      "cap"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "show": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 1000
+      },
+      "cap": {
+       "type": [
+        "object",
+        "null"
+       ],
+       "required": [
+        "by",
+        "most"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "by": {
+         "enum": [
+          "hash"
+         ]
+        },
+        "most": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 100
+        }
+       }
+      }
+     },
+     "description": "What the asker does after the merge. No other level acts on it. Default null.",
+     "default": null
+    },
+    "facets": {
+     "type": "array",
+     "description": "Option facets. Default [].",
+     "default": [],
+     "minItems": 0,
+     "maxItems": 16,
+     "items": {
+      "type": "object",
+      "required": [
+       "value",
+       "most",
+       "counted",
+       "adds_up"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "value": {
+        "type": "string",
+        "description": "A name of a field, a value, a collection's part: lower-case ASCII.",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^[a-z][a-z0-9_.-]*$"
+       },
+       "most": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000
+       },
+       "counted": {
+        "enum": [
+         "documents",
+         "groups"
+        ]
+       },
+       "adds_up": {
+        "type": "boolean",
+        "description": "True only if what is counted never stands in two partitions."
+       }
+      }
+     }
+    },
+    "counts_version": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "minLength": 1,
+     "maxLength": 128,
+     "description": "The word counts the weights came from. Default null.",
+     "default": null
+    },
+    "after": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "description": "The cursor of the page before. Default null.",
+     "required": [
+      "plan_id",
+      "place",
+      "groups",
+      "data_digest"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "plan_id": {
+       "type": "string",
+       "description": "Thirty-two bytes in hexadecimal.",
+       "minLength": 64,
+       "maxLength": 64,
+       "pattern": "^[0-9a-f]{64}$"
+      },
+      "place": {
+       "type": "object",
+       "description": "A place in the order. It names no partition.",
+       "required": [
+        "order",
+        "key",
+        "hash",
+        "passage"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "order": {
+         "type": "array",
+         "description": "The value of each entry of the plan's order, the score last when the order does not name it.",
+         "minItems": 1,
+         "maxItems": 9,
+         "items": {
+          "type": [
+           "number",
+           "null"
+          ]
+         }
+        },
+        "key": {
+         "type": "string",
+         "description": "A document's stable key, compared by its UTF-8 bytes.",
+         "minLength": 1,
+         "maxLength": 1024
+        },
+        "hash": {
+         "type": "string",
+         "description": "The document's content hash (SPEC-DATA-08).",
+         "minLength": 32,
+         "maxLength": 32,
+         "pattern": "^[0-9a-f]{32}$"
+        },
+        "passage": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 4294967295
+        }
+       }
+      },
+      "groups": {
+       "type": "array",
+       "description": "[group, how many shown] for every group shown so far.",
+       "minItems": 0,
+       "maxItems": 1000,
+       "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2
+       }
+      },
+      "data_digest": {
+       "type": "string",
+       "description": "Thirty-two bytes in hexadecimal.",
+       "minLength": 64,
+       "maxLength": 64,
+       "pattern": "^[0-9a-f]{64}$"
+      }
+     },
+     "default": null
+    },
+    "extra": {
+     "type": "object",
+     "description": "The only place where a field not known may stand. A receiver that does not know a field here ignores it and passes it on."
+    }
+   }
+  }
+ }
+}

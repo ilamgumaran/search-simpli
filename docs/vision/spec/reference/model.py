@@ -1,0 +1,951 @@
+"""A small reference model of the draft specification (docs/vision/spec/).
+
+It is the first reader of the test vectors, written to be read and not to be
+fast. Python 3.9 or later, standard library only. It is not the engine and no
+product code uses it. It proves that the text, the vectors and this file agree
+with each other. It does not prove that any of them is right: one author wrote
+all three.
+
+The parts, in order: numbers, JSON, schemas, words, the check of a plan and of
+a message, scoring, the order, the first k, a leaf, a merger, counts, coverage,
+pages, the asker. The names SPEC-... are the rules of ../*.md.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import re
+import struct
+import unicodedata
+from pathlib import Path
+
+PROTOCOL = "0.1"
+SCORING = "bm25-w1"
+WHOLE_LIMIT = 2**53 - 1          # SPEC-MSG-05: the largest whole number a message holds
+COUNT_LIMIT = 2**32 - 1          # SPEC-SCORE-04: the largest count or length
+MESSAGE_BYTES = 1 << 20          # SPEC-MSG-03: the largest message
+NESTING = 32
+ALSO_AT_LIMIT = 8                # SPEC-ANSWER-08
+MISSING_LIMIT = 32               # SPEC-ANSWER-14
+SCHEMAS = Path(__file__).resolve().parent.parent / "schemas"
+
+
+# SPEC-MSG-13: how a parent counts the partitions of a child that refused.
+STATE_OF_REFUSAL = {"busy": "refused", "no_retry_busy": "refused", "not_allowed": "refused", "too_expensive": "refused",
+                    "no_depth": "refused", "unknown_partition": "refused", "invalid": "refused",
+                    "cannot_run_plan": "mismatch", "cannot_speak": "mismatch", "too_old": "too_old", "no_time": "late"}
+
+
+class Refused(Exception):
+    """A refusal: one of the codes of SPEC-MSG-12, and a reason for people."""
+
+    def __init__(self, code: str, reason: str):
+        super().__init__(f"{code}: {reason}")
+        self.code, self.reason = code, reason
+
+
+# ------------------------------------------------------------------ numbers --
+# Python computes in binary64. For + - * / a binary64 result rounded once more
+# to binary32 is the correctly rounded binary32 result, because 53 bits are more
+# than twice 24 bits plus two. `tests/test_vision_spec_vectors.py` checks it
+# against exact fractions.
+
+def f32(x: float) -> float:
+    """The nearest binary32 number, ties to even, held in a Python float."""
+    return struct.unpack("<f", struct.pack("<f", x))[0]
+
+
+def bits(x: float) -> str:
+    """The eight hexadecimal digits of a binary32 number."""
+    return struct.pack(">f", x).hex()
+
+
+def from_bits(text: str) -> float:
+    return struct.unpack(">f", bytes.fromhex(text))[0]
+
+
+def add(a: float, b: float) -> float: return f32(a + b)
+def sub(a: float, b: float) -> float: return f32(a - b)
+def mul(a: float, b: float) -> float: return f32(a * b)
+def div(a: float, b: float) -> float: return f32(a / b)
+
+
+def is_binary32(x: float) -> bool:
+    try:
+        return math.isfinite(x) and f32(x) == x
+    except OverflowError:
+        return False
+
+
+# --------------------------------------------------------------------- JSON --
+
+def _object(pairs: list) -> dict:
+    names = [name for name, _ in pairs]
+    if len(set(names)) != len(names):
+        raise Refused("invalid", "a field name stands twice in one object")
+    return dict(pairs)
+
+
+def _constant(name: str) -> None:
+    raise Refused("invalid", f"{name} is not a number of JSON")
+
+
+def read_json(data: bytes) -> object:
+    """SPEC-MSG-02 to SPEC-MSG-05: strict JSON, or a refusal."""
+    if len(data) > MESSAGE_BYTES:
+        raise Refused("invalid", "the message is too large")
+    try:
+        value = json.loads(data.decode("utf-8"), object_pairs_hook=_object, parse_constant=_constant)
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as error:
+        raise Refused("invalid", "not JSON in UTF-8") from error
+    _check_values(value, 0)
+    return value
+
+
+def _check_values(value: object, depth: int) -> None:
+    if depth > NESTING:
+        raise Refused("invalid", "nested too deeply")
+    if isinstance(value, str):
+        if any(0xD800 <= ord(c) <= 0xDFFF for c in value):
+            raise Refused("invalid", "half of a surrogate pair")
+    elif isinstance(value, float) and not math.isfinite(value):
+        raise Refused("invalid", "a number too large")
+    elif isinstance(value, int) and not isinstance(value, bool) and abs(value) > WHOLE_LIMIT:
+        raise Refused("invalid", "a whole number beyond 2^53 - 1")
+    elif isinstance(value, dict):
+        for name, member in value.items():
+            _check_values(name, depth + 1)
+            _check_values(member, depth + 1)
+    elif isinstance(value, list):
+        for member in value:
+            _check_values(member, depth + 1)
+
+
+def canonical(value: object) -> str:
+    """SPEC-MSG-07: the one spelling of a value, for hashes and signatures.
+    A number is written as the 16 hexadecimal digits of its binary64 form, so
+    that 7, 7.0 and 70e-1 are one number in every language."""
+    if value is None:
+        return "null"
+    if value is True:
+        return "true"
+    if value is False:
+        return "false"
+    if isinstance(value, (int, float)):
+        return struct.pack(">d", float(value) + 0.0).hex()      # + 0.0 makes -0 into 0
+    if isinstance(value, str):
+        out = ['"']
+        for c in value:
+            if c in '"\\':
+                out.append("\\" + c)
+            elif ord(c) < 0x20:
+                out.append(f"\\u{ord(c):04x}")
+            else:
+                out.append(c)
+        return "".join(out) + '"'
+    if isinstance(value, list):
+        return "[" + ",".join(canonical(v) for v in value) + "]"
+    if isinstance(value, dict):
+        names = sorted(value, key=lambda name: name.encode("utf-8"))
+        return "{" + ",".join(canonical(n) + ":" + canonical(value[n]) for n in names) + "}"
+    raise TypeError(type(value))
+
+
+def digest(value: object) -> str:
+    return hashlib.sha256(canonical(value).encode("utf-8")).hexdigest()
+
+
+# ------------------------------------------------------------------ schemas --
+
+_loaded: dict = {}
+
+
+def schema(name: str) -> dict:
+    if name not in _loaded:
+        _loaded[name] = json.loads((SCHEMAS / f"{name}.schema.json").read_text(encoding="utf-8"))
+    return _loaded[name]
+
+
+def _is(value: object, kind: str) -> bool:
+    number = isinstance(value, (int, float)) and not isinstance(value, bool)
+    return {"null": value is None, "boolean": isinstance(value, bool), "string": isinstance(value, str),
+            "array": isinstance(value, list), "object": isinstance(value, dict), "number": number,
+            "integer": number and float(value).is_integer()}[kind]
+
+
+def _same(a: object, b: object) -> bool:
+    return isinstance(a, bool) == isinstance(b, bool) and a == b
+
+
+def problems(value: object, node: dict, root: dict, at: str = "$") -> list:
+    """What is wrong with `value` under a schema, as a list of sentences. Only the
+    keywords these schemas use. A node with the title `binary32` also asks that
+    the number is exactly a binary32 number (SPEC-MSG-06)."""
+    if "$ref" in node:
+        node = root["$defs"][node["$ref"].rsplit("/", 1)[1]]
+    if "type" in node:
+        kinds = node["type"] if isinstance(node["type"], list) else [node["type"]]
+        if not any(_is(value, kind) for kind in kinds):
+            return [f"{at}: not {' or '.join(kinds)}"]
+    out = []
+    if "const" in node and not _same(value, node["const"]):
+        out.append(f"{at}: not {node['const']!r}")
+    if "enum" in node and not any(_same(value, option) for option in node["enum"]):
+        out.append(f"{at}: not one of {node['enum']}")
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if value < node.get("minimum", value) or value > node.get("maximum", value):
+            out.append(f"{at}: out of range")
+        elif node.get("title") == "binary32" and not is_binary32(value):
+            out.append(f"{at}: not exactly a binary32 number")
+    if isinstance(value, str):
+        if not node.get("minLength", 0) <= len(value) <= node.get("maxLength", len(value)):
+            out.append(f"{at}: length")
+        if "pattern" in node and not re.search(node["pattern"], value):
+            out.append(f"{at}: form")
+    if isinstance(value, list):
+        if not node.get("minItems", 0) <= len(value) <= node.get("maxItems", len(value)):
+            out.append(f"{at}: number of items")
+        for i, item in enumerate(value):
+            out += problems(item, node.get("items", {}), root, f"{at}[{i}]")
+    if isinstance(value, dict):
+        out += [f"{at}: {name} is missing" for name in node.get("required", []) if name not in value]
+        known, other = node.get("properties", {}), node.get("additionalProperties", True)
+        for name, member in value.items():
+            if name in known:
+                out += problems(member, known[name], root, f"{at}.{name}")
+            elif other is False:
+                out.append(f"{at}: {name} is not known")
+            elif isinstance(other, dict):
+                out += problems(member, other, root, f"{at}.{name}")
+    return out
+
+
+# -------------------------------------------------------------------- words --
+
+_SELECTORS = re.compile("[\ufe00-\ufe0f\U000e0100-\U000e01ef]")
+
+
+def words(text: str) -> list:
+    """SPEC-TEXT-03 to SPEC-TEXT-06: the analyser `analyzer-v2`. The categories are
+    this Python's, not the tables of Unicode 13.0.0 the rule names; the vectors use
+    only characters on which the two agree."""
+    def kind(c: str) -> str:
+        category = unicodedata.category(c)
+        if category[0] == "L" or category in ("Nd", "Nl", "No"):
+            return "letter"
+        if category in ("Mn", "Mc"):
+            return "mark"
+        return "joiner" if c in "\u200c\u200d" else "other"
+
+    def fold(c: str) -> str:
+        for mapped in (c.casefold(), c.lower()):
+            if len(mapped) == 1:
+                return mapped
+        return c
+
+    text = _SELECTORS.sub("", unicodedata.normalize("NFC", text))
+    kinds = [kind(c) for c in text] + ["other"]
+    out, word = [], ""
+    for i, c in enumerate(text):
+        inside = kinds[i] == "mark" or (kinds[i] == "joiner" and kinds[i + 1] in ("letter", "mark"))
+        if kinds[i] == "letter" or (word and inside):
+            word += fold(c)
+        elif word:
+            out.append(word)
+            word = ""
+    return out + ([word] if word else [])
+
+
+# --------------------------------------------------------- plans and messages --
+
+PLAN_DEFAULTS = {"k1": 1.2000000476837158, "norms": {}, "groups": [], "title_part": None, "vector": None,
+                 "filters": [], "order": [{"by": "score"}], "group_cap": None, "at_asker": None, "facets": [],
+                 "counts_version": None, "after": None}
+
+
+def full_plan(plan: dict) -> dict:
+    """SPEC-PLAN-02: every default written out."""
+    whole = {**PLAN_DEFAULTS, **plan}
+    whole["groups"] = [{"need": "should", "words": [], "title": [], **g} for g in whole["groups"]]
+    whole["order"] = [({"direction": "ascending", **e} if e.get("by") == "value" else dict(e)) for e in whole["order"]]
+    return whole
+
+
+def plan_id(plan: dict) -> str:
+    """SPEC-PLAN-03."""
+    return digest(full_plan(plan))
+
+
+def check_plan(plan: dict, can: dict | None = None) -> None:
+    """SPEC-PLAN: raise `Refused` unless this plan can be run in full. `can` is what the
+    instance has: `me`, `scorings`, `options`, `limits`, and `collections`, by name, each a
+    declaration as in schemas/collection.schema.json."""
+    def no(reason: str, code: str = "invalid") -> None:
+        raise Refused(code, reason)
+
+    root = schema("search")
+    wrong = problems(plan, root["$defs"]["plan"], root)
+    if wrong:
+        no(wrong[0])
+    plan = full_plan(plan)
+    title = plan["title_part"]
+    titled = 0
+    for group in plan["groups"]:
+        if not group["words"] and not group["title"]:
+            no("a group without a word")
+        named = [(w["field"], w["term"]) for w in group["words"]]
+        named_title = [w["term"] for w in group["title"]]
+        if len(set(named)) != len(named) or len(set(named_title)) != len(named_title):
+            no("one word twice in a group")
+        for field, _ in named:
+            if field not in plan["norms"]:
+                no(f"no norm for the field {field}")
+        titled += bool(named_title)
+    if titled and title is None:
+        no("title words without a title part")
+    if title is not None and title["asked"] < titled:
+        no("the title part asks fewer words than it names")
+    for norm in list(plan["norms"].values()) + ([title] if title else []):
+        if 0 < norm["b"] < 2.0**-20:
+            no("b is neither 0 nor at least 2^-20")
+    if 0 < plan["k1"] < 2.0**-20:
+        no("k1 is neither 0 nor at least 2^-20")
+    seen = [(e["by"], e.get("name")) for e in plan["order"]]
+    if len(set(seen)) != len(seen):
+        no("one order entry twice")
+    for entry in plan["order"]:
+        if (entry["by"] == "value") != ("name" in entry) or (entry["by"] == "score_step") != ("step" in entry):
+            no("an order entry lacks its part or has another's")
+    for f in plan["filters"]:
+        if f["op"] == "in" and not isinstance(f["to"], list) or f["op"] != "in" and isinstance(f["to"], list):
+            no("a list where one value belongs, or the other way round")
+        if f["op"] in ("below", "above", "at_most", "at_least") and not _is(f["to"], "integer"):
+            no("a comparison needs a whole number")
+        if f["op"] == "exists" and not isinstance(f["to"], bool):
+            no("exists needs yes or no")
+    if plan["at_asker"] is not None and plan["at_asker"]["show"] > plan["k"]:
+        no("the asker would show more than the plan brings")
+    if plan["after"] is not None:
+        if plan["vector"] is not None:
+            no("a cursor goes on in the list of words; a plan with a vector has none")
+        if plan["after"]["plan_id"] != plan_id({**plan, "after": None}):
+            no("the cursor belongs to another plan")
+        if len(plan["after"]["place"]["order"]) != len(_entries(plan, "words")):
+            no("the cursor's place does not fit the order")
+    if can is None:
+        return
+    def cannot(reason: str) -> None:
+        no(reason, "cannot_run_plan")
+    if plan["scoring"] not in can["scorings"]:
+        cannot("this scoring is not known here")
+    declared = can["collections"].get(plan["collection"])
+    if declared is None:
+        cannot("this collection is not known here")
+    if plan["fields_version"] != declared["fields_version"]:
+        cannot("the collection's fields are declared in another version")
+    if plan["analyzer"] != declared["analyzer"] or plan["cutter"] != declared["cutter"]:
+        cannot("the words or passages of this collection are made otherwise")
+    if plan["k"] > can["limits"]["k"]:
+        no("k is above this instance's limit", "too_expensive")
+    options = set(can["options"])
+    for name in plan["norms"]:
+        if name not in declared["fields"]:
+            cannot(f"no field {name}")
+    if title is not None and title["field"] != declared.get("title_field"):
+        cannot("no such title field")
+    if plan["vector"] is not None and ("vectors" not in options or plan["vector"]["model"] != declared.get("model")):
+        cannot("no vectors of this model")
+    if plan["facets"] and "facets" not in options:
+        cannot("no facets here")
+    values = declared["values"]
+    needed = [f["value"] for f in plan["filters"]] + [f["value"] for f in plan["facets"]]
+    ordered = [e["name"] for e in plan["order"] if e["by"] == "value"]
+    if plan["group_cap"] and plan["group_cap"]["by"] != "document":
+        needed.append(plan["group_cap"]["by"])
+    if (needed or ordered) and "values" not in options:
+        cannot("no values here")
+    for name in needed + ordered:
+        if name not in values:
+            cannot(f"no value {name}")
+    if plan["group_cap"] and values.get(plan["group_cap"]["by"], {"side": False})["side"]:
+        cannot("a group may not be a side value: two copies could disagree")
+    for name in ordered:
+        if values[name]["kind"] not in ("whole", "decimal", "day", "instant"):
+            cannot(f"{name} has no order")
+    kinds = {"whole": "integer", "decimal": "integer", "day": "integer", "instant": "integer", "yes_no": "boolean",
+             "tag": "string"}
+    for f in plan["filters"]:
+        asked = f["to"] if isinstance(f["to"], list) else [f["to"]]
+        if f["op"] != "exists" and not all(_is(v, kinds[values[f["value"]]["kind"]]) for v in asked):
+            cannot(f"{f['value']} is of another kind")
+        if f["op"] in ("below", "above", "at_most", "at_least") and kinds[values[f["value"]]["kind"]] != "integer":
+            cannot(f"{f['value']} has no order")
+
+
+def check_message(data: bytes, can: dict | None = None, now: int | None = None) -> dict:
+    """SPEC-MSG: the checks of an arriving message, in their fixed order. Returns the
+    message, or raises `Refused`. `now` is the receiver's clock, in milliseconds, used
+    for nothing but the end of a right."""
+    message = read_json(data)
+    if not isinstance(message, dict):
+        raise Refused("invalid", "not an object")
+    if not isinstance(message.get("protocol"), str) or not re.fullmatch(r"\d{1,4}\.\d{1,4}", message["protocol"]):
+        raise Refused("invalid", "no protocol")
+    if message["protocol"] != PROTOCOL:
+        raise Refused("cannot_speak", "another protocol version")
+    kind = message.get("type")
+    if not isinstance(kind, str) or not re.fullmatch(r"[a-z_]{1,32}", kind) \
+            or kind == "collection" or not (SCHEMAS / f"{kind}.schema.json").exists():
+        raise Refused("invalid", "no such message")
+    if kind == "search" and isinstance(message.get("plan"), dict):
+        check_plan(message["plan"])                       # a clearer reason than the envelope's
+    wrong = problems(message, schema(kind), schema(kind))
+    if wrong:
+        raise Refused("invalid", wrong[0])
+    if kind == "answer":
+        check_answer(message)
+    if kind != "search":
+        return message
+    if message["plan_id"] != plan_id(message["plan"]):
+        raise Refused("invalid", "plan_id is not this plan's")
+    if len(set(message["cover"])) != len(message["cover"]):
+        raise Refused("invalid", "one partition twice in the cover")
+    rights = message["rights"]
+    if rights is not None:
+        if rights["plan_id"] != message["plan_id"] or rights["collection"] != message["plan"]["collection"]:
+            raise Refused("not_allowed", "the right is for another question")
+        if now is not None and rights["ends"] <= now:
+            raise Refused("not_allowed", "the right has ended")
+        if can is not None and can.get("me") and can["me"] not in rights["for"]:
+            raise Refused("not_allowed", "the right names other instances")
+        if message["reach"] == "wide" and not rights["wide"]:
+            raise Refused("not_allowed", "no right to a wide question")
+    elif message["reach"] == "wide":
+        raise Refused("not_allowed", "no right to a wide question")
+    if message["time_ms"] == 0:
+        raise Refused("no_time", "no time left")
+    check_plan(message["plan"], can)
+    return message
+
+
+# ------------------------------------------------------------------ scoring --
+
+def contribution(weight: float, count: int, length: int, average: float, b: float, k1: float) -> float:
+    """SPEC-SCORE-06: one word in one field. One operation a line, each rounded."""
+    n, l = f32(count), f32(length)
+    s = add(k1, 1.0)
+    u = sub(1.0, b)
+    v = mul(b, l)
+    w = div(v, average)
+    norm = add(u, w)
+    x = mul(n, s)
+    top = mul(weight, x)
+    y = mul(k1, norm)
+    bottom = add(n, y)
+    return div(top, bottom)
+
+
+def _best(group_words: list, holds, plan: dict, norm_of) -> float | None:
+    """SPEC-SCORE-07: the largest contribution among a group's words, never the sum."""
+    best = None
+    for word in group_words:
+        held = holds(word)
+        if held is None:
+            continue
+        count, length = held
+        norm = norm_of(word)
+        part = contribution(word["weight"], count, length, norm["average"], norm["b"], plan["k1"])
+        if best is None or part > best:
+            best = part
+    return best
+
+
+def body_score(plan: dict, counts: list, lengths: dict) -> float:
+    """SPEC-SCORE-08: the groups' best parts, added in the plan's order from 0.
+    `counts` holds [group, word, count]; `lengths` the length of each field."""
+    count_of = {(g, w): n for g, w, n in counts}
+    total = 0.0
+    for g, group in enumerate(plan["groups"]):
+        def holds(word, g=g, group=group):
+            n = count_of.get((g, group["words"].index(word)))
+            return None if n is None else (n, lengths[word["field"]])
+        best = _best(group["words"], holds, plan, lambda word: plan["norms"][word["field"]])
+        if best is not None:
+            total = add(total, best)
+    return total
+
+
+def title_score(plan: dict, counts: list, length: int) -> float:
+    """SPEC-SCORE-09: the title part, with the share of the question's words in it."""
+    title = plan["title_part"]
+    count_of = {(g, w): n for g, w, n in counts}
+    total, covered = 0.0, 0
+    for g, group in enumerate(plan["groups"]):
+        def holds(word, g=g, group=group):
+            n = count_of.get((g, group["title"].index(word)))
+            return None if n is None else (n, length)
+        best = _best(group["title"], holds, plan, lambda word: title)
+        if best is not None:
+            total = add(total, best)
+            covered += 1
+    if not covered:
+        return 0.0
+    return mul(title["weight"], mul(total, div(f32(covered), f32(title["asked"]))))
+
+
+def score_from_evidence(plan: dict, evidence: dict) -> float:
+    """SPEC-ANSWER-07: what the asker recomputes from the counts in a hit."""
+    plan = full_plan(plan)
+    score = body_score(plan, evidence["counts"], evidence["lengths"])
+    if evidence["title_length"] is not None:
+        score = add(score, title_score(plan, evidence["title_counts"], evidence["title_length"]))
+    return score
+
+
+def score_bound(plan: dict) -> float:
+    """SPEC-SCORE-12: a number no score under this plan exceeds, whatever the data."""
+    plan = full_plan(plan)
+    s = add(plan["k1"], 1.0)
+    body = title = 0.0
+    for group in plan["groups"]:
+        if group["words"]:
+            body = add(body, max(mul(w["weight"], s) for w in group["words"]))
+        if group["title"]:
+            title = add(title, max(mul(w["weight"], s) for w in group["title"]))
+    if plan["title_part"] is not None:
+        body = add(body, mul(plan["title_part"]["weight"], title))
+    return mul(body, 1.0 + 2.0**-16)
+
+
+# ---------------------------------------------------------------- the order --
+
+def _entries(plan: dict, channel: str) -> list:
+    """SPEC-MERGE-02: the plan's order, with the score added when it is not named."""
+    if channel == "vectors":
+        return [{"by": "score"}]
+    entries = list(plan["order"])
+    return entries if {"by": "score"} in entries else entries + [{"by": "score"}]
+
+
+def place_of(plan: dict, channel: str, hit: dict) -> dict:
+    """The place of a hit in the order, as a cursor carries it: no partition in it."""
+    values = iter(hit["order_values"])
+    order = []
+    for entry in _entries(plan, channel):
+        if entry["by"] == "score":
+            order.append(hit["score"])
+        elif entry["by"] == "score_step":
+            order.append(math.floor(div(hit["score"], entry["step"])))        # SPEC-SCORE-10
+        else:
+            order.append(next(values))
+    return {"order": order, "key": hit["key"], "hash": hit["hash"], "passage": hit["passage"]}
+
+
+def rank_of(plan: dict, channel: str, place: dict) -> tuple:
+    """A tuple that sorts in the order of SPEC-MERGE-02: smaller stands higher."""
+    out = []
+    for entry, value in zip(_entries(plan, channel), place["order"]):
+        if entry["by"] == "value":
+            up = entry["direction"] == "ascending"
+            out.append((1, 0) if value is None else (0, value if up else -value))
+        else:
+            out.append(-value)
+    return (*out, place["key"].encode("utf-8"), place["hash"], place["passage"])
+
+
+def first_k(plan: dict, channel: str, hits: list) -> list:
+    """SPEC-MERGE-03 to SPEC-MERGE-05, used alike by a leaf and by a merger: sort, drop
+    doubles, drop what stands at or before the cursor's place, keep a group's cap, cut
+    at k. A hit here names its partition directly (`partition`, and `also_at`)."""
+    after, cap = plan["after"], plan["group_cap"]
+    start = rank_of(plan, channel, after["place"]) if after else None
+    shown = {name: n for name, n in after["groups"]} if after else {}
+    ranked = sorted(((rank_of(plan, channel, place_of(plan, channel, h)), h["partition"].encode("utf-8"), i)
+                     for i, h in enumerate(hits)))
+    kept, by_identity = [], {}
+    for rank, _, i in ranked:
+        hit = dict(hits[i])
+        identity = (hit["key"], hit["hash"], hit["passage"])
+        first = by_identity.get(identity)
+        if first is not None:                              # a double: only its place is noted
+            places = {first["partition"], hit["partition"], *first["also_at"], *hit["also_at"]}
+            others = sorted(places - {first["partition"]}, key=lambda p: p.encode("utf-8"))
+            first["also_at"] = others[:ALSO_AT_LIMIT]
+            continue
+        by_identity[identity] = hit
+        if start is not None and rank <= start:
+            continue
+        if len(kept) == plan["k"]:
+            continue
+        group = hit["group"]
+        if cap is not None and group is not None:
+            if shown.get(group, 0) >= cap["most"]:
+                continue
+            shown[group] = shown.get(group, 0) + 1
+        kept.append(hit)
+    return kept
+
+
+# ------------------------------------------------------------------- a leaf --
+
+def _passes(document: dict, filters: list) -> bool:
+    """SPEC-PLAN-14: every filter holds; a document without the value fails."""
+    for f in filters:
+        have, to = document["values"].get(f["value"]), f["to"]
+        if f["op"] == "exists":
+            if (have is not None) != to:
+                return False
+        elif have is None or not {
+                "is": lambda: _same(have, to), "in": lambda: any(_same(have, v) for v in to),
+                "below": lambda: have < to, "above": lambda: have > to,
+                "at_most": lambda: have <= to, "at_least": lambda: have >= to}[f["op"]]():
+            return False
+    return True
+
+
+def group_of(plan: dict, document: dict) -> str | None:
+    """SPEC-PLAN-17: the group as text; None (no cap applies) when there is no value."""
+    if plan["group_cap"] is None:
+        return None
+    by = plan["group_cap"]["by"]
+    if by == "document":
+        return document["key"]
+    value = document["values"].get(by)
+    return None if value is None else value if isinstance(value, str) else json.dumps(value)
+
+
+def _find(words_of: list, held: dict) -> list:
+    return [[w, held[word["term"]]] for w, word in enumerate(words_of) if held.get(word["term"])]
+
+
+def word_hits(plan: dict, partition: str, document: dict) -> list:
+    """SPEC-SCORE-11: the passages of one document that answer the plan, with scores."""
+    values = [document["values"].get(e["name"]) for e in plan["order"] if e["by"] == "value"]
+    title = document.get("title") or {"length": 0, "counts": {}}
+    title_counts = [[g, w, n] for g, group in enumerate(plan["groups"]) for w, n in _find(group["title"], title["counts"])]
+    in_title = {g for g, _, _ in title_counts}
+    found = []
+    for number, passage in enumerate(document["passages"]):
+        counts = []
+        for g, group in enumerate(plan["groups"]):
+            for w, word in enumerate(group["words"]):
+                n = passage["fields"].get(word["field"], {"counts": {}})["counts"].get(word["term"])
+                if n:
+                    counts.append([g, w, n])
+        matched = {g for g, _, _ in counts} | in_title
+        if any(group["need"] == "must" and g not in matched for g, group in enumerate(plan["groups"])):
+            continue
+        fields = {word["field"] for group in plan["groups"] for word in group["words"]}
+        lengths = {f: passage["fields"][f]["length"] for f in sorted(fields) if f in passage["fields"]}
+        found.append({"number": number, "counts": counts, "lengths": lengths,
+                      "score": body_score(plan, counts, lengths), "lines": passage.get("lines")})
+    hits = [f for f in found if f["counts"]]
+    if title_counts and found:
+        # The part goes to the best passage, or to the first when the title alone matched.
+        best = max(hits, key=lambda f: (f["score"], -f["number"])) if hits else found[0]
+        if not hits:
+            hits = [best]
+        best["title"] = True
+        best["score"] = add(best["score"], title_score(plan, title_counts, title["length"]))
+    if not plan["groups"] and found:
+        hits = [found[0]]                                                     # SPEC-PLAN-09
+    return [{"key": document["key"], "hash": document["hash"], "passage": f["number"], "partition": partition,
+             "score": f["score"], "order_values": values, "group": group_of(plan, document), "also_at": [],
+             "lines": f["lines"],
+             "evidence": {"counts": f["counts"], "lengths": f["lengths"],
+                          "title_counts": title_counts if f.get("title") else [],
+                          "title_length": title["length"] if f.get("title") else None}} for f in hits]
+
+
+def vector_hits(plan: dict, partition: str, document: dict) -> list:
+    """SPEC-SCORE-13: exact products of whole numbers."""
+    asked = plan["vector"]["values"]
+    if any(len(p["vector"]) != len(asked) for p in document["passages"] if p.get("vector")):
+        raise Refused("cannot_run_plan", "the vectors are not of one length")
+    return [{"key": document["key"], "hash": document["hash"], "passage": number, "partition": partition,
+             "score": sum(a * b for a, b in zip(asked, passage["vector"])), "order_values": [],
+             "group": group_of(plan, document), "also_at": [], "lines": passage.get("lines"), "evidence": None}
+            for number, passage in enumerate(document["passages"]) if passage.get("vector")]
+
+
+def search_partition(plan: dict, partition: dict, labels: list = (), beat: float | None = None) -> dict:
+    """What a leaf answers for one partition it holds. Rights and filters come first
+    (SPEC-RIGHTS-01): a hidden document takes no part in anything below."""
+    plan = full_plan(plan)
+    name = partition["partition"]
+    visible = [d for d in partition["documents"] if set(d["labels"]) <= set(labels)]
+    passing = [d for d in visible if _passes(d, plan["filters"])]
+    lists, matching = [], {}
+    if plan["groups"] or plan["vector"] is None:
+        hits = [h for d in passing for h in word_hits(plan, name, d)]
+        matching.update({h["key"]: None for h in hits})
+        if beat is not None:                               # SPEC-MERGE-13: strictly below may go
+            first = _entries(plan, "words")[0]
+            if first["by"] == "score":
+                hits = [h for h in hits if h["score"] >= beat]
+            elif first["by"] == "score_step":
+                step = first["step"]
+                hits = [h for h in hits if math.floor(div(h["score"], step)) >= math.floor(div(beat, step))]
+        lists.append({"channel": "words", "hits": first_k(plan, "words", hits)})
+    if plan["vector"] is not None:
+        hits = [h for d in passing for h in vector_hits(plan, name, d)]
+        if not plan["groups"]:
+            matching.update({h["key"]: None for h in hits})
+        lists.append({"channel": "vectors", "hits": first_k(plan, "vectors", hits)})
+    for entry in lists:
+        entry.update(merge="score", why_not_exact=[])
+    row = {k: partition[k] for k in ("partition", "owner", "served_by", "term", "sequence", "age_seconds")}
+    mark = [name, partition["term"], partition["sequence"], "whole"]
+    return {"lists": lists, "partitions": {name: row},
+            "facets": [_leaf_facet(f, [d for d in passing if d["key"] in matching], plan) for f in plan["facets"]],
+            "coverage": {**empty_coverage(), "answered": 1, "documents_known": len(visible),
+                         "documents_covered": len(visible), "data_digest": f"{int(digest(mark), 16):064x}",
+                         "oldest": {"partition": name, "age_seconds": partition["age_seconds"]}}}
+
+
+# ------------------------------------------------------------------- counts --
+
+def _leaf_facet(facet: dict, documents: list, plan: dict) -> dict:
+    counts: dict = {}
+    for d in documents:
+        value = d["values"].get(facet["value"])
+        if value is not None:
+            name = value if isinstance(value, str) else json.dumps(value)
+            unit = d["key"] if facet["counted"] == "documents" else (group_of(plan, d) or "\0" + d["key"])
+            counts.setdefault(name, set()).add(unit)
+    return _cut_facet({v: [len(units), len(units)] for v, units in counts.items()}, 0, facet)
+
+
+def _cut_facet(counts: dict, others: int, facet: dict) -> dict:
+    rows = sorted(([v, low, high] for v, (low, high) in counts.items()),
+                  key=lambda r: (-r[2], -r[1], r[0].encode("utf-8")))
+    others = max([others] + [high for _, _, high in rows[facet["most"]:]])
+    return {"value": facet["value"], "counted": facet["counted"], "counts": rows[:facet["most"]], "others_at_most": others}
+
+
+def merge_facets(facet: dict, parts: list) -> dict:
+    """SPEC-MERGE-15: every count has a least and a most. What a part did not list may
+    still be there, up to what that part says it left out."""
+    counts = {}
+    for value in {row[0] for part in parts for row in part["counts"]}:
+        rows = [next((r[1:] for r in part["counts"] if r[0] == value), [0, part["others_at_most"]]) for part in parts]
+        low = sum(r[0] for r in rows) if facet["adds_up"] else max(r[0] for r in rows)
+        counts[value] = [low, sum(r[1] for r in rows)]
+    return _cut_facet(counts, sum(part["others_at_most"] for part in parts), facet)
+
+
+# ----------------------------------------------------------------- coverage --
+
+MISSING = ("partial", "not_asked", "too_old", "late", "unreachable", "refused", "mismatch", "invalid")
+STATES = ("answered", "skipped") + MISSING
+
+
+def freshness(fresh: dict, row: dict) -> str:
+    """SPEC-RIGHTS-12: the state of a partition whose copy has this term, sequence and age."""
+    if fresh["kind"] == "max_age":
+        return "answered" if row["age_seconds"] <= fresh["seconds"] else "too_old"
+    if fresh["kind"] == "at_least" and row["partition"] in fresh["at_least"]:
+        return "answered" if [row["term"], row["sequence"]] >= fresh["at_least"][row["partition"]] else "too_old"
+    return "answered"
+
+
+def document_hash(fields: dict, values: dict) -> str:
+    """SPEC-DATA-08."""
+    return digest({"fields": fields, "values": values})[:32]
+
+
+def empty_coverage() -> dict:
+    return {**{state: 0 for state in STATES}, "documents_known": 0, "documents_covered": 0, "map_complete": True,
+            "undisclosed": "none", "data_digest": "0" * 64, "oldest": None, "missing": [], "missing_bound": None}
+
+
+def missing_part(partition: str, state: str, bound: float, basis: str = "plan", documents: int = 0) -> dict:
+    """The coverage of one partition that gave no whole answer, as its parent counts it."""
+    if state == "skipped":                                 # shown unable to match: not missing
+        return {**empty_coverage(), "skipped": 1, "documents_known": documents}
+    return {**empty_coverage(), state: 1, "documents_known": documents,
+            "missing": [{"partition": partition, "state": state, "bound": bound, "basis": basis}],
+            "missing_bound": {"bound": bound, "basis": basis}}
+
+
+def merge_coverage(parts: list) -> dict:
+    """SPEC-ANSWER-11: every number adds up; the lists and bounds take the first or the worst."""
+    out = empty_coverage()
+    for name in STATES + ("documents_known", "documents_covered"):
+        out[name] = sum(p[name] for p in parts)
+    out["map_complete"] = all(p["map_complete"] for p in parts)
+    out["undisclosed"] = "possible" if any(p["undisclosed"] == "possible" for p in parts) else "none"
+    out["data_digest"] = f"{sum(int(p['data_digest'], 16) for p in parts) % 2**256:064x}"
+    ages = [p["oldest"] for p in parts if p["oldest"]]
+    if ages:
+        out["oldest"] = min(ages, key=lambda a: (-a["age_seconds"], a["partition"].encode("utf-8")))
+    rows = [row for p in parts for row in p["missing"]]
+    out["missing"] = sorted(rows, key=lambda r: r["partition"].encode("utf-8"))[:MISSING_LIMIT]
+    bounds = [p["missing_bound"] for p in parts if p["missing_bound"]]
+    if bounds:
+        out["missing_bound"] = {"bound": max(b["bound"] for b in bounds),
+                                "basis": "card" if any(b["basis"] == "card" for b in bounds) else "plan"}
+    return out
+
+
+def known(coverage: dict) -> int:
+    return sum(coverage[state] for state in STATES)
+
+
+def could_missing_change(plan: dict, hits: list, coverage: dict, wanted: int) -> str:
+    """SPEC-ANSWER-15: `no`, `no_as_of_cards` or `yes`, worked out and never guessed.
+    `hits` is the list shown, `wanted` how long it could be."""
+    plan = full_plan(plan)
+    if not coverage["map_complete"]:
+        return "yes"
+    if not any(coverage[state] for state in MISSING):
+        return "no"
+    worst, first = coverage["missing_bound"], _entries(plan, "words")[0]
+    if plan["vector"] is not None:                         # the bound speaks of words alone
+        return "yes"
+    if worst is None or len(hits) < wanted or first["by"] == "value":
+        return "yes"
+    if first["by"] == "score_step":
+        reaches = math.floor(div(worst["bound"], first["step"])) >= math.floor(div(hits[-1]["score"], first["step"]))
+    else:
+        reaches = worst["bound"] >= hits[-1]["score"]
+    return "yes" if reaches else "no_as_of_cards" if worst["basis"] == "card" else "no"
+
+
+# ----------------------------------------------------------------- a merger --
+
+def merge(plan: dict, parts: list, covers: list | None = None) -> dict:
+    """SPEC-MERGE-01: the first k of everything the children returned. `parts` are the
+    answers of children, or only a coverage for a child that was silent. `covers` are
+    the partitions the parent named to each child."""
+    plan = full_plan(plan)
+    if covers is not None:
+        every = [p for cover in covers for p in cover]
+        if len(set(every)) != len(every):
+            raise Refused("invalid", "one partition was given to two children")
+        for part, cover in zip(parts, covers):
+            named = set(part.get("partitions", {})) | {m["partition"] for m in part["coverage"]["missing"]}
+            if not named <= set(cover) or known(part["coverage"]) != len(cover):
+                raise Refused("invalid", "a child answered for more or less than it was given")
+    answers = [p for p in parts if "lists" in p]
+    lists = []
+    for channel in ["words"] * bool(plan["groups"] or plan["vector"] is None) + ["vectors"] * (plan["vector"] is not None):
+        mine = [e for p in answers for e in p["lists"] if e["channel"] == channel]
+        hits = [h for e in mine for h in e["hits"]]
+        why = {code for e in mine for code in e["why_not_exact"]}
+        groups: dict = {}
+        for h in hits:
+            groups.setdefault((h["key"], h["hash"], h["passage"]), set()).add((h["group"], h["score"]))
+        if any(len(g) > 1 for g in groups.values()):
+            why.add("unlike_doubles")
+        kinds = {e["merge"] for e in mine} or {"score"}
+        if len(kinds) > 1:
+            raise Refused("invalid", "lists of different classes do not join")
+        lists.append({"channel": channel, "merge": kinds.pop(), "hits": first_k(plan, channel, hits),
+                      "why_not_exact": sorted(why)})
+    named = {p for e in lists for h in e["hits"] for p in [h["partition"], *h["also_at"]]}
+    rows = {name: row for p in answers for name, row in p["partitions"].items() if name in named}
+    return {"lists": lists, "partitions": rows,
+            "facets": [merge_facets(f, [p["facets"][i] for p in answers]) for i, f in enumerate(plan["facets"])],
+            "coverage": merge_coverage([p["coverage"] for p in parts])}
+
+
+def to_message(plan: dict, joined: dict, sender: str, question: str) -> dict:
+    """The joined answer as the message `answer`: partitions stand once, in a table, and
+    a hit points into it by number (SPEC-ANSWER-04)."""
+    named = {p for e in joined["lists"] for h in e["hits"] for p in [h["partition"], *h["also_at"]]}
+    table = sorted(named, key=lambda p: p.encode("utf-8"))
+    at = {name: i for i, name in enumerate(table)}
+    lists = []
+    for e in joined["lists"]:
+        hits = [{**{k: v for k, v in h.items() if k != "partition"}, "p": at[h["partition"]],
+                 "also_at": [at[p] for p in h["also_at"]]} for h in e["hits"]]
+        lists.append({"channel": e["channel"], "merge": e["merge"], "exact": not e["why_not_exact"],
+                      "why_not_exact": e["why_not_exact"], "hits": hits})
+    return {"type": "answer", "protocol": PROTOCOL, "id": question, "plan_id": plan_id(plan), "from": sender,
+            "lists": lists, "partitions": [joined["partitions"][name] for name in table],
+            "facets": joined["facets"], "coverage": {"known": known(joined["coverage"]), **joined["coverage"]}}
+
+
+def check_answer(message: dict) -> None:
+    """SPEC-ANSWER: what a schema cannot say about an answer."""
+    coverage = message["coverage"]
+    if coverage["known"] != known(coverage):
+        raise Refused("invalid", "the coverage does not add up")
+    missing = sum(coverage[state] for state in MISSING)
+    if len(coverage["missing"]) > missing or bool(missing) != (coverage["missing_bound"] is not None):
+        raise Refused("invalid", "the missing parts do not add up")
+    names = [row["partition"] for row in message["partitions"]]
+    if names != sorted(set(names), key=lambda p: p.encode("utf-8")):
+        raise Refused("invalid", "the partitions are not in order, or one stands twice")
+    for entry in message["lists"]:
+        if entry["exact"] == bool(entry["why_not_exact"]):
+            raise Refused("invalid", "exact and its reasons do not agree")
+        seen = set()
+        for hit in entry["hits"]:
+            if entry["channel"] == "words" and not (hit["score"] >= 0 and is_binary32(hit["score"])) \
+                    or entry["channel"] == "vectors" and not _is(hit["score"], "integer"):
+                raise Refused("invalid", "a score of another kind than its list's")
+            if any(p >= len(names) for p in [hit["p"], *hit["also_at"]]):
+                raise Refused("invalid", "a hit names no partition")
+            identity = (hit["key"], hit["hash"], hit["passage"])
+            if identity in seen:
+                raise Refused("invalid", "one result twice in a list")
+            seen.add(identity)
+
+
+# ------------------------------------------------------- pages and the asker --
+
+def finish(plan: dict, joined: dict, before: dict | None = None) -> dict:
+    """SPEC-MERGE-07: the asker's own step for the list of words: drop what an earlier
+    page has shown, then the second cap over the longer list, then cut. `before` is what
+    the asker remembers of its earlier pages; it never travels."""
+    plan = full_plan(plan)
+    entry = joined["lists"][0]
+    at_asker = plan["at_asker"] or {"show": plan["k"], "cap": None}
+    shown = set(before["shown"]) if before else set()
+    seen = dict(before["seen"]) if before else {}
+    why, out, used = set(entry["why_not_exact"]), [], 0
+    for hit in entry["hits"]:
+        if len(out) == at_asker["show"]:
+            break
+        used += 1
+        if (hit["key"], hit["hash"], hit["passage"]) in shown:
+            why.add("repeat_dropped")
+            continue
+        if at_asker["cap"]:
+            name = hit["hash"]
+            if seen.get(name, 0) >= at_asker["cap"]["most"]:
+                continue
+            seen[name] = seen.get(name, 0) + 1
+        out.append(hit)
+        shown.add((hit["key"], hit["hash"], hit["passage"]))
+    if len(out) < at_asker["show"] and len(entry["hits"]) == plan["k"]:
+        why.add("cap_ran_out")                             # the tree may hold more
+    if has_moved(plan, joined):
+        why.add("moved")
+    return {"hits": out, "why_not_exact": sorted(why), "used": used, "remember": {"shown": shown, "seen": seen},
+            "missing_could_change": could_missing_change(plan, out, joined["coverage"], at_asker["show"])}
+
+
+def next_plan(plan: dict, page: dict, joined: dict) -> dict:
+    """SPEC-MERGE-09: the plan of the next page. The cursor holds the place of the last
+    hit read, the groups used up so far, and the digest of the data that answered."""
+    whole = full_plan(plan)
+    groups = {name: n for name, n in whole["after"]["groups"]} if whole["after"] else {}
+    if whole["group_cap"]:
+        for hit in joined["lists"][0]["hits"][:page["used"]]:
+            if hit["group"] is not None:
+                groups[hit["group"]] = groups.get(hit["group"], 0) + 1
+    base = {**whole, "after": None}
+    return {**base, "after": {
+        "plan_id": plan_id(base), "place": place_of(whole, "words", joined["lists"][0]["hits"][page["used"] - 1]),
+        "groups": [[g, groups[g]] for g in sorted(groups, key=lambda g: g.encode("utf-8"))],
+        "data_digest": joined["coverage"]["data_digest"]}}
+
+
+def has_moved(plan: dict, joined: dict) -> bool:
+    """SPEC-MERGE-10: another digest than the first page's: the page is marked `moved`."""
+    return plan["after"] is not None and plan["after"]["data_digest"] != joined["coverage"]["data_digest"]
