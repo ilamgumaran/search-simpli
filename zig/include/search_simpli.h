@@ -62,8 +62,8 @@
  *          ten 13 to 24-25 ms on natural text and 132-141 to 191-195 ms on
  *          term-heavy files; with no labels 7 to 9 ms and 121-136 to 142-148
  *          ms. The first ss_find of a handle also checks the positions and
- *          takes 1.35 to 2.2 times as long (24.7 to 34.3 ms on natural text,
- *          46 to 97 ms on labelled term-heavy files). On natural text later
+ *          takes 1.35 to 2.2 times as long (24.7-26.5 to 34.3-36.6 ms on
+ *          natural text, 45-50 to 97-101 ms on term-heavy files). On natural text later
  *          queries that take under 0.11 ms are up to 20 % longer the first
  *          time and up to 17 % on repeats (some microseconds), and a two-word
  *          phrase ss_find about half as long again (some thousandths of a

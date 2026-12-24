@@ -370,3 +370,147 @@ test "S6-T48 ruling 41: a list changed so that a chunk is given an ordinal it ha
     // Document 0 twice (the second is the 30th token of b.md), document 1 once.
     try changedList(.{ 0, 2, 3 }, "k", .words);
 }
+
+const Added = struct { path: []const u8, text: []const u8 };
+
+/// A handle over `files`, its position tables built as at a first `find`; the
+/// lexical bytes are the caller's memory, so a test changes them under it.
+fn handleOver(a: std.mem.Allocator, dir: std.Io.Dir, files: []const Added) !snapshot_open.Scoped {
+    var request = std.ArrayList(u8).empty;
+    try request.appendSlice(a, "{\"roots\":[{\"root_id\":\"home\",\"label\":\"Home\",\"kind\":\"host\"}],\"changes\":[");
+    const encoder = std.base64.standard.Encoder;
+    for (files, 0..) |file, i| {
+        const b64 = try a.alloc(u8, encoder.calcSize(file.text.len));
+        try request.appendSlice(a, try std.fmt.allocPrint(a, "{s}{{\"op\":\"add\",\"root_id\":\"home\",\"path\":\"{s}\",\"content_base64\":\"{s}\"}}", .{ if (i == 0) "" else ",", file.path, encoder.encode(b64, file.text) }));
+    }
+    try request.appendSlice(a, "]}");
+    switch (try apply.applyChanges(a, io, dir, request.items, .{})) {
+        .ok => {},
+        .failed => return error.TestUnexpectedResult,
+    }
+    const manifest_bytes = try dir.readFileAlloc(io, "MANIFEST", a, .unlimited);
+    const metadata = try manifest.decode(manifest_bytes);
+    var opened = try snapshot_open.openScopedDetached(a, io, .{
+        .manifest = manifest_bytes,
+        .documents = try dir.readFileAlloc(io, metadata.documents_file, a, .unlimited),
+        .lexical = try dir.readFileAlloc(io, metadata.lexical_file, a, .unlimited),
+        .source = if (metadata.hasSource()) try dir.readFileAlloc(io, metadata.source_file, a, .unlimited) else null,
+    });
+    opened.engine.position_tables = try postings.buildPositionTables(a, opened.engine.lexical_index);
+    return opened;
+}
+
+fn termNumber(a: std.mem.Allocator, index: postings.Index, term: []const u8) !usize {
+    return (try index.lookup(term, try index.allocTermBuffer(a))).?.ordinal;
+}
+
+fn expectAnswer(a: std.mem.Allocator, opened: snapshot_open.Scoped, query: []const u8, mode: find.Mode) !void {
+    try std.testing.expect(try find.find(a, opened.engine, .{ .query = query, .mode = mode }) == .ok);
+}
+
+fn expectRefused(a: std.mem.Allocator, opened: snapshot_open.Scoped, query: []const u8, mode: find.Mode) !void {
+    try std.testing.expectError(error.InvalidPositions, find.find(a, opened.engine, .{ .query = query, .mode = mode }));
+}
+
+test "S6-T48 ruling 52: an ordinal past its document's length is refused before a phrase adds to it" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    const opened = try handleOver(a, tmp.dir, &.{
+        .{ .path = "a.md", .text = "k z\n" }, .{ .path = "b.md", .text = "k\n" }, .{ .path = "c.md", .text = "k\n" },
+        .{ .path = "d.md", .text = "k\n" },   .{ .path = "e.md", .text = "k\n" }, .{ .path = "f.md", .text = "k\n" },
+    });
+    defer opened.engine.lexical_index.dictionary.?.destroy();
+    try expectAnswer(a, opened, "k z", .phrase);
+    const positions: []u8 = @constCast(opened.engine.lexical_index.positions.?.positions);
+    try std.testing.expectEqual(@as(usize, 7), positions.len);
+    @memcpy(positions[0..5], &[_]u8{ 0xFF, 0xFF, 0xFF, 0xFF, 0x0F });
+    try expectRefused(a, opened, "k z", .phrase);
+}
+
+test "S6-T48 ruling 53: a term in the middle of the section is not read into the next term's run" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    // "z" follows "k" in the dictionary and stands early in b.md, so its
+    // ordinal, taken for one more gap of "k", stays inside b.md.
+    const opened = try handleOver(a, tmp.dir, &.{
+        .{ .path = "a.md", .text = "k\n" },
+        .{ .path = "b.md", .text = "f00 z f02 f03 f04 f05 f06 f07 k k a1 a2 a3\n" },
+    });
+    const dictionary = opened.engine.lexical_index.dictionary.?;
+    defer dictionary.destroy();
+    try std.testing.expect(try termNumber(a, opened.engine.lexical_index, "k") + 1 == try termNumber(a, opened.engine.lexical_index, "z"));
+    try expectAnswer(a, opened, "k", .words);
+    const coded: []u8 = @constCast(dictionary.coded);
+    // "k": document 0 once, document 1 twice; "z": document 1 once.
+    try std.testing.expectEqualSlices(u8, &.{ 1, 2, 2, 3 }, coded[coded.len - 4 ..]);
+    coded[coded.len - 2] = 3;
+    try expectRefused(a, opened, "k", .words);
+}
+
+test "S6-T48 ruling 53: a gap that would carry an ordinal past a u32 is refused" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    const opened = try handleOver(a, tmp.dir, &.{.{ .path = "a.md", .text = "f k k k k k k\n" }});
+    defer opened.engine.lexical_index.dictionary.?.destroy();
+    try expectAnswer(a, opened, "k", .words);
+    const positions: []u8 = @constCast(opened.engine.lexical_index.positions.?.positions);
+    const at = opened.engine.position_tables.?.term_starts[try termNumber(a, opened.engine.lexical_index, "k")];
+    // The first ordinal of "k" stays 1; its first gap becomes 2^32 - 1.
+    try std.testing.expectEqualSlices(u8, &.{ 1, 1, 1, 1, 1, 1 }, positions[at..][0..6]);
+    @memcpy(positions[at + 1 ..][0..5], &[_]u8{ 0xFF, 0xFF, 0xFF, 0xFF, 0x0F });
+    try expectRefused(a, opened, "k", .words);
+}
+
+/// Sets the token count section 5 gives `document` to `count`, under the
+/// open handle (both numbers below 128: one byte in either coding).
+fn shortenTokens(opened: snapshot_open.Scoped, document: u32, count: u32) !void {
+    const index = opened.engine.lexical_index;
+    const offsets: []u8 = @constCast(index.positions.?.offsets);
+    const at = opened.engine.position_tables.?.document_starts[document];
+    try std.testing.expectEqual(index.document_lengths[document], offsets[at]);
+    offsets[at] = @intCast(count);
+}
+
+test "S6-T48 ruling 53: an ordinal equal to the chunk's count of token spans is refused" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    const opened = try handleOver(a, tmp.dir, &.{.{ .path = "a.md", .text = "f g k\n" }});
+    defer opened.engine.lexical_index.dictionary.?.destroy();
+    try expectAnswer(a, opened, "k", .words);
+    try shortenTokens(opened, 0, 2);
+    try expectRefused(a, opened, "k", .words);
+}
+
+test "S6-T48 ruling 53: overlapping chunks of one file check an ordinal before they compare lines" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    // Forty lines of two words, "k" in the first and last: two chunks of a
+    // text file, the second beginning inside the first.
+    var text = std.ArrayList(u8).empty;
+    for (0..40) |line| try text.appendSlice(a, try std.fmt.allocPrint(a, "l{d:0>2} {s}{s}\n", .{ line, "x" ** 45, if (line == 0 or line == 39) " k" else "" }));
+    const opened = try handleOver(a, tmp.dir, &.{.{ .path = "c.txt", .text = text.items }});
+    defer opened.engine.lexical_index.dictionary.?.destroy();
+    const documents = opened.engine.documents;
+    try std.testing.expectEqual(@as(usize, 2), documents.len);
+    try std.testing.expect(documents[1].start_line <= documents[0].end_line);
+    try expectAnswer(a, opened, "k", .words);
+    // "k" is the second chunk's last token: with one span fewer its ordinal
+    // equals the count.
+    try shortenTokens(opened, 1, opened.engine.lexical_index.document_lengths[1] - 1);
+    try expectRefused(a, opened, "k", .words);
+}

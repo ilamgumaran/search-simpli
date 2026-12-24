@@ -611,6 +611,7 @@ const Context = struct {
                     for (0..posting.term_frequency) |k| {
                         const value = postings.readVarint(run, &at) orelse return error.InvalidPositions;
                         ordinal = if (k == 0) value else std.math.add(u32, ordinal, value) catch return error.InvalidPositions;
+                        if (ordinal >= context.index.document_lengths[posting.document_index]) return error.InvalidPositions;
                         try lists[next].append(allocator, .{ .first = ordinal, .last = ordinal, .key = @intCast(key) });
                     }
                 } else try skipOrdinals(run, &at, posting.term_frequency);

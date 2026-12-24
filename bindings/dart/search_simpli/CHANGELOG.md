@@ -6,10 +6,11 @@
 
 **What is slower, said plainly** (a Mac, against 0.13.24):
 - the first query of a handle: 9 to 94 % longer, by the kind of text and call. With a label on one file in ten 13 to 24-25 ms (natural text) and 132-141 to 191-195 ms (mostly new terms); with no labels 7 to 9 ms and 121-136 to 142-148 ms, with or without file-name sections; words of even frequencies 5.7 to 11.1 ms;
-- the first `find` of a handle: 1.35 to 2.2 times as long (24.7 to 34.3 ms natural, 46 to 97 ms mostly new terms);
+- the first `find` of a handle: 1.35 to 2.2 times as long (24.7-26.5 to 34.3-36.6 ms natural, 45-50 to 97-101 ms mostly new terms);
 - natural text, queries under 0.11 ms: up to 20 % longer the first time a word is asked and up to 17 % on repeats (some microseconds); a `find` of a two-word phrase about half as long again (some thousandths of a millisecond);
 - mostly new terms, repeats of one word, two words, scoped, labelled and phrase calls: 23 to 27 % longer, a two-word phrase 66 % (about a microsecond each);
-- a prefix `find`: of one letter 0.022-0.023 to 0.028-0.033 ms the first time and 0.006-0.007 to 0.016-0.022 ms repeated on natural text; on mostly new terms every length from one to four letters is 1.6 to 2.8 times as long (a mean of up to 0.41 ms).
+- a prefix `find`: of one letter 0.022-0.023 to 0.028-0.033 ms the first time and 0.006-0.007 to 0.016-0.022 ms repeated on natural text; on mostly new terms every length from one to four letters is 1.6 to 2.8 times as long (a mean of up to 0.41 ms);
+- text of even word frequencies (12,000 files): repeats of one word and of a scoped query 14 and 16 % longer, a `find` of a two-word phrase 42 % longer the first time and 54 % on repeats, and a one-letter prefix 3.10 to 3.55 ms.
 
 **An update with a handle open, and the open after it** (a Mac): the highest point of that sequence is 429 to 50 MiB at 24,000 small files of mostly new terms, 852 to 98 MiB at 48,000 and 73 to 58 MiB on text with natural word frequencies; the open after the write is 83 to 69 ms, 154 to 128 ms and 16 to 13 ms, and the write itself is not slower.
 
