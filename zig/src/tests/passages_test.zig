@@ -715,3 +715,108 @@ test "collapse under content: with a query vector a result the vector channel ra
     }
     try std.testing.expectEqual(@as(usize, 1), harbours);
 }
+
+// ------------------------------------ the Test of 23 Dec 2026, findings 2 and 5
+
+/// Two files with the same text; only the second by path is named for the
+/// query's words, so it ranks first and has the higher document index.
+const survivors = [_]File{
+    .{ .root = "home", .path = "aa/note.md", .text = "# Note\n\nThe quibble gasket seals the lid.\n" },
+    .{ .root = "home", .path = "zz/quibble-gasket.md", .text = "# Note\n\nThe quibble gasket seals the lid.\n" },
+};
+
+test "collapse: the copy kept is the best-ranked, not the first by document order" {
+    var fixture = try Fixture.open(&survivors);
+    defer fixture.close();
+    for ([_][]const u8{ "content", "both" }) |field| {
+        const a = std.testing.allocator;
+        const plain = try std.fmt.allocPrint(a, "{{\"retrieval_mode\":\"lexical\",\"search_field\":\"{s}\"}}", .{field});
+        defer a.free(plain);
+        try fixture.expectLines("quibble gasket", 5, plain, "home/zz/quibble-gasket.md:1-3\nhome/aa/note.md:1-3\n");
+        const exact = try std.fmt.allocPrint(a, "{{\"retrieval_mode\":\"lexical\",\"search_field\":\"{s}\",\"collapse\":\"exact\"}}", .{field});
+        defer a.free(exact);
+        try fixture.expectLines("quibble gasket", 5, exact, "home/zz/quibble-gasket.md:1-3 also[home:home/aa/note.md:1]\n");
+    }
+}
+
+const gaskets = [_]File{
+    .{ .root = "home", .path = "quibble-gasket.md", .text = "## One\n\nA quibble gasket for the lid.\n\n## Two\n\nA quibble gasket for the pan.\n\n## Three\n\nA quibble gasket for the urn.\n" },
+    .{ .root = "home", .path = "tins.md", .text = "# Tins\n\nOne tin has no lid.\n" },
+};
+
+test "per_file: an extra passage's score is its body score and its file's title part" {
+    var fixture = try Fixture.open(&gaskets);
+    defer fixture.close();
+    const report = try fixture.raw("quibble gasket", 5, "{\"retrieval_mode\":\"lexical\",\"search_field\":\"both\",\"per_file\":3}");
+    defer std.testing.allocator.free(report);
+    const parsed = try std.json.parseFromSlice(std.json.Value, std.testing.allocator, report, .{});
+    defer parsed.deinit();
+    var extras: usize = 0;
+    for (parsed.value.object.get("results").?.array.items) |result| {
+        if (result.object.get("same_file_rank").?.integer == 1) continue;
+        extras += 1;
+        const ranking = result.object.get("ranking").?.object;
+        const body = ranking.get("lexical").?.object.get("score").?.float;
+        const title = ranking.get("title").?.object.get("score").?.float;
+        try std.testing.expect(title > 0);
+        try std.testing.expectApproxEqAbs(body + title, result.object.get("score").?.float, 0.0001);
+    }
+    try std.testing.expectEqual(@as(usize, 2), extras);
+}
+
+/// Four copies that rank above one other file: with `candidate_k` 2 that
+/// file is found only by the deeper fetch.
+const crowd = [_]File{
+    .{ .root = "home", .path = "c1/gasket.md", .text = "gasket gasket gasket\n" },
+    .{ .root = "home", .path = "c2/gasket.md", .text = "gasket gasket gasket\n" },
+    .{ .root = "home", .path = "c3/gasket.md", .text = "gasket gasket gasket\n" },
+    .{ .root = "home", .path = "c4/gasket.md", .text = "gasket gasket gasket\n" },
+    .{ .root = "home", .path = "zz/spare gasket list for the old pantry shelf.md", .text = "One gasket among many other things kept on the shelf by the door.\n" },
+};
+
+test "collapse: a result found past candidate_k shows no rank" {
+    var fixture = try Fixture.open(&crowd);
+    defer fixture.close();
+    for ([_]usize{ 2, 10 }) |candidate_k| {
+        const a = std.testing.allocator;
+        const options = try std.fmt.allocPrint(a, "{{\"retrieval_mode\":\"lexical\",\"search_field\":\"both\",\"collapse\":\"exact\",\"candidate_k\":{d}}}", .{candidate_k});
+        defer a.free(options);
+        const report = try fixture.raw("gasket", 2, options);
+        defer a.free(report);
+        const parsed = try std.json.parseFromSlice(std.json.Value, a, report, .{});
+        defer parsed.deinit();
+        const results = parsed.value.object.get("results").?.array.items;
+        try std.testing.expectEqual(@as(usize, 2), results.len);
+        const ranking = results[1].object.get("ranking").?.object;
+        for ([_][]const u8{ "lexical", "filename" }) |channel| {
+            const rank = ranking.get(channel).?.object.get("rank").?;
+            try std.testing.expect(ranking.get(channel).?.object.get("score").?.float > 0);
+            std.testing.expectEqual(candidate_k == 2, rank == .null) catch |err| {
+                std.debug.print("candidate_k {d}, {s}: {s}\n", .{ candidate_k, channel, report });
+                return err;
+            };
+        }
+    }
+}
+
+test "evidence by ids and the file list take neither per_file nor collapse" {
+    var fixture = try Fixture.open(&survivors);
+    defer fixture.close();
+    for ([_][2][]const u8{ .{ "per_file", "2" }, .{ "collapse", "\"exact\"" } }) |field| {
+        const name, const value = field;
+        var buffer: [128]u8 = undefined;
+        var words: [64]u8 = undefined;
+        const refusal = try std.fmt.bufPrint(&words, "unknown field \"{s}\"", .{name});
+        const ids = try std.fmt.bufPrintZ(&buffer, "{{\"ids\":[\"none\"],\"{s}\":{s}}}", .{ name, value });
+        try std.testing.expect(abi.ss_evidence(fixture.handle, ids.ptr) == null);
+        try std.testing.expect(std.mem.indexOf(u8, std.mem.span(abi.ss_last_error()), refusal) != null);
+        const listing = try std.fmt.bufPrintZ(&buffer, "{{\"{s}\":{s}}}", .{ name, value });
+        try std.testing.expect(abi.ss_list_files(fixture.handle, listing.ptr) == null);
+        try std.testing.expect(std.mem.indexOf(u8, std.mem.span(abi.ss_last_error()), refusal) != null);
+    }
+    // Without them both calls answer.
+    const found = abi.ss_evidence(fixture.handle, "{\"ids\":[\"none\"]}") orelse return error.EvidenceFailed;
+    abi.ss_free(found);
+    const listed = abi.ss_list_files(fixture.handle, "{}") orelse return error.ListFailed;
+    abi.ss_free(listed);
+}

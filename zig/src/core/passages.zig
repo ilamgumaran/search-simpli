@@ -409,3 +409,18 @@ test "a passage's ends are its normalised text's, so copies share them" {
         try std.testing.expectEqual(back, backOf(text));
     }
 }
+
+test "two different texts under one hash are not copies: the bytes are compared" {
+    const a = std.testing.allocator;
+    var seen = Seen{};
+    defer seen.deinit(a);
+    // The same first and last bytes, so only the hash and the comparison can
+    // tell them apart.
+    const kept = "the same opening words, then one: the same closing words";
+    const other = "the same opening words, then two: the same closing words";
+    try seen.add(a, kept, 0);
+    // Make `other`'s hash lead to the kept passage, as a collision would.
+    try seen.heads.put(a, hashOf(other), 0);
+    try std.testing.expectEqual(@as(?usize, null), seen.find(other));
+    try std.testing.expectEqual(@as(?usize, 0), seen.find(kept));
+}
