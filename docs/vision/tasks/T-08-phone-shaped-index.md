@@ -1,7 +1,7 @@
 # T-08. An index shaped like the phone's
 
 - **Tool:** TB-08 of the [tools to build](../test-plan/to-build.md)
-- **State:** Proposed, not started
+- **State:** Filed as [S9-T2](../../tasks/S9-T2.md) (24 Dec 2026); in work. Proposed, not approved
 - **Ready:** yes
 - **Depends on:** nothing
 - **Waits for it:** T-06 and A2 (for the phone figures; A2 is the first step that needs it), B1a to B1c, then B2, D3, G4

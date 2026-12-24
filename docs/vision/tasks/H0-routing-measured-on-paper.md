@@ -1,7 +1,7 @@
 # H0. Whom not to ask, measured on paper
 
 - **Step:** H0 of the [order of work](../design/order.md)
-- **State:** Proposed, not started
+- **State:** Filed as [S9-T3](../../tasks/S9-T3.md) (24 Dec 2026); first part in work. Proposed, not approved
 - **Ready:** yes. **No collection for it is chosen, and that is its first part**
 - **Depends on:** nothing
 - **Needs from the maintainer:** a word on the collection, if it is somebody's own

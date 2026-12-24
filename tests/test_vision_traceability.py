@@ -287,7 +287,11 @@ class TasksNameEverything(unittest.TestCase):
                 self.assertGreater(len(part.split("\n", 1)[1].strip()), 3, f"{name}: nothing under {part[:30]!r}")
             for key in HEADER:
                 self.field(name, key)
-            self.assertTrue(self.field(name, "State").startswith("Proposed, not started"), name)
+            state = self.field(name, "State")
+            filed = re.match(r"Filed as \[(S\d+-T\d+)\]\(\.\./\.\./tasks/\1\.md\)", state)
+            self.assertTrue(state.startswith("Proposed, not started") or filed, name)
+            if filed:
+                self.assertTrue((VISION.parent / "tasks" / (filed.group(1) + ".md")).is_file(), name)
 
     def test_every_id_a_task_names_exists(self) -> None:
         known = {
