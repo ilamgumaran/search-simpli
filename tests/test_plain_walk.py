@@ -3,10 +3,19 @@
 The walk's own tests: a small catalogue written by hand, with each expected
 answer worked out by hand from the text of the specification, and four planted
 faults. All names are invented.
+
+The comparison (part B): the same records and the same plan go to the walk and
+to the specification's model (docs/vision/spec/reference/model.py), and their
+hits, pages, shown groups, counts and refusals must be the same. The suite runs
+the first SEEDS small catalogues; the run of 10,000 is
+
+    python3 -c 'import sys; sys.path.insert(0, "tests")
+    from test_plain_walk import print_comparison; print_comparison(0, 10000)'
 """
 
 import ast
 import contextlib
+import importlib.util
 import io
 import json
 import subprocess
@@ -143,10 +152,14 @@ class FilterTests(unittest.TestCase):
             ("new", "is", True, ["p/1", "p/3"]),
             ("new", "not_in", [True], ["p/10"]),
             ("new", "exists", False, ["p/2", "p/4", "p/5"]),
-            ("new", "is", 1, []),  # the number 1 is not `true`
-            ("price", "is", "500", []),  # the tag 500 is not the number 500
-            ("price", "not_in", ["500"], ["p/1", "p/10", "p/2", "p/3", "p/5"]),
         ])
+        # The number 1 is not `true`, and the tag 500 is not the number 500.
+        for name, op, to in (("new", "is", 1), ("price", "is", "500"), ("price", "not_in", ["500"])):
+            with self.assertRaises(plain_walk.Refused) as caught:
+                ask(only(name, op, to))
+            self.assertEqual(caught.exception.kind, "cannot_run_plan")
+        self.assertFalse(plain_walk.same_value("500", 500))
+        self.assertFalse(plain_walk.same_value(True, 1))
 
     def test_every_filter_must_hold(self) -> None:
         both = plan(filters=[{"value": "price", "op": "is", "to": 500}, {"value": "stock", "op": "above", "to": 0}])
@@ -156,11 +169,11 @@ class FilterTests(unittest.TestCase):
 class OrderTests(unittest.TestCase):
     def test_a_missing_value_stands_last_both_ways(self) -> None:
         self.assertEqual(ask(plan(order=[by("price")]))["hits"], ["p/2", "p/1", "p/10", "p/5", "p/3", "p/4"])
-        self.assertEqual(ask(plan(order=[by("price", "falling")]))["hits"],
+        self.assertEqual(ask(plan(order=[by("price", "descending")]))["hits"],
                          ["p/3", "p/1", "p/10", "p/5", "p/2", "p/4"])
 
     def test_the_entries_stand_one_after_another(self) -> None:
-        order = [{"by": "score_step", "step": 2}, by("price", "rising"), by("date", "falling"), {"by": "score"}]
+        order = [{"by": "score_step", "step": 2}, by("price", "ascending"), by("date", "descending"), {"by": "score"}]
         self.assertEqual(ask(plan(order=order))["hits"], ["p/2", "p/10", "p/1", "p/5", "p/3", "p/4"])
 
     def test_a_score_alone_leaves_the_keys(self) -> None:
@@ -203,9 +216,10 @@ class PageTests(unittest.TestCase):
         self.assertEqual(got[0]["cursor"], {"place": {"order": [0], "key": "p/2"}, "groups": [["x", 1], ["y", 1]]})
 
     def test_a_place_without_a_value(self) -> None:
-        got = pages(DECLARATION, RECORDS, plan(k=5, order=[by("price", "falling")]))
+        got = pages(DECLARATION, RECORDS, plan(k=5, order=[by("price", "descending")]))
         self.assertEqual([one["hits"] for one in got], [["p/3", "p/1", "p/10", "p/5", "p/2"], ["p/4"], []])
-        self.assertEqual(got[1]["cursor"]["place"], {"order": [None], "key": "p/4"})
+        # The score stands in the place though the order does not name it.
+        self.assertEqual(got[1]["cursor"]["place"], {"order": [None, 0], "key": "p/4"})
 
     def test_the_facets_of_a_later_page_count_everything(self) -> None:
         got = pages(DECLARATION, RECORDS, plan(k=2, facets=[facet("new")]))
@@ -239,10 +253,16 @@ class FacetTests(unittest.TestCase):
         self.assertEqual(rows(facet("price")), [["500", 3], ["-5", 1], ["900", 1]])
         self.assertEqual(rows(facet("new")), [["true", 2], ["false", 1]])
 
-    def test_groups(self) -> None:
-        # 900 stands on a document in no group alone, so nothing is counted for it.
-        self.assertEqual(rows(facet("price", "groups")), [["500", 2], ["-5", 1]])
-        self.assertEqual(rows(facet("product", "groups")), [["x", 1], ["y", 1]])
+    def test_groups_are_those_of_the_cap(self) -> None:
+        def capped(one: dict) -> list:
+            got = ask(plan(group_cap={"by": "product", "most": 9}, facets=[one]))
+            return got["facets"][0]["rows"]
+
+        # 900 stands on a document in no group, which counts by itself.
+        self.assertEqual(capped(facet("price", "groups")), [["500", 2], ["-5", 1], ["900", 1]])
+        self.assertEqual(capped(facet("product", "groups")), [["x", 1], ["y", 1]])
+        # Without a cap every document counts by itself.
+        self.assertEqual(rows(facet("price", "groups")), [["500", 3], ["-5", 1], ["900", 1]])
 
     def test_most_cuts_and_says_what_the_others_may_have(self) -> None:
         got = ask(plan(facets=[facet("brand", most=2), facet("price", most=1), facet("new", most=2)]))["facets"]
@@ -252,7 +272,9 @@ class FacetTests(unittest.TestCase):
     def test_ranges_in_the_plan_s_order_also_those_with_nothing(self) -> None:
         ranges = [[None, 500], [500, 900], [900, None], [0, None], [901, 902]]
         self.assertEqual(rows(facet("price", ranges=ranges)), [[0, 1], [1, 3], [2, 1], [3, 4], [4, 0]])
-        self.assertEqual(rows(facet("price", "groups", ranges=ranges)), [[0, 1], [1, 2], [2, 0], [3, 2], [4, 0]])
+        got = ask(plan(group_cap={"by": "product", "most": 9},
+                       facets=[facet("price", "groups", ranges=ranges)]))
+        self.assertEqual(got["facets"][0]["rows"], [[0, 1], [1, 2], [2, 1], [3, 3], [4, 0]])
 
     def test_own_filter(self) -> None:
         filters = [{"value": "brand", "op": "is", "to": "Aba"}, {"value": "stock", "op": "at_least", "to": 3}]
@@ -296,30 +318,18 @@ class RefusalTests(unittest.TestCase):
         for k in (0, 1001, True, "5"):
             self.refused(plan(k=k))
 
-    def test_filters(self) -> None:
-        for name, op, to in (("weight", "is", 1), ("price", "near", 1), ("brand", "below", 1),
-                             ("new", "at_least", 1), ("price", "below", "1"), ("price", "below", LIMIT + 1),
-                             ("price", "starts_with", "5"), ("brand", "starts_with", ""), ("brand", "exists", 1),
-                             ("brand", "is", None), ("brand", "is", ["a"]), ("brand", "in", []),
-                             ("brand", "in", "Aba"), ("brand", "in", ["a"] * 257)):
-            self.refused(only(name, op, to))
-        self.refused(plan(filters=[{"value": "price", "op": "is"}]))
-        self.refused(plan(filters=[{"value": "price", "op": "is", "to": 1}] * 33))
+    def test_single_faults(self) -> None:
+        """Each plan has one fault; the walk and the model refuse it alike."""
+        world = model_world(DECLARATION, RECORDS)
+        for one, kind in SINGLE_FAULTS:
+            self.refused(one, kind)
+            self.assertEqual(ask_model(world, one), [{"refused": kind}], repr(one))
 
-    def test_order_cap_and_facets(self) -> None:
-        for order in ([], [{"by": "score"}, {"by": "score"}], [by("price"), by("price", "falling")],
-                      [by("brand")], [by("new")], [{"by": "score", "direction": "rising"}],
-                      [{"by": "score_step"}], [{"by": "score_step", "step": 0}], [by("price", "up")],
-                      [{"by": "key"}]):
-            self.refused(plan(order=order))
-        for cap in ({"by": "price", "most": 1}, {"by": "product", "most": 0}, {"by": "product", "most": 101},
-                    {"by": "shelf", "most": 1}):
-            self.refused(plan(group_cap=cap))
-        for one in (facet("brand", "items"), facet("brand", most=0), facet("brand", ranges=[[1, 2]]),
-                    facet("price", ranges=[[2, 2]]), facet("price", ranges=[[None, None]]),
-                    facet("price", most=1, ranges=[[1, 2], [2, 3]]), facet("price", own_filter="kept"),
-                    {"value": "price", "most": 1, "counted": "documents"}):
-            self.refused(plan(facets=[one]))
+    def test_a_step_is_a_binary32_number_in_its_range(self) -> None:
+        for text in ("2", "0.5", "1048576", "0.0009765625", "1.25", "2.0"):
+            ask(plan(order=[{"by": "score_step", "step": plain_walk.read_json(text)}]))
+        for text in ("0", "-1", "-0.5", "0.1", "0.0001", "1048577", "16777217", "1e999999", '"2"', "true"):
+            self.refused(plan(order=[{"by": "score_step", "step": plain_walk.read_json(text)}]))
 
     def test_cursor_and_asker(self) -> None:
         place = {"order": [0], "key": "p/1"}
@@ -328,7 +338,7 @@ class RefusalTests(unittest.TestCase):
                       {"place": place, "groups": [["x", 1]]}):
             self.refused(plan(after=after))
         self.refused(plan(group_cap={"by": "product", "most": 1}, after={"place": place, "groups": [["x", 2]]}))
-        self.refused(plan(at_asker={"show": 1001}))
+        self.refused(plan(at_asker={"show": 1001, "cap": None}))
         self.assertEqual(ask(plan(at_asker={"show": 1, "cap": {"by": "hash", "most": 1}})), ask(plan()))
 
     def test_catalogues(self) -> None:
@@ -377,7 +387,7 @@ class MakerTests(unittest.TestCase):
         entries = {(entry["by"], entry.get("name"), entry.get("direction"))
                    for each in plans for entry in each.get("order", [])}
         for name in ("price", "stock", "date"):
-            self.assertLessEqual({("value", name, "rising"), ("value", name, "falling")}, entries)
+            self.assertLessEqual({("value", name, "ascending"), ("value", name, "descending")}, entries)
         self.assertEqual({each["group_cap"]["by"] for each in plans if "group_cap" in each},
                          {"product", "brand", "colour", "size", "date", "document"})
         facets = [one for each in plans for one in each.get("facets", [])]
@@ -463,6 +473,182 @@ class CommandTests(unittest.TestCase):
                 self.assertNotIsInstance(node.op, ast.Div, f"line {node.lineno}")
             if isinstance(node, ast.Name):
                 self.assertNotEqual(node.id, "float", f"line {node.lineno}")
+
+
+# --- part B: the walk and the specification's model ---------------------------
+
+SEEDS = 1000  # about twenty seconds
+PAGES = 6  # of one plan, at most
+
+
+def load_model():
+    path = ROOT / "docs" / "vision" / "spec" / "reference" / "model.py"
+    spec = importlib.util.spec_from_file_location("plain_walk_model", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+model = load_model()
+
+
+def model_world(declaration: dict, records: list) -> tuple:
+    """The same catalogue as the model takes it: one partition, and what an
+    instance can. A record is one document of one passage without a word; its
+    key is its path; a side value stands apart (SPEC-DATA-12)."""
+    values = {field["name"]: {"kind": field["type"], "side": bool(field.get("side"))}
+              for field in declaration["fields"]}
+    documents = []
+    for one in records:
+        held = {name: value for name, value in one["values"].items() if not values[name]["side"]}
+        side = {name: value for name, value in one["values"].items() if values[name]["side"]}
+        documents.append({"key": one["path"], "hash": model.document_hash({}, held), "values": held, "side": side,
+                          "labels": [], "passages": [{"fields": {}}]})
+    collection = {"collection": "shop", "fields_version": 1, "analyzer": "analyzer-v2", "cutter": "record-v1",
+                  "fields": {}, "title_field": None, "values": values, "model": None, "vector_form": None}
+    partition = {"partition": "p1", "owner": "o", "served_by": "s", "term": 1, "sequence": 1, "age_seconds": 0,
+                 "documents": documents}
+    can = {"scorings": ["bm25-w1"], "options": ["values", "facets"], "limits": {"k": 1000},
+           "collections": {"shop": collection}}
+    return partition, can
+
+
+def ask_model(world: tuple, one: dict) -> list:
+    """What the model answers, page after page, with its own cursor."""
+    partition, can = world
+    out, now, before = [], one, None
+    while len(out) < PAGES:
+        try:
+            model.check_plan(now, can)
+        except model.Refused as refusal:
+            return out + [{"refused": refusal.code}]
+        joined = model.search_partition(now, partition)
+        page = model.finish(now, joined, before)
+        following = model.next_plan(now, page, joined)
+        facets = []
+        for facet in joined["facets"]:
+            assert all(low == high for _, low, high in facet["counts"]), "one partition: least is most"
+            facets.append({"value": facet["value"], "counted": facet["counted"],
+                           "rows": [[name, low] for name, low, _ in facet["counts"]],
+                           "others_at_most": facet["others_at_most"]})
+        out.append({"hits": [hit["key"] for hit in page["hits"]], "facets": facets,
+                    "groups": None if following is None else following["after"]["groups"]})
+        if following is None:
+            break
+        now, before = following, page["remember"]
+    return out
+
+
+def ask_walk(declaration: dict, records: list, one: dict) -> list:
+    out, after = [], None
+    while len(out) < PAGES:
+        try:
+            got = plain_walk.answer(declaration, records, dict(one, after=after))
+        except plain_walk.Refused as refusal:
+            return out + [{"refused": refusal.kind}]
+        after = got["cursor"]
+        out.append({"hits": got["hits"], "facets": got["facets"],
+                    "groups": None if after is None else after["groups"]})
+        if after is None:
+            break
+    return out
+
+
+def compare_seeds(first: int, after_last: int) -> tuple:
+    """(counts, differences) over the small catalogues of these seeds."""
+    counts, differences = Counter(), []
+    for seed in range(first, after_last):
+        records = gen_catalogue.small_records(seed)
+        world = model_world(gen_catalogue.DECLARATION, records)
+        counts["seeds"] += 1
+        counts["records"] += len(records)
+        for one in plain_walk.make_plans(records, seed):
+            theirs = ask_model(world, one)
+            ours = ask_walk(gen_catalogue.DECLARATION, records, one)
+            counts["plans"] += 1
+            counts["pages"] += len(theirs)
+            counts["plans with a second page"] += len(theirs) > 1
+            counts["plans cut at the last page asked"] += len(theirs) == PAGES and theirs[-1].get("groups") is not None
+            counts["refused"] += "refused" in theirs[-1]
+            counts["hits"] += sum(len(page.get("hits", ())) for page in theirs)
+            counts["facets"] += sum(len(page.get("facets", ())) for page in theirs[:1])
+            counts["rows of facets"] += sum(len(f["rows"]) for page in theirs[:1] for f in page.get("facets", ()))
+            if theirs != ours:
+                differences.append({"seed": seed, "plan": one, "model": theirs, "walk": ours})
+    return counts, differences
+
+
+def print_comparison(first: int, after_last: int) -> None:
+    counts, differences = compare_seeds(first, after_last)
+    for name, number in counts.items():
+        print(f"{name}: {number}")
+    print(f"differences: {len(differences)}")
+    for one in differences[:5]:
+        print(json.dumps(one, ensure_ascii=False)[:2000])
+
+
+SINGLE_FAULTS = tuple(
+    [(only(name, op, to), "invalid") for name, op, to in (
+        ("Weight", "is", 1), ("price", "near", 1), ("price", "below", "1"), ("price", "below", LIMIT + 1),
+        ("brand", "starts_with", ""), ("brand", "starts_with", 19), ("brand", "exists", 1), ("brand", "is", None),
+        ("brand", "is", ["a"]), ("brand", "is", "a" * 1025), ("brand", "in", []), ("brand", "in", "Aba"),
+        ("brand", "in", ["a"] * 257))]
+    + [(only(name, op, to), "cannot_run_plan") for name, op, to in (
+        ("weight", "is", 1), ("brand", "below", 1), ("new", "at_least", 1), ("price", "starts_with", "5"),
+        ("brand", "is", 3), ("new", "is", 1), ("price", "not_in", ["500"]))]
+    + [(plan(order=order), "invalid") for order in (
+        [], [{"by": "score"}, {"by": "score"}], [by("price"), by("price", "descending")],
+        [{"by": "score", "direction": "ascending"}], [{"by": "score_step"}], [{"by": "score_step", "step": 0}],
+        [{"by": "score_step", "step": 2 ** 21}], [by("price", "rising")], [{"by": "key"}])]
+    + [(plan(order=[by(name)]), "cannot_run_plan") for name in ("brand", "new", "weight")]
+    + [(plan(group_cap=cap), kind) for cap, kind in (
+        ({"by": "price", "most": 1}, "cannot_run_plan"), ({"by": "shelf", "most": 1}, "cannot_run_plan"),
+        ({"by": "product", "most": 0}, "invalid"), ({"by": "product", "most": 101}, "invalid"))]
+    + [(plan(facets=[one]), kind) for one, kind in (
+        (facet("brand", "items"), "invalid"), (facet("brand", most=0), "invalid"),
+        (facet("shelf"), "cannot_run_plan"), (facet("brand", ranges=[[1, 2]]), "cannot_run_plan"),
+        (facet("price", ranges=[]), "invalid"), (facet("price", ranges=[[2, 2]]), "invalid"),
+        (facet("price", ranges=[[None, None]]), "invalid"),
+        (facet("price", most=1, ranges=[[1, 2], [2, 3]]), "invalid"), (facet("price", own_filter="kept"), "invalid"),
+        ({"value": "price", "most": 1, "counted": "documents"}, "invalid"))]
+    + [(plan(**more), "invalid") for more in (
+        {"k": 0}, {"k": 1001}, {"k": "5"}, {"sort": []}, {"extra": 1}, {"at_asker": {"show": 1}},
+        {"k": 5, "at_asker": {"show": 6, "cap": None}}, {"filters": [{"value": "price", "op": "is"}]},
+        {"filters": [{"value": "price", "op": "is", "to": 1}] * 33})]
+    + [(plan(scoring="bm25-w2"), "cannot_run_plan")])
+
+HAND_PLANS = tuple(
+    [only(name, op, to) for name in ("brand",) for op, to in (
+        ("is", "Aba"), ("is", ""), ("in", ["aba", "", "none"]), ("not_in", ["Aba", "aba"]), ("starts_with", "A"),
+        ("starts_with", "அ"), ("exists", True), ("exists", False))]
+    + [only(name, op, value) for name, values in (("price", (500, -5)), ("stock", (0, 3)), ("date", (10,)),
+                                                  ("seen", (5,)))
+       for op in ("is", "below", "above", "at_most", "at_least") for value in values]
+    + [only("new", "is", True), only("new", "not_in", [True]), only("new", "exists", False)]
+    + [plan(k=k, order=order) for k in (1, 2, 5) for order in (
+        [by("price")], [by("price", "descending")], [by("seen"), by("date", "descending")],
+        [{"by": "score_step", "step": 2}, by("stock")], [by("price"), {"by": "score"}])]
+    + [plan(k=k, group_cap={"by": name, "most": most}, facets=[
+        facet("price", "groups", most=2), facet("new", "groups"), facet("brand", own_filter="left_out"),
+        facet("price", "groups", ranges=[[None, 500], [500, None], [901, 902]])])
+       for k in (2, 1000) for name in ("product", "new", "stock", "document", "brand") for most in (1, 2)]
+    + [plan(k=2, facets=[facet("price", "groups", most=1), facet("seen"), facet("stock", "groups")])])
+
+
+class ModelTests(unittest.TestCase):
+    def test_every_kind_of_value_on_the_catalogue_written_by_hand(self) -> None:
+        """The made catalogues hold no `instant` and no `yes_no`."""
+        world = model_world(DECLARATION, RECORDS)
+        for one in HAND_PLANS:
+            theirs = ask_model(world, one)
+            self.assertNotIn("refused", theirs[-1], repr(one))
+            self.assertEqual(ask_walk(DECLARATION, RECORDS, one), theirs, repr(one))
+
+    def test_the_walk_and_the_model_agree(self) -> None:
+        counts, differences = compare_seeds(0, SEEDS)
+        self.assertEqual(differences[:1], [], f"{len(differences)} plans differ")
+        self.assertGreater(counts["plans with a second page"], SEEDS)
+        self.assertEqual(counts["refused"], 0, "the maker's plans are all plans that can run")
 
 
 if __name__ == "__main__":

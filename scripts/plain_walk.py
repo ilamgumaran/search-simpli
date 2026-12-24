@@ -5,7 +5,10 @@ The vision's tool T-13, its third part. Read every record, throw out, sort,
 count. No index and no shortcut. It is written from parts 2, 4, 5 and 7 of the
 draft specification (docs/vision/spec) and the sections "Records" and "The
 declaration" of docs/vision/design/commerce.md, so that it can be compared with
-another program that does the same.
+another program that does the same. After the first comparison with the
+specification's model it was changed where it had misread the text; the exact
+forms are those of spec/schemas/search.schema.json (the Report of
+docs/tasks/S9-T7.md lists each change).
 
 ONE VALUE FOR EACH NAME (VQ-113). A record holds at most one value of a field.
 A declaration with `many` is refused.
@@ -68,6 +71,11 @@ class Refused(ValueError):
 
 def invalid(message: str) -> Refused:
     return Refused("invalid", message)
+
+
+def cannot(message: str) -> Refused:
+    """Well formed, and this collection cannot carry it out (V-PLAN-032, 035, 040)."""
+    return Refused("cannot_run_plan", message)
 
 
 # --- reading JSON without a fraction ----------------------------------------
@@ -187,8 +195,6 @@ def check_declaration(declaration) -> dict:
         if field["name"] in fields:
             raise invalid(f"field {field['name']} is declared twice")
         fields[field["name"]] = field
-    if sum(bool(field.get("group")) for field in fields.values()) > 1:
-        raise invalid("two fields are declared as the group")
     return fields
 
 
@@ -252,10 +258,16 @@ def check_count(thing, most: int, what: str) -> int:
     return thing
 
 
+def is_name(thing, most: int) -> bool:
+    """A text of 1 to `most` characters (the exact form, search.schema.json)."""
+    return is_text(thing) and 1 <= len(thing) <= most
+
+
 def kind_of(name, fields: dict) -> str:
-    # The text does not say what a plan with an undeclared name gets; refused here.
-    if type(name) is not str or name not in fields:
-        raise invalid(f"the collection declares no value {name!r}")
+    if type(name) is not str or not re.fullmatch(r"[a-z][a-z0-9_.-]{0,63}", name):
+        raise invalid(f"{name!r} is no name of a value")
+    if name not in fields:
+        raise cannot(f"the collection declares no value {name}")  # V-PLAN-032, V-PLAN-042
     return fields[name]["type"]
 
 
@@ -264,30 +276,47 @@ def check_filter(one, fields: dict) -> dict:
     kind, op, to = kind_of(one["value"], fields), one["op"], one["to"]
     if op not in OPERATORS:
         raise invalid(f"no operator {op!r}")  # SPEC-PLAN-04
-    if op == "is":
-        if not is_value(to):
-            raise invalid("`is` takes one value")
-    elif op in ("in", "not_in"):
-        if not all(is_value(item) for item in check_list(to, 1, 256, f"`to` of `{op}`")):
-            raise invalid(f"`{op}` takes values")
-    elif op in BOUND_OPERATORS:
-        if kind not in NUMBER_KINDS or not is_whole(to):
-            raise invalid(f"`{op}` takes a whole number and a value compared as a number")
+    if op == "exists":
+        if type(to) is not bool:
+            raise invalid("`exists` takes true or false")
+        return one
+    items = check_list(to, 1, 256, f"`to` of `{op}`") if op in ("in", "not_in") else [to]
+    if not all(is_value(item) and (type(item) is not str or len(item) <= 1024) for item in items):
+        raise invalid(f"`to` of `{op}` is no value")
+    if op in BOUND_OPERATORS:
+        if not is_whole(to):
+            raise invalid(f"`{op}` takes a whole number")
+        if kind not in NUMBER_KINDS:
+            raise cannot(f"a {kind} is not compared as a number")  # V-PLAN-036
     elif op == "starts_with":
-        if kind != "tag" or not is_text(to) or not to:  # SPEC-PLAN-25
-            raise invalid("`starts_with` takes a text that is not empty, of a tag")
-    elif type(to) is not bool:
-        raise invalid("`exists` takes true or false")
+        if not is_text(to) or not to:  # SPEC-PLAN-25
+            raise invalid("`starts_with` takes a text that is not empty")
+        if kind != "tag":
+            raise cannot("`starts_with` is for a tag")  # SPEC-PLAN-25, V-PLAN-069
+    elif not all(is_of_kind(item, kind) for item in items):
+        raise cannot(f"{one['value']} is a {kind}")  # SPEC-PLAN-14, V-PLAN-035
     return one
 
 
 def check_step(step) -> None:
-    """A step is above 0; its range is not written in the parts read."""
-    if type(step) is int and step > 0:
-        return
-    if type(step) is NotWhole and not step.startswith("-"):
-        return
-    raise invalid("a step is a number above 0")
+    """A binary32 number from 2^-10 to 2^20 (the exact form), in whole numbers:
+    the step is digits / 10^places."""
+    digits, places = 0, 0
+    if type(step) is int:
+        digits = step
+    elif type(step) is NotWhole and len(step) <= 64:
+        sign, whole, part, power = re.fullmatch(r"(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?", step).groups()
+        places = len(part or "") - int(power or "0")
+        if not sign and 0 < places <= 64:
+            digits = int(whole + (part or ""))
+    scale = 10 ** places
+    if digits <= 0 or digits * 2 ** 10 < scale or digits > scale * 2 ** 20 or digits % 5 ** places:
+        raise invalid("a step is a binary32 number from 2^-10 to 2^20")
+    odd = digits // 5 ** places
+    while odd % 2 == 0:
+        odd //= 2
+    if odd >= 2 ** 24:
+        raise invalid("a step is exactly a binary32 number")
 
 
 def check_order(order, fields: dict) -> list:
@@ -303,9 +332,10 @@ def check_order(order, fields: dict) -> list:
         elif by == "value":
             check_members(entry, ("by", "name"), ("direction",), "an order by value")
             if kind_of(entry["name"], fields) in ("tag", "yes_no"):
-                raise invalid("no order by a tag or a yes_no")  # SPEC-PLAN-16
-            if entry.get("direction", "rising") not in ("rising", "falling"):
-                raise invalid("a direction is rising or falling")
+                raise cannot("no order by a tag or a yes_no")  # SPEC-PLAN-16, V-PLAN-040
+            # "rising by default" (SPEC-PLAN-15); the exact form's words for it.
+            if entry.get("direction", "ascending") not in ("ascending", "descending"):
+                raise invalid("a direction is ascending or descending")
         else:
             raise invalid(f"no order by {by!r}")
         one = (by, entry.get("name"))
@@ -324,7 +354,7 @@ def check_cap(cap, fields: dict):
     if cap["by"] != "document":
         kind_of(cap["by"], fields)
         if fields[cap["by"]].get("side"):
-            raise invalid("group_cap is not by a side value")
+            raise cannot("group_cap is not by a side value")  # V-PLAN-049
     return cap
 
 
@@ -335,8 +365,6 @@ def check_facet(facet, fields: dict) -> dict:
     most = check_count(facet["most"], 1000, "`most` of a facet")
     if facet["counted"] not in ("documents", "groups"):
         raise invalid("a facet counts documents or groups")
-    if facet["counted"] == "groups" and not any(field.get("group") for field in fields.values()):
-        raise invalid("the collection declares no group to count")
     if type(facet["adds_up"]) is not bool:
         raise invalid("adds_up is true or false")
     if facet.get("own_filter", "counts") not in ("counts", "left_out"):
@@ -344,9 +372,7 @@ def check_facet(facet, fields: dict) -> dict:
     ranges = facet.get("ranges")
     if ranges is None:
         return facet
-    if kind in ("tag", "yes_no"):
-        raise invalid("no ranges of a tag or a yes_no")  # SPEC-PLAN-24
-    check_list(ranges, 0, 100, "ranges")
+    check_list(ranges, 1, 100, "ranges")
     if len(ranges) > most:
         raise invalid("more ranges than `most`")  # SPEC-PLAN-24
     for pair in ranges:
@@ -357,6 +383,8 @@ def check_facet(facet, fields: dict) -> dict:
             raise invalid("a range open at both ends")  # SPEC-PLAN-24
         if low is not None and high is not None and low >= high:
             raise invalid("a range that holds nothing")  # SPEC-PLAN-24
+    if kind in ("tag", "yes_no"):
+        raise cannot("no ranges of a tag or a yes_no")  # SPEC-PLAN-24, V-PLAN-056
     return facet
 
 
@@ -365,9 +393,10 @@ def check_cursor(cursor, order: list, cap) -> None:
     check_members(cursor, ("place", "groups"), (), "a cursor")
     place = cursor["place"]
     check_members(place, ("order", "key"), (), "a place")
-    if not is_text(place["key"]):
+    if not is_name(place["key"], 1024):
         raise invalid("the key of a place is a text")
-    for entry, value in zip(order, check_list(place["order"], len(order), len(order), "the order values")):
+    entries = entries_of(order)
+    for entry, value in zip(entries, check_list(place["order"], len(entries), len(entries), "the order values")):
         if entry["by"] == "value":
             if not (value is None or is_whole(value)):
                 raise invalid("the place of a value is a whole number or null")
@@ -385,28 +414,31 @@ def check_cursor(cursor, order: list, cap) -> None:
 def check_plan(plan, fields: dict) -> dict:
     """The plan with the defaults of part 4, section 2 written out (SPEC-PLAN-02)."""
     check_members(plan, REQUIRED_FIELDS, PLAN_FIELDS, "the plan")  # SPEC-PLAN-04
-    if plan["scoring"] != SCORING:
-        raise Refused("cannot_run_plan", f"no scoring {plan['scoring']!r}")  # SPEC-PLAN-05
+    scoring = plan["scoring"]
+    if type(scoring) is not str or not re.fullmatch(r"[a-z][a-z0-9.-]{0,63}", scoring):
+        raise invalid("scoring is a name with a version")
+    if scoring != SCORING:
+        raise cannot(f"no scoring {scoring}")  # SPEC-PLAN-05
     # SPEC-PLAN-06 cannot be checked: the file names no collection and no version.
-    if not is_text(plan["collection"]) or not 1 <= len(plan["collection"]) <= 128:
-        raise invalid("collection is a name of 1 to 128 characters")
-    if not all(is_text(plan[name]) and plan[name] for name in ("analyzer", "cutter")):
-        raise invalid("analyzer and cutter are names")
-    if type(plan["fields_version"]) is not int or plan["fields_version"] < 1:
+    if not all(is_name(plan[name], 128) for name in ("collection", "analyzer", "cutter")):
+        raise invalid("collection, analyzer and cutter are names of 1 to 128 characters")
+    if not is_whole(plan["fields_version"]) or plan["fields_version"] < 1:
         raise invalid("fields_version is a whole number from 1")
+    if type(plan.get("extra", {})) is not dict:
+        raise invalid("extra is an object")
     check_count(plan["k"], 1000, "k")  # SPEC-PLAN-07
 
     k1 = plan.get("k1")
     if ("k1" in plan and not (type(k1) is NotWhole and k1 in DEFAULT_K1)) or plan.get("norms", {}) != {} \
             or plan.get("groups", []) != [] or plan.get("title_part") is not None or plan.get("vector") is not None:
         raise Refused("not_in_this_walk", "a plan with words, weights or a vector")
-    if plan.get("counts_version") is not None and not is_text(plan["counts_version"]):
+    if plan.get("counts_version") is not None and not is_name(plan["counts_version"], 128):
         raise invalid("counts_version is a name")
     at_asker = plan.get("at_asker")
     if at_asker is not None:  # SPEC-PLAN-18: checked, and left to the asker
-        check_members(at_asker, ("show",), ("cap",), "at_asker")
+        check_members(at_asker, ("show", "cap"), (), "at_asker")
         check_count(at_asker["show"], plan["k"], "`show`")
-        if at_asker.get("cap") is not None:
+        if at_asker["cap"] is not None:
             check_members(at_asker["cap"], ("by", "most"), (), "the cap at the asker")
             if at_asker["cap"]["by"] != "hash":
                 raise invalid("the cap at the asker is by hash")
@@ -455,22 +487,28 @@ def passes(filters: list, values: dict) -> bool:
     return all(holds(one, values) for one in filters)  # SPEC-PLAN-14
 
 
+def entries_of(order: list) -> list:
+    """The plan's order, and the score after it when the plan does not name it:
+    it stands in the comparing and in the cursor's place (SPEC-MERGE-02)."""
+    return order if any(entry["by"] == "score" for entry in order) else order + [{"by": "score"}]
+
+
 def place_of(order: list, values: dict) -> list:
     """The order values of one document; a score and a step are 0 (SPEC-PLAN-09)."""
-    return [values.get(entry["name"]) if entry["by"] == "value" else 0 for entry in order]
+    return [values.get(entry["name"]) if entry["by"] == "value" else 0 for entry in entries_of(order)]
 
 
 def rank(order: list, place: list, key: str) -> tuple:
     """Where a place stands, as something to sort by (SPEC-MERGE-02)."""
     parts = []
-    for entry, value in zip(order, place):
+    for entry, value in zip(entries_of(order), place):
         if value is None:
             parts.append((1, 0))  # without a value: after all that have one, either way
-        elif entry["by"] != "value" or entry.get("direction") == "falling":
+        elif entry["by"] != "value" or entry.get("direction") == "descending":
             parts.append((0, -value))  # a score and a step: highest first
         else:
             parts.append((0, value))
-    # The score that the rule adds is 0 for all; then the key by its bytes, rising.
+    # Then the key by its bytes, rising.
     return (parts, key.encode("utf-8"))
 
 
@@ -517,34 +555,38 @@ def page(plan: dict, records: list) -> dict:
     return {"hits": hits, "cursor": {"place": last, "groups": groups}}
 
 
-def counted(facet: dict, group_field, documents: list) -> int:
-    """SPEC-PLAN-19: how many documents, or how many groups among them."""
+def counted(facet: dict, cap, documents: list) -> int:
+    """SPEC-PLAN-19: how many documents, or how many groups among them. The groups
+    are those of the plan's cap; a document in no group, and every document of a
+    plan without a cap, counts by itself (V-TREE-040)."""
     if facet["counted"] == "documents":
         return len(documents)
-    # A document without the group's value is in no group (SPEC-PLAN-17).
-    return len({name_of(values[group_field]) for values in documents if group_field in values})
+    units = set()
+    for path, values in documents:
+        group = None if cap is None else group_of(cap, path, values)
+        units.add((True, path) if group is None else (False, group))
+    return len(units)
 
 
-def count_facet(facet: dict, filters: list, group_field, records: list) -> dict:
+def count_facet(facet: dict, filters: list, cap, records: list) -> dict:
     """One facet, over every document that passes: the cap, `k` and the page
     have no say (SPEC-PLAN-23)."""
     name = facet["value"]
     if facet.get("own_filter", "counts") == "left_out":
         filters = [one for one in filters if one["value"] != name]  # SPEC-PLAN-23
-    documents = [values for _, values in records if passes(filters, values) and name in values]
+    documents = [(path, values) for path, values in records if passes(filters, values) and name in values]
     ranges, others = facet.get("ranges"), 0
     if ranges is not None:  # SPEC-PLAN-24: every range, in the plan's order, also with 0
         rows = []
         for number, (low, high) in enumerate(ranges):
-            inside = [values for values in documents
+            inside = [(path, values) for path, values in documents
                       if (low is None or values[name] >= low) and (high is None or values[name] < high)]
-            rows.append([number, counted(facet, group_field, inside)])
+            rows.append([number, counted(facet, cap, inside)])
     else:
         by_name = {}
-        for values in documents:
-            by_name.setdefault(name_of(values[name]), []).append(values)  # SPEC-MERGE-15: once each
-        rows = [[value, counted(facet, group_field, of_it)] for value, of_it in by_name.items()]
-        rows = [row for row in rows if row[1] > 0]
+        for path, values in documents:
+            by_name.setdefault(name_of(values[name]), []).append((path, values))  # SPEC-MERGE-15: once each
+        rows = [[value, counted(facet, cap, of_it)] for value, of_it in by_name.items()]
         # The most frequent first; the text names no tie rule: here by the name's bytes.
         rows.sort(key=lambda row: (-row[1], row[0].encode("utf-8")))
         if len(rows) > facet["most"]:
@@ -558,10 +600,9 @@ def answer(declaration: dict, records: list, plan: dict) -> dict:
     fields = check_declaration(declaration)
     records = check_records(records, fields)
     plan = check_plan(plan, fields)
-    group_field = next((name for name, field in fields.items() if field.get("group")), None)
     found = page(plan, records)
     out = {"hits": found.pop("hits"),
-           "facets": [count_facet(facet, plan["filters"], group_field, records) for facet in plan["facets"]]}
+           "facets": [count_facet(facet, plan["filters"], plan["group_cap"], records) for facet in plan["facets"]]}
     out.update(found)
     return out
 
@@ -572,17 +613,17 @@ def answer(declaration: dict, records: list, plan: dict) -> dict:
 MADE_ORDERS = (
     None,
     (("score",),),
-    (("price", "rising"),),
-    (("price", "falling"),),
+    (("price", "ascending"),),
+    (("price", "descending"),),
     (("stock", None),),
-    (("stock", "falling"),),
-    (("date", "rising"),),
-    (("date", "falling"),),
+    (("stock", "descending"),),
+    (("date", "ascending"),),
+    (("date", "descending"),),
     (("score_step",), ("price", None)),
-    (("price", None), ("date", "falling")),
+    (("price", None), ("date", "descending")),
     (("date", None), ("score",)),
-    (("score_step",), ("stock", "falling"), ("price", "rising")),
-    (("stock", "rising"), ("date", "rising"), ("price", "falling"), ("score",)),
+    (("score_step",), ("stock", "descending"), ("price", "ascending")),
+    (("stock", "ascending"), ("date", "ascending"), ("price", "descending"), ("score",)),
 )
 MADE_CAPS = (None, ("product", 1), ("product", 2), ("brand", 1), None, ("colour", 3), ("document", 1),
              ("size", 2), ("date", 1))
