@@ -12,20 +12,20 @@ The [brief](../reviews/2026-12-24-evidence-product-design-brief.md) (section 2) 
 
 > **Can the engine scan one byte for each number of a vector, read at most one full vector in a hundred at the median, and return the same list, in the same order and bit for bit, as a scan of all full vectors, on real text embeddings?**
 
-One unequal list that no slip of arithmetic explains refutes it. So does a median share of over 5 % read. The 1 % and the 5 % are proposals.
+One unequal list ends the run as refuted. If a slip of arithmetic is found and mended, that is a new run, registered anew *(tightened at the test: the words "that no slip of arithmetic explains" let a failure be explained away)*. A median share of over 5 % read refutes it too. Between 1 % and 5 %: open, neither passed nor refuted. The 1 % and the 5 % are proposals.
 
 ## What is published
 
-- **A flat scan is fast enough on phones.** [EdgeVDB](https://arxiv.org/abs/2612.07423), December 2026, a preprint and **the maker's own system** *(whole)*: an exact scan of 57,638 vectors of 384 numbers took 2.78, 7.50, 7.22 and 8.31 ms at the median on four Android devices. One thread, warm, all in memory. Its graph took 0.48 to 0.72 ms at 0.994 recall, and 52 to 153 s to build. No energy, no memory use, no first question from a cold start.
+- **A flat scan is fast enough on phones.** [EdgeVDB](https://arxiv.org/abs/2612.07423), December 2026, a preprint and **the maker's own system** *(whole)*: an exact scan of 57,638 vectors of 384 numbers took 2.78, 7.50, 7.22 and 8.31 ms at the median on four Android devices. One thread, warm, all in memory. Its graph took 0.48 to 0.72 ms at 0.994 recall, and 70 to 117 s to build *(corrected at the test: the 52 and 153 s first written here are zvec's and hnswlib's in its Table 4)*. No energy, no memory use, no first question from a cold start.
 - **Below a million, no compelling case for a graph.** Lin, [HNSW, flat or inverted](https://arxiv.org/html/2409.06464v1), ACL 2025 industry track, reviewed *(page)* **[check]**: a Mac Studio with 16 threads. At 522,931 vectors the graph answered up to 2.7 times more questions a second.
 - **The idea of the first candidate is old.** Weber, Schek, Blott, [the VA-file](https://www.vldb.org/conf/1998/p194.pdf), VLDB 1998, reviewed *(whole)*: scan short codes that give a lower and an upper bound, then read only the candidates. The answer is exact. Under 0.1 % was left after the filter at 50 dimensions, on even and independent data. Today's embeddings are neither.
-- **Exact pruning without codes.** [PDX](https://arxiv.org/html/2503.04422), SIGMOD 2025, reviewed *(part)* **[check]**: its exact pruning weakens at 768 and 1,536 dimensions.
+- **Exact pruning without codes.** [PDX](https://arxiv.org/html/2503.04422), SIGMOD 2025, reviewed *(part; opened again at the test)*: its pruning weakens at 768 and 1,536 dimensions in its approximate (IVF) runs. Its part on exact search gives no such limit *(corrected at the test)*.
 - **Codes with a bound by chance.** [RaBitQ](https://arxiv.org/abs/2405.12497), SIGMOD 2024, reviewed *(abstract)* **[check]**: the bound holds "with high probability". That is not a proof for one question.
 - **Reading in blocks.** [sqlite-vector](https://raw.githubusercontent.com/sqliteai/sqlite-vector/HEAD/README.md), **a vendor's own figures**, undated *(page)* **[check]**: a million random vectors of 768 numbers on a fast Mac, as bytes: 37.6 ms with 740 MB in memory, 114.4 ms streamed with 30 MB.
 - **An index inside SQLite on the device.** [MicroNN](https://arxiv.org/html/2504.05573v1), 2025 *(page)* **[check]**: about 10 MB of memory, under 7 ms at 90 % recall on sets of a million. **No time for a flat scan is given.**
 - **The brief's two indexes on disk.** [DiskANN](https://www.microsoft.com/en-us/research/publication/diskann-fast-accurate-billion-point-nearest-neighbor-search-on-a-single-node/) (NeurIPS 2019) and [SPANN](https://arxiv.org/abs/2111.08566) (NeurIPS 2021), both reviewed *(abstract)* **[check]**: at a billion vectors, on servers with 64 and 32 GB.
 
-**To be read before anyone calls the first candidate new: JHQ, in PVLDB 19.** The researcher could not open it. A search summary says that it has provable error bounds and a filter stage. No page of this track may claim that the candidate has no published counterpart until someone has read that paper.
+**The first candidate has a close published counterpart: [FEXIPRO](https://www4.comp.polyu.edu.hk/~csmlyiu/conf/SIGMOD17_fexipro.pdf)** (Li, Chan, Yiu, Mamoulis, SIGMOD 2017) *(found at the test; the tester read its sections 2 and 4 in part)*. It gives the exact first k by inner product with a sequential scan, an integer copy of each vector, and a *proved* upper bound (its Theorem 2) that leaves the full product out. Its vectors come from recommenders, 50 numbers each in its experiments. It takes most of the candidate's idea. What the tester did not find in it: one number a vector for the error, today's text embeddings, the share of rows read, and equality to the bit. **JHQ (PVLDB 19)**, which this page named first before the test, was opened by the tester: it is an *approximate* method, whose bounds hold with a probability or bound an error, so it is not the counterpart. No page of this track may call the candidate new. FEXIPRO is to be read whole before 3a is written, and its bound is a baseline of 3a.
 
 **Contradictions, kept.**
 
@@ -114,7 +114,7 @@ All marks are the researcher's **proposals** unless a source is named.
 
 ## The order to try them
 
-1. **The first step that needs no decision:** read JHQ (PVLDB 19). Then write 3a's program and test its arithmetic on invented vectors. That can find a wrong bound. It cannot say how many rows are left.
+1. **The first step that needs no decision:** read FEXIPRO (SIGMOD 2017) whole and take its bound as a baseline of 3a. Then write 3a's program and test its arithmetic on invented vectors. That can find a wrong bound. It cannot say how many rows are left.
 2. 3a on real vectors, once the maintainer has allowed a model and a corpus.
 3. 3b, once the phones and the agreed time are given.
 4. 3c, with 3a's vectors.

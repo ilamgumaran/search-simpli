@@ -47,7 +47,7 @@ An arm that fails a gate has no figure, however cheap it was.
 
 | | Arm | Why |
 | --- | --- | --- |
-| 1 | The model alone, no search | What it knows already. With no search 19.7 to 44.5 % were right in at least one of four tries on one public set ([LiveBrowseComp](https://arxiv.org/html/2605.28721), preprint, *part* **[check]**) |
+| 1 | The model alone, no search | What it knows already. With no search 19.7 to 44.5 %, a range over models, were right in at least one of four tries on one public set ([LiveBrowseComp](https://arxiv.org/html/2605.28721), preprint, *part* **[check]**) |
 | 2 | Shell tools only | The real opponent on small folders |
 | 3 | A plain word index: SQLite FTS5 or Tantivy | Whether *any* index would do |
 | 4 | This engine, words only | |

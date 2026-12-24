@@ -39,8 +39,8 @@ How often, with invented values *(program; run again by the author, same counts)
 
 *The last row is with the reference model's own part ([bound_margin.py](../../../scripts/research/bound_margin.py), [its test](../../../tests/test_research_bound_margin.py)). The researcher's program gave 48,310 and 4.31 there: it rounded the product of a count and a length, and the model rounds each first, which shows only above 2^24. The other rows are equal in both.*
 
-- **With the default settings no case was seen.** A test with them alone would pass and prove nothing.
-- **"Rounded up" by one unit is not enough.** The largest excess seen was 3.97 units of 2^-24; the proof allows up to 8.01.
+- **With the default settings it is rare, and it needs a large count.** The program saw none in its 800,000 tries. The tester found 18 in 100 million tries with counts to 20,000: with W = `0x1.a07bf6p+3`, an average of `0x1.85bdbcp+8` and a length of 18,743, a count of 18,742 gives `0x1.c911e2p+4` and the corner's count of 18,743 gives `0x1.c911ep+4` *(the reference model gives these bits; run again at the ruling)*. By the tester's arithmetic on the proof, none is possible with the defaults for a corner count below 794 *(the tester's; not checked again)*. So the first row of the table shows a property and the second was luck. A test with the defaults and small counts would pass and prove nothing. *(Correction at the test: this point said that no case was seen.)*
+- **"Rounded up" by one unit is not enough.** The largest excess seen so far is 5.996 units of 2^-24, in the tester's own search (W = `0x1.c6959ep+0`, k1 = `0x1.008536p+3`, b = `0x1.178b18p-7`, average `0x1.063478p-2`, length 568, counts 2,146,099,604 and 2,157,977,896; the reference model gives it). The program's runs gave 3.97. The proof allows up to 8.01.
 - **The plan's own bound needs its factor too.** Plain `W × (k1 + 1)` lay below a real part in 26,754 of 400,000 tries *(program)*. SPEC-SCORE-12 raises it by `1 + 2^-16`; with that, 0.
 - **No answer of today is wrong through this.** The bounds of section 6 are not built, and nothing in the engine skips by them.
 
@@ -55,6 +55,8 @@ It is registered as [F-114](../failure-register.md) and [VQ-341](../open-questio
 **Count, in binary32.** Let `u = 2^-24`. For one L, the computed y is the same number for all N, and so is s. Four roundings depend on N: `N × s`, `W × …`, `N + y`, and the division. So the computed part lies between the exact `W s N ÷ (N + y)` times `(1 − u)³ ÷ (1 + u)` and the same times `(1 + u)³ ÷ (1 − u)`. The exact value rises with N. Hence:
 
 `computed(N, L) ≤ computed(largest N, L) × ((1 + u) ÷ (1 − u))⁴`, and that factor is below `1 + 8.01 u`.
+
+**Joined.** For a posting (N, L) in a block with largest count N* and shortest length L*: `computed(N, L) ≤ computed(N, L*)` by the step for the length, and `computed(N, L*) ≤ computed(N*, L*) × (1 + 8.01 u)` by the step for the count. *(Written at the test; the step was used and not said.)*
 
 **The margin.** `1 + 2^-20` is `1 + 16 u`. Multiplying by it costs one more rounding, and at least `1 + 14.9 u` is left, more than 8.01.
 
@@ -73,7 +75,7 @@ From the researcher's section 3.4. These are arguments, not yet a tested whole.
 | --- | --- | --- |
 | Best of a group of words | Yes | The group's bound is its largest word bound |
 | Sum of groups | Yes, added **in the plan's order** | In another order equal parts fell below in 31,109 of 200,000 tries, in the plan's order in 0 *(program)*. A method that adds in another order needs a margin for it. The design's proof of [how far a score moves](../design/plan-and-scoring.md) gives n − 1 units |
-| Title | Yes | It is known for the file before its passages are walked, so the exact value is added last |
+| Title | Yes, on one condition | It is known for the file before its passages are walked, so the exact value is added last. **The condition, found at the test:** the score to beat must come from *finished* files only (or passages of one file are compared without the title). If it comes from an earlier passage of the same file, title added, two unequal parts can become equal sums by rounding, and the better passage is skipped: the score stays right and the passage shown is the wrong one. By the model: W = 3.7, average 200, parts `0x1.726504p+2` (count 5, length 385) and `0x1.726506p+2` (count 2, length 114), a title part near 237. The tester saw it once in 100,000 draws at title weights 64 and 1,024, and never at 1 and 8 |
 | Folder, root, rights | Yes, only looser | What stays is a subset |
 | Cap for each group | Yes, if the score to beat is the k-th **after** the cap | With k = 2, cap 1, scores 9 and 8 in one group and 5 in another, the uncapped second is 8 and would lose the 5 |
 | Equal scores | Yes | In passage order, skip when the bound is at most the k-th score. In any other order, or with a score from elsewhere, only when it is strictly below |
@@ -89,7 +91,7 @@ A bound says that nothing left out could have reached the list. It does not say 
 - **Closest design.** Grand, Muir, Ferenczi, Lin, [From MaxScore to Block-Max Wand](https://cs.uwaterloo.ca/~jimmylin/publications/978-3-030-45442-5_3.pdf), ECIR 2020, reviewed *(whole)*. Stores every (count, length) pair of a block that could be the largest, so the model may be chosen at search time. 3.4, 2.7 and 1.4 times faster at k = 10, 100 and 1,000, on web collections on a server.
 - **The same trap, avoided another way.** Lucene's [BM25Similarity](https://raw.githubusercontent.com/apache/lucene/main/lucene/core/src/java/org/apache/lucene/search/similarities/BM25Similarity.java) *(source, whole)* rewrites the formula "to guarantee monotonicity with both freq and norm without promoting to doubles". Our specification fixes its operations, so rewriting would change bits. The margin takes its place.
 - **Nearest paper to the question.** Macdonald, Tonellotto, [Upper Bound Approximations for BlockMaxWand](https://iris.cnr.it//retrieve/handle/20.500.14243/344717/160661/prod_384714-doc_157698.pdf), ICTIR 2017, reviewed *(part)*. What happens when the model or the statistics change after the bounds were made. No word on rounding in the parts read.
-- **Closest in size.** Fontoura and others, [Evaluation Strategies for Top-k Queries](https://www.vldb.org/pvldb/vol4/p1213-fontoura.pdf), PVLDB 2011, reviewed *(part)*. About 200,000 documents on a server: MaxScore 1.12 times faster on short queries, and WAND **slower** than reading everything (0.90).
+- **Closest in size.** Fontoura and others, [Evaluation Strategies for Top-k Queries](https://www.vldb.org/pvldb/vol4/p1213-fontoura.pdf), PVLDB 2011, reviewed *(part)*. About 200,000 documents on a server: MaxScore 1.12 times faster on short queries, and WAND **slower** than reading everything (0.90). *(At the test: these are ratios of rounded times in a later survey. The paper's own 193, 169 and 206 give 1.14 and 0.94.)*
 - **Large collections.** Ding, Suel, [Block-Max Indexes](https://research.engineering.nyu.edu/~suel/papers/bmw.pdf), SIGIR 2011, reviewed *(part)*: 225.7 ms for everything, 77.6 with WAND, 27.9 with block bounds. The stored bounds are finished scores, so they serve one setting only.
 - **Bounds made at question time.** Dimopoulos and others, [Block-Max Indexes](https://research.engineering.nyu.edu/~suel/papers/bmm.pdf), WSDM 2013, reviewed *(part)*: for lists up to 2^15 postings, under 0.5 ms a query.
 

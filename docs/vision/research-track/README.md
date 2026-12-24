@@ -32,7 +32,7 @@ The three files of sources together are the table of related work. No joined cop
 | --- | --- | --- | --- |
 | **HYP-1** | Does one fixed margin make a stored bound safe for every plan? | Registered. The margin is sketched as a proof and has held in the researcher's tries; **no second reader has checked it.** The design's bound without a named margin is refuted ([F-114](../failure-register.md), [VQ-341](../open-questions.md)) | The full test over the reference model (1a) |
 | **HYP-2** | Do two parts write 5 times less for each change at a phone's size, exactly and safely? | Registered. A first model on invented data speaks for it; corrections and overhead are not in that model | The model with real sizes (2a) |
-| **HYP-3** | Can a scan of bytes prove that its answer is the exact one, reading one full vector in a hundred? | Registered. Not begun. One paper to be read first | Read JHQ (PVLDB 19); the program's arithmetic on invented vectors (3a) |
+| **HYP-3** | Can a scan of bytes prove that its answer is the exact one, reading one full vector in a hundred? | Registered. Not begun. One paper to be read whole first | Read FEXIPRO (SIGMOD 2017), the close counterpart found at the test; the program's arithmetic on invented vectors (3a) |
 | **HYP-4** | Is the first page final after a quarter of the work, and can the rest go on without a changed bit? | Registered. Not begun. It stands on HYP-1 | The count over ranges on the invented tree (4a) |
 
 ## Rules of evidence

@@ -12,7 +12,7 @@ The [brief](../reviews/2026-12-24-evidence-product-design-brief.md) (section 2) 
 
 > **On a tree of folders whose texts are alike inside a folder, does a search that visits folders from the best bound down have all of the first 10 places proved final after a quarter of the postings, for at least half of the questions of three words, and does stopping and going on give the full run's answer bit for bit at under 10 % more work?**
 
-One changed bit refutes it. So does fewer than 3 final places at half the work. All numbers are proposals, for an invented tree. The researcher expects the second to happen where folders are *not* alike inside; that case is run and reported beside it.
+One changed bit refutes it. So does fewer than 3 final places at half the work. Between that and the question's own mark: open, neither passed nor refuted *(added at the test)*. All numbers are proposals, for an invented tree. The researcher expects the second to happen where folders are *not* alike inside; that case is run and reported beside it.
 
 ## What is published
 

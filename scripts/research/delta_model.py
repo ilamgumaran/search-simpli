@@ -17,6 +17,8 @@ mark bit for each file slot of an older part that the publish touches.
 
 What it leaves out: the state, the manifest, count corrections, renames,
 file-system overhead, the waiting list, search time, and any real engine code.
+Also new and deleted files, files of unlike size, and an uneven choice of
+files: every file is 2,900 bytes and each is as likely to change as another.
 The segment policy is the researcher's reading of the design's rules. The
 figures are arithmetic on an invented stream of changes, not measurements of
 the engine.

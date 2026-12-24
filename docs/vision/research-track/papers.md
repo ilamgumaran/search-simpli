@@ -39,6 +39,6 @@ An outline here says what would have to be *shown*. Each needs three things befo
 1. The question stands in this folder, committed, before its run.
 2. Scripts, seeds, commit, machine and system are given. Data is invented or public, with its licence.
 3. Negative results are given in the same table.
-4. Every source is read by a person or model that says how much of it was read. The [three files of sources](README.md) say so today, and **many rows were read in part or as abstracts only**. A paper needs the closest works read whole. First: JHQ (PVLDB 19), the papers on mobile search that could not be opened, OzoneKV and SQLiteKV.
+4. Every source is read by a person or model that says how much of it was read. The [three files of sources](README.md) say so today, and **many rows were read in part or as abstracts only**. A paper needs the closest works read whole. First: FEXIPRO (SIGMOD 2017), the close counterpart of HYP-3's first candidate found at the test (JHQ, named here before, is an approximate method), the papers on mobile search that could not be opened, OzoneKV and SQLiteKV.
 5. "No published work found that does this, after these searches" is the strongest sentence allowed. A few searches do not show that something is new.
 6. No private folder, question or person appears in anything.

@@ -55,6 +55,12 @@ class NamedExamples(unittest.TestCase):
                 self.assertLessEqual(posting, bound.raised(corner, bound.CORNER_MARGIN))
 
 
+class Margins(unittest.TestCase):
+    def test_the_two_margins_are_those_of_the_pages(self):
+        self.assertEqual(bound.CORNER_MARGIN, 1 + 2.0**-20)
+        self.assertEqual(bound.TERM_MARGIN, 1 + 2.0**-16)
+
+
 class Samples(unittest.TestCase):
     def test_no_part_of_a_sample_lies_above_the_raised_corner(self):
         plain = 0
