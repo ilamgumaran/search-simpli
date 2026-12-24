@@ -83,7 +83,7 @@ A simulator with the six plain ways existed ([S8-T23](../../tasks/S8-T23.md)); n
   - For the next **10,000 ms** the process is down. What arrives is refused, with the reason `down`. The signal is read on; the controller takes no step.
   - Then it begins as at the start of a run: an empty ledger, handles opened as at the start, a plain way with its target of that moment, a controller with its start state (point 4).
 
-*Where the numbers come from:* 10 s is the longest window and the shortest average of [Linux's pressure figures](sources-5-resources-and-control.md); a well-known host of containers waits 10 s before its first restart ([Kubernetes](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/) **[check]**). Both are *(proposal)*, like all numbers here: one killer waits 30 s by default ([systemd-oomd](https://www.freedesktop.org/software/systemd/man/latest/oomd.conf.html) **[check]**). *A check for the program (reasoning):* no job is longer than 6.05 s, and a target at or under the room lets nothing in above it. So `told`, `ceiling-low` and `hand` are never ended.
+*Where the numbers come from:* 10 s is the longest window and the shortest average of [Linux's pressure figures](sources-5-resources-and-control.md); a well-known host of containers waits 10 s before its first restart ([Kubernetes](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/) **[check]**). Both are *(proposal)*, like all numbers here: one killer waits 30 s by default ([systemd-oomd](https://www.freedesktop.org/software/systemd/man/latest/oomd.conf.html) **[check]**). *A check for the program (reasoning):* no job is longer than 6.05 s, and a target at or under the room lets nothing in above it. So `told`, `ceiling-low` and `hand` are never ended. *(At the same review:)* This is a claim to be tested and not a registered property. If the program shows one of the three ended (a handle kept open above a fallen room could do it), the claim is struck and reported; the program is not bent to it.
 
 *Both lean* towards `told`, `ceiling-low`, `hand` and a controller that lowers in time; against `ceiling-mean`, `static` and a controller that is late. "Ended" leans harder. **This is the change that could favour a controller most.** Where the room never changes nobody is over it, so there the setting has no meaning and is one cell.
 
@@ -150,6 +150,8 @@ The design: older than three periods is `unknown`. So with signals 5 or 30 s old
 - Controller under 5 %, `told` 5 % or more: **this controller** ends. Knowing the room is worth something, and it did not get it.
 - Both under 5 %: the **question** ends with it. No other controller of this kind is proposed.
 - `told` under 5 %, controller 5 % or more: the marks decide, and the report must say how the controller beat one who knows.
+
+*(At the orchestrator's review of S8-T27, 24 Dec 2026, before any run:)* The report also prints what the rule **as first registered** would have said (`told` under 5 % in the middle cell: yes or no), so that a reader sees whether this change decided anything.
 
 If the plain ways are run first and `told` is under 5 %, the maintainer is told so before hours are granted for the controller. *The other choices:* the rule as it was (against the controller, on a false ground); a better all-knowing way (nobody has one to show). *Leans* towards the controller, since a way to end early is gone. It was changed after `told` had been seen to lose.
 
