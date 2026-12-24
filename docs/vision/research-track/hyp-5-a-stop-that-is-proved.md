@@ -82,7 +82,7 @@ After the 17 searches listed in the sources file, no published work was found, i
 
 ### 5a. A count on invented parts
 
-A program of its own, to be named `scripts/research/proved_stop.py`, with a test beside it like the three that are there. Standard library only, a fixed seed, no engine. It is described here so that another hand can write it.
+A program of its own, to be named [`scripts/research/proved_stop.py`](../../../scripts/research/proved_stop.py), with a test beside it like the three that are there. Standard library only, a fixed seed, no engine. It is described here so that another hand can write it.
 
 **The world.** A number of parts; in each, files; in each file, passages; in each passage, words. Every value comes from one generator with the seed given.
 
@@ -152,6 +152,30 @@ A cell is one row of choices. A thousand workloads for each cell and seed; a gri
 - **What people ask, and what their folders hold.** No generator here was fitted to either.
 - **Ranked lists, meaning, vectors, relations between files.** A warning kept in *another* file is the case that would need the larger machine ([VQ-346](../open-questions.md)).
 - **What a stop reveals by its time or by the number of parts asked.** The rights case above looks at bytes only.
+
+### 5a, as run
+
+Run on 24 December 2026 for [S8-T15](../../tasks/S8-T15.md): `python3 scripts/research/proved_stop.py` ([test](../../../tests/test_research_proved_stop.py)). Every input is invented. A cost is a count and never a time. Every figure here is the program's. The grid had 120 cells, 66 of them dear, three seeds, and 1,000 workloads for each cell and seed.
+
+**The verdict, by the marks above, is refuted.** The goal with a warning word cost under 10 % less than the plain way in every dear cell of every seed. No outcome was wrong. The grid sets no budget, so no read could go over one.
+
+| Figure, goal with a warning word (seeds 1, 2, 3) | Saving against the plain way in turn |
+| --- | --- |
+| All dear cells together, one at a time | 0.5 %, 0.5 %, 0.5 % |
+| The best dear cell, one at a time | 6.2 %, 6.1 %, 6.4 % |
+| The smallest refutation | 0.2 %, 0.1 %, 0.3 % |
+| All dear cells together, four at a time (against plain four at a time) | 0.4 %, 0.4 %, 0.4 % |
+| The best dear cell, four at a time | 4.1 %, 4.2 %, 4.6 % |
+| The floor, the cheapest possible proof, all dear cells together | 5.2 %, 5.3 %, 5.3 % |
+
+- **The floor is low too.** On these worlds the formula's cheapest proof, which knows the outcome beforehand, saves about 5 % in the dear cells together.
+- **Where asking is free,** the candidate cost more than the plain way in every cell, by up to 22.6 %. There the count is postings and words looked up, and it looks up the warning word as well.
+- **Without a warning word** (no mark) the saving was 0.0 % in every dear cell.
+- **A part away** (no mark). Of the workloads with a part away, the outcome was proved in 59.4, 58.0 and 56.5 % by this rule, and in 59.4, 57.9 and 56.5 % by the plain way.
+- **Inside one index** (10,000 files, one setting) both ways touched the same postings. With the steps of the proof counted, the proved stop cost 1.0 % more (1.5 to 1.6 % more without a warning word). Plain wins, so by this page the proved stop is not proposed inside an index again.
+- **The floor's formula** equalled the best of all subsets of reads in every world of 4 parts of the grid.
+
+**Not said by this run:** anything about real folders, real questions, time, or goals other than this one.
 
 ## Not to be built, and what would reopen it
 

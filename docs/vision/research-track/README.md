@@ -36,7 +36,7 @@ The four files of sources together are the table of related work. No joined copy
 | **HYP-2** | Do two parts write 5 times less for each change at a phone's size, exactly and safely? | Registered. A first model on invented data speaks for it; corrections and overhead are not in that model | The model with real sizes (2a) |
 | **HYP-3** | Can a scan of bytes prove that its answer is the exact one, reading one full vector in a hundred? | Registered. Not begun. One paper to be read whole first | Read FEXIPRO (SIGMOD 2017), the close counterpart found at the test; the program's arithmetic on invented vectors (3a) |
 | **HYP-4** | Is the first page final after a quarter of the work, and can the rest go on without a changed bit? | Registered. Not begun. It stands on HYP-1 | The count over ranges on the invented tree (4a) |
-| **HYP-5** | Over many parts, some dear to ask, does a proved stop cost 25 % less than the plain way, and is it never wrong? | Registered. Not begun. The rule itself is **published** and needs no proof from us; the first goal turned out to be a maximum over parts. Whether it beats a plain way that is cheap and stops early is open | The count on invented parts (5a) |
+| **HYP-5** | Over many parts, some dear to ask, does a proved stop cost 25 % less than the plain way, and is it never wrong? | Registered. Not begun. The rule itself is **published** and needs no proof from us; the first goal turned out to be a maximum over parts. Whether it beats a plain way that is cheap and stops early is open | The count on invented parts (5a): [proved_stop.py](../../../scripts/research/proved_stop.py) ([test](../../../tests/test_research_proved_stop.py)) |
 
 ## Backlog, from pull request 36
 
