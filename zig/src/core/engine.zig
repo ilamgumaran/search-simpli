@@ -352,7 +352,8 @@ pub const Engine = struct {
     /// it is exactly `queryTokenized`: no extra allocation, no clock read.
     /// Query terms are looked up in the dictionary only when the retrieval mode
     /// uses them (not in `vector` mode); `trace.allocator` owns what the trace
-    /// records.
+    /// records. `options.collapse` is not read here (`queryCollapsed` reads
+    /// it), nor `per_file` (no effect under `content`).
     pub fn queryTraced(
         engine: Engine,
         allocator: std.mem.Allocator,

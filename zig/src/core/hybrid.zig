@@ -62,6 +62,8 @@ pub const SearchOptions = struct {
     per_file: u8 = passages.default_per_file,
     /// S6-T27 (CAP-26): `exact` keeps the best-ranked of results whose
     /// passages are copies (`passages.zig`); `none` ranks as before S6-T27.
+    /// Read by `Engine.queryCollapsed` and `queryFields`, not by
+    /// `queryTraced` or the searches below it.
     collapse: passages.Collapse = .none,
 };
 
