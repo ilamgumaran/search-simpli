@@ -35,10 +35,12 @@ How often, with invented values *(program; run again by the author, same counts)
 | k1 = 1.2, b = 0, counts to 3,000 | 200,000 | 1 | 1.42 |
 | k1 = 0 | 200,000 | 14,180 | 3.38 |
 | k1 from 2^-20 to 2^-8 | 200,000 | 3,448 | 3.64 |
-| The whole range allowed | 400,000 | 48,310 | 4.31 |
+| The whole range allowed | 400,000 | 41,745 | 3.97 |
+
+*The last row is with the reference model's own part ([bound_margin.py](../../../scripts/research/bound_margin.py), [its test](../../../tests/test_research_bound_margin.py)). The researcher's program gave 48,310 and 4.31 there: it rounded the product of a count and a length, and the model rounds each first, which shows only above 2^24. The other rows are equal in both.*
 
 - **With the default settings no case was seen.** A test with them alone would pass and prove nothing.
-- **"Rounded up" by one unit is not enough.** The excess can pass four units of 2^-24.
+- **"Rounded up" by one unit is not enough.** The largest excess seen was 3.97 units of 2^-24; the proof allows up to 8.01.
 - **The plan's own bound needs its factor too.** Plain `W × (k1 + 1)` lay below a real part in 26,754 of 400,000 tries *(program)*. SPEC-SCORE-12 raises it by `1 + 2^-16`; with that, 0.
 - **No answer of today is wrong through this.** The bounds of section 6 are not built, and nothing in the engine skips by them.
 
@@ -149,7 +151,7 @@ All marks below are the researcher's **proposals** unless a source is named. In 
 ### 1a. The margin, proved and tested
 
 - **Mechanism:** store counts and lengths, compute at question time, raise by `1 + 2^-20` a word.
-- **Smallest refutation:** a program over the specification's reference model: random plans over the whole allowed range with the corners forced (k1 = 0, k1 = 2^-20, b = 0, counts above 2^24); all blocks of up to four postings with small counts; then whole searches with caps, titles, folders, steps and cursors. The first part is `scripts/research/bound_margin.py`.
+- **Smallest refutation:** a program over the specification's reference model: random plans over the whole allowed range with the corners forced (k1 = 0, k1 = 2^-20, b = 0, counts above 2^24); all blocks of up to four postings with small counts; then whole searches with caps, titles, folders, steps and cursors. The first part is [bound_margin.py](../../../scripts/research/bound_margin.py).
 - **Baseline:** the plain corner. It **must fail** the same test. A test that cannot fail proves nothing.
 - **Data and licence:** invented, fixed seed; the repository's own.
 - **Pass:** no failure in 10^8 parts and 10^5 whole searches, and the sketch checked by a second reader. **Stop:** a part above the raised bound, or a feature that needs more than `1 + 2^-16`.

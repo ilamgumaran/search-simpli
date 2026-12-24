@@ -71,7 +71,7 @@ All marks are the researcher's **proposals**.
 
 - **Mechanism:** passages lie in path order, so a folder is a range of passage numbers. Each range has a bound for this plan. The best bound is visited first. At any stop let B be the largest bound of the ranges left. **Every place whose score is above B is final.** With a cap for each group, the final part is the longest one that no unseen item could push out. That needs its own proof, which nobody has written here.
 - **It stands on HYP-1.** A range's bound that lies a few units below a real score would call a place final that is not.
-- **Smallest refutation:** the counting program (`scripts/research/skip_count.py`) with 50 to 500 ranges. After each range record how many of the first 10 are final. Stop, go on, and compare with the full run.
+- **Smallest refutation:** the counting program ([skip_count.py](../../../scripts/research/skip_count.py)) with 50 to 500 ranges. After each range record how many of the first 10 are final. Stop, go on, and compare with the full run.
 - **Baseline:** passage order with the plan's bound; and beginning again from nothing.
 - **Data and licence:** the invented tree, with folders alike inside and not alike. The repository's own.
 - **Pass:** half of the three-word questions have all 10 places final after a quarter of the postings; going on costs under 10 % more than one run; no bit differs. **Stop:** under 3 places final at half the work.

@@ -57,7 +57,7 @@ OzoneKV and SQLiteKV, two stores for mobile devices, were seen in results and no
 
 ## The model
 
-**Model, invented data, not a measurement of the engine.** Each publish replaces files chosen at random. Each file has 2,900 bytes of index *(repo: about 139 MB at 48,000 files)*. Counted: index bytes and one mark bit a file. **Left out:** the state, `MANIFEST`, count corrections, the waiting list and all overhead of the file system. The program is `scripts/research/delta_model.py`; the author of this page ran it again from the researcher's folder and got the same tables.
+**Model, invented data, not a measurement of the engine.** Each publish replaces files chosen at random. Each file has 2,900 bytes of index *(repo: about 139 MB at 48,000 files)*. Counted: index bytes and one mark bit a file. **Left out:** the state, `MANIFEST`, count corrections, the waiting list and all overhead of the file system. The program is [delta_model.py](../../../scripts/research/delta_model.py), with [a test](../../../tests/test_research_delta_model.py); the author of this page ran it again from the researcher's folder and got the same tables.
 
 **One file changed for each publish, mean MB written** *(model, invented data, not a measurement of the engine)*
 

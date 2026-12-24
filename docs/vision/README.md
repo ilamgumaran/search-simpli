@@ -64,6 +64,7 @@ They stand beside the project's invariants INV-01 to INV-11 ([register](../requi
 | To give out work, or decide what it waits for | [The tasks](tasks/README.md): ready now, waiting on the maintainer, the whole table |
 | To check or object | [Governance](governance.md), and [the first independent reading](reviews/2026-12-23-independent-reading.md) |
 | To know if it will last | [Will the design hold for five years?](reviews/2026-12-24-five-year-durability.md) A judgement by outside evidence, choice by choice, with proposals. None is adopted |
+| To see what is being researched | [The research track](research-track/README.md): four hypotheses, each with the run that could refute it, three pages of sources, and [a design brief, answered](reviews/2026-12-24-evidence-product-design-brief-answered.md). None is adopted |
 
 ## Status of every part
 

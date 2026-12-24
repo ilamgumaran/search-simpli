@@ -1,6 +1,6 @@
 # The research track
 
-**Status: Proposed.** Opened 24 December 2026 by [S8-T14](../../tasks/S8-T14.md), after [a design brief](../reviews/2026-12-24-evidence-product-design-brief.md) that reached the repository at the maintainer's wish. The answer to the brief lies beside this folder, in `docs/vision/reviews/2026-12-24-evidence-product-design-brief-answered.md`.
+**Status: Proposed.** Opened 24 December 2026 by [S8-T14](../../tasks/S8-T14.md), after [a design brief](../reviews/2026-12-24-evidence-product-design-brief.md) that reached the repository at the maintainer's wish. The answer to the brief lies beside this folder: [the brief, answered](../reviews/2026-12-24-evidence-product-design-brief-answered.md).
 
 ## What it is, and what it is not
 
@@ -53,7 +53,7 @@ Its page is committed **before the run**, with: one sentence that a run can refu
 
 - After the first run no mark is moved. A changed mark is a new registration, and the old one stays readable.
 - The result is written into the page, also when it is a no. What lies between the two marks is called open.
-- A program whose figure is used lies in the repository with a test. The researchers' programs are brought in on another branch as `scripts/research/bound_margin.py`, `scripts/research/skip_count.py` and `scripts/research/delta_model.py`, with tests named `tests/test_research_bound_margin.py`, `tests/test_research_skip_count.py` and `tests/test_research_delta_model.py`.
+- A program whose figure is used lies in the repository with a test. The researchers' programs lie in `scripts/research/`, each with a test: [bound_margin.py](../../../scripts/research/bound_margin.py) ([test](../../../tests/test_research_bound_margin.py)), [skip_count.py](../../../scripts/research/skip_count.py) ([test](../../../tests/test_research_skip_count.py)) and [delta_model.py](../../../scripts/research/delta_model.py) ([test](../../../tests/test_research_delta_model.py)). Of 128 figures of the research compared with them, 125 were equal; the three that were not are corrected where they stand ([the comparison](../../tasks/S8-T14-report-c.md)).
 
 **When a run may start.** A program or model on invented data may start when its task is filed. These wait for the maintainer, each time: a download; a model; a paid call; a phone; and, before anything ships, a format step, a default or a public interface.
 

@@ -146,7 +146,7 @@ An enterprise host sends a `search` message ([part 8](../spec/08-messages.md)). 
 
 **Missing.**
 
-- *Cancelling.* No call of the C header can be stopped once it runs. The specification has `cancel` for the network only. To be filed as **VQ-348**: does a question on one device take a flag that the host may raise, read at the block borders?
+- *Cancelling.* No call of the C header can be stopped once it runs. The specification has `cancel` for the network only. Filed as [VQ-348](../open-questions.md): does a question on one device take a flag that the host may raise, read at the block borders?
 - *A service that works in parallel.* `searchd serve --http` listens on the loopback address and handles one connection after another (`zig/src/interfaces/main.zig`). A bounded queue and concurrent readers do not exist.
 
 **Proposed.** Keep the three ways as *places to run*, not as three products and not as named presets. **No default changes.** The order is A0, then B3, then a server with several readers only when a named user needs it.
@@ -187,7 +187,7 @@ An enterprise host sends a `search` message ([part 8](../spec/08-messages.md)). 
 
 **A score is no truth.** The pack gives no confidence. The brief's rule that a hit is not a fact is already the design's: the engine calls no model (INV-01), and origin is shown.
 
-**Read again after a change: a gap.** `read_span` gives the bytes of the generation its handle holds, with their SHA-256. A pack names its generation but carries no digest for a piece. So a host that opens a later generation can read the same lines and not see that the text is another. *Proposed:* each piece carries `sha256`, made as `read_span` makes it, over the retained bytes of its lines. To be filed as **VQ-347**.
+**Read again after a change: a gap.** `read_span` gives the bytes of the generation its handle holds, with their SHA-256. A pack names its generation but carries no digest for a piece. So a host that opens a later generation can read the same lines and not see that the text is another. *Proposed:* each piece carries `sha256`, made as `read_span` makes it, over the retained bytes of its lines. Filed as [VQ-347](../open-questions.md).
 
 ```json
 {"n": 1, "path": "refunds.md", "start_line": 8, "end_line": 13, "sha256": "9f2c…"}
@@ -259,7 +259,7 @@ From Zig, a host links the same C library. A Rust example waits for D1. One smal
 
 A `day` is a number, the days since 1 January 1970: 20970 is 1 June 2027 and 2932896 is 31 December 9999. *Asked for a day:* `valid_from` at most that day and `valid_to` above it. The far date stands for "no end", because there is no "or" between filters ([VQ-101](../open-questions.md)). A record without the fields fails the filter, and the host must be told how many failed so.
 
-*Second step, only if the first is too weak:* a file's change carries `"valid": {"from": …, "to": …}`. A passage shows it. A filter `valid_on` lets a file with none fail, counts it as `unknown_validity`, and makes the answer incomplete, exactly as `unknown_time` does. To be filed as **VQ-345**.
+*Second step, only if the first is too weak:* a file's change carries `"valid": {"from": …, "to": …}`. A passage shows it. A filter `valid_on` lets a file with none fail, counts it as `unknown_validity`, and makes the answer incomplete, exactly as `unknown_time` does. Filed as [VQ-345](../open-questions.md).
 
 *Two versions that disagree* are both shown, each with its own validity. The engine does not choose. D-EVID has a kind of case for this (10 %).
 
@@ -335,7 +335,7 @@ A test file lists events in order and what must be true after each. It extends t
 | A stock or a date is missing | It fails the filter and is no match |
 | More than 256 ends | Asked in parts, and the host joins. **Then counts and facets over the pair are the host's too** |
 
-*Compare first:* (a) flat, each boot carries its insoles as a tag of many values, which runs here and cannot be sent (VQ-113); (b) the two steps above; (c) a relation known to the engine. Take (c) only if (a) and (b) both give wrong pairs or too many bytes on a real catalogue. To be filed as **VQ-346**.
+*Compare first:* (a) flat, each boot carries its insoles as a tag of many values, which runs here and cannot be sent (VQ-113); (b) the two steps above; (c) a relation known to the engine. Take (c) only if (a) and (b) both give wrong pairs or too many bytes on a real catalogue. Filed as [VQ-346](../open-questions.md).
 
 *The smallest trial:* `scripts/gen_catalogue.py` with 10,000 items and 30,000 made relations, some orphans, some hidden ends; the plain walk as the truth; count wrong pairs for (a) and (b). Invented data, no download. It needs D1 and D2 in the engine, or the reference model today for (b)'s logic.
 
@@ -732,7 +732,7 @@ Numbers are the verifier's. None is settled here.
 | 19 | VD-57, VQ-113, VD-56, VD-55: a catalogue apart, several values, prices apart, nested caps | Yes; at first no; yes; yes after a run | D1 to D5 | 3,450 lines wait |
 | 20 | VD-11, VD-12: static by default; tuning never lowers effort by itself | Yes to both | F1; the ladder of D-H | Nothing now |
 | 21 | VD-04, VD-90, VD-94: answers with parts missing, cursors, 1,000 instances | Yes to all | E2; H4 | Several indexes wait |
-| 22 | *New, to be filed:* VQ-345 validity, VQ-346 relations, VQ-347 a digest for each piece, VQ-348 cancelling | Here: 345 and 346 at the host first; 347 with C2; 348 none yet | D-C, D-D, G1, D-A | 347 is cheapest while C2 is unwritten |
+| 22 | *New, filed with this answer:* VQ-345 validity, VQ-346 relations, VQ-347 a digest for each piece, VQ-348 cancelling | Here: 345 and 346 at the host first; 347 with C2; 348 none yet | D-C, D-D, G1, D-A | 347 is cheapest while C2 is unwritten |
 | 23 | The terms of remote embedding, and the withdrawal rule | None yet; a sketch in D-E | Any hosted model | No hosted model is used, and none may be |
 | 24 | `F_FULLFSYNC` or a barrier on Apple systems | None yet ([recovery](../../publication-recovery.md)); a timing first | HYP-2's small experiment | A power cut may, by the platform's own page, leave later writes without earlier ones |
 | 25 | **Each phone run:** pilot 1 (T-06), half an hour with both phones | The task: ready | Every phone bar | No phone figure for 0.13.25 |

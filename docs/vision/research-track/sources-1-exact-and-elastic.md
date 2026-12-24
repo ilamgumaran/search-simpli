@@ -141,6 +141,8 @@ How often (invented values):
 | k1 from 2^-20 to 2^-8 | 200,000 | 3,448 | 3.64 |
 | The whole allowed range | 400,000 | 48,310 | 4.31 |
 
+*Correction at the join (orchestrator, 24 Dec 2026): with the reference model's own part ([bound_margin.py](../../../scripts/research/bound_margin.py)) the last row is 41,745 and 3.97. The model rounds a count and a length to binary32 before it uses them, and this file's program rounded their product; the two differ only where a count or a length lies above 2^24. Every other row is equal ([the comparison](../../tasks/S8-T14-report-c.md)).*
+
 A test with default parameters would therefore pass and prove nothing.
 
 **The plain term bound fails too.** `W × (k1 + 1)` lay below a real part in 26,754 of 400,000 tries (worst 2.81 × 2^-24), for example W = 3.302381992340088, k1 = 0, N = 3. SPEC-SCORE-12 is safe because of its factor `1 + 2^-16`: no failure with it.
@@ -153,7 +155,7 @@ Multiplying the corner by `1 + 2^-20` (16 units, one more rounding) covers it: a
 
 **A frontier needs the same margin.** A pair is left out because another has a count at least as large and a length at least as small. That argument fails by the same few units.
 
-**What follows for the documents.** "Rounded up" in store.md section 6 should name the factor. Rounding the last operation up by one unit is not enough: excesses of over 4 units of 2^-24 were seen. A design may use `1 + 2^-20` a word, or lean on the `1 + 2^-16` of SPEC-SCORE-12 for the whole plan, but must say which.
+**What follows for the documents.** "Rounded up" in store.md section 6 should name the factor. Rounding the last operation up by one unit is not enough: excesses of over 4 units of 2^-24 were seen *(correction at the join: 3.97 at most with the reference model's part; "over 4" rests on this file's own formula; one unit is not enough either way)*. A design may use `1 + 2^-20` a word, or lean on the `1 + 2^-16` of SPEC-SCORE-12 for the whole plan, but must say which.
 
 ### 3.4 The rest of the plan
 
@@ -175,7 +177,7 @@ Multiplying the corner by `1 + 2^-20` (16 units, one more rounding) covers it: a
 
 ### 3.5 Where published methods assume more
 - **Stored scores** (Ding and Suel; the range bounds of Anytime Ranking) hold for the k1, b and statistics of the build.
-- **One pair chosen at index time** (Tantivy) holds while the average length does. In exact arithmetic with invented blocks, the average changed by a factor between a half and two, the kept pair was no longer the best in 9,700 of 20,000 blocks, and the bound was up to 5.7 % too low. Example: average 55.4 when written and 28.7 when asked; pair kept (5, 54), true best (2, 11). I read the code and did not run it, so this is *my inference* about the method, not a reported defect.
+- **One pair chosen at index time** (Tantivy) holds while the average length does. In exact arithmetic with invented blocks, the average changed by a factor between a half and two, the kept pair was no longer the best in 9,700 of 20,000 blocks *(correction at the join: of 100,000 blocks, about one in ten; the program used one loop variable twice and never stopped at 20,000)*, and the bound was up to 5.7 % too low. Example: average 55.4 when written and 28.7 when asked; pair kept (5, 54), true best (2, 11). I read the code and did not run it, so this is *my inference* about the method, not a reported defect.
 - **All pairs, rewritten formula** (Lucene) holds for any monotone score. This specification fixes its operations, so the rewriting would change bits. Here the margin takes its place.
 
 ### 3.6 How tight is it, and does it pay?
