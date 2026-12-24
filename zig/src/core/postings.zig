@@ -485,9 +485,10 @@ fn readOffsetsVarint(bytes: []const u8, at: *usize) OffsetsError!u32 {
 /// Every rule of a v4 section 5 against the document lengths of section 1
 /// (rules 1-10 and 12; rule 11 needs the text, `checkSpansWithinText`).
 /// Allocation-free.
-pub fn validateOneByteOffsets(offsets: []const u8, document_lengths: []const u32) OffsetsError!void {
+pub fn validateOneByteOffsets(offsets: []const u8, document_lengths: []const u32, starts: ?[]usize) OffsetsError!void {
     var at: usize = 0;
-    for (document_lengths) |length| {
+    for (document_lengths, 0..) |length, document| {
+        if (starts) |s| s[document] = at;
         const count = try readOffsetsVarint(offsets, &at);
         if (count != length) return error.OffsetsCountMismatch;
         var previous_start: i64 = 0;
@@ -585,7 +586,7 @@ pub fn decodeList(coded: []const u8, df: usize, document_count: u32, out: []Post
 }
 
 /// Posting `k` of a list, from `at` on; `previous` is the document before it.
-inline fn decodeOne(coded: []const u8, at: *usize, previous: *u32, k: usize, document_count: u32) ListError!Posting {
+pub inline fn decodeOne(coded: []const u8, at: *usize, previous: *u32, k: usize, document_count: u32) ListError!Posting {
     const value = readVarint(coded, at) orelse return error.InvalidPosting;
     const gap = value >> 1;
     if (k != 0 and gap == 0) return error.InvalidPosting;
@@ -639,19 +640,13 @@ pub fn buildPositionTables(allocator: std.mem.Allocator, index: Index) ListLooku
         for (index.postings[entry.postings_start .. entry.postings_start + entry.postings_length]) |posting| ordinals += posting.term_frequency;
         skipVarints(sections.positions, &at, ordinals);
     }
-    const document_starts = try documentStarts(allocator, index.document_lengths, sections);
-    return .{ .term_starts = term_starts, .document_starts = document_starts };
-}
-
-/// Where each document's section-5 table starts, in a validated section.
-pub fn documentStarts(allocator: std.mem.Allocator, document_lengths: []const u32, sections: PositionSections) std.mem.Allocator.Error![]usize {
-    const starts = try allocator.alloc(usize, document_lengths.len);
-    var at: usize = 0;
-    for (document_lengths, starts) |length, *start| {
-        start.* = at;
+    const document_starts = try allocator.alloc(usize, index.document_lengths.len);
+    at = 0;
+    for (index.document_lengths, 0..) |length, document_index| {
+        document_starts[document_index] = at;
         at = skipOffsetsTable(sections, at, length);
     }
-    return starts;
+    return .{ .term_starts = term_starts, .document_starts = document_starts };
 }
 
 /// Where the validated section-5 table that starts at `at` (of a document

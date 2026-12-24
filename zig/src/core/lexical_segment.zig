@@ -476,42 +476,50 @@ pub fn validatePositionSections(index: postings.Index) DecodeError!void {
     const sections = index.positions orelse return;
     if (index.dictionary) |dictionary| {
         // S6-T48: the same rules over an encoded dictionary.
-        return walkPositions(dictionary, index.document_lengths, sections, null);
+        return walkPositions(dictionary, index.document_lengths, sections, null, null);
     }
     return validatePositions(index.terms, index.postings, index.document_lengths, sections);
 }
 
 /// The rules of sections 4 and 5 over an encoded dictionary, in one walk that
-/// decodes each list once into one buffer (term ranges are contiguous by
-/// construction: a term's ordinals follow the previous term's), and records
-/// in `term_starts`, when given, where each term's ordinals begin. The
-/// buffers are the walk's own: it runs outside the cache's lock, so it does
-/// not use the dictionary's allocator.
+/// decodes each posting once and checks its ordinals there (term ranges are
+/// contiguous by construction: a term's ordinals follow the previous term's),
+/// and records, when given, where each term's ordinals and each document's
+/// offsets begin. The text buffer is the walk's own: it runs outside the
+/// cache's lock, so it does not use the dictionary's allocator.
 fn walkPositions(
     dictionary: *const postings.Dictionary,
     document_lengths: []const u32,
     sections: postings.PositionSections,
     term_starts: ?[]usize,
+    document_starts: ?[]usize,
 ) DecodeError!void {
     const allocator = std.heap.page_allocator;
     const text = allocator.alloc(u8, dictionary.max_term) catch return error.OutOfMemory;
     defer allocator.free(text);
-    const out = allocator.alloc(postings.Posting, dictionary.document_count) catch return error.OutOfMemory;
-    defer allocator.free(out);
     var cursor = dictionary.cursor(0, text) catch return error.InvalidTerm;
     var at: usize = 0;
     while (cursor.next() catch return error.InvalidTerm) |entry| {
         if (term_starts) |starts| starts[entry.ordinal] = at;
-        const values = dictionary.listInto(entry, out) catch return error.InvalidPosting;
-        try checkOrdinals(values, document_lengths, sections, &at);
+        const df: usize = entry.document_frequency;
+        if (entry.postings_start > dictionary.coded.len or entry.postings_length > dictionary.coded.len - entry.postings_start or
+            df > dictionary.document_count) return error.InvalidPosting;
+        const coded = dictionary.coded[entry.postings_start..][0..entry.postings_length];
+        var read: usize = 0;
+        var previous: u32 = 0;
+        for (0..df) |k| {
+            const posting = postings.decodeOne(coded, &read, &previous, k, dictionary.document_count) catch return error.InvalidPosting;
+            try checkOrdinals(&.{posting}, document_lengths, sections, &at);
+        }
+        if (read != coded.len) return error.InvalidPosting;
     }
-    return validateOffsets(document_lengths, sections, at);
+    return validateOffsets(document_lengths, sections, at, document_starts);
 }
 
 /// S6-T48 ruling 28: `validatePositionSections` and
 /// `postings.buildPositionTables` for an index with positions, over an
-/// encoded dictionary in one walk of it (the first `find` of a handle).
-/// Damage answers as the validation does.
+/// encoded dictionary in one walk of it and of the offsets (the first `find`
+/// of a handle). Damage answers as the validation does.
 pub fn validateAndBuildPositionTables(allocator: std.mem.Allocator, index: postings.Index) (DecodeError || postings.ListLookupError)!postings.PositionTables {
     const sections = index.positions.?;
     const dictionary = index.dictionary orelse {
@@ -520,8 +528,9 @@ pub fn validateAndBuildPositionTables(allocator: std.mem.Allocator, index: posti
     };
     const term_starts = try allocator.alloc(usize, index.termCount());
     errdefer allocator.free(term_starts);
-    try walkPositions(dictionary, index.document_lengths, sections, term_starts);
-    const document_starts = try postings.documentStarts(allocator, index.document_lengths, sections);
+    const document_starts = try allocator.alloc(usize, index.document_lengths.len);
+    errdefer allocator.free(document_starts);
+    try walkPositions(dictionary, index.document_lengths, sections, term_starts, document_starts);
     return .{ .term_starts = term_starts, .document_starts = document_starts };
 }
 
@@ -541,7 +550,7 @@ fn validatePositions(
     try validateTermRanges(terms, values);
     var at: usize = 0;
     try checkOrdinals(values, document_lengths, sections, &at);
-    return validateOffsets(document_lengths, sections, at);
+    return validateOffsets(document_lengths, sections, at, null);
 }
 
 /// Per posting exactly `term_frequency` well-formed varints whose ordinals
@@ -565,13 +574,14 @@ fn checkOrdinals(values: []const postings.Posting, document_lengths: []const u32
 
 /// Section 4 used exactly (`at` is where its last ordinal ended), then
 /// section 5's rules.
-fn validateOffsets(document_lengths: []const u32, sections: postings.PositionSections, positions_end: usize) DecodeError!void {
+fn validateOffsets(document_lengths: []const u32, sections: postings.PositionSections, positions_end: usize, starts: ?[]usize) DecodeError!void {
     if (positions_end != sections.positions.len) return error.InvalidPositions;
 
     // S6-T8: section 5 at one byte per token, each rule with its own error.
-    if (sections.coding == .one_byte) return postings.validateOneByteOffsets(sections.offsets, document_lengths);
+    if (sections.coding == .one_byte) return postings.validateOneByteOffsets(sections.offsets, document_lengths, starts);
     var at: usize = 0;
-    for (document_lengths) |length| {
+    for (document_lengths, 0..) |length, document| {
+        if (starts) |all| all[document] = at;
         if (sections.offsets.len - at < 4) return error.InvalidPositions;
         const count = std.mem.readInt(u32, sections.offsets[at..][0..4], .little);
         at += 4;

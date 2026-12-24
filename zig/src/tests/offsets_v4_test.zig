@@ -80,7 +80,7 @@ test "S6-T8: the format document's worked example is the writer's section 5, byt
     }
     // v2's coding of the same spans takes 32 bytes.
     try std.testing.expectEqual(@as(usize, 32), (try postings.withOffsetsCoding(a, index, .pairs)).positions.?.offsets.len);
-    try postings.validateOneByteOffsets(sections.offsets, index.document_lengths);
+    try postings.validateOneByteOffsets(sections.offsets, index.document_lengths, null);
     // Written: `HYBLEX04`, flags exactly 3, and it reads back.
     const encoded = try lexical_segment.encodeV3Alloc(a, index);
     try std.testing.expectEqualStrings(lexical_segment.magic_v4, encoded[0..8]);
