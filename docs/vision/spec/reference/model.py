@@ -501,7 +501,7 @@ def _checked(data: bytes, can: dict | None, now: int | None) -> dict:
     message = read_json(data)
     if not isinstance(message, dict):
         raise Refused("invalid", "not an object")
-    if not isinstance(message.get("protocol"), str) or not re.fullmatch(r"\d{1,4}\.\d{1,4}", message["protocol"]):
+    if not isinstance(message.get("protocol"), str) or not re.fullmatch(r"[0-9]{1,4}\.[0-9]{1,4}", message["protocol"]):
         raise Refused("invalid", "no protocol")
     if message["protocol"] != PROTOCOL:
         raise Refused("cannot_speak", "another protocol version")

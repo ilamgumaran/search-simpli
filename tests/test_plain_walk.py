@@ -454,6 +454,14 @@ class CommandTests(unittest.TestCase):
             self.assertEqual(plain_walk.main([]), 2)
             self.assertEqual(plain_walk.main([str(self.catalogue), str(self.tmp / "none.json")]), 2)
 
+    def test_the_size_of_a_plan_file_is_that_of_its_bytes(self) -> None:
+        """Line ends of two bytes count as two."""
+        path = self.tmp / "crlf.json"
+        path.write_bytes(json.dumps(plan()).encode("utf-8") + b"\r\n" * 524288)
+        done = self.run_script(SCRIPT, str(path))
+        self.assertEqual((done.returncode, done.stdout), (2, ""))
+        self.assertIn("1,048,576 bytes", done.stderr)
+
     def test_planted_faults_are_caught(self) -> None:
         """A copy of the script with one line made wrong gives another answer."""
         source = SCRIPT.read_text(encoding="utf-8")
@@ -750,16 +758,26 @@ TEXT_PLANS = tuple(
                '"ranges":[[null,5e2],[500.0,null]]}]'),
        as_text('"extra":{"a":9007199254740991}'), as_text('"extra":{"a":9007199254740992}'),
        as_text('"extra":{"a":0.1}'), "{", "[]"]
+    + [as_text('"extra":{"a":"\\ud800"}'), as_text('"extra":{"a":' + "[" * 40 + "]" * 40 + "}"),
+       as_text('"groups":null'), as_text('"norms":null')]
 )
 
 # The texts the two still answer otherwise: what the model says, and the walk.
 ANSWERED = "answered"
-LEFT = {
-    as_text('"extra":{"a":"\\ud800"}'): ("invalid", ANSWERED),  # SPEC-MSG-04
-    as_text('"extra":{"a":' + "[" * 40 + "]" * 40 + "}"): ("invalid", ANSWERED),  # SPEC-MSG-03
-    as_text('"groups":null'): ("invalid", "not_in_this_walk"),
-    as_text('"norms":null'): ("invalid", "not_in_this_walk"),
-}
+LEFT = {}
+
+
+def deep(levels: int, inner: str = "") -> str:
+    """A plan whose `extra` holds a value at depth `levels`, the plan itself at 0: the `extra` object is at 1,
+    the list under `a` at 2."""
+    arrays = levels - 1
+    return as_text('"extra":{"a":' + "[" * arrays + inner + "]" * arrays + "}")
+
+
+def sized(bytes_wanted: int) -> str:
+    """A plan of exactly so many bytes, most of them in two-byte letters."""
+    room = bytes_wanted - len(as_text('"extra":{"a":""}').encode("utf-8"))
+    return as_text('"extra":{"a":"' + "\u00e9" * (room // 2) + "x" * (room % 2) + '"}')
 
 
 def read_and_ask_model(world: tuple, text: str) -> list:
@@ -812,6 +830,49 @@ class TextTests(unittest.TestCase):
             got = [side[0].get("refused", ANSWERED) for side in
                    (read_and_ask_model(self.world, text), read_and_ask_walk(DECLARATION, self.records, text))]
             self.assertEqual(got, [theirs, ours], text)
+
+
+class PartEightTests(unittest.TestCase):
+    """SPEC-MSG-03 and 04 on the text of a plan, the walk beside the model."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.world = model_world(DECLARATION, RECORDS)
+
+    def both(self, text: str, expected: str) -> None:
+        for name, got in (("model", read_and_ask_model(self.world, text)),
+                          ("walk", read_and_ask_walk(DECLARATION, RECORDS, text))):
+            self.assertEqual(got[0].get("refused", ANSWERED), expected, f"{name}: {text[:200]}")
+
+    def test_the_size_is_counted_in_bytes_before_the_text_is_read(self) -> None:
+        largest, larger = sized(1048576), sized(1048577)
+        self.assertEqual((len(largest.encode("utf-8")), len(larger.encode("utf-8"))), (1048576, 1048577))
+        self.assertLess(len(larger), 1048576)  # fewer characters than the limit
+        self.both(largest, ANSWERED)
+        self.both(larger, "invalid")
+        # Not JSON and too large: the size is the fault that is told.
+        with self.assertRaisesRegex(plain_walk.Refused, "1,048,576 bytes"):
+            plain_walk.read_json("{" + " " * 1048576)
+
+    def test_depth_32_is_taken_and_33_is_not(self) -> None:
+        self.both(deep(32), ANSWERED)
+        self.both(deep(33), "invalid")
+        self.both(deep(31, "1"), ANSWERED)  # a number one below the list at 31
+        self.both(deep(32, "1"), "invalid")
+        # Outside `extra` the plan's form is wrong too; the walk's reader says depth first.
+        outside = as_text('"filters":' + "[" * 33 + "]" * 33)
+        self.both(outside, "invalid")
+        with self.assertRaisesRegex(plain_walk.Refused, "deeper than 32"):
+            plain_walk.read_json(outside)
+
+    def test_half_a_surrogate_pair_anywhere(self) -> None:
+        for text in (as_text('"extra":{"a":["\\ud800"]}'), as_text('"extra":{"\\udc00":1}'),
+                     as_text().replace('"shop"', '"shop\\ud800"'), price_text("is", '"\\udfff"'),
+                     as_text('"counts_version":"\\ud800"')):
+            self.both(text, "invalid")
+            with self.assertRaisesRegex(plain_walk.Refused, "surrogate"):
+                plain_walk.read_json(text)
+        self.both(as_text('"extra":{"a":"\\ud83d\\ude00"}'), ANSWERED)  # a whole pair
 
 
 class ModelTests(unittest.TestCase):

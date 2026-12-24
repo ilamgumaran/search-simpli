@@ -63,6 +63,9 @@ UNIT_BITS = 149
 DEFAULT_K1_UNITS = 10066330 * 2 ** (UNIT_BITS - 23)
 # SPEC-MERGE-17.
 CURSOR_GROUPS = 1000
+# SPEC-MSG-03: the largest message, and how deep a value may stand (the top is 0).
+MESSAGE_BYTES = 1 << 20
+NESTING = 32
 
 
 class Refused(ValueError):
@@ -130,7 +133,8 @@ def no_constant(text: str):
     raise invalid(f"{text} is no JSON number")
 
 
-def read_json(text: str):
+def parse_json(text: str):
+    """Strict JSON (SPEC-MSG-02 and 05), without the limits of a message."""
     try:
         return json.loads(text, parse_float=number_of, parse_int=number_of, parse_constant=no_constant,
                           object_pairs_hook=once_each)
@@ -138,6 +142,30 @@ def read_json(text: str):
         raise
     except (ValueError, RecursionError) as fault:
         raise invalid(f"not JSON: {fault}")
+
+
+def check_nested(value, depth: int) -> None:
+    """SPEC-MSG-03 and 04, wherever a value or a name stands, also in `extra`."""
+    if depth > NESTING:
+        raise invalid("nested deeper than 32")
+    if type(value) is str and not is_text(value):
+        raise invalid("half of a surrogate pair")
+    if type(value) is dict:
+        for name, member in value.items():
+            check_nested(name, depth + 1)
+            check_nested(member, depth + 1)
+    elif type(value) is list:
+        for member in value:
+            check_nested(member, depth + 1)
+
+
+def read_json(text: str):
+    """The text of a message or plan, read as part 8 says."""
+    if len(text.encode("utf-8", "surrogatepass")) > MESSAGE_BYTES:  # before it is read as JSON
+        raise invalid("over 1,048,576 bytes")
+    value = parse_json(text)
+    check_nested(value, 0)
+    return value
 
 
 # --- values -------------------------------------------------------------------
@@ -243,7 +271,7 @@ def read_catalogue(data: bytes) -> tuple:
         texts = [line.decode("utf-8") for line in lines]
     except UnicodeDecodeError:
         raise invalid("the catalogue is not UTF-8")
-    return read_json(texts[0]), [read_json(text) for text in texts[1:]]
+    return parse_json(texts[0]), [parse_json(text) for text in texts[1:]]  # a catalogue is no message
 
 
 # --- the plan -----------------------------------------------------------------
@@ -415,6 +443,9 @@ def check_cursor(cursor, order: list, cap) -> None:
 def check_plan(plan, fields: dict) -> dict:
     """The plan with the defaults of part 4, section 2 written out (SPEC-PLAN-02)."""
     check_members(plan, REQUIRED_FIELDS, PLAN_FIELDS, "the plan")  # SPEC-PLAN-04
+    for name in ("groups", "norms"):  # the plan's schema takes no null here; form before scope
+        if name in plan and plan[name] is None:
+            raise invalid(f"{name} is not null")
     scoring = plan["scoring"]
     if type(scoring) is not str or not re.fullmatch(r"[a-z][a-z0-9.-]{0,63}", scoring):
         raise invalid("scoring is a name with a version")
@@ -737,7 +768,7 @@ def main(argv=None) -> int:
         return 2
     try:
         declaration, records = read_catalogue(Path(arguments[0]).read_bytes())
-        plan = read_json(Path(arguments[1]).read_text(encoding="utf-8"))
+        plan = read_json(Path(arguments[1]).read_bytes().decode("utf-8"))  # the bytes as they are
         out = answer(declaration, records, plan)
     except (ValueError, OSError) as refusal:
         print(f"plain_walk: {refusal}", file=sys.stderr)
