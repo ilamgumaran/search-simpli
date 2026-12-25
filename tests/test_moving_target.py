@@ -7,9 +7,10 @@ are 9000 and up, the phases are cut short, and the work is invented."""
 
 import importlib.util
 import io
+import json
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import contextmanager, redirect_stdout
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -36,6 +37,41 @@ def cell(host="middle", shape="jolts", depth=25, age=0, load=1.2, bg=20, consequ
 def run(c, way, setting=1, seed=SEED, **kw):
     kw.setdefault("phase_ms", SHORT)
     return mt.simulate(c, way, setting, seed, **kw)
+
+
+class Ran(Exception):
+    """The stand-in in the place of a run was reached."""
+
+
+@contextmanager
+def no_run():
+    """A stand-in in the place of every run: it notes the seed and nothing is run. Every test
+    that names a registered seed or one of the trial's stands inside it, so that no such seed is
+    run even where the program's own refusal is broken."""
+    made = []
+
+    def stand_in(sim):
+        made.append(sim.seed)
+        raise Ran(sim.seed)
+
+    before = mt.Simulator.run
+    mt.Simulator.run = stand_in
+    try:
+        yield made
+    finally:
+        mt.Simulator.run = before
+
+
+@contextmanager
+def choosing_on(seeds):
+    """Seeds of the test's own stand where the choosing seeds do, since `choose` takes no other;
+    inside it `choose` needs the word as it does for the registered ones."""
+    before = mt.CHOOSE_SEEDS
+    mt.CHOOSE_SEEDS = tuple(seeds)
+    try:
+        yield
+    finally:
+        mt.CHOOSE_SEEDS = before
 
 
 def keep_still(state, reading, now):
@@ -84,12 +120,15 @@ class Grid(unittest.TestCase):
         self.assertEqual(len(set(mt.REGISTERED_SEEDS)), 20)
         self.assertNotIn(SEED, mt.REGISTERED_SEEDS)
         self.assertNotEqual(mt.OPEN_CHOOSING, mt.OPEN_JUDGING)
-        for seeds, word, other in ((mt.CHOOSE_SEEDS, mt.OPEN_CHOOSING, mt.OPEN_JUDGING),
-                                   (mt.JUDGE_SEEDS, mt.OPEN_JUDGING, mt.OPEN_CHOOSING)):
+        for seed in mt.CHOOSE_SEEDS:
+            self.assertEqual(mt.opened_by(seed, mt.OPEN_CHOOSING), mt.OPEN_CHOOSING)
+        for seed in mt.JUDGE_SEEDS:                       # the word alone opens nothing
+            with self.assertRaises(mt.Locked):
+                mt.opened_by(seed, mt.OPEN_JUDGING)
+        for seeds, other in ((mt.CHOOSE_SEEDS, mt.OPEN_JUDGING), (mt.JUDGE_SEEDS, mt.OPEN_CHOOSING)):
             for seed in seeds:
-                self.assertEqual(mt.opened_by(seed, word), word)
                 for wrong in (None, other, "", True):
-                    with self.assertRaises(mt.Locked):
+                    with no_run(), self.assertRaises(mt.Locked):
                         mt.Simulator(cell(), "told", 0, seed, open_seeds=wrong)
         self.assertEqual(mt.opened_by(SEED, None), "")
         self.assertEqual(mt.opened_by(SEED, mt.OPEN_JUDGING), "")
@@ -99,6 +138,12 @@ class Grid(unittest.TestCase):
         _, log = run(cell(), "told", log=True, phases=["quiet"])
         self.assertIn('"opened": ""', log.split("\n")[0])
         head, rest = log.split("\n", 1)
+        with no_run() as made:
+            self.changed_logs_are_refused(head, rest)
+        self.assertEqual(made, [])
+        self.assertFalse(mt.play_back(log.replace('"opened": ""', '"opened": "judging"')))
+
+    def changed_logs_are_refused(self, head, rest):
         for seeds, word in ((mt.CHOOSE_SEEDS, mt.OPEN_CHOOSING), (mt.JUDGE_SEEDS, mt.OPEN_JUDGING)):
             changed = head.replace('"seed": %d' % SEED, '"seed": %d' % seeds[0])
             changed = changed.replace('"opened": ""', '"opened": "%s"' % word)
@@ -113,7 +158,6 @@ class Grid(unittest.TestCase):
                 with redirect_stdout(out):
                     self.assertEqual(mt.main(["--play-back", str(path)]), 1)
                 self.assertIn("registered seed for %s" % word, out.getvalue())
-        self.assertFalse(mt.play_back(log.replace('"opened": ""', '"opened": "judging"')))
 
     def test_the_same_number_of_settings_for_every_way(self):
         self.assertEqual(sorted(mt.SETTINGS), sorted(mt.ALL_WAYS))
@@ -567,7 +611,7 @@ class TheControllersPlace(unittest.TestCase):
             sim.static_value = sim.mean          # the number it is handed is the one ceiling-mean holds
             given = sim.run()
             self.assertEqual(plain, given, host)
-            body = lambda lines: [line for line in lines[1:] if not line.startswith("G ")]
+            body = lambda lines: [line for line in lines[1:] if not line.startswith(("G ", "S "))]
             self.assertEqual(body(log.rstrip("\n").split("\n")), body(sim.log), host)
             self.assertGreater(sim.controller_calls, 0)
 
@@ -650,6 +694,7 @@ class TheControllersPlace(unittest.TestCase):
         self.assertEqual(len(offsets), 1)
         many = [mt.Simulator(cell(), "told", 0, s, phase_ms=SHORT).offset for s in range(SEED, SEED + 40)]
         self.assertTrue(all(1 <= o <= 999 for o in many))
+        self.assertTrue(any(o > 500 for o in many), sorted(many))       # from the whole of the second
         self.assertGreater(len(set(many)), 20)
 
     def test_a_way_that_moves_is_logged_and_counted(self):
@@ -773,6 +818,78 @@ class TheProcessIsEnded(unittest.TestCase):
         self.assertIn("U 21000", sim.log)
         self.assertEqual(sim.ledger.held, 8 * sim.handle_kib)
 
+    def test_a_cancel_due_in_the_millisecond_of_the_end_finds_it_ended(self):
+        """Over from 1,000 ms, so ended at 11,000. A question asked at 500 and cancelled
+        10,500 ms later is lost; one ms earlier it is cancelled, and asked again while down."""
+        for after, expected in ((10500, (1, 0, 0)), (10499, (0, 1, 1))):
+            _, out = self.sim([(0, 100), (1000, FALL), (12000, 100)], [(500, "rare", 0, 30000, after)])
+            self.assertEqual(out["process_ended"], 1)
+            self.assertEqual((out["lost_person"], out["cancelled"], out["refused_person_down"]), expected, after)
+
+    def test_the_longest_wait_counts_those_lost_while_waiting(self):
+        """Four jobs on four workers; a fifth asked at 600 still waits when all are lost at 11,000."""
+        jobs = [(500, "rare", h, 30000, None) for h in range(4)] + [(600, "rare", 4, 100, None)]
+        _, out = self.sim([(0, 100), (1000, FALL), (12000, 100)], jobs)
+        self.assertEqual((out["lost_person"], out["person_longest_wait_ms"]), (5, 10400))
+
+    def test_the_signal_is_read_while_down(self):
+        """A signal 5 s old: the first ones after the process is up again were read while it was down."""
+        seen = []
+
+        def look(state, reading, now):
+            """A stand-in that looks and holds."""
+            seen.append((now, reading.taken_at_ms))
+            return state, state["target"], ""
+
+        c = cell("middle", "planned", 25, age=5, load=0.5, bg=0, consequence="ended")
+        sim = mt.Simulator(c, "controller", 0, SEED, phases=["quiet"], phase_ms=40000, controller=look,
+                           room=[(0, 100), (1000, FALL), (12000, 100)],
+                           offered=[(100, "build", 0, 30000, None), (21000, "build", 1, 9000, None)])
+        self.assertEqual(sim.run()["process_ended"], 1)
+        after = [(now, taken) for now, taken in seen if now >= 21000]
+        self.assertGreater(len(after), 5)
+        self.assertEqual([taken for _, taken in after], [now - 5000 for now, _ in after])
+
+    def test_told_moves_no_target_while_the_process_is_down(self):
+        """Ended at 11,000 and up at 21,000; the room changes twice in between. There is no
+        process and no ledger whose target could move."""
+        c = cell("middle", "planned", 25, load=0.5, bg=0, consequence="ended")
+        sim = mt.Simulator(c, "told", 0, SEED, phases=["quiet"], phase_ms=40000, log=True,
+                           room=[(0, 100), (1000, FALL), (12000, 50), (14000, 75)],
+                           offered=[(500, "build", 0, 30000, None)])
+        out = sim.run()
+        self.assertEqual(out["process_ended"], 1)
+        moved = [line.split() for line in sim.log if line.startswith("T ")]
+        self.assertEqual([x for x in moved if 11000 < int(x[1]) < 21000], [])
+        self.assertEqual(moved[-1][1:5], ["21000", str(256 * MIB), str(192 * MIB), "start"])
+        self.assertEqual(out["target_changes"], 1)                  # the fall at 1,000 and no other
+
+    def test_after_a_restart_no_handle_was_used_yet(self):
+        """Handles 0 and 1 are used before the end or not at all. After the restart two large
+        questions need room, and idle handles are shut in the order 0, 1, 2 either way."""
+        tail = [(25000, "common", 3, 60, None), (25000, "common", 4, 60, None)]
+        room = [(0, 100), (1000, FALL), (12000, 40)]
+        for before in ([(500, "rare", 0, 60, None), (600, "rare", 1, 60, None)], []):
+            c = cell("middle", "planned", 25, load=0.5, bg=0, consequence="ended")
+            sim = mt.Simulator(c, "ceiling-mean", 0, SEED, phases=["quiet"], phase_ms=60000, room=room,
+                               offered=before + tail, log=True)
+            self.assertEqual(sim.run()["process_ended"], 1)
+            closed = [int(line.split()[2]) for line in sim.log if line.startswith("C ") and int(line.split()[1]) >= 25000]
+            self.assertEqual(closed, [0, 1, 2], before)
+
+    def test_the_first_change_after_a_restart_is_no_turn(self):
+        """The target is raised before the end and lowered once after the restart."""
+        def move(state, reading, now):
+            """A stand-in: up to the ceiling before the end, down to the floor after it."""
+            return state, state["ceiling"] if now < 11000 else state["floor"], "move"
+
+        c = cell("middle", "planned", 25, load=0.5, bg=0, consequence="ended")
+        sim = mt.Simulator(c, "controller", 0, SEED, phases=["quiet"], phase_ms=40000, controller=move,
+                           room=[(0, 100), (1000, FALL), (12000, 100)],
+                           offered=[(100, "build", 0, 30000, None), (21000, "build", 1, 30000, None)])
+        out = sim.run()
+        self.assertEqual((out["process_ended"], out["target_changes"], out["target_turns"]), (1, 2, 0))
+
     def test_offered_is_done_refused_cancelled_lost_or_never_done(self):
         seen = dict.fromkeys(("lost", "down", "cancelled"), 0)
         for way in ("static", "ceiling-mean"):
@@ -810,6 +927,11 @@ class ThePeoplesLine(unittest.TestCase):
         sim = mt.Simulator(cell(host, "never", None), "told", 0, SEED, phase_ms=SHORT)
         sim.ledger.target = sim.host.ceiling * percent // 100
         return sim.ledger.jobs(sim.ledger)
+
+    def test_j_counts_the_one_handle(self):
+        """63 % of 256 MiB is 161.28: beside one handle of 8, three of the largest job of 40
+        fit (3.83); without the handle four would (4.03)."""
+        self.assertEqual(self.jobs("middle", 63), 3)
 
     def test_j_by_hand_on_the_middle_and_the_large_host(self):
         self.assertEqual([self.jobs("middle", p) for p in (25, 50, 62, 75, 100)], [1, 3, 3, 4, 4])
@@ -1207,8 +1329,9 @@ class TheGridIsChosenAndThenJudged(unittest.TestCase):
     def test_the_setting_chosen(self):
         scores = {0: (5, 0), 1: (7, 1), 2: (7, 3), 3: (7, 3)}
         with tempfile.TemporaryDirectory() as folder, self.patched(
-                self.fake([], lambda c, w, s, seed: scores[s])):
-            choices = mt.choose(deciding_cells(1), self.CHOOSE, Path(folder) / "c.json", ways=("told",))
+                self.fake([], lambda c, w, s, seed: scores[s])), choosing_on(self.CHOOSE):
+            choices = mt.choose(deciding_cells(1), self.CHOOSE, Path(folder) / "c.json", ways=("told",),
+                                open_seeds=mt.OPEN_CHOOSING)
         self.assertEqual([x[2] for x in choices], [2])      # most on time, then background, then the first
 
     def test_judging_seeds_stay_shut_until_the_choice_is_written(self):
@@ -1220,15 +1343,16 @@ class TheGridIsChosenAndThenJudged(unittest.TestCase):
                 with self.assertRaises(mt.Locked):
                     mt.judge(cells_, seeds, path, ways=("told",), open_seeds="judging")
             self.assertEqual(calls, [])
-            mt.choose(cells_[:1], self.CHOOSE, path, ways=("told",))
+            with choosing_on(self.CHOOSE):
+                mt.choose(cells_[:1], self.CHOOSE, path, ways=("told",), open_seeds=mt.OPEN_CHOOSING)
             del calls[:]
             with self.assertRaises(mt.Locked):                   # it does not cover the second cell
                 mt.judge(cells_, self.JUDGE, path, ways=("told",))
             with self.assertRaises(mt.Locked):                   # not chosen on the ten choosing seeds
                 mt.judge(cells_[:1], mt.JUDGE_SEEDS, path, ways=("told",), open_seeds="judging")
             self.assertEqual(calls, [])
-            with self.assertRaises(FileExistsError):             # a choice is written once
-                mt.choose(cells_[:1], self.CHOOSE, path, ways=("told",))
+            with choosing_on(self.CHOOSE), self.assertRaises(FileExistsError):    # a choice is written once
+                mt.choose(cells_[:1], self.CHOOSE, path, ways=("told",), open_seeds=mt.OPEN_CHOOSING)
             del calls[:]
             got = mt.judge(cells_[:1], self.JUDGE, path, ways=("told",))
             self.assertEqual([r["seed"] for r in got[cells_[0]]["told"]], list(self.JUDGE))
@@ -1236,9 +1360,10 @@ class TheGridIsChosenAndThenJudged(unittest.TestCase):
     def test_one_run_stands_for_five_ages_and_never_for_the_controller(self):
         cells_ = [cell("middle", "jolts", 50, a) for a in (0, 1, 5, 30, None)]
         calls = []
-        with tempfile.TemporaryDirectory() as folder, self.patched(self.fake(calls)):
+        with tempfile.TemporaryDirectory() as folder, self.patched(self.fake(calls)), choosing_on(self.CHOOSE):
             path = Path(folder) / "c.json"
-            mt.choose(cells_, self.CHOOSE, path, ways=("told", "controller"), controller=keep_still)
+            mt.choose(cells_, self.CHOOSE, path, ways=("told", "controller"), controller=keep_still,
+                      open_seeds=mt.OPEN_CHOOSING)
             self.assertEqual(sum(w == "told" for _, w, _, _ in calls), 4 * 2)
             self.assertEqual(sum(w == "controller" for _, w, _, _ in calls), 5 * 4 * 2)
             del calls[:]
@@ -1263,13 +1388,160 @@ class TheGridIsChosenAndThenJudged(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "c.json"
             kw = dict(controller=keep_still, phase_ms=2000, phases=["surge"])
-            mt.choose(cells_, self.CHOOSE[:1], path, **kw)
+            with choosing_on(self.CHOOSE):
+                mt.choose(cells_, self.CHOOSE[:1], path, open_seeds=mt.OPEN_CHOOSING, **kw)
             table = mt.judge(cells_, self.JUDGE[:1], path, **kw)
         self.assertEqual(set(table[cells_[0]]), set(mt.ALL_WAYS))
         text = mt.verdict_text(table)
         self.assertIn("HOST middle: ", text)
         self.assertEqual(table[cells_[0]]["controller"][0]["seed"], self.JUDGE[0])
         self.assertIn("THE FIGURES", mt.figures_text(table))
+
+
+class TheSeedsAreShut(unittest.TestCase):
+    """Every way into a run with a registered seed or one of the trial's. A stand-in is in the
+    place of the run, so none of them is run here, whatever the program does."""
+
+    CELL = cell("middle", "jolts", 50)
+
+    def written_choice(self, folder, name="c.json", cells_=None, ways=("told",)):
+        """A choice as `choose` writes it on the ten choosing seeds, a stand-in for its runs."""
+        path = Path(folder) / name
+        before = mt.run_record
+        mt.run_record = lambda cell, way, setting, seed, **kw: rec(seed=seed)
+        try:
+            mt.choose(cells_ or [self.CELL], mt.CHOOSE_SEEDS, path, ways=ways, open_seeds=mt.OPEN_CHOOSING)
+        finally:
+            mt.run_record = before
+        return path
+
+    def refused(self, call):
+        with no_run() as made:
+            with self.assertRaises(mt.Locked):
+                call()
+        self.assertEqual(made, [])
+
+    def test_simulate_and_every_function_that_starts_a_run(self):
+        words = (None, "", True, mt.OPEN_CHOOSING, mt.OPEN_JUDGING)
+        for seed in mt.CHOOSE_SEEDS + mt.JUDGE_SEEDS + mt.TRIAL_SEEDS:
+            for word in words:
+                if seed in mt.CHOOSE_SEEDS and word == mt.OPEN_CHOOSING:
+                    continue
+                self.refused(lambda: mt.simulate(self.CELL, "told", 0, seed, open_seeds=word))
+                self.refused(lambda: mt.run_record(self.CELL, "told", 0, seed, open_seeds=word))
+                self.refused(lambda: mt.shared_record({}, self.CELL, "told", 0, seed, open_seeds=word))
+        for seed in (101.5, 111.0, 82001.5):
+            self.refused(lambda: mt.simulate(self.CELL, "told", 0, seed))
+
+    def test_the_written_choice_and_the_word_together_open_a_judging_seed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = self.written_choice(folder)
+            with no_run() as made:
+                for seed in mt.JUDGE_SEEDS:
+                    with self.assertRaises(Ran):                # as far as the run, and no further
+                        mt.simulate(self.CELL, "told", 0, seed, open_seeds=mt.OPEN_JUDGING, choice=path)
+            self.assertEqual(made, list(mt.JUDGE_SEEDS))
+            seed, word = mt.JUDGE_SEEDS[0], mt.OPEN_JUDGING
+            ask = lambda **kw: self.refused(lambda: mt.simulate(kw.pop("c", self.CELL), kw.pop("way", "told"),
+                                                                0, seed, **kw))
+            ask(choice=path)                                                    # no word
+            ask(open_seeds=word)                                                # no choice
+            ask(open_seeds=word, choice=Path(folder) / "none.json")             # not written
+            ask(open_seeds=word, choice=path, way="hand")                       # the way is not in it
+            ask(open_seeds=word, choice=path, c=cell("middle", "jolts", 25))    # the cell is not in it
+            other = Path(folder) / "other.json"                                 # chosen on other seeds
+            held = json.loads(path.read_text(encoding="utf-8"))
+            for seeds in ([9101], held["seeds"][:9]):
+                held["seeds"] = seeds
+                other.write_text(json.dumps(held), encoding="utf-8")
+                ask(open_seeds=word, choice=other)
+            other.write_text("no choice", encoding="utf-8")
+            ask(open_seeds=word, choice=other)
+            self.refused(lambda: mt.simulate(self.CELL, "told", 0, mt.TRIAL_SEEDS[0], open_seeds=word, choice=path))
+
+    def test_judge_hands_the_choice_to_its_runs(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = self.written_choice(folder)
+            with no_run() as made, self.assertRaises(Ran):
+                mt.judge([self.CELL], mt.JUDGE_SEEDS, path, ways=("told",), open_seeds=mt.OPEN_JUDGING)
+        self.assertEqual(made, [mt.JUDGE_SEEDS[0]])
+
+    def test_judge_asks_about_every_seed_before_it_runs_any(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = self.written_choice(folder)
+            for word in (mt.OPEN_JUDGING, mt.OPEN_CHOOSING, None):
+                self.refused(lambda: mt.judge([self.CELL], (SEED, mt.TRIAL_SEEDS[0]), path, ways=("told",),
+                                              open_seeds=word))
+            for word in (mt.OPEN_JUDGING, None):
+                self.refused(lambda: mt.judge([self.CELL], (SEED, mt.CHOOSE_SEEDS[0]), path, ways=("told",),
+                                              open_seeds=word))
+            self.refused(lambda: mt.judge([self.CELL], (SEED, mt.JUDGE_SEEDS[0]), path, ways=("told",)))
+
+    def test_choose_takes_the_choosing_seeds_and_no_other(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "c.json"
+            for seed in (SEED, 30000, mt.TIMING_SEEDS[0]) + mt.JUDGE_SEEDS + mt.TRIAL_SEEDS:
+                for word in (None, mt.OPEN_CHOOSING, mt.OPEN_JUDGING):
+                    self.refused(lambda: mt.choose([self.CELL], (seed,), path, ways=("told",), open_seeds=word))
+                    self.refused(lambda: mt.choose([self.CELL], mt.CHOOSE_SEEDS + (seed,), path, ways=("told",),
+                                                   open_seeds=word))
+            for word in (None, mt.OPEN_JUDGING):
+                self.refused(lambda: mt.choose([self.CELL], mt.CHOOSE_SEEDS, path, ways=("told",), open_seeds=word))
+            self.assertFalse(path.exists())
+
+    def test_every_mode_of_the_command_line(self):
+        _, log = run(self.CELL, "told", log=True, phases=["quiet"])
+        head, rest = log.split("\n", 1)
+        kept = mt.CHOOSE_SEEDS + mt.JUDGE_SEEDS + mt.TRIAL_SEEDS
+        self.assertEqual(len(kept), 30)
+        with no_run() as made, tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "kept.log"
+            for seed in kept:
+                path.write_text(head.replace('"seed": %d' % SEED, '"seed": %d' % seed) + "\n" + rest,
+                                encoding="utf-8")
+                for argv in (["--run", "told", "--seed", str(seed)], ["--play-back", str(path)],
+                             ["--time-group", "small", "never", "--seeds", str(seed)]):
+                    out = io.StringIO()
+                    with redirect_stdout(out):
+                        self.assertEqual(mt.main(argv), 1, argv)
+                    self.assertTrue(out.getvalue().startswith("REFUSED: "), argv)
+            self.assertFalse(set(mt.TIMING_SEEDS) & set(kept))        # what `--time` runs
+        self.assertEqual(made, [])
+
+    def test_the_other_seeds_still_run(self):
+        for seed in (SEED, 9999, 30000, 34000) + mt.TIMING_SEEDS:
+            out, _ = mt.simulate(self.CELL, "told", 0, seed, phases=["quiet"], phase_ms=SHORT)
+            self.assertEqual(out["run_ms"], SHORT, seed)
+        self.assertEqual(mt.time_group("small", "never", mt.TIMING_SEEDS[:1], 1000)["runs"], 24)
+        printed = io.StringIO()
+        with redirect_stdout(printed):
+            self.assertEqual(mt.main(["--run", "told", "--seed", str(SEED), "--phase-s", "1"]), 0)
+        self.assertIn('"run_ms": 22000', printed.getvalue())
+
+
+class TheRivalOf99In100(unittest.TestCase):
+    def test_a_word_that_is_neither_reading_is_a_fault_at_the_start(self):
+        before = mt.RIVAL_99
+        with tempfile.TemporaryDirectory() as folder, no_run() as made:
+            path = Path(folder) / "c.json"
+            printed = []
+            try:
+                mt.RIVAL_99 = "anything else"
+                for call in (lambda: mt.choose([cell()], mt.CHOOSE_SEEDS[:0], path),
+                             lambda: mt.judge([cell()], (SEED,), path),
+                             lambda: mt.lines_of_verdict({}, "middle", None, "people", "every steady run"),
+                             lambda: mt.verdict_text(whole_table()),
+                             lambda: mt.report(whole_table(), out=lambda *a, **k: printed.append(a)),
+                             lambda: mt.main(["--run", "told", "--seed", str(SEED)])):
+                    with self.assertRaises(ValueError) as got:
+                        call()
+                    self.assertIn("RIVAL_99", str(got.exception))
+                for reading in ("most-on-time", "shortest"):
+                    mt.RIVAL_99 = reading
+                    self.assertIn("HOST middle", mt.verdict_text(whole_table(), 19))
+            finally:
+                mt.RIVAL_99 = before
+            self.assertEqual((printed, made, path.exists()), ([], [], False))
 
 
 class TheTiming(unittest.TestCase):
@@ -1323,15 +1595,17 @@ class TheTiming(unittest.TestCase):
         def never(*a):
             raise AssertionError("a run was started")
 
-        for seed in mt.REGISTERED_SEEDS + mt.TRIAL_SEEDS:
-            with self.assertRaises(mt.Locked):
-                mt.timing(seeds=(9301, seed), run_group=never)
-            with self.assertRaises(mt.Locked):
-                mt.time_group("small", "never", (seed,), 1000)
-        out = io.StringIO()
-        with redirect_stdout(out):
-            self.assertEqual(mt.main(["--time-group", "small", "never", "--seeds", "82001"]), 1)
-        self.assertIn("REFUSED", out.getvalue())
+        with no_run() as made:
+            for seed in mt.REGISTERED_SEEDS + mt.TRIAL_SEEDS:
+                with self.assertRaises(mt.Locked):
+                    mt.timing(seeds=(9301, seed), run_group=never)
+                with self.assertRaises(mt.Locked):
+                    mt.time_group("small", "never", (seed,), 1000)
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    self.assertEqual(mt.main(["--time-group", "small", "never", "--seeds", str(seed)]), 1)
+                self.assertIn("REFUSED", out.getvalue())
+        self.assertEqual(made, [])
 
     def test_the_command_takes_the_timing_seeds_and_full_phases(self):
         seen = []
@@ -1414,6 +1688,69 @@ class Exactly(unittest.TestCase):
         seen, o = watched(0, 10000 + o)            # a change in the millisecond of a reading: read before it
         self.assertEqual((seen[10000 + o], seen[11000 + o]), ("none", "high"))
 
+    def test_jobs_that_end_in_one_millisecond_end_in_the_order_let_in(self):
+        """A slice of 200 ms let in at 100 and a question of 100 ms let in at 200: both end at 300."""
+        sim, _ = self.sim("ceiling-mean", [(100, "build", 0, 200, None), (200, "rare", 1, 100, None)], log=True)
+        self.assertEqual([line for line in sim.log if line.startswith("F ")], ["F 300 1 done", "F 300 2 done"])
+
+    def test_the_signal_says_some_above_nine_tenths_and_no_lower(self):
+        sim, _ = self.sim("told", [])
+        sim.room = 1000
+        got = []
+        for held in (850, 900, 901, 1000, 1001):
+            sim.held_now = held
+            got.append(sim.pressure_now())
+        self.assertEqual(got, ["none", "none", "some", "some", "high"])
+
+    def test_a_step_only_while_something_runs_or_waits_and_held_is_the_ledgers(self):
+        """One slice from 5,000 to 8,000 ms in 20 s: three steps. The reading's `held` is what
+        the ledger has reserved, eight handles of 8 MiB and the slice's 40, and not the bytes
+        the engine holds of it."""
+        seen = []
+
+        def look(state, reading, now):
+            seen.append((now // 1000, reading.held))
+            return state, state["target"], ""
+
+        sim, out = self.sim("controller", [(5000, "build", 0, 3000, None)], phase_ms=20000, controller=look)
+        self.assertEqual((sim.ticks, sim.controller_calls), (20, 3))
+        self.assertEqual(seen, [(5, 104 * MIB), (6, 104 * MIB), (7, 104 * MIB)])
+
+    def test_a_changes_line_says_how_many_wait(self):
+        """Five questions on four workers; the target is moved once while the fifth waits."""
+        def move(state, reading, now):
+            """A stand-in: to the ceiling at its first reading and ever after."""
+            return state, state["ceiling"], "move"
+
+        jobs = [(100, "rare", h, 5000, None) for h in range(5)]
+        sim, _ = self.sim("controller", jobs, phase_ms=8000, controller=move, log=True)
+        line = [x.split() for x in sim.log if x.startswith("T ") and x.split()[4] == "move"]
+        self.assertEqual([x[6:] for x in line], [["none", "1"]])
+
+    def test_the_log_names_the_floor_and_the_four_numbers_of_the_start(self):
+        """Once, at the head of the controller's log, also where the process was ended later."""
+        def look(state, reading, now):
+            return state, state["target"], ""
+
+        c = cell("middle", "planned", 25, load=0.5, bg=0, consequence="ended")
+        sim = mt.Simulator(c, "controller", 0, SEED, phases=["quiet"], phase_ms=40000, controller=look, log=True,
+                           room=[(0, 100), (1000, FALL), (12000, 100)], offered=[(100, "build", 0, 30000, None)])
+        self.assertEqual(sim.run()["process_ended"], 1)
+        expected = "S ceiling %d floor %d static %d target %d" % (256 * MIB, 48 * MIB, 224 * MIB, 224 * MIB)
+        self.assertTrue(sim.log[0].startswith("H "))
+        self.assertEqual(sim.log[1], expected)
+        self.assertEqual([x for x in sim.log if x.startswith("S ")], [expected])
+        for way in mt.WAYS + ("controller, off",):
+            _, log = run(cell(), way, 0, log=True, phases=["surge"])
+            self.assertEqual([x for x in log.split("\n") if x.startswith("S ")], [], way)
+
+    def test_still_in_time_at_the_end_up_to_200_ms_and_not_after(self):
+        """A question not done at the end, asked 200 ms before it, is still in time; 201, late."""
+        for asked, expected in ((3800, (0, 1)), (3799, (1, 0))):
+            sim, _ = self.sim("static", [(asked, "common", 0, 5000, None)], host="small")
+            a = sim.figures["person"]["all"]
+            self.assertEqual((a["never_late"], a["never_open"]), expected, asked)
+
     def test_ceiling_mean_holds_the_mean(self):
         sim, _ = self.sim("ceiling-mean", [], room=((0, 100), (1000, 25)))
         self.assertEqual(sim.target_points, [(0, 256 * MIB * 43 // 100)])
@@ -1428,6 +1765,8 @@ class Exactly(unittest.TestCase):
         self.assertGreater(len(sim.target_points), 2)
         for t, value in sim.target_points:
             self.assertEqual(value, planned[t])
+        # the plan by itself, not by the program's copy of it: whole and three quarters, never the half
+        self.assertEqual({v for _, v in sim.target_points}, {256 * MIB, 192 * MIB})
 
     def test_static_holds_the_background_to_its_share(self):
         jobs = [(100, "merge", 0, 1000, None), (100, "merge", 1, 1000, None)]
