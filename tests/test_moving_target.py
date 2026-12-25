@@ -360,8 +360,8 @@ class TinyScripts(unittest.TestCase):
     ROOM = [(0, 100), (1000, 25)]
     JOBS = [(1100, "common", 0, 150, None), (1100, "common", 1, 150, None)]
 
-    def times(self, way, setting=0, shape="planned"):
-        c = cell("middle", shape, 25, load=0.5, bg=0)
+    def times(self, way, setting=0, shape="planned", consequence=None):
+        c = cell("middle", shape, 25, load=0.5, bg=0, consequence=consequence)
         sim = mt.Simulator(c, way, setting, SEED, phases=["quiet"], phase_ms=2000, room=self.ROOM, offered=self.JOBS)
         out = sim.run()
         return sorted(sim.times[mt.PERSON]), out
@@ -381,6 +381,11 @@ class TinyScripts(unittest.TestCase):
             self.assertEqual(times, [150, 150], way)
             self.assertEqual(out["over_room_promised_ms"], 150, way)
             self.assertEqual(out["within_person"], 0, way)
+
+    def test_slowed_those_over_the_room_take_three_times_as_long(self):
+        for way, setting in (("static", 3), ("ceiling-mean", 0)):
+            self.assertEqual(self.times(way, setting, consequence="slowed")[0], [450, 450], way)
+        self.assertEqual(self.times("told", consequence="slowed")[0], [150, 350])
 
     def test_hand_keeps_one_handle_and_one_job(self):
         times, out = self.times("hand")
@@ -587,6 +592,51 @@ class TheControllersPlace(unittest.TestCase):
     def test_only_ceiling_mean_is_taken_over(self):
         with self.assertRaises(ValueError):
             mt.Simulator(cell(), "told", 0, SEED, controller=keep_still)
+
+
+FALL = 1                          # per cent of the middle host's ceiling: every handle open is over it
+
+
+class BeingOverTheRoom(unittest.TestCase):
+    """The page, point 1. A middle host with one question of 100 ms from 1,000 ms; its handle is
+    open from the start. The room is the test's own script."""
+
+    def times(self, room, consequence="slowed", service=100, way="ceiling-mean", handle=0, **kw):
+        c = cell("middle", "planned", 25, load=0.5, bg=0, consequence=consequence)
+        sim = mt.Simulator(c, way, 0, SEED, phases=["quiet"], phase_ms=40000, room=room,
+                           offered=[(1000, "rare", handle, service, None)], **kw)
+        out = sim.run()
+        return sim.times[mt.PERSON], out
+
+    def test_slowed_a_job_of_100_over_for_30_ms_ends_at_120(self):
+        times, out = self.times([(0, 100), (1010, FALL), (1040, 100)])
+        self.assertEqual((times, out["over_room_held_ms"]), ([120], 30))
+
+    def test_slowed_at_a_third_the_whole_time(self):
+        self.assertEqual(self.times([(0, FALL)])[0], [300])
+        self.assertEqual(self.times([(0, FALL)], service=300)[0], [900])     # slow storage and over: both
+
+    def test_slowed_the_opening_of_a_handle_too(self):
+        times, out = self.times([(0, FALL)], way="hand", handle=1)
+        self.assertEqual((times, out["handle_opens"]), ([450], 2))
+
+    def test_no_consequence_and_the_end_of_it_takes_the_time_it_takes(self):
+        self.assertEqual(self.times([(0, FALL)], consequence=None)[0], [100])
+        self.assertEqual(self.times([(0, FALL)], consequence="ended", service=100)[0], [100])
+
+    def test_never_over_the_same_bytes_slowed_or_not(self):
+        c = cell("middle", "never", None)
+        plain = c._replace(shape="planned", depth=25)
+        for way in ("ceiling-mean", "told"):
+            logs = [mt.simulate(plain._replace(consequence=co), way, 1, SEED, log=True, phases=["surge", "cancels"],
+                                phase_ms=20000, room=[(0, 100)])[1] for co in (None, "slowed", "ended")]
+            self.assertEqual(logs[0].split("\n")[1:], logs[1].split("\n")[1:], way)
+            self.assertEqual(logs[0].split("\n")[1:], logs[2].split("\n")[1:], way)
+
+    def test_a_changing_room_needs_a_consequence(self):
+        for consequence in (None, "slower"):
+            with self.assertRaises(ValueError):
+                mt.Simulator(cell()._replace(consequence=consequence), "told", 0, SEED)
 
 
 class Exactly(unittest.TestCase):

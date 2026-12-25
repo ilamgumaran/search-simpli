@@ -23,7 +23,7 @@ import json
 import math
 import random
 import sys
-from collections import namedtuple
+from collections import deque, namedtuple
 
 # ---------------------------------------------------------------- the registered seeds
 
@@ -104,6 +104,8 @@ GREEDY_SHARE = 0.6
 SURGE_BY = 2.5
 QUIET_BY = 0.2
 
+FULL_RATE = 3                                # thirds of a millisecond of work done in a millisecond
+SLOWED_RATE = 1                              # and where the bytes held are above the room, if slowed
 # What being over the true room does, and how long the people's line is (n). A room that never
 # changes has no consequence: it is None there.
 CONSEQUENCES = ("slowed", "ended")
@@ -688,7 +690,12 @@ class Simulator:
         self.opened = opened_by(seed, open_seeds)
         if controller is not None and way != "ceiling-mean":
             raise ValueError("a controller takes over from ceiling-mean, and from nothing else")
+        if cell.consequence not in (None,) + CONSEQUENCES:
+            raise ValueError("no such consequence: %r" % (cell.consequence,))
+        if cell.consequence is None and cell.shape != "never" and room is None:
+            raise ValueError("a room that changes needs a consequence; only a script with its own room has none")
         self.cell, self.way, self.setting, self.seed = cell, way, setting, seed
+        self.slowed = cell.consequence == "slowed"
         self.value = SETTINGS[way][setting]
         self.controller, self.period_ms = controller, period_ms
         self.phase_ms = phase_ms
@@ -742,6 +749,9 @@ class Simulator:
             smallest=min(v for k, v in self.kib.items() if k != "handle"))
 
         self.events = []                         # (t, order, serial, what, payload)
+        self.running = []                        # heap of (work_done at which it ends, serial, job)
+        self.due = deque()                       # ended in this millisecond, in the order they were let in
+        self.work_done = 0                       # thirds of a millisecond a running job has done, since the start
         self.serial = 0
         self.now = 0
         self.number = 0
@@ -873,7 +883,8 @@ class Simulator:
         wait = self.now - job.asked
         if wait > self.waits[job.cls]:
             self.waits[job.cls] = wait
-        self.push(self.now + job.service + job.extra_ms, 1, "finish", job)
+        self.serial += 1
+        heapq.heappush(self.running, (self.work_done + FULL_RATE * (job.service + job.extra_ms), self.serial, job))
         if self.log is not None:
             self.log.append("I %d %d %s %d %d" % (self.now, job.number, job.kind, ticket.bytes, h))
 
@@ -892,7 +903,31 @@ class Simulator:
                 self.over_promised_ms += dt
             if self.over_held:
                 self.over_held_ms += dt
+            self.work_done += dt * self.rate()
             self.last = self.now
+
+    def rate(self):
+        return SLOWED_RATE if self.slowed and self.over_held else FULL_RATE
+
+    def next_end(self, total):
+        """The first whole millisecond at which a running job has no work left, as the room is now."""
+        if self.due:
+            return self.now
+        if not self.running:
+            return total
+        rate = self.rate()
+        return self.last + max(0, (self.running[0][0] - self.work_done + rate - 1) // rate)
+
+    def take_ended(self):
+        """The next job that ends now. Those that end in one millisecond go in the order let in."""
+        if not self.due:
+            self.account()
+            ended = []
+            while self.running and self.running[0][0] <= self.work_done:
+                _, serial, job = heapq.heappop(self.running)
+                ended.append((serial, job))
+            self.due.extend(job for _, job in sorted(ended, key=lambda pair: pair[0]))
+        return self.due.popleft()
 
     def move(self, bytes_, pct):
         self.promised += bytes_
@@ -1078,9 +1113,13 @@ class Simulator:
         ledger = self.ledger
         next_full = 0
         while True:
-            t_event = events[0][0] if events else total
-            t_work = coming[0] if coming is not None else total
-            t_now = t_event if t_event <= t_work else t_work
+            # what comes first in the millisecond: a change of the room or the plan (0), an end (1),
+            # a cancel (2), an arrival of the work (2.5), a second asking (3)
+            event = (events[0][0], events[0][1]) if events else (total, 9)
+            ending = (self.next_end(total), 1)
+            coming_at = (coming[0] if coming is not None else total, 2.5)
+            first = min(event, ending, coming_at)
+            t_now = first[0]
             if next_tick is not None and next_tick < t_now and next_tick < total:
                 self.now = next_tick
                 self.account()
@@ -1100,11 +1139,11 @@ class Simulator:
                 break
             self.now = t_now
             watch.step += 1
-            if events and (t_event < t_work or (t_event == t_work and events[0][1] <= 2)):
+            if first == ending:
+                self.finish(self.take_ended())
+            elif first == event:
                 _, _, _, what, payload = heapq.heappop(events)
-                if what == "finish":
-                    self.finish(payload)
-                elif what == "room":
+                if what == "room":
                     self.account()
                     self.room = payload
                     self.over()
