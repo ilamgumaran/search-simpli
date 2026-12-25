@@ -202,6 +202,39 @@ class TheHalves(Scratch):
         self.assertFalse((self.tmp / "out").exists())
 
 
+class TheGuardBeforeEachAsk(Scratch):
+    """The order holds half A only; the guard asks again at the moment of
+    asking. Here question 3 stops being of half A once the order is made."""
+
+    def refused_from(self, step):
+        real, moved = script.in_half_a, []
+
+        class Moving(StandIn):
+            pass
+
+        def flip(engine, *args, _made=getattr(StandIn, step)):
+            moved.append(True)
+            return _made(engine, *args)
+
+        setattr(Moving, step, flip)
+        engine = Moving()
+        script.in_half_a = lambda query_id: real(query_id) and not (moved and query_id == "3")
+        try:
+            with self.assertRaises(base.Refused):
+                self.run_script(engine)
+        finally:
+            script.in_half_a = real
+        return engine
+
+    def test_no_form_asks_it(self):
+        engine = self.refused_from("index")
+        self.assertNotIn(QUESTIONS["3"], [question for _, question, _ in engine.asked])
+
+    def test_the_count_under_both_does_not_ask_it(self):
+        engine = self.refused_from("index_with_names")
+        self.assertNotIn(QUESTIONS["3"], [question for _, question, _ in engine.asked_both])
+
+
 class TheRules(unittest.TestCase):
     JUDGED = {"a": 2, "b": 1, "c": 2}
 
@@ -222,6 +255,13 @@ class TheRules(unittest.TestCase):
         self.assertEqual(len(item["ten"]), 10)
         self.assertEqual(item["ten"][-1][0], "b")  # place 10 after the taking out; "c" stays below
         self.assertGreater(item["first-holds"], item["stay"])
+
+    def test_the_reading_without_the_unjudged_is_filled_from_below_place_ten(self):
+        rows = [(f"x{n}", 20.0 - n) for n in range(10)] + [("b", 1.0)]
+        item = script.one_question(rows, self.JUDGED, 100)
+        self.assertEqual(item["first-holds"], 0.0)
+        ideal = 3 * D2 + 3 * D3 + 1 * D4
+        self.assertAlmostEqual(item["without_unjudged"], 1 * D2 / ideal, places=12)
 
     def test_a_list_too_short_for_ten_products_stops_the_run(self):
         with self.assertRaises(base.Refused):

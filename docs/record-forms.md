@@ -14,7 +14,7 @@ Every product of the set (42,994) became one file, written four ways, indexed wi
 | --- | --- | --- | --- | --- |
 | `bounded` | the baseline's: one line, cut at 1,500 characters; `.md` | the thing compared with | 60,528,305 | 42,994 (1) |
 | `whole` | the same line, no bound; `.md` | only the bound differs from `bounded` | 92,093,364 | 42,994 (1); 30,753 over 1,600 characters, the largest 11,758 |
-| `passages` | the text of `whole` broken at spaces into lines of at most 80 characters, no word split; `.txt` | the whole text, cut into passages by the engine | 92,093,364 | 81,545 (9); 30,768 products in more than one |
+| `passages` (one cut) | the text of `whole` broken at spaces into lines of at most 80 characters, no word split; `.txt` | the whole text, cut into passages by the engine | 92,093,364 | 81,545 (9); 30,768 products in more than one |
 | `features-first` | as `bounded`, with the features before the description | 863 products lose their features whole under the bound | 60,527,584 | 42,994 (1) |
 
 **`passages` is one cut among many** (80 characters is this task's choice; no other width was run). Against `bounded` it changes two things at once: the text that the bound dropped is back, and the text is cut.
@@ -37,6 +37,8 @@ Under `first-holds`, the headline:
 | `passages` (one cut) | 0.6865 | +0.0063 | -0.0002 to +0.0128 | 80 | 69 | 116 |
 | `features-first` | 0.6567 | -0.0235 | -0.0425 to -0.0048 | 77 | 102 | 86 |
 
+`whole` side by side: -0.0142 (-0.0249 to -0.0038) by the measure; with the unjudged taken out ([below](#a-second-reading-with-the-unjudged-results-taken-out)) -0.0064 (-0.0150 to +0.0025), an interval that includes zero. It is not shown to rank worse.
+
 Under `stay`:
 
 | Form | Mean | Difference | 95 % interval | Rise | Fall | Stay |
@@ -44,6 +46,8 @@ Under `stay`:
 | `whole` | 0.6660 | -0.0142 | -0.0249 to -0.0038 | 66 | 100 | 99 |
 | `passages` (one cut) | 0.6848 | +0.0045 | -0.0021 to +0.0112 | 79 | 76 | 110 |
 | `features-first` | 0.6567 | -0.0235 | -0.0425 to -0.0048 | 77 | 102 | 86 |
+
+`whole` again: -0.0142 (-0.0249 to -0.0038) by the measure, -0.0064 (-0.0150 to +0.0025) with the unjudged taken out.
 
 ### A second reading: with the unjudged results taken out
 
@@ -71,11 +75,11 @@ In the ten, of 2,642 results:
 | `passages` (one cut) | 489 | 487 |
 | `features-first` | 494 | 494 |
 
-A result without a judgement counts 0 in the headline, so a form that brings up more of them loses by the measure without being shown to be worse.
+A result without a judgement counts 0 in the headline, so their number moves the figure both ways: `whole` shows 29 more of them than `bounded` and so may lose by the measure without ranking worse, and `passages` (one cut) shows 12 fewer and gains in the same way. `whole` also falls where it shows no more of them: of the 184 questions where it shows as many as `bounded`, 53 fall and 34 rise. The rise of `passages` (one cut) comes from questions whose number of them changed: of the 33 where it shows fewer, 32 rise; of the 210 where it shows as many, 46 rise and 49 fall. These groups were made after the figures were known: a description, not a test.
 
 ### One result a product from the engine itself
 
-The files of `passages` were indexed once more with `--filename-index` and asked under `--search-field both`, which gives one result a file. Its ten products were compared with those of `first-holds`, as a count only; no value of that list was worked.
+The files of `passages` (one cut) were indexed once more with `--filename-index` and asked under `--search-field both`, which gives one result a file. Its ten products were compared with those of `first-holds`, as a count only; no value of that list was worked.
 
 | Of 265 questions | |
 | --- | --- |
@@ -83,7 +87,7 @@ The files of `passages` were indexed once more with `--filename-index` and asked
 | the same ten in another order | 0 |
 | other products | 0 |
 
-The files' names hold no word of a question ([baseline](commerce-baseline.md)). With names that do, this count says nothing.
+It is 265 of 265 because of how the engine merges: under `both` it takes each file's best passage, and no file's name holds a word of a question ([baseline](commerce-baseline.md)), so the list is the rule's. The figure shows what the engine's code does, not something about these questions that might have failed. Before the product rule is applied, the first ten of the two lists differ on the 12 questions with a second passage. With names that hold a question's words, this count says nothing.
 
 ### Sizes and times
 
@@ -95,7 +99,7 @@ One run on a Mac in use by others; not a timing result. The times of the asks in
 | `whole` | 92 MB | 137 MB | 3.2 | 45 |
 | `passages` (one cut) | 92 MB | 147 MB | 4.6 | 50 |
 | `features-first` | 61 MB | 93 MB | 3.1 | 33 |
-| `passages` with `--filename-index` | the same files | 150 MB | not kept apart | 26, indexing included |
+| `passages` (one cut) with `--filename-index` | the same files | 150 MB | not kept apart | 26, indexing included |
 
 ## What this can say, and what it cannot
 
@@ -118,7 +122,7 @@ The choices, each with what this page holds on it. None is made here.
 | Whether the product's name stands in every passage | no figure here |
 | One place a product | `passages` (one cut): 0.6865 with later passages taken out, 0.6848 with them left in and counting 0; 12 second passages in the ten in 12 questions |
 | By which means a host gets one place a product | The list under `--search-field both` with `--filename-index` had the same ten products in the same order as the rule on all 265 questions, for `passages` (one cut). Under the default field there is no such option today |
-| What the cutter's name fixes (the parts, their labels and order, what joins them, what a line is, the bound, the cut) | no figure here |
+| What the cutter's name fixes (the parts, their labels and order, what joins them, what a line is, the bound, the cut) | The bound: the first row. The cut and what a line is: the first two (`whole` and `passages` (one cut) differ only in where lines end). The order of the parts: the third. Which parts, their labels and what joins them: no figure here |
 
 ## To run it again
 
