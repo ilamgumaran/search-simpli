@@ -109,6 +109,30 @@ pub fn build(b: *std.Build) void {
     // S4-T18: fastmem.zig's own tests, compiled as the object is (-fno-builtin).
     const fastmem_tests = b.addTest(.{ .root_module = fastmemModule(b, target, optimize) });
     test_step.dependOn(&b.addRunArtifact(fastmem_tests).step);
+    // S9-T21: the specification's vectors, put to the engine's functions, in a
+    // step of `test` and alone as `test-vectors`. `-Dvectors=DIR` reads another
+    // folder; a relative DIR is taken from zig/.
+    const vectors_dir = b.option([]const u8, "vectors", "Folder of specification vectors (default: docs/vision/spec/vectors)") orelse "../docs/vision/spec/vectors";
+    const vector_options = b.addOptions();
+    vector_options.addOption([]const u8, "vectors_dir", b.pathFromRoot(vectors_dir));
+    const vector_module = b.createModule(.{
+        .root_source_file = b.path("src/tests/vector_runner_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+    });
+    layers.addTo(vector_module);
+    vector_module.addOptions("build_options", vector_options);
+    vector_module.addObject(test_fastmem);
+    const vector_tests = b.addTest(.{ .name = "vectors", .root_module = vector_module });
+    // The files of vectors are no inputs of the run, so it has side effects: under
+    // a fixed `--seed` it would otherwise not read them again. The line of the
+    // `test` step keeps the form scripts/check_layers.py reads.
+    test_step.dependOn(&b.addRunArtifact(vector_tests).step);
+    test_step.dependencies.getLast().cast(std.Build.Step.Run).?.has_side_effects = true;
+    const vectors_alone = b.addRunArtifact(vector_tests);
+    vectors_alone.has_side_effects = true;
+    b.step("test-vectors", "Run the specification's vectors alone").dependOn(&vectors_alone.step);
 
     // === S1-T0: C ABI library builds and conformance harness =============
     // Additive only; owned by S1-T0 (docs/tasks/S1-T0.md). Keep this section

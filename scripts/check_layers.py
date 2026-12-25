@@ -229,6 +229,8 @@ BUILD_ROOTS = {
     "core/fastmem.zig": ("fastmem", "the `fastmem` object, and its own test step (`run test` in the Build Summary)"),
     "core/profile.zig": ("profile", "the module `profile` (imported by `core`, compiled `ReleaseFast` in a "
                                     "`ReleaseSmall` build), and its own test step `profile`"),
+    "tests/vector_runner_test.zig": ("vectors", "the test step `vectors` (alone: `zig build test-vectors`): the "
+                                                "specification's vectors put to the engine (S9-T21)"),
     "interfaces/main.zig": (None, "the `searchd` executable"),
     "interfaces/abi.zig": (None, "the C ABI libraries, and the library of `zig build test-abi`"),
 }
