@@ -2,6 +2,8 @@
 
 **Status: Proposed. A question for research, not a decision to build anything.** Written 24 December 2026 for [S8-T15](../../tasks/S8-T15.md), from [three comments on pull request 36](../reviews/2026-12-24-purpose-bounded-evidence-search-comments.md) and [their answer](../reviews/2026-12-24-purpose-bounded-evidence-search-answered.md). Nothing here is adopted.
 
+**A second registration, over the whole table and not run:** [HYP-5b](hyp-5b-where-the-warning-is-rare.md) ([S8-T26](../../tasks/S8-T26.md)).
+
 **Whose a figure is:** *(source, whole / part / abstract)* is a published figure and how much of its source the author read. *(repo)* is this repository's. *(run)* is a program of this task on invented data. *(proposal)* is the author's own choice.
 
 ## The hypothesis
