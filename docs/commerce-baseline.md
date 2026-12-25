@@ -12,6 +12,8 @@ The vision's step D0 ([page](vision/tasks/D0-baseline-of-commerce.md), VT-QUAL-0
 
 One of the 480 questions has no product judged Exact or Partial. It counts 0 in the headline, since D0 asks for all 480; the second mean leaves it out.
 
+The interval says how far the mean swings with other questions; it is not the width of the bar. D1 is judged by a *paired* interval of the difference, question by question, which needs `per-question.json`: that file is outside the repository and is made again by [the commands below](#to-run-it-again).
+
 It is not comparable with [the trial's figure](relevance-benchmark.md#first-observed-lexical-results), which was 47 chosen questions over 10,000 chosen products.
 
 ### What else was counted
@@ -32,10 +34,26 @@ It is not comparable with [the trial's figure](relevance-benchmark.md#first-obse
 
 The files are named `product-<number>.md`, and a name's words count in the engine. No question holds one of those words as the name writes it.
 
-About one result in five has no judgement and counts as wrong. A later gain or loss can partly be a change in which unjudged products are shown.
+About one result in five has no judgement and counts as wrong. A later gain or loss can partly be a change in which unjudged products are shown. They are not spread evenly:
+
+| Results without a judgement in the first ten | Questions | Mean nDCG@10 of those |
+| --- | --- | --- |
+| none | 242 | 0.850 |
+| one to four | 155 | 0.608 |
+| five or more | 83 | 0.216 |
+
+| What | Figure |
+| --- | --- |
+| Questions with ten of ten without a judgement | 16 |
+| Zeros that hold no judged result at all | 17 of 23 |
+| Questions whose first result is without a judgement | 86 |
+| The mean if every unjudged result in a first ten were Exact (and stood in the ideal order as such) | 0.840 |
+
+So most zeros say that nobody judged what was shown, not that what was shown is wrong. D1 reports these same counts beside its gain.
 
 ## What was measured
 
+- **The engine:** `zig/` and `src/` as on `main` at commit `a06b997c` (package 0.14.2). D1 runs this script again on the commit it starts from, since any change to a default in between moves the bar.
 - **One file a product, one passage a file:** the rendering of `scripts/prepare_wands_smoke.py` (name, class, category, description, features on one line), cut at 1,500 characters. 42,994 files, 42,994 passages.
 - **Indexed with `searchd index` and no option; asked with `searchd evidence` and `--top-k 10`,** the default field (`content`). Lexical only.
 - D0's page says `searchd import-json`. That was not used: a host indexes a folder as `searchd index` does, and the export for `import-json` writes the older analyzer `ascii-alnum-v1` unless told otherwise, which would measure another engine.
@@ -70,7 +88,7 @@ Judgements: 25,614 Exact, 146,633 Partial, 61,201 Irrelevant; 231,873 distinct p
 No nDCG@10 over all 480 questions, by either way of preparing products, was found in the repository before this run. But all 480 had been asked before, with this same rendering:
 
 - [S8-T20](tasks/S8-T20.md) printed how many of the top 100 results over all questions carry each grade.
-- [HYP-7](vision/research-track/hyp-7-where-a-list-ends.md#as-run) printed F, precision, recall and counts of harmed questions on one half of the questions, also on the first ten.
+- [HYP-7](vision/research-track/hyp-7-where-a-list-ends.md#as-run) printed F, precision, recall and counts of harmed questions on one half of the questions, also on the first ten, and with the halves changed over, gains and counts of harmed questions on the other half too.
 
 Nothing in the engine was changed from those figures. A later gain on these questions is a gain on a known set, and none of the 480 is held out.
 
@@ -111,6 +129,6 @@ python3 -I scripts/commerce_baseline.py <the data folder> \
   --searchd <scratch>/prefix/bin/searchd --out <scratch>/run
 ```
 
-About two minutes on a Mac (rendering 5.6 s, index 2.8 s, the questions 110 s) and 260 MB of disk. `<scratch>/run/result.json` holds the figures above; `per-question.json` beside it holds ids and lists and stays outside the repository.
+`result.json` also names the analyzer the indexer printed (`analyzer-v2`) and the passages indexed. About two minutes on a Mac (rendering 5.6 s, index 2.8 s, the questions 110 s) and 260 MB of disk. `<scratch>/run/result.json` holds the figures above; `per-question.json` beside it holds ids and lists and stays outside the repository.
 
-The run was made twice: both files were equal byte for byte. SHA-256 of `result.json`: `aafa751a67c8b61aa52dbe349e0c79c4e8d534cdde5b1cf6a8c4094d22309b67`; of `per-question.json`: `88c255c525a172be777e2f2825fd41a86be404bdc1a5511553da48871d5a250b`. `result.json` holds the SHA-256 of `searchd` itself (`72cf98dc99c75b6f7f0cf3b4dd8e2416ba5d0c0788df316eaebcdc8a72c459c8` here), so another build's file differs in that line.
+The run was made twice, with Python 3.9.6: both files were equal byte for byte. SHA-256 of `result.json`: `f2004ef4c085a4e3271e990ae3112dbe6fdb3ec485bc19c5601fe0fd7321ad3a`; of `per-question.json`: `88c255c525a172be777e2f2825fd41a86be404bdc1a5511553da48871d5a250b`. `result.json` holds the SHA-256 of `searchd` itself (`72cf98dc99c75b6f7f0cf3b4dd8e2416ba5d0c0788df316eaebcdc8a72c459c8` here), so another build's file differs in that line. From Python 3.12 on, `sum`, which `evaluation.py` adds with, compensates its rounding: the tester emulated it and 217 of the 480 values differed in their last digits, so `per-question.json` and both digests would differ, while the mean, the interval and the 479 mean stayed equal to the last digit.

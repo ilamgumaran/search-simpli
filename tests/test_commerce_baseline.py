@@ -76,16 +76,17 @@ def write_set(folder: Path, labels=LABELS) -> Path:
 class StandIn:
     sha256 = "0" * 64
 
-    def __init__(self):
+    def __init__(self, answers=ANSWERS):
         self.asked = []
+        self.answers = answers
 
     def index(self, corpus, index):
         count = len(list(corpus.iterdir()))
-        return count, count
+        return count, count, "zqx-analyzer"
 
     def ask(self, index, question, top_k):
         self.asked.append((question, top_k))
-        rows, codes = ANSWERS[question]
+        rows, codes = self.answers[question]
         return [(wands._product_path(product), score) for product, score in rows[:top_k]], codes
 
 
@@ -145,6 +146,33 @@ class TheFigures(Scratch):
         self.assertEqual((cut["max_chars"], cut["products_longer"]), (1500, 1))
         self.assertLess(cut["chars_kept"], cut["chars_whole"])
 
+    def test_how_the_unjudged_results_are_spread(self):
+        spread = self.result["first_ten"]["spread_of_those_without_a_judgement"]
+        # Questions 3, 4 and 10 have none; 2 and 5 one; 6 ten.
+        for name, questions, expected in (("none", 3, VALUE_10 / 3), ("one_to_four", 2, VALUE_2 / 2),
+                                          ("five_or_more", 1, 0.0)):
+            self.assertEqual(spread[name]["questions"], questions, msg=name)
+            self.assertAlmostEqual(spread[name]["mean"], expected, places=12, msg=name)
+        self.assertEqual(spread["questions_with_ten_of_ten"], 1)
+        # Questions 4 (an empty list), 5 and 6; question 3's zero holds a judged product.
+        self.assertEqual(spread["zeros_with_no_judged_result"], 3)
+        self.assertEqual(spread["questions_with_an_unjudged_first_result"], 2)
+        d5 = 1 / math.log2(5)
+        two = (1 * D2 + 3 * D4 + 3 * d5) / (3 * D2 + 3 * D3 + 3 * D4 + 1 * d5)
+        five = 3 / (3 * D2 + 3 * D3)
+        gains = [1 / math.log2(place + 1) for place in range(1, 10)]
+        six = math.fsum(gains[:8]) / math.fsum(gains)  # nine Exact, eight of them in the ten
+        self.assertAlmostEqual(spread["mean_if_every_unjudged_result_were_exact"],
+                               (two + five + six + VALUE_10) / 6, places=12)
+
+    def test_where_the_three_groups_end(self):
+        asked = [(0.5, [1] * (10 - count) + [None] * count, 0.5) for count in (0, 1, 4, 5, 10)]
+        spread = script.unjudged_spread(asked)
+        self.assertEqual([spread[name]["questions"] for name in ("none", "one_to_four", "five_or_more")], [1, 2, 2])
+
+    def test_the_analyzer_and_the_passages_are_recorded(self):
+        self.assertEqual(self.result["index"], {"files": 9, "passages": 9, "analyzer": "zqx-analyzer"})
+
     def test_the_words_of_file_names(self):
         self.assertEqual(self.result["questions_holding_a_word_of_a_file_name"], {
             "product": 1, "products": 1, "a_number_as_a_name_writes_it": 1,
@@ -168,13 +196,81 @@ class TheFigures(Scratch):
 
 
 class TheSpread(unittest.TestCase):
-    VALUES = [(n * n % 101) / 101 for n in range(37)]
+    VALUES = [math.sqrt(n + 2) % 1 for n in range(37)]  # so that no two neighbouring means are equal
 
     def test_seed_20261225_and_places_250_and_9749(self):
         draw = random.Random(20261225).randrange
         means = sorted(math.fsum([self.VALUES[draw(37)] for _ in range(37)]) / 37 for _ in range(10_000))
+        self.assertLess(means[249], means[250])
+        self.assertLess(means[9749], means[9750])
         self.assertEqual(script.interval(self.VALUES), (means[250], means[9749]))
         self.assertEqual((script.SEED, script.RESAMPLES), (20261225, 10_000))
+
+
+class TheRulesOfTheMeasure(Scratch):
+    def test_the_ideal_is_cut_at_ten_of_eleven_right_products(self):
+        judged = {f"zqx-{n:02d}": 2 for n in range(11)}
+        rows = [(path, 1.0) for path in sorted(judged)[:10]]
+        self.assertEqual(script.measure(rows, judged)[0], 1.0)
+
+    def test_the_higher_grade_of_a_pair_judged_two_ways_moves_the_value(self):
+        # Question 3 is answered with product 7 alone: Exact and Partial there, and product 1 Exact.
+        for name, order in (("first", ("Exact", "Partial")), ("last", ("Partial", "Exact"))):
+            labels = [row for row in LABELS if row[0] != "3"]
+            labels += [("3", "7", order[0]), ("3", "7", order[1]), ("3", "1", "Exact")]
+            write_set(self.tmp / name, labels)
+            with contextlib.redirect_stderr(io.StringIO()):
+                script.run(self.tmp / name, self.tmp / f"out-{name}", StandIn(), resamples=200)
+            values = json.loads((self.tmp / f"out-{name}" / "per-question.json").read_text(encoding="utf-8"))
+            self.assertAlmostEqual(values[1]["ndcg_at_10"], 3 / (3 * D2 + 3 * D3), places=12, msg=name)
+
+    def test_a_tie_is_read_at_places_10_and_11(self):
+        def scored(*scores):
+            return [(str(n % 9 + 1), score) for n, score in enumerate(scores)], []
+
+        answers = dict(ANSWERS)
+        answers["marrowick"] = scored(20, 19, 18, 17, 16, 15, 14, 13, 5, 5, 4)  # places 9 and 10
+        answers["xylofrant products"] = scored(20, 19, 18, 17, 16, 15, 14, 13, 12, 5, 5)  # places 10 and 11
+        write_set(self.tmp / "set")
+        with contextlib.redirect_stderr(io.StringIO()):
+            script.run(self.tmp / "set", self.tmp / "out", StandIn(answers), resamples=200)
+        per_question = json.loads((self.tmp / "out" / "per-question.json").read_text(encoding="utf-8"))
+        tied = {item["query_id"]: item["tie_at_ten"] for item in per_question}
+        self.assertEqual((tied["4"], tied["5"]), (False, True))
+
+    def test_two_asks_that_differ_stop_the_run(self):
+        class Unsteady(StandIn):
+            def ask(self, index, question, top_k):
+                rows, codes = super().ask(index, question, top_k)
+                return (rows[::-1] if top_k > 10 else rows), codes
+
+        write_set(self.tmp / "set")
+        with self.assertRaises(script.Refused):
+            with contextlib.redirect_stderr(io.StringIO()):
+                script.run(self.tmp / "set", self.tmp / "out", Unsteady(), resamples=200)
+        self.assertFalse((self.tmp / "out" / "result.json").exists())
+
+
+class TheEngineAsCalled(Scratch):
+    """A few lines of shell in the engine's place."""
+
+    def engine(self):
+        answer = {"evidence": [{"path": path, "lexical_score": score}
+                               for path, score in (("zqx-b", 3.0), ("zqx-c", 2.0), ("zqx-a", 1.0))]}
+        fake = self.tmp / "searchd"
+        fake.write_text("#!/bin/sh\n"
+                        "if [ \"$1\" = index ]; then\n"
+                        "  echo 'indexed x: analyzer=zqx-analyzer files_indexed=3 documents=4 terms=1'\n"
+                        f"else\n  echo '{json.dumps(answer)}'\nfi\n", encoding="utf-8")
+        fake.chmod(0o755)
+        return script.Searchd(fake)
+
+    def test_the_engine_s_order_is_kept(self):
+        rows, codes = self.engine().ask(self.tmp, "vorlan", 10)
+        self.assertEqual((rows, codes), ([("zqx-b", 3.0), ("zqx-c", 2.0), ("zqx-a", 1.0)], []))
+
+    def test_what_the_indexer_prints_is_read(self):
+        self.assertEqual(self.engine().index(self.tmp, self.tmp / "index"), (3, 4, "zqx-analyzer"))
 
 
 class Refusals(Scratch):
@@ -197,8 +293,8 @@ class Refusals(Scratch):
     def test_a_passage_more_than_a_product_is_refused(self):
         class Cut(StandIn):
             def index(self, corpus, index):
-                files, documents = super().index(corpus, index)
-                return files, documents + 1
+                files, documents, analyzer = super().index(corpus, index)
+                return files, documents + 1, analyzer
 
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(script.Refused):
             script.run(self.tmp / "set", self.tmp / "out", Cut())
@@ -232,7 +328,7 @@ class WithSearchd(Scratch):
                                 "--resamples", "200"])
         self.assertEqual(code, 0)
         result = json.loads(out.getvalue())
-        self.assertEqual(result["index"], {"files": 9, "passages": 9})
+        self.assertEqual(result["index"], {"files": 9, "passages": 9, "analyzer": "analyzer-v2"})
         per_question = json.loads((self.tmp / "out" / "per-question.json").read_text(encoding="utf-8"))
         by_id = {item["query_id"]: item for item in per_question}
         # One product holds "vorlan": product 1, Exact, first. Ideal: Exact, Exact, Partial.

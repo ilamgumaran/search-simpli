@@ -166,6 +166,8 @@ Local diagnostic run on 2026-07-12:
 | Five-field multiline, failed first attempt | 41,377 | 0.5562 | 0.8830 | 0.8936 | 0.0468 |
 | Bounded one-product/one-chunk summary | 10,000 | 0.6866 | 0.8574 | 0.9149 | 0.0528 |
 
+The same run of the bounded summary gives an nDCG@10 of 0.6749 today, 25 December 2026 ([why](commerce-baseline.md#the-trials-fall-recorded-and-not-mended)).
+
 Machine-readable evidence: [profile manifest](../benchmarks/wands-10k-profile-manifest-2026-07-12.json),
 [failed multiline run](../benchmarks/wands-10k-multichunk-failed-2026-07-12.json),
 and [corrected lexical run](../benchmarks/wands-10k-lexical-2026-07-12.json).

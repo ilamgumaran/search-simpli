@@ -124,15 +124,16 @@ class Searchd:
         except OSError:
             raise Refused("--searchd cannot be read.") from None
 
-    def index(self, corpus: Path, index: Path) -> tuple[int, int]:
-        """(files indexed, passages)."""
+    def index(self, corpus: Path, index: Path) -> tuple[int, int, str]:
+        """(files indexed, passages, the analyzer the indexer names)."""
         done = subprocess.run([str(self.binary), "index", str(corpus), "--out", str(index)],
                               capture_output=True, text=True)
         files = re.search(r" files_indexed=(\d+) ", done.stdout)
         documents = re.search(r" documents=(\d+) ", done.stdout)
-        if done.returncode != 0 or not files or not documents:
+        analyzer = re.search(r" analyzer=(\S+) ", done.stdout)
+        if done.returncode != 0 or not files or not documents or not analyzer:
             raise Refused(f"searchd index failed (exit {done.returncode}).")
-        return int(files.group(1)), int(documents.group(1))
+        return int(files.group(1)), int(documents.group(1)), analyzer.group(1)
 
     def ask(self, index: Path, question: str, top_k: int) -> tuple[list, list]:
         """(rows of (file, lexical score), codes of the warnings)."""
@@ -168,6 +169,23 @@ def reason_for_zero(judged: dict, rows: list, codes: list) -> str:
 
 def mean(values: list) -> float:
     return math.fsum(values) / len(values)
+
+
+def unjudged_spread(asked: list) -> dict:
+    """How the results without a judgement lie over the questions. `asked` holds,
+    for each question: its value, the grades or None of its first ten, and the
+    value it would have if each None were Exact (the ideal then holds them too)."""
+    groups = {"none": (0, 0), "one_to_four": (1, 4), "five_or_more": (5, TOP_K)}
+    spread = {}
+    for name, (low, high) in groups.items():
+        values = [value for value, grades, _ in asked if low <= grades.count(None) <= high]
+        spread[name] = {"questions": len(values), "mean": mean(values) if values else None}
+    spread["questions_with_ten_of_ten"] = sum(grades.count(None) == TOP_K for _, grades, _ in asked)
+    spread["zeros_with_no_judged_result"] = sum(
+        value == 0.0 and grades.count(None) == len(grades) for value, grades, _ in asked)
+    spread["questions_with_an_unjudged_first_result"] = sum(grades[:1] == [None] for _, grades, _ in asked)
+    spread["mean_if_every_unjudged_result_were_exact"] = mean([if_exact for _, _, if_exact in asked])
+    return spread
 
 
 def interval(values: list, seed: int = SEED, resamples: int = RESAMPLES) -> tuple[float, float]:
@@ -214,13 +232,13 @@ def run(folder: Path, out: Path, engine, seed: int = SEED, resamples: int = RESA
     preparation = render(products, out / "corpus")
     print(f"prepared in {time.monotonic() - started:.1f} s", file=sys.stderr)
     started = time.monotonic()
-    files, documents = engine.index(out / "corpus", out / "index")
+    files, documents, analyzer = engine.index(out / "corpus", out / "index")
     print(f"indexed in {time.monotonic() - started:.1f} s", file=sys.stderr)
     if files != len(products) or documents != len(products):
         raise Refused(f"The index holds {files} files and {documents} passages for {len(products)} products.")
 
     started = time.monotonic()
-    per_question, zeros = [], Counter({reason: 0 for reason in REASONS})
+    per_question, asked, zeros = [], [], Counter({reason: 0 for reason in REASONS})
     results = unjudged = short = ties = 0
     for query in sorted(queries, key=int):
         rows, codes = engine.ask(out / "index", queries[query], TOP_K)
@@ -229,6 +247,8 @@ def run(folder: Path, out: Path, engine, seed: int = SEED, resamples: int = RESA
             raise Refused("The first ten differ between the two asks.")
         by_file = {wands._product_path(product): grade for product, grade in judged[query].items()}
         value, grades = measure(rows, by_file)
+        exact = {path: GRADES["Exact"] for (path, _), grade in zip(rows, grades) if grade is None}
+        asked.append((value, grades, measure(rows, {**by_file, **exact})[0]))
         tie = len(longer) > TOP_K and longer[TOP_K - 1][1] == longer[TOP_K][1]
         ties += tie
         results += len(grades)
@@ -252,7 +272,7 @@ def run(folder: Path, out: Path, engine, seed: int = SEED, resamples: int = RESA
         "labels": label_counts,
         "preparation": preparation,
         "engine": {"searchd_sha256": engine.sha256},
-        "index": {"files": files, "passages": documents},
+        "index": {"files": files, "passages": documents, "analyzer": analyzer},
         "ndcg_at_10": {
             "questions": len(values),
             "mean": mean(values),
@@ -264,7 +284,8 @@ def run(folder: Path, out: Path, engine, seed: int = SEED, resamples: int = RESA
         },
         "zeros": {"questions": sum(zeros.values()), "by_reason": dict(zeros)},
         "first_ten": {"results": results, "without_a_judgement": unjudged,
-                      "share": unjudged / results if results else None, "questions_with_fewer_than_ten": short},
+                      "share": unjudged / results if results else None, "questions_with_fewer_than_ten": short,
+                      "spread_of_those_without_a_judgement": unjudged_spread(asked)},
         "questions_with_equal_scores_at_places_10_and_11": ties,
         "questions_holding_a_word_of_a_file_name": name_words(queries, products),
         "per_question_sha256": hashlib.sha256(written.encode("utf-8")).hexdigest(),
