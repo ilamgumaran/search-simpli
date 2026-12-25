@@ -1,7 +1,7 @@
 # T-03. One request through all five doors
 
 - **Tool:** TB-03 of the [tools to build](../test-plan/to-build.md)
-- **State:** Proposed, not started
+- **State:** Filed as [S9-T20](../../tasks/S9-T20.md) (25 Dec 2026); built, tested, mended and merged the same day as `scripts/cross_door.py`. Proposed, not approved
 - **Ready:** yes
 - **Depends on:** nothing
 - **Tools first:** T-02
