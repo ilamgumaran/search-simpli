@@ -3,9 +3,9 @@
 ## 0.14.1 (S6-T69; contract 2.13.0 unchanged; patch: where some file or root requires a label, `ss_status` before the first scored query is 1.6 to 4.6 times as long in 0.14.0 as it is now, on a Mac; no API change)
 
 **Had back, for an index with required labels.** `ss_status` and `ss_roots`
-count only what the default scope (no label) sees. Where it hides something and
-no scored query has run on the handle, the count is made by walking the whole
-dictionary, on every call. Since 0.13.25 that walk decoded each posting list
+count only what their scope sees (with nothing given: every root, no label).
+Where it hides something and no scored query has run
+on the handle, the count is made by walking the whole dictionary, on every call. Since 0.13.25 that walk decoded each posting list
 and was 1.4 to 2.4 times as long as in 0.13.24 (six indexes with a label on one
 file in ten, up to 25.8 ms at 24,000 files, on a Mac). **0.13.25's entry did not
 say this.** The walk now decodes one posting at a time against one bit for each
@@ -25,9 +25,22 @@ So it is no longer than in 0.13.24 in ten of the twelve cells; at 1,700 files wi
 a label on one in ten it is still 0.11 and 0.32 ms longer. The first scored query
 is as it was in 0.14.0.
 
-An index with no required label never took that walk and is not changed. After a
-scored query of the default scope the count comes from that query's statistics,
-as before.
+**Two cases the figures above do not cover** (the tester's figures, a Mac, 15,000
+files):
+
+- **A call that names roots** (`ss_roots` with `roots`, `index_status` with
+  `roots`) hides the other roots, so it takes the walk with no label anywhere.
+  It is faster than in 0.14.0 and still slower than in 0.13.24: `ss_roots` with
+  one of two unlabelled roots named, second call, 2.85 / 10.60 / 7.93 ms
+  (0.13.24 / 0.14.0 / 0.14.1).
+- **A root with more than 64 label sets** has the time back only until the first
+  scored query. After it the statistics hold no counts for that root, and a
+  status costs what it did in 0.14.0: with 200 labels, 8.35 ms before the first
+  query and 34.33 ms after it, on every call.
+
+For every other root, after a scored query the count comes from that query's
+statistics, as before. A call whose scope hides nothing never took the walk and
+is not changed.
 
 ## 0.14.0 (S6-T27; contract 2.13.0; minor: two optional query fields)
 
