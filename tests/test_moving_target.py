@@ -977,6 +977,62 @@ class Exactly(unittest.TestCase):
                           out["target_above_room_kib"]), (1, 1, 0, 0))
 
 
+class CountersAndTheLog(unittest.TestCase):
+    """L5 and L6 of the test of S8-T23."""
+
+    def test_the_counters_by_hand(self):
+        led = mt.Ledger(100, (50, 100))
+        a, b, c = led.ask(40, 0), led.ask(20, 0), led.ask(30, 1)
+        led.cancel(b)
+        led.release(a)
+        st = led.status()
+        self.assertEqual((st["held"], st["held_most"], st["let_in"], st["ended"]), (30, 70, 2, 2))
+        self.assertEqual(st["tenants"], [{"ceiling": 50, "held": 0, "held_most": 40},
+                                         {"ceiling": 100, "held": 30, "held_most": 30}])
+        led.release(c)
+        self.assertEqual(led.status()["ended"], 3)
+
+    def test_the_host_counts_waits_reasons_and_the_age_of_the_reading(self):
+        def move(state, reading, now):
+            """A stand-in: two targets in turn."""
+            return state, state["ceiling"] if now // 1000 % 2 else state["static"], "move"
+
+        sim = mt.Simulator(cell("middle", "never", None, age=5, load=2.0), "controller", 0, SEED, phase_ms=20000,
+                           phases=["surge"], controller=move)
+        out = sim.run()
+        st = sim.status()
+        self.assertEqual(st["target_changes"], {"move": out["target_changes"]})
+        self.assertGreater(out["target_changes"], 5)
+        self.assertEqual(st["age_of_reading_ms"], 5000)
+        self.assertEqual(st["longest_wait_ms"], {"person": sim.waits[0], "background": sim.waits[1]})
+        for name in ("held_most", "tenants", "let_in", "ended"):
+            self.assertIn(name, st)
+
+    def test_the_log_shows_each_reading_and_says_a_controller_was_there(self):
+        seen = []
+
+        def move(state, reading, now):
+            """A stand-in that keeps what it was handed."""
+            target = state["ceiling"] if now // 1000 % 2 else state["static"]
+            seen.append("G %d %s %s %d %d %d %d move" % (
+                now, "-" if reading.taken_at_ms is None else reading.taken_at_ms, reading.pressure,
+                reading.longest_wait_ms, reading.waiting, reading.held, target))
+            return state, target, "move"
+
+        c = cell("middle", "never", None, load=2.0)
+        out, log = run(c, "controller", log=True, controller=move, phase_ms=20000, phases=["surge"])
+        lines = log.split("\n")
+        self.assertIn('"controller": true', lines[0])
+        self.assertIn('"controller": false', run(c, "told", log=True)[1].split("\n")[0])
+        self.assertEqual([line for line in lines if line.startswith("G ")], seen)
+        changes = [line.split() for line in lines if line.startswith("T ") and line.split()[4] == "move"]
+        self.assertEqual(len(changes), out["target_changes"])
+        self.assertTrue(all(len(x) == 8 and x[6] in ("none", "some", "high", "unknown") and x[7].isdigit()
+                            for x in changes))
+        self.assertTrue(mt.play_back(log, controller=move))
+        self.assertFalse(mt.play_back(log))
+
+
 class PlayBack(unittest.TestCase):
     def test_the_same_bytes_and_one_changed_byte_refused(self):
         for way in ("told", "hand"):

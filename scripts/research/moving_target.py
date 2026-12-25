@@ -348,6 +348,9 @@ class Ledger:
         self.people_in_row = 0
         self.refused = {"never_fits": 0, "line_full": 0, "closing": 0}
         self.released_twice = 0
+        self.let_in_count = self.ended_count = 0     # jobs let in, and jobs that have ended
+        self.held_most = 0
+        self.tenant_held_most = [0] * len(self.tenant_ceilings)
         self.passed = 0                          # waiting jobs passed twice
 
     def _leaves_the_line(self, ticket):
@@ -392,6 +395,10 @@ class Ledger:
     def _count(self, ticket, sign):
         self.held += sign * ticket.bytes
         self.tenant_held[ticket.tenant] += sign * ticket.bytes
+        if sign > 0:
+            self.held_most = max(self.held_most, self.held)
+            self.tenant_held_most[ticket.tenant] = max(self.tenant_held_most[ticket.tenant],
+                                                       self.tenant_held[ticket.tenant])
         if ticket.is_job:
             self.running += sign
 
@@ -403,12 +410,14 @@ class Ledger:
     def release(self, ticket):
         if ticket.state in (LET_IN, CANCELLING):
             ticket.state = ENDED
+            self.ended_count += ticket.is_job
             self._give_back(ticket)
             if self.lines[0] or self.lines[1]:
                 self.pump()
             return "released"
         if ticket.state == PAUSED:
             ticket.state = ENDED
+            self.ended_count += 1
             return "released"
         self.released_twice += 1
         return "already"
@@ -418,6 +427,7 @@ class Ledger:
             self.lines[ticket.cls].remove(ticket)
             self._leaves_the_line(ticket)
             ticket.state = ENDED
+            self.ended_count += 1
             self.pump()
             return "ended"
         if ticket.state == LET_IN:
@@ -425,6 +435,7 @@ class Ledger:
             return "cancelling"
         if ticket.state == CANCELLING:
             return "cancelling"
+        self.ended_count += ticket.state == PAUSED
         ticket.state = ENDED
         return "ended"
 
@@ -473,13 +484,18 @@ class Ledger:
         for line in self.lines:
             for ticket in line:
                 ticket.state = ENDED
+                self.ended_count += 1
             del line[:]
         self.passed = 0
         return "closed" if self.held == 0 else "closing"
 
     def status(self):
         return {"ceiling": self.ceiling, "wanted_ceiling": self.wanted_ceiling, "target": self.target,
-                "held": self.held, "waiting": len(self.lines[0]) + len(self.lines[1]),
+                "held": self.held, "held_most": self.held_most,
+                "tenants": [{"ceiling": c, "held": h, "held_most": m} for c, h, m in
+                            zip(self.tenant_ceilings, self.tenant_held, self.tenant_held_most)],
+                "let_in": self.let_in_count, "ended": self.ended_count,
+                "waiting": len(self.lines[0]) + len(self.lines[1]),
                 "released_twice": self.released_twice, "refused": dict(self.refused)}
 
     def fits(self, ticket, limit):
@@ -566,6 +582,7 @@ class Ledger:
             line.remove(ticket)
             self._leaves_the_line(ticket)
             ticket.state = LET_IN
+            self.let_in_count += 1
             if ticket.cls == PERSON:
                 self.people_in_row = self.people_in_row + 1 if self.lines[BACKGROUND] else 0
             else:
@@ -807,6 +824,8 @@ class Simulator:
         self.ticks = 0                           # the moments at which the signal was read and a step could be
         self.stopped = False                     # the controller said it stopped itself
         self.state = None                        # the controller's
+        self.reason_counts = {}                  # changes of the target by their reason
+        self.last_age = None                     # of the last reading handed over
         self.times = ([], [])
         self.notes = []
         self.waits = [0, 0]
@@ -1040,7 +1059,7 @@ class Simulator:
         self.over_promised = now
         self.over_held = self.held_now > self.room
 
-    def set_target(self, value, reason="", age=None):
+    def set_target(self, value, reason="", age=None, reading=None):
         if not self.floor <= value <= self.ledger.ceiling:     # not cut to size: it is a fault
             self.watch.fail("a target out of range: %s, floor %d, ceiling %d"
                             % (value, self.floor, self.ledger.ceiling))
@@ -1048,13 +1067,17 @@ class Simulator:
         if value == old:
             return
         self.changes += 1
+        self.reason_counts[reason or "-"] = self.reason_counts.get(reason or "-", 0) + 1
         direction = 1 if value > old else -1
         if self.direction and direction != self.direction:
             self.turns += 1
         self.direction = direction
         self.target_points.append((self.now, value))
         if self.log is not None:
-            self.log.append("T %d %d %d %s %s" % (self.now, old, value, reason or "-", "-" if age is None else age))
+            line = "T %d %d %d %s %s" % (self.now, old, value, reason or "-", "-" if age is None else age)
+            if reading is not None:              # a change by a reading says what was read
+                line += " %s %d" % (reading.pressure, reading.waiting)
+            self.log.append(line)
         self.ledger.set_target(value)
 
     # -- arrivals and ends ----------------------------------------------------------
@@ -1162,6 +1185,14 @@ class Simulator:
                 taken, pressure = history[0][i], history[1][i]
         return Reading(taken, pressure, longest, waiting, ledger.held)
 
+    def status(self):
+        """The design's counters: the ledger's, and what only the host has a clock for."""
+        out = self.ledger.status()
+        out["longest_wait_ms"] = {"person": self.waits[PERSON], "background": self.waits[BACKGROUND]}
+        out["target_changes"] = dict(self.reason_counts)
+        out["age_of_reading_ms"] = self.last_age
+        return out
+
     # -- the run -----------------------------------------------------------------------
 
     def start_way(self):
@@ -1245,7 +1276,12 @@ class Simulator:
                         watch.fail("the controller's target out of range: %s, floor %d, ceiling %d"
                                    % (target, self.floor, ledger.ceiling))
                     self.stopped = self.stopped or str(reason).startswith("stop")
-                    self.set_target(int(target), reason, age)
+                    self.last_age = age
+                    if self.log is not None:     # every reading handed over, and what was answered
+                        self.log.append("G %d %s %s %d %d %d %d %s" % (
+                            self.now, "-" if reading.taken_at_ms is None else reading.taken_at_ms, reading.pressure,
+                            reading.longest_wait_ms, reading.waiting, reading.held, int(target), reason or "-"))
+                    self.set_target(int(target), reason, age, reading)
                     watch.step_check(ledger)
                     watch.starved(ledger, False)
                 next_tick += self.period_ms
@@ -1295,7 +1331,8 @@ class Simulator:
     def header(self):
         cell = self.cell
         return "H " + json.dumps({"cell": list(cell), "way": self.way, "setting": self.setting, "seed": self.seed,
-                                  "opened": self.opened,
+                                  "opened": self.opened, "controller": self.way == CONTROLLER,
+                                  "offset_ms": self.offset,
                                   "phase_ms": self.phase_ms, "phases": self.order, "period_ms": self.period_ms},
                                  sort_keys=True)
 
