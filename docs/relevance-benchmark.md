@@ -87,6 +87,8 @@ from `profile_id` is not permission to hide an implementation change.
 | WANDS full | 42,994 products, 480 queries | Product-domain baseline | comparison with identical full-corpus protocol |
 | ESCI candidate ranking | 1,000+ sampled queries and their supplied candidates | Larger multilingual/ranking experiment | comparison within ESCI task protocol |
 
+The full WANDS profile has been run on the engine (25 December 2026): [the baseline of commerce](commerce-baseline.md).
+
 The requested 10k-products/1k-queries shape is not possible with WANDS while
 preserving all known positives: WANDS has only 480 queries, and many queries have
 hundreds of positive products. The deterministic 10k sampler retains a query
