@@ -623,7 +623,7 @@ pub export fn ss_import_json(dir_path: [*:0]const u8, bytes: [*]const u8, bytes_
             var line_buffer: [448]u8 = undefined;
             setLastError("ss_import_json: {s}", .{generation_alloc.describeStaleGeneration(&line_buffer)});
         } else setLastError("ss_import_json: {s}", .{@errorName(err)});
-        return errorCode(err);
+        return importErrorCode(err);
     };
     return @intCast(generation);
 }
@@ -636,6 +636,35 @@ fn importImpl(dir_path: []const u8, bytes: []const u8) !u64 {
     defer arena.deinit();
     const report = try importer.importJson(dir, gio, arena.allocator(), bytes);
     return report.generation;
+}
+
+/// `errorCode` for `ss_import_json` alone (S6-T74): the errors below are raised
+/// there only by the caller's JSON or metadata, never by what is on disk, so
+/// they are SS_ERR_INVALID_ARGUMENT, as `search_simpli.h` promises. Elsewhere
+/// some of the same names mean a damaged snapshot, so `errorCode` is unchanged.
+fn importErrorCode(err: anyerror) i64 {
+    return switch (err) {
+        // `std.json`'s reading of the payload into the interchange's shape.
+        error.SyntaxError,
+        error.UnexpectedEndOfInput,
+        error.UnexpectedToken,
+        error.MissingField,
+        error.UnknownField,
+        error.DuplicateField,
+        error.InvalidCharacter,
+        error.InvalidNumber,
+        error.Overflow,
+        // The payload's values.
+        error.UnsupportedFilenamePolicy,
+        error.InvalidFilenamePath,
+        error.InconsistentLabels,
+        error.GenerationZero,
+        error.InvalidCitation,
+        error.InvalidIdentifier,
+        => SS_ERR_INVALID_ARGUMENT,
+
+        else => errorCode(err),
+    };
 }
 
 fn errorCode(err: anyerror) i64 {

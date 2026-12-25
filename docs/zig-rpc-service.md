@@ -65,7 +65,7 @@ Candidate depth is visible because it affects fusion. In the three-document demo
 
 ## Query embedding boundary
 
-The service never invents or silently hashes a query vector. A caller or sidecar must embed the query using the model id reported by `index_status`, then supply exactly the recorded dimensions. Missing, nonnumeric, nonfinite, or wrong-sized vectors return JSON-RPC `-32602`.
+The service never invents or silently hashes a query vector. A caller or sidecar must embed the query using the model id reported by `index_status`, then supply exactly the recorded dimensions. In `vector` or `hybrid` mode on an index with vectors, a missing, nonnumeric, nonfinite, or wrong-sized vector returns JSON-RPC `-32602`; lexical mode, and an index with zero vector dimensions, do not check `query_vector`.
 
 Lexical mode needs no vector. A snapshot with zero vector dimensions safely reduces hybrid behavior to lexical retrieval.
 
