@@ -25,6 +25,7 @@ import math
 import random
 import sys
 from collections import deque, namedtuple
+from fractions import Fraction
 
 # ---------------------------------------------------------------- the registered seeds
 
@@ -688,6 +689,23 @@ SETTINGS = {
 Reading = namedtuple("Reading", "taken_at_ms pressure longest_wait_ms waiting held")
 
 
+# What can become of an asking. "asked" is the number; the others add up to it, exactly.
+OUTCOMES = ("asked", "on_time", "late", "never_fits", "line_full", "closing", "down", "cancelled", "lost",
+            "never_late", "never_open")          # never done: already late when the run ended, or still in time
+
+
+def asked_percentile(hist, asked, q):
+    """The time within which q in 100 of all `asked` were answered; `hist` counts the answered ones
+    by their ms. None where it is not reached: an asking with no answer counts as endless."""
+    need = (asked * q + 99) // 100
+    seen = 0
+    for ms in sorted(hist):
+        seen += hist[ms]
+        if seen >= need > 0:
+            return ms
+    return None
+
+
 class Job:
     __slots__ = ("number", "kind", "cls", "handle", "tenant", "asked", "service", "cancel_after", "ticket",
                  "ran_over", "over_epoch", "extra_ms", "served", "retried")
@@ -824,6 +842,8 @@ class Simulator:
         self.ticks = 0                           # the moments at which the signal was read and a step could be
         self.stopped = False                     # the controller said it stopped itself
         self.state = None                        # the controller's
+        self.tally = {}                          # (class, tenant, first asking) -> counts by OUTCOMES
+        self.figures = None
         self.reason_counts = {}                  # changes of the target by their reason
         self.last_age = None                     # of the last reading handed over
         self.times = ([], [])
@@ -1005,6 +1025,7 @@ class Simulator:
                 self.waits[job.cls] = max(self.waits[job.cls], self.now - job.asked)
             if ticket.state != CANCELLING:       # a cancelled one is counted as cancelled already
                 self.counts["lost_%s" % self.name_of(job.kind)] += 1
+                self.note(job, "lost")
                 lost += 1
             ticket.state = ENDED
         self.unfinished.clear()
@@ -1087,6 +1108,41 @@ class Simulator:
         """Under what the counts know a job: a note apart from a slice."""
         return "notes" if kind == "write" else "person" if CLASS_OF[kind] == PERSON else "background"
 
+    def note(self, job, outcome):
+        """Count what became of an asking; notes have no mark of their own and are not in the shares."""
+        if job.kind == "write":
+            return
+        key = (job.cls, job.tenant, not job.retried)
+        row = self.tally.get(key)
+        if row is None:
+            row = self.tally[key] = [0] * len(OUTCOMES)
+        row[OUTCOMES.index(outcome)] += 1
+
+    def make_figures(self):
+        """The figures beside the verdict (page, "Added 24 December 2026, S8-T28"): they decide nothing."""
+        for job in self.unfinished.values():
+            if job.ticket.state != CANCELLING and job.kind != "write":
+                mark = PERSON_ON_TIME_MS if job.cls == PERSON else SLICE_ON_TIME_MS
+                self.note(job, "never_late" if self.total - job.asked > mark else "never_open")
+        for key, row in self.tally.items():
+            if row[0] != sum(row[1:]):
+                self.watch.fail("the figures do not add up for %s: asked %d, become %d" % (key, row[0], sum(row[1:])))
+
+        def total(rows):
+            return dict(zip(OUTCOMES, [sum(column) for column in zip(*rows)] or [0] * len(OUTCOMES)))
+
+        out = {}
+        for cls, name in ((PERSON, "person"), (BACKGROUND, "background")):
+            mine = [(key, row) for key, row in self.tally.items() if key[0] == cls]
+            hist = {}
+            for ms in self.times[cls]:
+                hist[ms] = hist.get(ms, 0) + 1
+            out[name] = {"all": total([row for _, row in mine]),
+                         "first": total([row for key, row in mine if key[2]]),
+                         "tenants": [total([row for key, row in mine if key[1] == t]) for t in range(self.host.tenants)],
+                         "hist": hist}
+        return out
+
     def arrive(self, kind, handle, service, cancel_after, retried=False):
         self.number += 1
         job = Job(self.number, kind, handle, handle % self.host.tenants, self.now, service, cancel_after, retried)
@@ -1099,7 +1155,9 @@ class Simulator:
             c["offered_background"] += 1
         if self.log is not None:
             self.log.append("A %d %d %s %d" % (self.now, job.number, kind, handle))
+        self.note(job, "asked")
         if self.down:
+            self.note(job, "down")
             c["refused_%s_down" % self.name_of(kind)] += 1
             if self.log is not None:
                 self.log.append("X %d %d down" % (self.now, job.number))
@@ -1109,6 +1167,7 @@ class Simulator:
         self.ledger.enter(ticket)
         if ticket.state == REFUSED:
             del self.unfinished[job.number]
+            self.note(job, ticket.reason)
             c["refused_%s_%s" % (self.name_of(kind), ticket.reason)] += 1
             if self.log is not None:
                 self.log.append("X %d %d %s" % (self.now, job.number, ticket.reason))
@@ -1144,6 +1203,7 @@ class Simulator:
         else:
             on_time = took <= SLICE_ON_TIME_MS
             name = "background"
+        self.note(job, "on_time" if on_time else "late")
         if on_time:
             self.counts["on_time_%s" % name] += 1
             if not over_while:
@@ -1154,6 +1214,7 @@ class Simulator:
         if ticket.state not in (WAITING, LET_IN):
             return
         self.counts["cancelled"] += 1
+        self.note(job, "cancelled")
         if self.log is not None:
             self.log.append("K %d %d" % (self.now, job.number))
         if self.ledger.cancel(ticket) == "ended":
@@ -1326,7 +1387,9 @@ class Simulator:
                 watch.starved(ledger, not full)
         self.now = total
         self.account()
-        return self.result()
+        out = self.result()
+        self.figures = self.make_figures()
+        return out
 
     def header(self):
         cell = self.cell
@@ -1427,6 +1490,508 @@ def play_back(text, **kw):
     except (ValueError, KeyError, TypeError, IndexError, Fault):
         return False
     return again == text
+
+
+# ---------------------------------------------------------------- the grid: choosing, then judging
+
+# Nothing below runs by itself and nothing here has been run with a registered seed. A registered
+# seed still needs its word (`open_seeds`), and a judging seed also a written choice.
+
+PLAIN_BEST = ("hand", "schedule", "ceiling-low", "ceiling-mean")      # and `static` where it never passed
+
+
+def record(sim, out):
+    """What the verdict and the figures need of one run."""
+    hist = {}
+    for ms in sim.times[PERSON]:
+        hist[ms] = hist.get(ms, 0) + 1
+    return {"seed": sim.seed, "on_time_person": out["on_time_person"], "on_time_background": out["on_time_background"],
+            "over_held_ms": out["over_room_held_ms"], "over_promised_ms": out["over_room_promised_ms"],
+            "run_ms": out["run_ms"], "turns": out["target_turns"], "stopped": sim.stopped,
+            "calls": sim.controller_calls, "ticks": sim.ticks, "lost": out["lost_person"] + out["lost_background"],
+            "down": out["refused_person_down"] + out["refused_background_down"], "ended": out["process_ended"],
+            "times_person": hist, "figures": sim.figures}
+
+
+def run_record(cell, way, setting, seed, **kw):
+    """One run as the grid keeps it; a failed condition ends the way, and is kept as such."""
+    sim = Simulator(cell, way, setting, seed, **kw)
+    try:
+        out = sim.run()
+    except Fault as fault:
+        return {"fault": str(fault)}
+    return record(sim, out)
+
+
+def shared_record(cache, cell, way, setting, seed, **kw):
+    """`run_record`, run once where one run stands for several cells (page, point 9): the five ages
+    of a way that reads no signal; and both consequences of `hand` or `ceiling-low` where the run was
+    never over the room. Never for the controller."""
+    if way == CONTROLLER:
+        return run_record(cell, way, setting, seed, **kw)
+    own = (cell._replace(age=0), way, setting, seed)
+    both = (work_key(cell, way), way, setting, seed)
+    if way in NEVER_OVER_STANDS_FOR_BOTH and both in cache:
+        return cache[both]
+    if own not in cache:
+        got = run_record(cell, way, setting, seed, **kw)
+        stands = way in NEVER_OVER_STANDS_FOR_BOTH and "fault" not in got and got["over_held_ms"] == 0
+        cache[both if stands else own] = got
+        return got
+    return cache[own]
+
+
+def cell_name(cell):
+    return json.dumps(list(cell))
+
+
+def settings_of(way):
+    return range(1) if way == CONTROLLER_OFF else range(len(SETTINGS[way]))
+
+
+def choose(cells_, seeds, path, ways=WAYS + (CONTROLLER,), controller=None, open_seeds=None, **kw):
+    """In each cell by itself and for each way, the setting with the most work of people on time,
+    summed over the choosing seeds; on a tie the most background work on time, then the first.
+    Written to `path`, a new file, before anything is judged."""
+    cache, choices = {}, []
+    for cell in cells_:
+        for way in ways:
+            if way == CONTROLLER_OFF:
+                continue                                        # compared with nobody: nothing is chosen
+            best, faults = None, []
+            for setting in settings_of(way):
+                got = [shared_record(cache, cell, way, setting, seed, open_seeds=open_seeds,
+                                     controller=controller if way == CONTROLLER else None, **kw) for seed in seeds]
+                bad = [r["fault"] for r in got if "fault" in r]
+                if bad:
+                    faults.extend(bad)
+                    continue
+                score = (sum(r["on_time_person"] for r in got), sum(r["on_time_background"] for r in got))
+                if best is None or score > best[0]:
+                    best = (score, setting)
+            fault = faults[0] if faults else None
+            choices.append([list(cell), way, None if best is None else best[1], fault])
+    with open(path, "x", encoding="utf-8") as f:
+        json.dump({"seeds": list(seeds), "choices": choices}, f)
+    return choices
+
+
+def read_choice(path, cells_, ways):
+    """{(cell, way): (setting, fault)} from a written choice that covers every cell and way asked."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            held = json.load(f)
+        chosen = {(cell_name(c), way): (setting, fault) for c, way, setting, fault in held["choices"]}
+        seeds = tuple(held["seeds"])
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise Locked("no written choice: the judging seeds stay shut (%s)" % error) from None
+    missing = [(cell, way) for cell in cells_ for way in ways
+               if way != CONTROLLER_OFF and (cell_name(cell), way) not in chosen]
+    if missing:
+        raise Locked("the choice does not cover %d cells and ways: the judging seeds stay shut" % len(missing))
+    return chosen, seeds
+
+
+def judge(cells_, seeds, path, ways=WAYS + (CONTROLLER, CONTROLLER_OFF), controller=None, open_seeds=None, **kw):
+    """{cell: {way: [one record for each judging seed] or {"fault": ...}}}, with the settings of the
+    choice written at `path`. Without that file nothing is run."""
+    chosen, chose_with = read_choice(path, cells_, ways)
+    if any(s in JUDGE_SEEDS for s in seeds) and chose_with != CHOOSE_SEEDS:
+        raise Locked("the choice was not made on the ten choosing seeds: the judging seeds stay shut")
+    cache, table = {}, {}
+    for cell in cells_:
+        row = table[cell] = {}
+        for way in ways:
+            setting, fault = (0, None) if way == CONTROLLER_OFF else chosen[(cell_name(cell), way)]
+            if setting is None:
+                row[way] = {"fault": fault}
+                continue
+            got = [shared_record(cache, cell, way, setting, seed, open_seeds=open_seeds,
+                                 controller=controller if way in (CONTROLLER, CONTROLLER_OFF) else None, **kw)
+                   for seed in seeds]
+            bad = [r["fault"] for r in got if "fault" in r] + ([fault] if fault else [])
+            row[way] = {"fault": bad[0]} if bad else got
+    return table
+
+
+# ---------------------------------------------------------------- the registered verdict
+
+RIVAL_99 = "most-on-time"        # VQ-371 as read; the other reading is "shortest". The maintainer may overrule.
+LOSS_READINGS = ("people", "either class")                        # what "loses" counts: not chosen
+TURN_READINGS = ("every steady run", "all steady runs together")  # "1 in 10 min": not chosen
+ENDLESS = float("inf")
+
+
+def deciding(cell):
+    """The cells that decide: the room changes in steps or jolts, work waits, a signal at most 5 s old."""
+    return cell.shape in ("steps", "jolts") and cell.load >= 0.9 and cell.age in (0, 1, 5)
+
+
+def total_of(records, key):
+    return sum(r[key] for r in records)
+
+
+def is_clean(row, way):
+    return isinstance(row.get(way), list)
+
+
+def candidates(row):
+    """The plain ways that may be the best of a cell, in the page's order."""
+    ways = [w for w in PLAIN_BEST if is_clean(row, w)]
+    if is_clean(row, "static") and all(r["over_held_ms"] == 0 for r in row["static"]):
+        ways.append("static")
+    return ways
+
+
+def best_plain(row):
+    """The best of them: most work of people on time, then background's, then the first."""
+    ways = candidates(row)
+    if not ways:
+        return None
+    return max(ways, key=lambda w: (total_of(row[w], "on_time_person"), total_of(row[w], "on_time_background"),
+                                    -WAYS.index(w)))
+
+
+def ratio(mine, theirs):
+    if theirs:
+        return Fraction(mine, theirs)
+    return Fraction(1) if not mine else ENDLESS
+
+
+def middle(values):
+    """The median; of an even number the mean of the two middle ones."""
+    v = sorted(values)
+    if not v:
+        return None
+    a, b = v[(len(v) - 1) // 2], v[len(v) // 2]
+    return a if a == b else (a + b) / 2
+
+
+def pooled(records, key="times_person"):
+    hist = {}
+    for r in records:
+        for ms, n in r[key].items():
+            hist[ms] = hist.get(ms, 0) + n
+    return hist
+
+
+def time_99(records):
+    """The registered 99 in 100: over finished questions of all judging seeds. None: none finished."""
+    hist = pooled(records)
+    return asked_percentile(hist, sum(hist.values()), 99)
+
+
+def longer(mine, theirs, num, den):
+    """Is `mine` longer than theirs x num / den? None is endless."""
+    if theirs is None:
+        return False
+    return mine is None or mine * den > theirs * num
+
+
+def shortest_99(row):
+    times = [t for t in (time_99(row[w]) for w in candidates(row)) if t is not None]
+    return min(times) if times else None
+
+
+def rival_99(row):
+    return shortest_99(row) if RIVAL_99 == "shortest" else time_99(row[best_plain(row)])
+
+
+def lines_of_verdict(table, host, reader, losses, turns_read, where=lambda cell: True):
+    """{line: (state, words)} for one host; state: passed, ends, between, "not given" or "no cells"."""
+    rows = [(c, row) for c, row in table.items() if c.host == host and where(c)]
+    ok = [(c, row) for c, row in rows if is_clean(row, CONTROLLER) and best_plain(row) is not None]
+    out = {}
+
+    def gains(cells_, key, of=CONTROLLER):
+        return [ratio(total_of(row[of], key), total_of(row[best_plain(row)], key))
+                for _, row in cells_ if is_clean(row, of)]
+
+    decide = [(c, row) for c, row in ok if deciding(c)]
+    people, back = middle(gains(decide, "on_time_person")), middle(gains(decide, "on_time_background"))
+    if people is None:
+        out["gain"] = ("no cells", "no deciding cell")
+    else:
+        state = ("passed" if people >= Fraction(115, 100) and back >= 1
+                 else "ends" if people < Fraction(105, 100) else "between")
+        no5 = middle(gains([x for x in decide if x[0].age != 5], "on_time_person"))
+        out["gain"] = (state, "middle of %d deciding cells: people %s, background %s; without 5 s signals: people %s"
+                       % (len(decide), percent(people), percent(back), percent(no5)))
+
+    def lost(cells_, other, limit_pass, limit_end):
+        """The cells that lose more than each limit, against `other` of each cell."""
+        worse = [0, 0]
+        for _, row in cells_:
+            rival = other(row)
+            if rival is None:
+                continue
+            classes = ("on_time_person",) if losses == "people" else ("on_time_person", "on_time_background")
+            for n, limit in enumerate((limit_pass, limit_end)):
+                worse[n] += any(total_of(row[CONTROLLER], k) * 100 < total_of(row[rival], k) * (100 - limit)
+                                for k in classes)
+        state = "ends" if worse[1] else "passed" if not worse[0] else "between"
+        return state, "%d cells: %d lose over %d %%, %d over %d %%" % (len(cells_), worse[0], limit_pass, worse[1],
+                                                                      limit_end)
+
+    never = [(c, row) for c, row in ok if c.shape == "never"]
+    out["never"] = lost(never, best_plain, 3, 10) if never else ("no cells", "no cell where the room never changes")
+    old = [(c, row) for c, row in ok if c.age in (30, None) and is_clean(row, "ceiling-low")]
+    out["blind"] = (lost(old, lambda row: "ceiling-low", 5, 15) if old
+                    else ("no cells", "no cell with a signal 30 s old or missing"))
+
+    if decide:
+        mine = [(time_99(row[CONTROLLER]), rival_99(row), row) for _, row in decide]
+        over5 = sum(longer(a, b, 105, 100) for a, b, _ in mine)
+        over25 = sum(longer(a, b, 125, 100) for a, b, _ in mine)
+        short = sum(longer(a, shortest_99(row), 105, 100) for a, _, row in mine)
+        state = "ends" if over25 * 10 >= len(mine) else "passed" if not over5 else "between"
+        out["99"] = (state, "%d deciding cells against the %s plain way: %d over 5 %% longer, %d over 25 %%; beside, "
+                     "against the shortest of any: %d over 5 %%" % (len(mine), RIVAL_99, over5, over25, short))
+    else:
+        out["99"] = ("no cells", "no deciding cell")
+
+    moving = [(c, row) for c, row in rows if c.shape != "never" and is_clean(row, CONTROLLER)
+              and is_clean(row, "ceiling-mean")]
+    if moving:
+        ctl = sum(total_of(row[CONTROLLER], "over_held_ms") for _, row in moving)
+        mean = sum(total_of(row["ceiling-mean"], "over_held_ms") for _, row in moving)
+        worst, at = max((total_of(row[CONTROLLER], "over_held_ms"), cell_name(c)) for c, row in moving)
+        promised = [sum(total_of(row[w], "over_promised_ms") for _, row in moving) for w in (CONTROLLER, "ceiling-mean")]
+        state = "passed" if ctl <= mean else "ends" if ctl > 2 * mean else "between"
+        out["over"] = (state, "held: %d ms, ceiling-mean %d ms; worst cell %d ms %s; by promise, beside: %d and %d ms"
+                       % (ctl, mean, worst, at, promised[0], promised[1]))
+    else:
+        out["over"] = ("no cells", "no cell where the room changes")
+
+    steady = [r for c, row in rows if c.shape == "never" and is_clean(row, CONTROLLER) for r in row[CONTROLLER]]
+    if steady:
+        stopped = sum(r["stopped"] for r in steady)
+        if turns_read == "every steady run":
+            quiet = all(r["turns"] * 600000 <= r["run_ms"] for r in steady)
+        else:
+            quiet = total_of(steady, "turns") * 600000 <= total_of(steady, "run_ms")
+        state = "ends" if stopped * 20 > len(steady) else "passed" if quiet else "between"
+        out["turns"] = (state, "%d steady runs: %d changes of direction, stopped itself in %d"
+                        % (len(steady), total_of(steady, "turns"), stopped))
+    else:
+        out["turns"] = ("no cells", "no steady run")
+
+    work = [r for _, row in rows if is_clean(row, CONTROLLER) for r in row[CONTROLLER]]
+    off = [r for _, row in rows if is_clean(row, CONTROLLER_OFF) for r in row[CONTROLLER_OFF]]
+    over_steps = sum(r["calls"] > r["ticks"] or r["ticks"] > r["run_ms"] // 1000 + 1 for r in work)
+    off_worked = sum(r["calls"] > 0 or r["ticks"] > 0 for r in off)
+    out["steps"] = (("no cells", "no run") if not work else
+                    ("ends" if over_steps or off_worked else "passed",
+                     "%d runs: %d with more steps than periods; %d runs off: %d with work" % (
+                         len(work), over_steps, len(off), off_worked)))
+    out["reader"] = (("not given", "a second reader's mark is not computed by this program") if reader is None else
+                     ("passed" if reader >= 19 else "ends" if reader < 15 else "between", "%d of 20" % reader))
+    return out
+
+
+def percent(value):
+    if value is None:
+        return "-"
+    return "endless" if value == ENDLESS else "%+.1f %%" % (float(value - 1) * 100)
+
+
+def told_words(table, host, where=lambda cell: True):
+    """What the middle cell of `told` says beside the controller's (page, point 8)."""
+    decide = [row for c, row in table.items() if c.host == host and where(c) and deciding(c)
+              and is_clean(row, CONTROLLER) and is_clean(row, "told") and best_plain(row) is not None]
+    if not decide:
+        return ["told: no deciding cell"]
+    gain = {w: middle([ratio(total_of(row[w], "on_time_person"), total_of(row[best_plain(row)], "on_time_person"))
+                       for row in decide]) for w in (CONTROLLER, "told")}
+    low, told_low = gain[CONTROLLER] < Fraction(105, 100), gain["told"] < Fraction(105, 100)
+    if low:
+        says = ("the question ends: knowing the room is worth under 5 %" if told_low else
+                "this controller ends: knowing the room is worth something, and it did not get it")
+    elif told_low:
+        says = "the marks decide; the report must say how the controller beat one who knows"
+    else:
+        says = "the marks decide"
+    return ["told, what knowing the room is worth to this ledger: %s over %d cells" % (percent(gain["told"]),
+                                                                                      len(decide)),
+            says, "as first registered (told under 5 %% in the middle cell): %s" % ("yes" if told_low else "no")]
+
+
+def host_verdict(table, host, reader=None, where=lambda cell: True):
+    """(verdict, {(losses, turns): lines}). The verdict is "passed", "ends", "open", or says that the
+    page's two readings differ."""
+    rows = [(c, row) for c, row in table.items() if c.host == host and where(c)]
+    faults = [row[CONTROLLER]["fault"] for _, row in rows
+              if isinstance(row.get(CONTROLLER), dict)]
+    faults += [row[CONTROLLER_OFF]["fault"] for _, row in rows if isinstance(row.get(CONTROLLER_OFF), dict)]
+    got, verdicts = {}, {}
+    for losses in LOSS_READINGS:
+        for turns_read in TURN_READINGS:
+            lines = got[(losses, turns_read)] = lines_of_verdict(table, host, reader, losses, turns_read, where)
+            states = [state for state, _ in lines.values()]
+            verdicts[(losses, turns_read)] = ("ends" if faults or "ends" in states
+                                              else "passed" if all(s == "passed" for s in states) else "open")
+    if len(set(verdicts.values())) == 1:
+        verdict = verdicts[(LOSS_READINGS[0], TURN_READINGS[0])]
+    else:
+        verdict = "none: the page reads two ways here (" + "; ".join(
+            "%s, %s: %s" % (a, b, v) for (a, b), v in sorted(verdicts.items())) + ")"
+    return verdict, got
+
+
+def halves():
+    """The parts of the cells that are judged apart too. A room that never changes is in both."""
+    for consequence in CONSEQUENCES:
+        yield consequence, lambda c, k=consequence: c.consequence in (None, k)
+    for line in LINES:
+        yield "a line of %d" % line, lambda c, n=line: c.line == n
+
+
+def verdict_text(table, reader=None):
+    """The registered verdict, host by host. It reads no figure that only stands beside it."""
+    out = []
+    for host in HOSTS:
+        rows = [(c, row) for c, row in table.items() if c.host == host]
+        if not rows:
+            continue
+        verdict, got = host_verdict(table, host, reader)
+        out.append("HOST %s: %s" % (host, verdict))
+        for way in (CONTROLLER, CONTROLLER_OFF):
+            for _, row in rows:
+                if isinstance(row.get(way), dict):
+                    out.append("  a condition failed, %s: %s" % (way, row[way]["fault"]))
+                    break
+        left = sorted({w for _, row in rows for w in WAYS if isinstance(row.get(w), dict)})
+        if left:
+            out.append("  plain ways left out of the best where a condition failed: %s" % ", ".join(left))
+        first = got[(LOSS_READINGS[0], TURN_READINGS[0])]
+        for name, (state, words) in first.items():
+            others = {(lines[name][0], lines[name][1]) for lines in got.values()} - {(state, words)}
+            out.append("  %-6s %-9s %s" % (name, state, words))
+            for other_state, other in sorted(others):
+                out.append("  %-6s %-9s %s (the other reading)" % (name, other_state, other))
+        out.extend("  " + line for line in told_words(table, host))
+        for title, where in halves():
+            alone = host_verdict(table, host, reader, where)[0]
+            out.append("  %s alone: %s%s" % (title, alone, "" if alone == verdict else
+                                             " -- ANOTHER VERDICT THAN THE WHOLE"))
+        decide = [(c, row) for c, row in rows if deciding(c) and is_clean(row, CONTROLLER)
+                  and best_plain(row) is not None]
+        for name in ("shape", "age", "load", "depth"):
+            for value in sorted({getattr(c, name) for c, _ in decide}, key=repr):
+                gain = middle([ratio(total_of(row[CONTROLLER], "on_time_person"),
+                                     total_of(row[best_plain(row)], "on_time_person"))
+                               for c, row in decide if getattr(c, name) == value])
+                out.append("  middle of people's gain, %s %s: %s" % (name, value, percent(gain)))
+    return "".join(line + "\n" for line in out)
+
+
+# ---------------------------------------------------------------- the figures beside the verdict
+
+REFUSALS = ("never_fits", "line_full", "closing", "down")
+
+
+def summed(records, name):
+    """The figures of several runs as one: the counts added, the times pooled."""
+    figs = [r["figures"][name] for r in records]
+    out = {part: {o: sum(f[part][o] for f in figs) for o in OUTCOMES} for part in ("all", "first")}
+    out["tenants"] = [{o: sum(f["tenants"][t][o] for f in figs) for o in OUTCOMES}
+                      for t in range(len(figs[0]["tenants"]))]
+    out["hist"] = pooled([f for f in figs], "hist")
+    return out
+
+
+def share(counts):
+    return "-" if not counts["asked"] else "%.2f %%" % (100.0 * counts["on_time"] / counts["asked"])
+
+
+def shown(value):
+    return "not reached" if value is None else "%d ms" % value
+
+
+def figures_of(records, name, large):
+    """The lines for one class of one group of runs."""
+    f = summed(records, name)
+    a, first = f["all"], f["first"]
+    times = [shown(asked_percentile(f["hist"], a["asked"], q)) for q in (50, 95, 99)]
+    finished = asked_percentile(f["hist"], sum(f["hist"].values()), 99)
+    out = ["%s: asked %d, on time %s; first askings %d, on time %s"
+           % (name, a["asked"], share(a), first["asked"], share(first)),
+           "%s others: late %d, refused %s, cancelled %d, lost %d, never done %d already late and %d still in time"
+           % (name, a["late"], " ".join("%s %d" % (k, a[k]) for k in REFUSALS), a["cancelled"], a["lost"],
+              a["never_late"], a["never_open"]),
+           "%s times of 50, 95, 99 of all asked: %s, %s, %s; 99 of finished: %s" % (
+               name, times[0], times[1], times[2], "-" if finished is None else "%d ms" % finished)]
+    if large:
+        shares = [(100.0 * t["on_time"] / t["asked"]) if t["asked"] else None for t in f["tenants"]]
+        known = [s for s in shares if s is not None]
+        out.append("%s by tenant: %s; lowest %s" % (name, " ".join(
+            "%d%s:%s" % (i, "(greedy)" if i == 0 else "", "-" if s is None else "%.2f %%" % s)
+            for i, s in enumerate(shares)), "-" if not known else "%.2f %%" % min(known)))
+    return out
+
+
+def figures_text(table):
+    """What stands beside the verdict and decides nothing (page, "Added 24 December 2026, S8-T28")."""
+    out = ["THE FIGURES BELOW DECIDE NOTHING."]
+    ways = [w for w in ALL_WAYS if any(is_clean(row, w) for row in table.values())]
+    for cell, row in table.items():
+        for way in ways:
+            if is_clean(row, way):
+                for r in row[way]:
+                    for name in ("person", "background"):
+                        for line in figures_of([r], name, cell.host == "large"):
+                            out.append("run %s %s seed %d %s" % (cell_name(cell), way, r["seed"], line))
+    groups = [("all cells", lambda c: True)] + list(halves())
+    for host in HOSTS:
+        for title, where in groups:
+            for way in ways:
+                records = [r for c, row in table.items() if c.host == host and where(c) and is_clean(row, way)
+                           for r in row[way]]
+                if not records:
+                    continue
+                for name in ("person", "background"):
+                    out.extend("host %s, %s, %s %s" % (host, title, way, line)
+                               for line in figures_of(records, name, host == "large"))
+        rows = [(c, row) for c, row in table.items() if c.host == host and deciding(c)
+                and is_clean(row, CONTROLLER) and best_plain(row) is not None]
+        if not rows:
+            continue
+        for title, where in groups:
+            apart = []
+            for c, row in rows:
+                if not where(c):
+                    continue
+                mine, best = row[CONTROLLER], row[best_plain(row)]
+                a, b = time_99(mine), time_99(best)
+                mine_share, best_share = shares_of(mine), shares_of(best)
+                if a is not None and (b is None or a < b) and mine_share < best_share:
+                    apart.append((best_share - mine_share, cell_name(c), mine_share, best_share, a, b))
+            out.append("host %s, %s: shorter registered 99 and lower share on time in %d deciding cells%s" % (
+                host, title, len(apart), "" if not apart else "; worst %s: %.2f %% against %.2f %%, %s against %s"
+                % ((max(apart)[1],) + tuple(100.0 * float(x) for x in max(apart)[2:4])
+                   + tuple("endless" if t is None else "%d ms" % t for t in max(apart)[4:]))))
+            chosen = sorted(((ratio(total_of(row[CONTROLLER], "on_time_person"),
+                                    total_of(row[best_plain(row)], "on_time_person")), cell_name(c), c, row)
+                             for c, row in rows if where(c)), key=lambda item: (item[0], item[1]))
+            for _, name, c, row in chosen[(len(chosen) - 1) // 2:len(chosen) // 2 + 1]:
+                out.append("host %s, %s: middle cell %s in shares: controller %.2f %%, best plain (%s) %.2f %%" % (
+                    host, title, name, 100.0 * float(shares_of(row[CONTROLLER])), best_plain(row),
+                    100.0 * float(shares_of(row[best_plain(row)]))))
+    return "".join(line + "\n" for line in out)
+
+
+def shares_of(records):
+    """The share of people's asked work that was on time, as a fraction."""
+    on = sum(r["figures"]["person"]["all"]["on_time"] for r in records)
+    asked = sum(r["figures"]["person"]["all"]["asked"] for r in records)
+    return Fraction(on, asked) if asked else Fraction(0)
+
+
+def report(table, out=print, reader=None, figures=True):
+    """The figures, then the registered verdict, which is the same bytes with and without them."""
+    if figures:
+        out(figures_text(table), end="")
+    out(verdict_text(table, reader), end="")
 
 
 # ---------------------------------------------------------------- the program
