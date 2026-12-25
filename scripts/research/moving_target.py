@@ -1503,7 +1503,6 @@ def play_back(text, **kw):
     try:
         head = json.loads(text.split("\n", 1)[0][2:])
         cell = Cell(*head["cell"])
-        opened_by(head["seed"], kw.get("open_seeds"), kw.get("choice"), (cell,), (head["way"],))
         _, again = simulate(cell, head["way"], head["setting"], head["seed"], log=True, phase_ms=head["phase_ms"],
                             phases=head["phases"], period_ms=head["period_ms"], **kw)
     except Locked:
@@ -1580,8 +1579,6 @@ def choose(cells_, seeds, path, ways=WAYS + (CONTROLLER,), controller=None, open
     other = [seed for seed in seeds if seed not in CHOOSE_SEEDS]
     if other:
         raise Locked("the choice is made on the choosing seeds and no other: %s" % other)
-    for seed in seeds:
-        opened_by(seed, open_seeds)
     cache, choices = {}, []
     for cell in cells_:
         for way in ways:
