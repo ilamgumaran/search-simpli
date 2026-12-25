@@ -151,7 +151,7 @@
 {"id":"error-apply-base64","op":"apply_changes","args":{"changes":[{"op":"add","root_id":"shelf","path":"a.md","content_base64":"!!!"}]},"doors":["c","dart","serve","mcp","cli"]}
 {"id":"error-scan-cursor-of-find","op":"scan","args":{"pattern":"harbor","cursor":{"$cursor":"find"}},"doors":["c","dart","serve","mcp","cli"]}
 {"id":"error-find-star","op":"find","args":{"query":"har*bor"},"doors":["c","dart","serve","mcp","cli"]}
-{"id":"span-over-limit","op":"read_span","args":{"root_id":"shelf","path":"notes/harbor-ledger.md","start_line":1,"end_line":100000},"doors":["c","dart","serve","mcp","cli"]}
+{"id":"error-span-over-limit","op":"read_span","args":{"root_id":"shelf","path":"notes/long-count.txt","start_line":1,"end_line":450},"doors":["c","dart","serve","mcp","cli"]}
 {"id":"answered-search-vector-not-numbers","op":"search_knowledge","args":{"query":"harbor","top_k":5,"query_vector":["a"]},"doors":["serve","mcp"]}
 {"id":"search-misspelt","op":"search_knowledge","args":{"query":"harbr lantrn","top_k":5,"retrieval_mode":"lexical"},"doors":["c","dart","serve","mcp","cli"]}
 {"id":"search-candidate-k-one","op":"search_knowledge","args":{"query":"harbor","top_k":1,"candidate_k":1,"retrieval_mode":"lexical"},"doors":["c","dart","serve","mcp"]}

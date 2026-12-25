@@ -17,13 +17,21 @@ and says for each request "equal in all doors that carry it" or which door
 differs and where. A request a door cannot say is "not expressible". It reports
 differences; it mends none.
 
+The differences known today are a tracked list, `tests/cross_door_known.jsonl`
+(S9-T22): one line for each place where a door differs, with what stands there on
+both sides (a long value as a digest). `--write-known` makes it; `--known` says
+which differences are new, which are gone and which stand.
+
 Usage:
     cross_door.py --searchd SEARCHD [--lib LIB] [--dart DART] [--requests FILE]
                   [--work DIR] [--only ID[,ID]] [--answers NEW_FILE]
+                  [--known FILE] [--write-known NEW_FILE]
 
 Without `--lib` the C door and the Dart door are left out; without `--dart`, the
 Dart door. The output says so. Exit status: 0 every carried request is equal,
-1 a door differs, 2 the run could not be made.
+1 a door differs, 2 the run could not be made. With `--known`: 0 no difference
+is new and none is gone, 1 otherwise. A list's entry is left out, and counted,
+where its door, or the door it is told against, did not run.
 """
 
 from __future__ import annotations
@@ -65,6 +73,8 @@ FILES = {
     ("shelf", "plain.txt"):
         "one line about harbor\nand a second about lantern ledger\nthird line with tarnish code QX-4417\n",
     ("shelf", "table.csv"): "item,count\nlantern,3\nharbor,5\n",
+    # longer than read_span's 400 lines, for the request that passes that limit
+    ("shelf", "notes/long-count.txt"): "tick\n" * 450,
     ("shelf", "notes/tamil.md"): "# விளக்கு\n\nதுறைமுகம் அருகே ஒரு விளக்கு உள்ளது. harbor விளக்குகள்.\n",
     ("shelf", "notes/emoji.md"): "# Signs\n\nThe 🏮 lantern hangs by the 🏮 harbor gate 𝔘.\n",
     ("loft", "attic/keep.md"): "# Kept\n\nThe tarnoz box holds a harbor lantern under the keepers label.\n",
@@ -574,7 +584,11 @@ C_ERROR = re.compile(r"^(ss_[a-z_]+): (SS_ERR_[A-Z_]+): (.*)$", re.S)
 C_NUMBERS = {-1: "invalid_argument", -2: "io", -3: "corrupt_snapshot", -4: "capacity", -5: "out_of_memory",
              -6: "not_found", -7: "internal"}
 UNREAD = object()  # the id of a line a server cannot read
+MISSING = object()  # the side of a difference that has no such member
 CLI_ERROR = re.compile(r"^searchd: (SS_ERR_[A-Z_]+): ([^\n]*)\n$")
+# An error that left `main`, followed by nothing but Zig's error return trace:
+# for each frame a location line with an address, then its source and a caret.
+CLI_TRACE = re.compile(r"(error: \w+\n)(?:[^\n]*:(?:\d+|\?):(?:\d+|\?): 0x[0-9a-f]+ in [^\n]*\n(?:[^\n]*\n[ \t]*\^\n)?)+")
 
 RULES = (
     ("envelope", "serve, mcp: a JSON-RPC response with exactly jsonrpc \"2.0\", the id sent and `result` (or `error`) is that member. "
@@ -586,11 +600,15 @@ RULES = (
     ("error-code", "errors: SS_ERR_INVALID_ARGUMENT, NOT_FOUND and CAPACITY (c, dart, cli) and -32602, -32004, -32005 (serve, mcp) "
                    "are one code (ops.Code writes both). Any other code is compared as it is; a message with no code has none."),
     ("invalid-params", "serve and mcp, and no other door, write \"Invalid params: \" before the message of an invalid_argument "
-                       "error; the words are taken off. Such an error of serve or mcp without them has a member `server_prefix`."),
-    ("c-error", "c, dart: \"ss_<function>: SS_ERR_X: <message>\", with the function that was called (or ss_open), is the error "
-                "X with that message. A message of another form, or with another function's name, is kept whole."),
+                       "error; the words are taken off. Such an error of serve or mcp without them has a member `server_prefix`, "
+                       "and is a difference of that door (`error.server_prefix`) whether or not another door has the words."),
+    ("c-error", "c, dart: \"ss_<function>: SS_ERR_X: <message>\", with the function that was called (ss_open only for the "
+                "request `open`), is the error X with that message. A message of another form, or with another function's "
+                "name, is kept whole."),
     ("cli-error", "cli: exit 1, nothing on standard output and the one line \"searchd: SS_ERR_X: <message>\" is the error X. Any other "
                   "failure is its standard error, whole, and any standard output beside it (`cli_stdout`)."),
+    ("cli-trace", "cli: under \"error: <Name>\", the error return trace that a build with safety checks writes (the frames' "
+                  "paths, addresses and source lines; nothing else) is not part of the message. A shipped build writes none."),
     ("cli-exit", "cli: with exit 0, standard output is the answer; the exit status and the final line break are not compared. "
                  "Standard error, when not empty, is compared as a member `cli_stderr`."),
     ("c-batch-of-one", "c, dart, read_chunk only: ss_evidence takes a list of ids and answers a list in the same order; asked for "
@@ -600,7 +618,8 @@ RULES = (
                        "the error of its class in search_simpli.h, with ss_last_error's text; it is shown and kept in --answers."),
     ("cli-results", "cli, search_knowledge: the list `evidence` is the other doors' `results`; in an entry of it (and of `query`'s "
                     "`results`) `path`, `start_line`, `end_line` are those of `citation`, `fused_score` is `score` and "
-                    "`lexical_score` is `ranking.lexical.score`. Every other member keeps its name."),
+                    "`lexical_score` is `ranking.lexical.score`. Every other member keeps its name, and so does a name whose other "
+                    "name is in the entry already (which then differs)."),
     ("mcp-version", "mcp, version: `serverInfo.version` of `initialize` is {\"version\": v}; the rest of `initialize` is not compared."),
     ("open", "open: an index that opens is null (the handle, or a server that ends cleanly on no input); else the error."),
     ("as-values", "answers are compared as JSON values: member order, white space and string escapes are not compared. A number "
@@ -691,7 +710,7 @@ def library_value(door: str, op: str, ok: bool, text: str, returned: int | None 
         if returned is not None:
             return {"error": {"code": C_NUMBERS.get(returned, str(returned)), "message": text}}
         found = C_ERROR.match(text)
-        if found and found.group(1) in (C_FUNCTION.get(op), "ss_open"):
+        if found and found.group(1) == C_FUNCTION.get(op):
             return error_value(found.group(2), found.group(3))
         return {"error": {"code": None, "message": text}}
     value = parsed(text)
@@ -705,6 +724,9 @@ def cli_value(raw: bytes) -> object:
     stdout, _, rest = raw.partition(b"\n--stderr--\n")
     stderr, _, status = rest.rpartition(b"\n--exit ")
     out, err, code = stdout.decode("utf-8", "backslashreplace"), stderr.decode("utf-8", "backslashreplace"), int(status)
+    traced = CLI_TRACE.fullmatch(err)
+    if traced and code == 1:
+        err = traced.group(1)
     found = CLI_ERROR.match(err)
     if code == 1 and not out and found:
         return error_value(found.group(1), found.group(2))
@@ -745,9 +767,9 @@ def cli_results(op: str, value):
             return item
         item = dict(item)
         item["citation"] = {k: item.pop(k) for k in ("path", "start_line", "end_line") if k in item}
-        if "fused_score" in item:
+        if "fused_score" in item and "score" not in item:
             item["score"] = item.pop("fused_score")
-        if "lexical_score" in item:
+        if "lexical_score" in item and "ranking" not in item:
             item["ranking"] = {"lexical": {"score": item.pop("lexical_score")}}
         return item
 
@@ -775,9 +797,10 @@ def plain(value):
 # -------------------------------------------------------------- the comparison ----
 
 
-def differences(base, other, path: str = "") -> list[tuple[str, str, str]]:
-    """`(member, kind, detail)` of each place where `other` is not `base`:
-    kind `absent` (other lacks it), `extra`, `type`, `value` or `length`."""
+def walk(base, other, path: str = "") -> list[tuple]:
+    """`(member, kind, detail, base value, other value)` of each place where
+    `other` is not `base`: kind `absent` (other lacks it), `extra`, `type`,
+    `value` or `length`. A side with no such member is MISSING."""
     here = path or "(answer)"
     if isinstance(base, Num) and isinstance(other, Num):
         a, b = base.value(), other.value()
@@ -785,28 +808,33 @@ def differences(base, other, path: str = "") -> list[tuple[str, str, str]]:
             equal = a == b
         else:
             equal = struct.pack("<d", a) == struct.pack("<d", b)
-        return [] if equal else [(here, "value", f"{short(base)} / {short(other)}")]
+        return [] if equal else [(here, "value", f"{short(base)} / {short(other)}", base, other)]
     if type(base) is not type(other):
-        return [(here, "type", f"{short(base)} / {short(other)}")]
+        return [(here, "type", f"{short(base)} / {short(other)}", base, other)]
     if isinstance(base, dict):
         out = []
         for key in base:
             if key not in other:
-                out.append((f"{path}.{key}" if path else key, "absent", short(base[key])))
+                out.append((f"{path}.{key}" if path else key, "absent", short(base[key]), base[key], MISSING))
         for key in other:
             if key not in base:
-                out.append((f"{path}.{key}" if path else key, "extra", short(other[key])))
+                out.append((f"{path}.{key}" if path else key, "extra", short(other[key]), MISSING, other[key]))
             else:
-                out += differences(base[key], other[key], f"{path}.{key}" if path else key)
+                out += walk(base[key], other[key], f"{path}.{key}" if path else key)
         return out
     if isinstance(base, list):
         out = []
         if len(base) != len(other):
-            out.append((here, "length", f"{len(base)} / {len(other)}"))
+            out.append((here, "length", f"{len(base)} / {len(other)}", base, other))
         for n, (a, b) in enumerate(zip(base, other)):
-            out += differences(a, b, f"{path}[{n}]")
+            out += walk(a, b, f"{path}[{n}]")
         return out
-    return [] if base == other else [(here, "value", f"{short(base)} / {short(other)}")]
+    return [] if base == other else [(here, "value", f"{short(base)} / {short(other)}", base, other)]
+
+
+def differences(base, other, path: str = "") -> list[tuple[str, str, str]]:
+    """`(member, kind, detail)` of each of `walk`'s places."""
+    return [place[:3] for place in walk(base, other, path)]
 
 
 def same(a, b) -> bool:
@@ -830,16 +858,101 @@ def short(value, limit: int = 90) -> str:
 
 
 def compare_request(answers: dict[str, object]) -> tuple[str, dict[str, list]]:
-    """The base door (serve, else c, else the first) and, for each door that is
-    not equal to it, its differences."""
+    """The base door (serve, else c, else the first) and, for each door with a
+    difference, its places (`walk`'s). A server's error without the words of
+    rule invalid-params is that door's difference, the base's too."""
     base = next(d for d in ("serve", "c", "mcp", "dart", "cli") if d in answers)
+    unmarked, marked = {}, set()
+    for door, value in answers.items():
+        if door in ("serve", "mcp") and isinstance(value, dict) and isinstance(value.get("error"), dict) \
+                and "server_prefix" in value["error"]:
+            marked.add(door)
+            value = {"error": {k: v for k, v in value["error"].items() if k != "server_prefix"}}
+        unmarked[door] = value
     out = {}
     for door in DOORS:
-        if door in answers and door != base:
-            found = differences(answers[base], answers[door])
-            if found:
-                out[door] = found
+        if door not in answers:
+            continue
+        found = walk(unmarked[base], unmarked[door]) if door != base else []
+        if door in marked:
+            found.append(("error.server_prefix", "absent", short(PREFIX), PREFIX, MISSING))
+        if found:
+            out[door] = found
     return base, out
+
+
+# ------------------------------------------------------ the known differences ----
+
+SIDE_LIMIT = 80
+
+
+def side(value) -> str:
+    """One side of a difference, the same on every run: its JSON with sorted
+    members, or, when long, a digest of it; a list says its length first."""
+    text = json.dumps(plain(value), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    if len(text) > SIDE_LIMIT:
+        text = "sha256:" + hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()[:16]
+    return f"{len(value)} items {text}" if isinstance(value, list) else text
+
+
+def known_entries(request_id: str, base: str, found: dict[str, list]) -> list[dict]:
+    """The entries of one request: one for each place where a door differs."""
+    out = []
+    for door, places in found.items():
+        for path, kind, _, first, second in places:
+            entry = {"request": request_id, "door": door, "against": base, "path": path, "kind": kind}
+            if first is not MISSING:
+                entry["base"] = side(first)
+            if second is not MISSING:
+                entry["found"] = side(second)
+            out.append(entry)
+    return out
+
+
+def entry_order(entry: dict) -> tuple:
+    return entry["request"], DOORS.index(entry["door"]), entry["path"], entry["kind"]
+
+
+def entry_key(entry: dict) -> str:
+    return json.dumps(entry, ensure_ascii=False, sort_keys=True)
+
+
+def entry_line(entry: dict) -> str:
+    sides = " / ".join(f"{name} {entry[name]}" for name in ("base", "found") if name in entry)
+    return f"  {entry['request']} {entry['door']} against {entry['against']} {entry['path']}: {entry['kind']}: {sides}"
+
+
+def load_known(path: Path) -> list[dict]:
+    try:
+        entries = [json.loads(line) for line in path.read_text(encoding="utf-8").split("\n") if line.strip()]
+        for entry in entries:
+            entry_order(entry), entry["against"], entry["kind"]
+    except (ValueError, KeyError, TypeError) as problem:
+        raise Incomplete(f"the list of known differences cannot be read ({type(problem).__name__})") from None
+    return entries
+
+
+def compare_known(known: list[dict], current: list[dict], doors: list[str], run_ids: set | None):
+    """`(new, gone, standing, left out by door, left out by --only)`. An entry
+    of the list is compared only if its door and the door it is told against
+    ran, and (`run_ids` given: `--only`) its request was asked."""
+    by_door: dict[str, int] = {}
+    unasked = 0
+    compared = []
+    for entry in known:
+        absent = [d for d in (entry["door"], entry["against"]) if d not in doors]
+        if absent:
+            by_door[absent[0]] = by_door.get(absent[0], 0) + 1
+        elif run_ids is not None and entry["request"] not in run_ids:
+            unasked += 1
+        else:
+            compared.append(entry)
+    listed = {entry_key(e) for e in compared}
+    now = {entry_key(e) for e in current}
+    new = [e for e in current if entry_key(e) not in listed]
+    gone = [e for e in compared if entry_key(e) not in now]
+    standing = [e for e in compared if entry_key(e) in now]
+    return new, gone, standing, by_door, unasked
 
 
 # ------------------------------------------------------------------- the run ----
@@ -1003,7 +1116,7 @@ def run_all(args, requests: list[dict], work: Path, out) -> int:
                 if r["id"] in returned:
                     line["c_returned"] = returned[r["id"]]
                 record.write(json.dumps(line, ensure_ascii=False) + "\n")
-    return report(requests, doors, answers, logs, question_words(requests, context), http_differs, returned, out)
+    return report(args, requests, doors, answers, logs, question_words(requests, context), http_differs, returned, out)
 
 
 def cli_argv(searchd: str, request: dict, values: dict, index: Path, work: Path) -> list:
@@ -1047,7 +1160,7 @@ def cli_argv(searchd: str, request: dict, values: dict, index: Path, work: Path)
     return [*argv, "--json"]
 
 
-def report(requests, doors, answers, logs, words, http_differs, returned, out) -> int:
+def report(args, requests, doors, answers, logs, words, http_differs, returned, out) -> int:
     print("wrapping taken off (every rule):", file=out)
     for name, text in RULES:
         print(f"  {name}: {text}", file=out)
@@ -1060,6 +1173,7 @@ def report(requests, doors, answers, logs, words, http_differs, returned, out) -
     summary: dict[tuple[str, str, str], list[str]] = {}
     spelled: dict[tuple[str, str, str], list[str]] = {}
     missing: dict[str, int] = {d: 0 for d in doors}
+    current: list[dict] = []
     for r in requests:
         got = answers[r["id"]]
         not_said = [d for d in doors if d not in got]
@@ -1071,11 +1185,12 @@ def report(requests, doors, answers, logs, words, http_differs, returned, out) -
             print(f"{r['id']}: no door of this run can say it{tail}", file=out)
             continue
         base, found = compare_request(got)
+        current += known_entries(r["id"], base, found)
         for door, value in got.items():
             if door not in (base, "dart"):
                 for path, a, b in spellings(got[base], value):
                     spelled.setdefault((door, re.sub(r"\[\d+\]", "[*]", path), f"{base} {a} / {door} {b}"), []).append(r["id"])
-        if len(got) == 1:
+        if len(got) == 1 and not found:
             single += 1
             print(f"{r['id']}: one door only ({base}), nothing to compare{tail}", file=out)
         elif not found:
@@ -1086,12 +1201,13 @@ def report(requests, doors, answers, logs, words, http_differs, returned, out) -
             print(f"{r['id']}: DIFFERS from {base}: {', '.join(found)}{tail}", file=out)
             for door, places in found.items():
                 places.sort(key=lambda p: p[1] in ("absent", "extra"))  # what is there and wrong, first
-                for path, kind, detail in places[:6]:
+                for path, kind, detail, *_ in places[:6]:
                     print(f"    {door} {path}: {kind} {detail}", file=out)
                 if len(places) > 6:
                     print(f"    {door}: {len(places) - 6} places more", file=out)
-                for path, kind, _ in places:
-                    summary.setdefault((door, re.sub(r"\[\d+\]", "[*]", path), f"{kind} (against {base})"), []).append(r["id"])
+                for path, kind, *_ in places:
+                    told = "by rule invalid-params" if door == base else f"against {base}"
+                    summary.setdefault((door, re.sub(r"\[\d+\]", "[*]", path), f"{kind} ({told})"), []).append(r["id"])
         if r["id"] in returned:
             number = returned[r["id"]]
             print(f"    c returned {number} ({C_NUMBERS.get(number, 'no such number')})", file=out)
@@ -1119,10 +1235,34 @@ def report(requests, doors, answers, logs, words, http_differs, returned, out) -
     print(f"words of the questions ({len(words)}) searched in what the doors write besides their answers "
           f"(standard error of each process of a successful request): {len(leaks)} found"
           + ("" if not leaks else ": " + ", ".join(sorted({f'{a} {b!r}' for a, b in leaks})[:10])), file=out)
-    print("a new fault in a request that differs already moves no count, not the last line and not the exit status: "
-          "compare the --answers files of two runs", file=out)
-    status = 1 if differing or http_differs or leaks else 0
-    print("RESULT: a door differs" if status else "RESULT: every carried request is equal", file=out)
+    current.sort(key=entry_order)
+    if args.write_known:
+        with open(args.write_known, "x", encoding="utf-8") as record:
+            record.writelines(json.dumps(e, ensure_ascii=False) + "\n" for e in current)
+        print(f"known differences written: {len(current)} entries, through {', '.join(doors)}", file=out)
+    if not args.known:
+        print("a new fault in a request that differs already moves no count, not the last line and not the exit status: "
+              "give --known the list of known differences", file=out)
+        status = 1 if differing or http_differs or leaks else 0
+        print("RESULT: a door differs" if status else "RESULT: every carried request is equal", file=out)
+        return status
+    new, gone, standing, by_door, unasked = compare_known(
+        load_known(Path(args.known)), current, doors, {r["id"] for r in requests} if args.only else None)
+    # not differences of a door's answer, and never in the list: each is new
+    others = [f"  serve --http differs from standard input: {', '.join(http_differs)}"] if http_differs else []
+    others += [f"  words of the questions on standard error: {', '.join(sorted({a for a, _ in leaks}))}"] if leaks else []
+    print(f"\nagainst the list of known differences ({Path(args.known).name}):", file=out)
+    for name, entries, more in (("new", new, others), ("gone", gone, []), ("standing", standing, [])):
+        print(f"{name}: {len(entries) + len(more)}", file=out)
+        for line in [entry_line(e) for e in entries] + more:
+            print(line, file=out)
+    for door, count in by_door.items():
+        print(f"left out, not compared: the {door} door did not run: {count} entries of the list", file=out)
+    if unasked:
+        print(f"left out, not compared: --only did not ask their requests: {unasked} entries of the list", file=out)
+    status = 1 if new or gone or others else 0
+    print(f"RESULT: the differences moved (new {len(new) + len(others)}, gone {len(gone)})" if status
+          else "RESULT: no difference is new and none is gone", file=out)
     return status
 
 
@@ -1139,6 +1279,8 @@ def main(argv: list[str] | None = None, out=None) -> int:
     ap.add_argument("--work", help="a new or empty folder (default: a temporary one)")
     ap.add_argument("--only", help="comma-separated ids")
     ap.add_argument("--answers", help="a new file: every door's answer, unwrapped, one request a line")
+    ap.add_argument("--known", help="the list of known differences: say which are new, gone, standing")
+    ap.add_argument("--write-known", help="a new file: the list of this run's differences (not with --only)")
     args = ap.parse_args(argv)
     own = tempfile.TemporaryDirectory() if not args.work else None
     try:
@@ -1146,6 +1288,10 @@ def main(argv: list[str] | None = None, out=None) -> int:
         work.mkdir(parents=True, exist_ok=True)
         if any(work.iterdir()):
             raise Incomplete("the work folder is not empty")
+        if args.only and args.write_known:
+            raise Incomplete("--write-known writes the whole list: not with --only")
+        if args.known:
+            load_known(Path(args.known))  # before the run, not after it
         requests = load_requests(Path(args.requests))
         if args.only:
             requests = [r for r in requests if r["id"] in args.only.split(",")]
