@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.14.3 (S6-T74, S9-T21; contract 2.13.0 unchanged; patch: the number `ss_import_json` returns for a payload it cannot take; no API change)
+
+**A malformed import is an invalid argument, as `search_simpli.h` says.**
+`ss_import_json` now answers -1 (`SS_ERR_INVALID_ARGUMENT`) where the caller's
+JSON or metadata cannot be read or is not of the interchange's shape. Sixteen
+errors answer -1 that did not. Thirteen answered -7 (`SS_ERR_INTERNAL`):
+`SyntaxError`, `UnexpectedEndOfInput`, `UnexpectedToken`, `MissingField`,
+`UnknownField`, `DuplicateField`, `InvalidCharacter`, `InvalidNumber`,
+`Overflow`, `InvalidUtf8`, `UnsupportedFilenamePolicy`, `InvalidFilenamePath` and
+`InconsistentLabels`. Three answered -3 (`SS_ERR_CORRUPT_SNAPSHOT`), so a C
+caller that read -3 after an import now reads -1: `GenerationZero`,
+`InvalidCitation` and `InvalidIdentifier`. The words of `ss_last_error` are
+unchanged, and so is every other door: Dart drops the number, the command line
+and the servers do not use it. A failed write still answers what it did.
+
+Two sentences of documentation were made true to the code as it is:
+`search_simpli.h` on the four folder members, which `ss_query` does send under
+`search_field` `filename` and `both`; `docs/zig-rpc-service.md` on when a bad
+`query_vector` is refused. The engine's tests now run the specification's vectors
+for three kinds (`number`, `contribution`, `cut`), which changes no byte of an
+answer. The natives were made again.
+
 ## 0.14.2 (S6-T72; contract 2.13.0 unchanged; patch: a change to tests and test builds only; no API change)
 
 **Nothing a released build does changes.** No answer, format, contract, option,

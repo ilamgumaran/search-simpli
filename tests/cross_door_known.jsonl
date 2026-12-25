@@ -89,8 +89,8 @@
 {"request": "error-find-no-query", "door": "cli", "against": "serve", "path": "error.message", "kind": "value", "base": "\"query is required\"", "found": "\"searchd: missing argument \\\"<query>\\\" (see searchd --help)\\n\""}
 {"request": "error-find-page-size", "door": "cli", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
 {"request": "error-find-page-size", "door": "cli", "against": "serve", "path": "error.message", "kind": "value", "base": "\"page_size must be 1..100\"", "found": "\"searchd: invalid value for --page-size: '0' (expected a whole number 1-100)\\n\""}
-{"request": "error-import-json-shape", "door": "dart", "against": "c", "path": "error.code", "kind": "type", "base": "\"internal\"", "found": "null"}
-{"request": "error-import-json-shape", "door": "cli", "against": "c", "path": "error.code", "kind": "type", "base": "\"internal\"", "found": "null"}
+{"request": "error-import-json-shape", "door": "dart", "against": "c", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-import-json-shape", "door": "cli", "against": "c", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
 {"request": "error-import-json-shape", "door": "cli", "against": "c", "path": "error.message", "kind": "value", "base": "\"ss_import_json: MissingField\"", "found": "\"error: MissingField\\n\""}
 {"request": "error-index-folder-missing", "door": "cli", "against": "c", "path": "error.message", "kind": "value", "base": "\"ss_index_folder: FileNotFound\"", "found": "sha256:3b7ae0acd82b968b"}
 {"request": "error-list-page-size", "door": "cli", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
