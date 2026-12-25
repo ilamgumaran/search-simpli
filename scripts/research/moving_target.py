@@ -104,22 +104,30 @@ GREEDY_SHARE = 0.6
 SURGE_BY = 2.5
 QUIET_BY = 0.2
 
-Cell = namedtuple("Cell", "host shape depth age load bg")
+# What being over the true room does, and how long the people's line is (n). A room that never
+# changes has no consequence: it is None there.
+CONSEQUENCES = ("slowed", "ended")
+LINES = (1, 2)
+NEVER_OVER_STANDS_FOR_BOTH = ("hand", "ceiling-low")     # page, point 9
+Cell = namedtuple("Cell", "host shape depth age load bg consequence line", defaults=(None, 2))
 
 
 def cells():
-    """All cells of the registered grid, in a fixed order: 2,340."""
-    shapes = [("never", None)] + [(s, d) for s in SHAPES[1:] for d in DEPTHS]
-    out = [Cell(h, s, d, a, load, bg) for h in HOSTS for s, d in shapes for a in AGES for load in LOADS
-           for bg in BG_SHARES]
-    if len(out) != 2340 or len(set(out)) != 2340:
-        raise AssertionError("the grid has %d cells, not 2,340" % len(out))
+    """All cells of the registered grid, in a fixed order: 9,000."""
+    shapes = [("never", None, None)] + [(s, d, c) for s in SHAPES[1:] for d in DEPTHS for c in CONSEQUENCES]
+    out = [Cell(h, s, d, a, load, bg, c, n) for h in HOSTS for s, d, c in shapes for a in AGES for load in LOADS
+           for bg in BG_SHARES for n in LINES]
+    if len(out) != 9000 or len(set(out)) != 9000:
+        raise AssertionError("the grid has %d cells, not 9,000" % len(out))
     return out
 
 
-def work_key(cell):
-    """What decides the run of a way that reads no signal: the cell without its age."""
-    return cell._replace(age=0)
+def work_key(cell, way=None):
+    """What decides the run of a way that reads no signal: the cell without its age. For `hand`
+    and `ceiling-low` also without its consequence, but only for a run that was never over the
+    room (who reuses a run must look at that)."""
+    key = cell._replace(age=0)
+    return key._replace(consequence=None) if way in NEVER_OVER_STANDS_FOR_BOTH else key
 
 
 def phase_order(cell, seed):
@@ -1284,7 +1292,7 @@ def arithmetic(medians, cores, out=print):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--table", action="store_true", help="print the invented table")
-    parser.add_argument("--cells", action="store_true", help="list the 2,340 cells")
+    parser.add_argument("--cells", action="store_true", help="list the 9,000 cells")
     parser.add_argument("--time", type=int, metavar="N", help="time N runs of each host (seeds from --seed)")
     parser.add_argument("--run", choices=WAYS, help="one run of one way in one cell")
     parser.add_argument("--host", choices=list(HOSTS), default="middle")
@@ -1293,6 +1301,8 @@ def main(argv=None):
     parser.add_argument("--age", type=int, choices=[a for a in AGES if a is not None], default=0)
     parser.add_argument("--load", type=float, choices=LOADS, default=0.9)
     parser.add_argument("--bg", type=int, choices=BG_SHARES, default=20)
+    parser.add_argument("--consequence", choices=CONSEQUENCES, default="slowed")
+    parser.add_argument("--line", type=int, choices=LINES, default=2)
     parser.add_argument("--setting", type=int, choices=range(4), default=1)
     parser.add_argument("--seed", type=int, default=7001, help="not one of the 20 registered seeds")
     parser.add_argument("--phase-s", type=int, default=PHASE_MS // 1000, help="shorter phases for a smoke run")
@@ -1312,7 +1322,7 @@ def main(argv=None):
         return 0 if same else 1
     if args.cells:
         for c in grid:
-            print(c.host, c.shape, c.depth, c.age, c.load, c.bg)
+            print(c.host, c.shape, c.depth, c.age, c.load, c.bg, c.consequence, c.line)
         print("%d cells" % len(grid))
         return 0
     if args.time is not None:
@@ -1324,7 +1334,8 @@ def main(argv=None):
         return 0
     if args.run:
         depth = None if args.shape == "never" else args.depth
-        cell = Cell(args.host, args.shape, depth, args.age, args.load, args.bg)
+        cell = Cell(args.host, args.shape, depth, args.age, args.load, args.bg,
+                    None if args.shape == "never" else args.consequence, args.line)
         try:
             out, log = simulate(cell, args.run, args.setting, args.seed, phase_ms=args.phase_s * 1000, log=args.log)
         except Fault as fault:

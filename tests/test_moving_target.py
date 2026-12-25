@@ -28,8 +28,9 @@ SHORT = 4000                     # ms a phase in the small runs
 SEED = 9001
 
 
-def cell(host="middle", shape="jolts", depth=25, age=0, load=1.2, bg=20):
-    return mt.Cell(host, shape, None if shape == "never" else depth, age, load, bg)
+def cell(host="middle", shape="jolts", depth=25, age=0, load=1.2, bg=20, consequence="slowed", line=2):
+    never = shape == "never"
+    return mt.Cell(host, shape, None if never else depth, age, load, bg, None if never else consequence, line)
 
 
 def run(c, way, setting=1, seed=SEED, **kw):
@@ -42,17 +43,30 @@ def keep_still(state, reading, now):
 
 
 class Grid(unittest.TestCase):
-    def test_2340_cells_all_different(self):
+    def test_9000_cells_the_set_of_the_page(self):
+        """Made from the page alone: 3 hosts, 25 shapes, 5 ages, 4 loads, 3 shares, 2 lines."""
+        shapes = [("never", None, None)]
+        for shape in ("slowly", "steps", "jolts", "planned"):
+            for depth in (75, 50, 25):
+                for consequence in ("slowed", "ended"):
+                    shapes.append((shape, depth, consequence))
+        self.assertEqual(len(shapes), 25)
+        expected = {(h, s, d, a, load, bg, c, n)
+                    for h in ("small", "middle", "large") for s, d, c in shapes for a in (0, 1, 5, 30, None)
+                    for load in (0.5, 0.9, 1.2, 2.0) for bg in (0, 20, 50) for n in (1, 2)}
         grid = mt.cells()
-        self.assertEqual(len(grid), 2340)
-        self.assertEqual(len(set(grid)), 2340)
-        self.assertEqual(len({mt.work_key(c) for c in grid}), 468)
-        self.assertEqual({c.host for c in grid}, {"small", "middle", "large"})
-        self.assertEqual(sum(c.shape == "never" for c in grid), 180)
+        self.assertEqual(len(grid), 9000)
+        self.assertEqual({tuple(c) for c in grid}, expected)
+        self.assertEqual(sum(c.shape == "never" for c in grid), 360)
+        self.assertEqual(len({mt.work_key(c) for c in grid}), 1800)
+        for way in ("hand", "ceiling-low"):
+            self.assertEqual(len({mt.work_key(c, way) for c in grid}), 3 * 13 * 4 * 3 * 2)
+        for way in ("static", "schedule", "ceiling-mean", "told"):
+            self.assertEqual(len({mt.work_key(c, way) for c in grid}), 1800)
         out = io.StringIO()
         with redirect_stdout(out):
             self.assertEqual(mt.main(["--cells"]), 0)
-        self.assertEqual(out.getvalue().splitlines()[-1], "2340 cells")
+        self.assertEqual(out.getvalue().splitlines()[-1], "9000 cells")
 
     def test_the_registered_seeds_are_refused(self):
         """No registered seed is run here: the words are asked of `opened_by`, and the
