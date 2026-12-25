@@ -1,0 +1,806 @@
+{"request": "answered-search-prefix-outside", "door": "c", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "answered-search-prefix-outside", "door": "c", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:6b94d1febfb81d70"}
+{"request": "answered-search-prefix-outside", "door": "c", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "answered-search-prefix-outside", "door": "dart", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "answered-search-prefix-outside", "door": "dart", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:6b94d1febfb81d70"}
+{"request": "answered-search-prefix-outside", "door": "dart", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "answered-search-unknown-root", "door": "c", "against": "serve", "path": "pending_files", "kind": "absent", "base": "0"}
+{"request": "answered-search-unknown-root", "door": "c", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:ada892ecaf417a54"}
+{"request": "answered-search-unknown-root", "door": "c", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "answered-search-unknown-root", "door": "dart", "against": "serve", "path": "pending_files", "kind": "absent", "base": "0"}
+{"request": "answered-search-unknown-root", "door": "dart", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:ada892ecaf417a54"}
+{"request": "answered-search-unknown-root", "door": "dart", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "answered-search-vector-none", "door": "c", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "answered-search-vector-none", "door": "c", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:31ba00e4fb9c66f3"}
+{"request": "answered-search-vector-none", "door": "c", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "answered-search-vector-none", "door": "dart", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "answered-search-vector-none", "door": "dart", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:31ba00e4fb9c66f3"}
+{"request": "answered-search-vector-none", "door": "dart", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "answered-search-vector-none", "door": "mcp", "against": "serve", "path": "answer_policy", "kind": "absent", "base": "sha256:8612a7862151501c"}
+{"request": "answered-search-vector-none", "door": "mcp", "against": "serve", "path": "error", "kind": "extra", "found": "sha256:e5a5d6af4379ba53"}
+{"request": "answered-search-vector-none", "door": "mcp", "against": "serve", "path": "index", "kind": "absent", "base": "sha256:fe39045cbca901f7"}
+{"request": "answered-search-vector-none", "door": "mcp", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "answered-search-vector-none", "door": "mcp", "against": "serve", "path": "query", "kind": "absent", "base": "\"harbor lantern\""}
+{"request": "answered-search-vector-none", "door": "mcp", "against": "serve", "path": "results", "kind": "absent", "base": "0 items []"}
+{"request": "answered-search-vector-none", "door": "mcp", "against": "serve", "path": "retrieval", "kind": "absent", "base": "sha256:c239be56a102186a"}
+{"request": "answered-search-vector-none", "door": "mcp", "against": "serve", "path": "tool", "kind": "absent", "base": "\"search_knowledge\""}
+{"request": "answered-search-vector-none", "door": "mcp", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "answered-search-vector-none", "door": "mcp", "against": "serve", "path": "warnings", "kind": "absent", "base": "1 items sha256:00d24e950ee84d0c"}
+{"request": "answered-search-vector-not-numbers", "door": "mcp", "against": "serve", "path": "answer_policy", "kind": "absent", "base": "sha256:8612a7862151501c"}
+{"request": "answered-search-vector-not-numbers", "door": "mcp", "against": "serve", "path": "error", "kind": "extra", "found": "sha256:e5a5d6af4379ba53"}
+{"request": "answered-search-vector-not-numbers", "door": "mcp", "against": "serve", "path": "index", "kind": "absent", "base": "sha256:fe39045cbca901f7"}
+{"request": "answered-search-vector-not-numbers", "door": "mcp", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "answered-search-vector-not-numbers", "door": "mcp", "against": "serve", "path": "query", "kind": "absent", "base": "\"harbor\""}
+{"request": "answered-search-vector-not-numbers", "door": "mcp", "against": "serve", "path": "results", "kind": "absent", "base": "5 items sha256:568a9421c0b9e050"}
+{"request": "answered-search-vector-not-numbers", "door": "mcp", "against": "serve", "path": "retrieval", "kind": "absent", "base": "sha256:b85336c633e1c134"}
+{"request": "answered-search-vector-not-numbers", "door": "mcp", "against": "serve", "path": "tool", "kind": "absent", "base": "\"search_knowledge\""}
+{"request": "answered-search-vector-not-numbers", "door": "mcp", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "answered-search-vector-not-numbers", "door": "mcp", "against": "serve", "path": "warnings", "kind": "absent", "base": "1 items sha256:00d24e950ee84d0c"}
+{"request": "chunk-hidden", "door": "c", "against": "serve", "path": "chunk_id", "kind": "extra", "found": "\"8a352e7bd7e6406fa711\""}
+{"request": "chunk-hidden", "door": "c", "against": "serve", "path": "error", "kind": "absent", "base": "{\"code\":\"not_found\",\"message\":\"Chunk not found\"}"}
+{"request": "chunk-hidden", "door": "c", "against": "serve", "path": "found", "kind": "extra", "found": "false"}
+{"request": "chunk-hidden", "door": "dart", "against": "serve", "path": "chunk_id", "kind": "extra", "found": "\"8a352e7bd7e6406fa711\""}
+{"request": "chunk-hidden", "door": "dart", "against": "serve", "path": "error", "kind": "absent", "base": "{\"code\":\"not_found\",\"message\":\"Chunk not found\"}"}
+{"request": "chunk-hidden", "door": "dart", "against": "serve", "path": "found", "kind": "extra", "found": "false"}
+{"request": "chunk-read", "door": "c", "against": "serve", "path": "neighbours", "kind": "extra", "found": "{\"next\":null,\"prev\":null}"}
+{"request": "chunk-read", "door": "c", "against": "serve", "path": "root_id", "kind": "extra", "found": "\"shelf\""}
+{"request": "chunk-read", "door": "c", "against": "serve", "path": "section_path", "kind": "extra", "found": "0 items []"}
+{"request": "chunk-read", "door": "dart", "against": "serve", "path": "neighbours", "kind": "extra", "found": "{\"next\":null,\"prev\":null}"}
+{"request": "chunk-read", "door": "dart", "against": "serve", "path": "root_id", "kind": "extra", "found": "\"shelf\""}
+{"request": "chunk-read", "door": "dart", "against": "serve", "path": "section_path", "kind": "extra", "found": "0 items []"}
+{"request": "chunk-read-labels", "door": "c", "against": "serve", "path": "neighbours", "kind": "extra", "found": "{\"next\":null,\"prev\":null}"}
+{"request": "chunk-read-labels", "door": "c", "against": "serve", "path": "root_id", "kind": "extra", "found": "\"loft\""}
+{"request": "chunk-read-labels", "door": "c", "against": "serve", "path": "section_path", "kind": "extra", "found": "1 items [\"Kept\"]"}
+{"request": "chunk-read-labels", "door": "dart", "against": "serve", "path": "neighbours", "kind": "extra", "found": "{\"next\":null,\"prev\":null}"}
+{"request": "chunk-read-labels", "door": "dart", "against": "serve", "path": "root_id", "kind": "extra", "found": "\"loft\""}
+{"request": "chunk-read-labels", "door": "dart", "against": "serve", "path": "section_path", "kind": "extra", "found": "1 items [\"Kept\"]"}
+{"request": "chunk-read-labels", "door": "mcp", "against": "serve", "path": "chunk_id", "kind": "absent", "base": "\"8a352e7bd7e6406fa711\""}
+{"request": "chunk-read-labels", "door": "mcp", "against": "serve", "path": "citation", "kind": "absent", "base": "{\"end_line\":3,\"path\":\"loft/attic/keep.md\",\"start_line\":1}"}
+{"request": "chunk-read-labels", "door": "mcp", "against": "serve", "path": "content", "kind": "absent", "base": "\"# Kept\\n\\nThe tarnoz box holds a harbor lantern under the keepers label.\""}
+{"request": "chunk-read-labels", "door": "mcp", "against": "serve", "path": "error", "kind": "extra", "found": "sha256:e5665b08668b5b2b"}
+{"request": "error-chunk-empty", "door": "c", "against": "serve", "path": "chunk_id", "kind": "extra", "found": "\"\""}
+{"request": "error-chunk-empty", "door": "c", "against": "serve", "path": "error", "kind": "absent", "base": "{\"code\":\"not_found\",\"message\":\"Chunk not found\"}"}
+{"request": "error-chunk-empty", "door": "c", "against": "serve", "path": "found", "kind": "extra", "found": "false"}
+{"request": "error-chunk-empty", "door": "dart", "against": "serve", "path": "chunk_id", "kind": "extra", "found": "\"\""}
+{"request": "error-chunk-empty", "door": "dart", "against": "serve", "path": "error", "kind": "absent", "base": "{\"code\":\"not_found\",\"message\":\"Chunk not found\"}"}
+{"request": "error-chunk-empty", "door": "dart", "against": "serve", "path": "found", "kind": "extra", "found": "false"}
+{"request": "error-chunk-missing", "door": "c", "against": "serve", "path": "error.message", "kind": "value", "base": "\"chunk_id is required\"", "found": "\"ids is required\""}
+{"request": "error-chunk-outside-prefix", "door": "c", "against": "serve", "path": "chunk_id", "kind": "extra", "found": "\"a0f8a7af4876663b6392\""}
+{"request": "error-chunk-outside-prefix", "door": "c", "against": "serve", "path": "error", "kind": "absent", "base": "{\"code\":\"not_found\",\"message\":\"Chunk not found\"}"}
+{"request": "error-chunk-outside-prefix", "door": "c", "against": "serve", "path": "found", "kind": "extra", "found": "false"}
+{"request": "error-chunk-outside-prefix", "door": "dart", "against": "serve", "path": "chunk_id", "kind": "extra", "found": "\"a0f8a7af4876663b6392\""}
+{"request": "error-chunk-outside-prefix", "door": "dart", "against": "serve", "path": "error", "kind": "absent", "base": "{\"code\":\"not_found\",\"message\":\"Chunk not found\"}"}
+{"request": "error-chunk-outside-prefix", "door": "dart", "against": "serve", "path": "found", "kind": "extra", "found": "false"}
+{"request": "error-chunk-outside-roots", "door": "c", "against": "serve", "path": "chunk_id", "kind": "extra", "found": "\"a0f8a7af4876663b6392\""}
+{"request": "error-chunk-outside-roots", "door": "c", "against": "serve", "path": "error", "kind": "absent", "base": "{\"code\":\"not_found\",\"message\":\"Chunk not found\"}"}
+{"request": "error-chunk-outside-roots", "door": "c", "against": "serve", "path": "found", "kind": "extra", "found": "false"}
+{"request": "error-chunk-outside-roots", "door": "dart", "against": "serve", "path": "chunk_id", "kind": "extra", "found": "\"a0f8a7af4876663b6392\""}
+{"request": "error-chunk-outside-roots", "door": "dart", "against": "serve", "path": "error", "kind": "absent", "base": "{\"code\":\"not_found\",\"message\":\"Chunk not found\"}"}
+{"request": "error-chunk-outside-roots", "door": "dart", "against": "serve", "path": "found", "kind": "extra", "found": "false"}
+{"request": "error-chunk-unknown", "door": "c", "against": "serve", "path": "chunk_id", "kind": "extra", "found": "\"no-such-chunk\""}
+{"request": "error-chunk-unknown", "door": "c", "against": "serve", "path": "error", "kind": "absent", "base": "{\"code\":\"not_found\",\"message\":\"Chunk not found\"}"}
+{"request": "error-chunk-unknown", "door": "c", "against": "serve", "path": "found", "kind": "extra", "found": "false"}
+{"request": "error-chunk-unknown", "door": "dart", "against": "serve", "path": "chunk_id", "kind": "extra", "found": "\"no-such-chunk\""}
+{"request": "error-chunk-unknown", "door": "dart", "against": "serve", "path": "error", "kind": "absent", "base": "{\"code\":\"not_found\",\"message\":\"Chunk not found\"}"}
+{"request": "error-chunk-unknown", "door": "dart", "against": "serve", "path": "found", "kind": "extra", "found": "false"}
+{"request": "error-find-mode", "door": "cli", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-find-mode", "door": "cli", "against": "serve", "path": "error.message", "kind": "value", "base": "\"mode must be words, phrase or prefix\"", "found": "sha256:8d8b4b3a6b92e782"}
+{"request": "error-find-no-query", "door": "cli", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-find-no-query", "door": "cli", "against": "serve", "path": "error.message", "kind": "value", "base": "\"query is required\"", "found": "\"searchd: missing argument \\\"<query>\\\" (see searchd --help)\\n\""}
+{"request": "error-find-page-size", "door": "cli", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-find-page-size", "door": "cli", "against": "serve", "path": "error.message", "kind": "value", "base": "\"page_size must be 1..100\"", "found": "\"searchd: invalid value for --page-size: '0' (expected a whole number 1-100)\\n\""}
+{"request": "error-import-json-shape", "door": "dart", "against": "c", "path": "error.code", "kind": "type", "base": "\"internal\"", "found": "null"}
+{"request": "error-import-json-shape", "door": "cli", "against": "c", "path": "error.code", "kind": "type", "base": "\"internal\"", "found": "null"}
+{"request": "error-import-json-shape", "door": "cli", "against": "c", "path": "error.message", "kind": "value", "base": "\"ss_import_json: MissingField\"", "found": "\"error: MissingField\\n\""}
+{"request": "error-index-folder-missing", "door": "cli", "against": "c", "path": "error.message", "kind": "value", "base": "\"ss_index_folder: FileNotFound\"", "found": "sha256:3b7ae0acd82b968b"}
+{"request": "error-list-page-size", "door": "cli", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-list-page-size", "door": "cli", "against": "serve", "path": "error.message", "kind": "value", "base": "\"page_size must be 1..1000\"", "found": "\"searchd: invalid value for --page-size: '0' (expected a whole number 1-1000)\\n\""}
+{"request": "error-list-status", "door": "cli", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-list-status", "door": "cli", "against": "serve", "path": "error.message", "kind": "value", "base": "\"status must be indexed or pending\"", "found": "\"searchd: invalid value for --status: 'lost' (expected indexed or pending)\\n\""}
+{"request": "error-open-missing", "door": "c", "against": "serve", "path": "error.message", "kind": "value", "base": "sha256:5e1c86b52630a563", "found": "\"ss_open: FileNotFound\""}
+{"request": "error-open-missing", "door": "dart", "against": "serve", "path": "error.message", "kind": "value", "base": "sha256:5e1c86b52630a563", "found": "\"ss_open: FileNotFound\""}
+{"request": "error-outline-no-path", "door": "cli", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-outline-no-path", "door": "cli", "against": "serve", "path": "error.message", "kind": "value", "base": "\"path is required\"", "found": "\"searchd: missing argument <path> (see searchd --help)\\n\""}
+{"request": "error-profile-no-path", "door": "cli", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-profile-no-path", "door": "cli", "against": "serve", "path": "error.message", "kind": "value", "base": "\"path is required\"", "found": "\"searchd: missing argument <path> (see searchd --help)\\n\""}
+{"request": "error-scan-case", "door": "cli", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-scan-case", "door": "cli", "against": "serve", "path": "error.message", "kind": "value", "base": "\"case must be sensitive, insensitive or smart\"", "found": "sha256:0efc6138315418cc"}
+{"request": "error-scan-context", "door": "cli", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-scan-context", "door": "cli", "against": "serve", "path": "error.message", "kind": "value", "base": "\"context_lines must be 0..20\"", "found": "\"searchd: invalid value for --context: '1000' (expected a whole number 0-20)\\n\""}
+{"request": "error-scan-no-pattern", "door": "cli", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-scan-no-pattern", "door": "cli", "against": "serve", "path": "error.message", "kind": "value", "base": "\"pattern is required\"", "found": "\"searchd: missing argument \\\"<pattern>\\\" (see searchd --help)\\n\""}
+{"request": "error-scan-page-size", "door": "cli", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-scan-page-size", "door": "cli", "against": "serve", "path": "error.message", "kind": "value", "base": "\"page_size must be 1..100\"", "found": "sha256:28c365ad077b1c58"}
+{"request": "error-search-candidate-below-top-k", "door": "c", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-search-candidate-below-top-k", "door": "c", "against": "serve", "path": "error.message", "kind": "value", "base": "\"candidate_k must be top_k..10000\"", "found": "\"ss_query: InvalidCandidateDepth\""}
+{"request": "error-search-candidate-below-top-k", "door": "dart", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-search-candidate-below-top-k", "door": "dart", "against": "serve", "path": "error.message", "kind": "value", "base": "\"candidate_k must be top_k..10000\"", "found": "\"ss_query: InvalidCandidateDepth\""}
+{"request": "error-search-candidate-k", "door": "c", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-search-candidate-k", "door": "c", "against": "serve", "path": "error.message", "kind": "value", "base": "\"candidate_k must be a positive integer\"", "found": "\"ss_query: InvalidCandidateDepth\""}
+{"request": "error-search-candidate-k", "door": "dart", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-search-candidate-k", "door": "dart", "against": "serve", "path": "error.message", "kind": "value", "base": "\"candidate_k must be a positive integer\"", "found": "\"ss_query: InvalidCandidateDepth\""}
+{"request": "error-search-collapse", "door": "c", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-search-collapse", "door": "c", "against": "serve", "path": "error.message", "kind": "value", "base": "\"collapse must be none or exact\"", "found": "\"ss_query: collapse must be none or exact (InvalidCollapse)\""}
+{"request": "error-search-collapse", "door": "cli", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-search-collapse", "door": "cli", "against": "serve", "path": "error.message", "kind": "value", "base": "\"collapse must be none or exact\"", "found": "\"searchd: invalid value for --collapse: 'some' (expected none or exact)\\n\""}
+{"request": "error-search-field", "door": "c", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-search-field", "door": "c", "against": "serve", "path": "error.message", "kind": "value", "base": "\"search_field must be content, filename or both\"", "found": "\"ss_query: InvalidSearchField\""}
+{"request": "error-search-field", "door": "cli", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-search-field", "door": "cli", "against": "serve", "path": "error.message", "kind": "value", "base": "\"search_field must be content, filename or both\"", "found": "sha256:642df4e067d1317d"}
+{"request": "error-search-filename-hybrid", "door": "c", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-search-filename-hybrid", "door": "c", "against": "serve", "path": "error.message", "kind": "value", "base": "\"filename search requires explicit lexical retrieval_mode\"", "found": "\"ss_query: FilenameSearchRequiresLexical\""}
+{"request": "error-search-filename-hybrid", "door": "dart", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-search-filename-hybrid", "door": "dart", "against": "serve", "path": "error.message", "kind": "value", "base": "\"filename search requires explicit lexical retrieval_mode\"", "found": "sha256:036d2711b8fb0f4d"}
+{"request": "error-search-filename-hybrid", "door": "cli", "against": "serve", "path": "answer_policy", "kind": "extra", "found": "sha256:18fd547b607b07cc"}
+{"request": "error-search-filename-hybrid", "door": "cli", "against": "serve", "path": "error", "kind": "absent", "base": "sha256:199aa39ac2464df1"}
+{"request": "error-search-filename-hybrid", "door": "cli", "against": "serve", "path": "index", "kind": "extra", "found": "sha256:fe39045cbca901f7"}
+{"request": "error-search-filename-hybrid", "door": "cli", "against": "serve", "path": "pending_files", "kind": "extra", "found": "1"}
+{"request": "error-search-filename-hybrid", "door": "cli", "against": "serve", "path": "query", "kind": "extra", "found": "\"harbor lantern\""}
+{"request": "error-search-filename-hybrid", "door": "cli", "against": "serve", "path": "results", "kind": "extra", "found": "2 items sha256:fa752e75b884fba8"}
+{"request": "error-search-filename-hybrid", "door": "cli", "against": "serve", "path": "retrieval", "kind": "extra", "found": "sha256:c6959eab01e922e1"}
+{"request": "error-search-filename-hybrid", "door": "cli", "against": "serve", "path": "tool", "kind": "extra", "found": "\"search_knowledge\""}
+{"request": "error-search-filename-hybrid", "door": "cli", "against": "serve", "path": "truncated", "kind": "extra", "found": "false"}
+{"request": "error-search-filename-hybrid", "door": "cli", "against": "serve", "path": "warnings", "kind": "extra", "found": "0 items []"}
+{"request": "error-search-mode", "door": "c", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-search-mode", "door": "c", "against": "serve", "path": "error.message", "kind": "value", "base": "\"retrieval_mode must be lexical, vector or hybrid\"", "found": "\"ss_query: InvalidRetrievalMode\""}
+{"request": "error-search-no-filename-channel", "door": "c", "against": "serve", "path": "error.code", "kind": "type", "base": "\"capacity\"", "found": "null"}
+{"request": "error-search-no-filename-channel", "door": "c", "against": "serve", "path": "error.message", "kind": "value", "base": "sha256:fedacfde651f2ffc", "found": "\"ss_query: FilenameIndexUnavailable\""}
+{"request": "error-search-no-filename-channel", "door": "dart", "against": "serve", "path": "error.code", "kind": "type", "base": "\"capacity\"", "found": "null"}
+{"request": "error-search-no-filename-channel", "door": "dart", "against": "serve", "path": "error.message", "kind": "value", "base": "sha256:fedacfde651f2ffc", "found": "\"ss_query: FilenameIndexUnavailable\""}
+{"request": "error-search-no-filename-channel", "door": "cli", "against": "serve", "path": "error.code", "kind": "type", "base": "\"capacity\"", "found": "null"}
+{"request": "error-search-no-filename-channel", "door": "cli", "against": "serve", "path": "error.message", "kind": "value", "base": "sha256:fedacfde651f2ffc", "found": "sha256:6684086764c52083"}
+{"request": "error-search-not-utf8", "door": "c", "against": "serve", "path": "error.code", "kind": "type", "base": "-32700", "found": "null"}
+{"request": "error-search-not-utf8", "door": "c", "against": "serve", "path": "error.message", "kind": "value", "base": "\"Parse error\"", "found": "\"ss_query: query_text is not valid UTF-8 (SS_ERR_INVALID_ARGUMENT)\""}
+{"request": "error-search-not-utf8", "door": "cli", "against": "serve", "path": "error.code", "kind": "type", "base": "-32700", "found": "null"}
+{"request": "error-search-not-utf8", "door": "cli", "against": "serve", "path": "error.message", "kind": "value", "base": "\"Parse error\"", "found": "\"searchd: invalid value for query text (not valid UTF-8)\\n\""}
+{"request": "error-search-per-file", "door": "c", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-search-per-file", "door": "c", "against": "serve", "path": "error.message", "kind": "value", "base": "\"per_file must be 1..5\"", "found": "\"ss_query: per_file must be 1..5 (InvalidPerFile)\""}
+{"request": "error-search-per-file", "door": "dart", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-search-per-file", "door": "dart", "against": "serve", "path": "error.message", "kind": "value", "base": "\"per_file must be 1..5\"", "found": "\"ss_query: per_file must be 1..5 (InvalidPerFile)\""}
+{"request": "error-search-per-file", "door": "cli", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-search-per-file", "door": "cli", "against": "serve", "path": "error.message", "kind": "value", "base": "\"per_file must be 1..5\"", "found": "\"searchd: invalid value for --per-file: '9' (expected a whole number 1-5)\\n\""}
+{"request": "error-search-top-k-large", "door": "c", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-search-top-k-large", "door": "c", "against": "serve", "path": "error.message", "kind": "value", "base": "\"top_k must be 1..100\"", "found": "\"ss_query: InvalidTopK\""}
+{"request": "error-search-top-k-large", "door": "dart", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-search-top-k-large", "door": "dart", "against": "serve", "path": "error.message", "kind": "value", "base": "\"top_k must be 1..100\"", "found": "\"ss_query: InvalidTopK\""}
+{"request": "error-search-top-k-large", "door": "cli", "against": "serve", "path": "analyzer_id", "kind": "extra", "found": "\"analyzer-v2\""}
+{"request": "error-search-top-k-large", "door": "cli", "against": "serve", "path": "error", "kind": "absent", "base": "{\"code\":\"invalid_argument\",\"message\":\"top_k must be 1..100\"}"}
+{"request": "error-search-top-k-large", "door": "cli", "against": "serve", "path": "query", "kind": "extra", "found": "\"harbor lantern\""}
+{"request": "error-search-top-k-large", "door": "cli", "against": "serve", "path": "results", "kind": "extra", "found": "9 items sha256:be1c58dcc89f3263"}
+{"request": "error-search-top-k-large", "door": "cli", "against": "serve", "path": "warnings", "kind": "extra", "found": "0 items []"}
+{"request": "error-search-top-k-zero", "door": "c", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-search-top-k-zero", "door": "c", "against": "serve", "path": "error.message", "kind": "value", "base": "\"top_k must be a positive integer\"", "found": "\"ss_query: InvalidTopK\""}
+{"request": "error-search-top-k-zero", "door": "dart", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-search-top-k-zero", "door": "dart", "against": "serve", "path": "error.message", "kind": "value", "base": "\"top_k must be a positive integer\"", "found": "\"ss_query: InvalidTopK\""}
+{"request": "error-search-top-k-zero", "door": "cli", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-search-top-k-zero", "door": "cli", "against": "serve", "path": "error.message", "kind": "value", "base": "\"top_k must be a positive integer\"", "found": "\"searchd: invalid value for --top-k: '0' (expected a positive whole number)\\n\""}
+{"request": "error-search-unknown-argument", "door": "c", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-search-unknown-argument", "door": "c", "against": "serve", "path": "error.message", "kind": "value", "base": "\"unknown field \\\"colour\\\"\"", "found": "\"ss_query: UnknownField\""}
+{"request": "error-span-context", "door": "cli", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-span-context", "door": "cli", "against": "serve", "path": "error.message", "kind": "value", "base": "\"context_lines must be 0..20\"", "found": "\"searchd: invalid value for --context: '1000' (expected a whole number 0-20)\\n\""}
+{"request": "error-span-order", "door": "cli", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-span-order", "door": "cli", "against": "serve", "path": "error.message", "kind": "value", "base": "\"need 1 <= start_line <= end_line\"", "found": "\"searchd: invalid value for read-span <end> (must be at least <start>)\\n\""}
+{"request": "error-span-zero", "door": "cli", "against": "serve", "path": "error.code", "kind": "type", "base": "\"invalid_argument\"", "found": "null"}
+{"request": "error-span-zero", "door": "cli", "against": "serve", "path": "error.message", "kind": "value", "base": "\"need 1 <= start_line <= end_line\"", "found": "sha256:98a6340e952f0273"}
+{"request": "error-unknown-operation", "door": "mcp", "against": "serve", "path": "error.code", "kind": "type", "base": "-32601", "found": "\"invalid_argument\""}
+{"request": "error-unknown-operation", "door": "mcp", "against": "serve", "path": "error.message", "kind": "value", "base": "\"Method not found\"", "found": "\"Unknown tool: no_such_operation\""}
+{"request": "error-unknown-operation", "door": "mcp", "against": "serve", "path": "error.server_prefix", "kind": "absent", "base": "\"Invalid params: \""}
+{"request": "error-unknown-operation", "door": "cli", "against": "serve", "path": "error.code", "kind": "type", "base": "-32601", "found": "null"}
+{"request": "error-unknown-operation", "door": "cli", "against": "serve", "path": "error.message", "kind": "value", "base": "\"Method not found\"", "found": "\"searchd: unknown command 'no_such_operation'; try searchd --help\\n\""}
+{"request": "find-labels", "door": "mcp", "against": "serve", "path": "coverage", "kind": "absent", "base": "{\"files\":1,\"sections\":1}"}
+{"request": "find-labels", "door": "mcp", "against": "serve", "path": "empty", "kind": "absent", "base": "false"}
+{"request": "find-labels", "door": "mcp", "against": "serve", "path": "error", "kind": "extra", "found": "sha256:e5665b08668b5b2b"}
+{"request": "find-labels", "door": "mcp", "against": "serve", "path": "exact_match", "kind": "absent", "base": "null"}
+{"request": "find-labels", "door": "mcp", "against": "serve", "path": "files", "kind": "absent", "base": "1 items [{\"hits\":1,\"path\":\"attic/keep.md\",\"root_id\":\"loft\"}]"}
+{"request": "find-labels", "door": "mcp", "against": "serve", "path": "generation", "kind": "absent", "base": "1"}
+{"request": "find-labels", "door": "mcp", "against": "serve", "path": "hits", "kind": "absent", "base": "1 items sha256:8ecef63cccf4ddef"}
+{"request": "find-labels", "door": "mcp", "against": "serve", "path": "next_cursor", "kind": "absent", "base": "null"}
+{"request": "find-labels", "door": "mcp", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "find-labels", "door": "mcp", "against": "serve", "path": "request", "kind": "absent", "base": "sha256:e95cdd3c16bd82be"}
+{"request": "find-labels", "door": "mcp", "against": "serve", "path": "scope", "kind": "absent", "base": "{\"labels_applied\":true,\"roots\":[\"shelf\",\"loft\"]}"}
+{"request": "find-labels", "door": "mcp", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "find-labels", "door": "mcp", "against": "serve", "path": "warnings", "kind": "absent", "base": "0 items []"}
+{"request": "folder-profile-labels", "door": "mcp", "against": "serve", "path": "copies", "kind": "absent", "base": "{\"files\":2,\"groups\":1}"}
+{"request": "folder-profile-labels", "door": "mcp", "against": "serve", "path": "dates", "kind": "absent", "base": "{\"earliest\":\"2026-03-04\",\"files\":1,\"latest\":\"2026-03-04\"}"}
+{"request": "folder-profile-labels", "door": "mcp", "against": "serve", "path": "error", "kind": "extra", "found": "sha256:e5665b08668b5b2b"}
+{"request": "folder-profile-labels", "door": "mcp", "against": "serve", "path": "files", "kind": "absent", "base": "11"}
+{"request": "folder-profile-labels", "door": "mcp", "against": "serve", "path": "folders", "kind": "absent", "base": "3 items sha256:0c16ff21bbd6a65a"}
+{"request": "folder-profile-labels", "door": "mcp", "against": "serve", "path": "generation", "kind": "absent", "base": "1"}
+{"request": "folder-profile-labels", "door": "mcp", "against": "serve", "path": "kinds", "kind": "absent", "base": "sha256:33a3f95913a9f383"}
+{"request": "folder-profile-labels", "door": "mcp", "against": "serve", "path": "not_profiled", "kind": "absent", "base": "1"}
+{"request": "folder-profile-labels", "door": "mcp", "against": "serve", "path": "request", "kind": "absent", "base": "{\"path_prefix\":null,\"roots\":null}"}
+{"request": "folder-profile-labels", "door": "mcp", "against": "serve", "path": "scope", "kind": "absent", "base": "{\"labels_applied\":true,\"roots\":[\"shelf\",\"loft\"]}"}
+{"request": "folder-profile-labels", "door": "mcp", "against": "serve", "path": "scripts", "kind": "absent", "base": "2 items [{\"files\":10,\"script\":\"Latin\"},{\"files\":1,\"script\":\"Tamil\"}]"}
+{"request": "folder-profile-labels", "door": "mcp", "against": "serve", "path": "terms", "kind": "absent", "base": "20 items sha256:4eb2099d9230fecd"}
+{"request": "folder-profile-labels", "door": "mcp", "against": "serve", "path": "warnings", "kind": "absent", "base": "1 items sha256:59b980ebec78433e"}
+{"request": "import-json", "door": "cli", "against": "c", "path": "cli_stderr", "kind": "extra", "found": "\"imported generation 3: documents=1 terms=4 postings=4 vector_dimensions=0\\n\""}
+{"request": "import-json", "door": "cli", "against": "c", "path": "cli_stdout", "kind": "extra", "found": "\"\""}
+{"request": "import-json", "door": "cli", "against": "c", "path": "generation", "kind": "absent", "base": "3"}
+{"request": "index-folder", "door": "cli", "against": "c", "path": "added", "kind": "absent", "base": "9"}
+{"request": "index-folder", "door": "cli", "against": "c", "path": "analyzer_id", "kind": "absent", "base": "\"analyzer-v2\""}
+{"request": "index-folder", "door": "cli", "against": "c", "path": "budget_exhausted", "kind": "absent", "base": "0"}
+{"request": "index-folder", "door": "cli", "against": "c", "path": "changed", "kind": "absent", "base": "0"}
+{"request": "index-folder", "door": "cli", "against": "c", "path": "cli_stdout", "kind": "extra", "found": "sha256:441c7c9f5f0a3965"}
+{"request": "index-folder", "door": "cli", "against": "c", "path": "documents", "kind": "absent", "base": "11"}
+{"request": "index-folder", "door": "cli", "against": "c", "path": "generation", "kind": "absent", "base": "1"}
+{"request": "index-folder", "door": "cli", "against": "c", "path": "not_read", "kind": "absent", "base": "{}"}
+{"request": "index-folder", "door": "cli", "against": "c", "path": "postings", "kind": "absent", "base": "81"}
+{"request": "index-folder", "door": "cli", "against": "c", "path": "removed", "kind": "absent", "base": "0"}
+{"request": "index-folder", "door": "cli", "against": "c", "path": "terms", "kind": "absent", "base": "54"}
+{"request": "index-folder", "door": "cli", "against": "c", "path": "too_large", "kind": "absent", "base": "0"}
+{"request": "index-folder", "door": "cli", "against": "c", "path": "too_large_paths", "kind": "absent", "base": "0 items []"}
+{"request": "index-folder", "door": "cli", "against": "c", "path": "unchanged", "kind": "absent", "base": "0"}
+{"request": "index-folder", "door": "cli", "against": "c", "path": "unreadable", "kind": "absent", "base": "0"}
+{"request": "index-folder", "door": "cli", "against": "c", "path": "unreadable_paths", "kind": "absent", "base": "0 items []"}
+{"request": "list-scoped", "door": "mcp", "against": "serve", "path": "error", "kind": "extra", "found": "sha256:e5665b08668b5b2b"}
+{"request": "list-scoped", "door": "mcp", "against": "serve", "path": "files", "kind": "absent", "base": "2 items sha256:30375abbcb5d90ef"}
+{"request": "list-scoped", "door": "mcp", "against": "serve", "path": "generation", "kind": "absent", "base": "1"}
+{"request": "list-scoped", "door": "mcp", "against": "serve", "path": "next_cursor", "kind": "absent", "base": "null"}
+{"request": "list-scoped", "door": "mcp", "against": "serve", "path": "request", "kind": "absent", "base": "sha256:ce123598dee9d061"}
+{"request": "list-scoped", "door": "mcp", "against": "serve", "path": "scope", "kind": "absent", "base": "{\"labels_applied\":true,\"roots\":[\"shelf\",\"loft\"]}"}
+{"request": "list-scoped", "door": "mcp", "against": "serve", "path": "total", "kind": "absent", "base": "2"}
+{"request": "list-scoped", "door": "mcp", "against": "serve", "path": "warnings", "kind": "absent", "base": "0 items []"}
+{"request": "list-sources-labels", "door": "mcp", "against": "serve", "path": "count", "kind": "absent", "base": "11"}
+{"request": "list-sources-labels", "door": "mcp", "against": "serve", "path": "error", "kind": "extra", "found": "sha256:e5665b08668b5b2b"}
+{"request": "list-sources-labels", "door": "mcp", "against": "serve", "path": "sources", "kind": "absent", "base": "11 items sha256:99e1500a4c8a768e"}
+{"request": "search-both", "door": "c", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:3b024e5cb8c4d9d1"}
+{"request": "search-both", "door": "dart", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-both", "door": "dart", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:3b024e5cb8c4d9d1"}
+{"request": "search-both", "door": "dart", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-both", "door": "dart", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Lantern list\"]"}
+{"request": "search-both", "door": "dart", "against": "serve", "path": "results[1].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-both", "door": "dart", "against": "serve", "path": "results[1].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-both", "door": "dart", "against": "serve", "path": "results[2].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-both", "door": "dart", "against": "serve", "path": "results[2].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-both", "door": "dart", "against": "serve", "path": "results[3].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-both", "door": "dart", "against": "serve", "path": "results[3].section_path", "kind": "absent", "base": "1 items [\"Signs\"]"}
+{"request": "search-both", "door": "dart", "against": "serve", "path": "results[4].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-both", "door": "dart", "against": "serve", "path": "results[4].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-both", "door": "dart", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-candidate-k", "door": "c", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-candidate-k", "door": "c", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:22e07d6281ee721d"}
+{"request": "search-candidate-k", "door": "c", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-candidate-k", "door": "c", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Lantern list\"]"}
+{"request": "search-candidate-k", "door": "c", "against": "serve", "path": "results[1].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-candidate-k", "door": "c", "against": "serve", "path": "results[1].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-candidate-k", "door": "c", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-candidate-k", "door": "dart", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-candidate-k", "door": "dart", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:22e07d6281ee721d"}
+{"request": "search-candidate-k", "door": "dart", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-candidate-k", "door": "dart", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Lantern list\"]"}
+{"request": "search-candidate-k", "door": "dart", "against": "serve", "path": "results[1].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-candidate-k", "door": "dart", "against": "serve", "path": "results[1].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-candidate-k", "door": "dart", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-candidate-k-one", "door": "c", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-candidate-k-one", "door": "c", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:7fdd88808554a951"}
+{"request": "search-candidate-k-one", "door": "c", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-candidate-k-one", "door": "c", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-candidate-k-one", "door": "c", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-candidate-k-one", "door": "dart", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-candidate-k-one", "door": "dart", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:7fdd88808554a951"}
+{"request": "search-candidate-k-one", "door": "dart", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-candidate-k-one", "door": "dart", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-candidate-k-one", "door": "dart", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-collapse", "door": "c", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-collapse", "door": "c", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:e6b98f9b1366c7e8"}
+{"request": "search-collapse", "door": "c", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-collapse", "door": "c", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Copy\"]"}
+{"request": "search-collapse", "door": "c", "against": "serve", "path": "results[1].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-collapse", "door": "c", "against": "serve", "path": "results[1].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-collapse", "door": "c", "against": "serve", "path": "results[2].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-collapse", "door": "c", "against": "serve", "path": "results[2].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-collapse", "door": "c", "against": "serve", "path": "results[3].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-collapse", "door": "c", "against": "serve", "path": "results[3].section_path", "kind": "absent", "base": "2 items [\"Harbor ledger\",\"Spill\"]"}
+{"request": "search-collapse", "door": "c", "against": "serve", "path": "results[4].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-collapse", "door": "c", "against": "serve", "path": "results[4].section_path", "kind": "absent", "base": "1 items [\"Lantern list\"]"}
+{"request": "search-collapse", "door": "c", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-collapse", "door": "dart", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-collapse", "door": "dart", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:e6b98f9b1366c7e8"}
+{"request": "search-collapse", "door": "dart", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-collapse", "door": "dart", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Copy\"]"}
+{"request": "search-collapse", "door": "dart", "against": "serve", "path": "results[1].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-collapse", "door": "dart", "against": "serve", "path": "results[1].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-collapse", "door": "dart", "against": "serve", "path": "results[2].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-collapse", "door": "dart", "against": "serve", "path": "results[2].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-collapse", "door": "dart", "against": "serve", "path": "results[3].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-collapse", "door": "dart", "against": "serve", "path": "results[3].section_path", "kind": "absent", "base": "2 items [\"Harbor ledger\",\"Spill\"]"}
+{"request": "search-collapse", "door": "dart", "against": "serve", "path": "results[4].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-collapse", "door": "dart", "against": "serve", "path": "results[4].section_path", "kind": "absent", "base": "1 items [\"Lantern list\"]"}
+{"request": "search-collapse", "door": "dart", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-collapse", "door": "cli", "against": "serve", "path": "analyzer_id", "kind": "extra", "found": "\"analyzer-v2\""}
+{"request": "search-collapse", "door": "cli", "against": "serve", "path": "answer_policy", "kind": "absent", "base": "sha256:8612a7862151501c"}
+{"request": "search-collapse", "door": "cli", "against": "serve", "path": "index", "kind": "absent", "base": "sha256:fe39045cbca901f7"}
+{"request": "search-collapse", "door": "cli", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-collapse", "door": "cli", "against": "serve", "path": "results[0].ranking.lexical.rank", "kind": "absent", "base": "1"}
+{"request": "search-collapse", "door": "cli", "against": "serve", "path": "results[0].ranking.vector", "kind": "absent", "base": "{\"rank\":null,\"score\":0}"}
+{"request": "search-collapse", "door": "cli", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-collapse", "door": "cli", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Copy\"]"}
+{"request": "search-collapse", "door": "cli", "against": "serve", "path": "results[1].ranking.lexical.rank", "kind": "absent", "base": "3"}
+{"request": "search-collapse", "door": "cli", "against": "serve", "path": "results[1].ranking.title", "kind": "absent", "base": "{\"score\":1.4154869318008423}"}
+{"request": "search-collapse", "door": "cli", "against": "serve", "path": "results[1].ranking.vector", "kind": "absent", "base": "{\"rank\":null,\"score\":0}"}
+{"request": "search-collapse", "door": "cli", "against": "serve", "path": "results[1].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-collapse", "door": "cli", "against": "serve", "path": "results[1].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-collapse", "door": "cli", "against": "serve", "path": "results[2].ranking.lexical.rank", "kind": "absent", "base": "4"}
+{"request": "search-collapse", "door": "cli", "against": "serve", "path": "results[2].ranking.vector", "kind": "absent", "base": "{\"rank\":null,\"score\":0}"}
+{"request": "search-collapse", "door": "cli", "against": "serve", "path": "results[2].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-collapse", "door": "cli", "against": "serve", "path": "results[2].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-collapse", "door": "cli", "against": "serve", "path": "results[3].ranking.lexical.rank", "kind": "absent", "base": "5"}
+{"request": "search-collapse", "door": "cli", "against": "serve", "path": "results[3].ranking.vector", "kind": "absent", "base": "{\"rank\":null,\"score\":0}"}
+{"request": "search-collapse", "door": "cli", "against": "serve", "path": "results[3].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-collapse", "door": "cli", "against": "serve", "path": "results[3].section_path", "kind": "absent", "base": "2 items [\"Harbor ledger\",\"Spill\"]"}
+{"request": "search-collapse", "door": "cli", "against": "serve", "path": "results[4].ranking.lexical.rank", "kind": "absent", "base": "6"}
+{"request": "search-collapse", "door": "cli", "against": "serve", "path": "results[4].ranking.vector", "kind": "absent", "base": "{\"rank\":null,\"score\":0}"}
+{"request": "search-collapse", "door": "cli", "against": "serve", "path": "results[4].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-collapse", "door": "cli", "against": "serve", "path": "results[4].section_path", "kind": "absent", "base": "1 items [\"Lantern list\"]"}
+{"request": "search-collapse", "door": "cli", "against": "serve", "path": "retrieval", "kind": "absent", "base": "sha256:7e7ddf0c48d87966"}
+{"request": "search-collapse", "door": "cli", "against": "serve", "path": "tool", "kind": "absent", "base": "\"search_knowledge\""}
+{"request": "search-collapse", "door": "cli", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-empty", "door": "c", "against": "serve", "path": "answer_policy", "kind": "extra", "found": "sha256:8612a7862151501c"}
+{"request": "search-empty", "door": "c", "against": "serve", "path": "error", "kind": "absent", "base": "{\"code\":\"invalid_argument\",\"message\":\"query must not be empty\"}"}
+{"request": "search-empty", "door": "c", "against": "serve", "path": "index", "kind": "extra", "found": "sha256:fe39045cbca901f7"}
+{"request": "search-empty", "door": "c", "against": "serve", "path": "query", "kind": "extra", "found": "\"\""}
+{"request": "search-empty", "door": "c", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:ada892ecaf417a54"}
+{"request": "search-empty", "door": "c", "against": "serve", "path": "results", "kind": "extra", "found": "0 items []"}
+{"request": "search-empty", "door": "c", "against": "serve", "path": "retrieval", "kind": "extra", "found": "sha256:7e7ddf0c48d87966"}
+{"request": "search-empty", "door": "c", "against": "serve", "path": "tool", "kind": "extra", "found": "\"search_knowledge\""}
+{"request": "search-empty", "door": "c", "against": "serve", "path": "warnings", "kind": "extra", "found": "1 items sha256:386881f99f7443ee"}
+{"request": "search-empty", "door": "dart", "against": "serve", "path": "answer_policy", "kind": "extra", "found": "sha256:8612a7862151501c"}
+{"request": "search-empty", "door": "dart", "against": "serve", "path": "error", "kind": "absent", "base": "{\"code\":\"invalid_argument\",\"message\":\"query must not be empty\"}"}
+{"request": "search-empty", "door": "dart", "against": "serve", "path": "index", "kind": "extra", "found": "sha256:fe39045cbca901f7"}
+{"request": "search-empty", "door": "dart", "against": "serve", "path": "query", "kind": "extra", "found": "\"\""}
+{"request": "search-empty", "door": "dart", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:ada892ecaf417a54"}
+{"request": "search-empty", "door": "dart", "against": "serve", "path": "results", "kind": "extra", "found": "0 items []"}
+{"request": "search-empty", "door": "dart", "against": "serve", "path": "retrieval", "kind": "extra", "found": "sha256:7e7ddf0c48d87966"}
+{"request": "search-empty", "door": "dart", "against": "serve", "path": "tool", "kind": "extra", "found": "\"search_knowledge\""}
+{"request": "search-empty", "door": "dart", "against": "serve", "path": "warnings", "kind": "extra", "found": "1 items sha256:386881f99f7443ee"}
+{"request": "search-empty", "door": "cli", "against": "serve", "path": "analyzer_id", "kind": "extra", "found": "\"analyzer-v2\""}
+{"request": "search-empty", "door": "cli", "against": "serve", "path": "error", "kind": "absent", "base": "{\"code\":\"invalid_argument\",\"message\":\"query must not be empty\"}"}
+{"request": "search-empty", "door": "cli", "against": "serve", "path": "query", "kind": "extra", "found": "\"\""}
+{"request": "search-empty", "door": "cli", "against": "serve", "path": "results", "kind": "extra", "found": "0 items []"}
+{"request": "search-empty", "door": "cli", "against": "serve", "path": "warnings", "kind": "extra", "found": "1 items sha256:386881f99f7443ee"}
+{"request": "search-filename", "door": "c", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:50e8f535217eef77"}
+{"request": "search-filename", "door": "dart", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-filename", "door": "dart", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:50e8f535217eef77"}
+{"request": "search-filename", "door": "dart", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-filename", "door": "dart", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Lantern list\"]"}
+{"request": "search-filename", "door": "dart", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-four-byte", "door": "c", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-four-byte", "door": "c", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:ada892ecaf417a54"}
+{"request": "search-four-byte", "door": "c", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-four-byte", "door": "c", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Signs\"]"}
+{"request": "search-four-byte", "door": "c", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-four-byte", "door": "dart", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-four-byte", "door": "dart", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:ada892ecaf417a54"}
+{"request": "search-four-byte", "door": "dart", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-four-byte", "door": "dart", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Signs\"]"}
+{"request": "search-four-byte", "door": "dart", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-four-byte", "door": "cli", "against": "serve", "path": "analyzer_id", "kind": "extra", "found": "\"analyzer-v2\""}
+{"request": "search-four-byte", "door": "cli", "against": "serve", "path": "answer_policy", "kind": "absent", "base": "sha256:8612a7862151501c"}
+{"request": "search-four-byte", "door": "cli", "against": "serve", "path": "index", "kind": "absent", "base": "sha256:fe39045cbca901f7"}
+{"request": "search-four-byte", "door": "cli", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-four-byte", "door": "cli", "against": "serve", "path": "results[0].ranking.lexical.rank", "kind": "absent", "base": "1"}
+{"request": "search-four-byte", "door": "cli", "against": "serve", "path": "results[0].ranking.vector", "kind": "absent", "base": "{\"rank\":null,\"score\":0}"}
+{"request": "search-four-byte", "door": "cli", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-four-byte", "door": "cli", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Signs\"]"}
+{"request": "search-four-byte", "door": "cli", "against": "serve", "path": "retrieval", "kind": "absent", "base": "sha256:7e7ddf0c48d87966"}
+{"request": "search-four-byte", "door": "cli", "against": "serve", "path": "tool", "kind": "absent", "base": "\"search_knowledge\""}
+{"request": "search-four-byte", "door": "cli", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-hybrid", "door": "c", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-hybrid", "door": "c", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:c2b2857ce4b91974"}
+{"request": "search-hybrid", "door": "c", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-hybrid", "door": "c", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Lantern list\"]"}
+{"request": "search-hybrid", "door": "c", "against": "serve", "path": "results[1].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-hybrid", "door": "c", "against": "serve", "path": "results[1].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-hybrid", "door": "c", "against": "serve", "path": "results[2].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-hybrid", "door": "c", "against": "serve", "path": "results[2].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-hybrid", "door": "c", "against": "serve", "path": "results[3].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-hybrid", "door": "c", "against": "serve", "path": "results[3].section_path", "kind": "absent", "base": "1 items [\"Signs\"]"}
+{"request": "search-hybrid", "door": "c", "against": "serve", "path": "results[4].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-hybrid", "door": "c", "against": "serve", "path": "results[4].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-hybrid", "door": "c", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-hybrid", "door": "dart", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-hybrid", "door": "dart", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:c2b2857ce4b91974"}
+{"request": "search-hybrid", "door": "dart", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-hybrid", "door": "dart", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Lantern list\"]"}
+{"request": "search-hybrid", "door": "dart", "against": "serve", "path": "results[1].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-hybrid", "door": "dart", "against": "serve", "path": "results[1].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-hybrid", "door": "dart", "against": "serve", "path": "results[2].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-hybrid", "door": "dart", "against": "serve", "path": "results[2].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-hybrid", "door": "dart", "against": "serve", "path": "results[3].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-hybrid", "door": "dart", "against": "serve", "path": "results[3].section_path", "kind": "absent", "base": "1 items [\"Signs\"]"}
+{"request": "search-hybrid", "door": "dart", "against": "serve", "path": "results[4].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-hybrid", "door": "dart", "against": "serve", "path": "results[4].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-hybrid", "door": "dart", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-hybrid", "door": "cli", "against": "serve", "path": "analyzer_id", "kind": "extra", "found": "\"analyzer-v2\""}
+{"request": "search-hybrid", "door": "cli", "against": "serve", "path": "answer_policy", "kind": "absent", "base": "sha256:8612a7862151501c"}
+{"request": "search-hybrid", "door": "cli", "against": "serve", "path": "index", "kind": "absent", "base": "sha256:fe39045cbca901f7"}
+{"request": "search-hybrid", "door": "cli", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-hybrid", "door": "cli", "against": "serve", "path": "results[0].ranking.lexical.rank", "kind": "absent", "base": "1"}
+{"request": "search-hybrid", "door": "cli", "against": "serve", "path": "results[0].ranking.title", "kind": "absent", "base": "{\"score\":2.123230218887329}"}
+{"request": "search-hybrid", "door": "cli", "against": "serve", "path": "results[0].ranking.vector", "kind": "absent", "base": "{\"rank\":null,\"score\":0}"}
+{"request": "search-hybrid", "door": "cli", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-hybrid", "door": "cli", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Lantern list\"]"}
+{"request": "search-hybrid", "door": "cli", "against": "serve", "path": "results[1].ranking.lexical.rank", "kind": "absent", "base": "2"}
+{"request": "search-hybrid", "door": "cli", "against": "serve", "path": "results[1].ranking.title", "kind": "absent", "base": "{\"score\":2.123230218887329}"}
+{"request": "search-hybrid", "door": "cli", "against": "serve", "path": "results[1].ranking.vector", "kind": "absent", "base": "{\"rank\":null,\"score\":0}"}
+{"request": "search-hybrid", "door": "cli", "against": "serve", "path": "results[1].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-hybrid", "door": "cli", "against": "serve", "path": "results[1].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-hybrid", "door": "cli", "against": "serve", "path": "results[2].ranking.lexical.rank", "kind": "absent", "base": "3"}
+{"request": "search-hybrid", "door": "cli", "against": "serve", "path": "results[2].ranking.vector", "kind": "absent", "base": "{\"rank\":null,\"score\":0}"}
+{"request": "search-hybrid", "door": "cli", "against": "serve", "path": "results[2].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-hybrid", "door": "cli", "against": "serve", "path": "results[2].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-hybrid", "door": "cli", "against": "serve", "path": "results[3].ranking.lexical.rank", "kind": "absent", "base": "4"}
+{"request": "search-hybrid", "door": "cli", "against": "serve", "path": "results[3].ranking.vector", "kind": "absent", "base": "{\"rank\":null,\"score\":0}"}
+{"request": "search-hybrid", "door": "cli", "against": "serve", "path": "results[3].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-hybrid", "door": "cli", "against": "serve", "path": "results[3].section_path", "kind": "absent", "base": "1 items [\"Signs\"]"}
+{"request": "search-hybrid", "door": "cli", "against": "serve", "path": "results[4].ranking.lexical.rank", "kind": "absent", "base": "5"}
+{"request": "search-hybrid", "door": "cli", "against": "serve", "path": "results[4].ranking.vector", "kind": "absent", "base": "{\"rank\":null,\"score\":0}"}
+{"request": "search-hybrid", "door": "cli", "against": "serve", "path": "results[4].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-hybrid", "door": "cli", "against": "serve", "path": "results[4].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-hybrid", "door": "cli", "against": "serve", "path": "retrieval", "kind": "absent", "base": "sha256:b85336c633e1c134"}
+{"request": "search-hybrid", "door": "cli", "against": "serve", "path": "tool", "kind": "absent", "base": "\"search_knowledge\""}
+{"request": "search-hybrid", "door": "cli", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-labels", "door": "c", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-labels", "door": "c", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:ada892ecaf417a54"}
+{"request": "search-labels", "door": "c", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-labels", "door": "c", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Lantern list\"]"}
+{"request": "search-labels", "door": "c", "against": "serve", "path": "results[1].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-labels", "door": "c", "against": "serve", "path": "results[1].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-labels", "door": "c", "against": "serve", "path": "results[2].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-labels", "door": "c", "against": "serve", "path": "results[2].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-labels", "door": "c", "against": "serve", "path": "results[3].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-labels", "door": "c", "against": "serve", "path": "results[3].section_path", "kind": "absent", "base": "1 items [\"Signs\"]"}
+{"request": "search-labels", "door": "c", "against": "serve", "path": "results[4].root_id", "kind": "absent", "base": "\"loft\""}
+{"request": "search-labels", "door": "c", "against": "serve", "path": "results[4].section_path", "kind": "absent", "base": "1 items [\"Kept\"]"}
+{"request": "search-labels", "door": "c", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-labels", "door": "dart", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-labels", "door": "dart", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:ada892ecaf417a54"}
+{"request": "search-labels", "door": "dart", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-labels", "door": "dart", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Lantern list\"]"}
+{"request": "search-labels", "door": "dart", "against": "serve", "path": "results[1].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-labels", "door": "dart", "against": "serve", "path": "results[1].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-labels", "door": "dart", "against": "serve", "path": "results[2].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-labels", "door": "dart", "against": "serve", "path": "results[2].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-labels", "door": "dart", "against": "serve", "path": "results[3].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-labels", "door": "dart", "against": "serve", "path": "results[3].section_path", "kind": "absent", "base": "1 items [\"Signs\"]"}
+{"request": "search-labels", "door": "dart", "against": "serve", "path": "results[4].root_id", "kind": "absent", "base": "\"loft\""}
+{"request": "search-labels", "door": "dart", "against": "serve", "path": "results[4].section_path", "kind": "absent", "base": "1 items [\"Kept\"]"}
+{"request": "search-labels", "door": "dart", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-labels", "door": "mcp", "against": "serve", "path": "answer_policy", "kind": "absent", "base": "sha256:8612a7862151501c"}
+{"request": "search-labels", "door": "mcp", "against": "serve", "path": "error", "kind": "extra", "found": "sha256:e5665b08668b5b2b"}
+{"request": "search-labels", "door": "mcp", "against": "serve", "path": "index", "kind": "absent", "base": "sha256:fe39045cbca901f7"}
+{"request": "search-labels", "door": "mcp", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-labels", "door": "mcp", "against": "serve", "path": "query", "kind": "absent", "base": "\"harbor lantern\""}
+{"request": "search-labels", "door": "mcp", "against": "serve", "path": "results", "kind": "absent", "base": "5 items sha256:27bb12891d4ac086"}
+{"request": "search-labels", "door": "mcp", "against": "serve", "path": "retrieval", "kind": "absent", "base": "sha256:96b25ebcce69670f"}
+{"request": "search-labels", "door": "mcp", "against": "serve", "path": "tool", "kind": "absent", "base": "\"search_knowledge\""}
+{"request": "search-labels", "door": "mcp", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-labels", "door": "mcp", "against": "serve", "path": "warnings", "kind": "absent", "base": "0 items []"}
+{"request": "search-lexical", "door": "c", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-lexical", "door": "c", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:ada892ecaf417a54"}
+{"request": "search-lexical", "door": "c", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical", "door": "c", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Lantern list\"]"}
+{"request": "search-lexical", "door": "c", "against": "serve", "path": "results[1].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical", "door": "c", "against": "serve", "path": "results[1].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-lexical", "door": "c", "against": "serve", "path": "results[2].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical", "door": "c", "against": "serve", "path": "results[2].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-lexical", "door": "c", "against": "serve", "path": "results[3].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical", "door": "c", "against": "serve", "path": "results[3].section_path", "kind": "absent", "base": "1 items [\"Signs\"]"}
+{"request": "search-lexical", "door": "c", "against": "serve", "path": "results[4].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical", "door": "c", "against": "serve", "path": "results[4].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-lexical", "door": "c", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-lexical", "door": "dart", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-lexical", "door": "dart", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:ada892ecaf417a54"}
+{"request": "search-lexical", "door": "dart", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical", "door": "dart", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Lantern list\"]"}
+{"request": "search-lexical", "door": "dart", "against": "serve", "path": "results[1].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical", "door": "dart", "against": "serve", "path": "results[1].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-lexical", "door": "dart", "against": "serve", "path": "results[2].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical", "door": "dart", "against": "serve", "path": "results[2].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-lexical", "door": "dart", "against": "serve", "path": "results[3].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical", "door": "dart", "against": "serve", "path": "results[3].section_path", "kind": "absent", "base": "1 items [\"Signs\"]"}
+{"request": "search-lexical", "door": "dart", "against": "serve", "path": "results[4].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical", "door": "dart", "against": "serve", "path": "results[4].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-lexical", "door": "dart", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-lexical", "door": "cli", "against": "serve", "path": "analyzer_id", "kind": "extra", "found": "\"analyzer-v2\""}
+{"request": "search-lexical", "door": "cli", "against": "serve", "path": "answer_policy", "kind": "absent", "base": "sha256:8612a7862151501c"}
+{"request": "search-lexical", "door": "cli", "against": "serve", "path": "index", "kind": "absent", "base": "sha256:fe39045cbca901f7"}
+{"request": "search-lexical", "door": "cli", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-lexical", "door": "cli", "against": "serve", "path": "results[0].ranking.lexical.rank", "kind": "absent", "base": "1"}
+{"request": "search-lexical", "door": "cli", "against": "serve", "path": "results[0].ranking.title", "kind": "absent", "base": "{\"score\":2.123230218887329}"}
+{"request": "search-lexical", "door": "cli", "against": "serve", "path": "results[0].ranking.vector", "kind": "absent", "base": "{\"rank\":null,\"score\":0}"}
+{"request": "search-lexical", "door": "cli", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical", "door": "cli", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Lantern list\"]"}
+{"request": "search-lexical", "door": "cli", "against": "serve", "path": "results[1].ranking.lexical.rank", "kind": "absent", "base": "2"}
+{"request": "search-lexical", "door": "cli", "against": "serve", "path": "results[1].ranking.title", "kind": "absent", "base": "{\"score\":2.123230218887329}"}
+{"request": "search-lexical", "door": "cli", "against": "serve", "path": "results[1].ranking.vector", "kind": "absent", "base": "{\"rank\":null,\"score\":0}"}
+{"request": "search-lexical", "door": "cli", "against": "serve", "path": "results[1].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical", "door": "cli", "against": "serve", "path": "results[1].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-lexical", "door": "cli", "against": "serve", "path": "results[2].ranking.lexical.rank", "kind": "absent", "base": "3"}
+{"request": "search-lexical", "door": "cli", "against": "serve", "path": "results[2].ranking.vector", "kind": "absent", "base": "{\"rank\":null,\"score\":0}"}
+{"request": "search-lexical", "door": "cli", "against": "serve", "path": "results[2].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical", "door": "cli", "against": "serve", "path": "results[2].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-lexical", "door": "cli", "against": "serve", "path": "results[3].ranking.lexical.rank", "kind": "absent", "base": "4"}
+{"request": "search-lexical", "door": "cli", "against": "serve", "path": "results[3].ranking.vector", "kind": "absent", "base": "{\"rank\":null,\"score\":0}"}
+{"request": "search-lexical", "door": "cli", "against": "serve", "path": "results[3].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical", "door": "cli", "against": "serve", "path": "results[3].section_path", "kind": "absent", "base": "1 items [\"Signs\"]"}
+{"request": "search-lexical", "door": "cli", "against": "serve", "path": "results[4].ranking.lexical.rank", "kind": "absent", "base": "5"}
+{"request": "search-lexical", "door": "cli", "against": "serve", "path": "results[4].ranking.vector", "kind": "absent", "base": "{\"rank\":null,\"score\":0}"}
+{"request": "search-lexical", "door": "cli", "against": "serve", "path": "results[4].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical", "door": "cli", "against": "serve", "path": "results[4].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-lexical", "door": "cli", "against": "serve", "path": "retrieval", "kind": "absent", "base": "sha256:7e7ddf0c48d87966"}
+{"request": "search-lexical", "door": "cli", "against": "serve", "path": "tool", "kind": "absent", "base": "\"search_knowledge\""}
+{"request": "search-lexical", "door": "cli", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-lexical-query", "door": "c", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-lexical-query", "door": "c", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:ada892ecaf417a54"}
+{"request": "search-lexical-query", "door": "c", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical-query", "door": "c", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Lantern list\"]"}
+{"request": "search-lexical-query", "door": "c", "against": "serve", "path": "results[1].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical-query", "door": "c", "against": "serve", "path": "results[1].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-lexical-query", "door": "c", "against": "serve", "path": "results[2].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical-query", "door": "c", "against": "serve", "path": "results[2].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-lexical-query", "door": "c", "against": "serve", "path": "results[3].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical-query", "door": "c", "against": "serve", "path": "results[3].section_path", "kind": "absent", "base": "1 items [\"Signs\"]"}
+{"request": "search-lexical-query", "door": "c", "against": "serve", "path": "results[4].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical-query", "door": "c", "against": "serve", "path": "results[4].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-lexical-query", "door": "c", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-lexical-query", "door": "dart", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-lexical-query", "door": "dart", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:ada892ecaf417a54"}
+{"request": "search-lexical-query", "door": "dart", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical-query", "door": "dart", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Lantern list\"]"}
+{"request": "search-lexical-query", "door": "dart", "against": "serve", "path": "results[1].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical-query", "door": "dart", "against": "serve", "path": "results[1].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-lexical-query", "door": "dart", "against": "serve", "path": "results[2].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical-query", "door": "dart", "against": "serve", "path": "results[2].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-lexical-query", "door": "dart", "against": "serve", "path": "results[3].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical-query", "door": "dart", "against": "serve", "path": "results[3].section_path", "kind": "absent", "base": "1 items [\"Signs\"]"}
+{"request": "search-lexical-query", "door": "dart", "against": "serve", "path": "results[4].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical-query", "door": "dart", "against": "serve", "path": "results[4].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-lexical-query", "door": "dart", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-lexical-query", "door": "cli", "against": "serve", "path": "analyzer_id", "kind": "extra", "found": "\"analyzer-v2\""}
+{"request": "search-lexical-query", "door": "cli", "against": "serve", "path": "answer_policy", "kind": "absent", "base": "sha256:8612a7862151501c"}
+{"request": "search-lexical-query", "door": "cli", "against": "serve", "path": "index", "kind": "absent", "base": "sha256:fe39045cbca901f7"}
+{"request": "search-lexical-query", "door": "cli", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-lexical-query", "door": "cli", "against": "serve", "path": "results[0].content", "kind": "absent", "base": "\"# Lantern list\\n\\nharbor lantern, lantern wick, lantern glass.\""}
+{"request": "search-lexical-query", "door": "cli", "against": "serve", "path": "results[0].ranking", "kind": "absent", "base": "sha256:35bb0544c40df119"}
+{"request": "search-lexical-query", "door": "cli", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical-query", "door": "cli", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Lantern list\"]"}
+{"request": "search-lexical-query", "door": "cli", "against": "serve", "path": "results[1].content", "kind": "absent", "base": "sha256:feb01aa33355268d"}
+{"request": "search-lexical-query", "door": "cli", "against": "serve", "path": "results[1].ranking", "kind": "absent", "base": "sha256:aad40de2b6d79a29"}
+{"request": "search-lexical-query", "door": "cli", "against": "serve", "path": "results[1].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical-query", "door": "cli", "against": "serve", "path": "results[1].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-lexical-query", "door": "cli", "against": "serve", "path": "results[2].content", "kind": "absent", "base": "\"item,count\\nlantern,3\\nharbor,5\""}
+{"request": "search-lexical-query", "door": "cli", "against": "serve", "path": "results[2].ranking", "kind": "absent", "base": "sha256:1a86f1c0eb1fcf41"}
+{"request": "search-lexical-query", "door": "cli", "against": "serve", "path": "results[2].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical-query", "door": "cli", "against": "serve", "path": "results[2].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-lexical-query", "door": "cli", "against": "serve", "path": "results[3].content", "kind": "absent", "base": "\"# Signs\\n\\nThe 🏮 lantern hangs by the 🏮 harbor gate 𝔘.\""}
+{"request": "search-lexical-query", "door": "cli", "against": "serve", "path": "results[3].ranking", "kind": "absent", "base": "sha256:3cb6f6d8e465f964"}
+{"request": "search-lexical-query", "door": "cli", "against": "serve", "path": "results[3].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical-query", "door": "cli", "against": "serve", "path": "results[3].section_path", "kind": "absent", "base": "1 items [\"Signs\"]"}
+{"request": "search-lexical-query", "door": "cli", "against": "serve", "path": "results[4].content", "kind": "absent", "base": "sha256:22242abf06e0ab43"}
+{"request": "search-lexical-query", "door": "cli", "against": "serve", "path": "results[4].ranking", "kind": "absent", "base": "sha256:47b9e68deb53c5f4"}
+{"request": "search-lexical-query", "door": "cli", "against": "serve", "path": "results[4].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-lexical-query", "door": "cli", "against": "serve", "path": "results[4].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-lexical-query", "door": "cli", "against": "serve", "path": "retrieval", "kind": "absent", "base": "sha256:7e7ddf0c48d87966"}
+{"request": "search-lexical-query", "door": "cli", "against": "serve", "path": "tool", "kind": "absent", "base": "\"search_knowledge\""}
+{"request": "search-lexical-query", "door": "cli", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-long", "door": "c", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-long", "door": "c", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:718ced81a9e91561"}
+{"request": "search-long", "door": "c", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-long", "door": "c", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-long", "door": "c", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-long", "door": "dart", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-long", "door": "dart", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:718ced81a9e91561"}
+{"request": "search-long", "door": "dart", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-long", "door": "dart", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-long", "door": "dart", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-long", "door": "cli", "against": "serve", "path": "analyzer_id", "kind": "extra", "found": "\"analyzer-v2\""}
+{"request": "search-long", "door": "cli", "against": "serve", "path": "answer_policy", "kind": "absent", "base": "sha256:8612a7862151501c"}
+{"request": "search-long", "door": "cli", "against": "serve", "path": "index", "kind": "absent", "base": "sha256:fe39045cbca901f7"}
+{"request": "search-long", "door": "cli", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-long", "door": "cli", "against": "serve", "path": "results[0].ranking.lexical.rank", "kind": "absent", "base": "1"}
+{"request": "search-long", "door": "cli", "against": "serve", "path": "results[0].ranking.vector", "kind": "absent", "base": "{\"rank\":null,\"score\":0}"}
+{"request": "search-long", "door": "cli", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-long", "door": "cli", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-long", "door": "cli", "against": "serve", "path": "retrieval", "kind": "absent", "base": "sha256:7e7ddf0c48d87966"}
+{"request": "search-long", "door": "cli", "against": "serve", "path": "tool", "kind": "absent", "base": "\"search_knowledge\""}
+{"request": "search-long", "door": "cli", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-misspelt", "door": "c", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-misspelt", "door": "c", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:ada892ecaf417a54"}
+{"request": "search-misspelt", "door": "c", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-misspelt", "door": "c", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Lantern list\"]"}
+{"request": "search-misspelt", "door": "c", "against": "serve", "path": "results[1].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-misspelt", "door": "c", "against": "serve", "path": "results[1].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-misspelt", "door": "c", "against": "serve", "path": "results[2].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-misspelt", "door": "c", "against": "serve", "path": "results[2].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-misspelt", "door": "c", "against": "serve", "path": "results[3].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-misspelt", "door": "c", "against": "serve", "path": "results[3].section_path", "kind": "absent", "base": "1 items [\"Signs\"]"}
+{"request": "search-misspelt", "door": "c", "against": "serve", "path": "results[4].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-misspelt", "door": "c", "against": "serve", "path": "results[4].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-misspelt", "door": "c", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-misspelt", "door": "dart", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-misspelt", "door": "dart", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:ada892ecaf417a54"}
+{"request": "search-misspelt", "door": "dart", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-misspelt", "door": "dart", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Lantern list\"]"}
+{"request": "search-misspelt", "door": "dart", "against": "serve", "path": "results[1].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-misspelt", "door": "dart", "against": "serve", "path": "results[1].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-misspelt", "door": "dart", "against": "serve", "path": "results[2].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-misspelt", "door": "dart", "against": "serve", "path": "results[2].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-misspelt", "door": "dart", "against": "serve", "path": "results[3].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-misspelt", "door": "dart", "against": "serve", "path": "results[3].section_path", "kind": "absent", "base": "1 items [\"Signs\"]"}
+{"request": "search-misspelt", "door": "dart", "against": "serve", "path": "results[4].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-misspelt", "door": "dart", "against": "serve", "path": "results[4].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-misspelt", "door": "dart", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-misspelt", "door": "cli", "against": "serve", "path": "analyzer_id", "kind": "extra", "found": "\"analyzer-v2\""}
+{"request": "search-misspelt", "door": "cli", "against": "serve", "path": "answer_policy", "kind": "absent", "base": "sha256:8612a7862151501c"}
+{"request": "search-misspelt", "door": "cli", "against": "serve", "path": "index", "kind": "absent", "base": "sha256:fe39045cbca901f7"}
+{"request": "search-misspelt", "door": "cli", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-misspelt", "door": "cli", "against": "serve", "path": "results[0].ranking.lexical.rank", "kind": "absent", "base": "1"}
+{"request": "search-misspelt", "door": "cli", "against": "serve", "path": "results[0].ranking.title", "kind": "absent", "base": "{\"score\":2.123230218887329}"}
+{"request": "search-misspelt", "door": "cli", "against": "serve", "path": "results[0].ranking.vector", "kind": "absent", "base": "{\"rank\":null,\"score\":0}"}
+{"request": "search-misspelt", "door": "cli", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-misspelt", "door": "cli", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Lantern list\"]"}
+{"request": "search-misspelt", "door": "cli", "against": "serve", "path": "results[1].ranking.lexical.rank", "kind": "absent", "base": "2"}
+{"request": "search-misspelt", "door": "cli", "against": "serve", "path": "results[1].ranking.title", "kind": "absent", "base": "{\"score\":2.123230218887329}"}
+{"request": "search-misspelt", "door": "cli", "against": "serve", "path": "results[1].ranking.vector", "kind": "absent", "base": "{\"rank\":null,\"score\":0}"}
+{"request": "search-misspelt", "door": "cli", "against": "serve", "path": "results[1].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-misspelt", "door": "cli", "against": "serve", "path": "results[1].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-misspelt", "door": "cli", "against": "serve", "path": "results[2].ranking.lexical.rank", "kind": "absent", "base": "3"}
+{"request": "search-misspelt", "door": "cli", "against": "serve", "path": "results[2].ranking.vector", "kind": "absent", "base": "{\"rank\":null,\"score\":0}"}
+{"request": "search-misspelt", "door": "cli", "against": "serve", "path": "results[2].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-misspelt", "door": "cli", "against": "serve", "path": "results[2].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-misspelt", "door": "cli", "against": "serve", "path": "results[3].ranking.lexical.rank", "kind": "absent", "base": "4"}
+{"request": "search-misspelt", "door": "cli", "against": "serve", "path": "results[3].ranking.vector", "kind": "absent", "base": "{\"rank\":null,\"score\":0}"}
+{"request": "search-misspelt", "door": "cli", "against": "serve", "path": "results[3].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-misspelt", "door": "cli", "against": "serve", "path": "results[3].section_path", "kind": "absent", "base": "1 items [\"Signs\"]"}
+{"request": "search-misspelt", "door": "cli", "against": "serve", "path": "results[4].ranking.lexical.rank", "kind": "absent", "base": "5"}
+{"request": "search-misspelt", "door": "cli", "against": "serve", "path": "results[4].ranking.vector", "kind": "absent", "base": "{\"rank\":null,\"score\":0}"}
+{"request": "search-misspelt", "door": "cli", "against": "serve", "path": "results[4].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-misspelt", "door": "cli", "against": "serve", "path": "results[4].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-misspelt", "door": "cli", "against": "serve", "path": "retrieval", "kind": "absent", "base": "sha256:7e7ddf0c48d87966"}
+{"request": "search-misspelt", "door": "cli", "against": "serve", "path": "tool", "kind": "absent", "base": "\"search_knowledge\""}
+{"request": "search-misspelt", "door": "cli", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-no-top-k", "door": "dart", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-no-top-k", "door": "dart", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:d2eb58fc4c61b272"}
+{"request": "search-no-top-k", "door": "dart", "against": "serve", "path": "results", "kind": "length", "base": "5 items sha256:568a9421c0b9e050", "found": "9 items sha256:76054402edc7adab"}
+{"request": "search-no-top-k", "door": "dart", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-no-top-k", "door": "dart", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-no-top-k", "door": "dart", "against": "serve", "path": "results[1].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-no-top-k", "door": "dart", "against": "serve", "path": "results[1].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-no-top-k", "door": "dart", "against": "serve", "path": "results[2].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-no-top-k", "door": "dart", "against": "serve", "path": "results[2].section_path", "kind": "absent", "base": "2 items [\"Harbor ledger\",\"Spill\"]"}
+{"request": "search-no-top-k", "door": "dart", "against": "serve", "path": "results[3].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-no-top-k", "door": "dart", "against": "serve", "path": "results[3].section_path", "kind": "absent", "base": "1 items [\"Copy\"]"}
+{"request": "search-no-top-k", "door": "dart", "against": "serve", "path": "results[4].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-no-top-k", "door": "dart", "against": "serve", "path": "results[4].section_path", "kind": "absent", "base": "1 items [\"Copy\"]"}
+{"request": "search-no-top-k", "door": "dart", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-no-top-k", "door": "cli", "against": "serve", "path": "analyzer_id", "kind": "extra", "found": "\"analyzer-v2\""}
+{"request": "search-no-top-k", "door": "cli", "against": "serve", "path": "answer_policy", "kind": "absent", "base": "sha256:8612a7862151501c"}
+{"request": "search-no-top-k", "door": "cli", "against": "serve", "path": "index", "kind": "absent", "base": "sha256:fe39045cbca901f7"}
+{"request": "search-no-top-k", "door": "cli", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-no-top-k", "door": "cli", "against": "serve", "path": "results", "kind": "length", "base": "5 items sha256:568a9421c0b9e050", "found": "9 items sha256:c993ead6e5265a8b"}
+{"request": "search-no-top-k", "door": "cli", "against": "serve", "path": "results[0].ranking.lexical.rank", "kind": "absent", "base": "1"}
+{"request": "search-no-top-k", "door": "cli", "against": "serve", "path": "results[0].ranking.title", "kind": "absent", "base": "{\"score\":4.246460437774658}"}
+{"request": "search-no-top-k", "door": "cli", "against": "serve", "path": "results[0].ranking.vector", "kind": "absent", "base": "{\"rank\":null,\"score\":0}"}
+{"request": "search-no-top-k", "door": "cli", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-no-top-k", "door": "cli", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-no-top-k", "door": "cli", "against": "serve", "path": "results[1].ranking.lexical.rank", "kind": "absent", "base": "2"}
+{"request": "search-no-top-k", "door": "cli", "against": "serve", "path": "results[1].ranking.vector", "kind": "absent", "base": "{\"rank\":null,\"score\":0}"}
+{"request": "search-no-top-k", "door": "cli", "against": "serve", "path": "results[1].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-no-top-k", "door": "cli", "against": "serve", "path": "results[1].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-no-top-k", "door": "cli", "against": "serve", "path": "results[2].ranking.lexical.rank", "kind": "absent", "base": "3"}
+{"request": "search-no-top-k", "door": "cli", "against": "serve", "path": "results[2].ranking.vector", "kind": "absent", "base": "{\"rank\":null,\"score\":0}"}
+{"request": "search-no-top-k", "door": "cli", "against": "serve", "path": "results[2].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-no-top-k", "door": "cli", "against": "serve", "path": "results[2].section_path", "kind": "absent", "base": "2 items [\"Harbor ledger\",\"Spill\"]"}
+{"request": "search-no-top-k", "door": "cli", "against": "serve", "path": "results[3].ranking.lexical.rank", "kind": "absent", "base": "4"}
+{"request": "search-no-top-k", "door": "cli", "against": "serve", "path": "results[3].ranking.vector", "kind": "absent", "base": "{\"rank\":null,\"score\":0}"}
+{"request": "search-no-top-k", "door": "cli", "against": "serve", "path": "results[3].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-no-top-k", "door": "cli", "against": "serve", "path": "results[3].section_path", "kind": "absent", "base": "1 items [\"Copy\"]"}
+{"request": "search-no-top-k", "door": "cli", "against": "serve", "path": "results[4].ranking.lexical.rank", "kind": "absent", "base": "5"}
+{"request": "search-no-top-k", "door": "cli", "against": "serve", "path": "results[4].ranking.vector", "kind": "absent", "base": "{\"rank\":null,\"score\":0}"}
+{"request": "search-no-top-k", "door": "cli", "against": "serve", "path": "results[4].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-no-top-k", "door": "cli", "against": "serve", "path": "results[4].section_path", "kind": "absent", "base": "1 items [\"Copy\"]"}
+{"request": "search-no-top-k", "door": "cli", "against": "serve", "path": "retrieval", "kind": "absent", "base": "sha256:b85336c633e1c134"}
+{"request": "search-no-top-k", "door": "cli", "against": "serve", "path": "tool", "kind": "absent", "base": "\"search_knowledge\""}
+{"request": "search-no-top-k", "door": "cli", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-nothing", "door": "c", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-nothing", "door": "c", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:ada892ecaf417a54"}
+{"request": "search-nothing", "door": "c", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-nothing", "door": "dart", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-nothing", "door": "dart", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:ada892ecaf417a54"}
+{"request": "search-nothing", "door": "dart", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-nothing", "door": "cli", "against": "serve", "path": "analyzer_id", "kind": "extra", "found": "\"analyzer-v2\""}
+{"request": "search-nothing", "door": "cli", "against": "serve", "path": "answer_policy", "kind": "absent", "base": "sha256:8612a7862151501c"}
+{"request": "search-nothing", "door": "cli", "against": "serve", "path": "index", "kind": "absent", "base": "sha256:fe39045cbca901f7"}
+{"request": "search-nothing", "door": "cli", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-nothing", "door": "cli", "against": "serve", "path": "retrieval", "kind": "absent", "base": "sha256:7e7ddf0c48d87966"}
+{"request": "search-nothing", "door": "cli", "against": "serve", "path": "tool", "kind": "absent", "base": "\"search_knowledge\""}
+{"request": "search-nothing", "door": "cli", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-per-file", "door": "c", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:782f921c854fd3aa"}
+{"request": "search-per-file", "door": "dart", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-per-file", "door": "dart", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:782f921c854fd3aa"}
+{"request": "search-per-file", "door": "dart", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-per-file", "door": "dart", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-per-file", "door": "dart", "against": "serve", "path": "results[1].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-per-file", "door": "dart", "against": "serve", "path": "results[1].section_path", "kind": "absent", "base": "2 items [\"Harbor ledger\",\"Spill\"]"}
+{"request": "search-per-file", "door": "dart", "against": "serve", "path": "results[2].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-per-file", "door": "dart", "against": "serve", "path": "results[2].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-per-file", "door": "dart", "against": "serve", "path": "results[3].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-per-file", "door": "dart", "against": "serve", "path": "results[3].section_path", "kind": "absent", "base": "1 items [\"Copy\"]"}
+{"request": "search-per-file", "door": "dart", "against": "serve", "path": "results[4].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-per-file", "door": "dart", "against": "serve", "path": "results[4].section_path", "kind": "absent", "base": "1 items [\"Copy\"]"}
+{"request": "search-per-file", "door": "dart", "against": "serve", "path": "results[5].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-per-file", "door": "dart", "against": "serve", "path": "results[5].section_path", "kind": "absent", "base": "1 items [\"Lantern list\"]"}
+{"request": "search-per-file", "door": "dart", "against": "serve", "path": "results[6].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-per-file", "door": "dart", "against": "serve", "path": "results[6].section_path", "kind": "absent", "base": "1 items [\"விளக்கு\"]"}
+{"request": "search-per-file", "door": "dart", "against": "serve", "path": "results[7].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-per-file", "door": "dart", "against": "serve", "path": "results[7].section_path", "kind": "absent", "base": "1 items [\"Signs\"]"}
+{"request": "search-per-file", "door": "dart", "against": "serve", "path": "results[8].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-per-file", "door": "dart", "against": "serve", "path": "results[8].section_path", "kind": "absent", "base": "0 items []"}
+{"request": "search-per-file", "door": "dart", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-roots-prefix", "door": "c", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-roots-prefix", "door": "c", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:9f21528e89a741d5"}
+{"request": "search-roots-prefix", "door": "c", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-roots-prefix", "door": "c", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Lantern list\"]"}
+{"request": "search-roots-prefix", "door": "c", "against": "serve", "path": "results[1].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-roots-prefix", "door": "c", "against": "serve", "path": "results[1].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-roots-prefix", "door": "c", "against": "serve", "path": "results[2].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-roots-prefix", "door": "c", "against": "serve", "path": "results[2].section_path", "kind": "absent", "base": "1 items [\"Signs\"]"}
+{"request": "search-roots-prefix", "door": "c", "against": "serve", "path": "results[3].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-roots-prefix", "door": "c", "against": "serve", "path": "results[3].section_path", "kind": "absent", "base": "2 items [\"Harbor ledger\",\"Spill\"]"}
+{"request": "search-roots-prefix", "door": "c", "against": "serve", "path": "results[4].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-roots-prefix", "door": "c", "against": "serve", "path": "results[4].section_path", "kind": "absent", "base": "1 items [\"Copy\"]"}
+{"request": "search-roots-prefix", "door": "c", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-roots-prefix", "door": "dart", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-roots-prefix", "door": "dart", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:9f21528e89a741d5"}
+{"request": "search-roots-prefix", "door": "dart", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-roots-prefix", "door": "dart", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"Lantern list\"]"}
+{"request": "search-roots-prefix", "door": "dart", "against": "serve", "path": "results[1].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-roots-prefix", "door": "dart", "against": "serve", "path": "results[1].section_path", "kind": "absent", "base": "1 items [\"Harbor ledger\"]"}
+{"request": "search-roots-prefix", "door": "dart", "against": "serve", "path": "results[2].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-roots-prefix", "door": "dart", "against": "serve", "path": "results[2].section_path", "kind": "absent", "base": "1 items [\"Signs\"]"}
+{"request": "search-roots-prefix", "door": "dart", "against": "serve", "path": "results[3].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-roots-prefix", "door": "dart", "against": "serve", "path": "results[3].section_path", "kind": "absent", "base": "2 items [\"Harbor ledger\",\"Spill\"]"}
+{"request": "search-roots-prefix", "door": "dart", "against": "serve", "path": "results[4].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-roots-prefix", "door": "dart", "against": "serve", "path": "results[4].section_path", "kind": "absent", "base": "1 items [\"Copy\"]"}
+{"request": "search-roots-prefix", "door": "dart", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-tamil", "door": "c", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-tamil", "door": "c", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:ada892ecaf417a54"}
+{"request": "search-tamil", "door": "c", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-tamil", "door": "c", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"விளக்கு\"]"}
+{"request": "search-tamil", "door": "c", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-tamil", "door": "dart", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-tamil", "door": "dart", "against": "serve", "path": "request", "kind": "extra", "found": "sha256:ada892ecaf417a54"}
+{"request": "search-tamil", "door": "dart", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-tamil", "door": "dart", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"விளக்கு\"]"}
+{"request": "search-tamil", "door": "dart", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "search-tamil", "door": "cli", "against": "serve", "path": "analyzer_id", "kind": "extra", "found": "\"analyzer-v2\""}
+{"request": "search-tamil", "door": "cli", "against": "serve", "path": "answer_policy", "kind": "absent", "base": "sha256:8612a7862151501c"}
+{"request": "search-tamil", "door": "cli", "against": "serve", "path": "index", "kind": "absent", "base": "sha256:fe39045cbca901f7"}
+{"request": "search-tamil", "door": "cli", "against": "serve", "path": "pending_files", "kind": "absent", "base": "1"}
+{"request": "search-tamil", "door": "cli", "against": "serve", "path": "results[0].ranking.lexical.rank", "kind": "absent", "base": "1"}
+{"request": "search-tamil", "door": "cli", "against": "serve", "path": "results[0].ranking.vector", "kind": "absent", "base": "{\"rank\":null,\"score\":0}"}
+{"request": "search-tamil", "door": "cli", "against": "serve", "path": "results[0].root_id", "kind": "absent", "base": "\"shelf\""}
+{"request": "search-tamil", "door": "cli", "against": "serve", "path": "results[0].section_path", "kind": "absent", "base": "1 items [\"விளக்கு\"]"}
+{"request": "search-tamil", "door": "cli", "against": "serve", "path": "retrieval", "kind": "absent", "base": "sha256:7e7ddf0c48d87966"}
+{"request": "search-tamil", "door": "cli", "against": "serve", "path": "tool", "kind": "absent", "base": "\"search_knowledge\""}
+{"request": "search-tamil", "door": "cli", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "status-labels", "door": "mcp", "against": "serve", "path": "analyzer_id", "kind": "absent", "base": "\"analyzer-v2\""}
+{"request": "status-labels", "door": "mcp", "against": "serve", "path": "chunkers", "kind": "absent", "base": "2 items [\"line-window-v1\",\"md-section-v1\"]"}
+{"request": "status-labels", "door": "mcp", "against": "serve", "path": "documents", "kind": "absent", "base": "13"}
+{"request": "status-labels", "door": "mcp", "against": "serve", "path": "embedding_model_id", "kind": "absent", "base": "\"none\""}
+{"request": "status-labels", "door": "mcp", "against": "serve", "path": "error", "kind": "extra", "found": "sha256:e5665b08668b5b2b"}
+{"request": "status-labels", "door": "mcp", "against": "serve", "path": "filename_policy_id", "kind": "absent", "base": "\"filename-field-v1\""}
+{"request": "status-labels", "door": "mcp", "against": "serve", "path": "files", "kind": "absent", "base": "11"}
+{"request": "status-labels", "door": "mcp", "against": "serve", "path": "generation", "kind": "absent", "base": "1"}
+{"request": "status-labels", "door": "mcp", "against": "serve", "path": "has_positions", "kind": "absent", "base": "true"}
+{"request": "status-labels", "door": "mcp", "against": "serve", "path": "has_source", "kind": "absent", "base": "true"}
+{"request": "status-labels", "door": "mcp", "against": "serve", "path": "pending", "kind": "absent", "base": "1"}
+{"request": "status-labels", "door": "mcp", "against": "serve", "path": "pending_paths", "kind": "absent", "base": "1 items [{\"path\":\"notes/not-yet.md\",\"root_id\":\"shelf\"}]"}
+{"request": "status-labels", "door": "mcp", "against": "serve", "path": "postings", "kind": "absent", "base": "98"}
+{"request": "status-labels", "door": "mcp", "against": "serve", "path": "ready", "kind": "absent", "base": "true"}
+{"request": "status-labels", "door": "mcp", "against": "serve", "path": "roots", "kind": "absent", "base": "2 items sha256:6562c4bc20eb2278"}
+{"request": "status-labels", "door": "mcp", "against": "serve", "path": "source", "kind": "absent", "base": "\"verified\""}
+{"request": "status-labels", "door": "mcp", "against": "serve", "path": "terms", "kind": "absent", "base": "64"}
+{"request": "status-labels", "door": "mcp", "against": "serve", "path": "truncated", "kind": "absent", "base": "false"}
+{"request": "status-labels", "door": "mcp", "against": "serve", "path": "vector_dimensions", "kind": "absent", "base": "0"}
