@@ -639,6 +639,81 @@ class BeingOverTheRoom(unittest.TestCase):
                 mt.Simulator(cell()._replace(consequence=consequence), "told", 0, SEED)
 
 
+def whole_account(out, name):
+    """(offered, everything that can have become of it) for person or background."""
+    refused = sum(out["refused_%s_%s" % (name, why)] for why in ("never_fits", "line_full", "closing", "down"))
+    cancelled = out["cancelled"] if name == "person" else 0
+    done = out["%s_done" % name]
+    return out["offered_%s" % name], done + refused + cancelled + out["lost_%s" % name] + out["never_done_%s" % name]
+
+
+class TheProcessIsEnded(unittest.TestCase):
+    """The page, point 1, "ended". A middle host under `ceiling-mean`: all eight handles are open,
+    so it is over the room whenever the test's script drops it to FALL per cent."""
+
+    def sim(self, room, offered=(), **kw):
+        c = cell("middle", "planned", 25, load=0.5, bg=0, consequence="ended")
+        sim = mt.Simulator(c, "ceiling-mean", 0, SEED, phases=["quiet"], phase_ms=40000, room=room,
+                           offered=list(offered), **kw)
+        return sim, sim.run()
+
+    def ended(self, *room):
+        return self.sim([(0, 100)] + list(room))[1]["process_ended"]
+
+    def test_10000_ms_over_and_not_9999(self):
+        self.assertEqual(self.ended((1000, FALL), (10999, 100)), 0)
+        self.assertEqual(self.ended((1000, FALL), (11000, 100)), 1)
+
+    def test_a_gap_of_one_ms_starts_the_clock_anew(self):
+        self.assertEqual(self.ended((1000, FALL), (6000, 100), (6001, FALL), (16000, 100)), 0)
+        self.assertEqual(self.ended((1000, FALL), (6000, 100), (6001, FALL), (16001, 100)), 1)
+
+    def test_what_ends_in_that_millisecond_is_done_and_then_it_is_ended(self):
+        _, out = self.sim([(0, 100), (1000, FALL), (12000, 100)], [(500, "rare", 0, 10500, None)])
+        self.assertEqual((out["process_ended"], out["person_done"], out["lost_person"]), (1, 1, 0))
+        _, out = self.sim([(0, 100), (1000, FALL), (12000, 100)], [(500, "rare", 0, 10501, None)])
+        self.assertEqual((out["process_ended"], out["person_done"], out["lost_person"]), (1, 0, 1))
+
+    def test_down_for_10000_ms_and_then_as_at_the_start(self):
+        jobs = [(500, "rare", 0, 30000, None), (11000, "rare", 1, 100, None), (20999, "rare", 2, 100, None),
+                (21000, "rare", 3, 100, None)]
+        sim, out = self.sim([(0, 100), (1000, FALL), (12000, 100)], jobs, log=True)
+        self.assertEqual((out["lost_person"], out["refused_person_down"], out["person_done"]), (1, 2, 1))
+        self.assertEqual(out["handle_opens"], 16)
+        self.assertIn("D 11000 1", sim.log)
+        self.assertIn("U 21000", sim.log)
+        self.assertEqual(sim.ledger.held, 8 * sim.handle_kib)
+
+    def test_offered_is_done_refused_cancelled_lost_or_never_done(self):
+        seen = dict.fromkeys(("lost", "down", "cancelled"), 0)
+        for way in ("static", "ceiling-mean"):
+            c = cell("middle", "planned", 25, load=2.0, bg=50, consequence="ended")
+            out, _ = mt.simulate(c, way, 1, SEED, phases=["cancels", "cancels"], phase_ms=40000,
+                                 room=[(0, 100), (15000, FALL), (40000, 100)])
+            for name in ("person", "background"):
+                offered, became = whole_account(out, name)
+                self.assertEqual(offered, became, (way, name))
+                seen["lost"] += out["lost_%s" % name]
+                seen["down"] += out["refused_%s_down" % name]
+            seen["cancelled"] += out["cancelled"]
+            self.assertEqual(out["offered_notes"], out["notes_found"] + out["lost_notes"] + out["notes_never_done"]
+                             + sum(out["refused_notes_%s" % why] for why in ("never_fits", "line_full", "down")))
+        self.assertTrue(all(seen.values()), seen)
+
+    def test_told_ceiling_low_and_hand_are_never_ended_in_random_cells(self):
+        """A claim of the page to be tested, not a property. `static` in the same cells shows
+        that the cells can end a process."""
+        ended = dict.fromkeys(("told", "ceiling-low", "hand", "static"), 0)
+        for n, (host, shape) in enumerate((h, s) for h in ("middle", "large") for s in ("jolts", "steps", "slowly")):
+            c = cell(host, shape, 25, load=1.2 if n % 2 else 2.0, consequence="ended")
+            for way in ended:
+                out, _ = run(c, way, n % 4, seed=SEED + n, phase_ms=30000,
+                             phases=["surge", "halved", "pressure", "steady", "slow"])
+                ended[way] += out["process_ended"]
+        self.assertEqual((ended["told"], ended["ceiling-low"], ended["hand"]), (0, 0, 0))
+        self.assertGreater(ended["static"], 0)
+
+
 class Exactly(unittest.TestCase):
     """What the tester's plants showed no test to hold."""
 

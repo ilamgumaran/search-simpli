@@ -106,6 +106,8 @@ QUIET_BY = 0.2
 
 FULL_RATE = 3                                # thirds of a millisecond of work done in a millisecond
 SLOWED_RATE = 1                              # and where the bytes held are above the room, if slowed
+ENDED_AFTER_MS = 10000                       # held above the room this long without a break: the process ends
+DOWN_MS = 10000                              # and is down this long
 # What being over the true room does, and how long the people's line is (n). A room that never
 # changes has no consequence: it is None there.
 CONSEQUENCES = ("slowed", "ended")
@@ -696,6 +698,7 @@ class Simulator:
             raise ValueError("a room that changes needs a consequence; only a script with its own room has none")
         self.cell, self.way, self.setting, self.seed = cell, way, setting, seed
         self.slowed = cell.consequence == "slowed"
+        self.ends = cell.consequence == "ended"
         self.value = SETTINGS[way][setting]
         self.controller, self.period_ms = controller, period_ms
         self.phase_ms = phase_ms
@@ -744,9 +747,15 @@ class Simulator:
             self.keep = int(self.value * host.handles)
         if way in ("hand", "static"):
             limit, tenant_ceilings = NO_LIMIT, [NO_LIMIT] * host.tenants
-        self.ledger = (ledger_class or self.ledger_class)(
-            limit, tenant_ceilings, max_running, line_max, gate=self, on_let_in=self.let_in,
-            smallest=min(v for k, v in self.kib.items() if k != "handle"))
+        def new_ledger():                        # and another after the process was ended
+            return (ledger_class or self.ledger_class)(
+                limit, tenant_ceilings, max_running, line_max, gate=self, on_let_in=self.let_in,
+                smallest=min(v for k, v in self.kib.items() if k != "handle"))
+        self.new_ledger = new_ledger
+        self.ledger = new_ledger()
+        self.down = False
+        self.over_since = None                   # the first of the unbroken milliseconds over the room
+        self.released_twice_before = 0           # of ledgers that are gone
 
         self.events = []                         # (t, order, serial, what, payload)
         self.running = []                        # heap of (work_done at which it ends, serial, job)
@@ -770,7 +779,9 @@ class Simulator:
             "within_person", "within_background", "cancelled", "handle_opens",
             "refused_person_never_fits", "refused_person_line_full", "refused_person_closing",
             "refused_background_never_fits", "refused_background_line_full", "refused_background_closing",
-            "refused_notes_never_fits", "refused_notes_line_full", "refused_notes_closing")}
+            "refused_notes_never_fits", "refused_notes_line_full", "refused_notes_closing",
+            "refused_person_down", "refused_background_down", "refused_notes_down",
+            "lost_person", "lost_background", "lost_notes", "process_ended")}
         self.controller_calls = 0                # not among the figures: a way that never moves must equal them
         self.times = ([], [])
         self.notes = []
@@ -904,6 +915,10 @@ class Simulator:
             if self.over_held:
                 self.over_held_ms += dt
             self.work_done += dt * self.rate()
+            if not self.over_held:
+                self.over_since = None
+            elif self.over_since is None:
+                self.over_since = self.last
             self.last = self.now
 
     def rate(self):
@@ -917,6 +932,56 @@ class Simulator:
             return total
         rate = self.rate()
         return self.last + max(0, (self.running[0][0] - self.work_done + rate - 1) // rate)
+
+    def next_kill(self, total):
+        """The millisecond at which the system ends the process: the one at which the held bytes
+        have been above the room for ENDED_AFTER_MS without a break."""
+        if not self.ends or self.down:
+            return total
+        since = self.over_since
+        if self.over_held:
+            return (self.last if since is None else since) + ENDED_AFTER_MS
+        if since is not None and self.last - since >= ENDED_AFTER_MS:
+            return self.last                     # an end or a change of this millisecond came first
+        return total
+
+    def kill(self):
+        """All that runs or waits is lost; the ledger and the handles are gone."""
+        self.account()
+        self.counts["process_ended"] += 1
+        lost = 0
+        for job in self.unfinished.values():
+            ticket = job.ticket
+            if ticket.state == WAITING:
+                self.waits[job.cls] = max(self.waits[job.cls], self.now - job.asked)
+            if ticket.state != CANCELLING:       # a cancelled one is counted as cancelled already
+                self.counts["lost_%s" % self.name_of(job.kind)] += 1
+                lost += 1
+            ticket.state = ENDED
+        self.unfinished.clear()
+        del self.running[:]
+        self.due.clear()
+        self.released_twice_before += self.ledger.released_twice
+        self.ledger = self.new_ledger()
+        self.open = [None] * self.host.handles
+        self.busy = [0] * self.host.handles
+        self.open_count = self.back_running = 0
+        self.watch.held = 0
+        self.watch.tenant_held = [0] * self.host.tenants
+        self.promised = self.held_now = 0
+        self.over()
+        self.over_since = None
+        self.down = True
+        if self.log is not None:
+            self.log.append("D %d %d" % (self.now, lost))
+        self.push(self.now + DOWN_MS, 0, "up", None)
+
+    def up_again(self):
+        self.account()
+        self.down = False
+        if self.log is not None:
+            self.log.append("U %d" % self.now)
+        self.start_way()
 
     def take_ended(self):
         """The next job that ends now. Those that end in one millisecond go in the order let in."""
@@ -962,6 +1027,11 @@ class Simulator:
 
     # -- arrivals and ends ----------------------------------------------------------
 
+    @staticmethod
+    def name_of(kind):
+        """Under what the counts know a job: a note apart from a slice."""
+        return "notes" if kind == "write" else "person" if CLASS_OF[kind] == PERSON else "background"
+
     def arrive(self, kind, handle, service, cancel_after, retried=False):
         self.number += 1
         job = Job(self.number, kind, handle, handle % self.host.tenants, self.now, service, cancel_after, retried)
@@ -974,13 +1044,17 @@ class Simulator:
             c["offered_background"] += 1
         if self.log is not None:
             self.log.append("A %d %d %s %d" % (self.now, job.number, kind, handle))
+        if self.down:
+            c["refused_%s_down" % self.name_of(kind)] += 1
+            if self.log is not None:
+                self.log.append("X %d %d down" % (self.now, job.number))
+            return
         self.unfinished[job.number] = job
         ticket = job.ticket = Ticket(self.kib[kind], job.tenant, job.cls, job)
         self.ledger.enter(ticket)
         if ticket.state == REFUSED:
             del self.unfinished[job.number]
-            name = "notes" if kind == "write" else "person" if job.cls == PERSON else "background"
-            c["refused_%s_%s" % (name, ticket.reason)] += 1
+            c["refused_%s_%s" % (self.name_of(kind), ticket.reason)] += 1
             if self.log is not None:
                 self.log.append("X %d %d %s" % (self.now, job.number, ticket.reason))
         elif cancel_after is not None:
@@ -1064,10 +1138,10 @@ class Simulator:
         if self.way == "hand":
             open_at_start = self.cap_handles
         elif self.way != "static":
-            ledger.target = min(self.target_of(0), ledger.ceiling)
-            self.target_points.append((0, ledger.target))
+            ledger.target = min(self.target_of(self.now), ledger.ceiling)
+            self.target_points.append((self.now, ledger.target))
             if self.log is not None:
-                self.log.append("T 0 %d %d start -" % (ledger.ceiling, ledger.target))
+                self.log.append("T %d %d %d start -" % (self.now, ledger.ceiling, ledger.target))
             open_at_start = min(open_at_start, max(0, ledger.target - self.largest) // self.handle_kib)
         for h in range(open_at_start):
             tenant = h % self.host.tenants
@@ -1110,22 +1184,23 @@ class Simulator:
         coming = next(source, None)
         events = self.events
         watch = self.watch
-        ledger = self.ledger
         next_full = 0
         while True:
             # what comes first in the millisecond: a change of the room or the plan (0), an end (1),
             # a cancel (2), an arrival of the work (2.5), a second asking (3)
             event = (events[0][0], events[0][1]) if events else (total, 9)
             ending = (self.next_end(total), 1)
+            killing = (self.next_kill(total), 1.5)       # after the changes and the ends of its millisecond
             coming_at = (coming[0] if coming is not None else total, 2.5)
-            first = min(event, ending, coming_at)
+            first = min(event, ending, killing, coming_at)
             t_now = first[0]
             if next_tick is not None and next_tick < t_now and next_tick < total:
                 self.now = next_tick
                 self.account()
                 history[0].append(self.now)
                 history[1].append(self.pressure_now())
-                if ledger.running or ledger.lines[0] or ledger.lines[1]:
+                ledger = self.ledger
+                if not self.down and (ledger.running or ledger.lines[0] or ledger.lines[1]):
                     self.controller_calls += 1
                     reading = self.reading(history)
                     state, target, reason = self.controller(state, reading, self.now)
@@ -1141,6 +1216,8 @@ class Simulator:
             watch.step += 1
             if first == ending:
                 self.finish(self.take_ended())
+            elif first == killing:
+                self.kill()
             elif first == event:
                 _, _, _, what, payload = heapq.heappop(events)
                 if what == "room":
@@ -1149,10 +1226,13 @@ class Simulator:
                     self.over()
                     if self.log is not None:
                         self.log.append("R %d %d" % (t_now, payload))
-                    if way == "told":
+                    if way == "told" and not self.down:
                         self.set_target(max(payload, self.floor), "room")
                 elif what == "plan":
-                    self.set_target(self.target_of(t_now), "plan")
+                    if not self.down:
+                        self.set_target(self.target_of(t_now), "plan")
+                elif what == "up":
+                    self.up_again()
                 elif what == "cancel":
                     self.cancel(payload)
                 else:
@@ -1161,6 +1241,7 @@ class Simulator:
                 _, kind, handle, service, cancel_after = coming
                 self.arrive(kind, handle, service, cancel_after)
                 coming = next(source, None)
+            ledger = self.ledger
             watch.step_check(ledger)
             if ledger.lines[0] or ledger.lines[1]:
                 full = t_now >= next_full
@@ -1238,7 +1319,7 @@ class Simulator:
         out["target_changes"], out["target_turns"] = self.changes, self.turns
         (out["target_settled"], out["target_settle_ms"], out["target_unsettled"],
          out["target_above_room_kib"]) = self.settle()
-        out["released_twice"] = ledger.released_twice
+        out["released_twice"] = self.released_twice_before + ledger.released_twice
         out["run_ms"] = self.total
         if self.log is not None:
             self.log.append("END " + json.dumps(out, sort_keys=True))
