@@ -5,9 +5,10 @@ The page docs/vision/research-track/hyp-6-a-target-that-moves.md is the specific
 docs/vision/design/resources-across-work.md gives the ledger. Here are the ledger, the
 invented work, the simulator with a clock of its own and every plain way of setting the
 ledger's target: hand, static, schedule, ceiling-low, ceiling-mean and told. No
-controller is written here; `simulate(..., controller=...)` is the one place where one
-would be handed its readings. The registered grid is not run by this program: nothing
-here uses the 20 registered seeds, and `simulate` refuses them unless told otherwise.
+controller is written here; the way `controller` (with `simulate(..., controller=...)`)
+is the one place where one would be handed four numbers at the start and then its
+readings. Nothing here uses the 20 registered seeds, and `simulate` refuses them unless
+told otherwise.
 
 Every run is decided by its seed (all chance comes from random.Random) and uses only
 integer milliseconds and KiB. There is no thread and no real time in a run. Every number
@@ -652,7 +653,9 @@ class Watch:
 
 # ---------------------------------------------------------------- the ways
 
-WAYS = ("hand", "static", "schedule", "ceiling-low", "ceiling-mean", "told")
+WAYS = ("hand", "static", "schedule", "ceiling-low", "ceiling-mean", "told")    # the plain ways
+CONTROLLER, CONTROLLER_OFF = "controller", "controller, off"
+ALL_WAYS = WAYS + (CONTROLLER, CONTROLLER_OFF)
 # Four settings for each way; the choosing seeds choose one by its place in the list.
 SETTINGS = {
     "hand": (0.125, 0.25, 0.5, 0.75),         # share of the lowest room given to kept handles
@@ -661,6 +664,8 @@ SETTINGS = {
     "ceiling-low": (0.0, 0.25, 0.5, 0.75),
     "ceiling-mean": (0.0, 0.25, 0.5, 0.75),
     "told": (0.0, 0.25, 0.5, 0.75),
+    CONTROLLER: (0.0, 0.25, 0.5, 0.75),       # as told: the handle share, and nothing of its own
+    CONTROLLER_OFF: (0.0, 0.25, 0.5, 0.75),   # it takes the first and no other
 }
 
 Reading = namedtuple("Reading", "taken_at_ms pressure longest_wait_ms waiting held")
@@ -693,11 +698,15 @@ class Simulator:
     def __init__(self, cell, way, setting=0, seed=1, *, log=False, controller=None, period_ms=1000,
                  phase_ms=PHASE_MS, phases=None, ledger_class=None, route=None, room=None, offered=None,
                  open_seeds=None):
-        if way not in WAYS:
+        if way not in ALL_WAYS:
             raise ValueError("no such way: %s" % way)
         self.opened = opened_by(seed, open_seeds)
-        if controller is not None and way != "ceiling-mean":
-            raise ValueError("a controller takes over from ceiling-mean, and from nothing else")
+        if controller is not None and way not in (CONTROLLER, CONTROLLER_OFF):
+            raise ValueError("a controller has its own way, and no other")
+        if controller is None and way == CONTROLLER:
+            raise ValueError("the way `controller` needs one to be given; none is written here")
+        if way == CONTROLLER_OFF and setting != 0:
+            raise ValueError("`controller, off` has the first setting")
         if cell.consequence not in (None,) + CONSEQUENCES:
             raise ValueError("no such consequence: %r" % (cell.consequence,))
         if cell.consequence is None and cell.shape != "never" and room is None:
@@ -716,6 +725,9 @@ class Simulator:
         self.handle_kib = self.kib["handle"]
         self.largest = max(v for k, v in self.kib.items() if k != "handle")
         self.floor = self.handle_kib + self.largest
+        # what `static` promises at most: every handle and the largest job on every worker (page, point 4)
+        self.static_value = min(host.ceiling, host.handles * self.handle_kib + host.workers * self.largest)
+        self.offset = random.Random("%d|offset" % seed).randrange(1, 1000)   # ms after each whole second
         self.order = list(phases) if phases is not None else phase_order(cell, seed)
         true, planned, self.total = room_points(cell, seed, self.order, phase_ms)
         if room is not None:                     # a tiny script for a test: its room, all of it planned
@@ -792,6 +804,9 @@ class Simulator:
             "refused_person_down", "refused_background_down", "refused_notes_down",
             "lost_person", "lost_background", "lost_notes", "process_ended")}
         self.controller_calls = 0                # not among the figures: a way that never moves must equal them
+        self.ticks = 0                           # the moments at which the signal was read and a step could be
+        self.stopped = False                     # the controller said it stopped itself
+        self.state = None                        # the controller's
         self.times = ([], [])
         self.notes = []
         self.waits = [0, 0]
@@ -1026,7 +1041,9 @@ class Simulator:
         self.over_held = self.held_now > self.room
 
     def set_target(self, value, reason="", age=None):
-        value = min(value, self.ledger.ceiling)
+        if not self.floor <= value <= self.ledger.ceiling:     # not cut to size: it is a fault
+            self.watch.fail("a target out of range: %s, floor %d, ceiling %d"
+                            % (value, self.floor, self.ledger.ceiling))
         old = self.ledger.target
         if value == old:
             return
@@ -1157,6 +1174,9 @@ class Simulator:
             self.target_points.append((self.now, ledger.target))
             if self.log is not None:
                 self.log.append("T %d %d %d start -" % (self.now, ledger.ceiling, ledger.target))
+            if self.way == CONTROLLER:           # four numbers known from the host, and nothing else
+                self.state = {"ceiling": ledger.ceiling, "floor": self.floor, "static": self.static_value,
+                              "target": ledger.target}
             open_at_start = min(open_at_start, max(0, ledger.target - self.largest) // self.handle_kib)
         for h in range(open_at_start):
             tenant = h % self.host.tenants
@@ -1164,8 +1184,11 @@ class Simulator:
                 self.open_handle(h)
 
     def target_of(self, t):
-        """The target of a plain way at time t; never under the floor."""
-        if self.way == "ceiling-low":
+        """The target of a way at time t; a plain way's is never under the floor. The controller's
+        is its start: the `static` value."""
+        if self.way in (CONTROLLER, CONTROLLER_OFF):
+            value = self.static_value
+        elif self.way == "ceiling-low":
             value = self.lowest
         elif self.way == "ceiling-mean":
             value = self.mean
@@ -1190,11 +1213,7 @@ class Simulator:
             self.log.append(self.header())
         self.start_way()
         history = ([], [])
-        state = None
-        next_tick = None
-        if self.controller is not None:
-            state = {"ceiling": self.ledger.ceiling, "floor": self.floor, "target": self.ledger.target}
-            next_tick = 0
+        next_tick = self.offset if way == CONTROLLER else None       # off: no step, no reading, no clock
         source = work(self.cell, self.seed, self.order, self.phase_ms) if self.offered is None else iter(self.offered)
         coming = next(source, None)
         events = self.events
@@ -1209,17 +1228,23 @@ class Simulator:
             coming_at = (coming[0] if coming is not None else total, 2.5)
             first = min(event, ending, killing, coming_at)
             t_now = first[0]
-            if next_tick is not None and next_tick < t_now and next_tick < total:
+            # the signal is read, and the step taken, before every event of its millisecond
+            if next_tick is not None and next_tick <= t_now and next_tick < total:
                 self.now = next_tick
                 self.account()
                 history[0].append(self.now)
                 history[1].append(self.pressure_now())
+                self.ticks += 1
                 ledger = self.ledger
                 if not self.down and (ledger.running or ledger.lines[0] or ledger.lines[1]):
                     self.controller_calls += 1
                     reading = self.reading(history)
-                    state, target, reason = self.controller(state, reading, self.now)
+                    self.state, target, reason = self.controller(self.state, reading, self.now)
                     age = None if reading.taken_at_ms is None else self.now - reading.taken_at_ms
+                    if not self.floor <= target <= ledger.ceiling:
+                        watch.fail("the controller's target out of range: %s, floor %d, ceiling %d"
+                                   % (target, self.floor, ledger.ceiling))
+                    self.stopped = self.stopped or str(reason).startswith("stop")
                     self.set_target(int(target), reason, age)
                     watch.step_check(ledger)
                     watch.starved(ledger, False)

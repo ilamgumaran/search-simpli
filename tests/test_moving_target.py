@@ -39,7 +39,15 @@ def run(c, way, setting=1, seed=SEED, **kw):
 
 
 def keep_still(state, reading, now):
+    """A stand-in, and no controller: it holds the target it was handed at the start."""
     return state, state["target"], "still"
+
+
+def answers(value):
+    """A stand-in, and no controller: it answers with a fixed number, whatever it reads."""
+    def answer(state, reading, now):
+        return state, value, "fixed"
+    return answer
 
 
 class Grid(unittest.TestCase):
@@ -108,7 +116,7 @@ class Grid(unittest.TestCase):
         self.assertFalse(mt.play_back(log.replace('"opened": ""', '"opened": "judging"')))
 
     def test_the_same_number_of_settings_for_every_way(self):
-        self.assertEqual(sorted(mt.SETTINGS), sorted(mt.WAYS))
+        self.assertEqual(sorted(mt.SETTINGS), sorted(mt.ALL_WAYS))
         self.assertEqual({len(v) for v in mt.SETTINGS.values()}, {4})
         self.assertEqual({len(set(v)) for v in mt.SETTINGS.values()}, {4})
 
@@ -336,9 +344,11 @@ class Faults(unittest.TestCase):
             def low(state, reading, now, target=target):
                 return state, target * MIB, "low"
 
+            sim = mt.Simulator(cell("middle", "never", None, load=1.2, bg=0), "controller", 0, SEED,
+                               controller=low, phase_ms=60000, phases=["surge", "common-rare"])
+            sim.floor = 40 * MIB                 # the floor taken away, so that the watch is what must see it
             with self.assertRaises(mt.Fault) as got:
-                run(cell("middle", "never", None, load=1.2, bg=0), "ceiling-mean", 0, controller=low,
-                    phase_ms=60000, phases=["surge", "common-rare"])
+                sim.run()
             self.assertIn("not let in", got.exception.what, target)
 
     def test_the_plain_ways_keep_the_floor(self):
@@ -547,13 +557,66 @@ class TheScript(unittest.TestCase):
 
 
 class TheControllersPlace(unittest.TestCase):
-    def test_a_way_that_never_moves_is_ceiling_mean_byte_for_byte(self):
+    """No controller is written. Stand-ins, named as such, stand where one would."""
+
+    def test_a_stand_in_that_holds_the_mean_equals_ceiling_mean(self):
         for host in ("middle", "large"):
             c = cell(host, age=5)
             plain, log = run(c, "ceiling-mean", log=True)
-            given, again = run(c, "ceiling-mean", log=True, controller=keep_still)
-            self.assertEqual(log, again, host)
+            sim = mt.Simulator(c, "controller", 1, SEED, phase_ms=SHORT, log=True, controller=keep_still)
+            sim.static_value = sim.mean          # the number it is handed is the one ceiling-mean holds
+            given = sim.run()
             self.assertEqual(plain, given, host)
+            body = lambda lines: [line for line in lines[1:] if not line.startswith("G ")]
+            self.assertEqual(body(log.rstrip("\n").split("\n")), body(sim.log), host)
+            self.assertGreater(sim.controller_calls, 0)
+
+    def test_two_scripts_with_different_rooms_hand_over_the_same_start(self):
+        starts = []
+        for room, consequence in (([(0, 100)], "slowed"), ([(0, 25), (3000, 100)], "ended")):
+            def look(state, reading, now):
+                starts.append(dict(state))
+                return state, state["target"], ""
+            mt.Simulator(cell("middle", "planned", 25, consequence=consequence), "controller", 0, SEED,
+                         phases=["surge"], phase_ms=8000, room=room, controller=look).run()
+        self.assertEqual(starts[0], {"ceiling": 256 * MIB, "floor": 48 * MIB, "static": 224 * MIB,
+                                     "target": 224 * MIB})
+        self.assertTrue(all(s == starts[0] for s in starts))
+
+    def test_the_static_value_of_each_host(self):
+        got = [mt.Simulator(cell(h, "never", None), "told", 0, SEED, phase_ms=SHORT).static_value // MIB
+               for h in ("small", "middle", "large")]
+        self.assertEqual(got, [8, 224, 960])
+
+    def test_off_it_is_never_called(self):
+        def fail(state, reading, now):
+            raise AssertionError("called")
+        sim = mt.Simulator(cell(), "controller, off", 0, SEED, phase_ms=20000, controller=fail)
+        out = sim.run()
+        self.assertEqual((sim.controller_calls, sim.ticks, out["target_changes"]), (0, 0, 0))
+        self.assertEqual(sim.target_points, [(0, sim.static_value)])
+        with self.assertRaises(ValueError):
+            mt.Simulator(cell(), "controller, off", 1, SEED)
+
+    def test_only_the_controllers_way_takes_one_and_it_needs_one(self):
+        for way in mt.WAYS:
+            with self.assertRaises(ValueError):
+                mt.Simulator(cell(), way, 0, SEED, controller=keep_still)
+        with self.assertRaises(ValueError):
+            mt.Simulator(cell(), "controller", 0, SEED)
+
+    def test_a_target_outside_floor_and_ceiling_is_a_fault_and_is_not_cut(self):
+        c = cell("middle", "never", None, load=2.0)
+        for value in (48 * MIB - 1, 256 * MIB + 1):
+            with self.assertRaises(mt.Fault) as got:
+                run(c, "controller", 0, controller=answers(value), phase_ms=20000, phases=["surge"])
+            self.assertIn("out of range", got.exception.what, value)
+        for value in (48 * MIB, 256 * MIB):
+            run(c, "controller", 0, controller=answers(value), phase_ms=20000, phases=["surge"])
+        sim = mt.Simulator(c, "told", 0, SEED, phase_ms=SHORT)
+        for value in (sim.floor - 1, sim.ledger.ceiling + 1):
+            with self.assertRaises(mt.Fault):
+                sim.set_target(value)
 
     def test_the_signal_has_the_age_the_cell_says(self):
         for age in (0, 1, 5, 30, None):
@@ -563,35 +626,61 @@ class TheControllersPlace(unittest.TestCase):
                 seen.append((now, reading))
                 return state, state["target"], ""
 
-            sim = mt.Simulator(cell(age=age), "ceiling-mean", 1, SEED, phase_ms=20000, controller=watch,
+            sim = mt.Simulator(cell(age=age), "controller", 1, SEED, phase_ms=20000, controller=watch,
                                phases=["surge", "missing", "surge"])
             sim.run()
+            o = sim.offset
             self.assertEqual(sim.controller_calls, len(seen))
             self.assertGreater(len(seen), 20)
             for now, reading in seen:
-                self.assertEqual(now % 1000, 0)
+                self.assertEqual(now % 1000, o)
                 if reading.taken_at_ms is None:
                     self.assertEqual(reading.pressure, "unknown")
-                    self.assertTrue(age is None or 20000 <= now < 40000 + 1000 * age or now < 1000 * age, (age, now))
+                    self.assertTrue(age is None or 20000 <= now < 40000 + 1000 * age or now < 1000 * age + o,
+                                    (age, now))
                 else:
                     self.assertEqual(now - reading.taken_at_ms, 1000 * age)
                     self.assertFalse(20000 <= now < 40000)
                     self.assertIn(reading.pressure, ("none", "some", "high"))
 
+    def test_the_offset_is_drawn_by_the_seed_alone(self):
+        offsets = {mt.Simulator(cell(age=a), w, i, SEED, phase_ms=SHORT, controller=c).offset
+                   for a, w, i, c in ((0, "told", 0, None), (30, "controller", 3, keep_still),
+                                      (None, "hand", 1, None))}
+        self.assertEqual(len(offsets), 1)
+        many = [mt.Simulator(cell(), "told", 0, s, phase_ms=SHORT).offset for s in range(SEED, SEED + 40)]
+        self.assertTrue(all(1 <= o <= 999 for o in many))
+        self.assertGreater(len(set(many)), 20)
+
     def test_a_way_that_moves_is_logged_and_counted(self):
         def swing(state, reading, now):
+            """A stand-in: up and down, whatever it reads."""
             high = state["ceiling"] if now // 1000 % 2 else state["ceiling"] // 2
             return state, high, "swing"
 
         c = cell("large", "never", None, load=2.0)
-        out, log = run(c, "ceiling-mean", controller=swing, log=True)
+        out, log = run(c, "controller", controller=swing, log=True)
         self.assertGreater(out["target_changes"], 10)
         self.assertGreater(out["target_turns"], 10)
         self.assertIn(" swing ", log)
 
-    def test_only_ceiling_mean_is_taken_over(self):
-        with self.assertRaises(ValueError):
-            mt.Simulator(cell(), "told", 0, SEED, controller=keep_still)
+    def test_after_the_end_it_begins_at_its_start_again(self):
+        seen = []
+
+        def count(state, reading, now):
+            """A stand-in that counts its own calls in its state."""
+            state["n"] = state.get("n", 0) + 1
+            seen.append((now, state["n"]))
+            return state, state["target"], ""
+
+        sim = mt.Simulator(cell("middle", "planned", 25, load=0.5, bg=0, consequence="ended"), "controller", 0, SEED,
+                           phases=["quiet"], phase_ms=40000, controller=count,
+                           room=[(0, 100), (1000, 1), (12000, 100)],
+                           offered=[(500, "rare", 0, 30000, None), (21000, "rare", 1, 9000, None)])
+        sim.run()
+        self.assertEqual([n for now, n in seen if now >= 21000][0], 1)
+        self.assertFalse([now for now, _ in seen if 11000 < now < 21000])     # down: no step
+        self.assertGreater(sim.ticks, sim.controller_calls)
 
 
 FALL = 1                          # per cent of the middle host's ceiling: every handle open is over it
@@ -788,26 +877,36 @@ class Exactly(unittest.TestCase):
             seen.append((now, max((j.asked for j in sim.unfinished.values()), default=0), sim.number))
             return state, state["target"], ""
 
-        sim = mt.Simulator(cell("large", "never", None, load=2.0), "ceiling-mean", 0, SEED, phase_ms=20000,
+        sim = mt.Simulator(cell("large", "never", None, load=2.0), "controller", 0, SEED, phase_ms=20000,
                            phases=["surge"], controller=look)
         sim.run()
-        self.assertEqual([now for now, _, _ in seen], list(range(1000, 20000, 1000)))
+        self.assertEqual([now for now, _, _ in seen], list(range(sim.offset, 20000, 1000)))
         arrivals = [j[0] for j in mt.work(sim.cell, SEED, sim.order, 20000)]
         for now, newest, offered in seen:
             self.assertLessEqual(newest, now)
             self.assertLessEqual(offered, sum(t <= now for t in arrivals))
 
-    def test_the_signal_is_of_the_room_as_it_is(self):
-        """The room falls to a quarter at 10 s; a slice of 40 MiB runs through it."""
-        seen = {}
+    def test_a_change_at_10000_is_first_seen_at_10000_and_the_offset(self):
+        """The room falls to a quarter; a slice of 40 MiB runs through it."""
+        def watched(age, at):
+            seen = {}
 
-        def look(state, reading, now):
-            seen[now] = reading.pressure
-            return state, state["target"], ""
+            def look(state, reading, now):
+                seen[now] = reading.pressure
+                return state, state["target"], ""
 
-        self.sim("ceiling-mean", [(8000, "build", 0, 5000, None)], room=((0, 100), (10000, 25)),
-                 phase_ms=20000, controller=look)
-        self.assertEqual((seen[9000], seen[10000]), ("none", "high"))
+            c = cell("middle", "planned", 25, age=age, load=0.5, bg=0)
+            sim = mt.Simulator(c, "controller", 0, SEED, phases=["quiet"], phase_ms=20000,
+                               room=[(0, 100), (at, 25)], offered=[(8000, "build", 0, 5000, None)], controller=look)
+            sim.run()
+            return seen, sim.offset
+
+        seen, o = watched(0, 10000)
+        self.assertEqual((seen[9000 + o], seen[10000 + o]), ("none", "high"))
+        seen, o = watched(1, 10000)
+        self.assertEqual((seen[10000 + o], seen[11000 + o]), ("none", "high"))
+        seen, o = watched(0, 10000 + o)            # a change in the millisecond of a reading: read before it
+        self.assertEqual((seen[10000 + o], seen[11000 + o]), ("none", "high"))
 
     def test_ceiling_mean_holds_the_mean(self):
         sim, _ = self.sim("ceiling-mean", [], room=((0, 100), (1000, 25)))
@@ -862,12 +961,12 @@ class Exactly(unittest.TestCase):
 
     def test_a_turn_is_a_change_of_direction(self):
         """Up, up, down, down, up: five changes and two turns."""
-        steps = iter((150000, 200000, 180000, 160000, 190000))
+        steps = iter((230000, 240000, 235000, 232000, 245000))      # it starts at 229,376
 
         def move(state, reading, now):
-            return state, next(steps, 190000), "move"
+            return state, next(steps, 245000), "move"
 
-        _, out = self.sim("ceiling-mean", [(100, "build", 0, 9000, None)], room=((0, 50),), phase_ms=8000,
+        _, out = self.sim("controller", [(100, "build", 0, 9000, None)], room=((0, 50),), phase_ms=8000,
                           controller=move)
         self.assertEqual((out["target_changes"], out["target_turns"]), (5, 2))
 
