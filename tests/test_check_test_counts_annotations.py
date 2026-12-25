@@ -213,7 +213,7 @@ class ZigAnnotationTests(unittest.TestCase):
         self.assertIn("at /work/zig/plant.zig:15:46 in test.keeps a buffer (test)", notes[0])
 
     def test_the_test_runners_own_lines_are_read_too(self):
-        notes = self.zig_notes(RUNNER)
+        notes = self.zig_notes(RUNNER + listing_lines())
         self.assertEqual(len(notes), 3, notes)
         self.assertIn("title=failed: plant.test.totals differ::", notes[0])
         self.assertIn("FAIL (TestExpectedEqual)", notes[0])

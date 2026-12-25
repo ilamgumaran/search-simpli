@@ -240,3 +240,162 @@ test "S6-T23 (contract 2.9.0): ss_index_folder reads text of any name and report
         try std.testing.expect(std.mem.indexOf(u8, text, counted) != null);
     }
 }
+
+// S6-T74: interchange JSON or metadata that cannot be read, or is not of the
+// interchange's shape, is the caller's: `ss_import_json` answers
+// SS_ERR_INVALID_ARGUMENT, as `search_simpli.h` promises, with the same words
+// in `ss_last_error` as before, and publishes nothing. All text is invented.
+const s6t74_head = "{\"format_version\":1,\"generation\":1,\"analyzer_id\":\"analyzer-v2\",\"embedding_model_id\":\"none\",\"documents\":[";
+const s6t74_doc = "{\"id\":\"one\",\"path\":\"a.md\",\"start_line\":1,\"end_line\":1,\"text\":\"a lantern on the harbor wall\",\"vector\":[],\"required_labels\":[]}";
+const s6t74_good = s6t74_head ++ s6t74_doc ++ "]}";
+
+const S6t74Case = struct { json: []const u8, name: []const u8 };
+
+/// `s6t74_good` with the first `from` written as `to`.
+fn s6t74Changed(comptime from: []const u8, comptime to: []const u8) []const u8 {
+    const at = std.mem.indexOf(u8, s6t74_good, from).?;
+    return s6t74_good[0..at] ++ to ++ s6t74_good[at + from.len ..];
+}
+
+/// The same, as a `format_version` 2 payload (the file-name policy).
+fn s6t74Version2(comptime documents: []const u8) []const u8 {
+    return "{\"format_version\":2,\"filename_policy_id\":\"filename-field-v1\",\"generation\":1,\"analyzer_id\":\"analyzer-v2\",\"embedding_model_id\":\"none\",\"documents\":[" ++ documents ++ "]}";
+}
+
+fn s6t74Refused(cases: []const S6t74Case) !void {
+    const abi = @import("interfaces").abi;
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    const dir_z = try std.fmt.allocPrintSentinel(std.testing.allocator, ".zig-cache/tmp/{s}/imp", .{tmp.sub_path}, 0);
+    defer std.testing.allocator.free(dir_z);
+    for (cases) |case| {
+        const code = abi.ss_import_json(dir_z, case.json.ptr, case.json.len);
+        var expected: [64]u8 = undefined;
+        try std.testing.expectEqualStrings(try std.fmt.bufPrint(&expected, "ss_import_json: {s}", .{case.name}), std.mem.span(ss_last_error()));
+        try std.testing.expectEqual(abi.SS_ERR_INVALID_ARGUMENT, code);
+    }
+    var dir = try tmp.dir.openDir(std.testing.io, "imp", .{ .iterate = true });
+    defer dir.close(std.testing.io);
+    try std.testing.expectError(error.FileNotFound, dir.statFile(std.testing.io, "MANIFEST", .{}));
+}
+
+test "S6-T74: ss_import_json answers SS_ERR_INVALID_ARGUMENT for text that is not JSON" {
+    try s6t74Refused(&.{
+        .{ .json = "not json", .name = "SyntaxError" },
+        .{ .json = comptime s6t74Changed("lantern", "\xff\xfe"), .name = "SyntaxError" },
+    });
+}
+
+test "S6-T74: ss_import_json answers SS_ERR_INVALID_ARGUMENT for an object without the members" {
+    try s6t74Refused(&.{.{ .json = "{}", .name = "MissingField" }});
+}
+
+test "S6-T74: ss_import_json answers SS_ERR_INVALID_ARGUMENT for a cut-off text" {
+    try s6t74Refused(&.{.{ .json = s6t74_good[0..40], .name = "UnexpectedEndOfInput" }});
+}
+
+test "S6-T74: ss_import_json answers SS_ERR_INVALID_ARGUMENT for an empty input" {
+    try s6t74Refused(&.{.{ .json = "", .name = "UnexpectedEndOfInput" }});
+}
+
+test "S6-T74: ss_import_json answers SS_ERR_INVALID_ARGUMENT for a wrong type of a member" {
+    try s6t74Refused(&.{
+        .{ .json = comptime s6t74Changed("\"documents\":[" ++ s6t74_doc ++ "]", "\"documents\":{}"), .name = "UnexpectedToken" },
+        .{ .json = comptime s6t74Changed("\"format_version\":1", "\"format_version\":true"), .name = "UnexpectedToken" },
+        .{ .json = "[]", .name = "UnexpectedToken" },
+    });
+}
+
+test "S6-T74: ss_import_json answers SS_ERR_INVALID_ARGUMENT for a number out of range" {
+    try s6t74Refused(&.{
+        .{ .json = comptime s6t74Changed("\"format_version\":1", "\"format_version\":70000"), .name = "Overflow" },
+        .{ .json = comptime s6t74Changed("\"generation\":1", "\"generation\":-1"), .name = "Overflow" },
+        .{ .json = comptime s6t74Changed("\"end_line\":1", "\"end_line\":4294967296"), .name = "Overflow" },
+    });
+}
+
+test "S6-T74: ss_import_json answers SS_ERR_INVALID_ARGUMENT for a number that is not a whole number" {
+    try s6t74Refused(&.{.{ .json = comptime s6t74Changed("\"generation\":1", "\"generation\":1.5"), .name = "InvalidNumber" }});
+}
+
+test "S6-T74: ss_import_json answers SS_ERR_INVALID_ARGUMENT for a word where a number is wanted" {
+    try s6t74Refused(&.{.{ .json = comptime s6t74Changed("\"generation\":1", "\"generation\":\"ten\""), .name = "InvalidCharacter" }});
+}
+
+test "S6-T74: ss_import_json answers SS_ERR_INVALID_ARGUMENT for a member twice" {
+    try s6t74Refused(&.{.{ .json = comptime s6t74Changed("\"generation\":1,", "\"generation\":1,\"generation\":1,"), .name = "DuplicateField" }});
+}
+
+test "S6-T74: ss_import_json answers SS_ERR_INVALID_ARGUMENT for a member the interchange does not have" {
+    try s6t74Refused(&.{.{ .json = comptime s6t74Changed("\"generation\":1,", "\"generation\":1,\"tide\":1,"), .name = "UnknownField" }});
+}
+
+test "S6-T74: ss_import_json answers SS_ERR_INVALID_ARGUMENT for text after the end" {
+    try s6t74Refused(&.{.{ .json = s6t74_good ++ " x", .name = "SyntaxError" }});
+}
+
+test "S6-T74: ss_import_json answers SS_ERR_INVALID_ARGUMENT for a file-name policy it does not know or did not get" {
+    try s6t74Refused(&.{
+        .{ .json = comptime s6t74Changed("\"format_version\":1", "\"format_version\":2"), .name = "UnsupportedFilenamePolicy" },
+        .{ .json = comptime s6t74Changed("\"format_version\":1", "\"format_version\":2,\"filename_policy_id\":\"other\""), .name = "UnsupportedFilenamePolicy" },
+    });
+}
+
+test "S6-T74: ss_import_json answers SS_ERR_INVALID_ARGUMENT for a path the file-name field cannot take" {
+    try s6t74Refused(&.{
+        .{ .json = comptime s6t74Version2("{\"id\":\"one\",\"path\":\"../a.md\",\"start_line\":1,\"end_line\":1,\"text\":\"lantern\",\"vector\":[],\"required_labels\":[]}"), .name = "InvalidFilenamePath" },
+    });
+}
+
+test "S6-T74: ss_import_json answers SS_ERR_INVALID_ARGUMENT for one file under two sets of labels" {
+    try s6t74Refused(&.{
+        .{ .json = comptime s6t74Version2(s6t74_doc ++ ",{\"id\":\"two\",\"path\":\"a.md\",\"start_line\":2,\"end_line\":2,\"text\":\"tide\",\"vector\":[],\"required_labels\":[\"crew\"]}"), .name = "InconsistentLabels" },
+    });
+}
+
+test "S6-T74: ss_import_json answers SS_ERR_INVALID_ARGUMENT for generation 0" {
+    try s6t74Refused(&.{.{ .json = comptime s6t74Changed("\"generation\":1", "\"generation\":0"), .name = "GenerationZero" }});
+}
+
+test "S6-T74: ss_import_json answers SS_ERR_INVALID_ARGUMENT for lines that are no line range" {
+    try s6t74Refused(&.{
+        .{ .json = comptime s6t74Changed("\"start_line\":1", "\"start_line\":0"), .name = "InvalidCitation" },
+        .{ .json = comptime s6t74Changed("\"start_line\":1", "\"start_line\":3"), .name = "InvalidCitation" },
+    });
+}
+
+test "S6-T74: ss_import_json answers SS_ERR_INVALID_ARGUMENT for a model id with a line break" {
+    try s6t74Refused(&.{.{ .json = comptime s6t74Changed("\"embedding_model_id\":\"none\",\"documents\":[{\"id\":\"one\",\"path\":\"a.md\",\"start_line\":1,\"end_line\":1,\"text\":\"a lantern on the harbor wall\",\"vector\":[]", "\"embedding_model_id\":\"a\\nb\",\"documents\":[{\"id\":\"one\",\"path\":\"a.md\",\"start_line\":1,\"end_line\":1,\"text\":\"a lantern on the harbor wall\",\"vector\":[1,0]"), .name = "InvalidIdentifier" }});
+}
+
+// A string given as byte numbers is read by `std.json`; bytes that are not
+// UTF-8 are then refused by the analyzer.
+test "S6-T74: ss_import_json answers SS_ERR_INVALID_ARGUMENT for a text of bytes that are not UTF-8" {
+    try s6t74Refused(&.{.{ .json = comptime s6t74Changed("\"a lantern on the harbor wall\"", "[255,104,105]"), .name = "InvalidUtf8" }});
+}
+
+// The controls stand after a malformed input, so the test fails on the old code.
+test "S6-T74: after a malformed import a content refusal, a directory fault and a good import are as before" {
+    const abi = @import("interfaces").abi;
+    var tmp = std.testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    const dir_z = try std.fmt.allocPrintSentinel(std.testing.allocator, ".zig-cache/tmp/{s}/imp", .{tmp.sub_path}, 0);
+    defer std.testing.allocator.free(dir_z);
+    try std.testing.expectEqual(abi.SS_ERR_INVALID_ARGUMENT, abi.ss_import_json(dir_z, "not json", 8));
+    const refused = comptime s6t74Changed("analyzer-v2", "analyzer-v9");
+    try std.testing.expectEqual(abi.SS_ERR_INVALID_ARGUMENT, abi.ss_import_json(dir_z, refused.ptr, refused.len));
+    try std.testing.expectEqualStrings("ss_import_json: UnsupportedAnalyzer", std.mem.span(ss_last_error()));
+    // The index folder's parent is a file: the fault is not in the bytes.
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "plain", .data = "x" });
+    const under_z = try std.fmt.allocPrintSentinel(std.testing.allocator, ".zig-cache/tmp/{s}/plain/imp", .{tmp.sub_path}, 0);
+    defer std.testing.allocator.free(under_z);
+    try std.testing.expectEqual(abi.SS_ERR_IO, abi.ss_import_json(under_z, s6t74_good, s6t74_good.len));
+    try std.testing.expectEqual(@as(i64, 1), abi.ss_import_json(dir_z, s6t74_good, s6t74_good.len));
+    // Another writer holds the lock: not a fault of the bytes.
+    var out = try tmp.dir.openDir(std.testing.io, "imp", .{ .iterate = true });
+    defer out.close(std.testing.io);
+    var lease = (try @import("core").lifecycle.tryAcquireWriter(out, std.testing.io)).?;
+    defer lease.release(std.testing.io);
+    try std.testing.expectEqual(abi.SS_ERR_IO, abi.ss_import_json(dir_z, s6t74_good, s6t74_good.len));
+    try std.testing.expectEqualStrings("ss_import_json: WriterBusy", std.mem.span(ss_last_error()));
+}

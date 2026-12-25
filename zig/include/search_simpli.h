@@ -133,7 +133,9 @@
  *          object is `search_knowledge`'s `result`, produced by the same code
  *          the JSON-RPC service uses, without the folder fields the service
  *          adds since S3-T6 (each item's `root_id`, `section_path`; the
- *          result's `truncated`, `pending_files`). ss_evidence()'s
+ *          result's `truncated`, `pending_files`) except under
+ *          "search_field" "filename" or "both", where it has all four.
+ *          ss_evidence()'s
  *          per-chunk object is exactly `read_chunk`'s `result` shape (plus,
  *          since 2.0.0, three fields after it). The 2.0.0 read functions
  *          return exactly what `searchd serve` returns as `result` for the
