@@ -714,6 +714,50 @@ class TheProcessIsEnded(unittest.TestCase):
         self.assertGreater(ended["static"], 0)
 
 
+class ThePeoplesLine(unittest.TestCase):
+    """The page, point 2: n x J people, 40 x J slices."""
+
+    def jobs(self, host, percent):
+        sim = mt.Simulator(cell(host, "never", None), "told", 0, SEED, phase_ms=SHORT)
+        sim.ledger.target = sim.host.ceiling * percent // 100
+        return sim.ledger.jobs(sim.ledger)
+
+    def test_j_by_hand_on_the_middle_and_the_large_host(self):
+        self.assertEqual([self.jobs("middle", p) for p in (25, 50, 62, 75, 100)], [1, 3, 3, 4, 4])
+        self.assertEqual([self.jobs("large", p) for p in (25, 50, 62, 75, 100)], [6, 12, 15, 16, 16])
+
+    def test_the_line_is_n_times_j_and_the_slices_forty_times_j(self):
+        for way in ("schedule", "ceiling-low", "ceiling-mean", "told"):
+            for n in (1, 2):
+                sim = mt.Simulator(cell("middle", "never", None, line=n), way, 0, SEED, phase_ms=SHORT)
+                sim.ledger.target = 128 * MIB
+                self.assertEqual((sim.ledger.line_limit(mt.PERSON), sim.ledger.line_limit(mt.BACKGROUND)),
+                                 (3 * n, 120), (way, n))
+
+    def test_static_by_the_workers_and_hand_by_its_questions_at_once(self):
+        for n in (1, 2):
+            c = cell("large", "jolts", 25, line=n)
+            static = mt.Simulator(c, "static", 0, SEED, phase_ms=SHORT)
+            self.assertEqual((static.ledger.line_limit(0), static.ledger.line_limit(1)), (16 * n, 640))
+            hand = mt.Simulator(c, "hand", 3, SEED, phase_ms=SHORT)
+            j = hand.ledger.max_running
+            self.assertTrue(1 <= j < 16, j)
+            self.assertEqual((hand.ledger.line_limit(0), hand.ledger.line_limit(1)), (n * j, 40 * j))
+
+    def test_a_falling_target_sends_nobody_away_and_refuses_newcomers(self):
+        sim = mt.Simulator(cell("middle", "never", None, line=2), "told", 0, SEED, phases=["quiet"], phase_ms=4000,
+                           offered=[])
+        ledger = sim.ledger
+        ledger.running = ledger.max_running             # nothing is let in: they wait
+        for _ in range(8):
+            ledger.ask(16 * MIB)
+        self.assertEqual(len(ledger.lines[mt.PERSON]), 8)
+        ledger.target = 64 * MIB                        # J falls from 4 to 1, the line from 8 to 2
+        self.assertEqual(len(ledger.lines[mt.PERSON]), 8)
+        self.assertEqual(ledger.ask(16 * MIB).reason, "line_full")
+        self.assertEqual(len(ledger.lines[mt.PERSON]), 8)
+
+
 class Exactly(unittest.TestCase):
     """What the tester's plants showed no test to hold."""
 
@@ -732,6 +776,10 @@ class Exactly(unittest.TestCase):
         jobs = [(1100, "common", 0, 150, None), (1100, "common", 1, 150, None)]
         _, out = self.sim("static", jobs, 3, room=((0, 100), (1000, 40)))
         self.assertEqual((out["over_room_promised_ms"], out["over_room_held_ms"]), (150, 0))
+        self.assertTrue(out["never_passed_room"])
+        _, out = self.sim("static", jobs, 3, room=((0, 100), (1000, 20)))
+        self.assertGreater(out["over_room_held_ms"], 0)
+        self.assertFalse(out["never_passed_room"])
 
     def test_a_tick_is_taken_before_any_later_event(self):
         seen = []

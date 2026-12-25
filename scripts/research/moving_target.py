@@ -78,8 +78,9 @@ MIX_RARE = (0.8, 0.2, 0.0)
 MEAN_QUESTION_MS = sum(p * TABLE[k][0] for p, k in zip(MIX_USUAL, QUESTIONS))
 MEAN_SLICE_MS = (TABLE["merge"][0] + TABLE["build"][0]) / 2
 PERSON_ON_TIME_MS, SLICE_ON_TIME_MS = 200, 60000
-# the design wants short queues and names no number: a line holds what a worker can clear within its mark
-LINE_PER_WORKER = (max(1, int(PERSON_ON_TIME_MS // MEAN_QUESTION_MS)), int(SLICE_ON_TIME_MS // MEAN_SLICE_MS))
+# The people's line holds n x J, n a setting of the grid and J the jobs that may run at once (page,
+# point 2); the line of background work holds what can be cleared within its mark, for each of J.
+SLICES_PER_J = int(SLICE_ON_TIME_MS // MEAN_SLICE_MS)    # 40
 PASSES = 2                                  # rule 6
 IN_A_ROW = 10                               # rule 7
 TENANT_SHARE = 4                            # where there are tenants, each may hold a quarter
@@ -331,13 +332,14 @@ class Ledger:
     lets in what may go and tells `on_let_in`."""
 
     def __init__(self, ceiling, tenant_ceilings=(NO_LIMIT,), max_running=NO_LIMIT, line_max=(NO_LIMIT, NO_LIMIT),
-                 gate=None, on_let_in=None, smallest=1):
+                 gate=None, on_let_in=None, smallest=1, jobs=None):
         self.ceiling = self.wanted_ceiling = self.target = ceiling
         self.held = self.running = 0
         self.tenant_ceilings = list(tenant_ceilings)
         self.tenant_held = [0] * len(self.tenant_ceilings)
         self.lines = ([], [])                   # people, background
         self.max_running, self.line_max = max_running, line_max
+        self.jobs = jobs                         # J, asked of the ledger as it is now; None: line_max is the length
         self.gate = gate or OpenGate()
         self.on_let_in = on_let_in or (lambda ticket: None)
         self.smallest = smallest                # no job is smaller: nothing fits in less room
@@ -350,6 +352,10 @@ class Ledger:
     def _leaves_the_line(self, ticket):
         if ticket.passes >= PASSES:
             self.passed -= 1
+
+    def line_limit(self, cls):
+        """The most that may wait. A target that falls sends nobody away; newcomers are refused."""
+        return self.line_max[cls] if self.jobs is None else self.line_max[cls] * self.jobs(self)
 
     def limit(self):
         return self.target if self.target < self.wanted_ceiling else self.wanted_ceiling
@@ -369,7 +375,7 @@ class Ledger:
         if ticket.bytes > self.ceiling or ticket.bytes > self.tenant_ceilings[ticket.tenant]:
             return self._refuse(ticket, "never_fits")
         line = self.lines[ticket.cls]
-        if len(line) >= self.line_max[ticket.cls]:
+        if len(line) >= self.line_limit(ticket.cls):
             return self._refuse(ticket, "line_full")
         line.append(ticket)
         self.pump()
@@ -733,7 +739,6 @@ class Simulator:
         self.keep = 0
         max_running = host.workers
         limit = ceiling
-        line_max = tuple(n * host.workers for n in LINE_PER_WORKER)
         tenant_ceilings = [ceiling // TENANT_SHARE if host.tenants > 1 else ceiling] * host.tenants
         if way == "hand":
             h = min(host.handles, int(self.value * self.lowest) // self.handle_kib,
@@ -747,10 +752,14 @@ class Simulator:
             self.keep = int(self.value * host.handles)
         if way in ("hand", "static"):
             limit, tenant_ceilings = NO_LIMIT, [NO_LIMIT] * host.tenants
+            j = max_running if way == "hand" else host.workers
+            line_max, jobs = (cell.line * j, SLICES_PER_J * j), None
+        else:
+            line_max, jobs = (cell.line, SLICES_PER_J), self.jobs_under
         def new_ledger():                        # and another after the process was ended
             return (ledger_class or self.ledger_class)(
                 limit, tenant_ceilings, max_running, line_max, gate=self, on_let_in=self.let_in,
-                smallest=min(v for k, v in self.kib.items() if k != "handle"))
+                smallest=min(v for k, v in self.kib.items() if k != "handle"), jobs=jobs)
         self.new_ledger = new_ledger
         self.ledger = new_ledger()
         self.down = False
@@ -789,6 +798,12 @@ class Simulator:
         self.unfinished = {}
 
     # -- the gate the ledger asks ------------------------------------------------
+
+    def jobs_under(self, ledger):
+        """J for a way with a ledger: how many of the host's largest job fit beside one handle
+        under the target in force, at least 1 and at most the workers."""
+        fit = max(0, ledger.limit() - self.handle_kib) // self.largest
+        return min(self.host.workers, max(1, fit))
 
     def allowed(self, ticket):
         job = ticket.data
@@ -1316,6 +1331,7 @@ class Simulator:
         out["promised_mean_kib"] = self.promised_area // self.total
         out["held_mean_kib"] = self.held_area // self.total
         out["over_room_promised_ms"], out["over_room_held_ms"] = self.over_promised_ms, self.over_held_ms
+        out["never_passed_room"] = self.over_held_ms == 0        # by the bytes held, as everywhere on the page
         out["target_changes"], out["target_turns"] = self.changes, self.turns
         (out["target_settled"], out["target_settle_ms"], out["target_unsettled"],
          out["target_above_room_kib"]) = self.settle()
