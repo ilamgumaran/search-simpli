@@ -13,17 +13,15 @@
 //!    only during the write, two at the publish, and none after it, renamed into
 //!    place or removed (the folder is listed right after each is created, and at
 //!    the publish, and after every write); nothing of it is mapped when the write releases it (asked
-//!    inside the hooks that run at the release itself, never by probing
-//!    addresses after the write has allocated again: a released range can be
-//!    handed out again, so the question is only sound where nothing has been
-//!    allocated since); no descriptor is left open (counted from `/dev/fd` or `/proc/self/fd`, before and after a
+//!    inside the hooks that run at the release itself, of the count of living
+//!    scratch mappings, S6-T72: the system is not asked about addresses, which
+//!    a later mapping may have been given); no descriptor is left open (counted from `/dev/fd` or `/proc/self/fd`, before and after a
 //!    hundred good writes and the sweep of failing ones).
 //! 17. A write whose allocation fails at each point in turn leaves the previous
 //!    generation whole and satisfies the same, and a full disk during the
 //!    scratch's write falls back and succeeds.
 const std = @import("std");
 const apply = @import("apply.zig");
-const engine = @import("engine.zig");
 const lexical_segment = @import("lexical_segment.zig");
 const lifecycle = @import("lifecycle.zig");
 const write_scratch = @import("write_scratch.zig");
@@ -50,15 +48,10 @@ fn resetSeams() void {
     apply.test_before_publish = null;
 }
 
-fn isMapped(bytes: engine.MappedBytes) bool {
-    const result = std.posix.system.msync(bytes.ptr, bytes.len, std.posix.MSF.ASYNC);
-    return std.posix.errno(result) == .SUCCESS;
-}
-
-/// Whether any range the scratch mapped in the last write is still mapped.
+/// Whether any range a scratch mapped is still mapped (the merge's parts
+/// among them).
 fn anyScratchMapped() bool {
-    for (write_scratch.test_ranges[0..write_scratch.test_range_count]) |range| if (range.len != 0 and isMapped(range)) return true;
-    return false;
+    return write_scratch.test_live_mappings != 0;
 }
 
 var after_release_calls: usize = 0;

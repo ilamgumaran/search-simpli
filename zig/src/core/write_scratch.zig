@@ -97,18 +97,18 @@ pub var test_after_create: ?*const fn () void = null;
 /// the scratch is made in the index folder and nowhere else).
 pub var test_before_unlink: ?*const fn (std.Io.Dir) void = null;
 /// Test builds only: called at the end of a `Scratch.release` that unmapped
-/// something, with nothing allocated since the unmaps, so a test can ask the
-/// system whether the ranges are still mapped where the answer cannot be
-/// disturbed by a later mapping (S6-T38 ruling 31).
+/// something, so a test can ask at the release itself (S6-T38 ruling 31) how
+/// many scratch mappings are still living (`test_live_mappings`).
 pub var test_after_release: ?*const fn () void = null;
 /// Test builds only: scratch files made since the last `Scratch.init`.
 pub var test_files_made: usize = 0;
 /// Test builds only: scratch files created and not yet closed.
 pub var test_files_open: usize = 0;
-/// Test builds only: every range mapped since the last `Scratch.init`, so a
-/// test can ask the system whether it is still mapped.
-pub var test_ranges: [16]engine_module.MappedBytes = @splat(&.{});
-pub var test_range_count: usize = 0;
+/// Test builds only (S6-T72): the scratch mappings that are living: raised
+/// where `Writer.finish` maps one, lowered by `unmap`, through which every
+/// scratch range is unmapped. A count, and not a question to the system about
+/// the addresses, which a later mapping may have been given.
+pub var test_live_mappings: usize = 0;
 /// Test builds only (S6-T39 ruling 14): bytes written into the folder by named
 /// section files (the merge's output, once), by the publish's own temporaries
 /// (what it copies), and by the unlinked merge parts.
@@ -129,6 +129,13 @@ pub var test_fail_file_sync_at: usize = 0;
 /// moment after the publish's identity check of the name and before its rename.
 pub const Point = enum { created, written, synced, renamed, checked };
 pub var test_at_point: ?*const fn (Point, [temp_name_len]u8) void = null;
+
+/// Unmaps a scratch range (empty: nothing to do). Every unmap of a range
+/// `Writer.finish` mapped comes through here.
+pub fn unmap(range: engine_module.MappedBytes) void {
+    snapshot_open.unmap(range);
+    if (@import("builtin").is_test and range.len != 0) _ = @atomicRmw(usize, &test_live_mappings, .Sub, 1, .monotonic);
+}
 
 fn refused(step: Step, file_index: usize) bool {
     if (!@import("builtin").is_test) return false;
@@ -162,7 +169,6 @@ pub const Scratch = struct {
     pub fn init(io: std.Io, dir: std.Io.Dir) Scratch {
         if (@import("builtin").is_test) {
             test_files_made = 0;
-            test_range_count = 0;
         }
         return .{ .io = io, .dir = dir };
     }
@@ -198,14 +204,14 @@ pub const Scratch = struct {
                 if (@import("builtin").is_test) _ = @atomicRmw(usize, &test_files_open, .Sub, 1, .monotonic);
             }
             if (entry.range.len != 0) {
-                snapshot_open.unmap(entry.range);
+                unmap(entry.range);
                 unmapped = true;
             }
             entry.* = .{};
         }
         for (&scratch.kept) |*range| {
             if (range.len != 0) {
-                snapshot_open.unmap(range.*);
+                unmap(range.*);
                 unmapped = true;
             }
             range.* = &.{};
@@ -375,7 +381,7 @@ pub const Writer = struct {
     /// the file the 8 bytes go; only after `startHash`), map the whole file
     /// read-only, close the descriptor and give the buffer back. The result is
     /// empty when nothing was written. A mapping is the caller's to unmap
-    /// (`snapshot_open.unmap`), or `keep`s for `Scratch.release`.
+    /// (`unmap`), or `keep`s for `Scratch.release`.
     pub fn finish(w: *Writer, seal_at: ?u64, keep: bool) Error!engine_module.MappedBytes {
         defer w.deinit();
         try w.flush();
@@ -390,15 +396,12 @@ pub const Writer = struct {
         if (refused(.map, w.index)) return error.ScratchUnavailable;
         const length = std.math.cast(usize, w.total) orelse return error.ScratchUnavailable;
         const range = snapshot_open.mapReadOnly(file.handle, length) orelse return error.ScratchUnavailable;
-        if (@import("builtin").is_test and test_range_count < test_ranges.len) {
-            test_ranges[test_range_count] = range;
-            test_range_count += 1;
-        }
+        if (@import("builtin").is_test) _ = @atomicRmw(usize, &test_live_mappings, .Add, 1, .monotonic);
         if (w.named) {
             // Mapped; the descriptor stays open (the publish syncs it) and the
             // file keeps its name. Handed to the scratch from here.
             const stat = file.stat(w.scratch.io) catch {
-                snapshot_open.unmap(range);
+                unmap(range);
                 return error.ScratchUnavailable;
             };
             w.scratch.keepNamed(.{ .name = w.name, .file = file, .inode = stat.inode, .size = w.total, .range = range, .state = .pending });
