@@ -107,6 +107,8 @@ The trial of July 2026 (10,000 products, 47 questions, the Python reference) gav
 
 On 47 questions this says which way, not how much. Whether those rules cost on products is a question for its own task, on a half of the set chosen beforehand. `searchd` gives 0.6748 on the same 47.
 
+That task is S9-T18; what the two rules do on half A is in [rules-on-products.md](rules-on-products.md).
+
 ## The catalogue for timing (D-CAT)
 
 `python3 scripts/gen_catalogue.py --items N --digest` ([S9-T6](tasks/S9-T6.md)), seed 20261224, each size twice on this Mac:
