@@ -251,7 +251,7 @@ For every way, cell and judging seed, and then by host, consequence and line as 
 
 **What this model does not have, so it is not counted:** a partial answer (a question is answered whole, waits, is cancelled or is refused; effort is never lowered, [VD-12](../decisions.md)), a right or wrong answer (that is a condition of 6b), and a time limit after which a question is dropped.
 
-**One thing found on the way and not settled here:** against *whose* time of 99 in 100 the controller is held can be read in two ways, and it matters just where a plain way refuses much: [VQ-371](../open-questions.md#questions-of-the-design). It must be settled before a judging seed is opened.
+**One thing found on the way and not settled here:** against *whose* time of 99 in 100 the controller is held can be read in two ways, and it matters just where a plain way refuses much: [VQ-371](../open-questions.md#questions-of-the-design). It must be settled before a judging seed is opened. *(Read on 24 December 2026 by the orchestrator, [S8-T28](../../tasks/S8-T28.md), ruling 12, before any run: the rival is the plain way with the most work of people on time in the cell, as "the best plain way" is meant everywhere else on this page; the shortest time of any plain way is printed beside it. The maintainer may overrule this before a judging seed is opened.)*
 
 ### The proposed order of work
 
