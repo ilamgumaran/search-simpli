@@ -279,6 +279,11 @@ fn lessThanFileListing(_: void, a: FileListing, b: FileListing) bool {
     return std.mem.order(u8, a.path, b.path) == .lt;
 }
 
+/// S6-T69: whether a posting's document has its bit set.
+fn markedDocument(marked: *const std.DynamicBitSetUnmanaged, posting: postings.Posting) bool {
+    return marked.isSet(posting.document_index);
+}
+
 pub const ScopedService = struct {
     service: Service,
 
@@ -451,15 +456,33 @@ pub const ScopedService = struct {
             // has no statistics row for the term.
             const text = try index.allocTermBuffer(allocator);
             defer allocator.free(text);
-            const list_buffer: []postings.Posting = if (index.dictionary) |d| try allocator.alloc(postings.Posting, d.document_count) else &.{};
-            defer allocator.free(list_buffer);
-            var walk = v.*;
-            walk.list_buffer = list_buffer;
             var cursor = try index.cursorFrom(0, text);
-            while (try cursor.next()) |entry| {
-                const frequency = try scope.documentFrequency(allocator, walk, index, engine.documents, entry);
-                if (frequency != 0) terms += 1;
-                posting_count += frequency;
+            if (v.statistics == null and index.dictionary != null) {
+                // S6-T69: before the first scored query every list is read.
+                // Which passages the scope sees is asked once of each, one
+                // bit, and each list is counted as it is decoded, none
+                // written out. Nothing outlives the call.
+                const dictionary = index.dictionary.?;
+                var visible = try std.DynamicBitSetUnmanaged.initEmpty(allocator, dictionary.document_count);
+                defer visible.deinit(allocator);
+                for (0..engine.documents.len) |i| {
+                    if (resolved.documentVisible(engine.documents, i)) visible.set(i);
+                }
+                while (try cursor.next()) |entry| {
+                    const frequency = try dictionary.countPostings(entry, &visible, markedDocument);
+                    if (frequency != 0) terms += 1;
+                    posting_count += frequency;
+                }
+            } else {
+                const list_buffer: []postings.Posting = if (index.dictionary) |d| try allocator.alloc(postings.Posting, d.document_count) else &.{};
+                defer allocator.free(list_buffer);
+                var walk = v.*;
+                walk.list_buffer = list_buffer;
+                while (try cursor.next()) |entry| {
+                    const frequency = try scope.documentFrequency(allocator, walk, index, engine.documents, entry);
+                    if (frequency != 0) terms += 1;
+                    posting_count += frequency;
+                }
             }
         } else {
             terms = index.termCount();

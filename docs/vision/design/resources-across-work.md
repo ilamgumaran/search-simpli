@@ -90,13 +90,15 @@ let_in -> paused       (bytes given back; going on takes a new reservation, in t
 | `close()` | `closed`, or `closing(held)`; everything that waits is ended |
 | `status()` | the numbers under [Counters](#counters) |
 
+*Note, S8-T27, 24 December 2026:* `go_on` **after `close()`** was not said here in so many words. It is as `ask`, and after `close()` nothing more is let in: it returns `refused(closing)`, and the ticket is `ended`. The [test of S8-T23](../../tasks/S8-T23.md#test-opus-56) found a program that let such a job in.
+
 **Seven rules.**
 
 1. **Reserve, then take memory.** If memory fails, release. Release after the memory is given back, not before.
 2. **Look and take are one step.** All of `ask`, `release`, `cancel`, `set_*` run under one short lock. Work itself never does. A compare-and-swap on the sum alone is **not** enough ([below](#what-the-model-showed)).
 3. **Let in** if `held + bytes` is at most the lower of target and wanted ceiling, and the tenant's sum stays within the tenant's ceiling.
 4. **A falling target stops nothing that runs.** New work waits until enough is given back. Kept lists that nobody reads are trimmed first.
-5. **A lowered ceiling is not in force until `held` is under it.** Until then the status says `draining` and names both numbers. A host that cannot wait must cancel work, or be told no ([VQ-358](../open-questions.md#questions-of-the-design)).
+5. **A lowered ceiling is not in force until `held` is under it.** Until then the status says `draining` and names both numbers. A host that cannot wait must cancel work, or be told no ([VQ-358](../open-questions.md#questions-of-the-design)). *Note, S8-T27, 24 December 2026:* this page does not say what becomes of a job that **already waits** and is larger than the lowered ceiling. As the rules stand it can never go in, and once it has been passed twice rule 6 keeps the room for it for good, floor or no floor *(run, [the test of S8-T23](../../tasks/S8-T23.md#test-opus-56))*. What it should be told is [VQ-370](../open-questions.md#questions-of-the-design).
 6. **The line keeps its order.** Smaller jobs may pass a larger one that waits, but only twice *(proposal)*; then the room is kept for it. A tenant that is full does not hold up others.
 7. **People first, but not only.** A person's question goes before background work. After ten in a row with background work waiting, one slice of it goes next *(proposal; the ten is the default of RocksDB's limiter, source)*. So builds are cut into slices.
 

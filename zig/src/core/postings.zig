@@ -1000,6 +1000,33 @@ pub const Dictionary = struct {
         return false;
     }
 
+    /// How many of `entry`'s postings `wanted` accepts, decoded one at a
+    /// time and none kept (S6-T69: the scoped status counts each term's
+    /// visible documents). `listInto`'s refusals hold, with its errors: the
+    /// entry's range, `decodeOne`'s rules for every posting, and no byte of
+    /// the list left over.
+    pub fn countPostings(
+        dictionary: *const Dictionary,
+        entry: TermEntry,
+        context: anytype,
+        comptime wanted: fn (@TypeOf(context), Posting) bool,
+    ) DictionaryError!u32 {
+        const df: usize = entry.document_frequency;
+        const coded_at = entry.postings_start;
+        if (coded_at > dictionary.coded.len or entry.postings_length > dictionary.coded.len - coded_at or
+            entry.postings_length < df or df == 0 or df > dictionary.document_count) return error.InvalidPostingRange;
+        const coded = dictionary.coded[coded_at..][0..entry.postings_length];
+        var at: usize = 0;
+        var previous: u32 = 0;
+        var count: u32 = 0;
+        for (0..df) |k| {
+            const posting = try decodeOne(coded, &at, &previous, k, dictionary.document_count);
+            count += @intFromBool(wanted(context, posting));
+        }
+        if (at != coded.len) return error.InvalidPosting;
+        return count;
+    }
+
     /// The bytes the handle holds for the dictionary now: the table, the
     /// first-term text and the cached lists (a test's and the report's view).
     pub fn residentBytes(dictionary: *Dictionary) usize {

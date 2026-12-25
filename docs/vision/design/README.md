@@ -96,6 +96,8 @@ Each has the same form: what it is for, what exists, the design, its cost, what 
 | [today-and-later](today-and-later.md) | j | Every operation of today; the host; Dart | The loop over indexes is left to the host |
 | [seeing-inside](seeing-inside.md) | i | Counters, tracing | Finding a wrong merger asks everyone |
 | [resources-across-work](resources-across-work.md) | c, h | Structures and calls, for a host; the controller only to be tested | It counts promises, and today's engine makes none for a question or a build |
+| [where-a-list-ends](where-a-list-ends.md) | a, d, j | A draft: no rule is chosen. The run of 24 Dec 2026 came out *open*: one set of three passed | One rule and three steps for every kind of library |
+| [a-cut-in-the-engine](a-cut-in-the-engine.md) | a, d, f, j | A draft: made by reading the code, before any result; nothing timed. The run named no rule, so nothing of it is built | The cut is one small function; a phone that does not ask pays nothing |
 | [from-today](from-today.md) | | File by file | `apply.zig` is more work than its line says |
 | [order](order.md) | | Steps | Sizes are guesses; the held-out set is a large task |
 
