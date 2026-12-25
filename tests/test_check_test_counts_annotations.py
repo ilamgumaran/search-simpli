@@ -150,6 +150,12 @@ def eleven_failures() -> str:
     return "test\n" + "".join(blocks) + "\n" + listing_lines()
 
 
+def passing_then(failing: str) -> str:
+    """A passing step that wrote to standard error (` w`), then a failing one, then the summary."""
+    return ("test\n+- run test vectors w\nvectors: total=3 passed=3\n"
+            "failed command: ./.zig-cache/o/aaaa/test --listen=-\n\n" + failing + "\n" + listing_lines())
+
+
 def unescape(line: str) -> str:
     return line.replace("%0A", "\n").replace("%3A", ":").replace("%2C", ",").replace("%25", "%")
 
@@ -227,6 +233,19 @@ class ZigAnnotationTests(unittest.TestCase):
         self.assertEqual(len(notes), 1, notes)
         self.assertIn("title=failed command: a test binary failed::", notes[0])
         self.assertIn("failed command: ./t --listen=-", notes[0])
+
+    def test_a_passing_steps_binary_is_not_annotated_when_another_step_fails_after_it(self):
+        named = ("test\n+- run test core 1 pass, 1 fail (2 total)\nerror: 'plant.test.flag is set' failed:\n"
+                 "       expected 3, found 4\nfailed command: ./.zig-cache/o/bbbb/test --listen=-\n")
+        notes = self.zig_notes(passing_then(named))
+        self.assertEqual(len(notes), 1, notes)
+        self.assertIn("title=failed: plant.test.flag is set::", notes[0])
+        silent = ("test\n+- run test core failure\nSegmentation fault at address 0x0\n"
+                  "failed command: ./.zig-cache/o/bbbb/test --listen=-\n")
+        notes = self.zig_notes(passing_then(silent))
+        self.assertEqual(len(notes), 1, notes)
+        self.assertIn("title=failed command: a test binary failed::", notes[0])
+        self.assertIn("o/bbbb/test", notes[0])
 
     def test_unrecognised_output_gives_its_last_forty_lines(self):
         notes = self.zig_notes(UNRECOGNISED)
