@@ -616,10 +616,12 @@ RULES = (
     ("dart-object", "dart: what the package's public class gives back: its `json` where it keeps one, else its `toJson()`."),
     ("int-generation", "c, dart, import_json: the returned generation number is {\"generation\": N}. A negative number from C is "
                        "the error of its class in search_simpli.h, with ss_last_error's text; it is shown and kept in --answers."),
-    ("cli-results", "cli, search_knowledge: the list `evidence` is the other doors' `results`; in an entry of it (and of `query`'s "
-                    "`results`) `path`, `start_line`, `end_line` are those of `citation`, `fused_score` is `score` and "
-                    "`lexical_score` is `ranking.lexical.score`. Every other member keeps its name, and so does a name whose other "
-                    "name is in the entry already (which then differs)."),
+    ("cli-results", "cli, search_knowledge by content: only the names the command asked writes are moved. `evidence`: its list "
+                    "`evidence` is the other doors' `results`; in an entry `path`, `start_line`, `end_line` are those of "
+                    "`citation`, `fused_score` is `score` and `lexical_score` is `ranking.lexical.score`. `query`: in an entry "
+                    "of `results` the first three. A name the command does not write and another door has (`results`, `score`, "
+                    "`citation`, `ranking` of `evidence`; `citation`, `ranking` of `query`) is kept apart as `cli:<name>`, and "
+                    "so differs. Under `filename` and `both` both commands write the other doors' names and nothing is moved."),
     ("mcp-version", "mcp, version: `serverInfo.version` of `initialize` is {\"version\": v}; the rest of `initialize` is not compared."),
     ("open", "open: an index that opens is null (the handle, or a server that ends cleanly on no input); else the error."),
     ("as-values", "answers are compared as JSON values: member order, white space and string escapes are not compared. A number "
@@ -754,26 +756,32 @@ def replace_work(value, work: str):
     return value
 
 
-def cli_results(op: str, value):
-    """Rule cli-results."""
-    if op != "search_knowledge" or not isinstance(value, dict):
+def cli_results(op: str, value, command: str = "evidence", field: str = "content"):
+    """Rule cli-results: `command` is the one asked, `field` its search field."""
+    if op != "search_knowledge" or field != "content" or not isinstance(value, dict):
         return value
-    name = "evidence" if "evidence" in value and "results" not in value else "results"
-    if not isinstance(value.get(name), list):
-        return value
+    by_evidence = command == "evidence"
+    listed = "evidence" if by_evidence else "results"
+    foreign = ("score", "citation", "ranking") if by_evidence else ("citation", "ranking")
 
     def entry(item):
-        if not isinstance(item, dict) or "citation" in item or "path" not in item:
+        if not isinstance(item, dict):
             return item
-        item = dict(item)
-        item["citation"] = {k: item.pop(k) for k in ("path", "start_line", "end_line") if k in item}
-        if "fused_score" in item and "score" not in item:
+        item = {(f"cli:{k}" if k in foreign else k): v for k, v in item.items()}
+        citation = {k: item.pop(k) for k in ("path", "start_line", "end_line") if k in item}
+        if citation:
+            item["citation"] = citation
+        if by_evidence and "fused_score" in item:
             item["score"] = item.pop("fused_score")
-        if "lexical_score" in item and "ranking" not in item:
+        if by_evidence and "lexical_score" in item:
             item["ranking"] = {"lexical": {"score": item.pop("lexical_score")}}
         return item
 
-    return {("results" if k == name else k): ([entry(x) for x in v] if k == name else v) for k, v in value.items()}
+    if by_evidence and "results" in value:
+        value = {("cli:results" if k == "results" else k): v for k, v in value.items()}
+    if not isinstance(value.get(listed), list):
+        return value
+    return {("results" if k == listed else k): ([entry(x) for x in v] if k == listed else v) for k, v in value.items()}
 
 
 def without_duration(op: str, value):
@@ -884,6 +892,12 @@ def compare_request(answers: dict[str, object]) -> tuple[str, dict[str, list]]:
 # ------------------------------------------------------ the known differences ----
 
 SIDE_LIMIT = 80
+
+# What no list of differences between doors can show; printed with `--known`.
+KNOWN_LIMITS = (
+    "a fault alike behind every door is not a difference between doors and moves nothing here",
+    "a step which moves code behind all doors at once is judged by two --answers files, one from before and one from after",
+)
 
 
 def side(value) -> str:
@@ -1097,7 +1111,8 @@ def run_all(args, requests: list[dict], work: Path, out) -> int:
         values = arguments(r)
         argv = cli_argv(searchd, r, values, index_of(r, "cli"), work)
         raw = compare_answers.run(argv, timeout=300)
-        value = cli_results(r["op"], cli_value(raw))
+        value = cli_results(r["op"], cli_value(raw), r.get("cli", "evidence"),
+                            r.get("args", {}).get("search_field", "content"))
         exits[r["id"]] = int(raw.rpartition(b"\n--exit ")[2])
         if r["op"] == "open" and not (isinstance(value, dict) and "error" in value):
             value = None
@@ -1242,7 +1257,7 @@ def report(args, requests, doors, answers, logs, words, http_differs, returned, 
         print(f"known differences written: {len(current)} entries, through {', '.join(doors)}", file=out)
     if not args.known:
         print("a new fault in a request that differs already moves no count, not the last line and not the exit status: "
-              "give --known the list of known differences", file=out)
+              "give --known the list of known differences, and compare the --answers files of two runs", file=out)
         status = 1 if differing or http_differs or leaks else 0
         print("RESULT: a door differs" if status else "RESULT: every carried request is equal", file=out)
         return status
@@ -1261,6 +1276,8 @@ def report(args, requests, doors, answers, logs, words, http_differs, returned, 
     if unasked:
         print(f"left out, not compared: --only did not ask their requests: {unasked} entries of the list", file=out)
     status = 1 if new or gone or others else 0
+    for sentence in KNOWN_LIMITS:
+        print(sentence, file=out)
     print(f"RESULT: the differences moved (new {len(new) + len(others)}, gone {len(gone)})" if status
           else "RESULT: no difference is new and none is gone", file=out)
     return status

@@ -16,6 +16,7 @@ import re
 import shutil
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 
@@ -147,6 +148,23 @@ class Wrapping(unittest.TestCase):
         value = cross_door.cli_value(b"half\n--stderr--\nbroke\n\n--exit 1\n")
         self.assertEqual("half", value["error"]["cli_stdout"])
 
+    def test_only_the_names_of_the_command_that_was_asked_are_moved(self):
+        flat = {"chunk_id": "a", "path": "p", "start_line": 1, "end_line": 2}
+        citation = {"path": "p", "start_line": 1, "end_line": 2}
+        evidence = {"evidence": [{**flat, "fused_score": 0.5}]}
+        want = {"results": [{"chunk_id": "a", "citation": citation, "score": 0.5}]}
+        self.assertEqual(want, cross_door.cli_results("search_knowledge", evidence, "evidence"))
+        for name, renamed in (("list", {"results": evidence["evidence"]}),
+                              ("score", {"evidence": [{**flat, "score": 0.5}]})):
+            with self.subTest(name):
+                self.assertTrue(cross_door.differences(want, cross_door.cli_results("search_knowledge", renamed, "evidence")))
+        query = {"results": [{**flat, "score": 0.5}]}
+        self.assertEqual(want, cross_door.cli_results("search_knowledge", query, "query"))
+        for renamed in ({"evidence": query["results"]}, {"results": [{**flat, "fused_score": 0.5}]}):
+            self.assertTrue(cross_door.differences(want, cross_door.cli_results("search_knowledge", renamed, "query")))
+        # under a file-name field the commands write the other doors' names
+        self.assertEqual(evidence, cross_door.cli_results("search_knowledge", evidence, "evidence", "both"))
+
     def test_the_trace_of_a_build_with_safety_checks_is_not_the_message(self):
         def value(rest: str):
             return cross_door.cli_value(f"\n--stderr--\nerror: MissingField\n{rest}\n--exit 1\n".encode())
@@ -173,7 +191,7 @@ class Wrapping(unittest.TestCase):
         for name, value in (("score", 9.0), ("ranking", {"lexical": {"score": 9.0}})):
             with self.subTest(name):
                 got = cross_door.cli_results("search_knowledge", {"evidence": [{**entry, name: value}]})["results"][0]
-                self.assertEqual(value, got[name])  # not written over
+                self.assertEqual(value, got[f"cli:{name}"])  # not written over, and kept apart
                 self.assertTrue(cross_door.differences(want, got))
 
     def test_the_name_ss_open_is_only_the_request_opens(self):
@@ -242,6 +260,36 @@ class KnownList(unittest.TestCase):
         listed = entries({"c": {"a": 1}, "cli": {"a": 2}})
         _, gone, _, by_door, _ = cross_door.compare_known(listed, [], ["serve", "mcp", "cli"], None)
         self.assertEqual(([], {"c": 1}), (gone, by_door))
+
+    def told(self, known=True, http_differs=(), logs=(), words=()) -> tuple:
+        """`report` on one request equal in two doors, against an empty list."""
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as scratch:
+            listed = Path(scratch) / "known.jsonl"
+            listed.write_text("", encoding="utf-8")
+            args = types.SimpleNamespace(known=str(listed) if known else None, write_known=None, only=None)
+            status = cross_door.report(args, [{"id": "r"}], ["serve", "mcp"], {"r": {"serve": num(1), "mcp": num(1)}},
+                                       list(logs), list(words), list(http_differs), {}, out)
+        return status, out.getvalue()
+
+    def test_a_difference_over_http_is_new(self):
+        self.assertEqual(0, self.told()[0])
+        status, text = self.told(http_differs=["r"])
+        self.assertEqual(1, status)
+        self.assertIn("\nnew: 1\n  serve --http differs from standard input: r\n", text)
+
+    def test_a_questions_word_on_standard_error_is_new(self):
+        status, text = self.told(logs=[("serve", b"asked about vorbelin")], words=["vorbelin"])
+        self.assertEqual(1, status)
+        self.assertIn("\nnew: 1\n  words of the questions on standard error: serve\n", text)
+
+    def test_the_output_says_what_the_list_cannot_show(self):
+        _, text = self.told()
+        self.assertIn("\na fault alike behind every door is not a difference between doors and moves nothing here\n", text)
+        self.assertIn("\na step which moves code behind all doors at once is judged by two --answers files, "
+                      "one from before and one from after\n", text)
+        _, text = self.told(known=False)
+        self.assertIn("give --known the list of known differences, and compare the --answers files of two runs\n", text)
 
     def test_the_tracked_list_is_in_order_and_names_what_is_asked(self):
         known = cross_door.load_known(KNOWN)
@@ -396,6 +444,19 @@ sys.exit(done.returncode)
                 self.assertIn("\nrequests: 1; equal: 0; differing: 1;", text)  # as before the fault
                 new = text[text.index("\nnew: "):text.index("\ngone: ")]
                 self.assertRegex(new, rf"\n  search-lexical {told}")
+
+    def test_a_name_of_another_door_in_the_command_lines_evidence_is_new(self):
+        renames = {
+            "list": ("doc['results'] = doc.pop('evidence')", r"cli against serve cli:results: extra"),
+            "score": ("[x.__setitem__('score', x.pop('fused_score')) for x in found]",
+                      r"cli against serve results\[0\]\.cli:score: extra"),
+        }
+        for name, (fault, told) in renames.items():
+            with self.subTest(name):
+                status, text = self.run_tool("--only", "search-lexical", "--known", str(KNOWN),
+                                             searchd=self.planted_evidence(f"renamed-{name}", fault))
+                self.assertEqual(1, status)
+                self.assertRegex(text[text.index("\nnew: "):text.index("\ngone: ")], rf"\n  search-lexical {told}")
 
     def test_two_runs_write_one_list(self):
         written = [Path(self.scratch.name) / f"known-{n}.jsonl" for n in (1, 2)]
