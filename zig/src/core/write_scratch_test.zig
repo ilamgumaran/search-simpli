@@ -61,15 +61,30 @@ var after_release_mapped = false;
 /// one a failure runs on its way out), before anything is allocated.
 var scratch_release_calls: usize = 0;
 var scratch_release_mapped = false;
+/// S6-T73: the number of living scratch mappings a hook last saw, when it saw any.
+var living_seen: usize = 0;
 
 fn recordScratchRelease() void {
     scratch_release_calls += 1;
-    if (anyScratchMapped()) scratch_release_mapped = true;
+    if (anyScratchMapped()) {
+        scratch_release_mapped = true;
+        living_seen = write_scratch.test_live_mappings;
+    }
 }
 
 fn recordAfterRelease() void {
     after_release_calls += 1;
-    if (anyScratchMapped()) after_release_mapped = true;
+    if (anyScratchMapped()) {
+        after_release_mapped = true;
+        living_seen = write_scratch.test_live_mappings;
+    }
+}
+
+/// S6-T73: the hooks' assertion that they saw no scratch mapping living. When it fails, the
+/// number is printed: a bare `expect` names nothing in a release build.
+fn expectNoneLiving(seen: bool) !void {
+    if (seen) std.debug.print("a hook saw {d} scratch mappings still living at a release\n", .{living_seen});
+    try std.testing.expect(!seen);
 }
 
 fn resetRelease() void {
@@ -100,9 +115,9 @@ fn runSequence(allocator: std.mem.Allocator, options: apply.Options) !Sequence {
         _ = try wm.okReport(try apply.applyChanges(allocator, io, out, one, options));
         made[step] = write_scratch.test_files_made;
         // Asked in the hook, right after the release (and the publish).
-        try std.testing.expect(!after_release_mapped);
+        try expectNoneLiving(after_release_mapped);
         try std.testing.expectEqual(@as(usize, 1), after_release_calls);
-        // Nothing is mapped now either (the folder's listing below maps pages of its own, so it comes after).
+        // The hook's answer is the whole of it: nothing is asked about the mappings after the write.
         try text.print(allocator, "step {d}\n{s}", .{ step, try wm.listing(allocator, out) });
     }
     return .{ .text = try text.toOwnedSlice(allocator), .files_made = made };
@@ -149,9 +164,13 @@ test "S6-T38 rulings 9 and 11: every combination of refused scratch steps writes
     apply.test_refuse_scratch = false;
     for (1..16) |mask| {
         write_scratch.test_refuse = refusalOf(mask);
-        write_scratch.test_refuse_from_file = 4;
-        const text = try runSequence(arena, options);
-        try std.testing.expectEqualStrings(reference.text, text.text);
+        // From file 3 too (S6-T73), the lexical section's own file: when it cannot be made, the merge leaves
+        // with a part still mapped.
+        for ([_]usize{ 3, 4 }) |from| {
+            write_scratch.test_refuse_from_file = from;
+            const text = try runSequence(arena, options);
+            try std.testing.expectEqualStrings(reference.text, text.text);
+        }
         write_scratch.test_refuse_from_file = 0;
         write_scratch.test_refuse_write_after = 1;
         const middle = try runSequence(arena, options);
@@ -305,10 +324,10 @@ test "S6-T38 rulings 10 and 16 (S6-T39): the merge parts have no name, a section
         _ = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, one, .{ .keep_generations = 2 }));
         good += 1;
         try std.testing.expectEqual(@as(usize, 1), after_release_calls);
-        try std.testing.expect(!after_release_mapped);
+        try expectNoneLiving(after_release_mapped);
         // The release that unmapped the ranges is the one after the publish, and it was asked at the release.
         try std.testing.expectEqual(@as(usize, 1), scratch_release_calls);
-        try std.testing.expect(!scratch_release_mapped);
+        try expectNoneLiving(scratch_release_mapped);
         // Two section files had the temporary shape at the publish; none is left after it.
         try std.testing.expectEqual(@as(usize, 2), temp_names_at_publish);
         try std.testing.expectEqual(@as(usize, 0), tempNamesIn(prepared.out));
@@ -356,11 +375,11 @@ test "S6-T38 rulings 10 and 16 (S6-T39): the merge parts have no name, a section
             if (seam.refused) refused_in_blocks += 1;
             if (write_scratch.test_files_made != 0) failed_with_scratch += 1;
             // Asked at the release itself (the failure's own, or the one after the publish), not after the return.
-            try std.testing.expect(!scratch_release_mapped);
+            try expectNoneLiving(scratch_release_mapped);
             if (scratch_release_calls != 0) try std.testing.expectEqual(@as(usize, 1), scratch_release_calls);
             if (after_release_calls != 0) {
                 try std.testing.expectEqual(@as(usize, 1), scratch_release_calls);
-                try std.testing.expect(!after_release_mapped);
+                try expectNoneLiving(after_release_mapped);
                 // A failure at or after the publish may have published: the sweep ends at the first.
                 break;
             }
@@ -400,18 +419,18 @@ test "S6-T38 ruling 10: a write whose scratch is made, written and mapped and th
     resetRelease();
     try std.testing.expectError(error.SimulatedCrash, apply.applyChanges(arena, io, prepared.out, third, .{ .keep_generations = 2, .fail_after_publish = true }));
     try std.testing.expectEqual(@as(usize, 1), after_release_calls);
-    try std.testing.expect(!after_release_mapped);
+    try expectNoneLiving(after_release_mapped);
     try std.testing.expectEqual(@as(usize, 1), scratch_release_calls);
-    try std.testing.expect(!scratch_release_mapped);
+    try expectNoneLiving(scratch_release_mapped);
     try std.testing.expect(!std.mem.eql(u8, before, try wm.listing(arena, prepared.out)));
     try std.testing.expectEqual(descriptors_before, try countDescriptors(arena));
     const fourth = (try wm.requests(arena))[4];
     resetRelease();
     _ = try wm.okReport(try apply.applyChanges(arena, io, prepared.out, fourth, .{ .keep_generations = 2 }));
     try std.testing.expectEqual(@as(usize, 1), after_release_calls);
-    try std.testing.expect(!after_release_mapped);
+    try expectNoneLiving(after_release_mapped);
     try std.testing.expectEqual(@as(usize, 1), scratch_release_calls);
-    try std.testing.expect(!scratch_release_mapped);
+    try expectNoneLiving(scratch_release_mapped);
     try std.testing.expectEqual(descriptors_before, try countDescriptors(arena));
 }
 
