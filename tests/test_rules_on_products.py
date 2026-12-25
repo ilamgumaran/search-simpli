@@ -143,6 +143,7 @@ class Figures(Scratch):
                 self.assertEqual([entry["did"][comparison] for entry in self.entries], expected)
 
     def test_the_differences_are_paired_by_question(self):
+        self.assertEqual(self.result["seed"], 20261225)
         for comparison, arm in script.COMPARISONS.items():
             with self.subTest(comparison=comparison):
                 found = self.result["comparisons"][comparison]
