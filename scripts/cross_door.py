@@ -138,6 +138,10 @@ def _is_int(v) -> bool:
     return isinstance(v, int) and not isinstance(v, bool)
 
 
+def _numbers(v) -> bool:
+    return isinstance(v, list) and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v)
+
+
 def _strings(v) -> bool:
     return isinstance(v, list) and all(isinstance(x, str) for x in v)
 
@@ -155,7 +159,7 @@ _SCOPE = {"roots": _strings, "principal_labels": _strings}
 DART_ARGS = {
     "search_knowledge": {"query": _TEXT, "top_k": _is_int, "retrieval_mode": _one_of("lexical", "vector", "hybrid"),
                          "candidate_k": _is_int, "path_prefix": _STR, "search_field": _one_of("content", "filename", "both"),
-                         "per_file": _is_int, "collapse": _one_of("none", "exact"), "query_vector": lambda v: isinstance(v, list), **_SCOPE},
+                         "per_file": _is_int, "collapse": _one_of("none", "exact"), "query_vector": _numbers, **_SCOPE},
     "read_chunk": {"chunk_id": _TEXT, "path_prefix": _STR, **_SCOPE},
     "index_status": {},
     "find": {"query": _TEXT, "mode": _one_of("words", "phrase", "prefix"), "path_prefix": _STR, "page_size": _is_int,
@@ -231,10 +235,9 @@ def carries(door: str, request: dict) -> bool:
     if door == "serve":
         return op in SERVE_OPS or op == "open"
     if door == "mcp":
-        # CAP-13: the principal and a query vector are never an MCP caller's.
-        if "principal_labels" in args or "query_vector" in args:
-            return False
         return op in MCP_OPS or op in ("open", "version")
+    if door in ("c", "dart") and "query_vector" in args and not _numbers(args["query_vector"]):
+        return False  # a vector of numbers is the only one their types hold
     if door == "c":
         if op not in C_FUNCTION:  # free and last_error are answered above
             return False
@@ -435,6 +438,7 @@ def c_driver(lib_path: str, job_path: str) -> int:
         op, args = job["op"], job["args"]
         if "query_bytes" in job:
             args["query"] = base64.b64decode(job["query_bytes"])
+        returned = None
         if op == "free":
             lib.ss_free(None)
             ok, text = True, "null"
@@ -453,6 +457,7 @@ def c_driver(lib_path: str, job_path: str) -> int:
                 data = json.dumps(args["payload"], ensure_ascii=False).encode()
                 generation = lib.ss_import_json(out, data, len(data))
                 ok, text = (True, json.dumps({"generation": generation})) if generation >= 0 else (False, error())
+                returned = None if generation >= 0 else generation
         else:
             if job["dir"] not in handles:
                 handles[job["dir"]] = lib.ss_open(job["dir"].encode())
@@ -480,7 +485,10 @@ def c_driver(lib_path: str, job_path: str) -> int:
                 if op == "read_chunk":
                     args = {("ids" if k == "chunk_id" else k): ([v] if k == "chunk_id" else v) for k, v in args.items()}
                 ok, text = take(getattr(lib, C_FUNCTION[op])(handle, json.dumps(args, ensure_ascii=False).encode()))
-        print(json.dumps({"id": job["id"], "ok": ok, "text": text}), flush=True)
+        answer = {"id": job["id"], "ok": ok, "text": text}
+        if returned is not None:
+            answer["returned"] = returned
+        print(json.dumps(answer), flush=True)
     for handle in handles.values():
         if handle:
             lib.ss_close(handle)
@@ -561,28 +569,38 @@ def parsed(text: str):
 CODES = {"SS_ERR_INVALID_ARGUMENT": "invalid_argument", "SS_ERR_NOT_FOUND": "not_found", "SS_ERR_CAPACITY": "capacity",
          -32602: "invalid_argument", -32004: "not_found", -32005: "capacity"}
 PREFIX = "Invalid params: "
-C_ERROR = re.compile(r"^ss_[a-z_]+: (SS_ERR_[A-Z_]+): (.*)$", re.S)
+C_ERROR = re.compile(r"^(ss_[a-z_]+): (SS_ERR_[A-Z_]+): (.*)$", re.S)
+# `search_simpli.h`'s numbers, for the one function that answers with one.
+C_NUMBERS = {-1: "invalid_argument", -2: "io", -3: "corrupt_snapshot", -4: "capacity", -5: "out_of_memory",
+             -6: "not_found", -7: "internal"}
+UNREAD = object()  # the id of a line a server cannot read
 CLI_ERROR = re.compile(r"^searchd: (SS_ERR_[A-Z_]+): ([^\n]*)\n$")
 
 RULES = (
     ("envelope", "serve, mcp: a JSON-RPC response with exactly jsonrpc \"2.0\", the id sent and `result` (or `error`) is that member. "
                  "The id and version are the transport's; another id, or another member, is compared. The id null of an error "
-                 "(a line the server could not read) is the transport's too."),
+                 "is the transport's only where the line sent cannot be read (not UTF-8, not JSON, or too long)."),
     ("mcp-content", "mcp: a tool result with `isError` false whose one `content` block is text holding the same JSON as "
                     "`structuredContent` is `structuredContent`. If the two differ, the whole result is compared."),
     ("mcp-refusal", "mcp: a tool result with `isError` true and one text block holding an error object is that error."),
     ("error-code", "errors: SS_ERR_INVALID_ARGUMENT, NOT_FOUND and CAPACITY (c, dart, cli) and -32602, -32004, -32005 (serve, mcp) "
                    "are one code (ops.Code writes both). Any other code is compared as it is; a message with no code has none."),
-    ("invalid-params", "serve, mcp: the words \"Invalid params: \" before the message of an invalid_argument error are the server's."),
-    ("c-error", "c, dart: \"ss_<function>: SS_ERR_X: <message>\" is the error X with that message. A message of another form is kept whole."),
+    ("invalid-params", "serve and mcp, and no other door, write \"Invalid params: \" before the message of an invalid_argument "
+                       "error; the words are taken off. Such an error of serve or mcp without them has a member `server_prefix`."),
+    ("c-error", "c, dart: \"ss_<function>: SS_ERR_X: <message>\", with the function that was called (or ss_open), is the error "
+                "X with that message. A message of another form, or with another function's name, is kept whole."),
     ("cli-error", "cli: exit 1, nothing on standard output and the one line \"searchd: SS_ERR_X: <message>\" is the error X. Any other "
-                  "failure is its standard error, whole."),
+                  "failure is its standard error, whole, and any standard output beside it (`cli_stdout`)."),
     ("cli-exit", "cli: with exit 0, standard output is the answer; the exit status and the final line break are not compared. "
                  "Standard error, when not empty, is compared as a member `cli_stderr`."),
     ("c-batch-of-one", "c, dart, read_chunk only: ss_evidence takes a list of ids and answers a list in the same order; asked for "
                        "one id, a list of exactly one entry is that entry."),
     ("dart-object", "dart: what the package's public class gives back: its `json` where it keeps one, else its `toJson()`."),
-    ("int-generation", "c, dart, import_json: the returned generation number is {\"generation\": N}."),
+    ("int-generation", "c, dart, import_json: the returned generation number is {\"generation\": N}. A negative number from C is "
+                       "the error of its class in search_simpli.h, with ss_last_error's text; it is shown and kept in --answers."),
+    ("cli-results", "cli, search_knowledge: the list `evidence` is the other doors' `results`; in an entry of it (and of `query`'s "
+                    "`results`) `path`, `start_line`, `end_line` are those of `citation`, `fused_score` is `score` and "
+                    "`lexical_score` is `ranking.lexical.score`. Every other member keeps its name."),
     ("mcp-version", "mcp, version: `serverInfo.version` of `initialize` is {\"version\": v}; the rest of `initialize` is not compared."),
     ("open", "open: an index that opens is null (the handle, or a server that ends cleanly on no input); else the error."),
     ("as-values", "answers are compared as JSON values: member order, white space and string escapes are not compared. A number "
@@ -594,11 +612,33 @@ RULES = (
 )
 
 
+NOT_COMPARED = (
+    ("exit-status", "cli: the exit status of a failure (no other door has one; --answers keeps it)."),
+    ("standard-error", "serve, mcp, c, dart: standard error is a process's, not a request's; it is only searched for the words "
+                       "of the questions."),
+    ("http-status", "serve --http: the HTTP status; only the body is held to standard input's answer."),
+    ("member-order", "every door: the order of an object's members (search_simpli.h promises the same bytes for the 2.0.0 reads)."),
+    ("dart-typed-members", "dart, find, scan, outline, read_span, list_files, roots, profile, folder_profile: the public "
+                           "classes' typed members; only their `json` map is compared."),
+)
+
+
 def error_value(code, message: str) -> dict:
     return {"error": {"code": CODES.get(code, code), "message": message}}
 
 
-def rpc_value(door: str, line: bytes, sent_id) -> object:
+def sent_id(line: bytes):
+    """The id of a line as sent, or UNREAD."""
+    if len(line) >= 8 * 1024 * 1024:
+        return UNREAD
+    try:
+        doc = json.loads(line.decode("utf-8"))
+    except ValueError:
+        return UNREAD
+    return doc.get("id") if isinstance(doc, dict) else UNREAD
+
+
+def rpc_value(door: str, line: bytes, sent) -> object:
     """A server's line without its wrapping (rules envelope, mcp-*, error-code,
     invalid-params)."""
     text = line.decode("utf-8", "backslashreplace")
@@ -607,17 +647,21 @@ def rpc_value(door: str, line: bytes, sent_id) -> object:
             or doc["jsonrpc"] != "2.0":
         return doc
     got = doc["id"]
-    unread = got is None and "error" in doc
-    if not (unread or (isinstance(got, Num) and got.text == str(sent_id))):
+    unread = sent is UNREAD and got is None and "error" in doc
+    if not (unread or (isinstance(got, Num) and got.text == str(sent))):
         return doc
 
     def unwrap_error(error):
         if not (isinstance(error, dict) and set(error) == {"code", "message"} and isinstance(error["code"], Num)):
             return {"error": error}
         code, message = error["code"].value(), error["message"]
-        if CODES.get(code) == "invalid_argument" and message.startswith(PREFIX):
-            message = message[len(PREFIX):]
-        return error_value(code, message)
+        if CODES.get(code) != "invalid_argument":
+            return error_value(code, message)
+        if message.startswith(PREFIX):
+            return error_value(code, message[len(PREFIX):])
+        value = error_value(code, message)
+        value["error"]["server_prefix"] = "absent"
+        return value
 
     if "error" in doc:
         return unwrap_error(doc["error"])
@@ -641,12 +685,14 @@ def rpc_value(door: str, line: bytes, sent_id) -> object:
     return result
 
 
-def library_value(door: str, op: str, ok: bool, text: str) -> object:
-    """c and dart: rules c-error, c-batch-of-one."""
+def library_value(door: str, op: str, ok: bool, text: str, returned: int | None = None) -> object:
+    """c and dart: rules c-error, c-batch-of-one, int-generation."""
     if not ok:
+        if returned is not None:
+            return {"error": {"code": C_NUMBERS.get(returned, str(returned)), "message": text}}
         found = C_ERROR.match(text)
-        if found:
-            return error_value(found.group(1), found.group(2))
+        if found and found.group(1) in (C_FUNCTION.get(op), "ss_open"):
+            return error_value(found.group(2), found.group(3))
         return {"error": {"code": None, "message": text}}
     value = parsed(text)
     if op == "read_chunk" and isinstance(value, list) and len(value) == 1:
@@ -663,7 +709,10 @@ def cli_value(raw: bytes) -> object:
     if code == 1 and not out and found:
         return error_value(found.group(1), found.group(2))
     if code != 0:
-        return {"error": {"code": None, "message": err or out}}
+        failure = {"code": None, "message": err or out}
+        if err and out:
+            failure["cli_stdout"] = out
+        return {"error": failure}
     try:
         value = parse(out)
     except ValueError:
@@ -681,6 +730,28 @@ def replace_work(value, work: str):
     if isinstance(value, list):
         return [replace_work(v, work) for v in value]
     return value
+
+
+def cli_results(op: str, value):
+    """Rule cli-results."""
+    if op != "search_knowledge" or not isinstance(value, dict):
+        return value
+    name = "evidence" if "evidence" in value and "results" not in value else "results"
+    if not isinstance(value.get(name), list):
+        return value
+
+    def entry(item):
+        if not isinstance(item, dict) or "citation" in item or "path" not in item:
+            return item
+        item = dict(item)
+        item["citation"] = {k: item.pop(k) for k in ("path", "start_line", "end_line") if k in item}
+        if "fused_score" in item:
+            item["score"] = item.pop("fused_score")
+        if "lexical_score" in item:
+            item["ranking"] = {"lexical": {"score": item.pop("lexical_score")}}
+        return item
+
+    return {("results" if k == name else k): ([entry(x) for x in v] if k == name else v) for k, v in value.items()}
 
 
 def without_duration(op: str, value):
@@ -843,6 +914,8 @@ def run_all(args, requests: list[dict], work: Path, out) -> int:
     chosen = {door: [r for r in requests if door in doors and door in r["doors"] and carries(door, r)] for door in DOORS}
     answers: dict[str, dict[str, object]] = {r["id"]: {} for r in requests}
     http_differs: list[str] = []
+    returned: dict[str, int] = {}  # c: a negative number a function answered with
+    exits: dict[str, int] = {}  # cli: each exit status
 
     # serve and mcp: one process an index for the reads, one for each write
     for door in ("serve", "mcp"):
@@ -858,8 +931,7 @@ def run_all(args, requests: list[dict], work: Path, out) -> int:
             head = [INITIALIZE] if door == "mcp" else []
             got = session(argv, head + lines, logs, door)[len(head):]
             for n, (r, line) in enumerate(zip(group, got), 1):
-                sent = None if r["op"] == "raw" else n
-                answers[r["id"]][door] = rpc_value(door, line, sent)
+                answers[r["id"]][door] = rpc_value(door, line, sent_id(lines[n - 1]))
             if door == "serve" and not writes:
                 for r, line, over in zip(group, got, http_answers(searchd, Path(index), lines, logs)):
                     if line != over:
@@ -897,7 +969,9 @@ def run_all(args, requests: list[dict], work: Path, out) -> int:
             if r["id"] not in by_id:
                 raise Incomplete(f"{door}: no answer to {r['id']}")
             x = by_id[r["id"]]
-            answers[r["id"]][door] = library_value(door, r["op"], x["ok"], x["text"])
+            answers[r["id"]][door] = library_value(door, r["op"], x["ok"], x["text"], x.get("returned"))
+            if "returned" in x:
+                returned[r["id"]] = x["returned"]
 
     if "c" in doors:
         library_door("c", [sys.executable, "-I", str(Path(__file__).resolve()), "--c-driver", lib])
@@ -910,7 +984,8 @@ def run_all(args, requests: list[dict], work: Path, out) -> int:
         values = arguments(r)
         argv = cli_argv(searchd, r, values, index_of(r, "cli"), work)
         raw = compare_answers.run(argv, timeout=300)
-        value = cli_value(raw)
+        value = cli_results(r["op"], cli_value(raw))
+        exits[r["id"]] = int(raw.rpartition(b"\n--exit ")[2])
         if r["op"] == "open" and not (isinstance(value, dict) and "error" in value):
             value = None
         answers[r["id"]]["cli"] = value
@@ -922,8 +997,13 @@ def run_all(args, requests: list[dict], work: Path, out) -> int:
     if args.answers:
         with open(args.answers, "x", encoding="utf-8") as record:
             for r in requests:
-                record.write(json.dumps({"id": r["id"], "answers": plain(answers[r["id"]])}, ensure_ascii=False) + "\n")
-    return report(requests, doors, answers, logs, question_words(requests, context), http_differs, out)
+                line = {"id": r["id"], "answers": plain(answers[r["id"]])}
+                if r["id"] in exits:
+                    line["cli_exit"] = exits[r["id"]]
+                if r["id"] in returned:
+                    line["c_returned"] = returned[r["id"]]
+                record.write(json.dumps(line, ensure_ascii=False) + "\n")
+    return report(requests, doors, answers, logs, question_words(requests, context), http_differs, returned, out)
 
 
 def cli_argv(searchd: str, request: dict, values: dict, index: Path, work: Path) -> list:
@@ -967,9 +1047,12 @@ def cli_argv(searchd: str, request: dict, values: dict, index: Path, work: Path)
     return [*argv, "--json"]
 
 
-def report(requests, doors, answers, logs, words, http_differs, out) -> int:
+def report(requests, doors, answers, logs, words, http_differs, returned, out) -> int:
     print("wrapping taken off (every rule):", file=out)
     for name, text in RULES:
+        print(f"  {name}: {text}", file=out)
+    print("not compared (every one):", file=out)
+    for name, text in NOT_COMPARED:
         print(f"  {name}: {text}", file=out)
     print("differences are told against serve, or against c where serve does not carry the request "
           "(mcp where neither does)", file=out)
@@ -1002,12 +1085,16 @@ def report(requests, doors, answers, logs, words, http_differs, out) -> int:
             differing += 1
             print(f"{r['id']}: DIFFERS from {base}: {', '.join(found)}{tail}", file=out)
             for door, places in found.items():
+                places.sort(key=lambda p: p[1] in ("absent", "extra"))  # what is there and wrong, first
                 for path, kind, detail in places[:6]:
                     print(f"    {door} {path}: {kind} {detail}", file=out)
                 if len(places) > 6:
                     print(f"    {door}: {len(places) - 6} places more", file=out)
                 for path, kind, _ in places:
                     summary.setdefault((door, re.sub(r"\[\d+\]", "[*]", path), f"{kind} (against {base})"), []).append(r["id"])
+        if r["id"] in returned:
+            number = returned[r["id"]]
+            print(f"    c returned {number} ({C_NUMBERS.get(number, 'no such number')})", file=out)
     print(f"\nrequests: {len(requests)}; equal: {equal}; differing: {differing}; one door only: {single}; "
           f"said by no door: {none}", file=out)
     print("not expressible, by door: " + ", ".join(f"{d} {n}" for d, n in missing.items()), file=out)
@@ -1032,6 +1119,8 @@ def report(requests, doors, answers, logs, words, http_differs, out) -> int:
     print(f"words of the questions ({len(words)}) searched in what the doors write besides their answers "
           f"(standard error of each process of a successful request): {len(leaks)} found"
           + ("" if not leaks else ": " + ", ".join(sorted({f'{a} {b!r}' for a, b in leaks})[:10])), file=out)
+    print("a new fault in a request that differs already moves no count, not the last line and not the exit status: "
+          "compare the --answers files of two runs", file=out)
     status = 1 if differing or http_differs or leaks else 0
     print("RESULT: a door differs" if status else "RESULT: every carried request is equal", file=out)
     return status

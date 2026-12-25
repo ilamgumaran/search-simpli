@@ -111,6 +111,41 @@ class Wrapping(unittest.TestCase):
         line = b'{"jsonrpc":"2.0","id":1,"error":{"code":-32004,"message":"Invalid params: x"}}'
         self.assertEqual("Invalid params: x", cross_door.rpc_value("serve", line, 1)["error"]["message"])
 
+    def test_an_id_null_is_the_transports_only_for_a_line_that_cannot_be_read(self):
+        line = b'{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}'
+        unread = cross_door.sent_id(b'{not json')
+        self.assertEqual(cross_door.error_value(-32700, "Parse error"), cross_door.rpc_value("serve", line, unread))
+        self.assertIn("jsonrpc", cross_door.rpc_value("serve", line, cross_door.sent_id(b'{"id":3}')))
+        self.assertIs(cross_door.UNREAD, cross_door.sent_id(b'"\xff"'))
+
+    def test_a_server_that_leaves_out_invalid_params_is_a_difference(self):
+        line = b'{"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"bad"}}'
+        value = cross_door.rpc_value("serve", line, 1)
+        self.assertEqual("absent", value["error"]["server_prefix"])
+        self.assertTrue(cross_door.differences(cross_door.error_value("invalid_argument", "bad"), value))
+
+    def test_another_functions_name_in_a_c_error_is_kept(self):
+        value = cross_door.library_value("c", "find", False, "ss_scan: SS_ERR_INVALID_ARGUMENT: bad")
+        self.assertIsNone(value["error"]["code"])
+
+    def test_the_number_of_a_refused_import_is_its_error_class(self):
+        value = cross_door.library_value("c", "import_json", False, "ss_import_json: MissingField", -7)
+        self.assertEqual("internal", value["error"]["code"])
+        value = cross_door.library_value("c", "import_json", False, "ss_import_json: MissingField", -1)
+        self.assertEqual("invalid_argument", value["error"]["code"])
+
+    def test_standard_output_beside_a_cli_failure_is_kept(self):
+        value = cross_door.cli_value(b"half\n--stderr--\nbroke\n\n--exit 1\n")
+        self.assertEqual("half", value["error"]["cli_stdout"])
+
+    def test_the_cli_evidence_list_is_the_results(self):
+        entry = {"chunk_id": "a", "path": "p", "start_line": 1, "end_line": 2, "content": "c", "fused_score": 0.5,
+                 "lexical_score": 2.0}
+        want = {"chunk_id": "a", "content": "c", "citation": {"path": "p", "start_line": 1, "end_line": 2},
+                "score": 0.5, "ranking": {"lexical": {"score": 2.0}}}
+        self.assertEqual({"results": [want]}, cross_door.cli_results("search_knowledge", {"evidence": [entry]}))
+        self.assertEqual({"evidence": [entry]}, cross_door.cli_results("find", {"evidence": [entry]}))
+
     def test_cli_standard_error_of_a_success_is_kept(self):
         value = cross_door.cli_value(b'{"a":1}\n\n--stderr--\nnote\n\n--exit 0\n')
         self.assertEqual("note\n", value["cli_stderr"])
@@ -136,6 +171,39 @@ class WholeTool(unittest.TestCase):
         out = io.StringIO()
         status = cross_door.main(["--searchd", str(searchd or self.searchd), *extra], out=out)
         return status, out.getvalue()
+
+    def planted_evidence(self, name: str, fault: str) -> Path:
+        """A `searchd` whose `evidence` command answers with `fault` done to
+        its list."""
+        path = Path(self.scratch.name) / f"planted-evidence-{name}"
+        path.write_text(f"""#!{sys.executable}
+import json, os, subprocess, sys
+argv = [{str(self.searchd)!r}, *sys.argv[1:]]
+if sys.argv[1:2] != ["evidence"]:
+    os.execv(argv[0], argv)
+done = subprocess.run(argv, capture_output=True)
+doc = json.loads(done.stdout)
+found = doc["evidence"]
+{fault}
+print(json.dumps(doc, ensure_ascii=False, separators=(",", ":")))
+sys.exit(done.returncode)
+""", encoding="utf-8")
+        path.chmod(0o755)
+        return path
+
+    def test_a_fault_in_the_command_lines_evidence_is_named(self):
+        faults = {
+            "fewer": ("found.pop()", r"results: length"),
+            "swapped": ("found[0], found[1] = found[1], found[0]", r"results\[\*\]\.chunk_id: value"),
+            "score": ("found[0]['fused_score'] += 0.25", r"results\[\*\]\.score: value"),
+        }
+        _, clean = self.run_tool("--only", "search-lexical")
+        for name, (fault, told) in faults.items():
+            with self.subTest(name):
+                pattern = rf"\n  cli +{told} \(against serve\): 1; search-lexical\n"
+                self.assertNotRegex(clean, pattern)
+                _, text = self.run_tool("--only", "search-lexical", searchd=self.planted_evidence(name, fault))
+                self.assertRegex(text, pattern)
 
     def planted(self) -> Path:
         """A `searchd` whose `mcp` door drops every warning, standing in for a
@@ -165,6 +233,17 @@ sys.exit(done.returncode)
     def test_three_doors_answer_every_request_and_the_dropped_warning_is_caught(self):
         record = Path(self.scratch.name) / "answers.jsonl"
         status, plain = self.run_tool("--answers", str(record))
+        answers = {}
+        for line in record.read_text(encoding="utf-8").split("\n"):
+            if line:
+                got = json.loads(line)
+                answers[got["id"]] = got
+        asked = [r for r in REQUESTS if "mcp" in r["doors"]
+                 and {"principal_labels", "query_vector"} & set(r.get("args", {}))]
+        self.assertTrue(asked)
+        for r in asked:  # CAP-13: an mcp that began to accept them fails here
+            self.assertIn("error", answers[r["id"]]["answers"]["mcp"], r["id"])
+        self.assertEqual(2, answers["error-find-mode"]["cli_exit"])  # kept, not compared
         for line in record.read_text(encoding="utf-8").split("\n"):
             if line.startswith('{"id": "error-'):
                 got = json.loads(line)
@@ -177,7 +256,10 @@ sys.exit(done.returncode)
         for name, _ in cross_door.RULES:
             self.assertIn(f"\n  {name}: ", plain)
         self.assertIn("LEFT OUT: the c door", plain)
-        self.assertNotIn("mcp warnings: absent", plain)
+        for name, _ in cross_door.NOT_COMPARED:
+            self.assertIn(f"\n  {name}: ", plain)
+        _, sound = self.run_tool("--only", "search-lexical")
+        self.assertNotRegex(sound, r"\n  mcp +warnings: ")
         _, planted = self.run_tool("--only", "search-lexical", searchd=self.planted())
         self.assertRegex(planted, r"\n  mcp +warnings: absent \(against serve\): 1; search-lexical\n")
 
