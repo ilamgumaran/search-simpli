@@ -67,8 +67,19 @@ ANSWERS = {
 class StandIn:
     sha256 = "0" * 64
 
-    def __init__(self):
+    def __init__(self, both=None):
         self.asked = []
+        self.asked_both = []
+        self.both = both or {}
+
+    def index_with_names(self, corpus, index):
+        index.mkdir()
+        return len(list(corpus.iterdir()))
+
+    def ask_both(self, index, question, top_k):
+        self.asked_both.append((index.name, question, top_k))
+        rows = self.both.get(question, script.first_holds(ANSWERS[question]["passages"]))
+        return [script.file_name(product, "passages") for product, _ in rows]
 
     def index(self, corpus, index):
         index.mkdir()
@@ -253,7 +264,25 @@ class TheFigures(Scratch):
         for secret in ("vorlan", "quimbet", "zorbel", "product-0", str(self.tmp)):
             self.assertNotIn(secret, text)
         self.assertEqual(set(json.loads((self.tmp / "out" / "costs.json").read_text(encoding="utf-8"))),
-                         set(script.FORMS))
+                         set(script.FORMS) | {"both_count"})
+
+
+class TheCountUnderBoth(Scratch):
+    def test_same_order_another_order_and_differing(self):
+        # Under first-holds: question 1 shows products 1 then 2, question 3 product 1, question 4 product 3.
+        engine = StandIn(both={"quimbet": [("2", 2.0), ("1", 1.0)], "zorbel": [("2", 1.0)]})
+        result = self.run_script(engine)
+        self.assertEqual(result["passages_under_search_field_both_against_first_holds"],
+                         {"questions": 3, "same_ten_same_order": 1, "same_ten_another_order": 1, "differ": 1})
+        self.assertEqual(engine.asked_both, [("index-passages-names", QUESTIONS[n], 100) for n in HALF_A])
+
+    def test_the_same_lists_are_counted_the_same(self):
+        counts = self.run_script()["passages_under_search_field_both_against_first_holds"]
+        self.assertEqual(counts["same_ten_same_order"], 3)
+
+    def test_a_product_twice_under_both_stops_the_run(self):
+        with self.assertRaises(base.Refused):
+            self.run_script(StandIn(both={"quimbet": [("1", 2.0), ("1", 1.0)]}))
 
 
 class TheBaselineAgain(Scratch):
@@ -326,6 +355,9 @@ class WithSearchd(Scratch):
         # "quimbet" fills several passages of one product.
         self.assertGreater(per_question["1"]["passages"]["second_passages"], 0)
         self.assertEqual(len(per_question["1"]["passages"]["ten"]), 1)
+        counts = json.loads(out.getvalue())["passages_under_search_field_both_against_first_holds"]
+        self.assertEqual(counts, {"questions": 3, "same_ten_same_order": 3, "same_ten_another_order": 0,
+                                  "differ": 0})
 
 
 if __name__ == "__main__":

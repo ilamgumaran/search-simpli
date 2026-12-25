@@ -24,6 +24,11 @@ A list of passages becomes a list of products by taking out every later passage
 of a product and filling from below (`first-holds`). The other rule, `stay`,
 keeps them: a second passage of a product counts 0.
 
+Beside the four forms, as a count only (ruling 15): the files of `passages`
+are indexed once more with `--filename-index` and asked under
+`--search-field both`, and each question's ten products are compared with those
+of `first-holds`. No value of that list is worked.
+
 `--out` must be new and outside the repository. It receives the files, the
 indexes, `result.json` (counts, digests and figures, the same on two runs),
 `costs.json` (times and sizes of this one run) and `per-question.json`, which
@@ -35,6 +40,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -199,6 +206,54 @@ def check_baseline(reference: dict, order: list, asked: list) -> None:
         raise base.Refused(f"The baseline is not reproduced: {differing} questions differ.")
 
 
+class Searchd(base.Searchd):
+    """The baseline's calls, and the two of ruling 15."""
+
+    def index_with_names(self, corpus: Path, index: Path) -> int:
+        """Files indexed with `--filename-index`."""
+        done = subprocess.run([str(self.binary), "index", str(corpus), "--out", str(index), "--filename-index"],
+                              capture_output=True, text=True)
+        files = re.search(r" files_indexed=(\d+) ", done.stdout)
+        if done.returncode != 0 or not files:
+            raise base.Refused(f"searchd index failed (exit {done.returncode}).")
+        return int(files.group(1))
+
+    def ask_both(self, index: Path, question: str, top_k: int) -> list:
+        """The files of the results under `--search-field both`, in order."""
+        done = subprocess.run([str(self.binary), "evidence", str(index), question, "--top-k", str(top_k),
+                               "--search-field", "both", "--json"], capture_output=True, text=True)
+        if done.returncode != 0:
+            raise base.Refused(f"A question was refused (exit {done.returncode}).")
+        return [row["citation"]["path"] for row in json.loads(done.stdout)["results"]]
+
+
+def compare_tens(first: list, other: list) -> str:
+    if first == other:
+        return "same_ten_same_order"
+    return "same_ten_another_order" if sorted(first) == sorted(other) else "differ"
+
+
+def count_both(engine, corpus: Path, index: Path, order: list, queries: dict, asked: list, depth: int) -> dict:
+    """Ruling 15: how the ten products under `both` stand to those of
+    `first-holds`, question by question. Counts only."""
+    if engine.index_with_names(corpus, index) != len(list(corpus.iterdir())):
+        raise base.Refused("The index with file names holds another number of files.")
+    counts = {"questions": len(order), "same_ten_same_order": 0, "same_ten_another_order": 0, "differ": 0}
+    for query, item in zip(order, asked):
+        if not in_half_a(query):
+            raise base.Refused("A question of half B was about to be asked.")
+        found = [as_judged(path) for path in engine.ask_both(index, queries[query], depth)]
+        counts[compare_tens([path for path, _ in item["ten"]], first_holds_paths(found)[:TOP_K])] += 1
+    return counts
+
+
+def first_holds_paths(paths: list) -> list:
+    """`both` gives one result a file; a file twice would be a fault."""
+    if len(set(paths)) != len(paths):
+        raise base.Refused("The list under both holds a product twice.")
+    return paths
+
+
 def folder_bytes(folder: Path) -> int:
     return sum(path.stat().st_size for path in folder.rglob("*") if path.is_file())
 
@@ -255,6 +310,12 @@ def run(folder: Path, out: Path, engine, baseline: Path, half: str = "A", seed: 
         if form == FORMS[0]:
             check_baseline(reference, order, questions)
 
+    started = time.monotonic()
+    both = count_both(engine, out / "corpus-passages", out / "index-passages-names", order, queries,
+                      asked["passages"], depth)
+    costs["both_count"] = {"seconds": time.monotonic() - started,
+                           "index_bytes": folder_bytes(out / "index-passages-names")}
+
     figures = marks(asked, seed, resamples)
     per_question = [dict(query_id=query, **{form: asked[form][place] for form in FORMS})
                     for place, query in enumerate(order)]
@@ -268,6 +329,7 @@ def run(folder: Path, out: Path, engine, baseline: Path, half: str = "A", seed: 
         "seed": seed,
         "resamples": resamples,
         "baseline_reproduced_questions": len(order),
+        "passages_under_search_field_both_against_first_holds": both,
         "forms": {form: dict(facts_of_forms[form], **figures[form]) for form in FORMS},
         "per_question_sha256": hashlib.sha256(written.encode("utf-8")).hexdigest(),
     }
@@ -291,7 +353,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.resamples < 40:
             raise base.Refused("--resamples must be at least 40.")
-        result = run(args.dataset_dir, args.out, base.Searchd(args.searchd.resolve()), args.baseline,
+        result = run(args.dataset_dir, args.out, Searchd(args.searchd.resolve()), args.baseline,
                      args.half, args.seed, args.resamples)
     except base.Refused as refusal:
         print(f"record_forms: {refusal}", file=sys.stderr)
