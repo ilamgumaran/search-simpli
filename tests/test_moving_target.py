@@ -1262,6 +1262,87 @@ class TheGridIsChosenAndThenJudged(unittest.TestCase):
         self.assertIn("THE FIGURES", mt.figures_text(table))
 
 
+class TheTiming(unittest.TestCase):
+    """Step 2 of the page's order of work: seconds and memory, and nothing of any outcome. No run
+    here uses its seeds."""
+
+    LINE = (r"^(host (small|middle|large), (never changing|jolts to 50 %, slowed|jolts to 50 %, ended): "
+            r"\d+ runs, [\d.]+ s in all, [\d.]+ s a run, largest memory \d+ MiB"
+            r"|9,000 cells: 540,000 runs of the six plain ways, 450,000 of the controller, 18,000 with it off "
+            r"= 1,008,000 runs \(arithmetic\)"
+            r"|at (a mean of )?[\d.]+ s a run.*: \d+ h of one core \(arithmetic\))$")
+
+    def test_it_writes_nothing_but_those_lines(self):
+        lines, stray = [], io.StringIO()
+        with redirect_stdout(stray):
+            mt.timing(hosts=("small",), seeds=(9301,), phase_ms=1000, out=lines.append)
+        self.assertEqual(stray.getvalue(), "")
+        self.assertEqual(len(lines), 6)
+        for line in lines:
+            self.assertRegex(line, self.LINE)
+        self.assertIn("host small, jolts to 50 %, ended: 24 runs", lines[2])
+
+    def test_648_runs_of_the_cells_the_page_names(self):
+        made = []
+
+        def fake(cell, way, setting, seed, **kw):
+            made.append((cell, way, setting, seed, kw["phase_ms"]))
+
+        before = mt.simulate
+        lines = []
+        try:
+            mt.simulate = fake
+            mt.timing(seeds=(9301, 9302, 9303), out=lines.append,
+                      run_group=lambda *a: mt.time_group(*a))
+        finally:
+            mt.simulate = before
+        self.assertEqual(len(made), 648)
+        self.assertEqual(len(set(made)), 648)
+        self.assertEqual({(c.shape, c.depth, c.consequence) for c, *_ in made},
+                         {("never", None, None), ("jolts", 50, "slowed"), ("jolts", 50, "ended")})
+        self.assertEqual({(c.age, c.bg, c.line) for c, *_ in made}, {(0, 20, 2)})
+        self.assertEqual({c.load for c, *_ in made}, set(mt.LOADS))
+        self.assertEqual({w for _, w, *_ in made}, set(mt.WAYS))
+        self.assertEqual({m[4] for m in made}, {mt.PHASE_MS})
+        self.assertEqual(sum(" runs, " in x for x in lines), 9)
+
+    def test_no_registered_seed_and_none_of_the_trials(self):
+        self.assertEqual(mt.TIMING_SEEDS, (81001, 81002, 81003))
+        self.assertEqual((mt.TRIAL_SEEDS[0], mt.TRIAL_SEEDS[-1], len(mt.TRIAL_SEEDS)), (82001, 82010, 10))
+
+        def never(*a):
+            raise AssertionError("a run was started")
+
+        for seed in mt.REGISTERED_SEEDS + mt.TRIAL_SEEDS:
+            with self.assertRaises(mt.Locked):
+                mt.timing(seeds=(9301, seed), run_group=never)
+            with self.assertRaises(mt.Locked):
+                mt.time_group("small", "never", (seed,), 1000)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(mt.main(["--time-group", "small", "never", "--seeds", "82001"]), 1)
+        self.assertIn("REFUSED", out.getvalue())
+
+    def test_the_command_takes_the_timing_seeds_and_full_phases(self):
+        seen = []
+        before = mt.timing
+        try:
+            mt.timing = lambda **kw: seen.append(kw)
+            self.assertEqual(mt.main(["--time"]), 0)
+        finally:
+            mt.timing = before
+        self.assertEqual(seen, [{"phase_ms": mt.PHASE_MS}])
+        self.assertEqual(mt.timing.__defaults__[1], mt.TIMING_SEEDS)
+
+    def test_the_hours_of_the_grid_from_the_means(self):
+        lines = []
+        mt.arithmetic({"small": {"never": 1.0, "slowed": 2.0, "ended": 2.0}}, lines.append)
+        self.assertIn("= 1,008,000 runs", lines[0])
+        self.assertIn("mean of 1.667 s a run: 467 h", lines[1])
+        self.assertIn("at 1.960 s a run", lines[2])
+        self.assertIn("549 h", lines[2])
+
+
 class Exactly(unittest.TestCase):
     """What the tester's plants showed no test to hold."""
 

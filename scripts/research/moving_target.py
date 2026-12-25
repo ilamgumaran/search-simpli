@@ -2010,53 +2010,94 @@ def print_table(out=print):
         % (PHASE_MS // 1000, PERSON_ON_TIME_MS, SLICE_ON_TIME_MS))
 
 
-TIMING_CELLS = [(s, d, load, bg) for load in LOADS for s, d, bg in
-                (("never", None, 20), ("slowly", 50, 0), ("jolts", 25, 50), ("steps", 75, 20), ("planned", 50, 20))]
+# The timing mode (page, "The proposed order of work", step 2): seconds and memory, and nothing of any
+# outcome. Its seeds are used for nothing else.
+TIMING_SEEDS = (81001, 81002, 81003)
+TRIAL_SEEDS = tuple(range(82001, 82011))        # step 4's, a later task's: the timing refuses them
+TIMING_ROOMS = {"never": ("never changing", "never", None, None),
+                "slowed": ("jolts to 50 %, slowed", "jolts", 50, "slowed"),
+                "ended": ("jolts to 50 %, ended", "jolts", 50, "ended")}
+TIMING_BG, TIMING_LINE, TIMING_SETTING = 20, 2, 1
+GRID_ROOMS = {"never": 1, "slowed": 12, "ended": 12}    # shapes of the grid that each stands for, of 25
 
 
-def time_runs(hosts, ways, phase_ms, count, first_seed, out=print):
-    """Median seconds of `count` runs of each host, over loads, shapes and ways; wall time
-    is read here, around a run, and nowhere inside one."""
+def refuse_for_timing(seeds):
+    bad = [seed for seed in seeds if seed in REGISTERED_SEEDS or seed in TRIAL_SEEDS]
+    if bad:
+        raise Locked("the timing takes no registered seed and none of the trial's: %s" % bad)
+
+
+def time_group(host, room, seeds, phase_ms):
+    """In a process of its own: every load and plain way of one host and room, each seed. Only the
+    number of runs, their seconds and the largest memory of the process come out."""
+    import resource
     import time
-    medians = {}
-    for host in hosts:
-        took = []
-        for n in range(count):
-            shape, depth, load, bg = TIMING_CELLS[n % len(TIMING_CELLS)]
-            cell = Cell(host, shape, depth, 0, load, bg)
-            way = ways[n % len(ways)]
-            began = time.perf_counter()
-            simulate(cell, way, 1, first_seed + n, phase_ms=phase_ms)
-            took.append(time.perf_counter() - began)
-            out("  %s %s %s depth=%s load=%s bg=%d seed %d: %.2f s"
-                % (host, way, shape, depth, load, bg, first_seed + n, took[-1]))
-        took.sort()
-        medians[host] = ((took[(count - 1) // 2] + took[count // 2]) / 2, sum(took) / count)
-        out("%s: median %.2f s, mean %.2f s of %d runs" % ((host,) + medians[host] + (count,)))
-    return medians
+    refuse_for_timing(seeds)
+    _, shape, depth, consequence = TIMING_ROOMS[room]
+    runs, seconds = 0, 0.0
+    for load in LOADS:
+        cell = Cell(host, shape, depth, 0, load, TIMING_BG, consequence, TIMING_LINE)
+        for way in WAYS:
+            for seed in seeds:
+                began = time.perf_counter()
+                simulate(cell, way, TIMING_SETTING, seed, phase_ms=phase_ms)
+                seconds += time.perf_counter() - began
+                runs += 1
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return {"runs": runs, "seconds": seconds,
+            "peak_bytes": peak if sys.platform == "darwin" else peak * 1024}
 
 
-def arithmetic(medians, cores, out=print):
-    """The full grid from the mean seconds of a run of each host."""
-    ways = len(WAYS)
-    per_cell = sum(m[1] for m in medians.values()) / len(medians)
-    every = 2340 * ways * len(REGISTERED_SEEDS)
-    out("2,340 cells x %d ways x 20 seeds = %d runs x %.2f s = %.0f h on one core, %.0f h on %d cores (arithmetic)"
-        % (ways, every, per_cell, every * per_cell / 3600, every * per_cell / 3600 / cores, cores))
+def group_in_a_child(host, room, seeds, phase_ms):
+    import subprocess
+    done = subprocess.run([sys.executable, __file__, "--time-group", host, room, "--seeds",
+                           ",".join(map(str, seeds)), "--phase-s", str(phase_ms // 1000)],
+                          stdout=subprocess.PIPE, check=True, universal_newlines=True)
+    return json.loads(done.stdout)
+
+
+def arithmetic(means, out=print):
+    """The hours of the registered grid from the mean seconds of a run, {host: {room: seconds}}."""
     distinct = len({work_key(c) for c in cells()})
-    once = distinct * ways * len(REGISTERED_SEEDS)
-    out("these ways read no signal, so the five ages are one run: %d cells, %d runs = %.0f h on one core, "
-        "%.0f h on %d cores" % (distinct, once, once * per_cell / 3600, once * per_cell / 3600 / cores, cores))
-    chosen = distinct * ways * (len(SETTINGS["told"]) * len(CHOOSE_SEEDS) + len(JUDGE_SEEDS))
-    out("with the choosing (4 settings x 10 seeds, then 10 to judge): %d runs = %.0f h on one core, %.0f h on %d cores"
-        % (chosen, chosen * per_cell / 3600, chosen * per_cell / 3600 / cores, cores))
+    plain = distinct * len(WAYS) * (len(SETTINGS["told"]) * len(CHOOSE_SEEDS) + len(JUDGE_SEEDS))
+    controlled = len(cells()) * (len(SETTINGS[CONTROLLER]) * len(CHOOSE_SEEDS) + len(JUDGE_SEEDS))
+    off = distinct * len(JUDGE_SEEDS)
+    every = plain + controlled + off
+    out("{:,} cells: {:,} runs of the six plain ways, {:,} of the controller, {:,} with it off = {:,} runs "
+        "(arithmetic)".format(len(cells()), plain, controlled, off, every))
+    flat = [value for rooms in means.values() for value in rooms.values()]
+    mean = sum(flat) / len(flat)
+    out("at a mean of %.3f s a run: %.0f h of one core (arithmetic)" % (mean, every * mean / 3600))
+    weighed = sum(sum(rooms[r] * n for r, n in GRID_ROOMS.items()) / sum(GRID_ROOMS.values())
+                  for rooms in means.values()) / len(means)
+    out("at %.3f s a run, the rooms weighed as the grid has them (never %d, slowed %d, ended %d of %d): "
+        "%.0f h of one core (arithmetic)" % ((weighed,) + tuple(GRID_ROOMS.values())
+                                             + (sum(GRID_ROOMS.values()), every * weighed / 3600)))
+
+
+def timing(hosts=tuple(HOSTS), seeds=TIMING_SEEDS, phase_ms=PHASE_MS, out=print, run_group=group_in_a_child):
+    """Seconds and the largest memory for each host and consequence, then the arithmetic."""
+    refuse_for_timing(seeds)
+    means = {}
+    for host in hosts:
+        means[host] = {}
+        for room, (title, *_) in TIMING_ROOMS.items():
+            got = run_group(host, room, seeds, phase_ms)
+            means[host][room] = got["seconds"] / got["runs"]
+            out("host %s, %s: %d runs, %.1f s in all, %.3f s a run, largest memory %.0f MiB"
+                % (host, title, got["runs"], got["seconds"], means[host][room], got["peak_bytes"] / 2 ** 20))
+    arithmetic(means, out)
+    return means
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--table", action="store_true", help="print the invented table")
     parser.add_argument("--cells", action="store_true", help="list the 9,000 cells")
-    parser.add_argument("--time", type=int, metavar="N", help="time N runs of each host (seeds from --seed)")
+    parser.add_argument("--time", action="store_true",
+                        help="seconds and memory alone: seeds %d to %d" % (TIMING_SEEDS[0], TIMING_SEEDS[-1]))
+    parser.add_argument("--time-group", nargs=2, metavar=("HOST", "ROOM"), help=argparse.SUPPRESS)
+    parser.add_argument("--seeds", help=argparse.SUPPRESS)
     parser.add_argument("--run", choices=WAYS, help="one run of one way in one cell")
     parser.add_argument("--host", choices=list(HOSTS), default="middle")
     parser.add_argument("--shape", choices=SHAPES, default="jolts")
@@ -2071,7 +2112,6 @@ def main(argv=None):
     parser.add_argument("--phase-s", type=int, default=PHASE_MS // 1000, help="shorter phases for a smoke run")
     parser.add_argument("--log", action="store_true", help="with --run: print the log instead of the figures")
     parser.add_argument("--play-back", metavar="FILE", help="run a log again and compare the bytes")
-    parser.add_argument("--cores", type=int, default=None, help="with --time: cores for the arithmetic")
     args = parser.parse_args(argv)
     grid = cells()
     if args.play_back:
@@ -2088,12 +2128,17 @@ def main(argv=None):
             print(c.host, c.shape, c.depth, c.age, c.load, c.bg, c.consequence, c.line)
         print("%d cells" % len(grid))
         return 0
-    if args.time is not None:
-        if any(args.seed + n in REGISTERED_SEEDS for n in range(args.time)):
-            parser.error("those seeds include registered ones")
-        import os
-        medians = time_runs(HOSTS, WAYS, args.phase_s * 1000, args.time, args.seed)
-        arithmetic(medians, args.cores or os.cpu_count() or 1)
+    if args.time:
+        timing(phase_ms=args.phase_s * 1000)
+        return 0
+    if args.time_group:
+        seeds = tuple(int(x) for x in args.seeds.split(",")) if args.seeds else TIMING_SEEDS
+        try:
+            got = time_group(args.time_group[0], args.time_group[1], seeds, args.phase_s * 1000)
+        except Locked as locked:
+            print("REFUSED: %s" % locked)
+            return 1
+        print(json.dumps(got))
         return 0
     if args.run:
         depth = None if args.shape == "never" else args.depth
