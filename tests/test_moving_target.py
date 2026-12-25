@@ -28,8 +28,9 @@ SHORT = 4000                     # ms a phase in the small runs
 SEED = 9001
 
 
-def cell(host="middle", shape="jolts", depth=25, age=0, load=1.2, bg=20):
-    return mt.Cell(host, shape, None if shape == "never" else depth, age, load, bg)
+def cell(host="middle", shape="jolts", depth=25, age=0, load=1.2, bg=20, consequence="slowed", line=2):
+    never = shape == "never"
+    return mt.Cell(host, shape, None if never else depth, age, load, bg, None if never else consequence, line)
 
 
 def run(c, way, setting=1, seed=SEED, **kw):
@@ -38,21 +39,42 @@ def run(c, way, setting=1, seed=SEED, **kw):
 
 
 def keep_still(state, reading, now):
+    """A stand-in, and no controller: it holds the target it was handed at the start."""
     return state, state["target"], "still"
 
 
+def answers(value):
+    """A stand-in, and no controller: it answers with a fixed number, whatever it reads."""
+    def answer(state, reading, now):
+        return state, value, "fixed"
+    return answer
+
+
 class Grid(unittest.TestCase):
-    def test_2340_cells_all_different(self):
+    def test_9000_cells_the_set_of_the_page(self):
+        """Made from the page alone: 3 hosts, 25 shapes, 5 ages, 4 loads, 3 shares, 2 lines."""
+        shapes = [("never", None, None)]
+        for shape in ("slowly", "steps", "jolts", "planned"):
+            for depth in (75, 50, 25):
+                for consequence in ("slowed", "ended"):
+                    shapes.append((shape, depth, consequence))
+        self.assertEqual(len(shapes), 25)
+        expected = {(h, s, d, a, load, bg, c, n)
+                    for h in ("small", "middle", "large") for s, d, c in shapes for a in (0, 1, 5, 30, None)
+                    for load in (0.5, 0.9, 1.2, 2.0) for bg in (0, 20, 50) for n in (1, 2)}
         grid = mt.cells()
-        self.assertEqual(len(grid), 2340)
-        self.assertEqual(len(set(grid)), 2340)
-        self.assertEqual(len({mt.work_key(c) for c in grid}), 468)
-        self.assertEqual({c.host for c in grid}, {"small", "middle", "large"})
-        self.assertEqual(sum(c.shape == "never" for c in grid), 180)
+        self.assertEqual(len(grid), 9000)
+        self.assertEqual({tuple(c) for c in grid}, expected)
+        self.assertEqual(sum(c.shape == "never" for c in grid), 360)
+        self.assertEqual(len({mt.work_key(c) for c in grid}), 1800)
+        for way in ("hand", "ceiling-low"):
+            self.assertEqual(len({mt.work_key(c, way) for c in grid}), 3 * 13 * 4 * 3 * 2)
+        for way in ("static", "schedule", "ceiling-mean", "told"):
+            self.assertEqual(len({mt.work_key(c, way) for c in grid}), 1800)
         out = io.StringIO()
         with redirect_stdout(out):
             self.assertEqual(mt.main(["--cells"]), 0)
-        self.assertEqual(out.getvalue().splitlines()[-1], "2340 cells")
+        self.assertEqual(out.getvalue().splitlines()[-1], "9000 cells")
 
     def test_the_registered_seeds_are_refused(self):
         """No registered seed is run here: the words are asked of `opened_by`, and the
@@ -94,7 +116,7 @@ class Grid(unittest.TestCase):
         self.assertFalse(mt.play_back(log.replace('"opened": ""', '"opened": "judging"')))
 
     def test_the_same_number_of_settings_for_every_way(self):
-        self.assertEqual(sorted(mt.SETTINGS), sorted(mt.WAYS))
+        self.assertEqual(sorted(mt.SETTINGS), sorted(mt.ALL_WAYS))
         self.assertEqual({len(v) for v in mt.SETTINGS.values()}, {4})
         self.assertEqual({len(set(v)) for v in mt.SETTINGS.values()}, {4})
 
@@ -322,9 +344,11 @@ class Faults(unittest.TestCase):
             def low(state, reading, now, target=target):
                 return state, target * MIB, "low"
 
+            sim = mt.Simulator(cell("middle", "never", None, load=1.2, bg=0), "controller", 0, SEED,
+                               controller=low, phase_ms=60000, phases=["surge", "common-rare"])
+            sim.floor = 40 * MIB                 # the floor taken away, so that the watch is what must see it
             with self.assertRaises(mt.Fault) as got:
-                run(cell("middle", "never", None, load=1.2, bg=0), "ceiling-mean", 0, controller=low,
-                    phase_ms=60000, phases=["surge", "common-rare"])
+                sim.run()
             self.assertIn("not let in", got.exception.what, target)
 
     def test_the_plain_ways_keep_the_floor(self):
@@ -346,8 +370,8 @@ class TinyScripts(unittest.TestCase):
     ROOM = [(0, 100), (1000, 25)]
     JOBS = [(1100, "common", 0, 150, None), (1100, "common", 1, 150, None)]
 
-    def times(self, way, setting=0, shape="planned"):
-        c = cell("middle", shape, 25, load=0.5, bg=0)
+    def times(self, way, setting=0, shape="planned", consequence=None):
+        c = cell("middle", shape, 25, load=0.5, bg=0, consequence=consequence)
         sim = mt.Simulator(c, way, setting, SEED, phases=["quiet"], phase_ms=2000, room=self.ROOM, offered=self.JOBS)
         out = sim.run()
         return sorted(sim.times[mt.PERSON]), out
@@ -367,6 +391,11 @@ class TinyScripts(unittest.TestCase):
             self.assertEqual(times, [150, 150], way)
             self.assertEqual(out["over_room_promised_ms"], 150, way)
             self.assertEqual(out["within_person"], 0, way)
+
+    def test_slowed_those_over_the_room_take_three_times_as_long(self):
+        for way, setting in (("static", 3), ("ceiling-mean", 0)):
+            self.assertEqual(self.times(way, setting, consequence="slowed")[0], [450, 450], way)
+        self.assertEqual(self.times("told", consequence="slowed")[0], [150, 350])
 
     def test_hand_keeps_one_handle_and_one_job(self):
         times, out = self.times("hand")
@@ -528,13 +557,66 @@ class TheScript(unittest.TestCase):
 
 
 class TheControllersPlace(unittest.TestCase):
-    def test_a_way_that_never_moves_is_ceiling_mean_byte_for_byte(self):
+    """No controller is written. Stand-ins, named as such, stand where one would."""
+
+    def test_a_stand_in_that_holds_the_mean_equals_ceiling_mean(self):
         for host in ("middle", "large"):
             c = cell(host, age=5)
             plain, log = run(c, "ceiling-mean", log=True)
-            given, again = run(c, "ceiling-mean", log=True, controller=keep_still)
-            self.assertEqual(log, again, host)
+            sim = mt.Simulator(c, "controller", 1, SEED, phase_ms=SHORT, log=True, controller=keep_still)
+            sim.static_value = sim.mean          # the number it is handed is the one ceiling-mean holds
+            given = sim.run()
             self.assertEqual(plain, given, host)
+            body = lambda lines: [line for line in lines[1:] if not line.startswith("G ")]
+            self.assertEqual(body(log.rstrip("\n").split("\n")), body(sim.log), host)
+            self.assertGreater(sim.controller_calls, 0)
+
+    def test_two_scripts_with_different_rooms_hand_over_the_same_start(self):
+        starts = []
+        for room, consequence in (([(0, 100)], "slowed"), ([(0, 25), (3000, 100)], "ended")):
+            def look(state, reading, now):
+                starts.append(dict(state))
+                return state, state["target"], ""
+            mt.Simulator(cell("middle", "planned", 25, consequence=consequence), "controller", 0, SEED,
+                         phases=["surge"], phase_ms=8000, room=room, controller=look).run()
+        self.assertEqual(starts[0], {"ceiling": 256 * MIB, "floor": 48 * MIB, "static": 224 * MIB,
+                                     "target": 224 * MIB})
+        self.assertTrue(all(s == starts[0] for s in starts))
+
+    def test_the_static_value_of_each_host(self):
+        got = [mt.Simulator(cell(h, "never", None), "told", 0, SEED, phase_ms=SHORT).static_value // MIB
+               for h in ("small", "middle", "large")]
+        self.assertEqual(got, [8, 224, 960])
+
+    def test_off_it_is_never_called(self):
+        def fail(state, reading, now):
+            raise AssertionError("called")
+        sim = mt.Simulator(cell(), "controller, off", 0, SEED, phase_ms=20000, controller=fail)
+        out = sim.run()
+        self.assertEqual((sim.controller_calls, sim.ticks, out["target_changes"]), (0, 0, 0))
+        self.assertEqual(sim.target_points, [(0, sim.static_value)])
+        with self.assertRaises(ValueError):
+            mt.Simulator(cell(), "controller, off", 1, SEED)
+
+    def test_only_the_controllers_way_takes_one_and_it_needs_one(self):
+        for way in mt.WAYS:
+            with self.assertRaises(ValueError):
+                mt.Simulator(cell(), way, 0, SEED, controller=keep_still)
+        with self.assertRaises(ValueError):
+            mt.Simulator(cell(), "controller", 0, SEED)
+
+    def test_a_target_outside_floor_and_ceiling_is_a_fault_and_is_not_cut(self):
+        c = cell("middle", "never", None, load=2.0)
+        for value in (48 * MIB - 1, 256 * MIB + 1):
+            with self.assertRaises(mt.Fault) as got:
+                run(c, "controller", 0, controller=answers(value), phase_ms=20000, phases=["surge"])
+            self.assertIn("out of range", got.exception.what, value)
+        for value in (48 * MIB, 256 * MIB):
+            run(c, "controller", 0, controller=answers(value), phase_ms=20000, phases=["surge"])
+        sim = mt.Simulator(c, "told", 0, SEED, phase_ms=SHORT)
+        for value in (sim.floor - 1, sim.ledger.ceiling + 1):
+            with self.assertRaises(mt.Fault):
+                sim.set_target(value)
 
     def test_the_signal_has_the_age_the_cell_says(self):
         for age in (0, 1, 5, 30, None):
@@ -544,35 +626,731 @@ class TheControllersPlace(unittest.TestCase):
                 seen.append((now, reading))
                 return state, state["target"], ""
 
-            sim = mt.Simulator(cell(age=age), "ceiling-mean", 1, SEED, phase_ms=20000, controller=watch,
+            sim = mt.Simulator(cell(age=age), "controller", 1, SEED, phase_ms=20000, controller=watch,
                                phases=["surge", "missing", "surge"])
             sim.run()
+            o = sim.offset
             self.assertEqual(sim.controller_calls, len(seen))
             self.assertGreater(len(seen), 20)
             for now, reading in seen:
-                self.assertEqual(now % 1000, 0)
+                self.assertEqual(now % 1000, o)
                 if reading.taken_at_ms is None:
                     self.assertEqual(reading.pressure, "unknown")
-                    self.assertTrue(age is None or 20000 <= now < 40000 + 1000 * age or now < 1000 * age, (age, now))
+                    self.assertTrue(age is None or 20000 <= now < 40000 + 1000 * age or now < 1000 * age + o,
+                                    (age, now))
                 else:
                     self.assertEqual(now - reading.taken_at_ms, 1000 * age)
                     self.assertFalse(20000 <= now < 40000)
                     self.assertIn(reading.pressure, ("none", "some", "high"))
 
+    def test_the_offset_is_drawn_by_the_seed_alone(self):
+        offsets = {mt.Simulator(cell(age=a), w, i, SEED, phase_ms=SHORT, controller=c).offset
+                   for a, w, i, c in ((0, "told", 0, None), (30, "controller", 3, keep_still),
+                                      (None, "hand", 1, None))}
+        self.assertEqual(len(offsets), 1)
+        many = [mt.Simulator(cell(), "told", 0, s, phase_ms=SHORT).offset for s in range(SEED, SEED + 40)]
+        self.assertTrue(all(1 <= o <= 999 for o in many))
+        self.assertGreater(len(set(many)), 20)
+
     def test_a_way_that_moves_is_logged_and_counted(self):
         def swing(state, reading, now):
+            """A stand-in: up and down, whatever it reads."""
             high = state["ceiling"] if now // 1000 % 2 else state["ceiling"] // 2
             return state, high, "swing"
 
         c = cell("large", "never", None, load=2.0)
-        out, log = run(c, "ceiling-mean", controller=swing, log=True)
+        out, log = run(c, "controller", controller=swing, log=True)
         self.assertGreater(out["target_changes"], 10)
         self.assertGreater(out["target_turns"], 10)
         self.assertIn(" swing ", log)
 
-    def test_only_ceiling_mean_is_taken_over(self):
-        with self.assertRaises(ValueError):
-            mt.Simulator(cell(), "told", 0, SEED, controller=keep_still)
+    def test_after_the_end_it_begins_at_its_start_again(self):
+        seen = []
+
+        def count(state, reading, now):
+            """A stand-in that counts its own calls in its state."""
+            state["n"] = state.get("n", 0) + 1
+            seen.append((now, state["n"]))
+            return state, state["target"], ""
+
+        sim = mt.Simulator(cell("middle", "planned", 25, load=0.5, bg=0, consequence="ended"), "controller", 0, SEED,
+                           phases=["quiet"], phase_ms=40000, controller=count,
+                           room=[(0, 100), (1000, 1), (12000, 100)],
+                           offered=[(500, "rare", 0, 30000, None), (21000, "rare", 1, 9000, None)])
+        sim.run()
+        self.assertEqual([n for now, n in seen if now >= 21000][0], 1)
+        self.assertFalse([now for now, _ in seen if 11000 < now < 21000])     # down: no step
+        self.assertGreater(sim.ticks, sim.controller_calls)
+
+
+FALL = 1                          # per cent of the middle host's ceiling: every handle open is over it
+
+
+class BeingOverTheRoom(unittest.TestCase):
+    """The page, point 1. A middle host with one question of 100 ms from 1,000 ms; its handle is
+    open from the start. The room is the test's own script."""
+
+    def times(self, room, consequence="slowed", service=100, way="ceiling-mean", handle=0, **kw):
+        c = cell("middle", "planned", 25, load=0.5, bg=0, consequence=consequence)
+        sim = mt.Simulator(c, way, 0, SEED, phases=["quiet"], phase_ms=40000, room=room,
+                           offered=[(1000, "rare", handle, service, None)], **kw)
+        out = sim.run()
+        return sim.times[mt.PERSON], out
+
+    def test_slowed_a_job_of_100_over_for_30_ms_ends_at_120(self):
+        times, out = self.times([(0, 100), (1010, FALL), (1040, 100)])
+        self.assertEqual((times, out["over_room_held_ms"]), ([120], 30))
+
+    def test_slowed_at_a_third_the_whole_time(self):
+        self.assertEqual(self.times([(0, FALL)])[0], [300])
+        self.assertEqual(self.times([(0, FALL)], service=300)[0], [900])     # slow storage and over: both
+
+    def test_slowed_the_opening_of_a_handle_too(self):
+        times, out = self.times([(0, FALL)], way="hand", handle=1)
+        self.assertEqual((times, out["handle_opens"]), ([450], 2))
+
+    def test_no_consequence_and_the_end_of_it_takes_the_time_it_takes(self):
+        self.assertEqual(self.times([(0, FALL)], consequence=None)[0], [100])
+        self.assertEqual(self.times([(0, FALL)], consequence="ended", service=100)[0], [100])
+
+    def test_never_over_the_same_bytes_slowed_or_not(self):
+        c = cell("middle", "never", None)
+        plain = c._replace(shape="planned", depth=25)
+        for way in ("ceiling-mean", "told"):
+            logs = [mt.simulate(plain._replace(consequence=co), way, 1, SEED, log=True, phases=["surge", "cancels"],
+                                phase_ms=20000, room=[(0, 100)])[1] for co in (None, "slowed", "ended")]
+            self.assertEqual(logs[0].split("\n")[1:], logs[1].split("\n")[1:], way)
+            self.assertEqual(logs[0].split("\n")[1:], logs[2].split("\n")[1:], way)
+
+    def test_a_changing_room_needs_a_consequence(self):
+        for consequence in (None, "slower"):
+            with self.assertRaises(ValueError):
+                mt.Simulator(cell()._replace(consequence=consequence), "told", 0, SEED)
+
+
+def whole_account(out, name):
+    """(offered, everything that can have become of it) for person or background."""
+    refused = sum(out["refused_%s_%s" % (name, why)] for why in ("never_fits", "line_full", "closing", "down"))
+    cancelled = out["cancelled"] if name == "person" else 0
+    done = out["%s_done" % name]
+    return out["offered_%s" % name], done + refused + cancelled + out["lost_%s" % name] + out["never_done_%s" % name]
+
+
+class TheProcessIsEnded(unittest.TestCase):
+    """The page, point 1, "ended". A middle host under `ceiling-mean`: all eight handles are open,
+    so it is over the room whenever the test's script drops it to FALL per cent."""
+
+    def sim(self, room, offered=(), **kw):
+        c = cell("middle", "planned", 25, load=0.5, bg=0, consequence="ended")
+        sim = mt.Simulator(c, "ceiling-mean", 0, SEED, phases=["quiet"], phase_ms=40000, room=room,
+                           offered=list(offered), **kw)
+        return sim, sim.run()
+
+    def ended(self, *room):
+        return self.sim([(0, 100)] + list(room))[1]["process_ended"]
+
+    def test_10000_ms_over_and_not_9999(self):
+        self.assertEqual(self.ended((1000, FALL), (10999, 100)), 0)
+        self.assertEqual(self.ended((1000, FALL), (11000, 100)), 1)
+
+    def test_a_gap_of_one_ms_starts_the_clock_anew(self):
+        self.assertEqual(self.ended((1000, FALL), (6000, 100), (6001, FALL), (16000, 100)), 0)
+        self.assertEqual(self.ended((1000, FALL), (6000, 100), (6001, FALL), (16001, 100)), 1)
+
+    def test_what_ends_in_that_millisecond_is_done_and_then_it_is_ended(self):
+        _, out = self.sim([(0, 100), (1000, FALL), (12000, 100)], [(500, "rare", 0, 10500, None)])
+        self.assertEqual((out["process_ended"], out["person_done"], out["lost_person"]), (1, 1, 0))
+        _, out = self.sim([(0, 100), (1000, FALL), (12000, 100)], [(500, "rare", 0, 10501, None)])
+        self.assertEqual((out["process_ended"], out["person_done"], out["lost_person"]), (1, 0, 1))
+
+    def test_down_for_10000_ms_and_then_as_at_the_start(self):
+        jobs = [(500, "rare", 0, 30000, None), (11000, "rare", 1, 100, None), (20999, "rare", 2, 100, None),
+                (21000, "rare", 3, 100, None)]
+        sim, out = self.sim([(0, 100), (1000, FALL), (12000, 100)], jobs, log=True)
+        self.assertEqual((out["lost_person"], out["refused_person_down"], out["person_done"]), (1, 2, 1))
+        self.assertEqual(out["handle_opens"], 16)
+        self.assertIn("D 11000 1", sim.log)
+        self.assertIn("U 21000", sim.log)
+        self.assertEqual(sim.ledger.held, 8 * sim.handle_kib)
+
+    def test_offered_is_done_refused_cancelled_lost_or_never_done(self):
+        seen = dict.fromkeys(("lost", "down", "cancelled"), 0)
+        for way in ("static", "ceiling-mean"):
+            c = cell("middle", "planned", 25, load=2.0, bg=50, consequence="ended")
+            out, _ = mt.simulate(c, way, 1, SEED, phases=["cancels", "cancels"], phase_ms=40000,
+                                 room=[(0, 100), (15000, FALL), (40000, 100)])
+            for name in ("person", "background"):
+                offered, became = whole_account(out, name)
+                self.assertEqual(offered, became, (way, name))
+                seen["lost"] += out["lost_%s" % name]
+                seen["down"] += out["refused_%s_down" % name]
+            seen["cancelled"] += out["cancelled"]
+            self.assertEqual(out["offered_notes"], out["notes_found"] + out["lost_notes"] + out["notes_never_done"]
+                             + sum(out["refused_notes_%s" % why] for why in ("never_fits", "line_full", "down")))
+        self.assertTrue(all(seen.values()), seen)
+
+    def test_told_ceiling_low_and_hand_are_never_ended_in_random_cells(self):
+        """A claim of the page to be tested, not a property. `static` in the same cells shows
+        that the cells can end a process."""
+        ended = dict.fromkeys(("told", "ceiling-low", "hand", "static"), 0)
+        for n, (host, shape) in enumerate((h, s) for h in ("middle", "large") for s in ("jolts", "steps", "slowly")):
+            c = cell(host, shape, 25, load=1.2 if n % 2 else 2.0, consequence="ended")
+            for way in ended:
+                out, _ = run(c, way, n % 4, seed=SEED + n, phase_ms=30000,
+                             phases=["surge", "halved", "pressure", "steady", "slow"])
+                ended[way] += out["process_ended"]
+        self.assertEqual((ended["told"], ended["ceiling-low"], ended["hand"]), (0, 0, 0))
+        self.assertGreater(ended["static"], 0)
+
+
+class ThePeoplesLine(unittest.TestCase):
+    """The page, point 2: n x J people, 40 x J slices."""
+
+    def jobs(self, host, percent):
+        sim = mt.Simulator(cell(host, "never", None), "told", 0, SEED, phase_ms=SHORT)
+        sim.ledger.target = sim.host.ceiling * percent // 100
+        return sim.ledger.jobs(sim.ledger)
+
+    def test_j_by_hand_on_the_middle_and_the_large_host(self):
+        self.assertEqual([self.jobs("middle", p) for p in (25, 50, 62, 75, 100)], [1, 3, 3, 4, 4])
+        self.assertEqual([self.jobs("large", p) for p in (25, 50, 62, 75, 100)], [6, 12, 15, 16, 16])
+
+    def test_the_line_is_n_times_j_and_the_slices_forty_times_j(self):
+        for way in ("schedule", "ceiling-low", "ceiling-mean", "told"):
+            for n in (1, 2):
+                sim = mt.Simulator(cell("middle", "never", None, line=n), way, 0, SEED, phase_ms=SHORT)
+                sim.ledger.target = 128 * MIB
+                self.assertEqual((sim.ledger.line_limit(mt.PERSON), sim.ledger.line_limit(mt.BACKGROUND)),
+                                 (3 * n, 120), (way, n))
+
+    def test_static_by_the_workers_and_hand_by_its_questions_at_once(self):
+        for n in (1, 2):
+            c = cell("large", "jolts", 25, line=n)
+            static = mt.Simulator(c, "static", 0, SEED, phase_ms=SHORT)
+            self.assertEqual((static.ledger.line_limit(0), static.ledger.line_limit(1)), (16 * n, 640))
+            hand = mt.Simulator(c, "hand", 3, SEED, phase_ms=SHORT)
+            j = hand.ledger.max_running
+            self.assertTrue(1 <= j < 16, j)
+            self.assertEqual((hand.ledger.line_limit(0), hand.ledger.line_limit(1)), (n * j, 40 * j))
+
+    def test_a_falling_target_sends_nobody_away_and_refuses_newcomers(self):
+        sim = mt.Simulator(cell("middle", "never", None, line=2), "told", 0, SEED, phases=["quiet"], phase_ms=4000,
+                           offered=[])
+        ledger = sim.ledger
+        ledger.running = ledger.max_running             # nothing is let in: they wait
+        for _ in range(8):
+            ledger.ask(16 * MIB)
+        self.assertEqual(len(ledger.lines[mt.PERSON]), 8)
+        ledger.target = 64 * MIB                        # J falls from 4 to 1, the line from 8 to 2
+        self.assertEqual(len(ledger.lines[mt.PERSON]), 8)
+        self.assertEqual(ledger.ask(16 * MIB).reason, "line_full")
+        self.assertEqual(len(ledger.lines[mt.PERSON]), 8)
+
+
+def counts(**kw):
+    """A row of OUTCOMES, adding up."""
+    row = dict.fromkeys(mt.OUTCOMES, 0)
+    row.update(kw)
+    row["asked"] = sum(v for k, v in row.items() if k != "asked")
+    return row
+
+
+def figures(on=0, late=0, line_full=0, tenants=1, hist=None):
+    one = counts(on_time=on, late=late, line_full=line_full)
+    part = {"all": one, "first": one, "tenants": [one] * tenants, "hist": hist or {}}
+    return {"person": part, "background": {"all": counts(), "first": counts(), "tenants": [counts()] * tenants,
+                                           "hist": {}}}
+
+
+def rec(on=100, back=10, over=0, p99=100, turns=0, stopped=False, calls=1, ticks=2, run_ms=600000, seed=9001, **kw):
+    """One record as the grid keeps it, made by hand."""
+    return {"seed": seed, "on_time_person": on, "on_time_background": back, "over_held_ms": over,
+            "over_promised_ms": over, "run_ms": run_ms, "turns": turns, "stopped": stopped, "calls": calls,
+            "ticks": ticks, "lost": 0, "down": 0, "ended": 0, "times_person": {p99: 100} if p99 else {},
+            "figures": kw.get("figures", figures(on, late=0))}
+
+
+def row(controller=None, plain=None, told=None, **ways):
+    """A cell's records: the plain ways as `plain`, one record each, and the controller."""
+    plain = plain or rec()
+    out = {w: [plain] for w in ("hand", "static", "schedule", "ceiling-low", "ceiling-mean")}
+    out["told"] = [told or plain]
+    out["controller"] = [controller or rec(120)]
+    out["controller, off"] = [rec(calls=0, ticks=0)]
+    out.update(ways)
+    return out
+
+
+def deciding_cells(n, **kw):
+    """n deciding cells of the middle host, all different."""
+    out = []
+    for depth in (75, 50, 25):
+        for load in (0.9, 1.2, 2.0):
+            for consequence in ("slowed", "ended"):
+                for line in (1, 2):
+                    out.append(cell("middle", "jolts", depth, 0, load, 20, consequence, line))
+    return out[:n]
+
+
+def whole_table(controller=None, never=None, blind=None, plain=None, told=None):
+    """One cell of each kind the marks look at, on the middle host."""
+    table = {c: row(controller, plain, told) for c in deciding_cells(3)}
+    table[cell("middle", "never", None, 0, 0.5, 20)] = row(never or controller or rec(100), plain or rec())
+    table[cell("middle", "steps", 50, 30, 0.5, 20)] = row(blind or controller or rec(100), plain or rec())
+    return table
+
+
+def states(table, host="middle", reader=19, losses="people", turns_read="every steady run"):
+    return {k: v[0] for k, v in mt.lines_of_verdict(table, host, reader, losses, turns_read).items()}
+
+
+class TheVerdict(unittest.TestCase):
+    """Tables made by hand; no run is made here."""
+
+    def test_a_table_that_passes_every_line(self):
+        table = whole_table()
+        self.assertEqual(states(table), dict.fromkeys(("gain", "never", "blind", "99", "over", "turns", "steps",
+                                                       "reader"), "passed"))
+        self.assertEqual(mt.host_verdict(table, "middle", 19)[0], "passed")
+        self.assertEqual(mt.host_verdict(table, "middle")[0], "open")          # no second reader: not passed
+        self.assertEqual(mt.host_verdict(table, "middle", 14)[0], "ends")
+
+    def test_the_middle_cell_is_the_median(self):
+        for gains, state, words in (((110, 120, 130), "passed", "+20.0 %"), ((100, 104, 130), "ends", "+4.0 %"),
+                                    ((100, 105, 200), "between", "+5.0 %"), ((110, 114, 116, 130), "passed", "+15.0 %"),
+                                    ((100, 114, 115, 130), "between", "+14.5 %")):
+            table = {c: row(rec(g)) for c, g in zip(deciding_cells(len(gains)), gains)}
+            got = mt.lines_of_verdict(table, "middle", None, "people", "every steady run")["gain"]
+            self.assertEqual(got[0], state, gains)
+            self.assertIn("people %s, background +0.0 %%" % words, got[1], gains)
+        table = {c: row(rec(120, back=9)) for c in deciding_cells(3)}
+        self.assertEqual(states(table)["gain"], "between")                    # background less: not passed
+
+    def test_without_the_signals_of_5_seconds_beside(self):
+        cells_ = [cell("middle", "jolts", 50, a, 1.2, 20) for a in (0, 1, 5)]
+        table = {c: row(rec(g)) for c, g in zip(cells_, (130, 130, 90))}
+        words = mt.lines_of_verdict(table, "middle", None, "people", "every steady run")["gain"][1]
+        self.assertIn("without 5 s signals: people +30.0 %", words)
+
+    def test_only_steps_and_jolts_with_load_and_a_young_signal_decide(self):
+        got = [c for c in mt.cells() if c.host == "large" and mt.deciding(c)]
+        self.assertEqual(len(got), 648)
+        self.assertEqual({(c.shape, c.age) for c in got}, {(s, a) for s in ("steps", "jolts") for a in (0, 1, 5)})
+
+    def test_the_best_plain_way(self):
+        r = row()
+        r["told"] = [rec(1000)]
+        r["static"] = [rec(500, over=1)]                    # it passed the room
+        r["hand"], r["schedule"] = [rec(150, back=1)], [rec(150, back=9)]
+        r["ceiling-low"] = [rec(150, back=9)]
+        self.assertEqual(mt.best_plain(r), "schedule")      # tie: more background, then the first in the list
+        r["static"] = [rec(500)]
+        self.assertEqual(mt.best_plain(r), "static")
+        r["static"] = [rec(500), rec(500, over=1)]          # one seed of them is enough
+        self.assertEqual(mt.best_plain(r), "schedule")
+        r["ceiling-low"] = {"fault": "x"}
+        r["schedule"] = {"fault": "x"}
+        self.assertEqual(mt.best_plain(r), "hand")
+
+    def test_nothing_against_nothing_and_something_against_nothing(self):
+        self.assertEqual(mt.ratio(0, 0), 1)
+        self.assertEqual(mt.ratio(1, 0), mt.ENDLESS)
+        self.assertEqual(mt.percent(mt.middle([mt.ratio(1, 0), mt.ratio(3, 0), mt.ratio(1, 1)])), "endless")
+
+    def test_the_never_changing_room_and_the_blind_cells(self):
+        for on, state in ((97, "passed"), (96, "between"), (90, "between"), (89, "ends")):
+            self.assertEqual(states(whole_table(never=rec(on)))["never"], state, on)
+        for on, state in ((95, "passed"), (94, "between"), (85, "between"), (84, "ends")):
+            self.assertEqual(states(whole_table(blind=rec(on)))["blind"], state, on)
+
+    def test_what_loses_counts_is_read_both_ways_and_not_chosen(self):
+        table = whole_table(never=rec(100, back=8))
+        self.assertEqual(states(table, losses="people")["never"], "passed")
+        self.assertEqual(states(table, losses="either class")["never"], "ends")
+        verdict = mt.host_verdict(table, "middle", 19)[0]
+        self.assertTrue(verdict.startswith("none: the page reads two ways"), verdict)
+        text = mt.verdict_text(table, 19)
+        self.assertIn("(the other reading)", text)
+
+    def test_the_99_of_100_against_the_way_with_the_most_on_time(self):
+        def table(mine, rival, other):
+            t = whole_table(controller=rec(120, p99=mine), plain=rec(100, p99=rival))
+            for c in list(t):
+                t[c]["ceiling-low"] = [rec(50, p99=other)]
+            return t
+        self.assertEqual(states(table(105, 100, 100))["99"], "passed")
+        self.assertEqual(states(table(106, 100, 100))["99"], "between")
+        self.assertEqual(states(table(126, 100, 100))["99"], "ends")
+        line = mt.lines_of_verdict(table(105, 100, 50), "middle", 19, "people", "every steady run")["99"]
+        self.assertEqual(line[0], "passed")                  # VQ-371 as read: not the shortest time
+        self.assertIn("shortest of any: 3 over 5 %", line[1])
+        text = mt.verdict_text(table(105, 100, 50), 19)
+        self.assertIn(": controller 105 ms, rival 100 ms, shortest of any plain way 50 ms", text)
+        self.assertIn(": controller endless, rival 100 ms, shortest of any plain way 100 ms",
+                      mt.verdict_text(table(None, 100, 100), 19))
+        before = mt.RIVAL_99
+        try:
+            mt.RIVAL_99 = "shortest"
+            self.assertEqual(states(table(105, 100, 50))["99"], "ends")
+        finally:
+            mt.RIVAL_99 = before
+        self.assertEqual(states(table(None, 100, 100))["99"], "ends")          # none finished: endless
+        self.assertEqual(states(table(100, None, None))["99"], "passed")
+
+    def test_one_cell_in_ten_ends_it(self):
+        for bad, state in ((1, "between"), (2, "ends")):
+            table = {c: row(rec(120, p99=200 if n < bad else 100)) for n, c in enumerate(deciding_cells(11))}
+            self.assertEqual(states(table)["99"], state, bad)
+
+    def test_time_over_the_room_is_a_sum_over_the_cells_where_the_room_changes(self):
+        def table(mine, mean, never=0):
+            t = whole_table(controller=rec(120, over=mine), plain=rec(over=mean))
+            t[cell("middle", "never", None, 0, 0.5, 20)]["controller"] = [rec(over=never)]
+            return t
+        for mine, mean, state in ((10, 10, "passed"), (11, 10, "between"), (20, 10, "between"), (21, 10, "ends"),
+                                  (0, 0, "passed")):
+            self.assertEqual(states(table(mine, mean))["over"], state, (mine, mean))
+        self.assertEqual(states(table(10, 10, never=999999))["over"], "passed")
+        words = mt.lines_of_verdict(table(21, 10), "middle", 19, "people", "every steady run")["over"][1]
+        self.assertIn("worst cell 21 ms", words)
+
+    def test_changes_of_direction_and_stopping_itself(self):
+        for turns, state in ((1, "passed"), (2, "between")):
+            self.assertEqual(states(whole_table(never=rec(turns=turns, run_ms=600000)))["turns"], state, turns)
+        table = whole_table()
+        never = cell("middle", "never", None, 0, 0.5, 20)
+        table[never]["controller"] = [rec(turns=2, run_ms=600000), rec(run_ms=1800000)]
+        self.assertEqual(states(table)["turns"], "between")                       # every run
+        self.assertEqual(states(table, turns_read="all steady runs together")["turns"], "passed")
+        self.assertTrue(mt.host_verdict(table, "middle", 19)[0].startswith("none:"))
+        for stopped, state in ((1, "passed"), (2, "ends")):
+            table[never]["controller"] = [rec(stopped=n < stopped) for n in range(20)]
+            self.assertEqual(states(table)["turns"], state, stopped)
+
+    def test_the_controllers_own_work(self):
+        self.assertEqual(states(whole_table(controller=rec(120, calls=3, ticks=2)))["steps"], "ends")
+        table = whole_table()
+        next(iter(table.values()))["controller, off"] = [rec(calls=1, ticks=1)]
+        self.assertEqual(states(table)["steps"], "ends")
+
+    def test_a_fault_of_the_controller_ends_the_host(self):
+        table = whole_table()
+        next(iter(table.values()))["controller"] = {"fault": "seed 9001, step 1: a target out of range"}
+        self.assertEqual(mt.host_verdict(table, "middle", 19)[0], "ends")
+        self.assertIn("a condition failed, controller: seed 9001", mt.verdict_text(table, 19))
+
+    def test_the_three_outcomes_of_point_8(self):
+        for mine, told, words in ((104, 110, "this controller ends"), (104, 104, "the question ends"),
+                                  (110, 104, "how the controller beat one who knows"),
+                                  (110, 110, "the marks decide")):
+            table = {c: row(rec(mine), told=rec(told)) for c in deciding_cells(3)}
+            got = "\n".join(mt.told_words(table, "middle"))
+            self.assertIn(words, got, (mine, told))
+            self.assertIn("under 5 %% in the middle cell): %s" % ("yes" if told < 105 else "no"), got)
+        table = {c: row(rec(110), told=rec(130)) for c in deciding_cells(3)}
+        self.assertIn("+30.0 % over 3 cells", "\n".join(mt.told_words(table, "middle")))
+
+    def test_a_half_that_alone_gives_another_verdict_is_said(self):
+        table = {c: row(rec(130 if c.consequence == "slowed" else 100)) for c in deciding_cells(6)}
+        text = mt.verdict_text(table, 19)
+        self.assertIn("ended alone: ends -- ANOTHER VERDICT", text)
+        self.assertIn("slowed alone: ", text)
+        self.assertIn("middle of people's gain, depth 75: ", text)
+
+    def test_the_verdict_is_the_same_bytes_with_and_without_the_figures(self):
+        table = whole_table()
+        plain = mt.verdict_text(table, 19)
+        got = []
+        mt.report(table, out=lambda text, end="": got.append(text), reader=19)
+        self.assertEqual(got[-1], plain)
+        self.assertEqual(len(got), 2)
+        self.assertTrue(got[0].startswith("THE FIGURES BELOW DECIDE NOTHING."))
+        only = []
+        mt.report(table, out=lambda text, end="": only.append(text), reader=19, figures=False)
+        self.assertEqual(only, [plain])
+        bare = {c: {w: [{k: v for k, v in r.items() if k != "figures"} for r in rs] for w, rs in ways.items()}
+                for c, ways in table.items()}
+        self.assertEqual(mt.verdict_text(bare, 19), plain)
+        other = {c: {w: [dict(r, figures=figures(1, late=999)) for r in rs] for w, rs in ways.items()}
+                 for c, ways in table.items()}
+        self.assertEqual(mt.verdict_text(other, 19), plain)
+
+
+class TheFiguresBeside(unittest.TestCase):
+    """The page, "Added 24 December 2026, S8-T28"."""
+
+    def sim(self, offered, way="told", host="small", phase_ms=4000, **kw):
+        c = cell(host, "never", None, load=0.5, bg=0, line=1)
+        sim = mt.Simulator(c, way, 0, SEED, phases=["quiet"], phase_ms=phase_ms, offered=offered, **kw)
+        sim.run()
+        return sim
+
+    def test_a_refused_question_is_not_one_answered_late(self):
+        sim = self.sim([(100, "common", 0, 5000, None), (101, "common", 0, 100, None), (102, "common", 0, 100, None)])
+        a = sim.figures["person"]["all"]
+        self.assertEqual((a["asked"], a["on_time"], a["late"], a["line_full"], a["never_late"], a["never_open"]),
+                         (3, 0, 0, 1, 2, 0))
+        self.assertEqual(sim.figures["person"]["hist"], {})
+
+    def test_work_at_the_end_in_its_two_parts(self):
+        sim = self.sim([(100, "common", 0, 5000, None), (3900, "common", 0, 5000, None)], way="static")
+        a = sim.figures["person"]["all"]
+        self.assertEqual((a["asked"], a["never_late"], a["never_open"]), (2, 1, 1))
+
+    def test_first_askings_count_a_question_once(self):
+        sim = self.sim([(100, "common", 0, 150, 50)])
+        f = sim.figures["person"]
+        self.assertEqual((f["all"]["asked"], f["all"]["cancelled"], f["all"]["on_time"]), (2, 1, 1))
+        self.assertEqual((f["first"]["asked"], f["first"]["cancelled"], f["first"]["on_time"]), (1, 1, 0))
+
+    def test_every_run_adds_up_exactly_to_what_was_asked(self):
+        for way in mt.WAYS:
+            c = cell("large", "jolts", 25, load=2.0, bg=50, consequence="ended")
+            sim = mt.Simulator(c, way, 1, SEED, phase_ms=SHORT)
+            out = sim.run()
+            for name in ("person", "background"):
+                a = sim.figures[name]["all"]
+                self.assertEqual(a["asked"], sum(a[k] for k in mt.OUTCOMES[1:]), (way, name))
+                self.assertEqual(a["asked"], out["offered_%s" % name], (way, name))
+                self.assertEqual(a["on_time"], out["on_time_%s" % name], (way, name))
+                self.assertEqual([sum(t[k] for t in sim.figures[name]["tenants"]) for k in mt.OUTCOMES],
+                                 [a[k] for k in mt.OUTCOMES], (way, name))
+
+    def test_shares_that_do_not_add_up_end_the_run(self):
+        class Forgets(mt.Simulator):
+            def note(self, job, outcome):
+                if outcome != "late":
+                    super().note(job, outcome)
+
+        sim = Forgets(cell("middle", "never", None, load=2.0), "told", 0, SEED, phase_ms=SHORT)
+        with self.assertRaises(mt.Fault) as got:
+            sim.run()
+        self.assertIn("do not add up", got.exception.what)
+
+    def test_not_reached_is_not_printed_as_a_time(self):
+        self.assertEqual(mt.asked_percentile({10: 198}, 200, 99), 10)     # 2 in 200 with no answer
+        self.assertIsNone(mt.asked_percentile({10: 197}, 200, 99))
+        self.assertIsNone(mt.asked_percentile({10: 197}, 200, 99))
+        self.assertEqual(mt.asked_percentile({10: 100, 20: 98}, 200, 50), 10)
+        self.assertIsNone(mt.asked_percentile({}, 0, 50))
+        r = rec(figures=figures(on=100, line_full=10, hist={7: 100}))
+        lines = mt.figures_of([r], "person", False)
+        self.assertIn("of all asked: 7 ms, not reached, not reached; 99 of finished: 7 ms", lines[2])
+        self.assertIn("on time 90.91 %", lines[0])
+        self.assertIn("line_full 10", lines[1])
+
+    def test_tenants_are_the_large_hosts_and_the_greedy_one_is_marked(self):
+        large = figures(tenants=8)
+        large["person"]["tenants"] = [counts(on_time=i, late=10 - i) for i in range(1, 9)]
+        small = figures(on=1)
+        table = {cell("large", "jolts", 50): row(rec(figures=large), rec(figures=large)),
+                 cell("middle", "jolts", 50): row(rec(figures=small), rec(figures=small))}
+        text = mt.figures_text(table)
+        lines = [x for x in text.splitlines() if " person by tenant: " in x]
+        self.assertTrue(lines)
+        for x in lines:
+            self.assertNotIn('middle', x)
+        mine = [x for x in lines if x.startswith("host large, all cells, told ")][0]
+        self.assertIn("0(greedy):10.00 % 1:20.00 %", mine)
+        self.assertIn("7:80.00 %; lowest 10.00 %", mine)
+
+    def test_where_the_registered_time_and_the_share_disagree_and_the_middle_cell(self):
+        table = {}
+        for n, c in enumerate(deciding_cells(3)):
+            mine = rec(100 + n, p99=50, figures=figures(on=40 - 10 * n, late=60 + 10 * n))
+            plain = rec(100, p99=100, figures=figures(on=50, late=50))
+            table[c] = row(mine, plain)
+        text = mt.figures_text(table)
+        worst = mt.cell_name(deciding_cells(3)[2])
+        self.assertIn("host middle, all cells: shorter registered 99 and lower share on time in 3 deciding cells; "
+                      "worst %s: 20.00 %% against 50.00 %%, 50 ms against 100 ms" % worst, text)
+        self.assertIn("host middle, all cells: middle cell %s in shares: controller 30.00 %%, best plain (hand) 50.00 %%"
+                      % mt.cell_name(deciding_cells(3)[1]), text)
+
+    def test_how_often_the_process_was_ended_is_counted_beside(self):
+        table = whole_table()
+        for row_ in table.values():
+            row_["told"] = [dict(row_["told"][0], ended=2)]
+        self.assertIn("host middle, all cells, told the process was ended 10 times in 5 runs", mt.figures_text(table))
+
+    def test_every_run_and_every_group_is_printed(self):
+        table = whole_table()
+        text = mt.figures_text(table)
+        for way in mt.ALL_WAYS:
+            self.assertIn(" %s seed 9001 person: asked" % way, text)
+            for group in ("all cells", "slowed", "ended", "a line of 1", "a line of 2"):
+                self.assertIn("host middle, %s, %s person others:" % (group, way), text)
+
+
+class TheGridIsChosenAndThenJudged(unittest.TestCase):
+    """With a stand-in for the runs, or tiny runs on seeds of the test's own."""
+
+    CHOOSE, JUDGE = (9101, 9102), (9201, 9202)
+
+    def fake(self, calls, score=lambda cell, way, setting, seed: (1, 1), over=0):
+        def run_record(cell, way, setting, seed, **kw):
+            calls.append((cell, way, setting, seed))
+            on, back = score(cell, way, setting, seed)
+            return rec(on, back, over=over, seed=seed)
+        return run_record
+
+    def patched(self, fake):
+        class Patch:
+            def __enter__(inner):
+                inner.before = mt.run_record
+                mt.run_record = fake
+
+            def __exit__(inner, *exc):
+                mt.run_record = inner.before
+        return Patch()
+
+    def test_the_setting_chosen(self):
+        scores = {0: (5, 0), 1: (7, 1), 2: (7, 3), 3: (7, 3)}
+        with tempfile.TemporaryDirectory() as folder, self.patched(
+                self.fake([], lambda c, w, s, seed: scores[s])):
+            choices = mt.choose(deciding_cells(1), self.CHOOSE, Path(folder) / "c.json", ways=("told",))
+        self.assertEqual([x[2] for x in choices], [2])      # most on time, then background, then the first
+
+    def test_judging_seeds_stay_shut_until_the_choice_is_written(self):
+        calls = []
+        with tempfile.TemporaryDirectory() as folder, self.patched(self.fake(calls)):
+            path = Path(folder) / "choice.json"
+            cells_ = deciding_cells(2)
+            for seeds in (mt.JUDGE_SEEDS, self.JUDGE):
+                with self.assertRaises(mt.Locked):
+                    mt.judge(cells_, seeds, path, ways=("told",), open_seeds="judging")
+            self.assertEqual(calls, [])
+            mt.choose(cells_[:1], self.CHOOSE, path, ways=("told",))
+            del calls[:]
+            with self.assertRaises(mt.Locked):                   # it does not cover the second cell
+                mt.judge(cells_, self.JUDGE, path, ways=("told",))
+            with self.assertRaises(mt.Locked):                   # not chosen on the ten choosing seeds
+                mt.judge(cells_[:1], mt.JUDGE_SEEDS, path, ways=("told",), open_seeds="judging")
+            self.assertEqual(calls, [])
+            with self.assertRaises(FileExistsError):             # a choice is written once
+                mt.choose(cells_[:1], self.CHOOSE, path, ways=("told",))
+            del calls[:]
+            got = mt.judge(cells_[:1], self.JUDGE, path, ways=("told",))
+            self.assertEqual([r["seed"] for r in got[cells_[0]]["told"]], list(self.JUDGE))
+
+    def test_one_run_stands_for_five_ages_and_never_for_the_controller(self):
+        cells_ = [cell("middle", "jolts", 50, a) for a in (0, 1, 5, 30, None)]
+        calls = []
+        with tempfile.TemporaryDirectory() as folder, self.patched(self.fake(calls)):
+            path = Path(folder) / "c.json"
+            mt.choose(cells_, self.CHOOSE, path, ways=("told", "controller"), controller=keep_still)
+            self.assertEqual(sum(w == "told" for _, w, _, _ in calls), 4 * 2)
+            self.assertEqual(sum(w == "controller" for _, w, _, _ in calls), 5 * 4 * 2)
+            del calls[:]
+            mt.judge(cells_, self.JUDGE, path, ways=("told", "controller", "controller, off"), controller=keep_still)
+            self.assertEqual(sum(w == "told" for _, w, _, _ in calls), 2)
+            self.assertEqual(sum(w == "controller" for _, w, _, _ in calls), 10)
+            self.assertEqual(sum(w == "controller, off" for _, w, _, _ in calls), 2)
+            self.assertEqual({s for _, w, s, _ in calls if w == "controller, off"}, {0})
+
+    def test_hand_and_ceiling_low_never_over_stand_for_both_consequences(self):
+        cells_ = [cell("middle", "jolts", 50, consequence=c) for c in mt.CONSEQUENCES]
+        for over, runs in ((0, 1), (5, 2)):
+            for way, expected in (("hand", runs), ("ceiling-low", runs), ("ceiling-mean", 2), ("told", 2)):
+                calls, cache = [], {}
+                with self.patched(self.fake(calls, over=over)):
+                    for c in cells_:
+                        mt.shared_record(cache, c, way, 0, 9101)
+                self.assertEqual(len(calls), expected, (over, way))
+
+    def test_a_tiny_grid_from_choosing_to_verdict(self):
+        cells_ = [cell("middle", "jolts", 50, load=1.2), cell("middle", "never", None, load=1.2)]
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "c.json"
+            kw = dict(controller=keep_still, phase_ms=2000, phases=["surge"])
+            mt.choose(cells_, self.CHOOSE[:1], path, **kw)
+            table = mt.judge(cells_, self.JUDGE[:1], path, **kw)
+        self.assertEqual(set(table[cells_[0]]), set(mt.ALL_WAYS))
+        text = mt.verdict_text(table)
+        self.assertIn("HOST middle: ", text)
+        self.assertEqual(table[cells_[0]]["controller"][0]["seed"], self.JUDGE[0])
+        self.assertIn("THE FIGURES", mt.figures_text(table))
+
+
+class TheTiming(unittest.TestCase):
+    """Step 2 of the page's order of work: seconds and memory, and nothing of any outcome. No run
+    here uses its seeds."""
+
+    LINE = (r"^(host (small|middle|large), (never changing|jolts to 50 %, slowed|jolts to 50 %, ended): "
+            r"\d+ runs, [\d.]+ s in all, [\d.]+ s a run, largest memory \d+ MiB"
+            r"|9,000 cells: 540,000 runs of the six plain ways, 450,000 of the controller, 18,000 with it off "
+            r"= 1,008,000 runs \(arithmetic\)"
+            r"|at (a mean of )?[\d.]+ s a run.*: \d+ h of one core \(arithmetic\))$")
+
+    def test_it_writes_nothing_but_those_lines(self):
+        lines, stray = [], io.StringIO()
+        with redirect_stdout(stray):
+            mt.timing(hosts=("small",), seeds=(9301,), phase_ms=1000, out=lines.append)
+        self.assertEqual(stray.getvalue(), "")
+        self.assertEqual(len(lines), 6)
+        for line in lines:
+            self.assertRegex(line, self.LINE)
+        self.assertIn("host small, jolts to 50 %, ended: 24 runs", lines[2])
+
+    def test_648_runs_of_the_cells_the_page_names(self):
+        made = []
+
+        def fake(cell, way, setting, seed, **kw):
+            made.append((cell, way, setting, seed, kw["phase_ms"]))
+
+        before = mt.simulate
+        lines = []
+        try:
+            mt.simulate = fake
+            mt.timing(seeds=(9301, 9302, 9303), out=lines.append,
+                      run_group=lambda *a: mt.time_group(*a))
+        finally:
+            mt.simulate = before
+        self.assertEqual(len(made), 648)
+        self.assertEqual(len(set(made)), 648)
+        self.assertEqual({(c.shape, c.depth, c.consequence) for c, *_ in made},
+                         {("never", None, None), ("jolts", 50, "slowed"), ("jolts", 50, "ended")})
+        self.assertEqual({(c.age, c.bg, c.line) for c, *_ in made}, {(0, 20, 2)})
+        self.assertEqual({c.load for c, *_ in made}, set(mt.LOADS))
+        self.assertEqual({w for _, w, *_ in made}, set(mt.WAYS))
+        self.assertEqual({m[4] for m in made}, {mt.PHASE_MS})
+        self.assertEqual(sum(" runs, " in x for x in lines), 9)
+
+    def test_no_registered_seed_and_none_of_the_trials(self):
+        self.assertEqual(mt.TIMING_SEEDS, (81001, 81002, 81003))
+        self.assertEqual((mt.TRIAL_SEEDS[0], mt.TRIAL_SEEDS[-1], len(mt.TRIAL_SEEDS)), (82001, 82010, 10))
+
+        def never(*a):
+            raise AssertionError("a run was started")
+
+        for seed in mt.REGISTERED_SEEDS + mt.TRIAL_SEEDS:
+            with self.assertRaises(mt.Locked):
+                mt.timing(seeds=(9301, seed), run_group=never)
+            with self.assertRaises(mt.Locked):
+                mt.time_group("small", "never", (seed,), 1000)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(mt.main(["--time-group", "small", "never", "--seeds", "82001"]), 1)
+        self.assertIn("REFUSED", out.getvalue())
+
+    def test_the_command_takes_the_timing_seeds_and_full_phases(self):
+        seen = []
+        before = mt.timing
+        try:
+            mt.timing = lambda **kw: seen.append(kw)
+            self.assertEqual(mt.main(["--time"]), 0)
+        finally:
+            mt.timing = before
+        self.assertEqual(seen, [{"phase_ms": mt.PHASE_MS}])
+        self.assertEqual(mt.timing.__defaults__[1], mt.TIMING_SEEDS)
+
+    def test_the_hours_of_the_grid_from_the_means(self):
+        lines = []
+        mt.arithmetic({"small": {"never": 1.0, "slowed": 2.0, "ended": 2.0}}, lines.append)
+        self.assertIn("= 1,008,000 runs", lines[0])
+        self.assertIn("mean of 1.667 s a run: 467 h", lines[1])
+        self.assertIn("at 1.960 s a run", lines[2])
+        self.assertIn("549 h", lines[2])
 
 
 class Exactly(unittest.TestCase):
@@ -593,6 +1371,10 @@ class Exactly(unittest.TestCase):
         jobs = [(1100, "common", 0, 150, None), (1100, "common", 1, 150, None)]
         _, out = self.sim("static", jobs, 3, room=((0, 100), (1000, 40)))
         self.assertEqual((out["over_room_promised_ms"], out["over_room_held_ms"]), (150, 0))
+        self.assertTrue(out["never_passed_room"])
+        _, out = self.sim("static", jobs, 3, room=((0, 100), (1000, 20)))
+        self.assertGreater(out["over_room_held_ms"], 0)
+        self.assertFalse(out["never_passed_room"])
 
     def test_a_tick_is_taken_before_any_later_event(self):
         seen = []
@@ -601,26 +1383,36 @@ class Exactly(unittest.TestCase):
             seen.append((now, max((j.asked for j in sim.unfinished.values()), default=0), sim.number))
             return state, state["target"], ""
 
-        sim = mt.Simulator(cell("large", "never", None, load=2.0), "ceiling-mean", 0, SEED, phase_ms=20000,
+        sim = mt.Simulator(cell("large", "never", None, load=2.0), "controller", 0, SEED, phase_ms=20000,
                            phases=["surge"], controller=look)
         sim.run()
-        self.assertEqual([now for now, _, _ in seen], list(range(1000, 20000, 1000)))
+        self.assertEqual([now for now, _, _ in seen], list(range(sim.offset, 20000, 1000)))
         arrivals = [j[0] for j in mt.work(sim.cell, SEED, sim.order, 20000)]
         for now, newest, offered in seen:
             self.assertLessEqual(newest, now)
             self.assertLessEqual(offered, sum(t <= now for t in arrivals))
 
-    def test_the_signal_is_of_the_room_as_it_is(self):
-        """The room falls to a quarter at 10 s; a slice of 40 MiB runs through it."""
-        seen = {}
+    def test_a_change_at_10000_is_first_seen_at_10000_and_the_offset(self):
+        """The room falls to a quarter; a slice of 40 MiB runs through it."""
+        def watched(age, at):
+            seen = {}
 
-        def look(state, reading, now):
-            seen[now] = reading.pressure
-            return state, state["target"], ""
+            def look(state, reading, now):
+                seen[now] = reading.pressure
+                return state, state["target"], ""
 
-        self.sim("ceiling-mean", [(8000, "build", 0, 5000, None)], room=((0, 100), (10000, 25)),
-                 phase_ms=20000, controller=look)
-        self.assertEqual((seen[9000], seen[10000]), ("none", "high"))
+            c = cell("middle", "planned", 25, age=age, load=0.5, bg=0)
+            sim = mt.Simulator(c, "controller", 0, SEED, phases=["quiet"], phase_ms=20000,
+                               room=[(0, 100), (at, 25)], offered=[(8000, "build", 0, 5000, None)], controller=look)
+            sim.run()
+            return seen, sim.offset
+
+        seen, o = watched(0, 10000)
+        self.assertEqual((seen[9000 + o], seen[10000 + o]), ("none", "high"))
+        seen, o = watched(1, 10000)
+        self.assertEqual((seen[10000 + o], seen[11000 + o]), ("none", "high"))
+        seen, o = watched(0, 10000 + o)            # a change in the millisecond of a reading: read before it
+        self.assertEqual((seen[10000 + o], seen[11000 + o]), ("none", "high"))
 
     def test_ceiling_mean_holds_the_mean(self):
         sim, _ = self.sim("ceiling-mean", [], room=((0, 100), (1000, 25)))
@@ -675,12 +1467,12 @@ class Exactly(unittest.TestCase):
 
     def test_a_turn_is_a_change_of_direction(self):
         """Up, up, down, down, up: five changes and two turns."""
-        steps = iter((150000, 200000, 180000, 160000, 190000))
+        steps = iter((230000, 240000, 235000, 232000, 245000))      # it starts at 229,376
 
         def move(state, reading, now):
-            return state, next(steps, 190000), "move"
+            return state, next(steps, 245000), "move"
 
-        _, out = self.sim("ceiling-mean", [(100, "build", 0, 9000, None)], room=((0, 50),), phase_ms=8000,
+        _, out = self.sim("controller", [(100, "build", 0, 9000, None)], room=((0, 50),), phase_ms=8000,
                           controller=move)
         self.assertEqual((out["target_changes"], out["target_turns"]), (5, 2))
 
@@ -689,6 +1481,62 @@ class Exactly(unittest.TestCase):
         _, out = self.sim("ceiling-low", [], room=((0, 100), (1000, 25)))
         self.assertEqual((out["target_settled"], out["target_unsettled"], out["target_settle_ms"],
                           out["target_above_room_kib"]), (1, 1, 0, 0))
+
+
+class CountersAndTheLog(unittest.TestCase):
+    """L5 and L6 of the test of S8-T23."""
+
+    def test_the_counters_by_hand(self):
+        led = mt.Ledger(100, (50, 100))
+        a, b, c = led.ask(40, 0), led.ask(20, 0), led.ask(30, 1)
+        led.cancel(b)
+        led.release(a)
+        st = led.status()
+        self.assertEqual((st["held"], st["held_most"], st["let_in"], st["ended"]), (30, 70, 2, 2))
+        self.assertEqual(st["tenants"], [{"ceiling": 50, "held": 0, "held_most": 40},
+                                         {"ceiling": 100, "held": 30, "held_most": 30}])
+        led.release(c)
+        self.assertEqual(led.status()["ended"], 3)
+
+    def test_the_host_counts_waits_reasons_and_the_age_of_the_reading(self):
+        def move(state, reading, now):
+            """A stand-in: two targets in turn."""
+            return state, state["ceiling"] if now // 1000 % 2 else state["static"], "move"
+
+        sim = mt.Simulator(cell("middle", "never", None, age=5, load=2.0), "controller", 0, SEED, phase_ms=20000,
+                           phases=["surge"], controller=move)
+        out = sim.run()
+        st = sim.status()
+        self.assertEqual(st["target_changes"], {"move": out["target_changes"]})
+        self.assertGreater(out["target_changes"], 5)
+        self.assertEqual(st["age_of_reading_ms"], 5000)
+        self.assertEqual(st["longest_wait_ms"], {"person": sim.waits[0], "background": sim.waits[1]})
+        for name in ("held_most", "tenants", "let_in", "ended"):
+            self.assertIn(name, st)
+
+    def test_the_log_shows_each_reading_and_says_a_controller_was_there(self):
+        seen = []
+
+        def move(state, reading, now):
+            """A stand-in that keeps what it was handed."""
+            target = state["ceiling"] if now // 1000 % 2 else state["static"]
+            seen.append("G %d %s %s %d %d %d %d move" % (
+                now, "-" if reading.taken_at_ms is None else reading.taken_at_ms, reading.pressure,
+                reading.longest_wait_ms, reading.waiting, reading.held, target))
+            return state, target, "move"
+
+        c = cell("middle", "never", None, load=2.0)
+        out, log = run(c, "controller", log=True, controller=move, phase_ms=20000, phases=["surge"])
+        lines = log.split("\n")
+        self.assertIn('"controller": true', lines[0])
+        self.assertIn('"controller": false', run(c, "told", log=True)[1].split("\n")[0])
+        self.assertEqual([line for line in lines if line.startswith("G ")], seen)
+        changes = [line.split() for line in lines if line.startswith("T ") and line.split()[4] == "move"]
+        self.assertEqual(len(changes), out["target_changes"])
+        self.assertTrue(all(len(x) == 8 and x[6] in ("none", "some", "high", "unknown") and x[7].isdigit()
+                            for x in changes))
+        self.assertTrue(mt.play_back(log, controller=move))
+        self.assertFalse(mt.play_back(log))
 
 
 class PlayBack(unittest.TestCase):
