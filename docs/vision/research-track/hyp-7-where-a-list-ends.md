@@ -1,6 +1,6 @@
 # HYP-7. Where a list ends
 
-**Status: Proposed. A question for research, not a decision to build anything. Registered before any run; nothing here has been run.** Written 24 December 2026 for [S8-T19](../../tasks/S8-T19.md) by Claude Opus 5.6, from [the sources](sources-6-where-a-list-ends.md). The design it would serve is [where a list ends](../design/where-a-list-ends.md).
+**Status: Proposed. A question for research, not a decision to build anything. Registered before any run; nothing here has been run.** *(Added 24 December 2026, after the run: it has since been run once, and [the sentence is open](#as-run).)* Written 24 December 2026 for [S8-T19](../../tasks/S8-T19.md) by Claude Opus 5.6, from [the sources](sources-6-where-a-list-ends.md). The design it would serve is [where a list ends](../design/where-a-list-ends.md).
 
 All marks, grids and limits on this page are the author's *(proposal)*. None is measured. Worked examples are *(arithmetic)* on invented numbers.
 
@@ -204,3 +204,190 @@ Three aims, one for each step of [the setting](../design/where-a-list-ends.md#th
 4. **Many settings (403) are tried on few questions.** Naming one cut beforehand guards the judged half, not the choice.
 5. **An unjudged result is seldom surely wrong,** on the text and Tamil sets above all.
 6. Author, builder and tester are models of one family.
+
+---
+
+*Everything above is the registration, as it stood when the run was made. Everything below was added on 24 December 2026, after the run, by Claude Opus 5.6. No mark, grid, candidate or reading above was changed.*
+
+## As run
+
+**The sentence is open.** One set of three passed, one is refuted, one is open. It stands with two passes and falls with two refusals; it has neither.
+
+Run once, on 24 December 2026, by the orchestrator ([S8-T19](../../tasks/S8-T19.md), ruling 23). Nothing had been run on a real list before it, and nothing was run again.
+
+- **The program:** `scripts/research/list_cut.py` at commit `ddaf4e1d` of the branch `task/S8-T21`, sha256 `cd89510becd2b16f0e08797c28d7bb78632c14c6923e03b08d18c5ab9db00c5f`. It is not on this branch yet. All 403 settings were worked on every file they can be judged on.
+- **The lists:** eight files made by S8-T20, second pass. Three decide, all under `content`. Five are shown.
+- **The output:** the named cuts `a721cdda`, every figure `ea957a22`, the table `a6cb9af5` (first eight digits of each sha256).
+- **The unit of (e)** was proved for every question of the four `content` files, so (e) and (eb) were judged on them. Under `both` there is none, as registered.
+
+| File | Part | sha256 |
+| --- | --- | --- |
+| product, `content` | decides | `298e260a8d1e2b16e9e29988ebfdcf276e628a7de0da72d440be9aef88d0f577` |
+| text, form `question`, `content` | decides | `79467499add61155aeb3a57982d114698a67316fec4b692330a4e82b22483393` |
+| tamil, `content` | decides | `f6a3f4c16f42b8fa8be7f386fcaf3e1a869033af68afd4e0e5f29840a2712233` |
+| product, `both` | shown | `2965052e1ccbe96a97de8936ee7629f5e9a3aa8073f7ff7433840485eecef7d8` |
+| text, form `question`, `both` | shown | `1e98ce2288e1a6db1d90e73d9a400639acc8f0a075422694342eb28a9ae5f63d` |
+| tamil, `both` | shown | `2d2263e4db740fad53da698840fb8978c9223808717cbf109cc1147be858160b` |
+| text, form `query`, `content` | shown | `c5e64f2d76cdae936af0b6d903df5ea8f6cfb0dc1d430e26316f393e654c2855` |
+| text, form `query`, `both` | shown | `1fe82c934b7d3cbd4da527bf2ac263d4fb03fb0611ee4b4edba42db2cdb201dc` |
+
+**How to read the figures.** All are the program's, on the judged half, under `content`, on the whole list and by the first reading, unless a line says otherwise. Counts of questions are the program's too. A percentage or a difference that the program does not print is marked *(arithmetic)*.
+
+| Set | Questions, choosing half / judged half | With a right result in the list, and so counted |
+| --- | --- | --- |
+| product | 265 / 215 | 199 / 164 |
+| text | 98 / 83 | 84 / 72 |
+| tamil | 111 / 89 | 95 / 82 |
+
+### What decides: *balanced*, on the whole list
+
+| | product | text | tamil |
+| --- | --- | --- | --- |
+| Best fixed number, chosen on the other half | 59 | 1 | 1 |
+| **The cut named** | (b) p = 0.65 | (eb) p = 0.9, q = 0.3, `held` | (b) p = 1.0 |
+| F of the number / of the cut | 0.3687 / 0.4880 | 0.5009 / 0.5573 | 0.4593 / 0.4593 |
+| **Mark 1:** the oracle at least 0.05 above the number | **met,** 0.6472 (+0.2785) | **met,** 0.7034 (+0.2025) | **met,** 0.6123 (+0.1529) |
+| **Mark 2:** the cut at least 0.03 above | **met,** +0.1193 | **met,** +0.0564 | **missed,** 0.0000 |
+| **Mark 3:** the interval leaves out 0 | **met,** 0.0814 to 0.1587 | **met,** 0.0241 to 0.0941 | **missed,** 0 to 0 |
+| **Mark 4:** no more questions harmed (cut against number) | **missed,** 7 against 4 of 164 | **met,** 25 against 31 of 72 | met, 44 against 44 of 82 |
+| **Mark 5:** halves changed over, at least 0.01 above | **met,** +0.0586 | **met,** +0.0133 | **missed,** −0.0433 |
+| the same, without more harm | met, 0 against 1 of 199 | met, 26 against 35 of 84 | met, 26 against 40 of 95 |
+| Second reading | open, +0.1246 | passed, +0.0847 | recall and harm only |
+| **Verdict** | **open** | **passed** | **refuted:** a plain number is as good |
+
+- **The product set is open for one reason:** three questions more lost their last right result. Every other mark is met. The interval of the harm's difference holds 0 (−0.018 to 0.055), so three questions may be chance. The page allows not one more, and that rule is not softened afterwards.
+- **The text set passes, and narrowly in one place.** With the halves changed over the gain is 0.0133 where 0.01 is asked.
+- **The Tamil set is refuted because the choosing half named a cut that is the number.** A share of 1.0 keeps the best result and its ties. No result was tied with the best on the judged half, so it kept exactly one result, as N = 1 does.
+- With the halves changed over, other cuts were named: (c) g = 0.3, B = 0 for product, (eb) p = 0.8, q = 0.4, `held` for text, (b) p = 0.75 for Tamil.
+
+### The other two steps, on the whole list
+
+They decide nothing about the sentence.
+
+| Step, set | Fixed number | Cut named | Harmed, cut / number | Recall of the cut | Precision, cut / number | Mean kept, cut / number | The program says |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| *broad,* product | 76 | (b) p = 0.6 | 5 / 2 of 164 (3.05 %) | 0.914 | 0.385 / 0.319 | 70.9 / 75.3 | **not worth offering** |
+| *broad,* text | 50 | (eb) p = 0.3, q = 0.1, `asked` | 5 / 2 of 72 (6.9 %) | 0.927 | 0.182 / 0.120 | 25.6 / 39.7 | **not worth offering** |
+| *broad,* tamil | 56 | (eb) p = 0.1, q = 0.1, `held` | 3 / 4 of 82 (3.7 %) | 0.963 | 0.050 / 0.045 | 46.1 / 44.7 | **not worth offering** |
+| *strict,* product | 8 | (b) p = 0.8 | 18 / 24 of 164 (11.0 %) | 0.636 | 0.534 / 0.486 | 36.2 / 8.0 | **worth offering** |
+| *strict,* text | 19 | (c) g = 0.3, B = 0 | 7 / 8 of 72 (9.7 %) | 0.861 | 0.440 / 0.150 | 40.6 / 16.4 | **worth offering** |
+| *strict,* tamil | 19 | (c) g = 0.3, B = 0 | 8 / 15 of 82 (9.8 %) | 0.902 | 0.380 / 0.063 | 37.1 / 17.8 | **worth offering** |
+
+- *broad* missed its mark of harm on all three sets. On product and Tamil it also missed its mark of size (0.94 and 1.03 of what the number keeps, where 0.8 is asked *(arithmetic)*).
+- *strict* met both of its marks on all three. **It is not a short list:** see [below](#beyond-the-verdict).
+
+### On the first 10
+
+The cut is worked anew on the first 10 scores. This was registered as shown; the whole list decides.
+
+| | product | text | tamil |
+| --- | --- | --- | --- |
+| Questions counted, judged half | 144 | 61 | 63 |
+| *balanced:* number, cut named | 10; (c) g = 0.3, B = 0 | 1; (eb) p = 0.9, q = 0.3, `held` | 1; (b) p = 1.0 |
+| F, number / cut | 0.6273 / 0.6808 | 0.5929 / 0.6598 | 0.5979 / 0.5979 |
+| Gain and interval | +0.0535 (0.0245 to 0.0861) | +0.0669 (0.0284 to 0.1106) | 0 |
+| Harmed, cut / number | 0 / 0 | 14 / 20 | 25 / 25 |
+| Halves changed over | +0.0458, but 2 harmed against 0 | +0.0154, 13 against 22 | −0.0510, 11 against 25 |
+| F of the oracle | 0.8239 | 0.8225 | 0.7761 |
+| *balanced* | **open** | **passed** | **refuted** |
+| *broad* | not worth offering | not worth offering | not worth offering |
+| *strict* | worth offering | **open** (the readings differ) | worth offering |
+
+### The files that are shown
+
+| File | *balanced*, whole / first 10 | *broad* | *strict* |
+| --- | --- | --- | --- |
+| product, `both` | open / open | not / not | worth / worth |
+| tamil, `both` | refuted / refuted | not / not | worth / worth |
+| text `question`, `both` | passed / passed | not / not | not / not |
+| text `query`, `content` | open / open | open / not | open / not |
+| text `query`, `both` | open / open | open / not | not / not |
+
+**The product and Tamil files under `both` hold the same lists as under `content`** (S8-T20's report), so they are no second witness.
+
+### One place where the program and this page differ
+
+This page gives the second reading in full to the product set only, and to the other two recall and harm alone. The program gives it in full to every file that holds a result judged wrong. The text files hold some: the ranges marked stale. So the text set got two full readings, and where they differ the program says *open*.
+
+**The sentence is not touched:** on the whole list with *balanced* the text set passes in both. By this page's words alone *strict* on the first 10 of the text set would be "worth offering" and not *open*, and some *open* cells of the shown form `query` would be what the first reading says. The program's words are printed above, unchanged.
+
+## Beyond the verdict
+
+**Everything in this section was seen after the fact. It decides nothing and proves nothing.** It says where to look, not what is true. The figures are for the judged half, the whole list and `content`, unless said otherwise.
+
+**1. A share of the best score was the kind named most often, and its number differed each time.** Of the nine cuts named on the whole list, four are (b), three are (eb) and two are (c). For *balanced* the share was 0.65, 0.9 and 1.0. None of the three does the work of the others:
+
+| *balanced* cut named on | read on product (number: 0.3687, 4 harmed) | read on text (0.5009, 31) | read on tamil (0.4593, 44) |
+| --- | --- | --- | --- |
+| product: (b) 0.65 | **0.4880,** 7 | 0.5532, 16 | 0.4366, 29 |
+| text: (eb) 0.9, 0.3, `held` | 0.3864, 29 | **0.5573,** 25 | 0.4707, 39 |
+| tamil: (b) 1.0 | 0.1634, 64 | 0.5102, 31 | **0.4593,** 44 |
+
+*(F, then questions harmed.)* *Surprise* (d) and the jumps (f) were named nowhere. With *balanced*, the best (d) was 0.0036 above the fixed number on product, 0.142 below on text and 0.125 below on Tamil.
+
+**2. The unit added nothing where it was named.** On the judged half of the text set the named (eb) and (b) p = 0.9 alone are equal in every figure of the output: the condition on the unit made no difference. It was named because on the choosing half it stood 0.0012 higher in F. Under `both`, where there is no unit, (b) p = 0.9 was named and the text set passes as well (+0.0612, interval 0.0264 to 0.1029, 22 harmed against 28). The unit **alone,** (e), was 0.036 above the fixed number on product, 0.097 below on text and 0.050 below on Tamil.
+
+**3. *Strict* gives longer lists than its fixed number.** On the text set it keeps 40.6 results on average against 16.4, and 16,806 bytes against 3,907. On Tamil it is 37.1 against 17.8, on product 36.2 against 8.0. *The likely reason (reasoning, not counted):* (c) keeps everything where no gap is large enough. So a question gets either very few results or all of them. Precision is averaged over questions and the mark never looks at size. For the 8 text questions without an answer, half or more still got 100 results (median 100, mean 63.1). A person who asks for *strict* expects a short list, and this is not one.
+
+**4. "No more often than the fixed number" can still be often.** On text and Tamil the best fixed number for F is **one single result.** The cut that passed on the text set loses the last right result in 25 of 72 questions, 35 % *(arithmetic)*; the number loses it in 31. On Tamil both lose it in 44 of 82. The plain first 5 lose it in 15 of the 72 and in 24 of the 82, the first 10 in 11 and in 19. "Passed" says that the cut beats the best number *for F.* It does not say that a person should be given it.
+
+**5. The oracle is far off.** The best end for each question would add 0.15 to 0.28 in F to the fixed number. The named cuts took 43 % of that on product, 28 % on text and none on Tamil *(arithmetic)*. There is much to win, and the scores alone, by these rules, show only part of where it lies.
+
+**6. If partly right products count as right, the gain on the product set turns into a loss.** In the registered second table (*exact or partial*), the same named cut is 0.054 **below** its number (interval −0.093 to −0.016). The settings were chosen for *exact*, so this is no fair trial of a cut for partly right ones. It shows that the gain hangs on what one calls right.
+
+**7. What it saves** is large only against the list without a cut. *Balanced* against all results the list held (at most 100):
+
+| | Results, uncut / cut | Bytes of passages, uncut / cut | Right results kept, mean recall |
+| --- | --- | --- | --- |
+| product | 98.6 / 62.1 | 138,681 / 87,331 | 0.875 |
+| text | 72.6 / 1.5 | 29,617 / 274 | 0.572 |
+| tamil | 67.2 / 1.0 | 445,085 / 5,660 | 0.457 |
+
+Against the best fixed number *balanced* saves nothing: it keeps slightly more on product (62.1 against 58.6) and text (1.5 against 1.0), and the same on Tamil.
+
+**8. Where nothing in the list is right,** the named *balanced* cuts say so hardly ever. On product they still show 55.0 results on average for 51 such questions (the number: 58.8) and empty none. On text they show 1.5 for the 8 questions without an answer and empty none that was not empty before. Rules that can empty a list did it: (e) q = 0.4, `asked` left 5 of those 8 empty, one of which was empty anyway. It also stood 0.097 below the fixed number in F.
+
+**9. The text set's two forms.** Short queries (`query`) are open and not passed: +0.0437 with an interval that holds 0 (−0.0094 to 0.0967). By the first reading *broad* was worth offering there: (b) p = 0.35 harmed none of 72, with a recall of 0.980 and 7.2 results against 10.3. The second reading does not agree, so the program says *open*. The form `question` decides, and there *broad* failed.
+
+**10. The first 10 against the whole list.** The three verdicts for *balanced* are the same. (b), (e) and (eb) cut at the same place either way; (c), (d) and (f) do not. For product the kind named changed from (b) to (c). Which of the two depths a rule should look at is asked on the branch of S8-T25 (VQ-366); this run names no rule that would need the answer now.
+
+### Where a reader might be tempted
+
+These cuts did better on the judged half than the one named. **They were not named, so they prove nothing.** With 403 settings and few questions, some will always look good afterwards.
+
+| Set, *balanced*, whole list | Seen on the judged half | Why it does not count |
+| --- | --- | --- |
+| product | (c) g = 0.2, B = 0: +0.1135, 3 harmed against 4. It would have met marks 2 to 4 | On the choosing half its F was 0.482 against 0.515 for the cut named. It keeps 83.7 results |
+| tamil | (c) g = 0, B = 0: +0.0352, 31 harmed against 44; (eb) p = 0.8, q = 0.2, `asked`: +0.0327, 33 harmed | On the choosing half both were **below** N = 1. Both intervals hold 0 |
+| all three | (b) p = 0.8 stands above the fixed number in F on each set | It harms 18 against 4 on product; on the choosing half of Tamil it was below N = 1. No setting for all sets together was registered |
+
+**A next trial needs new questions.** The judged halves of these three sets are now seen, in totals, for all 403 settings.
+
+## What it means
+
+By [the section that was written beforehand](#what-each-result-would-mean):
+
+| What was written | Did it come so? |
+| --- | --- |
+| Two sets pass: the design goes to the maintainer as a proposal | **No.** One did |
+| A plain number is as good: the steps, if wanted at all, are fixed numbers | **On Tamil, yes. On text, no.** On product not decided |
+| The oracle ends it: lists of that kind need no cut | **No,** on none of the three |
+| Different cuts win on different sets: no single rule is proposed | **This is the nearest.** Only one set was won, but each set named another number, and *strict* named another kind for product than for the other two. **No single rule is proposed. That is a result** |
+
+- **For *balanced*:** its promise held on one set. On product it did better in F and hid the last right result more often; on Tamil it was the same as one result.
+- **For *broad*:** its promise did not hold on any of the three. By the design's own rule it is not offered.
+- **For *strict*:** its promise about harm held on all three. The words "few, and mostly right" did not: the lists are not few, and mean precision is 0.38 to 0.53.
+
+### Not said by this run
+
+Anything about a person's own notes, vectors, joined lists, several passages of one file under `both`, a cut chosen for all sets together, time, or whether people prefer the shorter list.
+
+### The weakest points, as they turned out
+
+1. **The sets are small, and it shows.** Three questions decide the product set. On the text set the gain with the halves changed over passed by 0.0033.
+2. **Tamil has one right document a question.** The best number is 1, F can hardly do better, and the choosing half named the same thing. That set says little about lists with several right results.
+3. **F and one result.** On two of three sets F prefers a single result, although that loses every right result of the list in 31 of 72 and in 44 of 82 questions. Whoever reads "balanced" expects something else. The three aims did not cure this.
+4. **Unjudged results.** On text and Tamil a good passage that nobody named counts as wrong. This favours short lists. It cannot be put right from these files.
+5. **The product set's judged half is now seen,** in totals. Steps D6 and D7 of the plan must be drawn knowing this.
+6. **The aim *strict* had a hole:** no mark for size. It was registered so by this page's author.
+7. Author, builder, tester and the writer of this result are models of one family.
