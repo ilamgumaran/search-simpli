@@ -4,6 +4,8 @@
 
 **[S8-T27, 24 Dec 2026] Changed before any run,** by [S8-T27](../../tasks/S8-T27.md), after a test of the simulator had shown that the page could not be run as it stood. The first registration is kept, and every change is marked like this one. What had been seen, and each change with the way it leans: [settled before any run](#settled-before-any-run-s8-t27-24-december-2026).
 
+**Added 24 December 2026, S8-T28:** figures that are printed beside the verdict and decide nothing, and the order of the cheap steps before the run: [at the end](#added-24-december-2026-s8-t28). No sentence, mark, grid or seed above it has changed.
+
 All marks, sizes and values on this page are the author's *(proposal)*. None is measured. Costs are *(arithmetic)*.
 
 ## The sentence a run can refute
@@ -225,3 +227,41 @@ The result is a table of quality, resources and waiting. No single weighted mark
 The scripts are made by the one who drew the controller. Jolts that suit its values would flatter it. So the scripts are written and committed before the controller's code, if possible by another hand; and the true shape of a real server's day is not in them.
 
 **[S8-T27, 24 Dec 2026]** Two more. **The price of being over the room is invented** (a third of the speed; ended after 10 s, down for 10 s), and so is the share of a promise that is held (60 to 80 %), which now decides who pays it. A pass that rests on "ended" alone is a pass for machines that end processes in just this way. And **the page was made whole after figures had been seen**; the author, the builder and the tester are models of one family.
+
+## Added 24 December 2026, S8-T28
+
+Written for [S8-T28](../../tasks/S8-T28.md) by Claude Opus 5.6, after [a seventh comment](../reviews/2026-12-24-three-follow-ups-answered.md). **Proposed. Nothing above is changed:** no mark, margin, grid, seed or sentence. The registered verdict is printed as it is. What follows stands beside it and decides nothing. Whether a mark is ever set on one of these figures is the maintainer's later decision.
+
+### Figures printed beside the verdict
+
+**Why.** The first mark already counts what the comment asks for: work of people *on time*. What is refused, lost or never done is not on time. Two things it does not show. It compares two counts, so 15 % more of very little looks like 15 % more of much. And the mark on the time of 99 in 100 is taken over finished questions, so a way that refuses more can look faster there.
+
+For every way, cell and judging seed, and then by host, consequence and line as the other figures are:
+
+| Printed | How it is counted |
+| --- | --- |
+| **Share on time among all asked,** people and background apart | On time, divided by all that was asked. The number asked stands beside it. It is nearly the same for all ways and not quite: a cancelled question is asked once more, and only if it was still waiting or running. So the share among **first askings** is printed too, whose number is the same for all; there a question counts once, and is on time if its first asking was |
+| **Where all the others went** | Done late; refused, by reason (`never_fits`, `line_full`, `closing`, `down`); cancelled; lost; never done. With what was on time they add up to all that was asked, exactly. A difference is a fault of the program |
+| **The time of 50, 95 and 99 in 100 of all asked** | A question that got no answer counts as endless. If more than 1 in 100 got none, the time of 99 in 100 is "not reached". The registered time over finished questions stays beside it |
+| **By tenant,** large host only | The share on time for each of the 8, the lowest of them, and the greedy one marked. The other hosts have one tenant |
+| **Where the two disagree** | The number of deciding cells in which the controller's registered time of 99 in 100 is shorter than the best plain way's and its share on time is lower. With the worst such cell |
+| **The middle cell in shares** | The two shares on time behind the first mark's median, not only their ratio |
+
+**Work at the end.** The rule stands: a run ends with its last phase, nothing is drained, and what has not ended is *never done* ([S8-T23](../../tasks/S8-T23.md#what-the-page-left-open-and-what-was-chosen)). It is printed in two parts: already late when the run ended, and still in time. The second can only be work asked in the last 200 ms, or for a slice of background work in the last 60 s, which is 1.1 % of a run of 88 minutes and 1.4 % of one of 72 *(arithmetic)*.
+
+**What this model does not have, so it is not counted:** a partial answer (a question is answered whole, waits, is cancelled or is refused; effort is never lowered, [VD-12](../decisions.md)), a right or wrong answer (that is a condition of 6b), and a time limit after which a question is dropped.
+
+**One thing found on the way and not settled here:** against *whose* time of 99 in 100 the controller is held can be read in two ways, and it matters just where a plain way refuses much: [VQ-371](../open-questions.md#questions-of-the-design). It must be settled before a judging seed is opened. *(Read on 24 December 2026 by the orchestrator, [S8-T28](../../tasks/S8-T28.md), ruling 12, before any run: the rival is the plain way with the most work of people on time in the cell, as "the best plain way" is meant everywhere else on this page; the shortest time of any plain way is printed beside it. The maintainer may overrule this before a judging seed is opened.)*
+
+### The proposed order of work
+
+Each step is cheap beside the next, and each may be the last. **The steps before the run give no verdict on this page.**
+
+1. **The program follows the page:** the changes listed in [S8-T27](../../tasks/S8-T27.md#what-the-program-must-change-a-task-to-be-filed), and the figures above. By a hand that will not write the controller.
+2. **Timing, no outcome looked at.** Seeds **81001 to 81003**, used for nothing else. Each host; three rooms: never changing, jolts to 50 % *slowed*, jolts to 50 % *ended*; all four loads; the six plain ways; 20 % background; a line of 2. That is 648 runs, 28 to 37 minutes of one core at the means known so far, more by what *slowed* costs *(arithmetic)*. Printed: seconds and the largest memory for each host and consequence. The program prints nothing else in this mode. From it the 736 to 946 hours are worked out again.
+3. **The controller,** by a third hand. The design's plain table, as registered. Nothing that learns: the first thing it must beat is the plain ledger, `ceiling-low` and `ceiling-mean`.
+4. **A small trial, marked as a trial.** Seeds **82001 to 82010**, used for nothing else, a few cells written down before it starts. It may find faults in the program. It may not change a value of the controller or a mark; if one is changed all the same, that is a new registration. What it showed joins the list of [what had been seen](#what-had-been-seen-by-then).
+5. **Stop if nothing plausible shows:** if on no host the controller brings 5 % more work of people on time than the best plain way in the trial's middle cell (this page's own line, borrowed), the hours are not asked for. This page then stays *registered and not run*, and is not called refuted.
+6. **Only then** the hours are asked of the maintainer, with the figures of 2 and 4 before him.
+
+No seed of the choosing or the judging twenty is opened in steps 1 to 5.
