@@ -473,7 +473,7 @@ class Output(Base):
         self.assertEqual(sorted(p.name for p in (self.root / "one").rglob("*")), ["result.json", "table.md"])
         for name in ("result.json", "table.md"):
             data = (self.root / "one" / name).read_bytes()
-            self.assertEqual(data, (self.root / "two" / name).read_bytes())
+            self.assertTrue(data == (self.root / "two" / name).read_bytes(), name)
             self.assertIn(f"{name} sha256 {hashlib.sha256(data).hexdigest()}", first)
 
     def test_other_hash_seeds_give_the_same_bytes(self):
@@ -560,7 +560,9 @@ class HeldOut(Base):
                         **({"Title": "zqelse", "ClosedDate": "2020-01-01T00:00:00.000"} if "Title" in p else {}))
                    if p["Id"] in self.held_out else p for p in self.posts]
         told_of.make_dump(self.root / "changed", changed, LINKS)
-        self.assertEqual(self.counted(self.root / "changed"), as_is)
+        # by digest: unittest's account of two large unequal values takes hours
+        of = lambda value: hashlib.sha256(json.dumps(value, sort_keys=True).encode("utf-8")).hexdigest()
+        self.assertEqual(of(self.counted(self.root / "changed")), of(as_is))
 
 
 class Faults(Base):
