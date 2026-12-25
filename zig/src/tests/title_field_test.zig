@@ -560,7 +560,7 @@ test "title BM25 with the idf once equals scoring.bm25Contribution bit for bit" 
         const average = 0.5 + random.float(f32) * 12;
         const frequency: f32 = @floatFromInt(random.uintLessThan(u32, 6));
         const length: f32 = @floatFromInt(random.uintLessThan(u32, 30));
-        const parameters = scoring.Bm25Parameters{ .k1 = 1.2, .b = 0.75 };
+        const parameters = scoring.Bm25Parameters{ .k1 = random.float(f32) * 3, .b = random.float(f32) };
         const want = scoring.bm25Contribution(frequency, length, average, df, count, parameters);
         const got = title_field.Bm25Term.init(average, df, count, parameters).contribution(frequency, length);
         try std.testing.expectEqual(@as(u32, @bitCast(want)), @as(u32, @bitCast(got)));

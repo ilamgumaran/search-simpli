@@ -46,7 +46,7 @@ const Kind = struct {
 
 /// Every kind the files hold. A kind that is not here fails the run.
 const kinds = [_]Kind{
-    .{ .name = "number", .run = runNumber, .asks = "the compiler's conversion of a count; the engine's reader of a decimal (ops.parseObject); the refusal of an inexact number is the runner's own" },
+    .{ .name = "number", .run = runNumber, .asks = "the compiler's conversion of a count; the engine's reader of a decimal (ops.parseObject); the narrowing to binary32 and the refusal of an inexact number are the runner's own" },
     .{ .name = "contribution", .run = runContribution, .asks = "title_field.Bm25Term.contribution, not scoring.bm25Contribution" },
     // `chunkForPath` has no way to be told the owner's `cut_as`.
     .{ .name = "cut", .run = runCut, .known_differences = &.{ "V-CUT-056", "V-CUT-057" } },

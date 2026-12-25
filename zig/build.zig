@@ -125,8 +125,14 @@ pub fn build(b: *std.Build) void {
     vector_module.addOptions("build_options", vector_options);
     vector_module.addObject(test_fastmem);
     const vector_tests = b.addTest(.{ .name = "vectors", .root_module = vector_module });
+    // The files of vectors are no inputs of the run, so it has side effects: under
+    // a fixed `--seed` it would otherwise not read them again. The line of the
+    // `test` step keeps the form scripts/check_layers.py reads.
     test_step.dependOn(&b.addRunArtifact(vector_tests).step);
-    b.step("test-vectors", "Run the specification's vectors alone").dependOn(&b.addRunArtifact(vector_tests).step);
+    test_step.dependencies.getLast().cast(std.Build.Step.Run).?.has_side_effects = true;
+    const vectors_alone = b.addRunArtifact(vector_tests);
+    vectors_alone.has_side_effects = true;
+    b.step("test-vectors", "Run the specification's vectors alone").dependOn(&vectors_alone.step);
 
     // === S1-T0: C ABI library builds and conformance harness =============
     // Additive only; owned by S1-T0 (docs/tasks/S1-T0.md). Keep this section

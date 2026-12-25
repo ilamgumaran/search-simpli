@@ -1,9 +1,9 @@
 """S9-T21 (the vision's tool T-01): the engine's runner of the specification's vectors,
 `zig/src/tests/vector_runner_test.zig`, run by `zig build test-vectors` in Debug.
 
-Its sums are compared with a count of the files made here, and two planted faults,
-each on a scratch copy, must fail it: the last bit of one vector changed, and one
-kind taken out of its table. Needs `zig` on PATH; only the explicit
+Its sums are compared with a count of the files made here, and faults planted on
+scratch copies must fail it: the last bit of one vector changed, one kind taken out
+of its table, and ten damages in one folder, one for each check of its own. Needs `zig` on PATH; only the explicit
 `SEARCH_SIMPLI_NO_ZIG=1` skips, as in tests/test_cli_process.py."""
 
 from __future__ import annotations
@@ -36,6 +36,20 @@ def count_files(folder: Path) -> collections.Counter:
 def run_vectors(root: Path, folder: Path) -> subprocess.CompletedProcess:
     return subprocess.run(["zig", "build", "test-vectors", f"-Dvectors={folder}"], cwd=root / "zig",
                           capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=900)
+
+
+def damage(folder: Path, vector: str, old: str, new: str) -> None:
+    """In the line of the vector with the id `vector`, `old` becomes `new`."""
+    for path in sorted(folder.glob("*.json")):
+        lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+        for at, line in enumerate(lines):
+            if f'"id": "{vector}"' in line:
+                if line.count(old) != 1:
+                    raise AssertionError(f"{vector}: {old!r} stands {line.count(old)} times")
+                lines[at] = line.replace(old, new)
+                path.write_text("".join(lines), encoding="utf-8")
+                return
+    raise AssertionError(f"no vector {vector}")
 
 
 def sums(output: str) -> dict:
@@ -86,6 +100,44 @@ class VectorRunnerTests(unittest.TestCase):
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("FAULT V-CON-001 (contribution): expected bits 40600001, had 40600000", done.stderr)
         self.assertEqual(sums(done.stderr)["contribution"]["failed"], 1)
+
+    def test_ten_damages_in_one_folder_are_each_named(self):
+        folder = self.scratch / "vectors"
+        shutil.copytree(VECTORS, folder)
+        # A count's last bit; a sign bit; `accepted` turned over, with the bits it then needs.
+        damage(folder, "V-NUM-011", '"bits": "4b800000"', '"bits": "4b800001"')
+        damage(folder, "V-NUM-002", '"bits": "40e00000"', '"bits": "c0e00000"')
+        damage(folder, "V-NUM-004", '"accepted": false, "bits": null', '"accepted": true, "bits": "3f99999a"')
+        # One length, then one character of a text; the passages stay as many.
+        damage(folder, "V-CUT-002", '[[1, 4, 22, ', '[[1, 4, 23, ')
+        damage(folder, "V-CUT-003", r'22, "# One\nalpha', r'22, "# One\nalphb')
+        # A listed difference made to expect what the engine gives.
+        damage(folder, "V-CUT-056",
+               r'[[1, 2, 11, "# One\nalpha"], [3, 4, 10, "# Two\nbeta"]]',
+               r'[[1, 4, 22, "# One\nalpha\n# Two\nbeta"]]')
+        damage(folder, "V-TEXT-002", '"id": "V-TEXT-002"', '"id": "V-TEXT-001"')
+        damage(folder, "V-CON-002", '"kind": "contribution"', '"kind": "contribution", "note": 1')
+        damage(folder, "V-CON-003", ', "k1": "3f99999a"', '')
+        (folder / "zz.json").write_text('{"form": 1,\n"vectors": [\n{"id": "V-BAD-001",\noops\n', encoding="utf-8")
+        done = run_vectors(REPO, folder)
+        self.assertNotEqual(done.returncode, 0)
+        faults = re.findall(r"^ *vectors: FAULT (.*)$", done.stderr, re.M)
+        expected = [
+            r"V-NUM-011 \(number\): expected bits 4b800001, had 4b800000$",
+            r"V-NUM-002 \(number\): expected bits c0e00000, had 40e00000$",
+            r"V-NUM-004 \(number\): expected accepted=true, had accepted=false$",
+            r"V-CUT-002 \(cut\): expected passages \[\[1,4,23,",
+            r'V-CUT-003 \(cut\): expected passages \[\[1,4,22,"# One\\nalphb',
+            r"V-CUT-056 \(cut\): listed as a known difference, and it passes$",
+            r"words\.json: the id V-TEXT-001 stands twice$",
+            r"scores\.json: V-CON-002: a vector has exactly six fields$",
+            r"scores\.json: V-CON-003 \(contribution\): the vector could not be put to the engine: Malformed$",
+            r"zz\.json: not JSON \(\w+\) at line 4; the last vector begun there is V-BAD-001$",
+        ]
+        for pattern in expected:
+            with self.subTest(pattern):
+                self.assertEqual(sum(bool(re.match(pattern, fault)) for fault in faults), 1, faults)
+        self.assertEqual(len(faults), len(expected), faults)
 
     def test_a_kind_taken_out_of_the_table_fails_the_run(self):
         root = self.scratch / "repo"
