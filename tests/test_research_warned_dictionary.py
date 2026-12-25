@@ -294,6 +294,49 @@ class WholeRun(unittest.TestCase):
             wd.run(self.root / "dump", self.root / "cut", dict(self.SETTINGS))
 
 
+class RegisteredRules(unittest.TestCase):
+    """Two rules of S8-T24's registration that no other test holds (its Test, L2)."""
+
+    def test_the_words_of_a_passage_are_taken_in_the_order_of_their_digest(self):
+        words = [f"zqw{i}" for i in range(48)]
+        keys = [f"zqk{i}" for i in range(8)]
+
+        class Fake:
+            texts, held = 48, [1] * 48
+
+            def __init__(self):
+                self.words = words
+                together = [(key, i, list(range(6 * i, 6 * i + 6))) for i, key in enumerate(keys)]
+                apart = [(f"zqa{i}", i, [i]) for i in range(48)]
+                self.walks = {"together": type("W", (), {"in_order": lambda _: together})(),
+                              "apart": type("W", (), {"in_order": lambda _: apart})()}
+
+        with mock.patch.object(wd, "BANDS", ("B1",)), mock.patch.object(wd, "BAND_ONE_IN", ()):
+            drawn = wd.draw(Fake(), 8)
+        expected = [tuple(sorted(range(6 * i, 6 * i + 6),
+                                 key=lambda n: wd.route.digest(f"s8t24:word:{key}:{words[n]}"))[:2])
+                    for i, key in enumerate(keys)]
+        self.assertEqual(drawn["together", 0], expected)
+
+    def test_a_part_is_the_owners_number_modulo_the_parts(self):
+        # Four owners of one text each; x and y stand in the texts of owners 0 and 2, which are
+        # one part of two by the number modulo 2, and two parts if neighbours were put together.
+        class Fake:
+            texts, owners, words = 4, 4, ["zqx", "zqy", "zqz"]
+            owner_of = [0, 1, 2, 3]
+            file_words = [[0, 1], [2], [0, 1], [2]]
+            warned = {"closed": {0, 2}, "low": set()}
+            passages = {0: [frozenset((0, 1))], 2: [frozenset((0, 1))]}
+            passage_count = [1, 1, 1, 1]
+            closed_month = {0: "2024-01", 2: "2024-01"}
+
+        level = wd.measure(Fake(), {("together", 0): [(0, 1)]}, 2)
+        cell = level["warnings"]["closed"]["cells"]["together B1"]
+        self.assertEqual([cell[name]["total"] for name in wd.COUNTS], [1, 1, 1, 1, 1])
+        self.assertEqual(level["warnings"]["closed"]["files"]["max"], 2)
+        self.assertEqual(level["closed_a_month"]["recent"]["max"], 2)
+
+
 class Stops(unittest.TestCase):
     def test_an_error_tells_its_kind_and_nothing_of_the_data(self):
         with mock.patch.object(wd, "run", side_effect=KeyError("zqsecret")):

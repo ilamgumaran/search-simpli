@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.14.2 (S6-T72; contract 2.13.0 unchanged; patch: a change to tests and test builds only; no API change)
+
+**Nothing a released build does changes.** No answer, format, contract, option,
+default or timing of a released build moves. Four tests of the engine asked the
+system whether the ranges of a write's scratch files were still mapped, long
+after some of them were given back, when a later mapping may have had their
+addresses; such a test could fail with the engine right. Test builds now count the
+living scratch mappings instead, and every scratch range is unmapped through one
+function, which in a released build is the same unmap as before. The tests no
+longer ask the system whether a range is gone: an unmap that is counted and not
+made would not be seen by them. The natives were
+rebuilt, because the source they are built from changed, and came out byte for
+byte those of 0.14.1; only the source stamp moved.
+
 ## 0.14.1 (S6-T69; contract 2.13.0 unchanged; patch: where some file or root requires a label, `ss_status` before the first scored query is 1.6 to 4.6 times as long in 0.14.0 as it is now, on a Mac; no API change)
 
 **Had back, for an index with required labels.** `ss_status` and `ss_roots`

@@ -3712,7 +3712,7 @@ fn mergeStreamedMode(comptime spilled: bool, scratch_files: if (spilled) *write_
     // Spilled: the positions part's mapping, unmapped when it is copied (or
     // here, on a way out before that).
     var positions_map: engine_module.MappedBytes = &.{};
-    defer snapshot_open.unmap(positions_map);
+    defer write_scratch.unmap(positions_map);
     const positions_out: []const u8 = if (spilled) blk: {
         positions_map = try positions_sink.finish();
         break :blk positions_map;
@@ -3776,20 +3776,20 @@ fn mergeStreamedMode(comptime spilled: bool, scratch_files: if (spilled) *write_
         // Each part is given back (its mapping, then the file with it) as soon
         // as it is copied.
         var dictionary_map = try dictionary.finish();
-        defer snapshot_open.unmap(dictionary_map);
+        defer write_scratch.unmap(dictionary_map);
         try section.put(dictionary_map);
         written += dictionary_map.len;
-        snapshot_open.unmap(dictionary_map);
+        write_scratch.unmap(dictionary_map);
         dictionary_map = &.{};
         var coded_map = try coded.finish();
-        defer snapshot_open.unmap(coded_map);
+        defer write_scratch.unmap(coded_map);
         try section.put(coded_map);
         written += coded_map.len;
-        snapshot_open.unmap(coded_map);
+        write_scratch.unmap(coded_map);
         coded_map = &.{};
         try section.put(positions_out);
         written += positions_out.len;
-        snapshot_open.unmap(positions_map);
+        write_scratch.unmap(positions_map);
         positions_map = &.{};
         offsets_start = written;
         fresh_index = 0;
