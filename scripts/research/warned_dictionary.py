@@ -142,8 +142,9 @@ class Smallest:
 class Collection:
     """The index in memory: words by number, each text's words and owner, the warned files."""
 
-    def __init__(self, data: Path, chosen: dict, walk: int):
+    def __init__(self, data: Path, chosen: dict, walk: int, tag: str = "s8t24"):
         refuse_held_out(chosen)
+        self.tag = tag
         place = {owner: i for i, owner in enumerate(chosen["owners"])}
         wanted: dict = {}
         owners = []
@@ -208,7 +209,7 @@ class Collection:
         for at, passage in enumerate(passages):
             key = f"{site}:{number}:{at}"
             for kind, walked in self.walks.items():
-                walked.offer(int(route.digest(f"s8t24:{kind}:{key}"), 16), key, text, passage, self._number)
+                walked.offer(int(route.digest(f"{self.tag}:{kind}:{key}"), 16), key, text, passage, self._number)
 
 
 def band(holding: int, texts: int) -> int:
@@ -218,22 +219,25 @@ def band(holding: int, texts: int) -> int:
     return len(BAND_ONE_IN)
 
 
-def draw(collection: Collection, per_cell: int) -> dict:
-    """{(kind, band): [(rarer word, other word), ...]} by the registered rule."""
+def draw(collection: Collection, per_cell: int, tag: str = "s8t24", sources: dict = None) -> dict:
+    """{(kind, band): [(rarer word, other word), ...]} by the registered rule. `sources`, if
+    given, takes for each pair the text of its first passage, in the same order."""
     held, words, texts = collection.held, collection.words, collection.texts
     drawn = {(kind, b): [] for kind in KINDS for b in range(len(BANDS))}
     seen = {cell: set() for cell in drawn}
 
     def ordered(key, numbers):
-        return sorted(numbers, key=lambda n: route.digest(f"s8t24:word:{key}:{words[n]}"))
+        return sorted(numbers, key=lambda n: route.digest(f"{tag}:word:{key}:{words[n]}"))
 
-    def take(kind, b, first, second):
+    def take(kind, b, first, second, text):
         if first is None or second is None or len(drawn[kind, b]) >= per_cell:
             return
         pair = frozenset((first, second))
         if pair not in seen[kind, b]:
             seen[kind, b].add(pair)
             drawn[kind, b].append((first, second))
+            if sources is not None:
+                sources.setdefault((kind, b), []).append(text)
 
     def unfilled(kind):
         return [b for b in range(len(BANDS)) if len(drawn[kind, b]) < per_cell]
@@ -244,7 +248,7 @@ def draw(collection: Collection, per_cell: int) -> dict:
     def from_band(numbers, b, without):
         return next((n for n in numbers if band(held[n], texts) >= b and n not in without), None)
 
-    for key, _, numbers in collection.walks["together"].in_order():
+    for key, text, numbers in collection.walks["together"].in_order():
         wanted = unfilled("together")
         if not wanted:
             break
@@ -252,7 +256,7 @@ def draw(collection: Collection, per_cell: int) -> dict:
         for b in wanted:
             first = of_band(line, b)
             if first is not None:
-                take("together", b, first, from_band(line, b, (first,)))
+                take("together", b, first, from_band(line, b, (first,)), text)
 
     walked = collection.walks["apart"].in_order()
     for (key, text, numbers), (other_key, other_text, others) in zip(walked[0::2], walked[1::2]):
@@ -264,7 +268,7 @@ def draw(collection: Collection, per_cell: int) -> dict:
         one, two = ordered(key, numbers), ordered(other_key, others)
         in_one, in_two = set(numbers), set(others)
         for b in wanted:
-            take("apart", b, of_band(one, b, in_two), from_band(two, b, in_one))
+            take("apart", b, of_band(one, b, in_two), from_band(two, b, in_one), text)
 
     short = {f"{kind} {BANDS[b]}": len(found) for (kind, b), found in drawn.items() if len(found) < per_cell}
     if short:
