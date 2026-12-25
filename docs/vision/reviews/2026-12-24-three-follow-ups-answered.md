@@ -47,6 +47,8 @@ So it is registered: minutes to a few hours of a Mac *(arithmetic, not timed)* b
 
 **What would put HYP-5b's run off,** in short: at no number of parts, from 4 to 10,000 owners, does the proved stop ask a quarter less in half of the cells without two ordinary questions doing as well. Or it does so only at 100 parts and more, where HYP-5b has no cell. The exact words are [on the page](../research-track/hyp-5b-count-before-the-run.md#what-the-result-does-to-hyp-5bs-run).
 
+*Added 24 December 2026, S8-T30, beneath the answer, which is unchanged:* the count has since been run once. [Its row](../research-track/hyp-5b-count-before-the-run.md#as-run): at least one of 4, 16 and 64 parts speaks for HYP-5b's run (64 does), so it is not put off by this count. The hours stay the maintainer's.
+
 ## Point 2: what HYP-6 prints
 
 **Who reads the page rightly?** Three statements, held against [its marks](../research-track/hyp-6-a-target-that-moves.md#the-marks):
