@@ -71,6 +71,179 @@ def invented(seed: int = 7) -> list:
 LINKS = [{"Id": i, "PostId": 4 * i, "RelatedPostId": 4 * i + 2, "LinkTypeId": 3} for i in range(1, 9)]
 
 
+def passages_in_index(chosen, posts):
+    """(key, text, words) of every passage of the index."""
+    out = []
+    for text, (site, number, _) in enumerate(chosen["texts"]):
+        row = posts[site, number]
+        title = row.get("Title", "") if row["PostTypeId"] == 1 else ""
+        for at, words in enumerate(wd.passages_of(title, row["Body"])[0]):
+            out.append((f"{site}:{number}:{at}", text, words))
+    return out
+
+
+def own_draw(chosen, posts):
+    """S8-T24's registered draw with the new digests, written again here, so that the first
+    passage of a pair is not taken from the program: {(kind, band): [(x, y, text of the first
+    passage, text of the second)]}."""
+    passages = passages_in_index(chosen, posts)
+    held = {}
+    for text in range(len(chosen["texts"])):
+        held[text] = set()
+    for _, text, words in passages:
+        held[text] |= words
+    holding = {}
+    for words in held.values():
+        for word in words:
+            holding[word] = holding.get(word, 0) + 1
+
+    def band(word):
+        return next((i for i, one_in in enumerate(wd.BAND_ONE_IN) if holding[word] * one_in <= len(held)),
+                    len(wd.BAND_ONE_IN))
+
+    drawn = {(kind, b): [] for kind in wd.KINDS for b in range(4)}
+
+    def line(key, words):
+        return sorted(words, key=lambda w: digest(f"s8t28:word:{key}:{w}"))
+
+    def take(kind, b, first, second, one, two):
+        if first and second and len(drawn[kind, b]) < PER_CELL \
+                and {first, second} not in [{x, y} for x, y, _, _ in drawn[kind, b]]:
+            drawn[kind, b].append((first, second, one, two))
+
+    for key, text, words in sorted(passages, key=lambda p: digest("s8t28:together:" + p[0])):
+        mine = line(key, words)
+        for b in range(4):
+            first = next((w for w in mine if band(w) == b), None)
+            take("together", b, first, next((w for w in mine if band(w) >= b and w != first), None), text, text)
+    walked = sorted(passages, key=lambda p: digest("s8t28:apart:" + p[0]))
+    for (key, text, words), (other_key, other, others) in zip(walked[0::2], walked[1::2]):
+        if text == other:
+            continue
+        for b in range(4):
+            take("apart", b, next((w for w in line(key, words) if band(w) == b and w not in others), None),
+                 next((w for w in line(other_key, others) if band(w) >= b and w not in words), None), text, other)
+    return drawn
+
+
+def slow_count(chosen, posts):
+    """Every figure of every cell, by the page; `posts` are {(site, number): row}."""
+    held_out = {tuple(k) for k in chosen["pool"]} | {tuple(s) for s, _ in chosen["pairs"]}
+    drawn = own_draw(chosen, posts)
+    texts = []                                  # (owner number, warnings, passages of words)
+    closed = {k for k, p in posts.items() if "ClosedDate" in p and k not in held_out}
+    for site, number, owner in chosen["texts"]:
+        row = posts[site, number]
+        title = row.get("Title", "") if row["PostTypeId"] == 1 else ""
+        warnings = set()
+        if "ClosedDate" in row:
+            warnings |= {"closed", "answers"}
+        if row["Score"] < 0:
+            warnings.add("low")
+        if row["PostTypeId"] == 2 and (site, row.get("ParentId")) in closed:
+            warnings.add("answers")
+        texts.append((chosen["owners"].index(owner), warnings, wd.passages_of(title, row["Body"])[0]))
+    owners = len(chosen["owners"])
+    cuts = [("one", n) for n in ONE_OWNER] + [("dealt", p) for p in DEALT]
+    warn = route.word_hashes("\x00warning")
+    totals = {}
+
+    def filter_of(words, marked=False):
+        return route.Filter([route.word_hashes(w) for w in words] + ([warn] if marked else []))
+
+    def size(words):
+        return (max(8, -(-48 * words // 5)) + 7) // 8 if words else 0
+
+    cards = {}
+
+    def card(cut, part, warning):
+        if (cut, part, warning) not in cards:
+            mine = [t for t in texts if (t[0] % cut[1] if cut[0] == "dealt" else t[0]) == part]
+            held = set().union(set(), *(w for t in mine for w in t[2]))
+            bad = [t for t in mine if warning in t[1]]
+            second = set().union(set(), *(w for t in bad for w in t[2]))
+            title_words = set()
+            for t in bad:
+                for passage in t[2]:
+                    title_words |= passage
+            cards[cut, part, warning] = (mine, held, bool(bad), second, filter_of(held, bool(bad)),
+                                         filter_of(second), size(len(held) + bool(bad)), size(len(second)))
+        return cards[cut, part, warning]
+
+    for (kind, band), pairs in drawn.items():
+        for place, (x, y, first_text, _) in enumerate(pairs):
+            source = texts[first_text][0]
+            half = "first" if place < PER_CELL // 2 else "second"
+            for cut in cuts:
+                n = cut[1]
+                if cut[0] == "one" and n < owners:
+                    start = min(n * (source // n), owners - n)
+                    world = list(range(start, start + n))
+                else:
+                    world = list(range(owners if cut[0] == "one" else n))
+                order = sorted(world, key=lambda p: digest(f"s8t28:order:{x} {y}:{p}"))
+                for warning in wp.WARNINGS:
+                    of = {p: card(cut, p, warning) for p in world}
+                    answers, passages, files = {}, 0, 0
+                    for p in world:
+                        mine = of[p][0]
+                        holding = [(t, q) for t in mine for q in t[2] if x in q and y in q]
+                        passages += len(holding)
+                        files += sum(1 for t in mine if warning in t[1])
+                        answers[p] = 2 if any(warning in t[1] for t, _ in holding) else 1 if holding else 0
+                    truth = max(answers.values())
+                    hx, hy = route.word_hashes(x), route.word_hashes(y)
+                    for name in wp.CARDS:
+                        lacking = {p for p in world
+                                   if name == "eighth" and digest(f"s8t28:card:{p}") < 16 ** 24 // 8}
+                        if name == "exact":
+                            allows = {p for p in world if x in of[p][1] and y in of[p][1]}
+                            could = {p for p in allows if of[p][2]}
+                            second = {p for p in allows if x in of[p][3] and y in of[p][3]}
+                        else:
+                            allows = {p for p in world if of[p][4].may_hold(hx) and of[p][4].may_hold(hy)}
+                            could = {p for p in allows if of[p][4].may_hold(warn)}
+                            second = {p for p in allows if of[p][3] and of[p][5].may_hold(hx)
+                                      and of[p][5].may_hold(hy)}
+                        allows, could, second = allows | lacking, could | lacking, second | lacking
+                        for away_name in wp.AWAY:
+                            away = {p for p in world if away_name == "tenth"
+                                    and digest(f"s8t28:away:{p}") < 16 ** 24 // 10}
+                            key = (cut[0], n, warning, kind, wd.BANDS[band], name, away_name)
+                            row = totals.setdefault((half, key), {})
+
+                            def put(figure, value):
+                                row[figure] = row.get(figure, 0) + value
+
+                            put("pairs", 1)
+                            put("passages_with_both", passages)
+                            put("warned_files", files)
+                            put("ordinary", sum(of[p][6] for p in world if p not in lacking))
+                            put("second", sum(of[p][7] for p in world if p not in lacking))
+                            for way, way_kind, way_cards in (
+                                    ("plain", "plain", could), ("proved", "proved", could),
+                                    ("hand", "hand", could), ("proved_second", "proved", second),
+                                    ("hand_second", "hand", second), ("floor", None, could),
+                                    ("floor_second", None, second)):
+                                for width in (1, 4):
+                                    if way_kind:
+                                        asked, rounds, proved, outcome = simulate(
+                                            order, width, allows, way_cards, answers, away, way_kind)
+                                        figures = (len(asked), len(set(asked)), len(asked) - len(set(asked)),
+                                                   rounds, int(proved), outcome == 0, outcome == 1,
+                                                   outcome == 2, 1)
+                                    else:
+                                        least = cheapest(order, allows, way_cards, answers, away) \
+                                            if len(world) <= 12 else wp_floor(order, allows, way_cards,
+                                                                               answers, away)
+                                        figures = (0,) * 9 if least is None else (
+                                            least, least, 0, (least + width - 1) // width, 1,
+                                            truth == 0, truth == 1, truth == 2, 1)
+                                    for figure, value in zip(wp.FIGURES, figures):
+                                        put((way, width, figure), int(value))
+    return totals
+
+
 class Base(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -227,131 +400,16 @@ class Count(Base):
     """Every cell of the program against the slow count of the page."""
 
     def slow(self):
-        chosen, posts = self.chosen, {p["Id"]: p for p in self.posts}
         with self.bands():
-            collection = wd.Collection(self.root / "dump", chosen, WALK, tag="s8t28")
-            sources = {}
-            drawn = wd.draw(collection, PER_CELL, tag="s8t28", sources=sources)
-        texts = []                                  # (owner number, warnings, passages of words)
-        closed = {p["Id"] for p in self.posts if "ClosedDate" in p and p["Id"] not in self.held_out}
-        for _, number, owner in chosen["texts"]:
-            row = posts[number]
-            title = row.get("Title", "") if row["PostTypeId"] == 1 else ""
-            warnings = set()
-            if "ClosedDate" in row:
-                warnings |= {"closed", "answers"}
-            if row["Score"] < 0:
-                warnings.add("low")
-            if row["PostTypeId"] == 2 and row.get("ParentId") in closed:
-                warnings.add("answers")
-            texts.append((chosen["owners"].index(owner), warnings, wd.passages_of(title, row["Body"])[0]))
-        owners = len(chosen["owners"])
-        cuts = [("one", n) for n in ONE_OWNER] + [("dealt", p) for p in DEALT]
-        warn = route.word_hashes("\x00warning")
-        totals = {}
+            return slow_count(self.chosen, {("alpha", p["Id"]): p for p in self.posts})
 
-        def filter_of(words, marked=False):
-            return route.Filter([route.word_hashes(w) for w in words] + ([warn] if marked else []))
-
-        def size(words):
-            return (max(8, -(-48 * words // 5)) + 7) // 8 if words else 0
-
-        cards = {}
-
-        def card(cut, part, warning):
-            if (cut, part, warning) not in cards:
-                mine = [t for t in texts if (t[0] % cut[1] if cut[0] == "dealt" else t[0]) == part]
-                held = set().union(set(), *(w for t in mine for w in t[2]))
-                bad = [t for t in mine if warning in t[1]]
-                second = set().union(set(), *(w for t in bad for w in t[2]))
-                title_words = set()
-                for t in bad:
-                    for passage in t[2]:
-                        title_words |= passage
-                cards[cut, part, warning] = (mine, held, bool(bad), second, filter_of(held, bool(bad)),
-                                             filter_of(second), size(len(held) + bool(bad)), size(len(second)))
-            return cards[cut, part, warning]
-
-        for (kind, band), pairs in drawn.items():
-            for place, (a, b) in enumerate(pairs):
-                x, y = collection.words[a], collection.words[b]
-                source = texts[sources[kind, band][place]][0]
-                half = "first" if place < PER_CELL // 2 else "second"
-                for cut in cuts:
-                    n = cut[1]
-                    if cut[0] == "one" and n < owners:
-                        start = min(n * (source // n), owners - n)
-                        world = list(range(start, start + n))
-                    else:
-                        world = list(range(owners if cut[0] == "one" else n))
-                    order = sorted(world, key=lambda p: digest(f"s8t28:order:{x} {y}:{p}"))
-                    for warning in wp.WARNINGS:
-                        of = {p: card(cut, p, warning) for p in world}
-                        answers, passages, files = {}, 0, 0
-                        for p in world:
-                            mine = of[p][0]
-                            holding = [(t, q) for t in mine for q in t[2] if x in q and y in q]
-                            passages += len(holding)
-                            files += sum(1 for t in mine if warning in t[1])
-                            answers[p] = 2 if any(warning in t[1] for t, _ in holding) else 1 if holding else 0
-                        truth = max(answers.values())
-                        hx, hy = route.word_hashes(x), route.word_hashes(y)
-                        for name in wp.CARDS:
-                            lacking = {p for p in world
-                                       if name == "eighth" and digest(f"s8t28:card:{p}") < 16 ** 24 // 8}
-                            if name == "exact":
-                                allows = {p for p in world if x in of[p][1] and y in of[p][1]}
-                                could = {p for p in allows if of[p][2]}
-                                second = {p for p in allows if x in of[p][3] and y in of[p][3]}
-                            else:
-                                allows = {p for p in world if of[p][4].may_hold(hx) and of[p][4].may_hold(hy)}
-                                could = {p for p in allows if of[p][4].may_hold(warn)}
-                                second = {p for p in allows if of[p][3] and of[p][5].may_hold(hx)
-                                          and of[p][5].may_hold(hy)}
-                            allows, could, second = allows | lacking, could | lacking, second | lacking
-                            for away_name in wp.AWAY:
-                                away = {p for p in world if away_name == "tenth"
-                                        and digest(f"s8t28:away:{p}") < 16 ** 24 // 10}
-                                key = (cut[0], n, warning, kind, wd.BANDS[band], name, away_name)
-                                row = totals.setdefault((half, key), {})
-
-                                def put(figure, value):
-                                    row[figure] = row.get(figure, 0) + value
-
-                                put("pairs", 1)
-                                put("passages_with_both", passages)
-                                put("warned_files", files)
-                                put("ordinary", sum(of[p][6] for p in world if p not in lacking))
-                                put("second", sum(of[p][7] for p in world if p not in lacking))
-                                for way, way_kind, way_cards in (
-                                        ("plain", "plain", could), ("proved", "proved", could),
-                                        ("hand", "hand", could), ("proved_second", "proved", second),
-                                        ("hand_second", "hand", second), ("floor", None, could),
-                                        ("floor_second", None, second)):
-                                    for width in (1, 4):
-                                        if way_kind:
-                                            asked, rounds, proved, outcome = simulate(
-                                                order, width, allows, way_cards, answers, away, way_kind)
-                                            figures = (len(asked), len(set(asked)), len(asked) - len(set(asked)),
-                                                       rounds, int(proved), outcome == 0, outcome == 1,
-                                                       outcome == 2, 1)
-                                        else:
-                                            least = cheapest(order, allows, way_cards, answers, away) \
-                                                if len(world) <= 12 else wp_floor(order, allows, way_cards,
-                                                                                   answers, away)
-                                            figures = (0,) * 9 if least is None else (
-                                                least, least, 0, (least + width - 1) // width, 1,
-                                                truth == 0, truth == 1, truth == 2, 1)
-                                        for figure, value in zip(wp.FIGURES, figures):
-                                            put((way, width, figure), int(value))
-        return totals
-
-    def test_every_cell_equals_the_slow_count(self):
-        results = self.counted()
-        slow = self.slow()
-        self.assertEqual(len(results["cells"]), 6 * 3 * 8 * 3 * 2)
+    def holds_every_cell(self, results, slow, wanted=lambda cell: True):
+        seen = 0
         for half in ("first", "second", "cells"):
             for cell in results[half]:
+                if not wanted(cell):
+                    continue
+                seen += 1
                 key = tuple(cell[k] for k in ("cut", "parts", "warning", "kind", "band", "card", "away"))
                 want = [slow[h, key] for h in ("first", "second") if half in (h, "cells")]
                 total = lambda figure: sum(w[figure] for w in want)
@@ -366,6 +424,23 @@ class Count(Base):
                         for figure in wp.FIGURES:
                             self.assertEqual(cell["ways"][way][str(width)][figure], total((way, width, figure)),
                                              (half, key, way, width, figure))
+        self.assertTrue(seen)
+
+    def test_every_cell_equals_the_slow_count(self):
+        results = self.counted()
+        self.assertEqual(len(results["cells"]), 6 * 3 * 8 * 3 * 2)
+        self.holds_every_cell(results, self.slow())
+
+    def test_a_pair_apart_takes_the_world_of_its_first_passage(self):
+        posts = {("alpha", p["Id"]): p for p in self.posts}
+        with self.bands():
+            pairs = own_draw(self.chosen, posts)
+        owner = [self.chosen["owners"].index(o) for _, _, o in self.chosen["texts"]]
+        self.assertTrue([1 for (kind, _), found in pairs.items() if kind == "apart" for _, _, one, two in found
+                         if wp.world_of(("one", 4), owner[one], OWNERS)
+                         != wp.world_of(("one", 4), owner[two], OWNERS)])
+        self.holds_every_cell(self.counted(), self.slow(),
+                              lambda c: (c["kind"], c["cut"]) == ("apart", "one") and c["parts"] < OWNERS)
 
     def test_the_collection_has_what_the_rules_need(self):
         posts = {p["Id"]: p for p in self.posts}
@@ -381,6 +456,12 @@ class Count(Base):
             new = wd.draw(wd.Collection(self.root / "dump", self.chosen, WALK, tag="s8t28"), PER_CELL, tag="s8t28")
             old = wd.draw(wd.Collection(self.root / "dump", self.chosen, WALK), PER_CELL)
         self.assertNotEqual(new, old)
+        posts = {("alpha", p["Id"]): p for p in self.posts}
+        with self.bands():
+            words = wd.Collection(self.root / "dump", self.chosen, WALK, tag="s8t28").words
+            own = own_draw(self.chosen, posts)
+        self.assertEqual({(kind, b): [(words[x], words[y]) for x, y in found] for (kind, b), found in new.items()},
+                         {cell: [(x, y) for x, y, _, _ in found] for cell, found in own.items()})
 
     def test_the_new_pairs_are_drawn_by_the_new_digests(self):
         collection = wd.Collection(self.root / "dump", self.chosen, WALK, tag="s8t28")
@@ -412,6 +493,216 @@ def wp_floor(order, allows, could, answers, away):
             return None
         return len(must) + 1
     return len(must)
+
+
+WARN = "\x00warning"
+TWO_OWNERS = 21                                  # ten in each of two sites, and the dull one
+TWO_SETTINGS = dict(SETTINGS, owners=30)
+
+
+def claiming_words() -> list:
+    """Words of one post whose filter claims the warning word although no file is warned."""
+    words = ["zqall", "zqc0", "zqc1", "zqc2", "zqc3", "zqc4", "zqc5"]
+    warn = route.word_hashes(WARN)
+    for extra in itertools.count():
+        if route.Filter([route.word_hashes(w) for w in words]).may_hold(warn):
+            return words
+        words.append(f"zqf{extra}")
+
+
+def two_sites() -> dict:
+    """{site: posts}. The same numbers stand in both sites; the questions closed in one are
+    open in the other; some posts that are neither question nor answer name a closed
+    question as their parent; one owner has a single post whose filter claims the warning."""
+    out = {}
+    for site, seed, closed_at in (("alpha", 11, 0), ("beta", 12, 4)):
+        chance = random.Random(seed)
+        posts = []
+        closed = [n for n in range(4, 121, 4) if n % 8 == closed_at]
+        for number in range(1, 121):
+            parts = []
+            for _ in range(3):
+                words = [f"zqc{chance.randrange(6)}", f"zqm{chance.randrange(30)}", f"zqr{chance.randrange(700)}",
+                         f"zqs{chance.randrange(100)}", "zqall"]
+                parts.append("<p>" + " ".join(words) + "</p>")
+            question = number % 4 == 0
+            row = told_of.post(number, 11 + number % 10, "".join(parts), score=-1 if number % 13 == 0 else 2,
+                               closed="2023-07" if number in closed else None,
+                               title=f"zqhead{number}" if question else None)
+            if number % 6 == 1:
+                row.update(PostTypeId=5, ParentId=chance.choice(closed))
+            elif not question:
+                row["ParentId"] = 4 * chance.randrange(1, 31)
+            posts.append(row)
+        out[site] = posts
+    body = "<p>" + " ".join(claiming_words()) + "</p>"
+    out["alpha"].append(told_of.post(121, 30, body, score=2))
+    return out
+
+
+class TwoSites(unittest.TestCase):
+    """What one site of questions and answers cannot hold."""
+
+    holds_every_cell = Count.holds_every_cell
+
+    @classmethod
+    def setUpClass(cls):
+        cls.temporary = tempfile.TemporaryDirectory()
+        cls.root = Path(cls.temporary.name)
+        sites = two_sites()
+        told_of.make_dump(cls.root / "dump", sites["alpha"], LINKS)
+        told_of.make_dump(cls.root / "other", sites["beta"], LINKS)
+        (cls.root / "other" / "alpha").rename(cls.root / "dump" / "beta")
+        (cls.root / "cut").mkdir()
+        with contextlib.redirect_stdout(io.StringIO()):
+            cls.chosen = wd.made_cut(cls.root / "dump", cls.root / "cut", TWO_SETTINGS)
+        cls.posts = {(site, p["Id"]): p for site, posts in sites.items() for p in posts}
+        cls.held_out = {tuple(k) for k in cls.chosen["pool"]} | {tuple(s) for s, _ in cls.chosen["pairs"]}
+        with mock.patch.object(wd, "BAND_ONE_IN", BANDS), contextlib.redirect_stderr(io.StringIO()):
+            cls.results = wp.counted(cls.root / "dump", cls.root, TWO_SETTINGS, wp.Clock(False), ONE_OWNER, DEALT,
+                                     PER_CELL, WALK)[0]
+            cls.slow = slow_count(cls.chosen, cls.posts)
+        cls.indexed = [(site, number) for site, number, _ in cls.chosen["texts"]]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.temporary.cleanup()
+
+    def closed_and_read(self):
+        return {k for k, p in self.posts.items() if "ClosedDate" in p and k not in self.held_out}
+
+    def test_a_filter_may_claim_the_warning_word_falsely(self):
+        self.assertEqual(len(self.chosen["owners"]), TWO_OWNERS)
+        self.assertIn(("alpha", 121), self.indexed)
+        dull = [route.word_hashes(w) for w in claiming_words()]
+        self.assertTrue(route.Filter(dull).may_hold(route.word_hashes(WARN)))
+        self.holds_every_cell(self.results, self.slow, lambda c: c["card"] != "exact")
+
+    def test_only_an_answer_takes_its_parents_closing(self):
+        closed = self.closed_and_read()
+        self.assertTrue([1 for site, n in self.indexed if self.posts[site, n]["PostTypeId"] == 5
+                         and (site, self.posts[site, n]["ParentId"]) in closed])
+        self.holds_every_cell(self.results, self.slow, lambda c: c["warning"] == "answers")
+
+    def test_the_parent_is_a_post_of_the_same_site(self):
+        closed = self.closed_and_read()
+        numbers = {n for _, n in closed}
+        self.assertTrue([1 for site, n in self.indexed if self.posts[site, n]["PostTypeId"] == 2
+                         and self.posts[site, n].get("ParentId") in numbers
+                         and (site, self.posts[site, n]["ParentId"]) not in closed])
+        self.holds_every_cell(self.results, self.slow, lambda c: c["warning"] == "answers")
+
+
+class NoCard(unittest.TestCase):
+    def test_one_part_in_eight_has_no_card(self):
+        parts = 400
+        want = [digest(f"s8t28:card:{p}") < 16 ** 24 // 8 for p in range(parts)]
+        # some part lies between one in eight and one in seven
+        self.assertTrue(any(16 ** 24 // 8 <= digest(f"s8t28:card:{p}") < 16 ** 24 // 7 for p in range(parts)))
+        collection = type("C", (), {"owner_of": [0], "texts": 1, "words": ["zqa"], "file_words": [[0]]})()
+        reading = type("R", (), {"warned": {w: set() for w in wp.WARNINGS}})()
+        grain = wp.Grain(collection, reading, parts, {0}, False)
+        self.assertEqual([bool(grain.no_card >> p & 1) for p in range(parts)], want)
+
+
+PAGE_PARTS = (4, 16, 64, 100, 1000, 10000)
+
+
+def made_results(asked) -> dict:
+    """A result with only what `table.md` reads; `asked(half, way, kind, parts, place)` is the
+    parts asked, `place` the number of the deciding cell among the 24."""
+    out = {}
+    for half in ("cells", "first", "second"):
+        cells = []
+        for parts in PAGE_PARTS:
+            for kind in wd.KINDS:
+                for w, warning in enumerate(("closed", "low")):
+                    for b, band in enumerate(wd.BANDS):
+                        for k, card in enumerate(wp.CARDS):
+                            place = (w * 4 + b) * 3 + k
+                            ways = {way: {"1": {"asked": asked(half, way, kind, parts, place)},
+                                          "4": {"asked": 1}} for way in wp.WAYS}
+                            cells.append({"cut": "one", "parts": parts, "warning": warning, "kind": kind,
+                                          "band": band, "card": card, "away": "none", "ways": ways})
+        out[half] = cells
+    return out
+
+
+def speaking(numbers, halves=("cells",)):
+    """Made so that exactly the numbers of parts in `numbers` speak, in the halves given."""
+    def asked(half, way, kind, parts, place):
+        if half in halves and parts in numbers:
+            return {"plain": 100, "proved": 50}.get(way, 90)       # saves, and by hand is dearer
+        return 100                                                  # saves nothing
+    return made_results(asked)
+
+
+def row_in(text):
+    return text.split("## The row of the page's table\n\n")[1].split("\n")[0]
+
+
+class TableFromMadeResults(unittest.TestCase):
+    """`table_of`, on results made so that every half, way and kind differs."""
+
+    PUT_OFF = "No number of parts speaks for it: put off."
+    NOT = "At least one of 4, 16 and 64 speaks for it: not put off by this count."
+    REGISTERED = "Only 100, 1,000 or 10,000 speak for it: put off as it is registered."
+
+    def test_a_speaking_number_of_parts_is_handed_to_the_row(self):
+        for numbers, row in (((), self.PUT_OFF), ((4,), self.NOT), ((16,), self.NOT),
+                             ((100,), self.REGISTERED), ((1000, 10000), self.REGISTERED)):
+            text = wp.table_of(speaking(numbers, ("cells", "first", "second")), PAGE_PARTS)
+            self.assertEqual(row_in(text), row, numbers)
+
+    def test_the_row_is_read_from_all_pairs_and_not_from_a_half(self):
+        for halves, row in ((("cells",), self.NOT), (("first",), self.PUT_OFF), (("second",), self.PUT_OFF),
+                            (("first", "second"), self.PUT_OFF)):
+            self.assertEqual(row_in(wp.table_of(speaking((16,), halves), PAGE_PARTS)), row, halves)
+
+    def test_each_half_stands_in_its_own_line(self):
+        # saving cells and, among them, those where by hand is as good
+        of_half = {"cells": (24, 0), "first": (13, 2), "second": (20, 17)}
+
+        def asked(half, way, kind, parts, place):
+            saving, good = of_half[half]
+            if kind != "together" or way == "plain" or place >= saving:
+                return 100
+            return 50 if way == "proved" or place < good else 90
+
+        text = wp.table_of(made_results(asked), PAGE_PARTS)
+        halves = text.split("## The halves of the pairs")[1].split("\n## ")[0]
+        for parts in PAGE_PARTS:
+            self.assertIn(f"| {parts:,} | first | 13 | 2 | yes |", halves)
+            self.assertIn(f"| {parts:,} | second | 20 | 17 | no |", halves)
+
+    def test_the_tables_of_the_second_dictionary_hold_its_ways(self):
+        ways = list(wp.WAYS)
+
+        def asked(half, way, kind, parts, place):
+            return 100000 * (1 + PAGE_PARTS.index(parts)) + 10000 * ways.index(way) \
+                + 1000 * wd.KINDS.index(kind) + place
+
+        text = wp.table_of(made_results(asked), PAGE_PARTS)
+        for title, kind, proved, hand in (
+                ("pairs apart, ordinary cards", "apart", "proved", "hand"),
+                ("pairs together, the dictionary of the warned files", "together", "proved_second", "hand_second"),
+                ("pairs apart, the dictionary of the warned files", "apart", "proved_second", "hand_second")):
+            section = text.split(f"## Read beside, without a mark: {title}\n")[1].split("\n## ")[0]
+            for parts in PAGE_PARTS:
+                mine = section.split(f"### {parts:,} parts of one owner\n")[1].split("\n### ")[0]
+                rows = [line for line in mine.splitlines() if line.startswith(("| closed |", "| low |"))]
+                self.assertEqual(len(rows), 24)
+                for place, line in enumerate(rows):
+                    want = [f"{asked('cells', way, kind, parts, place):,}" for way in ("plain", proved, hand)]
+                    self.assertEqual([c.strip() for c in line.split("|")[4:7]], want, (title, parts, place))
+
+    def test_the_numbers_of_parts_are_the_pages(self):
+        self.assertEqual(wp.ONE_OWNER, PAGE_PARTS)
+        self.assertEqual(wp.DEALT, (4, 16, 64, 100, 1000))
+        self.assertEqual(wp.run.__defaults__[:2], (wp.ONE_OWNER, wp.DEALT))
+        text = wp.table_of(speaking((64,), ("cells", "first", "second")), wp.ONE_OWNER)
+        self.assertIn("## 64 parts of one owner: the deciding cells", text)
+        self.assertEqual(row_in(text), self.NOT)
 
 
 class Marks(unittest.TestCase):
