@@ -35,6 +35,8 @@ const Kind = struct {
     name: []const u8,
     /// Null: not claimed.
     run: ?Runner = null,
+    /// What a claimed kind is put to, where its name does not say it; printed.
+    asks: []const u8 = "",
     /// For a kind not claimed, the step of docs/vision/tasks/ that brings it.
     step: []const u8 = "",
     /// Vectors the engine is known to answer otherwise: reported, counted as
@@ -44,8 +46,8 @@ const Kind = struct {
 
 /// Every kind the files hold. A kind that is not here fails the run.
 const kinds = [_]Kind{
-    .{ .name = "number", .run = runNumber },
-    .{ .name = "contribution", .run = runContribution },
+    .{ .name = "number", .run = runNumber, .asks = "the compiler's conversion of a count; the engine's reader of a decimal (ops.parseObject); the refusal of an inexact number is the runner's own" },
+    .{ .name = "contribution", .run = runContribution, .asks = "title_field.Bm25Term.contribution, not scoring.bm25Contribution" },
     // `chunkForPath` has no way to be told the owner's `cut_as`.
     .{ .name = "cut", .run = runCut, .known_differences = &.{ "V-CUT-056", "V-CUT-057" } },
     .{ .name = "plan", .step = "A2" },
@@ -369,6 +371,7 @@ const Run = struct {
                 kind.name, tally.count, tally.passed, tally.failed, tally.not_claimed, tally.broken,
             });
             if (kind.run == null) std.debug.print(" step=\"{s}\"", .{kind.step});
+            if (kind.asks.len != 0) std.debug.print(" asks=\"{s}\"", .{kind.asks});
             std.debug.print("\n", .{});
             inline for (@typeInfo(Tally).@"struct".fields) |field| @field(total, field.name) += @field(tally, field.name);
             if (kind.run != null) claimed += tally.count;
