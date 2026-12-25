@@ -7,8 +7,8 @@ invented work, the simulator with a clock of its own and every plain way of sett
 ledger's target: hand, static, schedule, ceiling-low, ceiling-mean and told. No
 controller is written here; the way `controller` (with `simulate(..., controller=...)`)
 is the one place where one would be handed four numbers at the start and then its
-readings. Nothing here uses the 20 registered seeds, and `simulate` refuses them unless
-told otherwise.
+readings. Nothing here uses the 20 registered seeds or the trial's ten: `opened_by` is the
+one place that knows them, and every way into a run asks it.
 
 Every run is decided by its seed (all chance comes from random.Random) and uses only
 integer milliseconds and KiB. There is no thread and no real time in a run. Every number
@@ -22,6 +22,7 @@ import bisect
 import heapq
 import json
 import math
+import os
 import random
 import sys
 from collections import deque, namedtuple
@@ -32,21 +33,35 @@ from fractions import Fraction
 CHOOSE_SEEDS = tuple(range(101, 111))      # ten to choose settings
 JUDGE_SEEDS = tuple(range(111, 121))       # ten to judge
 REGISTERED_SEEDS = CHOOSE_SEEDS + JUDGE_SEEDS
-OPEN_CHOOSING, OPEN_JUDGING = "choosing", "judging"     # the two words that open them
+TRIAL_SEEDS = tuple(range(82001, 82011))   # step 4's trial, a later task's: no mode runs them yet
+OPEN_CHOOSING, OPEN_JUDGING = "choosing", "judging"     # the two words that go with them
 
 
 class Locked(ValueError):
-    """A registered seed, and not the word that opens it."""
+    """A registered seed or one of the trial's, and not what opens it."""
 
 
-def opened_by(seed, word):
-    """The word under which `seed` is used: "" for a seed that is not registered,
-    else `word` where it is the one for that seed. Raises `Locked` where it is not."""
+def opened_by(seed, word, choice=None, cells_=(), ways=()):
+    """The one place that knows the seeds; every way into a run asks it. Returns the word under
+    which `seed` is used: "" for a seed that is neither registered nor the trial's. A choosing
+    seed needs its word. A judging seed needs its word and the written choice (`choice`, the
+    file), whole for the cells and ways asked: the word alone opens nothing. A seed of the trial
+    is opened by nothing here. Raises `Locked` otherwise."""
+    if not isinstance(seed, int):              # 111.5 would draw what 111 draws
+        raise Locked("a seed is a whole number, not %r" % (seed,))
+    if seed in TRIAL_SEEDS:
+        raise Locked("seed %d is one of the trial's: no mode of this program runs it yet" % seed)
     for seeds, its_word in ((CHOOSE_SEEDS, OPEN_CHOOSING), (JUDGE_SEEDS, OPEN_JUDGING)):
         if seed in seeds:
             if word != its_word:
                 raise Locked("seed %d is a registered seed for %s: kept for the registered run, "
                              "and used only with the word %r" % (seed, its_word, its_word))
+            if its_word == OPEN_JUDGING:
+                if choice is None:
+                    raise Locked("seed %d is a registered seed for %s: the word alone opens nothing, "
+                                 "the written choice is needed too" % (seed, its_word))
+                if read_choice(choice, cells_, ways)[1] != CHOOSE_SEEDS:
+                    raise Locked("the choice was not made on the ten choosing seeds: the judging seeds stay shut")
             return its_word
     return ""
 
@@ -732,10 +747,10 @@ class Simulator:
 
     def __init__(self, cell, way, setting=0, seed=1, *, log=False, controller=None, period_ms=1000,
                  phase_ms=PHASE_MS, phases=None, ledger_class=None, route=None, room=None, offered=None,
-                 open_seeds=None):
+                 open_seeds=None, choice=None):
         if way not in ALL_WAYS:
             raise ValueError("no such way: %s" % way)
-        self.opened = opened_by(seed, open_seeds)
+        self.opened = opened_by(seed, open_seeds, choice, (cell,), (way,))
         if controller is not None and way not in (CONTROLLER, CONTROLLER_OFF):
             raise ValueError("a controller has its own way, and no other")
         if controller is None and way == CONTROLLER:
@@ -1035,6 +1050,8 @@ class Simulator:
         self.ledger = self.new_ledger()
         self.open = [None] * self.host.handles
         self.busy = [0] * self.host.handles
+        self.used = [0] * self.host.handles  # it begins as at the start: no handle was used,
+        self.direction = 0                   # and the target has not moved either way
         self.open_count = self.back_running = 0
         self.watch.held = 0
         self.watch.tenant_held = [0] * self.host.tenants
@@ -1264,6 +1281,9 @@ class Simulator:
         elif self.way != "static":
             ledger.target = min(self.target_of(self.now), ledger.ceiling)
             self.target_points.append((self.now, ledger.target))
+            if self.log is not None and self.way == CONTROLLER and not self.now:    # once, at the head
+                self.log.append("S ceiling %d floor %d static %d target %d"
+                                % (ledger.ceiling, self.floor, self.static_value, ledger.target))
             if self.log is not None:
                 self.log.append("T %d %d %d start -" % (self.now, ledger.ceiling, ledger.target))
             if self.way == CONTROLLER:           # four numbers known from the host, and nothing else
@@ -1478,10 +1498,10 @@ def play_back(text, **kw):
     """Run again what the log's header says and compare the whole log, byte for byte.
     True where the same bytes come out; False where the log was changed or cannot be read.
     A log of a registered seed raises `Locked` unless the caller gives the word itself
-    (`open_seeds`): the header's own word opens nothing."""
+    (`open_seeds`) and, for a judging seed, the written choice (`choice`): the header's own
+    word opens nothing. A log of a seed of the trial always raises it."""
     try:
         head = json.loads(text.split("\n", 1)[0][2:])
-        opened_by(head["seed"], kw.get("open_seeds"))
         cell = Cell(*head["cell"])
         _, again = simulate(cell, head["way"], head["setting"], head["seed"], log=True, phase_ms=head["phase_ms"],
                             phases=head["phases"], period_ms=head["period_ms"], **kw)
@@ -1495,7 +1515,7 @@ def play_back(text, **kw):
 # ---------------------------------------------------------------- the grid: choosing, then judging
 
 # Nothing below runs by itself and nothing here has been run with a registered seed. A registered
-# seed still needs its word (`open_seeds`), and a judging seed also a written choice.
+# seed still needs its word (`open_seeds`), and a judging seed also the written choice (`opened_by`).
 
 PLAIN_BEST = ("hand", "schedule", "ceiling-low", "ceiling-mean")      # and `static` where it never passed
 
@@ -1552,7 +1572,13 @@ def settings_of(way):
 def choose(cells_, seeds, path, ways=WAYS + (CONTROLLER,), controller=None, open_seeds=None, **kw):
     """In each cell by itself and for each way, the setting with the most work of people on time,
     summed over the choosing seeds; on a tie the most background work on time, then the first.
-    Written to `path`, a new file, before anything is judged."""
+    Written to `path`, a new file, before anything is judged. Takes the choosing seeds and
+    no other."""
+    check_rival()
+    seeds = tuple(seeds)
+    other = [seed for seed in seeds if seed not in CHOOSE_SEEDS]
+    if other:
+        raise Locked("the choice is made on the choosing seeds and no other: %s" % other)
     cache, choices = {}, []
     for cell in cells_:
         for way in ways:
@@ -1576,13 +1602,20 @@ def choose(cells_, seeds, path, ways=WAYS + (CONTROLLER,), controller=None, open
     return choices
 
 
+_CHOICES = {}                    # a file as read, so that every run of a grid need not parse it again
+
+
 def read_choice(path, cells_, ways):
     """{(cell, way): (setting, fault)} from a written choice that covers every cell and way asked."""
     try:
-        with open(path, encoding="utf-8") as f:
-            held = json.load(f)
-        chosen = {(cell_name(c), way): (setting, fault) for c, way, setting, fault in held["choices"]}
-        seeds = tuple(held["seeds"])
+        stat = os.stat(path)
+        key = (os.fspath(path), stat.st_ino, stat.st_mtime_ns, stat.st_size)
+        if key not in _CHOICES:
+            with open(path, encoding="utf-8") as f:
+                held = json.load(f)
+            _CHOICES[key] = ({(cell_name(c), way): (setting, fault) for c, way, setting, fault in held["choices"]},
+                             tuple(held["seeds"]))
+        chosen, seeds = _CHOICES[key]
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise Locked("no written choice: the judging seeds stay shut (%s)" % error) from None
     missing = [(cell, way) for cell in cells_ for way in ways
@@ -1595,9 +1628,11 @@ def read_choice(path, cells_, ways):
 def judge(cells_, seeds, path, ways=WAYS + (CONTROLLER, CONTROLLER_OFF), controller=None, open_seeds=None, **kw):
     """{cell: {way: [one record for each judging seed] or {"fault": ...}}}, with the settings of the
     choice written at `path`. Without that file nothing is run."""
-    chosen, chose_with = read_choice(path, cells_, ways)
-    if any(s in JUDGE_SEEDS for s in seeds) and chose_with != CHOOSE_SEEDS:
-        raise Locked("the choice was not made on the ten choosing seeds: the judging seeds stay shut")
+    check_rival()
+    seeds = tuple(seeds)
+    chosen = read_choice(path, cells_, ways)[0]
+    for seed in seeds:                       # all of them, before the first run
+        opened_by(seed, open_seeds, path, cells_, ways)
     cache, table = {}, {}
     for cell in cells_:
         row = table[cell] = {}
@@ -1606,7 +1641,7 @@ def judge(cells_, seeds, path, ways=WAYS + (CONTROLLER, CONTROLLER_OFF), control
             if setting is None:
                 row[way] = {"fault": fault}
                 continue
-            got = [shared_record(cache, cell, way, setting, seed, open_seeds=open_seeds,
+            got = [shared_record(cache, cell, way, setting, seed, open_seeds=open_seeds, choice=path,
                                  controller=controller if way in (CONTROLLER, CONTROLLER_OFF) else None, **kw)
                    for seed in seeds]
             bad = [r["fault"] for r in got if "fault" in r] + ([fault] if fault else [])
@@ -1617,9 +1652,16 @@ def judge(cells_, seeds, path, ways=WAYS + (CONTROLLER, CONTROLLER_OFF), control
 # ---------------------------------------------------------------- the registered verdict
 
 RIVAL_99 = "most-on-time"        # VQ-371 as read; the other reading is "shortest". The maintainer may overrule.
+RIVAL_99_READINGS = ("most-on-time", "shortest")
 LOSS_READINGS = ("people", "either class")                        # what "loses" counts: not chosen
 TURN_READINGS = ("every steady run", "all steady runs together")  # "1 in 10 min": not chosen
 ENDLESS = float("inf")
+
+
+def check_rival():
+    """A word in `RIVAL_99` that is neither reading is a fault, said before anything is done."""
+    if RIVAL_99 not in RIVAL_99_READINGS:
+        raise ValueError("RIVAL_99 is %r: the two readings of VQ-371 are %r and %r" % ((RIVAL_99,) + RIVAL_99_READINGS))
 
 
 def deciding(cell):
@@ -1699,6 +1741,7 @@ def rival_99(row):
 
 def lines_of_verdict(table, host, reader, losses, turns_read, where=lambda cell: True):
     """{line: (state, words)} for one host; state: passed, ends, between, "not given" or "no cells"."""
+    check_rival()
     rows = [(c, row) for c, row in table.items() if c.host == host and where(c)]
     ok = [(c, row) for c, row in rows if is_clean(row, CONTROLLER) and best_plain(row) is not None]
     out = {}
@@ -1999,6 +2042,7 @@ def shares_of(records):
 
 def report(table, out=print, reader=None, figures=True):
     """The figures, then the registered verdict, which is the same bytes with and without them."""
+    check_rival()
     if figures:
         out(figures_text(table), end="")
     out(verdict_text(table, reader), end="")
@@ -2023,7 +2067,6 @@ def print_table(out=print):
 # The timing mode (page, "The proposed order of work", step 2): seconds and memory, and nothing of any
 # outcome. Its seeds are used for nothing else.
 TIMING_SEEDS = (81001, 81002, 81003)
-TRIAL_SEEDS = tuple(range(82001, 82011))        # step 4's, a later task's: the timing refuses them
 TIMING_ROOMS = {"never": ("never changing", "never", None, None),
                 "slowed": ("jolts to 50 %, slowed", "jolts", 50, "slowed"),
                 "ended": ("jolts to 50 %, ended", "jolts", 50, "ended")}
@@ -2118,11 +2161,12 @@ def main(argv=None):
     parser.add_argument("--consequence", choices=CONSEQUENCES, default="slowed")
     parser.add_argument("--line", type=int, choices=LINES, default=2)
     parser.add_argument("--setting", type=int, choices=range(4), default=1)
-    parser.add_argument("--seed", type=int, default=7001, help="not one of the 20 registered seeds")
+    parser.add_argument("--seed", type=int, default=7001, help="not a registered seed and not one of the trial's")
     parser.add_argument("--phase-s", type=int, default=PHASE_MS // 1000, help="shorter phases for a smoke run")
     parser.add_argument("--log", action="store_true", help="with --run: print the log instead of the figures")
     parser.add_argument("--play-back", metavar="FILE", help="run a log again and compare the bytes")
     args = parser.parse_args(argv)
+    check_rival()
     grid = cells()
     if args.play_back:
         with open(args.play_back, encoding="utf-8", newline="") as f:
@@ -2158,6 +2202,9 @@ def main(argv=None):
             out, log = simulate(cell, args.run, args.setting, args.seed, phase_ms=args.phase_s * 1000, log=args.log)
         except Fault as fault:
             print("FAULT: %s" % fault)
+            return 1
+        except Locked as locked:
+            print("REFUSED: %s" % locked)
             return 1
         print(log if args.log else json.dumps(out, indent=1, sort_keys=True), end="" if args.log else "\n")
         return 0
