@@ -3,12 +3,14 @@
 ## 0.14.2 (S6-T72; contract 2.13.0 unchanged; patch: a change to tests and test builds only; no API change)
 
 **Nothing a released build does changes.** No answer, format, contract, option,
-default or timing of a released build moves. A test of the engine asked the
+default or timing of a released build moves. Four tests of the engine asked the
 system whether the ranges of a write's scratch files were still mapped, long
 after some of them were given back, when a later mapping may have had their
-addresses; it could fail with the engine right. Test builds now count the
+addresses; such a test could fail with the engine right. Test builds now count the
 living scratch mappings instead, and every scratch range is unmapped through one
-function, which in a released build is the same unmap as before. The natives were
+function, which in a released build is the same unmap as before. The tests no
+longer ask the system whether a range is gone: an unmap that is counted and not
+made would not be seen by them. The natives were
 rebuilt, because the source they are built from changed, and came out byte for
 byte those of 0.14.1; only the source stamp moved.
 
