@@ -38,9 +38,11 @@ files):
   status costs what it did in 0.14.0: with 200 labels, 8.35 ms before the first
   query and 34.33 ms after it, on every call.
 
-For every other root, after a scored query the count comes from that query's
-statistics, as before. A call whose scope hides nothing never took the walk and
-is not changed.
+Otherwise, once a query has loaded the statistics, the count comes from them, as
+before. A query that names no root does not load them where nothing in the index
+requires a label. One root with more than 64 label sets has the lists decoded
+again for every call that hides something, whichever roots it names. A call
+whose scope hides nothing never took the walk and is not changed.
 
 ## 0.14.0 (S6-T27; contract 2.13.0; minor: two optional query fields)
 
