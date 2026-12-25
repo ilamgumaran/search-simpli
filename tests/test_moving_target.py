@@ -984,6 +984,10 @@ class TheVerdict(unittest.TestCase):
         line = mt.lines_of_verdict(table(105, 100, 50), "middle", 19, "people", "every steady run")["99"]
         self.assertEqual(line[0], "passed")                  # VQ-371 as read: not the shortest time
         self.assertIn("shortest of any: 3 over 5 %", line[1])
+        text = mt.verdict_text(table(105, 100, 50), 19)
+        self.assertIn(": controller 105 ms, rival 100 ms, shortest of any plain way 50 ms", text)
+        self.assertIn(": controller endless, rival 100 ms, shortest of any plain way 100 ms",
+                      mt.verdict_text(table(None, 100, 100), 19))
         before = mt.RIVAL_99
         try:
             mt.RIVAL_99 = "shortest"
@@ -1162,6 +1166,12 @@ class TheFiguresBeside(unittest.TestCase):
                       "worst %s: 20.00 %% against 50.00 %%, 50 ms against 100 ms" % worst, text)
         self.assertIn("host middle, all cells: middle cell %s in shares: controller 30.00 %%, best plain (hand) 50.00 %%"
                       % mt.cell_name(deciding_cells(3)[1]), text)
+
+    def test_how_often_the_process_was_ended_is_counted_beside(self):
+        table = whole_table()
+        for row_ in table.values():
+            row_["told"] = [dict(row_["told"][0], ended=2)]
+        self.assertIn("host middle, all cells, told the process was ended 10 times in 5 runs", mt.figures_text(table))
 
     def test_every_run_and_every_group_is_printed(self):
         table = whole_table()

@@ -1789,6 +1789,10 @@ def lines_of_verdict(table, host, reader, losses, turns_read, where=lambda cell:
     return out
 
 
+def endless_or_ms(value):
+    return "endless" if value is None else "%d ms" % value
+
+
 def percent(value):
     if value is None:
         return "-"
@@ -1876,6 +1880,10 @@ def verdict_text(table, reader=None):
                                              " -- ANOTHER VERDICT THAN THE WHOLE"))
         decide = [(c, row) for c, row in rows if deciding(c) and is_clean(row, CONTROLLER)
                   and best_plain(row) is not None]
+        for c, row in decide:                      # VQ-371: the shortest time stands beside the rival's
+            out.append("  99 of 100 in %s: controller %s, rival %s, shortest of any plain way %s" % (
+                cell_name(c), endless_or_ms(time_99(row[CONTROLLER])), endless_or_ms(rival_99(row)),
+                endless_or_ms(shortest_99(row))))
         for name in ("shape", "age", "load", "depth"):
             for value in sorted({getattr(c, name) for c, _ in decide}, key=repr):
                 gain = middle([ratio(total_of(row[CONTROLLER], "on_time_person"),
@@ -1949,6 +1957,8 @@ def figures_text(table):
                            for r in row[way]]
                 if not records:
                     continue
+                out.append("host %s, %s, %s the process was ended %d times in %d runs" % (
+                    host, title, way, total_of(records, "ended"), len(records)))
                 for name in ("person", "background"):
                     out.extend("host %s, %s, %s %s" % (host, title, way, line)
                                for line in figures_of(records, name, host == "large"))
