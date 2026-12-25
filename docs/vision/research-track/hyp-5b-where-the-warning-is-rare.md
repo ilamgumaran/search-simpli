@@ -4,6 +4,8 @@
 
 **Added 24 December 2026, S8-T28:** a small count on a real collection is registered beside this page, [a count before the run](hyp-5b-count-before-the-run.md). It says beforehand which result puts this run off. It changes no word, mark, grid or seed here, and its result is not this page's result. The count that this page calls "still owed" has since been made in part ([S8-T24](../../tasks/S8-T24.md)): it counted what cards rule out, not how many parts a whole question asks.
 
+**Added 24 December 2026, S8-T30:** that count has been run once ([as run](hyp-5b-count-before-the-run.md#as-run)). Its row: at least one of 4, 16 and 64 parts speaks for this run (64 does), so it is **not put off by that count.** That is no result of this page: it stays registered and not run, and its hours are the maintainer's to grant.
+
 **Whose a figure is:** *(seen)* was printed by an earlier run on invented data, by the hand named. *(timed)* is a duration on a Mac (Apple M5 Pro). *(arithmetic)* is worked out from the settings, and no world was drawn for it. *(proposal)* is the author's choice. *(reasoning)* is neither run nor counted.
 
 ## Why a second one
