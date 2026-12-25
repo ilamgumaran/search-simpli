@@ -368,6 +368,12 @@ test "S6-T74: ss_import_json answers SS_ERR_INVALID_ARGUMENT for a model id with
     try s6t74Refused(&.{.{ .json = comptime s6t74Changed("\"embedding_model_id\":\"none\",\"documents\":[{\"id\":\"one\",\"path\":\"a.md\",\"start_line\":1,\"end_line\":1,\"text\":\"a lantern on the harbor wall\",\"vector\":[]", "\"embedding_model_id\":\"a\\nb\",\"documents\":[{\"id\":\"one\",\"path\":\"a.md\",\"start_line\":1,\"end_line\":1,\"text\":\"a lantern on the harbor wall\",\"vector\":[1,0]"), .name = "InvalidIdentifier" }});
 }
 
+// A string given as byte numbers is read by `std.json`; bytes that are not
+// UTF-8 are then refused by the analyzer.
+test "S6-T74: ss_import_json answers SS_ERR_INVALID_ARGUMENT for a text of bytes that are not UTF-8" {
+    try s6t74Refused(&.{.{ .json = comptime s6t74Changed("\"a lantern on the harbor wall\"", "[255,104,105]"), .name = "InvalidUtf8" }});
+}
+
 // The controls stand after a malformed input, so the test fails on the old code.
 test "S6-T74: after a malformed import a content refusal, a directory fault and a good import are as before" {
     const abi = @import("interfaces").abi;
@@ -385,4 +391,11 @@ test "S6-T74: after a malformed import a content refusal, a directory fault and 
     defer std.testing.allocator.free(under_z);
     try std.testing.expectEqual(abi.SS_ERR_IO, abi.ss_import_json(under_z, s6t74_good, s6t74_good.len));
     try std.testing.expectEqual(@as(i64, 1), abi.ss_import_json(dir_z, s6t74_good, s6t74_good.len));
+    // Another writer holds the lock: not a fault of the bytes.
+    var out = try tmp.dir.openDir(std.testing.io, "imp", .{ .iterate = true });
+    defer out.close(std.testing.io);
+    var lease = (try @import("core").lifecycle.tryAcquireWriter(out, std.testing.io)).?;
+    defer lease.release(std.testing.io);
+    try std.testing.expectEqual(abi.SS_ERR_IO, abi.ss_import_json(dir_z, s6t74_good, s6t74_good.len));
+    try std.testing.expectEqualStrings("ss_import_json: WriterBusy", std.mem.span(ss_last_error()));
 }

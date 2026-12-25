@@ -655,6 +655,8 @@ fn importErrorCode(err: anyerror) i64 {
         error.InvalidNumber,
         error.Overflow,
         // The payload's values.
+        // `InvalidUtf8`: a string given as byte numbers that are not UTF-8.
+        error.InvalidUtf8,
         error.UnsupportedFilenamePolicy,
         error.InvalidFilenamePath,
         error.InconsistentLabels,
