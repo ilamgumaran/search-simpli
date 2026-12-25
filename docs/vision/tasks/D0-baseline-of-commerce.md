@@ -1,7 +1,7 @@
 # D0. The baseline of commerce
 
 - **Step:** D0 of the [order of work](../design/order.md)
-- **State:** Proposed, not started
+- **State:** Filed as [S9-T17](../../tasks/S9-T17.md), 25 Dec 2026; the number is in [the baseline of commerce](../../commerce-baseline.md)
 - **Ready:** yes
 - **Depends on:** nothing
 - **Tools first:** T-13, its first half (the maker of D-CAT)
