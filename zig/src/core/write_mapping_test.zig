@@ -288,6 +288,9 @@ test "S6-T37 ruling 17: a write whose allocation fails at each point in turn lea
         var failing = std.testing.FailingAllocator.init(attempt.allocator(), .{ .fail_index = index });
         reached_publish = false;
         mapped_at_publish = false;
+        // S6-T73: a write that fails before it records its ranges leaves the earlier write's here,
+        // which were unmapped long ago: only this write's ranges are asked about.
+        apply.test_write_ranges = .{ &.{}, &.{}, &.{}, &.{}, &.{} };
         const outcome = apply.applyChanges(failing.allocator(), io, prepared.out, third, .{ .keep_generations = 2 });
         if (outcome) |_| {
             // The allocation that was to fail was never asked for: the write is done. Asked in the hook,
@@ -302,7 +305,9 @@ test "S6-T37 ruling 17: a write whose allocation fails at each point in turn lea
                 failed_after_mapping += 1;
                 break;
             };
-            try std.testing.expect(!anyMapped());
+            // S6-T73: asked here only of a write that did not reach the hook. From the hook on, the
+            // publish allocates after the release, and the hook's answer, below, holds the fact.
+            if (!reached_publish) try std.testing.expect(!anyMapped());
             // Whenever the write got as far as the hook, its answer there was: nothing mapped.
             if (reached_publish) try std.testing.expect(!mapped_at_publish);
             // `reached_publish` is set by the hook, just before the publish starts. A failure from there on

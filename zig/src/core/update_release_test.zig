@@ -222,8 +222,10 @@ test "S6-T52 ruling 15 (E3): the previous profile section is mapped whole, not r
         try std.testing.expectError(error.FileNotFound, out.statFile(io, name, .{}));
         const range = apply.test_write_ranges[4];
         try std.testing.expect(range.len != 0);
+        // Unmapped: asked in the hook, right after the release and before the publish
+        // (`profileAtPublish`). Not asked again here (S6-T73): the publish allocates after the
+        // release, so a later mapping may have been given the address.
         try std.testing.expect(!profile_mapped_at_publish);
-        try std.testing.expect(!isMapped(range));
     }
 }
 
