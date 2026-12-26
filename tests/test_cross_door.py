@@ -324,14 +324,40 @@ class FakeDoor(unittest.TestCase):
         return status, out.getvalue()
 
     def test_a_setup_question_with_a_short_answer_ends_the_run_as_incomplete(self):
-        for name, answer, missing in (("no hit", '{"result": {"hits": []}}', "result.hits.0.chunk_id"),
-                                      ("no hits list", '{"result": {}}', "result.hits.0.chunk_id"),
-                                      ("no result", '{"error": {}}', "result.hits.0.chunk_id")):
-            with self.subTest(name):
-                status, text = self.run_tool(f'if sys.argv[1] == "serve":\n    sys.stdin.read()\n    print({answer!r})')
+        chunk, cursor = "result.hits.0.chunk_id", "result.next_cursor"
+        questions = {
+            "tarnish": ("find", {"query": "tarnish"}, chunk),
+            "tarnoz": ("find", {"query": "tarnoz", "principal_labels": ["keepers"]}, chunk),
+            "find cursor": ("find", {"query": "harbor", "page_size": 1}, cursor),
+            "scan cursor": ("scan", {"pattern": "harbor", "page_size": 1}, cursor),
+            "list cursor": ("list_files", {"page_size": 2}, cursor),
+        }
+        null_hit, null_cursor = '{"result": {"hits": [{"chunk_id": null}]}}', '{"result": {"next_cursor": null}}'
+        rows = (("tarnish", "no hit", '{"result": {"hits": []}}'),  # IndexError
+                ("tarnish", "no hits list", '{"result": {}}'),  # KeyError
+                ("tarnish", "no result", '{"error": {}}'),  # KeyError
+                ("tarnish", "hits null", '{"result": {"hits": null}}'),  # TypeError
+                ("tarnish", "an empty line", ""),  # ValueError
+                ("tarnish", "null", null_hit),
+                ("tarnoz", "null", null_hit),
+                ("find cursor", "null", null_cursor),
+                ("scan cursor", "null", null_cursor),
+                ("scan cursor", "no cursor", '{"result": {}}'),
+                ("list cursor", "null", null_cursor),
+                ("list cursor", "no cursor", '{"result": {}}'))
+        good = '{"result": {"hits": [{"chunk_id": "a"}], "next_cursor": "c"}}'
+        for question, name, answer in rows:
+            method, params, missing = questions[question]
+            with self.subTest(f"{question}: {name}"):
+                status, text = self.run_tool(
+                    'if sys.argv[1] == "serve":\n'
+                    '    import json\n'
+                    '    asked = json.loads(sys.stdin.readline())\n'
+                    f'    bad = (asked["method"], asked["params"]) == ({method!r}, {params!r})\n'
+                    f'    print({answer!r} if bad else {good!r})')
                 self.assertEqual(2, status, text)
-                self.assertEqual(f'INCOMPLETE: the setup question find {{"query": "tarnish"}}: the serve door\'s answer '
-                                 f"holds no {missing}", text.splitlines()[-1])
+                self.assertEqual(f"INCOMPLETE: the setup question {method} {json.dumps(params)}: the serve door's "
+                                 f"answer holds no {missing}", text.splitlines()[-1])
 
     def test_only_with_an_id_the_request_file_lacks_is_refused_before_anything_runs(self):
         status, text = self.run_tool('sys.exit("ran")', "--only", "search-lexical,no-such,nor-this")

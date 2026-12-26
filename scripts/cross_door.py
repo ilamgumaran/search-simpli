@@ -1003,7 +1003,7 @@ def run_all(args, requests: list[dict], work: Path, out) -> int:
     context: dict = {"chunk": {}, "cursor": {}}
 
     def ask(method: str, params: dict, *members):
-        """The member at `members` of the result; an answer without it ends the run."""
+        """The text at `members` of the result; an answer without it ends the run."""
         line = session([searchd, "serve", str(made["main"])],
                        [json_bytes({"jsonrpc": "2.0", "id": 1, "method": method, "params": params})], logs, "setup")[0]
         members = ("result", *members)
@@ -1011,6 +1011,8 @@ def run_all(args, requests: list[dict], work: Path, out) -> int:
             value = json.loads(line)
             for member in members:
                 value = value[member]
+            if not isinstance(value, str):
+                raise TypeError
         except (ValueError, KeyError, IndexError, TypeError):
             raise Incomplete(f"the setup question {method} {json.dumps(params)}: the serve door's answer holds no "
                              f"{'.'.join(map(str, members))}") from None
