@@ -1,0 +1,272 @@
+//! S6-T78: the calls a host makes right after an open. A change that leaves a
+//! walk out is held to the engine's own walking path: two handles of one
+//! index, one of them marked as `open` marks a dictionary whose later walk
+//! would refuse it (`Dictionary.later_walk_refuses`), which keeps every walk
+//! and every table. Both are asked the same calls in the same order.
+
+const std = @import("std");
+const abi = @import("interfaces").abi;
+const apply = @import("core").apply;
+const checksum = @import("core").checksum;
+const manifest = @import("core").manifest;
+const lexical_segment = @import("core").lexical_segment;
+const service = @import("operations").service;
+
+const io = std.testing.io;
+
+const file_count = 90;
+const shared_words = [_][]const u8{ "zorv", "plim", "quass", "brindle", "vemt", "glorb", "tarn", "plumbex" };
+/// The last term of the dictionary, the one the damage tests change.
+const last_word = "zzyqaqa";
+
+const Shape = enum {
+    /// No file requires a label.
+    none,
+    /// Every tenth file requires "keys".
+    tenth,
+    /// Every file requires "keys".
+    every,
+    /// Seventy labels, more than one root's statistics hold; every ninth
+    /// file requires none.
+    many,
+
+    fn label(shape: Shape, a: std.mem.Allocator, i: usize) !?[]const u8 {
+        return switch (shape) {
+            .none => null,
+            .tenth => if (i % 10 == 0) "keys" else null,
+            .every => "keys",
+            .many => if (i % 9 == 0) null else try std.fmt.allocPrint(a, "l{d}", .{i % 70}),
+        };
+    }
+};
+
+const Fixture = struct {
+    arena: std.heap.ArenaAllocator,
+    tmp: std.testing.TmpDir,
+    out: std.Io.Dir,
+    path: [:0]const u8,
+
+    fn init(f: *Fixture, shape: Shape) !void {
+        f.arena = .init(std.testing.allocator);
+        f.tmp = std.testing.tmpDir(.{ .iterate = true });
+        try f.tmp.dir.createDir(io, "out", .default_dir);
+        f.out = try f.tmp.dir.openDir(io, "out", .{ .iterate = true });
+        f.path = try std.fmt.allocPrintSentinel(f.arena.allocator(), ".zig-cache/tmp/{s}/out", .{f.tmp.sub_path}, 0);
+        try f.change(shape, 0, file_count);
+    }
+
+    fn deinit(f: *Fixture) void {
+        f.out.close(io);
+        f.tmp.cleanup();
+        f.arena.deinit();
+    }
+
+    /// Publishes a generation that adds files `from` up to `to`.
+    fn change(f: *Fixture, shape: Shape, from: usize, to: usize) !void {
+        const a = f.arena.allocator();
+        var request = std.ArrayList(u8).empty;
+        try request.appendSlice(a, "{\"roots\":[{\"root_id\":\"open\",\"kind\":\"host\"}],\"changes\":[");
+        const encoder = std.base64.standard.Encoder;
+        for (from..to) |i| {
+            var words = std.ArrayList([]const u8).empty;
+            for (shared_words, 0..) |word, j| {
+                if ((i * 7 + j * j) % (j + 2) == 0) try words.append(a, word);
+            }
+            try words.append(a, try std.fmt.allocPrint(a, "solo{d}mek", .{i}));
+            try words.append(a, "caf\u{e9}nu");
+            if (i % 7 == 0) try words.append(a, last_word);
+            const text = try std.mem.join(a, " ", words.items);
+            const encoded = try a.alloc(u8, encoder.calcSize(text.len));
+            _ = encoder.encode(encoded, text);
+            if (i != from) try request.append(a, ',');
+            try request.print(a, "{{\"op\":\"add\",\"root_id\":\"open\",\"path\":\"f{d:0>3}.txt\",\"content_base64\":\"{s}\"", .{ i, encoded });
+            if (try shape.label(a, i)) |label| try request.print(a, ",\"required_labels\":[\"{s}\"]", .{label});
+            try request.append(a, '}');
+        }
+        try request.appendSlice(a, "]}");
+        switch (try apply.applyChanges(a, io, f.out, request.items, .{})) {
+            .ok => {},
+            .failed => |failure| {
+                std.debug.print("{s}\n", .{failure.message});
+                return error.TestUnexpectedResult;
+            },
+        }
+    }
+
+    fn open(f: *Fixture) !*abi.Handle {
+        return abi.ss_open(f.path) orelse error.OpenFailed;
+    }
+};
+
+/// Keeps every walk and table on `handle`, as `open` does for a dictionary
+/// whose later walk would refuse it.
+fn keepEveryWalk(handle: *abi.Handle) void {
+    handle.engine.lexical_index.dictionary.?.later_walk_refuses = true;
+}
+
+const Call = enum { status, roots, roots_keys, roots_two, question, question_keys, question_two, filename_keys, both, named_keys, find, find_keys };
+
+/// The answer of one call, or the words of its refusal.
+fn ask(a: std.mem.Allocator, handle: *abi.Handle, call: Call) ![]const u8 {
+    const words = "zorv plim " ++ last_word;
+    const answer: ?[*:0]u8 = switch (call) {
+        .status => abi.ss_status(handle),
+        .roots => abi.ss_roots(handle, "{}"),
+        .roots_keys => abi.ss_roots(handle, "{\"principal_labels\":[\"keys\"]}"),
+        .roots_two => abi.ss_roots(handle, "{\"principal_labels\":[\"l1\",\"l2\"]}"),
+        .question => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"lexical\"}"),
+        .question_keys => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"lexical\",\"principal_labels\":[\"keys\"]}"),
+        .question_two => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"lexical\",\"principal_labels\":[\"l1\",\"l2\"]}"),
+        .filename_keys => abi.ss_query(handle, "f001", null, 0, 5, "{\"retrieval_mode\":\"lexical\",\"search_field\":\"filename\",\"principal_labels\":[\"keys\"]}"),
+        .both => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"lexical\",\"search_field\":\"both\"}"),
+        .named_keys => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"lexical\",\"roots\":[\"open\"],\"principal_labels\":[\"keys\"]}"),
+        .find => abi.ss_find(handle, "{\"query\":\"zorv\"}"),
+        .find_keys => abi.ss_find(handle, "{\"query\":\"" ++ last_word ++ "\",\"principal_labels\":[\"keys\"]}"),
+    };
+    const json = answer orelse return a.dupe(u8, std.mem.span(abi.ss_last_error()));
+    defer abi.ss_free(json);
+    return a.dupe(u8, std.mem.span(json));
+}
+
+/// Orders of a handle's calls: each kind first at least once, and a status
+/// after each kind of question.
+const orders = [_][]const Call{
+    &.{ .status, .status, .roots, .roots_keys, .roots_two, .status },
+    &.{ .question_keys, .status, .roots, .roots_two, .question, .status, .roots_keys, .find_keys, .find },
+    &.{ .question, .status, .question_keys, .status, .roots_keys },
+    &.{ .find_keys, .status, .roots_two, .find, .question_keys, .question_two, .status },
+    &.{ .find, .find_keys, .status, .filename_keys, .both, .named_keys, .question_two, .status, .roots_two },
+    &.{ .named_keys, .status, .question, .find_keys },
+};
+
+/// Every order answers on a handle as it does on one that keeps every walk.
+fn expectSameAsWalking(f: *Fixture) !void {
+    const a = f.arena.allocator();
+    for (orders, 0..) |order, n| {
+        const handle = try f.open();
+        defer abi.ss_close(handle);
+        const walking = try f.open();
+        defer abi.ss_close(walking);
+        keepEveryWalk(walking);
+        for (order, 0..) |call, k| {
+            const expected = try ask(a, walking, call);
+            const found = try ask(a, handle, call);
+            if (!std.mem.eql(u8, expected, found)) {
+                std.debug.print("order {d}, call {d} ({s}):\n{s}\n{s}\n", .{ n, k, @tagName(call), expected, found });
+                return error.TestUnexpectedResult;
+            }
+        }
+    }
+}
+
+test "S6-T78: every answer is that of a handle that keeps every walk" {
+    for (std.enums.values(Shape)) |shape| {
+        var f: Fixture = undefined;
+        try f.init(shape);
+        defer f.deinit();
+        try expectSameAsWalking(&f);
+    }
+}
+
+test "S6-T78: a scope that sees no passage walks no list" {
+    var f: Fixture = undefined;
+    try f.init(.every);
+    defer f.deinit();
+    const a = f.arena.allocator();
+    const handle = try f.open();
+    defer abi.ss_close(handle);
+    const walks = service.status_list_walks;
+    const status = try ask(a, handle, .status);
+    try std.testing.expect(std.mem.indexOf(u8, status, "\"documents\":0,\"terms\":0,\"postings\":0,") != null);
+    _ = try ask(a, handle, .roots);
+    try std.testing.expectEqual(walks, service.status_list_walks);
+}
+
+/// Changes byte `at` of the lexical section to `value` and makes the
+/// section's checksum and the manifest's good again, so that only the walk
+/// over the lists can refuse.
+fn damage(f: *Fixture, at: usize, value: u8) !void {
+    const a = f.arena.allocator();
+    var metadata = try manifest.decode(try f.out.readFileAlloc(io, "MANIFEST", a, .unlimited));
+    const bytes = try f.out.readFileAlloc(io, metadata.lexical_file, a, .unlimited);
+    bytes[at] = value;
+    const header = lexical_segment.headerLengthOfBytes(bytes);
+    const flags = std.mem.readInt(u16, bytes[10..12], .little);
+    const sum = checksum.compute(checksum.kindOfFlags(flags), bytes[0 .. header - 8], bytes[header..]);
+    std.mem.writeInt(u64, bytes[header - 8 ..][0..8], sum, .little);
+    try f.out.writeFile(io, .{ .sub_path = metadata.lexical_file, .data = bytes });
+    metadata.lexical_checksum = sum;
+    const buffer = try a.alloc(u8, try manifest.encodedLength(metadata));
+    try f.out.writeFile(io, .{ .sub_path = "MANIFEST", .data = try manifest.encode(metadata, buffer) });
+}
+
+const Section = struct { bytes: []const u8, name: []const u8 };
+
+fn lexicalSection(f: *Fixture) !Section {
+    const a = f.arena.allocator();
+    const metadata = try manifest.decode(try f.out.readFileAlloc(io, "MANIFEST", a, .unlimited));
+    return .{ .bytes = try f.out.readFileAlloc(io, metadata.lexical_file, a, .unlimited), .name = metadata.lexical_file };
+}
+
+test "S6-T78: a term that is not UTF-8 is refused as before" {
+    for ([_]Shape{ .tenth, .every, .many }) |shape| {
+        var f: Fixture = undefined;
+        try f.init(shape);
+        defer f.deinit();
+        const a = f.arena.allocator();
+        const section = try lexicalSection(&f);
+        // A term is stored as what differs from the one before it: the last
+        // one, after "zorv", as all but its first byte.
+        const at = std.mem.lastIndexOf(u8, section.bytes, last_word[1..]).?;
+        try damage(&f, at + 2, 0xff);
+        const handle = try f.open();
+        defer abi.ss_close(handle);
+        try std.testing.expect(handle.engine.lexical_index.laterWalkRefuses());
+        for ([_]Call{ .status, .status, .roots }) |call| {
+            const got = try ask(a, handle, call);
+            try std.testing.expect(std.mem.endsWith(u8, got, "InvalidTerm"));
+        }
+        try expectSameAsWalking(&f);
+    }
+}
+
+test "S6-T78: damaged dictionaries answer or refuse as on a handle that keeps every walk" {
+    var opened: usize = 0;
+    var refused_later: usize = 0;
+    for ([_]Shape{ .tenth, .every }) |shape| {
+        var f: Fixture = undefined;
+        try f.init(shape);
+        defer f.deinit();
+        const clean = try lexicalSection(&f);
+        const metadata = try f.out.readFileAlloc(io, "MANIFEST", f.arena.allocator(), .unlimited);
+        // The dictionary section follows the document lengths.
+        const header = lexical_segment.headerLengthOfBytes(clean.bytes);
+        const lengths: usize = @intCast(std.mem.readInt(u64, clean.bytes[32..40], .little));
+        const size: usize = @intCast(std.mem.readInt(u64, clean.bytes[40..48], .little));
+        var at = header + lengths;
+        while (at < header + lengths + size) : (at += 11) {
+            for ([_]u8{ clean.bytes[at] ^ 0x80, 0xc3 }) |value| {
+                if (value == clean.bytes[at]) continue;
+                try f.out.writeFile(io, .{ .sub_path = clean.name, .data = clean.bytes });
+                try f.out.writeFile(io, .{ .sub_path = "MANIFEST", .data = metadata });
+                try damage(&f, at, value);
+                const handle = abi.ss_open(f.path) orelse continue;
+                defer abi.ss_close(handle);
+                opened += 1;
+                const walking = try f.open();
+                defer abi.ss_close(walking);
+                keepEveryWalk(walking);
+                var scratch = std.heap.ArenaAllocator.init(std.testing.allocator);
+                defer scratch.deinit();
+                const a = scratch.allocator();
+                for ([_]Call{ .status, .roots, .question_keys, .status, .question, .find_keys }) |call| {
+                    const expected = try ask(a, walking, call);
+                    try std.testing.expectEqualStrings(expected, try ask(a, handle, call));
+                    if (std.mem.endsWith(u8, expected, "InvalidTerm")) refused_later += 1;
+                }
+            }
+        }
+    }
+    // The set reaches what it is for: indexes that open and are refused later.
+    try std.testing.expect(opened > 0 and refused_later > 0);
+}

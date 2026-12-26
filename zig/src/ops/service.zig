@@ -279,6 +279,10 @@ fn lessThanFileListing(_: void, a: FileListing, b: FileListing) bool {
     return std.mem.order(u8, a.path, b.path) == .lt;
 }
 
+/// S6-T78: how many times `indexStatus` walked the dictionary (counted in
+/// test builds only; always 0 otherwise).
+pub var status_list_walks: usize = 0;
+
 /// S6-T69: whether a posting's document has its bit set.
 fn markedDocument(marked: *const std.DynamicBitSetUnmanaged, posting: postings.Posting) bool {
     return marked.isSet(posting.document_index);
@@ -449,8 +453,12 @@ pub const ScopedService = struct {
         var terms: usize = 0;
         var posting_count: usize = 0;
         var view = try scope.visibleCollection(allocator, index, engine.documents, engine.statistics orelse folder.loadedStatistics(), engine.labeled_documents, mask, resolved.labels);
-        if (view) |*v| {
+        if (view) |*v| count: {
             defer v.deinit(allocator);
+            // S6-T78: a scope that sees no passage has no term and no
+            // posting, so no list is read.
+            if (v.collection.document_count == 0 and !index.laterWalkRefuses()) break :count;
+            if (@import("builtin").is_test) status_list_walks += 1;
             // S6-T48: every term, in order, from a cursor (an encoded
             // dictionary has no array); a list is read only where the view
             // has no statistics row for the term.

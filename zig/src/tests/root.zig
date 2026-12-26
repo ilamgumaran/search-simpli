@@ -77,6 +77,8 @@ pub const profile_service_test = @import("profile_service_test.zig");
 // S6-T64: an open decodes and checksums `MANIFEST` once.
 pub const open_once_test = @import("open_once_test.zig");
 pub const status_counts_test = @import("status_counts_test.zig");
+// S6-T78: the calls right after an open.
+pub const first_calls_test = @import("first_calls_test.zig");
 pub const reload_test = @import("reload_test.zig");
 pub const both_view_test = @import("core").both_view_test;
 pub const field_warnings_test = @import("interfaces").field_warnings_test;
