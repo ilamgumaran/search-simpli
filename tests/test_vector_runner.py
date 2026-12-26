@@ -3,7 +3,7 @@
 
 Its sums are compared with a count of the files made here, and faults planted on
 scratch copies must fail it: the last bit of one vector changed, one kind taken out
-of its table, and fifteen damages in one folder, one for each check of its own. Needs `zig` on PATH; only the explicit
+of its table, and twenty damages in one folder, one for each check of its own. Needs `zig` on PATH; only the explicit
 `SEARCH_SIMPLI_NO_ZIG=1` skips, as in tests/test_cli_process.py."""
 
 from __future__ import annotations
@@ -101,7 +101,7 @@ class VectorRunnerTests(unittest.TestCase):
         self.assertIn("FAULT V-CON-001 (contribution): expected bits 40600001, had 40600000", done.stderr)
         self.assertEqual(sums(done.stderr)["contribution"]["failed"], 1)
 
-    def test_fifteen_damages_in_one_folder_are_each_named(self):
+    def test_twenty_damages_in_one_folder_are_each_named(self):
         folder = self.scratch / "vectors"
         shutil.copytree(VECTORS, folder)
         # A count's last bit; a sign bit; `accepted` turned over, with the bits it then needs.
@@ -124,6 +124,13 @@ class VectorRunnerTests(unittest.TestCase):
         damage(folder, "V-CUT-005", '"expected": {', '"expected": {"note": 1, ')
         damage(folder, "V-TEXT-003", '"kind": "words"', '"kind": "words", "note": 1')
         damage(folder, "V-CON-005", '"rules": ["SPEC-SCORE-06"], ', '')
+        # The other places held to their fields: an expected, a count, a decimal, a file.
+        damage(folder, "V-CON-006", '"expected": {', '"expected": {"note": 1, ')
+        damage(folder, "V-NUM-012", '"input": {', '"input": {"note": 1, ')
+        damage(folder, "V-NUM-013", '"expected": {', '"expected": {"note": 1, ')
+        damage(folder, "V-NUM-005", '"input": {', '"input": {"note": 1, ')
+        (folder / "zy.json").write_text('{"form": 1, "suite": "x", "part": "x", "status": "x", "vectors": [], "note": 1}\n',
+                                        encoding="utf-8")
         (folder / "zz.json").write_text('{"form": 1,\n"vectors": [\n{"id": "V-BAD-001",\noops\n', encoding="utf-8")
         done = run_vectors(REPO, folder)
         self.assertNotEqual(done.returncode, 0)
@@ -143,6 +150,11 @@ class VectorRunnerTests(unittest.TestCase):
             r"passages\.json: V-CUT-005 \(cut\): the vector could not be put to the engine: Malformed$",
             r"words\.json: V-TEXT-003: a vector has exactly six fields$",
             r"scores\.json: V-CON-005: a vector has exactly six fields$",
+            r"scores\.json: V-CON-006 \(contribution\): the vector could not be put to the engine: Malformed$",
+            r"numbers\.json: V-NUM-012 \(number\): the vector could not be put to the engine: Malformed$",
+            r"numbers\.json: V-NUM-013 \(number\): the vector could not be put to the engine: Malformed$",
+            r"numbers\.json: V-NUM-005 \(number\): the vector could not be put to the engine: Malformed$",
+            r"zy\.json: not a file of vectors of form 1$",
             r"zz\.json: not JSON \(\w+\) at line 4; the last vector begun there is V-BAD-001$",
         ]
         for pattern in expected:
