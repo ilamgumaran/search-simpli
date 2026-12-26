@@ -30,13 +30,40 @@ const Shape = enum {
     /// Seventy labels, more than one root's statistics hold; every ninth
     /// file requires none.
     many,
+    /// Every tenth file requires "keys" and "zed", every other fifth "keys".
+    pairs,
+    /// Three sets, met in the order "a", "b", "c".
+    sets,
+    /// Every file but one requires "keys".
+    one,
+    /// Two roots: in "open" one file in ten requires "keys"; in "side" every
+    /// file requires a label of its own, more than the statistics of a root
+    /// hold.
+    two_roots,
 
-    fn label(shape: Shape, a: std.mem.Allocator, i: usize) !?[]const u8 {
+    fn files(shape: Shape) usize {
+        return if (shape == .two_roots) 200 else file_count;
+    }
+
+    fn root(shape: Shape, i: usize) []const u8 {
+        return if (shape == .two_roots and i % 2 == 1) "side" else "open";
+    }
+
+    /// The members of the file's `required_labels`, when it has any.
+    fn labels(shape: Shape, a: std.mem.Allocator, i: usize) !?[]const u8 {
         return switch (shape) {
             .none => null,
-            .tenth => if (i % 10 == 0) "keys" else null,
-            .every => "keys",
-            .many => if (i % 9 == 0) null else try std.fmt.allocPrint(a, "l{d}", .{i % 70}),
+            .tenth => if (i % 10 == 0) "\"keys\"" else null,
+            .every => "\"keys\"",
+            .many => if (i % 9 == 0) null else try std.fmt.allocPrint(a, "\"l{d}\"", .{i % 70}),
+            .pairs => if (i % 10 == 0) "\"keys\",\"zed\"" else if (i % 5 == 0) "\"keys\"" else null,
+            .sets => switch (i % 3) {
+                0 => "\"a\"",
+                1 => "\"b\"",
+                else => "\"c\"",
+            },
+            .one => if (i == 3) null else "\"keys\"",
+            .two_roots => if (i % 2 == 1) try std.fmt.allocPrint(a, "\"s{d}\"", .{i}) else if (i % 20 == 0) "\"keys\"" else null,
         };
     }
 };
@@ -53,7 +80,7 @@ const Fixture = struct {
         try f.tmp.dir.createDir(io, "out", .default_dir);
         f.out = try f.tmp.dir.openDir(io, "out", .{ .iterate = true });
         f.path = try std.fmt.allocPrintSentinel(f.arena.allocator(), ".zig-cache/tmp/{s}/out", .{f.tmp.sub_path}, 0);
-        try f.change(shape, 0, file_count);
+        try f.change(shape, 0, shape.files());
     }
 
     fn deinit(f: *Fixture) void {
@@ -66,7 +93,9 @@ const Fixture = struct {
     fn change(f: *Fixture, shape: Shape, from: usize, to: usize) !void {
         const a = f.arena.allocator();
         var request = std.ArrayList(u8).empty;
-        try request.appendSlice(a, "{\"roots\":[{\"root_id\":\"open\",\"kind\":\"host\"}],\"changes\":[");
+        try request.appendSlice(a, "{\"roots\":[{\"root_id\":\"open\",\"kind\":\"host\"}");
+        if (shape == .two_roots) try request.appendSlice(a, ",{\"root_id\":\"side\",\"kind\":\"host\"}");
+        try request.appendSlice(a, "],\"changes\":[");
         const encoder = std.base64.standard.Encoder;
         for (from..to) |i| {
             var words = std.ArrayList([]const u8).empty;
@@ -80,8 +109,8 @@ const Fixture = struct {
             const encoded = try a.alloc(u8, encoder.calcSize(text.len));
             _ = encoder.encode(encoded, text);
             if (i != from) try request.append(a, ',');
-            try request.print(a, "{{\"op\":\"add\",\"root_id\":\"open\",\"path\":\"f{d:0>3}.txt\",\"content_base64\":\"{s}\"", .{ i, encoded });
-            if (try shape.label(a, i)) |label| try request.print(a, ",\"required_labels\":[\"{s}\"]", .{label});
+            try request.print(a, "{{\"op\":\"add\",\"root_id\":\"{s}\",\"path\":\"f{d:0>3}.txt\",\"content_base64\":\"{s}\"", .{ shape.root(i), i, encoded });
+            if (try shape.labels(a, i)) |labels| try request.print(a, ",\"required_labels\":[{s}]", .{labels});
             try request.append(a, '}');
         }
         try request.appendSlice(a, "]}");
@@ -105,7 +134,7 @@ fn keepEveryWalk(handle: *abi.Handle) void {
     handle.engine.lexical_index.dictionary.?.later_walk_refuses = true;
 }
 
-const Call = enum { status, roots, roots_keys, roots_two, question, question_keys, question_two, question_most, filename_keys, both, named_keys, question_gone, find, find_keys, find_early, vector_keys };
+const Call = enum { status, roots, roots_keys, roots_two, question, question_keys, question_two, question_most, filename_keys, both, named_keys, question_gone, find, find_keys, find_early, vector_keys, question_last };
 
 /// The labels of `Shape.many` but "l18", which the fixture meets last: the
 /// one set past the 64 a handle keeps.
@@ -134,6 +163,7 @@ fn ask(a: std.mem.Allocator, handle: *abi.Handle, call: Call) ![]const u8 {
         .both => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"lexical\",\"search_field\":\"both\"}"),
         .named_keys => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"lexical\",\"roots\":[\"open\"],\"principal_labels\":[\"keys\"]}"),
         .question_gone => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"lexical\",\"roots\":[\"gone\"],\"principal_labels\":[\"keys\"]}"),
+        .question_last => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"lexical\",\"principal_labels\":[\"c\"]}"),
         .find => abi.ss_find(handle, "{\"query\":\"zorv\"}"),
         .vector_keys => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"vector\",\"principal_labels\":[\"keys\"]}"),
         .find_early => abi.ss_find(handle, "{\"query\":\"brindle\",\"principal_labels\":[\"keys\"]}"),
@@ -156,6 +186,7 @@ const orders = [_][]const Call{
     &.{ .question_most, .status, .question },
     &.{ .question_gone, .status, .question_keys },
     &.{ .vector_keys, .status },
+    &.{ .question_last, .status, .question },
 };
 
 /// Every order answers on a handle as it does on one that keeps every walk.
@@ -500,4 +531,75 @@ test "S6-T78: a first status does not wait on a busy handle" {
     try std.testing.expect(handle.folder.defaultCounts() != null);
     try std.testing.expectEqualStrings(expected, try ask(a, handle, .status));
     try std.testing.expectEqual(walks + 1, service.status_list_walks);
+}
+
+test "S6-T78: index_status under named roots and labels is that of a handle that keeps every walk" {
+    const requests = [_]scope.Request{
+        .{},
+        .{ .roots = &.{"open"} },
+        .{ .roots = &.{"side"} },
+        .{ .roots = &.{"gone"} },
+        .{ .principal_labels = &.{"keys"} },
+        .{ .principal_labels = &.{"c"} },
+        .{ .roots = &.{"open"}, .principal_labels = &.{"keys"} },
+        .{},
+    };
+    for (std.enums.values(Shape)) |shape| {
+        var f: Fixture = undefined;
+        try f.init(shape);
+        defer f.deinit();
+        const a = f.arena.allocator();
+        // Before any question, and after one that builds the table.
+        for ([_]bool{ false, true }) |asked| {
+            const handle = try f.open();
+            defer abi.ss_close(handle);
+            const walking = try f.open();
+            defer abi.ss_close(walking);
+            keepEveryWalk(walking);
+            if (asked) {
+                _ = try ask(a, handle, .question);
+                _ = try ask(a, walking, .question);
+            }
+            for (requests, 0..) |request, n| {
+                const expected = try statusOf(a, walking, request);
+                const found = try statusOf(a, handle, request);
+                if (!std.mem.eql(u8, expected, found)) {
+                    std.debug.print("{s}, request {d}:\n{s}\n{s}\n", .{ @tagName(shape), n, expected, found });
+                    return error.TestUnexpectedResult;
+                }
+            }
+        }
+    }
+}
+
+/// What `index_status` counts in the request's scope.
+fn statusOf(a: std.mem.Allocator, handle: *abi.Handle, request: scope.Request) ![]const u8 {
+    const scoped = service.ScopedService{ .service = .{ .engine = handle.engine, .folder = handle.folder } };
+    const status = try scoped.indexStatus(a, request);
+    return std.fmt.allocPrint(a, "documents {d} terms {d} postings {d} files {d}", .{ status.documents, status.terms, status.postings, status.files });
+}
+
+fn gather(handle: *abi.Handle, started: *std.atomic.Value(bool), done: *std.atomic.Value(bool)) void {
+    started.store(true, .release);
+    _ = handle.folder.hidesNothing(null, &.{});
+    done.store(true, .release);
+}
+
+test "S6-T78: the label sets are gathered under the handle's lock" {
+    var f: Fixture = undefined;
+    try f.init(.tenth);
+    defer f.deinit();
+    const handle = try f.open();
+    defer abi.ss_close(handle);
+    const loads = handle.folder.loads;
+    loads.mutex.lockUncancelable(loads.io);
+    var started: std.atomic.Value(bool) = .init(false);
+    var done: std.atomic.Value(bool) = .init(false);
+    const thread = try std.Thread.spawn(.{}, gather, .{ handle, &started, &done });
+    while (!started.load(.acquire)) try io.sleep(.fromMilliseconds(1), .awake);
+    try io.sleep(.fromMilliseconds(200), .awake);
+    const gathered_while_held = done.load(.acquire);
+    loads.mutex.unlock(loads.io);
+    thread.join();
+    try std.testing.expect(!gathered_while_held);
 }
