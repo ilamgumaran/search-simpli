@@ -170,6 +170,17 @@ class Control(unittest.TestCase):
     def test_only_the_first_hundred_are_ranked(self):
         self.assertEqual(script.bm25_rank(["fen"] * 101, "fen"), list(range(1, 101)))
 
+    def test_the_list_is_put_in_order_before_it_is_cut(self):
+        # Each document is shorter than the one before it, so it scores higher:
+        # the last place leads and place 1 is the one left out.
+        documents = ["fen " + "pad " * (101 - n) for n in range(1, 102)]
+        self.assertEqual(script.bm25_rank(documents, "fen"), list(range(101, 1, -1)))
+
+    def test_a_query_word_written_three_times_counts_three_times(self):
+        documents = ["drimmel", "fen"]
+        once = script.bm25_scores(documents, "fen")
+        self.assertAlmostEqual(script.bm25_scores(documents, "fen fen fen")[2], 3 * once[2])
+
 
 class Refusals(Scratch):
     def refusal(self, set_folder, work=None, sentence=""):
@@ -216,7 +227,8 @@ class Refusals(Scratch):
         for kind, rows in cases:
             with self.subTest(kind):
                 folder = write_set(self.tmp / f"set-{kind}", **rows)
-                self.refusal(folder, sentence=f"A value is not a string in {kind} file 1.")
+                self.refusal(folder, work=self.tmp / f"work-{kind}",
+                             sentence=f"A value is not a string in {kind} file 1.")
 
     def test_no_question_has_a_judgement(self):
         self.refusal(write_set(self.tmp / "set", judgements=[]), sentence="No question has a judgement.")
@@ -264,8 +276,9 @@ class Refusals(Scratch):
 
 
 # Answers as `searchd` would, with no hit: it refuses a question that begins
-# with "refuse", and for one that begins with "stray" it gives a hit in a file
-# that was never indexed, named with words of the set.
+# with "refuse" (one that begins with "late" only when asked by `both`), and for
+# one that begins with "stray" it gives a hit in a file that was never indexed,
+# named with words of the set.
 FAKE_ENGINE = """#!/bin/sh
 case "$1" in
     index) ;;
@@ -274,6 +287,7 @@ case "$1" in
     evidence)
         case "$3" in
             refuse*) exit 4 ;;
+            late*) if [ "$5" = both ]; then exit 4; fi; echo '{"evidence": []}' ;;
             stray*) echo '{"evidence": [{"path": "vorlan zqx-doc-a"}]}' ;;
             *) echo '{"evidence": []}' ;;
         esac ;;
@@ -284,16 +298,16 @@ esac
 class WithFakeEngine(Scratch):
     """What needs a whole run but no index: no Zig, so these also run in CI."""
 
-    def run_fake(self, folder, out_json=None):
+    def run_fake(self, folder, out_json=None, fields="content"):
         fake = self.tmp / "fake-searchd"
         fake.write_text(FAKE_ENGINE)
         fake.chmod(0o755)
         return self.call("--set", folder, "--searchd", fake, "--work", self.tmp / "work",
-                         "--out-json", out_json or self.tmp / "out.json", "--fields", "content")
+                         "--out-json", out_json or self.tmp / "out.json", "--fields", fields)
 
-    def refusing(self, count):
-        """A set of seven questions, the first `count` of which the engine refuses."""
-        questions = [{"_id": f"zqx-ask-{n}", "text": f"{'refuse' if n <= count else 'ask'} vorlan"}
+    def refusing(self, count, word="refuse"):
+        """A set of seven questions, the first `count` of which begin with `word`."""
+        questions = [{"_id": f"zqx-ask-{n}", "text": f"{word if n <= count else 'ask'} vorlan"}
                      for n in range(1, 8)]
         return write_set(self.tmp / "set", questions=documents_rows({q["_id"]: q["text"] for q in questions}),
                          judgements=[("zqx-ask-1", "zqx-doc-a")])
@@ -308,6 +322,21 @@ class WithFakeEngine(Scratch):
     def test_six_refused_questions_end_the_run(self):
         folder = self.refusing(6)
         code, out, err = self.run_fake(folder)
+        self.assertEqual(code, 1)
+        self.assertIn("refused more than 5 questions", err)
+        self.assertFalse((self.tmp / "out.json").exists())
+        self.assert_nothing_of_the_set(out + err, folder)
+
+    def test_the_refusal_limit_is_counted_for_each_field(self):
+        # five in each of two fields: ten in all, and the run is made
+        code, out, err = self.run_fake(self.refusing(5), fields="content,both")
+        self.assertEqual((code, err), (0, ""))
+        results = json.loads((self.tmp / "out.json").read_text(encoding="utf-8"))["results"]
+        self.assertEqual([results[f]["totals"]["refused"] for f in ("content", "both")], [5, 5])
+
+    def test_six_refused_in_the_second_field_alone_end_the_run(self):
+        folder = self.refusing(6, word="late")
+        code, out, err = self.run_fake(folder, fields="content,both")
         self.assertEqual(code, 1)
         self.assertIn("refused more than 5 questions", err)
         self.assertFalse((self.tmp / "out.json").exists())

@@ -19,6 +19,7 @@ import tempfile
 import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tests.test_folder_surfaces import build_searchd
 
@@ -294,6 +295,16 @@ class KnownList(unittest.TestCase):
                               "moves nothing here\n", text)
                 self.assertIn("\na step which moves code behind all doors at once is judged by two --answers files, "
                               "one from before and one from after\n", text)
+        # new only by what is no difference of an answer: HTTP, or a question's word
+        for name, extra in (("only --http is new", {"http_differs": ["r"]}),
+                            ("only a word is new", {"logs": [("serve", b"asked about vorbelin")],
+                                                    "words": ["vorbelin"]})):
+            with self.subTest(name):
+                got, text = self.told(**extra)
+                self.assertEqual(1, got, text)
+                self.assertIn("\nnew: 1\n", text)
+                for sentence in ("a fault alike behind every door", "a step which moves code behind all doors"):
+                    self.assertIn(f"\n{sentence}", text)
         _, text = self.told(known=False)
         self.assertIn("give --known the list of known differences, and compare the --answers files of two runs\n", text)
 
@@ -339,6 +350,7 @@ class FakeDoor(unittest.TestCase):
                 ("tarnish", "hits null", '{"result": {"hits": null}}'),  # TypeError
                 ("tarnish", "an empty line", ""),  # ValueError
                 ("tarnish", "null", null_hit),
+                ("tarnish", "a number", '{"result": {"hits": [{"chunk_id": 7}]}}'),
                 ("tarnoz", "null", null_hit),
                 ("find cursor", "null", null_cursor),
                 ("scan cursor", "null", null_cursor),
@@ -362,6 +374,20 @@ class FakeDoor(unittest.TestCase):
     def test_only_with_an_id_the_request_file_lacks_is_refused_before_anything_runs(self):
         status, text = self.run_tool('sys.exit("ran")', "--only", "search-lexical,no-such,nor-this")
         self.assertEqual((2, "INCOMPLETE: --only names no request: 'no-such', 'nor-this'\n"), (status, text))
+
+    def test_an_empty_entry_of_only_is_passed_over(self):
+        asked = []
+
+        def run_all(args, requests, work, out):
+            asked.append([r["id"] for r in requests])
+            return 0
+
+        with mock.patch.object(cross_door, "run_all", run_all):
+            without = self.run_tool("", "--only", "search-lexical")
+            trailing = self.run_tool("", "--only", "search-lexical,")
+        self.assertEqual(without, trailing)
+        self.assertEqual(0, trailing[0], trailing[1])
+        self.assertEqual([["search-lexical"], ["search-lexical"]], asked)
 
 
 @unittest.skipIf(os.environ.get("SEARCH_SIMPLI_NO_ZIG"), "SEARCH_SIMPLI_NO_ZIG")
