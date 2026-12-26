@@ -105,7 +105,18 @@ fn keepEveryWalk(handle: *abi.Handle) void {
     handle.engine.lexical_index.dictionary.?.later_walk_refuses = true;
 }
 
-const Call = enum { status, roots, roots_keys, roots_two, question, question_keys, question_two, filename_keys, both, named_keys, find, find_keys };
+const Call = enum { status, roots, roots_keys, roots_two, question, question_keys, question_two, question_most, filename_keys, both, named_keys, question_gone, find, find_keys, find_early, vector_keys };
+
+/// The labels of `Shape.many` but "l18", which the fixture meets last: the
+/// one set past the 64 a handle keeps.
+const most_labels = blk: {
+    @setEvalBranchQuota(100_000);
+    var list: []const u8 = "\"l0\"";
+    for (1..70) |i| {
+        if (i != 18) list = list ++ std.fmt.comptimePrint(",\"l{d}\"", .{i});
+    }
+    break :blk list;
+};
 
 /// The answer of one call, or the words of its refusal.
 fn ask(a: std.mem.Allocator, handle: *abi.Handle, call: Call) ![]const u8 {
@@ -118,10 +129,14 @@ fn ask(a: std.mem.Allocator, handle: *abi.Handle, call: Call) ![]const u8 {
         .question => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"lexical\"}"),
         .question_keys => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"lexical\",\"principal_labels\":[\"keys\"]}"),
         .question_two => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"lexical\",\"principal_labels\":[\"l1\",\"l2\"]}"),
+        .question_most => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"lexical\",\"principal_labels\":[" ++ most_labels ++ "]}"),
         .filename_keys => abi.ss_query(handle, "f001", null, 0, 5, "{\"retrieval_mode\":\"lexical\",\"search_field\":\"filename\",\"principal_labels\":[\"keys\"]}"),
         .both => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"lexical\",\"search_field\":\"both\"}"),
         .named_keys => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"lexical\",\"roots\":[\"open\"],\"principal_labels\":[\"keys\"]}"),
+        .question_gone => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"lexical\",\"roots\":[\"gone\"],\"principal_labels\":[\"keys\"]}"),
         .find => abi.ss_find(handle, "{\"query\":\"zorv\"}"),
+        .vector_keys => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"vector\",\"principal_labels\":[\"keys\"]}"),
+        .find_early => abi.ss_find(handle, "{\"query\":\"brindle\",\"principal_labels\":[\"keys\"]}"),
         .find_keys => abi.ss_find(handle, "{\"query\":\"" ++ last_word ++ "\",\"principal_labels\":[\"keys\"]}"),
     };
     const json = answer orelse return a.dupe(u8, std.mem.span(abi.ss_last_error()));
@@ -138,6 +153,9 @@ const orders = [_][]const Call{
     &.{ .find_keys, .status, .roots_two, .find, .question_keys, .question_two, .status },
     &.{ .find, .find_keys, .status, .filename_keys, .both, .named_keys, .question_two, .status, .roots_two },
     &.{ .named_keys, .status, .question, .find_keys },
+    &.{ .question_most, .status, .question },
+    &.{ .question_gone, .status, .question_keys },
+    &.{ .vector_keys, .status },
 };
 
 /// Every order answers on a handle as it does on one that keeps every walk.
@@ -239,6 +257,15 @@ test "S6-T78: a term that is not UTF-8 is refused as before" {
         try std.testing.expect(handle.engine.lexical_index.laterWalkRefuses());
         for ([_]Call{ .status, .status, .roots }) |call| {
             const got = try ask(a, handle, call);
+            try std.testing.expect(std.mem.endsWith(u8, got, "InvalidTerm"));
+        }
+        // The first question and the first find, each on a handle of its own,
+        // also by one who sees every record. A vector question reads the term
+        // only for the statistics table.
+        for ([_]Call{ .question, .question_keys, .vector_keys, .find, .find_keys, .find_early }) |call| {
+            const fresh = try f.open();
+            defer abi.ss_close(fresh);
+            const got = try ask(a, fresh, call);
             try std.testing.expect(std.mem.endsWith(u8, got, "InvalidTerm"));
         }
         try expectSameAsWalking(&f);
@@ -386,4 +413,48 @@ test "S6-T78: past the statistics' label sets a status counts by bits after a qu
     try std.testing.expectEqualStrings(try ask(a, walking, .status), late);
     try std.testing.expectEqualStrings(early, late);
     try std.testing.expectEqual(bits, service.status_bit_walks);
+}
+
+fn hasTable(handle: *const abi.Handle) bool {
+    return handle.folder.loadedStatistics() != null;
+}
+
+test "S6-T78: a request that hides nothing builds no statistics table" {
+    for ([_]Shape{ .none, .tenth, .every }) |shape| {
+        var f: Fixture = undefined;
+        try f.init(shape);
+        defer f.deinit();
+        const a = f.arena.allocator();
+        const handle = try f.open();
+        defer abi.ss_close(handle);
+        const calls: []const Call = if (shape == .none)
+            &.{ .find, .question, .filename_keys, .both, .named_keys, .find_keys }
+        else
+            &.{ .find_keys, .question_keys, .filename_keys, .named_keys };
+        for (calls) |call| {
+            _ = try ask(a, handle, call);
+            try std.testing.expect(!hasTable(handle));
+        }
+        if (shape == .none) continue;
+        _ = try ask(a, handle, .question);
+        try std.testing.expect(hasTable(handle));
+    }
+}
+
+test "S6-T78: a request that does not hold every label builds the table" {
+    for ([_]Shape{ .tenth, .every, .many }) |shape| {
+        var f: Fixture = undefined;
+        try f.init(shape);
+        defer f.deinit();
+        const a = f.arena.allocator();
+        for ([_]Call{ .question, .question_two, .question_most, .question_gone, .find }) |call| {
+            // Seventy sets are all held by a holder of all but the last
+            // only where there is no such label.
+            if (call == .question_most and shape != .many) continue;
+            const handle = try f.open();
+            defer abi.ss_close(handle);
+            _ = try ask(a, handle, call);
+            try std.testing.expect(hasTable(handle));
+        }
+    }
 }

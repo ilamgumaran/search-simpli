@@ -140,7 +140,11 @@ pub const Service = struct {
         var engine = service.engine;
         var titled_options = options;
         if (service.folder) |folder| {
-            if (engine.statistics == null and (options.visible_roots != null or (engine.labeled_documents orelse true)))
+            // S6-T78: a request that hides nothing uses no statistics table,
+            // so none is built for it.
+            if (engine.statistics == null and !engine.lexical_index.laterWalkRefuses() and folder.hidesNothing(options.visible_roots, options.principal_labels)) {
+                engine.labeled_documents = false;
+            } else if (engine.statistics == null and (options.visible_roots != null or (engine.labeled_documents orelse true)))
                 engine.statistics = try folder.statistics();
             // S5-T2 (ruling 3): every scoped entry point ranks with the
             // generation's title field, derived at its first lexical query.
@@ -584,7 +588,11 @@ pub const ScopedService = struct {
         // S4-T1: the statistics groups and the position tables (with the
         // validation of the positions and offsets) load at the first find.
         var engine = scoped.service.engine;
-        if (engine.statistics == null) engine.statistics = try folder.statistics();
+        // S6-T78: as `searchKnowledge`, no table for a request that hides
+        // nothing.
+        if (engine.statistics == null and !engine.lexical_index.laterWalkRefuses() and folder.hidesNothing(resolved.mask(), resolved.labels)) {
+            engine.labeled_documents = false;
+        } else if (engine.statistics == null) engine.statistics = try folder.statistics();
         if (engine.position_tables == null) engine.position_tables = try folder.positionTables();
         var scoped_request = request;
         scoped_request.principal_labels = scope_request.principal_labels;
