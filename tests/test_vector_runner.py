@@ -3,7 +3,7 @@
 
 Its sums are compared with a count of the files made here, and faults planted on
 scratch copies must fail it: the last bit of one vector changed, one kind taken out
-of its table, and ten damages in one folder, one for each check of its own. Needs `zig` on PATH; only the explicit
+of its table, and fifteen damages in one folder, one for each check of its own. Needs `zig` on PATH; only the explicit
 `SEARCH_SIMPLI_NO_ZIG=1` skips, as in tests/test_cli_process.py."""
 
 from __future__ import annotations
@@ -101,7 +101,7 @@ class VectorRunnerTests(unittest.TestCase):
         self.assertIn("FAULT V-CON-001 (contribution): expected bits 40600001, had 40600000", done.stderr)
         self.assertEqual(sums(done.stderr)["contribution"]["failed"], 1)
 
-    def test_ten_damages_in_one_folder_are_each_named(self):
+    def test_fifteen_damages_in_one_folder_are_each_named(self):
         folder = self.scratch / "vectors"
         shutil.copytree(VECTORS, folder)
         # A count's last bit; a sign bit; `accepted` turned over, with the bits it then needs.
@@ -118,6 +118,12 @@ class VectorRunnerTests(unittest.TestCase):
         damage(folder, "V-TEXT-002", '"id": "V-TEXT-002"', '"id": "V-TEXT-001"')
         damage(folder, "V-CON-002", '"kind": "contribution"', '"kind": "contribution", "note": 1')
         damage(folder, "V-CON-003", ', "k1": "3f99999a"', '')
+        # A further field in each place that is held to its fields, and a field of the vector gone.
+        damage(folder, "V-CON-004", '"input": {', '"input": {"note": 1, ')
+        damage(folder, "V-CUT-004", '"input": {', '"input": {"note": 1, ')
+        damage(folder, "V-CUT-005", '"expected": {', '"expected": {"note": 1, ')
+        damage(folder, "V-TEXT-003", '"kind": "words"', '"kind": "words", "note": 1')
+        damage(folder, "V-CON-005", '"rules": ["SPEC-SCORE-06"], ', '')
         (folder / "zz.json").write_text('{"form": 1,\n"vectors": [\n{"id": "V-BAD-001",\noops\n', encoding="utf-8")
         done = run_vectors(REPO, folder)
         self.assertNotEqual(done.returncode, 0)
@@ -132,6 +138,11 @@ class VectorRunnerTests(unittest.TestCase):
             r"words\.json: the id V-TEXT-001 stands twice$",
             r"scores\.json: V-CON-002: a vector has exactly six fields$",
             r"scores\.json: V-CON-003 \(contribution\): the vector could not be put to the engine: Malformed$",
+            r"scores\.json: V-CON-004 \(contribution\): the vector could not be put to the engine: Malformed$",
+            r"passages\.json: V-CUT-004 \(cut\): the vector could not be put to the engine: Malformed$",
+            r"passages\.json: V-CUT-005 \(cut\): the vector could not be put to the engine: Malformed$",
+            r"words\.json: V-TEXT-003: a vector has exactly six fields$",
+            r"scores\.json: V-CON-005: a vector has exactly six fields$",
             r"zz\.json: not JSON \(\w+\) at line 4; the last vector begun there is V-BAD-001$",
         ]
         for pattern in expected:

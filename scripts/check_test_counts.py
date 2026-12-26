@@ -171,6 +171,8 @@ _COMMAND = re.compile(r"^error: the following (?:test )?command (?:terminated|ex
 # the test runner's own lines (zig test): `3/4 t.test.oob...thread 1 panic: index out of bounds`
 _RUNNER = re.compile(r"^(?P<n>\d+/\d+) (?P<name>.*?)\.\.\.(?P<rest>.*)$")
 _FAILED_COMMAND = re.compile(r"^failed command: (?P<command>.*)$")
+# a step's line above what it printed; ` w`: it passed and only wrote to standard error
+_TREE = re.compile(r"^ *\+- .*?(?P<passed> w)?$")
 _LIBRARY = ("/lib/std/", "/lib/compiler/", "???")
 # a line that says what failed: std.testing's expected/found and difference lines, a panic, a test
 # runner's FAIL, an error's name, a helper's `unexpected ...`
@@ -242,6 +244,7 @@ def find_failures(text: str, step: str = "", shorten=lambda s: s):
     the failing test step when the output tells it unambiguously."""
     lines = [line.rstrip("\r") for line in text.split("\n")]
     found, unexplained, i, n = [], False, 0, len(lines)
+    passed = False  # the `failed command` to come is a passed step's
 
     def body_from(j):
         k = j
@@ -259,7 +262,11 @@ def find_failures(text: str, step: str = "", shorten=lambda s: s):
     while i < n:
         line = lines[i]
         named, command, runner = _NAMED.match(line), _COMMAND.match(line), _RUNNER.match(line)
-        if named:
+        tree = _TREE.match(line)
+        if tree:
+            passed = bool(tree.group("passed"))
+            i += 1
+        elif named:
             body, i = body_from(i + 1)
             kind = classify(named.group("what"), "\n".join(body))
             header = line[len("error: "):].rstrip(":")
@@ -290,11 +297,11 @@ def find_failures(text: str, step: str = "", shorten=lambda s: s):
                           _block_message(f"test {runner.group('n')} {runner.group('name')}", step, body, shorten)))
             unexplained = False
         elif _FAILED_COMMAND.match(line):
-            if unexplained or not found:
+            if not passed and (unexplained or not found):
                 shown = _FAILED_COMMAND.match(line).group("command")
                 found.append(("failed command", "failed command: a test binary failed",
                               _block_message("failed command: " + shorten(cut(shown, LINE_MAX)), step, [], shorten)))
-            unexplained = False
+            unexplained = passed = False
             i += 1
         else:
             i += 1

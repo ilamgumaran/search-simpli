@@ -261,14 +261,14 @@ class KnownList(unittest.TestCase):
         _, gone, _, by_door, _ = cross_door.compare_known(listed, [], ["serve", "mcp", "cli"], None)
         self.assertEqual(([], {"c": 1}), (gone, by_door))
 
-    def told(self, known=True, http_differs=(), logs=(), words=()) -> tuple:
-        """`report` on one request equal in two doors, against an empty list."""
+    def told(self, known=True, http_differs=(), logs=(), words=(), listed_entries=(), mcp=1) -> tuple:
+        """`report` on one request through two doors, against `listed_entries`."""
         out = io.StringIO()
         with tempfile.TemporaryDirectory() as scratch:
             listed = Path(scratch) / "known.jsonl"
-            listed.write_text("", encoding="utf-8")
+            listed.write_text("".join(json.dumps(e) + "\n" for e in listed_entries), encoding="utf-8")
             args = types.SimpleNamespace(known=str(listed) if known else None, write_known=None, only=None)
-            status = cross_door.report(args, [{"id": "r"}], ["serve", "mcp"], {"r": {"serve": num(1), "mcp": num(1)}},
+            status = cross_door.report(args, [{"id": "r"}], ["serve", "mcp"], {"r": {"serve": num(1), "mcp": num(mcp)}},
                                        list(logs), list(words), list(http_differs), {}, out)
         return status, out.getvalue()
 
@@ -284,10 +284,16 @@ class KnownList(unittest.TestCase):
         self.assertIn("\nnew: 1\n  words of the questions on standard error: serve\n", text)
 
     def test_the_output_says_what_the_list_cannot_show(self):
-        _, text = self.told()
-        self.assertIn("\na fault alike behind every door is not a difference between doors and moves nothing here\n", text)
-        self.assertIn("\na step which moves code behind all doors at once is judged by two --answers files, "
-                      "one from before and one from after\n", text)
+        for moved, status, extra in (("new: 0\ngone: 0", 0, {}), ("new: 1", 1, {"mcp": 2}),
+                                     ("gone: 1", 1, {"listed_entries": entries({"serve": 1, "mcp": 2})})):
+            with self.subTest(moved):
+                got, text = self.told(**extra)
+                self.assertEqual(status, got, text)
+                self.assertIn(f"\n{moved}\n", text)
+                self.assertIn("\na fault alike behind every door is not a difference between doors and "
+                              "moves nothing here\n", text)
+                self.assertIn("\na step which moves code behind all doors at once is judged by two --answers files, "
+                              "one from before and one from after\n", text)
         _, text = self.told(known=False)
         self.assertIn("give --known the list of known differences, and compare the --answers files of two runs\n", text)
 
@@ -303,6 +309,59 @@ class KnownList(unittest.TestCase):
         self.assertEqual({"c", "dart", "serve", "mcp", "cli"},
                          {e["door"] for e in known} | {e["against"] for e in known})
         self.assertNotRegex(KNOWN.read_text(encoding="utf-8"), r"/(Users|home|private|var|tmp)/")
+
+
+class FakeDoor(unittest.TestCase):
+    """The tool in front of a `searchd` that is a small script; no Zig."""
+
+    def run_tool(self, body: str, *extra) -> tuple:
+        with tempfile.TemporaryDirectory() as scratch:
+            fake = Path(scratch) / "searchd"
+            fake.write_text(f"#!{sys.executable}\nimport sys\n{body}\n", encoding="utf-8")
+            fake.chmod(0o755)
+            out = io.StringIO()
+            status = cross_door.main(["--searchd", str(fake), *extra], out=out)
+        return status, out.getvalue()
+
+    def test_a_setup_question_with_a_short_answer_ends_the_run_as_incomplete(self):
+        chunk, cursor = "result.hits.0.chunk_id", "result.next_cursor"
+        questions = {
+            "tarnish": ("find", {"query": "tarnish"}, chunk),
+            "tarnoz": ("find", {"query": "tarnoz", "principal_labels": ["keepers"]}, chunk),
+            "find cursor": ("find", {"query": "harbor", "page_size": 1}, cursor),
+            "scan cursor": ("scan", {"pattern": "harbor", "page_size": 1}, cursor),
+            "list cursor": ("list_files", {"page_size": 2}, cursor),
+        }
+        null_hit, null_cursor = '{"result": {"hits": [{"chunk_id": null}]}}', '{"result": {"next_cursor": null}}'
+        rows = (("tarnish", "no hit", '{"result": {"hits": []}}'),  # IndexError
+                ("tarnish", "no hits list", '{"result": {}}'),  # KeyError
+                ("tarnish", "no result", '{"error": {}}'),  # KeyError
+                ("tarnish", "hits null", '{"result": {"hits": null}}'),  # TypeError
+                ("tarnish", "an empty line", ""),  # ValueError
+                ("tarnish", "null", null_hit),
+                ("tarnoz", "null", null_hit),
+                ("find cursor", "null", null_cursor),
+                ("scan cursor", "null", null_cursor),
+                ("scan cursor", "no cursor", '{"result": {}}'),
+                ("list cursor", "null", null_cursor),
+                ("list cursor", "no cursor", '{"result": {}}'))
+        good = '{"result": {"hits": [{"chunk_id": "a"}], "next_cursor": "c"}}'
+        for question, name, answer in rows:
+            method, params, missing = questions[question]
+            with self.subTest(f"{question}: {name}"):
+                status, text = self.run_tool(
+                    'if sys.argv[1] == "serve":\n'
+                    '    import json\n'
+                    '    asked = json.loads(sys.stdin.readline())\n'
+                    f'    bad = (asked["method"], asked["params"]) == ({method!r}, {params!r})\n'
+                    f'    print({answer!r} if bad else {good!r})')
+                self.assertEqual(2, status, text)
+                self.assertEqual(f"INCOMPLETE: the setup question {method} {json.dumps(params)}: the serve door's "
+                                 f"answer holds no {missing}", text.splitlines()[-1])
+
+    def test_only_with_an_id_the_request_file_lacks_is_refused_before_anything_runs(self):
+        status, text = self.run_tool('sys.exit("ran")', "--only", "search-lexical,no-such,nor-this")
+        self.assertEqual((2, "INCOMPLETE: --only names no request: 'no-such', 'nor-this'\n"), (status, text))
 
 
 @unittest.skipIf(os.environ.get("SEARCH_SIMPLI_NO_ZIG"), "SEARCH_SIMPLI_NO_ZIG")
