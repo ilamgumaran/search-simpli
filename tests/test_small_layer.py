@@ -11,6 +11,7 @@ import json
 import math
 import os
 import random
+import re
 import sys
 import tempfile
 import unittest
@@ -558,6 +559,15 @@ class Marks(unittest.TestCase):
         self.assertEqual(set(out["readings_of_rm3"]), set(script.RM3_VARIANTS))
         self.assertEqual(set(out["readings_of_rm3"]["words-raw"]), {"settings", "the three sets", "the text set"})
 
+    def test_each_reading_of_rm3_is_printed_with_its_own_figures(self):
+        others = {v: (0.001 * n, 0.002 * n) for n, v in enumerate(script.RM3_VARIANTS, 1)}
+        out = judged(others=others)
+        for v, (page, chosen) in others.items():
+            for over in ("the three sets", "the text set"):
+                read = out["readings_of_rm3"][v][over]
+                self.assertAlmostEqual(read[script.PAGE_FORM_LABEL]["mean"], page)
+                self.assertAlmostEqual(read[script.CHOSEN_LABEL]["mean"], chosen)
+
     def harm(self, rises, falls, lost=0, size=99):
         """`rises` and `falls` by 0.4 and `lost` of the last right result, in the text set."""
         text = [0.4] * rises + [-0.4] * falls + [-0.5] * lost
@@ -663,6 +673,17 @@ class Shown(unittest.TestCase):
         question.text = "zorch"
         with mock.patch.object(script, "shown_lists", lambda *_: {}):
             self.assertTrue(script.shown_record(model, question, CHOSEN)[1])
+
+    def test_found_is_held_against_the_first_hundred_of_today_and_not_the_first_ten(self):
+        chunks = [held(f"p{k:02d}", f"plim w{k}w", f"p{k:02d}.md") for k in range(12)]
+        model = script.Model(chunks)
+        order = model.today("plim").order
+        question = script.Question("tamil", "q", "plim", None)
+        question.worth = {order[10]: 1}
+        lists = {"D": [order[10], *order[:9]]}
+        with mock.patch.object(script, "shown_lists", lambda *_: lists):
+            out, _title_only = script.shown_record(model, question, CHOSEN)
+        self.assertEqual((out["D"]["recall10"], out["D"]["found10"], out["D"]["found100"]), (1.0, 0, 0))
 
     def test_the_long_lists_begin_as_the_ten_the_scoring_ranks(self):
         model = script.Model([held(c["id"], c["text"], c["path"]) for c in garage()])
@@ -960,14 +981,25 @@ class Halves(unittest.TestCase):
         self.assertEqual(len(held), 23)
 
 
+PRODUCT_IDS = [str(987650000 + k) for k in range(60)]
+QUERY_IDS = [str(876540000 + k) for k in range(70)]
+
+
+def identifiers_in(written: str) -> set[str]:
+    """The invented commerce identifiers that stand whole in `written`: nine
+    digits that are not a part of a longer number (a time in seconds, say)."""
+    found = re.findall(r"(?<![0-9])(?<![0-9]\.)[0-9]{9}(?![0-9])", written)
+    return set(found) & {*PRODUCT_IDS, *QUERY_IDS}
+
+
 def invented_sets(tmp: Path):
     r = random.Random(5)
     stock = [f"wug{c}{d}" for c in "bcdfg" for d in "aeiou"]
     commerce = tmp / "commerce"
     commerce.mkdir()
-    products = [[str(987650000 + k), f"{r.choice(stock)} {r.choice(stock)}", "Drimmel", "Sprindles",
-                 " ".join(r.choice(stock) for _ in range(12)), ""] for k in range(60)]
-    queries = [[str(876540000 + k), f"{r.choice(stock)} {r.choice(stock)}", "x"] for k in range(70)]
+    products = [[ident, f"{r.choice(stock)} {r.choice(stock)}", "Drimmel", "Sprindles",
+                 " ".join(r.choice(stock) for _ in range(12)), ""] for ident in PRODUCT_IDS]
+    queries = [[ident, f"{r.choice(stock)} {r.choice(stock)}", "x"] for ident in QUERY_IDS]
     labels = [[str(n), q[0], r.choice(products)[0], r.choice(["Exact", "Partial", "Irrelevant"])]
               for n, q in enumerate(queries * 4)]
     for name, rows in (("product.csv", [PRODUCT_COLUMNS, *products]),
@@ -1184,7 +1216,9 @@ class Command(unittest.TestCase):
         self.assertEqual(set(run["shown"]["seconds"]["tamil"]), {"today", "layer_off", "A", "D"})
         self.assertIn("with_a_word_held_only_in_titles", run["shown"]["questions"]["text"])
         self.assertEqual(run["choices"], list(script.CHOICES))
+        self.check_the_marks_stand_at_the_settings_file(run, kept, json.loads(chosen.read_text())["chosen"])
         changed = run["halves_changed_over"]
+        self.assertTrue(changed["note"].startswith("Shown and never judged"))
         swapped = script.merge(kept["every_setting_on_the_judging_halves"], script.GRID)["chosen"]
         self.assertEqual(changed["settings"], {f: c["setting"] for f, c in swapped.items()})
         self.assertEqual(set(changed["on_the_other_halves"]), set(changed["settings"]))
@@ -1194,6 +1228,36 @@ class Command(unittest.TestCase):
             self.assertAlmostEqual(run["shown"]["price_of_the_fence"][name],
                                    lists[f"{name}-unfenced"]["over_the_sets"]["gain"]
                                    - lists[name]["over_the_sets"]["gain"])
+
+    def check_the_marks_stand_at_the_settings_file(self, run, kept, at_file):
+        """Each mark's gain, worked again from the kept table of every setting at
+        the settings of the choosing file (rulings 26 and 30)."""
+        every = [r for r in kept["every_setting_on_the_judging_halves"] if r["answered"]]
+        settings = script.settings_of(script.GRID)
+
+        def gain_of(family, row, sets=SETS):
+            at = settings[family].index(row)
+            means = []
+            for name in sets:
+                gains = [r["values"][family][at] - r["today"] for r in every if r["set"] == name]
+                means.append(math.fsum(gains) / len(gains))
+            return math.fsum(means) / len(means)
+
+        self.assertAlmostEqual(run["candidates"]["A"]["mean"], gain_of("A", at_file["A"]["setting"]))
+        self.assertAlmostEqual(run["candidates"]["D"]["mean"], gain_of("D", at_file["D"]["setting"], ("text",)))
+        for v in script.RM3_VARIANTS:
+            reading = run["readings_of_rm3"][v]
+            for label, row in ((script.PAGE_FORM_LABEL, script.PAGE_FORM),
+                               (script.CHOSEN_LABEL, at_file[f"RM3-{v}"]["setting"])):
+                self.assertAlmostEqual(reading["the three sets"][label]["mean"], gain_of(f"RM3-{v}", row))
+                self.assertAlmostEqual(reading["the text set"][label]["mean"],
+                                       gain_of(f"RM3-{v}", row, ("text",)))
+                if v == script.MARK_VARIANT:
+                    self.assertAlmostEqual(run["rm3"][label]["mean"], gain_of(f"RM3-{v}", row))
+                    self.assertAlmostEqual(run["candidates"]["A"]["rm3"][label]["mean"],
+                                           gain_of(f"RM3-{v}", row))
+                    self.assertAlmostEqual(run["candidates"]["D"]["rm3"][label]["mean"],
+                                           gain_of(f"RM3-{v}", row, ("text",)))
 
     def test_4_the_cost_of_learning_and_of_one_file(self):
         out_file = self.tmp / "cost.json"
@@ -1210,8 +1274,9 @@ class Command(unittest.TestCase):
     def nothing_of_the_sets(self):
         written = self.said + "".join(f.read_text() for f in self.tmp.glob("*.json") if f.name != "judgments.json") \
             + "".join(f.read_text() for f in (self.tmp / "results").glob("*.json"))
-        for secret in [*self.stock, "zqx-", "drimmel", "98765", "87654", "product-", str(self.tmp)]:
+        for secret in [*self.stock, "zqx-", "drimmel", "product-", str(self.tmp)]:
             self.assertNotIn(secret, written.lower())
+        self.assertEqual(identifiers_in(written), set())
 
     def test_3_places(self):
         for argv, what in (
