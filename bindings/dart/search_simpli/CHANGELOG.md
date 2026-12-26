@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.14.4 (S6-T78; contract 2.13.0 unchanged; patch: the work of the first calls after an open; no answer, format or API change)
+
+**The calls right after `ss_open` read the lists less often.** Four changes:
+
+- `ss_status` and `ss_roots` over a scope that sees no passage (the scope with no
+  root and no label, where every file requires a label) read no list. A host
+  that asks for status right after it opens such an index gains.
+- The terms and postings of the scope with no root and no label are counted once
+  a handle; later `ss_status` and `ss_roots` calls of that scope read the kept
+  numbers. A host that polls status gains. The kept counts are those of the
+  generation the handle opened.
+- Where one root has more than 64 label sets, a status after a question counts
+  its passages the way a status before a question does.
+- A content query or `ss_find` of a request that may see every document builds no
+  statistics table. It gains on its first question and its first find, also on an
+  index where no file requires a label. Where the records require more than 64
+  different label sets, the table is built as before.
+
+The last of these has two costs. On a handle that serves a principal who sees
+everything and then one who sees less, the second pays for the table when it
+first asks; the two together pay what they paid before. And after requests only
+by principals who see everything, an `ss_status` or `ss_roots` call over a partly
+hidden scope walks the lists as it does before any question, until something
+builds the table.
+
+No refusal of a damaged index is lost: `ss_open` notes a term that is not UTF-8,
+which the later walks refuse and the open accepts, and on such an index no walk
+and no table is left out. The natives were made again.
+
 ## 0.14.3 (S6-T74, S9-T21; contract 2.13.0 unchanged; patch: the number `ss_import_json` returns for a payload it cannot take; no API change)
 
 **A malformed import is an invalid argument, as `search_simpli.h` says.**

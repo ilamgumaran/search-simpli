@@ -57,7 +57,8 @@
  *          second (it depends on the words asked).
  *          Slower than 0.13.24, said plainly. The first query of a handle
  *          walks the dictionary (the folded-key map, and the scope
- *          statistics where a document carries a label) and is 9 to 94 %
+ *          statistics where a document carries a label; since 0.14.4 only
+ *          where the request may not see every document) and is 9 to 94 %
  *          longer, by the kind of text and call: with a label on one file in
  *          ten 13 to 24-25 ms on natural text and 132-141 to 191-195 ms on
  *          term-heavy files; with no labels 7 to 9 ms and 121-136 to 142-148
@@ -350,7 +351,8 @@ const char *ss_last_error(void);
  * source section (opened, not read, by ss_open), the per-root statistics
  * and the phrase position tables load at their first use (the first
  * ss_read_span, ss_outline or ss_list_files that reads the source; the
- * first scored query; the first ss_find), once per handle: a second thread
+ * first scored query or ss_find of a request that may not see every
+ * document; the first ss_find), once per handle: a second thread
  * calling during a load waits for it. A damaged source section therefore
  * fails that first read, not ss_open (ss_status says "source":
  * "unverified" until then); damaged positions fail the first ss_find with
