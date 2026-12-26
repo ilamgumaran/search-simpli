@@ -72,6 +72,13 @@ pub const Index = struct {
         return if (index.dictionary) |d| d.posting_count else index.postings.len;
     }
 
+    /// S6-T78: whether a walk of this dictionary after the open would refuse
+    /// it (`Dictionary.later_walk_refuses`). Where it does, no walk and no
+    /// statistics table is left out, so that every refusal stays.
+    pub fn laterWalkRefuses(index: Index) bool {
+        return if (index.dictionary) |d| d.later_walk_refuses else false;
+    }
+
     /// The buffer length a reader of term text needs (0: none, decoded).
     pub fn termBufferLength(index: Index) usize {
         return if (index.dictionary) |d| d.max_term else 0;
@@ -786,6 +793,10 @@ const cache_unit_bytes: usize = 64;
 const cache_record_bytes: usize = std.mem.alignForward(usize, @sizeOf(Cache.Entry), @alignOf(Posting));
 
 pub const Dictionary = struct {
+    /// S6-T78: a term is not UTF-8. The open accepts such a dictionary and
+    /// the term cursor of a later walk refuses it (`InvalidTerm`); the open
+    /// notes it here and refuses nothing.
+    later_walk_refuses: bool = false,
     io: std.Io,
     /// The allocator of the table, the first-term text and the cache; used
     /// only under `cache.mutex` after the open (so it need not be thread
