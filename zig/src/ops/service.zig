@@ -282,6 +282,8 @@ fn lessThanFileListing(_: void, a: FileListing, b: FileListing) bool {
 /// S6-T78: how many times `indexStatus` walked the dictionary (counted in
 /// test builds only; always 0 otherwise).
 pub var status_list_walks: usize = 0;
+/// S6-T78: how many of those walks marked the visible passages in a bit each.
+pub var status_bit_walks: usize = 0;
 
 /// S6-T69: whether a posting's document has its bit set.
 fn markedDocument(marked: *const std.DynamicBitSetUnmanaged, posting: postings.Posting) bool {
@@ -473,7 +475,12 @@ pub const ScopedService = struct {
                 const text = try index.allocTermBuffer(allocator);
                 defer allocator.free(text);
                 var cursor = try index.cursorFrom(0, text);
-                if (v.statistics == null and index.dictionary != null) {
+                // S6-T78: a table that left some root's documents to be
+                // counted one by one has every list read too, so it is read
+                // the same way.
+                const by_bits = if (v.statistics) |stats| stats.exact_documents.len != 0 and !index.laterWalkRefuses() else true;
+                if (by_bits and index.dictionary != null) {
+                    if (@import("builtin").is_test) status_bit_walks += 1;
                     // S6-T69: before the first scored query every list is read.
                     // Which passages the scope sees is asked once of each, one
                     // bit, and each list is counted as it is decoded, none

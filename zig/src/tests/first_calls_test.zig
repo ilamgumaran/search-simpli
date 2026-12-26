@@ -345,3 +345,31 @@ test "S6-T78: a generation published beneath a handle leaves its counts its own"
     keepEveryWalk(walking);
     try std.testing.expectEqualStrings(try ask(a, walking, .status), after);
 }
+
+test "S6-T78: past the statistics' label sets a status counts by bits after a question too" {
+    var f: Fixture = undefined;
+    try f.init(.many);
+    defer f.deinit();
+    const a = f.arena.allocator();
+    const walking = try f.open();
+    defer abi.ss_close(walking);
+    keepEveryWalk(walking);
+    const before = try f.open();
+    defer abi.ss_close(before);
+    const after = try f.open();
+    defer abi.ss_close(after);
+
+    var bits = service.status_bit_walks;
+    const early = try ask(a, before, .status);
+    try std.testing.expectEqual(bits + 1, service.status_bit_walks);
+    _ = try ask(a, after, .question);
+    try std.testing.expect(after.folder.loadedStatistics().?.exact_documents.len != 0);
+    bits = service.status_bit_walks;
+    const late = try ask(a, after, .status);
+    try std.testing.expectEqual(bits + 1, service.status_bit_walks);
+    _ = try ask(a, walking, .question);
+    bits = service.status_bit_walks;
+    try std.testing.expectEqualStrings(try ask(a, walking, .status), late);
+    try std.testing.expectEqualStrings(early, late);
+    try std.testing.expectEqual(bits, service.status_bit_walks);
+}
