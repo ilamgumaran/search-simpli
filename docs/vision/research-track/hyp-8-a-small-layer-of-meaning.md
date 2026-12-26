@@ -120,6 +120,8 @@ The weaker match must never push down a passage that holds what was asked.
 
 **Values:** `λ` = 0.3, 0.5, 0.7; `K` = 2, 4; `w` = 1, 4; count or PPMI; `f` = 0.4, 0.6; guard on or off; three fences. *(288)*
 
+*Made exact on 26 December 2026 by the orchestrator, after the first step's result and before a line of B is written or a figure of B exists ([S8-T37](../../tasks/S8-T37.md), ruling 14).* The guard reads at most 50 different texts that hold both `t` and another word of the question (a member of that word's group counts as it), evenly spaced by identifier; it passes only on a text it read. A context that more than 1,000 words within the limits have is skipped, and then a word's 200 commonest are taken (ties: higher count, smaller neighbour by bytes, left before right). PPMI's sums are those of the table so cut. A context is common to two words only where it weighs more than 0 in both. A question's word brings the neighbours of its own folded form alone. No member of the question's own words stands in, and none is replaced by the next likest.
+
 **Short marks, shown only:** the same lists pressed by signed hashing into 64, 128 or 256 numbers. How often do they name other neighbours than the exact lists?
 
 | | |
@@ -140,6 +142,8 @@ The weaker match must never push down a passage that holds what was asked.
 *For endings, as in Tamil. A shared beginning alone joins too much; company alone, too little.*
 
 **Rule:** word `t` stands in for `q` if (1) both begin with the same letters, at least 3 and at least 60 % of the shorter word, a letter being what a reader sees as one, with its marks; (2) they are not in one group already; (3) of the 20 strongest neighbours of each by A's *share* (`u` = 2, both words left out), at least `h` are the same. Of those that pass (1) and (2), only the 10 in most passages are looked at, and 50 passages are read for each. Strength 1. Then step 5 of A with *best*.
+
+*Made exact on 26 December 2026 by the orchestrator, after the first step's result and before a line of C is written or a figure of C exists ([S8-T37](../../tasks/S8-T37.md), ruling 15).* The 20 strongest neighbours are those with the greatest `a` of A's *share*, above 0, ties to the smaller word by its bytes. The beginning is compared between the question's word as the analyser folds it and the dictionary's words. For each of the 10, the 50 passages hold that word itself and are sampled as A samples. C0 is C without (3) and nothing else. No member of the question's own words stands in.
 
 **Values:** `λ` = 0.3, 0.5, 0.8; `h` = 1, 3; three fences. *(18)* **Its own rival, C0:** the same without (3), a plain cut to the beginning. *(9)* C is worth nothing if C0 does as well.
 
