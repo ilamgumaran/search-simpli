@@ -80,7 +80,8 @@ class SearchSimpliBindings {
   /// and the phrase position tables load at their first use (the first
   /// ss_read_span, ss_outline or ss_list_files that reads the source; the
   /// first scored query or ss_find of a request that may not see every
-  /// document; the first ss_find), once per handle: a second thread
+  /// document, or the first ss_folder_profile; the first ss_find), once per
+  /// handle: a second thread
   /// calling during a load waits for it. A damaged source section therefore
   /// fails that first read, not ss_open (ss_status says "source":
   /// "unverified" until then); damaged positions fail the first ss_find with

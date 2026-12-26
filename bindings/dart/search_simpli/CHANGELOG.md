@@ -10,20 +10,26 @@
 - The terms and postings of the scope with no root and no label are counted once
   a handle; later `ss_status` and `ss_roots` calls of that scope read the kept
   numbers. A host that polls status gains. The kept counts are those of the
-  generation the handle opened.
+  generation the handle opened. A first `ss_status` or `ss_roots` on a handle
+  busy with another call does not wait for it: it keeps no counts and costs what
+  it did.
 - Where one root has more than 64 label sets, a status after a question counts
   its passages the way a status before a question does.
 - A content query or `ss_find` of a request that may see every document builds no
-  statistics table. It gains on its first question and its first find, also on an
-  index where no file requires a label. Where the records require more than 64
-  different label sets, the table is built as before.
+  statistics table. It gains on its first question and its first find; also on an
+  index where no file requires a label, there its first find. Where the records
+  require more than 64 different label sets, the table is built as before.
 
-The last of these has two costs. On a handle that serves a principal who sees
+The last of these has costs. On a handle that serves a principal who sees
 everything and then one who sees less, the second pays for the table when it
 first asks; the two together pay what they paid before. And after requests only
 by principals who see everything, an `ss_status` or `ss_roots` call over a partly
 hidden scope walks the lists as it does before any question, until something
-builds the table.
+builds the table. A folder profile (`ss_folder_profile`, `folder_profile`)
+builds the table for every caller, so after a question by one who sees
+everything its first call pays for the table; the two together pay what they
+paid before. And with exactly 64 label sets, the first question of one who sees
+less costs about 2 ms more, once a handle (26.04 to 27.75 ms on 15,000 files).
 
 No refusal of a damaged index is lost: `ss_open` notes a term that is not UTF-8,
 which the later walks refuse and the open accepts, and on such an index no walk
