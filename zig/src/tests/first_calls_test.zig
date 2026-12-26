@@ -603,3 +603,41 @@ test "S6-T78: the label sets are gathered under the handle's lock" {
     thread.join();
     try std.testing.expect(!gathered_while_held);
 }
+
+const first_questions = [_]Call{ .question_last, .question, .question_keys };
+
+fn askFirst(handle: *abi.Handle, expected: *const [first_questions.len][]const u8, go: *std.atomic.Value(bool), wrong: *std.atomic.Value(u32), slot: usize, stagger: bool) void {
+    while (!go.load(.acquire)) std.atomic.spinLoopHint();
+    // A late thread arrives while an early one may still be gathering.
+    if (stagger and slot != 0) io.sleep(.fromMilliseconds(@intCast(slot * 2)), .awake) catch {};
+    for (0..first_questions.len) |i| {
+        const k = (slot + i) % first_questions.len;
+        var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+        defer arena.deinit();
+        const got = ask(arena.allocator(), handle, first_questions[k]) catch "";
+        if (!std.mem.eql(u8, expected[k], got)) _ = wrong.fetchAdd(1, .monotonic);
+    }
+}
+
+test "S6-T78: threads asking a handle's first questions at once answer as one does" {
+    var f: Fixture = undefined;
+    try f.init(.sets);
+    defer f.deinit();
+    const a = f.arena.allocator();
+    const walking = try f.open();
+    defer abi.ss_close(walking);
+    keepEveryWalk(walking);
+    var expected: [first_questions.len][]const u8 = undefined;
+    for (&expected, first_questions) |*answer, call| answer.* = try ask(a, walking, call);
+    var wrong: std.atomic.Value(u32) = .init(0);
+    for (0..40) |round| {
+        const handle = try f.open();
+        defer abi.ss_close(handle);
+        var go: std.atomic.Value(bool) = .init(false);
+        var threads: [8]std.Thread = undefined;
+        for (&threads, 0..) |*thread, slot| thread.* = try std.Thread.spawn(.{}, askFirst, .{ handle, &expected, &go, &wrong, slot, round % 2 == 1 });
+        go.store(true, .release);
+        for (threads) |thread| thread.join();
+    }
+    try std.testing.expectEqual(@as(u32, 0), wrong.load(.monotonic));
+}
