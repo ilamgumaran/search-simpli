@@ -240,7 +240,7 @@ The comment ends: local correctness, the evidence contract and cheap measuring c
 
 ## What this agreement is worth
 
-The comment's author and this page's are likely models of one family. That we agree is worth little. The quoted places, the arithmetic and the wrong rules tried on the five cases are worth more, since anyone can do them again.
+The comment's author and this page's may be models of one kind. If they are, that we agree is worth little. The quoted places, the arithmetic and the wrong rules tried on the five cases are worth more, since anyone can do them again.
 
 **Not checked:** the comment's own run of the five cases; the check run on GitHub that it names (the orchestrator read it, we did not); whether it read the pages whole.
 
