@@ -2080,16 +2080,19 @@ def refuse_for_timing(seeds):
         raise Locked("the timing takes no registered seed and none of the trial's: %s" % bad)
 
 
-def time_group(host, room, seeds, phase_ms):
-    """In a process of its own: every load and plain way of one host and room, each seed. Only the
-    number of runs, their seconds and the largest memory of the process come out."""
+def time_group(host, room, seeds, phase_ms, bg=TIMING_BG):
+    """In a process of its own: every load and plain way of one host, room and share of background
+    work, each seed. Only the number of runs, their seconds and the largest memory of the process
+    come out."""
     import resource
     import time
     refuse_for_timing(seeds)
+    if bg not in BG_SHARES:
+        raise ValueError("a share of background work of %r %% is not one of the grid's: %s" % (bg, BG_SHARES))
     _, shape, depth, consequence = TIMING_ROOMS[room]
     runs, seconds = 0, 0.0
     for load in LOADS:
-        cell = Cell(host, shape, depth, 0, load, TIMING_BG, consequence, TIMING_LINE)
+        cell = Cell(host, shape, depth, 0, load, bg, consequence, TIMING_LINE)
         for way in WAYS:
             for seed in seeds:
                 began = time.perf_counter()
@@ -2101,21 +2104,26 @@ def time_group(host, room, seeds, phase_ms):
             "peak_bytes": peak if sys.platform == "darwin" else peak * 1024}
 
 
-def group_in_a_child(host, room, seeds, phase_ms):
+def group_in_a_child(host, room, seeds, phase_ms, bg=TIMING_BG):
     import subprocess
     done = subprocess.run([sys.executable, __file__, "--time-group", host, room, "--seeds",
-                           ",".join(map(str, seeds)), "--phase-s", str(phase_ms // 1000)],
+                           ",".join(map(str, seeds)), "--phase-s", str(phase_ms // 1000), "--bg", str(bg)],
                           stdout=subprocess.PIPE, check=True, universal_newlines=True)
     return json.loads(done.stdout)
 
 
-def arithmetic(means, out=print):
-    """The hours of the registered grid from the mean seconds of a run, {host: {room: seconds}}."""
+def runs_of_the_grid():
+    """The runs the registered grid asks: of the plain ways, of the controller, with it off, and all."""
     distinct = len({work_key(c) for c in cells()})
     plain = distinct * len(WAYS) * (len(SETTINGS["told"]) * len(CHOOSE_SEEDS) + len(JUDGE_SEEDS))
     controlled = len(cells()) * (len(SETTINGS[CONTROLLER]) * len(CHOOSE_SEEDS) + len(JUDGE_SEEDS))
     off = distinct * len(JUDGE_SEEDS)
-    every = plain + controlled + off
+    return plain, controlled, off, plain + controlled + off
+
+
+def arithmetic(means, out=print):
+    """The hours of the registered grid from the mean seconds of a run, {host: {room: seconds}}."""
+    plain, controlled, off, every = runs_of_the_grid()
     out("{:,} cells: {:,} runs of the six plain ways, {:,} of the controller, {:,} with it off = {:,} runs "
         "(arithmetic)".format(len(cells()), plain, controlled, off, every))
     flat = [value for rooms in means.values() for value in rooms.values()]
@@ -2143,12 +2151,61 @@ def timing(hosts=tuple(HOSTS), seeds=TIMING_SEEDS, phase_ms=PHASE_MS, out=print,
     return means
 
 
+def shares_arithmetic(means, out=print):
+    """The hours of the registered grid said three ways from the mean seconds of a run,
+    {share: {host: {room: seconds}}}: at the share of `--time` alone, at the plain mean over the
+    shares, and with rooms and shares weighed as the grid has them."""
+    every = runs_of_the_grid()[3]
+    for share, hosts in means.items():
+        values = [value for rooms in hosts.values() for value in rooms.values()]
+        out("at a share of %d %%: a mean of %.3f s a run over the hosts and rooms (arithmetic)"
+            % (share, sum(values) / len(values)))
+    out("at a share of %d %% alone, as `--time` says it (arithmetic):" % TIMING_BG)
+    arithmetic(means[TIMING_BG], out)
+    flat = [value for hosts in means.values() for rooms in hosts.values() for value in rooms.values()]
+    mean = sum(flat) / len(flat)
+    out("at a mean of %.3f s a run over the %d shares: %.0f h of one core (arithmetic)"
+        % (mean, len(means), every * mean / 3600))
+    at_share = dict.fromkeys(means, 0)
+    for c in cells():
+        at_share[c.bg] += 1
+    total = sum(at_share.values())
+    weighed = 0.0
+    for share, hosts in means.items():
+        of_share = sum(sum(rooms[r] * n for r, n in GRID_ROOMS.items()) / sum(GRID_ROOMS.values())
+                       for rooms in hosts.values()) / len(hosts)
+        weighed += of_share * at_share[share] / total
+    counted = ", ".join("{:,} at {} %".format(n, share) for share, n in at_share.items())
+    out("at {:.3f} s a run, rooms and shares weighed as the grid has them (never {}, slowed {}, ended {} of {}; "
+        "of {:,} cells {}): {:.0f} h of one core (arithmetic)".format(
+            weighed, *GRID_ROOMS.values(), sum(GRID_ROOMS.values()), total, counted, every * weighed / 3600))
+
+
+def time_shares(hosts=tuple(HOSTS), seeds=TIMING_SEEDS, phase_ms=PHASE_MS, out=print, run_group=group_in_a_child):
+    """`timing` at every share of background work of the grid: seconds and the largest memory for
+    each host, consequence and share, then the arithmetic. Nothing of any outcome."""
+    refuse_for_timing(seeds)
+    means = {share: {host: {} for host in hosts} for share in BG_SHARES}
+    for host in hosts:
+        for room, (title, *_) in TIMING_ROOMS.items():
+            for share in BG_SHARES:
+                got = run_group(host, room, seeds, phase_ms, share)
+                means[share][host][room] = got["seconds"] / got["runs"]
+                out("host %s, %s, share %d %%: %d runs, %.1f s in all, %.3f s a run, largest memory %.0f MiB"
+                    % (host, title, share, got["runs"], got["seconds"], means[share][host][room],
+                       got["peak_bytes"] / 2 ** 20))
+    shares_arithmetic(means, out)
+    return means
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--table", action="store_true", help="print the invented table")
     parser.add_argument("--cells", action="store_true", help="list the 9,000 cells")
     parser.add_argument("--time", action="store_true",
                         help="seconds and memory alone: seeds %d to %d" % (TIMING_SEEDS[0], TIMING_SEEDS[-1]))
+    parser.add_argument("--time-shares", action="store_true",
+                        help="as --time, at every share of background work of the grid")
     parser.add_argument("--time-group", nargs=2, metavar=("HOST", "ROOM"), help=argparse.SUPPRESS)
     parser.add_argument("--seeds", help=argparse.SUPPRESS)
     parser.add_argument("--run", choices=WAYS, help="one run of one way in one cell")
@@ -2185,10 +2242,13 @@ def main(argv=None):
     if args.time:
         timing(phase_ms=args.phase_s * 1000)
         return 0
+    if args.time_shares:
+        time_shares(phase_ms=args.phase_s * 1000)
+        return 0
     if args.time_group:
         seeds = tuple(int(x) for x in args.seeds.split(",")) if args.seeds else TIMING_SEEDS
         try:
-            got = time_group(args.time_group[0], args.time_group[1], seeds, args.phase_s * 1000)
+            got = time_group(args.time_group[0], args.time_group[1], seeds, args.phase_s * 1000, args.bg)
         except Locked as locked:
             print("REFUSED: %s" % locked)
             return 1
