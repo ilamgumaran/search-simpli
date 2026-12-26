@@ -28,14 +28,19 @@ text holds a member of the group, or its file's title field does.
 
 Choices the page leaves open (also in the task file's Report): `d(q)` and `W(q)`
 count passages whose text holds the word; a word no passage's text holds is left
-out of the cover. Passages with the same words are those with equal word counts;
-the one with the smallest identifier stands for them all, in every count of
-candidate A. The reading of A is of the text alone. A stand-in is a single word,
+out of the cover. The reading of A is of the text alone. A stand-in is a single word,
 with no group of its own. The "alone" form of A gives every passage its extra,
 whether or not it holds the word; that of D ranks the passages that lack it.
-"Best" in "set apart" is by today's score plus the extra. RM3 by default scores
+"Best" in "set apart" is by today's score plus the extra. RM3 (this page's
+form) by default scores
 words alone (`W x part`), a feedback word as itself, and drops the common words
 before it keeps the heaviest; three other readings are computed beside it.
+
+Copies (the page's note of 26 December 2026). Two passages are the same *text*
+when they hold the same words the same number of times. For a count of files,
+each visible file gives the set of its different texts that are counted, a text
+belonging to every file that holds it; the count is the number of different sets
+that lie wholly inside no other file's set.
 """
 
 from __future__ import annotations
@@ -76,7 +81,10 @@ MEASURES = ("share", "cosine")
 MODES = ("best", "sum")
 RM3_VARIANTS = ("words-raw", "title-raw", "words-grouped", "title-grouped")
 RM3_DEFAULT = "words-raw"
-PUBLISHED = {"passages": 10, "words": 10, "old": 0.5}
+PAGE_FORM = {"passages": 10, "words": 10, "old": 0.5}
+PAGE_FORM_LABEL = "RM3, this page's form (10 passages, 10 words, half)"
+CHOSEN_LABEL = "RM3, this page's form, chosen"
+AT_NOTHING = "D's mark of work and both marks of bytes (A, D) apply and pass at 0 in the trial."
 
 GRID = {
     "A": {"lambda": (0.1, 0.2, 0.3, 0.5), "L": (3, 10, 30), "u": (2, 3, 6), "measure": MEASURES,
@@ -293,28 +301,65 @@ class Model:
         order = sorted((i for i, s in scores.items() if s > 0.0), key=lambda i: (-scores[i], self.ids[i]))
         return Today(self, order, scores, received, groups, distinct)
 
-    # -- candidate A's counts: files, equal passages once
+    # -- candidate A's counts: files, by what each alone can show
     def _witnesses(self):
-        first: dict[tuple, int] = {}
+        found: dict[tuple, int] = {}
+        self.text_of: list[int] = []
+        lowest: list[int] = []                  # the passage that stands for a text in the reading
+        files: list[set[str]] = []
         for at, terms in enumerate(self.terms):
-            key = tuple(sorted(terms.items()))
-            if key not in first or self.ids[at] < self.ids[first[key]]:
-                first[key] = at
-        self.stands = sorted(first.values(), key=lambda i: self.ids[i])
-        self.standing = set(self.stands)
-        self.file_count = len({self.paths[i] for i in self.stands})
+            text = found.setdefault(tuple(sorted(terms.items())), len(lowest))
+            if text == len(lowest):
+                lowest.append(at)
+                files.append(set())
+            elif self.ids[at] < self.ids[lowest[text]]:
+                lowest[text] = at
+            files[text].add(self.paths[at])
+            self.text_of.append(text)
+        self.lowest, self.text_files = lowest, files
+        of_file: dict[str, set[int]] = {}
+        for at, path in enumerate(self.paths):
+            of_file.setdefault(path, set()).add(self.text_of[at])
+        one = {path for path, texts in of_file.items() if len(texts) == 1}
+        # a text whose every file holds that text alone
+        self.alone = [held <= one for held in files]
+        self.file_count = self.count_files(range(len(lowest)))
         self._files_of: dict[str, int] = {}
+
+    def count_files(self, texts) -> int:
+        """The count of files over some different texts: the number of different
+        sets (a file's texts among them) that lie wholly inside no other file's."""
+        texts = list(texts)
+        if all(self.alone[t] for t in texts):
+            return len(texts)                   # one set for each text, none inside another
+        if all(len(self.text_files[t]) == 1 for t in texts):
+            return len({next(iter(self.text_files[t])) for t in texts})
+        per: dict[str, set[int]] = {}
+        for t in texts:
+            for path in self.text_files[t]:
+                per.setdefault(path, set()).add(t)
+        sets = {frozenset(held) for held in per.values()}
+        containing: dict[int, list] = {}
+        for held in sets:
+            for t in held:
+                containing.setdefault(t, []).append(held)
+        return sum(1 for held in sets
+                   if not any(held < other for other in containing[min(held, key=lambda t: len(containing[t]))]))
 
     def files_with(self, word: str) -> int:
         """`d(t)` of candidate A."""
         if word not in self._files_of:
-            self._files_of[word] = len({self.paths[i] for i, _ in self.post.get(word, ()) if i in self.standing})
+            self._files_of[word] = self.count_files({self.text_of[i] for i, _ in self.post.get(word, ())})
         return self._files_of[word]
 
     def readable(self, word: str, groups: dict) -> list[int]:
-        """The passages standing for the text that hold the word, by identifier."""
-        return sorted((i for i in self.held_in_text(word, groups) if i in self.standing),
+        """The different texts that hold the word, each as the passage with its
+        lowest identifier, in the order of those identifiers."""
+        return sorted({self.lowest[self.text_of[i]] for i in self.held_in_text(word, groups)},
                       key=lambda i: self.ids[i])
+
+    def postings(self, word: str, groups: dict) -> int:
+        return sum(len(self.post.get(m, ())) for m, _ in self.members(word, groups))
 
 
 class Today:
@@ -437,28 +482,53 @@ def top_place(today: Today, ids, alone_deep: list[int]) -> list[int]:
     return heapq.nsmallest(TOP, worth, key=lambda i: (-worth[i], ids[i]))
 
 
+def best_allowed(today: Today, inside: set, worth: dict[int, int], blocked: set) -> list[int]:
+    """The best first `TOP` the fence allows to one who knows the answers: between two
+    posts the passages outside by true worth, and behind the last post also the right
+    ones today lacks, but none that lacks a word with a digit."""
+    out, run = [], []
+    for at in today.order:
+        if at in inside:
+            out += sorted(run, key=lambda i: -worth.get(i, 0))
+            out.append(at)
+            run = []
+        else:
+            run.append(at)
+    new = sorted(at for at in worth if at not in today.pos and at not in inside and at not in blocked)
+    return (out + sorted(run + new, key=lambda i: -worth.get(i, 0)))[:TOP]
+
+
 # ---------------------------------------------------------------- the candidates
 
-def stand_ins(model: Model, word: str, groups: dict, own: set[str], us, measures):
+def stand_ins(model: Model, word: str, groups: dict, own: set[str], us, measures, work: dict | None = None):
     """Candidate A's steps 1 to 4 for one word: ({(u, measure): [(a x W, t, a, n)] best
-    first}, passages read)."""
+    first}, texts read). `work`, where given, gets `d` (`d(q)`), `m`, and `postings`,
+    those of the word and of every word whose `d(t)` is asked."""
+    work = {} if work is None else work
     holders = model.readable(word, groups)
-    if len({model.paths[i] for i in holders}) < 2:
+    d_q = model.count_files(model.text_of[i] for i in holders)
+    work.update(d=d_q, m=0, postings=model.postings(word, groups))
+    if d_q < 2:
         return {(u, m): [] for u in us for m in measures}, 0
     sample = (holders if len(holders) <= SAMPLE
               else [holders[i * len(holders) // SAMPLE] for i in range(SAMPLE)])
-    m = len({model.paths[i] for i in sample})
-    together: dict[str, set[str]] = {}
+    m = model.count_files(model.text_of[i] for i in sample)
+    work["m"] = m
+    together: dict[str, list[int]] = {}
     for at in sample:
+        text = model.text_of[at]
         for t in model.terms[at]:
-            together.setdefault(t, set()).add(model.paths[at])
+            together.setdefault(t, []).append(text)
     common = max(10, model.file_count / 10)
     kept = []
-    for t, files in together.items():
-        n = len(files)
-        if t in own or n < 2:
+    for t, texts in together.items():
+        if t in own or len(texts) < 2:          # one text gives one set
+            continue
+        n = model.count_files(texts)
+        if n < 2:
             continue
         d = model.files_with(t)
+        work["postings"] += len(model.post[t])
         if d > common or d < min(us):
             continue
         kept.append((t, n, d, idf(model.file_count, d)))
@@ -477,29 +547,38 @@ def stand_ins(model: Model, word: str, groups: dict, own: set[str], us, measures
     return out, len(sample)
 
 
-def layer_a(model: Model, today: Today, holds: dict, weights: dict, blocked: set, grid: dict, fixed: set):
+def layer_a(model: Model, today: Today, holds: dict, weights: dict, blocked: set, grid: dict, fixed: set,
+            work: dict | None = None):
     """{(L, u, measure, S): (extras where missing, extras of every passage)}, the
-    passages read and {(L, u, measure): (ties kept, ties on two files)}. The
-    extras are before lambda."""
+    texts read and {(L, u, measure): (ties kept, ties on two files)}. The extras
+    are before lambda. `work`, where given, gets `words` ([d(q), m] of each word
+    widened) and `postings` by (L, u, measure): what a question of that setting
+    alone visits with nothing kept from an earlier one."""
+    work = {} if work is None else work
     ls = sorted(grid["L"])
     combos = [(L, u, m, s) for L in ls for u in grid["u"] for m in grid["measure"] for s in grid["S"]]
     missing = {key: {} for key in combos}
     every = {key: {} for key in combos}
     ties = {(L, u, m): [0, 0] for L in ls for u in grid["u"] for m in grid["measure"]}
-    read = 0
+    read, base = 0, 0
+    used: dict[tuple, set] = {key: set() for key in ties}
+    work["words"] = []
     own = {m for w in today.words for m, _ in model.members(w, today.groups)} | set(today.words)
     for word in today.words:
         if word not in weights or word in fixed or has_digit(word) or len(holds[word]) >= model.n:
             continue
-        ranked, seen = stand_ins(model, word, today.groups, own, grid["u"], grid["measure"])
+        one: dict = {}
+        ranked, seen = stand_ins(model, word, today.groups, own, grid["u"], grid["measure"], one)
         read += seen
+        base += one["postings"]
+        work["words"].append([one["d"], one["m"]])
         parts: dict[str, dict] = {}
         for (u, measure), words in ranked.items():
             best: dict[int, float] = {}
             total: dict[int, float] = {}
             done = 0
             for L in ls:
-                for _value, t, a, n in words[done:L]:
+                for _value, t, a, _n in words[done:L]:
                     if a <= 0.0:
                         continue
                     if t not in parts:
@@ -510,9 +589,10 @@ def layer_a(model: Model, today: Today, holds: dict, weights: dict, blocked: set
                         if value > best.get(at, 0.0):
                             best[at] = value
                 done = L
-                kept = [(a, n) for _v, _t, a, n in words[:L] if a > 0.0]
+                kept = [(t, n) for _v, t, a, n in words[:L] if a > 0.0]
+                used[L, u, measure].update(t for t, _n in kept)
                 ties[L, u, measure][0] += len(kept)
-                ties[L, u, measure][1] += sum(1 for _a, n in kept if n == 2)
+                ties[L, u, measure][1] += sum(1 for _t, n in kept if n == 2)
                 for s in grid["S"]:
                     values = best if s == "best" else total
                     target, open_target = missing[L, u, measure, s], every[L, u, measure, s]
@@ -524,29 +604,51 @@ def layer_a(model: Model, today: Today, holds: dict, weights: dict, blocked: set
                         open_target[at] = open_target.get(at, 0.0) + extra
                         if at not in holds[word]:
                             target[at] = target.get(at, 0.0) + extra
+    work["postings"] = {key: base + sum(len(model.post[t]) for t in words) for key, words in used.items()}
     return missing, every, read, ties
 
 
-def layer_d(model: Model, today: Today, holds: dict, weights: dict, blocked: set, deltas, fixed: set):
-    """{delta: extras before lambda}."""
+def nearest_holders(holding: list[bool]) -> list[int | None]:
+    """For each place in a file, the nearest place that holds (the earlier on a tie),
+    in one pass down and one up."""
+    above: list[int | None] = []
+    last = None
+    for n, held in enumerate(holding):
+        if held:
+            last = n
+        above.append(last)
+    out: list[int | None] = [None] * len(holding)
+    below = None
+    for n in range(len(holding) - 1, -1, -1):
+        if holding[n]:
+            below = n
+        up = above[n]
+        out[n] = up if below is None or (up is not None and n - up <= below - n) else below
+    return out
+
+
+def layer_d(model: Model, today: Today, holds: dict, weights: dict, blocked: set, deltas, fixed: set,
+            work: dict | None = None):
+    """{delta: extras before lambda}. `work`, where given, gets `postings` and `looks`
+    (two for each passage of each file walked)."""
+    work = {} if work is None else work
+    work.update(postings=0, looks=0)
     out = {delta: {} for delta in deltas}
     for word in today.words:
         if word not in weights or word in fixed or has_digit(word):
             continue
         part = model.part(word, today.groups)
-        by_file: dict[str, list[int]] = {}
-        for at in part:
-            by_file.setdefault(model.paths[at], []).append(at)
-        for path in by_file:
+        work["postings"] += model.postings(word, today.groups)
+        for path in {model.paths[at] for at in part}:
             chunks = model._file_chunks[path]
-            holding = [n for n, at in enumerate(chunks) if at in part]
+            nearest = nearest_holders([at in part for at in chunks])
+            work["looks"] += 2 * len(chunks)
             for n, at in enumerate(chunks):
                 if at in holds[word] or at in blocked:
                     continue
-                nearest = min(holding, key=lambda h: (abs(h - n), h))     # on a tie the earlier
-                k = abs(nearest - n)
+                k = abs(nearest[n] - n)
                 for delta in deltas:
-                    value = weights[word] * min(1.0, delta ** (k - 1) * part[chunks[nearest]])
+                    value = weights[word] * min(1.0, delta ** (k - 1) * part[chunks[nearest[n]]])
                     out[delta][at] = out[delta].get(at, 0.0) + value
     return out
 
@@ -709,14 +811,16 @@ def evaluate(model: Model, question: "Question", grid: dict, fixed: set = frozen
         put(f"{name}-place", head, top_place(today, model.ids, deep))
 
     read, ties = 0, {}
+    work_a: dict = {"words": [], "postings": {}}
+    work_d: dict = {"postings": 0, "looks": 0}
     if "A" in grid:
         g = grid["A"]
-        missing, every, read, ties = layer_a(model, today, holds, weights, blocked, g, set(fixed))
+        missing, every, read, ties = layer_a(model, today, holds, weights, blocked, g, set(fixed), work_a)
         for (L, u, measure, s), x in missing.items():
             run("A", g["lambda"], g["c"], {"L": L, "u": u, "measure": measure, "S": s}, x, every[L, u, measure, s])
     if "D" in grid:
         g = grid["D"]
-        lent = layer_d(model, today, holds, weights, blocked, g["delta"], set(fixed))
+        lent = layer_d(model, today, holds, weights, blocked, g["delta"], set(fixed), work_d)
         for delta, x in lent.items():
             run("D", g["lambda"], g["c"], {"delta": delta}, x, x)
     if "RM3" in grid:
@@ -730,6 +834,9 @@ def evaluate(model: Model, question: "Question", grid: dict, fixed: set = frozen
             "today_unjudged": unjudged(today.order, question.judged), "today_length": len(today.order),
             "values": values, "unjudged": unj, "only_layer": held_new,
             "read": read, "ties": {f"{L}|{u}|{m}": v for (L, u, m), v in ties.items()},
+            "work": {"A": {"words": work_a["words"],
+                           "postings": {f"{L}|{u}|{m}": v for (L, u, m), v in work_a["postings"].items()}},
+                     "D": work_d},
             "seconds": time.time() - began}
 
 
@@ -888,7 +995,7 @@ def count_question(model: Model, question: Question) -> dict:
     right = set(question.worth)
     shares = any(at in right for word in words
                  for at in model.held_in_text(word, groups) | model.held_in_title(word, groups))
-    two = any(len({model.paths[i] for i in model.readable(word, groups)}) >= 2 for word in words)
+    two = any(model.count_files(model.text_of[i] for i in model.readable(word, groups)) >= 2 for word in words)
     return {"answered": bool(right),
             "shares_none": bool(right) and not shares,
             "a_can_hope": bool(right) and not shares and two,
@@ -908,6 +1015,7 @@ def count_set(model: Model, questions: list[Question]) -> dict:
         figures = Counter()
         outside = Counter()
         values = []
+        allowed: dict = {str(c): [] for c in GRID["A"]["c"]}
         for q in held:
             q.mark(rows)
             one = count_question(model, q)
@@ -915,12 +1023,29 @@ def count_set(model: Model, questions: list[Question]) -> dict:
             figures["questions"] += 1
             outside.update({c: int(v) for c, v in one["outside"].items()})
             if half == CHOOSING and one["answered"]:
-                values.append(ndcg(model.today(q.text).order, q.worth))
+                today = model.today(q.text)
+                values.append(ndcg(today.order, q.worth))
+                cover = cover_of(model, today.words, today.groups)[0]
+                blocked = blocked_of(model, today, set())
+                for c in GRID["A"]["c"]:
+                    best = best_allowed(today, inside_of(cover, c), q.worth, blocked)
+                    allowed[str(c)].append(ndcg(best, q.worth) - values[-1])
         out[half] = {**{k: figures[k] for k in ("questions", "answered", "shares_none", "a_can_hope",
                                                 "no_word_held", "title_only_words")},
                      "outside": {str(c): outside[str(c)] for c in GRID["A"]["c"]}}
         if half == CHOOSING:
             out[half]["today_ndcg10"] = math.fsum(values) / len(values) if values else None
+            out[half]["best_allowed_gain"] = {c: math.fsum(v) / len(v) if v else None for c, v in allowed.items()}
+    return out
+
+
+def allowed_over_sets(counts: dict) -> dict:
+    """The best first ten's gain by c, each set counting the same (choosing halves)."""
+    out = {}
+    for c in GRID["A"]["c"]:
+        held = [s[CHOOSING]["best_allowed_gain"][str(c)] for s in counts.values()]
+        held = [v for v in held if v is not None]
+        out[str(c)] = math.fsum(held) / len(held) if held else None
     return out
 
 
@@ -958,13 +1083,33 @@ def percentile(values: list[float], share: float) -> float:
     return ordered[max(0, math.ceil(share * len(ordered)) - 1)] if ordered else 0
 
 
+def spread(values: list) -> dict:
+    return {"middle": percentile(values, 0.5), "19_of_20": percentile(values, 0.95),
+            "most": max(values, default=0)}
+
+
+def work_of(records: list[dict], setting: dict) -> dict:
+    """What is printed beside the mark of work, for A (with `setting`) or D."""
+    if "delta" in setting:
+        return {"texts_read": spread([0 for _ in records]),
+                "postings": spread([r["work"]["D"]["postings"] for r in records]),
+                "walk_looks": spread([r["work"]["D"]["looks"] for r in records])}
+    key = f"{setting['L']}|{setting['u']}|{setting['measure']}"
+    words = [w for r in records for w in r["work"]["A"]["words"]]
+    return {"texts_read": spread([r["read"] for r in records]),
+            "postings": spread([r["work"]["A"]["postings"].get(key, 0) for r in records]),
+            "walk_looks": spread([0 for _ in records]),
+            "words_widened": len(words), "d_q": spread([d for d, _ in words]), "m": spread([m for _, m in words]),
+            "words_with_m_under_two": sum(1 for d, m in words if d >= 2 and m < 2)}
+
+
 def merge(records: list[dict], grid: dict) -> dict:
     settings = settings_of(grid)
     every = {}
     for family, rows in settings.items():
         per = [family_means(records, family, n) for n in range(len(rows))]
         every[family] = [{"setting": row, "gain": gain(by), "by_set": by} for row, by in zip(rows, per)]
-    out: dict = {"sets": {}, "every": every, "chosen": {}}
+    out: dict = {"sets": {}, "every": every, "chosen": {}, "work_note": AT_NOTHING}
     for name in sorted({r["set"] for r in records}):
         held = [r for r in records if r["set"] == name]
         answered = [r for r in held if r["answered"]]
@@ -1002,14 +1147,18 @@ def merge(records: list[dict], grid: dict) -> dict:
                                ("place", {k: v for k, v in head.items() if k != "lambda"})):
                 chosen[f"form_{form}"] = next(x for x in every[f"{family}-{form}"]
                                               if all(x["setting"][k] == v for k, v in keys.items()))
+        if family in ("A", "D"):
+            chosen["work"] = work_of(records, rows[best])
         if family == "A":
             row = rows[best]
             key = f"{row['L']}|{row['u']}|{row['measure']}"
             chosen["ties_kept"] = sum(r["ties"].get(key, [0, 0])[0] for r in records)
             chosen["ties_on_two_files"] = sum(r["ties"].get(key, [0, 0])[1] for r in records)
         if family.startswith("RM3-"):
-            at = settings[family].index(PUBLISHED) if PUBLISHED in settings[family] else None
-            chosen["published"] = None if at is None else every[family][at]
+            variant = family[len("RM3-"):]
+            chosen["label"] = CHOSEN_LABEL if variant == RM3_DEFAULT else f"{CHOSEN_LABEL}; reading {variant}"
+            at = settings[family].index(PAGE_FORM) if PAGE_FORM in settings[family] else None
+            chosen["page_form"] = None if at is None else {"label": PAGE_FORM_LABEL, **every[family][at]}
         out["chosen"][family] = chosen
     return out
 
@@ -1035,9 +1184,9 @@ def interval(differences: dict[str, list[float]], draws: int = DRAWS, seed: int 
 
 
 def judge_grid(chosen: dict, rm3_variant: str) -> dict:
-    """A grid of the chosen settings and the published RM3 alone."""
+    """A grid of the chosen settings and the page's form of RM3 alone."""
     a, d, rm3 = (chosen[k]["setting"] for k in ("A", "D", f"RM3-{rm3_variant}"))
-    rows = [PUBLISHED] if rm3 == PUBLISHED else [PUBLISHED, rm3]
+    rows = [PAGE_FORM] if rm3 == PAGE_FORM else [PAGE_FORM, rm3]
     return {"A": {k: (a[k],) for k in ("lambda", "L", "u", "measure", "S", "c")},
             "D": {k: (d[k],) for k in ("lambda", "delta", "c")},
             "RM3": {"rows": rows},
@@ -1075,38 +1224,53 @@ def own_words(model: Model, question: Question, a: dict) -> dict:
 
 
 def judge_marks(records: list[dict], grid: dict, chosen: dict, variant: str, own: dict) -> dict:
+    """The marks. A's are taken over the three sets; D's gain, interval, rival and
+    harm on the text set alone (its two other marks on every question)."""
     settings = settings_of(grid)
     answered = [r for r in records if r["answered"]]
+    rm3_rows = {PAGE_FORM_LABEL: PAGE_FORM, CHOSEN_LABEL: chosen[f"RM3-{variant}"]["setting"]}
 
-    def differences(family, row):
+    def differences(held, family, row):
         at = settings[family].index(row)
         out: dict[str, list] = {}
-        for r in answered:
+        for r in held:
             out.setdefault(r["set"], []).append(r["values"][family][at] - r["today"])
         return out, at
 
-    rm3_rows = {"published": PUBLISHED, "chosen": chosen[f"RM3-{variant}"]["setting"]}
-    out = {"rm3": {k: interval(differences(f"RM3-{variant}", row)[0]) for k, row in rm3_rows.items()},
-           "candidates": {}}
+    def rivals(held):
+        return {label: interval(differences(held, f"RM3-{variant}", row)[0]) for label, row in rm3_rows.items()}
+
+    out = {"rm3": rivals(answered), "candidates": {}, "work_note": AT_NOTHING}
     for name in ("A", "D"):
         row = chosen[name]["setting"]
-        diffs, at = differences(name, row)
-        result = interval(diffs)
-        falls = sum(1 for r in answered if r["today"] - r["values"][name][at] > 0.05)
-        rises = sum(1 for r in answered if r["values"][name][at] - r["today"] > 0.05)
-        lose_last = sum(1 for r in answered if r["today"] > 0 and r["values"][name][at] == 0)
-        marks = {"gain": (result["by_set"].get("text", 0) >= 0.02 if name == "D"
-                          else result["mean"] >= 0.01 and result["low"] > 0
-                          and all(v >= -0.005 for v in result["by_set"].values())),
-                 "against_rival": all(result["mean"] > x["mean"] for x in out["rm3"].values()),
-                 "own_words": own[name]["right_lost_a_place"] == 0 and own[name]["lost_complete"] == 0,
-                 "harm": falls <= rises / 2 and lose_last <= len(answered) / 100,
-                 "never_widened": own[name]["gained_though_blocked"] == 0}
-        reads = [r["read"] for r in records]
-        if name == "A":
-            marks["work"] = percentile(reads, 0.95) <= 600
-        out["candidates"][name] = {**result, "rise": rises, "fall": falls, "lose_last_right": lose_last,
-                                   "answered": len(answered), "own": own[name], "marks": marks}
+        held = [r for r in answered if name == "A" or r["set"] == "text"]
+        entry: dict = {"answered": len(held), "own": own[name], "work": work_of(records, row),
+                       "scope": "the three sets" if name == "A" else "the text set"}
+        marks = {"own_words": own[name]["right_lost_a_place"] == 0 and own[name]["lost_complete"] == 0,
+                 "never_widened": own[name]["gained_though_blocked"] == 0,
+                 "bytes": True}
+        if held:
+            diffs, at = differences(held, name, row)
+            result = interval(diffs)
+            against = rivals(held)
+            falls = sum(1 for r in held if r["today"] - r["values"][name][at] > 0.05)
+            rises = sum(1 for r in held if r["values"][name][at] - r["today"] > 0.05)
+            lose_last = sum(1 for r in held if r["today"] > 0 and r["values"][name][at] == 0)
+            marks.update(gain=(result["mean"] >= (0.02 if name == "D" else 0.01) - EPS and result["low"] > EPS
+                               and (name == "D" or all(v >= -0.005 - EPS for v in result["by_set"].values()))),
+                         against_rival=all(result["mean"] > x["mean"] + EPS for x in against.values()),
+                         harm=falls <= rises / 2 and lose_last <= len(held) / 100)
+            entry.update(result, rise=rises, fall=falls, lose_last_right=lose_last, rm3=against)
+        else:
+            marks.update(gain=False, against_rival=False, harm=False)
+        if name == "D" and answered:
+            all_three = differences(answered, name, row)[0]
+            mean_d = gain({s: math.fsum(v) / len(v) for s, v in all_three.items()})
+            entry["not the mark"] = {"by the mean of the sets": {"D": mean_d,
+                                     **{label: x["mean"] for label, x in out["rm3"].items()}}}
+        marks["work"] = percentile([r["read"] for r in records], 0.95) <= 600 if name == "A" else True
+        entry["marks"] = marks
+        out["candidates"][name] = entry
     return out
 
 
@@ -1221,7 +1385,7 @@ def run_command(args) -> None:
         for name in names:
             counts[name] = count_set(models[name][1], questions[name])
             print(name, json.dumps(counts[name], sort_keys=True))
-        verdict = decides(counts)
+        verdict = {**decides(counts), "best_allowed_gain_over_sets": allowed_over_sets(counts)}
         print(json.dumps(verdict, sort_keys=True))
         print(f"sha256 {write_new(args.out, {'counts': counts, **verdict})}")
         print(f"{time.time() - began:.0f} s")

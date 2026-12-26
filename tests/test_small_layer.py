@@ -252,6 +252,271 @@ class Title(unittest.TestCase):
         self.assertEqual(cover[1], 1.0)
 
 
+def pads(count=30):
+    return [chunk(f"pad{k:02d}", f"pad{k}one pad{k}two", f"pad{k:02d}.md") for k in range(count)]
+
+
+def held(ident, text, path, line=1, labels=()):
+    return chunk(ident, text, path, line, labels)
+
+
+# `plim` is the question's word, `vorto` the word beside it.
+A1 = held("m1", "plim vorto", "a.md", 1)
+A2 = held("m2", "plim vorto alfa", "a.md", 9)
+B1 = held("m3", "plim vorto beta", "b.md", 1)
+LOW, HIGH = "0000", "zzzz"
+
+
+def figures(chunks, labels=()):
+    """N, d(t) and, under both measures, the tie's strength and n."""
+    model = script.Model(chunks, labels)
+    ranked, _read = ties(model, "plim")
+    return (model.file_count, model.files_with("vorto"),
+            tuple(sorted((measure, round(a, 10), n) for (_u, measure), words in ranked.items()
+                         for _v, t, a, n in words if t == "vorto")))
+
+
+class Copies(unittest.TestCase):
+    """The plants of the answer to the eleventh comment (S8-T38)."""
+
+    def setUp(self):
+        self.base = [A1, A2, B1, *pads()]
+        self.before = figures(self.base)
+
+    def same(self, *added, base=None):
+        base = self.base if base is None else base
+        self.assertEqual(figures(base + list(added)), figures(base))
+
+    def test_the_figures_before(self):
+        self.assertEqual(self.before[:2], (32, 2))
+        self.assertEqual(self.before[2], (("cosine", 0.5, 2), ("share", round(1 / 3 - 2 / 32, 10), 2)))
+        work = {}
+        model = script.Model(self.base)
+        _ranked, read = script.stand_ins(model, "plim", {}, {"plim"}, (2,), ("share",), work)
+        self.assertEqual((work["d"], work["m"], read), (2, 2, 3))
+
+    def test_1_a_copy_in_a_new_file(self):
+        self.same(held(LOW, "plim vorto", "c.md"))
+
+    def test_1_control_the_highest_identifier(self):
+        self.same(held(HIGH, "plim vorto", "c.md"))
+
+    def test_2_a_file_copied_whole_identifiers_on_both_sides_and_20_namings(self):
+        copy = [held(LOW, "plim vorto", "c.md", 1), held(HIGH, "plim vorto alfa", "c.md", 9)]
+        self.same(*copy)
+        r = random.Random(9)
+        for _ in range(20):
+            chunks = [dict(c, id=f"{r.getrandbits(48):012x}") for c in self.base + copy]
+            self.assertEqual(figures(chunks), self.before)
+
+    def test_3_the_two_passages_in_the_other_order(self):
+        self.same(held(LOW, "plim vorto alfa", "c.md", 1), held(HIGH, "plim vorto", "c.md", 9))
+
+    def test_3_the_same_bag_in_another_order_of_words(self):
+        self.same(held(LOW, "vorto plim", "c.md"))
+
+    def test_3_ten_copies_in_ten_files(self):
+        self.same(*[held(f"{'0' if k % 2 else 'z'}{k}", "plim vorto", f"c{k}.md") for k in range(10)])
+
+    def test_3_one_copy_does_not_supply_the_second_witness(self):
+        alone = [A1, A2, *pads()]
+        self.assertEqual(figures(alone), (31, 1, ()))
+        self.same(held(LOW, "plim vorto", "c.md"), base=alone)
+
+    def test_3_a_passage_pasted_into_a_file_on_something_else(self):
+        other = self.base + [held("m4", "zorch only here", "c.md")]
+        self.assertEqual(figures(other)[:2], (33, 2))
+        self.same(held(LOW, "plim vorto", "c.md", 9), base=other)
+
+    def test_4_control_pasted_into_a_file_with_its_own(self):
+        other = self.base + [held("m4", "plim vorto gamma", "c.md")]
+        self.assertEqual(figures(other)[:2], (33, 3))
+        self.same(held(LOW, "plim vorto", "c.md", 9), base=other)
+
+    def test_5_the_limit_a_digest_of_two_files_swallows_them(self):
+        digest = [held("d1", "plim vorto", "d.md", 1), held("d2", "plim vorto alfa", "d.md", 9),
+                  held("d3", "plim vorto beta", "d.md", 17)]
+        self.assertEqual(figures(self.base + digest), (31, 1, ()))
+
+    def test_5_the_limit_a_mix_from_two_longer_files_adds_one(self):
+        longer = self.base + [held("m5", "plim vorto delta", "b.md", 9)]
+        self.assertEqual(figures(longer)[:2], (32, 2))
+        mix = [held("x1", "plim vorto", "c.md", 1), held("x2", "plim vorto beta", "c.md", 9)]
+        self.assertEqual(figures(longer + mix)[:2], (33, 3))
+
+    def test_6_no_text_shared_every_count_is_the_number_of_files(self):
+        r = random.Random(4)
+        chunks = [chunk(f"c{k:03d}", " ".join(r.choice("abcdefg") + "q" for _ in range(3)) + f" own{k}w",
+                        f"f{r.randrange(25)}.md", k + 1) for k in range(120)]
+        model = script.Model(chunks)
+        self.assertEqual(model.file_count, len({c["path"] for c in chunks}))
+        for word, posted in model.post.items():
+            self.assertEqual(model.files_with(word), len({model.paths[i] for i, _ in posted}), word)
+
+    def test_7_a_hidden_file_swallows_no_visible_one(self):
+        hidden = [held(f"h{k}", text, "h.md", k + 1, ("secret",)) for k, text in
+                  enumerate(("plim vorto", "plim vorto alfa", "plim vorto beta", "plim vorto more"))]
+        self.assertEqual(figures(self.base + hidden), self.before)
+        self.assertNotEqual(figures(self.base + hidden, ("secret",)), self.before)
+
+    def test_8_above_200_texts(self):
+        base = [chunk(f"k{k:03d}", f"plim vorto only{k}u", f"f{k:03d}.md") for k in range(260)] + pads(2600)
+        counts = lambda chunks: (script.Model(chunks).file_count, script.Model(chunks).files_with("vorto"))
+
+        def read(chunks):
+            work = {}
+            out = script.stand_ins(script.Model(chunks), "plim", {}, {"plim"}, (2,), ("share", "cosine"), work)
+            return out, work["d"], work["m"]
+
+        before = read(base)
+        self.assertEqual(before[0][1], 200)
+        self.assertEqual(read(base + [chunk(HIGH, "plim vorto only5u", "copy.md")]), before)
+        low = base + [chunk(LOW, "plim vorto only5u", "copy.md")]
+        self.assertEqual((counts(low), read(low)[1]), (counts(base), before[1]))
+
+    def test_a_text_is_read_at_the_place_of_its_lowest_identifier(self):
+        model = script.Model([held("zz", "plim vorto", "a.md"), held("mm", "plim other", "b.md"),
+                              held("aa", "plim vorto", "c.md")])
+        self.assertEqual([model.ids[i] for i in model.readable("plim", {})], ["aa", "mm"])
+
+    def test_9_a_long_file_silences_true_witnesses(self):
+        # `m` turns on which identifiers the invented paths give: with `made6` one short
+        # file is among the 200 read (other folder names give 1 to 5).
+        def made(name, line, text):
+            path = f"made6/{name}"
+            return chunk(core._chunk_id(path, line, line, text), text, path, line)
+        chunks = [made("long.md", k + 1, f"plim vorto part{k}u") for k in range(1000)]
+        chunks += [made(f"short{k}.md", 1, f"plim vorto short{k}u") for k in range(5)]
+        chunks += pads(300)
+        model = script.Model(chunks)
+        work = {}
+        ranked, read = script.stand_ins(model, "plim", {}, {"plim"}, (2,), ("share", "cosine"), work)
+        self.assertEqual((work["d"], work["m"], read), (6, 2, 200))
+        strength = {m: round(a, 4) for (_u, m), words in ranked.items() for _v, t, a, _n in words if t == "vorto"}
+        self.assertEqual(strength, {"share": 0.3137, "cosine": 0.2887})
+
+    def test_number_3_of_the_count_takes_files_the_same_way(self):
+        chunks = [A1, A2, held(LOW, "plim vorto", "c.md"), held("m9", "glarn zorch", "r.md"), *pads()]
+        model = script.Model(chunks)
+        question = script.Question("tamil", "q", "plim", lambda row: (2 if row["path"] == "r.md" else None, ""))
+        question.mark(script.judge_rows(model))
+        figures_ = script.count_question(model, question)
+        self.assertTrue(figures_["shares_none"])
+        self.assertFalse(figures_["a_can_hope"])
+
+
+class Walk(unittest.TestCase):
+    def test_the_two_passes_give_what_the_walk_as_written_gave(self):
+        r = random.Random(8)
+        for _ in range(3000):
+            holding = [r.random() < r.choice([0.05, 0.3, 0.8]) for _ in range(r.randint(1, 40))]
+            holders = [n for n, h in enumerate(holding) if h]
+            if holders:
+                self.assertEqual(script.nearest_holders(holding),
+                                 [min(holders, key=lambda h: (abs(h - n), h)) for n in range(len(holding))])
+
+    def test_the_work_counted(self):
+        chunks = [held("w1", "plim one", "f.md", 1), held("w2", "two three", "f.md", 2),
+                  held("w3", "plim four", "f.md", 3), held("w4", "five six", "g.md", 1),
+                  held("w5", "plim seven", "h.md", 1), held("w6", "nine ten", "h.md", 2)]
+        model = script.Model(chunks)
+        today = model.today("plim")
+        _c, weights, holds = script.cover_of(model, today.words, today.groups)
+        work = {}
+        script.layer_d(model, today, holds, weights, set(), (0.5, 1.0), set(), work)
+        self.assertEqual(work, {"postings": 3, "looks": 2 * (3 + 2)})
+
+    def test_the_work_of_a(self):
+        work = {}
+        model = script.Model(garage())
+        today = model.today("plim")
+        _c, weights, holds = script.cover_of(model, today.words, today.groups)
+        grid = {"L": (1, 3), "u": (2,), "measure": ("share",), "S": ("best",)}
+        script.layer_a(model, today, holds, weights, set(), grid, set(), work)
+        ranked, _ = ties(model, "plim")
+        words = [t for _v, t, a, _n in ranked[2, "share"] if a > 0]
+        holders = len(model.post["plim"])
+        asked = sum(len(model.post[t]) for t in {t for i in range(30) for t in model.terms[i] if t != "plim"}
+                    if sum(t in model.terms[i] for i, _ in model.post["plim"]) >= 2)
+        self.assertEqual(work["postings"][1, 2, "share"], holders + asked + len(model.post[words[0]]))
+        self.assertEqual(work["postings"][3, 2, "share"],
+                         holders + asked + sum(len(model.post[t]) for t in words[:3]))
+        self.assertEqual(work["words"], [[7, 7]])
+
+
+class BestAllowed(unittest.TestCase):
+    def gain(self, holders, right="vorto only", question="plim"):
+        chunks = [chunk(f"p{k:02d}", f"plim filler{k}u") for k in range(holders)] + [chunk("z-right", right)]
+        model = script.Model(chunks)
+        today = model.today(question)
+        cover = script.cover_of(model, today.words, today.groups)[0]
+        worth = {holders: 1}
+        listed = script.best_allowed(today, script.inside_of(cover, 1.0), worth,
+                                     script.blocked_of(model, today, set()))
+        return script.ndcg(listed, worth) - script.ndcg(today.order, worth)
+
+    def test_the_small_example(self):
+        self.assertEqual(self.gain(12), 0.0)
+        self.assertAlmostEqual(self.gain(4), 0.3869, places=4)
+
+    def test_a_passage_without_the_number_is_not_added(self):
+        self.assertEqual(self.gain(4, question="plim 12"), 0.0)
+
+    def test_between_two_posts_the_best_first(self):
+        today = script.Today(None, [0, 1, 2, 3, 4], {k: 5.0 - k for k in range(5)}, {}, {}, [])
+        self.assertEqual(script.best_allowed(today, {2}, {1: 1, 4: 3, 7: 1}, set()), [1, 0, 2, 4, 7, 3])
+
+
+class DMarks(unittest.TestCase):
+    """The answer's two invented cases, and a gain whose lower end is below 0."""
+
+    def judged(self, d, rm3):
+        chosen = {"A": {"setting": {"lambda": 0.1, "L": 3, "u": 2, "measure": "share", "S": "best", "c": 1.0}},
+                  "D": {"setting": {"lambda": 0.2, "delta": 0.5, "c": 1.0}},
+                  "RM3-words-raw": {"setting": {"passages": 5, "words": 10, "old": 0.5}}}
+        records = []
+        for name in ("text", "commerce", "tamil"):
+            for k, gain in enumerate(d[name]):
+                records.append({"set": name, "answered": True, "today": 0.5, "read": 0,
+                                "values": {"A": [0.5], "D": [0.5 + gain],
+                                           "RM3-words-raw": [0.5 + rm3[name]] * 2},
+                                "work": {"A": {"words": [], "postings": {}},
+                                         "D": {"postings": 3, "looks": 4}}})
+        own = {n: {"right_lost_a_place": 0, "gained_though_blocked": 0, "lost_complete": 0} for n in "AD"}
+        out = script.judge_marks(records, script.judge_grid(chosen, "words-raw"), chosen, "words-raw", own)
+        return out["candidates"]["D"], out
+
+    def test_first_case_d_wins_on_text_and_loses_by_the_mean(self):
+        flat = {"text": [0.03] * 20, "commerce": [0.0] * 20, "tamil": [0.0] * 20}
+        d, out = self.judged(flat, {"text": 0.025, "commerce": 0.02, "tamil": 0.02})
+        self.assertTrue(d["marks"]["against_rival"])
+        self.assertTrue(d["marks"]["gain"])
+        beside = d["not the mark"]["by the mean of the sets"]
+        self.assertLess(beside["D"], beside[script.PAGE_FORM_LABEL])
+        self.assertEqual(set(out["rm3"]), {script.PAGE_FORM_LABEL, script.CHOSEN_LABEL})
+        self.assertEqual(d["work"]["walk_looks"]["most"], 4)
+
+    def test_second_case_d_loses_on_text_and_wins_by_the_mean(self):
+        flat = {"text": [0.03] * 20, "commerce": [0.0] * 20, "tamil": [0.0] * 20}
+        d, _out = self.judged(flat, {"text": 0.04, "commerce": -0.03, "tamil": -0.03})
+        self.assertFalse(d["marks"]["against_rival"])
+        beside = d["not the mark"]["by the mean of the sets"]
+        self.assertGreater(beside["D"], beside[script.PAGE_FORM_LABEL])
+
+    def test_an_interval_that_reaches_below_zero_fails_the_gain(self):
+        swung = {"text": [0.2] * 10 + [-0.14] * 10, "commerce": [0.0] * 20, "tamil": [0.0] * 20}
+        d, _out = self.judged(swung, {"text": 0.0, "commerce": 0.0, "tamil": 0.0})
+        self.assertAlmostEqual(d["mean"], 0.03)
+        self.assertLess(d["low"], 0)
+        self.assertFalse(d["marks"]["gain"])
+
+    def test_the_harm_is_counted_over_the_text_questions_alone(self):
+        flat = {"text": [0.1] * 49 + [-0.5], "commerce": [0.0] * 200, "tamil": [0.0] * 200}
+        d, _out = self.judged(flat, {"text": 0.0, "commerce": 0.0, "tamil": 0.0})
+        self.assertEqual((d["answered"], d["rise"], d["fall"], d["lose_last_right"]), (50, 49, 1, 1))
+        self.assertFalse(d["marks"]["harm"])
+
+
 def spread():
     out = []
     for k in range(260):
@@ -496,6 +761,9 @@ class Command(unittest.TestCase):
             self.assertEqual(counts[name]["choosing"]["questions"], len(held))
             self.assertGreater(counts[name]["judging"]["questions"], 0)
             self.assertNotIn("today_ndcg10", counts[name]["judging"])
+            self.assertNotIn("best_allowed_gain", counts[name]["judging"])
+            self.assertEqual(set(counts[name]["choosing"]["best_allowed_gain"]), {"1.0", "0.75", "0.5"})
+            self.assertTrue(all(v >= 0 for v in counts[name]["choosing"]["best_allowed_gain"].values()))
             expected += [q.text for q in held]
         self.assertEqual(sorted(ranked), sorted(expected))
         self.assertLess(counts["commerce"]["choosing"]["questions"] + counts["commerce"]["judging"]["questions"],
@@ -543,6 +811,10 @@ class Command(unittest.TestCase):
         self.assertEqual(set(value["chosen"]), {"A", "D", *(f"RM3-{v}" for v in script.RM3_VARIANTS)})
         self.assertIn(value["chosen"]["A"]["setting"]["c"], (1.0, 0.75, 0.5))
         self.assertEqual(value["chosen"]["D"]["gain"], 0.0)          # one passage a file
+        self.assertEqual(value["chosen"]["RM3-words-raw"]["page_form"]["label"], script.PAGE_FORM_LABEL)
+        self.assertEqual(value["chosen"]["RM3-words-raw"]["label"], script.CHOSEN_LABEL)
+        self.assertIn("m", value["chosen"]["A"]["work"])
+        self.assertEqual(value["work_note"], script.AT_NOTHING)
         for argv in (("choose", *self.base, "--sets", "tamil", "--part", 1, "--of", 1, "--out",
                       self.tmp / "j", "--half", "judging"),
                      ("judge", *self.base, "--sets", "commerce,tamil", "--chosen", chosen, "--out",
@@ -555,6 +827,7 @@ class Command(unittest.TestCase):
                                    self.tmp / "judged.json", "--judging-run")
         self.assertEqual(code, 0, err)
         judged = json.loads((self.tmp / "judged.json").read_text())
+        self.assertNotIn("published", json.dumps([judged, value]).lower())
         self.assertEqual(judged["candidates"]["A"]["own"]["right_lost_a_place"], 0)
         self.assertEqual(judged["candidates"]["A"]["own"]["gained_though_blocked"], 0)
         self.nothing_of_the_sets()
