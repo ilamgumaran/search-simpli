@@ -645,6 +645,8 @@ class Shown(unittest.TestCase):
         self.assertEqual((ten["recall100"], ten["found100"], ten["up100"], ten["recall10"]), (None, None, None, 0.75))
         self.assertEqual(script.shown_of(listed, today, {}, set()), {"unjudged10": 10})
         self.assertEqual(script.shown_of([1, 2], today, {2: 1}, set())["mrr10"], 0.5)
+        late = script.shown_of(today, today, {12: 1}, set())      # first right passage at place 13
+        self.assertEqual((late["mrr10"], late["recall10"], late["recall100"]), (0.0, 0.0, 1.0))
 
     def test_places_9_and_10_of_set_apart_and_a_word_held_only_in_titles(self):
         chunks = [held(f"p{k:02d}", f"plim w{k}w", f"p{k:02d}.md") for k in range(12)]
@@ -692,7 +694,7 @@ class Shown(unittest.TestCase):
                     row.update(found10=1, found100=1, up10=0, up100=3)
                 return row
             return {"set": set_name, "answered": answered, "today": 0.5 if answered else None, "title_only": only,
-                    "ties": {"3|2|share": [4, 1]}, "seconds_by": {"today": seconds},
+                    "ties": {"3|2|share": [4, 2]}, "seconds_by": {"today": seconds},
                     "shown": {"A": shown(ndcg10), "A-unfenced": shown(unfenced), "D": shown(0.5),
                               "D-unfenced": shown(0.5)}}
         records = [one("text", 0.9, 0.7, seconds=1.0), one("text", 0.5, 0.5, seconds=3.0),
@@ -705,7 +707,7 @@ class Shown(unittest.TestCase):
         self.assertEqual((text["unjudged10"], text["up100"], text["pushed"]), (4, 6, None))
         self.assertEqual(text["unanswered_with_results_only_through_the_layer"], 1)
         self.assertAlmostEqual(out["price_of_the_fence"]["A"], 0.15)      # unfenced 0.25, joined 0.10
-        self.assertEqual(out["ties_of_a"]["text"], {"used": 12, "on_two_files": 3})
+        self.assertEqual(out["ties_of_a"]["text"], {"used": 12, "on_two_files": 6})
         self.assertEqual(out["seconds"]["text"]["today"], {"middle": 2.0, "95_of_100": 3.0})
         self.assertEqual(out["questions"]["text"], {"asked": 3, "answered": 2, "with_a_word_held_only_in_titles": 1})
 
