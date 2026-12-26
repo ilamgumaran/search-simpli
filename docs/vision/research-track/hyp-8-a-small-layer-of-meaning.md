@@ -2,6 +2,8 @@
 
 **Status: Proposed. A question for research, not a decision to build anything. Registered before any run; nothing here has been run.** Written 26 December 2026 for [S8-T35](../../tasks/S8-T35.md) by Claude Opus 5.6, from [the sources](sources-7-a-small-layer-of-meaning.md). A second view was taken in before registering: the reviewing agent's tenth comment (26 December 2026), kept in the comments page as comment 10. It is [weighed below](#the-second-view).
 
+*Result of the first step, 26 December 2026, by the orchestrator ([S8-T36](../../tasks/S8-T36.md), rulings 31 to 37).* Candidates A and D have had their one judging run, at the settings chosen on the choosing halves. **Neither gains:** A +0.0010 over the three sets (98.75 % interval −0.0088 to +0.0109), D +0.0023 on the text set (−0.0120 to +0.0166); the chosen RM3 of this page, read with today's title part and groups, +0.0053 (−0.0055 to +0.0165). Each of the two misses a mark of harm, and A reads 800 texts where 600 are allowed. The fence held: no right passage with the question's own words lost a place on any of 646 questions. **A and D, as registered, are not worth building. The sentence is not decided:** B and C are untried. The status line above was true when written and is left as it stood.
+
 All marks, grids and limits are the author's *(proposal)*. Sizes are *(arithmetic)*. Worked examples use invented numbers and files.
 
 ## The sentence a run can refute
