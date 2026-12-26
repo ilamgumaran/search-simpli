@@ -458,3 +458,46 @@ test "S6-T78: a request that does not hold every label builds the table" {
         }
     }
 }
+
+fn statusInto(handle: *abi.Handle, out: *?[*:0]u8, done: *std.atomic.Value(bool)) void {
+    out.* = abi.ss_status(handle);
+    done.store(true, .release);
+}
+
+test "S6-T78: a first status does not wait on a busy handle" {
+    var f: Fixture = undefined;
+    try f.init(.tenth);
+    defer f.deinit();
+    const a = f.arena.allocator();
+    const walking = try f.open();
+    defer abi.ss_close(walking);
+    keepEveryWalk(walking);
+    const expected = try ask(a, walking, .status);
+    const handle = try f.open();
+    defer abi.ss_close(handle);
+
+    // The lock a load holds, held by the test.
+    const loads = handle.folder.loads;
+    loads.mutex.lockUncancelable(loads.io);
+    var got: ?[*:0]u8 = null;
+    var done: std.atomic.Value(bool) = .init(false);
+    const thread = try std.Thread.spawn(.{}, statusInto, .{ handle, &got, &done });
+    // Bounded: a status that waits fails the test and does not hang it.
+    var waits: u32 = 0;
+    while (!done.load(.acquire) and waits < 2000) : (waits += 1) try io.sleep(.fromMilliseconds(5), .awake);
+    const ended = done.load(.acquire);
+    const kept_while_busy = handle.folder.defaultCounts() != null;
+    loads.mutex.unlock(loads.io);
+    thread.join();
+    defer if (got) |json| abi.ss_free(json);
+    try std.testing.expect(ended);
+    try std.testing.expectEqualStrings(expected, std.mem.span(got.?));
+    try std.testing.expect(!kept_while_busy);
+
+    // With the lock free the next call walks and keeps, and no later one walks.
+    const walks = service.status_list_walks;
+    try std.testing.expectEqualStrings(expected, try ask(a, handle, .status));
+    try std.testing.expect(handle.folder.defaultCounts() != null);
+    try std.testing.expectEqualStrings(expected, try ask(a, handle, .status));
+    try std.testing.expectEqual(walks + 1, service.status_list_walks);
+}

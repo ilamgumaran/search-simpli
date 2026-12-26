@@ -931,10 +931,12 @@ pub const Folder = struct {
     }
 
     /// S6-T78: keeps the counts a walk of the default scope made; the first
-    /// to arrive writes them.
+    /// to arrive writes them. It never waits (ruling 23): where the handle is
+    /// busy with another thread's load, nothing is kept and a later call
+    /// tries again.
     pub fn keepDefaultCounts(folder: Folder, counts: ScopeCounts) void {
         const loads = folder.loads;
-        loads.lock();
+        if (!loads.mutex.tryLock()) return;
         defer loads.unlock();
         if (loads.default_counts_done.load(.monotonic)) return;
         loads.default_counts = counts;
