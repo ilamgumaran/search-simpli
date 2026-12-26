@@ -226,6 +226,8 @@ It ranks nothing. **Stop here if, for every `c`, number 4 is below 30 over the t
 - **What it can decide:** harm. One stand-in from a hidden file, or one gain against a number, and the candidate fails.
 - **What it cannot:** gain. Written text is tidier than people's, and whoever writes both notes and questions writes the ties too. **Gain is judged on the three sets only,** which this does not change. To beat alternates supplied by the caller is shown here and decided nowhere.
 
+*Note of 26 December 2026, by the orchestrator ([S8-T37](../../tasks/S8-T37.md), ruling 12).* This section has the invented cases written "before the program is run on anything". **They were not:** the first step ([S8-T36](../../tasks/S8-T36.md)) ran on the three sets without them, and its candidates A and D missed their marks there. On the invented set a candidate can only fail, so it would have changed neither result. The set is written, as a task of its own and by an author who is given this page and no result, **only if candidate B or C keeps its marks of gain on the judging halves.** Until then no candidate has been held against it, and no result may be read as though one had.
+
 ## The halves
 
 - **Text and Tamil:** HYP-7's rule. The first hexadecimal digit of the SHA-256 of the question's identifier; 0 to 7 chooses, 8 to f judges. 98 and 83 questions, 111 and 89. *The judging halves have been seen in totals, for cuts of a list, not for this.*
