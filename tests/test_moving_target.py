@@ -8,9 +8,13 @@ are 9000 and up, the phases are cut short, and the work is invented."""
 import importlib.util
 import io
 import json
+import os
+import subprocess
 import tempfile
+import time
+import types
 import unittest
-from contextlib import contextmanager, redirect_stdout
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -1625,6 +1629,302 @@ class TheTiming(unittest.TestCase):
         self.assertIn("mean of 1.667 s a run: 467 h", lines[1])
         self.assertIn("at 1.960 s a run", lines[2])
         self.assertIn("549 h", lines[2])
+
+
+# Stand-in seconds a run for the two timing modes: host times room times share of background work.
+STAND_HOST = {"small": 0.3, "middle": 1.4, "large": 7.7}
+STAND_ROOM = {"never": 1.0, "slowed": 1.25, "ended": 1.5}
+STAND_SHARE = {0: 1.5, 20: 1.0, 50: 2.0}
+
+# What `--time` printed on these seconds before `--time-shares` was added, taken from the program
+# as it then was.
+TIME_AS_IT_WAS = """\
+host small, never changing: 216 runs, 64.8 s in all, 0.300 s a run, largest memory 40 MiB
+host small, jolts to 50 %, slowed: 216 runs, 81.0 s in all, 0.375 s a run, largest memory 40 MiB
+host small, jolts to 50 %, ended: 216 runs, 97.2 s in all, 0.450 s a run, largest memory 40 MiB
+host middle, never changing: 216 runs, 302.4 s in all, 1.400 s a run, largest memory 40 MiB
+host middle, jolts to 50 %, slowed: 216 runs, 378.0 s in all, 1.750 s a run, largest memory 40 MiB
+host middle, jolts to 50 %, ended: 216 runs, 453.6 s in all, 2.100 s a run, largest memory 40 MiB
+host large, never changing: 216 runs, 1663.2 s in all, 7.700 s a run, largest memory 40 MiB
+host large, jolts to 50 %, slowed: 216 runs, 2079.0 s in all, 9.625 s a run, largest memory 40 MiB
+host large, jolts to 50 %, ended: 216 runs, 2494.8 s in all, 11.550 s a run, largest memory 40 MiB
+9,000 cells: 540,000 runs of the six plain ways, 450,000 of the controller, 18,000 with it off = 1,008,000 runs (arithmetic)
+at a mean of 3.917 s a run: 1097 h of one core (arithmetic)
+at 4.261 s a run, the rooms weighed as the grid has them (never 1, slowed 12, ended 12 of 25): 1193 h of one core (arithmetic)
+"""
+
+
+# What `--time-shares` is to print on the same seconds, worked by hand (the working is in its test).
+SHARES_BY_HAND = """\
+host small, never changing, share 0 %: 216 runs, 97.2 s in all, 0.450 s a run, largest memory 40 MiB
+host small, never changing, share 20 %: 216 runs, 64.8 s in all, 0.300 s a run, largest memory 40 MiB
+host small, never changing, share 50 %: 216 runs, 129.6 s in all, 0.600 s a run, largest memory 40 MiB
+host small, jolts to 50 %, slowed, share 0 %: 216 runs, 121.5 s in all, 0.562 s a run, largest memory 40 MiB
+host small, jolts to 50 %, slowed, share 20 %: 216 runs, 81.0 s in all, 0.375 s a run, largest memory 40 MiB
+host small, jolts to 50 %, slowed, share 50 %: 216 runs, 162.0 s in all, 0.750 s a run, largest memory 40 MiB
+host small, jolts to 50 %, ended, share 0 %: 216 runs, 145.8 s in all, 0.675 s a run, largest memory 40 MiB
+host small, jolts to 50 %, ended, share 20 %: 216 runs, 97.2 s in all, 0.450 s a run, largest memory 40 MiB
+host small, jolts to 50 %, ended, share 50 %: 216 runs, 194.4 s in all, 0.900 s a run, largest memory 40 MiB
+host middle, never changing, share 0 %: 216 runs, 453.6 s in all, 2.100 s a run, largest memory 40 MiB
+host middle, never changing, share 20 %: 216 runs, 302.4 s in all, 1.400 s a run, largest memory 40 MiB
+host middle, never changing, share 50 %: 216 runs, 604.8 s in all, 2.800 s a run, largest memory 40 MiB
+host middle, jolts to 50 %, slowed, share 0 %: 216 runs, 567.0 s in all, 2.625 s a run, largest memory 40 MiB
+host middle, jolts to 50 %, slowed, share 20 %: 216 runs, 378.0 s in all, 1.750 s a run, largest memory 40 MiB
+host middle, jolts to 50 %, slowed, share 50 %: 216 runs, 756.0 s in all, 3.500 s a run, largest memory 40 MiB
+host middle, jolts to 50 %, ended, share 0 %: 216 runs, 680.4 s in all, 3.150 s a run, largest memory 40 MiB
+host middle, jolts to 50 %, ended, share 20 %: 216 runs, 453.6 s in all, 2.100 s a run, largest memory 40 MiB
+host middle, jolts to 50 %, ended, share 50 %: 216 runs, 907.2 s in all, 4.200 s a run, largest memory 40 MiB
+host large, never changing, share 0 %: 216 runs, 2494.8 s in all, 11.550 s a run, largest memory 40 MiB
+host large, never changing, share 20 %: 216 runs, 1663.2 s in all, 7.700 s a run, largest memory 40 MiB
+host large, never changing, share 50 %: 216 runs, 3326.4 s in all, 15.400 s a run, largest memory 40 MiB
+host large, jolts to 50 %, slowed, share 0 %: 216 runs, 3118.5 s in all, 14.438 s a run, largest memory 40 MiB
+host large, jolts to 50 %, slowed, share 20 %: 216 runs, 2079.0 s in all, 9.625 s a run, largest memory 40 MiB
+host large, jolts to 50 %, slowed, share 50 %: 216 runs, 4158.0 s in all, 19.250 s a run, largest memory 40 MiB
+host large, jolts to 50 %, ended, share 0 %: 216 runs, 3742.2 s in all, 17.325 s a run, largest memory 40 MiB
+host large, jolts to 50 %, ended, share 20 %: 216 runs, 2494.8 s in all, 11.550 s a run, largest memory 40 MiB
+host large, jolts to 50 %, ended, share 50 %: 216 runs, 4989.6 s in all, 23.100 s a run, largest memory 40 MiB
+at a share of 0 %: a mean of 5.875 s a run over the hosts and rooms (arithmetic)
+at a share of 20 %: a mean of 3.917 s a run over the hosts and rooms (arithmetic)
+at a share of 50 %: a mean of 7.833 s a run over the hosts and rooms (arithmetic)
+at a share of 20 % alone, as `--time` says it (arithmetic):
+9,000 cells: 540,000 runs of the six plain ways, 450,000 of the controller, 18,000 with it off = 1,008,000 runs (arithmetic)
+at a mean of 3.917 s a run: 1097 h of one core (arithmetic)
+at 4.261 s a run, the rooms weighed as the grid has them (never 1, slowed 12, ended 12 of 25): 1193 h of one core (arithmetic)
+at a mean of 5.875 s a run over the 3 shares: 1645 h of one core (arithmetic)
+at 6.392 s a run, rooms and shares weighed as the grid has them (never 1, slowed 12, ended 12 of 25; of 9,000 cells 3,000 at 0 %, 3,000 at 20 %, 3,000 at 50 %): 1790 h of one core (arithmetic)
+"""
+
+
+def stand_group(host, room, seeds, phase_ms, bg=20):
+    """A stand-in group: no run, stated seconds."""
+    return {"runs": 216, "seconds": 216 * STAND_HOST[host] * STAND_ROOM[room] * STAND_SHARE[bg],
+            "peak_bytes": 40 * 2 ** 20}
+
+
+@contextmanager
+def stand_children():
+    """A stand-in in the place of the child process of a timing group: it notes each command."""
+    made = []
+
+    def child(command, **kw):
+        made.append(command)
+        at = command.index("--time-group")
+        share = int(command[command.index("--bg") + 1]) if "--bg" in command else 20
+        return types.SimpleNamespace(stdout=json.dumps(stand_group(command[at + 1], command[at + 2], (), 0, share)))
+
+    before = subprocess.run
+    subprocess.run = child
+    try:
+        yield made
+    finally:
+        subprocess.run = before
+
+
+@contextmanager
+def stand_runs(result=None):
+    """A stand-in in the place of `simulate`: it notes what was asked and nothing is run."""
+    made = []
+
+    def fake(cell, way, setting, seed, **kw):
+        made.append((cell, way, setting, seed, kw["phase_ms"]))
+        return result
+
+    before = mt.simulate
+    mt.simulate = fake
+    try:
+        yield made
+    finally:
+        mt.simulate = before
+
+
+def command(*argv):
+    out = io.StringIO()
+    with redirect_stdout(out):
+        code = mt.main(list(argv))
+    return code, out.getvalue()
+
+
+class TheTimingAtEveryShare(unittest.TestCase):
+    """S8-T33: `--time-shares` beside `--time`. No run here uses the timing's seeds but the
+    stand-ins'."""
+
+    LINE = (r"^(host (small|middle|large), (never changing|jolts to 50 %, slowed|jolts to 50 %, ended), "
+            r"share (0|20|50) %: \d+ runs, [\d.]+ s in all, [\d.]+ s a run, largest memory \d+ MiB"
+            r"|at a share of (0|20|50) %: a mean of [\d.]+ s a run over the hosts and rooms \(arithmetic\)"
+            r"|at a share of 20 % alone, as `--time` says it \(arithmetic\):"
+            r"|9,000 cells: 540,000 runs of the six plain ways, 450,000 of the controller, 18,000 with it off "
+            r"= 1,008,000 runs \(arithmetic\)"
+            r"|at (a mean of )?[\d.]+ s a run.*: \d+ h of one core \(arithmetic\))$")
+
+    def test_the_output_of_the_old_mode_to_the_byte(self):
+        with stand_children() as made:
+            code, printed = command("--time")
+        self.assertEqual((code, len(made)), (0, 9))
+        self.assertEqual(printed, TIME_AS_IT_WAS)
+        self.assertEqual({c[c.index("--bg") + 1] for c in made}, {"20"})
+
+    def test_at_20_alone_it_says_what_the_old_mode_says(self):
+        old, new = [], []
+        mt.timing(out=old.append, run_group=stand_group)
+        mt.time_shares(out=new.append, run_group=stand_group)
+        at = new.index("at a share of 20 % alone, as `--time` says it (arithmetic):")
+        self.assertEqual(new[at + 1:at + 4], old[-3:])
+
+    def test_the_three_hours_of_stated_means(self):
+        # One host, seconds a run by room (never, slowed, ended): share 0 is 1 2 2, share 20 is
+        # 2 3 3, share 50 is 4 6 6. The grid asks 1,008,000 runs, so hours = 280 x seconds a run.
+        # Means by share: 5/3 = 1.667, 8/3 = 2.667, 16/3 = 5.333.
+        # 20 % alone: 2.667 s, 747 h; rooms 1, 12, 12: (2 + 36 + 36)/25 = 2.96 s, 829 h.
+        # Plain mean of the nine: 29/9 = 3.222 s, 902 h.
+        # Weighed: rooms weighed by share 49/25, 74/25, 148/25; 3,000 cells at each share, so
+        # (49 + 74 + 148)/75 = 3.613 s, 1012 h.
+        means = {share: {"small": {"never": a, "slowed": b, "ended": b}}
+                 for share, a, b in ((0, 1.0, 2.0), (20, 2.0, 3.0), (50, 4.0, 6.0))}
+        lines = []
+        mt.shares_arithmetic(means, lines.append)
+        self.assertEqual([x.split("mean of ")[1].split(" s")[0] for x in lines[:3]], ["1.667", "2.667", "5.333"])
+        self.assertIn("mean of 2.667 s a run: 747 h", lines[5])
+        self.assertIn("at 2.960 s a run", lines[6])
+        self.assertIn("829 h", lines[6])
+        self.assertIn("mean of 3.222 s a run over the 3 shares: 902 h", lines[7])
+        self.assertIn("at 3.613 s a run", lines[8])
+        self.assertIn("of 9,000 cells 3,000 at 0 %, 3,000 at 20 %, 3,000 at 50 %): 1012 h", lines[8])
+        self.assertEqual(len(lines), 9)
+        for line in lines:
+            self.assertIn("(arithmetic)", line)
+
+    def test_the_cells_at_each_share_are_counted_and_not_assumed(self):
+        # Half the cells of share 50 moved to share 0: 4,500, 3,000 and 1,500 cells, and the
+        # weighed seconds are (49 x 3 + 74 x 2 + 148)/6/25 = 2.953.
+        moved = [c._replace(bg=0) if c.bg == 50 and c.line == 1 else c for c in mt.cells()]
+        means = {share: {"small": {"never": a, "slowed": b, "ended": b}}
+                 for share, a, b in ((0, 1.0, 2.0), (20, 2.0, 3.0), (50, 4.0, 6.0))}
+        lines, before = [], mt.cells
+        try:
+            mt.cells = lambda: moved
+            mt.shares_arithmetic(means, lines.append)
+        finally:
+            mt.cells = before
+        self.assertIn("at 2.953 s a run", lines[-1])
+        self.assertIn("4,500 at 0 %, 3,000 at 20 %, 1,500 at 50 %", lines[-1])
+
+    def test_1944_runs_the_old_modes_648_at_each_share(self):
+        with stand_runs() as old:
+            mt.timing(seeds=(9301, 9302, 9303), out=lambda line: None, run_group=lambda *a: mt.time_group(*a))
+        lines = []
+        with stand_runs() as made:
+            mt.time_shares(seeds=(9301, 9302, 9303), out=lines.append, run_group=lambda *a: mt.time_group(*a))
+        self.assertEqual((len(made), len(set(made))), (1944, 1944))
+        self.assertEqual({(share, sum(c.bg == share for c, *_ in made)) for share in (0, 20, 50)},
+                         {(0, 648), (20, 648), (50, 648)})
+        for share in mt.BG_SHARES:      # but for the share, the runs of `--time`
+            self.assertEqual({(c._replace(bg=20),) + tuple(rest) for c, *rest in made if c.bg == share}, set(old))
+        self.assertEqual(sum(": 72 runs, " in x for x in lines), 27)
+
+    def test_the_shares_are_the_programs_own_list(self):
+        before = mt.BG_SHARES
+        try:
+            mt.BG_SHARES = (0, 20, 35)
+            with stand_runs() as made:
+                mt.time_shares(hosts=("small",), seeds=(9301,), out=lambda line: None,
+                               run_group=lambda *a: mt.time_group(*a))
+        finally:
+            mt.BG_SHARES = before
+        self.assertEqual({c.bg for c, *_ in made}, {0, 20, 35})
+
+    def test_a_share_not_of_the_grid_is_refused(self):
+        with stand_runs() as made:
+            for share in (10, 35, 100, None):
+                with self.assertRaises(ValueError) as got:
+                    mt.time_group("small", "never", (9301,), 1000, share)
+                self.assertIn("not one of the grid's", str(got.exception))
+            with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+                mt.main(["--time-group", "small", "never", "--seeds", "9301", "--bg", "35"])
+        self.assertEqual(made, [])
+
+    def test_the_child_times_the_share_it_is_handed(self):
+        for share in mt.BG_SHARES:
+            with stand_runs() as made:
+                code, printed = command("--time-group", "small", "never", "--seeds", "9301", "--bg", str(share))
+            self.assertEqual((code, len(made), {c.bg for c, *_ in made}), (0, 24, {share}))
+            self.assertEqual(sorted(json.loads(printed)), ["peak_bytes", "runs", "seconds"])
+        with stand_children() as made:
+            mt.group_in_a_child("small", "never", (9301,), 1000, 50)
+        self.assertEqual(made[0][made[0].index("--bg") + 1], "50")
+
+    def test_nothing_of_any_outcome_is_printed_or_kept(self):
+        outcome = {"on_time": 424242, "late": "OUTCOME-424242"}
+        lines, stray = [], io.StringIO()
+        with tempfile.TemporaryDirectory() as folder:
+            here = os.getcwd()
+            os.chdir(folder)
+            try:
+                with stand_runs(outcome) as made, redirect_stdout(stray):
+                    means = mt.time_shares(hosts=("small",), seeds=(9301,), out=lines.append,
+                                           run_group=lambda *a: mt.time_group(*a))
+                    group = mt.time_group("small", "never", (9301,), 1000, 0)
+                self.assertEqual(os.listdir(folder), [])
+            finally:
+                os.chdir(here)
+        self.assertEqual(len(made), 9 * 24 + 24)
+        self.assertEqual(stray.getvalue(), "")
+        self.assertEqual(sorted(group), ["peak_bytes", "runs", "seconds"])
+        self.assertNotIn("424242", "\n".join(lines) + repr(means) + repr(group))
+        self.assertEqual(len(lines), 9 + 9)
+        for line in lines:
+            self.assertRegex(line, self.LINE)
+
+    def test_the_whole_output_over_three_hosts_worked_by_hand(self):
+        # A row's seconds a run are host x room x share: hosts 0.3, 1.4, 7.7; rooms 1, 1.25, 1.5;
+        # shares 0, 20, 50 % are 1.5, 1, 2; in all, 216 times that; 40 MiB.
+        # By share, mean over hosts and rooms: 9.4/3 x 1.25 x share = 5.875, 3.917, 7.833 s.
+        # The grid asks 1,008,000 runs, so hours = 280 x seconds a run.
+        # 20 % alone: 3.917 s, 1097 h; rooms 1, 12, 12: (1 + 15 + 18)/25 = 1.36, x 9.4/3 = 4.261 s, 1193 h.
+        # Plain mean of the three shares: 3.917 x 1.5 = 5.875 s, 1645 h.
+        # Weighed, a third of the cells at each share: 4.261 x 1.5 = 6.392 s, 1790 h.
+        lines = []
+        mt.time_shares(out=lines.append, run_group=stand_group)
+        self.assertEqual(lines, SHARES_BY_HAND.splitlines())
+
+    def test_the_seconds_of_a_group_are_the_clocks_and_every_seeds(self):
+        # The clock moves only in a run, by 1, 2 and 4 s for the three seeds: 4 loads x 6 ways x 7 = 168 s.
+        now = [1000.0]
+
+        def fake(cell, way, setting, seed, **kw):
+            now[0] += {9301: 1.0, 9302: 2.0, 9303: 4.0}[seed]
+
+        before = mt.simulate, time.perf_counter
+        try:
+            mt.simulate, time.perf_counter = fake, lambda: now[0]
+            got = mt.time_group("small", "never", (9301, 9302, 9303), 1000, 50)
+        finally:
+            mt.simulate, time.perf_counter = before
+        self.assertEqual((got["runs"], got["seconds"]), (72, 168.0))
+
+    def test_no_registered_seed_and_none_of_the_trials_in_the_new_mode(self):
+        def never(*a):
+            raise AssertionError("a run was started")
+
+        with no_run() as made:
+            for seed in mt.REGISTERED_SEEDS + mt.TRIAL_SEEDS:
+                with self.assertRaises(mt.Locked):
+                    mt.time_shares(seeds=(9301, seed), run_group=never)
+                for share in mt.BG_SHARES:
+                    with self.assertRaises(mt.Locked):
+                        mt.time_group("small", "never", (seed,), 1000, share)
+                    code, printed = command("--time-group", "small", "never", "--seeds", str(seed),
+                                            "--bg", str(share))
+                    self.assertEqual((code, printed.startswith("REFUSED: ")), (1, True))
+        self.assertEqual(made, [])
+
+    def test_the_new_command_takes_the_timing_seeds_and_full_phases(self):
+        with stand_children() as made:
+            code, printed = command("--time-shares", "--seeds", str(mt.JUDGE_SEEDS[0]))
+        self.assertEqual((code, len(made)), (0, 27))
+        self.assertEqual({c[c.index("--seeds") + 1] for c in made}, {"81001,81002,81003"})
+        self.assertEqual({c[c.index("--phase-s") + 1] for c in made}, {"240"})
+        self.assertEqual(sorted({c[c.index("--bg") + 1] for c in made}), ["0", "20", "50"])
+        self.assertIn("host large, jolts to 50 %, ended, share 50 %: 216 runs", printed)
 
 
 class Exactly(unittest.TestCase):
