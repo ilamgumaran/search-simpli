@@ -147,6 +147,10 @@ fn readsAfterApply(gpa: std.mem.Allocator, warm: bool) !void {
     try expectHas(try call(&served, a, "index_status", "{}"), "\"source\":\"verified\"");
     const loads = served.current.generation.?.service.folder.?.loads;
     try std.testing.expectEqual(@as(u32, 1), loads.source_loads);
+    // S6-T78: the requests so far see every document and built no statistics
+    // table; one of a single root does, in this generation's arena.
+    try std.testing.expectEqual(@as(u32, 0), loads.statistics_loads);
+    try expectHas(try call(&served, a, "search_knowledge", "{\"query\":\"tide\",\"retrieval_mode\":\"lexical\",\"roots\":[\"school\"]}"), "school/week.md");
     try std.testing.expectEqual(@as(u32, 1), loads.statistics_loads);
     try std.testing.expectEqual(@as(u32, 1), loads.positions_loads);
 
