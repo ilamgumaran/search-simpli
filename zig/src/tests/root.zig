@@ -201,4 +201,5 @@ test "load every engine module test suite" {
     _ = profile_service_test;
     _ = open_once_test;
     _ = status_counts_test;
+    _ = first_calls_test;
 }
