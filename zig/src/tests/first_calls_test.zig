@@ -85,7 +85,7 @@ const Fixture = struct {
             try request.append(a, '}');
         }
         try request.appendSlice(a, "]}");
-        switch (try apply.applyChanges(a, io, f.out, request.items, .{})) {
+        switch (try apply.applyChanges(a, io, f.out, request.items, .{ .filename_index = true })) {
             .ok => {},
             .failed => |failure| {
                 std.debug.print("{s}\n", .{failure.message});
@@ -166,6 +166,20 @@ test "S6-T78: every answer is that of a handle that keeps every walk" {
         try f.init(shape);
         defer f.deinit();
         try expectSameAsWalking(&f);
+    }
+}
+
+test "S6-T78: the fixture answers filename and both questions" {
+    var f: Fixture = undefined;
+    try f.init(.tenth);
+    defer f.deinit();
+    const a = f.arena.allocator();
+    const handle = try f.open();
+    defer abi.ss_close(handle);
+    // A question refused alike on both handles would compare nothing.
+    for ([_]Call{ .filename_keys, .both }) |call| {
+        const got = try ask(a, handle, call);
+        try std.testing.expect(std.mem.indexOf(u8, got, "\"chunk_id\"") != null);
     }
 }
 
