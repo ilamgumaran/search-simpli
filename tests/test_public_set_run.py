@@ -176,10 +176,10 @@ class Control(unittest.TestCase):
         documents = ["fen " + "pad " * (101 - n) for n in range(1, 102)]
         self.assertEqual(script.bm25_rank(documents, "fen"), list(range(101, 1, -1)))
 
-    def test_a_query_word_written_three_times_counts_three_times(self):
+    def test_a_query_word_written_nine_times_counts_nine_times(self):
         documents = ["drimmel", "fen"]
         once = script.bm25_scores(documents, "fen")
-        self.assertAlmostEqual(script.bm25_scores(documents, "fen fen fen")[2], 3 * once[2])
+        self.assertAlmostEqual(script.bm25_scores(documents, " ".join(["fen"] * 9))[2], 9 * once[2])
 
 
 class Refusals(Scratch):
@@ -328,11 +328,15 @@ class WithFakeEngine(Scratch):
         self.assert_nothing_of_the_set(out + err, folder)
 
     def test_the_refusal_limit_is_counted_for_each_field(self):
-        # five in each of two fields: ten in all, and the run is made
-        code, out, err = self.run_fake(self.refusing(5), fields="content,both")
+        # four under `content`, five under `both`: nine in all, and the run is made
+        texts = ["refuse vorlan"] * 4 + ["late vorlan"]
+        folder = write_set(self.tmp / "set",
+                           questions=documents_rows({f"zqx-ask-{n}": text for n, text in enumerate(texts, 1)}),
+                           judgements=[("zqx-ask-1", "zqx-doc-a")])
+        code, out, err = self.run_fake(folder, fields="content,both")
         self.assertEqual((code, err), (0, ""))
         results = json.loads((self.tmp / "out.json").read_text(encoding="utf-8"))["results"]
-        self.assertEqual([results[f]["totals"]["refused"] for f in ("content", "both")], [5, 5])
+        self.assertEqual([results[f]["totals"]["refused"] for f in ("content", "both")], [4, 5])
 
     def test_six_refused_in_the_second_field_alone_end_the_run(self):
         folder = self.refusing(6, word="late")
