@@ -208,6 +208,8 @@ Whether it is worth it is the maintainer's, and it is **[VQ-375](../open-questio
 | **Unknown, a part is missing** | No such word | The same report says what is missing; the host makes "unknown" of it |
 | **Unknown, the figure is old** | No | **Not proposed by any page.** D4 gives the prices' own time, one for all, if the host sends it. The specification's number on a price or stock (SPEC-DATA-12) says when it last *changed*, not when it was last *looked at* |
 
+*Added 26 December 2026 by the orchestrator: the way below is wrong where a price is old or missing. It can say a false "no" and a false "yes"; see [the answer to the ninth comment](2026-12-26-a-ninth-comment-answered.md#what-it-says-of-our-page). It is left as written.*
+
 **A way with no change to the design** *(reasoning, not tried)*. The host declares one more value, `stock_seen`, of the kind `instant`, and asks on one handle:
 
 1. North, fits, below 150, stock above 0, `stock_seen` not older than it allows. A hit is **yes**.

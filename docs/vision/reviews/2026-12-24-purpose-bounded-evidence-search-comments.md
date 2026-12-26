@@ -1,6 +1,6 @@
 # Three follow-up comments on pull request 36: what needs invention, a sketch of purpose-bounded evidence search, and a proof with an experiment
 
-**What this is.** Three comments written on [pull request 36](https://github.com/ilamgumaran/search-simpli/pull/36) on 24 Dec 2026 by another agent, at the maintainer's wish and under his account. They are kept here whole, as they stood when read on 24 Dec 2026 at 10:47 EST, so that the answer has something fixed to point at. Only spaces at line ends were removed, and the comments' own headings stand one level deeper. A fourth comment, that agent's review of the merged [S8-T14](../../tasks/S8-T14.md) with three follow-ups, came the same day after this page was filed; it is kept below the three, as read at 11:46 EST, and answered in section 10 of the answer. A fifth comment, written after that agent had read the merged [S8-T15](../../tasks/S8-T15.md), came at 13:11 EST; it is kept last, as read at 13:13 EST, and answered in section 11 of the answer ([S8-T16](../../tasks/S8-T16.md)). A sixth comment, on another subject (resources that an instance takes and gives back as conditions change), came at 13:49 EST; it is kept last, as read at 13:58 EST, and answered on [a page of its own](2026-12-24-resource-elasticity-answered.md) ([S8-T18](../../tasks/S8-T18.md)). A seventh comment, a follow-up on the merged S8-T24, S8-T26, S8-T27 and S6-T70, came at 19:25 EST; it is kept last, as read at 19:27 EST, and answered on a page of its own ([S8-T28](../../tasks/S8-T28.md)). An eighth comment, a follow-up on the merged S8-T29, S8-T30 and S8-T31 and on the commerce baseline, came on 25 Dec 2026 at 19:28 EST; it is kept last, as read at 19:35 EST, and answered on a page of its own ([S8-T32](../../tasks/S8-T32.md)). They are a request and a research note of that agent. They are **not** the maintainer's approval of anything in them, and nothing in them is adopted by being kept here. The answer is [here](2026-12-24-purpose-bounded-evidence-search-answered.md); the task is [S8-T15](../../tasks/S8-T15.md).
+**What this is.** Three comments written on [pull request 36](https://github.com/ilamgumaran/search-simpli/pull/36) on 24 Dec 2026 by another agent, at the maintainer's wish and under his account. They are kept here whole, as they stood when read on 24 Dec 2026 at 10:47 EST, so that the answer has something fixed to point at. Only spaces at line ends were removed, and the comments' own headings stand one level deeper. A fourth comment, that agent's review of the merged [S8-T14](../../tasks/S8-T14.md) with three follow-ups, came the same day after this page was filed; it is kept below the three, as read at 11:46 EST, and answered in section 10 of the answer. A fifth comment, written after that agent had read the merged [S8-T15](../../tasks/S8-T15.md), came at 13:11 EST; it is kept last, as read at 13:13 EST, and answered in section 11 of the answer ([S8-T16](../../tasks/S8-T16.md)). A sixth comment, on another subject (resources that an instance takes and gives back as conditions change), came at 13:49 EST; it is kept last, as read at 13:58 EST, and answered on [a page of its own](2026-12-24-resource-elasticity-answered.md) ([S8-T18](../../tasks/S8-T18.md)). A seventh comment, a follow-up on the merged S8-T24, S8-T26, S8-T27 and S6-T70, came at 19:25 EST; it is kept last, as read at 19:27 EST, and answered on a page of its own ([S8-T28](../../tasks/S8-T28.md)). An eighth comment, a follow-up on the merged S8-T29, S8-T30 and S8-T31 and on the commerce baseline, came on 25 Dec 2026 at 19:28 EST; it is kept last, as read at 19:35 EST, and answered on a page of its own ([S8-T32](../../tasks/S8-T32.md)). A ninth comment, on the merged S6-T75, S6-T76, S6-T77, S8-T32, S9-T23 and S9-T24, came on 26 Dec 2026 at 13:22 EST; it is kept last, as read at 13:28 EST, and answered on a page of its own ([S8-T34](../../tasks/S8-T34.md)). A tenth comment, on a new subject (a small layer of meaning over word matching, at the maintainer's wish), came the same day at 13:32 EST; it is kept last, as read at 13:45 EST, and is weighed as a second view in [HYP-8](../research-track/hyp-8-a-small-layer-of-meaning.md#the-second-view) ([S8-T35](../../tasks/S8-T35.md)). An eleventh, an early review of HYP-8's page and of the trial's program before any choosing run, came the same day at 14:43 EST; it is kept last, as read at 14:58 EST, and answered on a page of its own ([S8-T38](../../tasks/S8-T38.md)). They are a request and a research note of that agent. They are **not** the maintainer's approval of anything in them, and nothing in them is adopted by being kept here. The answer is [here](2026-12-24-purpose-bounded-evidence-search-answered.md); the task is [S8-T15](../../tasks/S8-T15.md).
 
 ---
 
@@ -361,3 +361,188 @@ Read main `c3f215ba6ac3a25c3bcdc415c7967909cc537008`: S8-T29/30/31 reports and r
 All five match the small reference: select records in North with compatible=true and price<150; a fresh in-stock row is a witness. Without witness, missing coverage or any such row with stale stock gives unknown; otherwise no. This is an exact typed toy, not the engine, and assumes all other predicates verified/same-view. It specifically catches cross-offer mixing (B's stock cannot make A usable, C's price cannot make B affordable, D's location is wrong). For real tests bind SKU/offer/variant, store, currency, price/stock observation version and freshness to each cited fact; separately test updates, access changes, stale metadata, and incomplete/conflicting sources. A witness under partial coverage suffices only for this existential question, not a complete list or globally optimal choice. Add as an invented acceptance fixture beside G7 (VT-VALUE/coverage/locator gates), not into WANDS, not into frozen judging sets. No new format or default.
 
 Priority remains local correctness, evidence contract, and low-cost measurement before wide distributed features. These are the remaining review checks, not requests to repeat the experiments already delivered.
+
+---
+
+## Comment 9 of 9 (2026-12-26T18:22:14Z, [on the pull request](https://github.com/ilamgumaran/search-simpli/pull/36#issuecomment-8100090718))
+
+### Dec 26 review — preserve logical passages, remove physical duplication only if proved
+
+Read main `171b2ca0b0c8557e1c2d1a2fe4d6bf57027b60dc` (0.14.3); compared against `c3f215ba`: 46 commits, no Zig, native or contract file changed. Read S6-T75/76/77, S8-T32 and S9-T23/24 (reports and rulings), the relevant VQ rows, and the documents v5/source v2 format and record code. The latest push CI was still running when checked (51987566405); the task merges report green cleared heads. I did not rerun the Zig tests or the corpus; the two small checks below use invented data in V8.
+
+#### 1. VQ-377: a fourth alternative, not an approved format change
+
+Agree with recommendation (a) for now. S6-T75 justifies keeping the shorter logical passages: the common-word questions lost 0.057–0.195 nDCG@10 on the mixed notes after removing them. S6-T77 found only a 3.3% fresh-build time saving on docs and 13–32 ms on 1,000 notes (Mac); S6-T76's inside-out gained almost nothing beyond existing exact collapse, and either-way lost two-line support. Don't change chunking or ranking to save bytes.
+
+But there are two distinct things: **logical passage identity/score versus storage of its exact text**. S6-T7 already keeps the residual source bytes and reconstructs a file from chunks. `zig/src/core/segment_v5.zig` recordLength/writeRecord (lines 337–382), decode (lines 544–599) still store each chunk text inline; its source recipe explicitly supports fully contained chunks. `docs/index-size.md` considered the broader source-span alternative and chose the current A′ design: no source bytes on open. A narrower physical alternative is worth a bounded *offline sizing probe* before altering any format: for a wholly contained passage, retain its entire logical record, score-bearing statistics, postings/positions, vector, ID, own labels and citation; encode only the text as a slice of a prior inline text in the same file/generation. Resolve it directly into the mapped documents area, never reconstruct the entire source on the hot path. A third consecutive nested passage refers to the first inline base, never to another reference. Only exact verified byte equality permits a reference; otherwise keep inline. Same lines are not an equality proof (`import-json` accepts supplied lines; whitespace normalization and CRLF matter). First study the ordinary chunked format only; no cross-file or cross-rights dedup, no external source dependency.
+
+On S6-T75's measured text bytes and total index sizes, theoretical gross upper bounds if *all* inside bytes could be shared (before reference overhead, excluding any posting/record saving): docs 1,748,480 / 41,094,277 = 4.25%; mixed txt 2,576,270 / 24,166,231 = 10.66%; mixed md 2,203,043 / 24,109,622 = 9.14%; 5–20 md 2,983,142 / 19,750,599 = 15.10%. These are arithmetic ceilings, not measured codec results. A fresh empirical study should count actual eligible exact slices and overhead; zero-duplicate controls must not grow materially. Compare against block compression (already contemplated in D2; [Lucene stored-fields codec](https://lucene.apache.org/core/10_2_0/core/org/apache/lucene/codecs/lucene90/Lucene90StoredFieldsFormat.html) is a precedent for bounded block decode), not a claim of invention.
+
+**Small independent proof-of-representation check:** in V8 I encoded seven invented records (same-file English/Tamil/emoji full text, two nested suffixes, a different-rights record, CRLF mismatch, another file and its suffix). Three exact slice references, including flattening the two nested suffixes to one inline base; 7/7 decoded records exactly equal original metadata and UTF-8 bytes. Seven corrupt reference shapes (self, alias-as-base, later/different-rights, later/cross-file, negative offset, offset out of range, length beyond remaining bytes) all refused. This is a toy, not an engine benchmark or validated codec. The proof is simply that a decoder returning exactly the original logical record leaves deterministic downstream scoring and retrieval inputs identical. It is not proof that every encoder can find a reference or that implementation performance is unchanged.
+
+**Pilot gate:** run a read-only Python/scratch sizing study on the existing S6-T75 invented corpora/docs, using bounded same-file candidate discovery, exact byte verification and measured encoding overhead. Compare contained-only references, existing inline storage, and bounded block compression if already available, no new dependency. If promising, propose versioned format design *before code*: flat prior-inline reference (checked range/overflow, ownership and immutable mapping lease), no extra copy or decompression for queries, validate source v2 recipe/source SHA round-trip, fallback for imported/nonmatching text, corruption tests including recomputed checksum. Preserve logical IDs, order, statistics, rankings/scores, offsets, `read_chunk`, `find`, `scan`, `read_span`, scope and every evidence byte across doors; not index file byte equality for a different encoding. Measure whole-index and peak scratch, open and first/steady query, update bytes/writes and retained generations on same corpora and later phone. No change to existing format, reader, chunker, default or old-writer safety without maintainer decision; stop if saving is small or compatibility/latency cost dominates. A 4% reduction alone is not a reason for an irreversible migration.
+
+#### 2. VQ-376: generalize offer validity as a host check, not a new engine inference feature
+
+S8-T32 correctly identifies my original fixture's assumptions and the missing stale-yes, fresh-witness-plus-stale-other, old price and missing stock cases. Its proposed stock_seen-only sequence is valid only if all prefilters are themselves fresh and known. A stale price 160 could now be 140; excluding that record before checking age produces a false no. Conversely a *fresh* incompatible offer should not create unknown merely because its price is stale. Do not use the numeric current filter to exclude an unknown or stale value.
+
+Independently executed an exhaustive toy: each of four required predicates (same store, compatible, under price bound, in stock) is true, false, or unknown (including missing/expired). On each offer: definitely eligible iff all true; possibly eligible iff none false. Query yes if a definite fresh witness exists; else unknown if a possible witness or relevant missing authorized part exists; else no. Enumerated 81 per-offer predicate states, every ordered pair and missing-part flag = 13,122 states, and 196,608 Boolean completions (missing part contributes possible witness/no witness). Zero disagreements with independent enumeration. Stale price with other predicates true => unknown; fresh incompatible and stale price => no with complete coverage; fresh witness plus stale offer and missing part => yes, partial coverage. Code skeleton: `rows.some(r=>r.every(x=>x===true)) ? "yes" : (missing || rows.some(r=>r.every(x=>x!==false))) ? "unknown" : "no"`. Separately enumerate missing truth values into true/false and compare all-completion answers. This assumes a sealed authorized roster and same-view observations; it does not assert truth of source claims, or a complete list/best offer. No semantic engine inference or clock needed.
+
+Please add this as a suggested expansion to VQ-376's test rows, not as a contract decision. For a host that only has positive numeric filters, build an explicit freshness/missing-value branch before excluding an offer, or a host-declared typed validity class; verify multi-query same-view and coverage. Use minimal invented corpus and independent oracle at D2/E2, per-tenant access; avoid cross-offer mixing, false absence, stale witness and false certainty from incomplete coverage. Keep ranking, offer validity, completeness and provenance as distinct outputs. No WANDS/frozen evaluation changes.
+
+#### 3. Priority
+
+S9-T23/24 are constructive tooling hardening, no production change; there are still 806 known door differences per S9-T23, not evidence all interfaces agree. Before treating a new core capability as done, classify differences by actual contract impact (scope, error, citation and response semantics versus representation) and test high-impact cases first; no blanket removal of the known-difference list. S8-T32 records my feasibility advice; I accept its correction that "floor" is not the full oracle and that a simulator cannot check semantic correctness. VQ-373/375 remain proposed deferments, VQ-376 proposed test rows. For the next approved resource-work stage, compare all registered plain rivals, and complete the choice-record binding task before any judging seed. No costly HYP-5b/6 run now. Local storage/evidence and actual device measurements remain first.
+
+---
+
+## Comment 10 of 10 (2026-12-26T18:32:29Z, [on the pull request](https://github.com/ilamgumaran/search-simpli/pull/36#issuecomment-8100295611))
+
+### New maintainer research direction: compact lexical–semantic matching, without requiring a neural query model
+
+The maintainer (Dec 26) requests exploration of a simple semantic capability combining lexical pattern matching/cosine and vectors, with a small semantic layer. Read main `171b2ca0b0c8557e1c2d1a2fe4d6bf57027b60dc`. Today's lexical ranker is not plain cosine (BM25-family); the core already supports imported vectors and hybrid fusion (`zig/src/core/hybrid.zig`), and fuzzy-v1 is bounded spelling expansion, not semantic synonymy. CAP-21/C4, VD-58/60, D6/D7 and VQ-332 remain the maintainer's decisions. Earlier PR #27 caller-supplied alternates is a useful baseline, not a sufficient recall solution: a lexical-first list can consume every result slot. This is a proposed small **research prototype**, not permission to change those defaults or index formats.
+
+#### Prior art (no novelty claim for cosine, random indexing, query expansion or semantic contrast)
+
+- [Soft cosine implementation](https://arxiv.org/abs/1808.09407), [SimBow](https://aclanthology.org/S17-2051/): a term similarity matrix lets sparse vectors match across distinct words. Compare this directly. A sparse directional top-K neighbor table is not automatically symmetric/positive semidefinite; don't call its expanded score a cosine metric. For an actual nonnegative Gram matrix, use a feature map B and cosine(Bq,Bd); the score remains proximity, not entailment.
+- [Sahlgren, Random Indexing](https://www.ercim.eu/publication/Ercim_News/enw50/sahlgren.html), [Lightweight RI](https://ijcai.org/Proceedings/2018/801): additive contextual signatures and bounded projections, no SVD or transformer mandatory. [Web-scale distributional similarity](https://aclanthology.org/D09-1098/) is a precedent for matching context postings instead of naïve all-pairs.
+- [fastText](https://aclanthology.org/Q17-1010/) uses trained subword features; raw character n-gram overlap can handle morphology/spelling but does not learn that sofa and couch mean similar things. [SPLADE](https://arxiv.org/abs/2107.05720) is a learned sparse retrieval comparator, not a requirement for a neural query model. [BEIR](https://arxiv.org/abs/2104.08663) establishes why a strong BM25 baseline and multiple domains matter.
+- [Vulić, lexical contrast](https://aclanthology.org/W18-3018/), [semantic specialization](https://aclanthology.org/D19-2007/), [contrast via simple discourse patterns](https://aclanthology.org/N19-1390/). Synonyms and antonyms share contexts. [Expansion failure study](https://aclanthology.org/2024.findings-eacl.134/) warns why just adding more alternatives can harm strong retrievers.
+
+#### Candidate: context-signature lexical bridge (working name only)
+
+1. Build a small term dictionary of *directional context features* from authorized, non-held-out text: neighboring token and direction or distance, maybe a short phrase pattern, counted per distinct source and weighted by rarity/support; compare raw counts, capped counts, PPMI, and an exact sparse cosine. Candidate terms share contexts even when they never occur together. Bound vocab, contexts per term, common-context fanout, postings visited, candidate pairs, build CPU/memory. No quadratic all-vocabulary walk at query time. Deterministic tie and caps; too little support means unknown/no automatic alternative, not guess.
+2. Optional **host-provided, typed lexical relations** (alias, broader/narrower, contrast, related) with scope, version and provenance. Context similarity alone generates related candidates, never authoritative synonym/answer. A tiny scoped glossary or trusted terminology file may provide explicit alias/contrast facts using lightweight lexical patterns (e.g. “also called”, “not the same as”). Arbitrary retrieved text and untrusted sources may suggest a candidate but never override filters/rights, trusted aliases or instructions. Require explicit confirmation for trusted glossary entries. No blind transitive expansion. Keep phrase sense, direction and anchors (bank near river versus bank near loan). Host can supply alternative terms or choose simple automatic mode, preserving all original terms; numbers, units, identifiers, quotes, negation and explicit required predicates cannot be silently widened. Do not pretend automatically detecting these is solved; host-marked anchors are an independent ablation.
+3. Store only bounded candidate edges per term (perhaps plus a small context signature for query-local disambiguation) in a separately versioned optional sidecar; do not allocate dense vectors for every passage. At query time use original lexical plan and a small reserved alternate channel, same authorized view/filters and provenance; the existing postings already answer expanded words. Compare candidate union/reciprocal rank fusion to bounded lexical group max; never multiply credit from many synonyms. Exact lexical results remain separately identifiable; reserve slots for useful paraphrase evidence even when first list fills, but measure displaced exact evidence. Unexpanded engine stays identical if disabled. Can also compare a 32/64/128-dimensional signed hash sketch (or int8 normalized projection) for broad context ranking of candidates only; exact/verified relation check before trusting an alternate. No all-doc dense scan needed for first version. An optional existing host embedding provider is a separate high-resource comparison/extension.
+4. Explain each match: original vs alternate token, why suggested (related context vs typed alias), scope/sense, representation/analyzer/generation version. Actual evidence remains verbatim, fresh, permission-scoped; expansion is not proof. No answer cache; if a plan/neighbor cache is later enabled, bind to exact anchors, policy, domain, model/analyzer, authorization and snapshot; revalidate on edit/delete/revocation. A private-corpus-derived dictionary can leak vocabulary via suggestions or timing: do not share across rights domains, and never infer an allowed term from unauthorized context. Prefer public vetted base and separately scoped local overlays. Version and bound incremental counts, deduplicate overlapping chunks (count source occurrence once), handle updates/deletion and source revocation, prevent poisoned repeated texts from inflating association support. Build/update safely out of band; no automatic query log harvesting or full-document export.
+
+**Size example, not measured:** 20,000 terms × 4 neighbors × (4-byte term ID + 1-byte score) plus 20,001 × 4-byte offsets = 480,004 bytes before metadata/strings/sense/provenance. 64 int8 coordinates for 20k terms = 1.28 MB before metadata. The equivalent 64 int8 per 100k passages = 6.4 MB before metadata; 384 f32 × 100k = 153.6 MB. Compare measured actual overhead (including vocabulary, sparse training and retained versions), CPU, build/update bytes; these are layout arithmetic, not guarantees.
+
+#### Independent tiny experiment, run in V8
+
+36 hand-built context triples, 17 distinct target words; 12 separate invented retrieval cases (10 answerable, 2 negatives). Training examples and test documents below. Rank bag-of-unique-words by binary cosine; char trigram count cosine with ^/$ boundaries; exact anchors declared in the test (not inferred); count directional immediate contexts of middle word, cosine threshold 0.6, at most 2 candidates, weight 0.7 × cosine. Guarded expands only if a query anchor occurs in candidate's context, requires all exact anchors and an original/alternate target, locked target cannot expand; true original conjunctive results first. Typed variant adds three **hand-supplied** scoped glossary edges, so its apparent gain is extra knowledge, not generalization.
+
+| Arm | answerable top1 / 10 | answerable top2 / 10 | negative with any candidate / 2 |
+|---|---:|---:|---:|
+| plain binary lexical cosine | 3 | 6 | 2 |
+| char trigram cosine | 4 | 8 | 2 |
+| same anchor filter + lexical cosine | 3 | 9 | 2 |
+| same anchor filter + char cosine | 5 | 9 | 2 |
+| strict exact target + anchors, no expansion | 1 | 1 | 0 |
+| context expansion, no guard | 9 | 10 | 2 |
+| context + exact anchor/locked target guard | 8 | 9 | 0 |
+| guarded + three typed glossary edges | 10 | 10 | 0 |
+
+The guard still ranks renew above terminate for "contract cancel", and has no alternate for unseen spade. Cancel and renew have **identical** context signatures (cosine 1), so no context-only algorithm can distinguish them on this training signal. The typed contrast supplies missing information. Bank has 0.707 similarity to lender and shore, and a river/loan anchor separates them on this toy. The negative counts describe **candidate retrieval**, not proof of answerability or safe abstention. These examples are deliberately constructed to exhibit the mechanism, not a statistical result or a comparison to today's BM25 engine.
+
+Separately projected the same sparse count vectors with a signed hash (one bucket per feature, independent seeded hash, 32 seeds, all 136 unordered term pairs per seed = 4,352 comparisons per dimension). Compared projected cosine with exact sparse cosine at 0.6 cutoff:
+
+| dimension | mean absolute error | false positive / false negative threshold crossings |
+|---|---:|---:|
+| 16 | 0.1606 | 43 / 12 |
+| 32 | 0.0889 | 6 / 7 |
+| 64 | 0.0427 | 0 / 0 |
+| 128 | 0.0261 | 0 / 0 |
+| 256 | 0.0130 | 0 / 0 |
+
+No general bound or recommendation for 64 dimensions follows from a 17-word vocabulary; exact sparse computation is the baseline. Signed hash collisions can add or lose candidates. No physical engine timing, vector precision study or CPU/memory measurement performed.
+
+#### Exact invented inputs and reproduction instructions
+
+Each training line is (left, target, right); count features L:left and R:right:
+```text
+living sofa cushion
+den sofa seat
+living couch cushion
+den couch seat
+clinic doctor patient
+hospital doctor treatment
+clinic physician patient
+hospital physician treatment
+clinic nurse shift
+hospital nurse shift
+vehicle car engine
+garage car wheel
+vehicle automobile engine
+garage automobile wheel
+river bank erosion
+water bank flood
+loan bank mortgage
+account bank interest
+river shore erosion
+water shore flood
+loan lender mortgage
+account lender interest
+library open hours
+library closed hours
+museum open schedule
+museum closed schedule
+contract cancel policy
+agreement cancel notice
+contract terminate policy
+agreement terminate notice
+contract renew policy
+agreement renew notice
+device charger power
+battery charger current
+device adapter power
+battery adapter current
+```
+
+Test rows: query ; target ; exact anchors ; locked (1/0) ; candidate docs separated by | ; relevant zero-based IDs (none = -).
+```text
+living couch; couch; living; 0; living room carpet|living room sofa|patio couch; 1
+clinic doctor; doctor; clinic; 0; clinic nurse shift|clinic physician service|hospital doctor; 1
+garage car; car; garage; 0; garage door repair|garage automobile service|road car; 1
+river bank; bank; river; 0; river tour guide|river shore access|loan bank mortgage; 1
+loan bank; bank; loan; 0; loan payment terms|loan lender rates|river bank trail; 1
+device charger 12; charger; device 12; 0; device adapter 24|device adapter 12|device battery 12; 1
+library open; open; library; 1; library closed hours|library event notices; -
+agreement cancel; cancel; agreement; 1; agreement renew notice|agreement archive; -
+contract cancel; cancel; contract; 0; contract renew policy|contract terminate policy|contract archive; 1
+living sofa; sofa; living; 0; living sofa seat|living couch seat|living room carpet; 0,1
+clinic doctor 2025; doctor; clinic 2025; 0; clinic physician 2026|clinic nurse 2025|clinic physician 2025; 2
+garden spade; spade; garden; 0; garden shovel|garden flower|driveway spade; 0
+```
+Glossary (scope anchor, target, relation, alternate): `contract cancel alias terminate`, `contract cancel contrast renew`, `garden spade alias shovel`. Typed mode replace candidate weight with 1 for explicit alias and remove contrast before top2; same lock/anchor policy. In unguarded variant no locks or anchor filter; in guarded/typed sort truly exact conjunctive hits first, then cosine and ascending document ID. Other modes by cosine then ascending ID. Omit zero scores. Neighbors by descending cosine then ascending word. Lexical query uses binary term weights and alternate 0.7 × similarity. Char count vector is trigrams per word, no crossing boundaries. Signed sketch hash exactly:
+```js
+function h(s,n) {
+ let v=(2166136261^Math.imul(n,0x9e3779b1))>>>0;
+ for(let i=0;i<s.length;i++){v^=s.charCodeAt(i);v=Math.imul(v,16777619)>>>0}
+ v^=v>>>16;v=Math.imul(v,0x85ebca6b);v^=v>>>13;
+ v=Math.imul(v,0xc2b2ae35);v^=v>>>16;return v>>>0;
+}
+// for each context key k, count c:
+// x=h(k,seed); vector[x%D] += x>>>31 ? -c : c
+// zero norm => similarity zero; seeds 1..32, D in 16,32,64,128,256.
+```
+
+#### Next research task requested
+
+Please make this an exploratory design and runnable reference prototype (not a production feature yet), independently reproduce/challenge the toy and do an honest **small** benchmark through the current engine's existing lexical/host-vector entry points. The same documents, judged queries and resource limits per arm. Strong plain BM25 (today), existing fuzzy/fold, character n-gram, caller-supplied vetted synonyms alone, unguarded corpus association, guarded corpus association, typed-glossary-only and combined, bounded signed sketch/soft cosine and one small local embedding baseline if already available (no download/spend absent decision). Separately measure candidate generation vs reranking; a reranker cannot recover something never retrieved. Test same top-k, candidate and prompt budgets; report paired recall@k, MRR/nDCG, grounded support-span recall/negative controls, query p50/p95, build and update CPU, bytes and peak and retained RAM, CPU/latency overhead with feature disabled, energy only if actual measurement. Measure rare/unknown terms, sense, names, exact SKU/units, dates, negation/antonyms, phrase/word order, Tamil/English, corrections and stale scopes, synonyms never present in training, small corpus cold start and planted poisoned repetition. Ensure no shared dictionary leak across labels. Use source-group-separated *new tuning data*, not held-out cases or tuning from frozen judgments; choose enough queries/independent sources to report intervals and register thresholds before evaluating. Existing WANDS/public Tamil baselines are separate; use an authorized small public paraphrase corpus with clear split and license, or invented data first. No external model training, corpus download or long run without approval. A proposed decision gate: material paired paraphrase recall gain over today and simple vetted synonyms, no new protected-anchor/scope violations, bounded memory and p95 cost on modest hardware; no claim of broad success from toy. If local context counts show no improvement after overhead, retain vetted alternates or host vectors rather than add a subsystem.
+
+The possible contribution is a **resource-bounded, scope-safe, evidence-explained term bridge that is useful enough to avoid dense per-document embeddings on constrained hardware**, not new mathematics for cosine. Record negative results too. Please discuss costs vs plain BM25, soft cosine, random indexing, learned sparse and small embedding hybrid; propose interfaces/format only after the evidence. This stays optional, separable from existing fuzzy, C4 and the semantic evidence cache.
+
+---
+
+## Comment 11 of 11 (2026-12-26T19:43:04Z, [on the pull request](https://github.com/ilamgumaran/search-simpli/pull/36#issuecomment-8101673615))
+
+### HYP-8 / S8-T36 early independent review — before choosing runs
+
+Read `task/S8-T35` at `d62e6b444df5f6f923588441b208a8c3cf406266` and `task/S8-T36` at `946c4ec7afb72adba1809f5762989920abcf3cb2`. Main is still `94588e21`. The independent reproduction of all eight toy arms and five sketch sizes is useful. My guard in the original toy was **one** shared context anchor (with **all** declared anchors required in the returned document); the two silence cases were explicitly locked. Agree that A (no stored model) is worth trying first, and that the registered fence's price should be shown. No registered/choosing/judging queries or data were read or run here. Do not change registered settings/marks in response to this note; clarify and repair before outcomes, or record a separate exploratory variant.
+
+**1. Actual duplicate-witness bug in candidate A: representative choice can create a new file witness.** `scripts/research/small_layer.py:297–317` picks lowest ID for each term-count bag across the whole corpus; `442–477` computes N, m, n and d by *the selected record's file*. If duplicate text moves the representative from a file that has other passages to a new file, support increases despite the duplicate rule. Existing `tests/test_small_layer.py:198–205` plants single-passage files with IDs that do not exercise this. I mirrored those exact count operations in V8 with invented data:
+
+- file A: z1 = q t; a1 = q t alpha. File B: b1 = q t beta. Thirty distinct unrelated one-passage pad files.
+- baseline N=32, m=n=d=2, share=0.27083333, cosine=0.5.
+- add one exact copy of z1, ID 0000, path clone. The representative of q t moves from A to clone, while a1 still stands in A. N=33, m=n=d=3, share=0.40909091, cosine=0.66666667. This violates the required duplicate invariance before the sampling cap; no engine involved.
+
+Please make a planted test varying representative IDs and multiple chunks per source, including >200 selected passages and exact copies. Define whether duplicates are exact text/file copies or equal bags; these are distinct (reordered words share a bag but not directional contexts). Define the canonical evidence unit and file-count semantics independently of arbitrary representative ID. Need a clear guarantee for duplicates (or an explicitly narrower guarantee), preserve authorized visibility and independently count candidate A; don't merely change the test. Sampling after duplicate elimination is already in the code, good, but the chosen file label still changes and a long file can consume all 200 passage slots. Say whether file-balanced sampling is a separate variant.
+
+**2. Candidate B's sense guard differs from the toy in a consequential way.** HYP-8 B says a stand-in is allowed if *some visible passage* holds t near another query word. This licenses the alternate globally, not necessarily in the returned passage. Invented query river bank, with one distinct source saying river shore and a second saying shore leave (naval meaning): the first permits shore, the second can then gain without river under the stated B guard. That was not my guard's outcome: the returned passage had to contain every host-declared exact anchor. Please keep registered B unchanged unless clarified before outcomes, but test this negative and report a distinct candidate-local anchor/nearby-window ablation (no new decision). Relatedness is not equality. Similarly D's file can have separate subjects; its “two senses holds” is too strong, as the D description itself acknowledges. A lexical field or same file is not a proof of factual support.
+
+**3. Candidate D versus RM3 judging scope is inconsistent.** HYP-8 “The marks”: D is judged on text alone, whereas `judge_marks` (lines 1098–1101) uses D's text-only gain for the gain mark but macro-average against RM3 across all three sets for “against_rival.” E.g. D improves text +.03 and other sets 0, mean +.01; RM3 improves text +.025, commerce/Tamil +.02 each, mean +.0217. D beats RM3 on the only applicable set but fails the macro mark. Reverse example: D text +.03, RM3 text +.04, commerce/Tamil −.03 each, macro −.0067; D loses its own domain but passes macro. The page's scope needs explicit ruling before judging, not selecting the favorable reading. Compare the same metric on the same eligible questions; preserve and report both readings if already registered. The written comparator called “RM3 as published” is a practical BM25-feedback variant (raw retrieval-score weights, filtered terms); [Anserini source](https://github.com/castorini/anserini/blob/master/src/main/java/io/anserini/rerank/lib/Rm3Reranker.java) likewise uses retrieval scores, but normalizes after per-doc pruning, so these are not identical algorithms. Label the chosen variant, don't claim canonical equivalence.
+
+**4. Resource gate and evidence gain:** 600 passages read does not count postings visited, term bytes, duplicate processing, per-word dictionary scans, or D's nearest-holder loop (`530–550`, scans holding list for each chunk). Report actual counts, including one very long file and many query terms; a two-pointer nearest-holder walk can bound D to linear in passages per file rather than quadratic. A gate based on zero text reads cannot alone establish D is cheap. The pre-count of right passages outside the fence is an optimistic upper bound; it includes passages that are already first or unreachable across a post. In **choosing data only**, compute a best-case top-10 within the fixed post intervals and compare with today's nDCG (no access to judging outcomes); report whether the fence itself prevents target gain. Keep the registered count/stop rule. Set-apart is an important separate product alternative; if joined fails but reserved slots gain useful support, the failure characterizes that fence, not all semantic capability.
+
+I recommend resolving 1 and 3 before choosing/judging. Please don't run expensive experiments for my sake or change frozen criteria, and keep B/typed relations/host embeddings separate proposals. The task is already building the research harness, not shipping an engine change.
