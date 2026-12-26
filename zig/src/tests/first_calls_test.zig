@@ -11,6 +11,7 @@ const checksum = @import("core").checksum;
 const manifest = @import("core").manifest;
 const lexical_segment = @import("core").lexical_segment;
 const service = @import("operations").service;
+const scope = @import("core").scope;
 
 const io = std.testing.io;
 
@@ -269,4 +270,78 @@ test "S6-T78: damaged dictionaries answer or refuse as on a handle that keeps ev
     }
     // The set reaches what it is for: indexes that open and are refused later.
     try std.testing.expect(opened > 0 and refused_later > 0);
+}
+
+test "S6-T78: a second status of the default scope walks nothing" {
+    var f: Fixture = undefined;
+    try f.init(.tenth);
+    defer f.deinit();
+    const a = f.arena.allocator();
+    const handle = try f.open();
+    defer abi.ss_close(handle);
+    const walks = service.status_list_walks;
+    const first = try ask(a, handle, .status);
+    try std.testing.expectEqual(walks + 1, service.status_list_walks);
+    const visible = scope.visible_walks;
+    try std.testing.expectEqualStrings(first, try ask(a, handle, .status));
+    _ = try ask(a, handle, .roots);
+    try std.testing.expectEqual(walks + 1, service.status_list_walks);
+    try std.testing.expectEqual(visible, scope.visible_walks);
+    // A request that names a label is walked each time, where it sees part.
+    _ = try ask(a, handle, .roots_two);
+    _ = try ask(a, handle, .roots_two);
+    try std.testing.expectEqual(walks + 3, service.status_list_walks);
+}
+
+fn askStatus(handle: *abi.Handle, expected: []const u8, wrong: *std.atomic.Value(u32)) void {
+    for (0..40) |_| {
+        var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+        defer arena.deinit();
+        const got = ask(arena.allocator(), handle, .status) catch "";
+        if (!std.mem.eql(u8, expected, got)) _ = wrong.fetchAdd(1, .monotonic);
+    }
+}
+
+test "S6-T78: threads making the first status at once answer alike" {
+    var f: Fixture = undefined;
+    try f.init(.tenth);
+    defer f.deinit();
+    const a = f.arena.allocator();
+    const walking = try f.open();
+    defer abi.ss_close(walking);
+    keepEveryWalk(walking);
+    const expected = try ask(a, walking, .status);
+    var wrong: std.atomic.Value(u32) = .init(0);
+    for (0..5) |_| {
+        const handle = try f.open();
+        defer abi.ss_close(handle);
+        var threads: [4]std.Thread = undefined;
+        for (&threads) |*thread| thread.* = try std.Thread.spawn(.{}, askStatus, .{ handle, expected, &wrong });
+        for (threads) |thread| thread.join();
+    }
+    try std.testing.expectEqual(@as(u32, 0), wrong.load(.monotonic));
+}
+
+test "S6-T78: a generation published beneath a handle leaves its counts its own" {
+    var f: Fixture = undefined;
+    try f.init(.tenth);
+    defer f.deinit();
+    const a = f.arena.allocator();
+    const early = try f.open();
+    defer abi.ss_close(early);
+    const late = try f.open();
+    defer abi.ss_close(late);
+    const before = try ask(a, early, .status);
+    try f.change(.tenth, file_count, file_count + 30);
+    // `late` makes its first status after the change, over what it opened.
+    try std.testing.expectEqualStrings(before, try ask(a, late, .status));
+    try std.testing.expectEqualStrings(before, try ask(a, early, .status));
+    const next = try f.open();
+    defer abi.ss_close(next);
+    const after = try ask(a, next, .status);
+    try std.testing.expect(!std.mem.eql(u8, before, after));
+    const walking = try f.open();
+    defer abi.ss_close(walking);
+    keepEveryWalk(walking);
+    try std.testing.expectEqualStrings(try ask(a, walking, .status), after);
 }

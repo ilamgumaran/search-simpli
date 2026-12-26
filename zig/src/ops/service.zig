@@ -452,49 +452,59 @@ pub const ScopedService = struct {
         // Terms and postings in the visible scope.
         var terms: usize = 0;
         var posting_count: usize = 0;
-        var view = try scope.visibleCollection(allocator, index, engine.documents, engine.statistics orelse folder.loadedStatistics(), engine.labeled_documents, mask, resolved.labels);
-        if (view) |*v| count: {
-            defer v.deinit(allocator);
-            // S6-T78: a scope that sees no passage has no term and no
-            // posting, so no list is read.
-            if (v.collection.document_count == 0 and !index.laterWalkRefuses()) break :count;
-            if (@import("builtin").is_test) status_list_walks += 1;
-            // S6-T48: every term, in order, from a cursor (an encoded
-            // dictionary has no array); a list is read only where the view
-            // has no statistics row for the term.
-            const text = try index.allocTermBuffer(allocator);
-            defer allocator.free(text);
-            var cursor = try index.cursorFrom(0, text);
-            if (v.statistics == null and index.dictionary != null) {
-                // S6-T69: before the first scored query every list is read.
-                // Which passages the scope sees is asked once of each, one
-                // bit, and each list is counted as it is decoded, none
-                // written out. Nothing outlives the call.
-                const dictionary = index.dictionary.?;
-                var visible = try std.DynamicBitSetUnmanaged.initEmpty(allocator, dictionary.document_count);
-                defer visible.deinit(allocator);
-                for (0..engine.documents.len) |i| {
-                    if (resolved.documentVisible(engine.documents, i)) visible.set(i);
-                }
-                while (try cursor.next()) |entry| {
-                    const frequency = try dictionary.countPostings(entry, &visible, markedDocument);
-                    if (frequency != 0) terms += 1;
-                    posting_count += frequency;
+        // S6-T78: the scope of a request that names no root and no label is
+        // the same on every call of a handle, so its counts are walked once.
+        // Where a later walk would refuse, nothing is kept.
+        const keeps = request.roots == null and request.principal_labels.len == 0 and !index.laterWalkRefuses();
+        if (if (keeps) folder.defaultCounts() else null) |kept| {
+            terms = kept.terms;
+            posting_count = kept.postings;
+        } else {
+            var view = try scope.visibleCollection(allocator, index, engine.documents, engine.statistics orelse folder.loadedStatistics(), engine.labeled_documents, mask, resolved.labels);
+            if (view) |*v| count: {
+                defer v.deinit(allocator);
+                // S6-T78: a scope that sees no passage has no term and no
+                // posting, so no list is read.
+                if (v.collection.document_count == 0 and !index.laterWalkRefuses()) break :count;
+                if (@import("builtin").is_test) status_list_walks += 1;
+                // S6-T48: every term, in order, from a cursor (an encoded
+                // dictionary has no array); a list is read only where the view
+                // has no statistics row for the term.
+                const text = try index.allocTermBuffer(allocator);
+                defer allocator.free(text);
+                var cursor = try index.cursorFrom(0, text);
+                if (v.statistics == null and index.dictionary != null) {
+                    // S6-T69: before the first scored query every list is read.
+                    // Which passages the scope sees is asked once of each, one
+                    // bit, and each list is counted as it is decoded, none
+                    // written out. Nothing outlives the call.
+                    const dictionary = index.dictionary.?;
+                    var visible = try std.DynamicBitSetUnmanaged.initEmpty(allocator, dictionary.document_count);
+                    defer visible.deinit(allocator);
+                    for (0..engine.documents.len) |i| {
+                        if (resolved.documentVisible(engine.documents, i)) visible.set(i);
+                    }
+                    while (try cursor.next()) |entry| {
+                        const frequency = try dictionary.countPostings(entry, &visible, markedDocument);
+                        if (frequency != 0) terms += 1;
+                        posting_count += frequency;
+                    }
+                } else {
+                    const list_buffer: []postings.Posting = if (index.dictionary) |d| try allocator.alloc(postings.Posting, d.document_count) else &.{};
+                    defer allocator.free(list_buffer);
+                    var walk = v.*;
+                    walk.list_buffer = list_buffer;
+                    while (try cursor.next()) |entry| {
+                        const frequency = try scope.documentFrequency(allocator, walk, index, engine.documents, entry);
+                        if (frequency != 0) terms += 1;
+                        posting_count += frequency;
+                    }
                 }
             } else {
-                const list_buffer: []postings.Posting = if (index.dictionary) |d| try allocator.alloc(postings.Posting, d.document_count) else &.{};
-                defer allocator.free(list_buffer);
-                var walk = v.*;
-                walk.list_buffer = list_buffer;
-                while (try cursor.next()) |entry| {
-                    const frequency = try scope.documentFrequency(allocator, walk, index, engine.documents, entry);
-                    if (frequency != 0) terms += 1;
-                    posting_count += frequency;
-                }
+                terms = index.termCount();
+                posting_count = index.postingCount();
             }
-        } else {
-            terms = index.termCount();
-            posting_count = index.postingCount();
+            if (keeps) folder.keepDefaultCounts(.{ .terms = terms, .postings = posting_count });
         }
 
         var chunkers = std.ArrayList([]const u8).empty;

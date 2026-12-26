@@ -270,6 +270,9 @@ fn documentVisible(documents: []const hybrid.Document, document_index: usize, ma
     return hybrid.isAuthorized(documents[document_index].required_labels, labels);
 }
 
+/// S6-T78: what a walk of the dictionary counts in one scope.
+pub const ScopeCounts = struct { terms: usize = 0, postings: usize = 0 };
+
 /// S5-T12: how many times `visibleCollection` walked the documents or the
 /// statistics groups (counted in test builds only, for the regression tests
 /// of `both_view_test.zig`; always 0 otherwise).
@@ -507,6 +510,13 @@ pub const Loads = struct {
     /// computed from the source section, as for an index without one).
     profile_error: ?[]const u8 = null,
     profile_loads: u32 = 0,
+
+    /// S6-T78: the terms and postings of the scope of a request that names
+    /// no root and no label, kept by the first `ss_status` or `ss_roots` that
+    /// walked them; written once, under `mutex`. They are those of the
+    /// generation this handle opened. Last (the S4-T10 note above).
+    default_counts_done: std.atomic.Value(bool) = .init(false),
+    default_counts: ScopeCounts = .{},
 
     fn bound(loads: *const Loads) source.Bound {
         return .{ .documents_encoded = loads.documents_encoded, .documents = loads.documents };
@@ -901,6 +911,24 @@ pub const Folder = struct {
     pub fn loadedStatistics(folder: Folder) ?*const Statistics {
         const loads = folder.loads;
         return if (loads.statistics_done.load(.acquire)) &loads.statistics else null;
+    }
+
+    /// S6-T78: the kept counts of the default scope, when a call has walked
+    /// them.
+    pub fn defaultCounts(folder: Folder) ?ScopeCounts {
+        const loads = folder.loads;
+        return if (loads.default_counts_done.load(.acquire)) loads.default_counts else null;
+    }
+
+    /// S6-T78: keeps the counts a walk of the default scope made; the first
+    /// to arrive writes them.
+    pub fn keepDefaultCounts(folder: Folder, counts: ScopeCounts) void {
+        const loads = folder.loads;
+        loads.lock();
+        defer loads.unlock();
+        if (loads.default_counts_done.load(.monotonic)) return;
+        loads.default_counts = counts;
+        loads.default_counts_done.store(true, .release);
     }
 
     /// The statistics groups, built at the first call.
