@@ -641,3 +641,31 @@ test "S6-T78: threads asking a handle's first questions at once answer as one do
     }
     try std.testing.expectEqual(@as(u32, 0), wrong.load(.monotonic));
 }
+
+test "S6-T78: a term that is not UTF-8 is named before broken positions" {
+    var f: Fixture = undefined;
+    try f.init(.tenth);
+    defer f.deinit();
+    const a = f.arena.allocator();
+    // The first byte of the positions section: the first list's positions.
+    const whole = try lexicalSection(&f);
+    var positions: usize = lexical_segment.headerLengthOfBytes(whole.bytes);
+    for (0..3) |i| positions += @intCast(std.mem.readInt(u64, whole.bytes[32 + 8 * i ..][0..8], .little));
+    // A byte that says more follows: the list no longer ends where it should.
+    try damage(&f, positions, 0xff);
+    {
+        const handle = try f.open();
+        defer abi.ss_close(handle);
+        try std.testing.expect(std.mem.endsWith(u8, try ask(a, handle, .find_keys), "InvalidPositions"));
+    }
+    const section = try lexicalSection(&f);
+    const at = std.mem.lastIndexOf(u8, section.bytes, last_word[1..]).?;
+    try damage(&f, at + 2, 0xff);
+    // The statistics table is read before the positions, also for one who
+    // sees every record.
+    for ([_]Call{ .find_keys, .find_early }) |call| {
+        const handle = try f.open();
+        defer abi.ss_close(handle);
+        try std.testing.expect(std.mem.endsWith(u8, try ask(a, handle, call), "InvalidTerm"));
+    }
+}
