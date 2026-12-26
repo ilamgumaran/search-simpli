@@ -1002,16 +1002,27 @@ def run_all(args, requests: list[dict], work: Path, out) -> int:
     # placeholders: chunk ids and cursors, asked of `serve`
     context: dict = {"chunk": {}, "cursor": {}}
 
-    def ask(method: str, params: dict) -> dict:
+    def ask(method: str, params: dict, *members):
+        """The text at `members` of the result; an answer without it ends the run."""
         line = session([searchd, "serve", str(made["main"])],
                        [json_bytes({"jsonrpc": "2.0", "id": 1, "method": method, "params": params})], logs, "setup")[0]
-        return json.loads(line)["result"]
+        members = ("result", *members)
+        try:
+            value = json.loads(line)
+            for member in members:
+                value = value[member]
+            if not isinstance(value, str):
+                raise TypeError
+        except (ValueError, KeyError, IndexError, TypeError):
+            raise Incomplete(f"the setup question {method} {json.dumps(params)}: the serve door's answer holds no "
+                             f"{'.'.join(map(str, members))}") from None
+        return value
 
-    context["chunk"]["open"] = ask("find", {"query": "tarnish"})["hits"][0]["chunk_id"]
-    context["chunk"]["kept"] = ask("find", {"query": "tarnoz", "principal_labels": ["keepers"]})["hits"][0]["chunk_id"]
-    context["cursor"]["find"] = ask("find", {"query": "harbor", "page_size": 1})["next_cursor"]
-    context["cursor"]["scan"] = ask("scan", {"pattern": "harbor", "page_size": 1})["next_cursor"]
-    context["cursor"]["list"] = ask("list_files", {"page_size": 2})["next_cursor"]
+    context["chunk"]["open"] = ask("find", {"query": "tarnish"}, "hits", 0, "chunk_id")
+    context["chunk"]["kept"] = ask("find", {"query": "tarnoz", "principal_labels": ["keepers"]}, "hits", 0, "chunk_id")
+    context["cursor"]["find"] = ask("find", {"query": "harbor", "page_size": 1}, "next_cursor")
+    context["cursor"]["scan"] = ask("scan", {"pattern": "harbor", "page_size": 1}, "next_cursor")
+    context["cursor"]["list"] = ask("list_files", {"page_size": 2}, "next_cursor")
 
     def arguments(request: dict) -> dict:
         values = expand(request.get("args", {}), context)
@@ -1311,7 +1322,12 @@ def main(argv: list[str] | None = None, out=None) -> int:
             load_known(Path(args.known))  # before the run, not after it
         requests = load_requests(Path(args.requests))
         if args.only:
-            requests = [r for r in requests if r["id"] in args.only.split(",")]
+            wanted = args.only.split(",")
+            ids = {r["id"] for r in requests}
+            unknown = [i for i in wanted if i and i not in ids]
+            if unknown:
+                raise Incomplete(f"--only names no request: {', '.join(map(repr, unknown))}")
+            requests = [r for r in requests if r["id"] in wanted]
         if not requests:
             raise Incomplete("no request")
         for name, path in (("searchd", args.searchd), ("lib", args.lib)):
