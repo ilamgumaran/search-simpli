@@ -7,6 +7,7 @@
     small_layer.py choose  --work DIR ... --part K --of N --out FOLDER
     small_layer.py merge   --parts FOLDER --out FILE
     small_layer.py judge   --work DIR ... --chosen FILE --out FILE --judging-run
+    small_layer.py cost    --work DIR --set NAME --out FILE
 
 The page docs/vision/research-track/hyp-8-a-small-layer-of-meaning.md is the
 specification. NAME is `text`, `commerce` or `tamil`; the sets are read by the
@@ -16,7 +17,13 @@ sets' folders, and no file is ever written onto an existing one.
 
 The judging halves are ranked only by `judge`, or `choose --half judging`, and
 only with `--judging-run`. `count` counts both halves and ranks the choosing
-ones alone. The commerce set's second half is never loaded into anything.
+ones alone. The commerce set's second half is never asked.
+
+`judge` takes settings chosen on the choosing halves of the three sets, ranks the
+judging halves once, writes every question's records, and prints the marks and
+what the page says is shown. It also ranks every setting on the judging halves,
+for the page's "halves changed over" (shown, never judged). `cost` asks nothing:
+it gives the time and memory to learn and to add one file.
 
 What is printed or written holds no text, id, file name or path of a set:
 counts, scores and digests (of question ids) only.
@@ -52,9 +59,12 @@ import heapq
 import json
 import math
 import multiprocessing
+import os
 import random
+import shutil
 import sys
 import time
+import tracemalloc
 from collections import Counter
 from pathlib import Path
 
@@ -85,6 +95,21 @@ PAGE_FORM = {"passages": 10, "words": 10, "old": 0.5}
 PAGE_FORM_LABEL = "RM3, this page's form (10 passages, 10 words, half)"
 CHOSEN_LABEL = "RM3, this page's form, chosen"
 AT_NOTHING = "D's mark of work and both marks of bytes (A, D) apply and pass at 0 in the trial."
+MARK_VARIANT = "title-grouped"      # the reading of RM3 that is the mark (S8-T36 ruling 13)
+HARM_NOTE = "At most 1 in 100 is taken of the questions with an answer (S8-T36 ruling 17)."
+CHECKOUT_MARK = Path("src") / "search_platform" / "core.py"
+CHOICES = (
+    "d(q) and W(q) count the passages whose text holds the word.",
+    "A word held only in titles is left out of the cover.",
+    "A reads the text alone; a stand-in is one word, with no group.",
+    "A word with a digit may stand in for a word without one.",
+    "A word with a digit that nothing holds bars every extra.",
+    "W(t), by which A keeps its L words, is taken from files.",
+    "RM3: the mark is today's ranking with the feedback words added, title part and groups; ruled after "
+    "the choosing halves' figures were seen, and before any judging half was ranked.",
+    "Recall, MRR, found and up take a commerce Partial as right; set apart is ten long, so it has none at 100.",
+    "Found and up are given within a list's first 10 and first 100, against today's first 100.",
+)
 
 GRID = {
     "A": {"lambda": (0.1, 0.2, 0.3, 0.5), "L": (3, 10, 30), "u": (2, 3, 6), "measure": MEASURES,
@@ -474,12 +499,12 @@ def top_apart(today: Today, ids, x, inside: set, lam: float) -> list[int]:
     return kept + [t[3] for t in heapq.nsmallest(APART_MORE, pool, key=lambda t: (t[0], t[1], t[2]))]
 
 
-def top_place(today: Today, ids, alone_deep: list[int]) -> list[int]:
+def top_place(today: Today, ids, alone_deep: list[int], k: int = TOP) -> list[int]:
     worth: dict[int, float] = {}
     for listed in (today.order[:DEEP], alone_deep[:DEEP]):
         for place, at in enumerate(listed, 1):
             worth[at] = worth.get(at, 0.0) + 1.0 / (60 + place)
-    return heapq.nsmallest(TOP, worth, key=lambda i: (-worth[i], ids[i]))
+    return heapq.nsmallest(k, worth, key=lambda i: (-worth[i], ids[i]))
 
 
 def best_allowed(today: Today, inside: set, worth: dict[int, int], blocked: set) -> list[int]:
@@ -761,9 +786,10 @@ def settings_of(grid: dict) -> dict[str, list[dict]]:
         out["D-place"] = [{"delta": d} for d in g["delta"]]
     if "RM3" in grid:
         g = grid["RM3"]
-        rows = g.get("rows") or [{"passages": p, "words": w, "old": o}
-                                 for p in g["passages"] for w in g["words"] for o in g["old"]]
         for variant in grid.get("variants", RM3_VARIANTS):
+            rows = (g["rows"][variant] if "rows" in g else
+                    [{"passages": p, "words": w, "old": o}
+                     for p in g["passages"] for w in g["words"] for o in g["old"]])
             out[f"RM3-{variant}"] = list(rows)
     return out
 
@@ -939,6 +965,16 @@ def _work(task):
     question.mark(_SHARED["rows"][set_name])
     if kind == "choose":
         return evaluate(model, question, _SHARED["grid"])
+    if kind == "judge":
+        chosen = _SHARED["chosen"]
+        seconds = question_times(model, _SHARED["indexes"][set_name], question, chosen)
+        record = evaluate(model, question, _SHARED["grid"])
+        record["shown"], record["title_only"] = shown_record(model, question, chosen)
+        record["half"], record["seconds_by"] = half_of(set_name, question.q), seconds
+        return record
+    if kind == "own":
+        return {"set": set_name, "half": half_of(set_name, question.q),
+                "own": {name: own_words(model, question, _SHARED["chosen"][name]["setting"]) for name in ("A", "D")}}
     return check_one(model, _SHARED["indexes"][set_name], question, _SHARED["searchd"].get(set_name),
                      _SHARED["work"])
 
@@ -1183,14 +1219,18 @@ def interval(differences: dict[str, list[float]], draws: int = DRAWS, seed: int 
     return {"mean": gain(means), "by_set": means, "low": drawn[edge], "high": drawn[draws - 1 - edge]}
 
 
-def judge_grid(chosen: dict, rm3_variant: str) -> dict:
-    """A grid of the chosen settings and the page's form of RM3 alone."""
-    a, d, rm3 = (chosen[k]["setting"] for k in ("A", "D", f"RM3-{rm3_variant}"))
-    rows = [PAGE_FORM] if rm3 == PAGE_FORM else [PAGE_FORM, rm3]
+def judge_grid(chosen: dict) -> dict:
+    """A grid of the chosen settings and, for each reading of RM3, the page's form
+    and that reading's chosen setting."""
+    a, d = (chosen[k]["setting"] for k in ("A", "D"))
+    rows = {}
+    for variant in RM3_VARIANTS:
+        rm3 = chosen[f"RM3-{variant}"]["setting"]
+        rows[variant] = [PAGE_FORM] if rm3 == PAGE_FORM else [PAGE_FORM, rm3]
     return {"A": {k: (a[k],) for k in ("lambda", "L", "u", "measure", "S", "c")},
             "D": {k: (d[k],) for k in ("lambda", "delta", "c")},
             "RM3": {"rows": rows},
-            "variants": (rm3_variant,)}
+            "variants": RM3_VARIANTS}
 
 
 def complete(model: Model, listed: list[int], ranges: list[list[dict]]) -> bool:
@@ -1223,12 +1263,19 @@ def own_words(model: Model, question: Question, a: dict) -> dict:
     return {"right_lost_a_place": lost, "gained_though_blocked": gained_blocked, "lost_complete": incomplete}
 
 
-def judge_marks(records: list[dict], grid: dict, chosen: dict, variant: str, own: dict) -> dict:
+def judge_marks(records: list[dict], grid: dict, chosen: dict, own: dict) -> dict:
     """The marks. A's are taken over the three sets; D's gain, interval, rival and
-    harm on the text set alone (its two other marks on every question)."""
+    harm on the text set alone (its two other marks on every question, of both halves:
+    `own` is {name: {half: counts}}). The rival is the reading `MARK_VARIANT`; all
+    four readings are printed."""
+    variant = MARK_VARIANT
     settings = settings_of(grid)
     answered = [r for r in records if r["answered"]]
-    rm3_rows = {PAGE_FORM_LABEL: PAGE_FORM, CHOSEN_LABEL: chosen[f"RM3-{variant}"]["setting"]}
+
+    def rows_of_rm3(reading):
+        return {PAGE_FORM_LABEL: PAGE_FORM, CHOSEN_LABEL: chosen[f"RM3-{reading}"]["setting"]}
+
+    rm3_rows = rows_of_rm3(variant)
 
     def differences(held, family, row):
         at = settings[family].index(row)
@@ -1240,14 +1287,24 @@ def judge_marks(records: list[dict], grid: dict, chosen: dict, variant: str, own
     def rivals(held):
         return {label: interval(differences(held, f"RM3-{variant}", row)[0]) for label, row in rm3_rows.items()}
 
-    out = {"rm3": rivals(answered), "candidates": {}, "work_note": AT_NOTHING}
+    out = {"rm3": rivals(answered), "candidates": {}, "work_note": AT_NOTHING,
+           "the_rival_that_is_the_mark": variant, "harm_note": HARM_NOTE,
+           "readings_of_rm3": {reading: {
+               "settings": rows_of_rm3(reading),
+               "the three sets": {label: interval(differences(answered, f"RM3-{reading}", row)[0])
+                                  for label, row in rows_of_rm3(reading).items()},
+               "the text set": {label: interval(differences([r for r in answered if r["set"] == "text"],
+                                                            f"RM3-{reading}", row)[0])
+                                for label, row in rows_of_rm3(reading).items()}}
+               for reading in RM3_VARIANTS}}
     for name in ("A", "D"):
         row = chosen[name]["setting"]
         held = [r for r in answered if name == "A" or r["set"] == "text"]
         entry: dict = {"answered": len(held), "own": own[name], "work": work_of(records, row),
                        "scope": "the three sets" if name == "A" else "the text set"}
-        marks = {"own_words": own[name]["right_lost_a_place"] == 0 and own[name]["lost_complete"] == 0,
-                 "never_widened": own[name]["gained_though_blocked"] == 0,
+        marks = {"own_words": all(half["right_lost_a_place"] == 0 and half["lost_complete"] == 0
+                                  for half in own[name].values()),
+                 "never_widened": all(half["gained_though_blocked"] == 0 for half in own[name].values()),
                  "bytes": True}
         if held:
             diffs, at = differences(held, name, row)
@@ -1274,13 +1331,252 @@ def judge_marks(records: list[dict], grid: dict, chosen: dict, variant: str, own
     return out
 
 
+# ---------------------------------------------------------------- shown, never judged
+
+def shown_lists(model: Model, today: Today, chosen: dict) -> dict[str, list[int]]:
+    """Every list the judging run shows for one question, up to `DEEP` long ("set
+    apart" is ten long by its making)."""
+    ids = model.ids
+    cover, weights, holds = cover_of(model, today.words, today.groups)
+    blocked = blocked_of(model, today, set())
+
+    def fence(c):
+        inside = inside_of(cover, c)
+        return inside, sorted(today.pos[at] for at in inside if at in today.pos)
+
+    out: dict[str, list[int]] = {}
+    for name in ("A", "D"):
+        setting = chosen[name]["setting"]
+        if name == "A":
+            grid = {k: (setting[k],) for k in ("L", "u", "measure", "S")}
+            missing, every, _read, _ties = layer_a(model, today, holds, weights, blocked, grid, set())
+            key = (setting["L"], setting["u"], setting["measure"], setting["S"])
+            x, x_all = missing[key], every[key]
+        else:
+            x = x_all = layer_d(model, today, holds, weights, blocked, (setting["delta"],), set())[setting["delta"]]
+        lam = setting["lambda"]
+        deep = top_alone(x_all, ids, DEEP)
+        out[name] = Fenced(today, ids, x, *fence(setting["c"]), k=DEEP).top(lam)
+        out[f"{name}-unfenced"] = Fenced(today, ids, x, *fence(None), k=DEEP).top(lam)
+        out[f"{name}-alone"] = deep
+        out[f"{name}-apart"] = top_apart(today, ids, x, fence(APART_C)[0], lam)
+        out[f"{name}-place"] = top_place(today, ids, deep, DEEP)
+    cache: dict = {}
+    for variant in RM3_VARIANTS:
+        for label, row in (("page", PAGE_FORM), ("chosen", chosen[f"RM3-{variant}"]["setting"])):
+            out[f"RM3-{variant} {label}"] = rm3_top(model, today, row["passages"], row["words"], row["old"],
+                                                    variant, cache, DEEP)
+    return out
+
+
+def shown_of(listed: list[int], today_deep: list[int], worth: dict, judged: set, ten_only: bool = False) -> dict:
+    """What the page counts and shows of one list. *Found*: a right passage today's
+    first 100 lacked; *up*: a right one of them standing higher; both within the
+    list's first 10 and first 100."""
+    out: dict = {"unjudged10": unjudged(listed, judged)}
+    if not worth:
+        return out
+    before = {at: n for n, at in enumerate(today_deep)}
+    out["ndcg10"] = ndcg(listed, worth)
+    for k in (5, TOP, DEEP):
+        out[f"recall{k}"] = (None if ten_only and k > TOP
+                             else sum(1 for at in set(listed[:k]) if at in worth) / len(worth))
+    first = next((n for n, at in enumerate(listed[:TOP], 1) if at in worth), None)
+    out["mrr10"] = 1.0 / first if first else 0.0
+    for k in (TOP, DEEP):
+        head = None if ten_only and k > TOP else listed[:k]
+        out[f"found{k}"] = None if head is None else sum(1 for at in head if at in worth and at not in before)
+        out[f"up{k}"] = None if head is None else sum(1 for n, at in enumerate(head)
+                                                      if at in worth and at in before and n < before[at])
+    return out
+
+
+def shown_record(model: Model, question: "Question", chosen: dict) -> tuple[dict, bool]:
+    """({list name: its figures}, whether a word of the question is held only in titles)."""
+    today = model.today(question.text)
+    deep = today.order[:DEEP]
+    out = {"today": shown_of(deep, deep, question.worth, question.judged)}
+    for name, listed in shown_lists(model, today, chosen).items():
+        out[name] = shown_of(listed, deep, question.worth, question.judged, name.endswith("-apart"))
+        out[name]["only_layer"] = not today.order and bool(listed)
+        if name.endswith("-apart"):     # right passages today had at places 9 and 10
+            out[name]["pushed"] = sum(1 for at in today.order[APART_KEPT:TOP]
+                                      if at in question.worth and at not in listed[:TOP])
+    title_only = any(not model.count_of(w, today.groups) and model.held_in_title(w, today.groups)
+                     for w in today.words)
+    return out, bool(title_only)
+
+
+def question_times(model: Model, index: dict, question: "Question", chosen: dict) -> dict:
+    """Seconds for one question: the reference (today), the program with every layer
+    off, and with A or D at its chosen setting. Nothing is kept from an earlier one."""
+    def timed(run):
+        model._group_cache.clear()
+        model._files_of.clear()
+        began = time.perf_counter()
+        run()
+        return time.perf_counter() - began
+
+    def layer(name):
+        setting = chosen[name]["setting"]
+        today = model.today(question.text)
+        cover, weights, holds = cover_of(model, today.words, today.groups)
+        blocked = blocked_of(model, today, set())
+        if name == "A":
+            grid = {k: (setting[k],) for k in ("L", "u", "measure", "S")}
+            key = (setting["L"], setting["u"], setting["measure"], setting["S"])
+            x = layer_a(model, today, holds, weights, blocked, grid, set())[0][key]
+        else:
+            x = layer_d(model, today, holds, weights, blocked, (setting["delta"],), set())[setting["delta"]]
+        inside = inside_of(cover, setting["c"])
+        posts = sorted(today.pos[at] for at in inside if at in today.pos)
+        Fenced(today, model.ids, x, inside, posts).top(setting["lambda"])
+
+    return {"today": timed(lambda: core.search(index, question.text, top_k=TOP)),
+            "layer_off": timed(lambda: model.today(question.text)),
+            "A": timed(lambda: layer("A")), "D": timed(lambda: layer("D"))}
+
+
+def disagreements(record: dict, grid: dict, chosen: dict) -> int:
+    """How many shown lists give another nDCG@10 than the scoring of the settings did."""
+    if not record["answered"]:
+        return 0
+    settings = settings_of(grid)
+    pairs = [(f"{n}{s}", f"{n}{s}", 0) for n in ("A", "D") for s in ("", "-unfenced", "-alone", "-apart", "-place")]
+    for variant in RM3_VARIANTS:
+        family = f"RM3-{variant}"
+        for label, row in (("page", PAGE_FORM), ("chosen", chosen[family]["setting"])):
+            pairs.append((f"{family} {label}", family, settings[family].index(row)))
+    return sum(1 for name, family, at in pairs if record["shown"][name]["ndcg10"] != record["values"][family][at])
+
+
+def mean(values: list) -> float | None:
+    values = [v for v in values if v is not None]
+    return math.fsum(values) / len(values) if values else None
+
+
+def shown_summary(records: list[dict], chosen: dict) -> dict:
+    """Every figure the page counts and shows, by set and over the sets."""
+    sets = sorted({r["set"] for r in records})
+    out: dict = {"lists": {}, "questions": {}, "price_of_the_fence": {}, "ties_of_a": {}, "seconds": {}}
+    for name in sets:
+        held = [r for r in records if r["set"] == name]
+        out["questions"][name] = {"asked": len(held), "answered": sum(1 for r in held if r["answered"]),
+                                  "with_a_word_held_only_in_titles": sum(1 for r in held if r["title_only"])}
+    averaged = ("ndcg10", "recall5", "recall10", "recall100", "mrr10")
+    counted = ("unjudged10", "found10", "found100", "up10", "up100", "pushed")
+    alone = "unanswered_with_results_only_through_the_layer"
+    for listed in records[0]["shown"]:
+        by_set = {}
+        for name in sets:
+            held = [r for r in records if r["set"] == name]
+            answered = [r for r in held if r["answered"]]
+            row = {k: mean([r["shown"][listed].get(k) for r in answered]) for k in averaged}
+            for k in counted:
+                values = [r["shown"][listed].get(k) for r in answered]
+                row[k] = None if all(v is None for v in values) else sum(v for v in values if v is not None)
+            row["gain"] = mean([r["shown"][listed]["ndcg10"] - r["today"] for r in answered])
+            row[alone] = sum(1 for r in held if not r["answered"] and r["shown"][listed].get("only_layer"))
+            by_set[name] = row
+        over = {k: mean([by_set[n][k] for n in sets]) for k in (*averaged, "gain")}
+        for k in (*counted, alone):
+            values = [by_set[n][k] for n in sets if by_set[n][k] is not None]
+            over[k] = sum(values) if values else None
+        out["lists"][listed] = {"by_set": by_set, "over_the_sets": over}
+    for name in ("A", "D"):
+        out["price_of_the_fence"][name] = (out["lists"][f"{name}-unfenced"]["over_the_sets"]["gain"]
+                                           - out["lists"][name]["over_the_sets"]["gain"])
+    setting = chosen["A"]["setting"]
+    key = f"{setting['L']}|{setting['u']}|{setting['measure']}"
+    for name in sets:
+        held = [r for r in records if r["set"] == name]
+        ties = [r["ties"].get(key, [0, 0]) for r in held]
+        out["ties_of_a"][name] = {"used": sum(v[0] for v in ties), "on_two_files": sum(v[1] for v in ties)}
+        out["seconds"][name] = {
+            kind: {"middle": percentile([r["seconds_by"][kind] for r in held], 0.5),
+                   "95_of_100": percentile([r["seconds_by"][kind] for r in held], 0.95)}
+            for kind in records[0]["seconds_by"]}
+    return out
+
+
+def gains_of(records: list[dict], grid: dict, chosen: dict) -> dict:
+    """By family, the gain (and by set) of the settings `chosen` on `records`."""
+    settings = settings_of(grid)
+    out = {}
+    for family in ("A", "D", *(f"RM3-{v}" for v in RM3_VARIANTS)):
+        by = family_means(records, family, settings[family].index(chosen[family]["setting"]))
+        out[family] = {"gain": gain(by), "by_set": by}
+    return out
+
+
+def settings_file(path: Path) -> tuple[dict, str]:
+    """(the chosen settings, the file's digest): of a choosing on the choosing half
+    with all three sets, and no other."""
+    data = path.read_bytes()
+    value = json.loads(data)
+    if value.get("half") != CHOOSING:
+        raise Refused("The settings were not chosen on the choosing half.")
+    if set(value.get("sets", {})) != set(SETS):
+        raise Refused("The settings were not chosen on the three sets.")
+    wanted = {"A", "D", *(f"RM3-{v}" for v in RM3_VARIANTS)}
+    if not wanted <= set(value.get("chosen", {})):
+        raise Refused("The file lacks a chosen setting.")
+    return value["chosen"], hashlib.sha256(data).hexdigest()
+
+
+def cost(work: Path, set_name: str) -> dict:
+    """Time and memory to learn and to add one file. It asks no question. The layer
+    learns nothing and stores nothing; what it adds is the marks of equal passages."""
+    target = work / set_name / "cost"
+    if target.exists():
+        raise Refused("The set's cost folder exists already.")
+    shutil.copytree(work / set_name / "corpus", target)
+
+    def timed(run):
+        began = time.perf_counter()
+        value = run()
+        return value, time.perf_counter() - began
+
+    def peak(run):
+        tracemalloc.start()
+        try:
+            run()
+            return tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+
+    index, learn = timed(lambda: core.build_index(target))
+    learn_peak = peak(lambda: core.build_index(target))
+    model = Model(index["chunks"])
+    _none, marks = timed(model._witnesses)
+    marks_peak = peak(model._witnesses)
+    added = "added-for-cost.txt"
+    (target / added).write_text("zorva quillon brast\n", encoding="utf-8")
+    after, add = timed(lambda: core.build_index(target, previous_index=index))
+    add_peak = peak(lambda: core.build_index(target, previous_index=index))
+    new = [c["terms"] for c in after["chunks"] if c["path"] == added]
+    _none, one_marks = timed(lambda: [tuple(sorted(terms.items())) for terms in new])
+    return {"set": set_name, "passages": len(index["chunks"]), "passages_after_adding_one_file": len(after["chunks"]),
+            "today": {"learn_seconds": learn, "learn_peak_bytes": learn_peak,
+                      "add_one_file_seconds": add, "add_one_file_peak_bytes": add_peak},
+            "layer_adds": {"learned": 0, "stored_bytes": 0, "marks_at_load_seconds": marks,
+                           "marks_at_load_peak_bytes": marks_peak, "marks_for_one_file_seconds": one_marks,
+                           "a_mark_of_8_bytes_each_would_be_bytes": 8 * len(index["chunks"])}}
+
+
 # ---------------------------------------------------------------- the command
 
 def check_places(paths: list[Path], sets: list[Path]) -> None:
+    """Nothing is written inside this repository, a checkout of it, or a set's folder,
+    however the folder is spelled."""
+    def below(path: Path, folder: Path) -> bool:
+        return public.inside(path, folder) or (folder.exists() and any(
+            p.exists() and os.path.samefile(p, folder) for p in (path, *path.parents)))
+
     for path in paths:
-        if public.inside(path, ROOT):
-            raise Refused("A path given for writing lies inside the repository.")
-        if any(public.inside(path, folder) for folder in sets):
+        if below(path, ROOT) or any((p / CHECKOUT_MARK).is_file() for p in (path, *path.parents)):
+            raise Refused("A path given for writing lies inside the repository or a checkout of it.")
+        if any(below(path, folder) for folder in sets):
             raise Refused("A path given for writing lies inside a set's folder.")
 
 
@@ -1296,13 +1592,16 @@ def write_new(path: Path, value) -> str:
 def parser() -> argparse.ArgumentParser:
     top = public.Parser(description="HYP-8: a small layer of meaning.", allow_abbrev=False)
     subs = top.add_subparsers(dest="command", required=True)
-    for command in ("prepare", "count", "check", "choose", "merge", "judge"):
+    for command in ("prepare", "count", "check", "choose", "merge", "judge", "cost"):
         sub = subs.add_parser(command, allow_abbrev=False)
         sub.add_argument("--out", type=Path, required=command not in ("prepare",))
         if command == "merge":
             sub.add_argument("--parts", type=Path, required=True)
             continue
         sub.add_argument("--work", type=Path, required=True)
+        if command == "cost":
+            sub.add_argument("--set", required=True, choices=SETS, dest="one")
+            continue
         sub.add_argument("--commerce", type=Path)
         sub.add_argument("--tamil", type=Path)
         sub.add_argument("--judgments", type=Path)
@@ -1319,7 +1618,7 @@ def parser() -> argparse.ArgumentParser:
             sub.add_argument("--half", default=CHOOSING, choices=(CHOOSING, JUDGING))
         if command == "judge":
             sub.add_argument("--chosen", type=Path, required=True)
-            sub.add_argument("--rm3-variant", default=RM3_DEFAULT, choices=RM3_VARIANTS)
+            sub.add_argument("--processes", type=int, default=4)
         if command in ("choose", "judge"):
             sub.add_argument("--judging-run", action="store_true")
     return top
@@ -1334,6 +1633,49 @@ def loaded_sets(args, names: list[str]):
         questions[name] = held
         models[name] = load_model(args.work, name)
     return models, questions
+
+
+def records_file(out: Path) -> Path:
+    return out.with_name(out.name + ".records.json")
+
+
+def judge_run(chosen: dict, grid: dict, judging: list, both: list, processes: int, records_to: Path) -> dict:
+    """The one ranking of the judging halves and everything that is made of it. The
+    records are written as soon as they are made, before anything is worked from them."""
+    _SHARED.update(grid=grid, chosen=chosen)
+    records = map_questions("judge", judging, processes)
+    _SHARED.update(grid=GRID)
+    full = map_questions("choose", judging, processes)          # every setting: for the halves changed over
+    own_records = map_questions("own", both, processes)
+    write_new(records_to, {"records": records, "every_setting_on_the_judging_halves": full,
+                           "own_words": own_records})
+    own = {name: {} for name in ("A", "D")}
+    for one in own_records:
+        for name in own:
+            total = own[name].setdefault(one["half"], Counter())
+            total.update({k: int(v) for k, v in one["own"][name].items()})
+    own = {name: {half: {k: total[k] for k in ("right_lost_a_place", "gained_though_blocked", "lost_complete")}
+                  for half, total in by_half.items()} for name, by_half in own.items()}
+
+    value = judge_marks(records, grid, chosen, own)
+    value["own_words_by_half"] = own
+    value["shown"] = shown_summary(records, chosen)
+    value["lists_that_disagree_with_the_scoring"] = sum(disagreements(r, grid, chosen) for r in records)
+    value["choices"] = list(CHOICES)
+    value["records"] = records
+
+    swapped = merge(full, GRID)["chosen"]
+    other_grid = judge_grid(swapped)
+    _SHARED.update(grid=other_grid)
+    other_half = [q for q in both if half_of(q.set, q.q) == CHOOSING]
+    other = map_questions("choose", other_half, processes)
+    value["halves_changed_over"] = {
+        "note": "Shown and never judged: chosen on the judging halves, run on the choosing halves.",
+        "settings": {family: swapped[family]["setting"] for family in swapped},
+        "on_the_halves_that_chose": {family: {"gain": c["gain"], "by_set": c["by_set"]}
+                                     for family, c in swapped.items()},
+        "on_the_other_halves": gains_of(other, other_grid, swapped), "questions_run": len(other)}
+    return value
 
 
 def command_merge(args) -> None:
@@ -1361,6 +1703,15 @@ def command_merge(args) -> None:
 def run_command(args) -> None:
     if args.command == "merge":
         return command_merge(args)
+    if args.command == "cost":
+        work, out = args.work.resolve(), args.out.resolve()
+        check_places([work, out], [])
+        if out.exists():
+            raise Refused("--out exists already.")
+        value = cost(work, args.one)
+        print(json.dumps(value, sort_keys=True))
+        print(f"sha256 {write_new(out, value)}")
+        return None
     names = [args.one] if args.command == "prepare" else args.sets.split(",")
     if any(n not in SETS for n in names):
         raise Refused("A set is not one of the three.")
@@ -1392,8 +1743,13 @@ def run_command(args) -> None:
         return None
 
     if args.command == "judge":
-        chosen = json.loads(args.chosen.read_text(encoding="utf-8"))["chosen"]
-        grid = judge_grid(chosen, args.rm3_variant)
+        if sorted(names) != sorted(SETS):
+            raise Refused("The judging run takes the three sets.")
+        chosen, digest = settings_file(args.chosen)
+        check_places([records_file(args.out.resolve())], folders)
+        if records_file(args.out).exists():
+            raise Refused("The records file exists already.")
+        grid = judge_grid(chosen)
     else:
         grid = GRID
     out_file = args.out if args.command == "judge" else args.out / f"{args.command}-{args.part}-of-{args.of}.json"
@@ -1415,6 +1771,15 @@ def run_command(args) -> None:
                            "index", args.work / name)
             _SHARED["searchd"][name] = (binary, index)
     print(f"loaded {time.time() - began:.0f} s", flush=True)
+    if args.command == "judge":
+        both = [q for name in names for q in questions[name]]
+        value = judge_run(chosen, grid, every, both, args.processes, records_file(out_file))
+        value["settings_file_sha256"] = digest
+        value["settings_half"] = CHOOSING
+        print(json.dumps({k: v for k, v in value.items() if k != "records"}, sort_keys=True))
+        print(f"sha256 {write_new(out_file, value)}")
+        print(f"{time.time() - began:.0f} s")
+        return None
     kind = "check" if args.command == "check" else "choose"
     records = map_questions(kind, held, getattr(args, "processes", 4))
     if args.command == "check":
@@ -1427,20 +1792,9 @@ def run_command(args) -> None:
                  "searchd_sha256": (None if args.searchd is None
                                     else hashlib.sha256(args.searchd.read_bytes()).hexdigest())}
         print(json.dumps(value["sets"], sort_keys=True))
-    elif args.command == "choose":
+    else:
         value = {"part": args.part, "of": args.of, "totals": totals, "half": half, "records": records,
                  "seconds": time.time() - began}
-    else:
-        own = {}
-        for name in ("A", "D"):
-            found = Counter()
-            for q in held:
-                q.mark(_SHARED["rows"][q.set])
-                found.update({k: int(v) for k, v in own_words(_SHARED["models"][q.set], q,
-                                                              chosen[name]["setting"]).items()})
-            own[name] = {k: found[k] for k in ("right_lost_a_place", "gained_though_blocked", "lost_complete")}
-        value = judge_marks(records, grid, chosen, args.rm3_variant, own)
-        print(json.dumps(value, sort_keys=True))
     print(f"sha256 {write_new(out_file, value)}")
     print(f"{time.time() - began:.0f} s")
     return None
