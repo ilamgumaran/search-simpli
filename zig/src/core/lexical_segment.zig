@@ -1389,12 +1389,16 @@ fn openEncoded(
     var texts = std.ArrayList(u8).empty;
     errdefer texts.deinit(allocator);
     var max_term: usize = 0;
+    // S6-T78: the one check of the later walks' cursor that `stream.next`
+    // does not make.
+    var later_walk_refuses = false;
     while (true) {
         const entry_at = stream.at;
         const coded_at = stream.coded_start;
         const ordinal = stream.term_index;
         const entry = (try stream.next(out)) orelse break;
         max_term = @max(max_term, entry.term.len);
+        if (!std.unicode.utf8ValidateSlice(entry.term)) later_walk_refuses = true;
         if (ordinal % postings.dictionary_block_terms == 0) {
             if (texts.items.len + entry.term.len > std.math.maxInt(u32)) return error.InvalidSectionLength;
             blocks.append(allocator, .{
@@ -1421,6 +1425,7 @@ fn openEncoded(
         .term_count = header.term_count,
         .posting_count = header.posting_count,
         .max_term = max_term,
+        .later_walk_refuses = later_walk_refuses,
         .blocks = block_slice,
         .first_text = text_slice,
     };

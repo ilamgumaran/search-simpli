@@ -140,7 +140,11 @@ pub const Service = struct {
         var engine = service.engine;
         var titled_options = options;
         if (service.folder) |folder| {
-            if (engine.statistics == null and (options.visible_roots != null or (engine.labeled_documents orelse true)))
+            // S6-T78: a request that hides nothing uses no statistics table,
+            // so none is built for it.
+            if (engine.statistics == null and !engine.lexical_index.laterWalkRefuses() and folder.hidesNothing(options.visible_roots, options.principal_labels)) {
+                engine.labeled_documents = false;
+            } else if (engine.statistics == null and (options.visible_roots != null or (engine.labeled_documents orelse true)))
                 engine.statistics = try folder.statistics();
             // S5-T2 (ruling 3): every scoped entry point ranks with the
             // generation's title field, derived at its first lexical query.
@@ -278,6 +282,12 @@ fn lessThanFileListing(_: void, a: FileListing, b: FileListing) bool {
     if (order != .eq) return order == .lt;
     return std.mem.order(u8, a.path, b.path) == .lt;
 }
+
+/// S6-T78: how many times `indexStatus` walked the dictionary (counted in
+/// test builds only; always 0 otherwise).
+pub var status_list_walks: usize = 0;
+/// S6-T78: how many of those walks marked the visible passages in a bit each.
+pub var status_bit_walks: usize = 0;
 
 /// S6-T69: whether a posting's document has its bit set.
 fn markedDocument(marked: *const std.DynamicBitSetUnmanaged, posting: postings.Posting) bool {
@@ -448,45 +458,64 @@ pub const ScopedService = struct {
         // Terms and postings in the visible scope.
         var terms: usize = 0;
         var posting_count: usize = 0;
-        var view = try scope.visibleCollection(allocator, index, engine.documents, engine.statistics orelse folder.loadedStatistics(), engine.labeled_documents, mask, resolved.labels);
-        if (view) |*v| {
-            defer v.deinit(allocator);
-            // S6-T48: every term, in order, from a cursor (an encoded
-            // dictionary has no array); a list is read only where the view
-            // has no statistics row for the term.
-            const text = try index.allocTermBuffer(allocator);
-            defer allocator.free(text);
-            var cursor = try index.cursorFrom(0, text);
-            if (v.statistics == null and index.dictionary != null) {
-                // S6-T69: before the first scored query every list is read.
-                // Which passages the scope sees is asked once of each, one
-                // bit, and each list is counted as it is decoded, none
-                // written out. Nothing outlives the call.
-                const dictionary = index.dictionary.?;
-                var visible = try std.DynamicBitSetUnmanaged.initEmpty(allocator, dictionary.document_count);
-                defer visible.deinit(allocator);
-                for (0..engine.documents.len) |i| {
-                    if (resolved.documentVisible(engine.documents, i)) visible.set(i);
-                }
-                while (try cursor.next()) |entry| {
-                    const frequency = try dictionary.countPostings(entry, &visible, markedDocument);
-                    if (frequency != 0) terms += 1;
-                    posting_count += frequency;
+        // S6-T78: the scope of a request that names no root and no label is
+        // the same on every call of a handle, so its counts are walked once.
+        // Where a later walk would refuse, nothing is kept.
+        const keeps = request.roots == null and request.principal_labels.len == 0 and !index.laterWalkRefuses();
+        if (if (keeps) folder.defaultCounts() else null) |kept| {
+            terms = kept.terms;
+            posting_count = kept.postings;
+        } else {
+            var view = try scope.visibleCollection(allocator, index, engine.documents, engine.statistics orelse folder.loadedStatistics(), engine.labeled_documents, mask, resolved.labels);
+            if (view) |*v| count: {
+                defer v.deinit(allocator);
+                // S6-T78: a scope that sees no passage has no term and no
+                // posting, so no list is read.
+                if (v.collection.document_count == 0 and !index.laterWalkRefuses()) break :count;
+                if (@import("builtin").is_test) status_list_walks += 1;
+                // S6-T48: every term, in order, from a cursor (an encoded
+                // dictionary has no array); a list is read only where the view
+                // has no statistics row for the term.
+                const text = try index.allocTermBuffer(allocator);
+                defer allocator.free(text);
+                var cursor = try index.cursorFrom(0, text);
+                // S6-T78: a table that left some root's documents to be
+                // counted one by one has every list read too, so it is read
+                // the same way.
+                const by_bits = if (v.statistics) |stats| stats.exact_documents.len != 0 and !index.laterWalkRefuses() else true;
+                if (by_bits and index.dictionary != null) {
+                    if (@import("builtin").is_test) status_bit_walks += 1;
+                    // S6-T69: before the first scored query every list is read.
+                    // Which passages the scope sees is asked once of each, one
+                    // bit, and each list is counted as it is decoded, none
+                    // written out. Nothing outlives the call.
+                    const dictionary = index.dictionary.?;
+                    var visible = try std.DynamicBitSetUnmanaged.initEmpty(allocator, dictionary.document_count);
+                    defer visible.deinit(allocator);
+                    for (0..engine.documents.len) |i| {
+                        if (resolved.documentVisible(engine.documents, i)) visible.set(i);
+                    }
+                    while (try cursor.next()) |entry| {
+                        const frequency = try dictionary.countPostings(entry, &visible, markedDocument);
+                        if (frequency != 0) terms += 1;
+                        posting_count += frequency;
+                    }
+                } else {
+                    const list_buffer: []postings.Posting = if (index.dictionary) |d| try allocator.alloc(postings.Posting, d.document_count) else &.{};
+                    defer allocator.free(list_buffer);
+                    var walk = v.*;
+                    walk.list_buffer = list_buffer;
+                    while (try cursor.next()) |entry| {
+                        const frequency = try scope.documentFrequency(allocator, walk, index, engine.documents, entry);
+                        if (frequency != 0) terms += 1;
+                        posting_count += frequency;
+                    }
                 }
             } else {
-                const list_buffer: []postings.Posting = if (index.dictionary) |d| try allocator.alloc(postings.Posting, d.document_count) else &.{};
-                defer allocator.free(list_buffer);
-                var walk = v.*;
-                walk.list_buffer = list_buffer;
-                while (try cursor.next()) |entry| {
-                    const frequency = try scope.documentFrequency(allocator, walk, index, engine.documents, entry);
-                    if (frequency != 0) terms += 1;
-                    posting_count += frequency;
-                }
+                terms = index.termCount();
+                posting_count = index.postingCount();
             }
-        } else {
-            terms = index.termCount();
-            posting_count = index.postingCount();
+            if (keeps) folder.keepDefaultCounts(.{ .terms = terms, .postings = posting_count });
         }
 
         var chunkers = std.ArrayList([]const u8).empty;
@@ -559,7 +588,11 @@ pub const ScopedService = struct {
         // S4-T1: the statistics groups and the position tables (with the
         // validation of the positions and offsets) load at the first find.
         var engine = scoped.service.engine;
-        if (engine.statistics == null) engine.statistics = try folder.statistics();
+        // S6-T78: as `searchKnowledge`, no table for a request that hides
+        // nothing.
+        if (engine.statistics == null and !engine.lexical_index.laterWalkRefuses() and folder.hidesNothing(resolved.mask(), resolved.labels)) {
+            engine.labeled_documents = false;
+        } else if (engine.statistics == null) engine.statistics = try folder.statistics();
         if (engine.position_tables == null) engine.position_tables = try folder.positionTables();
         var scoped_request = request;
         scoped_request.principal_labels = scope_request.principal_labels;

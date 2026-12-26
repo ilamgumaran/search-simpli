@@ -103,7 +103,9 @@ fn expectOwnArena(served: *const rpc.Served) !void {
 /// apply one batch through `apply_changes`, then `read_span`, `find`,
 /// `search_knowledge`, `outline` and `list_files` on the reloaded
 /// generation; a second batch, the same reads on generation 3. `warm`:
-/// whether generation 1 loads its source and statistics before the write.
+/// whether generation 1 loads its source, its position tables and, by a `find`
+/// of one root (S6-T78: a request that sees everything builds none), its
+/// statistics before the write.
 fn readsAfterApply(gpa: std.mem.Allocator, warm: bool) !void {
     var scratch_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer scratch_state.deinit();
@@ -119,7 +121,8 @@ fn readsAfterApply(gpa: std.mem.Allocator, warm: bool) !void {
 
     if (warm) {
         try expectHas(try call(&served, a, "read_span", "{\"root_id\":\"school\",\"path\":\"notes.md\",\"start_line\":3,\"end_line\":3}"), "\"text\":\"tide pools and shells\\n\"");
-        try expectHas(try call(&served, a, "find", "{\"query\":\"tide\"}"), "\"path\":\"notes.md\"");
+        try expectHas(try call(&served, a, "find", "{\"query\":\"tide\",\"roots\":[\"school\"]}"), "\"path\":\"notes.md\"");
+        try std.testing.expectEqual(@as(u32, 1), served.current.generation.?.service.folder.?.loads.statistics_loads);
         try expectHas(try call(&served, a, "index_status", "{}"), "\"source\":\"verified\"");
     }
 
@@ -147,6 +150,10 @@ fn readsAfterApply(gpa: std.mem.Allocator, warm: bool) !void {
     try expectHas(try call(&served, a, "index_status", "{}"), "\"source\":\"verified\"");
     const loads = served.current.generation.?.service.folder.?.loads;
     try std.testing.expectEqual(@as(u32, 1), loads.source_loads);
+    // S6-T78: the requests so far see every document and built no statistics
+    // table; one of a single root does, in this generation's arena.
+    try std.testing.expectEqual(@as(u32, 0), loads.statistics_loads);
+    try expectHas(try call(&served, a, "search_knowledge", "{\"query\":\"tide\",\"retrieval_mode\":\"lexical\",\"roots\":[\"school\"]}"), "school/week.md");
     try std.testing.expectEqual(@as(u32, 1), loads.statistics_loads);
     try std.testing.expectEqual(@as(u32, 1), loads.positions_loads);
 

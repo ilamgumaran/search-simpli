@@ -54,11 +54,12 @@ class SearchSimpliBindings {
       _ss_last_errorPtr.asFunction<ffi.Pointer<ffi.Char> Function()>();
 
   /// Open the published snapshot directory at `dir_path` (a null-terminated
-  /// path, absolute or relative to the process's current directory) and decode
+  /// path, absolute or relative to the process's current directory) and open
   /// its current generation: the documents and lexical section files are
   /// mapped read-only (read into memory where the system refuses a mapping),
-  /// checked through the mapping, and the dictionary, lists and records
-  /// decoded into freshly allocated workspaces. Those files must stay
+  /// checked through the mapping, and the document records and a table over
+  /// the dictionary written into freshly allocated workspaces (terms and lists
+  /// are decoded when a call asks). Those files must stay
   /// unchanged until ss_close() (docs/generation-lifecycle.md).
   ///
   /// Returns an opaque handle on success, or NULL on any I/O or validation
@@ -78,7 +79,9 @@ class SearchSimpliBindings {
   /// source section (opened, not read, by ss_open), the per-root statistics
   /// and the phrase position tables load at their first use (the first
   /// ss_read_span, ss_outline or ss_list_files that reads the source; the
-  /// first scored query; the first ss_find), once per handle: a second thread
+  /// first scored query or ss_find of a request that may not see every
+  /// document, or the first ss_folder_profile; the first ss_find), once per
+  /// handle: a second thread
   /// calling during a load waits for it. A damaged source section therefore
   /// fails that first read, not ss_open (ss_status says "source":
   /// "unverified" until then); damaged positions fail the first ss_find with
@@ -511,7 +514,7 @@ class SearchSimpliBindings {
   ///
   /// This call mutates the directory identified by `dir_path` rather than
   /// operating on an already-open ss_handle: indexing publishes a *new*
-  /// generation, and a handle is a decoded snapshot of one already-published
+  /// generation, and a handle is a snapshot of one already-published
   /// generation, so there is nothing for an open handle to do here that
   /// closing and reopening afterward (ss_close then ss_open) does not already
   /// cover — do that to see the new generation through a handle.

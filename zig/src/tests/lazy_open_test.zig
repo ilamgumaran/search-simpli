@@ -107,12 +107,13 @@ test "S4-T1: the scoped open defers the source, the statistics and the position 
     try std.testing.expectEqual(@as(usize, 2), status.files);
     try std.testing.expectEqual(@as(u32, 0), loads.source_loads + loads.statistics_loads + loads.positions_loads);
 
-    // The first find builds the statistics and the position tables, not the source.
+    // The first find builds the position tables, not the source; since S6-T78
+    // no statistics table, the request seeing every document.
     switch (try scoped.find(a, .{ .query = "blue folder", .mode = .phrase }, .{})) {
         .ok => |answer| try std.testing.expectEqual(@as(usize, 2), answer.hits.len),
         .failed => return error.TestUnexpectedResult,
     }
-    try std.testing.expectEqual(@as(u32, 1), loads.statistics_loads);
+    try std.testing.expectEqual(@as(u32, 0), loads.statistics_loads);
     try std.testing.expectEqual(@as(u32, 1), loads.positions_loads);
     try std.testing.expectEqual(@as(u32, 0), loads.source_loads);
     try std.testing.expectEqual(scope.SourceState.unverified, opened.folder.sourceState());
@@ -125,6 +126,9 @@ test "S4-T1: the scoped open defers the source, the statistics and the position 
     _ = try scoped.outline(a, .{}, "r-legacy", "week.md");
     _ = try scoped.find(a, .{ .query = "tide" }, .{});
     _ = try scoped.searchKnowledge(a, "harbour", &.{}, .{ .retrieval_mode = .lexical }, .{}, try a.alloc(@import("core").hybrid.Result, 4), try a.alloc(@import("core").engine.Evidence, 4), null);
+    try std.testing.expectEqual(@as(u32, 0), loads.statistics_loads);
+    // A request that sees only part builds it, once.
+    for (0..2) |_| _ = try scoped.searchKnowledge(a, "harbour", &.{}, .{ .retrieval_mode = .lexical }, .{ .roots = &.{"gone"} }, try a.alloc(@import("core").hybrid.Result, 4), try a.alloc(@import("core").engine.Evidence, 4), null);
     try std.testing.expectEqual(@as(u32, 1), loads.source_loads);
     try std.testing.expectEqual(@as(u32, 1), loads.statistics_loads);
     try std.testing.expectEqual(@as(u32, 1), loads.positions_loads);

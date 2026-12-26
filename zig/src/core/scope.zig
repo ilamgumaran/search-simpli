@@ -270,6 +270,9 @@ fn documentVisible(documents: []const hybrid.Document, document_index: usize, ma
     return hybrid.isAuthorized(documents[document_index].required_labels, labels);
 }
 
+/// S6-T78: what a walk of the dictionary counts in one scope.
+pub const ScopeCounts = struct { terms: usize = 0, postings: usize = 0 };
+
 /// S5-T12: how many times `visibleCollection` walked the documents or the
 /// statistics groups (counted in test builds only, for the regression tests
 /// of `both_view_test.zig`; always 0 otherwise).
@@ -283,7 +286,9 @@ pub var visible_walks: usize = 0;
 /// every document (`RootMask.allowsEvery`): each document is then allowed by
 /// the mask and authorized (it requires no label), so the walk below would
 /// count every document and return null. In every other case the walk runs
-/// as before (and may still return null).
+/// as before (and may still return null). S6-T78: `searchKnowledge` and
+/// `find` also pass false once `Folder.hidesNothing` has found that the
+/// request may see every record.
 pub fn visibleCollection(
     allocator: std.mem.Allocator,
     index: postings.Index,
@@ -507,6 +512,21 @@ pub const Loads = struct {
     /// computed from the source section, as for an index without one).
     profile_error: ?[]const u8 = null,
     profile_loads: u32 = 0,
+
+    /// S6-T78: the terms and postings of the scope of a request that names
+    /// no root and no label, kept by the first `ss_status` or `ss_roots` that
+    /// walked them; written once, under `mutex`. They are those of the
+    /// generation this handle opened. Last (the S4-T10 note above).
+    default_counts_done: std.atomic.Value(bool) = .init(false),
+    default_counts: ScopeCounts = .{},
+
+    /// S6-T78: the label sets the records require, each once, found by the
+    /// first content query or `find` (`Folder.hidesNothing`); written once,
+    /// under `mutex`. `label_sets_over`: there are more than the array holds.
+    labels_done: std.atomic.Value(bool) = .init(false),
+    label_sets: [max_label_sets_per_root][]const u8 = undefined,
+    label_set_count: usize = 0,
+    label_sets_over: bool = false,
 
     fn bound(loads: *const Loads) source.Bound {
         return .{ .documents_encoded = loads.documents_encoded, .documents = loads.documents };
@@ -901,6 +921,61 @@ pub const Folder = struct {
     pub fn loadedStatistics(folder: Folder) ?*const Statistics {
         const loads = folder.loads;
         return if (loads.statistics_done.load(.acquire)) &loads.statistics else null;
+    }
+
+    /// S6-T78: the kept counts of the default scope, when a call has walked
+    /// them.
+    pub fn defaultCounts(folder: Folder) ?ScopeCounts {
+        const loads = folder.loads;
+        return if (loads.default_counts_done.load(.acquire)) loads.default_counts else null;
+    }
+
+    /// S6-T78: keeps the counts a walk of the default scope made; the first
+    /// to arrive writes them. It never waits (ruling 23): where the handle is
+    /// busy with another thread's load, nothing is kept and a later call
+    /// tries again.
+    pub fn keepDefaultCounts(folder: Folder, counts: ScopeCounts) void {
+        const loads = folder.loads;
+        if (!loads.mutex.tryLock()) return;
+        defer loads.unlock();
+        if (loads.default_counts_done.load(.monotonic)) return;
+        loads.default_counts = counts;
+        loads.default_counts_done.store(true, .release);
+    }
+
+    /// S6-T78: whether the request sees every document: its roots are all
+    /// allowed and its labels hold every label set a record requires. False
+    /// where there are more sets than are kept, though the request may then
+    /// hold them all. No list is read; a root's required labels are in each
+    /// of its records' labels.
+    pub fn hidesNothing(folder: Folder, roots_mask: ?hybrid.RootMask, labels: []const []const u8) bool {
+        const loads = folder.loads;
+        if (roots_mask) |mask_of_roots| if (!mask_of_roots.allowsEvery(loads.documents.len)) return false;
+        if (!loads.labels_done.load(.acquire)) {
+            loads.lock();
+            defer loads.unlock();
+            if (!loads.labels_done.load(.monotonic)) {
+                for (loads.documents) |document| {
+                    if (document.required_labels.len == 0) continue;
+                    for (loads.label_sets[0..loads.label_set_count]) |set| {
+                        if (std.mem.eql(u8, set, document.required_labels)) break;
+                    } else {
+                        if (loads.label_set_count == loads.label_sets.len) {
+                            loads.label_sets_over = true;
+                            break;
+                        }
+                        loads.label_sets[loads.label_set_count] = document.required_labels;
+                        loads.label_set_count += 1;
+                    }
+                }
+                loads.labels_done.store(true, .release);
+            }
+        }
+        if (loads.label_sets_over) return false;
+        for (loads.label_sets[0..loads.label_set_count]) |set| {
+            if (!hybrid.isAuthorized(set, labels)) return false;
+        }
+        return true;
     }
 
     /// The statistics groups, built at the first call.
