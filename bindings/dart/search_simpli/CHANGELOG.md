@@ -11,8 +11,8 @@
   a handle; later `ss_status` and `ss_roots` calls of that scope read the kept
   numbers. A host that polls status gains. The kept counts are those of the
   generation the handle opened. A first `ss_status` or `ss_roots` on a handle
-  busy with another call does not wait for it: it keeps no counts and costs what
-  it did.
+  where another call is making a first load does not wait for it: it keeps no
+  counts and costs what it did.
 - Where one root has more than 64 label sets, a status after a question counts
   its passages the way a status before a question does.
 - A content query or `ss_find` of a request that may see every document builds no
