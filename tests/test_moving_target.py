@@ -11,6 +11,7 @@ import json
 import os
 import subprocess
 import tempfile
+import time
 import types
 import unittest
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
@@ -1653,6 +1654,47 @@ at 4.261 s a run, the rooms weighed as the grid has them (never 1, slowed 12, en
 """
 
 
+# What `--time-shares` is to print on the same seconds, worked by hand (the working is in its test).
+SHARES_BY_HAND = """\
+host small, never changing, share 0 %: 216 runs, 97.2 s in all, 0.450 s a run, largest memory 40 MiB
+host small, never changing, share 20 %: 216 runs, 64.8 s in all, 0.300 s a run, largest memory 40 MiB
+host small, never changing, share 50 %: 216 runs, 129.6 s in all, 0.600 s a run, largest memory 40 MiB
+host small, jolts to 50 %, slowed, share 0 %: 216 runs, 121.5 s in all, 0.562 s a run, largest memory 40 MiB
+host small, jolts to 50 %, slowed, share 20 %: 216 runs, 81.0 s in all, 0.375 s a run, largest memory 40 MiB
+host small, jolts to 50 %, slowed, share 50 %: 216 runs, 162.0 s in all, 0.750 s a run, largest memory 40 MiB
+host small, jolts to 50 %, ended, share 0 %: 216 runs, 145.8 s in all, 0.675 s a run, largest memory 40 MiB
+host small, jolts to 50 %, ended, share 20 %: 216 runs, 97.2 s in all, 0.450 s a run, largest memory 40 MiB
+host small, jolts to 50 %, ended, share 50 %: 216 runs, 194.4 s in all, 0.900 s a run, largest memory 40 MiB
+host middle, never changing, share 0 %: 216 runs, 453.6 s in all, 2.100 s a run, largest memory 40 MiB
+host middle, never changing, share 20 %: 216 runs, 302.4 s in all, 1.400 s a run, largest memory 40 MiB
+host middle, never changing, share 50 %: 216 runs, 604.8 s in all, 2.800 s a run, largest memory 40 MiB
+host middle, jolts to 50 %, slowed, share 0 %: 216 runs, 567.0 s in all, 2.625 s a run, largest memory 40 MiB
+host middle, jolts to 50 %, slowed, share 20 %: 216 runs, 378.0 s in all, 1.750 s a run, largest memory 40 MiB
+host middle, jolts to 50 %, slowed, share 50 %: 216 runs, 756.0 s in all, 3.500 s a run, largest memory 40 MiB
+host middle, jolts to 50 %, ended, share 0 %: 216 runs, 680.4 s in all, 3.150 s a run, largest memory 40 MiB
+host middle, jolts to 50 %, ended, share 20 %: 216 runs, 453.6 s in all, 2.100 s a run, largest memory 40 MiB
+host middle, jolts to 50 %, ended, share 50 %: 216 runs, 907.2 s in all, 4.200 s a run, largest memory 40 MiB
+host large, never changing, share 0 %: 216 runs, 2494.8 s in all, 11.550 s a run, largest memory 40 MiB
+host large, never changing, share 20 %: 216 runs, 1663.2 s in all, 7.700 s a run, largest memory 40 MiB
+host large, never changing, share 50 %: 216 runs, 3326.4 s in all, 15.400 s a run, largest memory 40 MiB
+host large, jolts to 50 %, slowed, share 0 %: 216 runs, 3118.5 s in all, 14.438 s a run, largest memory 40 MiB
+host large, jolts to 50 %, slowed, share 20 %: 216 runs, 2079.0 s in all, 9.625 s a run, largest memory 40 MiB
+host large, jolts to 50 %, slowed, share 50 %: 216 runs, 4158.0 s in all, 19.250 s a run, largest memory 40 MiB
+host large, jolts to 50 %, ended, share 0 %: 216 runs, 3742.2 s in all, 17.325 s a run, largest memory 40 MiB
+host large, jolts to 50 %, ended, share 20 %: 216 runs, 2494.8 s in all, 11.550 s a run, largest memory 40 MiB
+host large, jolts to 50 %, ended, share 50 %: 216 runs, 4989.6 s in all, 23.100 s a run, largest memory 40 MiB
+at a share of 0 %: a mean of 5.875 s a run over the hosts and rooms (arithmetic)
+at a share of 20 %: a mean of 3.917 s a run over the hosts and rooms (arithmetic)
+at a share of 50 %: a mean of 7.833 s a run over the hosts and rooms (arithmetic)
+at a share of 20 % alone, as `--time` says it (arithmetic):
+9,000 cells: 540,000 runs of the six plain ways, 450,000 of the controller, 18,000 with it off = 1,008,000 runs (arithmetic)
+at a mean of 3.917 s a run: 1097 h of one core (arithmetic)
+at 4.261 s a run, the rooms weighed as the grid has them (never 1, slowed 12, ended 12 of 25): 1193 h of one core (arithmetic)
+at a mean of 5.875 s a run over the 3 shares: 1645 h of one core (arithmetic)
+at 6.392 s a run, rooms and shares weighed as the grid has them (never 1, slowed 12, ended 12 of 25; of 9,000 cells 3,000 at 0 %, 3,000 at 20 %, 3,000 at 50 %): 1790 h of one core (arithmetic)
+"""
+
+
 def stand_group(host, room, seeds, phase_ms, bg=20):
     """A stand-in group: no run, stated seconds."""
     return {"runs": 216, "seconds": 216 * STAND_HOST[host] * STAND_ROOM[room] * STAND_SHARE[bg],
@@ -1831,6 +1873,33 @@ class TheTimingAtEveryShare(unittest.TestCase):
         self.assertEqual(len(lines), 9 + 9)
         for line in lines:
             self.assertRegex(line, self.LINE)
+
+    def test_the_whole_output_over_three_hosts_worked_by_hand(self):
+        # A row's seconds a run are host x room x share: hosts 0.3, 1.4, 7.7; rooms 1, 1.25, 1.5;
+        # shares 0, 20, 50 % are 1.5, 1, 2; in all, 216 times that; 40 MiB.
+        # By share, mean over hosts and rooms: 9.4/3 x 1.25 x share = 5.875, 3.917, 7.833 s.
+        # The grid asks 1,008,000 runs, so hours = 280 x seconds a run.
+        # 20 % alone: 3.917 s, 1097 h; rooms 1, 12, 12: (1 + 15 + 18)/25 = 1.36, x 9.4/3 = 4.261 s, 1193 h.
+        # Plain mean of the three shares: 3.917 x 1.5 = 5.875 s, 1645 h.
+        # Weighed, a third of the cells at each share: 4.261 x 1.5 = 6.392 s, 1790 h.
+        lines = []
+        mt.time_shares(out=lines.append, run_group=stand_group)
+        self.assertEqual(lines, SHARES_BY_HAND.splitlines())
+
+    def test_the_seconds_of_a_group_are_the_clocks_and_every_seeds(self):
+        # The clock moves only in a run, by 1, 2 and 4 s for the three seeds: 4 loads x 6 ways x 7 = 168 s.
+        now = [1000.0]
+
+        def fake(cell, way, setting, seed, **kw):
+            now[0] += {9301: 1.0, 9302: 2.0, 9303: 4.0}[seed]
+
+        before = mt.simulate, time.perf_counter
+        try:
+            mt.simulate, time.perf_counter = fake, lambda: now[0]
+            got = mt.time_group("small", "never", (9301, 9302, 9303), 1000, 50)
+        finally:
+            mt.simulate, time.perf_counter = before
+        self.assertEqual((got["runs"], got["seconds"]), (72, 168.0))
 
     def test_no_registered_seed_and_none_of_the_trials_in_the_new_mode(self):
         def never(*a):
