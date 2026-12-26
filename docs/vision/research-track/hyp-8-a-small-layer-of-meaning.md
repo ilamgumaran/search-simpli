@@ -68,6 +68,8 @@ The weaker match must never push down a passage that holds what was asked.
 **Rule,** for a question's word `q` with `d(q) ≥ 2` that some passage lacks:
 
 1. Read passages that hold `q`: all, or if there are more than 200, 200 of them evenly spaced in the order of their identifiers. **All counts of this candidate are of files, not passages, and passages with the same words count once:** one text planted ten times is one witness. Call the number of files read `m`; here `d` and `N` are files too.
+
+   *Made exact on 26 December 2026 by the orchestrator, before any choosing run ([S8-T38](../../tasks/S8-T38.md)).* Two passages have the same words when they hold the same words the same number of times; their order does not count. Each count of files is made so: from each file the asker may see, take the set of its different texts that hold the word (for `n` both words, for `N` all its texts; for `m` and `n` only texts that were read). A text belongs to every file that holds it. The count is the number of different sets that do not lie wholly inside another file's. Where no two files share a text, this is the number of files. A file that only repeats passages of one other file so adds nothing, whichever identifier is lower. A file that mixes passages of several others can still move a count, up by one at most, or down. The 200 are 200 different texts, each at the place of its lowest identifier. Above 200 a copy can change which texts are read, but none counts twice.
 2. For each other word `t` in them, `n(q,t)` is the number of read passages with both. Leave out: members of the question's own words; words in more than the larger of 10 and `N ÷ 10` files; words in fewer than `u` files; words with `n < 2`.
 3. **Strength,** one of two measures:
    - *share:* `a = max(0, (n − 1) ÷ (m + 1) − d(t) ÷ N)`. In plain words: the share of `q`'s files that also hold `t`, shaded down, less what chance would give.
@@ -89,6 +91,8 @@ The weaker match must never push down a passage that holds what was asked.
 | **What the answer can say** | *"`car` is not here. `wheels` and `engine` are. Of the 9 passages with `car`, 6 hold `wheels` too:"* and the first three of them by name. Each is a passage the asker may open |
 | **How it fails** | Two meanings: `bank` brings river words to a question about money. Rare words: chance. One subject: everything stands beside everything, strengths fall to nothing. Opposites stand together |
 
+*Added on 26 December 2026 by the orchestrator, before any choosing run ([S8-T38](../../tasks/S8-T38.md)).* For "Stored: 0 bytes": an engine must also know which passages have the same words. That takes a mark for each passage (8 bytes: 80 KB for 10,000, arithmetic) or reading far more than 200 texts. The trial works it out when it loads the files, and prints that work apart.
+
 **Example** *(arithmetic).* 4,000 files of one passage. `car` in 9, weight 6.04. `insurance` in 30, weight 4.88. With *share*: `wheels` in 6 of the 9 and in 40 of all: `5/10 − 0.01 = 0.49`. `engine`, 4 and 25: `0.29`. `today`, 3 and 390: `0.10`. A passage with `insurance`, `wheels` and `engine` but no `car`, parts of 1, λ = 0.3, *sum*: `4.88 + 0.3 × 6.04 × 0.78 = 6.30`. It passes one that says only `insurance` (4.88). It cannot pass one with both words, which is a post for every `c`. With `c` = 0.5 a passage with only `car` has a cover of 0.55 and is a post too: it keeps its place at 6.04, though 6.30 is more.
 
 **A question for `car` alone** can so reach a passage about an `automobile`, by its wheels and engine, without anyone having said that the two are the same. That is the hope of this candidate.
@@ -109,6 +113,8 @@ The weaker match must never push down a passage that holds what was asked.
 **At a question:** strength `a` is the cosine; then step 5 of A with *best*, so many stand-ins never add up.
 
 **The guard,** on or off: `t` stands in for `q` only if some passage the asker may see holds `t` within `w` words of another word of the question. So `river bank` takes `shore` and not `lender`. **A question of one word then gets nothing.**
+
+*Made plain on 26 December 2026 by the orchestrator, before B is built ([S8-T38](../../tasks/S8-T38.md)).* This guard asks whether `t` fits the question *somewhere* in the visible files. It does not ask it of the passage returned: one file with `river shore` lets a file with `shore leave` gain. The second view's toy asked both, and its figures below are for its own guard. The guard stays as registered. A narrower one, which asks it of the returned passage, is shown and decides nothing.
 
 **Values:** `λ` = 0.3, 0.5, 0.7; `K` = 2, 4; `w` = 1, 4; count or PPMI; `f` = 0.4, 0.6; guard on or off; three fences. *(288)*
 
@@ -173,6 +179,8 @@ The weaker match must never push down a passage that holds what was asked.
 | **Numbers, codes, quotes** | Guarded for all, as above | | | |
 | **Two senses** | Open; the question's other words are not asked | Guarded by the guard | Guarded a little | Holds |
 
+*Corrected on 26 December 2026 by the orchestrator, before any choosing run ([S8-T38](../../tasks/S8-T38.md)).* **Two senses, B:** guarded in part; see the note at its guard. **Two senses, D:** not "holds" but **open in a file on several subjects.** D brings no other word, but it lends the question's word in whatever sense the file used it. **Text planted again and again, A:** "guarded" means copies of one file's passages, as made exact at step 1. Files that mix passages of several others are open.
+
 **Relations a host supplies** (another name, broader, narrower, opposite) would mend the first line and are not learned from files. They belong to the design of synonyms written by the host (D6), not to this trial. A list of opposites that only *removes* stand-ins would be the cheapest first use.
 
 ### Looked at and not put forward
@@ -226,6 +234,8 @@ It ranks nothing. **Stop here if, for every `c`, number 4 is below 30 over the t
 
 1. **Today's ranking,** through the Python reference with all its rules.
 2. **RM3, as published.** From today's first 10 passages, each weighted by its share of their scores: a word's weight is the sum of that weight × its count ÷ the passage's length. The 10 heaviest words are kept, without those in more than the larger of 10 and `N ÷ 10` passages, and evened to a sum of 1. The new question is half the old, its words sharing 1 evenly, and half these. Scored with today's `W × part`. No fence.
+
+   *Label corrected on 26 December 2026 by the orchestrator, before any choosing run ([S8-T38](../../tasks/S8-T38.md)).* This is one practical form of RM3: "this page's form". The formula stays. A widely used public one also cuts each first result to its own commonest words before it divides by their sum. The first papers weight texts in another way *(from memory)*. No result here says that something beat RM3 "as published".
 3. **RM3, chosen:** 5 or 10 passages, 10 or 20 words, 0.5, 0.7 or 0.9 on the old question. *(12)* So the rival is tuned too.
 4. **C0,** for C.
 5. Each candidate alone, set apart, and joined by place.
@@ -254,6 +264,8 @@ For each candidate, on the choosing halves alone: **one setting for all three se
 | **Work** | At most 600 passages read for 19 questions in 20 | Counted. **Time in the engine is a mark for a later task:** at most 10 ms more on a phone |
 
 **D** acts on one set of three. It is judged on the text set alone, with a gain of at least 0.02 there.
+
+*Made exact on 26 December 2026 by the orchestrator, before any judging ([S8-T38](../../tasks/S8-T38.md)).* All of D's marks that are taken on judging halves are taken on the text set's: the gain of at least 0.02 with its interval above 0; more than each of the two RM3s gains on the same questions; and the harm, counted over those questions alone. The comparison by the mean of the three sets is printed beside it and is not the mark. Where the words above could be read two ways, the reading harder for D is taken.
 
 - **The sentence holds** if one candidate keeps all marks.
 - **Not worth building** if the best joined gain is under 0.005, or a mark of harm is missed by every candidate with a gain, or RM3 gains as much. **Then the answer to the maintainer is: leave ranking by words as it is, and let a host bring a model.**
@@ -292,6 +304,8 @@ Written down so that it can be held against the result. **A** gains a little, mo
 | **C or D holds** | The same, smaller. D is nearer to a rule of ranking than to a new power |
 | **B holds, A not** | [VQ-381](../open-questions.md) must be answered first: something learned would be stored, a side file with rights of its own |
 | **Nothing holds** | The page says so. The way to meaning stays the host's vectors or alternates it supplies, and no part is added to the engine |
+
+*Made plain on 26 December 2026 by the orchestrator, before any choosing run ([S8-T38](../../tasks/S8-T38.md)).* "Nothing holds" means the joined form behind this fence. *Set apart* has no mark here. If it looks good, it needs a registration of its own on questions not used here.
 
 ## Out of reach here
 
