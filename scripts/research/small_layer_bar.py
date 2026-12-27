@@ -183,7 +183,8 @@ class PlainTokenizer:
 class PlainModel:
     """A model's files read and worked with the standard library alone."""
 
-    def __init__(self, folder: Path):
+    def __init__(self, folder: Path, without_neighbours: bool = False):
+        self.without_neighbours = without_neighbours
         config = json.loads((folder / "config.json").read_text(encoding="utf-8"))
         self.k1 = config["k1"]
         self.norm_coefficient = config["norm_coefficient"]
@@ -212,8 +213,10 @@ class PlainModel:
         self.passages = 0
 
     def row(self, piece: int):
+        """A piece's code; without neighbours, its own value on itself alone."""
         begin, end = self.indptr[piece], self.indptr[piece + 1]
-        return zip(self.indices[begin:end], self.data[begin:end])
+        held = zip(self.indices[begin:end], self.data[begin:end])
+        return [(c, v) for c, v in held if c == piece] if self.without_neighbours else held
 
     def own(self, piece: int) -> float:
         return math.fsum(v for column, v in self.row(piece) if column == piece)
@@ -280,13 +283,24 @@ class PlainModel:
 
 
 class PackageModel:
-    """The same three things done by the makers' own package."""
+    """The same three things done by the makers' own package. `without_neighbours`
+    keeps of every piece's code its own value on itself alone (the diagonal of the
+    table) and every setting as it is: a control, and no model of the makers."""
 
-    def __init__(self, folder: Path):
+    def __init__(self, folder: Path, without_neighbours: bool = False):
         from importlib import metadata
 
         from model2vec.sparse import SparseStaticModel
         self.model = SparseStaticModel.from_pretrained(str(folder), force_download=False)
+        self.without_neighbours = without_neighbours
+        if without_neighbours:
+            from scipy.sparse import csr_matrix, diags
+            held = self.model
+            own = held.embedding.diagonal().astype("float32")
+            self.model = SparseStaticModel(
+                vectors=csr_matrix(diags(own), dtype="float32"), tokenizer=held.tokenizer,
+                max_length=held.max_length, k1=held.k1, norm_coefficient=held.norm_coefficient,
+                length_exponent=held.length_exponent)
         self.k1 = self.model.k1
         self.identity = {"files": file_digests(folder),
                          "packages": {name: metadata.version(name) for name in PACKAGES},
@@ -351,7 +365,8 @@ def write_scored(backend, name: str, set_name: str, model: "layer.Model", questi
             alone = time.perf_counter() - began
             whole = put(places, values)
             rows, spent = [], 0.0
-            for word in words_of(question.text):
+            # the control is taken in the form *alone* only: no word of it is scored
+            for word in () if backend.without_neighbours else words_of(question.text):
                 began = time.perf_counter()
                 places, values, most = backend.scores(word)
                 spent += time.perf_counter() - began
@@ -363,6 +378,8 @@ def write_scored(backend, name: str, set_name: str, model: "layer.Model", questi
             "ids_sha256": layer.sha("\n".join(model.ids)), "rows_sha256": digest.hexdigest(),
             "byteorder": sys.byteorder, "identity": backend.identity, "encode_seconds": encode_seconds,
             "words_not_as_typed": not_as_typed, "items": items, **made}
+    if backend.without_neighbours:
+        head["without_neighbours"] = True
     sha = layer.write_new(head_path, head)
     return {"set": set_name, "passages": model.n, "questions": len(items), "words_not_as_typed": not_as_typed,
             "encode_seconds": round(encode_seconds, 1), "entries": made["entries"],
@@ -380,7 +397,9 @@ def encode(args, backend=None) -> None:
     folders = [p.resolve() for p in (args.commerce, args.tamil) if p is not None]
     layer.check_places([out], folders + [files])
     models, questions = layer.loaded_sets(args, names)
-    backend = backend or PackageModel(files)
+    backend = backend or PackageModel(files, args.without_neighbours)
+    if backend.without_neighbours != args.without_neighbours:
+        raise layer.Refused("The model read is not the one --without-neighbours asks for.")
     for name in names:
         asked = [q for q in questions[name]
                  if args.questions == "all" or layer.half_of(name, q.q) == layer.CHOOSING]
@@ -485,6 +504,7 @@ def parser() -> argparse.ArgumentParser:
     sub.add_argument("--sets", default=",".join(layer.SETS))
     sub.add_argument("--questions", default=layer.CHOOSING, choices=(layer.CHOOSING, "all"))
     sub.add_argument("--judging-run", action="store_true")
+    sub.add_argument("--without-neighbours", action="store_true")
     sub.add_argument("--out", type=Path, required=True)
     sub = subs.add_parser("check", allow_abbrev=False)
     sub.add_argument("--model-files", type=Path, required=True)

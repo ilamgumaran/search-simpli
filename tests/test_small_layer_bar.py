@@ -223,7 +223,8 @@ class Forms(Scratch):
         question.worth = {0: 1}
         other = script.Question("tamil", "zqx-r", "zorva ferry", lambda row: (None, ""))
         other.worth = {0: 1}
-        self.assertEqual(script.bar_word_not_held(model, [question, other]), 1)
+        self.assertEqual(script.bar_word_not_held(model, [question, other]),
+                         {"with_a_word_no_passage_holds": 1, "with_such_a_word_outside_L80": 1})
 
     def test_a_hidden_file_reaches_no_list_and_no_written_file(self):
         hidden = chunk("h", "zorva zorva ferry quillon", labels=("secret",))
@@ -295,6 +296,7 @@ class Figures(unittest.TestCase):
             return {"value": value, "unjudged10": 1, "found10": 1, "recall100": value}
 
         records = [{"set": name, "q": name, "answered": True, "today": 0.5, "today_unjudged": 0,
+                    "today_recall100": 0.25,
                     "bars": {b: {k: shown(0.0 if name == "tamil" else 0.8)
                                  for k in ("alone", "place", "fenced", "unfenced", "apart")} for b in script.BARS}}
                    for name in SETS]
@@ -312,6 +314,8 @@ class Figures(unittest.TestCase):
         marks = script.marks_bar(records, first, own)
         self.assertEqual(marks["english"]["answered"], 2)
         self.assertAlmostEqual(marks["english"]["mean"], 0.3)
+        self.assertAlmostEqual(marks["english"]["rm3"][script.PAGE_FORM_LABEL]["mean"], 0.0)
+        self.assertAlmostEqual(marks["english"]["rm3"][script.CHOSEN_LABEL]["mean"], 0.05)
         self.assertEqual(marks["english"]["marks"],
                          {"gain": True, "against_rival": True, "own_words": True, "never_widened": True,
                           "harm": True})
@@ -320,6 +324,224 @@ class Figures(unittest.TestCase):
         self.assertFalse(marks["multilingual"]["marks"]["harm"])
         own["english"]["choosing"]["right_lost_a_place"] = 1
         self.assertFalse(script.marks_bar(records, first, own)["english"]["marks"]["own_words"])
+
+
+class Mends(Scratch):
+    """S8-T40's rulings on the Test: the faults the first tests did not see."""
+
+    def setUp(self):
+        super().setUp()
+        self.folder = write_model(self.tmp / "m", WORDS, NEAR)
+        self.backend = bar.PlainModel(self.folder)
+
+    def made(self, chunks, text, set_name="tamil", backend=None, name="enc"):
+        backend = backend or self.backend
+        model = script.Model(chunks)
+        question = script.Question(set_name, "zqx-q", text, lambda row: (None, ""))
+        bar.write_scored(backend, "multilingual", set_name, model, [question], self.tmp / name, "choosing")
+        scored = script.Scored(self.tmp / name, "multilingual", set_name, model, backend.without_neighbours)
+        return model, question, model.today(text), scored
+
+    def test_s_is_the_score_over_the_most_the_word_could_score(self):
+        model, question, today, scored = self.made(passages(), "zorva ferry")
+        _c, weights, _h = script.cover_of(model, today.words, today.groups)
+        _c, x, _e = script.bar_extras(model, today, scored, scored.item(question.q))
+        at = model.ids.index("b")                           # holds neither word, near zorva alone
+        offset, count, most = scored.item(question.q)["words"][today.words.index("zorva")]
+        value = scored.row(offset, count)[at]
+        self.assertNotAlmostEqual(most, 1.0, places=2)
+        self.assertAlmostEqual(x[at], weights["zorva"] * value / most)
+
+    def test_the_packages_class_says_the_most_with_k1_plus_1(self):
+        class Row(list):
+            def tolist(self):
+                return list(self)
+
+        class Product:
+            indices, data = Row([0]), Row([0.5])
+
+            def tocsr(self):
+                return self
+
+            def sort_indices(self):
+                pass
+
+            eliminate_zeros = sort_indices
+
+        class Query:
+            data = Row([0.25, 0.5])
+
+            def __matmul__(self, _other):
+                return Product()
+
+        made = bar.PackageModel.__new__(bar.PackageModel)
+        made.k1, made.matrix = 0.2, None
+        made.model = mock.Mock(encode_query=lambda _texts: Query())
+        self.assertAlmostEqual(made.scores("zorva")[2], 0.75 * 1.2)
+
+    def test_the_text_sets_passages_are_written_with_their_titles(self):
+        seen, original = [], self.backend.documents
+        chunks = [chunk("a", "zorva ferry", path="velmora/brast.md")]
+        with mock.patch.object(self.backend, "documents", lambda texts: seen.extend(texts) or original(texts)):
+            self.made(chunks, "zorva", set_name="text")
+        self.assertEqual(seen, ["velmora brast zorva ferry"])
+
+    def test_the_loader_leaves_hidden_passages_out(self):
+        chunks = passages([chunk("h", "zorva", labels=("secret",))])
+        with mock.patch.object(script.core, "load_index", lambda _path: {"chunks": chunks}):
+            _index, model = script.load_model(self.tmp, "tamil")
+        self.assertNotIn("h", model.ids)
+
+    def test_by_place_is_worth_1_over_60_and_the_place(self):
+        ids = [f"p{n:03d}" for n in range(40)]
+        today = mock.Mock(order=[0, 10, 11, 12, 1, *range(13, 20)])
+        alone = [20, 21, 22, 23, 1, 24, 25, 26, 27, 28, 29, 0]
+        # 0 stands first and twelfth, 1 fifth and fifth: at 60 the second wins, at 10 the first
+        self.assertEqual(script.top_place(today, ids, alone, 2), [1, 0])
+
+    def test_by_place_reads_todays_first_hundred(self):
+        ids = [f"p{n:03d}" for n in range(60)]
+        today = mock.Mock(order=[*range(30, 49), 5])
+        self.assertEqual(script.top_place(today, ids, [6, 5], 1), [5])
+
+    def test_the_judged_list_by_place_takes_the_models_first_hundred(self):
+        chunks = [*(chunk(f"z{n:02d}", "zorva " + "brast " * n) for n in range(15)),
+                  *(chunk(f"y{n:02d}", "quillon " + "brast " * n) for n in range(25)), *pads()]
+        model, question, today, scored = self.made(chunks, "zorva")
+        alone = script.top_alone(scored.row(*scored.item(question.q)["question"]), model.ids, script.DEEP)
+        self.assertGreater(len(alone), 30)
+        seen, original = [], script.shown_of
+
+        def spy(listed, *rest):
+            seen.append(listed)
+            return original(listed, *rest)
+
+        with mock.patch.object(script, "shown_of", spy):
+            script.bar_shown(model, today, scored, question, {"lambda": 0.7, "c": 1.0})
+        self.assertEqual(seen[1], script.top_place(today, model.ids, alone, script.DEEP))
+
+    def test_the_chosen_list_by_place_takes_the_models_first_hundred(self):
+        chunks = [*(chunk(f"z{n:02d}", "zorva " + "brast " * n) for n in range(15)),
+                  *(chunk(f"y{n:02d}", "quillon " + "brast " * n) for n in range(25)), *pads()]
+        model, question, today, scored = self.made(chunks, "zorva")
+        alone = script.top_alone(scored.row(*scored.item(question.q)["question"]), model.ids, script.DEEP)
+        seen, original = [], script.top_place
+
+        def spy(today, ids, deep, *rest):
+            seen.append(deep)
+            return original(today, ids, deep, *rest)
+
+        with mock.patch.object(script, "top_place", spy):
+            script.bar_lists(model, today, scored, question.q, [{"lambda": 0.7, "c": 1.0}])
+        self.assertEqual(seen, [alone])
+        self.assertGreater(len(alone), 30)
+
+    def test_own_words_are_counted_behind_the_chosen_fence(self):
+        model, question, today, scored = self.made(passages(), "zorva ferry")
+        cover, _x, _e = script.bar_extras(model, today, scored, scored.item(question.q))
+        half = model.ids.index("d")
+        self.assertTrue(0 < cover[half] < 1)
+        self.assertIn(half, today.order[:10])
+        # a complete answer in today's first ten, and ten and more passages outside given far more than it
+        question.kind, question.worth = "word", {half: 1}
+        question.ranges = [[{"path": "d.md", "start_line": 1, "end_line": 1}]]
+        outside = {at: 100.0 for at in range(model.n) if at not in cover}
+        self.assertGreater(len(outside), 10)
+        shared = {"chosen": {b: {"lambda": 0.7, "c": cover[half]} for b in script.BARS},
+                  "scored": {b: {"tamil": scored} for b in script.BARS}}
+        with mock.patch.dict(script._SHARED, shared), \
+                mock.patch.object(script, "bar_extras", lambda *_: (cover, outside, {})):
+            own = script.own_words_bar(model, question)["own"]
+        self.assertEqual(own["english"]["lost_complete"], 0)        # inside the fence it keeps its place
+        self.assertEqual(own["multilingual"]["lost_complete"], 0)
+
+    def test_the_controls_of_a_question_recall_to_100_and_the_right_encodings(self):
+        model, question, today, _scored = self.made(passages(), "zorva ferry")
+        order = list(range(model.n))
+        question.worth = {order[20]: 1}
+        stand_in = mock.Mock(order=order)
+        shared = {"scored": {b: {"tamil": f"{b} with"} for b in script.BARS},
+                  "without": {b: {"tamil": f"{b} without"} for b in script.BARS}}
+        with mock.patch.dict(script._SHARED, shared), \
+                mock.patch.object(script, "alone_value", lambda _m, scored, _q: scored):
+            out = script.control_values(model, stand_in, question, "tamil")
+        self.assertEqual(out["today_recall100"], 1.0)               # the right one stands 21st
+        for b in script.BARS:
+            self.assertEqual(out["alone"][b], f"{b} with")
+            self.assertEqual(out["controls"][f"{b}_without_neighbours"], f"{b} without")
+
+    def test_the_words_are_written_in_todays_order(self):
+        model = script.Model(passages())
+        text = "zorva brast ferry zorva velmora"
+        self.assertEqual(bar.words_of(text), model.today(text).words)
+
+    def test_the_lists_of_function_words_and_the_question_without_them(self):
+        self.assertEqual((len(script.L33), len(script.L80)), (33, 80))
+        self.assertTrue({"the", "with", "such"} <= script.L33)
+        self.assertNotIn("where", script.L33)
+        self.assertIn("where", script.L80)
+        model = script.Model(passages([chunk("e", "where is it such")]))
+        for words in (script.L33, script.L80):
+            self.assertEqual(script.today_without(model, "the zorva is it", words).words,
+                             ["zorva"])
+            self.assertEqual(script.today_without(model, "is it such", words).order,
+                             model.today("is it such").order)        # no word would remain: as typed
+        self.assertEqual(script.today_without(model, "where zorva", script.L33).words, ["where", "zorva"])
+
+    def test_the_count_outside_the_list(self):
+        model = script.Model(passages())
+        asked = []
+        for text in ("where zorva", "unheld zorva", "zorva ferry"):
+            question = script.Question("tamil", text, text, lambda row: (None, ""))
+            question.worth = {0: 1}
+            asked.append(question)
+        self.assertEqual(script.bar_word_not_held(model, asked),
+                         {"with_a_word_no_passage_holds": 2, "with_such_a_word_outside_L80": 1})
+
+    def test_a_model_without_its_neighbours(self):
+        without = bar.PlainModel(self.folder, without_neighbours=True)
+        model, question, _today, scored = self.made(passages(), "zorva", backend=without, name="alone")
+        row = scored.row(*scored.item(question.q)["question"])
+        self.assertIn(model.ids.index("a"), row)
+        self.assertNotIn(model.ids.index("b"), row)         # holds a neighbour of the word alone
+        self.assertEqual(scored.item(question.q)["words"], [])
+        self.assertTrue(scored.head["without_neighbours"])
+        full_model, q2, _t, full = self.made(passages(), "zorva", name="full")
+        self.assertIn(full_model.ids.index("b"), full.row(*full.item(q2.q)["question"]))
+        self.assertEqual(scored.head["identity"], full.head["identity"])
+        with self.assertRaises(script.Refused):
+            script.Scored(self.tmp / "alone", "multilingual", "tamil", model)
+        with self.assertRaises(script.Refused):
+            script.Scored(self.tmp / "full", "multilingual", "tamil", model, True)
+
+    def test_the_controls_are_in_no_bars_figure_and_are_compared_as_ruled(self):
+        def made(name, controls):
+            return {"set": name, "q": name, "answered": True, "today": 0.5,
+                    "alone": {"english": 0.9, "multilingual": 0.8},
+                    "controls": {"today_without_L33": 0.6, "today_without_L80": controls[name],
+                                 "english_without_neighbours": 0.7, "multilingual_without_neighbours": 0.85}}
+
+        records = [made(n, {"text": 1.0, "commerce": 0.8, "tamil": 0.0}) for n in SETS]
+        lists = script.summary_controls(records)["lists"]
+        today = lists["today_without_L80"]
+        self.assertAlmostEqual(today["by_set"]["text"]["difference"], 0.5)
+        self.assertAlmostEqual(today["over"]["english"]["difference"], 0.4)
+        self.assertAlmostEqual(today["over"]["multilingual"]["difference"], 0.1)
+        self.assertTrue(today["over"]["multilingual"]["sets_differ_in_sign"])
+        self.assertEqual(today["over"]["multilingual"]["note"], script.MIXED)
+        self.assertFalse(today["over"]["english"]["sets_differ_in_sign"])
+        less = lists["english_alone_less_today_without_L80"]
+        self.assertAlmostEqual(less["over"]["english"]["difference"], 0.0)
+        self.assertAlmostEqual(less["by_set"]["tamil"]["difference"], 0.9)
+        self.assertEqual(less["outside"]["english"]["sets"], ["tamil"])
+        self.assertAlmostEqual(lists["english_alone_less_itself_without_neighbours"]["over"]["english"]["difference"],
+                               0.2)
+        self.assertAlmostEqual(lists["multilingual_alone_less_today_without_L33"]["over"]["multilingual"]
+                               ["difference"], 0.2)
+        plain = [record(n, 0.5, text=0.6, commerce=0.7, tamil=0.0) for n in SETS]
+        with_controls = [{**r, **{k: made(r["set"], {"text": 1.0, "commerce": 0.8, "tamil": 0.0})[k]
+                                  for k in ("alone", "controls")}} for r in plain]
+        self.assertEqual(script.merge_bar(plain), script.merge_bar(with_controls))
 
 
 class CommandBar(unittest.TestCase):
@@ -343,11 +565,14 @@ class CommandBar(unittest.TestCase):
         near = {w: {cls.stock[(n + 1) % len(cls.stock)]: 0.6} for n, w in enumerate(cls.stock)}
         cls.files = write_model(cls.tmp / "model", cls.stock, near)
         cls.encoded = {}
+        cls.without = {}
         for which in ("choosing", "all"):
             for name in script.BARS:
-                out = cls.tmp / f"enc-{name}-{which}"
-                cls.encode(name, out, which, *(["--judging-run"] if which == "all" else []))
-                cls.encoded[name, which] = out
+                flags = ["--judging-run"] if which == "all" else []
+                cls.encoded[name, which] = cls.tmp / f"enc-{name}-{which}"
+                cls.encode(name, cls.encoded[name, which], which, *flags)
+                cls.without[name, which] = cls.tmp / f"alone-{name}-{which}"
+                cls.encode(name, cls.without[name, which], which, "--without-neighbours", *flags)
 
     @classmethod
     def tearDownClass(cls):
@@ -367,12 +592,22 @@ class CommandBar(unittest.TestCase):
             "encode", "--model-files", cls.files, "--name", name, *cls.base, "--questions", which, *flags,
             "--out", out)])
         with contextlib.redirect_stdout(io.StringIO()):
-            bar.encode(args, bar.PlainModel(cls.files))
+            bar.encode(args, bar.PlainModel(cls.files, args.without_neighbours))
 
-    def bar_args(self, command, which, out, *more):
-        return self.call(script.main, command, *self.base, "--processes", 2,
-                         *[a for b in script.BARS for a in (f"--{b}", self.encoded[b, which])],
-                         "--out", out, *more)
+    def bar_args(self, command, which, out, *more, processes=2, without=None):
+        given = [a for b in script.BARS for a in (f"--{b}", self.encoded[b, which])]
+        if command != "choose-bar":
+            given += [a for b in script.BARS
+                      for a in (f"--{b}-without-neighbours", self.without[b, without or which])]
+        return self.call(script.main, command, *self.base, "--processes", processes, *given, "--out", out, *more)
+
+    def judged(self, out, chosen=None, first=None, **how):
+        first_path, digest = self.first_run()
+        if first is not None:
+            first_path, digest = first, script.hashlib.sha256(first.read_bytes()).hexdigest()
+        with mock.patch.object(script, "FIRST_RECORDS", digest):
+            return self.bar_args("judge-bar", "all", out, "--chosen", chosen or self.chosen(), "--first", first_path,
+                                 "--judging-run", **how)
 
     def chosen(self):
         path = self.tmp / "chosen.json"
@@ -481,6 +716,108 @@ class CommandBar(unittest.TestCase):
         with self.assertRaises(script.Refused):
             self.encode("english", self.encoded["english", "choosing"], "choosing")
 
+    # -- the mends (rulings 22 to 29)
+
+    def test_an_encoding_without_the_judging_questions_is_refused_before_any_list(self):
+        chosen = self.chosen()
+        first, digest = self.first_run()
+        ranked = mock.patch.object(script.Model, "today", side_effect=AssertionError("ranked"))
+        with mock.patch.object(script, "FIRST_RECORDS", digest), ranked:
+            for n, (which, without) in enumerate((("choosing", "all"), ("all", "choosing"))):
+                code, _o, err = self.bar_args("judge-bar", which, self.tmp / f"early{n}.json", "--chosen", chosen,
+                                              "--first", first, "--judging-run", without=without)
+                self.assertEqual((code, "not encoded" in err), (1, True), err)
+
+    def test_encodings_with_and_without_neighbours_do_not_stand_for_each_other(self):
+        chosen = self.chosen()
+        first, digest = self.first_run()
+        with mock.patch.dict(self.without, {(b, "all"): self.encoded[b, "all"] for b in script.BARS}), \
+                mock.patch.object(script, "FIRST_RECORDS", digest):
+            code, _o, err = self.judged(self.tmp / "swapped.json")
+        self.assertEqual((code, "each other's place" in err), (1, True), err)
+
+    def test_the_result_names_the_settings_today_recall_and_the_controls(self):
+        out = self.tmp / "named.json"
+        code, _o, err = self.judged(out)
+        self.assertEqual(code, 0, err)
+        value = json.loads(out.read_text(encoding="utf-8"))
+        self.assertEqual(value["chosen_settings"], json.loads(self.chosen().read_text(encoding="utf-8"))["chosen"])
+        records = value["records"]
+        for name in SETS:
+            held = [r for r in records if r["set"] == name and r["answered"]]
+            want = sum(r["today_recall100"] for r in held) / len(held)
+            for listed in value["shown"]["multilingual"].values():
+                self.assertAlmostEqual(listed["by_set"][name]["recall100_today"], want)
+        lists = value["controls"]["lists"]
+        self.assertEqual(sorted(lists), sorted(
+            ["today_without_L33", "today_without_L80", *(f"{b}_{k}" for b in script.BARS for k in (
+                "without_neighbours", "alone_less_today_without_L80", "alone_less_today_without_L33",
+                "alone_less_itself_without_neighbours"))]))
+        self.assertEqual(set(lists["today_without_L80"]["over"]), set(script.BARS))
+        self.assertEqual(set(lists["english_without_neighbours"]["by_set"]), set(SETS))
+        self.assertEqual(lists["english_without_neighbours"]["over"]["english"]["figure_is_over"],
+                         ["text", "commerce"])
+        self.assertEqual(value["controls"]["decides"], "nothing")
+        self.assertEqual(set(value["encoded_without_neighbours"]), set(script.BARS))
+
+    def test_the_controls_command_runs_on_the_choosing_halves_alone(self):
+        out = self.tmp / "controls.json"
+        code, _o, err = self.bar_args("controls-bar", "choosing", out)
+        self.assertEqual(code, 0, err)
+        value = json.loads(out.read_text(encoding="utf-8"))
+        self.assertEqual({r["half"] for r in value["records"]}, {"choosing"})
+        self.assertEqual({tuple(r["bars"]) for r in value["records"]}, {()})
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.bar_args("controls-bar", "choosing", self.tmp / "no-c.json", "--half", "judging")
+
+    def test_each_bar_is_judged_at_its_own_setting(self):
+        value = json.loads(self.chosen().read_text(encoding="utf-8"))
+        value["chosen"] = {"english": {"lambda": 0.3, "c": 0.5}, "multilingual": {"lambda": 0.7, "c": 1.0}}
+        other = self.tmp / "two-settings.json"
+        other.write_text(json.dumps(value), encoding="utf-8")
+        seen, original = [], script.bar_shown
+
+        def spy(model, today, scored, question, setting):
+            seen.append((scored.head["model"], setting))
+            return original(model, today, scored, question, setting)
+
+        with mock.patch.object(script, "bar_shown", spy):
+            code, _o, err = self.judged(self.tmp / "two.json", chosen=other, processes=1)
+        self.assertEqual(code, 0, err)
+        self.assertTrue(seen)
+        for name, setting in seen:
+            self.assertEqual(setting, value["chosen"][name])
+
+    def test_the_english_bars_own_words_count_its_own_sets(self):
+        original = script.own_words_bar
+
+        def lost_on_tamil(model, question):
+            out = original(model, question)
+            for counts in out["own"].values():
+                counts["right_lost_a_place"] = int(question.set == "tamil")
+            return out
+
+        out = self.tmp / "own.json"
+        with mock.patch.object(script, "own_words_bar", lost_on_tamil):
+            code, _o, err = self.judged(out, processes=1)
+        self.assertEqual(code, 0, err)
+        marks = json.loads(out.read_text(encoding="utf-8"))["marks"]
+        self.assertTrue(marks["english"]["marks"]["own_words"])
+        self.assertFalse(marks["multilingual"]["marks"]["own_words"])
+
+    def test_todays_figures_are_held_to_the_first_run_after_the_records_are_written(self):
+        first, _digest = self.first_run()
+        records = json.loads(first.read_text(encoding="utf-8"))["records"]
+        one = next(r for r in records if r["answered"])
+        one["today"] += 0.5
+        other = self.tmp / "other-first.json"
+        other.write_text(json.dumps({"records": records}), encoding="utf-8")
+        out = self.tmp / "held.json"
+        code, _o, err = self.judged(out, first=other)
+        self.assertEqual((code, "not those of the first run" in err), (1, True), err)
+        self.assertTrue(script.beside(out, "records").exists())
+        self.assertFalse(script.beside(out, "marks").exists() or out.exists())
+
 
 @unittest.skipUnless(HAS_PACKAGE, "the makers' package (model2vec) is not installed here; "
                                   "the check against it runs in its own environment")
@@ -491,6 +828,23 @@ class AgainstThePackage(Scratch):
         texts = [c["text"] for c in passages()]
         package.documents(texts)
         plain.documents(texts)
+        a, b = package.scores("zorva ferry"), plain.scores("zorva ferry")
+        self.assertEqual(list(a[0]), list(b[0]))
+        for x, y in zip(a[1], b[1]):
+            self.assertAlmostEqual(x, y, places=5)
+        self.assertAlmostEqual(a[2], b[2], places=5)
+
+    def test_the_bytes_of_entries_count_their_places(self):
+        package = bar.PackageModel(write_model(self.tmp / "m", WORDS, NEAR))
+        texts = [c["text"] for c in passages()]
+        made = package.documents(texts)
+        self.assertEqual(made["entry_bytes"], 8 * made["entries"] + 4 * (len(texts) + 1))
+
+    def test_without_neighbours_the_package_and_the_plain_writing_agree(self):
+        folder = write_model(self.tmp / "m", WORDS, NEAR)
+        package, plain = bar.PackageModel(folder, True), bar.PlainModel(folder, True)
+        texts = [c["text"] for c in passages()]
+        self.assertEqual(package.documents(texts)["entries"], plain.documents(texts)["entries"])
         a, b = package.scores("zorva ferry"), plain.scores("zorva ferry")
         self.assertEqual(list(a[0]), list(b[0]))
         for x, y in zip(a[1], b[1]):
