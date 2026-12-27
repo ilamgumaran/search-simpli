@@ -32,7 +32,8 @@ const Shape = enum {
     many,
     /// Every tenth file requires "keys" and "zed", every other fifth "keys".
     pairs,
-    /// Three sets, met in the order "a", "b", "c".
+    /// Four sets, met in the order "a", "b", "d", "c" (S6-T87: a set past
+    /// the third).
     sets,
     /// Every file but one requires "keys".
     one,
@@ -64,9 +65,10 @@ const Shape = enum {
             .every => "\"keys\"",
             .many => if (i % 9 == 0) null else try std.fmt.allocPrint(a, "\"l{d}\"", .{i % 70}),
             .pairs => if (i % 10 == 0) "\"keys\",\"zed\"" else if (i % 5 == 0) "\"keys\"" else null,
-            .sets => switch (i % 3) {
+            .sets => switch (i % 4) {
                 0 => "\"a\"",
                 1 => "\"b\"",
+                2 => "\"d\"",
                 else => "\"c\"",
             },
             .one => if (i == 3) null else "\"keys\"",
@@ -144,7 +146,7 @@ fn keepEveryWalk(handle: *abi.Handle) void {
     handle.engine.lexical_index.dictionary.?.later_walk_refuses = true;
 }
 
-const Call = enum { status, roots, roots_keys, roots_two, question, question_keys, question_two, question_most, filename_keys, both, named_keys, question_gone, find, find_keys, find_early, vector_keys, question_last, roots_named, roots_named_keys, roots_gone, roots_gone_keys, roots_empty, roots_empty_keys, question_first, roots_open_gone, roots_side, roots_gone_zed, roots_zed, roots_side_keys, question_middle, roots_keys_zed, roots_both, roots_named_zed, roots_empty_zed };
+const Call = enum { status, roots, roots_keys, roots_two, question, question_keys, question_two, question_most, filename_keys, both, named_keys, question_gone, find, find_keys, find_early, vector_keys, question_last, roots_named, roots_named_keys, question_first, question_middle, question_third, roots_keys_zed };
 
 /// The labels of `Shape.many` but "l18", which the fixture meets last: the
 /// one set past the 64 a handle keeps.
@@ -177,30 +179,26 @@ fn ask(a: std.mem.Allocator, handle: *abi.Handle, call: Call) ![]const u8 {
         .find => abi.ss_find(handle, "{\"query\":\"zorv\"}"),
         .roots_named => abi.ss_roots(handle, "{\"roots\":[\"open\"]}"),
         .roots_named_keys => abi.ss_roots(handle, "{\"roots\":[\"open\"],\"principal_labels\":[\"keys\"]}"),
-        .roots_gone => abi.ss_roots(handle, "{\"roots\":[\"gone\"]}"),
-        .roots_gone_keys => abi.ss_roots(handle, "{\"roots\":[\"gone\"],\"principal_labels\":[\"keys\"]}"),
-        .roots_empty => abi.ss_roots(handle, "{\"roots\":[]}"),
-        .roots_empty_keys => abi.ss_roots(handle, "{\"roots\":[],\"principal_labels\":[\"keys\"]}"),
-        .roots_open_gone => abi.ss_roots(handle, "{\"roots\":[\"open\",\"gone\"]}"),
-        .roots_side => abi.ss_roots(handle, "{\"roots\":[\"side\"]}"),
-        .roots_side_keys => abi.ss_roots(handle, "{\"roots\":[\"side\"],\"principal_labels\":[\"keys\"]}"),
-        .roots_zed => abi.ss_roots(handle, "{\"principal_labels\":[\"zed\"]}"),
         .roots_keys_zed => abi.ss_roots(handle, "{\"principal_labels\":[\"keys\",\"zed\"]}"),
-        .roots_both => abi.ss_roots(handle, "{\"roots\":[\"open\",\"side\"]}"),
-        .roots_named_zed => abi.ss_roots(handle, "{\"roots\":[\"open\"],\"principal_labels\":[\"zed\"]}"),
-        .roots_empty_zed => abi.ss_roots(handle, "{\"roots\":[],\"principal_labels\":[\"zed\"]}"),
-        // "zed": a label no file of `split` requires.
-        .roots_gone_zed => abi.ss_roots(handle, "{\"roots\":[\"gone\"],\"principal_labels\":[\"zed\"]}"),
         .question_first => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"lexical\",\"principal_labels\":[\"a\"]}"),
         .question_middle => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"lexical\",\"principal_labels\":[\"b\"]}"),
+        .question_third => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"lexical\",\"principal_labels\":[\"d\"]}"),
         .vector_keys => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"vector\",\"principal_labels\":[\"keys\"]}"),
         .find_early => abi.ss_find(handle, "{\"query\":\"brindle\",\"principal_labels\":[\"keys\"]}"),
         .find_keys => abi.ss_find(handle, "{\"query\":\"" ++ last_word ++ "\",\"principal_labels\":[\"keys\"]}"),
     };
+    return textOf(a, answer);
+}
+
+/// The text of `answer`, or of the refusal where there is none.
+fn textOf(a: std.mem.Allocator, answer: ?[*:0]u8) ![]const u8 {
     const json = answer orelse return a.dupe(u8, std.mem.span(abi.ss_last_error()));
     defer abi.ss_free(json);
     return a.dupe(u8, std.mem.span(json));
 }
+
+const search_start = "{\"tool\":\"search_knowledge\",";
+const roots_start = "{\"request\":{\"roots\":";
 
 /// How the answer of `call` begins. A refusal begins with "ss_", and no
 /// error object begins as one of these.
@@ -208,16 +206,19 @@ fn answerStart(call: Call) []const u8 {
     return switch (call) {
         .status => "{\"ready\":",
         .find, .find_keys, .find_early => "{\"request\":{\"query\":",
-        .question, .question_keys, .question_two, .question_most, .question_gone, .question_last, .question_first, .question_middle, .filename_keys, .both, .named_keys, .vector_keys => "{\"tool\":\"search_knowledge\",",
-        .roots, .roots_keys, .roots_two, .roots_named, .roots_named_keys, .roots_gone, .roots_gone_keys, .roots_empty, .roots_empty_keys, .roots_open_gone, .roots_side, .roots_gone_zed, .roots_zed, .roots_side_keys, .roots_keys_zed, .roots_both, .roots_named_zed, .roots_empty_zed => "{\"request\":{\"roots\":",
+        .question, .question_keys, .question_two, .question_most, .question_gone, .question_last, .question_first, .question_middle, .question_third, .filename_keys, .both, .named_keys, .vector_keys => search_start,
+        .roots, .roots_keys, .roots_two, .roots_named, .roots_named_keys, .roots_keys_zed => roots_start,
     };
 }
 
 /// Asks a call for what it leaves on the handle: it must be answered, not
-/// refused, or what is checked after it says nothing.
+/// refused, or what is checked after it says nothing. A question's answer
+/// also holds results (S6-T87).
 fn expectAnswered(a: std.mem.Allocator, handle: *abi.Handle, call: Call) !void {
     const got = try ask(a, handle, call);
-    if (std.mem.startsWith(u8, got, answerStart(call))) return;
+    const start = answerStart(call);
+    const results = !std.mem.eql(u8, start, search_start) or std.mem.indexOf(u8, got, "\"results\":") != null;
+    if (std.mem.startsWith(u8, got, start) and results) return;
     std.debug.print("{s}: {s}\n", .{ @tagName(call), got });
     return error.TestUnexpectedResult;
 }
@@ -780,6 +781,37 @@ test "S6-T79: `roots` walks as before where a later walk refuses" {
     }
 }
 
+/// The roots a `roots` call over `split` can ask for, and which of the two
+/// roots it then asks of. A root that does not exist is not listed.
+const AskedRoots = struct { json: ?[]const u8, open: bool, side: bool };
+const asked_roots = [_]AskedRoots{
+    .{ .json = null, .open = true, .side = true },
+    .{ .json = "[\"open\"]", .open = true, .side = false },
+    .{ .json = "[\"side\"]", .open = false, .side = true },
+    .{ .json = "[\"open\",\"side\"]", .open = true, .side = true },
+    .{ .json = "[\"gone\"]", .open = false, .side = false },
+    .{ .json = "[\"open\",\"gone\"]", .open = true, .side = false },
+    .{ .json = "[]", .open = false, .side = false },
+};
+
+/// The labels a caller can hold. No file of `split` requires "zed" alone.
+const HeldLabels = struct { json: ?[]const u8, keys: bool, zed: bool };
+const held_labels = [_]HeldLabels{
+    .{ .json = null, .keys = false, .zed = false },
+    .{ .json = "[\"zed\"]", .keys = false, .zed = true },
+    .{ .json = "[\"keys\"]", .keys = true, .zed = false },
+    .{ .json = "[\"keys\",\"zed\"]", .keys = true, .zed = true },
+};
+
+fn rootsOptions(a: std.mem.Allocator, roots: ?[]const u8, labels: ?[]const u8) ![:0]const u8 {
+    var members = std.ArrayList([]const u8).empty;
+    if (roots) |json| try members.append(a, try std.fmt.allocPrint(a, "\"roots\":{s}", .{json}));
+    if (labels) |json| try members.append(a, try std.fmt.allocPrint(a, "\"principal_labels\":{s}", .{json}));
+    return std.fmt.allocPrintSentinel(a, "{{{s}}}", .{try std.mem.join(a, ",", members.items)}, 0);
+}
+
+const RootsAnswer = struct { roots: []const struct { root_id: []const u8, files: usize, documents: usize, pending: usize } };
+
 test "S6-T80: `roots` that leaves a root out refuses a refusing index" {
     var f: Fixture = undefined;
     try f.init(.split);
@@ -787,22 +819,41 @@ test "S6-T80: `roots` that leaves a root out refuses a refusing index" {
     const a = f.arena.allocator();
     const section = try lexicalSection(&f);
     try damage(&f, std.mem.lastIndexOf(u8, section.bytes, last_word[1..]).? + 2, 0xff);
-    // An unknown root, no root at all and one root of the two, each by one
-    // with no label and by one who holds every label; then an unknown root
-    // beside a known one, the second root alone, an unknown root by one whose
-    // label no file requires, and (S6-T85) that one with no root named, with a
-    // known root named and with an empty list, and both known roots named. Each
-    // is asked twice on a handle of its own: as its first call and after a
-    // refusal.
-    for ([_]Call{ .roots_gone, .roots_gone_keys, .roots_empty, .roots_empty_keys, .roots_named, .roots_named_keys, .roots_open_gone, .roots_side, .roots_gone_zed, .roots_zed, .roots_named_zed, .roots_both, .roots_empty_zed }) |call| {
-        const handle = try f.open();
-        defer abi.ss_close(handle);
-        try std.testing.expect(handle.engine.lexical_index.laterWalkRefuses());
-        for (0..2) |time| {
-            const got = try ask(a, handle, call);
-            if (!std.mem.eql(u8, got, "ss_roots: SS_ERR_INTERNAL: InvalidTerm")) {
-                std.debug.print("{s}, time {d}: {s}\n", .{ @tagName(call), time, got });
-                return error.TestUnexpectedResult;
+    // S6-T87: every pairing of the roots asked and the labels held, each on a
+    // handle of its own, asked twice: as its first call and after that one.
+    // Only one who holds "keys" and asks of both roots leaves none out, and is
+    // answered; every other is refused. The same on a handle where one who is
+    // answered asked `roots` first, and after a `status`, which is refused.
+    for ([_]?Call{ null, .roots_keys, .status }) |before| {
+        for (asked_roots) |asked| {
+            for (held_labels) |held| {
+                const options = try rootsOptions(a, asked.json, held.json);
+                errdefer std.debug.print("{s} after {s}\n", .{ options, if (before) |call| @tagName(call) else "no call" });
+                const answered = held.keys and asked.open and asked.side;
+                const handle = try f.open();
+                defer abi.ss_close(handle);
+                try std.testing.expect(handle.engine.lexical_index.laterWalkRefuses());
+                if (before) |call| {
+                    if (call == .status) {
+                        try std.testing.expectEqualStrings("ss_status: SS_ERR_INTERNAL: InvalidTerm", try ask(a, handle, call));
+                    } else try expectAnswered(a, handle, call);
+                }
+                for (0..2) |time| {
+                    errdefer std.debug.print("time {d}\n", .{time});
+                    const got = try textOf(a, abi.ss_roots(handle, options));
+                    if (!answered) {
+                        try std.testing.expectEqualStrings("ss_roots: SS_ERR_INTERNAL: InvalidTerm", got);
+                        continue;
+                    }
+                    try std.testing.expect(std.mem.startsWith(u8, got, roots_start));
+                    const answer = try std.json.parseFromSliceLeaky(RootsAnswer, a, got, .{ .ignore_unknown_fields = true });
+                    try std.testing.expectEqual(@as(usize, 2), answer.roots.len);
+                    for (answer.roots, [_][]const u8{ "open", "side" }) |root, id| {
+                        try std.testing.expectEqualStrings(id, root.root_id);
+                        try std.testing.expectEqual(@as(usize, file_count / 2), root.documents);
+                        try std.testing.expectEqual(@as(usize, file_count / 2), root.files);
+                    }
+                }
             }
         }
     }
@@ -837,51 +888,59 @@ test "S6-T80: `roots` counts the files waiting in each root" {
     defer f.deinit();
     try wait(&f, &.{ "open", "side", "open" }, &.{ "open", "side" }, "open");
     const a = f.arena.allocator();
-    // In each root one waiting file requires "keys" and is counted for its
-    // holder alone; in "open" one more requires "keys" and "zed" and is counted
-    // for a holder of both alone. Null: the root is not named and the answer
-    // leaves it out.
-    const callers = [_]struct { call: Call, open: ?usize, side: ?usize }{
-        .{ .call = .roots, .open = 2, .side = 1 },
-        .{ .call = .roots_zed, .open = 2, .side = 1 },
-        .{ .call = .roots_keys, .open = 3, .side = 2 },
-        .{ .call = .roots_keys_zed, .open = 4, .side = 2 },
-        .{ .call = .roots_named, .open = 2, .side = null },
-        .{ .call = .roots_named_keys, .open = 3, .side = null },
-        .{ .call = .roots_side, .open = null, .side = 1 },
-        .{ .call = .roots_side_keys, .open = null, .side = 2 },
-        .{ .call = .roots_both, .open = 2, .side = 1 },
-    };
-    // As a handle's first call, after a status, after a question that builds
-    // the table, and after one by a holder of every label of an indexed file,
-    // which builds none.
-    for ([_]?Call{ null, .status, .question, .question_keys }) |before| {
-        for (callers) |caller| {
-            errdefer std.debug.print("{s} after {s}\n", .{ @tagName(caller.call), if (before) |call| @tagName(call) else "no question" });
-            const handle = try f.open();
-            defer abi.ss_close(handle);
-            if (before) |call| {
-                try expectAnswered(a, handle, call);
-                try std.testing.expectEqual(call == .question, hasTable(handle));
-            }
-            // Asked twice: the second answer counts as the first.
-            for (0..2) |time| {
-                errdefer std.debug.print("time {d}\n", .{time});
-                const got = try ask(a, handle, caller.call);
-                const Answer = struct { roots: []const struct { root_id: []const u8, pending: usize } };
-                const answer = try std.json.parseFromSliceLeaky(Answer, a, got, .{ .ignore_unknown_fields = true });
-                var listed: usize = 0;
-                for ([_]struct { root_id: []const u8, pending: ?usize }{
-                    .{ .root_id = "open", .pending = caller.open },
-                    .{ .root_id = "side", .pending = caller.side },
-                }) |root| {
-                    const pending = root.pending orelse continue;
-                    try std.testing.expect(listed < answer.roots.len);
-                    try std.testing.expectEqualStrings(root.root_id, answer.roots[listed].root_id);
-                    try std.testing.expectEqual(pending, answer.roots[listed].pending);
-                    listed += 1;
+    // S6-T87: every pairing of the roots asked and the labels held, in each
+    // round, each on a handle of its own. The rounds: a handle's first call;
+    // after a status; after a question that builds the table; after one by a
+    // holder of every label of an indexed file, which builds none; after a
+    // `find` by one with no label, which builds it; after a `find` by a
+    // holder; after `roots` by a holder of "keys", by one with no label and
+    // by a holder of "keys" and "zed", who sees every waiting file, so that
+    // what one caller is told is not told to the next.
+    for ([_]?Call{ null, .status, .question, .question_keys, .find, .find_keys, .roots_keys, .roots, .roots_keys_zed }) |before| {
+        for (asked_roots) |asked| {
+            for (held_labels) |held| {
+                const options = try rootsOptions(a, asked.json, held.json);
+                errdefer std.debug.print("{s} after {s}\n", .{ options, if (before) |call| @tagName(call) else "no question" });
+                // What the fixture makes of it: a root is listed where it is
+                // named or none is. In each root one waiting file requires
+                // "keys"; in "open" one more requires "keys" and "zed". Every
+                // fifth indexed file requires "keys", half of them in each
+                // root.
+                const documents: usize = file_count / 2 - @as(usize, if (held.keys) 0 else file_count / 10);
+                var open: usize = 2;
+                var side: usize = 1;
+                if (held.keys) {
+                    open += 1;
+                    side += 1;
+                    if (held.zed) open += 1;
                 }
-                try std.testing.expectEqual(listed, answer.roots.len);
+                const handle = try f.open();
+                defer abi.ss_close(handle);
+                if (before) |call| {
+                    try expectAnswered(a, handle, call);
+                    try std.testing.expectEqual(call == .question or call == .find, hasTable(handle));
+                }
+                // Asked twice: the second answer counts as the first.
+                for (0..2) |time| {
+                    errdefer std.debug.print("time {d}\n", .{time});
+                    const got = try textOf(a, abi.ss_roots(handle, options));
+                    const answer = try std.json.parseFromSliceLeaky(RootsAnswer, a, got, .{ .ignore_unknown_fields = true });
+                    var listed: usize = 0;
+                    for ([_]struct { root_id: []const u8, asked: bool, pending: usize }{
+                        .{ .root_id = "open", .asked = asked.open, .pending = open },
+                        .{ .root_id = "side", .asked = asked.side, .pending = side },
+                    }) |root| {
+                        if (!root.asked) continue;
+                        try std.testing.expect(listed < answer.roots.len);
+                        try std.testing.expectEqualStrings(root.root_id, answer.roots[listed].root_id);
+                        try std.testing.expectEqual(root.pending, answer.roots[listed].pending);
+                        try std.testing.expectEqual(documents, answer.roots[listed].documents);
+                        // Each indexed file of the fixture is one passage.
+                        try std.testing.expectEqual(documents, answer.roots[listed].files);
+                        listed += 1;
+                    }
+                    try std.testing.expectEqual(listed, answer.roots.len);
+                }
             }
         }
     }
@@ -952,6 +1011,9 @@ test "S6-T79: the table is built where the label sets cannot say a request sees 
         // S6-T85: of the set met second, so one between the first and the
         // last is asked too.
         .{ .shape = .sets, .call = .question_middle },
+        // S6-T87: of the set met third. `question_last` holds the fourth, so
+        // a set past the third is asked.
+        .{ .shape = .sets, .call = .question_third },
     };
     for (cases) |case| {
         var f: Fixture = undefined;
