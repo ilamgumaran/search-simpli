@@ -157,7 +157,7 @@ What the project has beside these (its Zig suite, the checks on layers, requirem
 
 ## C0. The held-out evidence set
 
-- **First:** VD-84 before the held-out half is frozen; all else can begin.
+- **First:** nothing more to decide. VD-84 is [answered](../decisions.md#taken): the held-out half lies in the repository, held out but not blind.
 - **Data and machines:** A new folder with invented names; two writers and two readers ([the method](data.md#d-evid-in-detail)).
 - **Measure:** At least 160 held-out and 80 tuning cases, frozen; two readers agree on 38 of 40 drawn cases; at 34 to 37 the rules are mended and 40 new cases drawn, once ([how](data.md#d-evid-in-detail)); today's way completes between one and nine in ten of the tuning cases. *Stop:* 33 or fewer agree, or fewer than 38 in the second draw: then the rules for a case are unclear and are rewritten first.
 - **Who:** Five hands that are not one, as [the method](data.md#d-evid-in-detail) has them: one writes the folder, **another** the questions, two readers judge the drawn cases without seeing the answers, one of them a person; the tester draws the cases and tries each check with a planted fault. None of them builds C1 or C2.
