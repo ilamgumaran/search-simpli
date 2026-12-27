@@ -15,12 +15,12 @@ are byte for byte those of 0.14.6.
   handle's lists at other times than at 0.14.6. So on a list, a dictionary entry
   or a label that changes under an open handle, 2,394 of the 598,143 lines of a
   test differed: some later calls refuse that answered (672 questions and 120
-  `status` calls), some name another error or give other terms or scores, and
-  one kind answers that refused (288 lines). That kind: after a `profile` or
-  `folder_profile` that itself refused on a changed list, a question that names
-  fewer than all roots, by one who sees no file, on an index whose every file
-  requires a label, answers with no result where it refused. No result is the
-  right answer for that caller. It happens because a profile now leaves the
+  `status` calls), some name another error or give other terms, scores or
+  results, and one kind answers that refused (288 lines). That kind: after a
+  `profile` or `folder_profile` whose roots are all allowed, and which itself
+  refused on a changed list, a question that names fewer than all roots, by one
+  who sees no file, on an index whose every file requires a label, answers with
+  no result where it refused. No result is the right answer for that caller. It happens because a profile now leaves the
   label sets on the handle, so it also opens the case that 0.14.5 lists under
   "Not covered" (a question that names roots, by one who sees nothing).
 
