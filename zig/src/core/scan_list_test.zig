@@ -15,7 +15,7 @@ const testing = std.testing;
 /// Record paths in byte order. Roots `a`, `a-b`, `b`, and bare paths among them: `a-b/..` comes before `a/..`
 /// in bytes and after it by root id. `a/two.md.bak` has `a/two.md` as its start.
 const held = [_][]const u8{
-    "a-b/four.md", "a-b/one.md", "a/one.md", "a/three.md", "a/two.md", "a/two.md.bak",
+    "a-b/four.md", "a-b/one.md", "a/one.md", "a/three.md", "a/two.md",  "a/two.md.bak",
     "b.md",        "b/one.md",   "b/two.md", "bare.md",    "c/last.md",
 };
 
@@ -30,21 +30,25 @@ fn textOf(arena: std.mem.Allocator, path: []const u8) ![]const u8 {
 
 /// A section of `layout` holding `held`.
 fn sectionOf(arena: std.mem.Allocator, layout: Layout) !source.Section {
-    var inputs: [held.len]source.InputFile = undefined;
-    var documents: [held.len]hybrid.Document = undefined;
-    for (&inputs, &documents, held, 0..) |*input, *document, path, index| {
+    return sectionHolding(arena, layout, &held);
+}
+
+/// A section of `layout` holding `paths`, which are in byte order.
+fn sectionHolding(arena: std.mem.Allocator, layout: Layout, paths: []const []const u8) !source.Section {
+    const inputs = try arena.alloc(source.InputFile, paths.len);
+    const documents = try arena.alloc(hybrid.Document, paths.len);
+    for (inputs, documents, paths, 0..) |*input, *document, path, index| {
         const text = try textOf(arena, path);
         input.* = .{ .path = path, .bytes = text, .first_chunk = @intCast(index), .chunk_count = 1 };
         const id = try std.fmt.allocPrint(arena, "{x:0>20}", .{index + 1});
         document.* = .{ .id = id, .text = text, .path = path, .start_line = 1, .end_line = 2, .source_doc_index = @intCast(index) };
     }
     switch (layout) {
-        .v1_indexed => return source.openIndexed(arena, try source.encode(arena, &inputs)),
-        .v1_plain => return source.open(try source.encode(arena, &inputs)),
+        .v1_indexed => return source.openIndexed(arena, try source.encode(arena, inputs)),
+        .v1_plain => return source.open(try source.encode(arena, inputs)),
         .v2 => {
-            const kept = try arena.dupe(hybrid.Document, &documents);
-            const bound = source.Bound{ .documents_encoded = try segment_v5.encodeAlloc(arena, kept, &held), .documents = kept };
-            const encoded = try source_v2.encodeMarked(arena, &inputs, kept, source.NoMarks{});
+            const bound = source.Bound{ .documents_encoded = try segment_v5.encodeAlloc(arena, documents, paths), .documents = documents };
+            const encoded = try source_v2.encodeMarked(arena, inputs, documents, source.NoMarks{});
             return source.openIndexedBound(arena, encoded, bound);
         },
     }
@@ -63,6 +67,8 @@ fn expectSameEntry(expected: ?source.FileEntry, got: ?source.FileEntry) !void {
     try testing.expectEqual(want.line_count, have.line_count);
     try testing.expectEqual(want.encoding, have.encoding);
     try testing.expectEqual(want.checkpoints.len, have.checkpoints.len);
+    // The same file's checkpoints: short files all have equal ones, so the place they are read from is compared.
+    if (want.checkpoints.len > 0) try testing.expectEqual(want.checkpoints.ptr, have.checkpoints.ptr);
     try testing.expectEqual(want.v2_whole, have.v2_whole);
     try testing.expectEqual(want.v2_record, have.v2_record);
     try testing.expectEqual(want.v2_record_end, have.v2_record_end);
@@ -94,6 +100,31 @@ test "S6-T84: findFrom answers as find, whatever was found last and wherever the
         for (0..500) |_| {
             const path = asked[random.random().uintLessThan(usize, asked.len)];
             try expectSameEntry(section.find(path), section.findFrom(path, &next));
+        }
+    }
+}
+
+test "S6-T84: findFrom takes the file in step only where the whole path is the same" {
+    var state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer state.deinit();
+    const arena = state.allocator();
+    // Equal lengths, alike at the start and at the end: they differ only in the middle, or only in the last byte.
+    const alike = [_][]const u8{
+        "notes/2026-note-00001-minutes.md",  "notes/2026-note-00002-minutes.md",
+        "notes/2026-note-00003-minutes.mda", "notes/2026-note-00003-minutes.mdb",
+    };
+    const asked = alike ++ [_][]const u8{ "notes/2026-note-00000-minutes.md", "notes/2026-note-00004-minutes.md", "notes/2026-note-00003-minutes.mdc" };
+    for ([_]Layout{ .v1_indexed, .v1_plain, .v2 }) |layout| {
+        const section = try sectionHolding(arena, layout, &alike);
+        // So that the checkpoints are compared somewhere.
+        if (layout == .v1_indexed) try testing.expect(section.find(alike[0]).?.checkpoints.len > 0);
+        for (asked) |path| {
+            for (0..alike.len + 1) |start| {
+                var next: usize = start;
+                const want = section.find(path);
+                try expectSameEntry(want, section.findFrom(path, &next));
+                try testing.expectEqual(if (want) |w| w.position + 1 else start, next);
+            }
         }
     }
 }
