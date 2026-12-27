@@ -9,6 +9,14 @@
     small_layer.py judge   --work DIR ... --chosen FILE --out FILE --judging-run
     small_layer.py cost    --work DIR --set NAME --out FILE
 
+and for the second step (S8-T37: B, C and C0):
+
+    small_layer.py learn     --work DIR --set NAME --w 1|4 --out FILE
+    small_layer.py choose-bc --work DIR ... --tables DIR --part K --of N --out FOLDER
+    small_layer.py merge-bc  --parts FOLDER --out FILE
+    small_layer.py judge-bc  --work DIR ... --tables DIR --chosen FILE --first FILE
+                             --out FILE --judging-run
+
 The page docs/vision/research-track/hyp-8-a-small-layer-of-meaning.md is the
 specification. NAME is `text`, `commerce` or `tamil`; the sets are read by the
 loaders of list_cut_runs.py. `--work` holds, for each set, the corpus and the
@@ -26,7 +34,14 @@ for the page's "halves changed over" (shown, never judged). `cost` asks nothing:
 it gives the time and memory to learn and to add one file.
 
 What is printed or written holds no text, id, file name or path of a set:
-counts, scores and digests (of question ids) only.
+counts, scores and digests (of question ids) only. The one exception is B's
+tables (`learn`), which hold a set's words, as its index does; like the work
+folder they lie outside the repository.
+
+`learn` makes B's table of one width, from the visible passages alone.
+`choose-bc` ranks every setting of B, C and C0; `judge-bc` ranks the judging
+halves once at the chosen ones, and takes today's and the rival's figures from
+the first step's judging records, refused under another digest.
 
 Terms. A *passage* is a chunk of the Python reference's index. A *word* of a
 question is one of its distinct tokens with its group, as the reference has it
@@ -61,10 +76,12 @@ import math
 import multiprocessing
 import os
 import random
+import resource
 import shutil
 import sys
 import time
 import tracemalloc
+import unicodedata
 from collections import Counter
 from pathlib import Path
 
@@ -1032,8 +1049,15 @@ def count_question(model: Model, question: Question) -> dict:
     shares = any(at in right for word in words
                  for at in model.held_in_text(word, groups) | model.held_in_title(word, groups))
     two = any(model.count_files(model.text_of[i] for i in model.readable(word, groups)) >= 2 for word in words)
+    view = ordered_of(model)
+    three = any(view.count_files({view.text_of[i] for i in model.held_in_text(word, groups)}) >= B_MIN_FILES
+                for word in words)
+    own_three = any(view.count_files({view.text_of[i] for i, _ in model.post.get(word, ())}) >= B_MIN_FILES
+                    for word in words)
     return {"answered": bool(right),
             "shares_none": bool(right) and not shares,
+            "b_can_hope": bool(right) and not shares and three,
+            "b_can_hope_own_form": bool(right) and not shares and own_three,
             "a_can_hope": bool(right) and not shares and two,
             "outside": {str(c): bool(right) and any(cover.get(at, 0.0) < c for at in right)
                         for c in GRID["A"]["c"]},
@@ -1067,6 +1091,7 @@ def count_set(model: Model, questions: list[Question]) -> dict:
                     best = best_allowed(today, inside_of(cover, c), q.worth, blocked)
                     allowed[str(c)].append(ndcg(best, q.worth) - values[-1])
         out[half] = {**{k: figures[k] for k in ("questions", "answered", "shares_none", "a_can_hope",
+                                                "b_can_hope", "b_can_hope_own_form",
                                                 "no_word_held", "title_only_words")},
                      "outside": {str(c): outside[str(c)] for c in GRID["A"]["c"]}}
         if half == CHOOSING:
@@ -1556,12 +1581,1121 @@ def cost(work: Path, set_name: str) -> dict:
     add_peak = peak(lambda: core.build_index(target, previous_index=index))
     new = [c["terms"] for c in after["chunks"] if c["path"] == added]
     _none, one_marks = timed(lambda: [tuple(sorted(terms.items())) for terms in new])
-    return {"set": set_name, "passages": len(index["chunks"]), "passages_after_adding_one_file": len(after["chunks"]),
+    b_learns = {}
+    for width in B_WIDTHS:
+        _none, whole = timed(lambda: learn_b(Model(index["chunks"]), width, 4))
+        _none, again = timed(lambda: learn_b(Model(after["chunks"]), width, 4))
+        b_learns[str(width)] = {"learn_seconds": whole, "add_one_file_seconds": again}
+    return {"set": set_name, "B": {"by_width": b_learns, "peak_resident_bytes": peak_rss(),
+                                   "note": "One file more: all is learned anew."},
+            "passages": len(index["chunks"]), "passages_after_adding_one_file": len(after["chunks"]),
             "today": {"learn_seconds": learn, "learn_peak_bytes": learn_peak,
                       "add_one_file_seconds": add, "add_one_file_peak_bytes": add_peak},
             "layer_adds": {"learned": 0, "stored_bytes": 0, "marks_at_load_seconds": marks,
                            "marks_at_load_peak_bytes": marks_peak, "marks_for_one_file_seconds": one_marks,
                            "a_mark_of_8_bytes_each_would_be_bytes": 8 * len(index["chunks"])}}
+
+
+# ================================================================ the second step (S8-T37)
+#
+# Candidates B and C, and C's own rival C0. No line above scores otherwise for it.
+
+# ---------------------------------------------------------------- texts in their order
+
+class Ordered:
+    """For B, two passages are the same *text* when they hold the same words in the
+    same order. `tokens` holds each different text once; a count of files is
+    `Model.count_files` over these texts."""
+
+    def __init__(self, model: Model):
+        found: dict[tuple, int] = {}
+        self.tokens: list[tuple] = []
+        self.text_of: list[int] = []
+        self.lowest: list[int] = []
+        self.text_files: list[set[str]] = []
+        for at, chunk in enumerate(model.chunks):
+            words = tuple(core.tokenize(chunk["text"]))
+            text = found.setdefault(words, len(self.tokens))
+            if text == len(self.tokens):
+                self.tokens.append(words)
+                self.lowest.append(at)
+                self.text_files.append(set())
+            elif model.ids[at] < model.ids[self.lowest[text]]:
+                self.lowest[text] = at
+            self.text_files[text].add(model.paths[at])
+            self.text_of.append(text)
+        of_file: dict[str, set[int]] = {}
+        for at, path in enumerate(model.paths):
+            of_file.setdefault(path, set()).add(self.text_of[at])
+        one = {path for path, texts in of_file.items() if len(texts) == 1}
+        self.alone = [files <= one for files in self.text_files]
+        self.file_count = self.count_files(range(len(self.tokens)))
+
+    def count_files(self, texts) -> int:
+        return Model.count_files(self, texts)
+
+
+def ordered_of(model: Model) -> Ordered:
+    if getattr(model, "_ordered", None) is None:
+        model._ordered = Ordered(model)
+    return model._ordered
+
+
+# ---------------------------------------------------------------- B: what is learned
+
+B_WIDTHS = (1, 4)
+B_WEIGHTS = ("count", "ppmi")
+B_MIN_FILES = 3
+B_KEPT = 200            # a word's commonest contexts
+B_CROWD = 1000          # a context that more listed words have is skipped
+B_MOST = 4              # the greatest K of the grid
+B_LOWEST_F = 0.4        # the smallest f of the grid
+B_READ = 50             # texts the guard reads for a stand-in, at most
+_LEARN: dict = {}
+
+
+def _likest(part: list[int]) -> list:
+    """For each word of `part`: its likest words as (-cosine squared, word)."""
+    vectors, held, norms = _LEARN["vectors"], _LEARN["held"], _LEARN["norms"]
+    floor = B_LOWEST_F * B_LOWEST_F - EPS
+    out = []
+    for u in part:
+        dot: dict = {}
+        twice: set = set()
+        for code, a in vectors[u]:
+            for v, b in held[code]:
+                if v in dot:
+                    dot[v] += a * b
+                    twice.add(v)
+                else:
+                    dot[v] = a * b
+        twice.discard(u)                    # `twice`: at least 2 contexts in common
+        norm = norms[u]
+        found = []
+        for v in twice:
+            d = dot[v]
+            square = d * d / (norm * norms[v])
+            if square >= floor:
+                found.append((-square, v))
+        if found:
+            out.append((u, heapq.nsmallest(B_MOST, found)))
+    return out
+
+
+def context_counts(view: Ordered, width: int, listed: set, rank: dict) -> tuple[dict, int]:
+    """{word * span + context: the count of files} for the words of `listed`, and
+    `span`. A context is 2 * the neighbour's rank by bytes, plus 1 on the right."""
+    span = 2 * len(rank)
+    counts: dict[int, int] = {}
+    shared: dict[int, list] = {}
+    for text, words in enumerate(view.tokens):
+        ids = [rank[w] for w in words]
+        seen = set()
+        for i, u in enumerate(ids):
+            if u not in listed:
+                continue
+            base = u * span
+            for j in range(max(0, i - width), i):
+                seen.add(base + 2 * ids[j])
+            for j in range(i + 1, min(len(ids), i + width + 1)):
+                seen.add(base + 2 * ids[j] + 1)
+        if view.alone[text]:
+            for key in seen:
+                counts[key] = counts.get(key, 0) + 1
+        else:
+            for key in seen:
+                shared.setdefault(key, []).append(text)
+    for key, texts in shared.items():
+        counts[key] = counts.get(key, 0) + view.count_files(texts)
+    return counts, span
+
+
+def cut_table(counts: dict, span: int) -> tuple[dict, int]:
+    """({word: [(context, count)] in the contexts' order}, contexts skipped):
+    crowded contexts left out first, then each word's commonest."""
+    crowd = Counter(key % span for key in counts)
+    skipped = {code for code, n in crowd.items() if n > B_CROWD}
+    per: dict[int, list] = {}
+    for key, count in counts.items():
+        u, code = divmod(key, span)
+        if code not in skipped:
+            per.setdefault(u, []).append((-count, code))
+    return ({u: sorted((code, -minus) for minus, code in sorted(held)[:B_KEPT]) for u, held in per.items()},
+            len(skipped))
+
+
+def weighed(table: dict, weight: str) -> dict:
+    """The lists as they are compared. PPMI's sums are those of the cut table;
+    a context that weighs nothing is left out."""
+    if weight == "count":
+        return table
+    total = sum(count for held in table.values() for _c, count in held)
+    of_context: Counter = Counter()
+    for held in table.values():
+        for code, count in held:
+            of_context[code] += count
+    out = {}
+    for u, held in table.items():
+        of_word = sum(count for _c, count in held)
+        values = [(code, math.log((count * total) / (of_word * of_context[code])))
+                  for code, count in held if count * total > of_word * of_context[code]]
+        if values:
+            out[u] = values
+    return out
+
+
+def neighbours_of(vectors: dict, processes: int) -> list:
+    held: dict[int, list] = {}
+    norms = {}
+    for u in sorted(vectors):
+        for code, value in vectors[u]:
+            held.setdefault(code, []).append((u, value))
+        norms[u] = (sum(v * v for _c, v in vectors[u]) if all(isinstance(v, int) for _c, v in vectors[u])
+                    else math.fsum(v * v for _c, v in vectors[u]))
+    _LEARN.update(vectors=vectors, held=held, norms=norms)
+    order = sorted(vectors)
+    parts = [order[n::processes * 8] for n in range(processes * 8)]
+    try:
+        if processes <= 1:
+            found = [_likest(p) for p in parts]
+        else:
+            with multiprocessing.get_context("fork").Pool(processes) as pool:
+                found = pool.map(_likest, parts, chunksize=1)
+    finally:
+        _LEARN.clear()
+    return sorted(item for part in found for item in part)
+
+
+def on_two_files(view: Ordered, pairs: list, vectors: dict, counts: dict, width: int, rank: dict) -> set:
+    """The pairs whose shared contexts two files teach: the files that hold a shared
+    context for either word."""
+    span = 2 * len(rank)
+    maybe = {}
+    wanted: set = set()
+    for u, v in pairs:
+        shared = {c for c, _ in vectors[u]} & {c for c, _ in vectors[v]}
+        keys = [w * span + c for w in (u, v) for c in shared]
+        if all(counts[k] <= 2 for k in keys):
+            maybe[u, v] = keys
+            wanted.update(keys)
+    texts: dict[int, set] = {}
+    if wanted:
+        words = {k // span for k in wanted}
+        for text, tokens in enumerate(view.tokens):
+            ids = [rank[w] for w in tokens]
+            for i, u in enumerate(ids):
+                if u not in words:
+                    continue
+                base = u * span
+                for j in range(max(0, i - width), min(len(ids), i + width + 1)):
+                    if j != i:
+                        key = base + 2 * ids[j] + (j > i)
+                        if key in wanted:
+                            texts.setdefault(key, set()).add(text)
+    return {pair for pair, keys in maybe.items() if view.count_files(set().union(*(texts[k] for k in keys))) == 2}
+
+
+def learn_b(model: Model, width: int, processes: int = 1) -> dict:
+    """B's table of one width, both weightings: {word: [[neighbour, cosine squared,
+    taught by two files]]}, the likest first, up to `B_MOST`, none under the
+    smallest `f` of the grid."""
+    view = ordered_of(model)
+    held_by: dict[str, list] = {}
+    for text, words in enumerate(view.tokens):
+        for word in set(words):
+            held_by.setdefault(word, []).append(text)
+    words = sorted(held_by, key=lambda w: w.encode("utf-8"))
+    rank = {word: n for n, word in enumerate(words)}
+    common = max(10, view.file_count / 10)
+    listed = {rank[w] for w in words if B_MIN_FILES <= view.count_files(held_by[w]) <= common}
+    counts, span = context_counts(view, width, listed, rank)
+    table, skipped = cut_table(counts, span)
+    out: dict = {"w": width, "files": view.file_count, "dictionary": len(words), "words_with_limits": len(listed),
+                 "contexts_skipped": skipped, "tables": {}, "entries": sum(len(v) for v in table.values())}
+    for weight in B_WEIGHTS:
+        vectors = weighed(table, weight)
+        found = neighbours_of(vectors, processes)
+        two = on_two_files(view, [(u, v) for u, near in found for _s, v in near], vectors, counts, width, rank)
+        out["tables"][weight] = {words[u]: [[words[v], -square, (u, v) in two] for square, v in near]
+                                 for u, near in found}
+    return out
+
+
+def taken(table: dict, word: str, k: int, f: float) -> list:
+    """The `k` likest of a word with a cosine of at least `f`."""
+    return [row for row in table.get(word, ()) if row[1] >= f * f - EPS][:k]
+
+
+def table_bytes(tables: dict, setting: dict) -> int:
+    """The table of one setting as the page lays it out: 5 bytes a neighbour and an
+    offset of 4 bytes for each word of the dictionary."""
+    held = tables[setting["w"]]
+    table = held["tables"][setting["weight"]]
+    near = sum(len(taken(table, word, setting["K"], setting["f"])) for word in table)
+    return 5 * near + 4 * (held["dictionary"] + 1)
+
+
+# ---------------------------------------------------------------- B: at a question
+
+def stands_near(tokens: tuple, word: str, others: set, width: int) -> bool:
+    for i, held in enumerate(tokens):
+        if held == word and any(tokens[j] in others
+                                for j in range(max(0, i - width), min(len(tokens), i + width + 1)) if j != i):
+            return True
+    return False
+
+
+def guard(model: Model, view: Ordered, t: str, others: set, width: int) -> tuple[bool, int]:
+    """(whether a text read holds `t` within `width` words of another word of the
+    question, the texts read): up to `B_READ` different texts among those the word
+    lists give as holding both."""
+    with_other: set = set()
+    for other in others:
+        with_other.update(at for at, _f in model.post.get(other, ()))
+    both = with_other.intersection(at for at, _f in model.post.get(t, ()))
+    reps = sorted((view.lowest[x] for x in {view.text_of[at] for at in both}), key=lambda i: model.ids[i])
+    if len(reps) > B_READ:
+        reps = [reps[i * len(reps) // B_READ] for i in range(B_READ)]
+    passed = [stands_near(view.tokens[view.text_of[at]], t, others, width) for at in reps]
+    return any(passed), len(reps)
+
+
+def widened(model: Model, today: Today, holds: dict, weights: dict, fixed: set) -> list[str]:
+    """The words of the question a stand-in may be found for."""
+    return [w for w in today.words if w in weights and w not in fixed and not has_digit(w) and len(holds[w]) < model.n]
+
+
+def own_members(model: Model, today: Today) -> set[str]:
+    return {m for w in today.words for m, _ in model.members(w, today.groups)} | set(today.words)
+
+
+def add_extras(model: Model, target: dict, open_target: dict, values: dict, weight: float, held: set,
+               blocked: set) -> None:
+    for at, value in values.items():
+        if at in blocked:
+            continue
+        extra = weight * min(1.0, value)
+        open_target[at] = open_target.get(at, 0.0) + extra
+        if at not in held:
+            target[at] = target.get(at, 0.0) + extra
+
+
+def layer_b(model: Model, today: Today, holds: dict, weights: dict, blocked: set, tables: dict, combos: list,
+            fixed: set = frozenset()) -> dict:
+    """{(K, w, weight, f, guard): (extras where missing, extras of every passage)}
+    before lambda, under "x"; the narrower guard's under "near" (guard on only);
+    the texts read, the ties used and those taught by two files, and what each
+    setting's extras are made of ("made": equal where the extras are equal)."""
+    view = ordered_of(model)
+    own = own_members(model, today)
+    words = widened(model, today, holds, weights, fixed)
+    others = {w: {m for o in today.words if o != w for m, _ in model.members(o, today.groups)} for w in words}
+    out: dict = {"x": {}, "near": {}, "read": {}, "ties": {}, "made": {}, "made_near": {}}
+    asked: dict = {}
+    values: dict = {}
+    near_values: dict = {}
+    for combo in combos:
+        k, width, weight_name, f, on = combo
+        missing, every, near_missing, near_every = {}, {}, {}, {}
+        read, used, two_files, made = 0, 0, 0, []
+        for word in words:
+            found = [row for row in taken(tables[width]["tables"][weight_name], word, k, f) if row[0] not in own]
+            if on == "on":
+                accepted = []
+                for row in found:
+                    if not others[word]:
+                        break               # a question of one word gets nothing
+                    key = (word, row[0], width)
+                    if key not in asked:
+                        asked[key] = guard(model, view, row[0], others[word], width)
+                    read += asked[key][1]
+                    if asked[key][0]:
+                        accepted.append(row)
+                found = accepted
+            used += len(found)
+            two_files += sum(1 for row in found if row[2])
+            parts_of = tuple((t, math.sqrt(square)) for t, square, _two in found)
+            made.append((word, parts_of))
+            if (word, parts_of) not in values:
+                best: dict[int, float] = {}
+                for t, a in parts_of:
+                    for at, part in model.part(t, {}).items():
+                        if a * part > best.get(at, 0.0):
+                            best[at] = a * part
+                values[word, parts_of] = best
+            add_extras(model, missing, every, values[word, parts_of], weights[word], holds[word], blocked)
+            if on == "on":
+                key = (word, parts_of, width)
+                if key not in near_values:
+                    best = {}
+                    for t, a in parts_of:
+                        for at, part in model.part(t, {}).items():
+                            if a * part > best.get(at, 0.0) and stands_near(view.tokens[view.text_of[at]], t,
+                                                                            others[word], width):
+                                best[at] = a * part
+                    near_values[key] = best
+                add_extras(model, near_missing, near_every, near_values[key], weights[word], holds[word], blocked)
+        out["x"][combo] = (missing, every)
+        out["made"][combo] = tuple(made)
+        out["read"][combo], out["ties"][combo] = read, [used, two_files]
+        if on == "on":
+            out["near"][combo] = (near_missing, near_every)
+            out["made_near"][combo] = ("near", width, tuple(made))
+    return out
+
+
+# ---------------------------------------------------------------- C and C0
+
+C_LEAST, C_SHARE_TENTHS = 3, 6
+C_TAKEN, C_STRONGEST = 10, 20
+C_READ = 50
+
+
+def letters(word: str) -> list[str]:
+    """What a reader sees as one letter: a character with the marks (and joiners)
+    that follow it."""
+    out: list[str] = []
+    for character in word:
+        kind = unicodedata.category(character)
+        if out and (kind[0] == "M" or kind == "Cf"):
+            out[-1] += character
+        else:
+            out.append(character)
+    return out
+
+
+def same_beginning(a: str, b: str) -> bool:
+    """At least 3 letters and at least 60 % of the shorter word."""
+    x, y = letters(a), letters(b)
+    n = 0
+    while n < min(len(x), len(y)) and x[n] == y[n]:
+        n += 1
+    return n >= C_LEAST and 10 * n >= C_SHARE_TENTHS * min(len(x), len(y))
+
+
+def by_beginning(model: Model) -> dict:
+    """The dictionary by its first three letters."""
+    if getattr(model, "_by_beginning", None) is None:
+        out: dict[tuple, list] = {}
+        for word in sorted(model.post):
+            head = letters(word)[:C_LEAST]
+            if len(head) == C_LEAST:
+                out.setdefault(tuple(head), []).append(word)
+        model._by_beginning = out
+    return model._by_beginning
+
+
+def spelled_alike(model: Model, word: str, own: set) -> tuple[list[str], int]:
+    """(the 10 in most passages that pass (1) and (2), the dictionary words looked at)."""
+    pool = by_beginning(model).get(tuple(letters(word)[:C_LEAST]), [])
+    passing = [t for t in pool if t not in own and same_beginning(word, t)]
+    return (sorted(passing, key=lambda t: (-model.df[t], t.encode("utf-8")))[:C_TAKEN], len(pool))
+
+
+def company(model: Model, word: str, groups: dict, leave: set, size: int) -> tuple[list[str], int]:
+    """(the words beside `word` by A's share with u = 2, strongest first, only those
+    above 0, the words of `leave` left out; the passages read): A's steps 1 to 3."""
+    holders = model.readable(word, groups)
+    if model.count_files(model.text_of[i] for i in holders) < 2:
+        return [], 0
+    sample = (holders if len(holders) <= size else [holders[i * len(holders) // size] for i in range(size)])
+    m = model.count_files(model.text_of[i] for i in sample)
+    together: dict[str, list[int]] = {}
+    for at in sample:
+        text = model.text_of[at]
+        for t in model.terms[at]:
+            together.setdefault(t, []).append(text)
+    common = max(10, model.file_count / 10)
+    scored = []
+    for t, texts in together.items():
+        if t in leave or len(texts) < 2:
+            continue
+        n = model.count_files(texts)
+        if n < 2:
+            continue
+        d = model.files_with(t)
+        if d > common or d < 2:
+            continue
+        a = (n - 1) / (m + 1) - d / model.file_count
+        if a > 0.0:
+            scored.append((-a, t.encode("utf-8"), t))
+    return [t for _a, _b, t in sorted(scored)], len(sample)
+
+
+def layer_c(model: Model, today: Today, holds: dict, weights: dict, blocked: set, hs, fixed: set = frozenset(),
+            with_c: bool = True) -> dict:
+    """{h: (extras where missing, extras of every passage)} before lambda under "x"
+    (h 0 is C0), with the passages read by C, the dictionary words looked at for
+    each word, the ties used and those on two files, and "made" as in `layer_b`.
+    With `with_c` false only C0 is worked, which reads nothing."""
+    own = own_members(model, today)
+    keys = [0, *(hs if with_c else ())]
+    out: dict = {"x": {h: ({}, {}) for h in keys}, "read": 0, "looked": [], "ties": {h: [0, 0] for h in keys},
+                 "made": {h: [] for h in keys}}
+    for word in widened(model, today, holds, weights, fixed):
+        alike, looked = spelled_alike(model, word, own)
+        out["looked"].append(looked)
+        shared: dict = {}
+        if with_c and alike:
+            group = {m for m, _ in model.members(word, today.groups)} | {word}
+            mine, read = company(model, word, today.groups, group, SAMPLE)
+            out["read"] += read
+            for t in alike:
+                theirs, read = company(model, t, {}, group | {t}, C_READ)
+                out["read"] += read
+                beside = [x for x in mine if x != t][:C_STRONGEST]
+                shared[t] = len(set(beside) & set(theirs[:C_STRONGEST]))
+        parts = {t: model.part(t, {}) for t in alike}
+        held_texts = model.held_in_text(word, today.groups)
+        for h in keys:
+            accepted = [t for t in alike if not h or shared[t] >= h]
+            best: dict[int, float] = {}
+            for t in accepted:
+                for at, part in parts[t].items():
+                    if part > best.get(at, 0.0):
+                        best[at] = part
+            missing, every = out["x"][h]
+            add_extras(model, missing, every, best, weights[word], holds[word], blocked)
+            out["made"][h].append((word, tuple(accepted)))
+            out["ties"][h][0] += len(accepted)
+            out["ties"][h][1] += sum(1 for t in accepted if model.count_files(
+                {model.text_of[i] for i in held_texts | {at for at, _f in model.post[t]}}) == 2)
+    out["made"] = {h: tuple(v) for h, v in out["made"].items()}
+    return out
+
+
+# ---------------------------------------------------------------- every setting
+
+GRID_BC = {
+    "B": {"lambda": (0.3, 0.5, 0.7), "K": (2, 4), "w": B_WIDTHS, "weight": B_WEIGHTS, "f": (0.4, 0.6),
+          "guard": ("on", "off"), "c": (1.0, 0.75, 0.5)},
+    "C": {"lambda": (0.3, 0.5, 0.8), "h": (1, 3), "c": (1.0, 0.75, 0.5)},
+    "C0": {"lambda": (0.3, 0.5, 0.8), "c": (1.0, 0.75, 0.5)},
+}
+SECOND = ("B", "C", "C0")
+B_KEYS = ("K", "w", "weight", "f", "guard")
+
+
+def settings_bc(grid: dict) -> dict[str, list[dict]]:
+    """The settings of B, C and C0 in the order of the page."""
+    out: dict[str, list[dict]] = {}
+    for family in SECOND:
+        if family not in grid:
+            continue
+        g = grid[family]
+        names = {"B": B_KEYS, "C": ("h",), "C0": ()}[family]
+        tails = [{}]
+        for name in names:
+            tails = [{**tail, name: value} for tail in tails for value in g[name]]
+        heads = [{"lambda": lam, **tail} for lam in g["lambda"] for tail in tails]
+        out[family] = [{**h, "c": c} for h in heads for c in g["c"]]
+        out[f"{family}-unfenced"] = [{**h, "c": None} for h in heads]
+        out[f"{family}-apart"] = list(heads)
+        out[f"{family}-alone"] = list(tails)
+        out[f"{family}-place"] = list(tails)
+        if family == "B":
+            out["B-near"] = [row for row in out["B"] if row["guard"] == "on"]
+    return out
+
+
+def b_name(setting: dict) -> str:
+    return "|".join(str(setting[k]) for k in B_KEYS)
+
+
+def evaluate_bc(model: Model, question: "Question", grid: dict, tables: dict, fixed: set = frozenset()) -> dict:
+    """Every setting of B, C and C0 of `grid` on one question."""
+    began = time.time()
+    today = model.today(question.text)
+    worth = question.worth
+    cover, weights, holds = cover_of(model, today.words, today.groups)
+    blocked = blocked_of(model, today, set(fixed))
+    settings = settings_bc(grid)
+    values: dict[str, list] = {family: [None] * len(rows) for family, rows in settings.items()}
+    unj: dict[str, list] = {family: [None] * len(rows) for family, rows in settings.items()
+                            if family in (*SECOND, "B-near")}
+    held_new: dict[str, list] = {family: [0] * len(settings[family]) for family in (*SECOND, "B-near")
+                                 if family in settings}
+    index = {family: {tuple(sorted(row.items(), key=str)): n for n, row in enumerate(rows)}
+             for family, rows in settings.items()}
+    fences: dict = {}
+    seen: dict = {}
+
+    def fence(c):
+        if c not in fences:
+            inside = inside_of(cover, c)
+            fences[c] = (inside, sorted(today.pos[at] for at in inside if at in today.pos))
+        return fences[c]
+
+    def put(family, row, listed):
+        n = index[family].get(tuple(sorted(row.items(), key=str)))
+        if n is None:
+            return
+        values[family][n] = ndcg(listed, worth) if worth else None
+        if family in unj:
+            unj[family][n] = unjudged(listed, question.judged)
+        if family in held_new and not today.order:
+            held_new[family][n] = int(bool(listed))
+
+    def lists_of(made, x, x_all, lambdas, cs):
+        key = (made, tuple(lambdas), tuple(cs))
+        if key not in seen:
+            rows = {c: Fenced(today, model.ids, x, *fence(c)) for c in [*cs, None]}
+            deep = top_alone(x_all, model.ids, DEEP)
+            seen[key] = ({(lam, c): rows[c].top(lam) for lam in lambdas for c in [*cs, None]},
+                         {lam: top_apart(today, model.ids, x, fence(APART_C)[0], lam) for lam in lambdas},
+                         deep[:TOP], top_place(today, model.ids, deep))
+        return seen[key]
+
+    def run(name, lambdas, cs, head, made, x, x_all):
+        joined, apart, alone, place = lists_of(made, x, x_all, lambdas, cs)
+        for lam in lambdas:
+            for c in cs:
+                put(name, {**head, "lambda": lam, "c": c}, joined[lam, c])
+            put(f"{name}-unfenced", {**head, "lambda": lam, "c": None}, joined[lam, None])
+            put(f"{name}-apart", {**head, "lambda": lam}, apart[lam])
+        put(f"{name}-alone", head, alone)
+        put(f"{name}-place", head, place)
+
+    reads: dict = {}
+    ties: dict = {}
+    looked: list = []
+    if "B" in grid:
+        g = grid["B"]
+        combos = [(k, w, m, f, on) for k in g["K"] for w in g["w"] for m in g["weight"] for f in g["f"]
+                  for on in g["guard"]]
+        out = layer_b(model, today, holds, weights, blocked, tables, combos, set(fixed))
+        for combo in combos:
+            head = dict(zip(B_KEYS, combo))
+            reads[f"B|{b_name(head)}"] = out["read"][combo]
+            ties[f"B|{b_name(head)}"] = out["ties"][combo]
+            run("B", g["lambda"], g["c"], head, out["made"][combo], *out["x"][combo])
+            if combo in out["near"]:
+                joined = lists_of(out["made_near"][combo], *out["near"][combo], g["lambda"], g["c"])[0]
+                for lam in g["lambda"]:
+                    for c in g["c"]:
+                        put("B-near", {**head, "lambda": lam, "c": c}, joined[lam, c])
+    if "C" in grid or "C0" in grid:
+        g = grid.get("C", {})
+        out = layer_c(model, today, holds, weights, blocked, g.get("h", ()), set(fixed), "C" in grid)
+        looked = out["looked"]
+        reads["C"] = out["read"]
+        for h in g.get("h", ()):
+            ties[f"C|{h}"] = out["ties"][h]
+            run("C", g["lambda"], g["c"], {"h": h}, ("C", out["made"][h]), *out["x"][h])
+        if "C0" in grid:
+            ties["C0"] = out["ties"][0]
+            run("C0", grid["C0"]["lambda"], grid["C0"]["c"], {}, ("C", out["made"][0]), *out["x"][0])
+    return {"set": question.set, "q": question.q, "answered": bool(worth),
+            "today": ndcg(today.order, worth) if worth else None,
+            "today_unjudged": unjudged(today.order, question.judged), "today_length": len(today.order),
+            "values": values, "unjudged": unj, "only_layer": held_new, "read": reads, "ties": ties,
+            "looked": looked, "seconds": time.time() - began}
+
+
+def work_bc(records: list[dict], family: str, setting: dict) -> dict:
+    """The passages a question reads, and for C and C0 the dictionary words looked at."""
+    key = f"B|{b_name(setting)}" if family == "B" else "C"
+    out = {"passages_read": spread([0 if family == "C0" else r["read"][key] for r in records])}
+    if family != "B":
+        looked = [n for r in records for n in r["looked"]]
+        out.update(dictionary_words_looked_at_for_one_word=spread(looked), words_widened=len(looked))
+    return out
+
+
+def merge_bc(records: list[dict], grid: dict) -> dict:
+    settings = settings_bc(grid)
+    every = {}
+    for family, rows in settings.items():
+        per = [family_means(records, family, n) for n in range(len(rows))]
+        every[family] = [{"setting": row, "gain": gain(by), "by_set": by} for row, by in zip(rows, per)]
+    out: dict = {"sets": {}, "every": every, "chosen": {}}
+    for name in sorted({r["set"] for r in records}):
+        held = [r for r in records if r["set"] == name]
+        answered = [r for r in held if r["answered"]]
+        out["sets"][name] = {
+            "questions": len(held), "answered": len(answered),
+            "today_ndcg10": math.fsum(r["today"] for r in answered) / len(answered) if answered else None,
+            "seconds_median": percentile([r["seconds"] for r in held], 0.5)}
+    answered = [r for r in records if r["answered"]]
+    for family in SECOND:
+        if family not in settings:
+            continue
+        rows = settings[family]
+        best = pick(rows, [x["gain"] for x in every[family]])
+        chosen = {"index": best, **every[family][best]}
+        chosen["unjudged_first_ten"] = sum(r["unjudged"][family][best] for r in answered)
+        chosen["unjudged_first_ten_today"] = sum(r["today_unjudged"] for r in answered)
+        chosen["rise_over_0.05"] = sum(1 for r in answered if r["values"][family][best] - r["today"] > 0.05)
+        chosen["fall_over_0.05"] = sum(1 for r in answered if r["today"] - r["values"][family][best] > 0.05)
+        chosen["no_answer_only_layer"] = sum(r["only_layer"][family][best] for r in records if not r["answered"])
+        head = {k: v for k, v in rows[best].items() if k != "c"}
+        tail = {k: v for k, v in head.items() if k != "lambda"}
+        unfenced = every[f"{family}-unfenced"]
+        top = pick(settings[f"{family}-unfenced"], [x["gain"] for x in unfenced])
+        chosen["unfenced_best"] = unfenced[top]
+        chosen["unfenced_same_setting"] = next(x for x in unfenced
+                                               if {k: v for k, v in x["setting"].items() if k != "c"} == head)
+        for form, wanted in (("apart", head), ("alone", tail), ("place", tail)):
+            chosen[f"form_{form}"] = next(x for x in every[f"{family}-{form}"] if x["setting"] == wanted)
+        if family == "B":
+            near = {**rows[best], "guard": "on"}
+            chosen["near_same_setting"] = next((x for x in every["B-near"] if x["setting"] == near), None)
+            narrow = settings["B-near"]
+            if narrow:
+                chosen["near_best"] = every["B-near"][pick(narrow, [x["gain"] for x in every["B-near"]])]
+        chosen["work"] = work_bc(records, family, rows[best])
+        key = f"B|{b_name(rows[best])}" if family == "B" else f"C|{rows[best]['h']}" if family == "C" else "C0"
+        chosen["ties_used"] = sum(r["ties"][key][0] for r in records)
+        chosen["ties_on_two_files"] = sum(r["ties"][key][1] for r in records)
+        out["chosen"][family] = chosen
+    return out
+
+
+# ---------------------------------------------------------------- B, C and C0 at one setting
+
+def extras_bc(model: Model, today: Today, name: str, setting: dict, tables: dict, parts=None):
+    """(cover, blocked, extras where missing, extras of every passage, the narrower
+    guard's two or None, what the layer counted) of one candidate at one setting."""
+    cover, weights, holds = parts or cover_of(model, today.words, today.groups)
+    blocked = blocked_of(model, today, set())
+    near = None
+    if name == "B":
+        combo = tuple(setting[k] for k in B_KEYS)
+        out = layer_b(model, today, holds, weights, blocked, tables, [combo])
+        missing, every = out["x"][combo]
+        near = out["near"].get(combo)
+        counted = {"read": out["read"][combo], "ties": out["ties"][combo]}
+    else:
+        h = setting.get("h", 0)
+        out = layer_c(model, today, holds, weights, blocked, (h,) if h else (), with_c=name == "C")
+        missing, every = out["x"][h]
+        counted = {"read": out["read"], "ties": out["ties"][h]}
+    return cover, blocked, missing, every, near, counted
+
+
+def shown_lists_bc(model: Model, today: Today, chosen: dict, tables: dict) -> dict[str, list[int]]:
+    """Every list of B, C and C0 the judging run shows for one question."""
+    ids = model.ids
+    out: dict[str, list[int]] = {}
+    for name in SECOND:
+        setting = chosen[name]["setting"]
+        cover, _blocked, x, x_all, near, _counted = extras_bc(model, today, name, setting, tables)
+
+        def fence(c):
+            inside = inside_of(cover, c)
+            return inside, sorted(today.pos[at] for at in inside if at in today.pos)
+
+        lam = setting["lambda"]
+        deep = top_alone(x_all, ids, DEEP)
+        out[name] = Fenced(today, ids, x, *fence(setting["c"]), k=DEEP).top(lam)
+        out[f"{name}-unfenced"] = Fenced(today, ids, x, *fence(None), k=DEEP).top(lam)
+        out[f"{name}-alone"] = deep
+        out[f"{name}-apart"] = top_apart(today, ids, x, fence(APART_C)[0], lam)
+        out[f"{name}-place"] = top_place(today, ids, deep, DEEP)
+        if near is not None:
+            out["B-near"] = Fenced(today, ids, near[0], *fence(setting["c"]), k=DEEP).top(lam)
+    return out
+
+
+def own_words_bc(model: Model, question: "Question", name: str, setting: dict, tables: dict) -> dict:
+    """The counts of "its own words" and "never widened", as `own_words` for A and D."""
+    today = model.today(question.text)
+    cover, blocked, x, _x_all, _near, _counted = extras_bc(model, today, name, setting, tables)
+    inside = inside_of(cover, setting["c"])
+    extra = {at: setting["lambda"] * v for at, v in x.items()}
+    full = joined_full(today.order, today.scores, model.ids, extra, inside)
+    place = {at: n for n, at in enumerate(full)}
+    lost = sum(1 for at in question.worth if at in inside and at in today.pos and place[at] > today.pos[at])
+    incomplete = bool(question.kind in ("word", "phrase", "number", "filename")
+                      and complete(model, today.order, question.ranges)
+                      and not complete(model, full, question.ranges))
+    return {"right_lost_a_place": lost, "gained_though_blocked": sum(1 for at, v in extra.items()
+                                                                    if v > 0 and at in blocked),
+            "lost_complete": incomplete}
+
+
+def question_times_bc(model: Model, index: dict, question: "Question", chosen: dict, tables: dict) -> dict:
+    def timed(run):
+        model._group_cache.clear()
+        model._files_of.clear()
+        began = time.perf_counter()
+        run()
+        return time.perf_counter() - began
+
+    def layer(name):
+        setting = chosen[name]["setting"]
+        today = model.today(question.text)
+        cover, _b, x, _a, _near, _counted = extras_bc(model, today, name, setting, tables)
+        inside = inside_of(cover, setting["c"])
+        Fenced(today, model.ids, x, inside, sorted(today.pos[at] for at in inside if at in today.pos)).top(
+            setting["lambda"])
+
+    return {"today": timed(lambda: core.search(index, question.text, top_k=TOP)),
+            "layer_off": timed(lambda: model.today(question.text)),
+            **{name: timed(lambda name=name: layer(name)) for name in SECOND}}
+
+
+def shown_record_bc(model: Model, question: "Question", chosen: dict, tables: dict) -> tuple[dict, bool]:
+    today = model.today(question.text)
+    deep = today.order[:DEEP]
+    out = {"today": shown_of(deep, deep, question.worth, question.judged)}
+    for name, listed in shown_lists_bc(model, today, chosen, tables).items():
+        out[name] = shown_of(listed, deep, question.worth, question.judged, name.endswith("-apart"))
+        out[name]["only_layer"] = not today.order and bool(listed)
+        if name.endswith("-apart"):
+            out[name]["pushed"] = sum(1 for at in today.order[APART_KEPT:TOP]
+                                      if at in question.worth and at not in listed[:TOP])
+    title_only = any(not model.count_of(w, today.groups) and model.held_in_title(w, today.groups)
+                     for w in today.words)
+    return out, bool(title_only)
+
+
+def summary_bc(records: list[dict], chosen: dict) -> dict:
+    """What the page counts and shows, by set and over the sets."""
+    sets = sorted({r["set"] for r in records})
+    out: dict = {"lists": {}, "questions": {}, "price_of_the_fence": {}, "ties": {}, "seconds": {}, "work": {}}
+    for name in sets:
+        held = [r for r in records if r["set"] == name]
+        out["questions"][name] = {"asked": len(held), "answered": sum(1 for r in held if r["answered"]),
+                                  "with_a_word_held_only_in_titles": sum(1 for r in held if r["title_only"])}
+        out["seconds"][name] = {
+            kind: {"middle": percentile([r["seconds_by"][kind] for r in held], 0.5),
+                   "95_of_100": percentile([r["seconds_by"][kind] for r in held], 0.95)}
+            for kind in records[0]["seconds_by"]}
+    averaged = ("ndcg10", "recall5", "recall10", "recall100", "mrr10")
+    counted = ("unjudged10", "found10", "found100", "up10", "up100", "pushed")
+    alone = "unanswered_with_results_only_through_the_layer"
+    for listed in sorted({k for r in records for k in r["shown"]}):
+        by_set = {}
+        for name in sets:
+            held = [r for r in records if r["set"] == name and listed in r["shown"]]
+            answered = [r for r in held if r["answered"]]
+            row = {k: mean([r["shown"][listed].get(k) for r in answered]) for k in averaged}
+            for k in counted:
+                values = [r["shown"][listed].get(k) for r in answered]
+                row[k] = None if all(v is None for v in values) else sum(v for v in values if v is not None)
+            row["gain"] = mean([r["shown"][listed]["ndcg10"] - r["today"] for r in answered])
+            row[alone] = sum(1 for r in held if not r["answered"] and r["shown"][listed].get("only_layer"))
+            by_set[name] = row
+        over = {k: mean([by_set[n][k] for n in sets]) for k in (*averaged, "gain")}
+        for k in (*counted, alone):
+            values = [by_set[n][k] for n in sets if by_set[n][k] is not None]
+            over[k] = sum(values) if values else None
+        out["lists"][listed] = {"by_set": by_set, "over_the_sets": over}
+    for name in SECOND:
+        out["price_of_the_fence"][name] = (out["lists"][f"{name}-unfenced"]["over_the_sets"]["gain"]
+                                           - out["lists"][name]["over_the_sets"]["gain"])
+        setting = chosen[name]["setting"]
+        key = f"B|{b_name(setting)}" if name == "B" else f"C|{setting['h']}" if name == "C" else "C0"
+        out["ties"][name] = {s: {"used": sum(r["ties"][key][0] for r in records if r["set"] == s),
+                                 "on_two_files": sum(r["ties"][key][1] for r in records if r["set"] == s)}
+                             for s in sets}
+        out["work"][name] = work_bc(records, name, setting)
+    return out
+
+
+# ---------------------------------------------------------------- the second judging run
+
+# The records of the first step's one judging run (S8-T36 ruling 31).
+FIRST_RECORDS = "1d58ed49729a83508a575d4a23b41ebcd7d8c04d37673ec26fe2514dd8f8a438"
+BYTES_MARK = 0.05
+UNRULED = "not ruled: the two indexes give different answers"
+
+
+def first_records(path: Path) -> dict:
+    """{(set, question digest): today's figure and the rival's two}, from the first
+    run's records, refused unless their digest is the one on record. Nothing else
+    is taken from them."""
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != FIRST_RECORDS:
+        raise Refused("The first run's records have another digest.")
+    out = {}
+    for r in json.loads(data)["records"]:
+        rival = r["values"][f"RM3-{MARK_VARIANT}"]       # [the page's numbers, the chosen]; one where equal
+        out[r["set"], r["q"]] = {"answered": r["answered"], "today": r["today"],
+                                 "rm3": {PAGE_FORM_LABEL: rival[0], CHOSEN_LABEL: rival[-1]}}
+    return out
+
+
+def check_today(records: list[dict], first: dict) -> None:
+    """Today's figure worked anew equals the first run's, question by question."""
+    here = {(r["set"], r["q"]): (r["answered"], r["today"]) for r in records}
+    if len(here) != len(records) or here != {key: (v["answered"], v["today"]) for key, v in first.items()}:
+        raise Refused("Today's figures are not those of the first run; no mark is written.")
+
+
+def bytes_of_tables(work: Path, tables: dict, setting: dict) -> dict:
+    """B's table at one setting against each set's index: the reference's and, where
+    one was built, the engine's."""
+    out = {}
+    for name, held in tables.items():
+        size = table_bytes(held, setting)
+        reference = (work / name / "index.json").stat().st_size
+        engines = sorted((work / name).glob("engine-index-*"))
+        engine = sum(f.stat().st_size for f in engines[0].iterdir() if f.is_file()) if engines else None
+        out[name] = {"table_bytes": size, "reference_index_bytes": reference, "engine_index_bytes": engine,
+                     "of_reference": size / reference, "of_engine": None if engine is None else size / engine}
+    return out
+
+
+def bytes_mark(shares: dict):
+    reference = all(v["of_reference"] <= BYTES_MARK + EPS for v in shares.values())
+    held = [v["of_engine"] for v in shares.values() if v["of_engine"] is not None]
+    if held and all(v <= BYTES_MARK + EPS for v in held) != reference:
+        return UNRULED
+    return reference
+
+
+def marks_bc(records: list[dict], first: dict, own: dict, shares: dict) -> dict:
+    """The marks of B, C and C0 over the three sets. `records` hold each
+    candidate's figure at its one setting; today's and the rival's come from
+    `first`; `own` is {name: {half: counts}}; `shares` is `bytes_of_tables`."""
+    answered = [r for r in records if r["answered"]]
+
+    def differences(value_of):
+        out: dict[str, list] = {}
+        for r in answered:
+            out.setdefault(r["set"], []).append(value_of(r) - first[r["set"], r["q"]]["today"])
+        return out
+
+    rivals = {label: interval(differences(lambda r, label=label: first[r["set"], r["q"]]["rm3"][label]))
+              for label in (PAGE_FORM_LABEL, CHOSEN_LABEL)}
+    out: dict = {"rm3": rivals, "candidates": {}, "the_rival_that_is_the_mark": MARK_VARIANT,
+                 "harm_note": HARM_NOTE}
+    for name in SECOND:
+        result = interval(differences(lambda r: r["values"][name][0]))
+        pairs = [(r["values"][name][0], first[r["set"], r["q"]]["today"]) for r in answered]
+        rises = sum(1 for v, t in pairs if v - t > 0.05)
+        falls = sum(1 for v, t in pairs if t - v > 0.05)
+        lose_last = sum(1 for v, t in pairs if t > 0 and v == 0)
+        key = "B" if name == "B" else "C"
+        read = [0 if name == "C0" else r["read"][next(k for k in r["read"] if k.split("|")[0] == key)]
+                for r in records]
+        marks = {
+            "gain": (result["mean"] >= 0.01 - EPS and result["low"] > EPS
+                     and all(v >= -0.005 - EPS for v in result["by_set"].values())),
+            "against_rival": all(result["mean"] > x["mean"] + EPS for x in rivals.values()),
+            "own_words": all(h["right_lost_a_place"] == 0 and h["lost_complete"] == 0 for h in own[name].values()),
+            "never_widened": all(h["gained_though_blocked"] == 0 for h in own[name].values()),
+            "harm": falls <= rises / 2 and lose_last <= len(answered) / 100,
+            "work": percentile(read, 0.95) <= 600,
+            "bytes": bytes_mark(shares) if name == "B" else True,
+        }
+        out["candidates"][name] = {**result, "answered": len(answered), "rise": rises, "fall": falls,
+                                   "lose_last_right": lose_last, "own": own[name], "marks": marks,
+                                   "passages_read": spread(read), "rm3": rivals}
+    c, c0 = out["candidates"]["C"], out["candidates"]["C0"]
+    c["marks"]["against_c0"] = c["mean"] > c0["mean"] + EPS
+    out["table_bytes"] = shares
+    return out
+
+
+def tables_file(folder: Path, set_name: str, width: int) -> Path:
+    return folder / f"b-{set_name}-w{width}.json"
+
+
+def load_tables(folder: Path, names) -> tuple[dict, dict]:
+    """({set: {width: table}}, {file name: digest})."""
+    tables, digests = {}, {}
+    for name in names:
+        tables[name] = {}
+        for width in B_WIDTHS:
+            path = tables_file(folder, name, width)
+            data = path.read_bytes()
+            value = json.loads(data)
+            if value.get("set") != name or value.get("w") != width:
+                raise Refused("A table file is not of its set and width.")
+            tables[name][width] = value
+            digests[path.name] = hashlib.sha256(data).hexdigest()
+    return tables, digests
+
+
+def settings_file_bc(path: Path) -> tuple[dict, str, dict]:
+    """(the chosen settings, the file's digest, the tables' digests)."""
+    data = path.read_bytes()
+    value = json.loads(data)
+    if value.get("half") != CHOOSING:
+        raise Refused("The settings were not chosen on the choosing half.")
+    if set(value.get("sets", {})) != set(SETS):
+        raise Refused("The settings were not chosen on the three sets.")
+    if not set(SECOND) <= set(value.get("chosen", {})):
+        raise Refused("The file lacks a chosen setting.")
+    return value["chosen"], hashlib.sha256(data).hexdigest(), value.get("tables", {})
+
+
+def judge_grid_bc(chosen: dict) -> dict:
+    return {name: {k: (v,) for k, v in chosen[name]["setting"].items()} for name in SECOND}
+
+
+def _work_bc(task):
+    kind, set_name, at = task
+    model, question = _SHARED["models"][set_name], _SHARED["questions"][at]
+    question.mark(_SHARED["rows"][set_name])
+    tables = _SHARED["tables"][set_name]
+    if kind == "choose":
+        return evaluate_bc(model, question, _SHARED["grid"], tables)
+    chosen = _SHARED["chosen"]
+    if kind == "judge":
+        seconds = question_times_bc(model, _SHARED["indexes"][set_name], question, chosen, tables)
+        record = evaluate_bc(model, question, _SHARED["grid"], tables)
+        record["shown"], record["title_only"] = shown_record_bc(model, question, chosen, tables)
+        record["half"], record["seconds_by"] = half_of(set_name, question.q), seconds
+        return record
+    return {"set": set_name, "half": half_of(set_name, question.q),
+            "own": {name: own_words_bc(model, question, name, chosen[name]["setting"], tables) for name in SECOND}}
+
+
+def map_bc(kind: str, questions: list, processes: int) -> list:
+    tasks = [(kind, q.set, n) for n, q in enumerate(questions)]
+    _SHARED["questions"] = questions
+    if processes <= 1:
+        return [_work_bc(t) for t in tasks]
+    with multiprocessing.get_context("fork").Pool(processes) as pool:
+        return pool.map(_work_bc, tasks, chunksize=1)
+
+
+def disagreements_bc(record: dict, grid: dict) -> int:
+    """Shown lists that give another nDCG@10 than the scoring of the settings did."""
+    if not record["answered"]:
+        return 0
+    settings = settings_bc(grid)
+    return sum(1 for family in settings if family in record["shown"]
+               and settings[family] and record["shown"][family]["ndcg10"] != record["values"][family][0])
+
+
+def beside(out: Path, what: str) -> Path:
+    return out.with_name(f"{out.name}.{what}.json")
+
+
+def judge_run_bc(chosen: dict, first: dict, judging: list, both: list, processes: int, out: Path,
+                 shares: dict) -> dict:
+    """The one ranking of the judging halves for B, C and C0. The records are
+    written first, the marks next, and only then anything that is shown alone."""
+    grid = judge_grid_bc(chosen)
+    _SHARED.update(grid=grid, chosen=chosen)
+    records = map_bc("judge", judging, processes)
+    write_new(beside(out, "records"), {"records": records})
+    check_today(records, first)
+    own_records = map_bc("own", both, processes)
+    own = {name: {} for name in SECOND}
+    for one in own_records:
+        for name in own:
+            own[name].setdefault(one["half"], Counter()).update({k: int(v) for k, v in one["own"][name].items()})
+    own = {name: {half: {k: total[k] for k in ("right_lost_a_place", "gained_though_blocked", "lost_complete")}
+                  for half, total in by_half.items()} for name, by_half in own.items()}
+    value = marks_bc(records, first, own, shares)
+    write_new(beside(out, "marks"), value)
+
+    value["own_words_by_half"] = own
+    value["shown"] = summary_bc(records, chosen)
+    value["lists_that_disagree_with_the_scoring"] = sum(disagreements_bc(r, grid) for r in records)
+    value["records"] = records
+    _SHARED.update(grid=GRID_BC)
+    full = map_bc("choose", judging, processes)          # every setting: for the halves changed over
+    write_new(beside(out, "every-setting"), {"every_setting_on_the_judging_halves": full, "own_words": own_records})
+    swapped = merge_bc(full, GRID_BC)["chosen"]
+    other_grid = judge_grid_bc(swapped)
+    _SHARED.update(grid=other_grid)
+    other = map_bc("choose", [q for q in both if half_of(q.set, q.q) == CHOOSING], processes)
+    on_others = {}
+    for family in SECOND:
+        by = family_means(other, family, 0)
+        on_others[family] = {"gain": gain(by), "by_set": by}
+    value["halves_changed_over"] = {
+        "note": "Shown and never judged: chosen on the judging halves, run on the choosing halves.",
+        "settings": {family: swapped[family]["setting"] for family in swapped},
+        "on_the_halves_that_chose": {family: {"gain": c["gain"], "by_set": c["by_set"]}
+                                     for family, c in swapped.items()},
+        "on_the_other_halves": on_others, "questions_run": len(other)}
+    return value
+
+
+def peak_rss() -> int:
+    """The process's greatest resident memory in bytes (its own, or a child's)."""
+    scale = 1 if sys.platform == "darwin" else 1024
+    return scale * max(resource.getrusage(who).ru_maxrss for who in (resource.RUSAGE_SELF, resource.RUSAGE_CHILDREN))
+
+
+def run_bc(args) -> None:
+    """The commands `learn`, `choose-bc`, `merge-bc` and `judge-bc`."""
+    began = time.time()
+    if args.command == "merge-bc":
+        check_places([args.out.resolve()], [])
+        files = sorted(args.parts.glob("choose-bc-*.json"))
+        if not files:
+            raise Refused("No part is there.")
+        parts = [json.loads(f.read_text(encoding="utf-8")) for f in files]
+        head = {k: parts[0][k] for k in ("of", "totals", "half", "tables")}
+        if (sorted(p["part"] for p in parts) != list(range(1, head["of"] + 1))
+                or any({k: p[k] for k in head} != head for p in parts)):
+            raise Refused("The parts are not one whole run.")
+        records = [r for p in parts for r in p["records"]]
+        if (dict(Counter(r["set"] for r in records)) != head["totals"]
+                or len({(r["set"], r["q"]) for r in records}) != len(records)):
+            raise Refused("The parts do not hold every question once.")
+        out = {**merge_bc(records, GRID_BC), "half": head["half"], "tables": head["tables"]}
+        print(f"sha256 {write_new(args.out, out)}")
+        print(json.dumps(out["sets"], sort_keys=True))
+        for family, chosen in out["chosen"].items():
+            print(family, json.dumps(chosen, sort_keys=True))
+        return
+    work, out = args.work.resolve(), args.out.resolve()
+    folders = [p.resolve() for p in (getattr(args, "commerce", None), getattr(args, "tamil", None)) if p is not None]
+    check_places([work, out], folders)
+    if args.command == "learn":
+        if out.exists():
+            raise Refused("--out exists already.")
+        _index, model = load_model(work, args.one)
+        loaded = time.time() - began
+        value = {"set": args.one, **learn_b(model, args.w, args.processes)}
+        print(json.dumps({k: v for k, v in value.items() if k != "tables"}, sort_keys=True))
+        print(json.dumps({weight: {"words_with_a_neighbour": {str(f): sum(1 for w in t if taken(t, w, 1, f))
+                                                              for f in (0.4, 0.6)},
+                                   "neighbours_stored": sum(len(v) for v in t.values())}
+                          for weight, t in value["tables"].items()}, sort_keys=True))
+        print(f"sha256 {write_new(out, value)}")
+        print(f"load {loaded:.0f} s, all {time.time() - began:.0f} s, peak resident {peak_rss()} bytes")
+        return
+    names = list(SETS)
+    half = getattr(args, "half", JUDGING if args.command == "judge-bc" else CHOOSING)
+    require_half(half, args.judging_run)
+    if args.command == "judge-bc":
+        chosen, digest, learned = settings_file_bc(args.chosen)
+        first = first_records(args.first)
+        for what in ("records", "marks", "every-setting"):
+            check_places([beside(out, what)], folders)
+            if beside(out, what).exists():
+                raise Refused("A file of the run exists already.")
+        out_file = out
+    else:
+        out_file = out / f"choose-bc-{args.part}-of-{args.of}.json"
+    if out_file.exists():
+        raise Refused("The result file exists already.")
+    tables, digests = load_tables(args.tables, names)
+    if args.command == "judge-bc" and learned != digests:
+        raise Refused("The tables are not those the settings were chosen with.")
+    models, questions = loaded_sets(args, names)
+    every = [q for name in names for q in questions[name] if half_of(name, q.q) == half]
+    totals = dict(Counter(q.set for q in every))
+    _SHARED.update(models={n: models[n][1] for n in names}, indexes={n: models[n][0] for n in names},
+                   rows={n: judge_rows(models[n][1]) for n in names}, tables=tables, grid=GRID_BC)
+    for name in names:                  # before the fork, so that all share them
+        ordered_of(models[name][1])
+        by_beginning(models[name][1])
+    print(f"loaded {time.time() - began:.0f} s", flush=True)
+    if args.command == "judge-bc":
+        both = [q for name in names for q in questions[name]]
+        shares = bytes_of_tables(work, tables, chosen["B"]["setting"])
+        value = judge_run_bc(chosen, first, every, both, args.processes, out_file, shares)
+        value.update(settings_file_sha256=digest, settings_half=CHOOSING, tables=digests,
+                     first_records_sha256=FIRST_RECORDS)
+        print(json.dumps({k: v for k, v in value.items() if k != "records"}, sort_keys=True))
+    else:
+        records = map_bc("choose", part_of(every, args.part, args.of), args.processes)
+        value = {"part": args.part, "of": args.of, "totals": totals, "half": half, "tables": digests,
+                 "records": records, "seconds": time.time() - began}
+    print(f"sha256 {write_new(out_file, value)}")
+    print(f"{time.time() - began:.0f} s")
 
 
 # ---------------------------------------------------------------- the command
@@ -1621,6 +2755,30 @@ def parser() -> argparse.ArgumentParser:
             sub.add_argument("--processes", type=int, default=4)
         if command in ("choose", "judge"):
             sub.add_argument("--judging-run", action="store_true")
+    for command in ("learn", "choose-bc", "merge-bc", "judge-bc"):
+        sub = subs.add_parser(command, allow_abbrev=False)
+        sub.add_argument("--out", type=Path, required=True)
+        if command == "merge-bc":
+            sub.add_argument("--parts", type=Path, required=True)
+            continue
+        sub.add_argument("--work", type=Path, required=True)
+        sub.add_argument("--processes", type=int, default=4)
+        if command == "learn":
+            sub.add_argument("--set", required=True, choices=SETS, dest="one")
+            sub.add_argument("--w", type=int, required=True, choices=B_WIDTHS)
+            continue
+        sub.add_argument("--commerce", type=Path)
+        sub.add_argument("--tamil", type=Path)
+        sub.add_argument("--judgments", type=Path)
+        sub.add_argument("--tables", type=Path, required=True)
+        sub.add_argument("--judging-run", action="store_true")
+        if command == "choose-bc":
+            sub.add_argument("--part", type=int, required=True)
+            sub.add_argument("--of", type=int, required=True)
+            sub.add_argument("--half", default=CHOOSING, choices=(CHOOSING, JUDGING))
+        else:
+            sub.add_argument("--chosen", type=Path, required=True)
+            sub.add_argument("--first", type=Path, required=True)
     return top
 
 
@@ -1701,6 +2859,8 @@ def command_merge(args) -> None:
 
 
 def run_command(args) -> None:
+    if args.command in ("learn", "choose-bc", "merge-bc", "judge-bc"):
+        return run_bc(args)
     if args.command == "merge":
         return command_merge(args)
     if args.command == "cost":
