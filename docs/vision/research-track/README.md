@@ -10,6 +10,8 @@ It holds what others have published on eight questions that matter to this engin
 - **Nothing here is adopted.** A hypothesis that passes becomes a proposal like any other and goes its [usual way](../governance.md).
 - **Nothing here is claimed as new.** The strongest sentence allowed is: *we found no published work that does this, after these searches.*
 
+**What runs now, who works on it and how to take part** stands in [`research/`](../../../research/README.md) at the root of the repository, with the [question sets](../../../research/sets/README.md). The pages stay here.
+
 ## The pages
 
 | Page | What it holds |
@@ -31,6 +33,7 @@ It holds what others have published on eight questions that matter to this engin
 | [hyp-7-where-a-list-ends.md](hyp-7-where-a-list-ends.md) | Whether a cut that looks at the scores beats the best fixed number |
 | [sources-7-a-small-layer-of-meaning.md](sources-7-a-small-layer-of-meaning.md) | Meaning taught by the files themselves, widening and its harm, the bar of outside models, products; read for [S8-T35](../../tasks/S8-T35.md) |
 | [hyp-8-a-small-layer-of-meaning.md](hyp-8-a-small-layer-of-meaning.md) | Whether a small layer taught by the user's own files finds more, without moving what holds the question's own words |
+| [hyp-9-how-words-weigh.md](hyp-9-how-words-weigh.md) | Whether the small words of a question should weigh less than today. **Not to be opened by whoever writes questions for [set 1](../../../research/sets/set-1/README.md)** |
 | [benchmark-protocol.md](benchmark-protocol.md) | Total resources for each correctly grounded answer |
 | [papers.md](papers.md) | Three directions a paper could take, and what would end each |
 
@@ -49,6 +52,7 @@ The seven files of sources together are the table of related work. No joined cop
 | **HYP-6** | Where the free room changes while a host runs, does a controller of one number finish 15 % more on time than the best plain way? | Registered, and **settled again before any run** ([S8-T27](../../tasks/S8-T27.md): a price for being over the room, the line's length, what a controller is given; 9,000 cells). **Nothing run.** Only the reservations under it were gone through as a model ([resources across work](../design/resources-across-work.md#what-the-model-showed)) | The simulator with a clock of its own (6a). It is there ([S8-T23](../../tasks/S8-T23.md)) and must first be made to follow the page. *Added 24 December 2026, S8-T28:* [figures printed beside the verdict, and the order of the cheap steps](hyp-6-a-target-that-moves.md#added-24-december-2026-s8-t28) |
 | **HYP-7** | Chosen on one half of the questions, does a cut by the scores beat the best fixed number on the other half by 0.03 in F, and hide the last right result no more often? | **Open.** Run once on 24 Dec 2026 ([as run](hyp-7-where-a-list-ends.md#as-run)), 403 settings on three judged sets. Text **passed** (+0.056, fewer questions harmed). Product is **open:** +0.119, but 7 questions harmed against 4. Tamil is **refuted:** the cut named is the same as one result. Each set named another number, so no single rule is proposed. The best published way without training gained 0.003 to 0.005 over a fixed number on one collection ([sources 6](sources-6-where-a-list-ends.md)) | None is planned. A second run would be a new registration and needs new judged questions: the judged halves have been seen in totals |
 | **HYP-8** | Does a small layer of meaning, taught by the searched files alone, raise nDCG@10 by 0.01 over three judged sets, by more than widening from the first list (RM3), and never move a right passage with the question's own words? | Registered 26 Dec 2026. **First step run ([S8-T36](../../tasks/S8-T36.md)): candidates A and D do not gain on the judging halves (+0.0010 and +0.0023, both intervals hold 0; the chosen RM3 +0.0053); the second step ([S8-T37](../../tasks/S8-T37.md)): B and C do not gain either (+0.0002 and −0.0007). No candidate keeps its marks: by the page's rule, not worth building as registered.** Four candidates, 765 settings, a fence round exact matches. Published results are mixed: +21.6 % on 1,239 papers, chance on a million words ([sources 7](sources-7-a-small-layer-of-meaning.md)). **Ended on these three sets: leave ranking by words as it is** | [A count of the questions the layer could touch at all](hyp-8-a-small-layer-of-meaning.md#counted-first). Under 30, no run |
+| **HYP-9** | On fresh English questions, does one lower weight for 74 small words raise nDCG@10 by 0.01, and put the right one of two opposed answers first no less often than today? | **Registered 27 Dec 2026, before any question exists. Not run.** One candidate, nine factors, the drop as a control; the maintainer agreed to the trial ([VQ-384](../open-questions.md#answered)) | None: it waits for [set 1](../../../research/sets/set-1/README.md), which two writers make |
 
 ## Backlog, from pull request 36
 
