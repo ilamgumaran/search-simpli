@@ -82,6 +82,7 @@ import sys
 import time
 import tracemalloc
 import unicodedata
+from array import array
 from collections import Counter
 from pathlib import Path
 
@@ -2698,6 +2699,581 @@ def run_bc(args) -> None:
     print(f"{time.time() - began:.0f} s")
 
 
+# ================================================================ the bar (S8-T40)
+#
+# Two small models from outside, run by their makers' package in
+# `small_layer_bar.py`; this reads what that writes. No line above scores
+# otherwise for it.
+
+BARS = ("english", "multilingual")
+BAR_SETS = {"english": ("text", "commerce"), "multilingual": SETS}   # what a bar's figure is over
+OUTSIDE = "outside the language this model was made for; shown, in no figure of the bar"
+GRID_BAR = {"lambda": (0.3, 0.5, 0.7), "c": (1.0, 0.75, 0.5)}
+BAR_FORMS = ("alone", "place", "fenced")            # the three forms; two more are shown
+BEHIND = ("behind the fence a question's word that no visible passage holds gets no extra, "
+          "though a model from outside could know it")
+
+
+def bar_rows() -> list[dict]:
+    return [{"lambda": lam, "c": c} for lam in GRID_BAR["lambda"] for c in GRID_BAR["c"]]
+
+
+# -- the two controls (S8-T40 ruling 20): neither decides anything
+
+# Lucene's 33 English words, and the list the first test of this task was made with,
+# fixed before its effect was seen and seen since on the choosing half only.
+L33 = frozenset("""a an and are as at be but by for if in into is it no not of on or such that the their then there
+these they this to was will with""".split())
+L80 = frozenset("""a an and are as at be been but by can could did do does for from had has have how i if in into is it
+its me my no not of on or our should so than that the their them then there these they this those to us was we were what
+when where which who whom whose why will with would you your any all am about after before many much get got find show
+tell""".split())
+WORD_LISTS = {"L33": L33, "L80": L80}
+L80_NOTE = "L80 is the list the choosing half favours: its effect was seen there before the run"
+WITHOUT_NOTE = ("a bar without its neighbours (every word piece standing for itself alone) is no model of its "
+                "makers")
+ALONE_NOTE = "alone ranks the passages with a score above 0"
+MIXED = "the sets differ in sign: this mean is a finding about none of them"
+
+
+def today_without(model: Model, text: str, words: frozenset) -> "Today":
+    """Today's ranking of the question with the words of a list taken out, as the
+    program reads words; the question as typed where no word would remain."""
+    kept = [w for w in core.tokenize(text) if w not in words]
+    return model.today(" ".join(kept) if kept else text)
+
+
+def alone_value(model: Model, scored: "Scored", question: "Question") -> float:
+    row = scored.row(*scored.item(question.q)["question"])
+    return ndcg(top_alone(row, model.ids, DEEP), question.worth)
+
+
+def control_values(model: Model, today: Today, question: "Question", set_name: str) -> dict:
+    """What the controls need of one question: today's recall, each control's
+    nDCG@10 and each bar's alone."""
+    worth = question.worth
+    out: dict = {"today_recall100": None, "controls": {}, "alone": {}}
+    if not worth:
+        return out
+    out["today_recall100"] = sum(1 for at in set(today.order[:DEEP]) if at in worth) / len(worth)
+    for name, words in WORD_LISTS.items():
+        out["controls"][f"today_without_{name}"] = ndcg(today_without(model, question.text, words).order, worth)
+    for bar in BARS:
+        out["alone"][bar] = alone_value(model, _SHARED["scored"][bar][set_name], question)
+        out["controls"][f"{bar}_without_neighbours"] = alone_value(model, _SHARED["without"][bar][set_name],
+                                                                   question)
+    return out
+
+
+def mixed_signs(values) -> bool:
+    values = list(values)
+    return any(v > 0 for v in values) and any(v < 0 for v in values)
+
+
+def summary_controls(records: list[dict]) -> dict:
+    """Each control against today, and each bar alone less each control: by set and
+    over the bar's sets, with the program's interval."""
+    answered = [r for r in records if r["answered"]]
+    sets = sorted({r["set"] for r in records})
+
+    def compared(value_of, base_of, bars) -> dict:
+        differences = {n: [value_of(r) - base_of(r) for r in answered if r["set"] == n] for n in sets}
+        by_set = {}
+        for name in sets:
+            held = interval({name: differences[name]})
+            by_set[name] = {"difference": held["mean"], "low": held["low"], "high": held["high"],
+                            "value": mean([value_of(r) for r in answered if r["set"] == name]),
+                            "against": mean([base_of(r) for r in answered if r["set"] == name])}
+        over = {}
+        for bar in bars:
+            held = interval({n: differences[n] for n in BAR_SETS[bar]})
+            over[bar] = {"difference": held["mean"], "low": held["low"], "high": held["high"],
+                         "figure_is_over": list(BAR_SETS[bar]),
+                         "sets_differ_in_sign": mixed_signs(held["by_set"].values())}
+            if over[bar]["sets_differ_in_sign"]:
+                over[bar]["note"] = MIXED
+        outside = {bar: [n for n in sets if n not in BAR_SETS[bar]] for bar in bars}
+        return {"by_set": by_set, "over": over,
+                "outside": {bar: {"sets": held, "are": OUTSIDE} for bar, held in outside.items() if held}}
+
+    lists: dict = {}
+    for name in WORD_LISTS:
+        key = f"today_without_{name}"
+        lists[key] = compared(lambda r, key=key: r["controls"][key], lambda r: r["today"], BARS)
+    for bar in BARS:
+        own = f"{bar}_without_neighbours"
+        lists[own] = compared(lambda r, own=own: r["controls"][own], lambda r: r["today"], (bar,))
+        for name in ("L80", "L33"):
+            key = f"today_without_{name}"
+            lists[f"{bar}_alone_less_{key}"] = compared(lambda r, bar=bar: r["alone"][bar],
+                                                        lambda r, key=key: r["controls"][key], (bar,))
+        lists[f"{bar}_alone_less_itself_without_neighbours"] = compared(
+            lambda r, bar=bar: r["alone"][bar], lambda r, own=own: r["controls"][own], (bar,))
+    return {"lists": lists, "decides": "nothing", "L80": L80_NOTE, "without_neighbours": WITHOUT_NOTE,
+            "alone": ALONE_NOTE}
+
+
+class Scored:
+    """One set as `small_layer_bar.py encode` wrote it for one model."""
+
+    def __init__(self, folder: Path, bar: str, set_name: str, model: Model, without_neighbours: bool = False):
+        data = (folder / f"{set_name}.json").read_bytes()
+        head = json.loads(data)
+        if head["model"] != bar or head["set"] != set_name:
+            raise Refused("A file of the encoding is of another model or set.")
+        if bool(head.get("without_neighbours")) != without_neighbours:
+            raise Refused("An encoding with the model's neighbours and one without them stand in each other's place.")
+        if head["passages"] != model.n or head["ids_sha256"] != sha("\n".join(model.ids)):
+            raise Refused("The encoding was made on other passages than these.")
+        if head["byteorder"] != sys.byteorder:
+            raise Refused("The encoding was written in another byte order.")
+        self.head, self.digest = head, hashlib.sha256(data).hexdigest()
+        self.path = folder / f"{set_name}.rows"
+        held = hashlib.sha256()
+        with self.path.open("rb") as handle:
+            for block in iter(lambda: handle.read(1 << 20), b""):
+                held.update(block)
+        if held.hexdigest() != head["rows_sha256"]:
+            raise Refused("The rows of the encoding have another digest than its head says.")
+
+    def item(self, q: str) -> dict:
+        if q not in self.head["items"]:
+            raise Refused("A question asked here was not encoded.")
+        return self.head["items"][q]
+
+    def row(self, offset: int, count: int) -> dict[int, float]:
+        places, values = array("I"), array("f")
+        with self.path.open("rb") as handle:      # opened anew: the processes fork
+            handle.seek(offset)
+            places.fromfile(handle, count)
+            values.fromfile(handle, count)
+        return dict(zip(places, values))
+
+
+def bar_extras(model: Model, today: Today, scored: Scored, item: dict):
+    """(cover, x where a word is missing, x of every passage) for one question:
+    a word's value on a passage is the model's score of the word over the most the
+    word could score, so between 0 and 1; the words widened and the passages never
+    widened are the program's."""
+    cover, weights, holds = cover_of(model, today.words, today.groups)
+    if len(item["words"]) != len(today.words):
+        raise Refused("The encoding lists other words for a question.")
+    blocked = blocked_of(model, today, set())
+    x: dict[int, float] = {}
+    every: dict[int, float] = {}
+    for word in widened(model, today, holds, weights, set()):
+        offset, count, most = item["words"][today.words.index(word)]
+        if most <= 0.0:
+            continue                                    # the model has no piece of it
+        values = {at: v / most for at, v in scored.row(offset, count).items() if v > 0.0}
+        add_extras(model, x, every, values, weights[word], holds[word], blocked)
+    return cover, x, every
+
+
+def bar_lists(model: Model, today: Today, scored: Scored, q: str, settings: list[dict]) -> dict:
+    """The first ten of every list of one question: alone, joined by place, and at
+    each setting joined behind the fence, unfenced and set apart."""
+    item = scored.item(q)
+    alone = top_alone(scored.row(*item["question"]), model.ids, DEEP)
+    cover, x, _every = bar_extras(model, today, scored, item)
+    out = {"alone": alone[:TOP], "place": top_place(today, model.ids, alone)}
+    fences: dict = {}
+    for row in settings:
+        lam, c = row["lambda"], row["c"]
+        for level in (c, None, APART_C):
+            if level not in fences:
+                inside = inside_of(cover, level)
+                fences[level] = (inside, sorted(today.pos[at] for at in inside if at in today.pos))
+        out["fenced", lam, c] = Fenced(today, model.ids, x, *fences[c]).top(lam)
+        out["unfenced", lam] = Fenced(today, model.ids, x, *fences[None]).top(lam)
+        out["apart", lam] = top_apart(today, model.ids, x, fences[APART_C][0], lam)
+    return out
+
+
+def bar_word_not_held(model: Model, questions: list) -> dict:
+    """Questions with an answer that have a word no visible passage holds (ruling 17),
+    and those among them with such a word outside L80 (ruling 22)."""
+    count = outside = 0
+    for question in questions:
+        words = sorted(set(core.tokenize(question.text)))
+        groups = model.groups(core.tokenize(question.text)) if words else {}
+        unheld = [word for word in words if model.count_of(word, groups) < 1]
+        count += bool(unheld)
+        outside += any(word not in L80 for word in unheld)
+    return {"with_a_word_no_passage_holds": count, "with_such_a_word_outside_L80": outside}
+
+
+def bar_counts(models: dict, questions: dict) -> dict:
+    out: dict = {}
+    for name in sorted(questions):
+        rows = judge_rows(models[name][1])
+        for question in questions[name]:
+            question.mark(rows)
+        for half in (CHOOSING, JUDGING):
+            held = [q for q in questions[name] if q.worth and half_of(name, q.q) == half]
+            out.setdefault(name, {})[half] = {"answered": len(held), **bar_word_not_held(models[name][1], held)}
+    return out
+
+
+def _work_bar(task):
+    kind, set_name, at = task
+    model, question = _SHARED["models"][set_name], _SHARED["questions"][at]
+    question.mark(_SHARED["rows"][set_name])
+    if kind == "own":
+        return own_words_bar(model, question)
+    began = time.time()
+    today = model.today(question.text)
+    worth = question.worth
+    record = {"set": question.set, "q": question.q, "half": half_of(set_name, question.q), "answered": bool(worth),
+              "today": ndcg(today.order, worth) if worth else None,
+              "today_unjudged": unjudged(today.order, question.judged), "bars": {}}
+    if kind != "choose":
+        record.update(control_values(model, today, question, set_name))
+    for bar in BARS if kind != "controls" else ():
+        scored = _SHARED["scored"][bar][set_name]
+        if kind == "choose":
+            made = bar_lists(model, today, scored, question.q, bar_rows())
+            record["bars"][bar] = {
+                "|".join(map(str, key)) if isinstance(key, tuple) else key:
+                    [ndcg(listed, worth) if worth else None, unjudged(listed, question.judged)]
+                for key, listed in made.items()}
+        else:
+            record["bars"][bar] = bar_shown(model, today, scored, question, _SHARED["chosen"][bar])
+    record["seconds"] = time.time() - began
+    return record
+
+
+def map_bar(kind: str, questions: list, processes: int) -> list:
+    tasks = [(kind, q.set, n) for n, q in enumerate(questions)]
+    _SHARED["questions"] = questions
+    if processes <= 1:
+        return [_work_bar(t) for t in tasks]
+    with multiprocessing.get_context("fork").Pool(processes) as pool:
+        return pool.map(_work_bar, tasks, chunksize=1)
+
+
+def bar_by_set(records: list[dict], bar: str, key: str) -> dict[str, float]:
+    """By set, the mean difference to today of one list over the answered questions."""
+    out: dict[str, list] = {}
+    for r in records:
+        if r["answered"]:
+            out.setdefault(r["set"], []).append(r["bars"][bar][key][0] - r["today"])
+    return {name: math.fsum(values) / len(values) for name, values in sorted(out.items())}
+
+
+def bar_figure(records: list[dict], bar: str, key: str) -> dict:
+    by = bar_by_set(records, bar, key)
+    answered = [r for r in records if r["answered"] and r["set"] in BAR_SETS[bar]]
+    out = {"gain": gain({n: v for n, v in by.items() if n in BAR_SETS[bar]}), "by_set": by,
+           "rise_over_0.05": sum(1 for r in answered if r["bars"][bar][key][0] - r["today"] > 0.05),
+           "fall_over_0.05": sum(1 for r in answered if r["today"] - r["bars"][bar][key][0] > 0.05),
+           "unjudged_first_ten": sum(r["bars"][bar][key][1] for r in answered),
+           "unjudged_first_ten_today": sum(r["today_unjudged"] for r in answered)}
+    for name in sorted(set(by) - set(BAR_SETS[bar])):
+        out[f"{name}_is"] = OUTSIDE
+    return out
+
+
+def merge_bar(records: list[dict]) -> dict:
+    """The choosing: for each bar the fenced setting of the greatest gain (tie:
+    smaller lambda, then smaller c), and every list's figure."""
+    out: dict = {"sets": {}, "chosen": {}, "bars": {}, "every": {}}
+    for name in sorted({r["set"] for r in records}):
+        answered = [r for r in records if r["set"] == name and r["answered"]]
+        out["sets"][name] = {"questions": sum(1 for r in records if r["set"] == name), "answered": len(answered),
+                             "today_ndcg10": math.fsum(r["today"] for r in answered) / len(answered)}
+    rows = bar_rows()
+    for bar in BARS:
+        every = [{"setting": row, **bar_figure(records, bar, f"fenced|{row['lambda']}|{row['c']}")} for row in rows]
+        best = pick(rows, [e["gain"] for e in every])
+        lam = rows[best]["lambda"]
+        unfenced = [{"setting": {"lambda": v}, **bar_figure(records, bar, f"unfenced|{v}")}
+                    for v in GRID_BAR["lambda"]]
+        out["chosen"][bar] = rows[best]
+        out["every"][bar] = {"fenced": every, "unfenced": unfenced,
+                             "apart": [{"setting": {"lambda": v}, **bar_figure(records, bar, f"apart|{v}")}
+                                       for v in GRID_BAR["lambda"]]}
+        out["bars"][bar] = {
+            "figure_is_over": list(BAR_SETS[bar]), "alone": bar_figure(records, bar, "alone"),
+            "place": bar_figure(records, bar, "place"), "fenced": {**every[best], "limit": BEHIND},
+            "unfenced_same_lambda": bar_figure(records, bar, f"unfenced|{lam}"),
+            "unfenced_best": unfenced[pick([u["setting"] for u in unfenced], [u["gain"] for u in unfenced])],
+            "apart_same_lambda": bar_figure(records, bar, f"apart|{lam}")}
+    return out
+
+
+# -- the judging run
+
+def bar_shown(model: Model, today: Today, scored: Scored, question: "Question", setting: dict) -> dict:
+    """Every list of one question at the chosen setting to 100 deep, each with what
+    is counted of it, and the time the program takes to make it."""
+    lam, c = setting["lambda"], setting["c"]
+    item = scored.item(question.q)
+    worth, judged = question.worth, question.judged
+    began = time.perf_counter()
+    alone = top_alone(scored.row(*item["question"]), model.ids, DEEP)
+    spent = {"alone": time.perf_counter() - began}
+    began = time.perf_counter()
+    place = top_place(today, model.ids, alone, DEEP)
+    spent["place"] = spent["alone"] + time.perf_counter() - began
+    began = time.perf_counter()
+    cover, x, _every = bar_extras(model, today, scored, item)
+    inside = inside_of(cover, c)
+    quick = Fenced(today, model.ids, x, inside, sorted(today.pos[at] for at in inside if at in today.pos)).top(lam)
+    spent["fenced"] = time.perf_counter() - began      # as the choosing makes it: the first ten alone
+    extra = {at: lam * v for at, v in x.items()}
+
+    def joined(level):
+        return joined_full(today.order, today.scores, model.ids, extra, inside_of(cover, level))[:DEEP]
+
+    fenced = joined(c)
+    lists = {"alone": alone, "place": place, "fenced": fenced, "unfenced": joined(None),
+             "apart": top_apart(today, model.ids, x, inside_of(cover, APART_C), lam)}
+    out = {name:{**shown_of(listed, today.order[:DEEP], worth, judged, name == "apart"),
+                  "value": ndcg(listed, worth) if worth else None} for name, listed in lists.items()}
+    out["disagrees"] = int(quick != fenced[:TOP])
+    out["seconds"] = {"program": spent, "model_alone": item["seconds_alone"], "model_words": item["seconds_words"]}
+    return out
+
+
+def own_words_bar(model: Model, question: "Question") -> dict:
+    """The counts of "its own words" and "never widened" for each bar's fenced form."""
+    today = model.today(question.text)
+    out = {"set": question.set, "half": half_of(question.set, question.q), "own": {}}
+    for bar in BARS:
+        setting = _SHARED["chosen"][bar]
+        scored = _SHARED["scored"][bar][question.set]
+        cover, x, _every = bar_extras(model, today, scored, scored.item(question.q))
+        blocked = blocked_of(model, today, set())
+        inside = inside_of(cover, setting["c"])
+        extra = {at: setting["lambda"] * v for at, v in x.items()}
+        full = joined_full(today.order, today.scores, model.ids, extra, inside)
+        place = {at: n for n, at in enumerate(full)}
+        incomplete = bool(question.kind in ("word", "phrase", "number", "filename")
+                          and complete(model, today.order, question.ranges)
+                          and not complete(model, full, question.ranges))
+        out["own"][bar] = {
+            "right_lost_a_place": sum(1 for at in question.worth
+                                      if at in inside and at in today.pos and place[at] > today.pos[at]),
+            "gained_though_blocked": sum(1 for at, v in extra.items() if v > 0 and at in blocked),
+            "lost_complete": int(incomplete)}
+    return out
+
+
+def marks_bar(records: list[dict], first: dict, own: dict) -> dict:
+    """The marks of each bar's fenced form as a candidate would have them: over the
+    bar's own sets, the own-words and never-widened counts over both halves of all
+    it was run on. Work and bytes are shown elsewhere and not judged."""
+    out: dict = {}
+    for bar in BARS:
+        answered = [r for r in records if r["answered"] and r["set"] in BAR_SETS[bar]]
+
+        def differences(value_of):
+            held: dict[str, list] = {}
+            for r in answered:
+                held.setdefault(r["set"], []).append(value_of(r) - first[r["set"], r["q"]]["today"])
+            return held
+
+        rivals = {label: interval(differences(lambda r, label=label: first[r["set"], r["q"]]["rm3"][label]))
+                  for label in (PAGE_FORM_LABEL, CHOSEN_LABEL)}
+        result = interval(differences(lambda r: r["bars"][bar]["fenced"]["value"]))
+        pairs = [(r["bars"][bar]["fenced"]["value"], first[r["set"], r["q"]]["today"]) for r in answered]
+        rises = sum(1 for v, t in pairs if v - t > 0.05)
+        falls = sum(1 for v, t in pairs if t - v > 0.05)
+        lose_last = sum(1 for v, t in pairs if t > 0 and v == 0)
+        marks = {
+            "gain": (result["mean"] >= 0.01 - EPS and result["low"] > EPS
+                     and all(v >= -0.005 - EPS for v in result["by_set"].values())),
+            "against_rival": all(result["mean"] > x["mean"] + EPS for x in rivals.values()),
+            "own_words": all(h["right_lost_a_place"] == 0 and h["lost_complete"] == 0 for h in own[bar].values()),
+            "never_widened": all(h["gained_though_blocked"] == 0 for h in own[bar].values()),
+            "harm": falls <= rises / 2 and lose_last <= len(answered) / 100,
+        }
+        out[bar] = {**result, "figure_is_over": list(BAR_SETS[bar]), "answered": len(answered), "rise": rises,
+                    "fall": falls, "lose_last_right": lose_last, "own": own[bar], "marks": marks, "rm3": rivals,
+                    "sets_differ_in_sign": mixed_signs(result["by_set"].values())}
+        if out[bar]["sets_differ_in_sign"]:
+            out[bar]["note"] = MIXED
+    return out
+
+
+def summary_bar(records: list[dict]) -> dict:
+    """For each bar and list: the gain with each set's own and its interval, and
+    what is counted of the list, by set and over the bar's sets."""
+    out: dict = {}
+    sets = sorted({r["set"] for r in records})
+    counted = ("unjudged10", "found10", "rise_over_0.05", "fall_over_0.05")
+    for bar in BARS:
+        out[bar] = {}
+        for listed in ("alone", "place", "fenced", "unfenced", "apart"):
+            by_set, differences = {}, {}
+            for name in sets:
+                held = [r for r in records if r["set"] == name and r["answered"]]
+                shown = [r["bars"][bar][listed] for r in held]
+                differences[name] = [s["value"] - r["today"] for s, r in zip(shown, held)]
+                by_set[name] = {
+                    "gain": mean(differences[name]), "interval": interval({name: differences[name]}),
+                    "recall100": mean([s.get("recall100") for s in shown]),
+                    "recall100_today": mean([r["today_recall100"] for r in held]),
+                    "unjudged10":sum(s["unjudged10"] for s in shown),
+                    "unjudged10_today": sum(r["today_unjudged"] for r in held),
+                    "found10": sum(s["found10"] for s in shown),
+                    "rise_over_0.05": sum(1 for d in differences[name] if d > 0.05),
+                    "fall_over_0.05": sum(1 for d in differences[name] if d < -0.05)}
+                if name not in BAR_SETS[bar]:
+                    by_set[name]["is"] = OUTSIDE
+            own = [by_set[n] for n in sets if n in BAR_SETS[bar]]
+            over = {k: sum(v[k] for v in own) for k in (*counted, "unjudged10_today")}
+            recalls = [v["recall100"] for v in own]
+            over["recall100"] = None if any(v is None for v in recalls) else mean(recalls)
+            over["recall100_today"] = mean([v["recall100_today"] for v in own])
+            over.update(interval({n: differences[n] for n in sets if n in BAR_SETS[bar]}))
+            over["sets_differ_in_sign"] = mixed_signs(over["by_set"].values())
+            if over["sets_differ_in_sign"]:
+                over["note"] = MIXED
+            out[bar][listed] = {"by_set": by_set, "over_the_bar": over}
+        out[bar]["fenced"]["limit"] = BEHIND
+        out[bar]["alone"]["limit"] = ALONE_NOTE
+    return out
+
+
+def cost_bar(work: Path, scored: dict, records: list[dict]) -> dict:
+    """The passages' entries against each set's index, the time to encode a set and
+    the time added to a question."""
+    out: dict = {"note": "Marks of work and bytes were written for layers taught by files: shown, not judged."}
+    for bar in BARS:
+        out[bar] = {}
+        for name, held in scored[bar].items():
+            reference = (work / name / "index.json").stat().st_size
+            engines = sorted((work / name).glob("engine-index-*"))
+            engine = sum(f.stat().st_size for f in engines[0].iterdir() if f.is_file()) if engines else None
+            head = held.head
+            here = [r["bars"][bar]["seconds"] for r in records if r["set"] == name]
+            added = {}
+            for form in BAR_FORMS:
+                model_key = "model_words" if form == "fenced" else "model_alone"
+                values = [s[model_key] + s["program"][form] for s in here]
+                added[form] = {"middle": percentile(values, 0.5), "95_of_100": percentile(values, 0.95)}
+            out[bar][name] = {
+                "entries": head["entries"], "entry_bytes": head["entry_bytes"], "reference_index_bytes": reference,
+                "engine_index_bytes": engine, "of_reference": head["entry_bytes"] / reference,
+                "of_engine": None if engine is None else head["entry_bytes"] / engine,
+                "encode_seconds": head["encode_seconds"], "seconds_added_to_a_question": added}
+    return out
+
+
+def settings_file_bar(path: Path) -> tuple[dict, str, dict]:
+    """(the chosen settings, the file's digest, what the passages were encoded with)."""
+    data = path.read_bytes()
+    value = json.loads(data)
+    if value.get("half") != CHOOSING:
+        raise Refused("The settings were not chosen on the choosing half.")
+    if set(value.get("sets", {})) != set(SETS):
+        raise Refused("The settings were not chosen on the three sets.")
+    if set(value.get("chosen", {})) != set(BARS):
+        raise Refused("The file lacks a chosen setting.")
+    return value["chosen"], hashlib.sha256(data).hexdigest(), value["encoded"]
+
+
+def encoded_with(scored: dict) -> dict:
+    """What has to be equal in the choosing and the judging run's encodings."""
+    return {bar: {name: {"identity": held.head["identity"], "entries_sha256": held.head["entries_sha256"]}
+                  for name, held in by.items()} for bar, by in scored.items()}
+
+
+def judge_run_bar(chosen: dict, first: dict, judging: list, both: list, processes: int, out: Path) -> dict:
+    """The one ranking of the judging halves for both bars. The records are written
+    first, the marks next, and only then anything that is shown alone."""
+    _SHARED.update(chosen=chosen)
+    records = map_bar("judge", judging, processes)
+    write_new(beside(out, "records"), {"records": records})
+    check_today(records, first)
+    own = {bar: {} for bar in BARS}
+    for one in map_bar("own", both, processes):
+        for bar in BARS:
+            if one["set"] in BAR_SETS[bar]:               # the bar's own sets, as every figure of it
+                own[bar].setdefault(one["half"], Counter()).update(one["own"][bar])
+    own = {bar: {half: {k: total[k] for k in ("right_lost_a_place", "gained_though_blocked", "lost_complete")}
+                 for half, total in by_half.items()} for bar, by_half in own.items()}
+    marks = marks_bar(records, first, own)
+    write_new(beside(out, "marks"), marks)
+    return {"marks": marks, "shown": summary_bar(records), "controls": summary_controls(records), "records": records,
+            "lists_that_disagree_with_the_scoring": sum(r["bars"][bar]["disagrees"]
+                                                        for r in records for bar in BARS)}
+
+
+def check_holds(scored: dict, wanted: list) -> None:
+    """Refuse, before any list, an encoding that lacks a question it will be asked."""
+    for by_set in scored.values():
+        for question in wanted:
+            if question.q not in by_set[question.set].head["items"]:
+                raise Refused("An encoding does not hold every question asked: a question was not encoded.")
+
+
+def run_bar(args) -> None:
+    """The commands `choose-bar`, `controls-bar` (the choosing halves alone) and
+    `judge-bar`."""
+    began = time.time()
+    work, out = args.work.resolve(), args.out.resolve()
+    folders = [p.resolve() for p in (args.commerce, args.tamil) if p is not None]
+    check_places([work, out], folders)
+    half = CHOOSING if args.command == "controls-bar" else getattr(args, "half", JUDGING)
+    require_half(half, getattr(args, "judging_run", False))
+    if args.command == "judge-bar":
+        chosen, digest, learned = settings_file_bar(args.chosen)
+        first = first_records(args.first)
+        for what in ("records", "marks"):
+            check_places([beside(out, what)], folders)
+            if beside(out, what).exists():
+                raise Refused("A file of the run exists already.")
+    if out.exists():
+        raise Refused("The result file exists already.")
+    names = list(SETS)
+    models, questions = loaded_sets(args, names)
+    scored = {bar: {name: Scored(getattr(args, bar), bar, name, models[name][1]) for name in names}
+              for bar in BARS}
+    for bar in BARS:
+        if any(held.head["identity"] != scored[bar][names[0]].head["identity"] for held in scored[bar].values()):
+            raise Refused("The sets of one bar were not encoded with one model.")
+    if args.command == "judge-bar" and learned != encoded_with(scored):
+        raise Refused("The passages were not encoded as for the choosing.")
+    every = [q for name in names for q in questions[name] if half_of(name, q.q) == half]
+    without: dict = {}
+    if args.command != "choose-bar":
+        without = {bar: {name: Scored(getattr(args, f"{bar}_without_neighbours"), bar, name, models[name][1], True)
+                         for name in names} for bar in BARS}
+        for bar in BARS:
+            if any(held.head["identity"] != scored[bar][names[0]].head["identity"] for held in without[bar].values()):
+                raise Refused("A bar without its neighbours was not made from the bar's own files.")
+    both = [q for name in names for q in questions[name]]
+    check_holds(scored, both if args.command == "judge-bar" else every)    # own words need both halves
+    check_holds(without, every)
+    counts = bar_counts(models, questions)
+    print(json.dumps({"questions_with_a_word_no_passage_holds": counts}, sort_keys=True), flush=True)
+    _SHARED.update(models={n: models[n][1] for n in names}, rows={n: judge_rows(models[n][1]) for n in names},
+                   scored=scored, without=without)
+    if args.command == "judge-bar":
+        value = judge_run_bar(chosen, first, every, both, args.processes, out)
+        value["cost"] = cost_bar(work, scored, value["records"])
+        value.update(settings_file_sha256=digest, chosen_settings=chosen, settings_half=CHOOSING,
+                     first_records_sha256=FIRST_RECORDS, encoded_without_neighbours=encoded_with(without),
+                     questions_with_a_word_no_passage_holds=counts, limit_of_the_fenced_form=BEHIND)
+        print(json.dumps({k: v for k, v in value.items() if k != "records"}, sort_keys=True))
+    elif args.command == "controls-bar":
+        records = map_bar("controls", every, args.processes)
+        value = {"half": half, "controls": summary_controls(records),
+                 "encoded_without_neighbours": encoded_with(without), "records": records}
+        print(json.dumps({k: v for k, v in value.items() if k != "records"}, sort_keys=True))
+    else:
+        records = map_bar("choose", every, args.processes)
+        value = {**merge_bar(records), "half": half, "encoded": encoded_with(scored),
+                 "questions_with_a_word_no_passage_holds": counts, "records": records}
+        print(json.dumps({"sets": value["sets"], "chosen": value["chosen"], "bars": value["bars"]},
+                         sort_keys=True))
+    print(f"sha256 {write_new(out, value)}")
+    print(f"{time.time() - began:.0f} s")
+
+
 # ---------------------------------------------------------------- the command
 
 def check_places(paths: list[Path], sets: list[Path]) -> None:
@@ -2775,6 +3351,26 @@ def parser() -> argparse.ArgumentParser:
         if command == "choose-bc":
             sub.add_argument("--part", type=int, required=True)
             sub.add_argument("--of", type=int, required=True)
+            sub.add_argument("--half", default=CHOOSING, choices=(CHOOSING, JUDGING))
+        else:
+            sub.add_argument("--chosen", type=Path, required=True)
+            sub.add_argument("--first", type=Path, required=True)
+    for command in ("choose-bar", "controls-bar", "judge-bar"):
+        sub = subs.add_parser(command, allow_abbrev=False)
+        sub.add_argument("--out", type=Path, required=True)
+        sub.add_argument("--work", type=Path, required=True)
+        sub.add_argument("--processes", type=int, default=4)
+        sub.add_argument("--commerce", type=Path)
+        sub.add_argument("--tamil", type=Path)
+        sub.add_argument("--judgments", type=Path)
+        for bar in BARS:
+            sub.add_argument(f"--{bar}", type=Path, required=True)
+            if command != "choose-bar":
+                sub.add_argument(f"--{bar}-without-neighbours", type=Path, required=True)
+        if command == "controls-bar":
+            continue                                    # the choosing halves and no other
+        sub.add_argument("--judging-run", action="store_true")
+        if command == "choose-bar":
             sub.add_argument("--half", default=CHOOSING, choices=(CHOOSING, JUDGING))
         else:
             sub.add_argument("--chosen", type=Path, required=True)
@@ -2861,6 +3457,8 @@ def command_merge(args) -> None:
 def run_command(args) -> None:
     if args.command in ("learn", "choose-bc", "merge-bc", "judge-bc"):
         return run_bc(args)
+    if args.command in ("choose-bar", "controls-bar", "judge-bar"):
+        return run_bar(args)
     if args.command == "merge":
         return command_merge(args)
     if args.command == "cost":
