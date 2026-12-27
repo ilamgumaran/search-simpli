@@ -2,6 +2,8 @@
 
 **Status: Proposed. A question for research, not a decision to build anything. Registered before any run; nothing here has been run.** Written 26 December 2026 for [S8-T35](../../tasks/S8-T35.md) by Claude Opus 5.6, from [the sources](sources-7-a-small-layer-of-meaning.md). A second view was taken in before registering: the reviewing agent's tenth comment (26 December 2026), kept in the comments page as comment 10. It is [weighed below](#the-second-view).
 
+*Result of the first step, 26 December 2026, by the orchestrator ([S8-T36](../../tasks/S8-T36.md), rulings 31 to 37).* Candidates A and D have had their one judging run, at the settings chosen on the choosing halves. **Neither gains:** A +0.0010 over the three sets (98.75 % interval −0.0088 to +0.0109), D +0.0023 on the text set (−0.0120 to +0.0166); the chosen RM3 of this page, read with today's title part and groups, +0.0053 (−0.0055 to +0.0165). Each of the two misses a mark of harm, and A reads 800 texts where 600 are allowed. The fence held: no right passage with the question's own words lost a place on any of 646 questions. **A and D, as registered, are not worth building. The sentence is not decided:** B and C are untried. The status line above was true when written and is left as it stood.
+
 All marks, grids and limits are the author's *(proposal)*. Sizes are *(arithmetic)*. Worked examples use invented numbers and files.
 
 ## The sentence a run can refute
@@ -28,6 +30,8 @@ As he put it, in our words: *matching words is already a cosine between two text
 ## What every candidate gets
 
 **A question's word** is a word with its group, as the engine has it today: its folded forms and near spellings, scored as the best member at one shared count. `d(q)` is how many passages hold it, `N` how many passages there are, `W(q)` the rarity weight of today, and `part(q, D)` today's dampened count with the length rule, so that a word's score is `W × part`. **All are counted over the passages the asker may see.** A word no visible passage holds teaches nothing and is left out: **no layer taught by the files can help a word the files never hold.**
+
+*Made plain on 26 December 2026 by the orchestrator, after B and C were chosen and before they are judged ([S8-T39](../../tasks/S8-T39.md)).* The rule holds for A, B, C and C0 alike. For C0 the reason is another: it is not taught by company, and spelling alone could find a relative of a word that stands nowhere. It is left out here by the rule. So where a question's form stands in no visible file, that these candidates do nothing does not show that nothing relevant was there.
 
 **Where the layer enters.** Only where a question's word is *missing* from a passage, in text and in title. The passage then gets an extra, `e(q, D)`, never more than `λ × W(q)`. A word that is there scores as today, and gets no extra.
 
@@ -131,6 +135,8 @@ The weaker match must never push down a passage that holds what was asked.
 | **What the answer can say** | *"`automobile` stands beside `drive`, `garage` and `engine`, as `car` does."* True, but weaker than A's: no one passage shows it. Never "means the same" |
 | **How it fails** | *Buy* and *sell*, *Monday* and *Friday*, *cancel* and *renew* stand in the same places. See [harm](#harm-candidate-by-candidate) |
 
+*Made exact on 26 December 2026 by the orchestrator, after B and C were chosen and before they are judged ([S8-T39](../../tasks/S8-T39.md)).* "So the work is bounded" is true of the comparing: at most 200 contexts of a word, each with at most 1,000 holders, for each width and weighting. It is not true of the counting before the cut, which holds every pair of a listed word and a context, up to 2 × `w` for each place where such a word stands. The bytes that are a mark are those kept, not those needed on the way. "Learn all anew" holds for a file taken out and for a right withdrawn as for a file added. Until that is done the old table still knows the withdrawn file and may not be used.
+
 **Nearest published:** Gauch and Wang; Pantel and others for the bounded search; random indexing for the marks. **Nothing new in the ties;** the bounds, the guard and the reasons are an arrangement.
 
 ### C. Two witnesses: spelling and company
@@ -180,6 +186,8 @@ The weaker match must never push down a passage that holds what was asked.
 | **Two senses** | Open; the question's other words are not asked | Guarded by the guard | Guarded a little | Holds |
 
 *Corrected on 26 December 2026 by the orchestrator, before any choosing run ([S8-T38](../../tasks/S8-T38.md)).* **Two senses, B:** guarded in part; see the note at its guard. **Two senses, D:** not "holds" but **open in a file on several subjects.** D brings no other word, but it lends the question's word in whatever sense the file used it. **Text planted again and again, A:** "guarded" means copies of one file's passages, as made exact at step 1. Files that mix passages of several others are open.
+
+*Corrected on 26 December 2026 by the orchestrator, after B and C were chosen and before they are judged ([S8-T39](../../tasks/S8-T39.md)).* **A word and its opposite, C:** the example is wrong. `useful` and `useless` share 3 of 6 letters, and the rule asks 60 %; C never joins them. `powerful` and `powerless` (5 of 8) do begin alike. The harm is open as written, and larger where a denial is an ending, as in Tamil: *will be open* and *will not be open* begin alike and keep the same company. With each form in two files or more beside the same three words, themselves not too common, C takes the one for the other at both values of `h`, and C0 always does. If the opposite is common and another form of the same statement stands in one file only, C takes the opposite and refuses the other. The fence keeps the places of the passages that hold the question's own words. It does not guard the meaning of what comes behind them. **No setting and no mark changes for it.**
 
 **Relations a host supplies** (another name, broader, narrower, opposite) would mend the first line and are not learned from files. They belong to the design of synonyms written by the host (D6), not to this trial. A list of opposites that only *removes* stand-ins would be the cheapest first use.
 
@@ -236,6 +244,8 @@ It ranks nothing. **Stop here if, for every `c`, number 4 is below 30 over the t
 2. **RM3, as published.** From today's first 10 passages, each weighted by its share of their scores: a word's weight is the sum of that weight × its count ÷ the passage's length. The 10 heaviest words are kept, without those in more than the larger of 10 and `N ÷ 10` passages, and evened to a sum of 1. The new question is half the old, its words sharing 1 evenly, and half these. Scored with today's `W × part`. No fence.
 
    *Label corrected on 26 December 2026 by the orchestrator, before any choosing run ([S8-T38](../../tasks/S8-T38.md)).* This is one practical form of RM3: "this page's form". The formula stays. A widely used public one also cuts each first result to its own commonest words before it divides by their sum. The first papers weight texts in another way *(from memory)*. No result here says that something beat RM3 "as published".
+
+   *Made exact on 26 December 2026 by the orchestrator, after the choosing halves' figures were seen and before any judging half was ranked ([S8-T36](../../tasks/S8-T36.md), ruling 13).* The words above can be read four ways in how the new question is scored: its words raw or with their groups, with today's title part or without it. **The rival that is the mark is today's ranking with the feedback words added: title part and groups, as today scores a question's word.** With nothing added it gives today's list, as every candidate does with its layer off; without the title part it would lose 0.1376 on the text set's choosing half before a single word was added, and a candidate would be measured against today without file names. It is also the reading hardest for the candidates on the choosing halves (chosen RM3: +0.0046; the other three −0.0231, −0.0205 and +0.0035). All four are worked in the one judging run and printed; each reading's chosen setting is its own best on the choosing halves.
 3. **RM3, chosen:** 5 or 10 passages, 10 or 20 words, 0.5, 0.7 or 0.9 on the old question. *(12)* So the rival is tuned too.
 4. **C0,** for C.
 5. Each candidate alone, set apart, and joined by place.
