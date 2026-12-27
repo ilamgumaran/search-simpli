@@ -21,8 +21,9 @@ no statistics table.
   passages and grows with them. From about the 84th to the 91st such question
   on one handle (about the 100th repeated `ss_find`) the handle has cost more
   than at 0.14.4. And a wait has moved. The table that the question of one who
-  sees nothing built at 0.14.4 is now built by the next caller who sees a part
-  of the index. On 15,000 files, each with one of two labels, a question by a
+  sees nothing built at 0.14.4 is now built by the next question or `ss_find`
+  of a caller who sees a part of the index, or by the next `ss_folder_profile`
+  of any caller. On 15,000 files, each with one of two labels, a question by a
   holder of one of them goes from about 0.2 ms to about 22 ms, or
   `ss_folder_profile` from about 16 to about 38 ms. The sums are equal: the
   wait is moved and not saved.
@@ -42,9 +43,10 @@ no statistics table.
 No refusal of an index that is damaged when it is opened is lost (on an index
 where a later walk refuses, `ss_roots` counts as before and no table is left
 out). Lists that change under an open handle, which a host must never allow
-(`docs/generation-lifecycle.md`), are no longer read by `ss_roots`, so that
-call no longer refuses them, and a question that reads them still does. The
-natives were made again.
+(`docs/generation-lifecycle.md`), are read by fewer calls: `ss_roots` no longer
+reads them (except where a later walk refuses), and a question by one who sees
+nothing reads only those of its own words. Such a call no longer refuses a
+change in a list it does not read. The natives were made again.
 
 Tests: the NFC timing test takes its whole measurement up to three times and
 passes if one holds every bound; no bound moved. It is not shown to cure the
