@@ -2268,16 +2268,17 @@ class MendsMarks(unittest.TestCase):
 class MendsLayers(unittest.TestCase):
     def test_the_guards_50_are_spaced_by_identifier_and_not_by_place_in_the_index(self):
         sampled = {i * 61 // 50 for i in range(50)}
-        # identifiers run against the places: rank n stands at place 60 - n
-        read = next(n for n in sorted(sampled) if 60 - n not in sampled)
-        unread = next(n for n in range(61) if n not in sampled and 60 - n in sampled)
-        for near_at, passes in ((read, True), (unread, False)):
-            chunks = [chunk(f"k{60 - place:03d}",
-                            f"river shore u{place}" if 60 - place == near_at else f"shore u{place}a u{place}b river")
-                      for place in range(61)]
+        # a mixed order: the passage at a place has identifier rank 37 x place mod 61,
+        # so that neither the order of places nor that order turned round is the identifiers'
+        ranks = [37 * place % 61 for place in range(61)]
+        self.assertEqual(sorted(ranks), list(range(61)))
+        for near_at in range(61):
+            chunks = [chunk(f"k{rank:03d}",
+                            f"river shore u{place}" if rank == near_at else f"shore u{place}a u{place}b river")
+                      for place, rank in enumerate(ranks)]
             model = script.Model(chunks + [chunk("zz", "river bank")] + pads_bc(200))
             found = script.guard(model, script.ordered_of(model), "shore", {"river"}, 1)
-            self.assertEqual(found, (passes, 50), near_at)
+            self.assertEqual(found, (near_at in sampled, 50), near_at)
 
     def test_a_words_own_group_is_no_other_word(self):
         chunks = [chunk("a", "bank shore"), chunk("b", "shore leave"), chunk("d", "banks river"), *pads_bc()]
