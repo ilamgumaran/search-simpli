@@ -144,7 +144,7 @@ fn keepEveryWalk(handle: *abi.Handle) void {
     handle.engine.lexical_index.dictionary.?.later_walk_refuses = true;
 }
 
-const Call = enum { status, roots, roots_keys, roots_two, question, question_keys, question_two, question_most, filename_keys, both, named_keys, question_gone, find, find_keys, find_early, vector_keys, question_last, roots_named, roots_named_keys, roots_gone, roots_gone_keys, roots_empty, roots_empty_keys, question_first, roots_open_gone, roots_side, roots_gone_zed };
+const Call = enum { status, roots, roots_keys, roots_two, question, question_keys, question_two, question_most, filename_keys, both, named_keys, question_gone, find, find_keys, find_early, vector_keys, question_last, roots_named, roots_named_keys, roots_gone, roots_gone_keys, roots_empty, roots_empty_keys, question_first, roots_open_gone, roots_side, roots_gone_zed, roots_zed, roots_side_keys, question_middle, roots_keys_zed, roots_both, roots_named_zed, roots_empty_zed };
 
 /// The labels of `Shape.many` but "l18", which the fixture meets last: the
 /// one set past the 64 a handle keeps.
@@ -183,9 +183,16 @@ fn ask(a: std.mem.Allocator, handle: *abi.Handle, call: Call) ![]const u8 {
         .roots_empty_keys => abi.ss_roots(handle, "{\"roots\":[],\"principal_labels\":[\"keys\"]}"),
         .roots_open_gone => abi.ss_roots(handle, "{\"roots\":[\"open\",\"gone\"]}"),
         .roots_side => abi.ss_roots(handle, "{\"roots\":[\"side\"]}"),
+        .roots_side_keys => abi.ss_roots(handle, "{\"roots\":[\"side\"],\"principal_labels\":[\"keys\"]}"),
+        .roots_zed => abi.ss_roots(handle, "{\"principal_labels\":[\"zed\"]}"),
+        .roots_keys_zed => abi.ss_roots(handle, "{\"principal_labels\":[\"keys\",\"zed\"]}"),
+        .roots_both => abi.ss_roots(handle, "{\"roots\":[\"open\",\"side\"]}"),
+        .roots_named_zed => abi.ss_roots(handle, "{\"roots\":[\"open\"],\"principal_labels\":[\"zed\"]}"),
+        .roots_empty_zed => abi.ss_roots(handle, "{\"roots\":[],\"principal_labels\":[\"zed\"]}"),
         // "zed": a label no file of `split` requires.
         .roots_gone_zed => abi.ss_roots(handle, "{\"roots\":[\"gone\"],\"principal_labels\":[\"zed\"]}"),
         .question_first => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"lexical\",\"principal_labels\":[\"a\"]}"),
+        .question_middle => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"lexical\",\"principal_labels\":[\"b\"]}"),
         .vector_keys => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"vector\",\"principal_labels\":[\"keys\"]}"),
         .find_early => abi.ss_find(handle, "{\"query\":\"brindle\",\"principal_labels\":[\"keys\"]}"),
         .find_keys => abi.ss_find(handle, "{\"query\":\"" ++ last_word ++ "\",\"principal_labels\":[\"keys\"]}"),
@@ -193,6 +200,26 @@ fn ask(a: std.mem.Allocator, handle: *abi.Handle, call: Call) ![]const u8 {
     const json = answer orelse return a.dupe(u8, std.mem.span(abi.ss_last_error()));
     defer abi.ss_free(json);
     return a.dupe(u8, std.mem.span(json));
+}
+
+/// How the answer of `call` begins. A refusal begins with "ss_", and no
+/// error object begins as one of these.
+fn answerStart(call: Call) []const u8 {
+    return switch (call) {
+        .status => "{\"ready\":",
+        .find, .find_keys, .find_early => "{\"request\":{\"query\":",
+        .question, .question_keys, .question_two, .question_most, .question_gone, .question_last, .question_first, .question_middle, .filename_keys, .both, .named_keys, .vector_keys => "{\"tool\":\"search_knowledge\",",
+        .roots, .roots_keys, .roots_two, .roots_named, .roots_named_keys, .roots_gone, .roots_gone_keys, .roots_empty, .roots_empty_keys, .roots_open_gone, .roots_side, .roots_gone_zed, .roots_zed, .roots_side_keys, .roots_keys_zed, .roots_both, .roots_named_zed, .roots_empty_zed => "{\"request\":{\"roots\":",
+    };
+}
+
+/// Asks a call for what it leaves on the handle: it must be answered, not
+/// refused, or what is checked after it says nothing.
+fn expectAnswered(a: std.mem.Allocator, handle: *abi.Handle, call: Call) !void {
+    const got = try ask(a, handle, call);
+    if (std.mem.startsWith(u8, got, answerStart(call))) return;
+    std.debug.print("{s}: {s}\n", .{ @tagName(call), got });
+    return error.TestUnexpectedResult;
 }
 
 /// Orders of a handle's calls: each kind first at least once, and a status
@@ -457,12 +484,12 @@ test "S6-T78: past the statistics' label sets a status counts by bits after a qu
     var bits = service.status_bit_walks;
     const early = try ask(a, before, .status);
     try std.testing.expectEqual(bits + 1, service.status_bit_walks);
-    _ = try ask(a, after, .question);
+    try expectAnswered(a, after, .question);
     try std.testing.expect(after.folder.loadedStatistics().?.exact_documents.len != 0);
     bits = service.status_bit_walks;
     const late = try ask(a, after, .status);
     try std.testing.expectEqual(bits + 1, service.status_bit_walks);
-    _ = try ask(a, walking, .question);
+    try expectAnswered(a, walking, .question);
     bits = service.status_bit_walks;
     try std.testing.expectEqualStrings(try ask(a, walking, .status), late);
     try std.testing.expectEqualStrings(early, late);
@@ -486,11 +513,11 @@ test "S6-T78: a request that hides nothing builds no statistics table" {
         else
             &.{ .find_keys, .question_keys, .filename_keys, .named_keys };
         for (calls) |call| {
-            _ = try ask(a, handle, call);
+            try expectAnswered(a, handle, call);
             try std.testing.expect(!hasTable(handle));
         }
         if (shape == .none) continue;
-        _ = try ask(a, handle, .question);
+        try expectAnswered(a, handle, .question);
         // S6-T79: where every file requires a label, one with none sees no
         // passage and no table is built for that question either.
         try std.testing.expectEqual(shape == .tenth, hasTable(handle));
@@ -509,7 +536,7 @@ test "S6-T78: a request that does not hold every label builds the table" {
             if (call == .question_most and shape != .many) continue;
             const handle = try f.open();
             defer abi.ss_close(handle);
-            _ = try ask(a, handle, call);
+            try expectAnswered(a, handle, call);
             // S6-T79: where every file requires "keys", a request without it
             // sees no passage and builds none.
             const sees_nothing = shape == .every and (call == .question or call == .question_two or call == .find);
@@ -585,8 +612,8 @@ test "S6-T78: index_status under named roots and labels is that of a handle that
             defer abi.ss_close(walking);
             keepEveryWalk(walking);
             if (asked) {
-                _ = try ask(a, handle, .question);
-                _ = try ask(a, walking, .question);
+                try expectAnswered(a, handle, .question);
+                try expectAnswered(a, walking, .question);
             }
             for (requests, 0..) |request, n| {
                 const expected = try statusOf(a, walking, request);
@@ -708,7 +735,7 @@ test "S6-T79: `roots` over a partly hidden scope walks no list" {
         for ([_]bool{ false, true }) |asked| {
             const handle = try f.open();
             defer abi.ss_close(handle);
-            if (asked) _ = try ask(a, handle, .question_keys);
+            if (asked) try expectAnswered(a, handle, .question_keys);
             const walks = service.status_list_walks;
             const visible = scope.visible_walks;
             for ([_]Call{ .roots, .roots_keys, .roots_two, .roots }) |call| {
@@ -760,25 +787,31 @@ test "S6-T80: `roots` that leaves a root out refuses a refusing index" {
     const a = f.arena.allocator();
     const section = try lexicalSection(&f);
     try damage(&f, std.mem.lastIndexOf(u8, section.bytes, last_word[1..]).? + 2, 0xff);
-    const handle = try f.open();
-    defer abi.ss_close(handle);
-    try std.testing.expect(handle.engine.lexical_index.laterWalkRefuses());
     // An unknown root, no root at all and one root of the two, each by one
     // with no label and by one who holds every label; then an unknown root
-    // beside a known one, the second root alone, and an unknown root by one
-    // whose label no file requires.
-    for ([_]Call{ .roots_gone, .roots_gone_keys, .roots_empty, .roots_empty_keys, .roots_named, .roots_named_keys, .roots_open_gone, .roots_side, .roots_gone_zed }) |call| {
-        const got = try ask(a, handle, call);
-        if (!std.mem.eql(u8, got, "ss_roots: SS_ERR_INTERNAL: InvalidTerm")) {
-            std.debug.print("{s}: {s}\n", .{ @tagName(call), got });
-            return error.TestUnexpectedResult;
+    // beside a known one, the second root alone, an unknown root by one whose
+    // label no file requires, and (S6-T85) that one with no root named, with a
+    // known root named and with an empty list, and both known roots named. Each
+    // is asked twice on a handle of its own: as its first call and after a
+    // refusal.
+    for ([_]Call{ .roots_gone, .roots_gone_keys, .roots_empty, .roots_empty_keys, .roots_named, .roots_named_keys, .roots_open_gone, .roots_side, .roots_gone_zed, .roots_zed, .roots_named_zed, .roots_both, .roots_empty_zed }) |call| {
+        const handle = try f.open();
+        defer abi.ss_close(handle);
+        try std.testing.expect(handle.engine.lexical_index.laterWalkRefuses());
+        for (0..2) |time| {
+            const got = try ask(a, handle, call);
+            if (!std.mem.eql(u8, got, "ss_roots: SS_ERR_INTERNAL: InvalidTerm")) {
+                std.debug.print("{s}, time {d}: {s}\n", .{ @tagName(call), time, got });
+                return error.TestUnexpectedResult;
+            }
         }
     }
 }
 
 /// Publishes a generation that adds one file waiting to be indexed to each of
-/// `roots`, in the shape `split`, and to `keyed` one that requires "keys".
-fn wait(f: *Fixture, roots: []const []const u8, keyed: []const u8) !void {
+/// `roots`, in the shape `split`, and to each of `keyed` one that requires
+/// "keys", and to `both` one that requires "keys" and "zed".
+fn wait(f: *Fixture, roots: []const []const u8, keyed: []const []const u8, both: []const u8) !void {
     const a = f.arena.allocator();
     var request = std.ArrayList(u8).empty;
     try request.appendSlice(a, "{\"roots\":[{\"root_id\":\"open\",\"kind\":\"host\"},{\"root_id\":\"side\",\"kind\":\"host\"}],\"changes\":[");
@@ -786,7 +819,9 @@ fn wait(f: *Fixture, roots: []const []const u8, keyed: []const u8) !void {
         if (i != 0) try request.append(a, ',');
         try request.print(a, "{{\"op\":\"pending\",\"root_id\":\"{s}\",\"path\":\"wait{d}.txt\",\"size\":7}}", .{ root, i });
     }
-    try request.print(a, ",{{\"op\":\"pending\",\"root_id\":\"{s}\",\"path\":\"hidden.txt\",\"size\":7,\"required_labels\":[\"keys\"]}}]}}", .{keyed});
+    for (keyed) |root| try request.print(a, ",{{\"op\":\"pending\",\"root_id\":\"{s}\",\"path\":\"hidden.txt\",\"size\":7,\"required_labels\":[\"keys\"]}}", .{root});
+    try request.print(a, ",{{\"op\":\"pending\",\"root_id\":\"{s}\",\"path\":\"both.txt\",\"size\":7,\"required_labels\":[\"keys\",\"zed\"]}}", .{both});
+    try request.appendSlice(a, "]}");
     switch (try apply.applyChanges(a, io, f.out, request.items, .{ .filename_index = true })) {
         .ok => {},
         .failed => |failure| {
@@ -800,27 +835,54 @@ test "S6-T80: `roots` counts the files waiting in each root" {
     var f: Fixture = undefined;
     try f.init(.split);
     defer f.deinit();
-    try wait(&f, &.{ "open", "side", "open" }, "side");
+    try wait(&f, &.{ "open", "side", "open" }, &.{ "open", "side" }, "open");
     const a = f.arena.allocator();
-    // The file in "side" that requires "keys" is counted for its holder alone.
-    const callers = [_]struct { call: Call, side: usize }{
-        .{ .call = .roots, .side = 1 },
-        .{ .call = .roots_keys, .side = 2 },
+    // In each root one waiting file requires "keys" and is counted for its
+    // holder alone; in "open" one more requires "keys" and "zed" and is counted
+    // for a holder of both alone. Null: the root is not named and the answer
+    // leaves it out.
+    const callers = [_]struct { call: Call, open: ?usize, side: ?usize }{
+        .{ .call = .roots, .open = 2, .side = 1 },
+        .{ .call = .roots_zed, .open = 2, .side = 1 },
+        .{ .call = .roots_keys, .open = 3, .side = 2 },
+        .{ .call = .roots_keys_zed, .open = 4, .side = 2 },
+        .{ .call = .roots_named, .open = 2, .side = null },
+        .{ .call = .roots_named_keys, .open = 3, .side = null },
+        .{ .call = .roots_side, .open = null, .side = 1 },
+        .{ .call = .roots_side_keys, .open = null, .side = 2 },
+        .{ .call = .roots_both, .open = 2, .side = 1 },
     };
-    // As a handle's first call, and after a question.
-    for ([_]bool{ false, true }) |asked| {
+    // As a handle's first call, after a status, after a question that builds
+    // the table, and after one by a holder of every label of an indexed file,
+    // which builds none.
+    for ([_]?Call{ null, .status, .question, .question_keys }) |before| {
         for (callers) |caller| {
+            errdefer std.debug.print("{s} after {s}\n", .{ @tagName(caller.call), if (before) |call| @tagName(call) else "no question" });
             const handle = try f.open();
             defer abi.ss_close(handle);
-            if (asked) _ = try ask(a, handle, .question);
-            const got = try ask(a, handle, caller.call);
-            const Answer = struct { roots: []const struct { root_id: []const u8, pending: usize } };
-            const answer = try std.json.parseFromSliceLeaky(Answer, a, got, .{ .ignore_unknown_fields = true });
-            try std.testing.expectEqual(@as(usize, 2), answer.roots.len);
-            try std.testing.expectEqualStrings("open", answer.roots[0].root_id);
-            try std.testing.expectEqual(@as(usize, 2), answer.roots[0].pending);
-            try std.testing.expectEqualStrings("side", answer.roots[1].root_id);
-            try std.testing.expectEqual(caller.side, answer.roots[1].pending);
+            if (before) |call| {
+                try expectAnswered(a, handle, call);
+                try std.testing.expectEqual(call == .question, hasTable(handle));
+            }
+            // Asked twice: the second answer counts as the first.
+            for (0..2) |time| {
+                errdefer std.debug.print("time {d}\n", .{time});
+                const got = try ask(a, handle, caller.call);
+                const Answer = struct { roots: []const struct { root_id: []const u8, pending: usize } };
+                const answer = try std.json.parseFromSliceLeaky(Answer, a, got, .{ .ignore_unknown_fields = true });
+                var listed: usize = 0;
+                for ([_]struct { root_id: []const u8, pending: ?usize }{
+                    .{ .root_id = "open", .pending = caller.open },
+                    .{ .root_id = "side", .pending = caller.side },
+                }) |root| {
+                    const pending = root.pending orelse continue;
+                    try std.testing.expect(listed < answer.roots.len);
+                    try std.testing.expectEqualStrings(root.root_id, answer.roots[listed].root_id);
+                    try std.testing.expectEqual(pending, answer.roots[listed].pending);
+                    listed += 1;
+                }
+                try std.testing.expectEqual(listed, answer.roots.len);
+            }
         }
     }
 }
@@ -836,7 +898,7 @@ test "S6-T79: a status after `roots` of the default scope counts once" {
     const expected = try ask(a, walking, .status);
     const handle = try f.open();
     defer abi.ss_close(handle);
-    _ = try ask(a, handle, .roots);
+    try expectAnswered(a, handle, .roots);
     try std.testing.expect(handle.folder.defaultCounts() == null);
     const walks = service.status_list_walks;
     try std.testing.expectEqualStrings(expected, try ask(a, handle, .status));
@@ -887,6 +949,9 @@ test "S6-T79: the table is built where the label sets cannot say a request sees 
         // S6-T80: of the set met first, so every set is asked, not the last
         // one alone.
         .{ .shape = .sets, .call = .question_first },
+        // S6-T85: of the set met second, so one between the first and the
+        // last is asked too.
+        .{ .shape = .sets, .call = .question_middle },
     };
     for (cases) |case| {
         var f: Fixture = undefined;
@@ -921,7 +986,7 @@ test "S6-T79: a question by one who sees no passage does not wait on a busy hand
     defer abi.ss_close(handle);
     // A question by one who sees every record: the label sets and the title
     // field are loaded, no table.
-    _ = try ask(a, handle, .question_keys);
+    try expectAnswered(a, handle, .question_keys);
     try std.testing.expect(!hasTable(handle));
 
     // The lock a first `find` holds while it loads, held by the test.
