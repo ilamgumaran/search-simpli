@@ -622,7 +622,7 @@ pub const KeyMap = struct {
                 return s.terms[i];
             }
         };
-        return deriveWith(allocator, scratch, terms.len, Terms{ .terms = terms }, Terms.at);
+        return deriveWith(allocator, scratch, terms.len, Terms{ .terms = terms }, Terms.at, null);
     }
 
     /// The query side's map (ruling 10): over the whole body dictionary and
@@ -632,31 +632,52 @@ pub const KeyMap = struct {
         // S6-T48: the body terms are read in order, once each, by a cursor
         // (an encoded dictionary has no array to index); the title terms
         // after them are looked up one by one in the same buffer.
+        // S6-T89: a title term is keyed first, and looked up only when its
+        // key differs (a term equal to its key is dropped either way). A
+        // lookup starts from the block table the open built; the cursor adds
+        // the offsets up as it goes. Where the two disagree (a dictionary
+        // changed under an open handle) a lookup may refuse what the walk
+        // passed, so every title term is then looked up, as before.
         const Terms = struct {
             index: postings.Index,
             field: ?*const title_field.Field,
             cursor: postings.IndexCursor,
             text: []u8,
+            off_table: bool = false,
             fn at(s: *@This(), i: usize) Error!?[]const u8 {
-                if (i < s.index.termCount()) return (try s.cursor.next()).?.term;
+                if (i < s.index.termCount()) {
+                    if (s.index.dictionary) |d| if (i % postings.dictionary_block_terms == 0) {
+                        const block = d.blocks[i / postings.dictionary_block_terms];
+                        if (s.cursor.encoded.at != block.entry_at or s.cursor.encoded.coded_at != block.coded_at) s.off_table = true;
+                    };
+                    return (try s.cursor.next()).?.term;
+                }
                 const f = s.field.?;
                 const bytes = f.termBytes(f.terms[i - s.index.termCount()]);
-                if ((try s.index.lookup(bytes, s.text)) != null) return null;
+                if (s.off_table and (try s.index.lookup(bytes, s.text)) != null) return null;
                 return bytes;
+            }
+            /// Of a term whose key differs: false for a title term the body
+            /// holds (the body's own entry stands for it).
+            fn keep(s: *@This(), i: usize, term: []const u8) Error!bool {
+                if (i < s.index.termCount() or s.off_table) return true;
+                return (try s.index.lookup(term, s.text)) == null;
             }
         };
         const titles = if (field) |f| f.terms.len else 0;
         const text = try index.allocTermBuffer(scratch);
         defer scratch.free(text);
         var terms = Terms{ .index = index, .field = field, .cursor = try index.cursorFrom(0, text), .text = text };
-        var map = try deriveWith(allocator, scratch, index.termCount() + titles, &terms, Terms.at);
+        var map = try deriveWith(allocator, scratch, index.termCount() + titles, &terms, Terms.at, Terms.keep);
         map.body_terms = @intCast(index.termCount());
         map.field = field;
         return map;
     }
 
     /// `derive` over `n` terms read by `termAt` (null: skip that number).
-    pub fn deriveWith(allocator: std.mem.Allocator, scratch: std.mem.Allocator, n_terms: usize, source: anytype, comptime termAt: fn (@TypeOf(source), usize) Error!?[]const u8) Error!KeyMap {
+    /// `keepAt`, when given, is asked of each term whose key differs from it
+    /// (false: leave it out).
+    pub fn deriveWith(allocator: std.mem.Allocator, scratch: std.mem.Allocator, n_terms: usize, source: anytype, comptime termAt: fn (@TypeOf(source), usize) Error!?[]const u8, comptime keepAt: ?fn (@TypeOf(source), usize, []const u8) Error!bool) Error!KeyMap {
         var keyer = Keyer.init(scratch);
         defer keyer.deinit();
         var buffer = std.ArrayList(u8).empty;
@@ -671,6 +692,7 @@ pub const KeyMap = struct {
             buffer.clearRetainingCapacity();
             try keyer.appendKey(term, &buffer);
             if (std.mem.eql(u8, buffer.items, term)) continue;
+            if (keepAt) |keep| if (!try keep(source, i, term)) continue;
             const start: u32 = @intCast(pool.items.len);
             try pool.appendSlice(scratch, buffer.items);
             try entries.append(scratch, .{ .start = start, .end = @intCast(pool.items.len), .term = @intCast(i) });
