@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.14.8 (S6-T88; contract 2.13.0 unchanged; patch: a question or `find` counts a term's documents when the term is first asked, not every term at the first call; no format or API change)
+
+For a request that hides some document, the first question or `find` of a handle
+used to build the whole statistics table, reading every list. It now makes the
+table's groups from the records, counts each term from its own list when the term
+is first asked, and keeps the count on the handle. The table is no larger than
+before. On an index as it was published, or damaged when it is opened, no answer
+and no refusal changes: 23,004 answers, 4,168 `status` and other calls over RPC
+and 48,913 outcomes on damaged indexes are those of 0.14.7.
+
+- **Who gains.** A caller who sees only a part, on a freshly opened handle. On a
+  Mac (`ReleaseFast`, invented files, one in ten hidden, medians), at 15,000 and
+  100,000 files: the first question 29.6 to 9.1 ms and 198 to 62 ms; the first
+  `find` of words 51 to 30 ms and 339 to 203 ms; 50 questions in a row 46 to
+  28 ms and 320 to 195 ms. The handle holds 1.6 instead of 2.1 MiB and 8.5
+  instead of 11.3 MiB after the first question.
+- **What moves: the first `status` after a question, once a handle.** 1.5 to
+  14 ms and 6.0 to 91 ms, which is what a `status` alone costs. The second is as
+  before. A `status` over a narrower scope (a root named, as RPC and MCP allow,
+  or a label held) builds the whole table that once: 1.6 to 15 ms and 6.3 to
+  95 ms, then as before.
+- **What moves: the first `profile` or `folder_profile` after a question,** by one
+  who sees a part, counts the other terms: `folder_profile` 34 to 48 ms and 209
+  to 297 ms.
+- **What moves: a later question of words not asked before** counts them then:
+  0.27 to 0.29 ms and 2.22 to 2.31 ms; the tenth question 0.15 to 0.17 ms and
+  1.68 to 1.78 ms.
+- **Where a call would refuse.** An index on which a later walk is known to
+  refuse is handled as before. A count that fails is the call's refusal.
+- **Where bytes change under an open handle, which a host must never do**
+  (`docs/generation-lifecycle.md`). The handle reads its lists at other times
+  than at 0.14.7, so later calls can differ:
+
+  | Call | 0.14.7 | 0.14.8 |
+  |---|---|---|
+  | first question of one who sees a part, a list it does not ask is bad | refuses | answers from the lists it asks |
+  | `status` after a question | reads the table, no list | reads lists; can refuse where it answered |
+  | `profile` or `folder_profile` after a question | reads the table | counts the rest then; can refuse where it answered |
+  | a term first asked after the change | counted before it | counted from the changed list; scores can differ, or the call refuses |
+
 ## 0.14.7 (S6-T86; contract 2.13.0 unchanged; patch: `profile` and `folder_profile` build no statistics table for a request that hides nothing; no format or API change)
 
 A request that may see every document now takes each term's document count from
