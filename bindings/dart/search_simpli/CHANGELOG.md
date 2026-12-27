@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.14.5 (S6-T79; contract 2.13.0 unchanged; patch: two walks left out after an open; no answer, format or API change)
+
+`ss_roots` no longer counts what it never wrote: the terms and postings of its
+scope. A question or `ss_find` by a principal whose labels see no passage builds
+no statistics table.
+
+- **Who gains.** A host that asks for the roots as one who sees part of the
+  index, then a question: the roots call reads no list. On a Mac, 15,000
+  invented files, two in three labelled, that call goes from about 14 ms to
+  under 1 ms before any table is built. And where every file requires a label,
+  the first question of a caller who holds none, after one by a caller who sees
+  everything, goes from about 20 ms to under 1 ms, once a handle.
+- **What is dearer.** Each later question of one who sees nothing is about 0.2
+  to 0.3 ms dearer than at 0.14.4, and a repeated `ss_find` about 0.2 ms: there
+  is no table to read from.
+- **Not covered; these behave as at 0.14.4.** A scope that sees nothing by the
+  roots it names; an index with a record that requires no label; records that
+  require more than 64 different label sets; an index where a later walk
+  refuses; and, on a handle where no earlier content query or `ss_find` was
+  allowed every root, a caller who lacks a root's own label. The first
+  `ss_find` of one who sees nothing still walks the position lists, about 32 ms
+  on the 15,000 files, as in every version. A status of the default scope
+  between a question and a question by one who sees less still walks the lists,
+  and that question builds the table after it, as at 0.14.4.
+
+No refusal of a damaged index is lost: on an index where a later walk refuses,
+`ss_roots` counts as before and no table is left out. The natives were made
+again.
+
+Tests: the NFC timing test takes its whole measurement up to three times and
+passes if one holds every bound; no bound moved. It is not shown to cure the
+failure seen on a hosted runner, which could not be made here.
+
 ## 0.14.4 (S6-T78; contract 2.13.0 unchanged; patch: the work of the first calls after an open; no answer, format or API change)
 
 **The calls right after `ss_open` read the lists less often.** Four changes:
