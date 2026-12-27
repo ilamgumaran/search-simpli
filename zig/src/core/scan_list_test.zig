@@ -113,17 +113,33 @@ test "S6-T84: findFrom takes the file in step only where the whole path is the s
         "notes/2026-note-00001-minutes.md",  "notes/2026-note-00002-minutes.md",
         "notes/2026-note-00003-minutes.mda", "notes/2026-note-00003-minutes.mdb",
     };
-    const asked = alike ++ [_][]const u8{ "notes/2026-note-00000-minutes.md", "notes/2026-note-00004-minutes.md", "notes/2026-note-00003-minutes.mdc" };
+    // S6-T85: equal lengths that differ only near the start, with the last 16 bytes and more alike.
+    const early = [_][]const u8{ "q1/shared/weekly-minutes.md", "q2/shared/weekly-minutes.md" };
+    // S6-T85: equal lengths past 64 bytes that differ only in the last byte.
+    const long = "notes/a-rather-long-folder-name-for-invented-minutes/2026-note-00007.md";
+    comptime std.debug.assert(long.len > 64);
+    const late = [_][]const u8{ long ++ "a", long ++ "b" };
+    const Case = struct { held: []const []const u8, others: []const []const u8 };
+    // Beside the held paths: one before them, one after them, one not held.
+    const cases = [_]Case{
+        .{ .held = &alike, .others = &.{ "notes/2026-note-00000-minutes.md", "notes/2026-note-00004-minutes.md", "notes/2026-note-00003-minutes.mdc" } },
+        .{ .held = &early, .others = &.{ "q0/shared/weekly-minutes.md", "q4/shared/weekly-minutes.md", "q3/shared/weekly-minutes.md" } },
+        .{ .held = &late, .others = &.{ long ++ "0", long ++ "d", long ++ "c" } },
+    };
     for ([_]Layout{ .v1_indexed, .v1_plain, .v2 }) |layout| {
-        const section = try sectionHolding(arena, layout, &alike);
-        // So that the checkpoints are compared somewhere.
-        if (layout == .v1_indexed) try testing.expect(section.find(alike[0]).?.checkpoints.len > 0);
-        for (asked) |path| {
-            for (0..alike.len + 1) |start| {
-                var next: usize = start;
-                const want = section.find(path);
-                try expectSameEntry(want, section.findFrom(path, &next));
-                try testing.expectEqual(if (want) |w| w.position + 1 else start, next);
+        for (cases) |case| {
+            const section = try sectionHolding(arena, layout, case.held);
+            // So that the checkpoints are compared somewhere.
+            if (layout == .v1_indexed) try testing.expect(section.find(case.held[0]).?.checkpoints.len > 0);
+            for ([_][]const []const u8{ case.held, case.others }) |asked| {
+                for (asked) |path| {
+                    for (0..case.held.len + 1) |start| {
+                        var next: usize = start;
+                        const want = section.find(path);
+                        try expectSameEntry(want, section.findFrom(path, &next));
+                        try testing.expectEqual(if (want) |w| w.position + 1 else start, next);
+                    }
+                }
             }
         }
     }
