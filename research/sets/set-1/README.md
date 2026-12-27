@@ -10,7 +10,7 @@ Two or more ways of putting passages in order for a question will be compared on
 
 **So, until the set is frozen, do not open:**
 
-- the page of the trial (HYP-9 in the research track), nor the table in `research/README.md` that leads to it;
+- the page of the trial (HYP-9 in the research track) or HYP-7b beside it, nor the table in `research/README.md` that leads to it;
 - the vision's open questions and reviews, and the task files of series S8, which speak of it;
 - the search engine's code or its scoring scripts;
 - the other writer's part, or any pull request that adds it, before both parts are in.
