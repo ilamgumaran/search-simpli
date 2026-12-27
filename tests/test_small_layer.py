@@ -1,4 +1,4 @@
-"""S8-T36: `scripts/research/small_layer.py` (HYP-8) on invented passages.
+"""S8-T36 and S8-T37: `scripts/research/small_layer.py` (HYP-8) on invented passages.
 
 The fence on random lists, lambda 0, the page's worked example, a hidden file, a
 planted text, words with digits, A and D twice and in another order, RM3 by
@@ -1287,6 +1287,1111 @@ class Command(unittest.TestCase):
             code, _o, err = self.call(*argv)
             self.assertEqual(code, 1)
             self.assertIn(what, err)
+
+
+# ================================================================ B, C and C0 (S8-T37)
+
+def one_each(*texts, start=0):
+    """One passage a file."""
+    return [chunk(f"n{start + k:04d}", text) for k, text in enumerate(texts)]
+
+
+def learned(chunks, width=1, labels=()):
+    return script.learn_b(script.Model(chunks, labels), width)
+
+
+def near(table, word, weight="count"):
+    return [(t, round(square, 10)) for t, square, _two in table["tables"][weight].get(word, ())]
+
+
+def handmade(entries, width=(1, 4)):
+    """Tables as `learn_b` gives them, from {word: [(neighbour, cosine)]}."""
+    table = {word: [[t, a * a, False] for t, a in found] for word, found in entries.items()}
+    return {w: {"w": w, "dictionary": 100, "tables": {weight: table for weight in ("count", "ppmi")}} for w in width}
+
+
+def pads_bc(count=30):
+    return [chunk(f"y{k:04d}", f"yy{k}one yy{k}two") for k in range(count)]
+
+
+def b_extras(chunks, question, tables, k=2, width=1, f=0.4, on="on"):
+    """(model, {identifier: extra} of the registered guard, of the narrower one, the layer's figures)."""
+    model = script.Model(chunks)
+    today = model.today(question)
+    cover, weights, holds = script.cover_of(model, today.words, today.groups)
+    combo = (k, width, "count", f, on)
+    out = script.layer_b(model, today, holds, weights, script.blocked_of(model, today, set()), tables, [combo])
+    named = {model.ids[a]: v for a, v in out["x"][combo][0].items()}
+    narrow = None if combo not in out["near"] else {model.ids[a]: v for a, v in out["near"][combo][0].items()}
+    return model, named, narrow, {"read": out["read"][combo], "ties": out["ties"][combo], "weights": weights}
+
+
+class Contexts(unittest.TestCase):
+    """What B counts."""
+
+    def count(self, chunks, width, word, side, neighbour):
+        model = script.Model(chunks)
+        words = sorted({w for c in chunks for w in core.tokenize(c["text"])}, key=lambda w: w.encode("utf-8"))
+        rank = {w: n for n, w in enumerate(words)}
+        counts, span = script.context_counts(script.ordered_of(model), width, set(rank.values()), rank)
+        return counts.get(rank[word] * span + 2 * rank[neighbour] + (side == "R"), 0)
+
+    def test_a_context_counts_once_for_a_file_however_often(self):
+        chunks = one_each("plim aa plim aa plim aa", "plim aa zz", "plim bb")
+        self.assertEqual(self.count(chunks, 1, "plim", "R", "aa"), 2)
+        two_passages = [held("p1", "plim aa one", "a.md", 1), held("p2", "plim aa two", "a.md", 2),
+                        held("p3", "plim aa three", "b.md", 1)]
+        self.assertEqual(self.count(two_passages, 1, "plim", "R", "aa"), 2)
+
+    def test_the_side_and_the_width(self):
+        chunks = one_each("aa bb cc dd ee ff plim gg")
+        self.assertEqual(self.count(chunks, 1, "plim", "L", "ff"), 1)
+        self.assertEqual(self.count(chunks, 1, "plim", "R", "ff"), 0)
+        self.assertEqual(self.count(chunks, 1, "plim", "R", "gg"), 1)
+        self.assertEqual(self.count(chunks, 1, "plim", "L", "ee"), 0)
+        self.assertEqual(self.count(chunks, 4, "plim", "L", "cc"), 1)
+        self.assertEqual(self.count(chunks, 4, "plim", "L", "bb"), 0)
+
+    def test_no_context_crosses_from_one_passage_into_the_next(self):
+        chunks = [held("p1", "plim aa", "a.md", 1), held("p2", "bb cc", "a.md", 2)]
+        self.assertEqual(self.count(chunks, 4, "plim", "R", "bb"), 0)
+
+    def base(self):
+        return one_each(*(f"{w} {n}" for w in ("plim", "vorn") for n in ("aa", "bb", "cc")),
+                        "plim aa k1", "mm nn") + pads_bc()
+
+    def test_a_copy_of_a_file_teaches_nothing_whichever_identifier_is_lower(self):
+        before = learned(self.base())
+        self.assertTrue(near(before, "plim"))
+        for ident in ("0000", "zzzz"):
+            self.assertEqual(learned(self.base() + [chunk(ident, "plim aa k1")]), before, ident)
+
+    def test_the_same_words_in_another_order_are_another_text(self):
+        chunks = self.base()
+        self.assertEqual(self.count(chunks, 1, "plim", "R", "aa"), 2)
+        self.assertEqual(self.count(chunks + [chunk("0000", "k1 plim aa")], 1, "plim", "R", "aa"), 3)
+
+    def test_a_file_inside_another_files_set_adds_nothing(self):
+        both = [held("d1", "plim aa one", "d.md", 1), held("d2", "plim aa two", "d.md", 2)]
+        self.assertEqual(self.count(both + [chunk("e", "plim aa one")], 1, "plim", "R", "aa"), 1)
+
+    def test_a_hidden_file_changes_no_neighbour(self):
+        hidden = [chunk(f"h{k}", f"vorn zorch{k % 2} qq plim zorch", labels=("secret",)) for k in range(6)]
+        seen = learned(self.base())
+        self.assertEqual(learned(self.base() + hidden), seen)
+        self.assertNotEqual(learned(self.base() + hidden, labels=("secret",)), seen)
+
+    def test_the_same_files_in_another_order_give_the_same_table(self):
+        chunks = self.base()
+        other = list(chunks)
+        random.Random(5).shuffle(other)
+        for width in (1, 4):
+            first, second = learned(chunks, width), learned(other, width)
+            self.assertEqual(json.dumps(first, sort_keys=True), json.dumps(second, sort_keys=True))
+        self.assertEqual(json.dumps(script.learn_b(script.Model(chunks), 4, 3), sort_keys=True),
+                         json.dumps(learned(chunks, 4), sort_keys=True))
+        # six words equally alike: which 4 are kept may not hang on the order of the passages
+        words = ["plim", "zeta", "beta", "gama", "delt", "kapp", "iota"]
+        chunks = one_each(*(f"{w} {n} own{i}{w}" for w in words for i, n in enumerate(("aa", "bb", "cc")))) + pads_bc()
+        for held_ in (chunks, list(reversed(chunks))):
+            self.assertEqual([t for t, _ in near(learned(held_), "plim")], ["beta", "delt", "gama", "iota"])
+
+
+class Limits(unittest.TestCase):
+    def library(self, **held_by):
+        """One passage a file, "<word> aa|bb ..." so that the words share contexts."""
+        texts = []
+        for word, files in held_by.items():
+            texts += [f"{word} {'aa' if k % 2 else 'bb'} own{word}{k}" for k in range(files)]
+        return one_each(*texts)
+
+    def test_a_word_needs_3_files(self):
+        table = learned(self.library(plim=3, vorn=3, quor=2) + pads_bc())
+        self.assertEqual([t for t, _ in near(table, "plim")], ["vorn"])
+        self.assertEqual(near(table, "quor"), [])
+
+    def test_and_at_most_10_or_a_tenth_of_all(self):
+        table = learned(self.library(plim=10, vorn=10, quor=11) + pads_bc())
+        self.assertEqual([t for t, _ in near(table, "plim")], ["vorn"])
+        self.assertEqual(near(table, "quor"), [])
+        # 200 files: a tenth is 20
+        table = learned(self.library(plim=20, vorn=20, quor=21) + pads_bc(139))
+        self.assertEqual(table["files"], 200)
+        self.assertEqual([t for t, _ in near(table, "plim")], ["vorn"])
+        self.assertEqual(near(table, "quor"), [])
+
+    def test_a_words_200_commonest_contexts(self):
+        span = 1000
+        counts = {code: 1 for code in range(201)}
+        counts[200] = 2
+        table, _skipped = script.cut_table(counts, span)
+        codes = [c for c, _n in table[0]]
+        self.assertEqual(len(codes), 200)
+        self.assertEqual(codes, [*range(199), 200])         # the commonest, then the smallest
+
+    def test_on_a_tie_the_smaller_neighbour_and_left_before_right(self):
+        span = 1000
+        counts = {code: 3 for code in range(199)}
+        counts.update({402: 1, 401: 1, 400: 1})            # 400, 401: left and right of neighbour 200
+        table, _skipped = script.cut_table(counts, span)
+        self.assertEqual([c for c, _n in table[0]][-1], 400)
+
+    def test_a_context_of_more_than_1000_words_is_skipped_before_the_200_are_taken(self):
+        span = 10000
+        counts = {u * span + 7: 5 for u in range(1001)}     # crowded: 1,001 words
+        counts.update({u * span + 8: 5 for u in range(1000)})
+        counts.update({code: 1 for code in range(100, 300)})   # word 0: 200 more
+        table, skipped = script.cut_table(counts, span)
+        self.assertEqual(skipped, 1)
+        codes = [c for c, _n in table[0]]
+        self.assertEqual(len(codes), 200)
+        self.assertNotIn(7, codes)
+        self.assertIn(8, codes)
+        self.assertIn(298, codes)                           # taken in the place the crowded one left
+        self.assertNotIn(1, table.get(1000, []))
+
+
+class Likeness(unittest.TestCase):
+    def test_the_cosine_by_hand(self):
+        chunks = one_each("plim aa k1", "plim aa k2", "plim bb k3", "vorn aa k4", "vorn bb k5", "vorn cc k6") \
+            + pads_bc()
+        table = learned(chunks)
+        # plim: R:aa 2, R:bb 1; vorn: R:aa 1, R:bb 1, R:cc 1
+        self.assertEqual(dict(near(table, "plim"))["vorn"], round(9 / (5 * 3), 10))
+        self.assertEqual(script.taken(table["tables"]["count"], "plim", 4, 0.8), [])
+        self.assertEqual(len(script.taken(table["tables"]["count"], "plim", 4, 0.6)), 1)
+
+    def test_one_context_in_common_is_not_enough(self):
+        self.assertEqual(script.neighbours_of({0: [(1, 3), (2, 1)], 1: [(1, 3), (4, 1)]}, 1), [])
+        found = script.neighbours_of({0: [(1, 3), (2, 1)], 1: [(1, 3), (2, 1)]}, 1)
+        self.assertEqual(found, [(0, [(-1.0, 1)]), (1, [(-1.0, 0)])])
+
+    def test_ppmi_by_hand_on_the_cut_table(self):
+        table = {0: [(10, 2), (11, 1)], 1: [(10, 1), (11, 1), (12, 1)], 2: [(12, 5)]}
+        got = script.weighed(table, "ppmi")
+        self.assertEqual(got[0], [(10, math.log(22 / 9)), (11, math.log(11 / 6))])
+        self.assertEqual(got[1], [(10, math.log(11 / 9)), (11, math.log(11 / 6))])   # 12 weighs nothing
+        self.assertEqual(got[2], [(12, math.log(55 / 30))])
+        self.assertIs(script.weighed(table, "count"), table)
+        a, b = dict(got[0]), dict(got[1])
+        dot = a[10] * b[10] + a[11] * b[11]
+        expected = dot * dot / (math.fsum(v * v for v in a.values()) * math.fsum(v * v for v in b.values()))
+        found = dict(script.neighbours_of(got, 1))
+        self.assertAlmostEqual(-found[0][0][0], expected)
+
+    def test_a_context_that_weighs_nothing_joins_nothing(self):
+        # 0 and 1 share the contexts 10 and 12, but 12 weighs nothing in one of them
+        table = {0: [(10, 2), (12, 1)], 1: [(10, 1), (11, 1), (12, 1)], 2: [(12, 5)]}
+        self.assertTrue(script.neighbours_of(table, 1))
+        self.assertEqual(script.neighbours_of(script.weighed(table, "ppmi"), 1), [])
+
+    def test_k_f_and_the_tie_by_bytes(self):
+        words = ["plim", "zeta", "beta", "älfa", "gama", "delt"]
+        chunks = one_each(*(f"{w} {n} own{i}{w}" for i, n in enumerate(("aa", "bb", "cc")) for w in words)) + pads_bc()
+        table = learned(list(reversed(chunks)))
+        self.assertEqual([t for t, _ in near(table, "plim")], ["beta", "delt", "gama", "zeta"])   # älfa: C3 A4
+        held_ = table["tables"]["count"]
+        self.assertEqual([r[0] for r in script.taken(held_, "plim", 2, 0.4)], ["beta", "delt"])
+        self.assertEqual(len(script.taken(held_, "plim", 4, 0.6)), 4)
+        mixed = {"q": [["a", 0.36, False], ["b", 0.35, False], ["c", 0.16, False]]}
+        self.assertEqual([r[0] for r in script.taken(mixed, "q", 4, 0.6)], ["a"])
+        self.assertEqual([r[0] for r in script.taken(mixed, "q", 4, 0.4)], ["a", "b", "c"])
+
+    def test_a_cosine_of_exactly_the_smallest_f_is_kept(self):
+        a = [(1, 1), (2, 1), (3, 1), (4, 1), (5, 1)]
+        b = [(1, 1), (2, 1), (6, 1), (7, 1), (8, 1)]
+        found = dict(script.neighbours_of({0: a, 1: b}, 1))
+        self.assertEqual(len(found[0]), 1)
+        self.assertEqual(len(script.taken({"q": [["t", -found[0][0][0], False]]}, "q", 1, 0.4)), 1)
+
+    def test_the_ties_taught_by_two_files(self):
+        texts = ["plim aa plim bb", "vorn aa vorn bb", "plim cc", "plim dd", "vorn ee", "vorn ff"]
+        table = learned(one_each(*texts) + pads_bc())
+        self.assertEqual(table["tables"]["count"]["plim"], [["vorn", table["tables"]["count"]["plim"][0][1], True]])
+        more = texts + ["plim aa xx", "plim gg"]
+        table = learned(one_each(*more) + pads_bc())
+        self.assertFalse(table["tables"]["count"]["plim"][0][2])
+
+
+class Guard(unittest.TestCase):
+    TIES = {"bank": [("shore", 0.8), ("lender", 0.7)]}
+
+    def library(self):
+        return [chunk("a", "river shore"), chunk("b", "shore leave"), chunk("c", "loan lender"),
+                chunk("d", "river bank"), *pads_bc()]
+
+    def test_river_bank_takes_shore_and_not_lender(self):
+        model, extras, narrow, out = b_extras(self.library(), "river bank", handmade(self.TIES))
+        self.assertEqual(set(extras), {"a", "b"})          # `shore leave` gains: the page's wide guard
+        self.assertEqual(set(narrow), {"a"})               # the narrower one asks it of the passage
+        self.assertEqual(out["read"], 1)                   # `shore`: one passage holds both; `lender`: none
+        self.assertEqual(out["ties"], [1, 0])
+        at = model.ids.index("a")
+        self.assertAlmostEqual(extras["a"], out["weights"]["bank"] * min(1.0, 0.8 * model.part("shore", {})[at]))
+
+    def test_a_question_of_one_word_gets_nothing(self):
+        _m, extras, narrow, out = b_extras(self.library(), "bank", handmade(self.TIES))
+        self.assertEqual((extras, narrow, out["read"]), ({}, {}, 0))
+        _m, extras, narrow, _o = b_extras(self.library(), "bank", handmade(self.TIES), on="off")
+        self.assertEqual((set(extras), narrow), ({"a", "b", "c"}, None))
+
+    def test_within_w_word_places_on_either_side(self):
+        for text, width, passes in (("river shore", 1, True), ("shore river", 1, True), ("river uu shore", 1, False),
+                                    ("river u1 u2 u3 shore", 4, True), ("river u1 u2 u3 u4 shore", 4, False),
+                                    ("shore u1 u2 u3 u4 river", 4, False)):
+            chunks = [chunk("a", text), chunk("b", "shore leave"), chunk("d", "river bank"), *pads_bc()]
+            _m, extras, _n, _o = b_extras(chunks, "river bank", handmade(self.TIES), width=width)
+            self.assertEqual("b" in extras, passes, (text, width))
+
+    def test_a_member_of_the_other_words_group_counts_as_the_word(self):
+        chunks = [chunk("a", "river shore"), chunk("b", "shore leave"), chunk("d", "river bank"), *pads_bc()]
+        _m, extras, narrow, _o = b_extras(chunks, "rivers bank", handmade(self.TIES))
+        self.assertEqual(set(extras), {"a", "b"})
+        self.assertEqual(set(narrow), {"a"})
+
+    def read_at_most_50(self, near_at):
+        """61 different texts hold both words; the one at place `near_at` holds them near."""
+        chunks = [chunk(f"k{k:03d}", f"shore u{k}a u{k}b river" if k != near_at else f"river shore u{k}")
+                  for k in range(61)]
+        chunks += [chunk(f"s{k:03d}", f"shore only{k}") for k in range(100)]
+        chunks += [chunk("zz", "river bank"), *pads_bc()]
+        chunks += [chunk("k999", "shore u0a u0b river")]           # a copy: not another text
+        model = script.Model(chunks)
+        return script.guard(model, script.ordered_of(model), "shore", {"river"}, 1)
+
+    def test_at_most_50_texts_are_read_and_the_guard_passes_only_on_one_read(self):
+        sampled = {i * 61 // 50 for i in range(50)}
+        unread = next(k for k in range(61) if k not in sampled)
+        read = max(sampled)
+        self.assertEqual(self.read_at_most_50(read), (True, 50))
+        self.assertEqual(self.read_at_most_50(unread), (False, 50))
+        self.assertEqual(self.read_at_most_50(-1), (False, 50))
+
+    def test_a_hidden_file_passes_no_guard(self):
+        chunks = [chunk("a", "river u1 u2 u3 u4 u5 shore"), chunk("h", "river shore", labels=("secret",)),
+                  chunk("b", "shore leave"), chunk("d", "river bank"), *pads_bc()]
+        _m, extras, _n, _o = b_extras(chunks, "river bank", handmade(self.TIES))
+        self.assertEqual(extras, {})
+
+    def test_no_word_of_the_question_stands_in_and_none_takes_its_place(self):
+        ties = {"bank": [("river", 0.9), ("shore", 0.8)]}
+        for k, wanted in ((1, set()), (2, {"a", "b"})):
+            _m, extras, _n, _o = b_extras(self.library(), "river bank", handmade(ties), k=k, on="off")
+            self.assertEqual(set(extras), wanted, k)
+        _m, extras, _n, _o = b_extras(self.library(), "river bank", handmade({"bank": [("rivers", 0.9)]}), on="off")
+        self.assertEqual(extras, {})
+
+    def test_a_word_brings_the_neighbours_of_its_own_form_alone(self):
+        ties = handmade({"bank": [("shore", 0.8)]})
+        _m, extras, _n, _o = b_extras(self.library(), "river banks", ties, on="off")
+        self.assertEqual(extras, {})
+        _m, extras, _n, _o = b_extras(self.library(), "river bank", ties, on="off")
+        self.assertTrue(extras)
+
+    def test_the_best_stand_in_and_never_the_sum(self):
+        chunks = [chunk("a", "shore lender"), chunk("d", "river bank"), *pads_bc()]
+        model, extras, _n, out = b_extras(chunks, "bank", handmade(self.TIES), on="off")
+        at = model.ids.index("a")
+        parts = (0.8 * model.part("shore", {})[at], 0.7 * model.part("lender", {})[at])
+        self.assertGreater(sum(parts), 1.0)
+        self.assertLess(max(parts), 1.0)
+        self.assertAlmostEqual(extras["a"], out["weights"]["bank"] * max(parts))
+
+    def test_nothing_gains_that_lacks_a_word_with_a_digit(self):
+        chunks = [chunk("a", "vorn alfa"), chunk("b", "vorn 12"), chunk("c", "plim 12"),
+                  chunk("e", "plimst 12"), chunk("f", "plimst"), *pads_bc()]
+        _m, extras, narrow, _o = b_extras(chunks, "plim 12", handmade({"plim": [("vorn", 0.9)]}), on="off")
+        self.assertEqual(set(extras), {"b"})
+        model = script.Model(chunks)
+        today = model.today("plim 12")
+        cover, weights, holds = script.cover_of(model, today.words, today.groups)
+        blocked = script.blocked_of(model, today, set())
+        found = script.layer_c(model, today, holds, weights, blocked, (), with_c=False)["x"][0][0]
+        self.assertEqual([model.ids[a] for a in found], ["e"])
+
+
+class Narrower(unittest.TestCase):
+    def test_the_narrower_guard_is_worked_on_the_same_extras_and_never_adds_one(self):
+        r = random.Random(2)
+        words = ["river", "bank", "shore", "leave", "lender", "loan", "uu", "vv"]
+        ties = handmade({"bank": [("shore", 0.8), ("lender", 0.7)], "river": [("loan", 0.6)]})
+        for _ in range(200):
+            chunks = [chunk(f"p{k}", " ".join(r.choice(words) for _ in range(5))) for k in range(8)]
+            _m, extras, narrow, _o = b_extras(chunks, "river bank", ties, width=1)
+            self.assertLessEqual(set(narrow), set(extras))
+            for ident, value in narrow.items():
+                self.assertLessEqual(value, extras[ident] + 1e-12)
+
+
+class Spelling(unittest.TestCase):
+    """C's three conditions and C0."""
+
+    def test_the_same_beginning(self):
+        self.assertTrue(script.same_beginning("international", "internal"))
+        self.assertTrue(script.same_beginning("abcxx", "abcyyyyyy"))       # 3 of 5
+        self.assertFalse(script.same_beginning("abcxxx", "abcyyyy"))       # 3 of 6
+        self.assertFalse(script.same_beginning("abx", "aby"))
+        self.assertFalse(script.same_beginning("ab", "ab"))
+
+    def test_a_letter_is_what_a_reader_sees_with_its_marks(self):
+        self.assertEqual(script.letters("கீதம்"), ["கீ", "த", "ம்"])
+        self.assertEqual(script.letters("a\u200db"), ["a\u200d", "b"])
+        # four characters are the same, but two letters
+        self.assertFalse(script.same_beginning("பாடலை", "பாடல்"))
+        self.assertTrue(script.same_beginning("பாடகர்", "பாடகன்"))
+
+    def test_the_10_in_most_passages_ties_by_bytes(self):
+        words = [f"plimma{c}" for c in "abcdefghijkl"]
+        texts = [w for w in words] + [words[11]] * 2 + [words[10]]
+        model = script.Model(one_each(*texts, "plimmax other") + pads_bc())
+        found, looked = script.spelled_alike(model, "plimmax", {"plimmax"})
+        self.assertEqual(looked, 13)
+        self.assertEqual(found, [words[11], words[10], *words[:8]])
+
+    def company_of_two(self):
+        """`international` and `internal` both stand beside `report` and `board`."""
+        texts = [f"{w} {beside} f{w}{k}" for w in ("international", "internal") for k, beside in
+                 enumerate(("report board", "report board", "report board"))]
+        return one_each(*texts) + pads_bc()
+
+    def layers(self, chunks, question, hs=(1, 3)):
+        model = script.Model(chunks)
+        today = model.today(question)
+        cover, weights, holds = script.cover_of(model, today.words, today.groups)
+        out = script.layer_c(model, today, holds, weights, script.blocked_of(model, today, set()), hs)
+        return model, {h: {model.ids[a] for a in out["x"][h][0]} for h in (0, *hs)}, out, weights
+
+    def test_c_on_international_and_internal(self):
+        model, found, out, weights = self.layers(self.company_of_two(), "international")
+        theirs = {model.ids[a] for a, _f in model.post["internal"]}
+        self.assertEqual(found[0], theirs)          # C0: the beginning alone
+        self.assertEqual(found[1], theirs)          # two shared: `report`, `board`
+        self.assertEqual(found[3], set())
+        self.assertEqual(out["ties"], {0: [1, 0], 1: [1, 0], 3: [0, 0]})
+        self.assertEqual(out["read"], 6)            # 3 passages for each word
+        at = next(a for a, _f in model.post["internal"])
+        self.assertAlmostEqual(out["x"][1][0][at], weights["international"] * min(1.0, model.part("internal", {})[at]))
+
+    def test_c0_is_the_same_without_the_third_condition_and_reads_nothing(self):
+        chunks = one_each("international aa", "international bb", "internal cc", "internal dd") + pads_bc()
+        _m, found, out, _w = self.layers(chunks, "international", (1,))
+        self.assertTrue(found[0])
+        self.assertEqual(found[1], set())
+        model = script.Model(chunks)
+        today = model.today("international")
+        cover, weights, holds = script.cover_of(model, today.words, today.groups)
+        alone = script.layer_c(model, today, holds, weights, set(), (), with_c=False)
+        self.assertEqual((alone["read"], alone["x"][0]), (0, out["x"][0]))
+
+    def test_one_group_and_the_words_of_the_question_do_not_stand_in(self):
+        chunks = one_each("plimber one", "plimbers two", "plimbing three") + pads_bc()
+        model, found, _o, _w = self.layers(chunks, "plimber", ())
+        self.assertEqual({model.chunks[model.ids.index(i)]["text"] for i in found[0]}, {"plimbing three"})
+        model, found, _o, _w = self.layers(chunks, "plimber plimbing", ())
+        self.assertEqual(found[0], set())
+
+    def test_the_20_strongest_and_both_words_left_out(self):
+        chunks = one_each("internationa one", "internal two") + pads_bc()
+        lead = [f"w{k:02d}" for k in range(19)]
+
+        def company(model, word, groups, leave, size):
+            if word == "internal":
+                return lead + ["shared_at_20", "shared_at_21"], 2
+            return ["internal", *lead, "shared_at_20", "shared_at_21"], 1
+
+        def shared(at_least):
+            with mock.patch.object(script, "company", company):
+                _m, found, _o, _w = self.layers(chunks, "internationa", (at_least,))
+            return bool(found[at_least])
+
+        self.assertTrue(shared(20))            # `internal` left out, the 20th of q's is the 20th of t's
+        self.assertFalse(shared(21))           # the 21st of either is not looked at
+
+    def test_the_strongest_are_by_the_share_and_not_by_share_times_weight(self):
+        held_ = ([f"plim common rare q{k}u" for k in range(8)] + ["plim common q8u", "plim q9u"]
+                 + [f"common c{k}u" for k in range(81)])
+        model = script.Model(one_each(*held_) + pads_bc(900))
+        found, read = script.company(model, "plim", {}, {"plim"}, 200)
+        self.assertEqual((found, read), (["common", "rare"], 10))
+        ranked, _ = script.stand_ins(model, "plim", {}, {"plim"}, (2,), ("share",))
+        self.assertEqual([t for _v, t, _a, _n in ranked[2, "share"]], ["rare", "common"])
+
+    def test_50_passages_hold_the_stand_in_itself(self):
+        chunks = [chunk(f"q{k:03d}", f"plimmat aa q{k}u") for k in range(3)]
+        chunks += [chunk(f"t{k:03d}", f"plimmer aa t{k}u") for k in range(60)]
+        chunks += [chunk(f"v{k:03d}", f"plimmers v{k}u") for k in range(70)]
+        _m, _f, out, _w = self.layers(chunks + pads_bc(1000), "plimmat", (1,))
+        # 3 of the question's word; 50 of each of the two beginnings, each for itself
+        self.assertEqual(out["read"], 3 + 50 + 50)
+
+
+class FenceBC(unittest.TestCase):
+    def test_no_passage_inside_moves_under_b_or_c(self):
+        r = random.Random(12)
+        words = ["river", "bank", "shore", "banker", "riverine", "shores", "lender", "loan", "uu", "vv"]
+        tables = handmade({"bank": [("shore", 0.9), ("lender", 0.8)], "river": [("loan", 0.7), ("uu", 0.5)]})
+        moved = 0
+        for _ in range(150):
+            chunks = [chunk(f"p{k:02d}", " ".join(r.choice(words) for _ in range(r.randint(1, 5))))
+                      for k in range(12)]
+            model = script.Model(chunks)
+            today = model.today("river bank")
+            for name, setting in (("B", {"K": 2, "w": 1, "weight": "count", "f": 0.4, "guard": "on"}),
+                                  ("B", {"K": 4, "w": 4, "weight": "ppmi", "f": 0.4, "guard": "off"}),
+                                  ("C", {"h": 1}), ("C0", {})):
+                for c in (1.0, 0.5):
+                    cover, _b, x, _e, _n, _c = script.extras_bc(model, today, name, setting, tables)
+                    inside = script.inside_of(cover, c)
+                    # extras far above any score: the fence holds whatever they are
+                    full = script.joined_full(today.order, today.scores, model.ids,
+                                              {a: 50.0 * v for a, v in x.items()}, inside)
+                    moved += full != today.order
+                    for n, at in enumerate(today.order):
+                        if at in inside:
+                            self.assertEqual(full[n], at)
+        self.assertGreater(moved, 50)
+
+
+class Grid(unittest.TestCase):
+    def test_the_settings_of_the_page(self):
+        rows = script.settings_bc(script.GRID_BC)
+        self.assertEqual({k: len(rows[k]) for k in ("B", "C", "C0", "B-near", "B-unfenced")},
+                         {"B": 288, "C": 18, "C0": 9, "B-near": 144, "B-unfenced": 96})
+        self.assertEqual(rows["B"][0], {"lambda": 0.3, "K": 2, "w": 1, "weight": "count", "f": 0.4, "guard": "on",
+                                        "c": 1.0})
+
+    def library(self):
+        r = random.Random(21)
+        stock = ["river", "bank", "shore", "banks", "bankside", "leave", "loan", "lender", "flood", "boat", "mill"]
+        return [chunk(f"p{k:02d}", " ".join(r.choice(stock) for _ in range(6))) for k in range(40)] + pads_bc()
+
+    def test_every_setting_is_the_list_of_its_own_setting(self):
+        chunks = self.library()
+        model = script.Model(chunks)
+        tables = {w: script.learn_b(model, w) for w in (1, 4)}
+        question = script.Question("tamil", "q", "river bank",
+                                   lambda row: (2 if "shore" in row["content"] else None, ""))
+        question.mark(script.judge_rows(model))
+        record = script.evaluate_bc(model, question, script.GRID_BC, tables)
+        settings = script.settings_bc(script.GRID_BC)
+        self.assertTrue(all(v is not None for family in record["values"].values() for v in family))
+        r = random.Random(4)
+        for family in ("B", "C", "C0", "B-near"):
+            for n in r.sample(range(len(settings[family])), 9):
+                setting = settings[family][n]
+                today = model.today(question.text)
+                name = "B" if family == "B-near" else family
+                cover, _b, x, _e, near_, _c = script.extras_bc(model, today, name, setting, tables)
+                x = near_[0] if family == "B-near" else x
+                listed = script.joined_full(today.order, today.scores, model.ids,
+                                            {a: setting["lambda"] * v for a, v in x.items()},
+                                            script.inside_of(cover, setting["c"]))[:10]
+                self.assertEqual(record["values"][family][n], script.ndcg(listed, question.worth), (family, setting))
+
+    def test_the_long_lists_begin_as_the_ten_and_the_times(self):
+        model = script.Model(self.library())
+        tables = {w: script.learn_b(model, w) for w in (1, 4)}
+        question = script.Question("tamil", "q", "river bank", lambda row: (2 if "shore" in row["content"] else None,
+                                                                          ""))
+        question.mark(script.judge_rows(model))
+        chosen = CHOSEN_BC
+        grid = script.judge_grid_bc(chosen)
+        record = script.evaluate_bc(model, question, grid, tables)
+        record["shown"], _t = script.shown_record_bc(model, question, chosen, tables)
+        self.assertEqual(script.disagreements_bc(record, grid), 0)
+        self.assertIn("B-near", record["shown"])
+        record["shown"]["C0-alone"]["ndcg10"] += 0.25
+        self.assertEqual(script.disagreements_bc(record, grid), 1)
+
+
+CHOSEN_BC = {"B": {"setting": {"lambda": 0.5, "K": 2, "w": 1, "weight": "count", "f": 0.4, "guard": "on", "c": 0.75}},
+             "C": {"setting": {"lambda": 0.5, "h": 1, "c": 0.75}},
+             "C0": {"setting": {"lambda": 0.5, "c": 0.75}}}
+
+
+def judged_bc(b=None, c=None, c0=None, page=None, chosen_rm3=None, reads=None, own=None, shares=None, near_=None):
+    """`marks_bc` on invented results; as `judged`, today 0.5 everywhere."""
+    def of(value, name, k):
+        value = 0.0 if value is None else value
+        value = value.get(name, 0.0) if isinstance(value, dict) else value
+        return value[k] if isinstance(value, list) else value
+
+    sizes = {name: 20 for name in SETS}
+    for value in (b, c, c0, page, chosen_rm3):
+        if isinstance(value, dict):
+            sizes.update({name: len(v) for name, v in value.items() if isinstance(v, list)})
+    records, first = [], {}
+    for name in SETS:
+        for k in range(sizes[name]):
+            key = (name, f"{name}{k}")
+            first[key] = {"answered": True, "today": 0.5,
+                          "rm3": {script.PAGE_FORM_LABEL: 0.5 + of(page, name, k),
+                                  script.CHOSEN_LABEL: 0.5 + of(chosen_rm3, name, k)}}
+            read = 0 if reads is None else reads[len(records)]
+            records.append({"set": name, "q": key[1], "answered": True, "today": 0.5,
+                            "read": {"B|2|1|count|0.4|on": read, "C": read}, "looked": [],
+                            "values": {"B": [0.5 + of(b, name, k)], "C": [0.5 + of(c, name, k)],
+                                       "C0": [0.5 + of(c0, name, k)], "B-near": [0.5 + of(near_, name, k)]}})
+    clean = {half: dict(CLEAN) for half in ("choosing", "judging")}
+    own = {name: (own or {}).get(name, clean) for name in script.SECOND}
+    shares = shares or {name: {"of_reference": 0.01, "of_engine": 0.02} for name in SETS}
+    return script.marks_bc(records, first, own, shares)
+
+
+def marks_of(name, **given):
+    return judged_bc(**given)["candidates"][name]["marks"]
+
+
+class MarksBC(unittest.TestCase):
+    def test_the_gain_and_no_set_below(self):
+        for name, key in (("B", "b"), ("C", "c")):
+            self.assertTrue(marks_of(name, **{key: 0.01})["gain"])
+            self.assertFalse(marks_of(name, **{key: 0.0099})["gain"])
+            self.assertTrue(marks_of(name, **{key: {"text": 0.04, "commerce": 0.04, "tamil": -0.005}})["gain"])
+            self.assertFalse(marks_of(name, **{key: {"text": 0.04, "commerce": 0.04, "tamil": -0.006}})["gain"])
+        swung = {name: [0.2] * 6 + [-0.17] * 6 for name in SETS}
+        self.assertFalse(marks_of("B", b=swung)["gain"])
+
+    def test_more_than_both_forms_of_rm3(self):
+        self.assertTrue(marks_of("B", b=0.03, page=0.01, chosen_rm3=0.02)["against_rival"])
+        for page, chosen in ((0.03, 0.0), (0.0, 0.03), (0.04, 0.01), (0.01, 0.04)):
+            self.assertFalse(marks_of("B", b=0.03, page=page, chosen_rm3=chosen)["against_rival"], (page, chosen))
+
+    def test_c_is_held_against_c0(self):
+        self.assertTrue(marks_of("C", c=0.03, c0=0.02)["against_c0"])
+        self.assertFalse(marks_of("C", c=0.03, c0=0.03)["against_c0"])
+        self.assertFalse(marks_of("C", c=0.02, c0=0.03)["against_c0"])
+        self.assertNotIn("against_c0", marks_of("B", b=0.03))
+
+    def test_the_narrower_guard_reaches_no_mark(self):
+        a, b = judged_bc(b=0.02, near_=0.0), judged_bc(b=0.02, near_=0.4)
+        self.assertEqual(a, b)
+
+    def test_a_breach_on_either_half_fails_its_mark(self):
+        for half in ("choosing", "judging"):
+            for count, mark in (("right_lost_a_place", "own_words"), ("lost_complete", "own_words"),
+                                ("gained_though_blocked", "never_widened")):
+                broken = {"choosing": dict(CLEAN), "judging": dict(CLEAN)}
+                broken[half][count] = 1
+                for name in script.SECOND:
+                    found = marks_of(name, own={name: broken})
+                    self.assertEqual((found["own_words"], found["never_widened"]),
+                                     (mark != "own_words", mark != "never_widened"), (name, half, count))
+
+    def harm(self, rises, falls, lost=0, size=99):
+        text = [0.4] * rises + [-0.4] * falls + [-0.5] * lost
+        flat = {"text": text + [0.0] * (size - len(text)), "commerce": [0.0] * size, "tamil": [0.0] * size}
+        return marks_of("B", b=flat)["harm"]
+
+    def test_the_harm(self):
+        self.assertTrue(self.harm(10, 5))
+        self.assertFalse(self.harm(11, 6))
+        self.assertTrue(self.harm(20, 0, lost=2))
+        self.assertFalse(self.harm(20, 0, lost=3))
+
+    def test_the_work_is_600_passages_for_19_in_20(self):
+        flat = {name: [0.0] * n for name, n in (("text", 40), ("commerce", 30), ("tamil", 30))}
+        for name in ("B", "C"):
+            self.assertTrue(marks_of(name, b=flat, reads=[600] * 95 + [601] * 5)["work"])
+            self.assertFalse(marks_of(name, b=flat, reads=[600] * 94 + [601] * 6)["work"])
+        self.assertTrue(marks_of("C0", b=flat, reads=[900] * 100)["work"])
+
+    def test_the_bytes(self):
+        def shares(reference, engine):
+            return {name: {"of_reference": reference if name == "text" else 0.0,
+                           "of_engine": engine if name == "text" else 0.0} for name in SETS}
+        self.assertIs(marks_of("B", shares=shares(0.05, 0.05))["bytes"], True)
+        self.assertIs(marks_of("B", shares=shares(0.051, 0.06))["bytes"], False)
+        self.assertEqual(marks_of("B", shares=shares(0.04, 0.06))["bytes"], script.UNRULED)
+        self.assertIs(marks_of("C", shares=shares(0.9, 0.9))["bytes"], True)
+        none = {name: {"of_reference": 0.04, "of_engine": None} for name in SETS}
+        self.assertIs(marks_of("B", shares=none)["bytes"], True)
+
+    def test_the_bytes_of_a_table(self):
+        held_ = {1: {"w": 1, "dictionary": 10, "tables": {"count": {"a": [["b", 0.5, False], ["c", 0.2, False]],
+                                                                     "b": [["a", 0.5, False]]}}}}
+        setting = {"w": 1, "weight": "count", "K": 4, "f": 0.6}
+        self.assertEqual(script.table_bytes(held_, setting), 5 * 2 + 4 * 11)
+        self.assertEqual(script.table_bytes(held_, {**setting, "f": 0.4}), 5 * 3 + 4 * 11)
+        self.assertEqual(script.table_bytes(held_, {**setting, "f": 0.4, "K": 1}), 5 * 2 + 4 * 11)
+
+
+class FirstRecords(unittest.TestCase):
+    def write(self, folder, value):
+        path = Path(folder) / "records.json"
+        path.write_text(json.dumps(value), encoding="utf-8")
+        return path, script.hashlib.sha256(path.read_bytes()).hexdigest()
+
+    def value(self, a=0.1, today=0.5, grouped=(0.6, 0.7)):
+        return {"records": [{"set": "tamil", "q": "ab", "answered": True, "today": today,
+                             "values": {"A": [a], "D": [a], "RM3-title-grouped": list(grouped),
+                                        "RM3-words-raw": [0.0, 0.0]}}]}
+
+    def test_the_digest(self):
+        self.assertEqual(script.FIRST_RECORDS[:8], "1d58ed49")
+        self.assertEqual(len(script.FIRST_RECORDS), 64)
+        with tempfile.TemporaryDirectory() as scratch:
+            path, digest = self.write(scratch, self.value())
+            with self.assertRaises(script.Refused):
+                script.first_records(path)
+            with mock.patch.object(script, "FIRST_RECORDS", digest):
+                found = script.first_records(path)
+        self.assertEqual(found, {("tamil", "ab"): {"answered": True, "today": 0.5, "rm3": {
+            script.PAGE_FORM_LABEL: 0.6, script.CHOSEN_LABEL: 0.7}}})
+
+    def test_nothing_else_is_taken_and_one_row_serves_both(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            path, digest = self.write(scratch, self.value(a=0.9, grouped=(0.6,)))
+            with mock.patch.object(script, "FIRST_RECORDS", digest):
+                found = script.first_records(path)
+        self.assertEqual(set(found["tamil", "ab"]), {"answered", "today", "rm3"})
+        self.assertEqual(set(found["tamil", "ab"]["rm3"].values()), {0.6})
+
+    def test_today_worked_anew_must_be_the_first_runs(self):
+        first = {("tamil", "ab"): {"answered": True, "today": 0.5}, ("text", "cd"): {"answered": False,
+                                                                                  "today": None}}
+        records = [{"set": "tamil", "q": "ab", "answered": True, "today": 0.5},
+                   {"set": "text", "q": "cd", "answered": False, "today": None}]
+        script.check_today(records, first)
+        for wrong in ([records[0]], records + [dict(records[0], q="ee")], records + [records[0]],
+                      [dict(records[0], today=0.5000001), records[1]]):
+            with self.assertRaises(script.Refused):
+                script.check_today(wrong, first)
+
+
+class CountLineB(unittest.TestCase):
+    def test_what_b_can_hope_for(self):
+        def figures_of(chunks, question="plim"):
+            model = script.Model(chunks)
+            q = script.Question("tamil", "q", question, lambda row: (2 if row["path"] == "r.md" else None, ""))
+            q.mark(script.judge_rows(model))
+            return script.count_question(model, q)
+
+        right = chunk("r", "glarn zorch")
+        three = one_each("plim aa", "plim bb", "plim cc") + [right]
+        self.assertEqual(figures_of(three)["b_can_hope"], True)
+        self.assertEqual(figures_of(three)["b_can_hope_own_form"], True)
+        self.assertEqual(figures_of(three[1:])["b_can_hope"], False)
+        copies = one_each("plim aa", "plim aa", "plim bb") + [right]
+        self.assertEqual(figures_of(copies)["b_can_hope"], False)
+        orders = one_each("plim aa", "aa plim", "plim bb") + [right]
+        self.assertEqual(figures_of(orders)["b_can_hope"], True)
+        grouped = one_each("plim aa", "plims bb", "plims cc") + [right]
+        self.assertEqual((figures_of(grouped)["b_can_hope"], figures_of(grouped)["b_can_hope_own_form"]),
+                         (True, False))
+
+
+class CommandBC(unittest.TestCase):
+    """learn, choose-bc, merge-bc, judge-bc and cost on invented sets."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.scratch = tempfile.TemporaryDirectory()
+        cls.tmp = Path(cls.scratch.name).resolve()
+        cls.commerce, cls.tamil, cls.stock = invented_sets(cls.tmp)
+        cls.judgments, load_text = invented_text(cls.tmp, cls.stock)
+        cls.patch = mock.patch.object(script.lists, "load_text", load_text)
+        cls.patch.start()
+        cls.work, cls.tables = cls.tmp / "work", cls.tmp / "tables"
+        cls.base = ["--work", cls.work, "--commerce", cls.commerce, "--tamil", cls.tamil, "--judgments", cls.judgments]
+        cls.said = ""
+        for name in SETS:
+            code, _o, err = cls.call("prepare", *cls.base, "--set", name)
+            assert code == 0, err
+            for width in (1, 4):
+                code, _o, err = cls.call("learn", "--work", cls.work, "--set", name, "--w", width, "--processes", 2,
+                                         "--out", cls.tables / f"b-{name}-w{width}.json")
+                assert code == 0, err
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.patch.stop()
+        cls.scratch.cleanup()
+
+    call = classmethod(Command.call.__func__)
+
+    def first_run(self):
+        """The first run's records, made up for the invented sets."""
+        records = []
+        for name, folder in (("text", None), ("commerce", self.commerce), ("tamil", self.tamil)):
+            _files, questions = script.load_questions(name, folder, self.judgments)
+            _index, model = script.load_model(self.work, name)
+            rows = script.judge_rows(model)
+            for q in questions:
+                if script.half_of(name, q.q) != "judging":
+                    continue
+                q.mark(rows)
+                today = model.today(q.text)
+                value = script.ndcg(today.order, q.worth) if q.worth else None
+                records.append({"set": name, "q": q.q, "answered": bool(q.worth), "today": value,
+                                "values": {"A": [0.25], "D": [0.25], "RM3-title-grouped": [value or 0.0] * 2}})
+        path = self.tmp / "first.json"
+        path.write_text(json.dumps({"records": records}), encoding="utf-8")
+        return path, records
+
+    def test_the_whole_way(self):
+        parts = self.tmp / "parts"
+        for part in (1, 2):
+            code, _o, err = self.call("choose-bc", *self.base, "--tables", self.tables, "--part", part, "--of", 2,
+                                      "--processes", 2, "--out", parts)
+            self.assertEqual(code, 0, err)
+        for part in (1, 2):
+            value = json.loads((parts / f"choose-bc-{part}-of-2.json").read_text())
+            self.assertTrue(all(r["q"][0] in "01234567" for r in value["records"]))
+        chosen = self.tmp / "chosen-bc.json"
+        code, _o, err = self.call("merge-bc", "--parts", parts, "--out", chosen)
+        self.assertEqual(code, 0, err)
+        value = json.loads(chosen.read_text())
+        self.assertEqual({k: len(value["every"][k]) for k in ("B", "C", "C0")}, {"B": 288, "C": 18, "C0": 9})
+        self.assertEqual(set(value["chosen"]), {"B", "C", "C0"})
+        self.assertEqual(len(value["tables"]), 6)
+        for family in ("B", "C", "C0"):
+            self.assertIn(value["chosen"][family]["setting"]["c"], (1.0, 0.75, 0.5))
+
+        first, records = self.first_run()
+        digest = script.hashlib.sha256(first.read_bytes()).hexdigest()
+        out = self.tmp / "judged.json"
+        judge = ["judge-bc", *self.base, "--tables", self.tables, "--chosen", chosen, "--first", first, "--out", out]
+
+        def refused(argv, what):
+            with mock.patch.object(script, "evaluate_bc", side_effect=AssertionError("ranked")):
+                code, _o, err = self.call(*argv)
+            self.assertEqual(code, 1)
+            self.assertIn(what, err)
+
+        with mock.patch.object(script, "FIRST_RECORDS", digest):
+            refused(judge, "--judging-run")
+            refused(["choose-bc", *self.base, "--tables", self.tables, "--part", 1, "--of", 1, "--half", "judging",
+                     "--out", self.tmp / "j"], "--judging-run")
+            altered = self.tmp / "altered.json"
+            altered.write_text(json.dumps({**value, "half": "judging"}), encoding="utf-8")
+            refused([*judge[:-5], altered, "--first", first, "--out", out, "--judging-run"], "choosing half")
+            other = self.tmp / "other-tables.json"
+            other.write_text(json.dumps({**value, "tables": {}}), encoding="utf-8")
+            refused([*judge[:-5], other, "--first", first, "--out", out, "--judging-run"], "tables")
+        refused([*judge, "--judging-run"], "another digest")        # the real digest
+        self.assertFalse(out.exists())
+
+        moved = json.loads(first.read_text())
+        next(r for r in moved["records"] if r["answered"])["today"] += 0.001
+        changed = self.tmp / "moved.json"
+        changed.write_text(json.dumps(moved), encoding="utf-8")
+        with mock.patch.object(script, "FIRST_RECORDS", script.hashlib.sha256(changed.read_bytes()).hexdigest()):
+            code, _o, err = self.call(*judge[:-3], changed, "--out", self.tmp / "stopped.json", "--judging-run",
+                                      "--processes", 1)
+        self.assertEqual(code, 1)
+        self.assertIn("no mark is written", err)
+        self.assertTrue((self.tmp / "stopped.json.records.json").exists())
+        self.assertFalse((self.tmp / "stopped.json.marks.json").exists())
+        self.assertFalse((self.tmp / "stopped.json").exists())
+
+        with mock.patch.object(script, "FIRST_RECORDS", digest):
+            code, printed, err = self.call(*judge, "--judging-run", "--processes", 2)
+        self.assertEqual(code, 0, err)
+        run = json.loads(out.read_text())
+        kept = json.loads((self.tmp / "judged.json.records.json").read_text())
+        marks = json.loads((self.tmp / "judged.json.marks.json").read_text())
+        self.assertEqual(run["records"], kept["records"])
+        self.assertEqual(run["candidates"], marks["candidates"])
+        self.assertEqual(sorted(r["q"] for r in run["records"]), sorted(r["q"] for r in records))
+        self.assertNotIn('"records"', printed)
+        self.assertEqual(run["lists_that_disagree_with_the_scoring"], 0)
+        self.assertEqual(set(run["candidates"]), {"B", "C", "C0"})
+        for name in ("B", "C", "C0"):
+            self.assertEqual(set(run["own_words_by_half"][name]), {"choosing", "judging"})
+            answered = [r for r in run["records"] if r["answered"]]
+            by = [math.fsum(r["values"][name][0] - r["today"] for r in answered if r["set"] == s)
+                  / sum(1 for r in answered if r["set"] == s) for s in SETS]
+            self.assertAlmostEqual(run["candidates"][name]["mean"], math.fsum(by) / 3)
+            for form in ("", "-unfenced", "-alone", "-apart", "-place"):
+                self.assertIn(name + form, run["shown"]["lists"])
+        self.assertEqual(run["table_bytes"]["tamil"]["of_engine"], None)
+        self.assertEqual(run["first_records_sha256"], digest)
+        self.assertTrue(run["halves_changed_over"]["note"].startswith("Shown and never judged"))
+        self.assertTrue((self.tmp / "judged.json.every-setting.json").exists())
+        with mock.patch.object(script, "FIRST_RECORDS", digest):
+            refused([*judge, "--judging-run"], "exists")
+        written = self.said + "".join(f.read_text() for f in [chosen, out, *parts.glob("*.json"),
+                                                              *self.tmp.glob("judged.json.*")])
+        for secret in [*self.stock, "zqx-", "drimmel", "product-", str(self.tmp)]:
+            self.assertNotIn(secret, written.lower())
+        self.assertEqual(identifiers_in(written), set())
+
+    def test_parts_made_with_other_tables_or_of_another_half_are_refused(self):
+        parts = self.tmp / "parts-to-alter"
+        for part in (1, 2):
+            code, _o, err = self.call("choose-bc", *self.base, "--tables", self.tables, "--part", part, "--of", 2,
+                                      "--processes", 2, "--out", parts)
+            self.assertEqual(code, 0, err)
+        code, _o, err = self.call("merge-bc", "--parts", parts, "--out", self.tmp / "as-made.json")
+        self.assertEqual(code, 0, err)
+        for name, key, other in (("other-tables", "tables", {}), ("other-half", "half", "judging")):
+            folder = self.tmp / name
+            folder.mkdir()
+            for part in (1, 2):
+                value = json.loads((parts / f"choose-bc-{part}-of-2.json").read_text())
+                if part == 2:
+                    value[key] = other
+                (folder / f"choose-bc-{part}-of-2.json").write_text(json.dumps(value), encoding="utf-8")
+            code, _o, err = self.call("merge-bc", "--parts", folder, "--out", self.tmp / f"{name}.json")
+            self.assertEqual(code, 1, name)
+            self.assertIn("not one whole run", err)
+            self.assertFalse((self.tmp / f"{name}.json").exists())
+
+    def test_the_cost_holds_b(self):
+        out_file = self.tmp / "cost.json"
+        code, _o, err = self.call("cost", "--work", self.work, "--set", "tamil", "--out", out_file)
+        self.assertEqual(code, 0, err)
+        value = json.loads(out_file.read_text())["B"]
+        self.assertEqual(set(value["by_width"]), {"1", "4"})
+        self.assertGreater(value["by_width"]["1"]["add_one_file_seconds"], 0)
+        self.assertGreater(value["peak_resident_bytes"], 1000000)
+
+
+# ---- the faults the Test found no test for (S8-T37 ruling 20)
+
+class MendsSecondRun(unittest.TestCase):
+    """`judge_run_bc` with the rankings stood in for: which settings, halves and
+    order. The stood-in figures hang on the settings they are asked at."""
+
+    class Asked:
+        def __init__(self, set_name, q):
+            self.set, self.q = set_name, q
+
+    SWAPPED = {name: {"setting": {**CHOSEN_BC[name]["setting"], "lambda": 0.8}, "gain": 0.0, "by_set": {}}
+               for name in ("B", "C", "C0")}
+
+    def run_it(self):
+        # commerce takes its half from the second character of the digest, the others from the first
+        judging = [self.Asked(name, f"0f{k}" if name == "commerce" else f"f0{k}") for name in SETS for k in range(3)]
+        choosing = [self.Asked(name, f"00{k}") for name in SETS for k in range(2)]
+        assert {script.half_of(q.set, q.q) for q in judging} == {script.JUDGING}
+        assert {script.half_of(q.set, q.q) for q in choosing} == {script.CHOOSING}
+        first = {(q.set, q.q): {"answered": True, "today": 0.5,
+                                "rm3": {script.PAGE_FORM_LABEL: 0.5, script.CHOSEN_LABEL: 0.5}} for q in judging}
+        calls = []
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        out = Path(scratch.name) / "judged.json"
+
+        def asked(kind, questions, processes):
+            grid, chosen = script._SHARED["grid"], script._SHARED["chosen"]
+            calls.append({"kind": kind, "grid": grid, "halves": {script.half_of(q.set, q.q) for q in questions},
+                          "there": {w for w in ("records", "marks", "every-setting")
+                                    if script.beside(out, w).exists()}})
+            if kind == "own":
+                return [{"set": q.set, "half": script.half_of(q.set, q.q),
+                         "own": {name: dict(CLEAN) for name in script.SECOND}} for q in questions]
+            read = {"B|x": 0, "C": 0}
+            return [{"set": q.set, "q": q.q, "answered": True, "today": 0.5, "read": read,
+                     "values": {name: [0.5 + 0.1 * chosen[name[:2].rstrip("-")]["setting"]["lambda"]]
+                                for name in (*script.SECOND, "B-near")}} for q in questions]
+
+        shares = {name: {"of_reference": 0.01, "of_engine": 0.01} for name in SETS}
+        with mock.patch.object(script, "map_bc", asked), \
+                mock.patch.object(script, "merge_bc", lambda records, grid: {"chosen": self.SWAPPED}), \
+                mock.patch.object(script, "summary_bc", lambda records, chosen: {}), \
+                mock.patch.object(script, "disagreements_bc", lambda record, grid: 0), \
+                mock.patch.object(script, "family_means", lambda records, family, n: {s: 0.0 for s in SETS}), \
+                mock.patch.dict(script._SHARED, {"grid": None, "chosen": None}):
+            value = script.judge_run_bc(CHOSEN_BC, first, judging, choosing + judging, 1, out, shares)
+        return out, value, calls
+
+    def test_records_and_marks_are_made_at_the_chosen_settings_and_no_other(self):
+        out, value, calls = self.run_it()
+        records = json.loads(script.beside(out, "records").read_text())["records"]
+        marks = json.loads(script.beside(out, "marks").read_text())
+        self.assertEqual((calls[0]["kind"], calls[0]["grid"]), ("judge", script.judge_grid_bc(CHOSEN_BC)))
+        for name in script.SECOND:
+            expected = 0.1 * CHOSEN_BC[name]["setting"]["lambda"]
+            for held_ in (records, value["records"]):
+                self.assertEqual({round(r["values"][name][0] - 0.5, 9) for r in held_}, {round(expected, 9)})
+            for found in (marks, value):
+                self.assertAlmostEqual(found["candidates"][name]["mean"], expected)
+
+    def test_the_marks_are_on_disk_before_every_setting_is_ranked(self):
+        _out, _value, calls = self.run_it()
+        full = [c for c in calls if c["grid"] == script.GRID_BC]
+        self.assertEqual(len(full), 1)
+        self.assertEqual(full[0]["there"], {"records", "marks"})
+
+    def test_the_changed_over_settings_are_run_on_the_other_half(self):
+        _out, value, calls = self.run_it()
+        self.assertEqual(calls[-1]["grid"], script.judge_grid_bc(self.SWAPPED))
+        self.assertEqual(calls[-1]["halves"], {script.CHOOSING})
+        self.assertEqual(value["halves_changed_over"]["questions_run"], 6)
+
+
+class MendsMarks(unittest.TestCase):
+    def test_work_is_over_every_question_asked_answered_or_not(self):
+        records, first = [], {}
+        for name in SETS:
+            for k in range(25):
+                answered = k < 20
+                key = (name, f"{name}{k}")
+                first[key] = {"answered": answered, "today": 0.5 if answered else None,
+                              "rm3": {script.PAGE_FORM_LABEL: 0.5, script.CHOSEN_LABEL: 0.5}}
+                read = 0 if answered else 900
+                records.append({"set": name, "q": key[1], "answered": answered, "today": first[key]["today"],
+                                "read": {"B|x": read, "C": read},
+                                "values": {n: [0.5 if answered else None] for n in script.SECOND}})
+        own = {n: {half: dict(CLEAN) for half in ("choosing", "judging")} for n in script.SECOND}
+        shares = {name: {"of_reference": 0.01, "of_engine": 0.01} for name in SETS}
+        found = script.marks_bc(records, first, own, shares)["candidates"]
+        self.assertFalse(found["B"]["marks"]["work"])
+        self.assertFalse(found["C"]["marks"]["work"])
+
+    def test_a_fall_is_counted_from_0_05(self):
+        text = [0.4] * 10 + [-0.07] * 6
+        flat = {"text": text + [0.0] * (99 - len(text)), "commerce": [0.0] * 99, "tamil": [0.0] * 99}
+        found = judged_bc(b=flat)["candidates"]["B"]
+        self.assertEqual((found["rise"], found["fall"], found["marks"]["harm"]), (10, 6, False))
+
+    def test_c_is_held_against_c0_over_the_sets_and_not_on_one(self):
+        c = {"text": 0.06, "commerce": 0.01, "tamil": 0.06}
+        c0 = {"text": 0.01, "commerce": 0.05, "tamil": 0.01}
+        self.assertTrue(marks_of("C", c=c, c0=c0)["against_c0"])
+        self.assertFalse(marks_of("C", c=c0, c0=c)["against_c0"])
+
+    def test_the_rival_is_met_by_sets_and_not_by_questions(self):
+        def parts(text, commerce, tamil):
+            return {"text": [text] * 40, "commerce": [commerce] * 10, "tamil": [tamil] * 10}
+
+        # by sets 0.03 against 0.02; by questions 0.015 against 0.04
+        rival = parts(0.06, 0.0, 0.0)
+        self.assertTrue(marks_of("B", b=parts(0.0, 0.045, 0.045), page=rival, chosen_rm3=rival)["against_rival"])
+        # by sets 0.02 against 0.03; by questions 0.04 against 0.015
+        rival = parts(0.0, 0.045, 0.045)
+        self.assertFalse(marks_of("B", b=parts(0.06, 0.0, 0.0), page=rival, chosen_rm3=rival)["against_rival"])
+
+
+class MendsLayers(unittest.TestCase):
+    def test_the_guards_50_are_spaced_by_identifier_and_not_by_place_in_the_index(self):
+        sampled = {i * 61 // 50 for i in range(50)}
+        # a mixed order: the passage at a place has identifier rank 37 x place mod 61,
+        # so that neither the order of places nor that order turned round is the identifiers'
+        ranks = [37 * place % 61 for place in range(61)]
+        self.assertEqual(sorted(ranks), list(range(61)))
+        for near_at in range(61):
+            chunks = [chunk(f"k{rank:03d}",
+                            f"river shore u{place}" if rank == near_at else f"shore u{place}a u{place}b river")
+                      for place, rank in enumerate(ranks)]
+            model = script.Model(chunks + [chunk("zz", "river bank")] + pads_bc(200))
+            found = script.guard(model, script.ordered_of(model), "shore", {"river"}, 1)
+            self.assertEqual(found, (near_at in sampled, 50), near_at)
+
+    def test_a_words_own_group_is_no_other_word(self):
+        chunks = [chunk("a", "bank shore"), chunk("b", "shore leave"), chunk("d", "banks river"), *pads_bc()]
+        _m, extras, narrow, out = b_extras(chunks, "bank", handmade(Guard.TIES))
+        self.assertEqual((extras, narrow, out["read"]), ({}, {}, 0))
+
+    def test_an_extra_is_held_to_1_before_the_words_weight(self):
+        chunks = [chunk("a", "internal internal internal internal"), chunk("b", "internal xx"),
+                  chunk("d", "international aa"), *pads_bc()]
+        model = script.Model(chunks)
+        today = model.today("international")
+        _cover, weights, holds = script.cover_of(model, today.words, today.groups)
+        out = script.layer_c(model, today, holds, weights, set(), (), with_c=False)
+        at = model.ids.index("a")
+        self.assertGreater(model.part("internal", {})[at], 1.0)
+        self.assertAlmostEqual(out["x"][0][0][at], weights["international"])
+
+    def test_a_passage_that_holds_the_word_gains_nothing_for_it(self):
+        chunks = [chunk("a", "bank shore"), chunk("b", "shore leave"), *pads_bc()]
+        _m, extras, _n, _o = b_extras(chunks, "bank", handmade(Guard.TIES), on="off")
+        self.assertEqual(set(extras), {"b"})
+
+    def test_a_word_with_a_digit_is_given_no_stand_in(self):
+        chunks = [chunk("a", "vorn alfa"), chunk("b", "river 12"), chunk("c", "river xx"), *pads_bc()]
+        _m, extras, _n, out = b_extras(chunks, "river 12", handmade({"12": [("vorn", 0.9)]}), on="off")
+        self.assertEqual((extras, out["ties"]), ({}, [0, 0]))
+
+    def test_cs_common_words_stop_at_a_tenth(self):
+        texts = [f"plim zorch vorn u{k}" for k in range(10)] + [f"zorch o{k}" for k in range(11)]
+        model = script.Model(one_each(*texts) + pads_bc(179))
+        self.assertEqual(model.file_count, 200)
+        found, _read = script.company(model, "plim", {}, {"plim"}, 200)
+        self.assertEqual(found, ["vorn"])
+
+    def test_cs_share_is_shaded(self):
+        # zorch: beside `plim` in 2 of 10 files, in 4 files of 30: 2/10 passes, (2-1)/(10+1) does not
+        texts = ([f"plim zorch vorn u{k}" for k in range(2)] + [f"plim vorn v{k}" for k in range(6)]
+                 + [f"plim w{k}" for k in range(2)] + [f"zorch o{k}" for k in range(2)])
+        model = script.Model(one_each(*texts) + pads_bc(18))
+        self.assertEqual((model.file_count, model.files_with("zorch")), (30, 4))
+        found, _read = script.company(model, "plim", {}, {"plim"}, 200)
+        self.assertEqual(found, ["vorn"])
+
+    def layer(self, chunks, question):
+        model = script.Model(chunks)
+        today = model.today(question)
+        _cover, weights, holds = script.cover_of(model, today.words, today.groups)
+        seen = []
+        real = script.company
+
+        def watched(model_, word, groups, leave, size):
+            found = real(model_, word, groups, leave, size)
+            seen.append((word, found[0]))
+            return found
+
+        with mock.patch.object(script, "company", watched):
+            out = script.layer_c(model, today, holds, weights, set(), (1,))
+        return out, dict(seen)
+
+    def test_the_stand_ins_neighbours_never_hold_the_questions_word_or_its_group(self):
+        texts = ([f"plimmer plimmat plimmats report t{k}" for k in range(3)]
+                 + [f"plimmat report q{k}" for k in range(3)])
+        _out, seen = self.layer(one_each(*texts) + pads_bc(), "plimmat")
+        self.assertIn("report", seen["plimmer"])
+        self.assertNotIn("plimmat", seen["plimmer"])
+        self.assertNotIn("plimmats", seen["plimmer"])
+
+    def test_c_reads_200_passages_for_the_questions_word_and_not_50(self):
+        chunks = [chunk(f"q{k:03d}", f"plimmat aa q{k}u") for k in range(60)]
+        chunks += [chunk(f"t{k:03d}", f"plimmer aa t{k}u") for k in range(2)]
+        out, _seen = self.layer(chunks + pads_bc(1000), "plimmat")
+        self.assertEqual(out["read"], 60 + 2)
+
+    def test_the_bytes_are_of_the_chosen_width(self):
+        def table(words):
+            return {"dictionary": 10, "tables": {"count": {w: [["b", 0.5, False]] for w in words}}}
+
+        tables = {"tamil": {1: table("a"), 4: table("abc")}}
+        with tempfile.TemporaryDirectory() as scratch:
+            (Path(scratch) / "tamil").mkdir()
+            (Path(scratch) / "tamil" / "index.json").write_text("x" * 1000, encoding="utf-8")
+            for width, neighbours in ((1, 1), (4, 3)):
+                found = script.bytes_of_tables(Path(scratch), tables, {"w": width, "weight": "count", "K": 2,
+                                                                        "f": 0.4})["tamil"]
+                self.assertEqual(found["table_bytes"], 5 * neighbours + 4 * 11)
+                self.assertAlmostEqual(found["of_reference"], (5 * neighbours + 44) / 1000)
+
+    def test_own_words_are_counted_behind_the_chosen_fence(self):
+        # cover of `river bank shore`: 1 for `a`, about two thirds for `b`, one third for `c`
+        chunks = [chunk("a", "river bank shore"), chunk("b", "river bank u1"), chunk("c", "river u2 u3 u4"),
+                  *pads_bc()]
+        model = script.Model(chunks)
+        question = script.Question("tamil", "q", "river bank shore",
+                                   lambda row: (2 if not row["path"].startswith("y") else None, ""))
+        question.mark(script.judge_rows(model))
+        today = model.today(question.text)
+        cover, _w, _h = script.cover_of(model, today.words, today.groups)
+        tables = handmade({})
+        for c, posts in ((1.0, 1), (0.5, 2)):
+            inside = {at for at, value in cover.items() if value >= c}
+            self.assertEqual(len(inside), posts)
+            turned = list(reversed(today.order))
+            lost = sum(1 for at in question.worth if at in inside and turned.index(at) > today.order.index(at))
+            given = []
+
+            def joined(order, scores, ids, extra, fence):
+                given.append(fence)
+                return list(reversed(order))
+
+            setting = {**CHOSEN_BC["B"]["setting"], "c": c}
+            with mock.patch.object(script, "joined_full", joined):
+                found = script.own_words_bc(model, question, "B", setting, tables)
+            self.assertEqual((given, found["right_lost_a_place"]), ([inside], lost), c)
 
 
 if __name__ == "__main__":

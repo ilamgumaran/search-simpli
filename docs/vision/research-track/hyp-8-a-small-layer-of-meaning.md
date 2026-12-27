@@ -4,6 +4,8 @@
 
 *Result of the first step, 26 December 2026, by the orchestrator ([S8-T36](../../tasks/S8-T36.md), rulings 31 to 37).* Candidates A and D have had their one judging run, at the settings chosen on the choosing halves. **Neither gains:** A +0.0010 over the three sets (98.75 % interval −0.0088 to +0.0109), D +0.0023 on the text set (−0.0120 to +0.0166); the chosen RM3 of this page, read with today's title part and groups, +0.0053 (−0.0055 to +0.0165). Each of the two misses a mark of harm, and A reads 800 texts where 600 are allowed. The fence held: no right passage with the question's own words lost a place on any of 646 questions. **A and D, as registered, are not worth building. The sentence is not decided:** B and C are untried. The status line above was true when written and is left as it stood.
 
+*Result of the second step, 26 December 2026, by the orchestrator ([S8-T37](../../tasks/S8-T37.md), rulings 26 to 32).* Candidates B and C have had their one judging run, at the settings chosen on the choosing halves. **Neither gains:** B +0.0002 over the three sets (98.75 % interval 0.0000 to +0.0007), C −0.0007 (−0.0075 to +0.0051). C reads 2,594 passages where 600 are allowed, and its own rival C0 gains more. The fence held again on all 646 questions. **So no candidate keeps its marks and the best gain of the four is under 0.005 (D's +0.0023 on its own set): by [this page's own rule](#the-marks) the four candidates as registered are not worth building, and its answer stands: leave ranking by words as it is, and let a host bring a model.** The chosen RM3 gains more than A, B or C, and more than D over the three sets (+0.0008), though not on the text set, D's own (+0.0004 against +0.0023). That is said of these three sets and of nothing beyond them. **Beside it, deciding nothing:** C0, the rival that joins words by a shared beginning and is taught by nothing, gains +0.0132 (+0.0008 to +0.0283; Tamil +0.0411, commerce −0.0033) and holds when the halves are changed over, but misses the mark of harm. It cannot tell a statement from its denial where the denial is an ending, and the Tamil set's grades were not made to see that, so its figure there is read with that caution. It is a question about the analyser's groups of endings, for a registration of its own. *(Two sentences of this note were corrected the same day after the tester's second look: ruling 33.)*
+
 All marks, grids and limits are the author's *(proposal)*. Sizes are *(arithmetic)*. Worked examples use invented numbers and files.
 
 ## The sentence a run can refute
@@ -122,6 +124,8 @@ The weaker match must never push down a passage that holds what was asked.
 
 **Values:** `λ` = 0.3, 0.5, 0.7; `K` = 2, 4; `w` = 1, 4; count or PPMI; `f` = 0.4, 0.6; guard on or off; three fences. *(288)*
 
+*Made exact on 26 December 2026 by the orchestrator, after the first step's result and before a line of B is written or a figure of B exists ([S8-T37](../../tasks/S8-T37.md), ruling 14).* The guard reads at most 50 different texts that hold both `t` and another word of the question (a member of that word's group counts as it), evenly spaced by identifier; it passes only on a text it read. A context that more than 1,000 words within the limits have is skipped, and then a word's 200 commonest are taken (ties: higher count, smaller neighbour by bytes, left before right). PPMI's sums are those of the table so cut. A context is common to two words only where it weighs more than 0 in both. A question's word brings the neighbours of its own folded form alone. No member of the question's own words stands in, and none is replaced by the next likest.
+
 **Short marks, shown only:** the same lists pressed by signed hashing into 64, 128 or 256 numbers. How often do they name other neighbours than the exact lists?
 
 | | |
@@ -144,6 +148,8 @@ The weaker match must never push down a passage that holds what was asked.
 *For endings, as in Tamil. A shared beginning alone joins too much; company alone, too little.*
 
 **Rule:** word `t` stands in for `q` if (1) both begin with the same letters, at least 3 and at least 60 % of the shorter word, a letter being what a reader sees as one, with its marks; (2) they are not in one group already; (3) of the 20 strongest neighbours of each by A's *share* (`u` = 2, both words left out), at least `h` are the same. Of those that pass (1) and (2), only the 10 in most passages are looked at, and 50 passages are read for each. Strength 1. Then step 5 of A with *best*.
+
+*Made exact on 26 December 2026 by the orchestrator, after the first step's result and before a line of C is written or a figure of C exists ([S8-T37](../../tasks/S8-T37.md), ruling 15).* The 20 strongest neighbours are those with the greatest `a` of A's *share*, above 0, ties to the smaller word by its bytes. The beginning is compared between the question's word as the analyser folds it and the dictionary's words. For each of the 10, the 50 passages hold that word itself and are sampled as A samples. C0 is C without (3) and nothing else. No member of the question's own words stands in.
 
 **Values:** `λ` = 0.3, 0.5, 0.8; `h` = 1, 3; three fences. *(18)* **Its own rival, C0:** the same without (3), a plain cut to the beginning. *(9)* C is worth nothing if C0 does as well.
 
@@ -231,6 +237,8 @@ It ranks nothing. **Stop here if, for every `c`, number 4 is below 30 over the t
 - **Why that size:** with 160 pairs a change of 0.10 in recall is found four times in five, if one question in five changes at all. For 0.05 with one in ten it takes 314 *(arithmetic)*.
 - **What it can decide:** harm. One stand-in from a hidden file, or one gain against a number, and the candidate fails.
 - **What it cannot:** gain. Written text is tidier than people's, and whoever writes both notes and questions writes the ties too. **Gain is judged on the three sets only,** which this does not change. To beat alternates supplied by the caller is shown here and decided nowhere.
+
+*Note of 26 December 2026, by the orchestrator ([S8-T37](../../tasks/S8-T37.md), ruling 12).* This section has the invented cases written "before the program is run on anything". **They were not:** the first step ([S8-T36](../../tasks/S8-T36.md)) ran on the three sets without them, and its candidates A and D missed their marks there. On the invented set a candidate can only fail, so it would have changed neither result. The set is written, as a task of its own and by an author who is given this page and no result, **only if candidate B or C keeps its marks of gain on the judging halves.** Until then no candidate has been held against it, and no result may be read as though one had.
 
 ## The halves
 
