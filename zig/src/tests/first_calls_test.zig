@@ -44,13 +44,16 @@ const Shape = enum {
     every_needs_two,
     /// Every file requires one of seventy labels (S6-T79).
     many_all,
+    /// Two roots, "open" and "side", one file in five of each requiring
+    /// "keys" (S6-T80).
+    split,
 
     fn files(shape: Shape) usize {
         return if (shape == .two_roots) 200 else file_count;
     }
 
     fn root(shape: Shape, i: usize) []const u8 {
-        return if (shape == .two_roots and i % 2 == 1) "side" else "open";
+        return if ((shape == .two_roots or shape == .split) and i % 2 == 1) "side" else "open";
     }
 
     /// The members of the file's `required_labels`, when it has any.
@@ -70,6 +73,7 @@ const Shape = enum {
             .two_roots => if (i % 2 == 1) try std.fmt.allocPrint(a, "\"s{d}\"", .{i}) else if (i % 20 == 0) "\"keys\"" else null,
             .every_needs_two => "\"keys\",\"zed\"",
             .many_all => try std.fmt.allocPrint(a, "\"l{d}\"", .{i % 70}),
+            .split => if (i % 5 == 0) "\"keys\"" else null,
         };
     }
 };
@@ -100,7 +104,7 @@ const Fixture = struct {
         const a = f.arena.allocator();
         var request = std.ArrayList(u8).empty;
         try request.appendSlice(a, "{\"roots\":[{\"root_id\":\"open\",\"kind\":\"host\"}");
-        if (shape == .two_roots) try request.appendSlice(a, ",{\"root_id\":\"side\",\"kind\":\"host\"}");
+        if (shape == .two_roots or shape == .split) try request.appendSlice(a, ",{\"root_id\":\"side\",\"kind\":\"host\"}");
         try request.appendSlice(a, "],\"changes\":[");
         const encoder = std.base64.standard.Encoder;
         for (from..to) |i| {
@@ -140,7 +144,7 @@ fn keepEveryWalk(handle: *abi.Handle) void {
     handle.engine.lexical_index.dictionary.?.later_walk_refuses = true;
 }
 
-const Call = enum { status, roots, roots_keys, roots_two, question, question_keys, question_two, question_most, filename_keys, both, named_keys, question_gone, find, find_keys, find_early, vector_keys, question_last, roots_named, roots_named_keys };
+const Call = enum { status, roots, roots_keys, roots_two, question, question_keys, question_two, question_most, filename_keys, both, named_keys, question_gone, find, find_keys, find_early, vector_keys, question_last, roots_named, roots_named_keys, roots_gone, roots_gone_keys, roots_empty, roots_empty_keys, question_first, roots_open_gone, roots_side, roots_gone_zed };
 
 /// The labels of `Shape.many` but "l18", which the fixture meets last: the
 /// one set past the 64 a handle keeps.
@@ -173,6 +177,15 @@ fn ask(a: std.mem.Allocator, handle: *abi.Handle, call: Call) ![]const u8 {
         .find => abi.ss_find(handle, "{\"query\":\"zorv\"}"),
         .roots_named => abi.ss_roots(handle, "{\"roots\":[\"open\"]}"),
         .roots_named_keys => abi.ss_roots(handle, "{\"roots\":[\"open\"],\"principal_labels\":[\"keys\"]}"),
+        .roots_gone => abi.ss_roots(handle, "{\"roots\":[\"gone\"]}"),
+        .roots_gone_keys => abi.ss_roots(handle, "{\"roots\":[\"gone\"],\"principal_labels\":[\"keys\"]}"),
+        .roots_empty => abi.ss_roots(handle, "{\"roots\":[]}"),
+        .roots_empty_keys => abi.ss_roots(handle, "{\"roots\":[],\"principal_labels\":[\"keys\"]}"),
+        .roots_open_gone => abi.ss_roots(handle, "{\"roots\":[\"open\",\"gone\"]}"),
+        .roots_side => abi.ss_roots(handle, "{\"roots\":[\"side\"]}"),
+        // "zed": a label no file of `split` requires.
+        .roots_gone_zed => abi.ss_roots(handle, "{\"roots\":[\"gone\"],\"principal_labels\":[\"zed\"]}"),
+        .question_first => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"lexical\",\"principal_labels\":[\"a\"]}"),
         .vector_keys => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"vector\",\"principal_labels\":[\"keys\"]}"),
         .find_early => abi.ss_find(handle, "{\"query\":\"brindle\",\"principal_labels\":[\"keys\"]}"),
         .find_keys => abi.ss_find(handle, "{\"query\":\"" ++ last_word ++ "\",\"principal_labels\":[\"keys\"]}"),
@@ -740,6 +753,78 @@ test "S6-T79: `roots` walks as before where a later walk refuses" {
     }
 }
 
+test "S6-T80: `roots` that leaves a root out refuses a refusing index" {
+    var f: Fixture = undefined;
+    try f.init(.split);
+    defer f.deinit();
+    const a = f.arena.allocator();
+    const section = try lexicalSection(&f);
+    try damage(&f, std.mem.lastIndexOf(u8, section.bytes, last_word[1..]).? + 2, 0xff);
+    const handle = try f.open();
+    defer abi.ss_close(handle);
+    try std.testing.expect(handle.engine.lexical_index.laterWalkRefuses());
+    // An unknown root, no root at all and one root of the two, each by one
+    // with no label and by one who holds every label; then an unknown root
+    // beside a known one, the second root alone, and an unknown root by one
+    // whose label no file requires.
+    for ([_]Call{ .roots_gone, .roots_gone_keys, .roots_empty, .roots_empty_keys, .roots_named, .roots_named_keys, .roots_open_gone, .roots_side, .roots_gone_zed }) |call| {
+        const got = try ask(a, handle, call);
+        if (!std.mem.eql(u8, got, "ss_roots: SS_ERR_INTERNAL: InvalidTerm")) {
+            std.debug.print("{s}: {s}\n", .{ @tagName(call), got });
+            return error.TestUnexpectedResult;
+        }
+    }
+}
+
+/// Publishes a generation that adds one file waiting to be indexed to each of
+/// `roots`, in the shape `split`, and to `keyed` one that requires "keys".
+fn wait(f: *Fixture, roots: []const []const u8, keyed: []const u8) !void {
+    const a = f.arena.allocator();
+    var request = std.ArrayList(u8).empty;
+    try request.appendSlice(a, "{\"roots\":[{\"root_id\":\"open\",\"kind\":\"host\"},{\"root_id\":\"side\",\"kind\":\"host\"}],\"changes\":[");
+    for (roots, 0..) |root, i| {
+        if (i != 0) try request.append(a, ',');
+        try request.print(a, "{{\"op\":\"pending\",\"root_id\":\"{s}\",\"path\":\"wait{d}.txt\",\"size\":7}}", .{ root, i });
+    }
+    try request.print(a, ",{{\"op\":\"pending\",\"root_id\":\"{s}\",\"path\":\"hidden.txt\",\"size\":7,\"required_labels\":[\"keys\"]}}]}}", .{keyed});
+    switch (try apply.applyChanges(a, io, f.out, request.items, .{ .filename_index = true })) {
+        .ok => {},
+        .failed => |failure| {
+            std.debug.print("{s}\n", .{failure.message});
+            return error.TestUnexpectedResult;
+        },
+    }
+}
+
+test "S6-T80: `roots` counts the files waiting in each root" {
+    var f: Fixture = undefined;
+    try f.init(.split);
+    defer f.deinit();
+    try wait(&f, &.{ "open", "side", "open" }, "side");
+    const a = f.arena.allocator();
+    // The file in "side" that requires "keys" is counted for its holder alone.
+    const callers = [_]struct { call: Call, side: usize }{
+        .{ .call = .roots, .side = 1 },
+        .{ .call = .roots_keys, .side = 2 },
+    };
+    // As a handle's first call, and after a question.
+    for ([_]bool{ false, true }) |asked| {
+        for (callers) |caller| {
+            const handle = try f.open();
+            defer abi.ss_close(handle);
+            if (asked) _ = try ask(a, handle, .question);
+            const got = try ask(a, handle, caller.call);
+            const Answer = struct { roots: []const struct { root_id: []const u8, pending: usize } };
+            const answer = try std.json.parseFromSliceLeaky(Answer, a, got, .{ .ignore_unknown_fields = true });
+            try std.testing.expectEqual(@as(usize, 2), answer.roots.len);
+            try std.testing.expectEqualStrings("open", answer.roots[0].root_id);
+            try std.testing.expectEqual(@as(usize, 2), answer.roots[0].pending);
+            try std.testing.expectEqualStrings("side", answer.roots[1].root_id);
+            try std.testing.expectEqual(caller.side, answer.roots[1].pending);
+        }
+    }
+}
+
 test "S6-T79: a status after `roots` of the default scope counts once" {
     var f: Fixture = undefined;
     try f.init(.tenth);
@@ -799,6 +884,9 @@ test "S6-T79: the table is built where the label sets cannot say a request sees 
         .{ .shape = .every, .call = .question_gone },
         // The label held is that of the set met last.
         .{ .shape = .sets, .call = .question_last },
+        // S6-T80: of the set met first, so every set is asked, not the last
+        // one alone.
+        .{ .shape = .sets, .call = .question_first },
     };
     for (cases) |case| {
         var f: Fixture = undefined;
