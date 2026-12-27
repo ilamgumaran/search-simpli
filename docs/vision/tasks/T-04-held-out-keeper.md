@@ -1,11 +1,11 @@
 # T-04. The keeper of held-out cases
 
 - **Tool:** TB-04 of the [tools to build](../test-plan/to-build.md)
-- **State:** Filed as [S9-T1](../../tasks/S9-T1.md) (24 Dec 2026); built, tested and merged on 24 Dec 2026 as `scripts/held_out_keeper.py`. The place of the outside file still waits for VD-84
-- **Ready:** yes (the place of the outside file waits for VD-84, the tool does not)
+- **State:** Filed as [S9-T1](../../tasks/S9-T1.md) (24 Dec 2026); built, tested and merged on 24 Dec 2026 as `scripts/held_out_keeper.py`. **VD-84 is answered since (27 Dec 2026): the questions and answers lie in the repository.** The tool refuses such a place, so it cannot freeze C0's set as it stands
+- **Ready:** yes
 - **Depends on:** nothing
 - **Waits for it:** C0's freeze, then C2, C4, D7
-- **Needs from the maintainer:** VD-84 before the first real use: where the outside file lies and who may open it. Written on the recommendation, one file outside the public repository. If he says "in the repository", the parts about an outside file, the salt and the log fall
+- **Needs from the maintainer:** nothing more. [VD-84](../decisions.md#taken) was answered on 27 Dec 2026: in the repository. So the parts below about an outside file, the salt and the log fall, as this line said they would. What stands: the split, a digest for each held-out case, the counts, the interval, the withheld totals, at most two attempts, each with its commit. The text below is the one it was built from. A change of the tool is to be filed before C0's freeze
 - **Size:** S: about 250 lines (a guess)
 - **Who:** builder Sonnet 5.6, one tester Opus 5.6; the orchestrator reviews and merges
 - **What moves:** nothing. A script and its tests

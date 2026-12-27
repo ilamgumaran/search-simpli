@@ -14,7 +14,7 @@ No decision is needed and no earlier step is missing. In the order to start them
 
 | | Task | Why at this place |
 | ---: | --- | --- |
-| 1 | **C0**, held-out evidence set | It takes longest (40 to 80 hours of a person's reading, a guess), needs no engine, and the whole evidence phase is judged by it. Its freeze waits for VD-84 |
+| 1 | **C0**, held-out evidence set | It takes longest (40 to 80 hours of a person's reading, a guess), needs no engine, and the whole evidence phase is judged by it. VD-84 is answered (27 Dec 2026), so its freeze waits for no decision; one of its readers is to be a person, and nobody is named |
 | 2 | **T-02**, answers compared | Half a day, and eight later tasks lean on "every answer byte-equal" |
 | 3 | **T-01**, its first part | The engine's own arithmetic against the specification's vectors. A1 needs it. **It lands with a step that makes the natives again** ([VQ-324](../open-questions.md)) |
 | 4 | **T-04**, keeper of held-out cases | C0 needs it when it splits its cases |
@@ -57,7 +57,7 @@ Each question once, the one that frees most work first. Lines are guesses and co
 | 4 | Is S7-T5, evidence for language models, approved? | Yes | **C1**; behind it C2, C3 | 1,400 |
 | 5 | How are vectors held, how are words and meaning joined (**VD-58, VD-60**), and is CAP-21 approved? | 32-bit numbers; by rank | **C4** | 1,200 |
 | 6 | Is evidence a new operation (**VD-54**)? | Yes | **C2**, C3, T-07 | 1,000 |
-| 7 | Where do held-out questions lie, and who opens them (**VD-84**)? | One file outside the repository, with a log | the freeze of **C0**, and so C2 | 1,000 |
+| 7 | *Answered on 27 Dec 2026:* where do held-out questions lie, and who opens them ([**VD-84**](../decisions.md#taken))? **In the repository** | *Was:* one file outside the repository, with a log | the freeze of **C0**, and so C2 | 1,000 |
 | 8 | May the status give counts without names (**VD-53**)? | Yes | **B2**; behind it D4 | 650 |
 | 9 | May answers be given with parts missing, if they say so (**VD-04**)? Is a list's cursor tied to the asker's labels and bounded (**VD-90**)? | Yes; yes to both | **E2** | 500 |
 | 10 | May a host ask for memory back (**VD-61**)? And, once measured, is there a limit for each question (**VD-85**)? | Yes; yes | **B3** | 400 |
@@ -86,7 +86,7 @@ Made from the files' own first lines. "Tools first" are files T-. Sizes are prod
 | **B1c** | [ONE WAY: the shipped writer uses the new form](B1c-the-switch-one-way.md) | waits for B1a released and on both phones, B1b, and the maintainer's yes to the tester's report | B1a, B1b | T-06, T-08, T-10 | VD-98 | S, 100 | VT-STORE-09, 05, 21, 22, 25; VT-PHONE-01, 02 | yes |
 | **B2** | [A file whose bytes stay is not written again](B2-unchanged-files-are-kept.md) | waits for B1c released and read back on a phone, and VD-53 | B1c | T-06, T-08, T-09 | VD-53 | M, 400 | VT-STORE-12, 13, 14; VT-PHONE-01 | yes |
 | **B3** | [A host can say how much memory an index keeps, and ask for it back](B3-budgets-and-trim.md) | waits for S6-T48 merged or refused, and VD-61 | — | T-06, T-12 | VD-61, VD-85 | M, 400 | VT-MEM-01, 02, 03, 04, 05; VT-PHONE-01, 03 | yes |
-| **C0** | [The held-out evidence set](C0-held-out-evidence-set.md) | yes, up to the freeze | — | T-04 | VD-84 | L | VT-QUAL-05 | no |
+| **C0** | [The held-out evidence set](C0-held-out-evidence-set.md) | yes | — | T-04 | VD-84, answered | L | VT-QUAL-05 | no |
 | **C1** | [What was looked at, and filters for files](C1-coverage-and-file-filters.md) | waits for S7-T5 approved | — | T-02 | — | M, 400 | VT-EVID-01, 02, 03; VT-RIGHTS-02 | no |
 | **C2** | [The evidence pack, for one question](C2-evidence-pack.md) | waits for A0, A2, C1, C0 frozen, VD-54 | A2, C1, C0, A0 | T-04, T-06, T-07 | VD-54, VD-83, VD-99 | M to L, 700 | VT-EVID-04, 05, 06; VT-QUAL-06; VT-PHONE-01; VT-TIME-02; VT-RIGHTS-02 | yes |
 | **C3** | [Several questions in one pack, and a way to insist on completeness](C3-several-questions-all-doors.md) | waits for C2 | C2 | T-03, T-07 | VD-04, VD-54 | M, 300 | VT-DOOR-03; VT-EVID-07; VT-QUAL-07; VT-RIGHTS-02 | no |
@@ -118,7 +118,7 @@ Made from the files' own first lines. "Tools first" are files T-. Sizes are prod
 | **T-01** | [The engine runs the specification's vectors](T-01-vector-runner.md) | yes | — | — | — | S, 150 | its own | no |
 | **T-02** | [Whole answers of two builds, compared](T-02-answer-comparer.md) | yes | — | — | — | S, 200 | its own | no |
 | **T-03** | [One request through all five doors](T-03-doors-in-parallel.md) | yes | — | T-02 | — | M, 300 | its own | no |
-| **T-04** | [The keeper of held-out cases](T-04-held-out-keeper.md) | yes | — | — | VD-84 | S, 250 | its own | no |
+| **T-04** | [The keeper of held-out cases](T-04-held-out-keeper.md) | yes | — | — | VD-84, answered | S, 250 | its own | no |
 | **T-05** | [One digest of score bits for each machine](T-05-digest-of-bits.md) | yes | — | — | — | S, 150 | its own | yes |
 | **T-06** | [The four figures of a phone](T-06-phone-measures.md) | yes | — | T-08, T-05 | — | S, 250 | its own | yes |
 | **T-07** | [The scorer of evidence packs](T-07-evidence-scorer.md) | waits for VD-54 | — | T-04 | VD-54 | S, 250 | its own | no |
