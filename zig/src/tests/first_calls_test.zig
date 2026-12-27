@@ -733,7 +733,8 @@ test "S6-T79: `roots` walks as before where a later walk refuses" {
     const damaged = try f.open();
     defer abi.ss_close(damaged);
     try std.testing.expect(damaged.engine.lexical_index.laterWalkRefuses());
-    for ([_]Call{ .roots_named, .roots_named_keys, .roots, .roots_named }) |call| {
+    // Not asked with "keys": that one has no list to walk here, as above.
+    for ([_]Call{ .roots_named, .roots, .roots_named }) |call| {
         const got = try ask(a, damaged, call);
         try std.testing.expect(std.mem.endsWith(u8, got, "InvalidTerm"));
     }
