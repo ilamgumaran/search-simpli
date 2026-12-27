@@ -527,6 +527,8 @@ pub const Loads = struct {
     label_sets: [max_label_sets_per_root][]const u8 = undefined,
     label_set_count: usize = 0,
     label_sets_over: bool = false,
+    /// S6-T79: some record requires no label. Gathered with the sets.
+    unlabelled: bool = false,
 
     fn bound(loads: *const Loads) source.Bound {
         return .{ .documents_encoded = loads.documents_encoded, .documents = loads.documents };
@@ -956,7 +958,10 @@ pub const Folder = struct {
             defer loads.unlock();
             if (!loads.labels_done.load(.monotonic)) {
                 for (loads.documents) |document| {
-                    if (document.required_labels.len == 0) continue;
+                    if (document.required_labels.len == 0) {
+                        loads.unlabelled = true;
+                        continue;
+                    }
                     for (loads.label_sets[0..loads.label_set_count]) |set| {
                         if (std.mem.eql(u8, set, document.required_labels)) break;
                     } else {
@@ -974,6 +979,23 @@ pub const Folder = struct {
         if (loads.label_sets_over) return false;
         for (loads.label_sets[0..loads.label_set_count]) |set| {
             if (!hybrid.isAuthorized(set, labels)) return false;
+        }
+        return true;
+    }
+
+    /// S6-T79: whether a request of `labels` can go without the statistics
+    /// table because it sees no passage: no table is loaded, every record
+    /// requires a label, and `labels` hold none of the sets the records
+    /// require. Decided from the sets `hidesNothing` gathered: false where
+    /// they are not gathered or there are more than are kept, though the
+    /// request may then see nothing. Roots are not asked. No list is read and
+    /// no lock is taken.
+    pub fn seesNoPassage(folder: Folder, labels: []const []const u8) bool {
+        const loads = folder.loads;
+        if (loads.statistics_done.load(.acquire)) return false;
+        if (!loads.labels_done.load(.acquire) or loads.label_sets_over or loads.unlabelled) return false;
+        for (loads.label_sets[0..loads.label_set_count]) |set| {
+            if (hybrid.isAuthorized(set, labels)) return false;
         }
         return true;
     }
