@@ -577,3 +577,67 @@ test "S6-T28 rework 2 T5: apply takes every 64-bit mtime_ms" {
     const least = (try record(a, after, "{\"root_id\":\"b-open\",\"path\":\"least.txt\"}")).object.get("modified_ms").?;
     try testing.expectEqual(@as(i64, std.math.minInt(i64)), least.integer);
 }
+
+/// Keeps every table on `service`, as an index does whose later walk would
+/// refuse its dictionary.
+fn keepEveryWalk(service: service_module.Service) void {
+    service.engine.lexical_index.dictionary.?.later_walk_refuses = true;
+}
+
+fn hasTable(service: service_module.Service) bool {
+    return service.folder.?.loadedStatistics() != null;
+}
+
+test "S6-T86: profile and folder_profile build no statistics table for a request that hides nothing" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var open = testing.tmpDir(.{ .iterate = true });
+    defer open.cleanup();
+    var labelled = testing.tmpDir(.{ .iterate = true });
+    defer labelled.cleanup();
+    try indexRoots(a, open.dir, false, .{});
+    try indexRoots(a, labelled.dir, true, .{});
+
+    const nobody: ops.Caller = .{};
+    const adult: ops.Caller = .{ .labels = &.{"adults"} };
+    const Case = struct { dir: std.Io.Dir, caller: ops.Caller, folder: []const u8, table: bool };
+    for ([_]Case{
+        .{ .dir = open.dir, .caller = nobody, .folder = "{}", .table = false },
+        .{ .dir = open.dir, .caller = adult, .folder = "{\"path_prefix\":\"a/\"}", .table = false },
+        .{ .dir = open.dir, .caller = nobody, .folder = "{\"roots\":[\"b-open\",\"c-bare\"]}", .table = false },
+        .{ .dir = open.dir, .caller = nobody, .folder = "{\"roots\":[\"b-open\"]}", .table = true },
+        .{ .dir = labelled.dir, .caller = adult, .folder = "{}", .table = false },
+        .{ .dir = labelled.dir, .caller = adult, .folder = "{\"path_prefix\":\"a/\"}", .table = false },
+        .{ .dir = labelled.dir, .caller = nobody, .folder = "{}", .table = true },
+        .{ .dir = labelled.dir, .caller = adult, .folder = "{\"roots\":[\"b-open\"]}", .table = true },
+    }) |case| {
+        const kept = try openService(a, case.dir);
+        keepEveryWalk(kept);
+        const fresh = try openService(a, case.dir);
+        try testing.expectEqualStrings(
+            try answer(a, kept, ops.folderProfile, case.folder, case.caller),
+            try answer(a, fresh, ops.folderProfile, case.folder, case.caller),
+        );
+        // Where a later walk would refuse, the table is built as before.
+        try testing.expect(hasTable(kept));
+        try testing.expectEqual(case.table, hasTable(fresh));
+    }
+
+    const file = "{\"root_id\":\"b-open\",\"path\":\"z.md\"}";
+    for ([_]Case{
+        .{ .dir = open.dir, .caller = nobody, .folder = file, .table = false },
+        .{ .dir = labelled.dir, .caller = adult, .folder = file, .table = false },
+        .{ .dir = labelled.dir, .caller = nobody, .folder = file, .table = true },
+    }) |case| {
+        const kept = try openService(a, case.dir);
+        keepEveryWalk(kept);
+        const fresh = try openService(a, case.dir);
+        try testing.expectEqualStrings(
+            try answer(a, kept, ops.profileOf, case.folder, case.caller),
+            try answer(a, fresh, ops.profileOf, case.folder, case.caller),
+        );
+        try testing.expect(hasTable(kept));
+        try testing.expectEqual(case.table, hasTable(fresh));
+    }
+}
