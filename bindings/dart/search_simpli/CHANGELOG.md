@@ -27,7 +27,9 @@ byte those of 0.14.5.
   unchanged.
 - **Tests.** `zig/src/core/scan_list_test.zig`: both source layouts, lists in
   order and out of it, several roots, bare legacy paths beside others, appended
-  files and files the section does not hold.
+  files and files the section does not hold. 1,020 Zig tests (1,011 passed, 9
+  skipped) in Debug and `ReleaseFast`, `test-abi` 30/30, 129 Dart, 2,116 Python
+  (11 skipped).
 
 ## 0.14.5 (S6-T79; contract 2.13.0 unchanged; patch: two walks left out after an open; no answer, format or API change)
 
