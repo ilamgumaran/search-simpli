@@ -146,7 +146,7 @@ The plan's step H5, item 7, would drop listed words "only when at least one othe
 6. **The pairs.** Opposed questions where both senses are in the files; where only the wrong one is; where neither is; and where a small word is a file name or a code.
 7. **Two labels for each passage, from the start.** Is it on the subject? Does it support, contradict or leave open what was asked? Count by passages and not by answers, with [the thirteenth answer's list of cases](2026-12-26-a-thirteenth-comment-answered.md).
 8. **The marks of cost.** Time for a question; no new byte in the index; exact controls (numbers, names, quoted phrases) unchanged.
-9. **The material.** Fresh questions and sources, by someone who has not seen the lists. **None is on this machine; they are the maintainer's to give.** About 160 judging questions show a change of 0.10 if one question in five changes *(page)*. A gain of 0.01 needs far more, or stays open *(reasoning)*.
+9. **The material.** Fresh questions and sources, by someone who has not seen the lists. **None is on this machine; they are the maintainer's to give.** On the 208 judging questions of S8-T40's text and commerce sets, a gain of +0.0457 had an interval from +0.0161 to +0.0755 *(page)*, about 0.03 to either side. A gain of 0.01 needs far more questions than that, or stays open *(reasoning)*.
 
 **What the three sets of S8-T40 can say about it: nothing that counts.** The long list was already seen on the choosing half. The judging half is judged. The generated set was not written with opposed pairs, so it cannot show the harm the comment names. At most the sets could show that something breaks.
 
@@ -229,7 +229,7 @@ The kept records were not opened for this page, and no new form was worked on th
 
 A reader who asks what an empty answer proves would open [the contract of the result](../../../contracts/tools/search_knowledge.result.schema.json). It says "Empty is not proof of absence". That is about files not searched, and not about damage. [The draft specification of the answer](../spec/06-answer.md) keeps "nothing matches" apart from "nothing was found in what answered", and does not speak of damage either. The design for evidence says that a damaged section fails the open, or the reading of a span, as a whole. **None of them says that an answer is no check of the files.**
 
-**Proposed, and not written there:** for [the lifecycle page](../../generation-lifecycle.md#files-under-a-mapping-s6-t35), section "Files under a mapping", directly after the paragraph "The rule for a host".
+**Proposed** (the orchestrator has since put the first sentence there, in the page's own words: [S8-T42](../../tasks/S8-T42.md), ruling 13)**:** for [the lifecycle page](../../generation-lifecycle.md#files-under-a-mapping-s6-t35), section "Files under a mapping", directly after the paragraph "The rule for a host".
 
 > An answer is no check of the index: the documents and lexical files are compared with their checksums once, at the open, and a later call reads only the lists it needs, so an answer from an open handle, empty or not, does not show that the files are still as they were published. A new open compares those two files again; the other files are compared when they are next read.
 
