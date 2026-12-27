@@ -179,9 +179,11 @@ path, with these outside the budget, each stated here:
   source. That test is one step per byte of the path (3.1 ns a byte measured, ReleaseSmall: 16 ms for 20,000
   names of 255 bytes); the files the scan reads are tested inside the budget instead.
   Building the list walks the index's files. It is sorted only where it is not already in the scan's order (roots
-  such as `a` and `a-b`, files with no passage, and bare legacy paths beside others put it out of order), and each
+  such as `a` and `a-b` and bare legacy paths beside others put it out of order, and files with no passage can put
+  it so; a list out of order is sorted, which grows a little faster than the number of files), and each
   file's stored bytes are looked for after the last file found, with a binary search where that is another one (a
-  file the caller may not see lies between, or the order differs). A whole second call with a 1 ms budget, by a
+  file the caller may not see lies between, the order differs, or the section does not hold the file). A whole
+  second call with a 1 ms budget, by a
   caller who sees everything, at S6-T84 and, in brackets, before it (27 Dec 2026, medians of 9, C ABI,
   `ReleaseFast`, a Mac): paths of 40 bytes, 1.7 ms (3.6) at 10,000 files and 7.9 ms (31.6) at 100,000; paths of
   255 bytes, 2.6 ms (13.2) and 18.5 ms (162.6). A caller that needs a hard bound on a very large index adds this
