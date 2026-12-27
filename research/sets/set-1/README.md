@@ -6,7 +6,7 @@ You are asked to invent a small library of texts, and 300 questions about it wit
 
 ## What it is for
 
-Two or more ways of putting passages in order for a question will be compared on your questions. Which ways is fixed in this repository already. **It is not told here, on purpose:** a question written with it in mind is no fair question.
+Ways of finding and showing passages for a question will be compared on your questions, in more than one trial. Which ways, and which trials, is fixed in this repository already. **It is not told here, on purpose:** a question written with it in mind is no fair question.
 
 **So, until the set is frozen, do not open:**
 
