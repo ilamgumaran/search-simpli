@@ -16,8 +16,8 @@ source layouts.
   as folders and names, 6.9 to 5.5 ms and 77 to 62 ms; two roots, 7.4 to 5.4 ms
   and 76 to 60 ms. With a 1 ms budget at 100,000 files of 255-byte paths, the
   whole call goes from 163 ms to 18 ms. An index in the first source layout
-  gains more: 40.2 to 8.4 ms where the second goes 33.6 to 8.4 (100,000 files,
-  a 1 ms budget).
+  gains more: 40.2 to 8.4 ms where the second goes 33.6 to 8.4 (100,000 files
+  of 40-byte paths, a 1 ms budget).
 - **Where it helps less or not.** A file is still searched for where the one
   before it in the list is not before it in the index: where files the caller
   may not see lie between, and where the list's order is not the index's. Roots

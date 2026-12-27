@@ -179,7 +179,7 @@ path, with these outside the budget, each stated here:
   source. That test is one step per byte of the path (3.1 ns a byte measured, ReleaseSmall: 16 ms for 20,000
   names of 255 bytes); the files the scan reads are tested inside the budget instead.
   Building the list walks the index's files. It is sorted only where it is not already in the scan's order (roots
-  such as `a` and `a-b` and bare legacy paths beside others put it out of order, and files with no passage can put
+  such as `a` and `a-b` put it out of order, and bare legacy paths beside others and files with no passage can put
   it so; a list out of order is sorted, which grows a little faster than the number of files), and each
   file's stored bytes are looked for after the last file found, with a binary search where that is another one (a
   file the caller may not see lies between, the order differs, or the section does not hold the file). A whole
