@@ -144,8 +144,12 @@ pub const Service = struct {
             // so none is built for it.
             if (engine.statistics == null and !engine.lexical_index.laterWalkRefuses() and folder.hidesNothing(options.visible_roots, options.principal_labels)) {
                 engine.labeled_documents = false;
-            } else if (engine.statistics == null and (options.visible_roots != null or (engine.labeled_documents orelse true)))
-                engine.statistics = try folder.statistics();
+            } else if (engine.statistics == null and (options.visible_roots != null or (engine.labeled_documents orelse true))) {
+                // S6-T79: nor for a request that sees no passage, which has no
+                // statistic to read.
+                if (engine.lexical_index.laterWalkRefuses() or !folder.seesNoPassage(options.principal_labels))
+                    engine.statistics = try folder.statistics();
+            }
             // S5-T2 (ruling 3): every scoped entry point ranks with the
             // generation's title field, derived at its first lexical query.
             if (titled_options.title == null and options.retrieval_mode != .vector)
@@ -241,6 +245,9 @@ pub const Service = struct {
 };
 
 // ------------------------------------------------------------ S3-T3 scope ---
+
+/// The terms and postings a status counts in a scope.
+const TermCounts = struct { terms: usize = 0, postings: usize = 0 };
 
 /// The resolved scope of one request: which roots it may see and the mask
 /// that applies them to documents.
@@ -400,12 +407,23 @@ pub const ScopedService = struct {
 
     /// `index_status` over the visible scope (`ScopedStatus`).
     pub fn indexStatus(scoped: ScopedService, allocator: std.mem.Allocator, request: scope.Request) !ScopedStatus {
+        return scoped.statusOf(allocator, request, true);
+    }
+
+    /// S6-T79: the status `roots` answers from, which writes no term and no
+    /// posting count: both are 0 here and no list is read for them. On an
+    /// index where a later walk refuses they are counted as `indexStatus`
+    /// counts them, so the call refuses as it did.
+    pub fn rootStatus(scoped: ScopedService, allocator: std.mem.Allocator, request: scope.Request) !ScopedStatus {
+        return scoped.statusOf(allocator, request, false);
+    }
+
+    fn statusOf(scoped: ScopedService, allocator: std.mem.Allocator, request: scope.Request, count_terms: bool) !ScopedStatus {
         const resolved = try resolve(scoped.service, allocator, request);
         defer resolved.deinit(allocator);
         const folder = resolved.folder;
         const engine = scoped.service.engine;
         const index = engine.lexical_index;
-        const mask = resolved.mask();
 
         const roots = try allocator.alloc(RootStatus, folder.roots.len);
         var root_count: usize = 0;
@@ -455,7 +473,38 @@ pub const ScopedService = struct {
             try pending_paths.append(allocator, .{ .root_id = entry.root_id, .path = entry.path });
         }
 
-        // Terms and postings in the visible scope.
+        const counts: TermCounts = if (count_terms or index.laterWalkRefuses()) try scoped.scopeCounts(allocator, request, resolved) else .{};
+
+        var chunkers = std.ArrayList([]const u8).empty;
+        if (uses_chunker[0]) try chunkers.append(allocator, "line-window-v1");
+        if (uses_chunker[1]) try chunkers.append(allocator, "md-section-v1");
+        return .{
+            .ready = true,
+            .generation = engine.generation,
+            .analyzer_id = engine.analyzer_id,
+            .embedding_model_id = engine.embedding_model_id,
+            .vector_dimensions = engine.vector_dimensions,
+            .documents = documents,
+            .terms = counts.terms,
+            .postings = counts.postings,
+            .files = files,
+            .pending = pending_paths.items.len,
+            .truncated = try anySkippedVisible(resolved),
+            .roots = roots[0..root_count],
+            .pending_paths = try pending_paths.toOwnedSlice(allocator),
+            .has_source = has_source,
+            .has_positions = folder.has_positions,
+            .chunkers = try chunkers.toOwnedSlice(allocator),
+            .source = source_state.label(),
+        };
+    }
+
+    /// Terms and postings in the request's visible scope.
+    fn scopeCounts(scoped: ScopedService, allocator: std.mem.Allocator, request: scope.Request, resolved: Resolved) !TermCounts {
+        const folder = resolved.folder;
+        const engine = scoped.service.engine;
+        const index = engine.lexical_index;
+        const mask = resolved.mask();
         var terms: usize = 0;
         var posting_count: usize = 0;
         // S6-T78: the scope of a request that names no root and no label is
@@ -517,29 +566,7 @@ pub const ScopedService = struct {
             }
             if (keeps) folder.keepDefaultCounts(.{ .terms = terms, .postings = posting_count });
         }
-
-        var chunkers = std.ArrayList([]const u8).empty;
-        if (uses_chunker[0]) try chunkers.append(allocator, "line-window-v1");
-        if (uses_chunker[1]) try chunkers.append(allocator, "md-section-v1");
-        return .{
-            .ready = true,
-            .generation = engine.generation,
-            .analyzer_id = engine.analyzer_id,
-            .embedding_model_id = engine.embedding_model_id,
-            .vector_dimensions = engine.vector_dimensions,
-            .documents = documents,
-            .terms = terms,
-            .postings = posting_count,
-            .files = files,
-            .pending = pending_paths.items.len,
-            .truncated = try anySkippedVisible(resolved),
-            .roots = roots[0..root_count],
-            .pending_paths = try pending_paths.toOwnedSlice(allocator),
-            .has_source = has_source,
-            .has_positions = folder.has_positions,
-            .chunkers = try chunkers.toOwnedSlice(allocator),
-            .source = source_state.label(),
-        };
+        return .{ .terms = terms, .postings = posting_count };
     }
 
     /// Whether the root-relative file `path` of root `root_id` is visible to
@@ -592,7 +619,12 @@ pub const ScopedService = struct {
         // nothing.
         if (engine.statistics == null and !engine.lexical_index.laterWalkRefuses() and folder.hidesNothing(resolved.mask(), resolved.labels)) {
             engine.labeled_documents = false;
-        } else if (engine.statistics == null) engine.statistics = try folder.statistics();
+        } else if (engine.statistics == null) {
+            // S6-T79: as `searchKnowledge`, none for a request that sees no
+            // passage.
+            if (engine.lexical_index.laterWalkRefuses() or !folder.seesNoPassage(resolved.labels))
+                engine.statistics = try folder.statistics();
+        }
         if (engine.position_tables == null) engine.position_tables = try folder.positionTables();
         var scoped_request = request;
         scoped_request.principal_labels = scope_request.principal_labels;

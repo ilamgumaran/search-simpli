@@ -848,7 +848,7 @@ pub fn visibleRoots(allocator: std.mem.Allocator, service: service_module.Servic
             error.OutOfMemory => return error.OutOfMemory,
         };
     };
-    const status = try scopedOf(service).indexStatus(allocator, request_scope);
+    const status = try scopedOf(service).rootStatus(allocator, request_scope);
     var out: std.Io.Writer.Allocating = .init(allocator);
     var json = std.json.Stringify{ .writer = &out.writer };
     try json.beginObject();
