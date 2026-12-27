@@ -365,21 +365,42 @@ test "S6-T88: a count that fails is the call's refusal, and the next call counts
     try f.init(.tenth);
     defer f.deinit();
     const a = f.arena.allocator();
-    const whole = try f.open();
+    const whole = try f.openWhole();
     defer abi.ss_close(whole);
     const handle = try f.open();
     defer abi.ss_close(handle);
 
     // A list the question asks: refused with the words the whole build uses.
-    var on_whole = try Damage.init(a, whole, "brindle");
+    const building = try f.open();
+    defer abi.ss_close(building);
+    var on_building = try Damage.init(a, building, "brindle");
+    try std.testing.expectError(error.InvalidPosting, building.folder.statistics());
+    on_building.restore();
     var on_handle = try Damage.init(a, handle, "brindle");
-    const refused = try ask(a, whole, .question, .nobody);
-    try std.testing.expectEqualStrings("ss_query: InvalidPosting", refused);
-    try std.testing.expectEqualStrings(refused, try ask(a, handle, .question, .nobody));
-    on_whole.restore();
+    try std.testing.expectEqualStrings("ss_query: InvalidPosting", try ask(a, handle, .question, .nobody));
     on_handle.restore();
     try std.testing.expectEqualStrings(try ask(a, whole, .question, .nobody), try ask(a, handle, .question, .nobody));
     try std.testing.expect(!complete(handle));
+
+    // Where the count itself meets the list: a question loads a typed term's
+    // list for its scores before it counts it, so this is asked of the count.
+    const counting = try f.open();
+    defer abi.ss_close(counting);
+    const table = try counting.folder.scoredStatistics();
+    const index = counting.engine.lexical_index;
+    var view = (try scope.visibleCollection(a, index, counting.engine.documents, table, null, null, &.{})).?;
+    defer view.deinit(a);
+    const text = try index.allocTermBuffer(a);
+    var cursor = try index.cursorFrom(0, text);
+    const entry = while (try cursor.next()) |entry| {
+        if (std.mem.eql(u8, entry.term, "brindle")) break entry;
+    } else return error.TestUnexpectedResult;
+    var on_counting = try Damage.init(a, counting, "brindle");
+    try std.testing.expectError(error.InvalidPosting, scope.documentFrequency(a, view, index, counting.engine.documents, entry));
+    try std.testing.expect(!table.counted(scope.termIndex(index, entry).?));
+    on_counting.restore();
+    try std.testing.expect(try scope.documentFrequency(a, view, index, counting.engine.documents, entry) > 0);
+    try std.testing.expect(table.counted(scope.termIndex(index, entry).?));
 
     // A list already counted, changed later: the whole build reads it again
     // and refuses, the rows written stay, and a later call completes.
@@ -412,10 +433,12 @@ test "S6-T88: a find whose count finds no memory refuses and answers nothing els
             _ = try handle.folder.scoredStatistics();
             var request_arena = std.heap.ArenaAllocator.init(std.testing.allocator);
             defer request_arena.deinit();
-            var failing = std.testing.FailingAllocator.init(request_arena.allocator(), .{ .fail_index = index });
+            // One allocation fails, and only that one: what is asked after it
+            // is served, so an error that is dropped shows in the answer.
+            var failing: FailsOnce = .{ .child = request_arena.allocator(), .left = index };
             if (findText(a, failing.allocator(), handle, request)) |found| {
                 try std.testing.expectEqualStrings(expected, found);
-                if (!failing.has_induced_failure) break;
+                if (!failing.failed) break;
             } else |err| {
                 try std.testing.expectEqual(error.OutOfMemory, err);
                 refusals += 1;
@@ -426,6 +449,44 @@ test "S6-T88: a find whose count finds no memory refuses and answers nothing els
         try std.testing.expect(index < 1000 and refusals > 0);
     }
 }
+
+/// Refuses the allocation after `left` others and serves every other one.
+const FailsOnce = struct {
+    child: std.mem.Allocator,
+    left: usize,
+    failed: bool = false,
+
+    fn allocator(self: *FailsOnce) std.mem.Allocator {
+        return .{ .ptr = self, .vtable = &.{ .alloc = alloc, .resize = resize, .remap = remap, .free = free } };
+    }
+
+    fn alloc(context: *anyopaque, len: usize, alignment: std.mem.Alignment, at: usize) ?[*]u8 {
+        const self: *FailsOnce = @ptrCast(@alignCast(context));
+        if (!self.failed) {
+            if (self.left == 0) {
+                self.failed = true;
+                return null;
+            }
+            self.left -= 1;
+        }
+        return self.child.rawAlloc(len, alignment, at);
+    }
+
+    fn resize(context: *anyopaque, memory: []u8, alignment: std.mem.Alignment, len: usize, at: usize) bool {
+        const self: *FailsOnce = @ptrCast(@alignCast(context));
+        return self.child.rawResize(memory, alignment, len, at);
+    }
+
+    fn remap(context: *anyopaque, memory: []u8, alignment: std.mem.Alignment, len: usize, at: usize) ?[*]u8 {
+        const self: *FailsOnce = @ptrCast(@alignCast(context));
+        return self.child.rawRemap(memory, alignment, len, at);
+    }
+
+    fn free(context: *anyopaque, memory: []u8, alignment: std.mem.Alignment, at: usize) void {
+        const self: *FailsOnce = @ptrCast(@alignCast(context));
+        self.child.rawFree(memory, alignment, at);
+    }
+};
 
 fn findText(keep: std.mem.Allocator, scratch: std.mem.Allocator, handle: *abi.Handle, request: find_module.Request) ![]const u8 {
     const scoped = service.ScopedService{ .service = .{ .engine = handle.engine, .folder = handle.folder } };
