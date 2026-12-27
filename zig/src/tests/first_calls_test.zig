@@ -778,6 +778,8 @@ test "S6-T79: the table is built where the label sets cannot say a request sees 
         .{ .shape = .many_all, .call = .question },
         .{ .shape = .many_all, .call = .find },
         .{ .shape = .every, .call = .question_gone },
+        // The label held is that of the set met last.
+        .{ .shape = .sets, .call = .question_last },
     };
     for (cases) |case| {
         var f: Fixture = undefined;
