@@ -21,6 +21,12 @@
 //! third of the codepoints and takes half the time on correct code, which
 //! leaves no room under "at most twice". Same two assertions.
 //!
+//! S6-T79: the whole measurement is taken up to three times and the test
+//! passes if one of them holds every bound; the bounds are the same, and a
+//! failure has printed all three. This is for a measurement spoiled as a
+//! whole. It is not shown to cure the failure seen on a hosted runner (growth
+//! 5.31x), which could not be made here.
+//!
 //! Kept in its own file so restoring the old `nfc.zig` leaves it in place
 //! and makes it fail.
 const std = @import("std");
@@ -28,6 +34,8 @@ const builtin = @import("builtin");
 const nfc = @import("nfc.zig");
 
 const runs = 5;
+/// How many times the whole measurement may be taken (S6-T79).
+const attempts = 3;
 
 /// The clock the tests read: this thread's processor time on Linux and macOS
 /// (the per-thread CPU-time clock; the work is done on the test's own thread),
@@ -93,6 +101,47 @@ fn nanoseconds(io: std.Io, text: []const u8) !i96 {
     return finished - start;
 }
 
+/// One measurement: the best times of the two sizes, each with its twin.
+const Measurement = struct {
+    small: i96,
+    large: i96,
+    small_twin: i96,
+    large_twin: i96,
+
+    fn growth(m: Measurement) f64 {
+        return @as(f64, @floatFromInt(m.large)) / @as(f64, @floatFromInt(@max(m.small, 1)));
+    }
+
+    /// 4x the length: linear is 4x, quadratic is 16x. And at most twice the
+    /// twin, plus 2 ms of slack.
+    fn holds(m: Measurement) bool {
+        const slack: i96 = 2 * std.time.ns_per_ms;
+        return m.growth() < 5.0 and m.small <= 2 * m.small_twin + slack and m.large <= 2 * m.large_twin + slack;
+    }
+};
+
+/// Takes the four texts interleaved, best of `runs` each, until one
+/// measurement holds every bound, at most `attempts` times.
+fn expectLinear(io: std.Io, name: []const u8, marked: []const u8, twin: []const u8, small: []const u8, small_twin: []const u8, large: []const u8, large_twin: []const u8) !void {
+    for (0..attempts) |attempt| {
+        var m: Measurement = .{ .small = std.math.maxInt(i96), .large = std.math.maxInt(i96), .small_twin = std.math.maxInt(i96), .large_twin = std.math.maxInt(i96) };
+        for (0..runs) |_| {
+            m.small = @min(m.small, try nanoseconds(io, small));
+            m.large = @min(m.large, try nanoseconds(io, large));
+            m.small_twin = @min(m.small_twin, try nanoseconds(io, small_twin));
+            m.large_twin = @min(m.large_twin, try nanoseconds(io, large_twin));
+        }
+        try expectMoved(&.{ m.small, m.large, m.small_twin, m.large_twin });
+        // Every attempt's figures, so a failure shows all of them.
+        std.debug.print(
+            "\nnfc {s}best-of-{d}, attempt {d}: 256 KB {s} {d:.2} ms {s} {d:.2} ms; 1 MB {s} {d:.2} ms {s} {d:.2} ms; growth {d:.2}x\n",
+            .{ name, runs, attempt + 1, marked, ms(m.small), twin, ms(m.small_twin), marked, ms(m.large), twin, ms(m.large_twin), m.growth() },
+        );
+        if (m.holds()) return;
+    }
+    return error.TimeNotLinear;
+}
+
 /// A clock that fails reads zero and would make every ratio pass: each best
 /// time compared must be greater than zero (S6-T42 ruling 8).
 fn expectMoved(bests: []const i96) !void {
@@ -123,28 +172,7 @@ test "NFC time grows linearly with the length of one line (S1-T16)" {
         try std.testing.expect(std.mem.indexOf(u8, small_plain, "\u{0301}") == null);
     }
 
-    var best_small_mark: i96 = std.math.maxInt(i96);
-    var best_large_mark: i96 = std.math.maxInt(i96);
-    var best_small_plain: i96 = std.math.maxInt(i96);
-    var best_large_plain: i96 = std.math.maxInt(i96);
-    for (0..runs) |_| {
-        best_small_mark = @min(best_small_mark, try nanoseconds(io, small_mark));
-        best_large_mark = @min(best_large_mark, try nanoseconds(io, large_mark));
-        best_small_plain = @min(best_small_plain, try nanoseconds(io, small_plain));
-        best_large_plain = @min(best_large_plain, try nanoseconds(io, large_plain));
-    }
-    try expectMoved(&.{ best_small_mark, best_large_mark, best_small_plain, best_large_plain });
-    const growth = @as(f64, @floatFromInt(best_large_mark)) / @as(f64, @floatFromInt(@max(best_small_mark, 1)));
-    std.debug.print(
-        "\nnfc best-of-{d}: 256 KB mark {d:.2} ms plain {d:.2} ms; 1 MB mark {d:.2} ms plain {d:.2} ms; growth {d:.2}x\n",
-        .{ runs, ms(best_small_mark), ms(best_small_plain), ms(best_large_mark), ms(best_large_plain), growth },
-    );
-    // 4x the length: linear is 4x, quadratic is 16x.
-    try std.testing.expect(growth < 5.0);
-    // At most twice the mark-free twin, plus 2 ms of slack.
-    const slack: i96 = 2 * std.time.ns_per_ms;
-    try std.testing.expect(best_small_mark <= 2 * best_small_plain + slack);
-    try std.testing.expect(best_large_mark <= 2 * best_large_plain + slack);
+    try expectLinear(io, "", "mark", "plain", small_mark, small_plain, large_mark, large_plain);
 }
 
 test "NFC time grows linearly across one long mark region (S1-T17)" {
@@ -170,26 +198,5 @@ test "NFC time grows linearly across one long mark region (S1-T17)" {
         try std.testing.expect(std.mem.indexOfScalar(u8, small_twin, ' ') != null);
     }
 
-    var best_small_jamo: i96 = std.math.maxInt(i96);
-    var best_large_jamo: i96 = std.math.maxInt(i96);
-    var best_small_twin: i96 = std.math.maxInt(i96);
-    var best_large_twin: i96 = std.math.maxInt(i96);
-    for (0..runs) |_| {
-        best_small_jamo = @min(best_small_jamo, try nanoseconds(io, small_jamo));
-        best_large_jamo = @min(best_large_jamo, try nanoseconds(io, large_jamo));
-        best_small_twin = @min(best_small_twin, try nanoseconds(io, small_twin));
-        best_large_twin = @min(best_large_twin, try nanoseconds(io, large_twin));
-    }
-    try expectMoved(&.{ best_small_jamo, best_large_jamo, best_small_twin, best_large_twin });
-    const growth = @as(f64, @floatFromInt(best_large_jamo)) / @as(f64, @floatFromInt(@max(best_small_jamo, 1)));
-    std.debug.print(
-        "\nnfc jamo best-of-{d}: 256 KB jamo {d:.2} ms twin {d:.2} ms; 1 MB jamo {d:.2} ms twin {d:.2} ms; growth {d:.2}x\n",
-        .{ runs, ms(best_small_jamo), ms(best_small_twin), ms(best_large_jamo), ms(best_large_twin), growth },
-    );
-    // 4x the length: linear is 4x, quadratic is 16x.
-    try std.testing.expect(growth < 5.0);
-    // At most twice the twin, plus 2 ms of slack.
-    const slack: i96 = 2 * std.time.ns_per_ms;
-    try std.testing.expect(best_small_jamo <= 2 * best_small_twin + slack);
-    try std.testing.expect(best_large_jamo <= 2 * best_large_twin + slack);
+    try expectLinear(io, "jamo ", "jamo", "twin", small_jamo, small_twin, large_jamo, large_twin);
 }
