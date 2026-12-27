@@ -92,6 +92,8 @@ A handle maps its documents and lexical section files read-only and private (`sn
 
 **The rule for a host.** Never let anything rewrite, truncate, restore or sync an index's files in place while a handle is open **or while a write is running**: close the handle first, and do not start a write over a folder a tool is still rewriting. A sync or backup tool must be pointed away from a live index folder, or work on a closed one. Keep the index on storage that stays (not a removable card or a network share that can drop).
 
+**An answer is no check of the index.** The checksum runs once, at the open, and a later call reads only the lists it needs. So an answer from an open handle, empty or not, does not show that the files are still as they were published (since 0.14.5 fewer calls read lists they do not need: [S6-T79](tasks/S6-T79.md), rulings 24 and 35).
+
 **What is known about a file that is changed anyway, by platform, and no more.**
 
 - **macOS** (measured on one machine, with the pages already resident from the open's check): after a truncation to half, to zero, or an overwrite in place of the same length, the handle went on giving the same answers, with no error and no signal. A separate probe of a private mapping agrees; the same truncation under a shared mapping ended the process with a bus error. Under memory pressure, when the system drops pages and they are read again from the changed file, the outcome was not measured and may be a fault or changed bytes.
