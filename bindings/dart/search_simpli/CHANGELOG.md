@@ -1,5 +1,52 @@
 # Changelog
 
+## 0.14.7 (S6-T86; contract 2.13.0 unchanged; patch: `profile` and `folder_profile` build no statistics table for a request that hides nothing; no format or API change)
+
+A request that may see every document now takes each term's document count from
+the dictionary, as a question and `find` have since 0.14.4; before, `profile`
+and `folder_profile` built the statistics table for every caller. On an index
+as it was published, or damaged when it is opened, no answer and no refusal
+changes: on invented indexes of several shapes, the repository's older-format
+fixtures and 152 damaged indexes, 20,260 lines of responses and refusal texts
+are byte for byte those of 0.14.6.
+
+- **Where bytes change under an open handle, which a host must never do**
+  (`docs/generation-lifecycle.md`). After a profile, later calls read the
+  handle's lists at other times than at 0.14.6. So on a list, a dictionary entry
+  or a label that changes under an open handle, 2,394 of the 598,143 lines of a
+  test differed: some later calls refuse that answered (672 questions and 120
+  `status` calls), some name another error or give other terms, scores or
+  results, and one kind answers that refused (288 lines). That kind: after a
+  `profile` or `folder_profile` whose roots are all allowed, and which itself
+  refused on a changed list, a question that names fewer than all roots, by one
+  who sees no file, on an index whose every file requires a label, answers with
+  no result where it refused. No result is the right answer for that caller. It happens because a profile now leaves the
+  label sets on the handle, so it also opens the case that 0.14.5 lists under
+  "Not covered" (a question that names roots, by one who sees nothing).
+
+- **Who gains.** A host that calls `ss_profile` or `ss_folder_profile` (also
+  `profile` and `folder-profile` on the command line, RPC and MCP) on a freshly
+  opened handle, by a caller who sees every document. On a Mac (`ReleaseFast`,
+  invented files, medians), the first call: `folder_profile` 53 to 32 ms at
+  15,000 files and about 340 to 210 ms at 100,000; `profile` 46 to 25 ms and
+  about 310 to 180 ms. A second call, and a caller who sees only a part, are as
+  before.
+- **What moves, and to which call.** The table that such a profile left behind
+  is no longer there for the next caller who sees only a part. That caller's
+  first question then takes 29 ms instead of 8 at 15,000 files (194 instead of
+  56 at 100,000), its first `find` 50 instead of 29 ms (332 instead of 190),
+  its first `status` 13.5 instead of 1.4 ms (88 instead of 6); `roots` is as
+  before. The table is built by that caller instead, once a handle, at about what
+  the profile had saved (less for `status`).
+- **One case moves for good.** A caller who sees no file at all builds no table,
+  so after another caller's profile its repeated questions and `find`s no longer
+  find one: 0.4 instead of 0.17 ms and 0.25 instead of 0.07 ms at 15,000 files,
+  5.7 instead of 1.2 ms and 4.5 instead of 0.5 ms at 100,000, each call, and its
+  first `status` 8 instead of 4 ms at 100,000, as on a handle never asked for a
+  profile.
+- **Tests.** One more, in `profile_service_test.zig`: 1,022 Zig tests (1,013
+  passed, 9 skipped).
+
 ## 0.14.6 (S6-T84; contract 2.13.0 unchanged; patch: `scan` over an index does less before its clock starts; no answer, format or API change)
 
 `scan` looks each file of its list up after the last one found, and sorts the
