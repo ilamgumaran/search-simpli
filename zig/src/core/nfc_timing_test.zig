@@ -25,7 +25,10 @@
 //! passes if one of them holds every bound; the bounds are the same, and a
 //! failure has printed all three. This is for a measurement spoiled as a
 //! whole. It is not shown to cure the failure seen on a hosted runner (growth
-//! 5.31x), which could not be made here.
+//! 5.31x), which could not be made here. Three attempts also let a
+//! regression that only just crosses a bound pass more often (with the marked
+//! 1 MB time a quarter longer, 2 of 30 runs failed, against 8 of 30 with one
+//! attempt); real quadratic growth failed every run.
 //!
 //! Kept in its own file so restoring the old `nfc.zig` leaves it in place
 //! and makes it fail.

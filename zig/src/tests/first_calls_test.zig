@@ -140,7 +140,7 @@ fn keepEveryWalk(handle: *abi.Handle) void {
     handle.engine.lexical_index.dictionary.?.later_walk_refuses = true;
 }
 
-const Call = enum { status, roots, roots_keys, roots_two, question, question_keys, question_two, question_most, filename_keys, both, named_keys, question_gone, find, find_keys, find_early, vector_keys, question_last };
+const Call = enum { status, roots, roots_keys, roots_two, question, question_keys, question_two, question_most, filename_keys, both, named_keys, question_gone, find, find_keys, find_early, vector_keys, question_last, roots_named, roots_named_keys };
 
 /// The labels of `Shape.many` but "l18", which the fixture meets last: the
 /// one set past the 64 a handle keeps.
@@ -171,6 +171,8 @@ fn ask(a: std.mem.Allocator, handle: *abi.Handle, call: Call) ![]const u8 {
         .question_gone => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"lexical\",\"roots\":[\"gone\"],\"principal_labels\":[\"keys\"]}"),
         .question_last => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"lexical\",\"principal_labels\":[\"c\"]}"),
         .find => abi.ss_find(handle, "{\"query\":\"zorv\"}"),
+        .roots_named => abi.ss_roots(handle, "{\"roots\":[\"open\"]}"),
+        .roots_named_keys => abi.ss_roots(handle, "{\"roots\":[\"open\"],\"principal_labels\":[\"keys\"]}"),
         .vector_keys => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"vector\",\"principal_labels\":[\"keys\"]}"),
         .find_early => abi.ss_find(handle, "{\"query\":\"brindle\",\"principal_labels\":[\"keys\"]}"),
         .find_keys => abi.ss_find(handle, "{\"query\":\"" ++ last_word ++ "\",\"principal_labels\":[\"keys\"]}"),
@@ -718,7 +720,21 @@ test "S6-T79: `roots` walks as before where a later walk refuses" {
     _ = try ask(a, handle, .roots);
     _ = try ask(a, handle, .roots);
     _ = try ask(a, handle, .roots_two);
-    try std.testing.expectEqual(walks + 3, service.status_list_walks);
+    _ = try ask(a, handle, .roots_named);
+    _ = try ask(a, handle, .roots_named_keys);
+    try std.testing.expectEqual(walks + 5, service.status_list_walks);
+
+    // An index that does refuse, asked with roots named and with none.
+    const section = try lexicalSection(&f);
+    const at = std.mem.lastIndexOf(u8, section.bytes, last_word[1..]).?;
+    try damage(&f, at + 2, 0xff);
+    const damaged = try f.open();
+    defer abi.ss_close(damaged);
+    try std.testing.expect(damaged.engine.lexical_index.laterWalkRefuses());
+    for ([_]Call{ .roots_named, .roots_named_keys, .roots, .roots_named }) |call| {
+        const got = try ask(a, damaged, call);
+        try std.testing.expect(std.mem.endsWith(u8, got, "InvalidTerm"));
+    }
 }
 
 test "S6-T79: a status after `roots` of the default scope counts once" {

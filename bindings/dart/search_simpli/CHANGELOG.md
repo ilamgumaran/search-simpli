@@ -11,23 +11,40 @@ no statistics table.
   invented files, two in three labelled, that call goes from about 14 ms to
   under 1 ms before any table is built. And where every file requires a label,
   the first question of a caller who holds none, after one by a caller who sees
-  everything, goes from about 20 ms to under 1 ms, once a handle.
+  everything, goes from about 20 ms to under 1 ms, once a handle. With no
+  earlier call on the handle, the first question of one who sees nothing goes
+  from about 27 ms to under 8 ms and its first `ss_find` from about 53 ms to
+  about 34 ms, except where the limit under "Not covered" applies.
 - **What is dearer.** Each later question of one who sees nothing is about 0.2
-  to 0.3 ms dearer than at 0.14.4, and a repeated `ss_find` about 0.2 ms: there
-  is no table to read from.
+  to 0.3 ms dearer than at 0.14.4 on the 15,000 files, and a repeated `ss_find`
+  about 0.2 ms: there is no table to read from. The extra is a pass over the
+  passages and grows with them. From about the 84th to the 91st such question
+  on one handle (about the 100th repeated `ss_find`) the handle has cost more
+  than at 0.14.4. And a wait has moved. The table that the question of one who
+  sees nothing built at 0.14.4 is now built by the next caller who sees a part
+  of the index. On 15,000 files, each with one of two labels, a question by a
+  holder of one of them goes from about 0.2 ms to about 22 ms, or
+  `ss_folder_profile` from about 16 to about 38 ms. The sums are equal: the
+  wait is moved and not saved.
 - **Not covered; these behave as at 0.14.4.** A scope that sees nothing by the
   roots it names; an index with a record that requires no label; records that
   require more than 64 different label sets; an index where a later walk
-  refuses; and, on a handle where no earlier content query or `ss_find` was
-  allowed every root, a caller who lacks a root's own label. The first
+  refuses. And until a content question or `ss_find` whose roots are all
+  allowed, or a content question with no `roots` option, has been asked on the
+  handle: an `ss_find`, or a question that names roots, whose roots are not all
+  allowed, because the caller lacks a root's own label or the call does not
+  name every root. The first
   `ss_find` of one who sees nothing still walks the position lists, about 32 ms
   on the 15,000 files, as in every version. A status of the default scope
   between a question and a question by one who sees less still walks the lists,
   and that question builds the table after it, as at 0.14.4.
 
-No refusal of a damaged index is lost: on an index where a later walk refuses,
-`ss_roots` counts as before and no table is left out. The natives were made
-again.
+No refusal of an index that is damaged when it is opened is lost (on an index
+where a later walk refuses, `ss_roots` counts as before and no table is left
+out). Lists that change under an open handle, which a host must never allow
+(`docs/generation-lifecycle.md`), are no longer read by `ss_roots`, so that
+call no longer refuses them, and a question that reads them still does. The
+natives were made again.
 
 Tests: the NFC timing test takes its whole measurement up to three times and
 passes if one holds every bound; no bound moved. It is not shown to cure the
