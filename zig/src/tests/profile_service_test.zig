@@ -641,3 +641,44 @@ test "S6-T86: profile and folder_profile build no statistics table for a request
         try testing.expectEqual(case.table, hasTable(fresh));
     }
 }
+
+test "S6-T86: a file hidden by its own label moves no term of profile or folder_profile, with no root labelled" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var with_hidden = testing.tmpDir(.{ .iterate = true });
+    defer with_hidden.cleanup();
+    var without = testing.tmpDir(.{ .iterate = true });
+    defer without.cleanup();
+    // "amber" and "birch" tie over the two open files, and the bytes put "amber" first. Counted with
+    // the labelled file, "amber" is in two files of three and "birch" comes first.
+    const open_files = try std.fmt.allocPrint(a,
+        \\{{"op":"add","root_id":"b-open","path":"one.txt","content_base64":"{s}"}},
+        \\{{"op":"add","root_id":"b-open","path":"two.txt","content_base64":"{s}"}}
+    , .{ try b64(a, "amber birch\n"), try b64(a, "cedar\n") });
+    const labelled = try std.fmt.allocPrint(a,
+        \\,{{"op":"add","root_id":"b-open","path":"three.txt","content_base64":"{s}","required_labels":["adults"]}}
+    , .{try b64(a, "amber\n")});
+    for ([_]struct { std.Io.Dir, []const u8 }{ .{ with_hidden.dir, labelled }, .{ without.dir, "" } }) |index| {
+        try applyOk(a, index[0], try std.fmt.allocPrint(a,
+            \\{{"roots":[{{"root_id":"b-open","kind":"host"}}],"changes":[{s}{s}]}}
+        , .{ open_files, index[1] }));
+    }
+
+    const file = "{\"root_id\":\"b-open\",\"path\":\"one.txt\"}";
+    // Each call is a handle's first.
+    try testing.expectEqualStrings(
+        try answer(a, try openService(a, without.dir), ops.profileOf, file, .{}),
+        try answer(a, try openService(a, with_hidden.dir), ops.profileOf, file, .{}),
+    );
+    try testing.expectEqualStrings(
+        try answer(a, try openService(a, without.dir), ops.folderProfile, "{}", .{}),
+        try answer(a, try openService(a, with_hidden.dir), ops.folderProfile, "{}", .{}),
+    );
+    // The labelled file does move the terms of one who sees it.
+    const adult: ops.Caller = .{ .labels = &.{"adults"} };
+    for ([_]struct { ops.Caller, []const u8 }{ .{ .{}, "amber" }, .{ adult, "birch" } }) |case| {
+        const got = (try parsed(a, try answer(a, try openService(a, with_hidden.dir), ops.profileOf, file, case[0]))).object.get("profile").?;
+        try testing.expectEqualStrings(case[1], got.object.get("terms").?.array.items[0].string);
+    }
+}
