@@ -331,6 +331,13 @@ Written down so that it can be held against the result. **A** gains a little, mo
 
 *Note of 26 December 2026, by the orchestrator, after the four candidates were judged ([S8-T40](../../tasks/S8-T40.md)).* **The maintainer answered VQ-380 with yes on this day,** and the same for that model's multilingual sibling. The bar is measured in a task of its own, with its makers' own package, by rules written there before any figure of it existed. A bar is no candidate: it cannot make this page's sentence hold or fail, and the result above stands whatever it shows.
 
+*Result of the bar, 26 December 2026, by the orchestrator ([S8-T40](../../tasks/S8-T40.md), rulings 36 to 45). Judged once, on the judging halves; never again.* Two small published models, an English one (851 KB) and its multilingual sibling (26 MB), run with their makers' own package.
+
+- **Used as the candidates were, to stand in for a missing word behind the fence, neither gains:** +0.0019 (−0.0007 to +0.0056, over text and commerce) and +0.0074 (+0.0001 to +0.0163, over the three sets, which differ in sign: text −0.0039, commerce +0.0021, Tamil +0.0241). Joined without a fence it is the same, so the fence is not the reason.
+- **As a list of its own, joined by place with today's, both gain:** +0.0457 (+0.0161 to +0.0755) and +0.0576 (+0.0341 to +0.0824), where every candidate lost in that form. On commerce no form has an interval above 0.
+- **Most of what the English model brings is no meaning.** Today's own ranking, given the question without its function words, gains +0.0944 on the text set (+0.0365 to +0.1637); against that, the English model alone has −0.0046 over its sets. The multilingual one adds something beyond it (+0.0449, +0.0019 to +0.0880), by set only on Tamil, and there mostly without what it holds near a word piece.
+- **So the page's answer keeps its first half and gets a figure for its second:** leave ranking by words as it is; a host that brings such a model and joins the two lists by place gains on these three sets. Three small sets, one of generated text; the Tamil grades cannot tell a statement from its denial; nothing is said of a personal library. **Nothing in the engine follows.** That function words steer today's ranking is an older open question of the maintainer's, now with a first judged figure.
+
 ## The second view
 
 The reviewing agent's tenth comment proposes one candidate, a toy, a benchmark and a gate. It is a request and a note, not an approval.
