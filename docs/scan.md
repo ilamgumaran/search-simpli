@@ -172,15 +172,22 @@ path, with these outside the budget, each stated here:
 
 - **The walk of a folder.** A folder scan lists every file under the folder first (`searchd index`'s walk) and
   only then starts the clock; a folder of many files takes that long whatever the budget.
-- **Over an index, the list of files the caller may see**, built from the index before the clock starts, as
-  `find` builds its candidates; with it the counts of the scope's pending and skipped files (`pending_files`,
+- **Over an index, the list of files the caller may see**, built from the index before the clock starts (`find`
+  builds no such list: its candidates come from its posting lists); with it the counts of the scope's pending and skipped files (`pending_files`,
   `not_scanned`), which are the same on every page, so every such file's path is tested against `path_prefix`
   and `name_glob` there: the files the index recorded as pending or skipped, and the files of roots that keep no
   source. That test is one step per byte of the path (3.1 ns a byte measured, ReleaseSmall: 16 ms for 20,000
   names of 255 bytes); the files the scan reads are tested inside the budget instead.
-  Building the list itself sorts the files, so it grows a little faster than their number: the verifier measured
-  11.9 ms at 10,000 files and 147.6 ms at 100,000 (paths of 255 bytes, over `searchd serve`, a 1 ms budget), beside
-  9.1 ms and 97.7 ms for the scope test. A caller that needs a hard bound on a very large index adds this to it.
+  Building the list walks the index's files. It is sorted only where it is not already in the scan's order (roots
+  such as `a` and `a-b` put it out of order, and bare legacy paths beside others and files with no passage can put
+  it so; a list out of order is sorted, which grows a little faster than the number of files), and each
+  file's stored bytes are looked for after the last file found, with a binary search where that is another one (a
+  file the caller may not see lies between, the order differs, or the section does not hold the file). A whole
+  second call with a 1 ms budget, by a
+  caller who sees everything, at S6-T84 and, in brackets, before it (27 Dec 2026, medians of 9, C ABI,
+  `ReleaseFast`, a Mac): paths of 40 bytes, 1.7 ms (3.6) at 10,000 files and 7.9 ms (31.6) at 100,000; paths of
+  255 bytes, 2.6 ms (13.2) and 18.5 ms (162.6). A caller that needs a hard bound on a very large index adds this
+  to it.
 - **The read of the one file in hand** (at most `--max-file-bytes`, 10 MiB by default; finding a cursor's line
   in it is part of the read).
 

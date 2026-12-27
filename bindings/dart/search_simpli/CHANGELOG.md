@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.14.6 (S6-T84; contract 2.13.0 unchanged; patch: `scan` over an index does less before its clock starts; no answer, format or API change)
+
+`scan` looks each file of its list up after the last one found, and sorts the
+list only where it is out of order. No page, cursor, count, order or refusal
+changes: responses on invented indexes, refusals among them, are byte for byte
+those of 0.14.5: 14,824 of the builder's, and 319,664 of the tester's over both
+source layouts.
+
+- **Who gains.** A host that calls `scan` on an open handle over a large index,
+  most where paths are long or the time budget is small. On a Mac
+  (`ReleaseFast`, invented files, a second call by one who sees everything,
+  medians of 9): paths of 40 bytes, 7.0 ms to 5.1 ms at 10,000 files and 75 ms
+  to 51 ms at 100,000; of 255 bytes, 17 to 6 ms and 208 to 64 ms; paths shaped
+  as folders and names, 6.9 to 5.5 ms and 77 to 62 ms; two roots, 7.4 to 5.4 ms
+  and 76 to 60 ms. With a 1 ms budget at 100,000 files of 255-byte paths, the
+  whole call goes from 163 ms to 18 ms. An index in the first source layout
+  gains more: 40.2 to 8.4 ms where the second goes 33.6 to 8.4 (100,000 files
+  of 40-byte paths, a 1 ms budget).
+- **Where it helps less or not.** A file is still searched for where the one
+  before it in the list is not before it in the index: where files the caller
+  may not see lie between, and where the list's order is not the index's. Roots
+  such as `a` and `a-b` put the list out of order, and files with no passage
+  can put it so; it is then sorted as before, after one pass that finds that
+  out. With every second file hidden from the caller, every file is searched for
+  as before; a full scan of 100,000 files is still about 1 ms faster there (39.6
+  to 38.5 ms). The shape that is slower is every second file hidden **and** the
+  list out of order: 0.3 to 1.2 ms at 100,000 files and 0.1 ms at 10,000.
+  `find` builds no such list and is unchanged.
+- **Tests.** `zig/src/core/scan_list_test.zig`: both source layouts, lists in
+  order and out of it, several roots, bare legacy paths beside others, appended
+  files and files the section does not hold. 1,021 Zig tests (1,012 passed, 9
+  skipped) in Debug and `ReleaseFast`, `test-abi` 30/30, 129 Dart, 2,116 Python
+  (11 skipped).
+
 ## 0.14.5 (S6-T79; contract 2.13.0 unchanged; patch: two walks left out after an open; no answer, format or API change)
 
 `ss_roots` no longer counts what it never wrote: the terms and postings of its
