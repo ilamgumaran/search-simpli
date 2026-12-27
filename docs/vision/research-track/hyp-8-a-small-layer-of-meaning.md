@@ -33,6 +33,8 @@ As he put it, in our words: *matching words is already a cosine between two text
 
 **A question's word** is a word with its group, as the engine has it today: its folded forms and near spellings, scored as the best member at one shared count. `d(q)` is how many passages hold it, `N` how many passages there are, `W(q)` the rarity weight of today, and `part(q, D)` today's dampened count with the length rule, so that a word's score is `W × part`. **All are counted over the passages the asker may see.** A word no visible passage holds teaches nothing and is left out: **no layer taught by the files can help a word the files never hold.**
 
+*Made plain on 26 December 2026 by the orchestrator, after B and C were chosen and before they are judged ([S8-T39](../../tasks/S8-T39.md)).* The rule holds for A, B, C and C0 alike. For C0 the reason is another: it is not taught by company, and spelling alone could find a relative of a word that stands nowhere. It is left out here by the rule. So where a question's form stands in no visible file, that these candidates do nothing does not show that nothing relevant was there.
+
 **Where the layer enters.** Only where a question's word is *missing* from a passage, in text and in title. The passage then gets an extra, `e(q, D)`, never more than `λ × W(q)`. A word that is there scores as today, and gets no extra.
 
 ### What is never widened
@@ -137,6 +139,8 @@ The weaker match must never push down a passage that holds what was asked.
 | **What the answer can say** | *"`automobile` stands beside `drive`, `garage` and `engine`, as `car` does."* True, but weaker than A's: no one passage shows it. Never "means the same" |
 | **How it fails** | *Buy* and *sell*, *Monday* and *Friday*, *cancel* and *renew* stand in the same places. See [harm](#harm-candidate-by-candidate) |
 
+*Made exact on 26 December 2026 by the orchestrator, after B and C were chosen and before they are judged ([S8-T39](../../tasks/S8-T39.md)).* "So the work is bounded" is true of the comparing: at most 200 contexts of a word, each with at most 1,000 holders, for each width and weighting. It is not true of the counting before the cut, which holds every pair of a listed word and a context, up to 2 × `w` for each place where such a word stands. The bytes that are a mark are those kept, not those needed on the way. "Learn all anew" holds for a file taken out and for a right withdrawn as for a file added. Until that is done the old table still knows the withdrawn file and may not be used.
+
 **Nearest published:** Gauch and Wang; Pantel and others for the bounded search; random indexing for the marks. **Nothing new in the ties;** the bounds, the guard and the reasons are an arrangement.
 
 ### C. Two witnesses: spelling and company
@@ -188,6 +192,8 @@ The weaker match must never push down a passage that holds what was asked.
 | **Two senses** | Open; the question's other words are not asked | Guarded by the guard | Guarded a little | Holds |
 
 *Corrected on 26 December 2026 by the orchestrator, before any choosing run ([S8-T38](../../tasks/S8-T38.md)).* **Two senses, B:** guarded in part; see the note at its guard. **Two senses, D:** not "holds" but **open in a file on several subjects.** D brings no other word, but it lends the question's word in whatever sense the file used it. **Text planted again and again, A:** "guarded" means copies of one file's passages, as made exact at step 1. Files that mix passages of several others are open.
+
+*Corrected on 26 December 2026 by the orchestrator, after B and C were chosen and before they are judged ([S8-T39](../../tasks/S8-T39.md)).* **A word and its opposite, C:** the example is wrong. `useful` and `useless` share 3 of 6 letters, and the rule asks 60 %; C never joins them. `powerful` and `powerless` (5 of 8) do begin alike. The harm is open as written, and larger where a denial is an ending, as in Tamil: *will be open* and *will not be open* begin alike and keep the same company. With each form in two files or more beside the same three words, themselves not too common, C takes the one for the other at both values of `h`, and C0 always does. If the opposite is common and another form of the same statement stands in one file only, C takes the opposite and refuses the other. The fence keeps the places of the passages that hold the question's own words. It does not guard the meaning of what comes behind them. **No setting and no mark changes for it.**
 
 **Relations a host supplies** (another name, broader, narrower, opposite) would mend the first line and are not learned from files. They belong to the design of synonyms written by the host (D6), not to this trial. A list of opposites that only *removes* stand-ins would be the cheapest first use.
 
