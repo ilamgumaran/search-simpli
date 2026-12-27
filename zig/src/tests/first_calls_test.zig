@@ -722,7 +722,9 @@ test "S6-T79: `roots` walks as before where a later walk refuses" {
     _ = try ask(a, handle, .roots_two);
     _ = try ask(a, handle, .roots_named);
     _ = try ask(a, handle, .roots_named_keys);
-    try std.testing.expectEqual(walks + 5, service.status_list_walks);
+    // Four walks: the last asks with "keys", sees every passage and has no
+    // list to walk.
+    try std.testing.expectEqual(walks + 4, service.status_list_walks);
 
     // An index that does refuse, asked with roots named and with none.
     const section = try lexicalSection(&f);
