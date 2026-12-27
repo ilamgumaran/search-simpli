@@ -131,6 +131,11 @@ test "S6-T84: findFrom takes the file in step only where the whole path is the s
     const foot = "-of-the-meadow-visit-day.md";
     comptime std.debug.assert(head.len >= 64 and foot.len >= 12 and head.len + 1 + foot.len >= 96);
     const middle = [_][]const u8{ head ++ "1" ++ foot, head ++ "2" ++ foot };
+    // S6-T87: equal lengths that differ only in the byte at half the length.
+    const before_half = "notes/harbor-";
+    const after_half = "-minutes-v.md";
+    comptime std.debug.assert((before_half.len + 1 + after_half.len) / 2 == before_half.len);
+    const half = [_][]const u8{ before_half ++ "1" ++ after_half, before_half ++ "2" ++ after_half };
     const Case = struct { held: []const []const u8, others: []const []const u8 };
     // Beside the held paths: one before them, one after them, one not held.
     const cases = [_]Case{
@@ -140,6 +145,7 @@ test "S6-T84: findFrom takes the file in step only where the whole path is the s
         .{ .held = &front, .others = &.{ "aa" ++ tail, "ef" ++ tail, "bc" ++ tail } },
         .{ .held = &cased, .others = &.{ "notes/2026-Anchor-minutes.md", "notes/2026-meadow-minutes.md", "notes/2026-haRbor-minutes.md" } },
         .{ .held = &middle, .others = &.{ head ++ "0" ++ foot, head ++ "4" ++ foot, head ++ "3" ++ foot } },
+        .{ .held = &half, .others = &.{ before_half ++ "0" ++ after_half, before_half ++ "4" ++ after_half, before_half ++ "3" ++ after_half } },
     };
     for ([_]Layout{ .v1_indexed, .v1_plain, .v2 }) |layout| {
         for (cases) |case| {

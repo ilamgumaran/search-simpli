@@ -781,7 +781,7 @@ test "S6-T79: `roots` walks as before where a later walk refuses" {
 }
 
 /// The roots a `roots` call over `split` can ask for, and which of the two
-/// roots it then asks of. The first four name roots that exist, or none.
+/// roots it then asks of. A root that does not exist is not listed.
 const AskedRoots = struct { json: ?[]const u8, open: bool, side: bool };
 const asked_roots = [_]AskedRoots{
     .{ .json = null, .open = true, .side = true },
@@ -792,7 +792,6 @@ const asked_roots = [_]AskedRoots{
     .{ .json = "[\"open\",\"gone\"]", .open = true, .side = false },
     .{ .json = "[]", .open = false, .side = false },
 };
-const known_roots = asked_roots[0..4];
 
 /// The labels a caller can hold. No file of `split` requires "zed" alone.
 const HeldLabels = struct { json: ?[]const u8, keys: bool, zed: bool };
@@ -822,27 +821,36 @@ test "S6-T80: `roots` that leaves a root out refuses a refusing index" {
     // S6-T87: every pairing of the roots asked and the labels held, each on a
     // handle of its own, asked twice: as its first call and after that one.
     // Only one who holds "keys" and asks of both roots leaves none out, and is
-    // answered; every other is refused.
-    for (asked_roots) |asked| {
-        for (held_labels) |held| {
-            const options = try rootsOptions(a, asked.json, held.json);
-            const answered = held.keys and asked.open and asked.side;
-            const handle = try f.open();
-            defer abi.ss_close(handle);
-            try std.testing.expect(handle.engine.lexical_index.laterWalkRefuses());
-            for (0..2) |time| {
-                errdefer std.debug.print("{s}, time {d}\n", .{ options, time });
-                const got = try textOf(a, abi.ss_roots(handle, options));
-                if (!answered) {
-                    try std.testing.expectEqualStrings("ss_roots: SS_ERR_INTERNAL: InvalidTerm", got);
-                    continue;
+    // answered; every other is refused. The same on a handle where one who is
+    // answered asked `roots` first, and after a `status`, which is refused.
+    for ([_]?Call{ null, .roots_keys, .status }) |before| {
+        for (asked_roots) |asked| {
+            for (held_labels) |held| {
+                const options = try rootsOptions(a, asked.json, held.json);
+                errdefer std.debug.print("{s} after {s}\n", .{ options, if (before) |call| @tagName(call) else "no call" });
+                const answered = held.keys and asked.open and asked.side;
+                const handle = try f.open();
+                defer abi.ss_close(handle);
+                try std.testing.expect(handle.engine.lexical_index.laterWalkRefuses());
+                if (before) |call| {
+                    if (call == .status) {
+                        try std.testing.expectEqualStrings("ss_status: SS_ERR_INTERNAL: InvalidTerm", try ask(a, handle, call));
+                    } else try expectAnswered(a, handle, call);
                 }
-                try std.testing.expect(std.mem.startsWith(u8, got, roots_start));
-                const answer = try std.json.parseFromSliceLeaky(RootsAnswer, a, got, .{ .ignore_unknown_fields = true });
-                try std.testing.expectEqual(@as(usize, 2), answer.roots.len);
-                for (answer.roots, [_][]const u8{ "open", "side" }) |root, id| {
-                    try std.testing.expectEqualStrings(id, root.root_id);
-                    try std.testing.expectEqual(@as(usize, file_count / 2), root.documents);
+                for (0..2) |time| {
+                    errdefer std.debug.print("time {d}\n", .{time});
+                    const got = try textOf(a, abi.ss_roots(handle, options));
+                    if (!answered) {
+                        try std.testing.expectEqualStrings("ss_roots: SS_ERR_INTERNAL: InvalidTerm", got);
+                        continue;
+                    }
+                    try std.testing.expect(std.mem.startsWith(u8, got, roots_start));
+                    const answer = try std.json.parseFromSliceLeaky(RootsAnswer, a, got, .{ .ignore_unknown_fields = true });
+                    try std.testing.expectEqual(@as(usize, 2), answer.roots.len);
+                    for (answer.roots, [_][]const u8{ "open", "side" }) |root, id| {
+                        try std.testing.expectEqualStrings(id, root.root_id);
+                        try std.testing.expectEqual(@as(usize, file_count / 2), root.documents);
+                    }
                 }
             }
         }
@@ -883,15 +891,19 @@ test "S6-T80: `roots` counts the files waiting in each root" {
     // after a status; after a question that builds the table; after one by a
     // holder of every label of an indexed file, which builds none; after a
     // `find` by one with no label, which builds it; after a `find` by a
-    // holder.
-    for ([_]?Call{ null, .status, .question, .question_keys, .find, .find_keys }) |before| {
-        for (known_roots) |asked| {
+    // holder; after `roots` by a holder of "keys" and by one with no label,
+    // so that what one caller is told is not told to the next.
+    for ([_]?Call{ null, .status, .question, .question_keys, .find, .find_keys, .roots_keys, .roots }) |before| {
+        for (asked_roots) |asked| {
             for (held_labels) |held| {
                 const options = try rootsOptions(a, asked.json, held.json);
                 errdefer std.debug.print("{s} after {s}\n", .{ options, if (before) |call| @tagName(call) else "no question" });
                 // What the fixture makes of it: a root is listed where it is
                 // named or none is. In each root one waiting file requires
-                // "keys"; in "open" one more requires "keys" and "zed".
+                // "keys"; in "open" one more requires "keys" and "zed". Every
+                // fifth indexed file requires "keys", half of them in each
+                // root.
+                const documents: usize = file_count / 2 - @as(usize, if (held.keys) 0 else file_count / 10);
                 var open: usize = 2;
                 var side: usize = 1;
                 if (held.keys) {
@@ -919,6 +931,7 @@ test "S6-T80: `roots` counts the files waiting in each root" {
                         try std.testing.expect(listed < answer.roots.len);
                         try std.testing.expectEqualStrings(root.root_id, answer.roots[listed].root_id);
                         try std.testing.expectEqual(root.pending, answer.roots[listed].pending);
+                        try std.testing.expectEqual(documents, answer.roots[listed].documents);
                         listed += 1;
                     }
                     try std.testing.expectEqual(listed, answer.roots.len);
