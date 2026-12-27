@@ -146,7 +146,7 @@ fn keepEveryWalk(handle: *abi.Handle) void {
     handle.engine.lexical_index.dictionary.?.later_walk_refuses = true;
 }
 
-const Call = enum { status, roots, roots_keys, roots_two, question, question_keys, question_two, question_most, filename_keys, both, named_keys, question_gone, find, find_keys, find_early, vector_keys, question_last, roots_named, roots_named_keys, question_first, question_middle, question_third };
+const Call = enum { status, roots, roots_keys, roots_two, question, question_keys, question_two, question_most, filename_keys, both, named_keys, question_gone, find, find_keys, find_early, vector_keys, question_last, roots_named, roots_named_keys, question_first, question_middle, question_third, roots_keys_zed };
 
 /// The labels of `Shape.many` but "l18", which the fixture meets last: the
 /// one set past the 64 a handle keeps.
@@ -179,6 +179,7 @@ fn ask(a: std.mem.Allocator, handle: *abi.Handle, call: Call) ![]const u8 {
         .find => abi.ss_find(handle, "{\"query\":\"zorv\"}"),
         .roots_named => abi.ss_roots(handle, "{\"roots\":[\"open\"]}"),
         .roots_named_keys => abi.ss_roots(handle, "{\"roots\":[\"open\"],\"principal_labels\":[\"keys\"]}"),
+        .roots_keys_zed => abi.ss_roots(handle, "{\"principal_labels\":[\"keys\",\"zed\"]}"),
         .question_first => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"lexical\",\"principal_labels\":[\"a\"]}"),
         .question_middle => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"lexical\",\"principal_labels\":[\"b\"]}"),
         .question_third => abi.ss_query(handle, words, null, 0, 5, "{\"retrieval_mode\":\"lexical\",\"principal_labels\":[\"d\"]}"),
@@ -206,7 +207,7 @@ fn answerStart(call: Call) []const u8 {
         .status => "{\"ready\":",
         .find, .find_keys, .find_early => "{\"request\":{\"query\":",
         .question, .question_keys, .question_two, .question_most, .question_gone, .question_last, .question_first, .question_middle, .question_third, .filename_keys, .both, .named_keys, .vector_keys => search_start,
-        .roots, .roots_keys, .roots_two, .roots_named, .roots_named_keys => roots_start,
+        .roots, .roots_keys, .roots_two, .roots_named, .roots_named_keys, .roots_keys_zed => roots_start,
     };
 }
 
@@ -809,7 +810,7 @@ fn rootsOptions(a: std.mem.Allocator, roots: ?[]const u8, labels: ?[]const u8) !
     return std.fmt.allocPrintSentinel(a, "{{{s}}}", .{try std.mem.join(a, ",", members.items)}, 0);
 }
 
-const RootsAnswer = struct { roots: []const struct { root_id: []const u8, documents: usize, pending: usize } };
+const RootsAnswer = struct { roots: []const struct { root_id: []const u8, files: usize, documents: usize, pending: usize } };
 
 test "S6-T80: `roots` that leaves a root out refuses a refusing index" {
     var f: Fixture = undefined;
@@ -850,6 +851,7 @@ test "S6-T80: `roots` that leaves a root out refuses a refusing index" {
                     for (answer.roots, [_][]const u8{ "open", "side" }) |root, id| {
                         try std.testing.expectEqualStrings(id, root.root_id);
                         try std.testing.expectEqual(@as(usize, file_count / 2), root.documents);
+                        try std.testing.expectEqual(@as(usize, file_count / 2), root.files);
                     }
                 }
             }
@@ -891,9 +893,10 @@ test "S6-T80: `roots` counts the files waiting in each root" {
     // after a status; after a question that builds the table; after one by a
     // holder of every label of an indexed file, which builds none; after a
     // `find` by one with no label, which builds it; after a `find` by a
-    // holder; after `roots` by a holder of "keys" and by one with no label,
-    // so that what one caller is told is not told to the next.
-    for ([_]?Call{ null, .status, .question, .question_keys, .find, .find_keys, .roots_keys, .roots }) |before| {
+    // holder; after `roots` by a holder of "keys", by one with no label and
+    // by a holder of "keys" and "zed", who sees every waiting file, so that
+    // what one caller is told is not told to the next.
+    for ([_]?Call{ null, .status, .question, .question_keys, .find, .find_keys, .roots_keys, .roots, .roots_keys_zed }) |before| {
         for (asked_roots) |asked| {
             for (held_labels) |held| {
                 const options = try rootsOptions(a, asked.json, held.json);
@@ -932,6 +935,8 @@ test "S6-T80: `roots` counts the files waiting in each root" {
                         try std.testing.expectEqualStrings(root.root_id, answer.roots[listed].root_id);
                         try std.testing.expectEqual(root.pending, answer.roots[listed].pending);
                         try std.testing.expectEqual(documents, answer.roots[listed].documents);
+                        // Each indexed file of the fixture is one passage.
+                        try std.testing.expectEqual(documents, answer.roots[listed].files);
                         listed += 1;
                     }
                     try std.testing.expectEqual(listed, answer.roots.len);
