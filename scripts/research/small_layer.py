@@ -2917,18 +2917,18 @@ def bar_shown(model: Model, today: Today, scored: Scored, question: "Question", 
     spent["place"] = spent["alone"] + time.perf_counter() - began
     began = time.perf_counter()
     cover, x, _every = bar_extras(model, today, scored, item)
+    inside = inside_of(cover, c)
+    quick = Fenced(today, model.ids, x, inside, sorted(today.pos[at] for at in inside if at in today.pos)).top(lam)
+    spent["fenced"] = time.perf_counter() - began      # as the choosing makes it: the first ten alone
     extra = {at: lam * v for at, v in x.items()}
 
     def joined(level):
         return joined_full(today.order, today.scores, model.ids, extra, inside_of(cover, level))[:DEEP]
 
     fenced = joined(c)
-    spent["fenced"] = time.perf_counter() - began
     lists = {"alone": alone, "place": place, "fenced": fenced, "unfenced": joined(None),
              "apart": top_apart(today, model.ids, x, inside_of(cover, APART_C), lam)}
-    inside = inside_of(cover, c)
-    quick = Fenced(today, model.ids, x, inside, sorted(today.pos[at] for at in inside if at in today.pos)).top(lam)
-    out = {name: {**shown_of(listed, today.order[:DEEP], worth, judged, name == "apart"),
+    out = {name:{**shown_of(listed, today.order[:DEEP], worth, judged, name == "apart"),
                   "value": ndcg(listed, worth) if worth else None} for name, listed in lists.items()}
     out["disagrees"] = int(quick != fenced[:TOP])
     out["seconds"] = {"program": spent, "model_alone": item["seconds_alone"], "model_words": item["seconds_words"]}
