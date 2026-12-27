@@ -329,6 +329,8 @@ Written down so that it can be held against the result. **A** gains a little, mo
 
 **No model from outside is downloaded, so the bar is not measured.** It stays a published figure: 42.3 to 43.0 against 41.3 for BM25 on one English benchmark, by the makers of a file of 851 KB *(source)*. [VQ-380](../open-questions.md) asks whether it may be. Whether something learned from the files is allowed in an answer or an index is [VQ-381](../open-questions.md). Better questions are [VQ-382](../open-questions.md).
 
+*Note of 26 December 2026, by the orchestrator, after the four candidates were judged ([S8-T40](../../tasks/S8-T40.md)).* **The maintainer answered VQ-380 with yes on this day,** and the same for that model's multilingual sibling. The bar is measured in a task of its own, with its makers' own package, by rules written there before any figure of it existed. A bar is no candidate: it cannot make this page's sentence hold or fail, and the result above stands whatever it shows.
+
 ## The second view
 
 The reviewing agent's tenth comment proposes one candidate, a toy, a benchmark and a gate. It is a request and a note, not an approval.
