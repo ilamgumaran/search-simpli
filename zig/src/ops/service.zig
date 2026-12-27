@@ -979,10 +979,17 @@ fn hashesOf(allocator: std.mem.Allocator, folder: scope.Folder, files: []const S
 /// The `limit` kept terms of highest tf x idf over the chunks marked in
 /// `member`; N and df are the visible scope's (roots and labels; ruling
 /// P4), ties by the term's bytes.
+///
+/// No statistics table is built for a request that hides nothing, by the
+/// question's and `find`'s test (S6-T86): N is then every document and df the
+/// dictionary's own count. Where a later walk would refuse, the table is built
+/// as before.
 fn topTerms(allocator: std.mem.Allocator, engine_value: engine_module.Engine, resolved: Resolved, member: []const bool, limit: usize) ![]const []const u8 {
     var engine = engine_value;
-    if (engine.statistics == null) engine.statistics = try resolved.folder.statistics();
     const index = engine.lexical_index;
+    if (engine.statistics == null and !index.laterWalkRefuses() and resolved.folder.hidesNothing(resolved.mask(), resolved.labels)) {
+        engine.labeled_documents = false;
+    } else if (engine.statistics == null) engine.statistics = try resolved.folder.statistics();
     var view = try scope.visibleCollection(allocator, index, engine.documents, engine.statistics, engine.labeled_documents, resolved.mask(), resolved.labels);
     defer if (view) |*v| v.deinit(allocator);
     const count: u64 = if (view) |v| v.collection.document_count else engine.documents.len;

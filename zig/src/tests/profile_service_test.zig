@@ -25,6 +25,8 @@ const apply = @import("core").apply;
 const snapshot_open = @import("core").snapshot_open;
 const ops = @import("operations").ops;
 const service_module = @import("operations").service;
+const hybrid = @import("core").hybrid;
+const engine_module = @import("core").engine;
 const incremental_state = @import("core").incremental_state;
 const manifest = @import("core").manifest;
 const compat = @import("compat_98c4a2b_test.zig");
@@ -576,4 +578,129 @@ test "S6-T28 rework 2 T5: apply takes every 64-bit mtime_ms" {
     const after = try openService(a, tmp.dir);
     const least = (try record(a, after, "{\"root_id\":\"b-open\",\"path\":\"least.txt\"}")).object.get("modified_ms").?;
     try testing.expectEqual(@as(i64, std.math.minInt(i64)), least.integer);
+}
+
+/// Keeps every table on `service`, as an index does whose later walk would
+/// refuse its dictionary.
+fn keepEveryWalk(service: service_module.Service) void {
+    service.engine.lexical_index.dictionary.?.later_walk_refuses = true;
+}
+
+fn hasTable(service: service_module.Service) bool {
+    return service.folder.?.loadedStatistics() != null;
+}
+
+test "S6-T86: profile and folder_profile build no statistics table for a request that hides nothing" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var open = testing.tmpDir(.{ .iterate = true });
+    defer open.cleanup();
+    var labelled = testing.tmpDir(.{ .iterate = true });
+    defer labelled.cleanup();
+    try indexRoots(a, open.dir, false, .{});
+    try indexRoots(a, labelled.dir, true, .{});
+
+    const nobody: ops.Caller = .{};
+    const adult: ops.Caller = .{ .labels = &.{"adults"} };
+    const Case = struct { dir: std.Io.Dir, caller: ops.Caller, folder: []const u8, table: bool };
+    for ([_]Case{
+        .{ .dir = open.dir, .caller = nobody, .folder = "{}", .table = false },
+        .{ .dir = open.dir, .caller = adult, .folder = "{\"path_prefix\":\"a/\"}", .table = false },
+        .{ .dir = open.dir, .caller = nobody, .folder = "{\"roots\":[\"b-open\",\"c-bare\"]}", .table = false },
+        .{ .dir = open.dir, .caller = nobody, .folder = "{\"roots\":[\"b-open\"]}", .table = true },
+        .{ .dir = labelled.dir, .caller = adult, .folder = "{}", .table = false },
+        .{ .dir = labelled.dir, .caller = adult, .folder = "{\"path_prefix\":\"a/\"}", .table = false },
+        .{ .dir = labelled.dir, .caller = nobody, .folder = "{}", .table = true },
+        .{ .dir = labelled.dir, .caller = adult, .folder = "{\"roots\":[\"b-open\"]}", .table = true },
+    }) |case| {
+        const kept = try openService(a, case.dir);
+        keepEveryWalk(kept);
+        const fresh = try openService(a, case.dir);
+        try testing.expectEqualStrings(
+            try answer(a, kept, ops.folderProfile, case.folder, case.caller),
+            try answer(a, fresh, ops.folderProfile, case.folder, case.caller),
+        );
+        // Where a later walk would refuse, the table is built as before.
+        try testing.expect(hasTable(kept));
+        try testing.expectEqual(case.table, hasTable(fresh));
+    }
+
+    const file = "{\"root_id\":\"b-open\",\"path\":\"z.md\"}";
+    for ([_]Case{
+        .{ .dir = open.dir, .caller = nobody, .folder = file, .table = false },
+        .{ .dir = labelled.dir, .caller = adult, .folder = file, .table = false },
+        .{ .dir = labelled.dir, .caller = nobody, .folder = file, .table = true },
+    }) |case| {
+        const kept = try openService(a, case.dir);
+        keepEveryWalk(kept);
+        const fresh = try openService(a, case.dir);
+        try testing.expectEqualStrings(
+            try answer(a, kept, ops.profileOf, case.folder, case.caller),
+            try answer(a, fresh, ops.profileOf, case.folder, case.caller),
+        );
+        try testing.expect(hasTable(kept));
+        try testing.expectEqual(case.table, hasTable(fresh));
+    }
+}
+
+/// A handle of `dir` that holds a statistics table: one who sees a part of the index has asked it a
+/// question.
+fn openAsked(a: std.mem.Allocator, dir: std.Io.Dir) !service_module.Service {
+    const service = try openService(a, dir);
+    var results: [10]hybrid.Result = undefined;
+    var evidence: [10]engine_module.Evidence = undefined;
+    var sources: [10]service_module.Source = undefined;
+    const request = (try ops.parseObject(a, "{\"query\":\"amber\"}")).ok;
+    switch (try ops.searchKnowledge(a, service, request, .{}, .{ .query_vector = &.{}, .results = &results, .evidence = &evidence, .sources = &sources })) {
+        .ok => {},
+        .failed => return error.TestUnexpectedResult,
+    }
+    try testing.expect(hasTable(service));
+    return service;
+}
+
+test "S6-T86: a file hidden by its own label moves no term of profile or folder_profile, with no root labelled" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var with_hidden = testing.tmpDir(.{ .iterate = true });
+    defer with_hidden.cleanup();
+    var without = testing.tmpDir(.{ .iterate = true });
+    defer without.cleanup();
+    // Over the two open files "birch" comes before "amber" (N 2, df 1 and 2). Either of these alone, or
+    // both, puts "amber" first: N counting the two labelled files (4), df counting them ("birch" 2).
+    const open_files = try std.fmt.allocPrint(a,
+        \\{{"op":"add","root_id":"b-open","path":"one.txt","content_base64":"{s}"}},
+        \\{{"op":"add","root_id":"b-open","path":"two.txt","content_base64":"{s}"}}
+    , .{ try b64(a, "amber amber birch\n"), try b64(a, "amber\n") });
+    const labelled = try std.fmt.allocPrint(a,
+        \\,{{"op":"add","root_id":"b-open","path":"three.txt","content_base64":"{s}","required_labels":["adults"]}},
+        \\{{"op":"add","root_id":"b-open","path":"four.txt","content_base64":"{s}","required_labels":["adults"]}}
+    , .{ try b64(a, "birch\n"), try b64(a, "cedar\n") });
+    for ([_]struct { std.Io.Dir, []const u8 }{ .{ with_hidden.dir, labelled }, .{ without.dir, "" } }) |index| {
+        try applyOk(a, index[0], try std.fmt.allocPrint(a,
+            \\{{"roots":[{{"root_id":"b-open","kind":"host"}}],"changes":[{s}{s}]}}
+        , .{ open_files, index[1] }));
+    }
+
+    const file = "{\"root_id\":\"b-open\",\"path\":\"one.txt\"}";
+    // Each call is asked twice: of a fresh handle (a handle's first call, and one that may find what the
+    // first left), and of a handle that already holds a table.
+    for ([_]bool{ false, true }) |asked| {
+        const profiled = if (asked) try openAsked(a, with_hidden.dir) else try openService(a, with_hidden.dir);
+        const expected = try answer(a, try openService(a, without.dir), ops.profileOf, file, .{});
+        for (0..2) |_| try testing.expectEqualStrings(expected, try answer(a, profiled, ops.profileOf, file, .{}));
+        const summed = if (asked) try openAsked(a, with_hidden.dir) else try openService(a, with_hidden.dir);
+        const expected_folder = try answer(a, try openService(a, without.dir), ops.folderProfile, "{}", .{});
+        for (0..2) |_| try testing.expectEqualStrings(expected_folder, try answer(a, summed, ops.folderProfile, "{}", .{}));
+    }
+    // The order itself, and that the labelled files move it for one who sees them.
+    const adult: ops.Caller = .{ .labels = &.{"adults"} };
+    for ([_]struct { ops.Caller, []const u8 }{ .{ .{}, "birch" }, .{ adult, "amber" } }) |case| {
+        const got = (try parsed(a, try answer(a, try openService(a, with_hidden.dir), ops.profileOf, file, case[0]))).object.get("profile").?;
+        try testing.expectEqualStrings(case[1], got.object.get("terms").?.array.items[0].string);
+        const folder = (try parsed(a, try answer(a, try openService(a, with_hidden.dir), ops.folderProfile, "{}", case[0]))).object;
+        try testing.expectEqualStrings(case[1], folder.get("terms").?.array.items[0].string);
+    }
 }
