@@ -270,6 +270,33 @@ pub const Section = struct {
         _ = section.checked[entry.position / word_bits].fetchOr(bitOf(entry.position), .release);
     }
 
+    /// `find`, for a caller that asks for paths mostly in table order (S6-T84): the file at table
+    /// position `next.*` is compared first, and `find` answers where it is another one. The paths are
+    /// strictly sorted (checked at the open), so a match there is the file `find` would return. A file
+    /// found sets `next.*` to the position after it; a path not held leaves it. Any `next.*` is allowed.
+    pub fn findFrom(section: Section, path: []const u8, next: *usize) ?FileEntry {
+        const at = next.*;
+        if (at < section.file_count) {
+            if (section.v2) |state| {
+                if (std.mem.eql(u8, state.files[at].path, path)) {
+                    next.* = at + 1;
+                    return source_v2.entry(section, at);
+                }
+            } else if (section.record_offsets.len == section.file_count) {
+                var probe = Cursor{ .bytes = section.files_table, .offset = section.record_offsets[at] };
+                const here = readRecord(&probe, section) catch unreachable;
+                if (std.mem.eql(u8, here.path, path)) {
+                    next.* = at + 1;
+                    return section.withCheckpoints(at, here);
+                }
+            }
+        }
+        if (builtin.is_test) _ = test_find_from_misses.fetchAdd(1, .monotonic);
+        const found = section.find(path) orelse return null;
+        next.* = found.position + 1;
+        return found;
+    }
+
     /// The file with this path, or null. Binary search over `record_offsets`
     /// when present (paths are strictly sorted by bytes), else a linear scan
     /// of the table that touches only fixed fields and paths.
@@ -371,6 +398,9 @@ fn bitOf(position: usize) usize {
 /// S4-T14, test builds only: how many per-file line-map checks `fileBytes`
 /// has run (ruling 2(d): a second read of a checked file runs none).
 pub var test_map_checks = std.atomic.Value(usize).init(0);
+
+/// S6-T84: how many times `Section.findFrom` went on to `find` (test builds only).
+pub var test_find_from_misses = std.atomic.Value(usize).init(0);
 
 /// The `capacity` answer of a section that is bound but cannot be read
 /// (`service.sourceUnavailable`'s message).

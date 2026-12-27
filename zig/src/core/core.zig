@@ -695,6 +695,7 @@ pub const profile_test = @import("profile_test.zig");
 pub const publication = @import("publication.zig");
 pub const query_one_shot_test = @import("query_one_shot_test.zig");
 pub const scan = @import("scan.zig");
+pub const scan_list_test = @import("scan_list_test.zig");
 pub const scan_test = @import("scan_test.zig");
 pub const scope = @import("scope.zig");
 pub const scoring = @import("scoring.zig");
@@ -770,6 +771,7 @@ comptime {
         _ = publication;
         _ = query_one_shot_test;
         _ = scan;
+        _ = scan_list_test;
         _ = scan_test;
         _ = scope;
         _ = scoring;

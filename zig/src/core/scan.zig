@@ -29,6 +29,7 @@
 //! are held at a time, with the spans of at most `2 x context_lines + 1` lines around the one being searched and
 //! nothing per line of the file, in an arena of their own that is reset before the next file (NFR-13).
 const std = @import("std");
+const builtin = @import("builtin");
 const apply = @import("apply.zig");
 const find = @import("find.zig");
 const indexer = @import("indexer.zig");
@@ -715,19 +716,29 @@ fn lessThanCandidate(_: void, a: Candidate, b: Candidate) bool {
     return std.mem.order(u8, a.path, b.path) == .lt;
 }
 
+/// S6-T84: how many times `indexSource` sorted its candidates (test builds only).
+pub var test_candidate_sorts = std.atomic.Value(usize).init(0);
+
 /// The index source over `section`: the candidates in `root_id` then path order, each looked up in the section;
 /// one in the request's scope whose root keeps no bytes, or that the section does not hold, is counted
 /// `not_retained`. `not_scanned` and `pending_files` come from the caller (the generation's skipped and pending
 /// files the caller may see, in scope).
 pub fn indexSource(allocator: std.mem.Allocator, request: Request, section: source.Section, generation: u64, candidates: []Candidate, pending_files: usize, not_scanned: NotScanned) !Source {
-    std.mem.sort(Candidate, candidates, {}, lessThanCandidate);
+    // S6-T84: a list already in this order (the usual one: documents are numbered in record path order) is
+    // not sorted again; a stable sort of it is itself.
+    if (!std.sort.isSorted(Candidate, candidates, {}, lessThanCandidate)) {
+        if (builtin.is_test) _ = test_candidate_sorts.fetchAdd(1, .monotonic);
+        std.mem.sort(Candidate, candidates, {}, lessThanCandidate);
+    }
     const context = try allocator.create(IndexContext);
     var entries = std.ArrayList(source.FileEntry).empty;
     var files = std.ArrayList(File).empty;
     var counts = not_scanned;
     const in_scope = Scope.init(request);
+    // S6-T84: each file is looked for after the last one found (`Section.findFrom`).
+    var next: usize = 0;
     for (candidates) |candidate| {
-        const entry = if (candidate.retained) section.find(candidate.record) else null;
+        const entry = if (candidate.retained) section.findFrom(candidate.record, &next) else null;
         if (entry) |found| {
             try files.append(allocator, .{ .root_id = candidate.root_id, .path = candidate.path, .key = entries.items.len });
             try entries.append(allocator, found);
