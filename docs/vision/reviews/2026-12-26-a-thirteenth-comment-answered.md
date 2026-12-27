@@ -197,6 +197,8 @@ S6-T79 makes package 0.14.5. Two walks are left out. The roots call no longer co
 
 **`find` alone.** In 0.14.4 `find` builds the same table when it is the first call that needs one (`find` in `zig/src/ops/service.zig`). In 0.14.5 it does not, for one who sees nothing. In ruling 10's order a question came first and had already paid, so the saving did not show under `find`. A caller who only finds saves the table once and pays about 0.21 ms on each repeat (0.22 against 0.01). If the table costs the same there, the break-even is about **92 finds** *(arithmetic; that first `find` was not timed at 0.14.5)*.
 
+*Timed on 26 December 2026 by the orchestrator, after this page was written ([S8-T41](../../tasks/S8-T41.md), ruling 12).* On the index of 15,000 invented files that all require a label, a Mac: the first `find` of one who sees nothing, with no question before it, takes 52.20 ms at 0.14.4 and 33.32 ms at 0.14.5 as built; the second 0.01 and 0.25 ms; the third under 0.01 and 0.21 ms. **So 18.88 ms are saved once, and the two are even after 76 to 90 repeats.**
+
 **Three things the break-even leaves out** *(code)*:
 
 1. **The extra ends when a table is there.** Once any caller has made it, the one who sees nothing uses it too.
