@@ -1,0 +1,158 @@
+"""The report's fixed form (S9-T27 ruling 10): the check of the JSON against its schema, the Markdown page, and the
+removal of every machine path (rule L7). Writing to `benchmarks/ladder/` is a later task's."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from pathlib import Path
+
+SCHEMA = Path(__file__).resolve().parent / "harness_report.schema.json"
+REPO = Path(__file__).resolve().parent.parent.parent
+HOME_PATH = re.compile(r"/(?:Users|home|private|var|tmp)/[A-Za-z0-9_.\-]+")
+TYPES = {"object": dict, "array": list, "string": str, "integer": int, "number": (int, float), "null": type(None),
+         "boolean": bool}
+
+
+def validate(value, schema=None, where="report") -> list:
+    """The ways `value` does not meet `schema` (the subset of JSON Schema the report's file uses)."""
+    if schema is None:
+        schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
+    errors = []
+    kinds = schema.get("type")
+    if kinds:
+        kinds = [kinds] if isinstance(kinds, str) else kinds
+        ok = any(isinstance(value, TYPES[k]) and not (k in ("integer", "number") and isinstance(value, bool))
+                 for k in kinds)
+        if not ok:
+            return ["%s is not %s" % (where, " or ".join(kinds))]
+    if "enum" in schema and value not in schema["enum"]:
+        errors.append("%s is %r, not one of %s" % (where, value, schema["enum"]))
+    if isinstance(value, dict):
+        for name in schema.get("required", ()):
+            if name not in value:
+                errors.append("%s lacks the required field %r" % (where, name))
+        properties = schema.get("properties", {})
+        for name, item in value.items():
+            if name in properties:
+                errors.extend(validate(item, properties[name], "%s.%s" % (where, name)))
+            elif schema.get("additionalProperties") is False:
+                errors.append("%s has the unknown field %r" % (where, name))
+    if isinstance(value, list) and "items" in schema:
+        for number, item in enumerate(value):
+            errors.extend(validate(item, schema["items"], "%s[%d]" % (where, number)))
+    return errors
+
+
+def scrub_text(text: str, root: Path = None) -> str:
+    pairs = []
+    if root is not None:
+        pairs.append((str(root), "LADDER_ROOT"))
+    pairs.append((str(REPO), "REPO"))
+    pairs.append((os.path.expanduser("~"), "HOME"))
+    for path, name in pairs:
+        if path and path != "/":
+            text = text.replace(path, name)
+    return HOME_PATH.sub("PATH", text)
+
+
+def scrub(value, root: Path = None):
+    if isinstance(value, str):
+        return scrub_text(value, root)
+    if isinstance(value, dict):
+        return {scrub_text(k, root): scrub(v, root) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [scrub(v, root) for v in value]
+    return value
+
+
+def _cell(value, scale=1.0, digits=1) -> str:
+    if value is None:
+        return "not measured"
+    if isinstance(value, float) or scale != 1.0:
+        return "%.*f" % (digits, value / scale)
+    return str(value)
+
+
+def _table(headers: list, rows: list) -> list:
+    out = ["| " + " | ".join(headers) + " |", "|" + " --- |" * len(headers)]
+    out += ["| " + " | ".join(str(c) for c in row) + " |" for row in rows]
+    return out + [""]
+
+
+def markdown(report: dict) -> str:
+    machine, corpus, counts = report["machine"], report["corpus"], report["counts"]
+    out = ["# Ladder report: %s (%s)" % (report["stage"], report["mark"]), "",
+           "Every figure here is measured at this size on this machine under the load shown, unless it is called a "
+           "forecast. Nothing is extrapolated.", "",
+           "Commit %s. searchd SHA-256 %s. Library SHA-256 %s." % (report["commit"],
+                                                                 report["binaries"]["searchd_sha256"],
+                                                                 report["binaries"]["library_sha256"]),
+           "Machine: %s, %.0f GiB, OS %s, compiler %s. Load average at start %s, at end %s." % (
+               machine["chip_class"], machine["memory_bytes"] / 2 ** 30, machine["os_version"], machine["compiler"],
+               machine["load_average_start"], machine["load_average_end"]),
+           "Corpus: generator %s, seed %d, manifest SHA-256 %s, needles SHA-256 %s." % (
+               corpus["generator_version"], corpus["seed"], corpus["manifest_sha256"], corpus["needles_sha256"]), "",
+           "## Commands", ""] + ["    " + c for c in report["commands"]] + ["", "## Files and bytes", ""]
+    out += _table(["", "files", "bytes"], [
+        ["offered", counts["files_offered"], counts["bytes_offered"]],
+        ["indexed (way a)", counts["files_indexed"], counts["bytes_indexed"]],
+        ["waiting", counts["files_waiting"], counts["bytes_waiting"]],
+        ["left out", counts["files_left_out"], ""]])
+    out += ["Left out, by reason: %s." % (", ".join("%s %d" % (k, v) for k, v in
+                                                  sorted(counts["left_out_by_reason"].items())) or "none"), "",
+            "## Builds", ""]
+    for build in report["builds"]:
+        out += ["### Way %s: %s" % (build["way"], build["name"]), "",
+                "Status: **%s**%s. Written in all: %d bytes." % (
+                    build["status"], " (%s)" % build.get("reason") if build.get("reason") else "",
+                    build["written_total_bytes"])]
+        if build["forecast"]:
+            out.append("Forecast (%s): peak %d, written %d." % (build["forecast"]["rule"],
+                                                              build["forecast"]["peak_disk_bytes"],
+                                                              build["forecast"]["written_bytes"]))
+        out.append("")
+        out += _table(["batch", "offered MB", "new MB", "files", "passages", "generation MB", "scratch peak MB",
+                       "written by system (logical) MB", "written by listing MB", "pruned MB", "peak MiB", "s"],
+                      [[r["batch"], _cell(r["offered_bytes"], 1e6), _cell(r["new_indexed_bytes"], 1e6), r["files"],
+                        _cell(r["passages"]), _cell(r["generation_bytes"], 1e6),
+                        _cell(r["scratch_peak_bytes"], 1e6), _cell(r["written_system_logical_bytes"], 1e6),
+                        _cell(r["written_listing_bytes"], 1e6), _cell(r["pruned_bytes"], 1e6),
+                        _cell(r["peak_footprint_bytes"], 2 ** 20), _cell(r["seconds"], 1.0, 2)]
+                       for r in build["rows"]])
+    out += ["## Load", "",
+            "Latencies count from the time a question was due. The door `searchd serve --http` answers one "
+            "connection at a time.", ""]
+    names = ["whole", "part", "wrong", "unjudged", "refused", "error", "too_late", "never_sent"]
+    out += _table(["arm", "rate /s", "s", "clients", "offered"] + names + ["in time / offered", "p50 ms", "p95 ms",
+                                                                         "p99 ms"],
+                  [[r["arm"], r["rate_per_second"], r["seconds"], r["clients"], r["offered"]] +
+                   [r["outcomes"][n] for n in names] +
+                   [_cell(r["share_in_time_by_due"], 0.01, 2) + " %",
+                    _cell(r["latency_s"]["p50"], 0.001), _cell(r["latency_s"]["p95"], 0.001),
+                    _cell(r["latency_s"]["p99"], 0.001)] for r in report["load"]])
+    out += ["## Gates at zero", ""]
+    out += _table(["gate", "failures", "over", "verdict"],
+                  [[k, v["count"], v["over"], v["verdict"]] for k, v in report["gates_at_zero"].items()])
+    out += ["## Figures (not gates)", "", "```json", json.dumps(report["figures"], indent=1, sort_keys=True), "```",
+            "", "## Controls", "", "```json", json.dumps(report["controls"], indent=1, sort_keys=True), "```", "",
+            "## Not measured", ""] + ["- " + u for u in report["unmeasured"]] + ["", "## The plan's gates", ""]
+    out += _table(["gate", "verdict", "why"], [[g["gate"], g["verdict"], g["why"]] for g in report["plan_gates"]])
+    return "\n".join(out)
+
+
+def write(report: dict, folder: Path, root: Path) -> tuple:
+    """Scrub, check and write the two files (new names only). Raises ValueError when the form is not met."""
+    report = scrub(report, root)
+    errors = validate(report)
+    if errors:
+        raise ValueError("the report does not meet its form: %s" % "; ".join(errors[:5]))
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    data, page = folder / "report.json", folder / "report.md"
+    with open(data, "x", encoding="utf-8") as handle:
+        handle.write(json.dumps(report, indent=1, sort_keys=True) + "\n")
+    with open(page, "x", encoding="utf-8") as handle:
+        handle.write(scrub_text(markdown(report), root) + "\n")
+    return data, page
