@@ -1601,6 +1601,11 @@ pub fn resolveQueryTraced(
 /// starts, as one call's groups found it (`fuzzy.Context.known`), so that the
 /// same call's unmatched-word check need not read the list again. It holds
 /// for that call's scope only and is freed with the call.
+///
+/// Answers are kept for an encoded dictionary only: its open refuses a list
+/// of no bytes and its lists lie end to end, so where a list starts is one
+/// word's alone. A decoded dictionary keeps none: two of its words' lists
+/// may start at the same place.
 pub const ScopeAnswers = std.AutoHashMapUnmanaged(usize, bool);
 
 /// Record `term` (copied, lowercased when `lower`) as unmatched in `trace`.

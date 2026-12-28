@@ -307,7 +307,9 @@ pub const Context = struct {
     view: ?scope.View = null,
     options: hybrid.SearchOptions,
     /// S6-T91: where `heldInScope` keeps its answers for the call, from
-    /// `allocator`; null: it keeps none.
+    /// `allocator`; null: it keeps none. Set for an encoded dictionary only,
+    /// where a list's start is one word's alone (the open refuses a list of no
+    /// bytes, and lists lie end to end); a decoded dictionary keeps none.
     known: ?*postings.ScopeAnswers = null,
 
     /// Whether a chunk in scope is in `entry`'s list. Stops at the first.

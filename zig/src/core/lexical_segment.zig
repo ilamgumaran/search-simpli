@@ -3462,3 +3462,47 @@ test "S6-T91: the unmatched-word check takes the groups' answer and does not rea
     var fresh = try fixture.trace(arena, .prefix);
     try std.testing.expectError(error.InvalidPosting, InScopeFixture.lexical_build.resolveTokensTraced(arena, fixture.index, &.{"out"}, &fresh, true));
 }
+
+test "S6-T91: on a decoded dictionary an empty list that starts where a held word's does takes no answer from it" {
+    const engine_module = @import("engine.zig");
+    const filename_field = @import("filename_field.zig");
+    const hybrid = @import("hybrid.zig");
+    const analyzer_v2 = @import("analyzer_v2.zig");
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const documents = [_]hybrid.Document{
+        .{ .id = "c1", .text = "harbour", .path = "notes/one.md", .start_line = 1, .end_line = 1 },
+        .{ .id = "c2", .text = "harbour", .path = "notes/two.md", .start_line = 1, .end_line = 1 },
+    };
+    // `quartz` has an empty list, and it starts where `harbour`'s does.
+    const terms = [_]postings.TermEntry{
+        .{ .term = "harbour", .document_frequency = 2, .postings_start = 0, .postings_length = 2 },
+        .{ .term = "quartz", .document_frequency = 0, .postings_start = 0, .postings_length = 0 },
+    };
+    const values = [_]postings.Posting{ .{ .document_index = 0, .term_frequency = 1 }, .{ .document_index = 1, .term_frequency = 1 } };
+    const encoded = try encodeAlloc(arena, .{ .terms = &terms, .postings = &values, .document_lengths = &.{ 1, 1 }, .average_document_length = 1 });
+    var term_storage: [terms.len]postings.TermEntry = undefined;
+    var posting_storage: [values.len]postings.Posting = undefined;
+    var lengths: [documents.len]u32 = undefined;
+    const index = try decode(encoded, &term_storage, &posting_storage, &lengths);
+    try std.testing.expect(index.dictionary == null);
+    const built = try filename_field.build(arena, &documents, analyzer_v2.analyzer_id);
+    const engine = engine_module.Engine{
+        .generation = 1,
+        .analyzer_id = analyzer_v2.analyzer_id,
+        .embedding_model_id = "",
+        .vector_dimensions = 0,
+        .documents = &documents,
+        .lexical_index = index,
+        .filename_index_enabled = true,
+        .filename_decoded = try filename_field.decode(arena, &documents, index, built.catalog, built.lexical),
+    };
+    for ([_][]const u8{ "quartz harbour", "harbour quartz" }) |query| {
+        var trace = hybrid.Trace{ .allocator = arena, .io = std.testing.io, .scope_documents = &documents };
+        const hits = try engine.queryFieldsTraced(arena, query, .both, .{ .retrieval_mode = .lexical }, &trace);
+        try std.testing.expectEqual(@as(usize, 2), hits.len);
+        try std.testing.expectEqual(@as(usize, 1), trace.unmatched.items.len);
+        try std.testing.expectEqualStrings("quartz", trace.unmatched.items[0].term);
+    }
+}

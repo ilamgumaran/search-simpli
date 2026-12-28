@@ -213,7 +213,7 @@ pub const Engine = struct {
             // that the unmatched-word check does not read those lists again.
             var answers: postings.ScopeAnswers = .empty;
             defer answers.deinit(allocator);
-            const known: ?*postings.ScopeAnswers = if (trace != null) &answers else null;
+            const known: ?*postings.ScopeAnswers = if (trace != null and engine.lexical_index.dictionary != null) &answers else null;
             const groups = try engine.groupsKnowing(allocator, query_text, titled_options, trace, known);
             defer if (groups) |g| g.deinit(allocator);
             if (groups) |*g| titled_options.fuzzy_groups = g;
