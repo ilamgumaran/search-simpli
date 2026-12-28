@@ -35,7 +35,7 @@ import harness_smokecorpus as hsc  # noqa: E402
 STAGE = "smoke"
 MARK = "smoke, not a stage"
 TOP_K = 10
-ORACLE_QUESTIONS = 16
+ORACLE_PER_KIND = 3  # questions of each kind put to the exact plan beside the index
 
 
 def _save(run_dir: Path, name: str, value) -> None:
@@ -132,7 +132,7 @@ def phase_check(args, root: Path, run_dir: Path) -> None:
 
     # The command line on the bulk index, and the exact plan beside it: the engine's own search without an index.
     needles = [n for n in corpus.stage_needles(STAGE) if not n.asker]
-    chosen = needles[:: max(1, len(needles) // ORACLE_QUESTIONS)][:ORACLE_QUESTIONS]
+    chosen = [n for kind in hk.KIND_ORDER for n in [m for m in needles if m.kind == kind][:ORACLE_PER_KIND]]
     cli_checks, differs, direct_seconds = [], [], []
     for needle in chosen:
         indexed = hk.results_of(hd.cli_query(args.searchd, run_dir / "index-b", needle.question, TOP_K))
@@ -267,7 +267,7 @@ def assemble(args, run_dir: Path) -> dict:
         by_reason[why] = by_reason.get(why, 0) + 1
     loads = build["loads"] + check["loads"] + load["loads"]
     unmeasured = list(hs.ALWAYS_UNMEASURED) + [
-        "swap growth and memory pressure", "power mode and temperature", "energy",
+        "swap growth", "power mode", "energy",
         "the free space before and after readers close (no reader was held open across a batch)",
         "the bytes of one request the host holds in memory, apart from the driver process's own footprint"]
     return {
