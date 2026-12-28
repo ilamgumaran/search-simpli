@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 PAGE = ROOT / "docs" / "vision" / "research-track" / "hyp-10-the-readers-ceiling.md"
 
-MODEL_SHA256 = "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785"
+MODEL_SHA256 = "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
 ARCHIVE_SHA256 = "2a8e235b089ba4153fda75624be15b431543e180b1824c9f8c4ea7cc7567d578"
 ENGINE_COMMIT = "e91b6b09fe8e3de54fd0773cf3e18f4be603c0e0"
 PROMPT_PASSAGES_BYTES = 842
@@ -28,11 +28,14 @@ def read_page() -> str:
 
 
 def check_constants(page: str) -> list[str]:
-    """The constants above that the page does not hold (empty when all are there)."""
-    wanted = [MODEL_SHA256, ARCHIVE_SHA256, ENGINE_COMMIT, PROMPT_PASSAGES_SHA256, PROMPT_ALONE_SHA256,
+    """The constants above that the page does not hold (empty when all are there). The model's digest must stand in
+    the model's row of "The reader": the page also keeps the row of an earlier model."""
+    wanted = [ARCHIVE_SHA256, ENGINE_COMMIT, PROMPT_PASSAGES_SHA256, PROMPT_ALONE_SHA256,
               "%d bytes, of which 50 are passage text" % PROMPT_PASSAGES_BYTES,
               "it has %d bytes" % PROMPT_ALONE_BYTES]
-    return [w for w in wanted if w not in page]
+    rows = [line for line in _section(page, "## The reader").splitlines() if line.startswith("| Model |")]
+    in_row = len(rows) == 1 and "SHA-256 `%s`" % MODEL_SHA256 in rows[0]
+    return ([] if in_row else [MODEL_SHA256]) + [w for w in wanted if w not in page]
 
 
 def _section(page: str, heading: str) -> str:
