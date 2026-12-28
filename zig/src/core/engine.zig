@@ -209,12 +209,17 @@ pub const Engine = struct {
         // S5-T3: one scan per triggering term, shared by the body scoring
         // and the title part; the filename channel is never expanded.
         if (field == .both) {
-            const groups = try engine.bothGroups(allocator, query_text, titled_options, trace);
+            // S6-T91: the groups' in-scope answers, kept for this call, so
+            // that the unmatched-word check does not read those lists again.
+            var answers: postings.ScopeAnswers = .empty;
+            defer answers.deinit(allocator);
+            const known: ?*postings.ScopeAnswers = if (trace != null) &answers else null;
+            const groups = try engine.groupsKnowing(allocator, query_text, titled_options, trace, known);
             defer if (groups) |g| g.deinit(allocator);
             if (groups) |*g| titled_options.fuzzy_groups = g;
-            return filename_field.queryDecodedTraced(allocator, engine.documents, engine.lexical_index, decoded, engine.analyzer_id, query_text, field, titled_options, trace);
+            return filename_field.queryDecodedTraced(allocator, engine.documents, engine.lexical_index, decoded, engine.analyzer_id, query_text, field, titled_options, trace, known);
         }
-        return filename_field.queryDecodedTraced(allocator, engine.documents, engine.lexical_index, decoded, engine.analyzer_id, query_text, field, titled_options, trace);
+        return filename_field.queryDecodedTraced(allocator, engine.documents, engine.lexical_index, decoded, engine.analyzer_id, query_text, field, titled_options, trace, null);
     }
 
     /// S6-T27 (CAP-26): the `also_in` of each of `results`, a ranking
@@ -559,6 +564,12 @@ pub const Engine = struct {
     /// S6-T5: with a `trace`, each fold group and each fuzzy-v1 group is
     /// noted in it before they merge, as `queryTraced` notes them.
     pub fn bothGroups(engine: Engine, allocator: std.mem.Allocator, query_text: []const u8, options: hybrid.SearchOptions, trace: ?*hybrid.Trace) !?fuzzy.Groups {
+        return engine.groupsKnowing(allocator, query_text, options, trace, null);
+    }
+
+    /// `bothGroups` whose in-scope checks keep their answers in `known`
+    /// (S6-T91, `fuzzy.Context.known`).
+    fn groupsKnowing(engine: Engine, allocator: std.mem.Allocator, query_text: []const u8, options: hybrid.SearchOptions, trace: ?*hybrid.Trace, known: ?*postings.ScopeAnswers) !?fuzzy.Groups {
         if (!(options.fuzzy or options.fold) or options.retrieval_mode == .vector) return null;
         if (!std.mem.eql(u8, engine.analyzer_id, analyzer_v2.analyzer_id)) return null;
         const tokens = try analyzer_v2.tokenize(allocator, query_text);
@@ -568,7 +579,7 @@ pub const Engine = struct {
         }
         var view = try scope.visibleCollection(allocator, engine.lexical_index, engine.documents, engine.statistics, engine.labeled_documents, options.visible_roots, options.principal_labels);
         defer if (view) |*v| v.deinit(allocator);
-        const computed = try engine.computeGroups(allocator, .{ .allocator = allocator, .index = engine.lexical_index, .documents = engine.documents, .title = options.title, .view = view, .options = options }, tokens, options);
+        const computed = try engine.computeGroups(allocator, .{ .allocator = allocator, .index = engine.lexical_index, .documents = engine.documents, .title = options.title, .view = view, .options = options, .known = known }, tokens, options);
         if (trace) |t| {
             if (computed.folded) |g| try noteGrouped(t, g);
             if (computed.expanded) |g| try noteExpanded(t, g);

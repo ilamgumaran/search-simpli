@@ -3242,6 +3242,14 @@ const InScopeFixture = struct {
         };
     }
 
+    /// A trace under the path prefix, and the same scope's context that keeps
+    /// its answers in `known` (S6-T91).
+    fn knowing(fixture: InScopeFixture, arena: std.mem.Allocator, known: *postings.ScopeAnswers) !fuzzy.Context {
+        var context_with = try fixture.context(arena, .prefix);
+        context_with.known = known;
+        return context_with;
+    }
+
     fn entry(fixture: InScopeFixture, arena: std.mem.Allocator, term: []const u8) !postings.TermEntry {
         const text = try fixture.index.allocTermBuffer(arena);
         var found = (try fixture.index.lookup(term, text)).?;
@@ -3423,4 +3431,34 @@ test "S6-T91: the groups' check reads a cached list from the cache, and gives li
             try std.testing.expectError(error.InvalidPostingRange, context.heldInScope(past));
         }
     }
+}
+
+test "S6-T91: the unmatched-word check takes the groups' answer and does not read the list again" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const fixture = try InScopeFixture.open(arena);
+    defer fixture.close();
+    var known: postings.ScopeAnswers = .empty;
+    defer known.deinit(arena);
+    const context = try fixture.knowing(arena, &known);
+    const zz = try fixture.entry(arena, "zz");
+    const out = try fixture.entry(arena, "out");
+    try std.testing.expect(try context.heldInScope(zz));
+    try std.testing.expect(!try context.heldInScope(out));
+    // Both lists changed under the open handle: a second read of either would
+    // refuse it, so what follows comes from the answers.
+    const coded = @constCast(fixture.index.dictionary.?.coded);
+    coded[zz.postings_start..][0..2].* = .{ 0xA1, 0x01 };
+    coded[out.postings_start..][0..2].* = .{ 0xA1, 0x01 };
+    try std.testing.expect(try context.heldInScope(zz));
+    try std.testing.expect(!try context.heldInScope(out));
+    var trace = try fixture.trace(arena, .prefix);
+    const resolved = try InScopeFixture.lexical_build.resolveTokensKnowing(arena, fixture.index, &.{ "out", "zz" }, &trace, true, &known);
+    try std.testing.expectEqual(@as(usize, 2), resolved.len);
+    try std.testing.expectEqual(@as(usize, 1), trace.unmatched.items.len);
+    try std.testing.expectEqualStrings("out", trace.unmatched.items[0].term);
+    // Without them the check reads, and refuses.
+    var fresh = try fixture.trace(arena, .prefix);
+    try std.testing.expectError(error.InvalidPosting, InScopeFixture.lexical_build.resolveTokensTraced(arena, fixture.index, &.{"out"}, &fresh, true));
 }

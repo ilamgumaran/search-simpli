@@ -306,6 +306,9 @@ pub const Context = struct {
     title: ?*const title_field.Field = null,
     view: ?scope.View = null,
     options: hybrid.SearchOptions,
+    /// S6-T91: where `heldInScope` keeps its answers for the call, from
+    /// `allocator`; null: it keeps none.
+    known: ?*postings.ScopeAnswers = null,
 
     /// Whether a chunk in scope is in `entry`'s list. Stops at the first.
     ///
@@ -314,7 +317,16 @@ pub const Context = struct {
     /// is read from there; any other is read from its bytes a posting at a time
     /// up to the first chunk in scope, and nothing is kept
     /// (`Dictionary.anyPosting`, with `listOf`'s errors for what is read).
+    /// With `known`, a word is read once in a call.
     pub fn heldInScope(context: Context, entry: postings.TermEntry) postings.ListLookupError!bool {
+        const known = context.known orelse return context.readHeld(entry);
+        if (known.get(entry.postings_start)) |held| return held;
+        const held = try context.readHeld(entry);
+        try known.put(context.allocator, entry.postings_start, held);
+        return held;
+    }
+
+    fn readHeld(context: Context, entry: postings.TermEntry) postings.ListLookupError!bool {
         const dictionary = context.index.dictionary orelse
             return context.anyInScope(context.index.postings[entry.postings_start .. entry.postings_start + entry.postings_length]);
         if (dictionary.cachedList(entry.postings_start)) |found| {
