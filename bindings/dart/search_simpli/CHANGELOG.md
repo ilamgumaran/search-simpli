@@ -3,8 +3,8 @@
 ## 0.14.10 (S6-T90; contract 2.13.0 unchanged; patch: a word's rarity is worked out once a question, and the check for a passage in scope no longer decodes a whole list; no format or API change)
 
 Two changes to the work a `content`, `both` or `find` question does for each
-word. The score formula's logarithm, which was taken again for every passage, is
-taken once a word. The check that a word has a passage the caller may see now
+word. The score formula's logarithm, which `content` and `find` took again for
+every passage, is taken once a word. The check that a word has a passage the caller may see now
 reads the word's list only up to the first such passage, where it decoded the
 whole list.
 
@@ -12,12 +12,13 @@ The figures below are from one laptop-class host, on invented files, timing the
 library call alone (`ReleaseFast`), beside package 0.14.9.
 
 - **What is faster.** At 100,000 files, a `content` question of common words is
-  about 30 % shorter (770 to 540 microseconds for a word in over a tenth of the
+  25 to 30 % shorter (770 to 540 microseconds for a word in over a tenth of the
   files). On an index of a million passages (1 GB of text), whole questions are
-  about 20 % shorter in `both` (10 to 23 % by kind of question) and 18 to 32 %
-  shorter in `content`. A `find` of common words is 2 to 3 % shorter.
+  about 20 % shorter in `both` (6 to 24 % by question) and 16 to 32 % shorter in
+  `content`. A `find` of common words is 2 to 3 % shorter.
 - **What is not changed in time.** A handle's first question, `filename`
-  questions and questions of rare words.
+  questions, questions of rare words, and `both` questions where the lists they
+  read fit the cache of decoded lists (at 100,000 files `both` did not change).
 - **Memory.** The memory a handle holds does not rise.
 - **Answers.** No answer, score, warning or refusal changes on an index as it was
   published, or as damaged before the open. The index files are unchanged, and so
