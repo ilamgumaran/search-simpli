@@ -358,8 +358,14 @@ const char *ss_last_error(void);
  * ss_find loads the statistics without reading a list and counts each
  * term's documents from its list when the term is first asked, keeping the
  * count; ss_profile, ss_folder_profile and a status over a narrower scope
- * count the rest once. A second thread then waits only while the groups
- * are made or a term's counts are written. A damaged source section therefore
+ * count the rest once, holding the lock of the handle's loads while they
+ * count. A second thread whose own call needs that lock waits until the count
+ * ends: one that counts the rest too, or one that makes a load not yet made
+ * on this handle (the labels, at its first scored query; the positions; the
+ * title field; the fold groups' key map; the source section; the filename
+ * sections; the profile records). A question that needs none of these waits
+ * only while the groups are made or a term's counts are written. A damaged
+ * source section therefore
  * fails that first read, not ss_open (ss_status says "source":
  * "unverified" until then); damaged positions fail the first ss_find with
  * SS_ERR_CORRUPT_SNAPSHOT.

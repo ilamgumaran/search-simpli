@@ -619,3 +619,169 @@ test "S6-T88: a question with a new term does not wait on a busy handle" {
     try std.testing.expect(ended and got != null);
     try std.testing.expect(!table.isComplete());
 }
+
+/// The frequencies of every term in the scope of one who holds `labels`, asked
+/// of the table `handle` holds, in the dictionary's order.
+fn frequenciesFor(a: std.mem.Allocator, handle: *abi.Handle, table: *const scope.Statistics, labels: []const []const u8) ![]const u32 {
+    const index = handle.engine.lexical_index;
+    var view = (try scope.visibleCollection(a, index, handle.engine.documents, table, null, null, labels)) orelse return error.TestUnexpectedResult;
+    defer view.deinit(a);
+    const text = try index.allocTermBuffer(a);
+    const out = try a.alloc(u32, index.termCount());
+    for (out, 0..) |*frequency, i| frequency.* = try scope.documentFrequency(a, view, index, handle.engine.documents, try index.entryAt(i, text));
+    return out;
+}
+
+test "S6-T88: a term's first count includes the documents counted one by one" {
+    var f: Fixture = undefined;
+    try f.init(.two_roots);
+    defer f.deinit();
+    const a = f.arena.allocator();
+    // Labels of files in "side", the root whose documents have no group.
+    const held = [_][]const u8{ "s1", "s3", "s5", "s7", "s9", "s11", "s13", "s15" };
+    const whole = try f.openWhole();
+    defer abi.ss_close(whole);
+    const handle = try f.open();
+    defer abi.ss_close(handle);
+    const table = try handle.folder.scoredStatistics();
+    for (0..table.term_count) |term| try std.testing.expect(!table.counted(term));
+    const expected = try frequenciesFor(a, whole, whole.folder.loadedStatistics().?, &held);
+    // Each of these is the term's first count on the handle.
+    try std.testing.expectEqualSlices(u32, expected, try frequenciesFor(a, handle, table, &held));
+    // The labels show documents that one who holds none does not see.
+    try std.testing.expect(!std.mem.eql(u32, expected, try frequenciesFor(a, whole, whole.folder.loadedStatistics().?, &.{})));
+}
+
+fn findZorv(a: std.mem.Allocator, handle: *abi.Handle) ![]const u8 {
+    const answer = abi.ss_find(handle, "{\"query\":\"zorv\",\"principal_labels\":[]}") orelse return a.dupe(u8, std.mem.span(abi.ss_last_error()));
+    defer abi.ss_free(answer);
+    return a.dupe(u8, std.mem.span(answer));
+}
+
+test "S6-T88: a find whose count meets a refused list refuses and takes no other count" {
+    var f: Fixture = undefined;
+    try f.init(.tenth);
+    defer f.deinit();
+    const a = f.arena.allocator();
+    const whole = try f.openWhole();
+    defer abi.ss_close(whole);
+    const expected = try findZorv(a, whole);
+    const handle = try f.open();
+    defer abi.ss_close(handle);
+
+    // "zorv" has enough postings to be cached: its list is on the handle
+    // before it is broken, so the walk of the find reads the cached one and
+    // only the count reads the broken bytes.
+    const table = try handle.folder.scoredStatistics();
+    const index = handle.engine.lexical_index;
+    const text = try index.allocTermBuffer(a);
+    var cursor = try index.cursorFrom(0, text);
+    const entry = while (try cursor.next()) |entry| {
+        if (std.mem.eql(u8, entry.term, "zorv")) break entry;
+    } else return error.TestUnexpectedResult;
+    try std.testing.expect(entry.document_frequency >= @import("core").postings.cache_min_postings);
+    var lease = try index.listOf(entry, a);
+    lease.release();
+    // So are the position tables, whose load walks every list and would
+    // otherwise be the first to meet the broken one.
+    _ = try handle.folder.positionTables();
+
+    var damage = try Damage.init(a, handle, "zorv");
+    try std.testing.expectEqualStrings("ss_find: SS_ERR_INTERNAL: InvalidPosting", try findZorv(a, handle));
+    try std.testing.expect(!table.counted(scope.termIndex(index, entry).?));
+    damage.restore();
+    try std.testing.expectEqualStrings(expected, try findZorv(a, handle));
+}
+
+/// What the threads of the test below share.
+const Race = struct {
+    handle: *abi.Handle,
+    whole: *const scope.Statistics,
+    arrived: std.atomic.Value(u32) = .init(0),
+    built: std.atomic.Value(u32) = .init(0),
+    count: std.atomic.Value(bool) = .init(false),
+    finished: std.atomic.Value(u32) = .init(0),
+    wrong: std.atomic.Value(u32) = .init(0),
+
+    /// Every row marked as counted, against the whole table's.
+    fn compare(race: *Race, table: *const scope.Statistics) void {
+        for (0..table.term_count) |term| {
+            if (!table.counted(term)) continue;
+            for (0..table.groups.len) |group| {
+                const at = group * table.term_count + term;
+                if (table.frequencies[at] != race.whole.frequencies[at]) _ = race.wrong.fetchAdd(1, .monotonic);
+            }
+        }
+    }
+
+    /// Asks for the table, then counts every term from its own starting place
+    /// (one thread completes the table instead), comparing the rows as it goes.
+    fn run(race: *Race, slot: usize, threads: usize) void {
+        defer _ = race.finished.fetchAdd(1, .release);
+        _ = race.arrived.fetchAdd(1, .release);
+        const table = race.handle.folder.scoredStatistics() catch {
+            _ = race.wrong.fetchAdd(1, .monotonic);
+            _ = race.built.fetchAdd(1, .release);
+            return;
+        };
+        _ = race.built.fetchAdd(1, .release);
+        while (!race.count.load(.acquire)) std.atomic.spinLoopHint();
+        race.countTerms(table, slot, threads) catch {
+            _ = race.wrong.fetchAdd(1, .monotonic);
+        };
+    }
+
+    fn countTerms(race: *Race, table: *const scope.Statistics, slot: usize, threads: usize) !void {
+        var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+        defer arena.deinit();
+        const a = arena.allocator();
+        const index = race.handle.engine.lexical_index;
+        var view = (try scope.visibleCollection(a, index, race.handle.engine.documents, table, null, null, &.{})) orelse return error.TestUnexpectedResult;
+        defer view.deinit(a);
+        const text = try index.allocTermBuffer(a);
+        for (0..table.term_count) |k| {
+            const term = (k + slot * table.term_count / threads) % table.term_count;
+            if (slot == threads - 1 and k == table.term_count / 4) _ = try race.handle.folder.statistics();
+            _ = try scope.documentFrequency(a, view, index, race.handle.engine.documents, try index.entryAt(term, text));
+            race.compare(table);
+        }
+    }
+};
+
+// A thread that waited for the table takes the one that was made: the test
+// holds the lock of the load until the threads are at it, so a second build
+// would follow every first one. The rows are compared while they are counted.
+// The same comparison is all the suite has against the rows' mark losing its
+// memory order: no test fails at that every time without a thread sanitizer,
+// which this compiler does not build here. The tester's test of this kind saw
+// it in about one run of five; this one in 110 of 200 runs on a Mac (Debug),
+// and failed in none of 200 with the order in place.
+test "S6-T88: a thread that waited for the table does not make it again" {
+    var f: Fixture = undefined;
+    try f.init(.pairs);
+    defer f.deinit();
+    const whole = try f.openWhole();
+    defer abi.ss_close(whole);
+    for (0..20) |_| {
+        const handle = try f.open();
+        defer abi.ss_close(handle);
+        var race: Race = .{ .handle = handle, .whole = whole.folder.loadedStatistics().? };
+        var threads: [8]std.Thread = undefined;
+        const loads = handle.folder.loads;
+        loads.mutex.lockUncancelable(loads.io);
+        for (&threads, 0..) |*thread, slot| thread.* = try std.Thread.spawn(.{}, Race.run, .{ &race, slot, threads.len });
+        while (race.arrived.load(.acquire) < threads.len) std.atomic.spinLoopHint();
+        io.sleep(.fromMilliseconds(5), .awake) catch {};
+        loads.mutex.unlock(loads.io);
+        // No row is counted until every thread has its table.
+        while (race.built.load(.acquire) < threads.len) std.atomic.spinLoopHint();
+        const builds = handle.folder.loads.statistics_loads;
+        race.count.store(true, .release);
+        while (race.finished.load(.acquire) < threads.len) {
+            if (handle.folder.loadedStatistics()) |table| race.compare(table);
+        }
+        for (threads) |thread| thread.join();
+        try std.testing.expectEqual(@as(u32, 1), builds);
+        try std.testing.expectEqual(@as(u32, 0), race.wrong.load(.monotonic));
+    }
+}

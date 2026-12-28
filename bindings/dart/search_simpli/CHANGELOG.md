@@ -26,19 +26,28 @@ and 48,913 outcomes on damaged indexes are those of 0.14.7.
   to 297 ms.
 - **What moves: a later question of words not asked before** counts them then:
   0.27 to 0.29 ms and 2.22 to 2.31 ms; the tenth question 0.15 to 0.17 ms and
-  1.68 to 1.78 ms.
+  1.68 to 1.78 ms. Common words cost more: the tester measured 5.22 to 6.21 ms
+  for two very common words at 100,000 files, about 1.0 ms more, once a term.
 - **Where a call would refuse.** An index on which a later walk is known to
-  refuse is handled as before. A count that fails is the call's refusal.
+  refuse is handled as before. A count that fails is the call's refusal: a
+  `find` used to go on with the dictionary's own count, and now refuses,
+  whether a changed list or a want of memory made the count fail. Act on it as
+  on any refusal: close the handle and open again.
 - **Where bytes change under an open handle, which a host must never do**
   (`docs/generation-lifecycle.md`). The handle reads its lists at other times
-  than at 0.14.7, so later calls can differ:
+  than at 0.14.7, so a later call can differ from that of 0.14.7 in four ways:
 
-  | Call | 0.14.7 | 0.14.8 |
-  |---|---|---|
-  | first question of one who sees a part, a list it does not ask is bad | refuses | answers from the lists it asks |
-  | `status` after a question | reads the table, no list | reads lists; can refuse where it answered |
-  | `profile` or `folder_profile` after a question | reads the table | counts the rest then; can refuse where it answered |
-  | a term first asked after the change | counted before it | counted from the changed list; scores can differ, or the call refuses |
+  | A later call | When |
+  |---|---|
+  | answers where it refused | a question or a `find` of one who sees a part, where a list it does not ask is bad |
+  | refuses where it answered | a `status` after a question, which now reads the lists; a question or a `find` over a term first asked after the change |
+  | answers, but not the same | scores, from a term first asked after the change; a `status` with another count; a `profile` or `folder_profile` with its terms in another order |
+  | refuses in other words | also with another code from `find`: `SS_ERR_CORRUPT_SNAPSHOT: InvalidPositions` where it was `SS_ERR_INTERNAL: InvalidPosting`, for example |
+
+  A `profile` or `folder_profile` after a question refuses where it answered
+  only for want of memory: it reads every list in both versions. An answer
+  carries no sign that it differs. Do not branch on which refusal came back:
+  close the handle and open again.
 
 ## 0.14.7 (S6-T86; contract 2.13.0 unchanged; patch: `profile` and `folder_profile` build no statistics table for a request that hides nothing; no format or API change)
 
