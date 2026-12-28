@@ -28,6 +28,11 @@
 //! its documents are counted exactly at query time. When every document is
 //! visible the index's own values are used, so an unscoped query scores
 //! exactly as before.
+//!
+//! S6-T88: a scored query or a `find` that needs the table gets its groups
+//! with no list read; a term's frequencies are counted from that term's list
+//! the first time it is asked and held in the table's own row (`Kept`). A call
+//! that needs every term counts the rest of the same table.
 const std = @import("std");
 const fold = @import("fold.zig");
 const title_field = @import("title_field.zig");
@@ -138,6 +143,9 @@ pub const Request = struct {
 pub const Statistics = struct {
     pub const exact: u32 = std.math.maxInt(u32);
 
+    /// No frequency: a group holds fewer documents than this.
+    pub const uncounted: u32 = std.math.maxInt(u32);
+
     pub const Group = struct {
         root: u16,
         /// The documents' canonical label field (a slice of a record).
@@ -153,6 +161,10 @@ pub const Statistics = struct {
     term_count: usize,
     /// `groups.len * term_count` document frequencies, group-major.
     frequencies: []const u32,
+    /// S6-T88: set on a table whose rows are counted as they are asked: a
+    /// term's row is written when its entry in the first group is not
+    /// `uncounted`.
+    kept: ?*Kept = null,
     /// Documents counted exactly at query time (group `exact`), ascending.
     exact_documents: []const u32,
     /// Roots that fell back to exact counting.
@@ -165,47 +177,12 @@ pub const Statistics = struct {
         root_count: usize,
         index: postings.Index,
     ) !Statistics {
-        std.debug.assert(document_roots.len == documents.len);
-        const per_root = try allocator.alloc(std.StringHashMapUnmanaged(u32), root_count);
-        defer {
-            for (per_root) |*map| map.deinit(allocator);
-            allocator.free(per_root);
-        }
-        for (per_root) |*map| map.* = .empty;
-        for (documents, document_roots) |document, root| {
-            if (root >= root_count) continue;
-            if (per_root[root].count() > max_label_sets_per_root) continue;
-            _ = try per_root[root].getOrPut(allocator, document.required_labels);
-        }
-        const exact_roots = try allocator.alloc(bool, root_count);
-        for (per_root, exact_roots) |map, *flag| flag.* = map.count() > max_label_sets_per_root;
-
-        var groups = std.ArrayList(Group).empty;
-        for (per_root, 0..) |*map, root| {
-            if (exact_roots[root]) continue;
-            var it = map.iterator();
-            while (it.next()) |entry| entry.value_ptr.* = exact; // assigned in document order below
-        }
-        const document_groups = try allocator.alloc(u32, documents.len);
-        var exact_documents = std.ArrayList(u32).empty;
-        for (documents, document_roots, 0..) |document, root, document_index| {
-            if (root >= root_count or exact_roots[root]) {
-                document_groups[document_index] = exact;
-                try exact_documents.append(allocator, @intCast(document_index));
-                continue;
-            }
-            const slot = per_root[root].getPtr(document.required_labels).?;
-            if (slot.* == exact) {
-                slot.* = @intCast(groups.items.len);
-                try groups.append(allocator, .{ .root = root, .labels = document.required_labels });
-            }
-            const group = &groups.items[slot.*];
-            group.documents += 1;
-            group.total_length += index.document_lengths[document_index];
-            document_groups[document_index] = slot.*;
-        }
-        const term_count = index.termCount();
-        const frequencies = try allocator.alloc(u32, groups.items.len * term_count);
+        const made = try grouped(allocator, documents, document_roots, root_count, index);
+        const statistics = made.statistics;
+        errdefer statistics.free(allocator);
+        const frequencies = made.frequencies;
+        const document_groups = statistics.document_groups;
+        const term_count = statistics.term_count;
         @memset(frequencies, 0);
         if (index.dictionary) |dictionary| {
             // S6-T48: one walk over the encoded dictionary, each list
@@ -227,20 +204,197 @@ pub const Statistics = struct {
                 if (group != exact) frequencies[@as(usize, group) * term_count + term_index] += 1;
             }
         }
-        return .{
+        return statistics;
+    }
+
+    /// S6-T88: the same table with no list read: `kept` counts a term's row
+    /// the first time it is asked. The arrays are those of the whole table.
+    pub fn buildKept(
+        allocator: std.mem.Allocator,
+        documents: []const hybrid.Document,
+        document_roots: []const u16,
+        root_count: usize,
+        index: postings.Index,
+        io: std.Io,
+        kept: *Kept,
+    ) !Statistics {
+        const made = try grouped(allocator, documents, document_roots, root_count, index);
+        var statistics = made.statistics;
+        const has_rows = made.frequencies.len != 0;
+        if (has_rows) @memset(made.frequencies[0..statistics.term_count], uncounted);
+        // With no group there is no row to count.
+        kept.* = .{ .io = io, .frequencies = made.frequencies, .complete = .init(!has_rows) };
+        statistics.kept = kept;
+        return statistics;
+    }
+
+    /// The groups and each document's group, from the records alone, and the
+    /// frequencies allocated and not yet written.
+    fn grouped(
+        allocator: std.mem.Allocator,
+        documents: []const hybrid.Document,
+        document_roots: []const u16,
+        root_count: usize,
+        index: postings.Index,
+    ) !struct { statistics: Statistics, frequencies: []u32 } {
+        std.debug.assert(document_roots.len == documents.len);
+        const per_root = try allocator.alloc(std.StringHashMapUnmanaged(u32), root_count);
+        defer {
+            for (per_root) |*map| map.deinit(allocator);
+            allocator.free(per_root);
+        }
+        for (per_root) |*map| map.* = .empty;
+        for (documents, document_roots) |document, root| {
+            if (root >= root_count) continue;
+            if (per_root[root].count() > max_label_sets_per_root) continue;
+            _ = try per_root[root].getOrPut(allocator, document.required_labels);
+        }
+        const exact_roots = try allocator.alloc(bool, root_count);
+        errdefer allocator.free(exact_roots);
+        for (per_root, exact_roots) |map, *flag| flag.* = map.count() > max_label_sets_per_root;
+
+        var groups = std.ArrayList(Group).empty;
+        errdefer groups.deinit(allocator);
+        for (per_root, 0..) |*map, root| {
+            if (exact_roots[root]) continue;
+            var it = map.iterator();
+            while (it.next()) |entry| entry.value_ptr.* = exact; // assigned in document order below
+        }
+        const document_groups = try allocator.alloc(u32, documents.len);
+        errdefer allocator.free(document_groups);
+        var exact_documents = std.ArrayList(u32).empty;
+        errdefer exact_documents.deinit(allocator);
+        for (documents, document_roots, 0..) |document, root, document_index| {
+            if (root >= root_count or exact_roots[root]) {
+                document_groups[document_index] = exact;
+                try exact_documents.append(allocator, @intCast(document_index));
+                continue;
+            }
+            const slot = per_root[root].getPtr(document.required_labels).?;
+            if (slot.* == exact) {
+                slot.* = @intCast(groups.items.len);
+                try groups.append(allocator, .{ .root = root, .labels = document.required_labels });
+            }
+            const group = &groups.items[slot.*];
+            group.documents += 1;
+            group.total_length += index.document_lengths[document_index];
+            document_groups[document_index] = slot.*;
+        }
+        const term_count = index.termCount();
+        const frequencies = try allocator.alloc(u32, groups.items.len * term_count);
+        errdefer allocator.free(frequencies);
+        const owned_groups = try groups.toOwnedSlice(allocator);
+        errdefer allocator.free(owned_groups);
+        return .{ .frequencies = frequencies, .statistics = .{
             .document_groups = document_groups,
-            .groups = try groups.toOwnedSlice(allocator),
+            .groups = owned_groups,
             .term_count = term_count,
             .frequencies = frequencies,
             .exact_documents = try exact_documents.toOwnedSlice(allocator),
             .exact_roots = exact_roots,
+        } };
+    }
+
+    fn free(statistics: Statistics, allocator: std.mem.Allocator) void {
+        allocator.free(statistics.exact_roots);
+        allocator.free(statistics.exact_documents);
+        allocator.free(statistics.frequencies);
+        allocator.free(statistics.groups);
+        allocator.free(statistics.document_groups);
+    }
+
+    /// Whether every term's row is written.
+    pub fn isComplete(statistics: Statistics) bool {
+        const kept = statistics.kept orelse return true;
+        return kept.complete.load(.acquire);
+    }
+
+    /// Whether `term_index`'s row is written.
+    pub fn counted(statistics: Statistics, term_index: usize) bool {
+        const kept = statistics.kept orelse return true;
+        return kept.complete.load(.acquire) or @atomicLoad(u32, &kept.frequencies[term_index], .acquire) != uncounted;
+    }
+
+    /// `entry`'s documents in each group, added to `row` (zeroed): its list
+    /// decoded once and none of it kept, refused as `listInto` refuses it.
+    fn countRow(statistics: Statistics, index: postings.Index, entry: postings.TermEntry, row: []u32) postings.DictionaryError!void {
+        const Counter = struct {
+            document_groups: []const u32,
+            row: []u32,
+
+            fn take(counter: @This(), posting: postings.Posting) bool {
+                const group = counter.document_groups[posting.document_index];
+                if (group != exact) counter.row[group] += 1;
+                return false;
+            }
         };
+        const counter: Counter = .{ .document_groups = statistics.document_groups, .row = row };
+        if (index.dictionary) |dictionary| {
+            _ = try dictionary.countPostings(entry, counter, Counter.take);
+        } else for (index.postings[entry.postings_start .. entry.postings_start + entry.postings_length]) |posting| {
+            _ = counter.take(posting);
+        }
+    }
+
+    /// S6-T88: `term_index`'s row, counted when it is not yet written. A
+    /// failure leaves it unwritten (a later call counts it again).
+    fn ensure(statistics: Statistics, allocator: std.mem.Allocator, index: postings.Index, entry: postings.TermEntry, term_index: usize) postings.ListLookupError!void {
+        if (statistics.counted(term_index)) return;
+        const row = try allocator.alloc(u32, statistics.groups.len);
+        defer allocator.free(row);
+        @memset(row, 0);
+        try statistics.countRow(index, entry, row);
+        statistics.kept.?.publish(statistics.term_count, term_index, row);
+    }
+
+    /// S6-T88: the whole table from one whose rows are counted as asked.
+    /// Every list is read, those already counted too, so that what refuses a
+    /// whole build refuses this; a failure leaves the written rows written.
+    fn complete(statistics: Statistics, allocator: std.mem.Allocator, index: postings.Index) !void {
+        const row = try allocator.alloc(u32, statistics.groups.len);
+        defer allocator.free(row);
+        if (index.dictionary) |dictionary| {
+            const text = try allocator.alloc(u8, dictionary.max_term);
+            defer allocator.free(text);
+            var cursor = try dictionary.cursor(0, text);
+            while (try cursor.next()) |entry| {
+                @memset(row, 0);
+                try statistics.countRow(index, entry, row);
+                statistics.kept.?.publish(statistics.term_count, entry.ordinal, row);
+            }
+        } else for (index.terms, 0..) |entry, term_index| {
+            @memset(row, 0);
+            try statistics.countRow(index, entry, row);
+            statistics.kept.?.publish(statistics.term_count, term_index, row);
+        }
+        statistics.kept.?.complete.store(true, .release);
     }
 
     fn groupVisible(statistics: Statistics, group: usize, mask: ?hybrid.RootMask, labels: []const []const u8) bool {
         const value = statistics.groups[group];
         if (mask) |m| if (value.root >= m.allowed.len or !m.allowed[value.root]) return false;
         return hybrid.isAuthorized(value.labels, labels);
+    }
+};
+
+/// S6-T88: what a table whose rows are counted as asked needs beside its
+/// arrays. A row is counted outside any lock and written under `mutex`, which
+/// nothing else takes, its first group's entry last (release); a reader reads
+/// that entry (acquire) before the row. A written row is not written again.
+pub const Kept = struct {
+    io: std.Io,
+    mutex: std.Io.Mutex = .init,
+    /// The table's own `frequencies`.
+    frequencies: []u32,
+    /// Every row is written.
+    complete: std.atomic.Value(bool),
+
+    fn publish(kept: *Kept, term_count: usize, term_index: usize, row: []const u32) void {
+        kept.mutex.lockUncancelable(kept.io);
+        defer kept.mutex.unlock(kept.io);
+        if (kept.frequencies[term_index] != Statistics.uncounted) return;
+        for (row[1..], 1..) |value, group| kept.frequencies[group * term_count + term_index] = value;
+        @atomicStore(u32, &kept.frequencies[term_index], row[0], .release);
     }
 };
 
@@ -358,6 +512,7 @@ pub fn documentFrequency(allocator: std.mem.Allocator, view: View, index: postin
     var exact_only = false;
     if (view.statistics) |stats| {
         if (termIndex(index, entry)) |term_index| {
+            try stats.ensure(allocator, index, entry, term_index);
             for (view.visible_groups, 0..) |visible, group| {
                 if (visible) frequency += stats.frequencies[group * stats.term_count + term_index];
             }
@@ -529,6 +684,10 @@ pub const Loads = struct {
     label_sets_over: bool = false,
     /// S6-T79: some record requires no label. Gathered with the sets.
     unlabelled: bool = false,
+
+    /// S6-T88: of `statistics`, where its rows are counted as asked; written
+    /// with it, under `mutex`.
+    kept: Kept = undefined,
 
     fn bound(loads: *const Loads) source.Bound {
         return .{ .documents_encoded = loads.documents_encoded, .documents = loads.documents };
@@ -918,8 +1077,8 @@ pub const Folder = struct {
         return loads.source_error;
     }
 
-    /// The statistics groups when a scored query has built them, else null
-    /// (a caller that does not score counts exactly, with equal results).
+    /// The statistics table the handle holds, else null. S6-T88: its rows may
+    /// be written as they are asked (`Statistics.isComplete`).
     pub fn loadedStatistics(folder: Folder) ?*const Statistics {
         const loads = folder.loads;
         return if (loads.statistics_done.load(.acquire)) &loads.statistics else null;
@@ -1000,17 +1159,38 @@ pub const Folder = struct {
         return true;
     }
 
-    /// The statistics groups, built at the first call.
+    /// The whole statistics table: built at the first call, or (S6-T88) the
+    /// rows not yet written added to the one held. A failure of that leaves
+    /// the handle holding what it held; a later call tries again.
     pub fn statistics(folder: Folder) postings.ListLookupError!*const Statistics {
         const loads = folder.loads;
-        if (!loads.statistics_done.load(.acquire)) {
-            loads.lock();
-            defer loads.unlock();
-            if (!loads.statistics_done.load(.monotonic)) {
-                loads.statistics_loads += 1;
-                loads.statistics = try Statistics.build(loads.allocator, loads.documents, loads.document_roots, loads.root_count, loads.index);
-                loads.statistics_done.store(true, .release);
-            }
+        if (loads.statistics_done.load(.acquire) and loads.statistics.isComplete()) return &loads.statistics;
+        loads.lock();
+        defer loads.unlock();
+        if (!loads.statistics_done.load(.monotonic)) {
+            loads.statistics_loads += 1;
+            loads.statistics = try Statistics.build(loads.allocator, loads.documents, loads.document_roots, loads.root_count, loads.index);
+            loads.statistics_done.store(true, .release);
+        } else if (!loads.statistics.isComplete()) {
+            try loads.statistics.complete(loads.allocator, loads.index);
+        }
+        return &loads.statistics;
+    }
+
+    /// S6-T88: the table for a scored query or a `find`, which ask the
+    /// frequencies of their own terms: the one held, else the groups with no
+    /// list read, under the lock a whole build holds. Once held it is returned
+    /// with no lock taken. Where a later walk would refuse, the whole table.
+    pub fn scoredStatistics(folder: Folder) postings.ListLookupError!*const Statistics {
+        const loads = folder.loads;
+        if (loads.statistics_done.load(.acquire)) return &loads.statistics;
+        if (loads.index.laterWalkRefuses()) return folder.statistics();
+        loads.lock();
+        defer loads.unlock();
+        if (!loads.statistics_done.load(.monotonic)) {
+            loads.statistics_loads += 1;
+            loads.statistics = try Statistics.buildKept(loads.allocator, loads.documents, loads.document_roots, loads.root_count, loads.index, loads.io, &loads.kept);
+            loads.statistics_done.store(true, .release);
         }
         return &loads.statistics;
     }
