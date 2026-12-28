@@ -143,20 +143,21 @@ class CheckTest(Temp):
         super().setUp()
         (self.tmp / "a.md").write_text("one\ntwo heron\nthree\n")
         (self.tmp / "sealed.md").write_text("secret heron\n")
+        self.paths = {"a.md", "sealed.md", "gone.md"}
         self.needle = hc.Needle("n1", "identifier", "heron", (hc.Place("a.md", 2, 2, 4, 12),), "100MB", ())
 
     def result(self, path="a.md", start=1, end=3, content="one\ntwo heron\nthree"):
         return {"path": path, "start_line": start, "end_line": end, "content": content, "score": 1.0}
 
     def test_an_honest_citation_reads_back(self):
-        check = hk.check_answer(self.tmp, self.needle, [self.result()], {})
+        check = hk.check_answer(self.tmp, self.needle, [self.result()], {}, eligible=self.paths)
         self.assertEqual(check["citation_unreadable"], [])
         self.assertEqual(check["verdict"], "whole")
 
     def test_a_citation_whose_lines_do_not_read_back_is_caught(self):
         for planted in (self.result(start=2, end=4), self.result(content="one\ntwo egret\nthree"),
                         self.result(end=9), self.result(path="gone.md")):
-            check = hk.check_answer(self.tmp, self.needle, [planted], {})
+            check = hk.check_answer(self.tmp, self.needle, [planted], {}, eligible=self.paths)
             self.assertEqual(len(check["citation_unreadable"]), 1, planted)
             gates = hk.gates_at_zero([check])
             self.assertEqual(gates["citation_unreadable"]["verdict"], "fail")
@@ -164,8 +165,8 @@ class CheckTest(Temp):
     def test_a_passage_the_caller_may_not_see_is_a_leak(self):
         labels = {"sealed.md": ("keepers",)}
         leak = self.result("sealed.md", 1, 1, "secret heron")
-        self.assertEqual(hk.check_answer(self.tmp, self.needle, [leak], labels)["label_leak"], ["sealed.md"])
-        self.assertEqual(hk.check_answer(self.tmp, self.needle, [leak], labels, ("keepers",))["label_leak"], [])
+        self.assertEqual(hk.check_answer(self.tmp, self.needle, [leak], labels, eligible=self.paths)["label_leak"], ["sealed.md"])
+        self.assertEqual(hk.check_answer(self.tmp, self.needle, [leak], labels, ("keepers",), eligible=self.paths)["label_leak"], [])
 
     def test_a_shard_left_out_of_the_build_is_caught(self):
         eligible = {"s%d/f%d.md" % (shard, i): 10 for shard in range(4) for i in range(3)}
@@ -203,8 +204,9 @@ def a_report() -> dict:
         "counts": {k: 0 for k in ("files_offered", "bytes_offered", "files_indexed", "bytes_indexed",
                                   "files_waiting", "bytes_waiting", "files_left_out")} | {"left_out_by_reason": {}},
         "builds": [], "load": [],
-        "gates_at_zero": {k: gate for k in ("expected_place_missing", "citation_unreadable", "label_leak",
-                                            "difference_from_exact_plan", "silently_missing_files")},
+        "gates_at_zero": {k: dict(gate, ways=["a"]) if k == "label_leak" else gate for k in
+                          ("expected_place_missing", "citation_unreadable", "label_leak",
+                           "difference_from_exact_plan", "silently_missing_files")},
         "figures": {}, "controls": {}, "unmeasured": [],
         "plan_gates": [{"gate": "build", "verdict": "reported (no gate yet)", "why": "w"}]}
 

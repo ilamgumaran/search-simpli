@@ -99,13 +99,20 @@ before it and the highest footprint. The report also says for each way whether t
   own part of the footprint cannot be told apart from the host's from inside one process.
 - **Index bytes per byte of text:** the last generation over the bytes of the files indexed. Give it to the next
   stage's `corpus` step (`--index-ratio`), with where it was measured.
-- **Exact plan:** (i) way a against way b on every question no label guards: paths, lines and scores of the first ten,
-  with 50 kept so that a tie at the tenth place can be seen. (ii) way b against `searchd search`, the engine's search
-  without an index, on a few questions of each kind (3 at 100 MB and 1 GB, 1 at 10 GB). Differences are counted by
-  kind and the first of each kind is written whole. A difference in the order of equal scores alone is counted apart.
+- **Exact plan:** the fields compared are **path, lines, score and text** (the text by its digest) of the first ten,
+  with 50 kept so that a tie at the tenth place can be seen. Only *same* is equality. (i) Way a against way b on every
+  question no label guards: an order of equal scores, and *another passage of the same file at the same score* (a
+  passage's id is made from its path, and way a's paths carry a root's name), each have their own count; they are
+  findings and are not counted by the gate. (ii) Way b against `searchd search`, the engine's search without an
+  index, on a few questions of each kind (3 at 100 MB and 1 GB, 1 at 10 GB): the engine promises the same bytes, so
+  everything that is not the same is counted by the gate, an order of equal scores too. All are counted by kind and
+  the first of each is written whole.
 - **Load table:** every question offered ends as one of whole, part, wrong, unjudged (a question nothing should
-  answer), refused, error, too late or never sent. Latency is counted from the time the question was **due**, not from
-  when it was sent. The share "in time / offered" is over all offered questions.
+  answer, printed as *no answer expected*), refused, error, too late or never sent. Latency is counted from the time
+  the question was **due**, not from when it was sent. Two shares stand side by side, both over all offered questions:
+  **answered in time, right or not**, which speaks of time only, and **whole and in time**, which counts the right
+  ones. Beside them stands the number of offered questions that have an answer in the corpus; read the second share
+  against it.
 
 `searchd serve --http` answers one connection at a time, so the load on it measures a queue when it is offered more
 than it can answer. A second arm calls `ss_query` on one handle from four threads, which
@@ -116,10 +123,16 @@ than it can answer. A second arm calls `ss_query` on one handle from four thread
 At zero from the first run (the maintainer's word of 27 December 2026):
 
 - an answer, to a question with expected places, that does not hold them all in the first ten results (counted over
-  answers, so a question asked twice counts twice);
-- a citation whose lines do not read back to the bytes of the file;
-- a passage a caller may not see (way a only: a walk of a folder sets no label);
-- a difference from the exact plan;
+  answers, so a question asked twice counts twice). A place is held only when the results that read back, and that the
+  caller may see, together hold **every** line of it. For a fact that is only in a file's name the figure is *file
+  found*: a name is a way to a file, not evidence of a fact;
+- a citation whose passage is not **equal in the engine's form** to the cited lines of an eligible file of the
+  manifest: the path the manifest's, letter for letter; the file UTF-8; lines ended as Python's `splitlines` ends
+  them; the byte order mark dropped in Markdown; the lines joined by one LF; white space off both ends of the whole;
+  nothing taken off the passage. This is not equality to the byte, which a passage never promises. `check` and `load`
+  first hold the whole folder against the manifest and refuse a changed one;
+- a passage a caller may not see (way a only: a walk of a folder sets no label; the report names the ways);
+- a difference from the exact plan (above);
 - an eligible file that is neither indexed nor named with a reason.
 
 Speed, memory, hours and relevance are **reported** and are not gates. A gate that was not taken is *not run*, never

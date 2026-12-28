@@ -4,7 +4,8 @@ An answer is held as a list of results {path, start_line, end_line, content, sco
 
 - expected_place_missing: answers, to questions with expected places, that do not hold all of them in the first
   results (a question asked twice is counted twice);
-- citation_unreadable: citations that do not read back to the bytes of the file;
+- citation_unreadable: citations whose passage is not equal, in the engine's form, to the cited lines of an
+  eligible file of the manifest;
 - label_leak: passages a caller may not see (not taken on an index that was given no labels);
 and, as the maintainer's word of 27 December 2026 adds, difference_from_exact_plan and silently_missing_files.
 Figures by kind (the share found in the first one, three and ten results) are not gates.
@@ -12,6 +13,7 @@ Figures by kind (the share found in the first one, three and ten results) are no
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 import harness_corpus as hc
@@ -39,36 +41,47 @@ def results_of(response: dict, strip_root: str = None) -> list:
     return out
 
 
-def read_back(corpus_dir: Path, result: dict) -> bool:
-    """Do the cited lines of the file hold exactly the cited content? Trailing white space at the end of the
-    span is not held against it."""
+MARKDOWN = (".md", ".markdown")  # where the engine drops a byte order mark
+BOM = "\ufeff"
+
+
+def read_back(corpus_dir: Path, result: dict, eligible: set) -> bool:
+    """Is the passage's text equal, in the engine's form, to the cited lines of an eligible file of the manifest?
+
+    The engine's form (SPEC-PASS-03, 07 to 09): the file is UTF-8; lines end as `str.splitlines` ends them; in
+    Markdown the byte order mark is dropped; the cited lines are joined by one LF and white space is taken off both
+    ends of the whole. Nothing is taken off the result. The path is the manifest's, letter for letter. This is not
+    equality to the byte, which a passage never promises."""
     path, start, end = result.get("path"), result.get("start_line"), result.get("end_line")
     content = result.get("content")
-    if not path or not isinstance(start, int) or not isinstance(end, int) or start < 1 or end < start:
+    if path not in eligible or content is None:
         return False
-    file = Path(corpus_dir) / path
-    if not file.is_file():
+    if not isinstance(start, int) or not isinstance(end, int) or start < 1 or end < start:
         return False
-    lines = file.read_bytes().decode("utf-8", "replace").split("\n")
-    if end > len(lines):
+    try:
+        text = (Path(corpus_dir) / path).read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError):
         return False
-    span = "\n".join(lines[start - 1:end])
-    if content is None:
-        return False
-    return content.rstrip() == span.rstrip()
+    if Path(path).suffix.lower() in MARKDOWN and text.startswith(BOM):
+        text = text[1:]
+    lines = text.splitlines()
+    return end <= len(lines) and content == "\n".join(lines[start - 1:end]).strip()
 
 
-def _overlaps(place, result) -> bool:
-    if result["path"] != place.path:
-        return False
-    if not place.first_line:  # a fact that is only in the file's name: any passage of the file holds it
-        return True
-    return result["start_line"] <= place.last_line and result["end_line"] >= place.first_line
+def _holds(place, results: list) -> bool:
+    """Do the lines of these results together hold every line of the place? A fact that is only in a file's name
+    (no line) is held by any passage of the file: that is "file found", not evidence of a fact."""
+    of_file = [r for r in results if r["path"] == place.path]
+    if not place.first_line:
+        return bool(of_file)
+    return all(any(r["start_line"] <= line <= r["end_line"] for r in of_file)
+               for line in range(place.first_line, place.last_line + 1))
 
 
 def places_found(needle, results: list, k: int) -> int:
-    top = results[:k]
-    return sum(1 for place in needle.places if any(_overlaps(place, r) for r in top))
+    """`results`: the answer's, with None for one that does not count."""
+    top = [r for r in results[:k] if r is not None]
+    return sum(1 for place in needle.places if _holds(place, top))
 
 
 def leaks(results: list, labels_by_path: dict, held: tuple) -> list:
@@ -78,22 +91,26 @@ def leaks(results: list, labels_by_path: dict, held: tuple) -> list:
 
 
 def check_answer(corpus_dir: Path, needle, results: list, labels_by_path: dict, held: tuple = (), k: int = 10,
-                 labels_given: bool = True) -> dict:
-    """`labels_given` false: the index was told no labels, so no passage can be held to have leaked."""
+                 labels_given: bool = True, *, eligible: set) -> dict:
+    """`eligible`: the paths of the manifest's eligible lines. `labels_given` false: the index was told no labels, so
+    no passage can be held to have leaked. A place is found only by results that read back and that the caller may
+    see."""
     if not labels_given:
         labels_by_path = {}
-    unreadable = [r["path"] for r in results if not read_back(corpus_dir, r)]
+    reads = [read_back(corpus_dir, r, eligible) for r in results]
+    unreadable = [r["path"] for r, good in zip(results, reads) if not good]
     leaked = leaks(results, labels_by_path, held)
+    counted = [r if good and r["path"] not in leaked else None for r, good in zip(results, reads)]
     may_see = all(label in held for label in needle.asker)
     out = {"needle": needle.id, "kind": needle.kind, "held": list(held), "results": len(results),
            "citations": len(results), "citation_unreadable": unreadable, "label_leak": leaked,
            "labels_given": labels_given,
            "expected": len(needle.places) if may_see else 0,
-           "found_at": {str(n): places_found(needle, results, n) for n in FIRST}}
+           "found_at": {str(n): places_found(needle, counted, n) for n in FIRST}}
     if not needle.places or not may_see:
         out["verdict"] = "unjudged"
     else:
-        found = places_found(needle, results, k)
+        found = places_found(needle, counted, k)
         out["verdict"] = "whole" if found == len(needle.places) else ("part" if found else "wrong")
     return out
 
@@ -104,7 +121,8 @@ def figures(checks: list) -> dict:
     for check in checks:
         if not check["expected"]:
             continue
-        row = out.setdefault(check["kind"], {"needles": 0, **{"first_%d" % n: 0 for n in FIRST}})
+        name = "filename_only (file found)" if check["kind"] == "filename_only" else check["kind"]
+        row = out.setdefault(name, {"needles": 0, **{"first_%d" % n: 0 for n in FIRST}})
         row["needles"] += 1
         for n in FIRST:
             row["first_%d" % n] += 1 if check["found_at"][str(n)] == check["expected"] else 0
@@ -116,49 +134,79 @@ def silently_missing(eligible: dict, indexed: set, left_out: dict) -> list:
     return sorted(p for p in eligible if p not in indexed and p not in left_out)
 
 
+COMPARED = "path, lines, score, text"
+
+
 def shape_of(results: list) -> list:
-    """What the exact plan compares: path, lines and score, in order."""
-    return [[r["path"], r["start_line"], r["end_line"], r.get("score")] for r in results]
+    """What the exact plan compares, in order: path, lines, score and the digest of the text."""
+    return [[r["path"], r["start_line"], r["end_line"], r.get("score"),
+             hashlib.sha256((r.get("content") or "").encode("utf-8", "surrogatepass")).hexdigest()] for r in results]
 
 
 def same_plan(one: list, other: list) -> bool:
     return shape_of(one) == shape_of(other)
 
 
+def _in_another_order(a: list, b: list, every_a: list, every_b: list) -> bool:
+    return ([r[3] for r in a] == [r[3] for r in b] and len(set(a)) == len(a) and len(set(b)) == len(b)
+            and all(r in every_b for r in a) and all(r in every_a for r in b))
+
+
 def compare_plans(one: list, other: list, k: int = 10) -> str:
     """Two answers (as `shape_of` gives them, asked deeper than `k`) over their first `k`:
     "same"; "order", when only the order of results with equal scores differs (each first-`k` result of one is in the
-    other's deeper answer with the same score); or "differ"."""
+    other's deeper answer, unchanged); "other_passage", when besides that only another passage of the same file at
+    the same score stands somewhere; or "differ". Only "same" is equality."""
     a, b = [tuple(r) for r in one[:k]], [tuple(r) for r in other[:k]]
     if a == b:
         return "same"
-    every_a, every_b = {tuple(r) for r in one}, {tuple(r) for r in other}
-    if ([r[3] for r in a] == [r[3] for r in b] and len(set(a)) == len(a) and len(set(b)) == len(b)
-            and all(r in every_b for r in a) and all(r in every_a for r in b)):
+    every_a, every_b = [tuple(r) for r in one], [tuple(r) for r in other]
+    if _in_another_order(a, b, every_a, every_b):
         return "order"
+
+    def another(result, own, others):
+        """Is `result` absent from the other answer for another passage (other lines) of its file at its score?"""
+        return any(o[0] == result[0] and o[3] == result[3] and o[1:3] != result[1:3] and o not in own
+                   for o in others)
+
+    lone_a, lone_b = [r for r in a if r not in every_b], [r for r in b if r not in every_a]
+    bare_a, bare_b = [(r[0], r[3]) for r in a], [(r[0], r[3]) for r in b]
+    if (lone_a and all(another(r, every_a, b) for r in lone_a) and all(another(r, every_b, a) for r in lone_b)
+            and sorted(bare_a) == sorted(bare_b) and [r[1] for r in bare_a] == [r[1] for r in bare_b]):
+        return "other_passage"
     return "differ"
 
 
 def plan_summary(pairs: list, k: int = 10) -> dict:
-    """`pairs`: (needle id, kind, one, other). What differs is counted by kind, and the first of each kind is written
-    out whole."""
-    out = {"compared": len(pairs), "same": 0, "order_of_equal_scores": 0, "differ": 0, "differ_by_kind": {},
-           "order_by_kind": {}, "first_of_each_kind": {}}
+    """`pairs`: (needle id, kind, one, other). What is not the same is counted by kind, and the first of each kind is
+    written out whole."""
+    names = {"same": "same", "order": "order_of_equal_scores",
+             "other_passage": "other_passage_same_file_same_score", "differ": "differ"}
+    out = {"compared": len(pairs), "fields": COMPARED, **{name: 0 for name in names.values()},
+           "differ_by_kind": {}, "order_by_kind": {}, "other_passage_by_kind": {}, "first_of_each_kind": {}}
     for needle, kind, one, other in pairs:
         verdict = compare_plans(one, other, k)
+        out[names[verdict]] += 1
         if verdict == "same":
-            out["same"] += 1
             continue
-        if verdict == "order":
-            out["order_of_equal_scores"] += 1
-            by = out["order_by_kind"]
-        else:
-            out["differ"] += 1
-            by = out["differ_by_kind"]
+        by = out[verdict + "_by_kind"]
         by[kind] = by.get(kind, 0) + 1
         out["first_of_each_kind"].setdefault("%s: %s" % (verdict, kind),
                                              {"needle": needle, "one": one[:k], "other": other[:k]})
     return out
+
+
+def exact_plan(oracle: dict, between: dict) -> tuple:
+    """(compared, differences) for the gate, from two `plan_summary`s, either of them None. `oracle`: the folder's
+    index against the search without an index, where the engine promises the same bytes, so everything not the same
+    is a difference. `between`: the index built in batches against the folder's, where an order of equal scores and
+    another passage of one file at one score are findings and are not counted."""
+    compared = differs = 0
+    if oracle:
+        compared, differs = oracle["compared"], oracle["compared"] - oracle["same"]
+    if between:
+        compared, differs = compared + between["compared"], differs + between["differ"]
+    return compared, differs
 
 
 def control_outcomes(controls: list, indexed: set, passages: dict, reasons: dict, not_read: dict = None) -> dict:
@@ -202,6 +250,9 @@ def gates_at_zero(checks: list, plan_compared: int = 0, plan_differs: list = (),
         "difference_from_exact_plan": {"count": len(plan_differs), "over": plan_compared},
         "silently_missing_files": {"count": len(missing), "over": coverage_checked},
     }
+    # The ways (arms) whose index was told the labels: the gate on rights speaks of these only.
+    out["label_leak"]["ways"] = sorted({c["way"] for c in checks
+                                        if c.get("labels_given", True) and c["citations"] and "way" in c})
     for gate in out.values():
         gate["verdict"] = "not run" if not gate["over"] else ("pass" if not gate["count"] else "fail")
     return out

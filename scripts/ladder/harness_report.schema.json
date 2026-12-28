@@ -78,7 +78,7 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["arm", "rate_per_second", "seconds", "clients", "offered", "outcomes", "share_in_time_by_due", "share_whole_by_deadline", "latency_s", "problems", "deadline_s"],
+        "required": ["arm", "rate_per_second", "seconds", "clients", "offered", "offered_with_an_answer", "outcomes", "share_in_time_by_due", "share_whole_by_deadline", "latency_s", "problems", "deadline_s"],
         "properties": {
           "arm": {"type": "string"},
           "offered": {"type": "integer"},
@@ -96,7 +96,7 @@
       "properties": {
         "expected_place_missing": {"type": "object", "required": ["count", "over", "verdict"]},
         "citation_unreadable": {"type": "object", "required": ["count", "over", "verdict"]},
-        "label_leak": {"type": "object", "required": ["count", "over", "verdict"]},
+        "label_leak": {"type": "object", "required": ["count", "over", "verdict", "ways"]},
         "difference_from_exact_plan": {"type": "object", "required": ["count", "over", "verdict"]},
         "silently_missing_files": {"type": "object", "required": ["count", "over", "verdict"]}
       }

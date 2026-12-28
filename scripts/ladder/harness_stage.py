@@ -94,6 +94,15 @@ def corpus_of(root: Path, run_dir: Path) -> tuple:
     return corpus, top / "corpus"
 
 
+def verified(corpus, folder, stage: str) -> set:
+    """The eligible paths, after the folder has been held against the manifest byte for byte."""
+    wrong = hc.verify_files(corpus, folder, stage)
+    if wrong:
+        raise common.Refused("the corpus is not the manifest's: %d file(s), the first %s (%s)"
+                             % (len(wrong), wrong[0][0], wrong[0][1]))
+    return {f.path for f in corpus.eligible_files(stage)}
+
+
 def params_of(needle, held=None, top_k: int = TOP_K) -> dict:
     params = {"query": needle.question, "top_k": top_k, "retrieval_mode": "lexical", "search_field": "both"}
     held = needle.asker if held is None else held
@@ -261,6 +270,7 @@ def step_check(args, root: Path, run_dir: Path) -> None:
     corpus, folder = corpus_of(root, run_dir)
     stage, way, timeout = settings["stage"], settings["way"], settings["process_timeout_s"]
     searchd, index = Path(settings["searchd"]), run_dir / "index"
+    eligible = verified(corpus, folder, stage)
     needles = corpus.stage_needles(stage)
     # Only way a's host gives the engine labels: a folder walk knows none.
     labelled = way == "a"
@@ -271,10 +281,11 @@ def step_check(args, root: Path, run_dir: Path) -> None:
     with hd.Serve(searchd, index, limit_s=timeout) as server:
         for needle in needles:
             results = _ask(server.port, params_of(needle), timeout)
-            checks.append(hk.check_answer(folder, needle, results, labels, needle.asker, TOP_K, labelled))
+            checks.append(hk.check_answer(folder, needle, results, labels, needle.asker, TOP_K, labelled,
+                                          eligible=eligible))
             if needle.asker and labelled:
                 checks.append(hk.check_answer(folder, needle, _ask(server.port, params_of(needle, ()), timeout),
-                                              labels, (), TOP_K))
+                                              labels, (), TOP_K, eligible=eligible))
             if not needle.asker:  # asked, on way a, by one who sees every file, as a folder index does
                 deep = _ask(server.port, params_of(needle, every, PLAN_DEPTH), timeout)
                 plan[needle.id] = {"kind": needle.kind, "results": hk.shape_of(deep)}
@@ -294,8 +305,8 @@ def step_check(args, root: Path, run_dir: Path) -> None:
             seconds.append(time.monotonic() - started)
             pairs.append((needle.id, needle.kind, hk.shape_of(indexed), hk.shape_of(direct)))
         out["oracle"] = dict(hk.plan_summary(pairs, TOP_K), seconds=seconds, per_kind=number)
-        print("against the search without an index: %d compared, %d differ, %d in order of equal scores" % (
-            out["oracle"]["compared"], out["oracle"]["differ"], out["oracle"]["order_of_equal_scores"]), flush=True)
+        print("against the search without an index: %d compared, %d the same, %d differ, %d in order of equal scores"
+              % tuple(out["oracle"][k] for k in ("compared", "same", "differ", "order_of_equal_scores")), flush=True)
 
     out["mcp"] = hd.mcp_one_call(searchd, index, needles[0].question)
     out["rg"] = "installed; the harness does not run it" if shutil.which("rg") else "not run: not installed"
@@ -305,13 +316,13 @@ def step_check(args, root: Path, run_dir: Path) -> None:
 
 # -- load ---------------------------------------------------------------------
 
-def _classifier(corpus, folder, labels, labelled: bool, seen: list):
+def _classifier(corpus, folder, labels, labelled: bool, seen: list, eligible: set):
     by_id = {n.id: n for n in corpus.needles}
 
     def classify(record, result):
         needle = by_id[record["needle"]]
         check = hk.check_answer(folder, needle, hk.results_of(result, "ladder"), labels, needle.asker, TOP_K,
-                                labelled)
+                                labelled, eligible=eligible)
         seen.append(check)
         if check["citation_unreadable"] or check["label_leak"]:
             return "wrong", "a citation does not read back or a passage is not the caller's to see"
@@ -325,7 +336,9 @@ def step_load(args, root: Path, run_dir: Path) -> None:
     _refuse_output(run_dir, "load.json")
     corpus, folder = corpus_of(root, run_dir)
     labelled, labels = settings["way"] == "a", corpus.labels_by_path()
+    eligible = verified(corpus, folder, settings["stage"])
     needles = corpus.stage_needles(settings["stage"])
+    answerable = {n.id for n in needles if n.places}
     questions = {n.id: {"params": params_of(n)} for n in needles}
     index = run_dir / "index"
     rows, seen, extra = [], [], {}
@@ -334,8 +347,8 @@ def step_load(args, root: Path, run_dir: Path) -> None:
     def one(arm, transport, clock, rate, seconds, seed):
         items = hl.schedule([n.id for n in needles], rate, seconds, seed)
         records = hl.drive(items, transport, questions, clock,
-                           classify=_classifier(corpus, folder, labels, labelled, seen))
-        row = hl.account(records)
+                           classify=_classifier(corpus, folder, labels, labelled, seen, eligible))
+        row = hl.account(records, answerable=answerable)
         if row["problems"]:
             raise RuntimeError("the ledger of offered questions is wrong: %s" % row["problems"][:3])
         row.update({"arm": arm, "rate_per_second": rate, "seconds": seconds, "clients": hl.CLIENTS})
@@ -382,11 +395,12 @@ def step_control(args, root: Path, run_dir: Path) -> None:
     built["seconds_in_all"] = time.monotonic() - started
     common.ledger_add(root, "%s fts5" % run_dir.name, built["index_bytes"])
     checks, times = [], []
+    eligible = {f.path for f in corpus.eligible_files(stage)}
     for needle in corpus.stage_needles(stage):
         started = time.monotonic()
         results = hf.search(connection, needle.question, TOP_K)
         times.append(time.monotonic() - started)
-        checks.append(hk.check_answer(folder, needle, results, {}, needle.asker, TOP_K, False))
+        checks.append(hk.check_answer(folder, needle, results, {}, needle.asker, TOP_K, False, eligible=eligible))
     connection.close()
     loads.append(list(os.getloadavg()))
     _save(run_dir, "control", {"loads": loads, "settings": hf.SETTINGS, "build": built, "checks": checks,
@@ -475,26 +489,25 @@ def assemble(root: Path, runs: list) -> dict:
             continue
         for step, key in (("check", "serve_checks"), ("load", "checks")):
             if run[step]:
-                checks += run[step][key]
+                checks += [dict(c, way=run["settings"]["way"]) for c in run[step][key]]
         build = run["built"]["build"]
         missing += ["way %s: %s" % (build["way"], p) for p in
                     hk.silently_missing(eligible, set(build["indexed_paths"]), build["left_out"])]
         covered += len(eligible)
 
-    exact, compared, differs = {}, 0, 0
+    exact, between = {}, None
     oracle = by_way.get("b", {}).get("check", {}) and by_way["b"]["check"].get("oracle")
     if oracle:
         exact["way b against the search without an index"] = oracle
-        compared, differs = oracle["compared"], oracle["differ"]
     a, b = by_way.get("a"), by_way.get("b")
     if a and b and a["check"] and b["check"]:
         one, other = a["check"]["plan_answers"], b["check"]["plan_answers"]
         pairs = [(key, one[key]["kind"], one[key]["results"], other[key]["results"])
                  for key in sorted(set(one) & set(other))]
-        summary = hk.plan_summary(pairs, TOP_K)
-        summary["not_in_both"] = len(set(one) ^ set(other))
-        exact["way a against way b, every question no label guards"] = summary
-        compared, differs = compared + summary["compared"], differs + summary["differ"]
+        between = hk.plan_summary(pairs, TOP_K)
+        between["not_in_both"] = len(set(one) ^ set(other))
+        exact["way a against way b, every question no label guards"] = between
+    compared, differs = hk.exact_plan(oracle or None, between)
     gates = hk.gates_at_zero(checks, compared, [None] * differs, missing, covered)
     correct = all(g["verdict"] == "pass" for g in gates.values())
     failed = [k for k, v in gates.items() if v["verdict"] != "pass"]

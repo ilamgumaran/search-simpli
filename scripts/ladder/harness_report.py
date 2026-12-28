@@ -147,17 +147,30 @@ def markdown(report: dict) -> str:
             "Latencies count from the time a question was due. The door `searchd serve --http` answers one "
             "connection at a time.", ""]
     names = ["whole", "part", "wrong", "unjudged", "refused", "error", "too_late", "never_sent"]
-    out += _table(["arm", "rate /s", "s", "clients", "offered"] + names + ["in time / offered", "p50 ms", "p95 ms",
-                                                                         "p99 ms", "sent after due p95 ms"],
-                  [[r["arm"], r["rate_per_second"], r["seconds"], r["clients"], r["offered"]] +
+    headed = [{"unjudged": "no answer expected"}.get(n, n) for n in names]
+    out += _table(["arm", "rate /s", "s", "clients", "offered", "offered with an answer in the corpus"] + headed
+                  + ["answered in time, right or not / offered", "whole and in time / offered", "p50 ms", "p95 ms",
+                     "p99 ms", "sent after due p95 ms"],
+                  [[r["arm"], r["rate_per_second"], r["seconds"], r["clients"], r["offered"],
+                    _cell(r["offered_with_an_answer"])] +
                    [r["outcomes"][n] for n in names] +
                    [_cell(r["share_in_time_by_due"], 0.01, 2) + " %",
+                    _cell(r["share_whole_by_deadline"], 0.01, 2) + " %",
                     _cell(r["latency_s"]["p50"], 0.001), _cell(r["latency_s"]["p95"], 0.001),
                     _cell(r["latency_s"]["p99"], 0.001),
                     _cell((r.get("queue_wait_s") or {}).get("p95"), 0.001)] for r in report["load"]])
     out += ["## Gates at zero", ""]
     out += _table(["gate", "failures", "over", "verdict"],
                   [[k, v["count"], v["over"], v["verdict"]] for k, v in report["gates_at_zero"].items()])
+    ways = report["gates_at_zero"]["label_leak"].get("ways") or []
+    out += ["The gate on rights (label_leak) was taken over %s." % (
+                "way " + " and way ".join(ways) if ways else "no way"),
+            "citation_unreadable counts passages that are not **equal in the engine's form** to the cited lines of an "
+            "eligible file of the manifest (lines joined by LF, white space off both ends, the byte order mark "
+            "dropped in Markdown). It does not say equal to the byte.",
+            "The exact plan compares path, lines, score and text. A place counts as found only when the results "
+            "together hold every line of it; for a fact that is only in a file's name the figure is \"file found\".",
+            ""]
     out += ["## Figures (not gates)", "", "```json", json.dumps(report["figures"], indent=1, sort_keys=True), "```",
             "", "## Controls", "", "```json", json.dumps(report["controls"], indent=1, sort_keys=True), "```", "",
             "## Not measured", ""] + ["- " + u for u in report["unmeasured"]] + ["", "## The plan's gates", ""]

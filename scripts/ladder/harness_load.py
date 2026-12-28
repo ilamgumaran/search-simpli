@@ -146,7 +146,7 @@ def percentile(values: list, fraction: float):
     return ordered[min(len(ordered) - 1, max(0, int(-(-fraction * len(ordered) // 1)) - 1))]
 
 
-def account(records: list, deadline: float = DEADLINE_S) -> dict:
+def account(records: list, deadline: float = DEADLINE_S, answerable: set = None) -> dict:
     """Every offered question in one outcome, the latencies from the time due, and the share in time."""
     offered = len(records)
     outcomes = {name: 0 for name in OUTCOMES}
@@ -161,6 +161,9 @@ def account(records: list, deadline: float = DEADLINE_S) -> dict:
     by_sent = sum(1 for r in answered if r["answered"] - r["sent"] <= deadline)
     whole = outcomes["whole"]
     return {"offered": offered, "distinct_questions": len({r["needle"] for r in records}),
+            # How many of the offered questions have an answer in the corpus (None: not said by the caller).
+            "offered_with_an_answer": None if answerable is None
+            else sum(1 for r in records if r["needle"] in answerable),
             "repeats": sum(1 for r in records if r["repeat"]), "outcomes": outcomes,
             "answered": len(answered), "answered_in_time": in_time,
             "share_in_time_by_due": in_time / offered if offered else None,

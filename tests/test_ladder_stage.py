@@ -150,8 +150,8 @@ class PlanTest(unittest.TestCase):
                         self.answer(("b", 2.0), ("a", 3.0), ("c", 2.0), ("d", 1.0))):  # another order of unequals
             self.assertEqual(hk.compare_plans(one, planted), "differ", planted)
         lines = [list(r) for r in one]
-        lines[0][2] = 3
-        self.assertEqual(hk.compare_plans(one, lines), "differ")
+        lines[0][2] = 3  # other lines of the same file at the same score: its own name, and not "same"
+        self.assertEqual(hk.compare_plans(one, lines), "other_passage")
 
     def test_what_differs_is_counted_by_kind_and_the_first_written_whole(self):
         one, other = self.answer(("a", 3.0)), self.answer(("b", 3.0))
@@ -307,6 +307,15 @@ class DriverTest(Driven):
         self.step("validate", "other-seed")
         self.step("build", "other-seed")
         self.assertIn("they are not one stage", self.step("report", "two", "--with", "other-seed", ok=False))
+
+        # A file of the corpus that changed after the build: the check holds the folder to the manifest first.
+        changed = next(p for p in sorted((self.root / "100MB-seed20261227" / "corpus" / "natural").rglob("*"))
+                       if p.is_file())
+        original = changed.read_bytes()
+        changed.write_bytes(original + b"added\n")
+        self.assertIn("the corpus is not the manifest's", self.step("check", "two", ok=False))
+        self.assertIn("the corpus is not the manifest's", self.step("load", "two", ok=False))
+        changed.write_bytes(original)
 
         # A binary that changed since the run was set up is refused.
         self.searchd.write_text(self.searchd.read_text() + "# changed\n")

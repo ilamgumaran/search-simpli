@@ -183,7 +183,7 @@ class EngineTest(Temp):
         question = next(n for n in corpus.needles if n.kind == "identifier")
         answer = hk.results_of(hd.cli_query(SEARCHD, self.tmp / "ib", question.question))
         self.assertTrue(answer)
-        check = hk.check_answer(made["corpus"], question, answer, {})
+        check = hk.check_answer(made["corpus"], question, answer, {}, eligible=set(eligible))
         self.assertEqual((check["citation_unreadable"], check["verdict"]), ([], "whole"))
         direct = hk.results_of(hd.direct_search(SEARCHD, made["corpus"], question.question))
         self.assertTrue(hk.same_plan(answer, direct))
