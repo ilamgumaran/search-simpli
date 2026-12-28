@@ -61,6 +61,7 @@ def params_of(needle, top_k: int = TOP_K) -> dict:
 def phase_build(args, root: Path, run_dir: Path) -> None:
     loads = [list(os.getloadavg())]
     made = hsc.generate(run_dir, args.size, seed=args.seed, commit=hs.mb.git_head()["commit"] or "unknown")
+    hr.record(root, args.run, "corpus", made["bytes"])
     corpus = _corpus(run_dir)
     wrong = hc.verify_files(corpus, made["corpus"], STAGE)
     if wrong:
