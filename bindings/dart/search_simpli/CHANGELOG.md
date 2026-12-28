@@ -29,10 +29,11 @@ and 48,913 outcomes on damaged indexes are those of 0.14.7.
   1.68 to 1.78 ms. Common words cost more: the tester measured 5.22 to 6.21 ms
   for two very common words at 100,000 files, about 1.0 ms more, once a term.
 - **Where a call would refuse.** An index on which a later walk is known to
-  refuse is handled as before. A count that fails is the call's refusal: a
-  `find` used to go on with the dictionary's own count, and now refuses,
-  whether a changed list or a want of memory made the count fail. Act on it as
-  on any refusal: close the handle and open again.
+  refuse is handled as before. A count that fails, by a changed list or a want
+  of memory, is the call's refusal; before, a `find` went on with the count its
+  table held, or with the dictionary's own where a count failed. Act on it as
+  on those named at the end of the next point: on `SS_ERR_INTERNAL` or
+  `SS_ERR_CORRUPT_SNAPSHOT`, close the handle and open again.
 - **Where bytes change under an open handle, which a host must never do**
   (`docs/generation-lifecycle.md`). The handle reads its lists at other times
   than at 0.14.7, so a later call can differ from that of 0.14.7 in four ways:
@@ -40,14 +41,15 @@ and 48,913 outcomes on damaged indexes are those of 0.14.7.
   | A later call | When |
   |---|---|
   | answers where it refused | a question or a `find` of one who sees a part, where a list it does not ask is bad |
-  | refuses where it answered | a `status` after a question, which now reads the lists; a question or a `find` over a term first asked after the change |
+  | refuses where it answered | a `status` after a question, which now reads the lists; a question or a `find` over a term whose list the handle had cached and whose documents it had not counted when the bytes changed |
   | answers, but not the same | scores, from a term first asked after the change; a `status` with another count; a `profile` or `folder_profile` with its terms in another order |
   | refuses in other words | also with another code from `find`: `SS_ERR_CORRUPT_SNAPSHOT: InvalidPositions` where it was `SS_ERR_INTERNAL: InvalidPosting`, for example |
 
   A `profile` or `folder_profile` after a question refuses where it answered
   only for want of memory: it reads every list in both versions. An answer
-  carries no sign that it differs. Do not branch on which refusal came back:
-  close the handle and open again.
+  carries no sign that it differs. Do not tell `SS_ERR_INTERNAL` and
+  `SS_ERR_CORRUPT_SNAPSHOT` apart here: on either, close the handle and open
+  again. Act on other refusals by their code, as the header says.
 
 ## 0.14.7 (S6-T86; contract 2.13.0 unchanged; patch: `profile` and `folder_profile` build no statistics table for a request that hides nothing; no format or API change)
 
