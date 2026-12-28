@@ -56,7 +56,7 @@ manifest's status. A control indexed as text, or left out for another reason, is
 | `not_utf8` | `unreadable` (folder), `invalid_utf8` (`ss_apply_changes`) |
 | `unsupported_pdf` | not read, kind `document` |
 | `binary_image` | not read, kind `binary` |
-| `empty` | indexed with no passage |
+| `empty` | none: an empty file that the engine lists as indexed, with no passage, is counted |
 | `unreadable` | `unreadable`, or left out by the host |
 
 The folder command names how many files it did not read by kind, not which; a count that does not match counts each
@@ -149,5 +149,7 @@ a pass.
 - Updates, durability, a model's use of the answers.
 - A standalone `rg` arm: not written.
 - FTS5 as built here knows no labels and does not index paths.
-- `check_manifest.py` and `text_stats.py` hold facts about every file in memory; see
-  [S9-T28](../tasks/S9-T28.md) for their measured cost.
+- `check_manifest.py` and `text_stats.py` hold facts in memory that grow with the corpus. Measured at 100 MB:
+  0.4 s and 45 MB, and 2.7 s and 323 MB. Forecast for 10 GB, by a straight line through 10 MB and 100 MB: the
+  validator about 25 s and 2.6 GB; **the statistics about 4 minutes and 32 GB, so they are not to be run at 10 GB**
+  (more than the 24 GiB memory line and the 16 GiB of the plan's laptop).
