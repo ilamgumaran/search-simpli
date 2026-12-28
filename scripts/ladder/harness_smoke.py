@@ -305,6 +305,8 @@ def assemble(args, run_dir: Path) -> dict:
             "direct_search_no_index": {"questions": check["oracle"]["compared"],
                                        "differ": check["oracle"]["differs"],
                                        "seconds_p50": hl.percentile(check["oracle"]["direct_seconds"], 0.5)},
+            "cli_door_way_b": {"questions": len(check["cli_checks"]),
+                               "citations_unreadable": sum(len(c["citation_unreadable"]) for c in check["cli_checks"])},
             "mcp_one_call": check["mcp"], "rg": check["rg"]},
         "unmeasured": unmeasured,
         "plan_gates": [

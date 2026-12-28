@@ -2,7 +2,8 @@
 
 An answer is held as a list of results {path, start_line, end_line, content, score?}. The gates at zero:
 
-- expected_place_missing: needles whose expected places are not all among the first results;
+- expected_place_missing: answers, to questions with expected places, that do not hold all of them in the first
+  results (a question asked twice is counted twice);
 - citation_unreadable: citations that do not read back to the bytes of the file;
 - label_leak: passages a caller may not see;
 and, as the maintainer's word of 27 December 2026 adds, difference_from_exact_plan and silently_missing_files.
