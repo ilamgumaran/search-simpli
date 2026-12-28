@@ -2,7 +2,7 @@
 
 > **If you write questions for [C0](../tasks/C0-held-out-evidence-set.md), stop here** until that set is frozen. This page says how answers are compared, and a question written with that in mind is no fair question. Whoever writes C0's *rules for a case* needs only [the list of what the set must hold](#what-c0-must-hold).
 
-**Status: Proposed. A question for research, not a decision to build anything. Registered before any answer of the model on any counted case exists; no counted case has been asked, and none exists yet.** The orchestrator's smoke of two invented questions, before this page, used no case of any set and none of this page's prompts. *Since then (27 December 2026):* the harness's first try was run on the 37 used cases, as this page plans; it proves nothing. After it, six rules of the judge were mended: **read [Six mends, 27 December 2026](#six-mends-27-december-2026) beside every rule below; where the two differ, that section stands.** Written 27 December 2026 for [S8-T54](../../tasks/S8-T54.md) by Claude Opus 5.6. It registers item AG-1 of [the research agenda](../../../research/agenda.md#ag-1-the-readers-ceiling). The maintainer chose the size of the model.
+**Status: Proposed. A question for research, not a decision to build anything. Registered before any answer of the model on any counted case exists; no counted case has been asked, and none exists yet.** The orchestrator's smoke of two invented questions, before this page, used no case of any set and none of this page's prompts. *Since then (27 December 2026):* the harness's first try was run on the 37 used cases, as this page plans; it proves nothing. After it, six rules of the judge were mended: **read [Six mends, 27 December 2026](#six-mends-27-december-2026) beside every rule below; where the two differ, that section stands.** *On 28 December 2026, before any counted case, the model was changed:* see [The reader's model changed](#the-readers-model-changed-28-december-2026). Written 27 December 2026 for [S8-T54](../../tasks/S8-T54.md) by Claude Opus 5.6. It registers item AG-1 of [the research agenda](../../../research/agenda.md#ag-1-the-readers-ceiling). The maintainer chose the size of the model.
 
 Every rule, count and mark is the author's choice *(proposal)* unless [the table of choices](#the-choices-and-why) says whose it is. *(arithmetic)* was worked out, not measured. A *forecast* names its rule. All examples are invented.
 
@@ -87,7 +87,7 @@ The prompt ends with two line ends after `</think>`. It has 842 bytes, of which 
 
 | | Fixed |
 | --- | --- |
-| Model | `Qwen3-8B-Q4_K_M.gguf`, of `Qwen/Qwen3-8B-GGUF` at revision `7c41481f57cb95916b40956ab2f0b139b296d974`; 5,027,783,488 bytes; SHA-256 `d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785`; Apache-2.0 |
+| Model | `Qwen3-4B-Q4_K_M.gguf`, of `Qwen/Qwen3-4B-GGUF` at revision `bc640142c66e1fdd12af0bd68f40445458f3869b`; 2,497,280,256 bytes; SHA-256 `7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5`; Apache-2.0 |
 | Runtime | llama.cpp build 13735 (commit `fd36a77cf`), the prebuilt `llama-b13735-bin-macos-arm64.tar.gz`; 17,927,272 bytes; SHA-256 `2a8e235b089ba4153fda75624be15b431543e180b1824c9f8c4ea7cc7567d578`; MIT |
 | Thinking | Off: the empty `<think>` block above is part of every prompt |
 | Choice of words | Temperature 0, seed 10, repeat penalty 1.0 |
@@ -312,7 +312,7 @@ For the author of [C0's part 1](../tasks/C0-held-out-evidence-set.md#the-next-ta
 
 *(The agenda says 960. It counted the arm* right *for the 16 cases where nothing answers.)*
 
-**Hours.** The only speed known is about 54 tokens a second, from a smoke of two questions ([the task](../../tasks/S8-T54.md#why)). If every one of the 928 answers ran to its limit of 512 tokens, writing them would take about 2.4 hours. *That is a forecast: calls × 512 ÷ 54.* Answers should be far shorter. **The time to read the prompts was not measured and is not in it.** After the first try the forecast is made again by this rule: for each arm, calls × the mean seconds of a call in the try. It is written into the Report before the counted run.
+**Hours.** The speed used here is about 54 tokens a second, from a smoke of two questions with the earlier, 8-billion model ([the task](../../tasks/S8-T54.md#why)). If every one of the 928 answers ran to its limit of 512 tokens, writing them would take about 2.4 hours. *That is a forecast: calls × 512 ÷ 54.* Answers should be far shorter. **The time to read the prompts was not measured and is not in it.** After the first try the forecast is made again by this rule: for each arm, calls × the mean seconds of a call in the try. It is written into the Report before the counted run.
 
 **A person's time:** 100 answers, and at most 28 unclear ones. At two to three minutes each that is 3 to 6½ hours *(a guess, not a measurement)*.
 
@@ -573,6 +573,26 @@ Each of [the thirteen](#examples-the-judge-must-get-right) was gone through unde
 
 Points 11 to 13 of [What C0 must hold](#what-c0-must-hold), and one sentence under [The person who reads](#the-person-who-reads).
 
+## The reader's model changed, 28 December 2026
+
+Added before any counted case exists; none has been asked of any model. It changes the model's row under [The reader](#the-reader) and the sentences that name the model's size. It goes beyond [what may be changed after the first try](#before-anything-counts), which speaks of the harness's side. **It is the maintainer's word** of 28 December 2026: "yes to the two downloads, the 4B model". The model, its size and that it runs here are his ([the choices](#the-choices-and-why)). The 4-billion model is the nearer to what a phone or a small home device can hold.
+
+**Named before,** in the row as registered on 27 December:
+
+| | Fixed until 28 December 2026 |
+| --- | --- |
+| Model | `Qwen3-8B-Q4_K_M.gguf`, of `Qwen/Qwen3-8B-GGUF` at revision `7c41481f57cb95916b40956ab2f0b139b296d974`; 5,027,783,488 bytes; SHA-256 `d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785`; Apache-2.0 |
+
+**Named now:** the row under [The reader](#the-reader).
+
+**What the earlier model had answered:** two invented smoke questions before this page; then, through the harness, the tries on the 37 used cases, which [prove nothing](#the-harnesss-first-try-37-used-cases-which-prove-nothing), with the harness's own invented questions. No counted case. **What on this page was seen on that model:** the replies of the tries, one of which showed [mend (a)](#six-mends-27-december-2026) of the judge; points 11 to 13 of [What C0 must hold](#what-c0-must-hold); the sentence added on 27 December under [The person who reads](#the-person-who-reads); and the speed under [Runs, order and cost](#runs-order-and-cost). The harness tried the new model on the same 37 on 28 December. That try proves nothing either; what it showed is in [the task's Report](../../tasks/S8-T60.md#report).
+
+[What the author expects](#what-the-author-expects) was written on 27 December for the earlier, 8-billion reader, and is left as written. It is not a forecast for the new reader, and none is made in its place. The one preprint that [the agenda](../../../research/agenda.md#4-where-present-research-does-not-serve-the-statement) names against small readers speaks of 7 billion parameters or fewer, so the new reader is inside its range and the earlier one was not.
+
+Nothing else moves: the sentence's words, the margin, the marks, the arms, the prompts, the budget of 6,000 bytes, the judge's rules, the runtime, the start line and the call.
+
+The outcomes of three tries with the earlier model were known when the reader was changed: tries of the harness, on used cases, which prove nothing. **The reader now stands:** it is not changed again but by the maintainer's word, and never after a first counted answer.
+
 ## Shown, and never judged
 
 - **The difference split in two:** cases in which today's passages held every fact, and cases in which they did not. In the first the reader was given everything and lost by what lay beside it. In the second the facts were not found. This says *which* trial could win the difference: trimming, or finding and packing. It is the most useful line under the verdict.
@@ -592,7 +612,7 @@ Points 11 to 13 of [What C0 must hold](#what-c0-must-hold), and one sentence und
 | **Neighbours of the first result** ([S6-T82](../../tasks/S6-T82.md)) | Worth a trial, if the loss lies where facts were not found | Rests for this reader | As today |
 | **Trimming** ([S6-T82](../../tasks/S6-T82.md)) | Worth a trial, if the loss lies where every fact was there | Rests for this reader | As today |
 | **How many cases those trials need** | The share of cases that differ, seen here, goes into the protocol's formula | — | The same, as information |
-| **The benchmark ladder's step with a model** (step B5 of pull request 39) | A local 8-billion model can show differences between ways of choosing. The step may be proposed with this reader | With this reader it would show little. It waits for a better reader, or is not made | Not before the cause is mended |
+| **The benchmark ladder's step with a model** (step B5 of pull request 39) | A local 4-billion model can show differences between ways of choosing. The step may be proposed with this reader | With this reader it would show little. It waits for a better reader, or is not made | Not before the cause is mended |
 
 If *right* itself scores low, the page of the result says so first: then the reader is the limit. A difference under 10 with both arms high says something else: today's passages are enough for these questions.
 
@@ -602,7 +622,7 @@ If *right* itself scores low, the page of the result says so first: then the rea
 
 | Fixed | Whose choice | Why |
 | --- | --- | --- |
-| The model, its size and that it runs here | **The maintainer's** | His words are in [the task](../../tasks/S8-T54.md#why) |
+| The model, its size and that it runs here | **The maintainer's** | His words are in [the task](../../tasks/S8-T54.md#why); for the model of 28 December, in [the later task](../../tasks/S8-T60.md#why) |
 | Three arms; one call without tools; thinking off, temperature 0; rules as the judge; the mark of 10 points; D-LOCAL for a try, C0's judging half for the count | **The orchestrator's rulings** 3 to 8 | |
 | Engine 0.14.7, not "the newest at the run" | Author | "Today" must be one thing, fixed before the data |
 | The question as typed goes to the engine | Author | It is what a chat sends. A better query written by a hand would flatter *today* |

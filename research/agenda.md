@@ -130,7 +130,7 @@ Marks in the sentences are *(proposal)*. They would be fixed at registration, be
 
 ### AG-1. The reader's ceiling
 
-*Registered since, on 27 December 2026, as [HYP-10](../docs/vision/research-track/hyp-10-the-readers-ceiling.md), with the 8-billion model that the maintainer chose. Where that page and this item differ, that page holds.*
+*Registered since, on 27 December 2026, as [HYP-10](../docs/vision/research-track/hyp-10-the-readers-ceiling.md), with a small model that the maintainer chose (4 billion parameters since 28 December 2026; 8 billion at the registration). Where that page and this item differ, that page holds.*
 
 | | |
 | --- | --- |
