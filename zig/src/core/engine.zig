@@ -10,6 +10,7 @@ const passages = @import("passages.zig");
 const postings = @import("postings.zig");
 const publication = @import("publication.zig");
 const scope = @import("scope.zig");
+const scoring = @import("scoring.zig");
 const title_field = @import("title_field.zig");
 const segment = @import("segment.zig");
 const std = @import("std");
@@ -401,7 +402,10 @@ pub const Engine = struct {
         }
         const cursors = try allocator.alloc(usize, terms.len);
         defer allocator.free(cursors);
-        var scorer = postings.SparseScorer.init(engine.lexical_index, terms, cursors, options.bm25);
+        const rarities = try allocator.alloc(f32, terms.len);
+        defer allocator.free(rarities);
+        var visible_collection: ?scoring.CollectionStatistics = null;
+        var visible_frequencies: ?[]const u32 = null;
         // S3-T3 (implementation section 7): when the scope (roots, labels)
         // hides a document, BM25's count, average length and document
         // frequencies are the visible scope's. A path prefix narrows the
@@ -416,10 +420,11 @@ pub const Engine = struct {
                 view = found;
                 frequencies = try allocator.alloc(u32, terms.len);
                 for (terms, frequencies) |entry, *frequency| frequency.* = try scope.documentFrequency(allocator, found, engine.lexical_index, engine.documents, entry);
-                scorer.collection = found.collection;
-                scorer.document_frequencies = frequencies;
+                visible_collection = found.collection;
+                visible_frequencies = frequencies;
             }
         }
+        var scorer = postings.SparseScorer.init(engine.lexical_index, terms, cursors, rarities, options.bm25, visible_collection, visible_frequencies);
         // S5-T3 (fuzzy-v1): a term no chunk in scope and no visible title
         // holds is also searched as its nearest spellings. With no group the
         // query keeps today's scorer and options.
@@ -429,6 +434,8 @@ pub const Engine = struct {
         defer if (grouped) |g| g.deinit(allocator);
         var grouped_cursors: []usize = &.{};
         defer allocator.free(grouped_cursors);
+        var grouped_rarities: []f32 = &.{};
+        defer allocator.free(grouped_rarities);
         var scored_options = options;
         // S5-T4 (fold-groups-v1): first, a term is also searched as the
         // in-scope words that share its key; fuzzy-v1 then runs on the terms
@@ -456,15 +463,13 @@ pub const Engine = struct {
                 for (terms, 0..) |entry, i| {
                     if (folded.of(entry.term) != null) continue;
                     plain_terms[kept] = entry;
-                    if (scorer.document_frequencies != null) plain_frequencies[kept] = frequencies[i];
+                    if (visible_frequencies != null) plain_frequencies[kept] = frequencies[i];
                     kept += 1;
                 }
-                grouped = try fuzzy.scorerTerms(allocator, plain_terms[0..kept], if (scorer.document_frequencies != null) plain_frequencies[0..kept] else null, found.*);
+                grouped = try fuzzy.scorerTerms(allocator, plain_terms[0..kept], if (visible_frequencies != null) plain_frequencies[0..kept] else null, found.*);
                 grouped_cursors = try allocator.alloc(usize, grouped.?.terms.len);
-                const collection = scorer.collection;
-                scorer = postings.SparseScorer.init(engine.lexical_index, grouped.?.terms, grouped_cursors, options.bm25);
-                scorer.collection = collection;
-                scorer.document_frequencies = grouped.?.frequencies;
+                grouped_rarities = try allocator.alloc(f32, grouped.?.terms.len);
+                scorer = postings.SparseScorer.init(engine.lexical_index, grouped.?.terms, grouped_cursors, grouped_rarities, options.bm25, visible_collection, grouped.?.frequencies);
                 scorer.grouping = grouped.?.grouping();
                 scored_options.fuzzy_groups = found;
             }

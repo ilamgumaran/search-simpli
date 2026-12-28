@@ -477,13 +477,18 @@ const Context = struct {
         return documentInScope(&context.engine, &context.request, document_index);
     }
 
-    fn contribution(context: *const Context, term_index: usize, posting: postings.Posting) Error!f32 {
-        return context.statistics.contribution(
-            posting.term_frequency,
-            context.index.document_lengths[posting.document_index],
-            term_index,
-            (try context.entryOf(term_index)).document_frequency,
-            context.request.bm25,
+    /// S6-T90: the word's rarity is worked out at the first posting of its
+    /// list in this walk, where the word's frequency is first needed, and kept
+    /// in `idf`; a walk that reaches no posting asks nothing.
+    fn contribution(context: *const Context, shared: scoring.Bm25Shared, idf: *?f32, term_index: usize, posting: postings.Posting) Error!f32 {
+        if (idf.* == null) {
+            const global = (try context.entryOf(term_index)).document_frequency;
+            idf.* = scoring.rarity(context.statistics.documentFrequency(term_index, global), context.statistics.document_count);
+        }
+        return shared.contribution(
+            idf.*.?,
+            @floatFromInt(posting.term_frequency),
+            @floatFromInt(context.index.document_lengths[posting.document_index]),
         );
     }
 
@@ -524,6 +529,9 @@ const Context = struct {
     fn conjunctive(context: *Context, required: []const usize, any_of: ?[]const usize) Error![]Candidate {
         const allocator = context.allocator;
         const document_count = context.index.document_lengths.len;
+        const shared = scoring.Bm25Shared.init(context.statistics.average_document_length, context.statistics.document_count, context.request.bm25);
+        const required_idf = try allocator.alloc(?f32, required.len);
+        @memset(required_idf, null);
         var union_score: []f32 = &.{};
         var union_present: []bool = &.{};
         if (any_of) |terms| {
@@ -532,8 +540,9 @@ const Context = struct {
             @memset(union_score, 0);
             @memset(union_present, false);
             for (terms) |term_index| {
+                var idf: ?f32 = null;
                 for (try context.postingsOf(term_index)) |posting| {
-                    union_score[posting.document_index] += try context.contribution(term_index, posting);
+                    union_score[posting.document_index] += try context.contribution(shared, &idf, term_index, posting);
                     union_present[posting.document_index] = true;
                 }
             }
@@ -579,7 +588,7 @@ const Context = struct {
             }
             if (!context.visible(document_index)) continue;
             var score: f32 = 0;
-            for (required, found_postings) |term_index, posting| score += try context.contribution(term_index, posting);
+            for (required, found_postings, required_idf) |term_index, posting, *idf| score += try context.contribution(shared, idf, term_index, posting);
             if (any_of != null) score += union_score[document_index];
             try found.append(allocator, .{ .document_index = document_index, .score = score });
         }

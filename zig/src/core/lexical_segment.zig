@@ -3177,3 +3177,160 @@ test "S6-T48: a term cut inside a character by its shared length answers Invalid
     _ = try cursor.next();
     try std.testing.expectError(error.InvalidTerm, cursor.next());
 }
+
+/// S6-T90: 80 chunks, the last alone in scope for a path prefix, a root mask
+/// and a label. `zz` is in every chunk (its one posting in scope ends the
+/// list), `out` in the first forty only.
+const InScopeFixture = struct {
+    const hybrid = @import("hybrid.zig");
+    const lexical_build = @import("lexical_build.zig");
+
+    const Scope = enum { prefix, roots, labels };
+
+    documents: []hybrid.Document,
+    bytes: []u8,
+    index: postings.Index,
+
+    fn open(arena: std.mem.Allocator) !InScopeFixture {
+        const documents = try arena.alloc(hybrid.Document, 80);
+        const tokens = try arena.alloc([][]const u8, 80);
+        for (documents, tokens, 0..) |*document, *list, n| {
+            const last = n == 79;
+            document.* = .{
+                .id = try std.fmt.allocPrint(arena, "c{d}", .{n}),
+                .text = "",
+                .path = if (last) "yes/a.md" else "no/a.md",
+                .start_line = 1,
+                .end_line = 1,
+                .required_labels = if (last) "" else "keys",
+            };
+            list.* = try arena.dupe([]const u8, if (n < 40) &.{ "out", "zz" } else &.{"zz"});
+        }
+        const built = try lexical_build.build(arena, documents, tokens);
+        const bytes = try encodeV3Alloc(arena, built);
+        const index = try openEncodedForTest(bytes, try arena.alloc(u32, 80));
+        return .{ .documents = documents, .bytes = bytes, .index = index };
+    }
+
+    fn close(fixture: InScopeFixture) void {
+        fixture.index.dictionary.?.destroy();
+    }
+
+    fn trace(fixture: InScopeFixture, arena: std.mem.Allocator, scope: Scope) !hybrid.Trace {
+        const roots = try arena.alloc(u16, 80);
+        @memset(roots, 0);
+        roots[79] = 1;
+        return .{
+            .allocator = arena,
+            .io = std.testing.io,
+            .scope_documents = fixture.documents,
+            .scope_prefix = if (scope == .prefix) "yes/" else "",
+            .scope_labels = if (scope == .labels) &.{} else &.{"keys"},
+            .scope_roots = if (scope == .roots) .{ .document_roots = roots, .allowed = &.{ false, true } } else null,
+        };
+    }
+
+    fn entry(fixture: InScopeFixture, arena: std.mem.Allocator, term: []const u8) !postings.TermEntry {
+        const text = try fixture.index.allocTermBuffer(arena);
+        var found = (try fixture.index.lookup(term, text)).?;
+        found.term = term;
+        return found;
+    }
+};
+
+test "S6-T90: a word out of scope is unmatched and one whose list ends in scope is not" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    for ([_]InScopeFixture.Scope{ .prefix, .roots, .labels }) |scope| {
+        const fixture = try InScopeFixture.open(arena);
+        defer fixture.close();
+        // Cold (read from the bytes), then with both lists in the cache.
+        for ([_]bool{ false, true }) |cached| {
+            if (cached) for ([_][]const u8{ "zz", "out" }) |term| {
+                var lease = try fixture.index.listOf(try fixture.entry(arena, term), arena);
+                lease.release();
+            };
+            var trace = try fixture.trace(arena, scope);
+            const resolved = try InScopeFixture.lexical_build.resolveTokensTraced(arena, fixture.index, &.{ "out", "zz" }, &trace, true);
+            try std.testing.expectEqual(@as(usize, 2), resolved.len);
+            try std.testing.expectEqual(@as(usize, 1), trace.unmatched.items.len);
+            try std.testing.expectEqualStrings("out", trace.unmatched.items[0].term);
+        }
+    }
+}
+
+test "S6-T90: the in-scope check decodes no whole list and keeps none" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const fixture = try InScopeFixture.open(arena);
+    defer fixture.close();
+    const trace = try fixture.trace(arena, .prefix);
+    for ([_][]const u8{ "zz", "out" }) |term| {
+        const entry = try fixture.entry(arena, term);
+        try std.testing.expect(entry.document_frequency >= postings.cache_min_postings);
+        _ = try postings.hasInScopePosting(fixture.index, entry, &trace);
+    }
+    // A list decoded whole for the check would be in the cache.
+    try std.testing.expectEqual(@as(usize, 0), fixture.index.dictionary.?.cache.bytes);
+}
+
+test "S6-T90: the in-scope check reads a cached list from the cache, and refuses a damaged one it reads" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    for ([_]bool{ true, false }) |cached| {
+        const fixture = try InScopeFixture.open(arena);
+        defer fixture.close();
+        const entry = try fixture.entry(arena, "zz");
+        if (cached) {
+            var lease = try fixture.index.listOf(entry, arena);
+            lease.release();
+        }
+        // Changed under the open handle: the first posting's gap (the two
+        // bytes read as 161, a gap of 80) now runs past the last chunk.
+        const coded = @constCast(fixture.index.dictionary.?.coded);
+        coded[entry.postings_start..][0..2].* = .{ 0xA1, 0x01 };
+        const trace = try fixture.trace(arena, .prefix);
+        if (cached) {
+            try std.testing.expect(try postings.hasInScopePosting(fixture.index, entry, &trace));
+        } else {
+            try std.testing.expectError(error.InvalidPosting, postings.hasInScopePosting(fixture.index, entry, &trace));
+        }
+    }
+}
+
+test "S6-T90: the in-scope check gives a cached list back, so the cache can put it out" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    {
+        // A cached list with no passage in scope is given back too.
+        const other = try InScopeFixture.open(arena);
+        defer other.close();
+        const out = try other.entry(arena, "out");
+        var kept = try other.index.listOf(out, arena);
+        kept.release();
+        const unseen = try other.trace(arena, .prefix);
+        try std.testing.expect(!try postings.hasInScopePosting(other.index, out, &unseen));
+        try std.testing.expectEqual(@as(u32, 0), other.index.dictionary.?.cache.map.get(out.postings_start).?.pins);
+    }
+    const fixture = try InScopeFixture.open(arena);
+    defer fixture.close();
+    const cache = &fixture.index.dictionary.?.cache;
+    const all = try fixture.entry(arena, "zz");
+    const some = try fixture.entry(arena, "out");
+    var first = try fixture.index.listOf(all, arena);
+    first.release();
+    const trace = try fixture.trace(arena, .prefix);
+    try std.testing.expect(try postings.hasInScopePosting(fixture.index, all, &trace));
+    try std.testing.expectEqual(@as(u32, 0), cache.map.get(all.postings_start).?.pins);
+    // Room for the one list only: the next one kept has to put it out, and a
+    // pinned list is passed over.
+    cache.ceiling = cache.bytes;
+    var second = try fixture.index.listOf(some, arena);
+    second.release();
+    try std.testing.expect(cache.map.get(all.postings_start) == null);
+    try std.testing.expect(cache.map.get(some.postings_start) != null);
+}

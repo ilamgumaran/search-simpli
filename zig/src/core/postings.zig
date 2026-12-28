@@ -925,15 +925,7 @@ pub const Dictionary = struct {
         const bytes = dictionary.coded[coded_at..][0..entry.postings_length];
         if (df < cache_min_postings) return dictionary.decodeOwned(bytes, df, allocator);
         const cache = &dictionary.cache;
-        {
-            cache.lock(dictionary.io);
-            defer cache.unlock(dictionary.io);
-            if (cache.map.get(coded_at)) |hit| {
-                if (cache.plant != .no_pin) hit.pins += 1;
-                hit.referenced = true;
-                return .{ .items = hit.postings, .pinned = hit, .dictionary = dictionary };
-            }
-        }
+        if (dictionary.cachedList(coded_at)) |lease| return lease;
         var lease = try dictionary.decodeOwned(bytes, df, allocator);
         errdefer lease.release();
         cache.lock(dictionary.io);
@@ -965,6 +957,18 @@ pub const Dictionary = struct {
         cache.bytes += cacheCharge(units);
         lease.release();
         return .{ .items = kept, .pinned = record, .dictionary = dictionary };
+    }
+
+    /// The cache's copy of the list that starts at `coded_at`, pinned, or
+    /// null when the cache holds none; nothing is decoded or kept.
+    fn cachedList(dictionary: *Dictionary, coded_at: usize) ?ListLease {
+        const cache = &dictionary.cache;
+        cache.lock(dictionary.io);
+        defer cache.unlock(dictionary.io);
+        const hit = cache.map.get(coded_at) orelse return null;
+        if (cache.plant != .no_pin) hit.pins += 1;
+        hit.referenced = true;
+        return .{ .items = hit.postings, .pinned = hit, .dictionary = dictionary };
     }
 
     fn decodeOwned(dictionary: *const Dictionary, bytes: []const u8, df: usize, allocator: std.mem.Allocator) ListLookupError!ListLease {
@@ -1602,19 +1606,35 @@ pub fn noteUnmatched(trace: *hybrid.Trace, term: []const u8, lower: bool) std.me
     try trace.unmatched.append(trace.allocator, .{ .term = copy });
 }
 
-/// Whether `entry` occurs in any chunk inside `trace`'s path prefix and label
-/// scope. Stops at the first such chunk, so an unscoped query reads one
-/// posting per term.
+/// Whether `entry` occurs in any chunk inside `trace`'s path prefix, root
+/// mask and label scope. Stops at the first such chunk, so an unscoped query
+/// reads one posting per term.
+///
+/// S6-T90: an encoded dictionary's list is not decoded whole for this. A list
+/// the cache already holds is read from there; any other is read from its
+/// bytes a posting at a time up to the first chunk in scope, and nothing is
+/// kept (`Dictionary.anyPosting`, with `listOf`'s errors for what is read).
 pub fn hasInScopePosting(index: Index, entry: TermEntry, trace: *const hybrid.Trace) ListLookupError!bool {
-    var lease = try index.listOf(entry, trace.allocator);
-    defer lease.release();
-    for (lease.items) |posting| {
-        const document = trace.scope_documents[posting.document_index];
-        if (trace.scope_roots) |mask| if (!mask.allows(posting.document_index)) continue; // S3-T3
-        if (hybrid.matchesPath(document.path, trace.scope_prefix) and
-            hybrid.isAuthorized(document.required_labels, trace.scope_labels)) return true;
+    const dictionary = index.dictionary orelse
+        return anyInScope(trace, index.postings[entry.postings_start .. entry.postings_start + entry.postings_length]);
+    if (dictionary.cachedList(entry.postings_start)) |found| {
+        var lease = found;
+        defer lease.release();
+        return anyInScope(trace, lease.items);
     }
+    return dictionary.anyPosting(entry, trace, postingInScope);
+}
+
+fn anyInScope(trace: *const hybrid.Trace, list: []const Posting) bool {
+    for (list) |posting| if (postingInScope(trace, posting)) return true;
     return false;
+}
+
+fn postingInScope(trace: *const hybrid.Trace, posting: Posting) bool {
+    if (trace.scope_roots) |mask| if (!mask.allows(posting.document_index)) return false; // S3-T3
+    const document = trace.scope_documents[posting.document_index];
+    return hybrid.matchesPath(document.path, trace.scope_prefix) and
+        hybrid.isAuthorized(document.required_labels, trace.scope_labels);
 }
 
 /// Sparse BM25 scoring of a resolved query: yields only the chunks that
@@ -1639,13 +1659,11 @@ pub const SparseScorer = struct {
     index: Index,
     terms: []const TermEntry,
     cursors: []usize,
-    parameters: scoring.Bm25Parameters,
-    /// S3-T3: BM25 collection statistics over the caller's visible scope
-    /// (`scope.zig`); null = the whole index's.
-    collection: ?scoring.CollectionStatistics = null,
-    /// S3-T3: each resolved term's document frequency in the visible scope,
-    /// in `terms` order; null = the dictionary's.
-    document_frequencies: ?[]const u32 = null,
+    /// S6-T90: prepared by `init` from the collection it is given (S3-T3: the
+    /// caller's visible scope, `scope.zig`): the shared part, and each term's
+    /// rarity in `terms` order.
+    shared: scoring.Bm25Shared,
+    rarities: []const f32,
     /// S5-T3: the fuzzy-v1 groups among `terms`; null scores every term as
     /// before (the code path of before S5-T3).
     grouping: ?Grouping = null,
@@ -1653,27 +1671,43 @@ pub const SparseScorer = struct {
     /// when the index's dictionary is encoded; null reads `index.postings`.
     lists: ?[]const []const Posting = null,
 
-    /// `cursors` must hold `terms.len` entries.
-    pub fn init(index: Index, terms: []const TermEntry, cursors: []usize, parameters: scoring.Bm25Parameters) SparseScorer {
+    /// `cursors` and `rarities` must hold `terms.len` entries. `collection`
+    /// (null: the whole index) and `document_frequencies` (null: the
+    /// dictionary's, else one a term) are the visible scope's.
+    pub fn init(
+        index: Index,
+        terms: []const TermEntry,
+        cursors: []usize,
+        rarities: []f32,
+        parameters: scoring.Bm25Parameters,
+        collection: ?scoring.CollectionStatistics,
+        document_frequencies: ?[]const u32,
+    ) SparseScorer {
         std.debug.assert(cursors.len >= terms.len);
+        std.debug.assert(rarities.len >= terms.len);
         @memset(cursors[0..terms.len], 0);
-        return .{ .index = index, .terms = terms, .cursors = cursors[0..terms.len], .parameters = parameters };
+        const visible = collection orelse scoring.CollectionStatistics{
+            .document_count = @intCast(index.document_lengths.len),
+            .average_document_length = index.average_document_length,
+        };
+        for (terms, rarities[0..terms.len], 0..) |entry, *value, term_index| {
+            const frequency = if (document_frequencies) |frequencies| frequencies[term_index] else entry.document_frequency;
+            value.* = scoring.rarity(frequency, visible.document_count);
+        }
+        return .{
+            .index = index,
+            .terms = terms,
+            .cursors = cursors[0..terms.len],
+            .shared = .init(visible.average_document_length, visible.document_count, parameters),
+            .rarities = rarities[0..terms.len],
+        };
     }
 
-    fn contribution(scorer: *const SparseScorer, term_index: usize, entry: TermEntry, posting: Posting) f32 {
-        const document_index: usize = posting.document_index;
-        const collection = scorer.collection orelse scoring.CollectionStatistics{
-            .document_count = @intCast(scorer.index.document_lengths.len),
-            .average_document_length = scorer.index.average_document_length,
-        };
-        const document_frequency = if (scorer.document_frequencies) |frequencies| frequencies[term_index] else entry.document_frequency;
-        return scoring.bm25Contribution(
+    fn contribution(scorer: *const SparseScorer, term_index: usize, posting: Posting) f32 {
+        return scorer.shared.contribution(
+            scorer.rarities[term_index],
             @floatFromInt(posting.term_frequency),
-            @floatFromInt(scorer.index.document_lengths[document_index]),
-            collection.average_document_length,
-            document_frequency,
-            collection.document_count,
-            scorer.parameters,
+            @floatFromInt(scorer.index.document_lengths[posting.document_index]),
         );
     }
 
@@ -1696,7 +1730,7 @@ pub const SparseScorer = struct {
         for (scorer.terms, scorer.cursors, 0..) |entry, *cursor, term_index| {
             const list = scorer.postingsOf(term_index, entry);
             if (cursor.* >= list.len or list[cursor.*].document_index != document_index) continue;
-            score += scorer.contribution(term_index, entry, list[cursor.*]);
+            score += scorer.contribution(term_index, list[cursor.*]);
             cursor.* += 1;
         }
         return .{ .document_index = document_index, .score = score };
@@ -1719,7 +1753,7 @@ pub const SparseScorer = struct {
             const at: usize = if (advance) scorer.cursors[term_index] else lowerPosting(list, document_index);
             if (at >= list.len or list[at].document_index != document_index) continue;
             if (advance) scorer.cursors[term_index] += 1;
-            const part = scorer.contribution(term_index, entry, list[at]);
+            const part = scorer.contribution(term_index, list[at]);
             if (group == Grouping.plain) {
                 score += part;
             } else {
@@ -1755,7 +1789,7 @@ pub const SparseScorer = struct {
                 if (list[middle].document_index < document_index) low = middle + 1 else high = middle;
             }
             if (low < list.len and list[low].document_index == document_index) {
-                score += scorer.contribution(term_index, entry, list[low]);
+                score += scorer.contribution(term_index, list[low]);
             }
         }
         return score;

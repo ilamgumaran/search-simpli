@@ -14,6 +14,43 @@ pub const CollectionStatistics = struct {
     average_document_length: f32,
 };
 
+/// S6-T90: the part of BM25 that is the same for every passage of a question,
+/// prepared once. `contribution` with a word's `rarity` gives the bits of
+/// `bm25Contribution`, which stays the plain statement of the rule: every
+/// operation is in f32, bracketed and ordered as there.
+pub const Bm25Shared = struct {
+    average: f32,
+    k1: f32,
+    b: f32,
+    k1_plus_1: f32,
+
+    pub fn init(average_document_length: f32, document_count: u32, parameters: Bm25Parameters) Bm25Shared {
+        // `bm25Contribution` gives 0 for a count of 0: the `average <= 0` test
+        // below gives the same +0.0.
+        return .{
+            .average = if (document_count == 0) 0 else average_document_length,
+            .k1 = parameters.k1,
+            .b = parameters.b,
+            .k1_plus_1 = parameters.k1 + 1.0,
+        };
+    }
+
+    pub fn contribution(shared: Bm25Shared, idf: f32, term_frequency: f32, document_length: f32) f32 {
+        if (term_frequency <= 0 or shared.average <= 0) return 0;
+        const length_normalization = 1.0 - shared.b + shared.b * document_length / shared.average;
+        return idf * (term_frequency * shared.k1_plus_1) /
+            (term_frequency + shared.k1 * length_normalization);
+    }
+};
+
+/// S6-T90: a word's rarity (BM25's IDF), once a word and not once a passage,
+/// with `bm25Contribution`'s own operations.
+pub fn rarity(document_frequency: u32, document_count: u32) f32 {
+    const df: f32 = @floatFromInt(document_frequency);
+    const count: f32 = @floatFromInt(document_count);
+    return @log(1.0 + (count - df + 0.5) / (df + 0.5));
+}
+
 pub const VectorError = error{DimensionMismatch};
 
 pub fn bm25Contribution(
@@ -35,7 +72,9 @@ pub fn bm25Contribution(
 
 /// The corpus statistics a BM25 score is computed with (S3-T2 hook for
 /// S3-T3's visible-scope statistics, `docs/folder-knowledge-implementation.md`
-/// §7). `find` (S3-T2) scores through this; the default (`global`) is the
+/// §7). `find` (S3-T2) takes its count, average length and document
+/// frequencies from this (S6-T90: once a word, and scores through
+/// `Bm25Shared`); the default (`global`) is the
 /// whole generation, which is what every score was before. A provider that
 /// knows the caller's scope supplies its own document count, average length
 /// and, through `document_frequency_fn`, each term's document frequency
@@ -55,8 +94,9 @@ pub const CorpusStatistics = struct {
         return provider(statistics.context, term_index, global_frequency);
     }
 
-    /// `bm25Contribution` under these statistics: with `global` statistics
-    /// it is the same arithmetic as the dense and sparse BM25 paths.
+    /// `bm25Contribution` under these statistics, one posting at a time: with
+    /// `global` statistics it is the same arithmetic as the dense and sparse
+    /// BM25 paths.
     pub fn contribution(
         statistics: CorpusStatistics,
         term_frequency: u32,
@@ -217,4 +257,34 @@ test "global corpus statistics reproduce bm25Contribution; a provider overrides 
     var scoped = statistics;
     scoped.document_frequency_fn = Provider.halve;
     try std.testing.expectEqual(bm25Contribution(2, 12, 10, 3, 100, .{}), scoped.contribution(2, 12, 3, 7, .{}));
+}
+
+test "S6-T90: a prepared contribution has bm25Contribution's bits" {
+    var prng = std.Random.DefaultPrng.init(0x56_90);
+    const random = prng.random();
+    for (0..1_100_000) |n| {
+        var count: u32 = 1 + random.uintLessThan(u32, 3_000_000);
+        var df: u32 = random.uintLessThan(u32, count + 1);
+        var average: f32 = 1 + random.float(f32) * 600;
+        var parameters = Bm25Parameters{ .k1 = random.float(f32) * 3, .b = random.float(f32) };
+        var tf: u32 = 1 + random.uintLessThan(u32, 40);
+        const length: u32 = random.uintLessThan(u32, 4000);
+        // The corners, forced in one draw of ten.
+        if (n % 10 == 0) switch ((n / 10) % 7) {
+            0 => count = 0,
+            1 => average = 0,
+            2 => parameters.b = 0,
+            3 => parameters.b = 1,
+            4 => parameters.k1 = 0,
+            5 => tf = count,
+            else => {
+                df = count;
+                tf = 0;
+            },
+        };
+        const shared = Bm25Shared.init(average, count, parameters);
+        const prepared = shared.contribution(rarity(df, count), @floatFromInt(tf), @floatFromInt(length));
+        const plain = bm25Contribution(@floatFromInt(tf), @floatFromInt(length), average, df, count, parameters);
+        try std.testing.expectEqual(@as(u32, @bitCast(plain)), @as(u32, @bitCast(prepared)));
+    }
 }

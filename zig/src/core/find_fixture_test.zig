@@ -22,6 +22,7 @@ const indexer = @import("indexer.zig");
 const lexical_build = @import("lexical_build.zig");
 const lexical_segment = @import("lexical_segment.zig");
 const manifest = @import("manifest.zig");
+const scoring = @import("scoring.zig");
 const snapshot_open = @import("snapshot_open.zig");
 
 const pack = "../fixtures/family-folder";
@@ -510,6 +511,57 @@ test "S3-T2: prefix expands over the visible vocabulary only, at most 1,000 term
     try std.testing.expectEqual(@as(usize, 2), earlier.hits[0].match_offsets.len);
     const prefix_tokens = try analyzer_v2.tokenize(arena, "zebra zq99");
     try expectOffsetsExact(arena, earlier.hits[0], .prefix, prefix_tokens);
+}
+
+test "S6-T90: a prefix find scores each expansion with its own rarity" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    // `har*` expands to `harbour` (in four of the five chunks) and `harvest`
+    // (in one).
+    const names = [_][]const u8{ "a.md", "b.md", "c.md", "d.md", "e.md" };
+    var folder = try indexFiles(arena, &.{
+        .{ .path = names[0], .data = "harbour lamp\n" },
+        .{ .path = names[1], .data = "harbour harbour wall\n" },
+        .{ .path = names[2], .data = "harbour\n" },
+        .{ .path = names[3], .data = "harvest harbour home now\n" },
+        .{ .path = names[4], .data = "bread with salt\n" },
+    });
+    defer folder.deinit();
+    const Word = struct { df: u32, tf: [names.len]u8 };
+    // In dictionary order, the order in which a hit's parts are added.
+    const words = [_]Word{
+        .{ .df = 4, .tf = .{ 1, 2, 1, 1, 0 } },
+        .{ .df = 1, .tf = .{ 0, 0, 0, 1, 0 } },
+    };
+    const lengths = [names.len]f32{ 2, 3, 1, 4, 3 };
+    const average: f32 = 13.0 / 5.0;
+
+    const answer = (try find.find(arena, folder.engine, .{ .query = "har*", .page_size = 100 })).ok;
+    try std.testing.expectEqual(@as(usize, 4), answer.hits.len);
+    for (answer.hits) |hit| {
+        const n: usize = hit.path[0] - 'a';
+        try std.testing.expectEqualStrings(names[n], hit.path);
+        var expected: f32 = 0;
+        for (words) |word| {
+            if (word.tf[n] == 0) continue;
+            expected += scoring.bm25Contribution(@floatFromInt(word.tf[n]), lengths[n], average, word.df, names.len, .{});
+        }
+        try std.testing.expectEqual(@as(u32, @bitCast(expected)), @as(u32, @bitCast(hit.score)));
+    }
+
+    // A whole word before the prefix. `find` sums the expansions first, in
+    // dictionary order, and then adds that sum to the required word's part
+    // (`conjunctive`: `union_score`, then `score`). `home` is in `d.md` alone.
+    const after_word = (try find.find(arena, folder.engine, .{ .query = "home har*", .page_size = 100 })).ok;
+    try std.testing.expectEqual(@as(usize, 1), after_word.hits.len);
+    try std.testing.expectEqualStrings("d.md", after_word.hits[0].path);
+    const home = scoring.bm25Contribution(1, lengths[3], average, 1, names.len, .{});
+    const harbour = scoring.bm25Contribution(1, lengths[3], average, words[0].df, names.len, .{});
+    const harvest = scoring.bm25Contribution(1, lengths[3], average, words[1].df, names.len, .{});
+    const expansions: f32 = harbour + harvest;
+    const sum: f32 = home + expansions;
+    try std.testing.expectEqual(@as(u32, @bitCast(sum)), @as(u32, @bitCast(after_word.hits[0].score)));
 }
 
 test "S3-T2: ordering is score desc, then root_id, path, start_line; files and coverage count hits" {
