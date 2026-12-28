@@ -521,8 +521,9 @@ fn decodeInspected(allocator: std.mem.Allocator, body_docs: []const hybrid.Docum
     if (derived) for (catalog) |*doc| {
         doc.text = stem(doc.path);
     };
+    // S6-T89: a derived text is the stem by the assignment above.
     for (catalog, 0..) |doc, i| {
-        if (!validPath(doc.path) or doc.vector.len != 0 or !std.mem.eql(u8, doc.text, stem(doc.path))) return error.FilenameCatalogMismatch;
+        if (!validPath(doc.path) or doc.vector.len != 0 or (!derived and !std.mem.eql(u8, doc.text, stem(doc.path)))) return error.FilenameCatalogMismatch;
         if (i > 0 and std.mem.order(u8, catalog[i - 1].path, doc.path) != .lt) return error.FilenameCatalogMismatch;
     }
     const anchors = try allocator.alloc(usize, catalog.len);

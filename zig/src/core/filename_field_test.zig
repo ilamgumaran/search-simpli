@@ -6,6 +6,7 @@ const chunker = @import("chunker.zig");
 const snapshot_open = @import("snapshot_open.zig");
 const lexical_build = @import("lexical_build.zig");
 const postings = @import("postings.zig");
+const segment = @import("segment.zig");
 const std = @import("std");
 
 fn makeBodyIndex(allocator: std.mem.Allocator, documents: []const hybrid.Document) !postings.Index {
@@ -595,4 +596,18 @@ test "S6-T4 rework: a file-name section whose last list is longer than its df is
     try std.testing.expectError(error.InvalidPosting, filename_field.decode(a, &body, body_index, built.catalog, try withLastListBytes(a, built.lexical, -1)));
     // One long: past the end of section 3.
     try std.testing.expectError(error.InvalidPostingRange, filename_field.decode(a, &body, body_index, built.catalog, try withLastListBytes(a, built.lexical, 1)));
+}
+
+test "S6-T89: a catalog that stores its text is still refused when the text is not the name's stem" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const body = [_]hybrid.Document{.{ .id = "a", .text = "first", .path = "notes/plan.md", .start_line = 1, .end_line = 1 }};
+    const body_index = try makeBodyIndex(a, &body);
+    const built = try filename_field.buildV1(a, &body, analyzer_v2.analyzer_id);
+    _ = try filename_field.decode(a, &body, body_index, built.catalog, built.lexical);
+    var changed = [_]hybrid.Document{built.decoded_catalog[0]};
+    changed[0].text = "plot";
+    const catalog = try segment.encode(&changed, try a.alloc(u8, try segment.encodedLength(&changed)));
+    try std.testing.expectError(error.FilenameCatalogMismatch, filename_field.decode(a, &body, body_index, catalog, built.lexical));
 }
