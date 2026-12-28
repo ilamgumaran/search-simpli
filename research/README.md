@@ -47,9 +47,9 @@ Waiting for people rather than for work: a trial on word endings in **Tamil** ([
 
 **The order stands in [the research agenda](agenda.md#7-one-order-of-work),** with the reason for each place, who does each item and who checks it. *(Writers of a set do not open the agenda before their set is frozen.)* It is a proposal of 27 December 2026 and the maintainer may change it.
 
-The agenda holds the research against [the maintainer's statement of that day](../docs/vision/the-statement-of-27-december.md): a measure for each of its clauses, what is in flight and what it is worth to the statement, five candidate items, and what could be given to peer review. It replaced a list of six that the orchestrator proposed in [S8-T46](../docs/tasks/S8-T46.md); [what moved, and why](agenda.md#what-moved-from-s8-t46s-order-and-why) is said there.
+The agenda holds the research against [the maintainer's statement of that day](../docs/vision/the-statement-of-27-december.md): a measure for each of its clauses, what is in flight and what it is worth to the statement, six candidate items, and what could be given to peer review. It replaced a list of six that the orchestrator proposed in [S8-T46](../docs/tasks/S8-T46.md); [what moved, and why](agenda.md#what-moved-from-s8-t46s-order-and-why) is said there.
 
-In short: first the trials whose questions are being written (set 1, HYP-9, HYP-7b); then the shared held-out set and whether a better choice of passages changes a model's answer at all; then what one device pays; then whether others can use and check the engine; last what serves a network that is not built.
+In short: first the trials whose questions are being written (set 1, HYP-9, HYP-7b); then the shared held-out set and whether a better choice of passages changes a model's answer at all; then what one device pays, in bytes written and in memory that grows with the index; then whether others can use and check the engine; last what serves a network that is not built.
 
 **A passed trial leads to a proposal to the maintainer and to nothing else.**
 

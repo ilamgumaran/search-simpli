@@ -37,8 +37,8 @@ A minute later he asked that a fresh agent hold the research against it. That re
 *Proposed.* None of these is settled here.
 
 1. **Which use comes first.** The statement begins at home, on one device, in a chat. The front page gives most of its room to many instances answering as one, and names personal search fourth.
-2. **"Most", three times.** The front page claims no superlative ([VQ-01e](open-questions.md)). The statement uses three. A superlative cannot guide research until it names a rival, a device and a set: [VQ-386](open-questions.md) asks which.
-3. **The measure moves from the list to the reader.** "Best context" is judged by what a model does with it. The front page judges the list. Finding and answering can stay apart (principle 9) while the finding is measured by the answering; but then a model has to be named: [VQ-387](open-questions.md).
+2. **"Most", three times.** The front page claims no superlative ([VQ-01e](open-questions.md)). The statement uses three. A superlative cannot guide research until it names a rival, a device and a set: [VQ-390](open-questions.md) asks which.
+3. **The measure moves from the list to the reader.** "Best context" is judged by what a model does with it. The front page judges the list. Finding and answering can stay apart (principle 9) while the finding is measured by the answering; but then a model has to be named. Whether one may run is asked as VQ-387 in the answer to pull request 39, which lies on its own branch.
 4. **"Simple" has no place on the front page,** and the project has grown large: see the figures in [the agenda](../../research/agenda.md#clause-1-simple).
 
 ## What this page does not do
