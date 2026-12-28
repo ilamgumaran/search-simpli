@@ -5,49 +5,83 @@ laptop. They use Python's standard library and the engine built from the branch 
 call no model and open no connection outside the loopback address. They remove nothing: the only removal is the
 engine's own pruning of old generations.
 
-This page is about the harness ([S9-T27](../tasks/S9-T27.md)). Today it runs one thing, the smoke, on a corpus of at
-most 100 MB that it makes itself. The smoke is not a stage and proves nothing about 1 GB.
+**How a stage is run from nothing, command by command, and what is cleared by hand, is in [`README.md`](README.md).**
+This page says what the steps do and what the figures mean. The tools are of [S9-T26](../tasks/S9-T26.md) (the
+corpus), [S9-T27](../tasks/S9-T27.md) (the harness) and [S9-T28](../tasks/S9-T28.md) (the two joined). A stage is
+100 MB, 1 GB or 10 GB of the generator's corpus. A run of 100 MB is the ladder's first step and proves nothing about
+1 GB.
 
-## How a run is started
+## The steps
 
-Build first, then give a scratch root outside the repository (`--root`, or the environment variable `LADDER_ROOT`).
-The root is made once, gets a marker file, and no other folder that already holds files is accepted.
+Each step of `harness_stage.py` writes new files under `LADDER_ROOT/runs/NAME`, refuses when they are there, and
+removes nothing.
 
-```
-cd zig && zig build -Doptimize=ReleaseFast && zig build lib -Doptimize=ReleaseFast && cd ..
-python3 scripts/ladder/harness_smoke.py build  --root LADDER_ROOT --run NAME --searchd SEARCHD --lib LIBRARY
-python3 scripts/ladder/harness_smoke.py check  --root LADDER_ROOT --run NAME --searchd SEARCHD --lib LIBRARY
-python3 scripts/ladder/harness_smoke.py load   --root LADDER_ROOT --run NAME --searchd SEARCHD --lib LIBRARY
-python3 scripts/ladder/harness_smoke.py report --root LADDER_ROOT --run NAME --searchd SEARCHD --lib LIBRARY
-```
+| Step | What it does | What it writes |
+| --- | --- | --- |
+| `corpus` | Writes the run's settings; makes the stage's corpus or finds it | `settings.json`, `corpus.json` |
+| `validate` | Runs `check_manifest.py` and measures its time and memory | `validate.json` |
+| `build` | Builds by the run's way into `index/` | `build.json`, `index/` |
+| `check` | Asks `searchd serve` every needle of the stage; keeps answers for the exact plan | `check.json` |
+| `load` | Offers questions at each rate, then calls the library from four threads | `load.json` |
+| `control` | Builds SQLite FTS5 over the same files and asks the same questions | `control.json`, `fts5/` |
+| `report` | Puts the runs named to it into one report | `report/report.json`, `report/report.md` |
 
-`SEARCHD` is `zig/zig-out/bin/searchd`; `LIBRARY` is the C library under `zig/zig-out/lib/`. A run name is used once.
-Everything a run makes is under `LADDER_ROOT/runs/NAME`; the report is `report/report.json` and `report/report.md`
-there. The report's form is [`harness_report.schema.json`](../../scripts/ladder/harness_report.schema.json); a report
-without a required field is not written. Writing reports into `benchmarks/ladder/` is a later task's.
+The report's form is [`harness_report.schema.json`](../../scripts/ladder/harness_report.schema.json); a report
+without a required field is not written. It holds no path of the machine.
 
-Before a run is started, and before each batch, its forecast is held against three limits with a fifth added: at
-least 80 GB of the disk stays free, at most 100 GB lies under the root, and at most 1 TB is written in all. The bytes
-written are kept in `LADDER_ROOT/ledger.jsonl`. After a run, a measured peak or write above the forecast and its
-fifth fails the run: the forecast was too small.
+Before a corpus is made, before a build and before each batch, a forecast is held against three limits with a fifth
+added: at least 80 GB of the disk stays free, at most 100 GB lies under the root, and at most 1 TB is written in all.
+The bytes written are kept in `LADDER_ROOT/ledger.jsonl`. After a build, a measured peak or write above the forecast
+and its fifth fails it: the forecast was too small.
+
+The forecast of a build is arithmetic (`harness_forecast.py`): an index of the ratio given (2.6 bytes for each byte of
+text unless a measured one is given), 1.42 of it as scratch, and, for way a, the batches counted from the files. A
+batch of way a holds at most 10,000 changes and 512 MiB; with small files the count of changes ends a batch first, so
+the writes of way a grow with the square of the number of files.
 
 ## The corpus
 
-A corpus is a folder, a manifest and a needles file (JSON lines), beside the folder and never inside it. The field
-names the harness assumes are all in [`harness_corpus.py`](../../scripts/ladder/harness_corpus.py).
+A folder, a manifest and a needles file (JSON lines), beside the folder and never inside it. The generator writes
+them ([`README.md`](README.md)); the field names the harness reads are all in
+[`harness_corpus.py`](../../scripts/ladder/harness_corpus.py). A small corpus of the same form
+(`harness_smokecorpus.py`) is for the harness's tests only.
+
+A file the manifest marks as not eligible is a **control**. All controls are offered to the engine, except a file the
+host cannot read: way a's host leaves it out and names it. The reason the engine gives for each is held against the
+manifest's status. A control indexed as text, or left out for another reason, is **counted**.
+
+| Manifest's status | The reason that agrees |
+| --- | --- |
+| `over_limit` | `too_large` |
+| `not_utf8` | `unreadable` (folder), `invalid_utf8` (`ss_apply_changes`) |
+| `unsupported_pdf` | not read, kind `document` |
+| `binary_image` | not read, kind `binary` |
+| `empty` | indexed with no passage |
+| `unreadable` | `unreadable`, or left out by the host |
+
+The folder command names how many files it did not read by kind, not which; a count that does not match counts each
+control of that kind. `ss_apply_changes` knows no kinds: it refuses a PDF or an image as not UTF-8, which is counted.
 
 ## The three ways of writing
 
-One is chosen before a run and they are never mixed.
+One for each run, and they are never mixed.
 
 | Way | What it does | What ends it badly |
 | --- | --- | --- |
-| a | A host names batches: `ss_apply_changes` through the library, `keep_generations` 2, a batch at most 512 MiB (the smoke uses 32 MiB), 10,000 changes at most | A batch that indexes no new byte while bytes are owed |
+| a | A host names batches: `ss_apply_changes` through the library, `keep_generations` 2, a batch at most 512 MiB and 10,000 changes, labels from the manifest | A batch that indexes no new byte while bytes are owed |
 | b | One `searchd index` with `--max-total-bytes` raised openly; the value is printed. An arm at 1 GB, not a stage | An eligible file not indexed |
-| c | The folder command at a limit, run again with `--update`. It is a control: it is expected to stand still, and is reported as *no progress*. The smoke lowers the limit to 32 MiB and says so | Reported as failed: that is the expected result |
+| c | The folder command at a limit, run again with `--update`. It is a control: it is expected to stand still at sizes over its limit, and is reported as *no progress* | Reported as failed: that is the expected result |
 
 Way a runs one process for each batch, so the system's counters are the batch's. Those counters include that Python
 process and the request it holds in memory.
+
+Ways b and c are followed by one more run with `--update`, which changes nothing, for the names and reasons of the
+files left out. Its time and writes are reported apart.
+
+**The memory line.** A build whose physical footprint passes a line given before the run (`--memory-line`, 24 GiB if
+not given) is stopped by the driver and reported as *stopped at the memory line*, with the batch, the bytes indexed
+before it and the highest footprint. The report also says for each way whether the highest footprint stayed under
+16 GiB. The footprint is measured on macOS only, so the line is held only there.
 
 ## What each figure means
 
@@ -55,11 +89,20 @@ process and the request it holds in memory.
   number; the passages the index holds after it.
 - **Generation MB:** the files of the generation the batch wrote.
 - **Scratch peak:** the most bytes seen in the engine's named temporaries. It is a sample.
+- **Highest folder size:** the most bytes seen in the index's folder. It is a sample.
 - **Written by system (logical):** the operating system's count of bytes the process asked to write. It includes
   scratch that has no name. This is the figure the ledger counts, or the listing's if that is higher.
 - **Written by listing:** the bytes of the files that are new or changed in the folder after the batch.
 - **Pruned:** files gone after the batch, and their bytes. They were counted when they were written.
 - **Peak MiB:** the highest physical footprint of the process and its children.
+- **Request MB:** way a only: the bytes of the JSON request the host built and held while the engine ran. The engine's
+  own part of the footprint cannot be told apart from the host's from inside one process.
+- **Index bytes per byte of text:** the last generation over the bytes of the files indexed. Give it to the next
+  stage's `corpus` step (`--index-ratio`), with where it was measured.
+- **Exact plan:** (i) way a against way b on every question no label guards: paths, lines and scores of the first ten,
+  with 50 kept so that a tie at the tenth place can be seen. (ii) way b against `searchd search`, the engine's search
+  without an index, on a few questions of each kind (3 at 100 MB and 1 GB, 1 at 10 GB). Differences are counted by
+  kind and the first of each kind is written whole. A difference in the order of equal scores alone is counted apart.
 - **Load table:** every question offered ends as one of whole, part, wrong, unjudged (a question nothing should
   answer), refused, error, too late or never sent. Latency is counted from the time the question was **due**, not from
   when it was sent. The share "in time / offered" is over all offered questions.
@@ -70,26 +113,28 @@ than it can answer. A second arm calls `ss_query` on one handle from four thread
 
 ## The gates today
 
-At zero from the first run (the maintainer's word of 27 December 2026 and the task's ruling 8):
+At zero from the first run (the maintainer's word of 27 December 2026):
 
 - an answer, to a question with expected places, that does not hold them all in the first ten results (counted over
   answers, so a question asked twice counts twice);
 - a citation whose lines do not read back to the bytes of the file;
-- a passage a caller may not see;
-- a difference from the exact plan (the engine's own search without an index);
+- a passage a caller may not see (way a only: a walk of a folder sets no label);
+- a difference from the exact plan;
 - an eligible file that is neither indexed nor named with a reason.
 
 Speed, memory, hours and relevance are **reported** and are not gates. A gate that was not taken is *not run*, never
 a pass.
 
-## What the harness cannot see
+## What is not measured
 
 - Scratch files that the engine unlinks at once: a folder walk cannot see them. Only the system's write count does.
 - A child process that lives between two samples.
 - Bytes read from the file cache: the system counts what came from the device.
 - Swap growth, memory pressure, temperature, power mode, energy, a graphics processor's memory.
 - Counters on a system other than macOS: they are named as not measured, not printed as zero.
-- A free-space reading before and after old readers close: no reader is held open across a batch.
-- The labels of a label needle are known only from the needles file, so ways b and c (a walk of a folder) set none.
-- A standalone `rg` arm: not installed where this was built; not written.
+- The free space before and after old readers close: no reader is held open across a batch.
+- Updates, durability, a model's use of the answers.
+- A standalone `rg` arm: not written.
 - FTS5 as built here knows no labels and does not index paths.
+- `check_manifest.py` and `text_stats.py` hold facts about every file in memory; see
+  [S9-T28](../tasks/S9-T28.md) for their measured cost.

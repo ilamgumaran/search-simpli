@@ -52,17 +52,23 @@ class Serve:
         self.stop()
 
 
-def cli_query(searchd: Path, index: Path, text: str, top_k: int = 10, field: str = "both") -> dict:
-    return _json([searchd, "query", index, text, "--json", "--top-k", top_k, "--search-field", field])
+def cli_query(searchd: Path, index: Path, text: str, top_k: int = 10, field: str = "both",
+              timeout_s: float = 300) -> dict:
+    return _json([searchd, "query", index, text, "--json", "--top-k", top_k, "--search-field", field], timeout_s)
 
 
-def direct_search(searchd: Path, folder: Path, text: str, top_k: int = 10, field: str = "both") -> dict:
-    """The engine's own search without an index: the exact plan's oracle (smoke only)."""
-    return _json([searchd, "search", folder, text, "--json", "--top-k", top_k, "--search-field", field])
+def direct_search(searchd: Path, folder: Path, text: str, top_k: int = 10, field: str = "both",
+                  max_total_bytes: int = None, timeout_s: float = 300) -> dict:
+    """The engine's own search without an index: the exact plan's oracle. It reads and builds the whole folder for
+    each question; `max_total_bytes` is raised for a folder over the default 512 MiB."""
+    limit = ["--max-total-bytes", max_total_bytes] if max_total_bytes else []
+    return _json([searchd, "search", folder, text, "--json", "--top-k", top_k, "--search-field", field] + limit,
+                 timeout_s)
 
 
-def _json(argv) -> dict:
-    done = subprocess.run([str(a) for a in argv], capture_output=True, text=True, timeout=300, env=hs.mb.clean_env())
+def _json(argv, timeout_s: float) -> dict:
+    done = subprocess.run([str(a) for a in argv], capture_output=True, text=True, timeout=timeout_s,
+                          env=hs.mb.clean_env())
     if done.returncode != 0:
         raise RuntimeError("searchd %s failed: %s" % (argv[1], done.stderr.strip()[:300]))
     body = json.loads(done.stdout)

@@ -2,11 +2,14 @@
 
 Sizes are decimal bytes of eligible UTF-8 text. The scratch root lies outside
 the repository; it is given by `--root` or by `LADDER_ROOT`, and the tools write
-only under a root that holds the marker file. Nothing here deletes anything.
+only under a root that holds the marker file. This is the one module for the
+root, its marker, the ledger of bytes written and the refusal of rule L4: the
+corpus tools and the harness both use it. Nothing here deletes anything.
 Standard library only.
 """
 import json
 import os
+import shutil
 from pathlib import Path
 
 GB = 1000 ** 3
@@ -47,14 +50,19 @@ def stage_of(end: int, scale: int = 1) -> str:
     raise Refused(f"byte {end} lies past the last stage")
 
 
+def require_outside_repository(root: Path) -> None:
+    repository = Path(__file__).resolve().parents[2]
+    root = Path(root).resolve()
+    if root == repository or repository in root.parents:
+        raise Refused("the scratch root must lie outside the repository")
+
+
 def resolve_root(argument) -> Path:
     value = argument or os.environ.get("LADDER_ROOT")
     if not value:
         raise Refused("no scratch root: give --root or set LADDER_ROOT")
     root = Path(value).expanduser().resolve()
-    repository = Path(__file__).resolve().parents[2]
-    if root == repository or repository in root.parents:
-        raise Refused("the scratch root must lie outside the repository")
+    require_outside_repository(root)
     return root
 
 
@@ -65,6 +73,7 @@ def require_marker(root: Path) -> None:
 
 def init_root(root: Path) -> None:
     """Mark a root. Only a folder that is new or empty can be marked."""
+    require_outside_repository(root)
     if (root / MARKER).is_file():
         return
     if root.exists() and any(root.iterdir()):
@@ -129,3 +138,20 @@ def refusals(free: int, under_root: int, written: int, disk_need: int, write_nee
         reasons.append(f"all bytes written would reach {(written + write_need * FIFTH) / GB:.1f} GB, "
                        f"over {WRITE_LIMIT // GB} GB")
     return reasons
+
+
+def check_start(root: Path, peak_disk: int, written: int, free: int = None, under: int = None,
+                ledger: int = None) -> dict:
+    """Refuse (Refused, the figures in the message) a run whose forecast passes a
+    limit of rule L4. `free`, `under` and `ledger` are measured unless given (a
+    test gives them). Returns the figures."""
+    require_marker(root)
+    free = shutil.disk_usage(root).free if free is None else free
+    under = bytes_under(root) if under is None else under
+    ledger = ledger_total(root) if ledger is None else ledger
+    reasons = refusals(free, under, ledger, peak_disk, written)
+    if reasons:
+        raise Refused(f"run refused: {'; '.join(reasons)} (forecast peak {int(peak_disk)} and written "
+                      f"{int(written)} bytes, before the fifth)")
+    return {"forecast_peak_disk_bytes": int(peak_disk), "forecast_written_bytes": int(written),
+            "free_bytes": free, "under_root_bytes": under, "written_so_far_bytes": ledger}

@@ -1,9 +1,8 @@
 """The one reader of a corpus's manifest and needles file (S9-T27).
 
-Both files are made by another task (S9-T26, its ruling 7), which fixes what
-they hold and not the names of their fields. EVERY assumption about a field
-name, a stage name or a kind name is in this module, so the two are joined by
-changing it alone.
+Both files are written by `gen_corpus.py` (the fields are on
+`docs/ladder/README.md`), and by `harness_smokecorpus.py` for the tests. Every
+assumption about a field name, a stage name or a kind name is in this module.
 
 The manifest is JSON lines: a header line, then a line a file. The needles
 file is JSON lines: a line a needle. Line numbers start at 1 and both ends of a
@@ -14,21 +13,19 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 from pathlib import Path
 from typing import NamedTuple
 
-# Field names, the first of each tuple being what this harness writes.
+import common
+
 HEADER = {"generator_version": "generator_version", "seed": "seed", "track_shares": "track_shares", "commit": "commit"}
 FILE = {"path": "path", "bytes": "bytes", "sha256": "sha256", "stage": "stage", "status": "status"}
 NEEDLE = {"id": "id", "kind": "kind", "question": "question", "places": "places", "stage": "stage", "asker": "asker"}
 PLACE = {"path": "path", "first_line": "first_line", "last_line": "last_line",
          "first_byte": "first_byte", "last_byte": "last_byte"}
 ELIGIBLE = "eligible"  # the value of `status` for a file that should be indexed; any other value is the reason
-# Kind names, by the meaning the harness gives them.
-KINDS = {"identifier": "identifier", "name": "name", "two_files": "two_files", "superseded": "superseded",
-         "no_answer": "no_answer", "filename": "filename", "label": "label"}
-STAGE_NAMES = {"smoke": 100_000_000}
+KINDS = ("identifier", "name", "two_files", "changed", "unanswerable", "filename_only", "labelled")
+STAGE_BYTES = dict(common.STAGES)
 
 
 class CorpusError(ValueError):
@@ -41,6 +38,7 @@ class FileLine(NamedTuple):
     sha256: str
     stage: str
     status: str
+    labels: tuple = ()  # what a caller must hold to see the file
 
     @property
     def eligible(self) -> bool:
@@ -62,6 +60,8 @@ class Needle(NamedTuple):
     places: tuple
     stage: str
     asker: tuple  # labels of the caller who may see it; () for anyone
+    superseded: tuple = ()  # `changed`: the older places
+    seen_in: tuple = ()  # `unanswerable`: lines that hold the words and do not answer
 
 
 class Corpus(NamedTuple):
@@ -81,22 +81,14 @@ class Corpus(NamedTuple):
         return [n for n in self.needles if within(n.stage, stage)]
 
     def labels_by_path(self) -> dict:
-        """path -> labels a caller needs: the expected places of the needles that name an asker."""
-        out: dict = {}
-        for needle in self.needles:
-            if needle.kind == KINDS["label"]:
-                for place in needle.places:
-                    out[place.path] = tuple(sorted(set(out.get(place.path, ())) | set(needle.asker)))
-        return out
+        """path -> labels a caller needs, from the manifest's file lines."""
+        return {f.path: f.labels for f in self.files if f.labels}
 
 
 def stage_bytes(stage: str) -> int:
-    if stage in STAGE_NAMES:
-        return STAGE_NAMES[stage]
-    match = re.fullmatch(r"(\d+)\s*(KB|MB|GB)", stage, re.IGNORECASE)
-    if not match:
+    if stage not in STAGE_BYTES:
         raise CorpusError("unknown stage name %r" % stage)
-    return int(match.group(1)) * {"KB": 10 ** 3, "MB": 10 ** 6, "GB": 10 ** 9}[match.group(2).upper()]
+    return STAGE_BYTES[stage]
 
 
 def within(stage_of_item: str, stage: str) -> bool:
@@ -124,12 +116,22 @@ def _need(record: dict, names: dict, what: str, optional=()) -> dict:
     return out
 
 
+def _places(records, needle_id) -> tuple:
+    out = []
+    for place in records:
+        p = _need(place, PLACE, "a place of needle %r" % needle_id)
+        out.append(Place(p["path"], int(p["first_line"]), int(p["last_line"]),
+                         int(p["first_byte"]), int(p["last_byte"])))
+    return tuple(out)
+
+
 def read(manifest: Path, needles: Path) -> Corpus:
     manifest, needles = Path(manifest), Path(needles)
     records = list(_lines(manifest))
     if not records:
         raise CorpusError("the manifest is empty")
-    header = _need(records[0][1], HEADER, "the manifest's first line")
+    _need(records[0][1], HEADER, "the manifest's first line")
+    header = dict(records[0][1])
     files = []
     seen = set()
     for number, record in records[1:]:
@@ -137,7 +139,8 @@ def read(manifest: Path, needles: Path) -> Corpus:
         if got["path"] in seen:
             raise CorpusError("manifest names %r twice" % got["path"])
         seen.add(got["path"])
-        files.append(FileLine(got["path"], int(got["bytes"]), got["sha256"], got["stage"], got["status"]))
+        files.append(FileLine(got["path"], int(got["bytes"]), got["sha256"], got["stage"], got["status"],
+                              tuple(record.get("labels", ()))))
     out_needles = []
     ids = set()
     for number, record in _lines(needles):
@@ -145,14 +148,13 @@ def read(manifest: Path, needles: Path) -> Corpus:
         if got["id"] in ids:
             raise CorpusError("needle id %r twice" % got["id"])
         ids.add(got["id"])
-        places = []
-        for place in got["places"]:
-            p = _need(place, PLACE, "a place of needle %r" % got["id"])
-            places.append(Place(p["path"], int(p["first_line"]), int(p["last_line"]),
-                                int(p["first_byte"]), int(p["last_byte"])))
         asker = got["asker"]
-        asker = () if asker is None else ((asker,) if isinstance(asker, str) else tuple(asker))
-        out_needles.append(Needle(got["id"], got["kind"], got["question"], tuple(places), got["stage"], asker))
+        if asker is not None and not isinstance(asker, dict):
+            raise CorpusError("needle %r: asker is not an object with labels" % got["id"])
+        out_needles.append(Needle(got["id"], got["kind"], got["question"], _places(got["places"], got["id"]),
+                                  got["stage"], () if asker is None else tuple(asker["labels"]),
+                                  _places(record.get("superseded", ()), got["id"]),
+                                  _places(record.get("seen_in", ()), got["id"])))
     return Corpus(header, files, out_needles, hashlib.sha256(manifest.read_bytes()).hexdigest(),
                   hashlib.sha256(needles.read_bytes()).hexdigest())
 
@@ -165,7 +167,12 @@ def verify_files(corpus: Corpus, folder: Path, stage: str) -> list:
         if not path.is_file():
             wrong.append((line.path, "missing"))
             continue
-        data = path.read_bytes()
+        try:
+            data = path.read_bytes()
+        except OSError:
+            if line.status != "unreadable":
+                wrong.append((line.path, "cannot be read"))
+            continue
         if len(data) != line.bytes or hashlib.sha256(data).hexdigest() != line.sha256:
             wrong.append((line.path, "bytes differ"))
     return wrong

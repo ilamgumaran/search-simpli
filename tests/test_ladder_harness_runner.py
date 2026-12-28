@@ -93,7 +93,10 @@ if args[0] == "index":
         f.write(bytes(used))
     with open(os.path.join(out, "stub-list-%d.json" % number), "w") as f:
         json.dump(taken, f)
-    print("indexed")
+    if "--update" in args:
+        print(json.dumps({{"too_large_paths": [], "unreadable_paths": [], "not_read": {{}}}}))
+    else:
+        print("indexed")
 else:
     out = args[1]
     number = len([n for n in os.listdir(out) if n.startswith("documents-")])
@@ -133,12 +136,13 @@ class RunnerTest(Temp):
         self.assertEqual((build["status"], build["owed_bytes_left"]), ("failed", 1000))
 
     def test_a_batch_that_indexes_nothing_new_ends_way_a_as_failed(self):
-        files = [hc.FileLine(n, s, "", "smoke", "eligible") for n, s in self.sizes.items()]
+        files = [hc.FileLine(n, s, "", "100MB", "eligible") for n, s in self.sizes.items()]
 
         def refuse_all(argv, _run_dir, folders=(), **_kwargs):
             spec = json.loads(Path(argv[2]).read_text())
             report = {"generation": 1, "documents": 0,
-                      "unreadable_paths": [{"root_id": "ladder", "path": p} for p, _ in spec["files"]]}
+                      "unreadable_paths": [{"root_id": "ladder", "path": p} for p, _ in spec["files"]],
+                      "request_bytes": 77}
             return {"stdout": json.dumps(report), "stderr": "", "returncode": 0, "written_bytes_logical": 10,
                     "written_bytes_device": 0, "peak_scratch_bytes": 0, "peak_disk_bytes": 0,
                     "peak_footprint_bytes": None, "seconds": 0.1, "cpu_seconds": None}
@@ -150,6 +154,7 @@ class RunnerTest(Temp):
         self.assertIn("no progress: batch 1", build["reason"])
         self.assertEqual(len(build["rows"]), 1)
         self.assertEqual(build["left_out"]["f0.txt"], "unreadable")
+        self.assertEqual(build["rows"][0]["request_bytes"], 77)
 
     def test_pruned_files_are_counted_from_the_listings(self):
         shown = hb.written_of({"documents-1.hybseg": (50, 1), "MANIFEST": (5, 1)},
@@ -163,7 +168,7 @@ class EngineTest(Temp):
     def test_the_three_ways_and_the_gates_on_a_tiny_corpus(self):
         made = hsc.generate(self.tmp / "c", 120_000, seed=4, per_kind=1, over_cap=False)
         corpus = hc.read(made["manifest"], made["needles"])
-        eligible = {f.path: f.bytes for f in corpus.eligible_files("smoke")}
+        eligible = {f.path: f.bytes for f in corpus.eligible_files("100MB")}
         sizes = {f.path: f.bytes for f in corpus.files}
         labels = corpus.labels_by_path()
         a = hb.run_way_a(LIBRARY, SEARCHD, self.tmp / "ia", made["corpus"], corpus.files, eligible, labels,

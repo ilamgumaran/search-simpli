@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Write the ladder's corpus: invented text with known facts (S9-T26).
 
-    python3 scripts/ladder/gen_corpus.py --root LADDER_ROOT [--init-root] --stage 100MB
+    python3 scripts/ladder/gen_corpus.py --root LADDER_ROOT [--init-root] --stage 100MB [--rare-share 0.1]
 
-Under `<root>/<name>/` (name: `<stage>-seed<seed>`) it writes
+Under `<root>/<name>/` (name: `<stage>-seed<seed>`, with `-rare<share>` when the
+share of rare words is not a tenth) it writes
 
     corpus/          the folder an engine indexes
     manifest.jsonl   what was written, one line a file (outside the folder)
@@ -28,8 +29,8 @@ import hashlib
 import json
 import math
 import os
+import platform
 import random
-import shutil
 import subprocess
 import sys
 import time
@@ -44,7 +45,8 @@ from gen_prose_corpus import TOPICS, build_vocabulary as english_forms, wrap  # 
 
 GENERATOR_VERSION = "ladder-corpus-1"
 SEED = 20261227
-TRACK_SHARES = {"natural": 0.90, "rare": 0.10}
+RARE_SHARE = 0.10
+TRACK_SHARES = {"natural": 0.90, "rare": RARE_SHARE}
 LABEL = "ladder-restricted"
 
 # The word table of the natural track: the English forms first, then made-up
@@ -144,8 +146,9 @@ class Spec:
 
 
 class Generator:
-    def __init__(self, seed: int, scale: int = 1, vocabulary: int = 0):
+    def __init__(self, seed: int, scale: int = 1, vocabulary: int = 0, rare_share: float = RARE_SHARE):
         self.seed = seed
+        self.rare_share = rare_share
         self.scale = scale
         if not vocabulary:
             vocabulary = VOCABULARY if scale == 1 else 60_000
@@ -364,7 +367,7 @@ class Group:
             row.update(more)
             out.append(row)
 
-        add("identifier", f"Which pump has the service tag {f['code']}?", ["identifier"], f["code"])
+        add("identifier", f"Which pump has the service tag {f['code']}?", ["identifier"], f["pump"])
         add("name", f"Who is the keeper of the {f['place']} lighthouse?", ["name"], f["keeper"])
         add("two_files", f"Which town hosts the {f['festival']} festival?", ["two_a", "two_b"], f["town"])
         add("changed", f"On which day is the {f['meeting']} meeting held now?", ["changed_new"], f["later"],
@@ -423,8 +426,26 @@ def line_of(record: dict) -> str:
     return json.dumps(record, ensure_ascii=True, separators=(",", ":")) + "\n"
 
 
+def track_shares(rare_share: float) -> dict:
+    """The header's shares; the default is written as it always was."""
+    if rare_share == RARE_SHARE:
+        return dict(TRACK_SHARES)
+    return {"natural": round(1 - rare_share, 6), "rare": rare_share}
+
+
+def check_rare_share(rare_share: float) -> None:
+    if not 0 <= rare_share < 1:
+        raise common.Refused("the rare share is 0 or more and below 1")
+
+
+def default_name(stage_or_bytes, seed: int, rare_share: float = RARE_SHARE) -> str:
+    """The corpus's folder under the root; the share is named only when it is not a tenth."""
+    share = "" if rare_share == RARE_SHARE else f"-rare{rare_share:g}"
+    return f"{stage_or_bytes}-seed{seed}{share}"
+
+
 def generate(out: Path, target: int, seed: int = SEED, scale: int = 1, commit: str = "",
-             vocabulary: int = 0) -> dict:
+             vocabulary: int = 0, rare_share: float = RARE_SHARE) -> dict:
     """Write `out/corpus`, `out/manifest.jsonl` and `out/needles.jsonl` for
     `target` bytes of eligible text. `scale` divides the stages, the large files
     and the spacing of the planted facts (tests only). `out` must not exist."""
@@ -433,7 +454,8 @@ def generate(out: Path, target: int, seed: int = SEED, scale: int = 1, commit: s
         raise common.Refused(f"the target must be 1 to {last} bytes: the ladder stops at 10 GB")
     if out.exists():
         raise common.Refused(f"{out.name} exists already; nothing is written over")
-    gen = Generator(seed, scale, vocabulary)
+    check_rare_share(rare_share)
+    gen = Generator(seed, scale, vocabulary, rare_share)
     corpus = out / "corpus"
     corpus.mkdir(parents=True)
     folders = set()
@@ -449,7 +471,8 @@ def generate(out: Path, target: int, seed: int = SEED, scale: int = 1, commit: s
             os.chmod(full, mode)
 
     header = {"record": "header", "generator_version": GENERATOR_VERSION, "seed": seed,
-              "track_shares": TRACK_SHARES, "commit": commit or current_commit(), "scale": scale,
+              "track_shares": track_shares(rare_share), "commit": commit or current_commit(), "scale": scale,
+              "python_version": platform.python_version(),
               "target_bytes": target, "max_file_bytes": common.MAX_FILE_BYTES // scale,
               "stages": {name: size // scale for name, size in common.STAGES}}
     boundaries = [size // scale for _, size in common.STAGES]
@@ -514,7 +537,7 @@ def generate(out: Path, target: int, seed: int = SEED, scale: int = 1, commit: s
                                     f"{gen.folder(rng_name, index, old.track)}/copy-{index:07d}-of-"
                                     f"{old.path.rsplit('/', 1)[1]}", old.path)
                 if spec is None:
-                    behind = totals["rare"] < TRACK_SHARES["rare"] * total
+                    behind = totals["rare"] < gen.rare_share * total
                     track = "rare" if behind and group is None else "natural"
                     kind, size = gen.ordinary(rng, track)
                     if group is not None:
@@ -556,6 +579,19 @@ def generate(out: Path, target: int, seed: int = SEED, scale: int = 1, commit: s
             "control_bytes": control_bytes, "bytes_written": written}
 
 
+def make_stage(root: Path, target: int, name: str, seed: int = SEED, scale: int = 1,
+               rare_share: float = RARE_SHARE, commit: str = "", vocabulary: int = 0) -> dict:
+    """Write the corpus `<root>/<name>` if rule L4 lets it, and record it in the ledger."""
+    common.require_marker(root)
+    need = int(target * 1.15) + 12 * common.MB
+    common.check_start(root, need, need)
+    started = time.monotonic()
+    report = generate(root / name, target, seed, scale, commit, vocabulary, rare_share)
+    report["seconds"] = round(time.monotonic() - started, 1)
+    common.ledger_add(root, f"corpus {name}", report["bytes_written"])
+    return report
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Write the ladder's corpus.")
     parser.add_argument("--root", help="the scratch root (or LADDER_ROOT)")
@@ -564,6 +600,7 @@ def main(argv=None) -> int:
     parser.add_argument("--target-bytes", type=int, help="another target, in bytes")
     parser.add_argument("--seed", type=int, default=SEED)
     parser.add_argument("--scale", type=int, default=1, help="divide all sizes (tests only)")
+    parser.add_argument("--rare-share", type=float, default=RARE_SHARE, help="share of bytes of rare words")
     parser.add_argument("--name", help="folder under the root (default <stage>-seed<seed>)")
     args = parser.parse_args(argv)
     try:
@@ -574,18 +611,11 @@ def main(argv=None) -> int:
             common.init_root(root)
         common.require_marker(root)
         target = common.stage_bytes(args.stage, args.scale) if args.stage else args.target_bytes
-        name = args.name or f"{args.stage or target}-seed{args.seed}"
+        check_rare_share(args.rare_share)
+        name = args.name or default_name(args.stage or target, args.seed, args.rare_share)
         if Path(name).name != name:
             raise common.Refused("--name is one folder name")
-        need = int(target * 1.15) + 12 * common.MB
-        reasons = common.refusals(shutil.disk_usage(root).free, common.bytes_under(root),
-                                  common.ledger_total(root), need, need)
-        if reasons:
-            raise common.Refused("; ".join(reasons))
-        started = time.monotonic()
-        report = generate(root / name, target, args.seed, args.scale)
-        report["seconds"] = round(time.monotonic() - started, 1)
-        common.ledger_add(root, f"corpus {name}", report["bytes_written"])
+        report = make_stage(root, target, name, args.seed, args.scale, args.rare_share)
     except common.Refused as refusal:
         print(f"gen_corpus: {refusal}", file=sys.stderr)
         return 2

@@ -97,7 +97,7 @@ def markdown(report: dict) -> str:
            "## Commands", ""] + ["    " + c for c in report["commands"]] + ["", "## Files and bytes", ""]
     out += _table(["", "files", "bytes"], [
         ["offered", counts["files_offered"], counts["bytes_offered"]],
-        ["indexed (way a)", counts["files_indexed"], counts["bytes_indexed"]],
+        ["indexed (way %s)" % (report["builds"][0]["way"] if report["builds"] else "none"), counts["files_indexed"], counts["bytes_indexed"]],
         ["waiting", counts["files_waiting"], counts["bytes_waiting"]],
         ["left out", counts["files_left_out"], ""]])
     out += ["Left out, by reason: %s." % (", ".join("%s %d" % (k, v) for k, v in
@@ -113,13 +113,35 @@ def markdown(report: dict) -> str:
                                                               build["forecast"]["peak_disk_bytes"],
                                                               build["forecast"]["written_bytes"]))
         out.append("")
+        out.append("Batches: %d. Seconds in all: %.1f. Highest folder size: %.1f MB. Highest footprint: %s MiB; under "
+                   "16 GiB: %s." % (len(build["rows"]), sum(r["seconds"] or 0 for r in build["rows"]),
+                                    build["peak_folder_bytes"] / 1e6,
+                                    _cell(build["highest_footprint_bytes"], 2 ** 20),
+                                    {True: "yes", False: "no", None: "not measured"}[build["under_16_gib"]]))
+        if build.get("stopped"):
+            out.append("**Stopped at the memory line** at batch %(batch)d: %(indexed_bytes)d bytes indexed before, "
+                       "highest footprint %(highest_footprint_bytes)s bytes, line %(memory_line_bytes)d bytes."
+                       % build["stopped"])
+        call = build.get("reasons_call")
+        if call:
+            out.append("Reasons call (the folder command again with --update, for the reasons of the files left out): "
+                       "%.2f s, %d bytes written, footprint %s MiB, published a generation: %s." % (
+                           call["seconds"], call["written_counted_bytes"],
+                           _cell(call["peak_footprint_bytes"], 2 ** 20), call.get("published", "not known")))
+        out.append("")
+        if build["way"] == "a":
+            out += ["The footprint is of the whole process, which holds the host's request (its bytes beside) and the "
+                    "engine; the engine's own part cannot be told apart from inside one process.", ""]
         out += _table(["batch", "offered MB", "new MB", "files", "passages", "generation MB", "scratch peak MB",
-                       "written by system (logical) MB", "written by listing MB", "pruned MB", "peak MiB", "s"],
+                       "written by system (logical) MB", "written by listing MB", "pruned MB", "peak MiB",
+                       "request MB", "s"],
                       [[r["batch"], _cell(r["offered_bytes"], 1e6), _cell(r["new_indexed_bytes"], 1e6), r["files"],
                         _cell(r["passages"]), _cell(r["generation_bytes"], 1e6),
                         _cell(r["scratch_peak_bytes"], 1e6), _cell(r["written_system_logical_bytes"], 1e6),
                         _cell(r["written_listing_bytes"], 1e6), _cell(r["pruned_bytes"], 1e6),
-                        _cell(r["peak_footprint_bytes"], 2 ** 20), _cell(r["seconds"], 1.0, 2)]
+                        _cell(r["peak_footprint_bytes"], 2 ** 20),
+                        _cell(r["request_bytes"], 1e6) if r["request_bytes"] is not None else "-",
+                        _cell(r["seconds"], 1.0, 2)]
                        for r in build["rows"]])
     out += ["## Load", "",
             "Latencies count from the time a question was due. The door `searchd serve --http` answers one "

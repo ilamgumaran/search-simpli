@@ -12,6 +12,7 @@ from __future__ import annotations
 import ctypes
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -115,10 +116,12 @@ def tree(pid: int) -> list:
 
 
 class Sampler:
-    """Samples `pid` and its children, and the bytes of `folders`, every `interval` seconds until `stop`."""
+    """Samples `pid` and its children, and the bytes of `folders`, every `interval` seconds until `stop`. With
+    `memory_line`, a process tree whose physical footprint passes that many bytes is killed (`passed_line`)."""
 
-    def __init__(self, pid: int, folders=(), interval: float = 0.05):
+    def __init__(self, pid: int, folders=(), interval: float = 0.05, memory_line: int = None):
         self.pid, self.folders, self.interval = pid, [Path(f) for f in folders], interval
+        self.memory_line, self.passed_line = memory_line, False
         self.per_pid: dict = {}
         self.peak_tree_footprint = self.peak_tree_resident = 0
         self.peak_disk = self.peak_scratch = 0
@@ -155,6 +158,15 @@ class Sampler:
             resident += usage["resident"]
         self.peak_tree_footprint = max(self.peak_tree_footprint, footprint)
         self.peak_tree_resident = max(self.peak_tree_resident, resident)
+        if self.memory_line is not None:
+            highest = max([footprint] + [r.get("lifetime_footprint", 0) for r in self.per_pid.values()])
+            if highest > self.memory_line:
+                self.passed_line = True
+                for pid in tree(self.pid):
+                    try:
+                        os.kill(pid, signal.SIGKILL)
+                    except OSError:  # it has already ended
+                        pass
         self.samples += 1
         self.sample_folders()
 
@@ -177,6 +189,7 @@ class Sampler:
 
         lifetime = max((r.get("lifetime_footprint", 0) for r in self.per_pid.values()), default=0)
         return {"samples": self.samples, "processes": len(self.per_pid),
+                "stopped_at_memory_line": self.passed_line,
                 "peak_footprint_bytes": max(self.peak_tree_footprint, lifetime) if measured else None,
                 "peak_resident_bytes": self.peak_tree_resident if measured else None,
                 "cpu_seconds": total("cpu_seconds"), "read_bytes": total("read_bytes"),
@@ -186,15 +199,17 @@ class Sampler:
                 "peak_disk_by_kind": self.peak_by_kind, "unmeasured": unmeasured}
 
 
-def run_sampled(argv, out_dir: Path, folders=(), timeout_s: float = 540, env=None, interval: float = 0.05) -> dict:
-    """Run one child to its end under the sampler. Its output goes to new files in `out_dir`."""
+def run_sampled(argv, out_dir: Path, folders=(), timeout_s: float = 540, env=None, interval: float = 0.05,
+                memory_line: int = None) -> dict:
+    """Run one child to its end under the sampler. Its output goes to new files in `out_dir`. `memory_line`: see
+    `Sampler`; the footprint is measured on macOS only, so elsewhere no line is enforced."""
     env = mb.clean_env() if env is None else env
     with tempfile.NamedTemporaryFile(dir=str(out_dir), suffix=".out", delete=False) as out, \
             tempfile.NamedTemporaryFile(dir=str(out_dir), suffix=".err", delete=False) as err:
         started = time.monotonic()
         process = subprocess.Popen([str(a) for a in argv], stdin=subprocess.DEVNULL, stdout=out, stderr=err,
                                    env=env)
-        sampler = Sampler(process.pid, folders, interval).start()
+        sampler = Sampler(process.pid, folders, interval, memory_line).start()
         timer = threading.Timer(timeout_s, process.kill)
         timer.daemon = True
         timer.start()

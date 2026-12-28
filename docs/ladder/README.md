@@ -4,7 +4,10 @@ Can one laptop, offline, index and search a great deal of text? The ladder
 asks this in stages of growing size: 100 MB, 1 GB and 10 GB of invented text.
 It comes from a [plan](../vision/research-track/independent/2026-12-27-laptop-100gb-benchmark.md)
 and the [answer to it](../vision/reviews/2026-12-27-a-seventeenth-comment-and-a-100-gb-plan-answered.md).
-This page covers the text the stages search: how to make it and how to check it.
+This page says how a stage is run from nothing and what text the stages
+search. [`harness.md`](harness.md) says what each figure means, what the gates
+are and what is not measured. The tools are under
+[`scripts/ladder/`](../../scripts/ladder).
 
 ## The maintainer's limits (27 December 2026)
 
@@ -18,34 +21,97 @@ This page covers the text the stages search: how to make it and how to check it.
 ## The scratch root
 
 Everything is written under one folder outside the repository, named by
-`--root` or by the environment variable `LADDER_ROOT`. It must hold the marker
-file `.ladder-root`; `--init-root` puts one in a new or empty folder. The file
-`ledger.jsonl` in it records the bytes each run wrote.
+`--root` or by the environment variable `LADDER_ROOT`. It holds the marker file
+`.ladder-root`; `--init-root` puts one in a new or empty folder. The file
+`ledger.jsonl` in it records the bytes each run wrote (`{"what",
+"bytes_written"}`). One module, `common.py`, does the root, the marker, the
+ledger and the refusals.
 
-## Make a corpus and check it
+## Run a stage from nothing
 
-From the repository's top folder, with Python 3.9 or later:
+Python 3.9 or later and Zig 0.16.0. From the repository's top folder:
 
 ```sh
+# 1. Build the engine in ReleaseFast into a folder of your own (BUILD).
+( cd zig && zig build -Doptimize=ReleaseFast --prefix BUILD && zig build lib -Doptimize=ReleaseFast --prefix BUILD )
+#    SEARCHD = BUILD/bin/searchd
+#    LIBRARY = BUILD/lib/aarch64-macos/libsearch_simpli.dylib (on macOS)
 export LADDER_ROOT=<a new folder outside the repository>
+
+# 2. Look, without building: will the disk hold the stage? (needs a root that step 3 has marked)
+python3 scripts/ladder/preflight.py --stage 1GB
+```
+
+A run builds **one way**. For each of the ways a, b and c, with a run name of
+its own (here `a`, `b`, `c`):
+
+```sh
+STAGE=100MB
+# 3. Write the run's settings, then make the stage's corpus or find it.
+python3 scripts/ladder/harness_stage.py corpus --run a --stage $STAGE --way a --searchd SEARCHD --lib LIBRARY
+python3 scripts/ladder/harness_stage.py validate --run a   # 4. the corpus against its manifest and needles
+python3 scripts/ladder/harness_stage.py build    --run a   # 5. build the index, counting what it costs
+python3 scripts/ladder/harness_stage.py check    --run a   # 6. every needle asked; answers kept
+python3 scripts/ladder/harness_stage.py load     --run a   # 7. the load (on way a's run)
+python3 scripts/ladder/harness_stage.py control  --run a   # 8. SQLite FTS5 beside it (once a stage)
+# then clear the run's index by hand (below), and do steps 3 to 6 for `b`, then `c`
+python3 scripts/ladder/harness_stage.py report --run a --with b c   # 9. the stage's report
+```
+
+Add `--init-root` to the first `corpus` command when the root is new. The order
+of 3, 4, 5 is held by the driver; 6 and 7 need 5; 8 needs only 3.
+
+**Only `corpus` takes settings** (`harness_stage.py --help`): the stage, the
+way, the seed, the share of rare words, the engine's binaries, the batch size
+of way a, the limits of ways b and c, the memory line, the ratio of index to
+text measured before, the load's rates and seconds, and the number of questions
+of each kind put to the search without an index. They go to
+`runs/<run>/settings.json` before anything is built, and every later step reads
+them there; a later step that is given one is refused, as is a step whose
+output is already there, a binary that has changed, and a corpus that has. The
+runs named to one report must be of one stage, seed, share, corpus and
+binaries, one run for each way.
+
+At 1 GB and 10 GB, give the ratio the stage before measured (the report's
+`index_bytes_per_text_byte`):
+
+```sh
+... corpus ... --index-ratio 1.886 --ratio-measured-at "the 100 MB stage"
+```
+
+Without it the larger ratio, 2.6, stands. A share of rare words other than a
+tenth is given to `corpus` as `--rare-share` and names the corpus's folder.
+
+### What is cleared by hand, and when
+
+The tools delete nothing. After a run's `check` (and `load`, `control`) has
+ended, and before the next way is built, remove `runs/<run>/index` (and
+`runs/<run>/fts5` when `control` ran there) by hand. Keep the rest of the run's
+folder: the report reads the answers, figures and settings from it, not the
+index. The corpus stays for the whole stage.
+
+### Time and the machine
+
+A timed step (`build`, `check`, `load`, `control`) should run with nothing else
+running. A step may take longer than ten minutes at 1 and 10 GB.
+
+## Make a corpus alone and check it
+
+```sh
 python3 scripts/ladder/gen_corpus.py --init-root --stage 100MB
-python3 scripts/ladder/preflight.py --stage 1GB        # before the next stage
 python3 scripts/ladder/check_manifest.py "$LADDER_ROOT/100MB-seed20261227"
 python3 scripts/ladder/text_stats.py "$LADDER_ROOT/100MB-seed20261227"
 ```
 
-`--init-root` is needed once; the preflight and the generator refuse a folder
-without the marker. `--name` gives the corpus's folder
-another name, for a second run. Nothing is written over.
-
-The preflight builds and changes nothing. It prints what a stage would need on
-disk and write, by straight lines (a forecast, not a measurement), whether the
-limits let it start, and which tools are present.
+`--name` gives the corpus's folder another name, for a second run. Nothing is
+written over. The preflight builds and changes nothing; its figures are a
+forecast by straight lines and assume two generations, where the driver's own
+refusal assumes three and is the one that binds.
 
 ## What is written
 
 ```
-<root>/<stage>-seed<seed>/
+<root>/<stage>-seed<seed>/          (with -rare<share> when the share is not a tenth)
     corpus/          the folder an engine indexes
     manifest.jsonl   one line a file
     needles.jsonl    the planted facts and their questions
@@ -65,11 +131,15 @@ The same seed and version give the same bytes. A smaller stage is the first
 files of a larger one. Each stage holds exactly its size of eligible text in
 decimal bytes (100,000,000 and so on). English only.
 
+A `--target-bytes` that is no stage can end inside a group of planted facts:
+that group then has no needle.
+
 ## The manifest (JSON lines)
 
 The first line: `record` (`header`), `generator_version`, `seed`,
 `track_shares`, `commit` (with `-dirty` if the tree had changes), `scale`,
-`target_bytes`, `max_file_bytes`, `stages` (name to bytes).
+`target_bytes`, `max_file_bytes`, `stages` (name to bytes), `python_version`
+(the Python that made it; a later one may draw differently).
 
 Each other line is one file:
 
@@ -101,7 +171,7 @@ corpus are in git by the maintainer's word: held out, not blind.
 
 | Kind | What is planted |
 |---|---|
-| `identifier` | a code that one line holds (a near copy of it lies elsewhere) |
+| `identifier` | a pump with a service tag (a near copy of the tag lies elsewhere); the answer is the pump's name |
 | `name` | a person's role |
 | `two_files` | one fact said in two files; both are places |
 | `changed` | a later file changes a fact; the newer is right |

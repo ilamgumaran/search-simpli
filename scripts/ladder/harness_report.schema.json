@@ -56,16 +56,16 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["way", "name", "status", "rows", "written_total_bytes", "forecast"],
+        "required": ["way", "name", "status", "rows", "written_total_bytes", "forecast", "peak_folder_bytes", "highest_footprint_bytes", "under_16_gib"],
         "properties": {
           "way": {"type": "string", "enum": ["a", "b", "c"]},
           "name": {"type": "string"},
-          "status": {"type": "string", "enum": ["done", "failed"]},
+          "status": {"type": "string", "enum": ["done", "failed", "stopped at the memory line"]},
           "rows": {
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["batch", "offered_bytes", "new_indexed_bytes", "files", "passages", "generation_bytes", "scratch_peak_bytes", "written_system_logical_bytes", "written_listing_bytes", "written_counted_bytes", "pruned_bytes", "peak_footprint_bytes", "seconds"],
+              "required": ["batch", "offered_bytes", "new_indexed_bytes", "files", "passages", "generation_bytes", "scratch_peak_bytes", "written_system_logical_bytes", "written_listing_bytes", "written_counted_bytes", "pruned_bytes", "peak_footprint_bytes", "seconds", "request_bytes"],
               "properties": {"batch": {"type": "integer"}, "offered_bytes": {"type": "integer"}, "new_indexed_bytes": {"type": "integer"}}
             }
           },

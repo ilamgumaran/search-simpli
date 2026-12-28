@@ -28,6 +28,7 @@ import text_stats  # noqa: E402
 SCALE = 200  # the stages become 500 KB, 5 MB and 50 MB
 SMALL = 250_000
 STAGE = 100 * common.MB // SCALE
+FIXED_DIGEST = "0a65b0bcc1f050bff4c3e5ce551d2074752395cd5b25806c28fef8fbc39c3a67"
 
 
 def make(folder: Path, target: int, seed: int = gen_corpus.SEED) -> dict:
@@ -54,6 +55,18 @@ def tree(folder: Path) -> str:
     return digest.hexdigest()
 
 
+def corpus_digest(top: Path) -> str:
+    """Path, size and bytes of every file of `corpus/` in path order; the unreadable file's bytes left out."""
+    digest = hashlib.sha256()
+    corpus = top / "corpus"
+    for path in sorted(p for p in corpus.rglob("*") if p.is_file()):
+        digest.update(path.relative_to(corpus).as_posix().encode() + b"\0" + str(path.stat().st_size).encode()
+                      + b"\0")
+        if path.name != "cannot-be-read.txt":
+            digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
 class Corpus(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -71,6 +84,22 @@ class Corpus(unittest.TestCase):
         make(self.top / "other", STAGE, seed=7)
         self.assertEqual(tree(self.clean), tree(self.top / "again"))
         self.assertNotEqual(tree(self.clean), tree(self.top / "other"))
+
+    def test_the_bytes_of_the_default_share_are_held_fixed(self):
+        """The corpus of 100 MB of S9-T26's Report is made by the same rules; a change to them shows here first.
+        Another share makes other bytes and says so in its header."""
+        make(self.top / "fixed", SMALL)
+        self.assertEqual(corpus_digest(self.top / "fixed"), FIXED_DIGEST)
+        gen_corpus.generate(self.top / "share", SMALL, scale=SCALE, commit="test", vocabulary=20_000,
+                            rare_share=0.3)
+        self.assertNotEqual(corpus_digest(self.top / "share"), FIXED_DIGEST)
+        header = rows(self.top / "share", "manifest.jsonl")[0]
+        self.assertEqual(header["track_shares"], {"natural": 0.7, "rare": 0.3})
+        eligible = [r for r in rows(self.top / "share", "manifest.jsonl")[1:] if r["status"] == "eligible"]
+        rare = sum(r["bytes"] for r in eligible if r["track"] == "rare") / sum(r["bytes"] for r in eligible)
+        self.assertGreater(rare, 0.2)
+        with self.assertRaises(common.Refused):
+            gen_corpus.generate(self.top / "all-rare", SMALL, scale=SCALE, rare_share=1.0)
 
     def test_a_smaller_target_is_a_prefix_of_a_larger_one(self):
         make(self.top / "small", SMALL)
