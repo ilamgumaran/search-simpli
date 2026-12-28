@@ -1,0 +1,68 @@
+# Independent research: exact early termination with mixed ordering
+
+**Date:** 27 December 2026 (Eastern). **Status:** exploratory, proposed, no engine change. OpenAI ChatGPT reviewer; exact model version not exposed in this session. Repository reference: `9274ef6ff5da99059ae587713d359e162cf3133a` (main, 0.14.7). Read HYP-1, SPEC-PLAN and SPEC-SCORE in full; the comparison/leaf/coverage functions of `docs/vision/spec/reference/model.py`; S8-T45 and S8-T46 reports, research-track and root research registers. No held-out questions, engine build, or registered trial run.
+
+## 1. Review of HYP-1's arithmetic
+
+I agree with the proof for one **present** word under the stated binary32 order and limits; this is not yet a proof of an entire search. With unit roundoff u=2^-24, the four count-dependent operations give three relative factors in the numerator (including final division) and one in the denominator. The ratio between an arbitrary count and the corner is bounded by ((1+u)/(1-u))^4 < 1+8.01u. Multiplication by 1+16u even after one round-to-nearest leaves more than 14u. Rounded counts remain ordered. All operations from length to denominator are monotone; division of a fixed positive numerator by a larger positive denominator is nonincreasing.
+
+For N>=1, L>=1 and the ranges in SPEC-PLAN-12 and part 4 section 2, the smallest nonzero b*L/A is at least 2^-52, 1-b if nonzero is at least 2^-24, and the nonzero k1*norm is at least 2^-72. The largest norm is at most 1+2^42 rounded, the denominator is below 2^48, and the numerator lies between 2^-20 and 2^57. The resulting positive quotient exceeds 2^-68 before rounding. These conservative bounds stay far from subnormal and overflow ranges. Zeros are exact; zero count is not a posting and must not be passed through the formula with a zero denominator. Check the same argument for the title path. Compiler reassociation/FMA, flush-to-zero, or changed float environment are separate implementation gates.
+
+A stored frontier of exact (count,length) pairs may discard a point dominated in exact coordinates; evaluate the retained pair and apply the margin once against the original point. Do not repeatedly discard points solely because rounded scores appear close under one plan. Any synthetic merged corner must enclose the entire subset in both coordinates.
+
+Independent exploratory probe: 200,000 random count pairs, with edge and log-distributed inputs from the permitted ranges, including counts above 2^24, exact zero k1, and b=0/1. Plain corner failed 3,301 times; raised corner failed zero times. Largest relative plain excess was 3.954 units of 2^-24. V8 Math.fround after each operation. Not the reference model, not 1a's registered 10^8 parts / 10^5 complete searches, and no cross-platform conformance claim. The proof is the basis for the margin; the probe is a check, not a proof.
+
+## 2. Mixed-order early termination: an additional candidate, not a new ranking rule
+
+HYP-1 describes score/score-step pruning, cap, title and ties. SPEC-PLAN-15 also permits value-first ordering, with other entries following it. The existing reference model correctly disables score-only skipping when a value leads (`search_partition`, `could_missing_change`). Do not remove that safeguard. For a price-ascending query, k=1, first completed hit (price 20, score 10), unopened hit (price 5, score 1), even an exact upper score of 1 cannot justify skipping.
+
+Use a lexicographic **optimistic rank tuple** for a block of completed hit candidates. Smaller tuple wins, as in `rank_of`:
+- score and score step: negate a safe upper score, applying the prescribed rounded quotient and floor for a step;
+- ascending value: smallest non-null value; descending: largest non-null value, negated; null sorts after all non-null values in both directions;
+- any unbounded component gets its most optimistic sentinel, not a guessed value;
+- stable tie fields (key UTF-8 bytes, hash, side, passage): use a proven optimistic lower value, or an internal minus-infinity sentinel.
+
+Each component is at least as favorable as every real candidate in the block. Consequently the tuple B is <= every real rank, even if the components come from different candidates. Once a **fully eligible, deduplicated, post-cursor, post-cap** local list has k hits, skip a block for that list only if B is strictly greater than the current worst retained full tuple. With a fixed cursor, eligibility and group capacities, adding worse candidates cannot remove a kept candidate: each group retains its best remaining allowance, then the global k is taken. A later better candidate can only improve the threshold. Equality is not enough. If no bound can be proved, visit the block.
+
+This argument concerns ordering, not counts, coverage, or truth. Do not use unseen, unauthorized, stale, or unfinished candidates to establish the threshold. Whole-document title ownership must be determined before applying this rule. The proof does not cover distributed duplicate provenance, asker's cap, fused channels, exact facets/counts, or incomplete coverage. Leave those paths exhaustive until independently proved. A bound built from all documents can be conservative for a narrower scope, but raw bounds, values, identities or existence information about hidden documents must not leave the trusted local engine. Include no new wire fields in a first experiment.
+
+## 3. Small test (invented data, no judging)
+
+4,000 independent generated cases, each with 128 already-scored unique rows divided into 16 blocks of 8. Six order layouts (score, score step plus value, value-first, multiple values and mixed steps); two integer value fields, 15% null per field in expectation, ties, 20% hidden in expectation; group caps 1/2/4, k=1/3/10/25, some ungrouped rows, and roughly half continue from a first page with its group allowances already consumed. Same fixed seed as the arithmetic test (below). The reference is an independent full sort/filter/cap of all rows in this script, **not** the repository reference model. Internal rank uses integer IDs for final tie keys. The repeated score tie field is redundant where score is already present and does not change order. Single partition only.
+
+| Arm | Incorrect lists / 4,000 | Blocks skipped / 64,000 |
+|---|---:|---:|
+| Full sort | 0 (definition) | 0 |
+| Unsafe score-only, even with other primary order | 821 | Not counted |
+| Safe scalar, only if primary score/step, strictly below | 0 | 8,347 |
+| Optimistic mixed-rank tuple, strictly worse than kth | 0 | 18,803 |
+
+0 optimistic bounds worse than any enclosed candidate. The tuple arm skipped 29.38% compared with 13.04% of all blocks for the safe scalar arm. These are work counts from increasingly selective bounds using **already known scores**, not retrieval savings or elapsed time. In particular the toy scans rows to find bound extrema, which could cost more than the work it saves. Uniform generated rows are not a real catalogue. No duplicate identity, title competition, term decode, actual permissions service, signed 64-bit extremes, missing leaf, or FFI was tested. No novelty claim.
+
+## 4. Related work and what to test next
+
+Ding and Suel, [Faster Top-k Document Retrieval Using Block-Max Indexes](https://research.engineering.nyu.edu/~suel/papers/bmw.pdf), SIGIR 2011 (sections 1–2 and excerpts opened): safe posting-level score pruning is established; adding block score maxima is not our invention. [Lucene 4.7.1 EarlyTerminatingSortingCollector](https://lucene.apache.org/core/4_7_1/misc/org/apache/lucene/index/sorter/EarlyTerminatingSortingCollector.html) (official historical class documentation opened): physical sorting compatible with requested order enabled early termination, but total hit counts could be low. A sorted per-field alternative may win if commerce repeatedly asks for the same order. No claim about current Lucene implementation or novelty of tuple bounds.
+
+Recommendation: preserve the current value-first guard; treat mixed-order bounds as a later optional extension of HYP-1, not a prerequisite for the local ranking experiments, C0, or HYP-2. Have another implementer reproduce the two small probes and check the numeric proof including every nonzero intermediate and title rounding. Before any actual prototype, compare:
+
+1. Full exhaustive scorer after A1.
+2. Safe scalar skip from HYP-1.
+3. Per-block optimistic bounds for **one** frequently ordered numeric value (min, max, missing bit; not all fields).
+4. Physical index sorting for that same order, when possible; include rebuilding and update costs.
+5. No stored value summaries, if query-time bounds or an existing decoded list can do equally well.
+
+On invented then authorized public collections, with local 5k/100k and server 1m scale, vary value selectivity, nulls, correlations of score and price, group sizes, tie-heavy scores, cursor depth, and scope. Compare complete lists, identities, exact score bits, title choice and page sequences to the exhaustive oracle; count decoded bytes, CPU and wall time, cold and warm RSS, disk overhead and added update writes. Compare actual full output when counts or facets are requested: if skipping cannot preserve them, it must remain disabled. Plant an underestimated bound, wrong direction, missing-last error and a threshold taken before cap; ensure tests reject them. Stop any candidate after one differing result; also stop if no net work benefit on a workload with a repeated numeric order. Register numerical performance marks and workload before any judged run; none are set or changed by this exploratory record. No format or public interface decision.
+
+## 5. Reproduction
+
+Standalone JavaScript, no dependencies. Tested in hosted V8 using Math.fround and xorshift32; exact V8 build not exposed. No filesystem, network, or corpus access in the script.
+
+```js
+let seed=0x7832ba3d;function r(){seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296}const f=Math.fround,add=(a,b)=>f(f(a)+f(b)),mul=(a,b)=>f(f(a)*f(b)),div=(a,b)=>f(f(a)/f(b)),sub=(a,b)=>f(f(a)-f(b));const NMAX=4294967295, pick=a=>a[Math.floor(r()*a.length)], integer=n=>Math.floor(r()*n), positive=(lo,hi)=>f(2**(lo+r()*(hi-lo)));function part(N,L,W,k,b,A){return div(mul(W,mul(N,add(k,1))),add(N,mul(k,add(sub(1,b),div(mul(b,L),A)))))}let stats={trials:0,plain:0,raised:0,maxU:0};for(let i=0;i<200000;i++){let N=1+integer(pick([16,100000,NMAX])),M=Math.min(NMAX,N+integer(pick([1,4,100000,NMAX]))),L=Math.max(M,1+integer(NMAX)),W=pick([2**-20,2**20,positive(-20,20)]),k=pick([0,2**-20,16,positive(-20,4)]),b=pick([0,1,2**-20,f(r())]),A=pick([2**-10,2**32,positive(-10,32)]);let a=part(N,L,W,k,b,A),v=part(M,L,W,k,b,A);stats.trials++;if(a>v)stats.plain++;if(a>mul(v,1+2**-20))stats.raised++;stats.maxU=Math.max(stats.maxU,(a/v-1)*2**24)}
+// Two fields, value may be missing (null always last); smaller tuple wins.
+function cmp(a,b){for(let i=0;i<a.length;i++)if(a[i]!==b[i])return a[i]<b[i]?-1:1;return 0}
+function key(h,ord,step){let a=[];for(let k of ord){if(k==='s')a.push(-h.score);else if(k==='t')a.push(-Math.floor(div(h.score,step)));else {let v=h[k[0]];a.push(v===null?1:0,v===null?0:k[1]==='+'?v:-v)}}return [...a,-h.score,h.id]}
+function trim(xs,k,cap,ord,step,after,shown){let gs=new Map(shown),out=[];for(let h of xs.filter(h=>h.visible).sort((a,b)=>cmp(key(a,ord,step),key(b,ord,step)))){if(after&&cmp(key(h,ord,step),after)<=0)continue;if(h.g!==null&&(gs.get(h.g)||0)>=cap)continue;if(h.g!==null)gs.set(h.g,(gs.get(h.g)||0)+1);out.push(h);if(out.length===k)break}return out}
+function bound(block,ord,step){let score=Math.max(...block.map(h=>h.score)),a=[];for(let k of ord){if(k==='s')a.push(-score);else if(k==='t')a.push(-Math.floor(div(score,step)));else{let vs=block.map(h=>h[k[0]]).filter(x=>x!==null);a.push(vs.length?0:1,vs.length?(k[1]==='+'?Math.min(...vs):-Math.max(...vs)):0)}}return [...a,-score,Math.min(...block.map(h=>h.id))]}
+let res={cases:0,wrong:0,unsafeScalar:0,blocks:0,tupleSkipped:0,scoreOnlySkipped:0,boundViolations:0};for(let i=0;i<4000;i++){let n=128,k=pick([1,3,10,25]),cap=pick([1,2,4]),step=pick([0.5,1,4]),ord=pick([['s'],['t','a+'],['a+'],['a-','b+'],['a+','t','b-'],['t','b-','a+']]);let rows=Array.from({length:n},(_,id)=>({id,score:f(integer(50)/4),a:r()<.15?null:integer(20),b:r()<.15?null:integer(20),g:r()<.2?null:integer(12),visible:r()<.8}));let page=trim(rows,k,cap,ord,step,null,[]),useCursor=r()<.5&&page.length>0,after=useCursor?key(page.at(-1),ord,step):null,shown=new Map();if(useCursor)for(let h of page)if(h.g!==null)shown.set(h.g,(shown.get(h.g)||0)+1);let want=trim(rows,k,cap,ord,step,after,shown),kept=[],bad=[],safeScalar=[];let blocks=Array.from({length:16},(_,j)=>rows.slice(j*8,j*8+8));for(let b of blocks){res.blocks++;let ub=bound(b,ord,step);if(b.some(h=>cmp(ub,key(h,ord,step))>0))res.boundViolations++;if(kept.length===k&&cmp(ub,key(kept.at(-1),ord,step))>0)res.tupleSkipped++;else kept=trim([...kept,...b],k,cap,ord,step,after,shown);let max=Math.max(...b.map(h=>h.score));if(bad.length!==k||max>=bad.at(-1).score)bad=trim([...bad,...b],k,cap,ord,step,after,shown);let eligible=ord[0]==='s'||ord[0]==='t';let less=safeScalar.length===k&&(ord[0]==='t'?Math.floor(div(max,step))<Math.floor(div(safeScalar.at(-1).score,step)):max<safeScalar.at(-1).score);if(eligible&&less)res.scoreOnlySkipped++;else safeScalar=trim([...safeScalar,...b],k,cap,ord,step,after,shown)}let ids=x=>JSON.stringify(x.map(h=>h.id));if(ids(want)!==ids(kept))res.wrong++;if(ids(want)!==ids(bad))res.unsafeScalar++;if(ids(want)!==ids(safeScalar))throw Error('bad control');res.cases++}console.log({stats,res});
+```
