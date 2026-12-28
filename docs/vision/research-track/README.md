@@ -35,6 +35,7 @@ It holds what others have published on eight questions that matter to this engin
 | [sources-7-a-small-layer-of-meaning.md](sources-7-a-small-layer-of-meaning.md) | Meaning taught by the files themselves, widening and its harm, the bar of outside models, products; read for [S8-T35](../../tasks/S8-T35.md) |
 | [hyp-8-a-small-layer-of-meaning.md](hyp-8-a-small-layer-of-meaning.md) | Whether a small layer taught by the user's own files finds more, without moving what holds the question's own words |
 | [hyp-9-how-words-weigh.md](hyp-9-how-words-weigh.md) | Whether the small words of a question should weigh less than today. **Not to be opened by whoever writes questions for [set 1](../../../research/sets/set-1/README.md)** |
+| [independent/](independent/README.md) | The reviewing agent's own register of research and its records of scratch models, kept as it wrote them ([S8-T45](../../tasks/S8-T45.md)). Not adopted by standing here |
 | [benchmark-protocol.md](benchmark-protocol.md) | Total resources for each correctly grounded answer |
 | [papers.md](papers.md) | Three directions a paper could take, and what would end each |
 
