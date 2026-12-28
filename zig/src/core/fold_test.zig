@@ -427,3 +427,128 @@ test "S6-T89: a dictionary changed under an open handle that a title term's look
         try std.testing.expectError(refusal, fold.KeyMap.deriveIndexed(a, a, index, &corpus.field));
     }
 }
+
+/// The map of `index` and `field` held against the one made the old way: the
+/// body's terms as a walk reads them, then each title term whose lookup in the
+/// body dictionary finds nothing.
+fn expectAsLookedUpFirst(a: std.mem.Allocator, index: postings.Index, field: *const title_field.Field) !void {
+    const buffer = try index.allocTermBuffer(a);
+    var list = std.ArrayList([]const u8).empty;
+    var walk = try index.cursorFrom(0, buffer);
+    while (try walk.next()) |entry| try list.append(a, try a.dupe(u8, entry.term));
+    const body = list.items.len;
+    var titles = std.ArrayList([]const u8).empty;
+    for (field.terms) |term| {
+        const text = field.termBytes(term);
+        if ((try index.lookup(text, buffer)) == null) try list.append(a, text);
+        try titles.append(a, text);
+    }
+    const want = try fold.KeyMap.derive(a, a, list.items);
+    const map = try fold.KeyMap.deriveIndexed(a, a, index, field);
+    try std.testing.expectEqual(body, @as(usize, map.body_terms));
+    try std.testing.expectEqual(want.len(), map.len());
+    for (0..map.len()) |i| {
+        const n = map.term_of[i];
+        try std.testing.expectEqualStrings(want.keyOf(i), map.keyOf(i));
+        try std.testing.expectEqualStrings(list.items[want.term_of[i]], if (n < body) list.items[n] else titles.items[n - body]);
+    }
+}
+
+test "S6-T89: a title term outside ASCII that the texts hold stands once in the key map" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const words = [_][]const u8{ "r\u{e9}sum\u{e9}s", "\u{bae}\u{bb0}\u{b99}\u{bcd}\u{b95}\u{bb3}\u{bcd}" };
+    const documents = [_]hybrid.Document{
+        .{ .id = "a", .text = "old " ++ words[0], .path = "r-home/home/" ++ words[0] ++ ".md", .start_line = 1, .end_line = 1 },
+        .{ .id = "b", .text = "tall " ++ words[1], .path = "r-home/home/" ++ words[1] ++ ".md", .start_line = 1, .end_line = 1 },
+    };
+    const corpus = try corpusOf(a, &documents);
+    for (words) |word| {
+        // In a file name and in a text, and not its own key.
+        try std.testing.expect(corpus.field.lookup(word) != null);
+        try std.testing.expect(postings.lookupExact(corpus.index, word) != null);
+        try std.testing.expect(!std.mem.eql(u8, word, try fold.key(a, word)));
+    }
+    const bytes = try lexical_segment.encodeV3Alloc(a, corpus.index);
+    const lengths = try a.alloc(u32, documents.len);
+    const encoded = try lexical_segment.decodeWith(bytes, &.{}, &.{}, lengths, .{ .encoded = .{ .io = std.testing.io, .allocator = std.testing.allocator } });
+    defer encoded.dictionary.?.destroy();
+    for ([_]postings.Index{ corpus.index, encoded }) |index| try expectAsLookedUpFirst(a, index, &corpus.field);
+}
+
+test "S6-T89: the guard looks at the last block's start, and keeps what its lookups find" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    // `aaa`, `apples`, `b000` onwards: two full blocks of the table and a short last one.
+    const block = postings.dictionary_block_terms;
+    const count = 2 * block + 8;
+    const second = block + 10; // the ordinal of a term of the second block
+    var text = std.ArrayList(u8).empty;
+    try text.appendSlice(a, "aaa aaa apples");
+    for (0..count - 2) |i| try text.print(a, " b{d:0>3}", .{i});
+    // Twice in its text, so its list has a byte to give up.
+    try text.print(a, " b{d:0>3}", .{second - 2});
+    // `apples` is held by the texts and is not its own key; `zzzz` is not held and is.
+    const documents = [_]hybrid.Document{
+        .{ .id = "a", .text = text.items, .path = "apples.md", .start_line = 1, .end_line = 1 },
+        .{ .id = "b", .text = "aaa", .path = "zzzz.md", .start_line = 1, .end_line = 1 },
+    };
+    const corpus = try corpusOf(a, &documents);
+    try std.testing.expectEqual(@as(usize, count), corpus.index.terms.len);
+    for ([_][]const u8{ "apples", "zzzz" }) |term| try std.testing.expect(corpus.field.lookup(term) != null);
+
+    const Change = enum { last_block, nothing_refuses };
+    for ([_]Change{ .last_block, .nothing_refuses }) |change| {
+        const bytes = try lexical_segment.encodeV3Alloc(a, corpus.index);
+        const lengths = try a.alloc(u32, documents.len);
+        const index = try lexical_segment.decodeWith(bytes, &.{}, &.{}, lengths, .{ .encoded = .{ .io = std.testing.io, .allocator = std.testing.allocator } });
+        const dictionary = index.dictionary.?;
+        defer dictionary.destroy();
+        try std.testing.expectEqual(@as(usize, 3), dictionary.blocks.len);
+        const start = @intFromPtr(dictionary.entries.ptr) - @intFromPtr(bytes.ptr);
+        const entries = bytes[start..][0..dictionary.entries.len];
+        const buffer = try index.allocTermBuffer(a);
+        var ends: [count]usize = undefined;
+        var lists: [count]usize = undefined;
+        var walk = try index.cursorFrom(0, buffer);
+        for (&ends, &lists) |*end, *list| {
+            list.* = (try walk.next()).?.postings_start;
+            end.* = walk.encoded.at;
+        }
+        switch (change) {
+            // A list of the second block one byte shorter, and one of the last block longer:
+            // only the last block's start differs from the table, and its lookup refuses.
+            .last_block => {
+                entries[ends[second] - 1] -= 1;
+                const longest = dictionary.coded.len - (lists[count - 1] - 1);
+                try std.testing.expect(longest < 128);
+                entries[ends[count - 1] - 1] = @intCast(longest);
+            },
+            // The first list one byte shorter: the later blocks' starts differ and no lookup refuses.
+            .nothing_refuses => entries[ends[0] - 1] -= 1,
+        }
+        var again = try index.cursorFrom(0, buffer);
+        var ordinal: usize = 0;
+        var differing: usize = 0;
+        while (true) : (ordinal += 1) {
+            if (ordinal % block == 0 and ordinal < count) {
+                if (again.encoded.coded_at != dictionary.blocks[ordinal / block].coded_at) differing += 1;
+            }
+            if (try again.next() == null) break;
+        }
+        try std.testing.expectEqual(@as(usize, count), ordinal);
+        switch (change) {
+            .last_block => {
+                try std.testing.expectEqual(@as(usize, 1), differing);
+                try std.testing.expectError(error.InvalidPostingRange, index.lookup("zzzz", buffer));
+                try std.testing.expectError(error.InvalidPostingRange, fold.KeyMap.deriveIndexed(a, a, index, &corpus.field));
+            },
+            .nothing_refuses => {
+                try std.testing.expectEqual(@as(usize, 2), differing);
+                try expectAsLookedUpFirst(a, index, &corpus.field);
+            },
+        }
+    }
+}
