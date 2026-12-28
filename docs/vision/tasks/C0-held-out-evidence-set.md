@@ -23,6 +23,8 @@ By [the method](../test-plan/data.md#d-evid-in-detail), in its order.
 
 ### The next task
 
+*Part 1 is done (28 December 2026, [S8-T52](../../tasks/S8-T52.md)): [the rules for a case](../../../research/sets/c0-rules-for-a-case.md). The orchestrator reads them before one case is written. With the kinds added there are 444 cases, 148 to tune and 296 held out; by the plan's guess that is 74 to 148 hours.*
+
 **Part 1, and nothing after it:** the rules for a case, one page, then stop. Proposed: one author, Opus 5.6, who may become the writer of the folder and none of the other four hands; the orchestrator reads the page. It settles besides, for the [kinds added](#the-kinds-added): how many cases each gets, by arithmetic; and for a question with no answer whose every word is there, whether another form of a word counts whole or half, and whether a word in the path counts. It writes no case.
 
 **Part 1. The rules for a case, then stop.** One page: what a fact is; how its lines are marked; when two files hold the same fact; what "nothing answers" means, by [its two sorts](../test-plan/data.md#a-case-without-an-answer). Ten made examples, two of them hard. The orchestrator reads it before one case is written.
@@ -37,9 +39,9 @@ By [the method](../test-plan/data.md#d-evid-in-detail), in its order.
 
 | Kind added | For which open question | What a case or a file must have | How many |
 | --- | --- | --- | --- |
-| **An answer that lies over neighbouring pieces** of one file | Do the neighbours of the first result or two help? ([S6-T82](../../tasks/S6-T82.md)) | The facts stand in lines so far apart that no one passage holds them, and next to each other. The writer marks lines; a script says afterwards over how many passages they lie. Counted as a kind of its own | Part 1 says, by arithmetic |
-| **An answer in a long passage** | Is trimming a passage worth it? ([S6-T82](../../tasks/S6-T82.md) had passages of 138 bytes in the middle, too short to tell) | *Files* with long paragraphs, near the largest passage the cutter makes, and the answer in a line or two of them | Part 1 says |
-| **No answer, though every word of the question is in the folder** | Can an answer say that its evidence is weak? ([S6-T83](../../tasks/S6-T83.md)) | As the second sort of [a case without an answer](../test-plan/data.md#a-case-without-an-answer). Both readers look at every one | Several times the 8 or so that the 160 hold; the number is part 1's |
+| **An answer that lies over neighbouring pieces** of one file | Do the neighbours of the first result or two help? ([S6-T82](../../tasks/S6-T82.md)) | The facts stand in lines so far apart that no one passage holds them, and next to each other. The writer marks lines; a script says afterwards over how many passages they lie. Counted as a kind of its own | **48** held out, 24 to tune |
+| **An answer in a long passage** | Is trimming a passage worth it? ([S6-T82](../../tasks/S6-T82.md) had passages of 138 bytes in the middle, too short to tell) | *Files* with long paragraphs, near the largest passage the cutter makes, and the answer in a line or two of them | **48** held out, 24 to tune |
+| **No answer, though every word of the question is in the folder** | Can an answer say that its evidence is weak? ([S6-T83](../../tasks/S6-T83.md)) | As the second sort of [a case without an answer](../test-plan/data.md#a-case-without-an-answer). Both readers look at every one | **40** held out, 20 to tune, beside the 8 that the 160 hold. In 16 of the 40, and 8 of the 20, one of several facts is there and one is missing |
 
 Choosing passages by the facts they hold (the fifteenth comment) needs no kind of its own. The readers' marks give it only a ceiling.
 
@@ -56,6 +58,7 @@ The set is used up after two counted runs at most. So **each trial that will use
 | The neighbours of the first result, and of the first two | **Nowhere yet** |
 | Trimming, on long passages | **Nowhere yet** |
 | A sign that evidence is weak | **Nowhere yet** |
+| The reader's ceiling: does a small model answer better from the marked lines than from today's first passages? One run of its own, once | [HYP-10](../research-track/hyp-10-the-readers-ceiling.md), registered 27 Dec 2026. *Writers of questions do not open it* |
 | Choosing by the facts held, as a ceiling | **Nowhere yet;** wanted only if someone asks for it |
 
 To stand in this table adopts nothing. It is not settled how several trials share two runs: the keeper gives one comparison for an attempt ([VQ-322](../open-questions.md)). That is decided before the freeze too.
