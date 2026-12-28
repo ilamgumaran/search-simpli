@@ -65,6 +65,7 @@ They stand beside the project's invariants INV-01 to INV-11 ([register](../requi
 | To check or object | [Governance](governance.md), and [the first independent reading](reviews/2026-12-23-independent-reading.md) |
 | To know if it will last | [Will the design hold for five years?](reviews/2026-12-24-five-year-durability.md) A judgement by outside evidence, choice by choice, with proposals. None is adopted |
 | To see what is being researched | [The research track](research-track/README.md): its hypotheses, each with the run that could refute it, its pages of sources, [a design brief, answered](reviews/2026-12-24-evidence-product-design-brief-answered.md), and [when a search may stop](reviews/2026-12-24-purpose-bounded-evidence-search-answered.md), an answer to three comments. What runs now, and how to take part: [`research/`](../../research/README.md). None is adopted |
+| The maintainer's own words | [The vision as he restated it on 27 December 2026](the-statement-of-27-december.md), with a reading clause by clause that is Proposed. It approves nothing. What research it asks for: [the agenda](../../research/agenda.md) |
 
 ## Status of every part
 
@@ -86,6 +87,7 @@ They stand beside the project's invariants INV-01 to INV-11 ([register](../requi
 | [governance.md](governance.md) | Checking, disputing, proposing, deciding | Proposed | Tried four times: three readers of the author's own model, one of another vendor's |
 | [decisions.md](decisions.md) | 65 recommendations; sixteen questions are asked first, the eighth in ten parts | One taken: VD-84, 27 Dec 2026 | |
 | [open-questions.md](open-questions.md) | What is not known; where the draft departs from the brief | Open | |
+| [the-statement-of-27-december.md](the-statement-of-27-december.md) | The maintainer's statement of 27 December 2026 as he wrote it, and a reading clause by clause | The statement is his direction and approves nothing. The reading is Proposed | The clauses were cut by one reader, who had not seen the project before |
 
 ## What was tried for this draft
 
