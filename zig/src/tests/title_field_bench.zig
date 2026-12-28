@@ -220,7 +220,8 @@ fn sketch(allocator: std.mem.Allocator, engine: engine_module.Engine, field: tit
     const query_tokens = try analyzer_v2.tokenize(allocator, query);
     const terms = try lexical_build.resolveTokensTraced(allocator, engine.lexical_index, query_tokens, null, true);
     const cursors = try allocator.alloc(usize, terms.len);
-    var scorer = postings.SparseScorer.init(engine.lexical_index, terms, cursors, .{});
+    const rarities = try allocator.alloc(f32, terms.len);
+    var scorer = postings.SparseScorer.init(engine.lexical_index, terms, cursors, rarities, .{}, null, null);
     var slots: [10]Ranked = undefined;
     var top = Top{ .items = &slots, .context = engine.documents };
     if (part == .body) {

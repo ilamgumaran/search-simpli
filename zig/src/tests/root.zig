@@ -47,6 +47,7 @@ pub const incremental_indexing_test = @import("core").incremental_indexing_test;
 pub const apply_test = @import("apply_test.zig");
 pub const import_analyzer_test = @import("core").import_analyzer_test;
 pub const query_report_test = @import("query_report_test.zig");
+pub const prepared_rarity_test = @import("prepared_rarity_test.zig");
 pub const import_build_timing_test = @import("core").import_build_timing_test;
 pub const query_utf8_test = @import("query_utf8_test.zig");
 pub const filename_field_test = @import("core").filename_field_test;
@@ -167,6 +168,7 @@ test "load every engine module test suite" {
     _ = apply_test;
     _ = import_analyzer_test;
     _ = query_report_test;
+    _ = prepared_rarity_test;
     _ = import_build_timing_test;
     _ = nfc_timing_test;
     _ = find_fixture_test;

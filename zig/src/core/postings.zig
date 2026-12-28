@@ -1639,13 +1639,11 @@ pub const SparseScorer = struct {
     index: Index,
     terms: []const TermEntry,
     cursors: []usize,
-    parameters: scoring.Bm25Parameters,
-    /// S3-T3: BM25 collection statistics over the caller's visible scope
-    /// (`scope.zig`); null = the whole index's.
-    collection: ?scoring.CollectionStatistics = null,
-    /// S3-T3: each resolved term's document frequency in the visible scope,
-    /// in `terms` order; null = the dictionary's.
-    document_frequencies: ?[]const u32 = null,
+    /// S6-T90: prepared by `init` from the collection it is given (S3-T3: the
+    /// caller's visible scope, `scope.zig`): the shared part, and each term's
+    /// rarity in `terms` order.
+    shared: scoring.Bm25Shared,
+    rarities: []const f32,
     /// S5-T3: the fuzzy-v1 groups among `terms`; null scores every term as
     /// before (the code path of before S5-T3).
     grouping: ?Grouping = null,
@@ -1653,27 +1651,43 @@ pub const SparseScorer = struct {
     /// when the index's dictionary is encoded; null reads `index.postings`.
     lists: ?[]const []const Posting = null,
 
-    /// `cursors` must hold `terms.len` entries.
-    pub fn init(index: Index, terms: []const TermEntry, cursors: []usize, parameters: scoring.Bm25Parameters) SparseScorer {
+    /// `cursors` and `rarities` must hold `terms.len` entries. `collection`
+    /// (null: the whole index) and `document_frequencies` (null: the
+    /// dictionary's, else one a term) are the visible scope's.
+    pub fn init(
+        index: Index,
+        terms: []const TermEntry,
+        cursors: []usize,
+        rarities: []f32,
+        parameters: scoring.Bm25Parameters,
+        collection: ?scoring.CollectionStatistics,
+        document_frequencies: ?[]const u32,
+    ) SparseScorer {
         std.debug.assert(cursors.len >= terms.len);
+        std.debug.assert(rarities.len >= terms.len);
         @memset(cursors[0..terms.len], 0);
-        return .{ .index = index, .terms = terms, .cursors = cursors[0..terms.len], .parameters = parameters };
+        const visible = collection orelse scoring.CollectionStatistics{
+            .document_count = @intCast(index.document_lengths.len),
+            .average_document_length = index.average_document_length,
+        };
+        for (terms, rarities[0..terms.len], 0..) |entry, *value, term_index| {
+            const frequency = if (document_frequencies) |frequencies| frequencies[term_index] else entry.document_frequency;
+            value.* = scoring.rarity(frequency, visible.document_count);
+        }
+        return .{
+            .index = index,
+            .terms = terms,
+            .cursors = cursors[0..terms.len],
+            .shared = .init(visible.average_document_length, visible.document_count, parameters),
+            .rarities = rarities[0..terms.len],
+        };
     }
 
-    fn contribution(scorer: *const SparseScorer, term_index: usize, entry: TermEntry, posting: Posting) f32 {
-        const document_index: usize = posting.document_index;
-        const collection = scorer.collection orelse scoring.CollectionStatistics{
-            .document_count = @intCast(scorer.index.document_lengths.len),
-            .average_document_length = scorer.index.average_document_length,
-        };
-        const document_frequency = if (scorer.document_frequencies) |frequencies| frequencies[term_index] else entry.document_frequency;
-        return scoring.bm25Contribution(
+    fn contribution(scorer: *const SparseScorer, term_index: usize, posting: Posting) f32 {
+        return scorer.shared.contribution(
+            scorer.rarities[term_index],
             @floatFromInt(posting.term_frequency),
-            @floatFromInt(scorer.index.document_lengths[document_index]),
-            collection.average_document_length,
-            document_frequency,
-            collection.document_count,
-            scorer.parameters,
+            @floatFromInt(scorer.index.document_lengths[posting.document_index]),
         );
     }
 
@@ -1696,7 +1710,7 @@ pub const SparseScorer = struct {
         for (scorer.terms, scorer.cursors, 0..) |entry, *cursor, term_index| {
             const list = scorer.postingsOf(term_index, entry);
             if (cursor.* >= list.len or list[cursor.*].document_index != document_index) continue;
-            score += scorer.contribution(term_index, entry, list[cursor.*]);
+            score += scorer.contribution(term_index, list[cursor.*]);
             cursor.* += 1;
         }
         return .{ .document_index = document_index, .score = score };
@@ -1719,7 +1733,7 @@ pub const SparseScorer = struct {
             const at: usize = if (advance) scorer.cursors[term_index] else lowerPosting(list, document_index);
             if (at >= list.len or list[at].document_index != document_index) continue;
             if (advance) scorer.cursors[term_index] += 1;
-            const part = scorer.contribution(term_index, entry, list[at]);
+            const part = scorer.contribution(term_index, list[at]);
             if (group == Grouping.plain) {
                 score += part;
             } else {
@@ -1755,7 +1769,7 @@ pub const SparseScorer = struct {
                 if (list[middle].document_index < document_index) low = middle + 1 else high = middle;
             }
             if (low < list.len and list[low].document_index == document_index) {
-                score += scorer.contribution(term_index, entry, list[low]);
+                score += scorer.contribution(term_index, list[low]);
             }
         }
         return score;
