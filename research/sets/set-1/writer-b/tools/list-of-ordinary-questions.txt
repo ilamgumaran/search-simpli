@@ -1,0 +1,208 @@
+# kind :: question :: file @ words standing on the first marked line [+ further lines] && next place :: note
+# The words after @ are only a bookmark: the program turns them into a line number.
+
+same-words :: Which rope is the practice rope for the rope test, the blue one or the white one? :: rope-test-passes.txt @ The practice post is behind +1 :: Says that the practice rope is the blue one.
+same-words :: Which wood did Dov use to replace the two soft planks of the boat? :: 2023-02-06.md @ Two planks on the +1 :: Larch.
+same-words :: card machine tried on the ferry in 2021, what became of it :: crew-handbook.md @ A card machine was tried in 2021 :: It fell in the river.
+same-words :: Who from the Players signed for the cloaks and the thunder sheet? :: dunmarsh-out.txt @ Signed for by a Mr Aldous Trimm :: Aldous Trimm.
+same-words :: Who plays the drowning man in the crew's drill? :: crew-handbook.md @ If somebody falls in, look at the signals +1 :: Names Dov as the drowning man.
+same-words :: Where did the Constance come to rest after the cable parted in 1958? :: history.md @ In March 1958 the cable parted +3 && wilf-interview.md @ And then Sallowby +2 :: A water meadow below Sallowby; the interview says so too.
+same-words :: Who was the first chair of the ferry trust? :: history.md @ pound, and gave the Ropehouse as well +1 :: Dorothea Finch, until 1996.
+same-words :: Which way up are the brushes hung after washing? :: paint-no.md @ Brushes: wash them at once :: With the hair down.
+same-words :: What did the diver find on the bed of the river in April 2023? :: cable-report-2023.md @ The diver went down at ten +3 && history.md @ In April 2023 a diver found a row +1 :: Squared stones in a row, with iron rings.
+same-words :: Where is the spare key of the van kept? :: van.md @ The spare key is in the clock :: In the clock in the workshop.
+same-words :: name of the theatre van :: van.md @ She is a 2006, dark green +1 :: Hortense.
+same-words :: What is the new boiler in the Ropehouse called? :: boiler.md @ It burns wood pellets +1 :: Agatha.
+same-words :: What does Linnet play for the ticking of the goose? :: goose-first-half.md @ Linnet plays the wooden blocks && music.md @ I use wooden blocks and an old typewriter :: Wooden blocks; her own page adds the typewriter.
+same-words :: In the owl play, what colour is Pim's cap? :: owl-outline.md @ Colours: grey, brown :: Red.
+same-words :: Which string of the owl is made of silk? :: owl-outline.md @ The string on the left wing +1 :: The one on the left wing.
+same-words :: Who dyed the river cloth for the theatre? :: owl-outline.md @ The river cloth was dyed by Petra :: Petra, in three baths.
+same-words :: Which wood does Bram use for carving a head? :: carving-heads.md @ **Wood.** Lime +1 :: Lime, with the reasons against pear and pine.
+same-words :: thread for stringing a marionette, which kind and size :: stringing.md @ Use the black linen thread :: Black linen, size 18, waxed.
+same-words :: the badger's new nose in March 2024 :: repairs-2024.txt @ 22 March  Badger :: A coat button from Ilse's tin.
+same-words :: Who is Ruben, the boy from the tour? :: diary.md @ The power went off at ten past seven +1 && diary.md @ The boy is called Ruben +1 :: He held the torch at Hackle Top and wants to join.
+same-words :: Which tin of grease is for the winch and which for the ramp hinges? :: winch-grease.md @ Use the yellow tin :: Yellow for the winch, black for the hinges.
+same-words :: three short blasts on the whistle :: whistle-signals.txt @ three short          stop winding && whistle-signals.txt @ When you hear three short :: Stop winding, now.
+same-words :: Which costume can only be had by someone who has worn it before? :: lending.md @ The bear can only be had with :: The bear.
+same-words :: Does the theatre lend out beards? :: lending.md @ Beards are not lent :: No.
+same-words :: Where do the moths in the wardrobe come from? :: petra-notes.md @ The moths come from the felt :: From the felt under the piano.
+same-words :: What is the Black Book of the seed library? :: library-guide.md @ Do come back even if it went wrong +2 :: The book of stories about what went wrong.
+same-words :: small bag in each seed tin against the damp, what is in it :: library-guide.md @ In each tin there is a small bag :: Dry rice.
+same-words :: Who got the swarm that came out of hive 1? :: yusra-2023-24.txt @ A swarm out of hive 1 +1 :: It was given to the school.
+same-words :: Which bean is sown by every class of the school? :: beans.txt @ Schoolroom && library-guide.md @ Is there something that nobody can kill? +1 :: Schoolroom, number B6; the guide says the same by its number.
+same-words :: Which tomato is ripe in December? :: tomatoes.txt @ Winter Window :: Winter Window.
+same-words :: Who keeps the green book of the orchard? :: plan-2020.md @ The green book is kept by Nell :: Settled at the meeting: Nell.
+same-words :: Where does the Tall Harry stand? :: tree-map.txt @ Tall Harry, one tree && nell-letter.md @ The Tall Harry behind the hut is his :: Behind the hut.
+same-words :: pear grafted by Josiah Hobbin, on to what :: plan-2020.md @ He grafted a pear on to a hawthorn +1 :: On to a hawthorn beside the ditch.
+same-words :: Where are the sacks of pellets for the boiler? :: boiler.md @ **Every week:** fill it up :: In the lean-to.
+same-words :: What did the goat eat on the ferry? :: bicycle-complaint.md @ In the middle of the river a goat ate +0 :: The left-hand grip of a handlebar.
+same-words :: To whom does the goat from the ferry belong? :: bicycle-reply.md @ The goat belongs to Mrs Stamper :: Mrs Stamper.
+same-words :: Where do Dov's boards for the doors stand when there is no flood? :: flood-report.md @ They keep out water up to 60 +1 :: Behind the piano.
+same-words :: where is the stopcock in the Ropehouse :: room-too-cold.md @ the stopcock is under the stairs :: Under the stairs behind the brooms.
+same-words :: Who has a key to the yard door? :: keys.txt @ yard door          Bram, Dov :: Bram and Dov.
+same-words :: What was lifting the mooring post at Ostrey, when it was dug out? :: incidents-2024.txt @ Mooring post at Ostrey dug out :: An ash root; the September minute only guesses.
+same-words :: soup at the orchard work day in March 2024 :: march-2024.md @ leek and potato, by Hanne :: Leek and potato, by Hanne.
+same-words :: Who had the longest peel in one piece at the apple festival? :: october-2023.md @ The longest peel in one piece +1 :: Agnes Thurl, 4.12 metres.
+same-words :: Which compost bay is ready and may be taken away? :: compost-yes.txt @ There are three bays +1 :: The one on the right.
+same-words :: Which apple is best for drying? :: eat-soon.txt @ For drying, take Butterbox +1 :: Butterbox, with how to do it.
+same-words :: What did Barnaby Crake seal his grafts with? :: nell-letter.md @ He bound with bast and sealed +1 :: Beeswax and mutton fat.
+same-words :: Which bus driver waits if the train is late? :: bus-b.txt @ If the train is late the 18.30 waits :: Osbert.
+same-words :: Who will lead the orchard from January 2025? :: plan-2024.md @ I am seventy +1 :: Yusra.
+same-words :: picture on the children's stool by the seed cabinet :: cabinet-b.md @ There is a stool for children :: A mouse.
+same-words :: Christmas present from the angling club to the ferry crew :: anglers.md @ There will be a smoked eel :: A smoked eel; the pruning card only hints at it.
+same-words :: Who makes the fire baskets for the orchard? :: plan-2024.md @ Six fire baskets :: The smith at Sallowby.
+same-words :: Which chair in the wardrobe does nobody like to sit down on? :: keepers-early.md @ She never took any money +1 :: The one with the green seat.
+same-words :: drawer for Bernard, the marrow from Fennick :: from-fennick.txt @ Bernard has gone into the drawer :: The drawer with the letter M.
+same-words :: Who gave the talk with slides on marrows at a swap day? :: swap-day-2023.md @ was given by Mrs Udall from Fennick +1 :: Mrs Udall from Fennick, in 2023.
+same-words :: Where is there an old theatre curtain in use against hard frost? :: keep-till-spring.txt @ water down. In hard frost +1 :: Over the apples in the loft.
+same-words :: Whose hat did Jory's heaving line go round? :: incidents-2024.txt @ Rope test in the rain +1 :: Tobin's.
+same-words :: What did Hesper write on the lid of the soup pot? :: october-2023.md @ pumpkin, by Hesper :: The costs, 11 pounds 40 for 23 people.
+same-words :: chair number 17 from the Players, what is wrong with it :: dunmarsh-in.txt @ Chair number 17 pinches :: It pinches, and has a rag round it.
+same-words :: Do we throw sand or salt on the ramp in frost? :: ramp-down.md @ In frost, throw a handful of sand :: Sand, since salt eats the hinges.
+same-words :: Who found out that the steps at the west landing belong to the trust? :: 2023-06-19.md @ Dov has found out that the steps :: Dov.
+same-words :: Which puppet may the children touch when they come behind the stage? :: after-the-show.md @ Children may come behind the stage :: The badger.
+
+other-words :: What should the crew do when a passenger falls overboard? :: whistle-signals.txt @ Somebody in the water: the mate throws +1 :: Ring, pointing, boat held still, nobody jumps.
+other-words :: How do I sort it out when a puppet's threads have got into a knot on unpacking? :: trunk-to-stand.md @ If the strings are tangled +1 :: Lay it down and turn the walking bar once to the left.
+other-words :: The old lubricant from the winch sparkles. What does that mean? :: winch-grease.md @ If there is glitter in it +1 :: It is brass; keep it for Tobin.
+other-words :: What fire risk did the visiting inspector discover under the workbench? :: safety-review.md @ Oily rags: I found a heap +2 :: Oily rags that can catch fire by themselves.
+other-words :: How did the puppeteers get light when the electricity failed in the middle of a performance? :: diary.md @ The power went off at ten past seven +1 :: Two bicycle lamps and a torch.
+other-words :: How can I keep slimy pests off my newly sown rows? :: soak.txt @ A pinch of wood ash :: Wood ash in the drill against slugs.
+other-words :: rodent in the apple store, how to notice :: keep-till-spring.txt @ Go through them once a week +1 :: By the smell and not by looking.
+other-words :: What tragedy struck a bridal group on the river in the nineteenth century? :: history.md @ There were accidents. The worst was +2 :: The boat turned over in 1846, seven drowned.
+other-words :: Why did the ferry drift to one side after the wire had been replaced? :: cable-report-2023.md @ Since the change she pulls a little +1 && 2023-11-13.md @ **Pull to the left.** :: The after guide wheel stands a trifle out of line.
+other-words :: Who is licensed to use the motor saw among the apple trees? :: special-jobs.md @ the chainsaw: Dov :: Dov and nobody else.
+other-words :: What do I need to take along to get the main entrance key copied? :: keys.txt @ A new front door key costs +1 :: The brass tag with the number.
+other-words :: Who sent the drying equipment after the building was flooded? :: flood-report.md @ came from the garage at Corve Magna +1 :: The garage at Corve Magna.
+other-words :: Where are the reserve seeds stored nowadays, in case of a disaster? :: library-guide.md @ Of each sort there is a second lot +2 :: At the school in Hackle Top.
+other-words :: How can somebody hard up make up for not paying the orchard subscription? :: plan-2024.md @ Members' money goes up from 8 :: By bringing a cake.
+other-words :: How come a stranger in the audience could recite the bird's lines? :: diary.md @ A woman in the second row said the owl's +1 :: She keeps parrots, it came out.
+other-words :: The heating's fire has gone the wrong colour, what now? :: boiler.md @ The flame should be yellow +1 :: Press the red button once.
+other-words :: What can Fay offer a village that is too poor for our price? :: lowest-fee.md @ If they cannot manage it, offer them the hat +1 :: The hat instead, with bed and food.
+other-words :: What do we suggest if a customer wants to give us more than our ceiling? :: highest-fee.md @ If they offer more, say thank you +1 :: That they pay for a bus for a school.
+other-words :: How should a nervous mare be got used to going on board? :: crew-handbook.md @ the head. If a horse has never been on a boat :: Let it stand on the landing for one crossing and look.
+other-words :: Why could the vehicle with the new wire not reach the river? :: cable-report-2023.md @ The lorry with the new cable came at eight +1 :: A parked trailer in the lane.
+other-words :: How are saplings protected against being nibbled? :: plan-2020.md @ everything else in this plan together. So we will put && plan-2024.md @ cages against the deer :: A wire cage round each young tree, against deer.
+other-words :: Which hot drink is banned for the performers just before they go on, and why? :: before-the-show.md @ Then have a cup of tea. No coffee :: Coffee, it makes the owl shake.
+other-words :: My harvest failed. Do I still owe the library anything this year? :: least-back.md @ You had a bad year? +1 && library-guide.md @ Do come back even if it went wrong +1 :: No; tell the story and bring three next year.
+other-words :: Where can the tins be taken when it is sweltering upstairs? :: room-too-warm.md @ If none of it helps, carry the tins :: To the apple cellar of the inn.
+other-words :: how to keep twigs fresh until they are joined to a rootstock :: after-pruning.md @ Thin straight shoots go to Nell +1 && grafting-class-2024.md @ She cut the shoots in January :: In damp sand.
+other-words :: How did the schoolmistress help the ferryman through his first winter without pay? :: wilf-interview.md @ just. She could not bear it +2 :: A basket every Friday, and he signed for the eggs.
+other-words :: How does the mail get to the other bank these days? :: no-ticket-needed.md @ The postman was on the list until 2019 +1 :: By van, round by the bridge.
+other-words :: What do I do with a traveller who has left their money at home? :: tickets.md @ A person who has honestly forgotten their purse :: Take them across, they pay next time.
+other-words :: Why do the two high-water marks inside the house disagree? :: flood-report.md @ We have two marks +3 :: The passage floor is lower than the workshop floor.
+other-words :: Why did one of the puppets wander off by itself on stage? :: diary.md @ The large hall there has a stage that slopes +1 :: The stage slopes.
+other-words :: our drapes are soaked, what now :: halls-without.txt @ If the brown one is wet :: Leave them out and begin with an open stage.
+other-words :: Which bird was breeding at the landing and had to be left in peace? :: 2022-03-14.md @ A swan has built on the slip again +1 :: A swan.
+other-words :: How did Casimir hurt his hand at the start of 2023? :: incidents-2023.txt @ Casimir cut his thumb :: On a nail he took for a barnacle.
+other-words :: medical emergency in hot weather at the landing :: incidents-2024.txt @ Woman fainted in the heat +1 :: A woman fainted in the shelter on 11 May 2024.
+other-words :: How was the damaged bill of the bird puppet put right? :: repairs-2024.txt @ Goose. Beak chipped in Fennick :: Filled with lime dust and glue, painted over.
+other-words :: What did some guests at the seed event do wrong because they had gone through the wrong door? :: swap-day-2023.md @ not part of it. Four visitors sat :: They sat in a rehearsal and swapped seeds there.
+other-words :: How many figures deep may we stack them for transport? :: stand-to-trunk.md @ Not more than three layers :: Three layers, with a blanket between them.
+other-words :: What happened to the carved bird that used to sit on the roof of the crew's cabin? :: wilf-interview.md @ Oh, that. That is in my shed && wilf-interview.md @ It came down in a storm in 1952 +2 :: Wilf has it in his shed; the history only asks.
+other-words :: What does the fire brigade pay to be taken over in the middle of the night? :: out-of-hours-crossings.md @ A doctor or the fire people :: Nothing, and they go at once.
+other-words :: I can't decide whether a limb should come off the tree. What does Edwin advise? :: before-pruning.md @ If you are not certain about a branch +1 :: Leave the wool on it and come back next week.
+
+about :: Is there anything written on how the crossing began and who ran it over the centuries? :: history.md @ # A short history of the crossing +4 :: Title and first lines of the history.
+about :: I am looking for the talk with the old ferryman, written down word for word. :: wilf-interview.md @ # Wilf Ormery tells +3 :: Title and the line on the recording.
+about :: Which report tells how the new cable was put in day by day? :: cable-report-2023.md @ # The new cable, April 2023 +2 && cable-report-2023.md @ ## Day by day +3 && 2023-06-19.md @ Tobin's long report is in the cable folder :: Title, and the heading of the diary part.
+about :: Where is the review of the workshop by somebody from outside? :: safety-review.md @ # The workshop looked at +3 :: Title and who wrote it.
+about :: what we wrote for all three groups after the water came into the Ropehouse :: flood-report.md @ # The flood of February 2024 +3 :: Title and purpose of the flood report.
+about :: Do we have a sheet that shows which string goes where on a puppet? :: stringing.md @ # Stringing a marionette +4 :: Title and the head of the table.
+about :: Fay's notes from Bram's carving evenings :: carving-heads.md @ # Carving a head +2 :: Title and the line that says whose notes.
+about :: Which paper explains the monthly job on the gears of the winch? :: winch-grease.md @ # Greasing the winch +4 && crew-handbook.md @ The greasing sheet is with the winch papers :: Title, how often, and what is needed.
+about :: I need the instructions for finding out whether old seed will still come up. :: germination-test.md @ # Is it still alive? +2 :: Title and the line on testing in January.
+about :: How does the seed library work? Which text explains it from beginning to end? :: library-guide.md @ # The Quillmere Seed Library: how it works +3 :: Title and for whom it is.
+about :: Which plan for the orchard is the one in force now? :: plan-2024.md @ # Hobbin Orchard: how we go on +3 :: Takes the place of the plan of 2020.
+about :: Edwin's very first plan for the orchard, from when the group began :: plan-2020.md @ # Hobbin Orchard: a plan for five years +2 :: Title and date, February 2020.
+about :: Is there a map or a list of which apple tree stands in which row? :: tree-map.txt @ WHERE WHAT STANDS +4 :: Title and how the rows run.
+about :: Which tour plan for autumn 2024 is the final one? :: plan-april.md @ # Autumn tour 2024, the plan that counts +2 :: Says that it takes the place of the January plan.
+about :: outline of the play with the owl and the bridge :: owl-outline.md @ # The Owl Who Kept the Toll +3 && owl-outline.md @ ## What it is about +2 :: Title, and what the play is about.
+about :: Can you find the grant application in the form in which it was really sent off? :: grant-sent.md @ # Application to the Fallow Fund, as sent +3 :: Title with the date of sending.
+about :: Ivo's first attempt at a begging letter, with Hesper's scribbles :: grant-draft.md @ # DRAFT, not sent +2 :: Title and the line on the scribbles.
+about :: Who complained about something that happened to a bicycle on the boat? Show me the letter. :: bicycle-complaint.md @ # Letter from Mr Lambert Hoyle +4 :: Heading and first lines of the letter.
+about :: Did Linnet ever write something about making music for puppets? :: music.md @ # About the music +4 :: Title, who wrote it and for whom.
+about :: count of all costumes on the rails and shelves :: inventory.txt @ COSTUMES FOR PEOPLE +4 :: Title, date of the count, first rail.
+about :: Which note is about running the pellet heating? :: boiler.md @ # The new boiler +4 :: Title and first lines.
+about :: Where do we write down how much juice was pressed on each day? :: pressing-log.txt @ PRESSING LOG +4 :: Title and the first entries.
+about :: Is there a catalogue of the tomatoes with their colours? :: tomatoes.txt @ DRAWER 5: TOMATOES +4 :: Title and head of the table.
+about :: I am new on the boat. What should I read first? :: crew-handbook.md @ # The crew handbook +0 && crew-handbook.md @ ## 1. Who this is for +3 :: The handbook says it is for those who have just started.
+about :: running list of what was mended on the puppets in 2024 :: repairs-2024.txt @ REPAIRS 2024 (Bram) +3 :: Title and first entries.
+about :: Which accounts are the ones for the year in which the cable was paid for? :: accounts-2022-23.md @ # Quillmere Ferry Trust, accounts for the year to 30 June 2023 && accounts-2022-23.md @ The new cable, all of it :: Year to June 2023, with the cable among the money out.
+about :: report on the apple festival and the work that morning :: october-2023.md @ # Work day and festival +2 :: Title and first line.
+about :: Which swap day was held in the school instead of the Ropehouse? :: swap-day-2024.md @ # Swap day, 9 March 2024 +2 :: The one of 9 March 2024.
+about :: The annual meeting of the ferry members: is there a minute of it? :: 2024-03-04-annual-meeting.md @ # Quillmere Ferry Trust, annual meeting +2 :: Title and who was there.
+about :: Fay's diary from the road, where is it? :: diary.md @ # Diary of the autumn tour 2023 +3 :: Title and who kept it.
+
+two-places :: By how much did the cable work go over what the grant application had reckoned with? :: grant-sent.md @ whole work to cost 9,200 pounds && grant-sent.md @ | Notices, food for helpers +1 && cable-report-2023.md @ better than she has for years. The whole job cost && cable-report-2023.md @ | Food for the helpers, a new kettle +1 && accounts-2022-23.md @ The new cable, all of it :: 9,200 planned and 9,615 paid; the accounts repeat the second.
+two-places :: How long is The Clockmaker's Goose altogether, both halves added up? :: goose-first-half.md @ Length: 24 minutes && goose-second-half.md @ Length: 21 minutes :: 24 and 21 minutes.
+two-places :: How many visitors came to the swap day in 2023 and how many in 2024? :: swap-day-2023.md @ 118 visitors && swap-day-2024.md @ 164 visitors :: 118 and 164.
+two-places :: money left over from the autumn tours, 2023 and 2024 :: tour-2023/takings.txt @ Left: 74 && tour-2024/takings.txt @ Left: 256 :: 74 and 256 pounds.
+two-places :: boat insurance, what we paid in each of the two account years :: accounts-2022-23.md @ Boat insurance && accounts-2023-24.md @ Boat insurance :: 1,640 and 2,190 pounds.
+two-places :: How many hats have gone from the wardrobe since the count of 2021? :: inventory.txt @ shelf    hats && inventory.txt @ In the count of 2021 there were 71 hats :: 71 then and 63 now.
+two-places :: Was there more honey in 2023 or in 2024, and how much each time? :: yusra-2023-24.txt @ Honey! 31 kilos && yusra-2023-24.txt @ Only 12 kilos this year :: 31 kilos and 12 kilos.
+two-places :: How many litres did the orchard press in the whole of 2022 and the whole of 2023? :: pressing-log.txt @ year: 860 litres && pressing-log.txt @ year: 1,240 litres :: The two yearly sums.
+two-places :: Who made the handrail on the west steps, and why did one post have to be shortened? :: 2023-06-19.md @ drawing of an oak rail && 2023-11-13.md @ is up. The smith had to cut one post :: The smith at Sallowby; a buried stone.
+two-places :: What is the matter with the ferry's winch, and how many weeks does the new part take? :: 2024-03-04-annual-meeting.md @ big thing is the winch && 2024-09-16.md @ A man from Stell and Brannock came +1 :: The main gear is worn; fourteen weeks.
+two-places :: On which day did Mr Hoyle cross, and which of the crew was it that laughed? :: bicycle-complaint.md @ On Friday 7 July I crossed && bicycle-reply.md @ the goat. Casimir is sorry :: Friday 7 July; Casimir.
+two-places :: How many places did the January version of the tour plan have, and how many the April one? :: plan-january.md @ Sixteen days, eight places && plan-april.md @ Fourteen days, six places :: Eight and six.
+two-places :: What did the orchard expect to pay for an apple press, and what did it cost in the end? :: plan-2020.md @ pay by the litre. A small press of our own && plan-2024.md @ A press of our own in 2022 :: About 1,200 expected, 950 paid.
+two-places :: When did the trust write about the lamps, and in which month was the electrician to come? :: lights-to-council.md @ # To the parish council, 4 April 2022 && lights-from-council.md @ Thank you for your letter of April && lights-from-council.md @ Your request was looked at on 23 August +1 :: April 2022, and the last week of September.
+two-places :: How much did Ivo first want from the Fallow Fund, and how much was asked for in the end? :: grant-draft.md @ needs a new cable. We ask you for && grant-sent.md @ We ask the Fallow Fund for **6,000 pounds** && grant-sent.md @ | Fallow Fund | 6,000 | && grant-sent.md @ They said yes! :: 7,500 in the draft, 6,000 as sent.
+two-places :: How many grafts were made in March 2024 and how many were still alive in September? :: grafting-class-2024.md @ They made thirty grafts && grafting-class-2024.md @ 24 of the 30 have taken && grafting-class-2024.md @ *Added in September:* :: Thirty, then 21 after a deer.
+two-places :: weight of the big trunk and of our own stage curtain together :: safety-review.md @ The trunks are too heavy. The big one weighed && halls-with-curtains.txt @ Ours weighs 19 kilos :: 41 and 19 kilos.
+two-places :: Did the ferry make more crossings in the year before the grant application or in 2023? :: grant-sent.md @ Last year she made 5,410 crossings && 2024-03-04-annual-meeting.md @ for a year in which the ferry made 5,230 :: 5,410 against 5,230.
+two-places :: Who checks the ferry accounts, and what did he find in each of the two years? :: accounts-2022-23.md @ Looked over by Edwin Pask && accounts-2023-24.md @ Looked over by Edwin Pask :: Edwin Pask; 4 pounds, then nothing.
+two-places :: At what gauge reading is the first person on the flood list rung, and how many names are on it? :: flood-report.md @ When the gauge on the west landing reaches 2.8 && flood-report.md @ By the telephone there now hangs a list :: 2.8 metres; fourteen names.
+
+number :: How much money is in the ticket tin at the start of a turn? :: crew-handbook.md @ The float in the tin is 20 pounds :: 20 pounds in small coins.
+number :: For how many years does a pass in the rope test hold? :: rope-test-passes.txt @ A pass holds for five years :: Five.
+number :: river gauge moved, year and difference to the old marks :: high-river.md @ The gauge itself was moved in 2015 :: 2015, eleven centimetres.
+number :: days lost to low water in 2022 :: low-river.md @ In 2022 we lost nineteen days :: Nineteen.
+number :: How big is the deposit for borrowing a costume? :: hire-charges.txt @ A deposit of 20 pounds :: 20 pounds.
+number :: miles on the theatre's old van :: van.md @ She is a 2006, dark green :: 171,400.
+number :: How much does each of us pay into the food kitty on tour? :: everyone-brings.md @ There is a kitty for food, 60 pounds :: 60 pounds.
+number :: What did it cost to have the fire extinguisher in the workshop tested? :: safety-review.md @ 5 done on 24 November, 38 pounds :: 38 pounds.
+number :: How many sorts of seed does the library have today? :: library-guide.md @ Today there are 236 sorts :: 236.
+number :: To what temperature is the apple juice heated before bottling? :: pressing-log.txt @ Heat to 75 degrees :: 75 degrees.
+number :: right pressure for the boiler in bar :: boiler.md @ should be between 1 and 2 bar :: Between 1 and 2.
+number :: fare of the bus to the station :: bus-a.txt @ 2 pounds 80 :: 2 pounds 80.
+number :: price of the new queen from Overwold :: yusra-2023-24.txt @ Got a queen from the beekeeper :: 35 pounds.
+number :: How many people visited the ferry's open day in June 2022? :: 2022-09-12.md @ 212 visitors over the day :: 212.
+number :: How many fish did the anglers count on the gravel shelf in May 2023? :: anglers.md @ Our members have been counting +1 :: Eighty-five.
+number :: On what date was the ferry trust founded? :: history.md @ A meeting was held in the Ropehouse on 12 January 1979 && history.md @ The trust was founded that evening :: 12 January 1979, the evening of the meeting.
+number :: How many seconds does the curtain motor in Corve Magna need? :: halls-with-curtains.txt @ In Corve Magna the motor needs eleven :: Eleven.
+number :: How many children go to school by ferry in the morning, by the 2023 count? :: 2023-02-06.md @ to tell the school, since nineteen :: Nineteen.
+number :: How many Ropehouse cards are there at present? :: members-all.md @ We have at present 251 cards :: 251.
+number :: price of a book of ten crossings on the old board :: fares-old.txt @ Book of ten crossings     8 pounds :: 8 pounds; the new sheet has 12.
+
+by-name :: In the list of keys for the Ropehouse, who has the one for the seed room? :: keys.txt @ seed room          Rosamund, Agnes :: Rosamund and Agnes.
+by-name :: What month did Ivo want to do the work in, according to the grant draft? :: grant-draft.md @ We would do the work in March :: March, and Hesper corrects him.
+by-name :: The repairs file for 2024: what is the fox's new tail made of? :: repairs-2024.txt @ Fox. Tail lost at sea :: A brush.
+by-name :: tour diary 2023, where did they sleep in Overwold :: diary.md @ in the hay, over the stable +1 :: In the hay over the stable.
+by-name :: According to the pressing log, what went wrong on 19 October 2024? :: pressing-log.txt @ screw jammed after 90 litres :: The screw jammed.
+by-name :: note on the van, what does it say about the heater :: van.md @ The back door only shuts if you lift it +1 :: Either off or a furnace.
+by-name :: Look in the flood report: which animal turned up in the workshop? :: flood-report.md @ There was a fish in the workshop :: A fish.
+by-name :: What does Wilf, in the interview file, tell newcomers to have with them? :: wilf-interview.md @ That it is always the same and never twice +2 :: Two pairs of dry socks.
+by-name :: In that new folder with the cabinet notes, what does the second one say about the gap at the back? :: cabinet-b.md @ Behind it there is a gap +1 :: It is for the air, push nothing in.
+by-name :: How long is the ride to the station, on the bus note in the to-sort folder? :: bus-a.txt @ 35 minutes. In the holidays :: 35 minutes.
+by-name :: theatre odds folder, the page on music: what does she do for Seven Buttons :: music.md @ For Seven Buttons I only hum :: She only hums.
+by-name :: Petra's notes in the wardrobe folder: what do the pink labels stand for? :: petra-notes.md @ Ilse's labels go by colour :: What Ilse did not like.
+by-name :: Who does not get hats with pins, going by the lending sheet? :: lending.md @ Children under twelve do not get :: Children under twelve.
+by-name :: On the card with the halls that have curtains, whom do we ask for in Corve Magna? :: halls-with-curtains.txt @ blue, with a motor, ask for Mr Finnock :: Mr Finnock.
+by-name :: When does the first boat go on a Saturday in the winter timetable? :: timetable-winter.txt @ Saturday             first crossing 9.00 :: 9.00; in the summer one it is 8.00.
+by-name :: summer timetable of the ferry, first crossing on Sundays :: timetable-summer.txt @ Sunday               first crossing 9.30 :: 9.30.
+by-name :: The sheet with the old fares says what became of the board. What was it? :: fares-old.txt @ The board itself is now a shelf :: A shelf in the seed room.
+by-name :: From the bean list in the seed catalogue: which pea is good for soup? :: beans.txt @ Grey Monk :: Grey Monk.
+by-name :: Who signed the letter from the anglers? :: anglers.md @ Septimus Grewe, for the club :: Septimus Grewe.
+by-name :: How many cakes were there, by the October 2023 work day file? :: october-2023.md @ Cake: 31 of them :: 31.
+by-name :: work day write-up from March 2024, things that were found :: march-2024.md @ a shoe, a very old bottle +1 :: A shoe, a bottle, and a sign that says No Landing.
+by-name :: In the write-up of the 2023 swap day, what was left over? :: swap-day-2023.md @ **What was left over:** :: Marigolds.
+by-name :: Going by the ferry minutes of September 2022, which cable maker was the cheapest? :: 2022-09-12.md @ Orme Wire Works && cable-report-2023.md @ Orme Wire Works were the cheapest :: Orme Wire Works, 6,350 pounds.
+by-name :: June 2023 minutes, how many leaflets are to be printed :: 2023-06-19.md @ Agnes has a new leaflet :: 500.
+by-name :: Fennick slip for the outgoing parcel, what was it wrapped in :: to-fennick.txt @ The parcel was wrapped in :: An old stage backdrop with clouds.
+by-name :: Does the 2023 incident log say whether the hut blanket ever came back? :: incidents-2023.txt @ cheerful. Nell gave him the hut blanket :: It has not.
+by-name :: Which building floated past the ferry, by the incident book of 2024? :: incidents-2024.txt @ River at 3.1 on the gauge :: A garden shed.
+by-name :: Odile's scribble about Upper Ambry on the January tour plan :: plan-january.md @ Upper Ambry has got no hall :: It has a shed.
+by-name :: second goose sheet, what is the egg made of :: goose-second-half.md @ The egg is real wood :: Real wood.
+by-name :: On the sheet with the costume hire charges, what is the money in the blue tin for? :: hire-charges.txt @ The money goes into the blue tin +0 :: Thread, moth paper and biscuits.

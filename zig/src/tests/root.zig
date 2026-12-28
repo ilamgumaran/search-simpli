@@ -79,6 +79,7 @@ pub const open_once_test = @import("open_once_test.zig");
 pub const status_counts_test = @import("status_counts_test.zig");
 // S6-T78: the calls right after an open.
 pub const first_calls_test = @import("first_calls_test.zig");
+pub const kept_counts_test = @import("kept_counts_test.zig");
 pub const reload_test = @import("reload_test.zig");
 pub const both_view_test = @import("core").both_view_test;
 pub const field_warnings_test = @import("interfaces").field_warnings_test;
@@ -202,4 +203,5 @@ test "load every engine module test suite" {
     _ = open_once_test;
     _ = status_counts_test;
     _ = first_calls_test;
+    _ = kept_counts_test;
 }
