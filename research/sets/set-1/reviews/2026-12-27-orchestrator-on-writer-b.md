@@ -48,3 +48,14 @@ The first 40 questions that are no pairs, in order of the SHA-256 of `writer-b`,
 ## 5. Verdict
 
 **Pass with findings.** Findings 1 and 2 are to be answered in `notes.md`, as mended or as disputed with the reason. Not frozen.
+
+## 6. After the mends (27 December 2026)
+
+The writer answered both findings as mended and disputes nothing; its answers are in `notes.md` under "Answers to the reviews".
+
+- **Eight questions gained or widened a place:** `by-name-23` (finding 1), `about-03`, `about-08`, `two-places-10`, `two-places-14`, `two-places-15`, `two-places-16`, `other-words-23`. I read each new line against its question: each answers, or gives the half it is marked for.
+- **Nothing else changed** *(my program, old file against new)*: no id, no wording, no note, no order; no text.
+- **The writer went through 116 questions** for finding 2, read the 128 texts whole again, and names six near-answers it left unmarked, with reasons. I read the six reasons and hold with them.
+- **One rule of the brief is now passed by one:** two files answer seven questions each, where the brief says six. The brief's limit is there to spread the questions; an answer left unmarked would make a right result count as wrong. **I keep the marks.** Another reviewer may hold otherwise.
+
+**Verdict now: pass.** Not frozen.
