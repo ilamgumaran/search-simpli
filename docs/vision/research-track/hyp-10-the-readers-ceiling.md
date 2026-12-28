@@ -575,7 +575,7 @@ Points 11 to 13 of [What C0 must hold](#what-c0-must-hold), and one sentence und
 
 ## The reader's model changed, 28 December 2026
 
-Added before any counted case exists; none has been asked of any model. It changes the model's row under [The reader](#the-reader) and the sentences that name the model's size. It goes beyond [what may be changed after the first try](#what-may-be-changed-after-the-first-try-and-until-when), which speaks of the harness's side. **It is the maintainer's word** of 28 December 2026: "yes to the two downloads, the 4B model". The model, its size and that it runs here are his ([the choices](#the-choices-and-why)). The 4-billion model is the nearer to what a phone or a small home device can hold.
+Added before any counted case exists; none has been asked of any model. It changes the model's row under [The reader](#the-reader) and the sentences that name the model's size. It goes beyond [what may be changed after the first try](#before-anything-counts), which speaks of the harness's side. **It is the maintainer's word** of 28 December 2026: "yes to the two downloads, the 4B model". The model, its size and that it runs here are his ([the choices](#the-choices-and-why)). The 4-billion model is the nearer to what a phone or a small home device can hold.
 
 **Named before,** in the row as registered on 27 December:
 
