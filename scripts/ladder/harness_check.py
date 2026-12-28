@@ -342,4 +342,4 @@ def gates_at_zero(checks: list, plan_compared: int = 0, plan_differs: list = (),
     return out
 
 
-KIND_ORDER = list(hc.KINDS)
+KIND_ORDER = list(hc.KINDS) + list(hc.FACT_KINDS)

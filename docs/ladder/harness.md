@@ -125,6 +125,10 @@ before it and the highest footprint. The report also says for each way whether t
   are named for witnesses (*both witnesses found*, *a witness found*, *no witness found*). A kind of two different
   facts needs both: *all facts found*, *some facts found*, *no fact found*. The report says in one line which kinds
   are of which sort.
+- **The kinds of two different facts** (`--two-facts`) are reported and not gated: they are left out of "expected
+  place missing" and out of "both places". A gate on them is the maintainer's. Their answers are still held by the other
+  gates (citations, rights, the exact plan). The kind with a fact in no file has one place: its figures say whether the
+  **present** fact was found, and the load counts it under *all places found* when it was.
 - **Both places in the first ten:** of the answers to questions of one fact in two places, how many held both. A figure.
 - **Places found and the lower-ranked place:** counted over the 50 results that `check` keeps for each question no label
   guards, at 1, 3, 10, 20, 30 and 50, for each way. The second table gives the rank of the place found later, with

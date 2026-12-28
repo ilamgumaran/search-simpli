@@ -145,7 +145,7 @@ def settings_from(args) -> dict:
     if bool(args.index_ratio) != bool(args.ratio_measured_at):
         raise common.Refused("--index-ratio and --ratio-measured-at go together: a ratio is a measured one")
     return {"stage": args.stage, "way": args.way, "seed": args.seed, "rare_share": args.rare_share,
-            "scale": args.scale, "vocabulary": args.vocabulary,
+            "scale": args.scale, "vocabulary": args.vocabulary, "two_facts": args.two_facts,
             "target_bytes": common.stage_bytes(args.stage, args.scale),
             "searchd": str(searchd), "lib": str(lib), "searchd_sha256": hs.mb.sha256_file(searchd),
             "lib_sha256": hs.mb.sha256_file(lib), "batch_bytes": args.batch_bytes,
@@ -166,7 +166,7 @@ def step_corpus(args, root: Path, run_dir: Path) -> None:
     _refuse_output(run_dir, "settings.json", "corpus.json")
     _save(run_dir, "settings", settings)
     _read_settings[str(run_dir)] = _digest(run_dir)
-    name = gen_corpus.default_name(args.stage, args.seed, args.rare_share)
+    name = gen_corpus.default_name(args.stage, args.seed, args.rare_share, args.two_facts)
     top = root / name
     record = {"name": name, "made": False}
     if top.exists():
@@ -174,13 +174,13 @@ def step_corpus(args, root: Path, run_dir: Path) -> None:
             header = json.loads(handle.readline())
         wanted = {"seed": args.seed, "scale": args.scale, "target_bytes": settings["target_bytes"],
                   "track_shares": gen_corpus.track_shares(args.rare_share),
-                  "generator_version": gen_corpus.GENERATOR_VERSION}
+                  "generator_version": gen_corpus.generator_version(args.two_facts)}
         other = [k for k, v in wanted.items() if header.get(k) != v]
         if other:
             raise common.Refused("the corpus found at %s differs in %s" % (name, ", ".join(other)))
     else:
         made = gen_corpus.make_stage(root, settings["target_bytes"], name, args.seed, args.scale, args.rare_share,
-                                     vocabulary=args.vocabulary)
+                                     vocabulary=args.vocabulary, two_facts=args.two_facts)
         record.update({"made": True, "report": made})
     corpus = hc.read(top / "manifest.jsonl", top / "needles.jsonl")
     record.update({"manifest_sha256": corpus.manifest_sha256, "needles_sha256": corpus.needles_sha256})
@@ -628,7 +628,8 @@ def assemble(root: Path, runs: list, not_run: dict = None) -> dict:
     builds, commands = [], []
     for step in STEPS[:-1]:
         commands.append("python3 scripts/ladder/harness_stage.py %s --root LADDER_ROOT --run RUN%s" % (
-            step, " --stage %s --way WAY --searchd SEARCHD --lib LIBRARY" % stage if step == "corpus" else ""))
+            step, " --stage %s --way WAY --searchd SEARCHD --lib LIBRARY%s"
+            % (stage, " --two-facts" if settings.get("two_facts") else "") if step == "corpus" else ""))
     commands.append("python3 scripts/ladder/harness_stage.py report --root LADDER_ROOT --run %s%s" % (
         primary["name"], " --with " + " ".join(r["name"] for r in runs[1:]) if len(runs) > 1 else ""))
     loads, load_rows, found, controls_by_way, memory, ratios = [], [], {}, {}, {}, {}
@@ -763,6 +764,7 @@ def parser() -> argparse.ArgumentParser:
     setup.add_argument("--way", choices=("a", "b", "c"))
     setup.add_argument("--searchd", type=Path)
     setup.add_argument("--lib", type=Path)
+    setup.add_argument("--two-facts", action="store_true", help="plant the kinds of two different facts too")
     setup.add_argument("--seed", type=int, default=gen_corpus.SEED)
     setup.add_argument("--rare-share", type=float, default=gen_corpus.RARE_SHARE)
     setup.add_argument("--scale", type=int, default=1, help="divide all sizes (tests only)")

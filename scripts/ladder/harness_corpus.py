@@ -26,8 +26,9 @@ PLACE = {"path": "path", "first_line": "first_line", "last_line": "last_line",
          "first_byte": "first_byte", "last_byte": "last_byte"}
 ELIGIBLE = "eligible"  # the value of `status` for a file that should be indexed; any other value is the reason
 KINDS = ("identifier", "name", "two_files", "changed", "unanswerable", "filename_only", "labelled")
-# Kinds of two different facts, both needed (none yet). The other kinds of two places state one fact twice.
-FACT_KINDS = ()
+# Kinds of two different facts, both needed, planted only when asked for. In the last, one of the two is in no file.
+# The other kinds of two places state one fact twice.
+FACT_KINDS = ("two_facts_one_name", "two_facts_two_names", "two_facts_one_missing")
 STAGE_BYTES = dict(common.STAGES)
 
 

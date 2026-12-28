@@ -200,6 +200,23 @@ corpus are in git by the maintainer's word: held out, not blind.
 | `filename_only` | said by a file's name alone; its place has lines and bytes 0 |
 | `labelled` | in a restricted file |
 
+### Two different facts, when asked for
+
+`--two-facts` (to `gen_corpus.py`, or to the `corpus` step) plants three more kinds. Without it the corpus is byte for
+byte what it was; with it the corpus is another one, in a folder of its own (`<stage>-seed<seed>-twofacts`), with
+`two_facts` and the version `ladder-corpus-1-two-facts` in its header.
+
+| Kind | What is planted | What the question needs |
+|---|---|---|
+| `two_facts_one_name` | a ferry's pier in one file, its captain in another | both |
+| `two_facts_two_names` | who mends a clock in one file, who tends an orchard in another | both |
+| `two_facts_one_missing` | who is the miller of a mill; who replaced its water wheel is in **no** file, though the words stand in lines about other names | the one that is there; the other cannot be found |
+
+The same wording stands about other names, in the group's own files and in every other group. Such a needle has an
+empty `answer` and a list `facts`, each `{"id", "subject", "words", "answer"}` (a fact in no file has `"missing": true`
+and no answer); each place says in `fact` which it states, and `seen_in` of the missing kind lists a line with its
+words. These kinds are reported and are in no gate of their own (see [`harness.md`](harness.md)).
+
 A group of these is planted every 5 MB at first and then every twentieth of
 the way so far, so each stage has needles near its start and near its end.
 
@@ -209,6 +226,8 @@ the way so far, so each stage has needles near its start and near its end.
 nought: a missing or unlisted file, a wrong size or digest, bytes repeated
 without being declared, a control counted as eligible, a wrong stage, too few
 eligible bytes, a needle whose lines do not hold its answer, a needle whose
-stage is too small, a bad place, a missing word or a wrong label. It compares
+stage is too small, a bad place, a missing word or a wrong label; for a needle of two facts, also facts and places that
+do not agree, a place that holds the other fact's answer, and a missing fact that some file states (a line with its
+subject and all its words). It compares
 files with the manifest; a manifest and files changed together to agree are
 caught only where a rule above is broken.

@@ -21,6 +21,10 @@ never on the target, so a smaller stage is the first files of a larger one. A
 file that would cross a stage boundary is cut there, at the same byte whatever
 the target, so each stage holds exactly its size of eligible text.
 
+**Two different facts** (`--two-facts`, off unless asked for; S9-T31). Each group also plants facts for three kinds
+of question that need two facts. Without the option the bytes are as before; with it the corpus is another one, in a
+folder of its own (`-twofacts`), and its header says so.
+
 **Memory.** One file's text is held at a time (the word table is made once).
 The same seed and version give the same bytes. Standard library only.
 """
@@ -44,6 +48,7 @@ import common  # noqa: E402
 from gen_prose_corpus import TOPICS, build_vocabulary as english_forms, wrap  # noqa: E402
 
 GENERATOR_VERSION = "ladder-corpus-1"
+TWO_FACTS_SUFFIX = "-two-facts"  # added to the version of a corpus with the kinds of two different facts
 SEED = 20261227
 RARE_SHARE = 0.10
 TRACK_SHARES = {"natural": 0.90, "rare": RARE_SHARE}
@@ -74,6 +79,10 @@ GROUP_FILE_MAX = 2 * NOTE_MEDIAN  # no larger file lies inside a group, so that 
 ROLE_GAP = 3  # every third file of a group holds a planted line
 ROLES = ("identifier", "name", "two_a", "changed_old", "unanswerable_a", "filename_only",
          "labelled", "two_b", "unanswerable_b", "changed_new", "distractor_a", "distractor_b")
+# The further files of a group with `two_facts`: two of one name, two of two names, the present fact of the pair whose
+# other fact no file states, and two that say the same wording about other names.
+TWO_FACT_ROLES = ("one_a", "names_a", "missing_a", "one_b", "names_b", "facts_distractor_a", "facts_distractor_b")
+FACT_NAMES = 200_000  # the names of these facts, far from those of the other facts
 
 CONSONANTS = "bdfgklmnprstvz"  # the tail words
 RESERVED = "qxjwh"  # names of planted facts only, so they occur nowhere else
@@ -146,7 +155,9 @@ class Spec:
 
 
 class Generator:
-    def __init__(self, seed: int, scale: int = 1, vocabulary: int = 0, rare_share: float = RARE_SHARE):
+    def __init__(self, seed: int, scale: int = 1, vocabulary: int = 0, rare_share: float = RARE_SHARE,
+                 two_facts: bool = False):
+        self.two_facts = two_facts
         self.seed = seed
         self.rare_share = rare_share
         self.scale = scale
@@ -335,6 +346,32 @@ class Group:
             "distractor_b": [f"A keeper visited the {place} lighthouse; the {festival} festival was mentioned."],
         }
         self.filename = f"{shelf.lower()}-shelf-{f['number']}-sealed.txt"
+        if gen.two_facts:
+            self.plant_two_facts()
+
+    def plant_two_facts(self) -> None:
+        """The lines of the facts of the three kinds, and the same wording about other names. Their names are not
+        those of the other facts, and no draw of the group's other facts is moved."""
+        n = [needle_name(FACT_NAMES + self.number * 32 + slot) for slot in range(32)]
+        person = lambda a, b: f"{n[a]} {n[b]}"  # noqa: E731
+        ferry, pier, mill, clock, orchard = n[0], n[1], n[2], n[3], n[4]
+        captain, mender, tender, miller = person(5, 6), person(7, 8), person(9, 10), person(11, 12)
+        self.two = dict(ferry=ferry, mill=mill, clock=clock, orchard=orchard)
+        self.two_answers = dict(pier=pier, captain=captain, mender=mender, tender=tender, miller=miller)
+        self.queue += list(TWO_FACT_ROLES)
+        self.lines.update({
+            "one_a": [f"The {ferry} ferry leaves from the {pier} pier."],
+            "one_b": [f"{captain} is the captain of the {ferry} ferry."],
+            "names_a": [f"{mender} mends the {clock} clock."],
+            "names_b": [f"{tender} tends the {orchard} orchard."],
+            "missing_a": [f"{miller} is the miller of the {mill} mill."],
+            "facts_distractor_a": [f"The {n[13]} ferry leaves from the {n[14]} pier.",
+                                   f"{person(15, 16)} mends the {n[17]} clock.",
+                                   f"{person(18, 19)} replaced the water wheel of the {n[20]} mill."],
+            "facts_distractor_b": [f"{person(21, 22)} is the captain of the {n[23]} ferry.",
+                                   f"{person(24, 25)} tends the {n[26]} orchard.",
+                                   f"{person(27, 28)} is the miller of the {n[29]} mill."],
+        })
 
     def record(self, role: str, spec: Spec, data: bytes, end: int) -> None:
         """Where the role's line lies in the file, or the file itself for a fact
@@ -381,7 +418,42 @@ class Group:
             ["filename_only"], self.filename[:-4])
         add("labelled", f"What is the combination of the {f['vault']} vault?", ["labelled"], f["combination"],
             asker={"labels": [LABEL]})
+        if self.gen.two_facts:
+            out += self.two_fact_needles()
         return out
+
+    def two_fact_needles(self) -> list:
+        t, a = self.two, self.two_answers
+
+        def fact(identity, subject, words, answer):
+            return {"id": identity, "subject": subject, "words": words, "answer": answer}
+
+        def made(kind, question, facts, roles, seen=()):
+            used = [(one["id"], p) for one, role in zip(facts, roles) for p in self.places[role]]
+            others = [p for role in seen for p in self.places[role]]
+            row = {"id": f"n{self.number:05d}-{kind}", "kind": kind, "question": question,
+                   "places": [dict(place(p), fact=identity) for identity, p in used],
+                   "stage": common.stage_of(max(p[5] for p in [p for _, p in used] + others), self.gen.scale),
+                   "answer": "", "facts": facts}
+            if seen:
+                row["seen_in"] = [place(p) for p in others]
+            return row
+
+        return [
+            made("two_facts_one_name",
+                 f"Which pier does the {t['ferry']} ferry leave from and who is the captain of the {t['ferry']} ferry?",
+                 [fact("a", t["ferry"], ["pier", "leaves"], a["pier"]),
+                  fact("b", t["ferry"], ["captain"], a["captain"])], ["one_a", "one_b"]),
+            made("two_facts_two_names",
+                 f"Who mends the {t['clock']} clock and who tends the {t['orchard']} orchard?",
+                 [fact("a", t["clock"], ["mends", "clock"], a["mender"]),
+                  fact("b", t["orchard"], ["tends", "orchard"], a["tender"])], ["names_a", "names_b"]),
+            made("two_facts_one_missing",
+                 f"Who is the miller of the {t['mill']} mill and who replaced the water wheel of the {t['mill']} mill?",
+                 [fact("a", t["mill"], ["miller"], a["miller"]),
+                  dict(fact("b", t["mill"], ["replaced", "water", "wheel"], ""), missing=True)], ["missing_a"],
+                 seen=["facts_distractor_a"]),
+        ]
 
 
 def place(found) -> dict:
@@ -438,14 +510,18 @@ def check_rare_share(rare_share: float) -> None:
         raise common.Refused("the rare share is 0 or more and below 1")
 
 
-def default_name(stage_or_bytes, seed: int, rare_share: float = RARE_SHARE) -> str:
+def default_name(stage_or_bytes, seed: int, rare_share: float = RARE_SHARE, two_facts: bool = False) -> str:
     """The corpus's folder under the root; the share is named only when it is not a tenth."""
     share = "" if rare_share == RARE_SHARE else f"-rare{rare_share:g}"
-    return f"{stage_or_bytes}-seed{seed}{share}"
+    return f"{stage_or_bytes}-seed{seed}{share}{'-twofacts' if two_facts else ''}"
+
+
+def generator_version(two_facts: bool = False) -> str:
+    return GENERATOR_VERSION + (TWO_FACTS_SUFFIX if two_facts else "")
 
 
 def generate(out: Path, target: int, seed: int = SEED, scale: int = 1, commit: str = "",
-             vocabulary: int = 0, rare_share: float = RARE_SHARE) -> dict:
+             vocabulary: int = 0, rare_share: float = RARE_SHARE, two_facts: bool = False) -> dict:
     """Write `out/corpus`, `out/manifest.jsonl` and `out/needles.jsonl` for
     `target` bytes of eligible text. `scale` divides the stages, the large files
     and the spacing of the planted facts (tests only). `out` must not exist."""
@@ -455,7 +531,7 @@ def generate(out: Path, target: int, seed: int = SEED, scale: int = 1, commit: s
     if out.exists():
         raise common.Refused(f"{out.name} exists already; nothing is written over")
     check_rare_share(rare_share)
-    gen = Generator(seed, scale, vocabulary, rare_share)
+    gen = Generator(seed, scale, vocabulary, rare_share, two_facts)
     corpus = out / "corpus"
     corpus.mkdir(parents=True)
     folders = set()
@@ -470,17 +546,19 @@ def generate(out: Path, target: int, seed: int = SEED, scale: int = 1, commit: s
         if mode is not None:
             os.chmod(full, mode)
 
-    header = {"record": "header", "generator_version": GENERATOR_VERSION, "seed": seed,
+    header = {"record": "header", "generator_version": generator_version(two_facts), "seed": seed,
               "track_shares": track_shares(rare_share), "commit": commit or current_commit(), "scale": scale,
               "python_version": platform.python_version(),
               "target_bytes": target, "max_file_bytes": common.MAX_FILE_BYTES // scale,
               "stages": {name: size // scale for name, size in common.STAGES}}
+    if two_facts:
+        header["two_facts"] = True
     boundaries = [size // scale for _, size in common.STAGES]
     totals = {"natural": 0, "rare": 0}
     total, index, files, needle_count, control_bytes = 0, 0, 0, 0, 0
     next_large, next_huge = LARGE_FIRST // scale, HUGE_FIRST // scale
     group_at, group_number, group, gap = GROUP_FIRST // scale, 0, None, 0
-    room = GROUP_ROOM // gen.small
+    room = GROUP_ROOM // gen.small * (2 if two_facts else 1)  # a group with more files needs more room
     recent = deque(maxlen=400)  # specs of plain files, for the duplicates
 
     with open(out / "manifest.jsonl", "x", encoding="ascii") as manifest, \
@@ -580,13 +658,14 @@ def generate(out: Path, target: int, seed: int = SEED, scale: int = 1, commit: s
 
 
 def make_stage(root: Path, target: int, name: str, seed: int = SEED, scale: int = 1,
-               rare_share: float = RARE_SHARE, commit: str = "", vocabulary: int = 0) -> dict:
+               rare_share: float = RARE_SHARE, commit: str = "", vocabulary: int = 0,
+               two_facts: bool = False) -> dict:
     """Write the corpus `<root>/<name>` if rule L4 lets it, and record it in the ledger."""
     common.require_marker(root)
     need = int(target * 1.15) + 12 * common.MB
     common.check_start(root, need, need)
     started = time.monotonic()
-    report = generate(root / name, target, seed, scale, commit, vocabulary, rare_share)
+    report = generate(root / name, target, seed, scale, commit, vocabulary, rare_share, two_facts)
     report["seconds"] = round(time.monotonic() - started, 1)
     common.ledger_add(root, f"corpus {name}", report["bytes_written"])
     return report
@@ -601,6 +680,7 @@ def main(argv=None) -> int:
     parser.add_argument("--seed", type=int, default=SEED)
     parser.add_argument("--scale", type=int, default=1, help="divide all sizes (tests only)")
     parser.add_argument("--rare-share", type=float, default=RARE_SHARE, help="share of bytes of rare words")
+    parser.add_argument("--two-facts", action="store_true", help="also plant the kinds of two different facts")
     parser.add_argument("--name", help="folder under the root (default <stage>-seed<seed>)")
     args = parser.parse_args(argv)
     try:
@@ -612,10 +692,10 @@ def main(argv=None) -> int:
         common.require_marker(root)
         target = common.stage_bytes(args.stage, args.scale) if args.stage else args.target_bytes
         check_rare_share(args.rare_share)
-        name = args.name or default_name(args.stage or target, args.seed, args.rare_share)
+        name = args.name or default_name(args.stage or target, args.seed, args.rare_share, args.two_facts)
         if Path(name).name != name:
             raise common.Refused("--name is one folder name")
-        report = make_stage(root, target, name, args.seed, args.scale, args.rare_share)
+        report = make_stage(root, target, name, args.seed, args.scale, args.rare_share, two_facts=args.two_facts)
     except common.Refused as refusal:
         print(f"gen_corpus: {refusal}", file=sys.stderr)
         return 2
