@@ -1,0 +1,4250 @@
+{
+  "set": "writer-b",
+  "questions": [
+    {
+      "id": "same-words-01",
+      "kind": "same-words",
+      "question": "Which rope is the practice rope for the rope test, the blue one or the white one?",
+      "answers": [
+        {
+          "path": "ferry/crew/rope-test-passes.txt",
+          "start_line": 19,
+          "end_line": 20
+        }
+      ],
+      "note": "Says that the practice rope is the blue one."
+    },
+    {
+      "id": "same-words-02",
+      "kind": "same-words",
+      "question": "Which wood did Dov use to replace the two soft planks of the boat?",
+      "answers": [
+        {
+          "path": "ferry/minutes/2023-02-06.md",
+          "start_line": 15,
+          "end_line": 16
+        }
+      ],
+      "note": "Larch."
+    },
+    {
+      "id": "same-words-03",
+      "kind": "same-words",
+      "question": "card machine tried on the ferry in 2021, what became of it",
+      "answers": [
+        {
+          "path": "ferry/crew/crew-handbook.md",
+          "start_line": 91,
+          "end_line": 91
+        }
+      ],
+      "note": "It fell in the river."
+    },
+    {
+      "id": "same-words-04",
+      "kind": "same-words",
+      "question": "Who from the Players signed for the cloaks and the thunder sheet?",
+      "answers": [
+        {
+          "path": "theatre/bookings/dunmarsh-out.txt",
+          "start_line": 15,
+          "end_line": 15
+        }
+      ],
+      "note": "Aldous Trimm."
+    },
+    {
+      "id": "same-words-05",
+      "kind": "same-words",
+      "question": "Who plays the drowning man in the crew's drill?",
+      "answers": [
+        {
+          "path": "ferry/crew/crew-handbook.md",
+          "start_line": 144,
+          "end_line": 145
+        }
+      ],
+      "note": "Names Dov as the drowning man."
+    },
+    {
+      "id": "same-words-06",
+      "kind": "same-words",
+      "question": "Where did the Constance come to rest after the cable parted in 1958?",
+      "answers": [
+        {
+          "path": "ferry/old-papers/history.md",
+          "start_line": 52,
+          "end_line": 55
+        },
+        {
+          "path": "ferry/old-papers/wilf-interview.md",
+          "start_line": 63,
+          "end_line": 65
+        }
+      ],
+      "note": "A water meadow below Sallowby; the interview says so too."
+    },
+    {
+      "id": "same-words-07",
+      "kind": "same-words",
+      "question": "Who was the first chair of the ferry trust?",
+      "answers": [
+        {
+          "path": "ferry/old-papers/history.md",
+          "start_line": 78,
+          "end_line": 79
+        }
+      ],
+      "note": "Dorothea Finch, until 1996."
+    },
+    {
+      "id": "same-words-08",
+      "kind": "same-words",
+      "question": "Which way up are the brushes hung after washing?",
+      "answers": [
+        {
+          "path": "theatre/workshop/paint-no.md",
+          "start_line": 20,
+          "end_line": 20
+        }
+      ],
+      "note": "With the hair down."
+    },
+    {
+      "id": "same-words-09",
+      "kind": "same-words",
+      "question": "What did the diver find on the bed of the river in April 2023?",
+      "answers": [
+        {
+          "path": "ferry/cable-and-winch/cable-report-2023.md",
+          "start_line": 63,
+          "end_line": 66
+        },
+        {
+          "path": "ferry/old-papers/history.md",
+          "start_line": 33,
+          "end_line": 34
+        }
+      ],
+      "note": "Squared stones in a row, with iron rings."
+    },
+    {
+      "id": "same-words-10",
+      "kind": "same-words",
+      "question": "Where is the spare key of the van kept?",
+      "answers": [
+        {
+          "path": "theatre/tour-2024/van.md",
+          "start_line": 21,
+          "end_line": 21
+        }
+      ],
+      "note": "In the clock in the workshop."
+    },
+    {
+      "id": "same-words-11",
+      "kind": "same-words",
+      "question": "name of the theatre van",
+      "answers": [
+        {
+          "path": "theatre/tour-2024/van.md",
+          "start_line": 7,
+          "end_line": 8
+        }
+      ],
+      "note": "Hortense."
+    },
+    {
+      "id": "same-words-12",
+      "kind": "same-words",
+      "question": "What is the new boiler in the Ropehouse called?",
+      "answers": [
+        {
+          "path": "ropehouse/boiler.md",
+          "start_line": 5,
+          "end_line": 6
+        }
+      ],
+      "note": "Agatha."
+    },
+    {
+      "id": "same-words-13",
+      "kind": "same-words",
+      "question": "What does Linnet play for the ticking of the goose?",
+      "answers": [
+        {
+          "path": "theatre/shows/goose-first-half.md",
+          "start_line": 16,
+          "end_line": 16
+        },
+        {
+          "path": "theatre/odds/music.md",
+          "start_line": 12,
+          "end_line": 12
+        }
+      ],
+      "note": "Wooden blocks; her own page adds the typewriter."
+    },
+    {
+      "id": "same-words-14",
+      "kind": "same-words",
+      "question": "In the owl play, what colour is Pim's cap?",
+      "answers": [
+        {
+          "path": "theatre/shows/owl-outline.md",
+          "start_line": 81,
+          "end_line": 81
+        }
+      ],
+      "note": "Red."
+    },
+    {
+      "id": "same-words-15",
+      "kind": "same-words",
+      "question": "Which string of the owl is made of silk?",
+      "answers": [
+        {
+          "path": "theatre/shows/owl-outline.md",
+          "start_line": 132,
+          "end_line": 133
+        }
+      ],
+      "note": "The one on the left wing."
+    },
+    {
+      "id": "same-words-16",
+      "kind": "same-words",
+      "question": "Who dyed the river cloth for the theatre?",
+      "answers": [
+        {
+          "path": "theatre/shows/owl-outline.md",
+          "start_line": 78,
+          "end_line": 78
+        }
+      ],
+      "note": "Petra, in three baths."
+    },
+    {
+      "id": "same-words-17",
+      "kind": "same-words",
+      "question": "Which wood does Bram use for carving a head?",
+      "answers": [
+        {
+          "path": "theatre/workshop/carving-heads.md",
+          "start_line": 5,
+          "end_line": 6
+        }
+      ],
+      "note": "Lime, with the reasons against pear and pine."
+    },
+    {
+      "id": "same-words-18",
+      "kind": "same-words",
+      "question": "thread for stringing a marionette, which kind and size",
+      "answers": [
+        {
+          "path": "theatre/workshop/stringing.md",
+          "start_line": 15,
+          "end_line": 15
+        }
+      ],
+      "note": "Black linen, size 18, waxed."
+    },
+    {
+      "id": "same-words-19",
+      "kind": "same-words",
+      "question": "the badger's new nose in March 2024",
+      "answers": [
+        {
+          "path": "theatre/workshop/repairs-2024.txt",
+          "start_line": 9,
+          "end_line": 9
+        }
+      ],
+      "note": "A coat button from Ilse's tin."
+    },
+    {
+      "id": "same-words-20",
+      "kind": "same-words",
+      "question": "Who is Ruben, the boy from the tour?",
+      "answers": [
+        {
+          "path": "theatre/tour-2023/diary.md",
+          "start_line": 49,
+          "end_line": 50
+        },
+        {
+          "path": "theatre/tour-2023/diary.md",
+          "start_line": 53,
+          "end_line": 54
+        }
+      ],
+      "note": "He held the torch at Hackle Top and wants to join."
+    },
+    {
+      "id": "same-words-21",
+      "kind": "same-words",
+      "question": "Which tin of grease is for the winch and which for the ramp hinges?",
+      "answers": [
+        {
+          "path": "ferry/cable-and-winch/winch-grease.md",
+          "start_line": 17,
+          "end_line": 17
+        }
+      ],
+      "note": "Yellow for the winch, black for the hinges."
+    },
+    {
+      "id": "same-words-22",
+      "kind": "same-words",
+      "question": "three short blasts on the whistle",
+      "answers": [
+        {
+          "path": "ferry/crew/whistle-signals.txt",
+          "start_line": 7,
+          "end_line": 7
+        },
+        {
+          "path": "ferry/crew/whistle-signals.txt",
+          "start_line": 14,
+          "end_line": 14
+        }
+      ],
+      "note": "Stop winding, now."
+    },
+    {
+      "id": "same-words-23",
+      "kind": "same-words",
+      "question": "Which costume can only be had by someone who has worn it before?",
+      "answers": [
+        {
+          "path": "theatre/wardrobe/lending.md",
+          "start_line": 16,
+          "end_line": 16
+        }
+      ],
+      "note": "The bear."
+    },
+    {
+      "id": "same-words-24",
+      "kind": "same-words",
+      "question": "Does the theatre lend out beards?",
+      "answers": [
+        {
+          "path": "theatre/wardrobe/lending.md",
+          "start_line": 10,
+          "end_line": 10
+        }
+      ],
+      "note": "No."
+    },
+    {
+      "id": "same-words-25",
+      "kind": "same-words",
+      "question": "Where do the moths in the wardrobe come from?",
+      "answers": [
+        {
+          "path": "theatre/wardrobe/petra-notes.md",
+          "start_line": 10,
+          "end_line": 10
+        }
+      ],
+      "note": "From the felt under the piano."
+    },
+    {
+      "id": "same-words-26",
+      "kind": "same-words",
+      "question": "What is the Black Book of the seed library?",
+      "answers": [
+        {
+          "path": "seeds/catalogue/library-guide.md",
+          "start_line": 77,
+          "end_line": 79
+        }
+      ],
+      "note": "The book of stories about what went wrong."
+    },
+    {
+      "id": "same-words-27",
+      "kind": "same-words",
+      "question": "small bag in each seed tin against the damp, what is in it",
+      "answers": [
+        {
+          "path": "seeds/catalogue/library-guide.md",
+          "start_line": 116,
+          "end_line": 116
+        }
+      ],
+      "note": "Dry rice."
+    },
+    {
+      "id": "same-words-28",
+      "kind": "same-words",
+      "question": "Who got the swarm that came out of hive 1?",
+      "answers": [
+        {
+          "path": "orchard/bees/yusra-2023-24.txt",
+          "start_line": 6,
+          "end_line": 7
+        }
+      ],
+      "note": "It was given to the school."
+    },
+    {
+      "id": "same-words-29",
+      "kind": "same-words",
+      "question": "Which bean is sown by every class of the school?",
+      "answers": [
+        {
+          "path": "seeds/catalogue/beans.txt",
+          "start_line": 10,
+          "end_line": 10
+        },
+        {
+          "path": "seeds/catalogue/library-guide.md",
+          "start_line": 141,
+          "end_line": 142
+        }
+      ],
+      "note": "Schoolroom, number B6; the guide says the same by its number."
+    },
+    {
+      "id": "same-words-30",
+      "kind": "same-words",
+      "question": "Which tomato is ripe in December?",
+      "answers": [
+        {
+          "path": "seeds/catalogue/tomatoes.txt",
+          "start_line": 10,
+          "end_line": 10
+        }
+      ],
+      "note": "Winter Window."
+    },
+    {
+      "id": "same-words-31",
+      "kind": "same-words",
+      "question": "Who keeps the green book of the orchard?",
+      "answers": [
+        {
+          "path": "orchard/plans/plan-2020.md",
+          "start_line": 165,
+          "end_line": 165
+        }
+      ],
+      "note": "Settled at the meeting: Nell."
+    },
+    {
+      "id": "same-words-32",
+      "kind": "same-words",
+      "question": "Where does the Tall Harry stand?",
+      "answers": [
+        {
+          "path": "orchard/trees/tree-map.txt",
+          "start_line": 19,
+          "end_line": 19
+        },
+        {
+          "path": "orchard/trees/nell-letter.md",
+          "start_line": 15,
+          "end_line": 15
+        }
+      ],
+      "note": "Behind the hut."
+    },
+    {
+      "id": "same-words-33",
+      "kind": "same-words",
+      "question": "pear grafted by Josiah Hobbin, on to what",
+      "answers": [
+        {
+          "path": "orchard/plans/plan-2020.md",
+          "start_line": 125,
+          "end_line": 126
+        }
+      ],
+      "note": "On to a hawthorn beside the ditch."
+    },
+    {
+      "id": "same-words-34",
+      "kind": "same-words",
+      "question": "Where are the sacks of pellets for the boiler?",
+      "answers": [
+        {
+          "path": "ropehouse/boiler.md",
+          "start_line": 14,
+          "end_line": 14
+        }
+      ],
+      "note": "In the lean-to."
+    },
+    {
+      "id": "same-words-35",
+      "kind": "same-words",
+      "question": "What did the goat eat on the ferry?",
+      "answers": [
+        {
+          "path": "ferry/letters/bicycle-complaint.md",
+          "start_line": 6,
+          "end_line": 6
+        }
+      ],
+      "note": "The left-hand grip of a handlebar."
+    },
+    {
+      "id": "same-words-36",
+      "kind": "same-words",
+      "question": "To whom does the goat from the ferry belong?",
+      "answers": [
+        {
+          "path": "ferry/letters/bicycle-reply.md",
+          "start_line": 14,
+          "end_line": 14
+        }
+      ],
+      "note": "Mrs Stamper."
+    },
+    {
+      "id": "same-words-37",
+      "kind": "same-words",
+      "question": "Where do Dov's boards for the doors stand when there is no flood?",
+      "answers": [
+        {
+          "path": "ropehouse/flood-report.md",
+          "start_line": 126,
+          "end_line": 127
+        }
+      ],
+      "note": "Behind the piano."
+    },
+    {
+      "id": "same-words-38",
+      "kind": "same-words",
+      "question": "where is the stopcock in the Ropehouse",
+      "answers": [
+        {
+          "path": "ropehouse/room-too-cold.md",
+          "start_line": 18,
+          "end_line": 18
+        }
+      ],
+      "note": "Under the stairs behind the brooms."
+    },
+    {
+      "id": "same-words-39",
+      "kind": "same-words",
+      "question": "Who has a key to the yard door?",
+      "answers": [
+        {
+          "path": "ropehouse/keys.txt",
+          "start_line": 5,
+          "end_line": 5
+        }
+      ],
+      "note": "Bram and Dov."
+    },
+    {
+      "id": "same-words-40",
+      "kind": "same-words",
+      "question": "What was lifting the mooring post at Ostrey, when it was dug out?",
+      "answers": [
+        {
+          "path": "ferry/logs/incidents-2024.txt",
+          "start_line": 20,
+          "end_line": 20
+        }
+      ],
+      "note": "An ash root; the September minute only guesses."
+    },
+    {
+      "id": "same-words-41",
+      "kind": "same-words",
+      "question": "soup at the orchard work day in March 2024",
+      "answers": [
+        {
+          "path": "orchard/work-days/march-2024.md",
+          "start_line": 23,
+          "end_line": 23
+        }
+      ],
+      "note": "Leek and potato, by Hanne."
+    },
+    {
+      "id": "same-words-42",
+      "kind": "same-words",
+      "question": "Who had the longest peel in one piece at the apple festival?",
+      "answers": [
+        {
+          "path": "orchard/work-days/october-2023.md",
+          "start_line": 16,
+          "end_line": 17
+        }
+      ],
+      "note": "Agnes Thurl, 4.12 metres."
+    },
+    {
+      "id": "same-words-43",
+      "kind": "same-words",
+      "question": "Which compost bay is ready and may be taken away?",
+      "answers": [
+        {
+          "path": "orchard/work-days/compost-yes.txt",
+          "start_line": 14,
+          "end_line": 15
+        }
+      ],
+      "note": "The one on the right."
+    },
+    {
+      "id": "same-words-44",
+      "kind": "same-words",
+      "question": "Which apple is best for drying?",
+      "answers": [
+        {
+          "path": "orchard/trees/eat-soon.txt",
+          "start_line": 16,
+          "end_line": 17
+        }
+      ],
+      "note": "Butterbox, with how to do it."
+    },
+    {
+      "id": "same-words-45",
+      "kind": "same-words",
+      "question": "What did Barnaby Crake seal his grafts with?",
+      "answers": [
+        {
+          "path": "orchard/trees/nell-letter.md",
+          "start_line": 12,
+          "end_line": 13
+        }
+      ],
+      "note": "Beeswax and mutton fat."
+    },
+    {
+      "id": "same-words-46",
+      "kind": "same-words",
+      "question": "Which bus driver waits if the train is late?",
+      "answers": [
+        {
+          "path": "to-sort/bus-b.txt",
+          "start_line": 13,
+          "end_line": 13
+        }
+      ],
+      "note": "Osbert."
+    },
+    {
+      "id": "same-words-47",
+      "kind": "same-words",
+      "question": "Who will lead the orchard from January 2025?",
+      "answers": [
+        {
+          "path": "orchard/plans/plan-2024.md",
+          "start_line": 91,
+          "end_line": 92
+        }
+      ],
+      "note": "Yusra."
+    },
+    {
+      "id": "same-words-48",
+      "kind": "same-words",
+      "question": "picture on the children's stool by the seed cabinet",
+      "answers": [
+        {
+          "path": "new-folder-2/cabinet-b.md",
+          "start_line": 12,
+          "end_line": 12
+        }
+      ],
+      "note": "A mouse."
+    },
+    {
+      "id": "same-words-49",
+      "kind": "same-words",
+      "question": "Christmas present from the angling club to the ferry crew",
+      "answers": [
+        {
+          "path": "ferry/letters/anglers.md",
+          "start_line": 17,
+          "end_line": 17
+        }
+      ],
+      "note": "A smoked eel; the pruning card only hints at it."
+    },
+    {
+      "id": "same-words-50",
+      "kind": "same-words",
+      "question": "Who makes the fire baskets for the orchard?",
+      "answers": [
+        {
+          "path": "orchard/plans/plan-2024.md",
+          "start_line": 59,
+          "end_line": 59
+        }
+      ],
+      "note": "The smith at Sallowby."
+    },
+    {
+      "id": "same-words-51",
+      "kind": "same-words",
+      "question": "Which chair in the wardrobe does nobody like to sit down on?",
+      "answers": [
+        {
+          "path": "theatre/wardrobe/keepers-early.md",
+          "start_line": 14,
+          "end_line": 15
+        }
+      ],
+      "note": "The one with the green seat."
+    },
+    {
+      "id": "same-words-52",
+      "kind": "same-words",
+      "question": "drawer for Bernard, the marrow from Fennick",
+      "answers": [
+        {
+          "path": "seeds/swaps/from-fennick.txt",
+          "start_line": 18,
+          "end_line": 18
+        }
+      ],
+      "note": "The drawer with the letter M."
+    },
+    {
+      "id": "same-words-53",
+      "kind": "same-words",
+      "question": "Who gave the talk with slides on marrows at a swap day?",
+      "answers": [
+        {
+          "path": "seeds/swaps/swap-day-2023.md",
+          "start_line": 14,
+          "end_line": 15
+        }
+      ],
+      "note": "Mrs Udall from Fennick, in 2023."
+    },
+    {
+      "id": "same-words-54",
+      "kind": "same-words",
+      "question": "Where is there an old theatre curtain in use against hard frost?",
+      "answers": [
+        {
+          "path": "orchard/trees/keep-till-spring.txt",
+          "start_line": 17,
+          "end_line": 18
+        }
+      ],
+      "note": "Over the apples in the loft."
+    },
+    {
+      "id": "same-words-55",
+      "kind": "same-words",
+      "question": "Whose hat did Jory's heaving line go round?",
+      "answers": [
+        {
+          "path": "ferry/logs/incidents-2024.txt",
+          "start_line": 11,
+          "end_line": 12
+        }
+      ],
+      "note": "Tobin's."
+    },
+    {
+      "id": "same-words-56",
+      "kind": "same-words",
+      "question": "What did Hesper write on the lid of the soup pot?",
+      "answers": [
+        {
+          "path": "orchard/work-days/october-2023.md",
+          "start_line": 26,
+          "end_line": 26
+        }
+      ],
+      "note": "The costs, 11 pounds 40 for 23 people."
+    },
+    {
+      "id": "same-words-57",
+      "kind": "same-words",
+      "question": "chair number 17 from the Players, what is wrong with it",
+      "answers": [
+        {
+          "path": "theatre/bookings/dunmarsh-in.txt",
+          "start_line": 12,
+          "end_line": 12
+        }
+      ],
+      "note": "It pinches, and has a rag round it."
+    },
+    {
+      "id": "same-words-58",
+      "kind": "same-words",
+      "question": "Do we throw sand or salt on the ramp in frost?",
+      "answers": [
+        {
+          "path": "ferry/cable-and-winch/ramp-down.md",
+          "start_line": 16,
+          "end_line": 16
+        }
+      ],
+      "note": "Sand, since salt eats the hinges."
+    },
+    {
+      "id": "same-words-59",
+      "kind": "same-words",
+      "question": "Who found out that the steps at the west landing belong to the trust?",
+      "answers": [
+        {
+          "path": "ferry/minutes/2023-06-19.md",
+          "start_line": 9,
+          "end_line": 9
+        }
+      ],
+      "note": "Dov."
+    },
+    {
+      "id": "same-words-60",
+      "kind": "same-words",
+      "question": "Which puppet may the children touch when they come behind the stage?",
+      "answers": [
+        {
+          "path": "theatre/shows/after-the-show.md",
+          "start_line": 12,
+          "end_line": 12
+        }
+      ],
+      "note": "The badger."
+    },
+    {
+      "id": "other-words-01",
+      "kind": "other-words",
+      "question": "What should the crew do when a passenger falls overboard?",
+      "answers": [
+        {
+          "path": "ferry/crew/whistle-signals.txt",
+          "start_line": 17,
+          "end_line": 18
+        }
+      ],
+      "note": "Ring, pointing, boat held still, nobody jumps."
+    },
+    {
+      "id": "other-words-02",
+      "kind": "other-words",
+      "question": "How do I sort it out when a puppet's threads have got into a knot on unpacking?",
+      "answers": [
+        {
+          "path": "theatre/workshop/trunk-to-stand.md",
+          "start_line": 13,
+          "end_line": 14
+        }
+      ],
+      "note": "Lay it down and turn the walking bar once to the left."
+    },
+    {
+      "id": "other-words-03",
+      "kind": "other-words",
+      "question": "The old lubricant from the winch sparkles. What does that mean?",
+      "answers": [
+        {
+          "path": "ferry/cable-and-winch/winch-grease.md",
+          "start_line": 9,
+          "end_line": 10
+        }
+      ],
+      "note": "It is brass; keep it for Tobin."
+    },
+    {
+      "id": "other-words-04",
+      "kind": "other-words",
+      "question": "What fire risk did the visiting inspector discover under the workbench?",
+      "answers": [
+        {
+          "path": "theatre/workshop/safety-review.md",
+          "start_line": 81,
+          "end_line": 83
+        }
+      ],
+      "note": "Oily rags that can catch fire by themselves."
+    },
+    {
+      "id": "other-words-05",
+      "kind": "other-words",
+      "question": "How did the puppeteers get light when the electricity failed in the middle of a performance?",
+      "answers": [
+        {
+          "path": "theatre/tour-2023/diary.md",
+          "start_line": 49,
+          "end_line": 50
+        }
+      ],
+      "note": "Two bicycle lamps and a torch."
+    },
+    {
+      "id": "other-words-06",
+      "kind": "other-words",
+      "question": "How can I keep slimy pests off my newly sown rows?",
+      "answers": [
+        {
+          "path": "seeds/how-to/soak.txt",
+          "start_line": 20,
+          "end_line": 20
+        }
+      ],
+      "note": "Wood ash in the drill against slugs."
+    },
+    {
+      "id": "other-words-07",
+      "kind": "other-words",
+      "question": "rodent in the apple store, how to notice",
+      "answers": [
+        {
+          "path": "orchard/trees/keep-till-spring.txt",
+          "start_line": 13,
+          "end_line": 14
+        }
+      ],
+      "note": "By the smell and not by looking."
+    },
+    {
+      "id": "other-words-08",
+      "kind": "other-words",
+      "question": "What tragedy struck a bridal group on the river in the nineteenth century?",
+      "answers": [
+        {
+          "path": "ferry/old-papers/history.md",
+          "start_line": 26,
+          "end_line": 28
+        }
+      ],
+      "note": "The boat turned over in 1846, seven drowned."
+    },
+    {
+      "id": "other-words-09",
+      "kind": "other-words",
+      "question": "Why did the ferry drift to one side after the wire had been replaced?",
+      "answers": [
+        {
+          "path": "ferry/cable-and-winch/cable-report-2023.md",
+          "start_line": 155,
+          "end_line": 156
+        },
+        {
+          "path": "ferry/minutes/2023-11-13.md",
+          "start_line": 11,
+          "end_line": 11
+        }
+      ],
+      "note": "The after guide wheel stands a trifle out of line."
+    },
+    {
+      "id": "other-words-10",
+      "kind": "other-words",
+      "question": "Who is licensed to use the motor saw among the apple trees?",
+      "answers": [
+        {
+          "path": "orchard/work-days/special-jobs.md",
+          "start_line": 7,
+          "end_line": 7
+        }
+      ],
+      "note": "Dov and nobody else."
+    },
+    {
+      "id": "other-words-11",
+      "kind": "other-words",
+      "question": "What do I need to take along to get the main entrance key copied?",
+      "answers": [
+        {
+          "path": "ropehouse/keys.txt",
+          "start_line": 15,
+          "end_line": 16
+        }
+      ],
+      "note": "The brass tag with the number."
+    },
+    {
+      "id": "other-words-12",
+      "kind": "other-words",
+      "question": "Who sent the drying equipment after the building was flooded?",
+      "answers": [
+        {
+          "path": "ropehouse/flood-report.md",
+          "start_line": 88,
+          "end_line": 89
+        }
+      ],
+      "note": "The garage at Corve Magna."
+    },
+    {
+      "id": "other-words-13",
+      "kind": "other-words",
+      "question": "Where are the reserve seeds stored nowadays, in case of a disaster?",
+      "answers": [
+        {
+          "path": "seeds/catalogue/library-guide.md",
+          "start_line": 119,
+          "end_line": 121
+        }
+      ],
+      "note": "At the school in Hackle Top."
+    },
+    {
+      "id": "other-words-14",
+      "kind": "other-words",
+      "question": "How can somebody hard up make up for not paying the orchard subscription?",
+      "answers": [
+        {
+          "path": "orchard/plans/plan-2024.md",
+          "start_line": 113,
+          "end_line": 113
+        }
+      ],
+      "note": "By bringing a cake."
+    },
+    {
+      "id": "other-words-15",
+      "kind": "other-words",
+      "question": "How come a stranger in the audience could recite the bird's lines?",
+      "answers": [
+        {
+          "path": "theatre/tour-2023/diary.md",
+          "start_line": 16,
+          "end_line": 17
+        }
+      ],
+      "note": "She keeps parrots, it came out."
+    },
+    {
+      "id": "other-words-16",
+      "kind": "other-words",
+      "question": "The heating's fire has gone the wrong colour, what now?",
+      "answers": [
+        {
+          "path": "ropehouse/boiler.md",
+          "start_line": 11,
+          "end_line": 12
+        }
+      ],
+      "note": "Press the red button once."
+    },
+    {
+      "id": "other-words-17",
+      "kind": "other-words",
+      "question": "What can Fay offer a village that is too poor for our price?",
+      "answers": [
+        {
+          "path": "theatre/bookings/lowest-fee.md",
+          "start_line": 13,
+          "end_line": 14
+        }
+      ],
+      "note": "The hat instead, with bed and food."
+    },
+    {
+      "id": "other-words-18",
+      "kind": "other-words",
+      "question": "What do we suggest if a customer wants to give us more than our ceiling?",
+      "answers": [
+        {
+          "path": "theatre/bookings/highest-fee.md",
+          "start_line": 14,
+          "end_line": 15
+        }
+      ],
+      "note": "That they pay for a bus for a school."
+    },
+    {
+      "id": "other-words-19",
+      "kind": "other-words",
+      "question": "How should a nervous mare be got used to going on board?",
+      "answers": [
+        {
+          "path": "ferry/crew/crew-handbook.md",
+          "start_line": 70,
+          "end_line": 70
+        }
+      ],
+      "note": "Let it stand on the landing for one crossing and look."
+    },
+    {
+      "id": "other-words-20",
+      "kind": "other-words",
+      "question": "Why could the vehicle with the new wire not reach the river?",
+      "answers": [
+        {
+          "path": "ferry/cable-and-winch/cable-report-2023.md",
+          "start_line": 73,
+          "end_line": 74
+        }
+      ],
+      "note": "A parked trailer in the lane."
+    },
+    {
+      "id": "other-words-21",
+      "kind": "other-words",
+      "question": "How are saplings protected against being nibbled?",
+      "answers": [
+        {
+          "path": "orchard/plans/plan-2020.md",
+          "start_line": 112,
+          "end_line": 112
+        },
+        {
+          "path": "orchard/plans/plan-2024.md",
+          "start_line": 101,
+          "end_line": 101
+        }
+      ],
+      "note": "A wire cage round each young tree, against deer."
+    },
+    {
+      "id": "other-words-22",
+      "kind": "other-words",
+      "question": "Which hot drink is banned for the performers just before they go on, and why?",
+      "answers": [
+        {
+          "path": "theatre/shows/before-the-show.md",
+          "start_line": 12,
+          "end_line": 12
+        }
+      ],
+      "note": "Coffee, it makes the owl shake."
+    },
+    {
+      "id": "other-words-23",
+      "kind": "other-words",
+      "question": "My harvest failed. Do I still owe the library anything this year?",
+      "answers": [
+        {
+          "path": "seeds/catalogue/least-back.md",
+          "start_line": 10,
+          "end_line": 11
+        }
+      ],
+      "note": "No; tell the story and bring three next year."
+    },
+    {
+      "id": "other-words-24",
+      "kind": "other-words",
+      "question": "Where can the tins be taken when it is sweltering upstairs?",
+      "answers": [
+        {
+          "path": "ropehouse/room-too-warm.md",
+          "start_line": 14,
+          "end_line": 14
+        }
+      ],
+      "note": "To the apple cellar of the inn."
+    },
+    {
+      "id": "other-words-25",
+      "kind": "other-words",
+      "question": "how to keep twigs fresh until they are joined to a rootstock",
+      "answers": [
+        {
+          "path": "orchard/trees/after-pruning.md",
+          "start_line": 15,
+          "end_line": 16
+        },
+        {
+          "path": "orchard/trees/grafting-class-2024.md",
+          "start_line": 9,
+          "end_line": 9
+        }
+      ],
+      "note": "In damp sand."
+    },
+    {
+      "id": "other-words-26",
+      "kind": "other-words",
+      "question": "How did the schoolmistress help the ferryman through his first winter without pay?",
+      "answers": [
+        {
+          "path": "ferry/old-papers/wilf-interview.md",
+          "start_line": 95,
+          "end_line": 97
+        }
+      ],
+      "note": "A basket every Friday, and he signed for the eggs."
+    },
+    {
+      "id": "other-words-27",
+      "kind": "other-words",
+      "question": "How does the mail get to the other bank these days?",
+      "answers": [
+        {
+          "path": "ferry/money/no-ticket-needed.md",
+          "start_line": 16,
+          "end_line": 17
+        }
+      ],
+      "note": "By van, round by the bridge."
+    },
+    {
+      "id": "other-words-28",
+      "kind": "other-words",
+      "question": "What do I do with a traveller who has left their money at home?",
+      "answers": [
+        {
+          "path": "ferry/money/tickets.md",
+          "start_line": 19,
+          "end_line": 19
+        }
+      ],
+      "note": "Take them across, they pay next time."
+    },
+    {
+      "id": "other-words-29",
+      "kind": "other-words",
+      "question": "Why do the two high-water marks inside the house disagree?",
+      "answers": [
+        {
+          "path": "ropehouse/flood-report.md",
+          "start_line": 43,
+          "end_line": 46
+        }
+      ],
+      "note": "The passage floor is lower than the workshop floor."
+    },
+    {
+      "id": "other-words-30",
+      "kind": "other-words",
+      "question": "Why did one of the puppets wander off by itself on stage?",
+      "answers": [
+        {
+          "path": "theatre/tour-2023/diary.md",
+          "start_line": 82,
+          "end_line": 83
+        }
+      ],
+      "note": "The stage slopes."
+    },
+    {
+      "id": "other-words-31",
+      "kind": "other-words",
+      "question": "our drapes are soaked, what now",
+      "answers": [
+        {
+          "path": "theatre/bookings/halls-without.txt",
+          "start_line": 18,
+          "end_line": 18
+        }
+      ],
+      "note": "Leave them out and begin with an open stage."
+    },
+    {
+      "id": "other-words-32",
+      "kind": "other-words",
+      "question": "Which bird was breeding at the landing and had to be left in peace?",
+      "answers": [
+        {
+          "path": "ferry/minutes/2022-03-14.md",
+          "start_line": 19,
+          "end_line": 20
+        }
+      ],
+      "note": "A swan."
+    },
+    {
+      "id": "other-words-33",
+      "kind": "other-words",
+      "question": "How did Casimir hurt his hand at the start of 2023?",
+      "answers": [
+        {
+          "path": "ferry/logs/incidents-2023.txt",
+          "start_line": 3,
+          "end_line": 3
+        }
+      ],
+      "note": "On a nail he took for a barnacle."
+    },
+    {
+      "id": "other-words-34",
+      "kind": "other-words",
+      "question": "medical emergency in hot weather at the landing",
+      "answers": [
+        {
+          "path": "ferry/logs/incidents-2024.txt",
+          "start_line": 8,
+          "end_line": 9
+        }
+      ],
+      "note": "A woman fainted in the shelter on 11 May 2024."
+    },
+    {
+      "id": "other-words-35",
+      "kind": "other-words",
+      "question": "How was the damaged bill of the bird puppet put right?",
+      "answers": [
+        {
+          "path": "theatre/workshop/repairs-2024.txt",
+          "start_line": 10,
+          "end_line": 10
+        }
+      ],
+      "note": "Filled with lime dust and glue, painted over."
+    },
+    {
+      "id": "other-words-36",
+      "kind": "other-words",
+      "question": "What did some guests at the seed event do wrong because they had gone through the wrong door?",
+      "answers": [
+        {
+          "path": "seeds/swaps/swap-day-2023.md",
+          "start_line": 18,
+          "end_line": 18
+        }
+      ],
+      "note": "They sat in a rehearsal and swapped seeds there."
+    },
+    {
+      "id": "other-words-37",
+      "kind": "other-words",
+      "question": "How many figures deep may we stack them for transport?",
+      "answers": [
+        {
+          "path": "theatre/workshop/stand-to-trunk.md",
+          "start_line": 13,
+          "end_line": 13
+        }
+      ],
+      "note": "Three layers, with a blanket between them."
+    },
+    {
+      "id": "other-words-38",
+      "kind": "other-words",
+      "question": "What happened to the carved bird that used to sit on the roof of the crew's cabin?",
+      "answers": [
+        {
+          "path": "ferry/old-papers/wilf-interview.md",
+          "start_line": 120,
+          "end_line": 120
+        },
+        {
+          "path": "ferry/old-papers/wilf-interview.md",
+          "start_line": 124,
+          "end_line": 126
+        }
+      ],
+      "note": "Wilf has it in his shed; the history only asks."
+    },
+    {
+      "id": "other-words-39",
+      "kind": "other-words",
+      "question": "What does the fire brigade pay to be taken over in the middle of the night?",
+      "answers": [
+        {
+          "path": "ferry/crew/out-of-hours-crossings.md",
+          "start_line": 16,
+          "end_line": 16
+        }
+      ],
+      "note": "Nothing, and they go at once."
+    },
+    {
+      "id": "other-words-40",
+      "kind": "other-words",
+      "question": "I can't decide whether a limb should come off the tree. What does Edwin advise?",
+      "answers": [
+        {
+          "path": "orchard/trees/before-pruning.md",
+          "start_line": 16,
+          "end_line": 17
+        }
+      ],
+      "note": "Leave the wool on it and come back next week."
+    },
+    {
+      "id": "about-01",
+      "kind": "about",
+      "question": "Is there anything written on how the crossing began and who ran it over the centuries?",
+      "answers": [
+        {
+          "path": "ferry/old-papers/history.md",
+          "start_line": 1,
+          "end_line": 5
+        }
+      ],
+      "note": "Title and first lines of the history."
+    },
+    {
+      "id": "about-02",
+      "kind": "about",
+      "question": "I am looking for the talk with the old ferryman, written down word for word.",
+      "answers": [
+        {
+          "path": "ferry/old-papers/wilf-interview.md",
+          "start_line": 1,
+          "end_line": 4
+        }
+      ],
+      "note": "Title and the line on the recording."
+    },
+    {
+      "id": "about-03",
+      "kind": "about",
+      "question": "Which report tells how the new cable was put in day by day?",
+      "answers": [
+        {
+          "path": "ferry/cable-and-winch/cable-report-2023.md",
+          "start_line": 1,
+          "end_line": 3
+        },
+        {
+          "path": "ferry/cable-and-winch/cable-report-2023.md",
+          "start_line": 51,
+          "end_line": 54
+        }
+      ],
+      "note": "Title, and the heading of the diary part."
+    },
+    {
+      "id": "about-04",
+      "kind": "about",
+      "question": "Where is the review of the workshop by somebody from outside?",
+      "answers": [
+        {
+          "path": "theatre/workshop/safety-review.md",
+          "start_line": 1,
+          "end_line": 4
+        }
+      ],
+      "note": "Title and who wrote it."
+    },
+    {
+      "id": "about-05",
+      "kind": "about",
+      "question": "what we wrote for all three groups after the water came into the Ropehouse",
+      "answers": [
+        {
+          "path": "ropehouse/flood-report.md",
+          "start_line": 1,
+          "end_line": 4
+        }
+      ],
+      "note": "Title and purpose of the flood report."
+    },
+    {
+      "id": "about-06",
+      "kind": "about",
+      "question": "Do we have a sheet that shows which string goes where on a puppet?",
+      "answers": [
+        {
+          "path": "theatre/workshop/stringing.md",
+          "start_line": 1,
+          "end_line": 5
+        }
+      ],
+      "note": "Title and the head of the table."
+    },
+    {
+      "id": "about-07",
+      "kind": "about",
+      "question": "Fay's notes from Bram's carving evenings",
+      "answers": [
+        {
+          "path": "theatre/workshop/carving-heads.md",
+          "start_line": 1,
+          "end_line": 3
+        }
+      ],
+      "note": "Title and the line that says whose notes."
+    },
+    {
+      "id": "about-08",
+      "kind": "about",
+      "question": "Which paper explains the monthly job on the gears of the winch?",
+      "answers": [
+        {
+          "path": "ferry/cable-and-winch/winch-grease.md",
+          "start_line": 1,
+          "end_line": 5
+        }
+      ],
+      "note": "Title, how often, and what is needed."
+    },
+    {
+      "id": "about-09",
+      "kind": "about",
+      "question": "I need the instructions for finding out whether old seed will still come up.",
+      "answers": [
+        {
+          "path": "seeds/how-to/germination-test.md",
+          "start_line": 1,
+          "end_line": 3
+        }
+      ],
+      "note": "Title and the line on testing in January."
+    },
+    {
+      "id": "about-10",
+      "kind": "about",
+      "question": "How does the seed library work? Which text explains it from beginning to end?",
+      "answers": [
+        {
+          "path": "seeds/catalogue/library-guide.md",
+          "start_line": 1,
+          "end_line": 4
+        }
+      ],
+      "note": "Title and for whom it is."
+    },
+    {
+      "id": "about-11",
+      "kind": "about",
+      "question": "Which plan for the orchard is the one in force now?",
+      "answers": [
+        {
+          "path": "orchard/plans/plan-2024.md",
+          "start_line": 1,
+          "end_line": 4
+        }
+      ],
+      "note": "Takes the place of the plan of 2020."
+    },
+    {
+      "id": "about-12",
+      "kind": "about",
+      "question": "Edwin's very first plan for the orchard, from when the group began",
+      "answers": [
+        {
+          "path": "orchard/plans/plan-2020.md",
+          "start_line": 1,
+          "end_line": 3
+        }
+      ],
+      "note": "Title and date, February 2020."
+    },
+    {
+      "id": "about-13",
+      "kind": "about",
+      "question": "Is there a map or a list of which apple tree stands in which row?",
+      "answers": [
+        {
+          "path": "orchard/trees/tree-map.txt",
+          "start_line": 1,
+          "end_line": 5
+        }
+      ],
+      "note": "Title and how the rows run."
+    },
+    {
+      "id": "about-14",
+      "kind": "about",
+      "question": "Which tour plan for autumn 2024 is the final one?",
+      "answers": [
+        {
+          "path": "theatre/tour-2024/plan-april.md",
+          "start_line": 1,
+          "end_line": 3
+        }
+      ],
+      "note": "Says that it takes the place of the January plan."
+    },
+    {
+      "id": "about-15",
+      "kind": "about",
+      "question": "outline of the play with the owl and the bridge",
+      "answers": [
+        {
+          "path": "theatre/shows/owl-outline.md",
+          "start_line": 1,
+          "end_line": 4
+        },
+        {
+          "path": "theatre/shows/owl-outline.md",
+          "start_line": 6,
+          "end_line": 8
+        }
+      ],
+      "note": "Title, and what the play is about."
+    },
+    {
+      "id": "about-16",
+      "kind": "about",
+      "question": "Can you find the grant application in the form in which it was really sent off?",
+      "answers": [
+        {
+          "path": "ferry/money/grant-sent.md",
+          "start_line": 1,
+          "end_line": 4
+        }
+      ],
+      "note": "Title with the date of sending."
+    },
+    {
+      "id": "about-17",
+      "kind": "about",
+      "question": "Ivo's first attempt at a begging letter, with Hesper's scribbles",
+      "answers": [
+        {
+          "path": "ferry/money/grant-draft.md",
+          "start_line": 1,
+          "end_line": 3
+        }
+      ],
+      "note": "Title and the line on the scribbles."
+    },
+    {
+      "id": "about-18",
+      "kind": "about",
+      "question": "Who complained about something that happened to a bicycle on the boat? Show me the letter.",
+      "answers": [
+        {
+          "path": "ferry/letters/bicycle-complaint.md",
+          "start_line": 1,
+          "end_line": 5
+        }
+      ],
+      "note": "Heading and first lines of the letter."
+    },
+    {
+      "id": "about-19",
+      "kind": "about",
+      "question": "Did Linnet ever write something about making music for puppets?",
+      "answers": [
+        {
+          "path": "theatre/odds/music.md",
+          "start_line": 1,
+          "end_line": 5
+        }
+      ],
+      "note": "Title, who wrote it and for whom."
+    },
+    {
+      "id": "about-20",
+      "kind": "about",
+      "question": "count of all costumes on the rails and shelves",
+      "answers": [
+        {
+          "path": "theatre/wardrobe/inventory.txt",
+          "start_line": 1,
+          "end_line": 5
+        }
+      ],
+      "note": "Title, date of the count, first rail."
+    },
+    {
+      "id": "about-21",
+      "kind": "about",
+      "question": "Which note is about running the pellet heating?",
+      "answers": [
+        {
+          "path": "ropehouse/boiler.md",
+          "start_line": 1,
+          "end_line": 5
+        }
+      ],
+      "note": "Title and first lines."
+    },
+    {
+      "id": "about-22",
+      "kind": "about",
+      "question": "Where do we write down how much juice was pressed on each day?",
+      "answers": [
+        {
+          "path": "orchard/work-days/pressing-log.txt",
+          "start_line": 1,
+          "end_line": 5
+        }
+      ],
+      "note": "Title and the first entries."
+    },
+    {
+      "id": "about-23",
+      "kind": "about",
+      "question": "Is there a catalogue of the tomatoes with their colours?",
+      "answers": [
+        {
+          "path": "seeds/catalogue/tomatoes.txt",
+          "start_line": 1,
+          "end_line": 5
+        }
+      ],
+      "note": "Title and head of the table."
+    },
+    {
+      "id": "about-24",
+      "kind": "about",
+      "question": "I am new on the boat. What should I read first?",
+      "answers": [
+        {
+          "path": "ferry/crew/crew-handbook.md",
+          "start_line": 1,
+          "end_line": 1
+        },
+        {
+          "path": "ferry/crew/crew-handbook.md",
+          "start_line": 6,
+          "end_line": 9
+        }
+      ],
+      "note": "The handbook says it is for those who have just started."
+    },
+    {
+      "id": "about-25",
+      "kind": "about",
+      "question": "running list of what was mended on the puppets in 2024",
+      "answers": [
+        {
+          "path": "theatre/workshop/repairs-2024.txt",
+          "start_line": 1,
+          "end_line": 4
+        }
+      ],
+      "note": "Title and first entries."
+    },
+    {
+      "id": "about-26",
+      "kind": "about",
+      "question": "Which accounts are the ones for the year in which the cable was paid for?",
+      "answers": [
+        {
+          "path": "ferry/money/accounts-2022-23.md",
+          "start_line": 1,
+          "end_line": 1
+        },
+        {
+          "path": "ferry/money/accounts-2022-23.md",
+          "start_line": 16,
+          "end_line": 16
+        }
+      ],
+      "note": "Year to June 2023, with the cable among the money out."
+    },
+    {
+      "id": "about-27",
+      "kind": "about",
+      "question": "report on the apple festival and the work that morning",
+      "answers": [
+        {
+          "path": "orchard/work-days/october-2023.md",
+          "start_line": 1,
+          "end_line": 3
+        }
+      ],
+      "note": "Title and first line."
+    },
+    {
+      "id": "about-28",
+      "kind": "about",
+      "question": "Which swap day was held in the school instead of the Ropehouse?",
+      "answers": [
+        {
+          "path": "seeds/swaps/swap-day-2024.md",
+          "start_line": 1,
+          "end_line": 3
+        }
+      ],
+      "note": "The one of 9 March 2024."
+    },
+    {
+      "id": "about-29",
+      "kind": "about",
+      "question": "The annual meeting of the ferry members: is there a minute of it?",
+      "answers": [
+        {
+          "path": "ferry/minutes/2024-03-04-annual-meeting.md",
+          "start_line": 1,
+          "end_line": 3
+        }
+      ],
+      "note": "Title and who was there."
+    },
+    {
+      "id": "about-30",
+      "kind": "about",
+      "question": "Fay's diary from the road, where is it?",
+      "answers": [
+        {
+          "path": "theatre/tour-2023/diary.md",
+          "start_line": 1,
+          "end_line": 4
+        }
+      ],
+      "note": "Title and who kept it."
+    },
+    {
+      "id": "two-places-01",
+      "kind": "two-places",
+      "question": "By how much did the cable work go over what the grant application had reckoned with?",
+      "answers": [
+        {
+          "path": "ferry/money/grant-sent.md",
+          "start_line": 9,
+          "end_line": 9
+        },
+        {
+          "path": "ferry/money/grant-sent.md",
+          "start_line": 92,
+          "end_line": 93
+        },
+        {
+          "path": "ferry/cable-and-winch/cable-report-2023.md",
+          "start_line": 9,
+          "end_line": 9
+        },
+        {
+          "path": "ferry/cable-and-winch/cable-report-2023.md",
+          "start_line": 102,
+          "end_line": 103
+        },
+        {
+          "path": "ferry/money/accounts-2022-23.md",
+          "start_line": 16,
+          "end_line": 16
+        }
+      ],
+      "note": "9,200 planned and 9,615 paid; the accounts repeat the second."
+    },
+    {
+      "id": "two-places-02",
+      "kind": "two-places",
+      "question": "How long is The Clockmaker's Goose altogether, both halves added up?",
+      "answers": [
+        {
+          "path": "theatre/shows/goose-first-half.md",
+          "start_line": 16,
+          "end_line": 16
+        },
+        {
+          "path": "theatre/shows/goose-second-half.md",
+          "start_line": 14,
+          "end_line": 14
+        }
+      ],
+      "note": "24 and 21 minutes."
+    },
+    {
+      "id": "two-places-03",
+      "kind": "two-places",
+      "question": "How many visitors came to the swap day in 2023 and how many in 2024?",
+      "answers": [
+        {
+          "path": "seeds/swaps/swap-day-2023.md",
+          "start_line": 5,
+          "end_line": 5
+        },
+        {
+          "path": "seeds/swaps/swap-day-2024.md",
+          "start_line": 5,
+          "end_line": 5
+        }
+      ],
+      "note": "118 and 164."
+    },
+    {
+      "id": "two-places-04",
+      "kind": "two-places",
+      "question": "money left over from the autumn tours, 2023 and 2024",
+      "answers": [
+        {
+          "path": "theatre/tour-2023/takings.txt",
+          "start_line": 24,
+          "end_line": 24
+        },
+        {
+          "path": "theatre/tour-2024/takings.txt",
+          "start_line": 23,
+          "end_line": 23
+        }
+      ],
+      "note": "74 and 256 pounds."
+    },
+    {
+      "id": "two-places-05",
+      "kind": "two-places",
+      "question": "boat insurance, what we paid in each of the two account years",
+      "answers": [
+        {
+          "path": "ferry/money/accounts-2022-23.md",
+          "start_line": 17,
+          "end_line": 17
+        },
+        {
+          "path": "ferry/money/accounts-2023-24.md",
+          "start_line": 15,
+          "end_line": 15
+        }
+      ],
+      "note": "1,640 and 2,190 pounds."
+    },
+    {
+      "id": "two-places-06",
+      "kind": "two-places",
+      "question": "How many hats have gone from the wardrobe since the count of 2021?",
+      "answers": [
+        {
+          "path": "theatre/wardrobe/inventory.txt",
+          "start_line": 13,
+          "end_line": 13
+        },
+        {
+          "path": "theatre/wardrobe/inventory.txt",
+          "start_line": 21,
+          "end_line": 21
+        }
+      ],
+      "note": "71 then and 63 now."
+    },
+    {
+      "id": "two-places-07",
+      "kind": "two-places",
+      "question": "Was there more honey in 2023 or in 2024, and how much each time?",
+      "answers": [
+        {
+          "path": "orchard/bees/yusra-2023-24.txt",
+          "start_line": 8,
+          "end_line": 8
+        },
+        {
+          "path": "orchard/bees/yusra-2023-24.txt",
+          "start_line": 18,
+          "end_line": 18
+        }
+      ],
+      "note": "31 kilos and 12 kilos."
+    },
+    {
+      "id": "two-places-08",
+      "kind": "two-places",
+      "question": "How many litres did the orchard press in the whole of 2022 and the whole of 2023?",
+      "answers": [
+        {
+          "path": "orchard/work-days/pressing-log.txt",
+          "start_line": 8,
+          "end_line": 8
+        },
+        {
+          "path": "orchard/work-days/pressing-log.txt",
+          "start_line": 14,
+          "end_line": 14
+        }
+      ],
+      "note": "The two yearly sums."
+    },
+    {
+      "id": "two-places-09",
+      "kind": "two-places",
+      "question": "Who made the handrail on the west steps, and why did one post have to be shortened?",
+      "answers": [
+        {
+          "path": "ferry/minutes/2023-06-19.md",
+          "start_line": 10,
+          "end_line": 10
+        },
+        {
+          "path": "ferry/minutes/2023-11-13.md",
+          "start_line": 7,
+          "end_line": 7
+        }
+      ],
+      "note": "The smith at Sallowby; a buried stone."
+    },
+    {
+      "id": "two-places-10",
+      "kind": "two-places",
+      "question": "What is the matter with the ferry's winch, and how many weeks does the new part take?",
+      "answers": [
+        {
+          "path": "ferry/minutes/2024-03-04-annual-meeting.md",
+          "start_line": 9,
+          "end_line": 9
+        },
+        {
+          "path": "ferry/minutes/2024-09-16.md",
+          "start_line": 8,
+          "end_line": 8
+        }
+      ],
+      "note": "The main gear is worn; fourteen weeks."
+    },
+    {
+      "id": "two-places-11",
+      "kind": "two-places",
+      "question": "On which day did Mr Hoyle cross, and which of the crew was it that laughed?",
+      "answers": [
+        {
+          "path": "ferry/letters/bicycle-complaint.md",
+          "start_line": 5,
+          "end_line": 5
+        },
+        {
+          "path": "ferry/letters/bicycle-reply.md",
+          "start_line": 8,
+          "end_line": 8
+        }
+      ],
+      "note": "Friday 7 July; Casimir."
+    },
+    {
+      "id": "two-places-12",
+      "kind": "two-places",
+      "question": "How many places did the January version of the tour plan have, and how many the April one?",
+      "answers": [
+        {
+          "path": "theatre/tour-2024/plan-january.md",
+          "start_line": 16,
+          "end_line": 16
+        },
+        {
+          "path": "theatre/tour-2024/plan-april.md",
+          "start_line": 14,
+          "end_line": 14
+        }
+      ],
+      "note": "Eight and six."
+    },
+    {
+      "id": "two-places-13",
+      "kind": "two-places",
+      "question": "What did the orchard expect to pay for an apple press, and what did it cost in the end?",
+      "answers": [
+        {
+          "path": "orchard/plans/plan-2020.md",
+          "start_line": 62,
+          "end_line": 62
+        },
+        {
+          "path": "orchard/plans/plan-2024.md",
+          "start_line": 16,
+          "end_line": 16
+        }
+      ],
+      "note": "About 1,200 expected, 950 paid."
+    },
+    {
+      "id": "two-places-14",
+      "kind": "two-places",
+      "question": "When did the trust write about the lamps, and in which month was the electrician to come?",
+      "answers": [
+        {
+          "path": "ferry/letters/lights-to-council.md",
+          "start_line": 1,
+          "end_line": 1
+        },
+        {
+          "path": "ferry/letters/lights-from-council.md",
+          "start_line": 8,
+          "end_line": 9
+        }
+      ],
+      "note": "April 2022, and the last week of September."
+    },
+    {
+      "id": "two-places-15",
+      "kind": "two-places",
+      "question": "How much did Ivo first want from the Fallow Fund, and how much was asked for in the end?",
+      "answers": [
+        {
+          "path": "ferry/money/grant-draft.md",
+          "start_line": 8,
+          "end_line": 8
+        },
+        {
+          "path": "ferry/money/grant-sent.md",
+          "start_line": 8,
+          "end_line": 8
+        },
+        {
+          "path": "ferry/money/grant-sent.md",
+          "start_line": 97,
+          "end_line": 97
+        }
+      ],
+      "note": "7,500 in the draft, 6,000 as sent."
+    },
+    {
+      "id": "two-places-16",
+      "kind": "two-places",
+      "question": "How many grafts were made in March 2024 and how many were still alive in September?",
+      "answers": [
+        {
+          "path": "orchard/trees/grafting-class-2024.md",
+          "start_line": 8,
+          "end_line": 8
+        },
+        {
+          "path": "orchard/trees/grafting-class-2024.md",
+          "start_line": 20,
+          "end_line": 20
+        }
+      ],
+      "note": "Thirty, then 21 after a deer."
+    },
+    {
+      "id": "two-places-17",
+      "kind": "two-places",
+      "question": "weight of the big trunk and of our own stage curtain together",
+      "answers": [
+        {
+          "path": "theatre/workshop/safety-review.md",
+          "start_line": 94,
+          "end_line": 94
+        },
+        {
+          "path": "theatre/bookings/halls-with-curtains.txt",
+          "start_line": 10,
+          "end_line": 10
+        }
+      ],
+      "note": "41 and 19 kilos."
+    },
+    {
+      "id": "two-places-18",
+      "kind": "two-places",
+      "question": "Did the ferry make more crossings in the year before the grant application or in 2023?",
+      "answers": [
+        {
+          "path": "ferry/money/grant-sent.md",
+          "start_line": 32,
+          "end_line": 32
+        },
+        {
+          "path": "ferry/minutes/2024-03-04-annual-meeting.md",
+          "start_line": 5,
+          "end_line": 5
+        }
+      ],
+      "note": "5,410 against 5,230."
+    },
+    {
+      "id": "two-places-19",
+      "kind": "two-places",
+      "question": "Who checks the ferry accounts, and what did he find in each of the two years?",
+      "answers": [
+        {
+          "path": "ferry/money/accounts-2022-23.md",
+          "start_line": 31,
+          "end_line": 31
+        },
+        {
+          "path": "ferry/money/accounts-2023-24.md",
+          "start_line": 30,
+          "end_line": 30
+        }
+      ],
+      "note": "Edwin Pask; 4 pounds, then nothing."
+    },
+    {
+      "id": "two-places-20",
+      "kind": "two-places",
+      "question": "At what gauge reading is the first person on the flood list rung, and how many names are on it?",
+      "answers": [
+        {
+          "path": "ropehouse/flood-report.md",
+          "start_line": 132,
+          "end_line": 132
+        },
+        {
+          "path": "ropehouse/flood-report.md",
+          "start_line": 129,
+          "end_line": 129
+        }
+      ],
+      "note": "2.8 metres; fourteen names."
+    },
+    {
+      "id": "number-01",
+      "kind": "number",
+      "question": "How much money is in the ticket tin at the start of a turn?",
+      "answers": [
+        {
+          "path": "ferry/crew/crew-handbook.md",
+          "start_line": 85,
+          "end_line": 85
+        }
+      ],
+      "note": "20 pounds in small coins."
+    },
+    {
+      "id": "number-02",
+      "kind": "number",
+      "question": "For how many years does a pass in the rope test hold?",
+      "answers": [
+        {
+          "path": "ferry/crew/rope-test-passes.txt",
+          "start_line": 15,
+          "end_line": 15
+        }
+      ],
+      "note": "Five."
+    },
+    {
+      "id": "number-03",
+      "kind": "number",
+      "question": "river gauge moved, year and difference to the old marks",
+      "answers": [
+        {
+          "path": "ferry/crew/high-river.md",
+          "start_line": 20,
+          "end_line": 20
+        }
+      ],
+      "note": "2015, eleven centimetres."
+    },
+    {
+      "id": "number-04",
+      "kind": "number",
+      "question": "days lost to low water in 2022",
+      "answers": [
+        {
+          "path": "ferry/crew/low-river.md",
+          "start_line": 17,
+          "end_line": 17
+        }
+      ],
+      "note": "Nineteen."
+    },
+    {
+      "id": "number-05",
+      "kind": "number",
+      "question": "How big is the deposit for borrowing a costume?",
+      "answers": [
+        {
+          "path": "theatre/wardrobe/hire-charges.txt",
+          "start_line": 14,
+          "end_line": 14
+        }
+      ],
+      "note": "20 pounds."
+    },
+    {
+      "id": "number-06",
+      "kind": "number",
+      "question": "miles on the theatre's old van",
+      "answers": [
+        {
+          "path": "theatre/tour-2024/van.md",
+          "start_line": 7,
+          "end_line": 7
+        }
+      ],
+      "note": "171,400."
+    },
+    {
+      "id": "number-07",
+      "kind": "number",
+      "question": "How much does each of us pay into the food kitty on tour?",
+      "answers": [
+        {
+          "path": "theatre/tour-2024/everyone-brings.md",
+          "start_line": 18,
+          "end_line": 18
+        }
+      ],
+      "note": "60 pounds."
+    },
+    {
+      "id": "number-08",
+      "kind": "number",
+      "question": "What did it cost to have the fire extinguisher in the workshop tested?",
+      "answers": [
+        {
+          "path": "theatre/workshop/safety-review.md",
+          "start_line": 161,
+          "end_line": 161
+        }
+      ],
+      "note": "38 pounds."
+    },
+    {
+      "id": "number-09",
+      "kind": "number",
+      "question": "How many sorts of seed does the library have today?",
+      "answers": [
+        {
+          "path": "seeds/catalogue/library-guide.md",
+          "start_line": 13,
+          "end_line": 13
+        }
+      ],
+      "note": "236."
+    },
+    {
+      "id": "number-10",
+      "kind": "number",
+      "question": "To what temperature is the apple juice heated before bottling?",
+      "answers": [
+        {
+          "path": "orchard/work-days/pressing-log.txt",
+          "start_line": 22,
+          "end_line": 22
+        }
+      ],
+      "note": "75 degrees."
+    },
+    {
+      "id": "number-11",
+      "kind": "number",
+      "question": "right pressure for the boiler in bar",
+      "answers": [
+        {
+          "path": "ropehouse/boiler.md",
+          "start_line": 17,
+          "end_line": 17
+        }
+      ],
+      "note": "Between 1 and 2."
+    },
+    {
+      "id": "number-12",
+      "kind": "number",
+      "question": "fare of the bus to the station",
+      "answers": [
+        {
+          "path": "to-sort/bus-a.txt",
+          "start_line": 15,
+          "end_line": 15
+        }
+      ],
+      "note": "2 pounds 80."
+    },
+    {
+      "id": "number-13",
+      "kind": "number",
+      "question": "price of the new queen from Overwold",
+      "answers": [
+        {
+          "path": "orchard/bees/yusra-2023-24.txt",
+          "start_line": 15,
+          "end_line": 15
+        }
+      ],
+      "note": "35 pounds."
+    },
+    {
+      "id": "number-14",
+      "kind": "number",
+      "question": "How many people visited the ferry's open day in June 2022?",
+      "answers": [
+        {
+          "path": "ferry/minutes/2022-09-12.md",
+          "start_line": 7,
+          "end_line": 7
+        }
+      ],
+      "note": "212."
+    },
+    {
+      "id": "number-15",
+      "kind": "number",
+      "question": "How many fish did the anglers count on the gravel shelf in May 2023?",
+      "answers": [
+        {
+          "path": "ferry/letters/anglers.md",
+          "start_line": 14,
+          "end_line": 15
+        }
+      ],
+      "note": "Eighty-five."
+    },
+    {
+      "id": "number-16",
+      "kind": "number",
+      "question": "On what date was the ferry trust founded?",
+      "answers": [
+        {
+          "path": "ferry/old-papers/history.md",
+          "start_line": 72,
+          "end_line": 72
+        },
+        {
+          "path": "ferry/old-papers/history.md",
+          "start_line": 77,
+          "end_line": 77
+        }
+      ],
+      "note": "12 January 1979, the evening of the meeting."
+    },
+    {
+      "id": "number-17",
+      "kind": "number",
+      "question": "How many seconds does the curtain motor in Corve Magna need?",
+      "answers": [
+        {
+          "path": "theatre/bookings/halls-with-curtains.txt",
+          "start_line": 12,
+          "end_line": 12
+        }
+      ],
+      "note": "Eleven."
+    },
+    {
+      "id": "number-18",
+      "kind": "number",
+      "question": "How many children go to school by ferry in the morning, by the 2023 count?",
+      "answers": [
+        {
+          "path": "ferry/minutes/2023-02-06.md",
+          "start_line": 14,
+          "end_line": 14
+        }
+      ],
+      "note": "Nineteen."
+    },
+    {
+      "id": "number-19",
+      "kind": "number",
+      "question": "How many Ropehouse cards are there at present?",
+      "answers": [
+        {
+          "path": "ropehouse/members-all.md",
+          "start_line": 17,
+          "end_line": 17
+        }
+      ],
+      "note": "251."
+    },
+    {
+      "id": "number-20",
+      "kind": "number",
+      "question": "price of a book of ten crossings on the old board",
+      "answers": [
+        {
+          "path": "ferry/money/fares-old.txt",
+          "start_line": 15,
+          "end_line": 15
+        }
+      ],
+      "note": "8 pounds; the new sheet has 12."
+    },
+    {
+      "id": "by-name-01",
+      "kind": "by-name",
+      "question": "In the list of keys for the Ropehouse, who has the one for the seed room?",
+      "answers": [
+        {
+          "path": "ropehouse/keys.txt",
+          "start_line": 9,
+          "end_line": 9
+        }
+      ],
+      "note": "Rosamund and Agnes."
+    },
+    {
+      "id": "by-name-02",
+      "kind": "by-name",
+      "question": "What month did Ivo want to do the work in, according to the grant draft?",
+      "answers": [
+        {
+          "path": "ferry/money/grant-draft.md",
+          "start_line": 22,
+          "end_line": 22
+        }
+      ],
+      "note": "March, and Hesper corrects him."
+    },
+    {
+      "id": "by-name-03",
+      "kind": "by-name",
+      "question": "The repairs file for 2024: what is the fox's new tail made of?",
+      "answers": [
+        {
+          "path": "theatre/workshop/repairs-2024.txt",
+          "start_line": 12,
+          "end_line": 12
+        }
+      ],
+      "note": "A brush."
+    },
+    {
+      "id": "by-name-04",
+      "kind": "by-name",
+      "question": "tour diary 2023, where did they sleep in Overwold",
+      "answers": [
+        {
+          "path": "theatre/tour-2023/diary.md",
+          "start_line": 171,
+          "end_line": 172
+        }
+      ],
+      "note": "In the hay over the stable."
+    },
+    {
+      "id": "by-name-05",
+      "kind": "by-name",
+      "question": "According to the pressing log, what went wrong on 19 October 2024?",
+      "answers": [
+        {
+          "path": "orchard/work-days/pressing-log.txt",
+          "start_line": 19,
+          "end_line": 19
+        }
+      ],
+      "note": "The screw jammed."
+    },
+    {
+      "id": "by-name-06",
+      "kind": "by-name",
+      "question": "note on the van, what does it say about the heater",
+      "answers": [
+        {
+          "path": "theatre/tour-2024/van.md",
+          "start_line": 18,
+          "end_line": 19
+        }
+      ],
+      "note": "Either off or a furnace."
+    },
+    {
+      "id": "by-name-07",
+      "kind": "by-name",
+      "question": "Look in the flood report: which animal turned up in the workshop?",
+      "answers": [
+        {
+          "path": "ropehouse/flood-report.md",
+          "start_line": 35,
+          "end_line": 35
+        }
+      ],
+      "note": "A fish."
+    },
+    {
+      "id": "by-name-08",
+      "kind": "by-name",
+      "question": "What does Wilf, in the interview file, tell newcomers to have with them?",
+      "answers": [
+        {
+          "path": "ferry/old-papers/wilf-interview.md",
+          "start_line": 166,
+          "end_line": 168
+        }
+      ],
+      "note": "Two pairs of dry socks."
+    },
+    {
+      "id": "by-name-09",
+      "kind": "by-name",
+      "question": "In that new folder with the cabinet notes, what does the second one say about the gap at the back?",
+      "answers": [
+        {
+          "path": "new-folder-2/cabinet-b.md",
+          "start_line": 17,
+          "end_line": 18
+        }
+      ],
+      "note": "It is for the air, push nothing in."
+    },
+    {
+      "id": "by-name-10",
+      "kind": "by-name",
+      "question": "How long is the ride to the station, on the bus note in the to-sort folder?",
+      "answers": [
+        {
+          "path": "to-sort/bus-a.txt",
+          "start_line": 11,
+          "end_line": 11
+        }
+      ],
+      "note": "35 minutes."
+    },
+    {
+      "id": "by-name-11",
+      "kind": "by-name",
+      "question": "theatre odds folder, the page on music: what does she do for Seven Buttons",
+      "answers": [
+        {
+          "path": "theatre/odds/music.md",
+          "start_line": 12,
+          "end_line": 12
+        }
+      ],
+      "note": "She only hums."
+    },
+    {
+      "id": "by-name-12",
+      "kind": "by-name",
+      "question": "Petra's notes in the wardrobe folder: what do the pink labels stand for?",
+      "answers": [
+        {
+          "path": "theatre/wardrobe/petra-notes.md",
+          "start_line": 13,
+          "end_line": 13
+        }
+      ],
+      "note": "What Ilse did not like."
+    },
+    {
+      "id": "by-name-13",
+      "kind": "by-name",
+      "question": "Who does not get hats with pins, going by the lending sheet?",
+      "answers": [
+        {
+          "path": "theatre/wardrobe/lending.md",
+          "start_line": 11,
+          "end_line": 11
+        }
+      ],
+      "note": "Children under twelve."
+    },
+    {
+      "id": "by-name-14",
+      "kind": "by-name",
+      "question": "On the card with the halls that have curtains, whom do we ask for in Corve Magna?",
+      "answers": [
+        {
+          "path": "theatre/bookings/halls-with-curtains.txt",
+          "start_line": 7,
+          "end_line": 7
+        }
+      ],
+      "note": "Mr Finnock."
+    },
+    {
+      "id": "by-name-15",
+      "kind": "by-name",
+      "question": "When does the first boat go on a Saturday in the winter timetable?",
+      "answers": [
+        {
+          "path": "ferry/logs/timetable-winter.txt",
+          "start_line": 6,
+          "end_line": 6
+        }
+      ],
+      "note": "9.00; in the summer one it is 8.00."
+    },
+    {
+      "id": "by-name-16",
+      "kind": "by-name",
+      "question": "summer timetable of the ferry, first crossing on Sundays",
+      "answers": [
+        {
+          "path": "ferry/logs/timetable-summer.txt",
+          "start_line": 7,
+          "end_line": 7
+        }
+      ],
+      "note": "9.30."
+    },
+    {
+      "id": "by-name-17",
+      "kind": "by-name",
+      "question": "The sheet with the old fares says what became of the board. What was it?",
+      "answers": [
+        {
+          "path": "ferry/money/fares-old.txt",
+          "start_line": 22,
+          "end_line": 22
+        }
+      ],
+      "note": "A shelf in the seed room."
+    },
+    {
+      "id": "by-name-18",
+      "kind": "by-name",
+      "question": "From the bean list in the seed catalogue: which pea is good for soup?",
+      "answers": [
+        {
+          "path": "seeds/catalogue/beans.txt",
+          "start_line": 12,
+          "end_line": 12
+        }
+      ],
+      "note": "Grey Monk."
+    },
+    {
+      "id": "by-name-19",
+      "kind": "by-name",
+      "question": "Who signed the letter from the anglers?",
+      "answers": [
+        {
+          "path": "ferry/letters/anglers.md",
+          "start_line": 20,
+          "end_line": 20
+        }
+      ],
+      "note": "Septimus Grewe."
+    },
+    {
+      "id": "by-name-20",
+      "kind": "by-name",
+      "question": "How many cakes were there, by the October 2023 work day file?",
+      "answers": [
+        {
+          "path": "orchard/work-days/october-2023.md",
+          "start_line": 18,
+          "end_line": 18
+        }
+      ],
+      "note": "31."
+    },
+    {
+      "id": "by-name-21",
+      "kind": "by-name",
+      "question": "work day write-up from March 2024, things that were found",
+      "answers": [
+        {
+          "path": "orchard/work-days/march-2024.md",
+          "start_line": 20,
+          "end_line": 21
+        }
+      ],
+      "note": "A shoe, a bottle, and a sign that says No Landing."
+    },
+    {
+      "id": "by-name-22",
+      "kind": "by-name",
+      "question": "In the write-up of the 2023 swap day, what was left over?",
+      "answers": [
+        {
+          "path": "seeds/swaps/swap-day-2023.md",
+          "start_line": 12,
+          "end_line": 12
+        }
+      ],
+      "note": "Marigolds."
+    },
+    {
+      "id": "by-name-23",
+      "kind": "by-name",
+      "question": "Going by the ferry minutes of September 2022, which cable maker was the cheapest?",
+      "answers": [
+        {
+          "path": "ferry/minutes/2022-09-12.md",
+          "start_line": 14,
+          "end_line": 14
+        }
+      ],
+      "note": "Orme Wire Works, 6,350 pounds."
+    },
+    {
+      "id": "by-name-24",
+      "kind": "by-name",
+      "question": "June 2023 minutes, how many leaflets are to be printed",
+      "answers": [
+        {
+          "path": "ferry/minutes/2023-06-19.md",
+          "start_line": 15,
+          "end_line": 15
+        }
+      ],
+      "note": "500."
+    },
+    {
+      "id": "by-name-25",
+      "kind": "by-name",
+      "question": "Fennick slip for the outgoing parcel, what was it wrapped in",
+      "answers": [
+        {
+          "path": "seeds/swaps/to-fennick.txt",
+          "start_line": 13,
+          "end_line": 13
+        }
+      ],
+      "note": "An old stage backdrop with clouds."
+    },
+    {
+      "id": "by-name-26",
+      "kind": "by-name",
+      "question": "Does the 2023 incident log say whether the hut blanket ever came back?",
+      "answers": [
+        {
+          "path": "ferry/logs/incidents-2023.txt",
+          "start_line": 16,
+          "end_line": 16
+        }
+      ],
+      "note": "It has not."
+    },
+    {
+      "id": "by-name-27",
+      "kind": "by-name",
+      "question": "Which building floated past the ferry, by the incident book of 2024?",
+      "answers": [
+        {
+          "path": "ferry/logs/incidents-2024.txt",
+          "start_line": 3,
+          "end_line": 3
+        }
+      ],
+      "note": "A garden shed."
+    },
+    {
+      "id": "by-name-28",
+      "kind": "by-name",
+      "question": "Odile's scribble about Upper Ambry on the January tour plan",
+      "answers": [
+        {
+          "path": "theatre/tour-2024/plan-january.md",
+          "start_line": 24,
+          "end_line": 24
+        }
+      ],
+      "note": "It has a shed."
+    },
+    {
+      "id": "by-name-29",
+      "kind": "by-name",
+      "question": "second goose sheet, what is the egg made of",
+      "answers": [
+        {
+          "path": "theatre/shows/goose-second-half.md",
+          "start_line": 17,
+          "end_line": 17
+        }
+      ],
+      "note": "Real wood."
+    },
+    {
+      "id": "by-name-30",
+      "kind": "by-name",
+      "question": "On the sheet with the costume hire charges, what is the money in the blue tin for?",
+      "answers": [
+        {
+          "path": "theatre/wardrobe/hire-charges.txt",
+          "start_line": 16,
+          "end_line": 16
+        }
+      ],
+      "note": "Thread, moth paper and biscuits."
+    },
+    {
+      "id": "pair-01-1",
+      "kind": "pair",
+      "pair": "pair-01",
+      "opposition": "denial",
+      "question": "Which passengers need a ticket on the ferry?",
+      "answers": [
+        {
+          "path": "ferry/money/tickets.md",
+          "start_line": 7,
+          "end_line": 11
+        }
+      ],
+      "note": "Turned round: needing a ticket, and not needing one."
+    },
+    {
+      "id": "pair-01-2",
+      "kind": "pair",
+      "pair": "pair-01",
+      "opposition": "denial",
+      "question": "Which passengers do not need a ticket on the ferry?",
+      "answers": [
+        {
+          "path": "ferry/money/no-ticket-needed.md",
+          "start_line": 7,
+          "end_line": 11
+        }
+      ],
+      "note": "Turned round: needing a ticket, and not needing one."
+    },
+    {
+      "id": "pair-02-1",
+      "kind": "pair",
+      "pair": "pair-02",
+      "opposition": "denial",
+      "question": "Which apples will keep through the winter?",
+      "answers": [
+        {
+          "path": "orchard/trees/keep-till-spring.txt",
+          "start_line": 4,
+          "end_line": 8
+        }
+      ],
+      "note": "Turned round: keeping, and not keeping."
+    },
+    {
+      "id": "pair-02-2",
+      "kind": "pair",
+      "pair": "pair-02",
+      "opposition": "denial",
+      "question": "Which apples will not keep through the winter?",
+      "answers": [
+        {
+          "path": "orchard/trees/eat-soon.txt",
+          "start_line": 4,
+          "end_line": 8
+        }
+      ],
+      "note": "Turned round: keeping, and not keeping."
+    },
+    {
+      "id": "pair-03-1",
+      "kind": "pair",
+      "pair": "pair-03",
+      "opposition": "denial",
+      "question": "Which halls have a stage curtain of their own?",
+      "answers": [
+        {
+          "path": "theatre/bookings/halls-with-curtains.txt",
+          "start_line": 4,
+          "end_line": 8
+        }
+      ],
+      "note": "Turned round: a curtain there, and none there."
+    },
+    {
+      "id": "pair-03-2",
+      "kind": "pair",
+      "pair": "pair-03",
+      "opposition": "denial",
+      "question": "Which halls have no stage curtain of their own?",
+      "answers": [
+        {
+          "path": "theatre/bookings/halls-without.txt",
+          "start_line": 6,
+          "end_line": 9
+        }
+      ],
+      "note": "Turned round: a curtain there, and none there."
+    },
+    {
+      "id": "pair-04-1",
+      "kind": "pair",
+      "pair": "pair-04",
+      "opposition": "denial",
+      "question": "Which seeds should be soaked before sowing?",
+      "answers": [
+        {
+          "path": "seeds/how-to/soak.txt",
+          "start_line": 6,
+          "end_line": 9
+        }
+      ],
+      "note": "Turned round: soaking, and not soaking."
+    },
+    {
+      "id": "pair-04-2",
+      "kind": "pair",
+      "pair": "pair-04",
+      "opposition": "denial",
+      "question": "Which seeds should not be soaked before sowing?",
+      "answers": [
+        {
+          "path": "seeds/how-to/do-not-soak.txt",
+          "start_line": 6,
+          "end_line": 9
+        }
+      ],
+      "note": "Turned round: soaking, and not soaking."
+    },
+    {
+      "id": "pair-05-1",
+      "kind": "pair",
+      "pair": "pair-05",
+      "opposition": "denial",
+      "question": "Who has passed the rope test, as of May 2024?",
+      "answers": [
+        {
+          "path": "ferry/crew/rope-test-passes.txt",
+          "start_line": 10,
+          "end_line": 13
+        }
+      ],
+      "note": "Turned round: passed, and not passed."
+    },
+    {
+      "id": "pair-05-2",
+      "kind": "pair",
+      "pair": "pair-05",
+      "opposition": "denial",
+      "question": "Who has not passed the rope test, as of May 2024?",
+      "answers": [
+        {
+          "path": "ferry/crew/rope-test-to-do.txt",
+          "start_line": 5,
+          "end_line": 9
+        }
+      ],
+      "note": "Turned round: passed, and not passed."
+    },
+    {
+      "id": "pair-06-1",
+      "kind": "pair",
+      "pair": "pair-06",
+      "opposition": "denial",
+      "question": "Which of our shows need a dark hall?",
+      "answers": [
+        {
+          "path": "theatre/shows/dark-shows.txt",
+          "start_line": 4,
+          "end_line": 8
+        }
+      ],
+      "note": "Turned round: needing the dark, and not needing it."
+    },
+    {
+      "id": "pair-06-2",
+      "kind": "pair",
+      "pair": "pair-06",
+      "opposition": "denial",
+      "question": "Which of our shows do not need a dark hall?",
+      "answers": [
+        {
+          "path": "theatre/shows/daylight-shows.txt",
+          "start_line": 4,
+          "end_line": 8
+        }
+      ],
+      "note": "Turned round: needing the dark, and not needing it."
+    },
+    {
+      "id": "pair-07-1",
+      "kind": "pair",
+      "pair": "pair-07",
+      "opposition": "denial",
+      "question": "Which trees in the orchard bore fruit in 2023?",
+      "answers": [
+        {
+          "path": "orchard/trees/crop-2023.txt",
+          "start_line": 6,
+          "end_line": 9
+        }
+      ],
+      "note": "Turned round: fruit, and no fruit."
+    },
+    {
+      "id": "pair-07-2",
+      "kind": "pair",
+      "pair": "pair-07",
+      "opposition": "denial",
+      "question": "Which trees in the orchard bore no fruit in 2023?",
+      "answers": [
+        {
+          "path": "orchard/trees/blanks-2023.txt",
+          "start_line": 4,
+          "end_line": 8
+        }
+      ],
+      "note": "Turned round: fruit, and no fruit."
+    },
+    {
+      "id": "pair-08-1",
+      "kind": "pair",
+      "pair": "pair-08",
+      "opposition": "denial",
+      "question": "Who is coming to the apple supper?",
+      "answers": [
+        {
+          "path": "orchard/work-days/supper-coming.txt",
+          "start_line": 6,
+          "end_line": 10
+        }
+      ],
+      "note": "Turned round: coming, and not coming."
+    },
+    {
+      "id": "pair-08-2",
+      "kind": "pair",
+      "pair": "pair-08",
+      "opposition": "denial",
+      "question": "Who is not coming to the apple supper?",
+      "answers": [
+        {
+          "path": "orchard/work-days/supper-not-coming.txt",
+          "start_line": 6,
+          "end_line": 9
+        }
+      ],
+      "note": "Turned round: coming, and not coming."
+    },
+    {
+      "id": "pair-09-1",
+      "kind": "pair",
+      "pair": "pair-09",
+      "opposition": "denial",
+      "question": "Which paints may go on a puppet's face?",
+      "answers": [
+        {
+          "path": "theatre/workshop/paint-yes.md",
+          "start_line": 5,
+          "end_line": 9
+        }
+      ],
+      "note": "Turned round: allowed, and not allowed."
+    },
+    {
+      "id": "pair-09-2",
+      "kind": "pair",
+      "pair": "pair-09",
+      "opposition": "denial",
+      "question": "Which paints may not go on a puppet's face?",
+      "answers": [
+        {
+          "path": "theatre/workshop/paint-no.md",
+          "start_line": 7,
+          "end_line": 10
+        }
+      ],
+      "note": "Turned round: allowed, and not allowed."
+    },
+    {
+      "id": "pair-10-1",
+      "kind": "pair",
+      "pair": "pair-10",
+      "opposition": "denial",
+      "question": "Which things may go on the compost heap?",
+      "answers": [
+        {
+          "path": "orchard/work-days/compost-yes.txt",
+          "start_line": 6,
+          "end_line": 9
+        }
+      ],
+      "note": "Turned round: allowed, and not allowed."
+    },
+    {
+      "id": "pair-10-2",
+      "kind": "pair",
+      "pair": "pair-10",
+      "opposition": "denial",
+      "question": "Which things may not go on the compost heap?",
+      "answers": [
+        {
+          "path": "orchard/work-days/compost-no.txt",
+          "start_line": 6,
+          "end_line": 10
+        },
+        {
+          "path": "orchard/work-days/compost-no.txt",
+          "start_line": 20,
+          "end_line": 20
+        }
+      ],
+      "note": "Turned round: allowed, and not allowed."
+    },
+    {
+      "id": "pair-11-1",
+      "kind": "pair",
+      "pair": "pair-11",
+      "opposition": "time",
+      "question": "What has to be done on the ferry before the first crossing of the day?",
+      "answers": [
+        {
+          "path": "ferry/crew/first-crossing-of-the-day.md",
+          "start_line": 7,
+          "end_line": 11
+        }
+      ],
+      "note": "Turned round: before the day's crossings, and after them."
+    },
+    {
+      "id": "pair-11-2",
+      "kind": "pair",
+      "pair": "pair-11",
+      "opposition": "time",
+      "question": "What has to be done on the ferry after the last crossing of the day?",
+      "answers": [
+        {
+          "path": "ferry/crew/last-crossing-of-the-day.md",
+          "start_line": 7,
+          "end_line": 11
+        }
+      ],
+      "note": "Turned round: before the day's crossings, and after them."
+    },
+    {
+      "id": "pair-12-1",
+      "kind": "pair",
+      "pair": "pair-12",
+      "opposition": "time",
+      "question": "How much was a single crossing for a grown-up before 1 May 2023?",
+      "answers": [
+        {
+          "path": "ferry/money/fares-old.txt",
+          "start_line": 6,
+          "end_line": 8
+        }
+      ],
+      "note": "Turned round: before the new fares, and after."
+    },
+    {
+      "id": "pair-12-2",
+      "kind": "pair",
+      "pair": "pair-12",
+      "opposition": "time",
+      "question": "How much was a single crossing for a grown-up after 1 May 2023?",
+      "answers": [
+        {
+          "path": "ferry/money/fares-new.txt",
+          "start_line": 5,
+          "end_line": 7
+        }
+      ],
+      "note": "Turned round: before the new fares, and after."
+    },
+    {
+      "id": "pair-13-1",
+      "kind": "pair",
+      "pair": "pair-13",
+      "opposition": "time",
+      "question": "What do I do with seed before it is dried?",
+      "answers": [
+        {
+          "path": "seeds/how-to/cleaning-seed.md",
+          "start_line": 7,
+          "end_line": 10
+        }
+      ],
+      "note": "Turned round: before the drying, and after it."
+    },
+    {
+      "id": "pair-13-2",
+      "kind": "pair",
+      "pair": "pair-13",
+      "opposition": "time",
+      "question": "What do I do with seed after it is dried?",
+      "answers": [
+        {
+          "path": "seeds/how-to/storing-seed.md",
+          "start_line": 7,
+          "end_line": 11
+        }
+      ],
+      "note": "Turned round: before the drying, and after it."
+    },
+    {
+      "id": "pair-14-1",
+      "kind": "pair",
+      "pair": "pair-14",
+      "opposition": "time",
+      "question": "Who looked after the costumes before Ilse Varn?",
+      "answers": [
+        {
+          "path": "theatre/wardrobe/keepers-early.md",
+          "start_line": 7,
+          "end_line": 8
+        }
+      ],
+      "note": "Turned round: the one before her, and the one after her."
+    },
+    {
+      "id": "pair-14-2",
+      "kind": "pair",
+      "pair": "pair-14",
+      "opposition": "time",
+      "question": "Who looked after the costumes after Ilse Varn?",
+      "answers": [
+        {
+          "path": "theatre/wardrobe/petra-notes.md",
+          "start_line": 3,
+          "end_line": 5
+        }
+      ],
+      "note": "Turned round: the one before her, and the one after her."
+    },
+    {
+      "id": "pair-15-1",
+      "kind": "pair",
+      "pair": "pair-15",
+      "opposition": "time",
+      "question": "What should be done with the marionettes before the show?",
+      "answers": [
+        {
+          "path": "theatre/shows/before-the-show.md",
+          "start_line": 7,
+          "end_line": 10
+        }
+      ],
+      "note": "Turned round: before the show, and after it."
+    },
+    {
+      "id": "pair-15-2",
+      "kind": "pair",
+      "pair": "pair-15",
+      "opposition": "time",
+      "question": "What should be done with the marionettes after the show?",
+      "answers": [
+        {
+          "path": "theatre/shows/after-the-show.md",
+          "start_line": 7,
+          "end_line": 10
+        }
+      ],
+      "note": "Turned round: before the show, and after it."
+    },
+    {
+      "id": "pair-16-1",
+      "kind": "pair",
+      "pair": "pair-16",
+      "opposition": "time",
+      "question": "Where did the seed cabinet stand before the flood?",
+      "answers": [
+        {
+          "path": "new-folder-2/cabinet-a.md",
+          "start_line": 5,
+          "end_line": 6
+        }
+      ],
+      "note": "Turned round: before the flood, and after it."
+    },
+    {
+      "id": "pair-16-2",
+      "kind": "pair",
+      "pair": "pair-16",
+      "opposition": "time",
+      "question": "Where does the seed cabinet stand after the flood?",
+      "answers": [
+        {
+          "path": "new-folder-2/cabinet-b.md",
+          "start_line": 5,
+          "end_line": 6
+        }
+      ],
+      "note": "Turned round: before the flood, and after it."
+    },
+    {
+      "id": "pair-17-1",
+      "kind": "pair",
+      "pair": "pair-17",
+      "opposition": "time",
+      "question": "What do I have to do before pruning a tree?",
+      "answers": [
+        {
+          "path": "orchard/trees/before-pruning.md",
+          "start_line": 7,
+          "end_line": 11
+        }
+      ],
+      "note": "Turned round: before the cutting, and after it."
+    },
+    {
+      "id": "pair-17-2",
+      "kind": "pair",
+      "pair": "pair-17",
+      "opposition": "time",
+      "question": "What do I have to do after pruning a tree?",
+      "answers": [
+        {
+          "path": "orchard/trees/after-pruning.md",
+          "start_line": 7,
+          "end_line": 10
+        }
+      ],
+      "note": "Turned round: before the cutting, and after it."
+    },
+    {
+      "id": "pair-18-1",
+      "kind": "pair",
+      "pair": "pair-18",
+      "opposition": "time",
+      "question": "In whose care were the orchard's bees until May 2023?",
+      "answers": [
+        {
+          "path": "orchard/bees/clem-2023.txt",
+          "start_line": 1,
+          "end_line": 3
+        }
+      ],
+      "note": "Turned round: up to that month, and from it on."
+    },
+    {
+      "id": "pair-18-2",
+      "kind": "pair",
+      "pair": "pair-18",
+      "opposition": "time",
+      "question": "In whose care have the orchard's bees been since May 2023?",
+      "answers": [
+        {
+          "path": "orchard/bees/yusra-2023-24.txt",
+          "start_line": 1,
+          "end_line": 3
+        }
+      ],
+      "note": "Turned round: up to that month, and from it on."
+    },
+    {
+      "id": "pair-19-1",
+      "kind": "pair",
+      "pair": "pair-19",
+      "opposition": "time",
+      "question": "What happens in The Clockmaker's Goose before the interval?",
+      "answers": [
+        {
+          "path": "theatre/shows/goose-first-half.md",
+          "start_line": 9,
+          "end_line": 12
+        }
+      ],
+      "note": "Turned round: before the interval, and after it."
+    },
+    {
+      "id": "pair-19-2",
+      "kind": "pair",
+      "pair": "pair-19",
+      "opposition": "time",
+      "question": "What happens in The Clockmaker's Goose after the interval?",
+      "answers": [
+        {
+          "path": "theatre/shows/goose-second-half.md",
+          "start_line": 7,
+          "end_line": 10
+        }
+      ],
+      "note": "Turned round: before the interval, and after it."
+    },
+    {
+      "id": "pair-20-1",
+      "kind": "pair",
+      "pair": "pair-20",
+      "opposition": "time",
+      "question": "When is the last crossing on a weekday before the clocks go back?",
+      "answers": [
+        {
+          "path": "ferry/logs/timetable-summer.txt",
+          "start_line": 11,
+          "end_line": 11
+        }
+      ],
+      "note": "Turned round: before the change of the clocks, and after it."
+    },
+    {
+      "id": "pair-20-2",
+      "kind": "pair",
+      "pair": "pair-20",
+      "opposition": "time",
+      "question": "When is the last crossing on a weekday after the clocks go back?",
+      "answers": [
+        {
+          "path": "ferry/logs/timetable-winter.txt",
+          "start_line": 11,
+          "end_line": 11
+        }
+      ],
+      "note": "Turned round: before the change of the clocks, and after it."
+    },
+    {
+      "id": "pair-21-1",
+      "kind": "pair",
+      "pair": "pair-21",
+      "opposition": "amount",
+      "question": "What is the most passengers the ferry will take on one crossing?",
+      "answers": [
+        {
+          "path": "ferry/crew/how-many-aboard.md",
+          "start_line": 5,
+          "end_line": 6
+        }
+      ],
+      "note": "Turned round: the upper limit, and the lower one."
+    },
+    {
+      "id": "pair-21-2",
+      "kind": "pair",
+      "pair": "pair-21",
+      "opposition": "amount",
+      "question": "What is the fewest passengers the ferry will take on one crossing?",
+      "answers": [
+        {
+          "path": "ferry/crew/out-of-hours-crossings.md",
+          "start_line": 6,
+          "end_line": 7
+        }
+      ],
+      "note": "Turned round: the upper limit, and the lower one."
+    },
+    {
+      "id": "pair-22-1",
+      "kind": "pair",
+      "pair": "pair-22",
+      "opposition": "amount",
+      "question": "What do all Ropehouse members get?",
+      "answers": [
+        {
+          "path": "ropehouse/members-all.md",
+          "start_line": 7,
+          "end_line": 10
+        }
+      ],
+      "note": "Turned round: the whole of the members, and a part of them."
+    },
+    {
+      "id": "pair-22-2",
+      "kind": "pair",
+      "pair": "pair-22",
+      "opposition": "amount",
+      "question": "What do only some Ropehouse members get?",
+      "answers": [
+        {
+          "path": "ropehouse/members-some.md",
+          "start_line": 7,
+          "end_line": 10
+        }
+      ],
+      "note": "Turned round: the whole of the members, and a part of them."
+    },
+    {
+      "id": "pair-23-1",
+      "kind": "pair",
+      "pair": "pair-23",
+      "opposition": "amount",
+      "question": "What is the most packets of seed a member can bring back in one year?",
+      "answers": [
+        {
+          "path": "seeds/catalogue/most-back.md",
+          "start_line": 7,
+          "end_line": 7
+        }
+      ],
+      "note": "Turned round: the upper limit, and the lower one."
+    },
+    {
+      "id": "pair-23-2",
+      "kind": "pair",
+      "pair": "pair-23",
+      "opposition": "amount",
+      "question": "What is the fewest packets of seed a member can bring back in one year?",
+      "answers": [
+        {
+          "path": "seeds/catalogue/least-back.md",
+          "start_line": 5,
+          "end_line": 5
+        }
+      ],
+      "note": "Turned round: the upper limit, and the lower one."
+    },
+    {
+      "id": "pair-24-1",
+      "kind": "pair",
+      "pair": "pair-24",
+      "opposition": "amount",
+      "question": "What must everyone bring on tour?",
+      "answers": [
+        {
+          "path": "theatre/tour-2024/everyone-brings.md",
+          "start_line": 7,
+          "end_line": 11
+        }
+      ],
+      "note": "Turned round: the whole company, and a part of it."
+    },
+    {
+      "id": "pair-24-2",
+      "kind": "pair",
+      "pair": "pair-24",
+      "opposition": "amount",
+      "question": "What must only some of us bring on tour?",
+      "answers": [
+        {
+          "path": "theatre/tour-2024/some-bring.md",
+          "start_line": 7,
+          "end_line": 10
+        }
+      ],
+      "note": "Turned round: the whole company, and a part of it."
+    },
+    {
+      "id": "pair-25-1",
+      "kind": "pair",
+      "pair": "pair-25",
+      "opposition": "amount",
+      "question": "What is the highest river level at which the ferry runs?",
+      "answers": [
+        {
+          "path": "ferry/crew/high-river.md",
+          "start_line": 6,
+          "end_line": 6
+        }
+      ],
+      "note": "Turned round: the upper limit, and the lower one."
+    },
+    {
+      "id": "pair-25-2",
+      "kind": "pair",
+      "pair": "pair-25",
+      "opposition": "amount",
+      "question": "What is the lowest river level at which the ferry runs?",
+      "answers": [
+        {
+          "path": "ferry/crew/low-river.md",
+          "start_line": 6,
+          "end_line": 6
+        }
+      ],
+      "note": "Turned round: the upper limit, and the lower one."
+    },
+    {
+      "id": "pair-26-1",
+      "kind": "pair",
+      "pair": "pair-26",
+      "opposition": "amount",
+      "question": "Which jobs do all of the orchard volunteers do?",
+      "answers": [
+        {
+          "path": "orchard/work-days/all-hands.md",
+          "start_line": 7,
+          "end_line": 10
+        }
+      ],
+      "note": "Turned round: all of them, and some of them."
+    },
+    {
+      "id": "pair-26-2",
+      "kind": "pair",
+      "pair": "pair-26",
+      "opposition": "amount",
+      "question": "Which jobs do only some of the orchard volunteers do?",
+      "answers": [
+        {
+          "path": "orchard/work-days/special-jobs.md",
+          "start_line": 7,
+          "end_line": 10
+        }
+      ],
+      "note": "Turned round: all of them, and some of them."
+    },
+    {
+      "id": "pair-27-1",
+      "kind": "pair",
+      "pair": "pair-27",
+      "opposition": "amount",
+      "question": "What is the lowest fee for which we play a show?",
+      "answers": [
+        {
+          "path": "theatre/bookings/lowest-fee.md",
+          "start_line": 7,
+          "end_line": 7
+        }
+      ],
+      "note": "Turned round: the lower limit, and the upper one."
+    },
+    {
+      "id": "pair-27-2",
+      "kind": "pair",
+      "pair": "pair-27",
+      "opposition": "amount",
+      "question": "What is the highest fee for which we play a show?",
+      "answers": [
+        {
+          "path": "theatre/bookings/highest-fee.md",
+          "start_line": 8,
+          "end_line": 8
+        }
+      ],
+      "note": "Turned round: the lower limit, and the upper one."
+    },
+    {
+      "id": "pair-28-1",
+      "kind": "pair",
+      "pair": "pair-28",
+      "opposition": "amount",
+      "question": "What is the highest temperature the seed room may reach?",
+      "answers": [
+        {
+          "path": "ropehouse/room-too-warm.md",
+          "start_line": 3,
+          "end_line": 3
+        }
+      ],
+      "note": "Turned round: the upper limit, and the lower one."
+    },
+    {
+      "id": "pair-28-2",
+      "kind": "pair",
+      "pair": "pair-28",
+      "opposition": "amount",
+      "question": "What is the lowest temperature the seed room may reach?",
+      "answers": [
+        {
+          "path": "ropehouse/room-too-cold.md",
+          "start_line": 3,
+          "end_line": 3
+        }
+      ],
+      "note": "Turned round: the upper limit, and the lower one."
+    },
+    {
+      "id": "pair-29-1",
+      "kind": "pair",
+      "pair": "pair-29",
+      "opposition": "amount",
+      "question": "What did all of the ferry committee vote for in 2023?",
+      "answers": [
+        {
+          "path": "ferry/minutes/2023-06-19.md",
+          "start_line": 11,
+          "end_line": 11
+        }
+      ],
+      "note": "Turned round: the whole committee, and a part of it."
+    },
+    {
+      "id": "pair-29-2",
+      "kind": "pair",
+      "pair": "pair-29",
+      "opposition": "amount",
+      "question": "What did only some of the ferry committee vote for in 2023?",
+      "answers": [
+        {
+          "path": "ferry/minutes/2023-11-13.md",
+          "start_line": 8,
+          "end_line": 10
+        }
+      ],
+      "note": "Turned round: the whole committee, and a part of it."
+    },
+    {
+      "id": "pair-30-1",
+      "kind": "pair",
+      "pair": "pair-30",
+      "opposition": "amount",
+      "question": "What is the longest time for which we lend a costume?",
+      "answers": [
+        {
+          "path": "theatre/wardrobe/lending.md",
+          "start_line": 5,
+          "end_line": 5
+        }
+      ],
+      "note": "Turned round: the upper limit, and the lower one."
+    },
+    {
+      "id": "pair-30-2",
+      "kind": "pair",
+      "pair": "pair-30",
+      "opposition": "amount",
+      "question": "What is the shortest time for which we lend a costume?",
+      "answers": [
+        {
+          "path": "theatre/wardrobe/hire-charges.txt",
+          "start_line": 4,
+          "end_line": 4
+        }
+      ],
+      "note": "Turned round: the upper limit, and the lower one."
+    },
+    {
+      "id": "pair-31-1",
+      "kind": "pair",
+      "pair": "pair-31",
+      "opposition": "direction",
+      "question": "What have we lent to the Dunmarsh Players?",
+      "answers": [
+        {
+          "path": "theatre/bookings/dunmarsh-out.txt",
+          "start_line": 6,
+          "end_line": 9
+        }
+      ],
+      "note": "Turned round: who lends, and who borrows."
+    },
+    {
+      "id": "pair-31-2",
+      "kind": "pair",
+      "pair": "pair-31",
+      "opposition": "direction",
+      "question": "What have we borrowed from the Dunmarsh Players?",
+      "answers": [
+        {
+          "path": "theatre/bookings/dunmarsh-in.txt",
+          "start_line": 4,
+          "end_line": 8
+        }
+      ],
+      "note": "Turned round: who lends, and who borrows."
+    },
+    {
+      "id": "pair-32-1",
+      "kind": "pair",
+      "pair": "pair-32",
+      "opposition": "direction",
+      "question": "How do I raise the landing ramp?",
+      "answers": [
+        {
+          "path": "ferry/cable-and-winch/ramp-up.md",
+          "start_line": 7,
+          "end_line": 11
+        }
+      ],
+      "note": "Turned round: up, and down."
+    },
+    {
+      "id": "pair-32-2",
+      "kind": "pair",
+      "pair": "pair-32",
+      "opposition": "direction",
+      "question": "How do I lower the landing ramp?",
+      "answers": [
+        {
+          "path": "ferry/cable-and-winch/ramp-down.md",
+          "start_line": 7,
+          "end_line": 11
+        }
+      ],
+      "note": "Turned round: up, and down."
+    },
+    {
+      "id": "pair-33-1",
+      "kind": "pair",
+      "pair": "pair-33",
+      "opposition": "direction",
+      "question": "How do I get a marionette from the trunk to the stand?",
+      "answers": [
+        {
+          "path": "theatre/workshop/trunk-to-stand.md",
+          "start_line": 7,
+          "end_line": 11
+        }
+      ],
+      "note": "Turned round: out of the trunk, and into it."
+    },
+    {
+      "id": "pair-33-2",
+      "kind": "pair",
+      "pair": "pair-33",
+      "opposition": "direction",
+      "question": "How do I get a marionette from the stand to the trunk?",
+      "answers": [
+        {
+          "path": "theatre/workshop/stand-to-trunk.md",
+          "start_line": 7,
+          "end_line": 11
+        }
+      ],
+      "note": "Turned round: out of the trunk, and into it."
+    },
+    {
+      "id": "pair-34-1",
+      "kind": "pair",
+      "pair": "pair-34",
+      "opposition": "direction",
+      "question": "Which seeds did we send to the Fennick allotments in 2024?",
+      "answers": [
+        {
+          "path": "seeds/swaps/to-fennick.txt",
+          "start_line": 4,
+          "end_line": 8
+        }
+      ],
+      "note": "Turned round: sent there, and come from there."
+    },
+    {
+      "id": "pair-34-2",
+      "kind": "pair",
+      "pair": "pair-34",
+      "opposition": "direction",
+      "question": "Which seeds did we get from the Fennick allotments in 2024?",
+      "answers": [
+        {
+          "path": "seeds/swaps/from-fennick.txt",
+          "start_line": 4,
+          "end_line": 8
+        }
+      ],
+      "note": "Turned round: sent there, and come from there."
+    },
+    {
+      "id": "pair-35-1",
+      "kind": "pair",
+      "pair": "pair-35",
+      "opposition": "direction",
+      "question": "Who taught Nell Garrowby to graft?",
+      "answers": [
+        {
+          "path": "orchard/trees/nell-letter.md",
+          "start_line": 5,
+          "end_line": 5
+        }
+      ],
+      "note": "Turned round: who teaches, and who is taught."
+    },
+    {
+      "id": "pair-35-2",
+      "kind": "pair",
+      "pair": "pair-35",
+      "opposition": "direction",
+      "question": "Whom did Nell Garrowby teach to graft?",
+      "answers": [
+        {
+          "path": "orchard/trees/grafting-class-2024.md",
+          "start_line": 5,
+          "end_line": 5
+        }
+      ],
+      "note": "Turned round: who teaches, and who is taught."
+    },
+    {
+      "id": "pair-36-1",
+      "kind": "pair",
+      "pair": "pair-36",
+      "opposition": "direction",
+      "question": "What did the theatre ask Sallowby Hall for?",
+      "answers": [
+        {
+          "path": "theatre/bookings/sallowby-1.md",
+          "start_line": 7,
+          "end_line": 8
+        }
+      ],
+      "note": "Turned round: who asks, and who is asked."
+    },
+    {
+      "id": "pair-36-2",
+      "kind": "pair",
+      "pair": "pair-36",
+      "opposition": "direction",
+      "question": "What did Sallowby Hall ask the theatre for?",
+      "answers": [
+        {
+          "path": "theatre/bookings/sallowby-2.md",
+          "start_line": 9,
+          "end_line": 11
+        }
+      ],
+      "note": "Turned round: who asks, and who is asked."
+    },
+    {
+      "id": "pair-37-1",
+      "kind": "pair",
+      "pair": "pair-37",
+      "opposition": "direction",
+      "question": "When do buses go from Quillmere to Corve Magna station?",
+      "answers": [
+        {
+          "path": "to-sort/bus-a.txt",
+          "start_line": 3,
+          "end_line": 7
+        }
+      ],
+      "note": "Turned round: there, and back."
+    },
+    {
+      "id": "pair-37-2",
+      "kind": "pair",
+      "pair": "pair-37",
+      "opposition": "direction",
+      "question": "When do buses go from Corve Magna station to Quillmere?",
+      "answers": [
+        {
+          "path": "to-sort/bus-b.txt",
+          "start_line": 3,
+          "end_line": 7
+        }
+      ],
+      "note": "Turned round: there, and back."
+    },
+    {
+      "id": "pair-38-1",
+      "kind": "pair",
+      "pair": "pair-38",
+      "opposition": "direction",
+      "question": "How much does the ferry trust pay the orchard in a year?",
+      "answers": [
+        {
+          "path": "ropehouse/what-we-pay-the-orchard.md",
+          "start_line": 6,
+          "end_line": 6
+        }
+      ],
+      "note": "Turned round: who pays, and who is paid."
+    },
+    {
+      "id": "pair-38-2",
+      "kind": "pair",
+      "pair": "pair-38",
+      "opposition": "direction",
+      "question": "How much does the orchard pay the ferry trust in a year?",
+      "answers": [
+        {
+          "path": "ropehouse/what-the-orchard-pays.md",
+          "start_line": 6,
+          "end_line": 6
+        }
+      ],
+      "note": "Turned round: who pays, and who is paid."
+    },
+    {
+      "id": "pair-39-1",
+      "kind": "pair",
+      "pair": "pair-39",
+      "opposition": "direction",
+      "question": "What did the ferry trust ask the parish council to do?",
+      "answers": [
+        {
+          "path": "ferry/letters/lights-to-council.md",
+          "start_line": 11,
+          "end_line": 12
+        }
+      ],
+      "note": "Turned round: who asks, and who is asked."
+    },
+    {
+      "id": "pair-39-2",
+      "kind": "pair",
+      "pair": "pair-39",
+      "opposition": "direction",
+      "question": "What did the parish council ask the ferry trust to do?",
+      "answers": [
+        {
+          "path": "ferry/letters/lights-from-council.md",
+          "start_line": 11,
+          "end_line": 13
+        }
+      ],
+      "note": "Turned round: who asks, and who is asked."
+    },
+    {
+      "id": "pair-40-1",
+      "kind": "pair",
+      "pair": "pair-40",
+      "opposition": "direction",
+      "question": "What did Bram give Odile for the theatre's birthday?",
+      "answers": [
+        {
+          "path": "theatre/odds/thanks-odile.txt",
+          "start_line": 1,
+          "end_line": 5
+        }
+      ],
+      "note": "Turned round: who gives, and who is given."
+    },
+    {
+      "id": "pair-40-2",
+      "kind": "pair",
+      "pair": "pair-40",
+      "opposition": "direction",
+      "question": "What did Odile give Bram for the theatre's birthday?",
+      "answers": [
+        {
+          "path": "theatre/odds/thanks-bram.txt",
+          "start_line": 1,
+          "end_line": 4
+        }
+      ],
+      "note": "Turned round: who gives, and who is given."
+    },
+    {
+      "id": "one-sided-01-1",
+      "kind": "one-sided",
+      "pair": "one-sided-01",
+      "opposition": "denial",
+      "question": "Which machines in the workshop had no guard when Hedwig Marl came?",
+      "answers": [
+        {
+          "path": "theatre/workshop/safety-review.md",
+          "start_line": 47,
+          "end_line": 47
+        }
+      ],
+      "note": "Turned round: a guard lacking, and a guard there; no text names a machine that had one."
+    },
+    {
+      "id": "one-sided-01-2",
+      "kind": "one-sided",
+      "pair": "one-sided-01",
+      "opposition": "denial",
+      "question": "Which machines in the workshop had a guard when Hedwig Marl came?",
+      "answers": [],
+      "note": "Turned round: a guard lacking, and a guard there; no text names a machine that had one."
+    },
+    {
+      "id": "one-sided-02-1",
+      "kind": "one-sided",
+      "pair": "one-sided-02",
+      "opposition": "denial",
+      "question": "Which hive had no queen when Yusra looked on 21 April 2024?",
+      "answers": [
+        {
+          "path": "orchard/bees/yusra-2023-24.txt",
+          "start_line": 13,
+          "end_line": 13
+        }
+      ],
+      "note": "Turned round: a queen lacking, and a queen there; she did not open the other hives."
+    },
+    {
+      "id": "one-sided-02-2",
+      "kind": "one-sided",
+      "pair": "one-sided-02",
+      "opposition": "denial",
+      "question": "Which hive had a queen when Yusra looked on 21 April 2024?",
+      "answers": [],
+      "note": "Turned round: a queen lacking, and a queen there; she did not open the other hives."
+    },
+    {
+      "id": "one-sided-03-1",
+      "kind": "one-sided",
+      "pair": "one-sided-03",
+      "opposition": "denial",
+      "question": "Which stalls had no table at the swap day in 2024?",
+      "answers": [
+        {
+          "path": "seeds/swaps/swap-day-2024.md",
+          "start_line": 10,
+          "end_line": 11
+        }
+      ],
+      "note": "Turned round: no table, and a table; the stalls that had one are not named."
+    },
+    {
+      "id": "one-sided-03-2",
+      "kind": "one-sided",
+      "pair": "one-sided-03",
+      "opposition": "denial",
+      "question": "Which stalls had a table at the swap day in 2024?",
+      "answers": [],
+      "note": "Turned round: no table, and a table; the stalls that had one are not named."
+    },
+    {
+      "id": "one-sided-04-1",
+      "kind": "one-sided",
+      "pair": "one-sided-04",
+      "opposition": "time",
+      "question": "What did Wilf Ormery work as before he was on the ferry?",
+      "answers": [
+        {
+          "path": "ferry/old-papers/wilf-interview.md",
+          "start_line": 27,
+          "end_line": 29
+        }
+      ],
+      "note": "Turned round: before the ferry, and after it; nothing is said about work after 1996."
+    },
+    {
+      "id": "one-sided-04-2",
+      "kind": "one-sided",
+      "pair": "one-sided-04",
+      "opposition": "time",
+      "question": "What did Wilf Ormery work as after he was on the ferry?",
+      "answers": [],
+      "note": "Turned round: before the ferry, and after it; nothing is said about work after 1996."
+    },
+    {
+      "id": "one-sided-05-1",
+      "kind": "one-sided",
+      "pair": "one-sided-05",
+      "opposition": "time",
+      "question": "Who played the music for the theatre before Linnet Crowe?",
+      "answers": [
+        {
+          "path": "theatre/odds/music.md",
+          "start_line": 7,
+          "end_line": 8
+        }
+      ],
+      "note": "Turned round: the one before her, and one after her; she still plays."
+    },
+    {
+      "id": "one-sided-05-2",
+      "kind": "one-sided",
+      "pair": "one-sided-05",
+      "opposition": "time",
+      "question": "Who played the music for the theatre after Linnet Crowe?",
+      "answers": [],
+      "note": "Turned round: the one before her, and one after her; she still plays."
+    },
+    {
+      "id": "one-sided-06-1",
+      "kind": "one-sided",
+      "pair": "one-sided-06",
+      "opposition": "time",
+      "question": "How did the van drive before the new gearbox was fitted?",
+      "answers": [
+        {
+          "path": "theatre/tour-2024/van.md",
+          "start_line": 10,
+          "end_line": 12
+        }
+      ],
+      "note": "Turned round: before the repair, and after it; Gus had not fetched her yet."
+    },
+    {
+      "id": "one-sided-06-2",
+      "kind": "one-sided",
+      "pair": "one-sided-06",
+      "opposition": "time",
+      "question": "How did the van drive after the new gearbox was fitted?",
+      "answers": [],
+      "note": "Turned round: before the repair, and after it; Gus had not fetched her yet."
+    },
+    {
+      "id": "one-sided-07-1",
+      "kind": "one-sided",
+      "pair": "one-sided-07",
+      "opposition": "amount",
+      "question": "For how many hours at least must a new hand on the ferry train?",
+      "answers": [
+        {
+          "path": "ferry/crew/crew-handbook.md",
+          "start_line": 44,
+          "end_line": 44
+        }
+      ],
+      "note": "Turned round: a lower limit, and an upper one; no upper one is given."
+    },
+    {
+      "id": "one-sided-07-2",
+      "kind": "one-sided",
+      "pair": "one-sided-07",
+      "opposition": "amount",
+      "question": "For how many hours at most must a new hand on the ferry train?",
+      "answers": [],
+      "note": "Turned round: a lower limit, and an upper one; no upper one is given."
+    },
+    {
+      "id": "one-sided-08-1",
+      "kind": "one-sided",
+      "pair": "one-sided-08",
+      "opposition": "amount",
+      "question": "How much may a marionette weigh at most?",
+      "answers": [
+        {
+          "path": "theatre/workshop/carving-heads.md",
+          "start_line": 10,
+          "end_line": 10
+        }
+      ],
+      "note": "Turned round: an upper limit, and a lower one; no lower one is given."
+    },
+    {
+      "id": "one-sided-08-2",
+      "kind": "one-sided",
+      "pair": "one-sided-08",
+      "opposition": "amount",
+      "question": "How much must a marionette weigh at least?",
+      "answers": [],
+      "note": "Turned round: an upper limit, and a lower one; no lower one is given."
+    },
+    {
+      "id": "one-sided-09-1",
+      "kind": "one-sided",
+      "pair": "one-sided-09",
+      "opposition": "direction",
+      "question": "What did the angling club ask the ferry trust for?",
+      "answers": [
+        {
+          "path": "ferry/letters/anglers.md",
+          "start_line": 7,
+          "end_line": 9
+        }
+      ],
+      "note": "Turned round: who asks, and who is asked; no letter to the club is kept."
+    },
+    {
+      "id": "one-sided-09-2",
+      "kind": "one-sided",
+      "pair": "one-sided-09",
+      "opposition": "direction",
+      "question": "What did the ferry trust ask the angling club for?",
+      "answers": [],
+      "note": "Turned round: who asks, and who is asked; no letter to the club is kept."
+    },
+    {
+      "id": "one-sided-10-1",
+      "kind": "one-sided",
+      "pair": "one-sided-10",
+      "opposition": "direction",
+      "question": "What did the inn lend the orchard for the work day in October 2023?",
+      "answers": [
+        {
+          "path": "orchard/work-days/october-2023.md",
+          "start_line": 9,
+          "end_line": 9
+        }
+      ],
+      "note": "Turned round: who lends, and who borrows; nothing went the other way."
+    },
+    {
+      "id": "one-sided-10-2",
+      "kind": "one-sided",
+      "pair": "one-sided-10",
+      "opposition": "direction",
+      "question": "What did the orchard lend the inn for the work day in October 2023?",
+      "answers": [],
+      "note": "Turned round: who lends, and who borrows; nothing went the other way."
+    }
+  ]
+}
