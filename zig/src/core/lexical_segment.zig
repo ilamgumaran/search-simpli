@@ -3300,3 +3300,26 @@ test "S6-T90: the in-scope check reads a cached list from the cache, and refuses
         }
     }
 }
+
+test "S6-T90: the in-scope check gives a cached list back, so the cache can put it out" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const fixture = try InScopeFixture.open(arena);
+    defer fixture.close();
+    const cache = &fixture.index.dictionary.?.cache;
+    const all = try fixture.entry(arena, "zz");
+    const some = try fixture.entry(arena, "out");
+    var first = try fixture.index.listOf(all, arena);
+    first.release();
+    const trace = try fixture.trace(arena, .prefix);
+    try std.testing.expect(try postings.hasInScopePosting(fixture.index, all, &trace));
+    try std.testing.expectEqual(@as(u32, 0), cache.map.get(all.postings_start).?.pins);
+    // Room for the one list only: the next one kept has to put it out, and a
+    // pinned list is passed over.
+    cache.ceiling = cache.bytes;
+    var second = try fixture.index.listOf(some, arena);
+    second.release();
+    try std.testing.expect(cache.map.get(all.postings_start) == null);
+    try std.testing.expect(cache.map.get(some.postings_start) != null);
+}
