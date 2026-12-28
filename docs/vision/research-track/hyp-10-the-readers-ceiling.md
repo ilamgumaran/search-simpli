@@ -585,7 +585,7 @@ Added before any counted case exists; none has been asked of any model. It chang
 
 **Named now:** the row under [The reader](#the-reader).
 
-**What the earlier model had answered:** two invented smoke questions before this page; then, through the harness, the tries on the 37 used cases, which [prove nothing](#the-harnesss-first-try-37-used-cases-which-prove-nothing), with the harness's own invented questions. No counted case. **What on this page was seen on that model and not on the new one:** the replies of the tries, one of which showed [mend (a)](#six-mends-27-december-2026) of the judge, and the speed under [Runs, order and cost](#runs-order-and-cost). The new model has not been tried on the 37.
+**What the earlier model had answered:** two invented smoke questions before this page; then, through the harness, the tries on the 37 used cases, which [prove nothing](#the-harnesss-first-try-37-used-cases-which-prove-nothing), with the harness's own invented questions. No counted case. **What on this page was seen on that model:** the replies of the tries, one of which showed [mend (a)](#six-mends-27-december-2026) of the judge, and the speed under [Runs, order and cost](#runs-order-and-cost). The harness tried the new model on the same 37 on 28 December, and that try proves nothing either: 6 of its 212 replies were unreadable, and no rule, prompt or setting was changed after it.
 
 Nothing else moves: the sentence, the margin, the marks, the arms, the prompts, the budget of 6,000 bytes, the judge's rules, the runtime, the start line and the call.
 
