@@ -83,6 +83,16 @@ Over the files `list_files` gives for the same scope (roots ∩ labels ∩ `path
 
 These are counts, not a listing: use `list_files` for the names.
 
+**Time.** N and df are the dictionary's own counts for a request that may see
+every document (since 0.14.7); otherwise the handle's statistics table is built
+at the first call that needs it. Since 0.14.8 a question or a `find` builds that
+table's groups only and counts each term as it is first asked; the first
+`profile` or `folder_profile` after it counts the rest. On a Mac (`ReleaseFast`, invented files, medians,
+27 Dec 2026), the first `folder_profile` of a freshly opened handle takes about
+32 ms at 15,000 files and 210 ms at 100,000 for one who sees everything (25 and
+150 ms a second time), and 54 ms and 340 ms for one who sees nine files in ten;
+the first `profile` of a file takes about 25 ms and 180 ms, and 45 ms and 310 ms.
+
 ## Where a record comes from
 
 Every build and update through `apply` (`searchd index`, `--update`, `searchd apply`,

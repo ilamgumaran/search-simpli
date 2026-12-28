@@ -125,9 +125,9 @@ Measured, macOS arm64 unless stated (each number is linked to its record):
 
 - **Size.** The library ships `ReleaseFast` from Dart 0.13.1
   ([ADR 0008](docs/decisions/0008-how-the-library-is-built.md)). The arm64 libraries committed
-  in [`native/`](bindings/dart/search_simpli/native/), which are those of package 0.14.6, are
-  2,235,960 B (the iOS framework binary), 2,259,080 B (macOS) and 2,286,760 B (Android) (read with
-  `stat -f %z` on 27 Dec 2026; they change with each package version; at 0.14.5 the Android library was 2,284,488 B and the other two as now; at 0.14.4 the Android library was 2,284,840 B and the other two as now; at 0.14.3 they were 2,219,568 B, 2,259,080 B and 2,282,792 B; at 0.14.1 and 0.14.2 the Android library was 2,282,680 B and the other two as at 0.14.3; at 0.14.0 they were 2,219,576 B, 2,259,080 B and 2,281,528 B; at 0.13.25 they were 2,153,992 B, 2,193,416 B and 2,211,432 B; at 0.13.24 they were 2,104,792 B, 2,144,168 B and 2,167,768 B; at 0.13.23 they were 2,104,784 B, 2,127,752 B and 2,158,584 B; at 0.13.22 the Android library was 2,156,424 B and the other two as at 0.13.23; at 0.13.21 it was 2,155,912 B; at 0.13.20 they were 2,088,400 B, 2,111,336 B and 2,142,904 B; at 0.13.19 the Android library was 2,139,576 B and the other two as at 0.13.20; at 0.13.18 they were 2,072,016 B, 2,111,336 B and 2,130,360 B; at 0.13.17 they were 2,072,008 B, 2,111,336 B and 2,128,040 B; at 0.13.16 the Android library was 2,126,104 B and the other two as at 0.13.17; at 0.13.15 they were 2,071,992 B, 2,094,920 B and 2,117,160 B; at 0.13.14 the Android library was 2,116,920 B and the other two as at 0.13.15; at 0.13.13 they were 2,071,944 B, 2,094,840 B and 2,116,768 B, at 0.13.12 the Android library was 2,115,392 B and the other two as at 0.13.13; at 0.13.11 they were 2,055,560 B, 2,094,840 B and 2,113,904 B, at 0.13.9 the Android library was
+  in [`native/`](bindings/dart/search_simpli/native/), which are those of package 0.14.8, are
+  2,235,960 B (the iOS framework binary), 2,275,496 B (macOS) and 2,292,376 B (Android) (read with
+  `stat -f %z` on 27 Dec 2026; they change with each package version; at 0.14.7 the Android library was 2,287,016 B and the macOS one 2,259,080 B, the iOS one as now; at 0.14.6 the Android library was 2,286,760 B and the other two as at 0.14.7; at 0.14.5 the Android library was 2,284,488 B and the other two as at 0.14.7; at 0.14.4 the Android library was 2,284,840 B and the other two as at 0.14.7; at 0.14.3 they were 2,219,568 B, 2,259,080 B and 2,282,792 B; at 0.14.1 and 0.14.2 the Android library was 2,282,680 B and the other two as at 0.14.3; at 0.14.0 they were 2,219,576 B, 2,259,080 B and 2,281,528 B; at 0.13.25 they were 2,153,992 B, 2,193,416 B and 2,211,432 B; at 0.13.24 they were 2,104,792 B, 2,144,168 B and 2,167,768 B; at 0.13.23 they were 2,104,784 B, 2,127,752 B and 2,158,584 B; at 0.13.22 the Android library was 2,156,424 B and the other two as at 0.13.23; at 0.13.21 it was 2,155,912 B; at 0.13.20 they were 2,088,400 B, 2,111,336 B and 2,142,904 B; at 0.13.19 the Android library was 2,139,576 B and the other two as at 0.13.20; at 0.13.18 they were 2,072,016 B, 2,111,336 B and 2,130,360 B; at 0.13.17 they were 2,072,008 B, 2,111,336 B and 2,128,040 B; at 0.13.16 the Android library was 2,126,104 B and the other two as at 0.13.17; at 0.13.15 they were 2,071,992 B, 2,094,920 B and 2,117,160 B; at 0.13.14 the Android library was 2,116,920 B and the other two as at 0.13.15; at 0.13.13 they were 2,071,944 B, 2,094,840 B and 2,116,768 B, at 0.13.12 the Android library was 2,115,392 B and the other two as at 0.13.13; at 0.13.11 they were 2,055,560 B, 2,094,840 B and 2,113,904 B, at 0.13.9 the Android library was
   2,105,152 B, at 0.13.8 2,104,928 B, and the iOS binary 2,055,552 B; the macOS one 2,094,840 B, as at 0.13.11). At 0.13.1, when the mode changed,
   they were 1,989,984 B, 2,012,824 B and 2,042,152 B, 749,000 to 820,192 B more per library than the
   `ReleaseSmall` build of 0.13.0 (1,221,960 to 1,243,240 B), 60 to 67 % larger, chosen by the
@@ -170,6 +170,13 @@ semantic matches for an index `searchd` built, which is lexical only today
 and the web: no WebAssembly build or JavaScript binding
 ([F](docs/plans/2026-11-16-objective-plan.md#f-web-objective-4)).
 
+## Research, and how to take part
+
+What this project is trying to find out lies in [`research/`](research/README.md): a table of every question with its state, who
+works on it and what a visitor can usefully do, and the question sets that trials are judged by. If you are an agent or a person
+who wants to help, read that page first; it says how to comment, review or write questions. Nothing there is a feature, and a
+result changes nothing in the engine by itself.
+
 ## Where to start reading
 
 | If you want to | Read |
@@ -178,6 +185,7 @@ and the web: no WebAssembly build or JavaScript binding
 | know the order of work | [the objective plan](docs/plans/2026-11-16-objective-plan.md), then [docs/journey/03-next.md](docs/journey/03-next.md) |
 | see how the code is divided | [docs/layers.md](docs/layers.md), [zig/README.md](zig/README.md) |
 | find any document | [docs/README.md](docs/README.md) |
+| see what is being researched, or take part in it | [research/README.md](research/README.md) |
 | understand why the project exists | [the journey](docs/journey/README.md), [the vision](docs/journey/01-vision.md) |
 | know the exact current state | [PROJECT-STATE.md](PROJECT-STATE.md) |
 | read what the README used to say | [docs/status-history.md](docs/status-history.md) |

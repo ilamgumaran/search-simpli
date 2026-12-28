@@ -1,5 +1,103 @@
 # Changelog
 
+## 0.14.8 (S6-T88; contract 2.13.0 unchanged; patch: a question or `find` counts a term's documents when the term is first asked, not every term at the first call; no format or API change)
+
+For a request that hides some document, the first question or `find` of a handle
+used to build the whole statistics table, reading every list. It now makes the
+table's groups from the records, counts each term from its own list when the term
+is first asked, and keeps the count on the handle. The table is no larger than
+before. On an index as it was published, or damaged when it is opened, no answer
+and no refusal changes: 23,004 answers, 4,168 `status` and other calls over RPC
+and 48,913 outcomes on damaged indexes are those of 0.14.7.
+
+- **Who gains.** A caller who sees only a part, on a freshly opened handle. On a
+  Mac (`ReleaseFast`, invented files, one in ten hidden, medians), at 15,000 and
+  100,000 files: the first question 29.6 to 9.1 ms and 198 to 62 ms; the first
+  `find` of words 51 to 30 ms and 339 to 203 ms; 50 questions in a row 46 to
+  28 ms and 320 to 195 ms. The handle holds 1.6 instead of 2.1 MiB and 8.5
+  instead of 11.3 MiB after the first question.
+- **What moves: the first `status` after a question, once a handle.** 1.5 to
+  14 ms and 6.0 to 91 ms, which is what a `status` alone costs. The second is as
+  before. A `status` over a narrower scope (a root named, as RPC and MCP allow,
+  or a label held) builds the whole table that once: 1.6 to 15 ms and 6.3 to
+  95 ms, then as before.
+- **What moves: the first `profile` or `folder_profile` after a question,** by one
+  who sees a part, counts the other terms: `folder_profile` 34 to 48 ms and 209
+  to 297 ms.
+- **What moves: a later question of words not asked before** counts them then:
+  0.27 to 0.29 ms and 2.22 to 2.31 ms; the tenth question 0.15 to 0.17 ms and
+  1.68 to 1.78 ms. Common words cost more: the tester measured 5.22 to 6.21 ms
+  for two very common words at 100,000 files, about 1.0 ms more, once a term.
+- **Where a call would refuse.** An index on which a later walk is known to
+  refuse is handled as before. A count that fails, by a changed list or a want
+  of memory, is the call's refusal; before, a `find` went on with the count its
+  table held, or with the dictionary's own where a count failed. Act on it as
+  on those named at the end of the next point: on `SS_ERR_INTERNAL` or
+  `SS_ERR_CORRUPT_SNAPSHOT`, close the handle and open again.
+- **Where bytes change under an open handle, which a host must never do**
+  (`docs/generation-lifecycle.md`). The handle reads its lists at other times
+  than at 0.14.7, so a later call can differ from that of 0.14.7 in four ways:
+
+  | A later call | When |
+  |---|---|
+  | answers where it refused | a question or a `find` of one who sees a part, where a list it does not ask is bad |
+  | refuses where it answered | a `status` after a question, which now reads the lists; a question or a `find` over a term whose list the handle had cached and whose documents it had not counted when the bytes changed |
+  | answers, but not the same | scores, from a term first asked after the change; a `status` with another count; a `profile` or `folder_profile` with its terms in another order |
+  | refuses in other words | also with another code from `find`: `SS_ERR_CORRUPT_SNAPSHOT: InvalidPositions` where it was `SS_ERR_INTERNAL: InvalidPosting`, for example |
+
+  A `profile` or `folder_profile` after a question refuses where it answered
+  only for want of memory: it reads every list in both versions. An answer
+  carries no sign that it differs. Do not tell `SS_ERR_INTERNAL` and
+  `SS_ERR_CORRUPT_SNAPSHOT` apart here: on either, close the handle and open
+  again. Act on other refusals by their code, as the header says.
+
+## 0.14.7 (S6-T86; contract 2.13.0 unchanged; patch: `profile` and `folder_profile` build no statistics table for a request that hides nothing; no format or API change)
+
+A request that may see every document now takes each term's document count from
+the dictionary, as a question and `find` have since 0.14.4; before, `profile`
+and `folder_profile` built the statistics table for every caller. On an index
+as it was published, or damaged when it is opened, no answer and no refusal
+changes: on invented indexes of several shapes, the repository's older-format
+fixtures and 152 damaged indexes, 20,260 lines of responses and refusal texts
+are byte for byte those of 0.14.6.
+
+- **Where bytes change under an open handle, which a host must never do**
+  (`docs/generation-lifecycle.md`). After a profile, later calls read the
+  handle's lists at other times than at 0.14.6. So on a list, a dictionary entry
+  or a label that changes under an open handle, 2,394 of the 598,143 lines of a
+  test differed: some later calls refuse that answered (672 questions and 120
+  `status` calls), some name another error or give other terms, scores or
+  results, and one kind answers that refused (288 lines). That kind: after a
+  `profile` or `folder_profile` whose roots are all allowed, and which itself
+  refused on a changed list, a question that names fewer than all roots, by one
+  who sees no file, on an index whose every file requires a label, answers with
+  no result where it refused. No result is the right answer for that caller. It happens because a profile now leaves the
+  label sets on the handle, so it also opens the case that 0.14.5 lists under
+  "Not covered" (a question that names roots, by one who sees nothing).
+
+- **Who gains.** A host that calls `ss_profile` or `ss_folder_profile` (also
+  `profile` and `folder-profile` on the command line, RPC and MCP) on a freshly
+  opened handle, by a caller who sees every document. On a Mac (`ReleaseFast`,
+  invented files, medians), the first call: `folder_profile` 53 to 32 ms at
+  15,000 files and about 340 to 210 ms at 100,000; `profile` 46 to 25 ms and
+  about 310 to 180 ms. A second call, and a caller who sees only a part, are as
+  before.
+- **What moves, and to which call.** The table that such a profile left behind
+  is no longer there for the next caller who sees only a part. That caller's
+  first question then takes 29 ms instead of 8 at 15,000 files (194 instead of
+  56 at 100,000), its first `find` 50 instead of 29 ms (332 instead of 190),
+  its first `status` 13.5 instead of 1.4 ms (88 instead of 6); `roots` is as
+  before. The table is built by that caller instead, once a handle, at about what
+  the profile had saved (less for `status`).
+- **One case moves for good.** A caller who sees no file at all builds no table,
+  so after another caller's profile its repeated questions and `find`s no longer
+  find one: 0.4 instead of 0.17 ms and 0.25 instead of 0.07 ms at 15,000 files,
+  5.7 instead of 1.2 ms and 4.5 instead of 0.5 ms at 100,000, each call, and its
+  first `status` 8 instead of 4 ms at 100,000, as on a handle never asked for a
+  profile.
+- **Tests.** One more, in `profile_service_test.zig`: 1,022 Zig tests (1,013
+  passed, 9 skipped).
+
 ## 0.14.6 (S6-T84; contract 2.13.0 unchanged; patch: `scan` over an index does less before its clock starts; no answer, format or API change)
 
 `scan` looks each file of its list up after the last one found, and sorts the

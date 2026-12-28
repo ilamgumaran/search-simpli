@@ -76,7 +76,7 @@ The last two columns hold if the two ways are truly equal. How many cases will d
    - The report gives the number that agreed, of how many, in each round, and what the others differed in. **Cases without an answer are read by both readers, all of them,** since no line can be checked.
 4. The split is by digest of the id, in each kind by itself: 80 to tune, 160 held out.
 5. **Before the freeze** ten passages cut to the budget, today's way, run over the tuning half. If over nine in ten or under one in ten are complete, the cases are too easy or too hard to show anything, and 1 begins again.
-6. Folder, tuning cases, split and the digests of the held-out cases are frozen in the repository. The held-out questions and answers go to the keeper, next section.
+6. Folder, all cases, the split and the digests of the held-out cases are frozen in the repository in one commit ([VD-84](../decisions.md#taken)). Every trial that will use the set is written down before that commit ([C0](../tasks/C0-held-out-evidence-set.md#the-trials-that-will-use-the-set)).
 7. The held-out half is run by the tester once for each attempt, at most twice in all. C3's right silence is scored from the packs of C2's counted run, which C3 gives byte for byte again for one question, and is no run of its own. After that it is a seen set, and the next step needs a new one.
 
 *The hands:* writer of the folder, writer of the questions, two readers, tester: five, named before the first case is written. None of them builds C1 or C2. At least one of the two readers is a person. Whoever builds the script and the checks of step C0 is the writer of the folder or a sixth.
@@ -94,9 +94,19 @@ A file under `files_by_name` is a way to look further and is never counted as ev
 
 ### The keeper of held-out cases
 
+**Decided on 27 December 2026** ([VD-84](../decisions.md#taken)): **the held-out questions and answers of D-EVID lie in the repository,** so that they can be reviewed there. So:
+
+| Falls | Stands |
+| --- | --- |
+| The outside file and the question who may open it | The split by digest, and a SHA-256 for each held-out case, so that a change after the freeze shows |
+| The salt: it hid questions that now lie open | Counts, intervals and totals only; no outcome by case in any file; a total over one or two cases withheld |
+| The log beside that file | At most two counted runs, each with its commit and its attempt in the Report of its task |
+
+**The set is held out but not blind.** Only an instruction (whoever builds what the set will judge does not open it) and the order of commits (what is judged is fixed first) stand between a builder and a held-out case. What was planned before the answer is kept below, since T-04 was built from it.
+
 **What the repository does today,** for the 58 cases of D-LOCAL ([local-context score](../../local-context-score.md)): `cases.json` marks each case `tuning` or `held_out` by the digest of its id. All questions and answers are in the public file. Held out means that the *outcomes* are kept back: the scorer prints rows for tuning cases, one row of totals for the held-out ones, and withholds a total over one or two cases or one that a difference would lay open. `--reveal-held-out` writes the rows into a file outside the repository and refuses a path inside it. Seven cases were seen while the scorer was built, are named by id and count as tuning ones; 14 are left. The page says itself that this is not blind.
 
-**What is added for D-EVID,** since a public answer can be learnt by a builder and by a model:
+**What was planned for D-EVID before the answer,** since a public answer can be learnt by a builder and by a model:
 
 | In the public repository | Outside it, with the keeper |
 | --- | --- |
@@ -108,10 +118,10 @@ A file under `files_by_name` is a way to look further and is never counted as ev
 - **The tool** gets the outside file's place as an argument for one run, never from a file of the repository. It checks each case against its digest and stops at the first that differs. It prints: number of cases, counts of won, lost and equal for each budget, the interval, and *ids* only where the plan asks for the list of lost ones, and then to the outside file. The rule for totals over one or two cases stays. It refuses to write inside the repository, to run a third attempt, and to run without a commit named.
 - **A salt:** a digest of a short question can be guessed from a list of likely questions. So each case carries 16 random bytes, kept outside and counted into its digest.
 - **What it does not stop:** whoever runs the tool can read the file, and so can every agent on the same machine, builders too: only the instruction and the log keep them from it. A machine or an account the agents cannot read would. It keeps honest people honest and makes a leak visible in the log.
-- **Which place and which persons** is the maintainer's to say: [VD-84](../decisions.md). Until he does, C0's folder, tuning half and tool can be made, and the held-out half cannot be frozen.
+- **Which place** was the maintainer's to say, and he has: the repository, as above.
 
-**An open trouble:** if writer, second writer and readers are models of one family, "blind" is only half true. At least the 40 drawn cases should be read by a person.
+**An open trouble:** if writer, second writer and readers are models of one family, "blind" is only half true. At least the 40 drawn cases should be read by a person. *Still open on 27 December 2026: nobody is named for it.*
 
 ## Weakest point, by its author
 
-Every set the project judges itself by is invented by the project, and good search on invented households may be poor search in a real one. The two public sets help for goods and for owners only. The hours for D-EVID are a guess, and the keeper needs a place outside this repository that does not exist yet.
+Every set the project judges itself by is invented by the project, and good search on invented households may be poor search in a real one. The two public sets help for goods and for owners only. The hours for D-EVID are a guess, and its held-out half lies open.

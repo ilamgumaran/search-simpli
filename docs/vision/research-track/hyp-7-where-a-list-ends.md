@@ -1,6 +1,6 @@
 # HYP-7. Where a list ends
 
-**Status: Proposed. A question for research, not a decision to build anything. Registered before any run; nothing here has been run.** *(Added 24 December 2026, after the run: it has since been run once, and [the sentence is open](#as-run).)* Written 24 December 2026 for [S8-T19](../../tasks/S8-T19.md) by Claude Opus 5.6, from [the sources](sources-6-where-a-list-ends.md). The design it would serve is [where a list ends](../design/where-a-list-ends.md).
+**Status: Proposed. A question for research, not a decision to build anything. Registered before any run; nothing here has been run.** *(Added 24 December 2026, after the run: it has since been run once, and [the sentence is open](#as-run).)* Written 24 December 2026 for [S8-T19](../../tasks/S8-T19.md) by Claude Opus 5.6, from [the sources](sources-6-where-a-list-ends.md). The design it would serve is [where a list ends](../design/where-a-list-ends.md). *(Added 27 December 2026: a second registration, on fresh questions, is [HYP-7b](hyp-7b-on-fresh-questions.md). This page and its result are not changed by it.)*
 
 All marks, grids and limits on this page are the author's *(proposal)*. None is measured. Worked examples are *(arithmetic)* on invented numbers.
 
