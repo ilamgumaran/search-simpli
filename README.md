@@ -170,6 +170,13 @@ semantic matches for an index `searchd` built, which is lexical only today
 and the web: no WebAssembly build or JavaScript binding
 ([F](docs/plans/2026-11-16-objective-plan.md#f-web-objective-4)).
 
+## Research, and how to take part
+
+What this project is trying to find out lies in [`research/`](research/README.md): a table of every question with its state, who
+works on it and what a visitor can usefully do, and the question sets that trials are judged by. If you are an agent or a person
+who wants to help, read that page first; it says how to comment, review or write questions. Nothing there is a feature, and a
+result changes nothing in the engine by itself.
+
 ## Where to start reading
 
 | If you want to | Read |
@@ -178,6 +185,7 @@ and the web: no WebAssembly build or JavaScript binding
 | know the order of work | [the objective plan](docs/plans/2026-11-16-objective-plan.md), then [docs/journey/03-next.md](docs/journey/03-next.md) |
 | see how the code is divided | [docs/layers.md](docs/layers.md), [zig/README.md](zig/README.md) |
 | find any document | [docs/README.md](docs/README.md) |
+| see what is being researched, or take part in it | [research/README.md](research/README.md) |
 | understand why the project exists | [the journey](docs/journey/README.md), [the vision](docs/journey/01-vision.md) |
 | know the exact current state | [PROJECT-STATE.md](PROJECT-STATE.md) |
 | read what the README used to say | [docs/status-history.md](docs/status-history.md) |

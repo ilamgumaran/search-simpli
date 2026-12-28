@@ -147,7 +147,7 @@ WANDS and ESCI grade a *product for a question*. They cannot say that a price, a
 - Own questions on repositories made after the model's training, or generated.
 - All held-out cases in Tamil, reported as counts.
 - **WANDS is spent for final claims:** the project has looked at some of its questions (47 of them, by the test plan). It serves for change from one version to the next.
-- No held-out question, answer or outcome by case stands in indexed material or a public file.
+- No held-out question, answer or outcome by case stands in indexed material or a public file. *Changed on 27 December 2026 for D-EVID, by [VD-84](../decisions.md#taken):* its questions and answers lie in this repository, so it is held out and not blind. Outcomes by case still stand in no file, and a trial keeps the set's questions out of what it indexes.
 
 ## Break-even
 
@@ -177,7 +177,7 @@ and only if that difference is above 0. An invented case *(arithmetic)*: B = 100
 ## What is the maintainer's
 
 - **Every paid run and every download.** This page allows none.
-- The margin for "not worse" and whether a kind may lose (VD-83, VD-99); where held-out cases lie (VD-84); the two readers.
+- The margin for "not worse" and whether a kind may lose (VD-83, VD-99); the two readers. Where held-out cases lie is [answered](../decisions.md#taken) (VD-84).
 - The evidence pack's form (VD-54), without which arm 5 does not exist.
 
 **What needs none of that:** the scorer's counting, its intervals and its made data; arm 3's and arm 4's engine side on generated folders; and the registration form itself.
