@@ -92,7 +92,7 @@ The [decisions](../decisions.md) are the maintainer's and are not taken here. Un
 | VD-81 | VT-STORE-21. A host that asks with a vector and wants words instead. An event |
 | VD-82 | VT-STORE-21. A host whose import over a newer index was meant. An event |
 | VD-83 | VT-QUAL-06 on the tuning half: over three tenths of the cases differ, and even 10 points cannot be shown |
-| VD-84 | The keeper's log: an entry nobody can explain |
+| VD-84 | Since its answer no log stands beside the set. What shows it: the order of commits, a builder's work fixed before he could have read a case |
 | VD-85 | VT-MEM-03: a class of question that needs more than the default |
 | VD-86 | VT-DOC-03 and VT-STORE-11: any sequence that loses a file a kept generation names |
 | VD-95 | VT-PLAN-04's lists: a pair no cause explains, a judged question worse, or a pair a person can tell apart |

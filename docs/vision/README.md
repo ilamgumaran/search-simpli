@@ -64,7 +64,7 @@ They stand beside the project's invariants INV-01 to INV-11 ([register](../requi
 | To give out work, or decide what it waits for | [The tasks](tasks/README.md): ready now, waiting on the maintainer, the whole table |
 | To check or object | [Governance](governance.md), and [the first independent reading](reviews/2026-12-23-independent-reading.md) |
 | To know if it will last | [Will the design hold for five years?](reviews/2026-12-24-five-year-durability.md) A judgement by outside evidence, choice by choice, with proposals. None is adopted |
-| To see what is being researched | [The research track](research-track/README.md): five hypotheses, each with the run that could refute it, four pages of sources, [a design brief, answered](reviews/2026-12-24-evidence-product-design-brief-answered.md), and [when a search may stop](reviews/2026-12-24-purpose-bounded-evidence-search-answered.md), an answer to three comments. None is adopted |
+| To see what is being researched | [The research track](research-track/README.md): its hypotheses, each with the run that could refute it, its pages of sources, [a design brief, answered](reviews/2026-12-24-evidence-product-design-brief-answered.md), and [when a search may stop](reviews/2026-12-24-purpose-bounded-evidence-search-answered.md), an answer to three comments. What runs now, and how to take part: [`research/`](../../research/README.md). None is adopted |
 
 ## Status of every part
 
@@ -84,7 +84,7 @@ They stand beside the project's invariants INV-01 to INV-11 ([register](../requi
 | [test-plan/](test-plan/README.md) | How each rule, failure and step would be tested, with which data and tools | A plan. **Nobody has run it.** Read from outside too: some tables promised more than the tests' own words; mended | Its two most needed things, the held-out set and the simulator, do not exist |
 | [gap-and-roadmap.md](gap-and-roadmap.md) | Today's engine against this; phases 0 to 8 | Proposed | First targets are estimates |
 | [governance.md](governance.md) | Checking, disputing, proposing, deciding | Proposed | Tried four times: three readers of the author's own model, one of another vendor's |
-| [decisions.md](decisions.md) | 65 recommendations; sixteen questions are asked first, the eighth in ten parts | None taken | |
+| [decisions.md](decisions.md) | 65 recommendations; sixteen questions are asked first, the eighth in ten parts | One taken: VD-84, 27 Dec 2026 | |
 | [open-questions.md](open-questions.md) | What is not known; where the draft departs from the brief | Open | |
 
 ## What was tried for this draft

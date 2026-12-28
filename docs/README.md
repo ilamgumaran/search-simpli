@@ -16,6 +16,7 @@ This directory is the durable knowledge base for Search Simpli. It separates why
 | Read what the root README said up to 16 Nov 2026 | [Status history](status-history.md) |
 | Understand the vision, principles, and objective | [Vision](journey/01-vision.md) |
 | Read the proposed expanded vision: one engine from a phone to a network of instances (a draft, nothing approved) | [Vision draft](vision/README.md) · [its decisions](vision/decisions.md) · [how to check or dispute it](vision/governance.md) |
+| See what is being researched now, and how to take part | [research/](../research/README.md) · [the hypotheses and their sources](vision/research-track/README.md) |
 | Know how we work (evidence, governance, protocol) | [Approach](journey/02-approach.md) |
 | Find the next task and current blockers | [Next](journey/03-next.md) |
 | See how the project evolved and why | [Evolution record](journey/04-evolution.md) |
