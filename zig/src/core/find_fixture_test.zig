@@ -549,6 +549,19 @@ test "S6-T90: a prefix find scores each expansion with its own rarity" {
         }
         try std.testing.expectEqual(@as(u32, @bitCast(expected)), @as(u32, @bitCast(hit.score)));
     }
+
+    // A whole word before the prefix. `find` sums the expansions first, in
+    // dictionary order, and then adds that sum to the required word's part
+    // (`conjunctive`: `union_score`, then `score`). `home` is in `d.md` alone.
+    const after_word = (try find.find(arena, folder.engine, .{ .query = "home har*", .page_size = 100 })).ok;
+    try std.testing.expectEqual(@as(usize, 1), after_word.hits.len);
+    try std.testing.expectEqualStrings("d.md", after_word.hits[0].path);
+    const home = scoring.bm25Contribution(1, lengths[3], average, 1, names.len, .{});
+    const harbour = scoring.bm25Contribution(1, lengths[3], average, words[0].df, names.len, .{});
+    const harvest = scoring.bm25Contribution(1, lengths[3], average, words[1].df, names.len, .{});
+    const expansions: f32 = harbour + harvest;
+    const sum: f32 = home + expansions;
+    try std.testing.expectEqual(@as(u32, @bitCast(sum)), @as(u32, @bitCast(after_word.hits[0].score)));
 }
 
 test "S3-T2: ordering is score desc, then root_id, path, start_line; files and coverage count hits" {

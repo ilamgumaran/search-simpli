@@ -3305,6 +3305,17 @@ test "S6-T90: the in-scope check gives a cached list back, so the cache can put 
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
+    {
+        // A cached list with no passage in scope is given back too.
+        const other = try InScopeFixture.open(arena);
+        defer other.close();
+        const out = try other.entry(arena, "out");
+        var kept = try other.index.listOf(out, arena);
+        kept.release();
+        const unseen = try other.trace(arena, .prefix);
+        try std.testing.expect(!try postings.hasInScopePosting(other.index, out, &unseen));
+        try std.testing.expectEqual(@as(u32, 0), other.index.dictionary.?.cache.map.get(out.postings_start).?.pins);
+    }
     const fixture = try InScopeFixture.open(arena);
     defer fixture.close();
     const cache = &fixture.index.dictionary.?.cache;
