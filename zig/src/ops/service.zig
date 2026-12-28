@@ -148,7 +148,7 @@ pub const Service = struct {
                 // S6-T79: nor for a request that sees no passage, which has no
                 // statistic to read.
                 if (engine.lexical_index.laterWalkRefuses() or !folder.seesNoPassage(options.principal_labels))
-                    engine.statistics = try folder.statistics();
+                    engine.statistics = try folder.scoredStatistics();
             }
             // S5-T2 (ruling 3): every scoped entry point ranks with the
             // generation's title field, derived at its first lexical query.
@@ -521,6 +521,14 @@ pub const ScopedService = struct {
                 // S6-T78: a scope that sees no passage has no term and no
                 // posting, so no list is read.
                 if (v.collection.document_count == 0 and !index.laterWalkRefuses()) break :count;
+                // S6-T88: a table whose rows are counted as asked does not
+                // answer for every term. The default scope, whose counts are
+                // kept, walks the lists as before the first question, as does
+                // a table that reads them all anyway; any other scope counts
+                // the rest of the table once.
+                if (v.statistics) |stats| if (!stats.isComplete()) {
+                    v.statistics = if (keeps or stats.exact_documents.len != 0) null else try folder.statistics();
+                };
                 if (@import("builtin").is_test) status_list_walks += 1;
                 // S6-T48: every term, in order, from a cursor (an encoded
                 // dictionary has no array); a list is read only where the view
@@ -623,7 +631,7 @@ pub const ScopedService = struct {
             // S6-T79: as `searchKnowledge`, none for a request that sees no
             // passage.
             if (engine.lexical_index.laterWalkRefuses() or !folder.seesNoPassage(resolved.labels))
-                engine.statistics = try folder.statistics();
+                engine.statistics = try folder.scoredStatistics();
         }
         if (engine.position_tables == null) engine.position_tables = try folder.positionTables();
         var scoped_request = request;
@@ -637,7 +645,9 @@ pub const ScopedService = struct {
         var view = try scope.visibleCollection(allocator, engine.lexical_index, engine.documents, engine.statistics, engine.labeled_documents, resolved.mask(), resolved.labels);
         defer if (view) |*v| v.deinit(allocator);
         const provider = try allocator.create(FrequencyProvider);
+        var counting: ?*const FrequencyProvider = null;
         if (view) |v| {
+            counting = provider;
             const memo = try allocator.create(std.AutoHashMapUnmanaged(u32, u32));
             memo.* = .empty;
             provider.* = .{ .view = v, .engine = engine, .allocator = allocator, .memo = memo };
@@ -651,7 +661,10 @@ pub const ScopedService = struct {
         const complete = try completenessOf(resolved);
         scoped_request.pending_files = complete.pending_files;
         scoped_request.truncated = complete.truncated;
-        return find_module.find(allocator, engine, scoped_request);
+        const outcome = find_module.find(allocator, engine, scoped_request);
+        // S6-T88: a count that failed is the call's refusal.
+        if (counting) |asked| if (asked.failed) |err| return err;
+        return outcome;
     }
 
     /// S6-T28 (CAP-27 FR-47): `profile`, one file's `profile-v1` record over
@@ -1028,28 +1041,40 @@ fn topTerms(allocator: std.mem.Allocator, engine_value: engine_module.Engine, re
     return terms;
 }
 
+/// What a count of a term's frequency can fail with.
+const CountError = @typeInfo(@typeInfo(@TypeOf(scope.documentFrequency)).@"fn".return_type.?).error_union.error_set;
+
 const FrequencyProvider = struct {
     view: scope.View,
     engine: engine_module.Engine,
     /// S6-T48: an encoded dictionary has no array to index by term, and the
     /// scorer asks once per posting: the answers are kept per request (the
     /// request's allocator, never freed singly). The callback has no way to
-    /// say an error; a read that fails (a damaged file under the mapping)
-    /// gives the dictionary's own df, `global`.
+    /// say an error: S6-T88, the first count that fails is held in `failed`
+    /// and `find` refuses with it after the walk, whose answer is dropped.
     allocator: std.mem.Allocator,
     memo: *std.AutoHashMapUnmanaged(u32, u32),
+    failed: ?CountError = null,
 
     fn frequency(context: ?*const anyopaque, term_index: usize, global: u32) u32 {
-        const self: *const FrequencyProvider = @ptrCast(@alignCast(context.?));
+        const self: *FrequencyProvider = @ptrCast(@alignCast(@constCast(context.?)));
+        return self.count(term_index) catch |err| {
+            if (self.failed == null) self.failed = err;
+            return global;
+        };
+    }
+
+    fn count(self: *FrequencyProvider, term_index: usize) CountError!u32 {
         const index = self.engine.lexical_index;
         if (index.dictionary == null) {
-            return scope.documentFrequency(self.allocator, self.view, index, self.engine.documents, index.terms[term_index]) catch global;
+            return scope.documentFrequency(self.allocator, self.view, index, self.engine.documents, index.terms[term_index]);
         }
         if (self.memo.get(@intCast(term_index))) |known| return known;
-        const text = index.allocTermBuffer(self.allocator) catch return global;
+        const text = try index.allocTermBuffer(self.allocator);
         defer self.allocator.free(text);
-        const entry = index.entryAt(term_index, text) catch return global;
-        const answer = scope.documentFrequency(self.allocator, self.view, index, self.engine.documents, entry) catch return global;
+        const entry = try index.entryAt(term_index, text);
+        const answer = try scope.documentFrequency(self.allocator, self.view, index, self.engine.documents, entry);
+        // A memo that cannot grow costs a count again, no answer.
         self.memo.put(self.allocator, @intCast(term_index), answer) catch {};
         return answer;
     }
