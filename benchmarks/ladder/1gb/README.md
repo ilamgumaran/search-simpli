@@ -102,6 +102,11 @@ The whole stage wrote 22,580,798,864 bytes (`ledger.jsonl`, its five lines added
 
 Counted from `serve_checks`, `plan_answers`, `oracle` and `doors` in `check.json`, `checks` in `g1a/load.json`, and `build.json` against the manifest. Ways a and b also agree on all 402 questions at 50 results deep.
 
+Two notes that the gates do not show:
+
+- **67 labelled files of way a are counted as indexed by name,** not by asking the index: `list-files` shows them to no caller without the label (`g1a/build.json`, `labelled_by_name`). Each is the only place of one labelled question, and way a's check found all 67 in the first ten.
+- **No answer had fewer than ten results,** in 5,232 answers (`results`).
+
 These recounts trust what the harness recorded for each answer: whether a place was found, whether a passage read back. The passages were not read against the corpus a second time.
 
 **The two rules for reading a report** ([S9-T28](../../../docs/tasks/S9-T28.md), ruling 52):
