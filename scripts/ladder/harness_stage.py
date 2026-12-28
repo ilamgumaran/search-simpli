@@ -520,7 +520,7 @@ def assemble(root: Path, runs: list) -> dict:
         commands.append("python3 scripts/ladder/harness_stage.py %s --root LADDER_ROOT --run RUN%s" % (
             step, " --stage %s --way WAY --searchd SEARCHD --lib LIBRARY" % stage if step == "corpus" else ""))
     commands.append("python3 scripts/ladder/harness_stage.py report --root LADDER_ROOT --run %s%s" % (
-        primary["name"], "".join(" --with %s" % r["name"] for r in runs[1:])))
+        primary["name"], " --with " + " ".join(r["name"] for r in runs[1:]) if len(runs) > 1 else ""))
     loads, load_rows, found, controls_by_way, memory, ratios = [], [], {}, {}, {}, {}
     for run in runs:
         way = run["settings"]["way"]

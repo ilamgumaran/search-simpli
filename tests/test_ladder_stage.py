@@ -338,7 +338,10 @@ class EngineStageTest(Driven):
             self.step("check", run)
         self.step("load", "a")
         self.step("control", "a")
-        self.step("report", "a", "--with", "b")
+        self.corpus("c", "c", SEARCHD, LIBRARY, *fast)
+        self.step("validate", "c")
+        self.step("build", "c")
+        self.step("report", "a", "--with", "b", "c")
         report = json.loads((self.root / "runs" / "a" / "report" / "report.json").read_text())
         # Whether every expected file is among the first ten is the engine's ranking, not the driver's: not held here.
         mechanical = {k: v for k, v in report["gates_at_zero"].items() if k != "expected_place_missing"}
@@ -349,7 +352,11 @@ class EngineStageTest(Driven):
         plan = report["figures"]["exact_plan"]
         self.assertGreater(plan["way a against way b, every question no label guards"]["compared"], 10)
         self.assertEqual(plan["way b against the search without an index"]["compared"], len(hc.KINDS))
-        self.assertEqual([b["way"] for b in report["builds"]], ["a", "b"])
+        self.assertEqual([b["way"] for b in report["builds"]], ["a", "b", "c"])
+        # The command printed for the report is one that names every run again when it is run.
+        printed = next(c for c in report["commands"] if " report --root LADDER_ROOT --run a" in c)
+        parsed = stage.parser().parse_args(printed.split()[2:])
+        self.assertEqual((parsed.run, parsed.with_runs), ("a", ["b", "c"]))
         self.assertGreater(report["builds"][0]["rows"][0]["request_bytes"], 0)
 
 
