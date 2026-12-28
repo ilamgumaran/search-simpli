@@ -306,7 +306,7 @@ class Command(unittest.TestCase):
             self.assertIn(common.MARKER, err.getvalue())
             self.assertFalse(root.exists())
             if shutil.disk_usage(temp).free < common.FREE_RESERVE + common.GB:
-                return  # rule L4 refuses on a host this full
+                self.skipTest("rule L4 refuses to write on a host this full")
             saved = gen_corpus.VOCABULARY, gen_corpus.current_commit
             gen_corpus.current_commit = lambda: "test"
             try:
