@@ -1,26 +1,29 @@
 # Changelog
 
-## 0.14.9 (S6-T89; contract 2.13.0 unchanged; patch: a handle's first question makes the map of the fold groups' keys in one pass; no format or API change)
+## 0.14.9 (S6-T89; contract 2.13.0 unchanged; patch: a handle's first question no longer looks up most file-name words in the dictionary of the texts; no format or API change)
 
 The first question of a handle that needs the map of the fold groups' keys
-looked up every word of the file names in the dictionary of the texts before it
-made the map. It now works out the word's key first and looks the word up only
-where the two differ. For an index that keeps no file-name text of its own
-(record v6), the names it reads are also no longer compared with themselves. No
-answer and no refusal changes, and the index files are written byte for byte as
-before.
+looked up every word of the file names and folders in the dictionary of the
+texts before it made the map. It now works out the word's key first and looks
+the word up only where the two differ. For an index that keeps no file-name text
+of its own (record v6), the names it reads are also no longer compared with
+themselves. No answer and no refusal changes, and the index files are written
+byte for byte as before.
 
 - **What is faster.** The first question of a freshly opened handle. The
   tester's figures: 100,000 invented files on a Mac (`ReleaseFast`, warm file
   cache, a fresh handle a sample, medians), for one who sees everything, beside
-  the code before this change (package 0.14.7). Where the file names are not
+  the code before this change (package 0.14.6). Where the file names are not
   words of the texts: both fields 79 to 50 ms, content 57 to 28.5 ms, file name
   20.2 to 19.2 ms. Where they are: both fields 50 to 41.5 ms, content 36.4 to
   28.5 ms, file name 11.9 to 11.3 ms.
-- **For one who sees only a part** the same work is gone from the first question
-  (content 194 to 168 ms and 176 to 167 ms in the same run), but those times
-  were taken without 0.14.8's change, which shortens that question too; the two
-  together were not timed.
+- **For one who sees only a part** the same work is gone from the first
+  question. Beside package 0.14.8 (the tester's medians, 100,000 invented files,
+  a fresh handle a sample, 14 samples a cell): the first content question 60.5
+  to 32 ms where the file names are not words of the texts and 40 to 32 ms where
+  they are; both fields 79.7 to 50.4 ms and 51 to 42 ms. For one who sees
+  everything the figures beside 0.14.8 are the same as those above, beside
+  0.14.6, within about 1 ms.
 - **What does not change.** The same question asked again, the memory a handle
   holds, and every answer and refusal the tester compared, on damaged indexes
   and on bytes changed under an open handle too. An index of a record older than
