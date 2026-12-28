@@ -3184,6 +3184,7 @@ test "S6-T48: a term cut inside a character by its shared length answers Invalid
 const InScopeFixture = struct {
     const hybrid = @import("hybrid.zig");
     const lexical_build = @import("lexical_build.zig");
+    const fuzzy = @import("fuzzy.zig");
 
     const Scope = enum { prefix, roots, labels };
 
@@ -3228,6 +3229,25 @@ const InScopeFixture = struct {
             .scope_labels = if (scope == .labels) &.{} else &.{"keys"},
             .scope_roots = if (scope == .roots) .{ .document_roots = roots, .allowed = &.{ false, true } } else null,
         };
+    }
+
+    /// The groups' context (`fuzzy.Context`) with `trace`'s scope (S6-T91).
+    fn context(fixture: InScopeFixture, arena: std.mem.Allocator, scope: Scope) !fuzzy.Context {
+        const scoped = try fixture.trace(arena, scope);
+        return .{
+            .allocator = arena,
+            .index = fixture.index,
+            .documents = fixture.documents,
+            .options = .{ .path_prefix = scoped.scope_prefix, .principal_labels = scoped.scope_labels, .visible_roots = scoped.scope_roots },
+        };
+    }
+
+    /// A trace under the path prefix, and the same scope's context that keeps
+    /// its answers in `known` (S6-T91).
+    fn knowing(fixture: InScopeFixture, arena: std.mem.Allocator, known: *postings.ScopeAnswers) !fuzzy.Context {
+        var context_with = try fixture.context(arena, .prefix);
+        context_with.known = known;
+        return context_with;
     }
 
     fn entry(fixture: InScopeFixture, arena: std.mem.Allocator, term: []const u8) !postings.TermEntry {
@@ -3333,4 +3353,198 @@ test "S6-T90: the in-scope check gives a cached list back, so the cache can put 
     second.release();
     try std.testing.expect(cache.map.get(all.postings_start) == null);
     try std.testing.expect(cache.map.get(some.postings_start) != null);
+}
+
+test "S6-T91: the groups' check finds a word with nothing in scope, under a path prefix, a root mask and a label, cold and cached" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    for ([_]InScopeFixture.Scope{ .prefix, .roots, .labels }) |scope| {
+        const fixture = try InScopeFixture.open(arena);
+        defer fixture.close();
+        const context = try fixture.context(arena, scope);
+        // Cold (read from the bytes), then with both lists in the cache.
+        for ([_]bool{ false, true }) |cached| {
+            if (cached) for ([_][]const u8{ "zz", "out" }) |term| {
+                var lease = try fixture.index.listOf(try fixture.entry(arena, term), arena);
+                lease.release();
+            };
+            // `zz`'s one posting in scope ends its list; `out` has none.
+            try std.testing.expect(try context.heldInScope(try fixture.entry(arena, "zz")));
+            try std.testing.expect(!try context.heldInScope(try fixture.entry(arena, "out")));
+        }
+    }
+}
+
+test "S6-T91: the groups' check keeps nothing after a walk and gives a cached list back" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const fixture = try InScopeFixture.open(arena);
+    defer fixture.close();
+    const cache = &fixture.index.dictionary.?.cache;
+    const all = try fixture.entry(arena, "zz");
+    const some = try fixture.entry(arena, "out");
+    try std.testing.expect(all.document_frequency >= postings.cache_min_postings);
+    try std.testing.expect(some.document_frequency >= postings.cache_min_postings);
+    const context = try fixture.context(arena, .prefix);
+    // One list in the cache and one not: the walk adds none and takes no byte.
+    var first = try fixture.index.listOf(some, arena);
+    first.release();
+    const count = cache.map.count();
+    const bytes = cache.bytes;
+    try std.testing.expect(try context.heldInScope(all));
+    try std.testing.expectEqual(count, cache.map.count());
+    try std.testing.expectEqual(bytes, cache.bytes);
+    // The cached one is read, and its pin given back.
+    try std.testing.expect(!try context.heldInScope(some));
+    try std.testing.expectEqual(@as(u32, 0), cache.map.get(some.postings_start).?.pins);
+    try std.testing.expectEqual(count, cache.map.count());
+    try std.testing.expectEqual(bytes, cache.bytes);
+    // A cached list with a chunk in scope is given back too.
+    var second = try fixture.index.listOf(all, arena);
+    second.release();
+    try std.testing.expect(try context.heldInScope(all));
+    try std.testing.expectEqual(@as(u32, 0), cache.map.get(all.postings_start).?.pins);
+    try std.testing.expectEqual(@as(u32, 0), cache.map.get(some.postings_start).?.pins);
+}
+
+test "S6-T91: the groups' check reads a cached list from the cache, and gives listOf's error for a damaged one it reads" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    for ([_]bool{ true, false }) |cached| {
+        const fixture = try InScopeFixture.open(arena);
+        defer fixture.close();
+        const entry = try fixture.entry(arena, "zz");
+        if (cached) {
+            var lease = try fixture.index.listOf(entry, arena);
+            lease.release();
+        }
+        // Changed under the open handle, as in the S6-T90 test: the first
+        // posting's gap now runs past the last chunk.
+        const coded = @constCast(fixture.index.dictionary.?.coded);
+        coded[entry.postings_start..][0..2].* = .{ 0xA1, 0x01 };
+        const context = try fixture.context(arena, .prefix);
+        if (cached) {
+            try std.testing.expect(try context.heldInScope(entry));
+        } else {
+            try std.testing.expectError(error.InvalidPosting, fixture.index.listOf(entry, arena));
+            try std.testing.expectError(error.InvalidPosting, context.heldInScope(entry));
+            var past = entry;
+            past.postings_length = std.math.maxInt(u32);
+            try std.testing.expectError(error.InvalidPostingRange, fixture.index.listOf(past, arena));
+            try std.testing.expectError(error.InvalidPostingRange, context.heldInScope(past));
+        }
+    }
+}
+
+test "S6-T91: the unmatched-word check takes the groups' answer and does not read the list again" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const fixture = try InScopeFixture.open(arena);
+    defer fixture.close();
+    var known: postings.ScopeAnswers = .empty;
+    defer known.deinit(arena);
+    const context = try fixture.knowing(arena, &known);
+    const zz = try fixture.entry(arena, "zz");
+    const out = try fixture.entry(arena, "out");
+    try std.testing.expect(try context.heldInScope(zz));
+    try std.testing.expect(!try context.heldInScope(out));
+    // Both lists changed under the open handle: a second read of either would
+    // refuse it, so what follows comes from the answers.
+    const coded = @constCast(fixture.index.dictionary.?.coded);
+    coded[zz.postings_start..][0..2].* = .{ 0xA1, 0x01 };
+    coded[out.postings_start..][0..2].* = .{ 0xA1, 0x01 };
+    try std.testing.expect(try context.heldInScope(zz));
+    try std.testing.expect(!try context.heldInScope(out));
+    var trace = try fixture.trace(arena, .prefix);
+    const resolved = try InScopeFixture.lexical_build.resolveTokensKnowing(arena, fixture.index, &.{ "out", "zz" }, &trace, true, &known);
+    try std.testing.expectEqual(@as(usize, 2), resolved.len);
+    try std.testing.expectEqual(@as(usize, 1), trace.unmatched.items.len);
+    try std.testing.expectEqualStrings("out", trace.unmatched.items[0].term);
+    // Without them the check reads, and refuses.
+    var fresh = try fixture.trace(arena, .prefix);
+    try std.testing.expectError(error.InvalidPosting, InScopeFixture.lexical_build.resolveTokensTraced(arena, fixture.index, &.{"out"}, &fresh, true));
+}
+
+test "S6-T91: two words with lists of one length and one frequency each get their own answer" {
+    const hybrid = @import("hybrid.zig");
+    const lexical_build = @import("lexical_build.zig");
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    // The last chunk alone is in scope: it holds `held` and not `gone`.
+    const documents = try arena.dupe(hybrid.Document, &.{
+        .{ .id = "c0", .text = "", .path = "no/a.md", .start_line = 1, .end_line = 1 },
+        .{ .id = "c1", .text = "", .path = "no/b.md", .start_line = 1, .end_line = 1 },
+        .{ .id = "c2", .text = "", .path = "yes/c.md", .start_line = 1, .end_line = 1 },
+    });
+    const tokens = try arena.alloc([][]const u8, documents.len);
+    for (tokens, [_][]const []const u8{ &.{"gone"}, &.{ "gone", "held" }, &.{"held"} }) |*list, words| list.* = try arena.dupe([]const u8, words);
+    const bytes = try encodeV3Alloc(arena, try lexical_build.build(arena, documents, tokens));
+    const index = try openEncodedForTest(bytes, try arena.alloc(u32, documents.len));
+    const fixture = InScopeFixture{ .documents = documents, .bytes = bytes, .index = index };
+    defer index.dictionary.?.destroy();
+    const held = try fixture.entry(arena, "held");
+    const gone = try fixture.entry(arena, "gone");
+    try std.testing.expectEqual(held.postings_length, gone.postings_length);
+    try std.testing.expectEqual(held.document_frequency, gone.document_frequency);
+    for ([_]bool{ true, false }) |held_first| {
+        var known: postings.ScopeAnswers = .empty;
+        defer known.deinit(arena);
+        const context = try fixture.knowing(arena, &known);
+        if (held_first) try std.testing.expect(try context.heldInScope(held));
+        try std.testing.expect(!try context.heldInScope(gone));
+        try std.testing.expect(try context.heldInScope(held));
+        var trace = try fixture.trace(arena, .prefix);
+        _ = try lexical_build.resolveTokensKnowing(arena, fixture.index, &.{ "gone", "held" }, &trace, true, &known);
+        try std.testing.expectEqual(@as(usize, 1), trace.unmatched.items.len);
+        try std.testing.expectEqualStrings("gone", trace.unmatched.items[0].term);
+    }
+}
+
+test "S6-T91: on a decoded dictionary an empty list that starts where a held word's does takes no answer from it" {
+    const engine_module = @import("engine.zig");
+    const filename_field = @import("filename_field.zig");
+    const hybrid = @import("hybrid.zig");
+    const analyzer_v2 = @import("analyzer_v2.zig");
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const documents = [_]hybrid.Document{
+        .{ .id = "c1", .text = "harbour", .path = "notes/one.md", .start_line = 1, .end_line = 1 },
+        .{ .id = "c2", .text = "harbour", .path = "notes/two.md", .start_line = 1, .end_line = 1 },
+    };
+    // `quartz` has an empty list, and it starts where `harbour`'s does.
+    const terms = [_]postings.TermEntry{
+        .{ .term = "harbour", .document_frequency = 2, .postings_start = 0, .postings_length = 2 },
+        .{ .term = "quartz", .document_frequency = 0, .postings_start = 0, .postings_length = 0 },
+    };
+    const values = [_]postings.Posting{ .{ .document_index = 0, .term_frequency = 1 }, .{ .document_index = 1, .term_frequency = 1 } };
+    const encoded = try encodeAlloc(arena, .{ .terms = &terms, .postings = &values, .document_lengths = &.{ 1, 1 }, .average_document_length = 1 });
+    var term_storage: [terms.len]postings.TermEntry = undefined;
+    var posting_storage: [values.len]postings.Posting = undefined;
+    var lengths: [documents.len]u32 = undefined;
+    const index = try decode(encoded, &term_storage, &posting_storage, &lengths);
+    try std.testing.expect(index.dictionary == null);
+    const built = try filename_field.build(arena, &documents, analyzer_v2.analyzer_id);
+    const engine = engine_module.Engine{
+        .generation = 1,
+        .analyzer_id = analyzer_v2.analyzer_id,
+        .embedding_model_id = "",
+        .vector_dimensions = 0,
+        .documents = &documents,
+        .lexical_index = index,
+        .filename_index_enabled = true,
+        .filename_decoded = try filename_field.decode(arena, &documents, index, built.catalog, built.lexical),
+    };
+    for ([_][]const u8{ "quartz harbour", "harbour quartz" }) |query| {
+        var trace = hybrid.Trace{ .allocator = arena, .io = std.testing.io, .scope_documents = &documents };
+        const hits = try engine.queryFieldsTraced(arena, query, .both, .{ .retrieval_mode = .lexical }, &trace);
+        try std.testing.expectEqual(@as(usize, 2), hits.len);
+        try std.testing.expectEqual(@as(usize, 1), trace.unmatched.items.len);
+        try std.testing.expectEqualStrings("quartz", trace.unmatched.items[0].term);
+    }
 }

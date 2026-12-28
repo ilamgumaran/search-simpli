@@ -442,6 +442,20 @@ pub fn resolveTokensTraced(
     trace: ?*hybrid.Trace,
     lookup: bool,
 ) postings.ListLookupError![]postings.TermEntry {
+    return resolveTokensKnowing(allocator, index, query_tokens, trace, lookup, null);
+}
+
+/// `resolveTokensTraced` that takes a word's answer from `known` where it
+/// holds one (S6-T91: the same call's groups have read the list under the
+/// trace's scope) instead of reading the list.
+pub fn resolveTokensKnowing(
+    allocator: std.mem.Allocator,
+    index: postings.Index,
+    query_tokens: []const []const u8,
+    trace: ?*hybrid.Trace,
+    lookup: bool,
+    known: ?*const postings.ScopeAnswers,
+) postings.ListLookupError![]postings.TermEntry {
     var resolved = std.ArrayList(postings.TermEntry).empty;
     errdefer resolved.deinit(allocator);
     const text = try index.allocTermBuffer(allocator);
@@ -465,7 +479,8 @@ pub fn resolveTokensTraced(
         // token, the same bytes, outlives the resolved list.
         if (index.dictionary != null) entry.term = query_token;
         if (trace) |t| {
-            if (!try postings.hasInScopePosting(index, entry, t)) try postings.noteUnmatched(t, query_token, false);
+            const answered: ?bool = if (known) |answers| answers.get(entry.postings_start) else null;
+            if (!(answered orelse try postings.hasInScopePosting(index, entry, t))) try postings.noteUnmatched(t, query_token, false);
         }
         try resolved.append(allocator, entry);
     }

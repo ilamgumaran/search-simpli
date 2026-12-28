@@ -638,13 +638,14 @@ pub fn query(allocator: std.mem.Allocator, body_docs: []const hybrid.Document, b
 /// bounded top `candidate_k` (`rankChannels`) instead of sorting every
 /// candidate; its first `candidate_k` are the full sort's.
 pub fn queryDecoded(allocator: std.mem.Allocator, body_docs: []const hybrid.Document, body_index: postings.Index, decoded: Decoded, analyzer_id: []const u8, query_text: []const u8, field: Field, options: hybrid.SearchOptions) ![]Hit {
-    return queryDecodedTraced(allocator, body_docs, body_index, decoded, analyzer_id, query_text, field, options, null);
+    return queryDecodedTraced(allocator, body_docs, body_index, decoded, analyzer_id, query_text, field, options, null, null);
 }
 
 /// `queryDecoded` that also fills `trace` (S6-T5, `ss_query`'s warnings)
 /// from the query's own tokens (`traceTokens`). With `trace == null` it is
-/// exactly `queryDecoded`.
-pub fn queryDecodedTraced(allocator: std.mem.Allocator, body_docs: []const hybrid.Document, body_index: postings.Index, decoded: Decoded, analyzer_id: []const u8, query_text: []const u8, field: Field, options: hybrid.SearchOptions, trace: ?*hybrid.Trace) ![]Hit {
+/// exactly `queryDecoded`. `known` (S6-T91): the answers the call's groups
+/// have, or null.
+pub fn queryDecodedTraced(allocator: std.mem.Allocator, body_docs: []const hybrid.Document, body_index: postings.Index, decoded: Decoded, analyzer_id: []const u8, query_text: []const u8, field: Field, options: hybrid.SearchOptions, trace: ?*hybrid.Trace, known: ?*const postings.ScopeAnswers) ![]Hit {
     if (field == .content) return error.ContentQueryUseLegacy;
     if (options.retrieval_mode != .lexical) return error.InvalidRetrievalMode;
     if (options.candidate_k < options.top_k) return error.CandidateDepthTooSmall;
@@ -663,7 +664,7 @@ pub fn queryDecodedTraced(allocator: std.mem.Allocator, body_docs: []const hybri
     // is `main`'s, its tokens carried out in `Scored`: with the tokens
     // passed in instead, queries whose words every file name holds
     // (`doc 00000`) scored several microseconds slower (S6-T5 rework).
-    if (trace) |t| try traceTokens(allocator, body_docs, body_index, decoded, analyzer_id, query_text, scored.query_tokens, field, options, t);
+    if (trace) |t| try traceTokens(allocator, body_docs, body_index, decoded, analyzer_id, query_text, scored.query_tokens, field, options, t, known);
     return hits;
 }
 
@@ -698,7 +699,7 @@ pub fn visibleNameHolds(decoded: Decoded, term: []const u8, options: hybrid.Sear
 /// `query_tokens` are the channel's own tokens of `query_text`
 /// (`tokenize`), read once by `scoreQuery` and handed out in
 /// `Scored.query_tokens`.
-fn traceTokens(allocator: std.mem.Allocator, body_docs: []const hybrid.Document, body_index: postings.Index, decoded: Decoded, analyzer_id: []const u8, query_text: []const u8, query_tokens: []const []const u8, field: Field, options: hybrid.SearchOptions, trace: *hybrid.Trace) !void {
+fn traceTokens(allocator: std.mem.Allocator, body_docs: []const hybrid.Document, body_index: postings.Index, decoded: Decoded, analyzer_id: []const u8, query_text: []const u8, query_tokens: []const []const u8, field: Field, options: hybrid.SearchOptions, trace: *hybrid.Trace, known: ?*const postings.ScopeAnswers) !void {
     std.debug.assert(field != .content);
     trace.scope_documents = body_docs;
     trace.scope_prefix = options.path_prefix;
@@ -707,7 +708,7 @@ fn traceTokens(allocator: std.mem.Allocator, body_docs: []const hybrid.Document,
     if (field == .both) {
         if (std.mem.eql(u8, analyzer_id, analyzer_v2.analyzer_id)) {
             // `tokenize` is `analyzer_v2.tokenize` for this analyzer.
-            allocator.free(try lexical_build.resolveTokensTraced(allocator, body_index, query_tokens, trace, true));
+            allocator.free(try lexical_build.resolveTokensKnowing(allocator, body_index, query_tokens, trace, true, known));
         } else {
             allocator.free(try postings.resolveQueryTraced(allocator, body_index, query_text, trace, true));
         }
