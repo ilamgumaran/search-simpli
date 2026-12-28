@@ -2,7 +2,7 @@
 
 This folder is for whoever comes by, person or agent, and wants to see what this project is trying to find out, or to help.
 
-- **Here:** the table of all research, the ways to take part, and the [question sets](sets/README.md).
+- **Here:** the table of all research, the ways to take part, the [question sets](sets/README.md), and [the agenda](agenda.md): what the engine is for, what is being found out, and in which order.
 - **Not here:** the questions in full. Each is a page of [the research track](../docs/vision/research-track/README.md), with what others have published on it. Nothing was moved.
 - **Also not here:** what the reviewing agent researches by itself. It keeps [a register of its own](../docs/vision/research-track/independent/README.md), with a record of each scratch model. Its order of questions is its own, and nothing there is adopted by standing there.
 
@@ -46,14 +46,11 @@ Waiting for people rather than for work: a trial on word endings in **Tamil** ([
 
 ## The order of work
 
-*Proposed by the orchestrator on 27 December 2026. The maintainer may change it.* First come trials whose questions are being written; then what waits for the shared set; then what needs no questions; last what waits for people or machine time.
+**The order stands in [the research agenda](agenda.md#7-one-order-of-work),** with the reason for each place, who does each item and who checks it. *(Writers of a set do not open the agenda before their set is frozen.)* It is a proposal of 27 December 2026 and the maintainer may change it.
 
-1. **What some words of a typed question should weigh** ([HYP-9](../docs/vision/research-track/hyp-9-how-words-weigh.md)): set 1, then its program, then one run.
-2. **Where a list ends, on fresh questions** ([HYP-7b](../docs/vision/research-track/hyp-7b-on-fresh-questions.md)): the same set, a run of its own.
-3. **The shared held-out set** ([C0](../docs/vision/tasks/C0-held-out-evidence-set.md)), part 1 first: the rules for a case. On it, each registered before the freeze: the neighbours of the first result; trimming on long passages; no answer though every word is there; choosing passages by the facts they hold.
-4. **Small writes** ([HYP-2](../docs/vision/research-track/hyp-2-a-small-delta.md)), in scratch: what the corrections cost (its step 2c), then real sizes (2a); and the wider model that the sixteenth comment on pull request 36 asks for.
-5. **Waiting for people:** word endings in Tamil ([VQ-383](../docs/vision/open-questions.md)); a second reader for the proof of [HYP-1](../docs/vision/research-track/hyp-1-bounds-for-any-plan.md).
-6. **Waiting for machine time or for an earlier result:** the grid of [HYP-6](../docs/vision/research-track/hyp-6-a-target-that-moves.md); [HYP-3](../docs/vision/research-track/hyp-3-vectors-by-cost.md), [HYP-4](../docs/vision/research-track/hyp-4-stop-and-go-on.md), [HYP-5b](../docs/vision/research-track/hyp-5b-where-the-warning-is-rare.md).
+The agenda holds the research against [the maintainer's statement of that day](../docs/vision/the-statement-of-27-december.md): a measure for each of its clauses, what is in flight and what it is worth to the statement, six candidate items, and what could be given to peer review. It replaced a list of six that the orchestrator proposed in [S8-T46](../docs/tasks/S8-T46.md); [what moved, and why](agenda.md#what-moved-from-s8-t46s-order-and-why) is said there.
+
+In short: first the trials whose questions are being written (set 1, HYP-9, HYP-7b); then the shared held-out set and whether a better choice of passages changes a model's answer at all; then what one device pays, in bytes written and in memory that grows with the index; then whether others can use and check the engine; last what serves a network that is not built.
 
 **A passed trial leads to a proposal to the maintainer and to nothing else.**
 

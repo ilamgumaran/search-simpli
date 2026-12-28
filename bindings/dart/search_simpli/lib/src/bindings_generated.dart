@@ -82,7 +82,18 @@ class SearchSimpliBindings {
   /// first scored query, ss_find, ss_profile or ss_folder_profile (the last
   /// two since 0.14.7) of a request that may not see every document; the
   /// first ss_find), once per handle: a second thread
-  /// calling during a load waits for it. A damaged source section therefore
+  /// calling during a load waits for it. Since 0.14.8 a scored query or
+  /// ss_find loads the statistics without reading a list and counts each
+  /// term's documents from its list when the term is first asked, keeping the
+  /// count; ss_profile, ss_folder_profile and a status over a narrower scope
+  /// count the rest once, holding the lock of the handle's loads while they
+  /// count. A second thread whose own call needs that lock waits until the count
+  /// ends: one that counts the rest too, or one that makes a load not yet made
+  /// on this handle (the labels, at its first scored query; the positions; the
+  /// title field; the fold groups' key map; the source section; the filename
+  /// sections; the profile records). A question that needs none of these waits
+  /// only while the groups are made or a term's counts are written. A damaged
+  /// source section therefore
   /// fails that first read, not ss_open (ss_status says "source":
   /// "unverified" until then); damaged positions fail the first ss_find with
   /// SS_ERR_CORRUPT_SNAPSHOT.
