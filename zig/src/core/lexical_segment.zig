@@ -3184,6 +3184,7 @@ test "S6-T48: a term cut inside a character by its shared length answers Invalid
 const InScopeFixture = struct {
     const hybrid = @import("hybrid.zig");
     const lexical_build = @import("lexical_build.zig");
+    const fuzzy = @import("fuzzy.zig");
 
     const Scope = enum { prefix, roots, labels };
 
@@ -3227,6 +3228,17 @@ const InScopeFixture = struct {
             .scope_prefix = if (scope == .prefix) "yes/" else "",
             .scope_labels = if (scope == .labels) &.{} else &.{"keys"},
             .scope_roots = if (scope == .roots) .{ .document_roots = roots, .allowed = &.{ false, true } } else null,
+        };
+    }
+
+    /// The groups' context (`fuzzy.Context`) with `trace`'s scope (S6-T91).
+    fn context(fixture: InScopeFixture, arena: std.mem.Allocator, scope: Scope) !fuzzy.Context {
+        const scoped = try fixture.trace(arena, scope);
+        return .{
+            .allocator = arena,
+            .index = fixture.index,
+            .documents = fixture.documents,
+            .options = .{ .path_prefix = scoped.scope_prefix, .principal_labels = scoped.scope_labels, .visible_roots = scoped.scope_roots },
         };
     }
 
@@ -3333,4 +3345,82 @@ test "S6-T90: the in-scope check gives a cached list back, so the cache can put 
     second.release();
     try std.testing.expect(cache.map.get(all.postings_start) == null);
     try std.testing.expect(cache.map.get(some.postings_start) != null);
+}
+
+test "S6-T91: the groups' check finds a word with nothing in scope, under a path prefix, a root mask and a label, cold and cached" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    for ([_]InScopeFixture.Scope{ .prefix, .roots, .labels }) |scope| {
+        const fixture = try InScopeFixture.open(arena);
+        defer fixture.close();
+        const context = try fixture.context(arena, scope);
+        // Cold (read from the bytes), then with both lists in the cache.
+        for ([_]bool{ false, true }) |cached| {
+            if (cached) for ([_][]const u8{ "zz", "out" }) |term| {
+                var lease = try fixture.index.listOf(try fixture.entry(arena, term), arena);
+                lease.release();
+            };
+            // `zz`'s one posting in scope ends its list; `out` has none.
+            try std.testing.expect(try context.heldInScope(try fixture.entry(arena, "zz")));
+            try std.testing.expect(!try context.heldInScope(try fixture.entry(arena, "out")));
+        }
+    }
+}
+
+test "S6-T91: the groups' check keeps nothing after a walk and gives a cached list back" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const fixture = try InScopeFixture.open(arena);
+    defer fixture.close();
+    const cache = &fixture.index.dictionary.?.cache;
+    const all = try fixture.entry(arena, "zz");
+    const some = try fixture.entry(arena, "out");
+    try std.testing.expect(all.document_frequency >= postings.cache_min_postings);
+    try std.testing.expect(some.document_frequency >= postings.cache_min_postings);
+    const context = try fixture.context(arena, .prefix);
+    // One list in the cache and one not: the walk adds none and takes no byte.
+    var first = try fixture.index.listOf(some, arena);
+    first.release();
+    const count = cache.map.count();
+    const bytes = cache.bytes;
+    try std.testing.expect(try context.heldInScope(all));
+    try std.testing.expectEqual(count, cache.map.count());
+    try std.testing.expectEqual(bytes, cache.bytes);
+    // The cached one is read, and its pin given back.
+    try std.testing.expect(!try context.heldInScope(some));
+    try std.testing.expectEqual(@as(u32, 0), cache.map.get(some.postings_start).?.pins);
+    try std.testing.expectEqual(count, cache.map.count());
+    try std.testing.expectEqual(bytes, cache.bytes);
+}
+
+test "S6-T91: the groups' check reads a cached list from the cache, and gives listOf's error for a damaged one it reads" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    for ([_]bool{ true, false }) |cached| {
+        const fixture = try InScopeFixture.open(arena);
+        defer fixture.close();
+        const entry = try fixture.entry(arena, "zz");
+        if (cached) {
+            var lease = try fixture.index.listOf(entry, arena);
+            lease.release();
+        }
+        // Changed under the open handle, as in the S6-T90 test: the first
+        // posting's gap now runs past the last chunk.
+        const coded = @constCast(fixture.index.dictionary.?.coded);
+        coded[entry.postings_start..][0..2].* = .{ 0xA1, 0x01 };
+        const context = try fixture.context(arena, .prefix);
+        if (cached) {
+            try std.testing.expect(try context.heldInScope(entry));
+        } else {
+            try std.testing.expectError(error.InvalidPosting, fixture.index.listOf(entry, arena));
+            try std.testing.expectError(error.InvalidPosting, context.heldInScope(entry));
+            var past = entry;
+            past.postings_length = std.math.maxInt(u32);
+            try std.testing.expectError(error.InvalidPostingRange, fixture.index.listOf(past, arena));
+            try std.testing.expectError(error.InvalidPostingRange, context.heldInScope(past));
+        }
+    }
 }

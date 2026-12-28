@@ -961,7 +961,7 @@ pub const Dictionary = struct {
 
     /// The cache's copy of the list that starts at `coded_at`, pinned, or
     /// null when the cache holds none; nothing is decoded or kept.
-    fn cachedList(dictionary: *Dictionary, coded_at: usize) ?ListLease {
+    pub fn cachedList(dictionary: *Dictionary, coded_at: usize) ?ListLease {
         const cache = &dictionary.cache;
         cache.lock(dictionary.io);
         defer cache.unlock(dictionary.io);

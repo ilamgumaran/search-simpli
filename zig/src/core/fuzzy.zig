@@ -307,11 +307,31 @@ pub const Context = struct {
     view: ?scope.View = null,
     options: hybrid.SearchOptions,
 
+    /// Whether a chunk in scope is in `entry`'s list. Stops at the first.
+    ///
+    /// S6-T91: an encoded dictionary's list is not decoded whole for this, as
+    /// in `postings.hasInScopePosting` (S6-T90). A list the cache already holds
+    /// is read from there; any other is read from its bytes a posting at a time
+    /// up to the first chunk in scope, and nothing is kept
+    /// (`Dictionary.anyPosting`, with `listOf`'s errors for what is read).
     pub fn heldInScope(context: Context, entry: postings.TermEntry) postings.ListLookupError!bool {
-        var lease = try context.index.listOf(entry, context.allocator);
-        defer lease.release();
-        for (lease.items) |p| if (hybrid.inScope(context.documents[p.document_index], p.document_index, context.options)) return true;
+        const dictionary = context.index.dictionary orelse
+            return context.anyInScope(context.index.postings[entry.postings_start .. entry.postings_start + entry.postings_length]);
+        if (dictionary.cachedList(entry.postings_start)) |found| {
+            var lease = found;
+            defer lease.release();
+            return context.anyInScope(lease.items);
+        }
+        return dictionary.anyPosting(entry, &context, postingInScope);
+    }
+
+    fn anyInScope(context: Context, list: []const postings.Posting) bool {
+        for (list) |posting| if (postingInScope(&context, posting)) return true;
         return false;
+    }
+
+    fn postingInScope(context: *const Context, posting: postings.Posting) bool {
+        return hybrid.inScope(context.documents[posting.document_index], posting.document_index, context.options);
     }
 
     pub fn keyFrequency(context: Context, entry: postings.TermEntry) postings.ListLookupError!u32 {
