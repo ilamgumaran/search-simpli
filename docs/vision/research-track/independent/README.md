@@ -31,3 +31,13 @@ These are the independent reviewer's research priorities only. Existing [design 
 6. Preserve held-out questions, answers and results outside the research notes. No raw private documents, credentials or device paths. No downloads, large experiments, format migrations or production changes implied.
 
 For ongoing work, add dated research records here in review branches and use pull requests to make them reviewable. Keep related Git discussion links, and avoid duplicating the implementing agent's independent research pages. The maintainer chooses which to implement, one at a time.
+
+## 28 December update: current priorities and follow-up records
+
+The maintainer prioritized true incremental index updates before optimizing the full-generation rewrite (PR 39 comment 8136283436). The order below supersedes the initial research queue above for upcoming independent checks only, not the project's implementation decisions or registered marks. The new [research agenda](../../../../research/agenda.md) and [restated vision](../../the-statement-of-27-december.md) guide the objective.
+
+1. [100 GB laptop benchmark plan](2026-12-27-laptop-100gb-benchmark.md) (PR 39, merged): 100 MB and 1 GB measured, larger ladder only within approved resource caps. 1 GB report records 11.16 GB named-batch writes vs 1.87 GB bulk, and service saturation at 100 offered/s. Review corrections and reports before extrapolation.
+2. [Bounded compaction units](2026-12-28-bounded-compaction-units.md): true incremental writes and bounded initial construction; cost-only model highlights the tradeoff between fold size and query fan-out. HYP-2 two-part path first; larger alternative only if measured cap fails.
+3. Evidence quality and model utility: independent bounded packing above, plus HYP-10 reader's ceiling; audit judge and fresh cases before deciding model utility. No repeated held-out judging.
+4. [Safe mixed-order pruning](2026-12-27-safe-ordered-pruning.md) (PR 38, merged): both probes independently reproduced and 34,137 reference-model pages agree under stated conditions (S8-T48). Keep current value-first guard. Only pursue actual benefit on measured workloads.
+5. Protected weighting, morphology, optional host reranking and resource-aware stopping as above; prioritize actual quality and total resources over additional features.
