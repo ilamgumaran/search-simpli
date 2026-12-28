@@ -84,7 +84,7 @@ other-words :: How should a nervous mare be got used to going on board? :: crew-
 other-words :: Why could the vehicle with the new wire not reach the river? :: cable-report-2023.md @ The lorry with the new cable came at eight +1 :: A parked trailer in the lane.
 other-words :: How are saplings protected against being nibbled? :: plan-2020.md @ everything else in this plan together. So we will put && plan-2024.md @ cages against the deer :: A wire cage round each young tree, against deer.
 other-words :: Which hot drink is banned for the performers just before they go on, and why? :: before-the-show.md @ Then have a cup of tea. No coffee :: Coffee, it makes the owl shake.
-other-words :: My harvest failed. Do I still owe the library anything this year? :: least-back.md @ You had a bad year? +1 :: No; tell the story and bring three next year.
+other-words :: My harvest failed. Do I still owe the library anything this year? :: least-back.md @ You had a bad year? +1 && library-guide.md @ Do come back even if it went wrong +1 :: No; tell the story and bring three next year.
 other-words :: Where can the tins be taken when it is sweltering upstairs? :: room-too-warm.md @ If none of it helps, carry the tins :: To the apple cellar of the inn.
 other-words :: how to keep twigs fresh until they are joined to a rootstock :: after-pruning.md @ Thin straight shoots go to Nell +1 && grafting-class-2024.md @ She cut the shoots in January :: In damp sand.
 other-words :: How did the schoolmistress help the ferryman through his first winter without pay? :: wilf-interview.md @ just. She could not bear it +2 :: A basket every Friday, and he signed for the eggs.
@@ -105,12 +105,12 @@ other-words :: I can't decide whether a limb should come off the tree. What does
 
 about :: Is there anything written on how the crossing began and who ran it over the centuries? :: history.md @ # A short history of the crossing +4 :: Title and first lines of the history.
 about :: I am looking for the talk with the old ferryman, written down word for word. :: wilf-interview.md @ # Wilf Ormery tells +3 :: Title and the line on the recording.
-about :: Which report tells how the new cable was put in day by day? :: cable-report-2023.md @ # The new cable, April 2023 +2 && cable-report-2023.md @ ## Day by day +3 :: Title, and the heading of the diary part.
+about :: Which report tells how the new cable was put in day by day? :: cable-report-2023.md @ # The new cable, April 2023 +2 && cable-report-2023.md @ ## Day by day +3 && 2023-06-19.md @ Tobin's long report is in the cable folder :: Title, and the heading of the diary part.
 about :: Where is the review of the workshop by somebody from outside? :: safety-review.md @ # The workshop looked at +3 :: Title and who wrote it.
 about :: what we wrote for all three groups after the water came into the Ropehouse :: flood-report.md @ # The flood of February 2024 +3 :: Title and purpose of the flood report.
 about :: Do we have a sheet that shows which string goes where on a puppet? :: stringing.md @ # Stringing a marionette +4 :: Title and the head of the table.
 about :: Fay's notes from Bram's carving evenings :: carving-heads.md @ # Carving a head +2 :: Title and the line that says whose notes.
-about :: Which paper explains the monthly job on the gears of the winch? :: winch-grease.md @ # Greasing the winch +4 :: Title, how often, and what is needed.
+about :: Which paper explains the monthly job on the gears of the winch? :: winch-grease.md @ # Greasing the winch +4 && crew-handbook.md @ The greasing sheet is with the winch papers :: Title, how often, and what is needed.
 about :: I need the instructions for finding out whether old seed will still come up. :: germination-test.md @ # Is it still alive? +2 :: Title and the line on testing in January.
 about :: How does the seed library work? Which text explains it from beginning to end? :: library-guide.md @ # The Quillmere Seed Library: how it works +3 :: Title and for whom it is.
 about :: Which plan for the orchard is the one in force now? :: plan-2024.md @ # Hobbin Orchard: how we go on +3 :: Takes the place of the plan of 2020.
@@ -143,13 +143,13 @@ two-places :: How many hats have gone from the wardrobe since the count of 2021?
 two-places :: Was there more honey in 2023 or in 2024, and how much each time? :: yusra-2023-24.txt @ Honey! 31 kilos && yusra-2023-24.txt @ Only 12 kilos this year :: 31 kilos and 12 kilos.
 two-places :: How many litres did the orchard press in the whole of 2022 and the whole of 2023? :: pressing-log.txt @ year: 860 litres && pressing-log.txt @ year: 1,240 litres :: The two yearly sums.
 two-places :: Who made the handrail on the west steps, and why did one post have to be shortened? :: 2023-06-19.md @ drawing of an oak rail && 2023-11-13.md @ is up. The smith had to cut one post :: The smith at Sallowby; a buried stone.
-two-places :: What is the matter with the ferry's winch, and how many weeks does the new part take? :: 2024-03-04-annual-meeting.md @ big thing is the winch && 2024-09-16.md @ at the most. A new one is cut to order :: The main gear is worn; fourteen weeks.
+two-places :: What is the matter with the ferry's winch, and how many weeks does the new part take? :: 2024-03-04-annual-meeting.md @ big thing is the winch && 2024-09-16.md @ A man from Stell and Brannock came +1 :: The main gear is worn; fourteen weeks.
 two-places :: On which day did Mr Hoyle cross, and which of the crew was it that laughed? :: bicycle-complaint.md @ On Friday 7 July I crossed && bicycle-reply.md @ the goat. Casimir is sorry :: Friday 7 July; Casimir.
 two-places :: How many places did the January version of the tour plan have, and how many the April one? :: plan-january.md @ Sixteen days, eight places && plan-april.md @ Fourteen days, six places :: Eight and six.
 two-places :: What did the orchard expect to pay for an apple press, and what did it cost in the end? :: plan-2020.md @ pay by the litre. A small press of our own && plan-2024.md @ A press of our own in 2022 :: About 1,200 expected, 950 paid.
-two-places :: When did the trust write about the lamps, and in which month was the electrician to come? :: lights-to-council.md @ # To the parish council, 4 April 2022 && lights-from-council.md @ Your request was looked at on 23 August +1 :: April 2022, and the last week of September.
-two-places :: How much did Ivo first want from the Fallow Fund, and how much was asked for in the end? :: grant-draft.md @ needs a new cable. We ask you for && grant-sent.md @ We ask the Fallow Fund for **6,000 pounds** && grant-sent.md @ | Fallow Fund | 6,000 | :: 7,500 in the draft, 6,000 as sent.
-two-places :: How many grafts were made in March 2024 and how many were still alive in September? :: grafting-class-2024.md @ They made thirty grafts && grafting-class-2024.md @ *Added in September:* :: Thirty, then 21 after a deer.
+two-places :: When did the trust write about the lamps, and in which month was the electrician to come? :: lights-to-council.md @ # To the parish council, 4 April 2022 && lights-from-council.md @ Thank you for your letter of April && lights-from-council.md @ Your request was looked at on 23 August +1 :: April 2022, and the last week of September.
+two-places :: How much did Ivo first want from the Fallow Fund, and how much was asked for in the end? :: grant-draft.md @ needs a new cable. We ask you for && grant-sent.md @ We ask the Fallow Fund for **6,000 pounds** && grant-sent.md @ | Fallow Fund | 6,000 | && grant-sent.md @ They said yes! :: 7,500 in the draft, 6,000 as sent.
+two-places :: How many grafts were made in March 2024 and how many were still alive in September? :: grafting-class-2024.md @ They made thirty grafts && grafting-class-2024.md @ 24 of the 30 have taken && grafting-class-2024.md @ *Added in September:* :: Thirty, then 21 after a deer.
 two-places :: weight of the big trunk and of our own stage curtain together :: safety-review.md @ The trunks are too heavy. The big one weighed && halls-with-curtains.txt @ Ours weighs 19 kilos :: 41 and 19 kilos.
 two-places :: Did the ferry make more crossings in the year before the grant application or in 2023? :: grant-sent.md @ Last year she made 5,410 crossings && 2024-03-04-annual-meeting.md @ for a year in which the ferry made 5,230 :: 5,410 against 5,230.
 two-places :: Who checks the ferry accounts, and what did he find in each of the two years? :: accounts-2022-23.md @ Looked over by Edwin Pask && accounts-2023-24.md @ Looked over by Edwin Pask :: Edwin Pask; 4 pounds, then nothing.
@@ -198,7 +198,7 @@ by-name :: Who signed the letter from the anglers? :: anglers.md @ Septimus Grew
 by-name :: How many cakes were there, by the October 2023 work day file? :: october-2023.md @ Cake: 31 of them :: 31.
 by-name :: work day write-up from March 2024, things that were found :: march-2024.md @ a shoe, a very old bottle +1 :: A shoe, a bottle, and a sign that says No Landing.
 by-name :: In the write-up of the 2023 swap day, what was left over? :: swap-day-2023.md @ **What was left over:** :: Marigolds.
-by-name :: Going by the ferry minutes of September 2022, which cable maker was the cheapest? :: 2022-09-12.md @ Orme Wire Works :: Orme Wire Works, 6,350 pounds.
+by-name :: Going by the ferry minutes of September 2022, which cable maker was the cheapest? :: 2022-09-12.md @ Orme Wire Works && cable-report-2023.md @ Orme Wire Works were the cheapest :: Orme Wire Works, 6,350 pounds.
 by-name :: June 2023 minutes, how many leaflets are to be printed :: 2023-06-19.md @ Agnes has a new leaflet :: 500.
 by-name :: Fennick slip for the outgoing parcel, what was it wrapped in :: to-fennick.txt @ The parcel was wrapped in :: An old stage backdrop with clouds.
 by-name :: Does the 2023 incident log say whether the hut blanket ever came back? :: incidents-2023.txt @ cheerful. Nell gave him the hut blanket :: It has not.

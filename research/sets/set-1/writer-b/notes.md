@@ -1,6 +1,6 @@
 # Notes of writer B
 
-**State: this part is whole** (27 December 2026). No review has been answered yet.
+**State: this part is whole** (27 December 2026). Review 1 is answered, at the end of this page.
 
 ## Who I am
 
@@ -64,28 +64,31 @@ page. I know of no real place or person meant by them, but short names may well 
 | `pair` | 80 questions, ten pairs of each opposition |
 | `one-sided` | 20 questions: 3 pairs denial, 3 time, 2 amount, 2 direction |
 | Files that answer at least one question | 128 |
-| Most questions on one file | 6 |
+| Most questions on one file | 7, on two files (see the answer to finding 2); 6 or fewer on all others |
 | Most common beginning | "What", 65 of 300 |
 | Loose words and no sentence | 37 of 300, all among the 200 that are no pairs |
 
 ## What I checked, and how
 
-1. **Form:** the checker reports no fault. It checks valid JSON, ids, counts, paths, line numbers, five lines a
+1. **Form:** the checker reports one fault, two files with seven questions instead of six at most (see the answer
+   to finding 2). It checks valid JSON, ids, counts, paths, line numbers, five lines a
    place at most, no empty line at the end of a place, six questions a file at most, 5 to 20 words.
 2. **Marked lines read again:** all 300 questions were printed beside their lines and read (for the ten
    questions with an empty list there are no lines). 15 were then changed, and I read those 15 again.
    Last of all the date was made exact in the two questions of one-sided-02; their lines stayed as they were.
-3. **A second answer elsewhere: not done with equal care for all.** I wrote every text and marked what I
-   knew of. By `grep` I looked for the words of perhaps fifty facts, first of all those of the ten one-sided
-   pairs. I did not go through all 128 texts anew for each of the 300 questions.
+3. **A second answer elsewhere:** before the review this was done for perhaps fifty facts only. After it I read
+   all 128 texts whole once more, with the 116 questions of finding 2 in front of me, and looked for the words
+   of most of their facts by `grep`. For most `about` questions, and some others, the reading alone was the check.
+   After the reading I also went down the list of the other questions with the texts
+   fresh in mind. That second pass was quicker: no `grep` for each, and the ten empty sides only thought through.
 4. **Pairs:** for all 50 I read both sides together. In the 40 full pairs the other side's answer is wrong, and
    the two answers lie in different files.
 5. **Names:** none that I know from the real world. No address, telephone number or web address.
 
 ## What I doubt
 
-- **Missed second answers** are the most likely fault, for the reason under 3. The `about` questions and the
-  long texts are where I would look first.
+- **Missed second answers** are still possible, less in the 116 questions gone through for finding 2 than in the
+  other 184. It was the same reader each time.
 - **The pairs are somewhat uniform.** Many are two short sheets of the same build, and the sheet's first
   sentence often uses nearly the words of the question. That makes the right file and its opposite
   differ in little but the opposing word, but it is tidier than real papers are.
@@ -98,9 +101,51 @@ page. I know of no real place or person meant by them, but short names may well 
   hold that this does not answer, since it was not on the machine.
 - **one-sided-02-2** asks which hive had a queen on 21 April 2024. Hive 3 got one a week later, and in February all
   three were alive. I hold that neither says it for that day.
-- **other-words-21:** a line of the table in the orchard plan of 2024 is a weak second answer, not marked.
+- **other-words-21:** a line of the table in the orchard plan of 2024 is a weak second answer. It is
+  marked. (An earlier state of these notes said by mistake that it was not.)
 - **Two questions on one place:** four places are marked for two questions each. The questions ask different things.
 - **Line length:** a good many lines have 101 to 112 characters, three have more, the longest 115.
 - That at least half of the questions have another text on the same matter which does not answer is my
   estimate. I did not count it.
 - The tone is one writer's, dry and a little playful in every group. Real papers of many hands differ more.
+
+## Answers to the reviews
+
+### Review 1
+
+The verdict was a pass, with two findings to answer. No question's wording, id or note was changed, and no text.
+
+**Finding 1, `by-name-23`: mended.** `ferry/cable-and-winch/cable-report-2023.md`, line 25, is now marked beside the
+line of the minutes. It names the same maker as the cheapest, of the same three offers.
+
+**Finding 2, second answers: mended.** I went through **116 questions**: the 30 `about`, the 20 `two-places`, all 30
+`by-name`, and the 36 others with a marked place in one of the 11 long texts. For these I read all 128 texts
+again and looked for the words of most of the facts by `grep`; the rest, mainly `about`, rest on the reading alone. With finding 1, **eight questions** gained or widened a place:
+
+| Question | New place | Why |
+| --- | --- | --- |
+| `by-name-23` | `ferry/cable-and-winch/cable-report-2023.md` 25 | finding 1 |
+| `about-03` | `ferry/minutes/2023-06-19.md` 7 | names the report and its folder |
+| `about-08` | `ferry/crew/crew-handbook.md` 130 | says where the greasing sheet is |
+| `two-places-10` | `ferry/minutes/2024-09-16.md` 7-8, was 8 | line 7 speaks of the worn gear too |
+| `two-places-14` | `ferry/letters/lights-from-council.md` 5 | "your letter of April" gives the first half |
+| `two-places-15` | `ferry/money/grant-sent.md` 174 | "All 6,000" gives the second half |
+| `two-places-16` | `orchard/trees/grafting-class-2024.md` 17 | "24 of the 30" gives the first half |
+| `other-words-23` | `seeds/catalogue/library-guide.md` 77-78 | not among the 116, seen in the reading |
+
+**What this costs.** `ferry/crew/crew-handbook.md` and `seeds/catalogue/library-guide.md` now answer seven questions
+each, and the brief allows six. The checker reports it, and I have not loosened the checker. I held it worse to leave an
+answer unmarked than to pass the limit by one. If the limit matters more, the new places of `about-08` and
+`other-words-23` are the two to take out again.
+
+**Looked at and not marked:**
+
+- `about-18`: the answer to Mr Hoyle (`ferry/letters/bicycle-reply.md`) shows who wrote, but the question wants his letter.
+- `number-16`: `ferry/money/grant-sent.md`, line 13, gives the year 1979 only, and the question asks for the date.
+- `other-words-09`: `ferry/minutes/2023-06-19.md`, lines 7-8, tells of the pull to the left but not its cause.
+- `other-words-13`: `ropehouse/flood-report.md`, line 156, says that there is a new place for the seeds, not where.
+- `two-places-01`: `ferry/money/grant-sent.md`, line 100, has the figure 9,200 as the sum of the money to come in, not
+  as the cost.
+- `two-places-15`: `ferry/money/accounts-2022-23.md`, line 9, tells what the Fund paid, not what was asked for.
+
+In `two-places` questions a line that gives one half only is marked, as it was before.

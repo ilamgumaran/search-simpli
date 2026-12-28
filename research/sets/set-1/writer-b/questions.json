@@ -1121,6 +1121,11 @@
           "path": "seeds/catalogue/least-back.md",
           "start_line": 10,
           "end_line": 11
+        },
+        {
+          "path": "seeds/catalogue/library-guide.md",
+          "start_line": 77,
+          "end_line": 78
         }
       ],
       "note": "No; tell the story and bring three next year."
@@ -1396,6 +1401,11 @@
           "path": "ferry/cable-and-winch/cable-report-2023.md",
           "start_line": 51,
           "end_line": 54
+        },
+        {
+          "path": "ferry/minutes/2023-06-19.md",
+          "start_line": 7,
+          "end_line": 7
         }
       ],
       "note": "Title, and the heading of the diary part."
@@ -1461,6 +1471,11 @@
           "path": "ferry/cable-and-winch/winch-grease.md",
           "start_line": 1,
           "end_line": 5
+        },
+        {
+          "path": "ferry/crew/crew-handbook.md",
+          "start_line": 130,
+          "end_line": 130
         }
       ],
       "note": "Title, how often, and what is needed."
@@ -1955,7 +1970,7 @@
         },
         {
           "path": "ferry/minutes/2024-09-16.md",
-          "start_line": 8,
+          "start_line": 7,
           "end_line": 8
         }
       ],
@@ -2027,6 +2042,11 @@
         },
         {
           "path": "ferry/letters/lights-from-council.md",
+          "start_line": 5,
+          "end_line": 5
+        },
+        {
+          "path": "ferry/letters/lights-from-council.md",
           "start_line": 8,
           "end_line": 9
         }
@@ -2052,6 +2072,11 @@
           "path": "ferry/money/grant-sent.md",
           "start_line": 97,
           "end_line": 97
+        },
+        {
+          "path": "ferry/money/grant-sent.md",
+          "start_line": 174,
+          "end_line": 174
         }
       ],
       "note": "7,500 in the draft, 6,000 as sent."
@@ -2065,6 +2090,11 @@
           "path": "orchard/trees/grafting-class-2024.md",
           "start_line": 8,
           "end_line": 8
+        },
+        {
+          "path": "orchard/trees/grafting-class-2024.md",
+          "start_line": 17,
+          "end_line": 17
         },
         {
           "path": "orchard/trees/grafting-class-2024.md",
@@ -2706,6 +2736,11 @@
           "path": "ferry/minutes/2022-09-12.md",
           "start_line": 14,
           "end_line": 14
+        },
+        {
+          "path": "ferry/cable-and-winch/cable-report-2023.md",
+          "start_line": 25,
+          "end_line": 25
         }
       ],
       "note": "Orme Wire Works, 6,350 pounds."
