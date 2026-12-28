@@ -186,6 +186,12 @@ CASE = {"id": "c", "question": "When?", "parts": [], "request": {"scope": {}}}
 
 
 class Passes(unittest.TestCase):
+    def test_the_arms_of_a_case_stand_in_the_order_of_the_digest(self):
+        # worked out apart from the code: sha256 of "1\tone-file-01\t<arm>" and of "2\tone-file-01\t<arm>"
+        self.assertEqual(run.arm_order(1, "one-file-01", list(arms.ARMS)), ["alone", "today", "right"])
+        self.assertEqual(run.arm_order(2, "one-file-01", list(arms.ARMS)), ["right", "today", "alone"])
+        self.assertEqual(run.case_order(["b-2", "a-10", "a-9"]), ["a-10", "a-9", "b-2"])
+
     def passes(self, stub, passages):
         prompts = run.prepare([CASE], passages)
         ledger, results = run.Ledger(io.StringIO()), {}

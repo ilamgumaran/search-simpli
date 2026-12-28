@@ -72,8 +72,9 @@ class Holds(unittest.TestCase):
         self.assertFalse(holds("berth B123", "B12"))
 
     def test_no_vowel_sign_directly_before_or_after(self):
-        self.assertFalse(holds("cafe\u0301s", "cafe"))  # a combining mark after
-        self.assertTrue(holds("the cafe, open", "cafe"))
+        self.assertFalse(holds("b12\u0bbe", "B12"))  # a vowel sign (a combining mark) after
+        self.assertFalse(holds("\u0bbeb12", "B12"))  # and before
+        self.assertTrue(holds("the b12, open", "B12"))
 
     def test_no_digit_joined_by_point_comma_or_colon(self):
         for answer in ("4.6350", "6350.5", "6350:5", "2:6350"):
