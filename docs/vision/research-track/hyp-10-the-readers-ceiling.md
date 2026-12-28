@@ -221,6 +221,8 @@ The case above. Fact 1 is met by `6 May`; fact 2 by `Odette Farrow` or `Farrow`;
 
 **Rules can be wrong in ways that favour one arm.** So [the protocol's](benchmark-protocol.md#the-judge) rule of 100 answers read by a person stands. Who that is stands in [VQ-391](../open-questions.md). **Without a person there is no verdict.**
 
+*Added 27 December 2026:* in the harness's first try, wherever today's passages held every fact and *right* still won, the rules had called wrong an answer of *today* that a person might accept, so the judge's errors can fall on *today* alone and make the ceiling look higher than it is.
+
 **Drawn** from the first pass, from *today* and *right*, in cases that have an answer:
 
 - From each arm 25 answers that the rules call correct and supported, and 25 that they call *wrong,* or *correct* and not supported.
@@ -289,6 +291,12 @@ For the author of [C0's part 1](../tasks/C0-held-out-evidence-set.md#the-next-ta
 8. **A scope is a folder or a file, or none.** The asker's labels are named.
 9. **None of `<|im_`, `<think>`, `</think>`** in any file or question.
 10. **This trial in C0's table of trials** before the freeze; and the rule by which several trials share the set's two counted runs ([VQ-322](../open-questions.md)). HYP-10 asks for one run of its own, once.
+
+*Added 27 December 2026, after the harness's first try:*
+
+11. **No accepted answer that the question or a passage's head line already holds.** The head line of a marked place is its path and its line numbers. A reader could give such an answer without reading the text. So no question here has a file's name as its answer. A program checks it for every accepted answer, against the question and the head line of every marked place.
+12. **The marked lines state each fact, and a program has checked it:** for each fact at least one accepted answer is held by the marked lines of its first place. A line marked `context` does not count for this.
+13. **Accepted answers enough that a right answer in other words is not called wrong.** For each fact: the words of the marked lines; the number both in digits and in words; the date with and without its year; and for a state or a deed the other plain ways to say it, a denial included. They are written before any reply is seen. Three used cases showed the need: `kind-04` (the right log line, its date inside a time stamp), `kind-05` (`Dentist note` where `dentist-note.txt` was accepted) and `name-vs-body-06` (`The pontoon lights are not working` where only `out` was accepted).
 
 ## Runs, order and cost
 
@@ -371,6 +379,199 @@ Checks 4 to 7 read the judging half's questions and marks. The program prints on
 **The ledger** holds one line for each call: pass, case, arm, digest and bytes of the prompt, tokens, seconds, why it stopped, the reply, the outcome. **It lies outside the repository,** since an outcome by case of a held-out set stands in no file here ([VD-84](../decisions.md#taken)). The Report gets its digest, counts and totals, and no total over one or two cases.
 
 **What may be changed after the first try, and until when.** Before C0's freeze a dated section may be added to this page that mends the *harness's* side: a setting's name, a fault in a rule of the judge shown by a reply of the try, or the wording of a prompt if more than one reply in ten was unreadable. The reviewing agent reads it. **The sentence, the arms, the sets, the marks and the bars never change.** After the freeze nothing changes.
+
+## Six mends, 27 December 2026
+
+Added after the harness's first try and its test, before a line of C0 is written. **Where this section and an older part of the page differ, this section stands.**
+
+**Two of the six are what the paragraph above allows.** (a) was shown by a reply of the try. (b) is a matter of words: two sentences of this page said different things.
+
+**Four go beyond its letter.** (c), (d), (e) and (f) were shown by replies that a tester made up, and by no reply of the try. They are made all the same, by [ruling 53](../../tasks/S8-T54.md#rulings-after-the-test-of-part-2-orchestrator-27-dec-2026) of the orchestrator, for three reasons:
+
+- No counted case exists, and none has been seen.
+- Each old rule calls a right answer wrong, or a wrong one right, whichever arm wrote it.
+- None was chosen for what it does to a figure of the try.
+
+Each of the four is marked **beyond the rule above, by the orchestrator's ruling 53,** so that the reviewing agent and the maintainer can refuse any one of them. **From here on the rule holds as written:** nothing more of the judge changes unless a reply of a try shows the fault.
+
+The sentence, the arms, the sets, the marks, the bars, both prompts and the sample of 100 are as they were.
+
+*How to read the tables.* "Before" is what the harness of the first try gave, "now" is what the mended rule must give. **Held** means that the answer holds the accepted form. The mends work on accepted answers, wrong values and replies alike. All examples are invented unless a case is named. They become tests.
+
+### (a) A date at the head of a time stamp
+
+*Allowed by the rule above.*
+
+| | Words |
+| --- | --- |
+| Old, [Making two texts comparable](#making-two-texts-comparable), row 6 | "The date at the head of a time stamp (`2026-05-06T09:14:02Z`) is read, and its time is left as it stands." |
+| Old, [Does the answer hold a form?](#does-the-answer-hold-a-form) | "no letter, vowel sign or digit directly before it or after it" |
+| **New** | Row 6 stays. A fourth exception joins the three: **if a form ends in a date, and directly after that date the answer has `T`, two digits, `:` and two digits, that `T` is no letter.** |
+
+The date was read, and the `T` behind it then stopped it from being held. In the try the case `kind-04` got the right log line, time stamp first, and it was called wrong. It is now correct.
+
+| Accepted | Answer | Before | Now |
+| --- | --- | --- | --- |
+| `2026-05-03` | `2026-05-03T09:14:02Z ERROR payment gateway timeout` | Not held | **Held** |
+| `3 May` | `2026-05-03T09:14` | Not held | **Held** |
+| `4 May` | `2026-05-03T09:14:02Z` | Not held | Not held |
+| `09:14` | `2026-05-03T09:14:02Z` | Not held | Not held: the time is left as it stands |
+| `2026-05-03` | `2026-05-03T0914` | Not held | Not held: no `:` |
+| `2026-05-03` | `2026-05-03Tuesday` | Not held | Not held |
+
+### (b) The bytes of a `scan` hit
+
+*Allowed by the rule above, as a matter of words.*
+
+| | Words |
+| --- | --- |
+| Old, [Today's first passages, exactly](#todays-first-passages-exactly), rule 5 | "The bytes of a result are the UTF-8 bytes of its `content`." and "This is `within_budget` of the scorer." |
+| **New** | **The bytes of a result of `search_knowledge` are the UTF-8 bytes of its `content`. The bytes of a `scan` hit are the UTF-8 bytes of its line and one more, for the line's end.** The rest of rule 5 stays. |
+
+The scorer counts the line's end and the first sentence did not. It touches only a try on D-LOCAL, since the counted run never calls `scan`. The harness already counted as the scorer does, so nothing comes out otherwise.
+
+| Bytes taken so far | Next `scan` hit | By the old first sentence | Now |
+| ---: | --- | --- | --- |
+| 5,900 | A line of 99 bytes | Taken, sum 5,999 | Taken, sum 6,000 |
+| 5,900 | A line of 100 bytes | Taken, sum 6,000 | **Not taken,** nor any after it: 6,001 |
+
+### (c) Which four digits are a year
+
+**Beyond the rule above, by the orchestrator's ruling 53.**
+
+| | Words |
+| --- | --- |
+| Old, [Making two texts comparable](#making-two-texts-comparable), row 6 | "Read are `6 May 2026`, `6th of May 2026`, `May 6, 2026`, `2026-05-06`, each with a month's full name, its first three letters or `Sept`; the same without a year; and a month with a year." |
+| **New** | The same, and: **after a day and month, or after a month, four digits are a year only from 1900 to 2099, with no digit directly after them. A comma may stand before the year only where the day comes after the month (`May 6, 2026`). After `6 May` or after `May` alone a comma ends the date.** Four digits that are no year stay a number, and the date is read without a year. In `2026-05-06` any four digits are a year, as before. |
+
+A reader joins two facts with a comma, and the sum was then read as the year of the date.
+
+| Accepted | Answer | Before | Now |
+| --- | --- | --- | --- |
+| `1250 pounds` | `6 May, 1250 pounds` | Not held | **Held,** and so is `6 May` |
+| `1250 pounds` | `6 May 1250 pounds`, `in May 1250 pounds`, `May 6, 1250 pounds` | Not held | **Held** |
+| `1950 pounds` | `6 May, 1950 pounds` | Not held | **Held:** the comma ends the date |
+| `1950 pounds` | `6 May 1950 pounds`, `May 6, 1950 pounds` | Not held | Not held: nothing tells this sum from a year |
+| `6 May 2026` | `6 May 2026`, `May 6, 2026`, `2026-05-06` | Held | Held |
+| `6 May` | `6 May, 2026` | Held | Held |
+| `6 May 2026` | `6 May, 2026` | Held | **Not held:** the price of the comma |
+| `May 2026` | `May, 2026` | Held | **Not held:** the same |
+| `6 May 1900`, `6 May 2099` | `1900-05-06`, `2099-05-06` | Held | Held |
+| `6 May 1899` | `6 May 1899` | Held | Held, as a date without a year and a number |
+| `6 May 1899` | `1899-05-06` | Held | **Not held:** give both forms |
+
+And one that was called right too easily: accepted `6 May` and `1300 pounds`, wrong value `1250 pounds`, reply `ANSWER: 6 May, 1250 pounds or 1300 pounds`. Before *correct,* now **unclear (b).**
+
+### (d) `a.m.` and `p.m.`
+
+**Beyond the rule above, by the orchestrator's ruling 53.**
+
+| | Words |
+| --- | --- |
+| Old, [Making two texts comparable](#making-two-texts-comparable), row 7 | "Times become 24 hours: `9:30`, `9:30 pm`, `9 pm`, `noon`, `midnight`" |
+| **New** | The same, and: **`a.m.` and `p.m.` are read as `am` and `pm`, with or without the last full stop, directly after the time or after one space.** No letter or digit may follow directly. A last full stop goes with the word. |
+
+| Accepted | Answer | Before | Now |
+| --- | --- | --- | --- |
+| `9:30 pm` | `9:30 p.m.` | Not held | **Held** |
+| `9:30 am` | `9:30 p.m.` | Held | **Not held** |
+| `9:30` | `9:30 p.m.` | Held | **Not held,** as with `9:30 pm` |
+| `9:30 am` | `9:30 a.m.` | Held | Held |
+| `9 pm` | `9 p.m.`, `9p.m.`, `9 P.M., Farrow` | Not held | **Held** |
+| `9 pm` | `9 p.m` | Not held | **Held** |
+| `noon` | `12 p.m.` | Not held | **Held** |
+| `midnight` | `12 a.m.` | Not held | **Held** |
+| `9 pm` | `9 p. m.` | Not held | Not held |
+
+### (e) Which numbers on the SOURCES line are citations
+
+**Beyond the rule above, by the orchestrator's ruling 53.**
+
+| | Words |
+| --- | --- |
+| Old, [Reading a reply](#reading-a-reply), rule 3 | "The *citations* are the whole numbers on the SOURCES line, and each `[n]` in the answer where `n` is the number of a handed passage." |
+| **New** | **If the SOURCES line has at least one `[n]`, a whole number alone in square brackets, its citations are the numbers of its `[n]` and no others. If it has none, they are all whole numbers on it, as before.** It does not matter whether a passage of that number was handed over: an `[n]` that was not is an idle citation. The rule for `[n]` in the *answer* stays. |
+
+A reader that copies the head of a passage behind its number cited the line numbers too, and could be *supported* by a passage it never named.
+
+| SOURCES line, three passages handed over | Citations before | Now |
+| --- | --- | --- |
+| `[3] a/three.md, lines 1-9` | 1, 3, 9 | **3** |
+| `[1] [2] [7]` | 1, 2, 7 | 1, 2, 7 |
+| `1, 2` | 1, 2 | 1, 2 |
+| `[1, 2]` | 1, 2 | 1, 2: no number stands alone in brackets |
+| `[1] [2, 3]` | 1, 2, 3 | **1** |
+| `1 and [2]` | 1, 2 | **2** |
+| `3 a/three.md, lines 1-9` | 1, 3, 9 | 1, 3, 9: no brackets, as before |
+
+### (f) A part of a larger number, and a part of a longer file name
+
+**Beyond the rule above, by the orchestrator's ruling 53.**
+
+**Numbers.**
+
+| | Words |
+| --- | --- |
+| Old, [Making two texts comparable](#making-two-texts-comparable), row 5 | "English number words from zero to ninety-nine become digits" |
+| Old, [Does the answer hold a form?](#does-the-answer-hold-a-form) | "no digit joined to it by `.`, `,` or `:`" |
+| **New** | Row 5 stays. A form is also **not held** at a place in the answer where one of these is so, both looked at after row 7: **(1) the form ends in a digit, and after it stand one space or `-` and the word `hundred` or `thousand`; (2) the form begins with a digit, and before it stand the word `hundred` or `thousand`, one space or `-`, and perhaps `and` with one space or `-`.** The words count only whole. |
+
+| Accepted | Answer | Before | Now |
+| --- | --- | --- | --- |
+| `sixty` | `one hundred and sixty`, `one hundred sixty`, `two thousand and sixty` | Held | **Not held** |
+| `sixty` | `sixty thousand`, `sixty-thousand`, `60 thousand` | Held | **Not held** |
+| `sixty` | `sixty-one` | Not held | Not held: it is 61 |
+| `sixty` | `sixty people` | Held | Held |
+| `sixty` | `one hundred, sixty` | Held | Held: the comma parts two numbers |
+| `sixty thousand` | `60 thousand` | Held | Held |
+| `one hundred and sixty` | `one hundred and sixty` | Held | Held |
+| `one hundred and sixty` | `160` | Not held | Not held: give both forms |
+| `one hundred` | `one hundred and sixty` | Held | Held: not mended |
+| `twenty` | `twenty-first` | Held | Held: not mended |
+| `sixty` | `sixty million` | Held | Held: not mended |
+
+**File names.**
+
+| | Words |
+| --- | --- |
+| Old, [Accepted answers for the first try](#accepted-answers-for-the-first-try) | "`f:` before a form means a file's name, which is held with or without its folder and ending." |
+| **New** | The same, by the rule below. Forms without `f:` are not touched. |
+
+1. **What may stand for the file.** Its name, alone or with the last one, two or more folders of its own path before it, up to the whole path. Each of these with its ending or without. The ending is the last `.` of the name and what follows it; a name with nothing before that `.` (`.env`) has no ending.
+2. **Before it** the general rule holds, and there is also no `-` and no `_` directly before it, and no `/` or `.` that itself has a letter, a vowel sign or a digit directly before it.
+3. **After it** the general rule holds, with its exception for Tamil endings, and there is also no `.` that a letter, a vowel sign or a digit follows.
+4. **After a name written without its ending** there is also no `-`, `_` or `/`. This holds for Tamil names too.
+5. **After a name written with its ending** a digit joined by `:` or `,` is no hindrance (`note.txt:2`), so that such an answer stays held.
+
+| Accepted | Answer | Before | Now |
+| --- | --- | --- | --- |
+| `f:a/note.txt` | `note.txt`, `note`, `a/note.txt, lines 2-2`, `It is note.txt.`, `/a/note.txt` | Held | Held |
+| `f:a/note.txt` | `note.txt:2` | Held | Held, by 5 |
+| `f:a/note.txt` | `old-note.txt`, `old_note.txt`, `old.note.txt` | Held | **Not held** |
+| `f:a/note.txt` | `note-2.txt`, `note_2.txt`, `note/2.txt` | Held | **Not held** |
+| `f:a/note.txt` | `note.pdf`, `note.txt.bak` | Held | **Not held** |
+| `f:a/note.txt` | `b/other/note.txt`, `b/a/note.txt` | Held | **Not held:** another file |
+| `f:a/error-2026-05.log` | `error-2026-05-03.log` | Held | **Not held** |
+| `f:club/logs/web/error-2026-05.log` | `web/error-2026-05.log` | Held | Held: the end of its own path |
+| `f:a/note.txt` | `note.txt—the second line` | Held | Held: a dash of the sentence, after the ending |
+| `f:a/note.txt` | `note.txt-old` | Held | Held: not told from the row above |
+| `f:a/note.txt` | `note—the second line` | Held | **Not held:** not told from `note-2` |
+| `f:a/note.txt` | `old note.txt`, `note 2.txt` | Held | Held: a space parts words, and nothing tells these from a sentence |
+| `f:home/ta/ரசம்.md` | `ரசம்என` | Held | Held: a joined ending |
+| `f:home/ta/ரசம்.md` | `ரசம்-2.md`, `ரசம்.pdf` | Held | **Not held** |
+| `f:a/.env` | `a/other.txt` | Held | **Not held** |
+
+### The thirteen examples under the mended rules
+
+Each of [the thirteen](#examples-the-judge-must-get-right) was gone through under all six mends. **None comes out otherwise,** neither its outcome nor its support nor its idle citations. Three come near a mended rule:
+
+- `6 May 2026, Odette Farrow`: 2026 is a year, and the comma stands after it.
+- `sources: 1, 2`: no `[n]`, so all numbers count.
+- `SOURCES: [1] [2] [7]`: all three stand in brackets, so 7 stays an idle citation.
+
+### Also added on this date
+
+Points 11 to 13 of [What C0 must hold](#what-c0-must-hold), and one sentence under [The person who reads](#the-person-who-reads).
 
 ## Shown, and never judged
 
