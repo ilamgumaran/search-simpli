@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "a ladder stage report: the JSON totals (S9-T27 ruling 10)",
+  "title": "a ladder stage report: the JSON totals (S9-T27 ruling 10), form 2 (S9-T31)",
   "type": "object",
   "additionalProperties": false,
   "required": ["form", "stage", "mark", "commands", "commit", "binaries", "machine", "corpus", "counts", "builds", "load", "gates_at_zero", "figures", "controls", "unmeasured", "plan_gates"],
   "properties": {
-    "form": {"type": "string", "enum": ["ladder-report-v1"]},
+    "form": {"type": "string", "enum": ["ladder-report-v2"]},
     "stage": {"type": "string"},
     "mark": {"type": "string"},
     "commands": {"type": "array", "items": {"type": "string"}},
@@ -78,14 +78,14 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["arm", "rate_per_second", "seconds", "clients", "offered", "offered_with_an_answer", "outcomes", "share_in_time_by_due", "share_whole_by_deadline", "latency_s", "problems", "deadline_s"],
+        "required": ["arm", "rate_per_second", "seconds", "clients", "offered", "offered_with_an_answer", "outcomes", "share_in_time_by_due", "share_all_places_by_deadline", "latency_s", "problems", "deadline_s"],
         "properties": {
           "arm": {"type": "string"},
           "offered": {"type": "integer"},
           "outcomes": {
             "type": "object",
-            "required": ["whole", "part", "wrong", "unjudged", "refused", "error", "too_late", "never_sent"],
-            "properties": {"whole": {"type": "integer"}, "never_sent": {"type": "integer"}}
+            "required": ["all_places", "some_places", "no_place", "unjudged", "refused", "error", "too_late", "never_sent"],
+            "properties": {"all_places": {"type": "integer"}, "never_sent": {"type": "integer"}}
           }
         }
       }
@@ -103,8 +103,10 @@
     },
     "figures": {
       "type": "object",
-      "required": ["both_places_in_first_ten"],
+      "required": ["both_places_in_first_ten", "two_places", "kinds_by_sort"],
       "properties": {
+        "two_places": {"type": "object"},
+        "kinds_by_sort": {"type": "object", "required": ["witnesses", "facts"]},
         "both_places_in_first_ten": {"type": "object", "required": ["answers", "both"]}
       }
     },

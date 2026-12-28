@@ -20,6 +20,23 @@ from pathlib import Path
 import harness_corpus as hc
 
 FIRST = (1, 3, 10)
+CUTOFFS = (1, 3, 10, 20, 30, 50)  # for the counts over the results that `check` keeps (50)
+# Two places of one kind may state one fact (either place answers: they are witnesses) or two different facts (both are
+# needed). The words say which, and never "part" or "whole". In order: all found, some found, none found.
+WITNESS_KINDS = ("two_files",)
+FACT_KINDS = hc.FACT_KINDS
+MISSING_KIND = "two_facts_one_missing"  # one of its two facts is in no file
+WORDS = {"witnesses": ("both witnesses found", "a witness found", "no witness found"),
+         "facts": ("all facts found", "some facts found", "no fact found")}
+PRESENT_WORDS = ("present fact found", "present fact not found")
+LOWER_WORDS = ("found", "another passage of the file only", "not among them")
+# The names of the load's outcomes in a report. The harness's records keep their older names.
+LOAD_NAMES = {"whole": "all_places", "part": "some_places", "wrong": "no_place"}
+
+
+def sort_of(kind: str) -> str:
+    """"witnesses", "facts", or "" for a kind of one place."""
+    return "witnesses" if kind in WITNESS_KINDS else "facts" if kind in FACT_KINDS else ""
 # The manifest's reason for a control that is not text, and the reasons of the engine or the host that agree with it.
 AGREES = {"over_limit": ("too_large",), "not_utf8": ("unreadable", "invalid_utf8"),
           "unsupported_pdf": ("document",), "binary_image": ("binary",), "empty": (),
@@ -143,9 +160,50 @@ def figures(checks: list) -> dict:
     return out
 
 
+def place_rank(place, kept: list):
+    """The smallest number of the kept results (`shape_of` rows: path, start line, end line, ...) that together hold
+    the place; None when all of them do not."""
+    results = [{"path": r[0], "start_line": r[1], "end_line": r[2]} for r in kept]
+    return next((k for k in range(1, len(results) + 1) if _holds(place, results[:k])), None)
+
+
+def two_places(needles: list, kept: dict) -> dict:
+    """By kind, over the results `check` kept (needle id -> {"results": rows}), for the kinds of two places and the
+    kind with a fact in no file. `at`: how many questions had all, some or none of their places in the first k, in the
+    words of the kind's sort. `lower_place` (kinds of two places): the rank of the place found later: found within k;
+    else another passage of the file only (every place not held has its file in the first k); else not among them. A
+    question with no kept answer is not counted."""
+    out: dict = {}
+    for needle in needles:
+        sort = sort_of(needle.kind)
+        if not sort or needle.id not in kept:
+            continue
+        results = kept[needle.id]["results"]
+        ranks = [place_rank(place, results) for place in needle.places]
+        missing = needle.kind == MISSING_KIND
+        words = PRESENT_WORDS if missing else WORDS[sort]
+        row = out.setdefault(needle.kind, {"sort": sort, "questions": 0,
+                                           "at": {str(k): {w: 0 for w in words} for k in CUTOFFS}})
+        row["questions"] += 1
+        if not missing:
+            row.setdefault("lower_place", {str(k): {w: 0 for w in LOWER_WORDS} for k in CUTOFFS})
+        for k in CUTOFFS:
+            held = [rank is not None and rank <= k for rank in ranks]
+            if missing:
+                row["at"][str(k)][words[0 if any(held) else 1]] += 1
+                continue
+            row["at"][str(k)][words[0 if all(held) else 1 if any(held) else 2]] += 1
+            files = {r[0] for r in results[:k]}
+            outcome = (0 if all(held) else
+                       1 if all(h or p.path in files for h, p in zip(held, needle.places)) else 2)
+            row["lower_place"][str(k)][LOWER_WORDS[outcome]] += 1
+    return out
+
+
 def both_places(checks: list) -> dict:
-    """For the questions of two places: how many answers held both in the first ten. A figure, not a gate."""
-    two = [c for c in checks if c["expected"] == 2]
+    """For the questions of two places that state one fact: how many answers held both in the first ten. A figure,
+    not a gate."""
+    two = [c for c in checks if c["expected"] == 2 and c.get("kind") not in FACT_KINDS]
     return {"answers": len(two), "both": sum(1 for c in two if c["found_at"]["10"] == 2)}
 
 
@@ -262,7 +320,8 @@ def control_outcomes(controls: list, indexed: set, passages: dict, reasons: dict
 def gates_at_zero(checks: list, plan_compared: int = 0, plan_differs: list = (), missing: list = (),
                   coverage_checked: int = 0) -> dict:
     """Each gate with its count of failures and the count it was taken over; None means not checked."""
-    expected = [c for c in checks if c["expected"]]
+    # The kinds of two different facts are reported and not gated: a gate on them is the maintainer's.
+    expected = [c for c in checks if c["expected"] and c.get("kind") not in FACT_KINDS]
     citations = sum(c["citations"] for c in checks)
     labelled = sum(c["citations"] for c in checks if c.get("labels_given", True))
     out = {

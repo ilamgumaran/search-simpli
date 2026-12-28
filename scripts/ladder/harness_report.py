@@ -8,7 +8,12 @@ import os
 import re
 from pathlib import Path
 
+import harness_check as hk
+
 SCHEMA = Path(__file__).resolve().parent / "harness_report.schema.json"
+# A report of the older form (no words for witnesses and facts, one set of counts to ten) is still read.
+OLD_FORM = "ladder-report-v1"
+OLD_SCHEMA = SCHEMA.with_name("harness_report.v1.schema.json")
 REPO = Path(__file__).resolve().parent.parent.parent
 HOME_PATH = re.compile(r"/(?:Users|home|private|var|tmp)/[A-Za-z0-9_.\-]+")
 TYPES = {"object": dict, "array": list, "string": str, "integer": int, "number": (int, float), "null": type(None),
@@ -18,7 +23,8 @@ TYPES = {"object": dict, "array": list, "string": str, "integer": int, "number":
 def validate(value, schema=None, where="report") -> list:
     """The ways `value` does not meet `schema` (the subset of JSON Schema the report's file uses)."""
     if schema is None:
-        schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
+        old = isinstance(value, dict) and value.get("form") == OLD_FORM
+        schema = json.loads((OLD_SCHEMA if old else SCHEMA).read_text(encoding="utf-8"))
     errors = []
     kinds = schema.get("type")
     if kinds:
@@ -81,7 +87,34 @@ def _table(headers: list, rows: list) -> list:
     return out + [""]
 
 
+def _sort_line(sorts: dict) -> str:
+    return ("Kinds of one fact said in two places (either place answers, so the words are witnesses): %s. Kinds of two "
+            "different facts (both are needed, so the words are facts): %s." % (
+                ", ".join(sorts["witnesses"]) or "none", ", ".join(sorts["facts"]) or "none in this corpus"))
+
+
+def _two_places(figures: dict) -> list:
+    """The counts over the results kept by `check`, a table for the outcomes and one for the lower-ranked place."""
+    out = ["## Questions of two places, over the results kept", "", _sort_line(figures["kinds_by_sort"]), "",
+           "Counted over the 50 results that `check` keeps for each question no label guards (on way a, asked by one "
+           "who sees every file). Unlike the figures by kind, these results are not read back against the files.", ""]
+    for title, name in (("Places found", "at"), ("Rank of the lower-ranked place", "lower_place")):
+        rows = []
+        for way, kinds in sorted(figures["two_places"].items()):
+            for kind, row in sorted(kinds.items()):
+                if name not in row:
+                    continue
+                cuts = sorted(row[name], key=int)
+                order = (hk.LOWER_WORDS if name == "lower_place" else
+                         hk.PRESENT_WORDS if kind == hk.MISSING_KIND else hk.WORDS[row["sort"]])
+                rows += [[way, kind, row["questions"], word] + [row[name][k][word] for k in cuts] for word in order]
+        out += ["### " + title, ""]
+        out += _table(["way", "kind", "questions", "outcome"] + ["first %d" % k for k in hk.CUTOFFS], rows)
+    return out
+
+
 def markdown(report: dict) -> str:
+    old = report["form"] == OLD_FORM
     machine, corpus, counts = report["machine"], report["corpus"], report["counts"]
     out = ["# Ladder report: %s (%s)" % (report["stage"], report["mark"]), "",
            "Every figure here is measured at this size on this machine under the load shown, unless it is called a "
@@ -148,14 +181,22 @@ def markdown(report: dict) -> str:
             "connection at a time.", ""]
     names = ["whole", "part", "wrong", "unjudged", "refused", "error", "too_late", "never_sent"]
     headed = [{"unjudged": "no answer expected"}.get(n, n) for n in names]
+    in_time = "whole and in time / offered"
+    share = "share_whole_by_deadline"
+    if not old:
+        names = [hk.LOAD_NAMES.get(n, n) for n in names]
+        headed = [{"all_places": "all places found", "some_places": "some places found",
+                   "no_place": "no place found", "unjudged": "no answer expected"}.get(n, n) for n in names]
+        in_time = "all places found and in time / offered"
+        share = "share_all_places_by_deadline"
     out += _table(["arm", "rate /s", "s", "clients", "offered", "offered with an answer in the corpus"] + headed
-                  + ["answered in time, right or not / offered", "whole and in time / offered", "p50 ms", "p95 ms",
+                  + ["answered in time, right or not / offered", in_time, "p50 ms", "p95 ms",
                      "p99 ms", "sent after due p95 ms"],
                   [[r["arm"], r["rate_per_second"], r["seconds"], r["clients"], r["offered"],
                     _cell(r["offered_with_an_answer"])] +
                    [r["outcomes"][n] for n in names] +
                    [_cell(r["share_in_time_by_due"], 0.01, 2) + " %",
-                    _cell(r["share_whole_by_deadline"], 0.01, 2) + " %",
+                    _cell(r[share], 0.01, 2) + " %",
                     _cell(r["latency_s"]["p50"], 0.001), _cell(r["latency_s"]["p95"], 0.001),
                     _cell(r["latency_s"]["p99"], 0.001),
                     _cell((r.get("queue_wait_s") or {}).get("p95"), 0.001)] for r in report["load"]])
@@ -163,6 +204,14 @@ def markdown(report: dict) -> str:
     out += _table(["gate", "failures", "over", "verdict"],
                   [[k, v["count"], v["over"], v["verdict"]] for k, v in report["gates_at_zero"].items()])
     ways = report["gates_at_zero"]["label_leak"].get("ways") or []
+    both = report["figures"]["both_places_in_first_ten"]
+    if old:
+        two_places_line = ("Both places of the two-place questions were in the first ten in %d of %d answers."
+                           % (both["both"], both["answers"]))
+    else:
+        two_places_line = ("Both witnesses of the questions of one fact said twice were found in the first ten in %d of "
+                           "%d answers. The kinds of two different facts are reported and are not in this gate."
+                           % (both["both"], both["answers"]))
     out += ["The gate on rights (label_leak) was taken over %s." % (
                 "way " + " and way ".join(ways) if ways else "no way"),
             "citation_unreadable counts passages that are not **equal in the engine's form** to the cited lines of an "
@@ -170,13 +219,15 @@ def markdown(report: dict) -> str:
             "dropped in Markdown). It does not say equal to the byte.",
             "A gate not run says why in the list of what was not measured; it makes correctness \"not judged\".",
             "expected_place_missing counts a question of one place whose place is not in the first ten, and a question "
-            "of two places with neither there. Both places of the two-place questions were in the first ten in %d of "
-            "%d answers." % (report["figures"]["both_places_in_first_ten"]["both"],
-                             report["figures"]["both_places_in_first_ten"]["answers"]),
+            "of two places with neither there. " + two_places_line,
             "Of the MCP door this says only that a reply came: what the reply holds is not read.",
             "The exact plan compares path, lines, score and text. A place counts as found only when the results "
             "together hold every line of it; for a fact that is only in a file's name the figure is \"file found\".",
             ""]
+    if not old:
+        out += ["In the figures by kind a count is of questions with every expected place found: for a kind of one "
+                "fact said twice, both witnesses; for a kind with a fact in no file, the present fact.", ""]
+        out += _two_places(report["figures"])
     out += ["## Figures (not gates)", "", "```json", json.dumps(report["figures"], indent=1, sort_keys=True), "```",
             "", "## Controls", "", "```json", json.dumps(report["controls"], indent=1, sort_keys=True), "```", "",
             "## Not measured", ""] + ["- " + u for u in report["unmeasured"]] + ["", "## The plan's gates", ""]

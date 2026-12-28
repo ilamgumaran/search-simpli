@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "a ladder stage report: the JSON totals (S9-T27 ruling 10)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["form", "stage", "mark", "commands", "commit", "binaries", "machine", "corpus", "counts", "builds", "load", "gates_at_zero", "figures", "controls", "unmeasured", "plan_gates"],
+  "properties": {
+    "form": {"type": "string", "enum": ["ladder-report-v1"]},
+    "stage": {"type": "string"},
+    "mark": {"type": "string"},
+    "commands": {"type": "array", "items": {"type": "string"}},
+    "commit": {"type": "string"},
+    "binaries": {
+      "type": "object",
+      "required": ["searchd_sha256", "library_sha256"],
+      "properties": {"searchd_sha256": {"type": "string"}, "library_sha256": {"type": "string"}}
+    },
+    "machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chip_class", "memory_bytes", "os_version", "compiler", "load_average_start", "load_average_end"],
+      "properties": {
+        "chip_class": {"type": "string"},
+        "memory_bytes": {"type": "integer"},
+        "os_version": {"type": "string"},
+        "compiler": {"type": "string"},
+        "load_average_start": {"type": "array", "items": {"type": "number"}},
+        "load_average_end": {"type": "array", "items": {"type": "number"}}
+      }
+    },
+    "corpus": {
+      "type": "object",
+      "required": ["seed", "generator_version", "manifest_sha256", "needles_sha256"],
+      "properties": {
+        "seed": {"type": "integer"},
+        "generator_version": {"type": "string"},
+        "manifest_sha256": {"type": "string"},
+        "needles_sha256": {"type": "string"}
+      }
+    },
+    "counts": {
+      "type": "object",
+      "required": ["files_offered", "bytes_offered", "files_indexed", "bytes_indexed", "files_waiting", "bytes_waiting", "files_left_out", "left_out_by_reason"],
+      "properties": {
+        "files_offered": {"type": "integer"},
+        "bytes_offered": {"type": "integer"},
+        "files_indexed": {"type": "integer"},
+        "bytes_indexed": {"type": "integer"},
+        "files_waiting": {"type": "integer"},
+        "bytes_waiting": {"type": "integer"},
+        "files_left_out": {"type": "integer"},
+        "left_out_by_reason": {"type": "object"}
+      }
+    },
+    "builds": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["way", "name", "status", "rows", "written_total_bytes", "forecast", "peak_folder_bytes", "highest_footprint_bytes", "under_16_gib"],
+        "properties": {
+          "way": {"type": "string", "enum": ["a", "b", "c"]},
+          "name": {"type": "string"},
+          "status": {"type": "string", "enum": ["done", "failed", "stopped at the memory line"]},
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["batch", "offered_bytes", "new_indexed_bytes", "files", "passages", "generation_bytes", "scratch_peak_bytes", "written_system_logical_bytes", "written_listing_bytes", "written_counted_bytes", "pruned_bytes", "peak_footprint_bytes", "seconds", "request_bytes"],
+              "properties": {"batch": {"type": "integer"}, "offered_bytes": {"type": "integer"}, "new_indexed_bytes": {"type": "integer"}}
+            }
+          },
+          "written_total_bytes": {"type": "integer"},
+          "forecast": {"type": ["object", "null"]}
+        }
+      }
+    },
+    "load": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["arm", "rate_per_second", "seconds", "clients", "offered", "offered_with_an_answer", "outcomes", "share_in_time_by_due", "share_whole_by_deadline", "latency_s", "problems", "deadline_s"],
+        "properties": {
+          "arm": {"type": "string"},
+          "offered": {"type": "integer"},
+          "outcomes": {
+            "type": "object",
+            "required": ["whole", "part", "wrong", "unjudged", "refused", "error", "too_late", "never_sent"],
+            "properties": {"whole": {"type": "integer"}, "never_sent": {"type": "integer"}}
+          }
+        }
+      }
+    },
+    "gates_at_zero": {
+      "type": "object",
+      "required": ["expected_place_missing", "citation_unreadable", "label_leak", "difference_from_exact_plan", "silently_missing_files"],
+      "properties": {
+        "expected_place_missing": {"type": "object", "required": ["count", "over", "verdict"]},
+        "citation_unreadable": {"type": "object", "required": ["count", "over", "verdict"]},
+        "label_leak": {"type": "object", "required": ["count", "over", "verdict", "ways"]},
+        "difference_from_exact_plan": {"type": "object", "required": ["count", "over", "verdict"]},
+        "silently_missing_files": {"type": "object", "required": ["count", "over", "verdict"]}
+      }
+    },
+    "figures": {
+      "type": "object",
+      "required": ["both_places_in_first_ten"],
+      "properties": {
+        "both_places_in_first_ten": {"type": "object", "required": ["answers", "both"]}
+      }
+    },
+    "controls": {"type": "object"},
+    "unmeasured": {"type": "array", "items": {"type": "string"}},
+    "plan_gates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["gate", "verdict", "why"],
+        "properties": {
+          "gate": {"type": "string"},
+          "verdict": {"type": "string", "enum": ["pass", "fail", "inconclusive", "not run", "not judged", "reported (no gate yet)"]},
+          "why": {"type": "string"}
+        }
+      }
+    }
+  }
+}

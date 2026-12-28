@@ -539,6 +539,13 @@ def _unjudged(runs: list) -> list:
     return why
 
 
+def _load_row(row: dict) -> dict:
+    """A load's row as a report names it: the outcomes speak of places, not of an answer being "part" or "whole"."""
+    out = dict(row, outcomes={hk.LOAD_NAMES.get(k, k): v for k, v in row["outcomes"].items()})
+    out["share_all_places_by_deadline"] = out.pop("share_whole_by_deadline")
+    return out
+
+
 def assemble(root: Path, runs: list, not_run: dict = None) -> dict:
     not_run = dict(not_run or {})
     by_way = {r["settings"]["way"]: r for r in runs}
@@ -625,6 +632,8 @@ def assemble(root: Path, runs: list, not_run: dict = None) -> dict:
     commands.append("python3 scripts/ladder/harness_stage.py report --root LADDER_ROOT --run %s%s" % (
         primary["name"], " --with " + " ".join(r["name"] for r in runs[1:]) if len(runs) > 1 else ""))
     loads, load_rows, found, controls_by_way, memory, ratios = [], [], {}, {}, {}, {}
+    ranked = {}
+    kinds = {n.kind for n in corpus.stage_needles(stage)}
     for run in runs:
         way = run["settings"]["way"]
         build = dict(run["built"]["build"])
@@ -642,9 +651,10 @@ def assemble(root: Path, runs: list, not_run: dict = None) -> dict:
             if run[step]:
                 loads += run[step]["loads"]
         if run["load"]:
-            load_rows += [dict(row, way=way) for row in run["load"]["rows"]]
+            load_rows += [dict(_load_row(row), way=way) for row in run["load"]["rows"]]
         if run["check"]:
             found["way %s" % way] = hk.figures(run["check"]["serve_checks"])
+            ranked["way %s" % way] = hk.two_places(corpus.stage_needles(stage), run["check"]["plan_answers"])
         controls_by_way["way %s" % way] = run["built"]["corpus_controls"]
         memory["way %s" % way] = {"highest_footprint_bytes": build["highest_footprint_bytes"],
                                   "under_16_gib": {True: "yes", False: "no", None: "not measured"}[
@@ -688,7 +698,7 @@ def assemble(root: Path, runs: list, not_run: dict = None) -> dict:
     complete = bool(way_a) and way_a["built"]["build"]["status"] == "done" and not [
         m for m in missing if m.startswith("way a")]
     return {
-        "form": "ladder-report-v1", "stage": stage, "mark": mark, "commands": commands,
+        "form": "ladder-report-v2", "stage": stage, "mark": mark, "commands": commands,
         "commit": primary["built"]["commit"],
         "binaries": {"searchd_sha256": settings["searchd_sha256"], "library_sha256": settings["lib_sha256"]},
         "machine": _machine(loads),
@@ -705,7 +715,9 @@ def assemble(root: Path, runs: list, not_run: dict = None) -> dict:
         "builds": builds, "load": load_rows, "gates_at_zero": gates,
         "figures": {"found_by_kind_serve": found, "exact_plan": exact, "serve": serve, "memory": memory,
                     "index_bytes_per_text_byte": ratios,
-                    "both_places_in_first_ten": hk.both_places(checks),
+                    "both_places_in_first_ten": hk.both_places(checks), "two_places": ranked,
+                    "kinds_by_sort": {sort: sorted(k for k in kinds if hk.sort_of(k) == sort)
+                                      for sort in hk.WORDS},
                     "unanswerable_questions_that_got_results": sum(
                         1 for c in checks if c["kind"] == "unanswerable" and c["results"])},
         "controls": controls,
