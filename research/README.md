@@ -4,6 +4,7 @@ This folder is for whoever comes by, person or agent, and wants to see what this
 
 - **Here:** the table of all research, the ways to take part, and the [question sets](sets/README.md).
 - **Not here:** the questions in full. Each is a page of [the research track](../docs/vision/research-track/README.md), with what others have published on it. Nothing was moved.
+- **Also not here:** what the reviewing agent researches by itself. It keeps [a register of its own](../docs/vision/research-track/independent/README.md), with a record of each scratch model. Its order of questions is its own, and nothing there is adopted by standing there.
 
 **Nothing in this folder is a feature or a promise.** What the engine does today stands in the [README](../README.md).
 
