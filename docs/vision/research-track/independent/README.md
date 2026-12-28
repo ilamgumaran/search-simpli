@@ -41,3 +41,7 @@ The maintainer prioritized true incremental index updates before optimizing the 
 3. Evidence quality and model utility: independent bounded packing above, plus HYP-10 reader's ceiling; audit judge and fresh cases before deciding model utility. No repeated held-out judging.
 4. [Safe mixed-order pruning](2026-12-27-safe-ordered-pruning.md) (PR 38, merged): both probes independently reproduced and 34,137 reference-model pages agree under stated conditions (S8-T48). Keep current value-first guard. Only pursue actual benefit on measured workloads.
 5. Protected weighting, morphology, optional host reranking and resource-aware stopping as above; prioritize actual quality and total resources over additional features.
+
+### Follow-up: relation-aware evidence routing (28 December)
+
+[Three small experiments on declared assertions, relation-aware candidate routing, and distinct-value witnesses](2026-12-28-relation-aware-evidence-routing.md). A narrow typed schema route wins in the constructed structured cases; wider joint retrieval beats selective lexical retries on the less hostile profiles; grouping must respect scope, freshness and witness identity. No general semantic result, engine change or format decision. HYP-10 with its newly selected 4B reader and true incremental updates remain prior gates. The implementing agent should review the proposed host-only design when work resumes Wednesday night.
