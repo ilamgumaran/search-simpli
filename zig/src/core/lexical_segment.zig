@@ -3401,6 +3401,12 @@ test "S6-T91: the groups' check keeps nothing after a walk and gives a cached li
     try std.testing.expectEqual(@as(u32, 0), cache.map.get(some.postings_start).?.pins);
     try std.testing.expectEqual(count, cache.map.count());
     try std.testing.expectEqual(bytes, cache.bytes);
+    // A cached list with a chunk in scope is given back too.
+    var second = try fixture.index.listOf(all, arena);
+    second.release();
+    try std.testing.expect(try context.heldInScope(all));
+    try std.testing.expectEqual(@as(u32, 0), cache.map.get(all.postings_start).?.pins);
+    try std.testing.expectEqual(@as(u32, 0), cache.map.get(some.postings_start).?.pins);
 }
 
 test "S6-T91: the groups' check reads a cached list from the cache, and gives listOf's error for a damaged one it reads" {
@@ -3461,6 +3467,42 @@ test "S6-T91: the unmatched-word check takes the groups' answer and does not rea
     // Without them the check reads, and refuses.
     var fresh = try fixture.trace(arena, .prefix);
     try std.testing.expectError(error.InvalidPosting, InScopeFixture.lexical_build.resolveTokensTraced(arena, fixture.index, &.{"out"}, &fresh, true));
+}
+
+test "S6-T91: two words with lists of one length and one frequency each get their own answer" {
+    const hybrid = @import("hybrid.zig");
+    const lexical_build = @import("lexical_build.zig");
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    // The last chunk alone is in scope: it holds `held` and not `gone`.
+    const documents = try arena.dupe(hybrid.Document, &.{
+        .{ .id = "c0", .text = "", .path = "no/a.md", .start_line = 1, .end_line = 1 },
+        .{ .id = "c1", .text = "", .path = "no/b.md", .start_line = 1, .end_line = 1 },
+        .{ .id = "c2", .text = "", .path = "yes/c.md", .start_line = 1, .end_line = 1 },
+    });
+    const tokens = try arena.alloc([][]const u8, documents.len);
+    for (tokens, [_][]const []const u8{ &.{"gone"}, &.{ "gone", "held" }, &.{"held"} }) |*list, words| list.* = try arena.dupe([]const u8, words);
+    const bytes = try encodeV3Alloc(arena, try lexical_build.build(arena, documents, tokens));
+    const index = try openEncodedForTest(bytes, try arena.alloc(u32, documents.len));
+    const fixture = InScopeFixture{ .documents = documents, .bytes = bytes, .index = index };
+    defer index.dictionary.?.destroy();
+    const held = try fixture.entry(arena, "held");
+    const gone = try fixture.entry(arena, "gone");
+    try std.testing.expectEqual(held.postings_length, gone.postings_length);
+    try std.testing.expectEqual(held.document_frequency, gone.document_frequency);
+    for ([_]bool{ true, false }) |held_first| {
+        var known: postings.ScopeAnswers = .empty;
+        defer known.deinit(arena);
+        const context = try fixture.knowing(arena, &known);
+        if (held_first) try std.testing.expect(try context.heldInScope(held));
+        try std.testing.expect(!try context.heldInScope(gone));
+        try std.testing.expect(try context.heldInScope(held));
+        var trace = try fixture.trace(arena, .prefix);
+        _ = try lexical_build.resolveTokensKnowing(arena, fixture.index, &.{ "gone", "held" }, &trace, true, &known);
+        try std.testing.expectEqual(@as(usize, 1), trace.unmatched.items.len);
+        try std.testing.expectEqualStrings("gone", trace.unmatched.items[0].term);
+    }
 }
 
 test "S6-T91: on a decoded dictionary an empty list that starts where a held word's does takes no answer from it" {
