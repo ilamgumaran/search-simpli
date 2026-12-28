@@ -205,7 +205,9 @@ class _Threaded:
         return handle
 
     def wait(self, seconds: float, inflight: dict) -> None:
-        self.wake.wait(seconds)
+        # In short steps: macOS lets a timed wait overshoot by about a tenth, up to 10 ms, and the generator would
+        # send that much after the time due. The caller's loop asks again for what is left.
+        self.wake.wait(min(seconds, max(seconds * 0.5, 0.001), 0.004))
         self.wake.clear()
 
 

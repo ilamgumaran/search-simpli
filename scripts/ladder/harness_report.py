@@ -126,12 +126,13 @@ def markdown(report: dict) -> str:
             "connection at a time.", ""]
     names = ["whole", "part", "wrong", "unjudged", "refused", "error", "too_late", "never_sent"]
     out += _table(["arm", "rate /s", "s", "clients", "offered"] + names + ["in time / offered", "p50 ms", "p95 ms",
-                                                                         "p99 ms"],
+                                                                         "p99 ms", "sent after due p95 ms"],
                   [[r["arm"], r["rate_per_second"], r["seconds"], r["clients"], r["offered"]] +
                    [r["outcomes"][n] for n in names] +
                    [_cell(r["share_in_time_by_due"], 0.01, 2) + " %",
                     _cell(r["latency_s"]["p50"], 0.001), _cell(r["latency_s"]["p95"], 0.001),
-                    _cell(r["latency_s"]["p99"], 0.001)] for r in report["load"]])
+                    _cell(r["latency_s"]["p99"], 0.001),
+                    _cell((r.get("queue_wait_s") or {}).get("p95"), 0.001)] for r in report["load"]])
     out += ["## Gates at zero", ""]
     out += _table(["gate", "failures", "over", "verdict"],
                   [[k, v["count"], v["over"], v["verdict"]] for k, v in report["gates_at_zero"].items()])

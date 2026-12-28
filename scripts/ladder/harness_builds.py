@@ -61,9 +61,9 @@ def written_of(before: dict, after: dict) -> dict:
             "pruned_bytes": sum(before[name][0] for name in gone)}
 
 
-def list_files(searchd: Path, index: Path) -> set:
-    """The paths the index holds as indexed, by `searchd list-files --json`, every page."""
-    out, cursor = set(), None
+def list_files(searchd: Path, index: Path) -> dict:
+    """path -> passages of the files the index holds as indexed, by `searchd list-files --json`, every page."""
+    out, cursor = {}, None
     while True:
         argv = [str(searchd), "list-files", str(index), "--page-size", "1000", "--json"]
         if cursor:
@@ -72,7 +72,7 @@ def list_files(searchd: Path, index: Path) -> set:
         if done.returncode != 0:
             raise BuildError("list-files failed: %s" % done.stderr.strip()[:300])
         page = json.loads(done.stdout)
-        out.update(f["path"] for f in page["files"] if f.get("status", "indexed") == "indexed")
+        out.update({f["path"]: f.get("chunks", 0) for f in page["files"] if f.get("status", "indexed") == "indexed"})
         cursor = page.get("next_cursor")
         if not cursor:
             return out
@@ -187,7 +187,8 @@ def run_way_b(searchd: Path, index: Path, corpus: Path, eligible: dict, sizes: d
     indexed = list_files(searchd, index)
     new_bytes = sum(sizes[p] for p in indexed)
     generation = _generation_of(after)
-    rows = [_row(1, sum(sizes.values()), new_bytes, len(indexed), None, costs, before, after, generation)]
+    rows = [_row(1, sum(sizes.values()), new_bytes, len(indexed), sum(indexed.values()), costs, before, after,
+                 generation)]
     owed = {p: s for p, s in eligible.items() if p not in indexed}
     status, reason = ("done", "") if not owed else ("failed", "%d eligible files were not indexed" % len(owed))
     return _end("b", rows, status, reason, indexed, sum(owed.values()), {}, forecast,
@@ -203,15 +204,15 @@ def run_way_c(searchd: Path, index: Path, corpus: Path, eligible: dict, sizes: d
         args += ["--max-total-bytes", str(limit_bytes)]
     if filename_index:
         args.append("--filename-index")
-    indexed, rows = set(), []
+    indexed, rows = {}, []
     status, reason = "failed", "still owed after %d runs" % max_runs
     for number in range(1, max_runs + 1):
         costs, before, after = _folder_run(searchd, corpus, index, run_dir,
                                            args + ([] if number == 1 else ["--update"]))
         now = list_files(searchd, index)
-        new_bytes = sum(sizes[p] for p in now - indexed)
+        new_bytes = sum(sizes[p] for p in set(now) - set(indexed))
         indexed = now
-        rows.append(_row(number, sum(sizes.values()), new_bytes, len(now), None, costs, before, after,
+        rows.append(_row(number, sum(sizes.values()), new_bytes, len(now), sum(now.values()), costs, before, after,
                          _generation_of(after)))
         owed = {p: s for p, s in eligible.items() if p not in indexed}
         if not owed:
