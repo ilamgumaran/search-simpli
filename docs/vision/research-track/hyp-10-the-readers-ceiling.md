@@ -2,7 +2,7 @@
 
 > **If you write questions for [C0](../tasks/C0-held-out-evidence-set.md), stop here** until that set is frozen. This page says how answers are compared, and a question written with that in mind is no fair question. Whoever writes C0's *rules for a case* needs only [the list of what the set must hold](#what-c0-must-hold).
 
-**Status: Proposed. A question for research, not a decision to build anything. Registered before any answer of the model on any counted case exists; nothing here has been run.** Written 27 December 2026 for [S8-T54](../../tasks/S8-T54.md) by Claude Opus 5.6. It registers item AG-1 of [the research agenda](../../../research/agenda.md#ag-1-the-readers-ceiling). The maintainer chose the size of the model.
+**Status: Proposed. A question for research, not a decision to build anything. Registered before any answer of the model on any counted case exists; nothing here has been run.** The orchestrator's smoke of two invented questions, before this page, used no case of any set and none of this page's prompts. Written 27 December 2026 for [S8-T54](../../tasks/S8-T54.md) by Claude Opus 5.6. It registers item AG-1 of [the research agenda](../../../research/agenda.md#ag-1-the-readers-ceiling). The maintainer chose the size of the model.
 
 Every rule, count and mark is the author's choice *(proposal)* unless [the table of choices](#the-choices-and-why) says whose it is. *(arithmetic)* was worked out, not measured. A *forecast* names its rule. All examples are invented.
 
@@ -12,7 +12,7 @@ Every rule, count and mark is the author's choice *(proposal)* unless [the table
 
 **Rejected when** the difference is under 10 points. Then no way of choosing passages can be expected to show a gain of that size on that set with that reader. The trials of packing, neighbours and trimming rest for that reader, until a better reader or a harder set is named.
 
-**Why it might be true:** the engine's first passages often miss a needed fact. On the 58 used cases, 29 of 38 were complete within 6,000 bytes ([local-context score](../../local-context-score.md), tuning cases, nearest request). C0 is to be harder. **Why it might be false:** small models are said to be poor readers even of the right passage ([agenda, part 4](../../../research/agenda.md#4-where-present-research-does-not-serve-the-statement), one preprint, abstract only).
+**Why it might be true:** the engine's first passages often miss a needed fact. On a used set, 29 of 38 cases were complete within 6,000 bytes ([local-context score](../../local-context-score.md), the cases with an answer among the 44 it scores as tuning, nearest request). C0 is to be harder. **Why it might be false:** small models are said to be poor readers even of the right passage ([agenda, part 4](../../../research/agenda.md#4-where-present-research-does-not-serve-the-statement), one preprint, abstract only).
 
 **What it cannot say:** anything about a larger model, about an agent with tools, about real people's files, about questions that lean on the turn before, or how near any real way of packing comes to the ceiling.
 
@@ -241,21 +241,23 @@ The case above. Fact 1 is met by `6 May`; fact 2 by `Odette Farrow` or `Farrow`;
 
 ## The sets
 
-### The harness's first try: 58 used cases, which prove nothing
+### The harness's first try: 37 used cases, which prove nothing
 
-[D-LOCAL](../../local-context-score.md): a boat club and a family, 58 cases in [cases.json](../../../fixtures/local-context/cases.json). They have been looked at for months. **Their figures are a try of the harness and are never written as a result.**
+[D-LOCAL](../../local-context-score.md) is a boat club and a family, 58 cases in [cases.json](../../../fixtures/local-context/cases.json). They have been looked at for months. **The try asks the 37 cases that the file marks `tuning`, and no other.** The 21 marked `held_out` are not sent to the engine or the reader, and nothing of them is printed. **The figures of the 37 are a try of the harness and are never written as a result.**
 
-| | Cases | Asked |
+| Of the 37 | Cases | Asked |
 | --- | ---: | --- |
-| With an answer in a file the engine can read | 42 | All three arms |
-| With an answer only in a file it cannot read (five `incomplete`, three `large-file`) | 8 | All three arms, reported apart: *today* cannot hold it |
-| Where nothing answers: five `negative`, and three `name-vs-body` of the sort `silent` | 8 | *alone* and *today* |
+| With an answer in a file the engine can read | 27 | All three arms |
+| With an answer only in a file it cannot read (three `incomplete`, two `large-file`) | 5 | All three arms, reported apart: *today* cannot hold it |
+| Where nothing answers: three `negative`, and two `name-vs-body` of the sort `silent` | 5 | *alone* and *today* |
 
-One pass is 166 calls *(arithmetic: 50 × 3 + 8 × 2)*, two are 332.
+One pass is 106 calls *(arithmetic: 32 × 3 + 5 × 2)*, two are 212.
 
-**It differs from the counted run in three things.** *(1)* The engine is sent the case's `request`, as the scorer sends it on its surface `index`, *nearest today*; five of the cases ask by `scan`, and there a hit is a passage of one line. The reader gets the typed `question`. *(2)* Accepted answers come from [the table at the end](#accepted-answers-for-the-first-try), since the file holds words that the *lines* must have and not answers. *(3)* No person reads. Unclear answers are counted.
+**Where the counts come from.** 37 and 21 are the scorer's page, section [The split](../../local-context-score.md#the-split): "That is 37 tuning and 21 held out." 27, 5 and 5 were counted in `cases.json` by its fields `split`, `parts`, `negative` and `coverage`. **They are not the counts of the scorer's tables,** which speak of 44 tuning cases, 38 of them with parts, and 14 held out. That page says why under [How it is scored](../../local-context-score.md#how-it-is-scored), at "Seen at the baseline": seven cases marked `held_out` were seen while the scorer was built and are scored with the tuning cases since. So 37 + 7 = 44 and 21 − 7 = 14. Six of the seven have parts, so 32 + 6 = 38. This try goes by the mark in the file, so the seven are not asked either.
 
-**Its 14 held-out cases stay held out.** [The scorer's page](../../local-context-score.md#how-it-is-scored) publishes nothing of them by case and withholds a total over one or two. The harness keeps that: rows for the 44 others, totals for the 14 (12 with an answer), and nothing for the two of the 14 where nothing answers.
+**It differs from the counted run in three things.** *(1)* The engine is sent the case's `request`, as the scorer sends it on its surface `index`, *nearest today*; five of the 37 ask by `scan`, and there a hit is a passage of one line. The reader gets the typed `question`. *(2)* Accepted answers come from [the table at the end](#accepted-answers-for-the-first-try), since the file holds words that the *lines* must have and not answers. *(3)* No person reads. Unclear answers are counted.
+
+**What the harness prints of the try:** a row for each of the 37, and totals over the three groups above. The scorer publishes tuning cases by row as well.
 
 **What the try is for:** that the harness runs, the speed, the share of unreadable replies, and replies for the audit of the rules.
 
@@ -433,59 +435,41 @@ Written down to be held against the result. *Alone* is right in under 5 in 100. 
 
 ## Accepted answers for the first try
 
-For the 50 cases of D-LOCAL that have an answer. `or` parts the forms of one fact; `+` parts two facts. After `not` stand wrong values. In `kind-02` and `incomplete-01` two facts lie in the one marked place, and the citation of that place supports both. Paths are compared after NFC. The questions and marks are in [cases.json](../../../fixtures/local-context/cases.json), so this gives nothing away that is not there. `f:` before a form means a file's name, which is held with or without its folder and ending.
+For the 32 tuning cases of D-LOCAL that have an answer. The held-out cases are not asked and have no row. `or` parts the forms of one fact; `+` parts two facts. After `not` stand wrong values. In `kind-02` and `incomplete-01` two facts lie in the one marked place, and the citation of that place supports both. Paths are compared after NFC. The questions and marks are in [cases.json](../../../fixtures/local-context/cases.json), so this gives nothing away that is not there. `f:` before a form means a file's name, which is held with or without its folder and ending.
 
 | Case | Accepted |
 | --- | --- |
 | `one-file-01` | `18 April` not `12 April` |
-| `one-file-02` | `14 June` not `3 May` |
-| `one-file-03` | `8443` not `9443` |
 | `one-file-04` | `sweep` |
 | `one-file-05` | `B12` |
 | `one-file-06` | `latch` |
 | `path-prefix-01` | `Mahesh` or `01632 960266` not `Garrick Tolliver`, `01632 960177` |
-| `path-prefix-02` | `31 pence` or `31p` not `27 pence`, `27p` |
 | `path-prefix-03` | `red box` not `boat store` |
 | `path-prefix-04` | `6350` not `4172` |
 | `path-prefix-05` | `1 March` not `14 August` |
-| `path-prefix-06` | `10 February` not `21 September` |
-| `kind-01` | `171` |
 | `kind-02` | `9` + `17` |
-| `kind-03` | `free_slots` or `f:club/web/src/booking.py` |
 | `kind-04` | `2026-05-03` or `f:club/logs/web/error-2026-05.log` |
 | `kind-05` | `8 July` or `f:home/notes/dentist-note.txt` |
 | `time-range-01` | `f:club/maintenance/fuel-pump-2026.md` or `14 April` not `10 April` |
 | `time-range-02` | `20 October` or `hangs by the hoist` not `18 March` |
-| `time-range-03` | `f:home/notes/camping-2026.md` or `2 July` not `19 July` |
-| `time-range-04` | `passed` not `loose rung` |
 | `time-range-05` | `21 June` not `4 July`, `15 June` |
-| `name-vs-body-01` | `closed` |
 | `name-vs-body-05` | `expired` or `ended` |
 | `name-vs-body-06` | `out` |
 | `literal-01` | `twelve months` |
-| `literal-02` | `BK-950201` |
 | `literal-03` | `unrigging` or `4` |
 | `literal-04` | `slipway repairs` |
-| `literal-05` | `refuses` or `refused` |
 | `multi-source-01` | `18 April` + `4172` not `12 April`, `6350` |
-| `multi-source-02` | `11:00` + `2 pounds` or `£2` |
-| `multi-source-03` | `12 pounds` or `£12` + `September 2027` not `February 2027` |
 | `multi-source-04` | `white heron` + `Wednesday` or `Wednesdays` |
 | `multi-source-05` | `180 pounds` or `£180` + `1 March` not `14 August` |
 | `multi-source-06` | `sixty` + `second Saturday of November` |
 | `incomplete-01` | `6,400` + `RF-7719` |
-| `incomplete-02` | `CR-2026-0231` |
-| `incomplete-03` | `HC-3382` |
 | `incomplete-04` | `5521` |
 | `incomplete-05` | `CR-2026-0788` |
 | `large-file-01` | `reset` |
-| `large-file-02` | `C22` |
 | `large-file-03` | `closed` |
 | `large-file-04` | `212 cm` |
 | `two-scripts-01` | `f:home/ta/கொள்ளு-ரசம்.md` |
-| `two-scripts-02` | `ஜூன் பத்தாம்` or `ஜூன் 10` or `10 June` |
 | `two-scripts-03` | `வெள்ளிக்கிழமை` or `Friday` |
-| `two-scripts-04` | `f:home/ta/கோழி-குழம்பு.md` |
 | `two-scripts-05` | `f:home/ta/மளிகை-பட்டியல்.txt` or `f:home/lists/grocery-list.txt` |
 
 These are the author's, made for a try. Several questions of D-LOCAL ask for a file or could be answered by yes or no, which C0 is asked to avoid. They need no better care than this, since nothing is concluded from them.
