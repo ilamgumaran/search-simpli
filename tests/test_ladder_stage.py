@@ -341,6 +341,7 @@ class EngineStageTest(Driven):
         self.corpus("c", "c", SEARCHD, LIBRARY, *fast)
         self.step("validate", "c")
         self.step("build", "c")
+        self.step("check", "c")
         self.step("report", "a", "--with", "b", "c")
         report = json.loads((self.root / "runs" / "a" / "report" / "report.json").read_text())
         # Whether every expected file is among the first ten is the engine's ranking, not the driver's: not held here.

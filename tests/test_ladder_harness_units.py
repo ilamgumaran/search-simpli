@@ -207,7 +207,7 @@ def a_report() -> dict:
         "gates_at_zero": {k: dict(gate, ways=["a"]) if k == "label_leak" else gate for k in
                           ("expected_place_missing", "citation_unreadable", "label_leak",
                            "difference_from_exact_plan", "silently_missing_files")},
-        "figures": {}, "controls": {}, "unmeasured": [],
+        "figures": {"both_places_in_first_ten": {"answers": 0, "both": 0}}, "controls": {}, "unmeasured": [],
         "plan_gates": [{"gate": "build", "verdict": "reported (no gate yet)", "why": "w"}]}
 
 

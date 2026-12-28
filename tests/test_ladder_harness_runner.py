@@ -101,7 +101,7 @@ else:
     out = args[1]
     number = len([n for n in os.listdir(out) if n.startswith("documents-")])
     taken = json.load(open(os.path.join(out, "stub-list-%d.json" % number)))
-    print(json.dumps({{"files": [{{"path": n, "status": "indexed"}} for n in taken], "next_cursor": None}}))
+    print(json.dumps({{"files": [{{"path": n, "status": "indexed", "chunks": 1}} for n in taken], "next_cursor": None}}))
 '''
 
 

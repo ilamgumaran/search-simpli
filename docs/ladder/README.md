@@ -22,10 +22,16 @@ are and what is not measured. The tools are under
 
 Everything is written under one folder outside the repository, named by
 `--root` or by the environment variable `LADDER_ROOT`. It holds the marker file
-`.ladder-root`; `--init-root` puts one in a new or empty folder. The file
-`ledger.jsonl` in it records the bytes each run wrote (`{"what",
-"bytes_written"}`). One module, `common.py`, does the root, the marker, the
-ledger and the refusals.
+`.ladder-root`; `--init-root` puts one, and an empty ledger, in a new or empty
+folder. The file `ledger.jsonl` in it records the bytes each run wrote
+(`{"what", "bytes_written"}`); a marked root without it, or with a line that is
+no count of bytes, is refused. One module, `common.py`, does the root, the
+marker, the ledger, the lock and the refusals.
+
+**One run at a time under a root.** The driver locks `.ladder-lock` in it while
+a step runs, and a second step is refused. The lock is the system's own: it ends
+with the processes that hold it, so there is never a stale one to remove. A
+folder under the root that is a link is refused.
 
 ## Run a stage from nothing
 
@@ -38,8 +44,8 @@ Python 3.9 or later and Zig 0.16.0. From the repository's top folder:
 #    LIBRARY = BUILD/lib/aarch64-macos/libsearch_simpli.dylib (on macOS)
 export LADDER_ROOT=<a new folder outside the repository>
 
-# 2. Look, without building: will the disk hold the stage? (needs a root that step 3 has marked)
-python3 scripts/ladder/preflight.py --stage 1GB
+# 2. Look, without building: will the disk hold the stage? --init-root marks the new root.
+python3 scripts/ladder/preflight.py --init-root --stage 1GB
 ```
 
 A run builds **one way**. For each of the ways a, b and c, with a run name of
@@ -58,8 +64,19 @@ python3 scripts/ladder/harness_stage.py control  --run a   # 8. SQLite FTS5 besi
 python3 scripts/ladder/harness_stage.py report --run a --with b c   # 9. the stage's report
 ```
 
-Add `--init-root` to the first `corpus` command when the root is new. The order
-of 3, 4, 5 is held by the driver; 6 and 7 need 5; 8 needs only 3.
+Where step 2 is left out, add `--init-root` to the first `corpus` command when
+the root is new. The order of 3, 4, 5 is held by the driver; 6 and 7 need 5; 8
+needs only 3. **A refused `corpus` step has used up its run's name** (its
+settings are written first): choose a new one. No step is run twice.
+
+To try the steps on a small stage, give `corpus` a `--scale N`: every size of
+the stage is divided by N, and the report says it is a test and not a stage.
+
+A way that is not run is named to the report with its reason, in words:
+
+```sh
+... report --run b --with c --not-run a "not run: refused by the limit on bytes written (forecast)"
+```
 
 **Only `corpus` takes settings** (`harness_stage.py --help`): the stage, the
 way, the seed, the share of rare words, the engine's binaries, the batch size
@@ -68,7 +85,9 @@ text measured before, the load's rates and seconds, and the number of questions
 of each kind put to the search without an index. They go to
 `runs/<run>/settings.json` before anything is built, and every later step reads
 them there; a later step that is given one is refused, as is a step whose
-output is already there, a binary that has changed, and a corpus that has. The
+output is already there, a binary that has changed, and a corpus that has, or
+that holds a file the manifest does not name. The report refuses a run whose
+steps did not all read the settings the run holds. The
 runs named to one report must be of one stage, seed, share, corpus and
 binaries, one run for each way.
 
@@ -104,9 +123,10 @@ python3 scripts/ladder/text_stats.py "$LADDER_ROOT/100MB-seed20261227"
 ```
 
 `--name` gives the corpus's folder another name, for a second run. Nothing is
-written over. The preflight builds and changes nothing; its figures are a
-forecast by straight lines and assume two generations, where the driver's own
-refusal assumes three and is the one that binds.
+written over. The preflight builds nothing; it forecasts each way by the
+driver's own rule (`harness_forecast.py`), with way a's batches counted from the
+10,000-change cap and the corpus's mean file, since there are no files yet to
+count. The driver's refusal, taken from the files, is the one that binds.
 
 ## What is written
 

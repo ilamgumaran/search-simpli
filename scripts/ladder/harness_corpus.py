@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 from typing import NamedTuple
 
@@ -62,6 +63,7 @@ class Needle(NamedTuple):
     asker: tuple  # labels of the caller who may see it; () for anyone
     superseded: tuple = ()  # `changed`: the older places
     seen_in: tuple = ()  # `unanswerable`: lines that hold the words and do not answer
+    answer: str = ""
 
 
 class Corpus(NamedTuple):
@@ -83,6 +85,18 @@ class Corpus(NamedTuple):
     def labels_by_path(self) -> dict:
         """path -> labels a caller needs, from the manifest's file lines."""
         return {f.path: f.labels for f in self.files if f.labels}
+
+
+def unlisted_files(corpus: Corpus, folder: Path) -> list:
+    """Files under the folder that no line of the manifest names."""
+    listed = {f.path for f in corpus.files}
+    found = []
+    for top, _dirs, names in os.walk(str(folder)):
+        for name in names:
+            relative = os.path.relpath(os.path.join(top, name), str(folder)).replace(os.sep, "/")
+            if relative not in listed:
+                found.append(relative)
+    return sorted(found)
 
 
 def stage_bytes(stage: str) -> int:
@@ -154,7 +168,7 @@ def read(manifest: Path, needles: Path) -> Corpus:
         out_needles.append(Needle(got["id"], got["kind"], got["question"], _places(got["places"], got["id"]),
                                   got["stage"], () if asker is None else tuple(asker["labels"]),
                                   _places(record.get("superseded", ()), got["id"]),
-                                  _places(record.get("seen_in", ()), got["id"])))
+                                  _places(record.get("seen_in", ()), got["id"]), str(record.get("answer", ""))))
     return Corpus(header, files, out_needles, hashlib.sha256(manifest.read_bytes()).hexdigest(),
                   hashlib.sha256(needles.read_bytes()).hexdigest())
 

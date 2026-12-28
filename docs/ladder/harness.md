@@ -21,18 +21,25 @@ removes nothing.
 | `corpus` | Writes the run's settings; makes the stage's corpus or finds it | `settings.json`, `corpus.json` |
 | `validate` | Runs `check_manifest.py` and measures its time and memory | `validate.json` |
 | `build` | Builds by the run's way into `index/` | `build.json`, `index/` |
-| `check` | Asks `searchd serve` every needle of the stage; keeps answers for the exact plan | `check.json` |
+| `check` | Asks `searchd serve` every needle of the stage; holds that door against the command line; keeps answers for the exact plan | `check.json` |
 | `load` | Offers questions at each rate, then calls the library from four threads | `load.json` |
 | `control` | Builds SQLite FTS5 over the same files and asks the same questions | `control.json`, `fts5/` |
 | `report` | Puts the runs named to it into one report | `report/report.json`, `report/report.md` |
 
 The report's form is [`harness_report.schema.json`](../../scripts/ladder/harness_report.schema.json); a report
-without a required field is not written. It holds no path of the machine.
+without a required field is not written. It holds no path of the machine. Every step writes the digest of the
+settings it read, and the report refuses a run whose steps read different ones.
+
+**A build that does not end.** When the engine's process dies, runs past `--process-timeout` or refuses, or when the
+write limit is reached between two batches, the step still writes `build.json` (status *failed*, with what happened)
+and the ledger line. When the driver is ended by SIGTERM, SIGINT or SIGHUP it ends its child first and puts the bytes
+on disk on the ledger. SIGKILL cannot be caught.
 
 Before a corpus is made, before a build and before each batch, a forecast is held against three limits with a fifth
 added: at least 80 GB of the disk stays free, at most 100 GB lies under the root, and at most 1 TB is written in all.
 The bytes written are kept in `LADDER_ROOT/ledger.jsonl`. After a build, a measured peak or write above the forecast
 and its fifth fails it: the forecast was too small.
+The check before each batch counts what this run has written so far.
 
 The forecast of a build is arithmetic (`harness_forecast.py`): an index of the ratio given (2.6 bytes for each byte of
 text unless a measured one is given), 1.42 of it as scratch, and, for way a, the batches counted from the files. A
@@ -57,6 +64,8 @@ manifest's status. A control indexed as text, or left out for another reason, is
 | `unsupported_pdf` | not read, kind `document` |
 | `binary_image` | not read, kind `binary` |
 | `empty` | none: an empty file that the engine lists as indexed, with no passage, is counted |
+
+An **eligible** file that the engine lists with no passage is not held as indexed.
 | `unreadable` | `unreadable`, or left out by the host |
 
 The folder command names how many files it did not read by kind, not which; a count that does not match counts each
@@ -74,6 +83,11 @@ One for each run, and they are never mixed.
 
 Way a runs one process for each batch, so the system's counters are the batch's. Those counters include that Python
 process and the request it holds in memory.
+
+In every way, which files are indexed is asked of the index (`searchd list-files`) and not taken from what was
+offered; way a asks after its last batch. `list-files` shows a caller without labels no labelled file, so on way a a
+labelled file that the engine did not refuse is **allowed for by name**: its loss would show only in the gate on
+expected places.
 
 Ways b and c are followed by one more run with `--update`, which changes nothing, for the names and reasons of the
 files left out. Its time and writes are reported apart.
@@ -99,6 +113,7 @@ before it and the highest footprint. The report also says for each way whether t
   own part of the footprint cannot be told apart from the host's from inside one process.
 - **Index bytes per byte of text:** the last generation over the bytes of the files indexed. Give it to the next
   stage's `corpus` step (`--index-ratio`), with where it was measured.
+- **Both places in the first ten:** of the answers to questions of two places, how many held both. A figure.
 - **Exact plan:** the fields compared are **path, lines, score and text** (the text by its digest) of the first ten,
   with 50 kept so that a tie at the tenth place can be seen. Only *same* is equality. (i) Way a against way b on every
   question no label guards: an order of equal scores, and *another passage of the same file at the same score* (a
@@ -106,7 +121,8 @@ before it and the highest footprint. The report also says for each way whether t
   findings and are not counted by the gate. (ii) Way b against `searchd search`, the engine's search without an
   index, on a few questions of each kind (3 at 100 MB and 1 GB, 1 at 10 GB): the engine promises the same bytes, so
   everything that is not the same is counted by the gate, an order of equal scores too. All are counted by kind and
-  the first of each is written whole.
+  the first of each is written whole. (iii) On every way, `searchd serve` against `searchd query`, both asked
+  without labels, ten deep, on every question no label guards: what is not the same is counted by the gate.
 - **Load table:** every question offered ends as one of whole, part, wrong, unjudged (a question nothing should
   answer, printed as *no answer expected*), refused, error, too late or never sent. Latency is counted from the time
   the question was **due**, not from when it was sent. Two shares stand side by side, both over all offered questions:
@@ -118,25 +134,36 @@ before it and the highest footprint. The report also says for each way whether t
 than it can answer. A second arm calls `ss_query` on one handle from four threads, which
 `zig/include/search_simpli.h` allows ("a single ss_handle may be read concurrently from multiple threads").
 
+Every answer that arrives is judged by the gates; that one was late is a matter of its time only. The MCP door is
+asked once, and the report says of it only that a reply came.
+
 ## The gates today
 
 At zero from the first run (the maintainer's word of 27 December 2026):
 
-- an answer, to a question with expected places, that does not hold them all in the first ten results (counted over
-  answers, so a question asked twice counts twice). A place is held only when the results that read back, and that the
+- an answer, to a question of one expected place, that does not hold it in the first ten results, or to a question of
+  two places that holds neither (counted over answers, so a question asked twice counts twice). A place is held only when the results that read back, and that the
   caller may see, together hold **every** line of it. For a fact that is only in a file's name the figure is *file
   found*: a name is a way to a file, not evidence of a fact;
 - a citation whose passage is not **equal in the engine's form** to the cited lines of an eligible file of the
   manifest: the path the manifest's, letter for letter; the file UTF-8; lines ended as Python's `splitlines` ends
   them; the byte order mark dropped in Markdown; the lines joined by one LF; white space off both ends of the whole;
   nothing taken off the passage. This is not equality to the byte, which a passage never promises. `check` and `load`
-  first hold the whole folder against the manifest and refuse a changed one;
-- a passage a caller may not see (way a only: a walk of a folder sets no label; the report names the ways);
+  first hold the whole folder against the manifest and refuse a changed one, or one with a file it does not name (the
+  build refuses that too);
+- a passage a caller may not see (way a only: a walk of a folder sets no label; the report names the ways). The whole
+  answer is read, not its results alone: a labelled file's path anywhere in it, and a labelled question's answer;
 - a difference from the exact plan (above);
 - an eligible file that is neither indexed nor named with a reason.
 
 Speed, memory, hours and relevance are **reported** and are not gates. A gate that was not taken is *not run*, never
-a pass.
+a pass, and it makes the report's correctness *not judged* with the gates named, never *fail*. A gate that found
+something is *fail* whatever else was not run. A run named to the report without its check, or whose build did not end,
+leaves the gates on answers *not run* unless they failed, and what was not measured names the comparison that is
+absent. The control that stands still (way c) needs no check.
+
+The search without an index holds as much memory as a build and runs under the memory line; when it is stopped, its
+comparison is absent and the gate on the exact plan is *not run*.
 
 ## What is not measured
 

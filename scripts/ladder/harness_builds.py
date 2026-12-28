@@ -16,6 +16,7 @@ with `--update` over the finished index (the reasons call), whose report gives t
 from __future__ import annotations
 
 import json
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -79,7 +80,11 @@ def list_files(searchd: Path, index: Path, timeout_s: float = TIMEOUT_S) -> dict
         argv = [str(searchd), "list-files", str(index), "--page-size", "1000", "--json"]
         if cursor:
             argv += ["--cursor", cursor]
-        done = subprocess.run(argv, capture_output=True, text=True, timeout=timeout_s, env=hs.mb.clean_env())
+        try:
+            done = subprocess.run(argv, capture_output=True, text=True, timeout=timeout_s, env=hs.mb.clean_env(),
+                                  pass_fds=tuple(common.held_lock))
+        except subprocess.TimeoutExpired:
+            raise BuildError("list-files ran past its limit of %g s and was ended" % timeout_s)
         if done.returncode != 0:
             raise BuildError("list-files failed: %s" % done.stderr.strip()[:300])
         page = json.loads(done.stdout)
@@ -87,6 +92,27 @@ def list_files(searchd: Path, index: Path, timeout_s: float = TIMEOUT_S) -> dict
         cursor = page.get("next_cursor")
         if not cursor:
             return out
+
+
+def what_happened(costs: dict, timeout_s: float):
+    """How a child ended when it did not end well, in words; None when it ended with status 0."""
+    code = costs["returncode"]
+    if costs.get("timed_out"):
+        return "ran past its limit of %g s and was ended" % timeout_s
+    if code == 0:
+        return None
+    if code < 0:
+        try:
+            name = signal.Signals(-code).name
+        except ValueError:
+            name = str(-code)
+        return "died: it was ended by signal %s" % name
+    return "was refused or failed (exit %d): %s" % (code, costs["stderr"].strip()[-300:])
+
+
+def held_files(searchd: Path, index: Path, eligible: dict, timeout_s: float) -> dict:
+    """path -> passages of the files the index holds. An eligible file listed with no passage is not held."""
+    return {p: n for p, n in list_files(searchd, index, timeout_s).items() if n or p not in eligible}
 
 
 def _row(number, offered, new_bytes, files, passages, costs, before, after, generation,
@@ -139,11 +165,16 @@ def run_way_a(lib: Path, searchd: Path, index: Path, corpus: Path, files: list, 
     indexed, rows, left_out = set(), [], {}
     options = {"keep_generations": 2, "filename_index": filename_index}
     groups = batches(files, batch_bytes)
-    status, reason, stopped = "done", "", None
+    status, reason, stopped, broken = "done", "", None, False
     for number, group in enumerate(groups, 1):
         if root is not None and forecast is not None:
-            common.check_start(root, forecast["peak_disk_bytes"],
-                               max(0, forecast["written_bytes"] - sum(r["written_counted_bytes"] for r in rows)))
+            so_far = sum(r["written_counted_bytes"] for r in rows)
+            try:  # the ledger has nothing of this run yet, so what it has written is counted here
+                common.check_start(root, forecast["peak_disk_bytes"], max(0, forecast["written_bytes"] - so_far),
+                                   ledger=common.ledger_total(root) + so_far)
+            except common.Refused as exc:
+                status, reason, broken = "failed", "refused before batch %d: %s" % (number, exc), True
+                break
         spec = run_dir / ("batch-%s-%04d.json" % (index.name, number))
         with open(spec, "x", encoding="utf-8") as handle:
             json.dump({"lib": str(lib), "index": str(index), "corpus": str(corpus), "options": options,
@@ -161,10 +192,12 @@ def run_way_a(lib: Path, searchd: Path, index: Path, corpus: Path, files: list, 
         try:
             report = json.loads(costs["stdout"].strip().splitlines()[-1])
         except (IndexError, ValueError):
-            report = {"error": "no report (exit %s): %s" % (costs["returncode"], costs["stderr"][-300:])}
+            report = {"error": "no report: the child %s" % (what_happened(costs, timeout_s) or "said nothing")}
+        if what_happened(costs, timeout_s) and "error" not in report:
+            report = {"error": "the child %s" % what_happened(costs, timeout_s)}
         if "error" in report:
             rows.append(_row(number, offered, 0, 0, None, costs, before, after, None))
-            status, reason = "failed", "batch %d: %s" % (number, report["error"])
+            status, reason, broken = "failed", "batch %d: %s" % (number, report["error"]), True
             break
         refused = {}
         for key, why in (("too_large_paths", "too_large"), ("unreadable_paths", "unreadable"),
@@ -186,11 +219,24 @@ def run_way_a(lib: Path, searchd: Path, index: Path, corpus: Path, files: list, 
         if new_bytes == 0 and owed:
             status, reason = "failed", "no progress: batch %d indexed no new byte while bytes were owed" % number
             break
+    # What the index holds is asked of the index, not taken from what the host offered. `list-files` shows a caller
+    # without labels no labelled file, so those the engine did not refuse are allowed for by name.
+    by_name, listed = [], {}
+    if status != STOPPED:
+        try:
+            listed = held_files(searchd, index, eligible, timeout_s)
+            by_name = sorted(p for p in indexed if labels.get(p) and p not in listed)
+        except BuildError as exc:
+            if status == "done":
+                status, reason, broken = "failed", str(exc), True
+        indexed = set(listed) | set(by_name)
+        owed = {p: s for p, s in eligible.items() if p not in indexed}
     if status == "done" and owed:
-        status, reason = "failed", "%d eligible files were not indexed" % len(owed)
+        status, reason = "failed", "%d eligible files are not in the index" % len(owed)
     return _end("a", rows, status, reason, indexed, sum(owed.values()), left_out, forecast,
                 {"batch_bytes": batch_bytes, "batches_planned": len(groups), "options": options,
-                 "root_id": ROOT_ID, "stopped": stopped, "control_passages": {}, "not_read": None})
+                 "root_id": ROOT_ID, "stopped": stopped, "broken": broken, "labelled_by_name": len(by_name),
+                 "control_passages": {p: n for p, n in listed.items() if p not in eligible}, "not_read": None})
 
 
 def _folder_run(searchd: Path, corpus: Path, index: Path, run_dir: Path, args: list,
@@ -199,8 +245,6 @@ def _folder_run(searchd: Path, corpus: Path, index: Path, run_dir: Path, args: l
     costs = hs.run_sampled([searchd, "index", corpus, "--out", index] + args, run_dir, folders=[index],
                            timeout_s=timeout_s, memory_line=memory_line)
     after = hs.listing(index) if index.exists() else {}
-    if costs["returncode"] != 0 and not costs.get("stopped_at_memory_line"):
-        raise BuildError("searchd index failed: %s" % costs["stderr"][-300:])
     return costs, before, after
 
 
@@ -222,15 +266,22 @@ def _last_json(text: str) -> dict:
 
 
 def _reasons_call(searchd, corpus, index, run_dir, args, indexed, sizes, memory_line, timeout_s) -> tuple:
-    """One more run with --update over the finished index: (the run's row, its report or None if it was stopped)."""
+    """One more run with --update over the finished index: (the run's row, its report or None, why it did not end
+    well or None; no report and no why is the memory line)."""
     costs, before, after = _folder_run(searchd, corpus, index, run_dir, args + ["--update"], memory_line, timeout_s)
     row = _row(0, sum(sizes.values()), 0, len(indexed), sum(indexed.values()), costs, before, after,
                _generation_of(after))
     if costs.get("stopped_at_memory_line"):
-        return row, None
-    report = _last_json(costs["stdout"])
+        return row, None, None
+    failure = what_happened(costs, timeout_s)
+    if failure:
+        return row, None, "the reasons call %s" % failure
+    try:
+        report = _last_json(costs["stdout"])
+    except (IndexError, ValueError):
+        return row, None, "the reasons call printed no report"
     row["published"] = report.get("published", True)
-    return row, report
+    return row, report, None
 
 
 def run_way_b(searchd: Path, index: Path, corpus: Path, eligible: dict, sizes: dict, run_dir: Path,
@@ -241,22 +292,35 @@ def run_way_b(searchd: Path, index: Path, corpus: Path, eligible: dict, sizes: d
         args.append("--filename-index")
     costs, before, after = _folder_run(searchd, corpus, index, run_dir, args, memory_line, timeout_s)
     extra = {"max_total_bytes": max_total_bytes, "arguments": args, "report_line": costs["stdout"].strip(),
-             "stopped": None, "control_passages": {}, "not_read": None, "reasons_call": None}
+             "stopped": None, "broken": False, "control_passages": {}, "not_read": None, "reasons_call": None}
     if costs.get("stopped_at_memory_line"):
         extra["stopped"] = _stop_of(1, [], costs, memory_line)
         rows = [_row(1, sum(sizes.values()), 0, 0, None, costs, before, after, None)]
         return _end("b", rows, STOPPED, "the build passed the memory line", {}, sum(eligible.values()), {},
                     forecast, extra)
-    indexed = list_files(searchd, index, timeout_s)
+    failure, indexed = what_happened(costs, timeout_s), {}
+    if failure:
+        failure = "the build %s" % failure
+    else:
+        try:
+            indexed = held_files(searchd, index, eligible, timeout_s)
+        except BuildError as exc:
+            failure = str(exc)
+    if failure:
+        extra["broken"] = True
+        rows = [_row(1, sum(sizes.values()), 0, 0, None, costs, before, after, None)]
+        return _end("b", rows, "failed", failure, {}, sum(eligible.values()), {}, forecast, extra)
     new_bytes = sum(sizes[p] for p in indexed)
     rows = [_row(1, sum(sizes.values()), new_bytes, len(indexed), sum(indexed.values()), costs, before, after,
                  _generation_of(after))]
     owed = {p: s for p, s in eligible.items() if p not in indexed}
     status, reason = ("done", "") if not owed else ("failed", "%d eligible files were not indexed" % len(owed))
-    row, report = _reasons_call(searchd, corpus, index, run_dir, args, indexed, sizes, memory_line, timeout_s)
+    row, report, failure = _reasons_call(searchd, corpus, index, run_dir, args, indexed, sizes, memory_line, timeout_s)
     left_out = {}
     extra["reasons_call"] = row
-    if report is None:
+    if failure:
+        status, reason, extra["broken"] = "failed", failure, True
+    elif report is None:
         extra["stopped"] = _stop_of(1, rows, {"peak_footprint_bytes": row["peak_footprint_bytes"]}, memory_line)
         status, reason = STOPPED, "the reasons call passed the memory line"
     else:
@@ -274,7 +338,7 @@ def run_way_c(searchd: Path, index: Path, corpus: Path, eligible: dict, sizes: d
         args += ["--max-total-bytes", str(limit_bytes)]
     if filename_index:
         args.append("--filename-index")
-    indexed, rows, stopped, last = {}, [], None, None
+    indexed, rows, stopped, last, broken = {}, [], None, None, False
     status, reason = "failed", "still owed after %d runs" % max_runs
     for number in range(1, max_runs + 1):
         costs, before, after = _folder_run(searchd, corpus, index, run_dir,
@@ -284,12 +348,20 @@ def run_way_c(searchd: Path, index: Path, corpus: Path, eligible: dict, sizes: d
             rows.append(_row(number, sum(sizes.values()), 0, len(indexed), None, costs, before, after, None))
             status, reason = STOPPED, "run %d passed the memory line" % number
             break
-        now = list_files(searchd, index, timeout_s)
+        failure = what_happened(costs, timeout_s)
+        try:
+            if failure:
+                raise BuildError("run %d %s" % (number, failure))
+            now = held_files(searchd, index, eligible, timeout_s)
+            last = _last_json(costs["stdout"]) if number > 1 else None
+        except (BuildError, IndexError, ValueError) as exc:
+            rows.append(_row(number, sum(sizes.values()), 0, len(indexed), None, costs, before, after, None))
+            status, reason, broken = "failed", str(exc) or "run %d printed no report" % number, True
+            break
         new_bytes = sum(sizes[p] for p in set(now) - set(indexed))
         indexed = now
         rows.append(_row(number, sum(sizes.values()), new_bytes, len(now), sum(now.values()), costs, before, after,
                          _generation_of(after)))
-        last = _last_json(costs["stdout"]) if number > 1 else None
         owed = {p: s for p, s in eligible.items() if p not in indexed}
         if not owed:
             status, reason = "done", ""
@@ -301,14 +373,17 @@ def run_way_c(searchd: Path, index: Path, corpus: Path, eligible: dict, sizes: d
     owed = {p: s for p, s in eligible.items() if p not in indexed}
     extra = {"limit_bytes": limit_bytes, "arguments": args, "stopped": stopped, "control_passages": {},
              "not_read": None, "reasons_call": None}
-    if last is None and status != STOPPED:
-        extra["reasons_call"], last = _reasons_call(searchd, corpus, index, run_dir, args, indexed, sizes,
-                                                    memory_line, timeout_s)
-        if last is None:
+    if last is None and status != STOPPED and not broken:
+        extra["reasons_call"], last, failure = _reasons_call(searchd, corpus, index, run_dir, args, indexed, sizes,
+                                                             memory_line, timeout_s)
+        if failure:
+            status, reason, broken = "failed", failure, True
+        elif last is None:
             extra["stopped"] = _stop_of(len(rows), rows, {"peak_footprint_bytes":
                                         extra["reasons_call"]["peak_footprint_bytes"]}, memory_line)
             status, reason = STOPPED, "the reasons call passed the memory line"
     left_out = {}
+    extra["broken"] = broken
     if last is not None:
         left_out, extra["not_read"] = _reasons_of(last)
     extra["control_passages"] = {p: n for p, n in indexed.items() if p not in eligible}

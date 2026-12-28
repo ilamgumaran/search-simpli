@@ -25,6 +25,10 @@ sys.path.insert(0, str(SCRIPTS))
 
 import measured_baseline as mb  # noqa: E402  (the RUSAGE structure, the exit wait, libproc)
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import common  # noqa: E402
+
 KINDS = (("documents", r"documents-\d+\.hybseg"), ("lexical", r"lexical-\d+\.hyblex"),
          ("source", r"source-\d+\.hybsrc"), ("state", r"state-\d+\.hybstate"), ("profile", r"profile-\d+\.hybprf"),
          ("filenames", r"filenames-\d+\.hybseg"), ("filename_lexical", r"filename-lexical-\d+\.hyblex"),
@@ -122,6 +126,7 @@ class Sampler:
     def __init__(self, pid: int, folders=(), interval: float = 0.05, memory_line: int = None):
         self.pid, self.folders, self.interval = pid, [Path(f) for f in folders], interval
         self.memory_line, self.passed_line = memory_line, False
+        self.timed_out = False
         self.per_pid: dict = {}
         self.peak_tree_footprint = self.peak_tree_resident = 0
         self.peak_disk = self.peak_scratch = 0
@@ -188,7 +193,7 @@ class Sampler:
             return sum(r.get(key, 0) for r in self.per_pid.values()) if measured else None
 
         lifetime = max((r.get("lifetime_footprint", 0) for r in self.per_pid.values()), default=0)
-        return {"samples": self.samples, "processes": len(self.per_pid),
+        return {"samples": self.samples, "processes": len(self.per_pid), "timed_out": self.timed_out,
                 "stopped_at_memory_line": self.passed_line,
                 "peak_footprint_bytes": max(self.peak_tree_footprint, lifetime) if measured else None,
                 "peak_resident_bytes": self.peak_tree_resident if measured else None,
@@ -208,9 +213,14 @@ def run_sampled(argv, out_dir: Path, folders=(), timeout_s: float = 540, env=Non
             tempfile.NamedTemporaryFile(dir=str(out_dir), suffix=".err", delete=False) as err:
         started = time.monotonic()
         process = subprocess.Popen([str(a) for a in argv], stdin=subprocess.DEVNULL, stdout=out, stderr=err,
-                                   env=env)
+                                   env=env, pass_fds=tuple(common.held_lock))
         sampler = Sampler(process.pid, folders, interval, memory_line).start()
-        timer = threading.Timer(timeout_s, process.kill)
+
+        def too_long():
+            sampler.timed_out = True
+            process.kill()
+
+        timer = threading.Timer(timeout_s, too_long)
         timer.daemon = True
         timer.start()
         try:
@@ -221,6 +231,13 @@ def run_sampled(argv, out_dir: Path, folders=(), timeout_s: float = 540, env=Non
             process.wait()
         finally:
             timer.cancel()
+            if process.returncode is None:  # the driver is being ended: its child is ended first
+                for pid in reversed(tree(process.pid)):
+                    try:
+                        os.kill(pid, signal.SIGKILL)
+                    except OSError:
+                        pass
+                process.wait()
         out_path, err_path = Path(out.name), Path(err.name)
     costs.update({"seconds": elapsed, "returncode": process.returncode,
                   "stdout": out_path.read_text(encoding="utf-8", errors="replace"),

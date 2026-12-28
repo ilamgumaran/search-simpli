@@ -168,6 +168,12 @@ def markdown(report: dict) -> str:
             "citation_unreadable counts passages that are not **equal in the engine's form** to the cited lines of an "
             "eligible file of the manifest (lines joined by LF, white space off both ends, the byte order mark "
             "dropped in Markdown). It does not say equal to the byte.",
+            "A gate not run says why in the list of what was not measured; it makes correctness \"not judged\".",
+            "expected_place_missing counts a question of one place whose place is not in the first ten, and a question "
+            "of two places with neither there. Both places of the two-place questions were in the first ten in %d of "
+            "%d answers." % (report["figures"]["both_places_in_first_ten"]["both"],
+                             report["figures"]["both_places_in_first_ten"]["answers"]),
+            "Of the MCP door this says only that a reply came: what the reply holds is not read.",
             "The exact plan compares path, lines, score and text. A place counts as found only when the results "
             "together hold every line of it; for a fact that is only in a file's name the figure is \"file found\".",
             ""]

@@ -18,10 +18,13 @@ is already there, and removes nothing. The report of a stage is assembled from t
 from __future__ import annotations
 
 import argparse
+import contextlib
+import hashlib
 import http.client
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -48,7 +51,17 @@ ORACLE_PER_KIND = {"100MB": 3, "1GB": 3, "10GB": 1}  # one search without an ind
 STEPS = ("corpus", "validate", "build", "check", "load", "control", "report")
 
 
+# run folder -> digest of the settings this step read; every step's output carries it
+_read_settings: dict = {}
+
+
+def _digest(run_dir: Path) -> str:
+    return hashlib.sha256((run_dir / "settings.json").read_bytes()).hexdigest()
+
+
 def _save(run_dir: Path, name: str, value) -> None:
+    if name != "settings":
+        value = dict(value, settings_sha256=_read_settings[str(run_dir)])
     with open(run_dir / (name + ".json"), "x", encoding="utf-8") as handle:
         json.dump(value, handle, indent=1)
 
@@ -77,7 +90,10 @@ def run_dir_of(root: Path, name: str) -> Path:
 
 def settings_of(run_dir: Path) -> dict:
     """The run's settings, with the binaries held to what they were."""
-    settings = _need(run_dir, "settings", "corpus")
+    _need(run_dir, "settings", "corpus")
+    text = (run_dir / "settings.json").read_bytes()
+    _read_settings[str(run_dir)] = hashlib.sha256(text).hexdigest()
+    settings = json.loads(text)
     for key in ("searchd", "lib"):
         if hs.mb.sha256_file(Path(settings[key])) != settings[key + "_sha256"]:
             raise common.Refused("the %s is not the one the run was set up with" % key)
@@ -94,8 +110,16 @@ def corpus_of(root: Path, run_dir: Path) -> tuple:
     return corpus, top / "corpus"
 
 
+def all_listed(corpus, folder) -> None:
+    unlisted = hc.unlisted_files(corpus, folder)
+    if unlisted:
+        raise common.Refused("the corpus holds %d file(s) that the manifest does not name, the first %s"
+                             % (len(unlisted), unlisted[0]))
+
+
 def verified(corpus, folder, stage: str) -> set:
     """The eligible paths, after the folder has been held against the manifest byte for byte."""
+    all_listed(corpus, folder)
     wrong = hc.verify_files(corpus, folder, stage)
     if wrong:
         raise common.Refused("the corpus is not the manifest's: %d file(s), the first %s (%s)"
@@ -141,6 +165,7 @@ def step_corpus(args, root: Path, run_dir: Path) -> None:
     run_dir.mkdir(parents=True, exist_ok=True)
     _refuse_output(run_dir, "settings.json", "corpus.json")
     _save(run_dir, "settings", settings)
+    _read_settings[str(run_dir)] = _digest(run_dir)
     name = gen_corpus.default_name(args.stage, args.seed, args.rare_share)
     top = root / name
     record = {"name": name, "made": False}
@@ -205,6 +230,7 @@ def step_build(args, root: Path, run_dir: Path) -> None:
     _refuse_output(run_dir, "build.json", "index")
     corpus, folder = corpus_of(root, run_dir)
     stage, way = settings["stage"], settings["way"]
+    all_listed(corpus, folder)
     offered = corpus.offered_files(stage)
     eligible = {f.path: f.bytes for f in corpus.eligible_files(stage)}
     sizes = {f.path: f.bytes for f in offered}
@@ -214,24 +240,17 @@ def step_build(args, root: Path, run_dir: Path) -> None:
     index = run_dir / "index"
     line, timeout = settings["memory_line_bytes"], settings["process_timeout_s"]
     searchd, lib = Path(settings["searchd"]), Path(settings["lib"])
-    if way == "a":
-        build = hb.run_way_a(lib, searchd, index, folder, offered, eligible, corpus.labels_by_path(), run_dir,
-                             batch_bytes=settings["batch_bytes"], forecast=figures, root=root, memory_line=line,
-                             timeout_s=timeout)
-        build["control_passages"] = {f.path: 0 for f in offered if not f.eligible and not f.bytes
-                                     and f.path in build["indexed_paths"]}
-    elif way == "b":
-        limit = settings["max_total_bytes"] or int(sum(sizes.values()) * 1.05) + 2 ** 20
-        build = hb.run_way_b(searchd, index, folder, eligible, sizes, run_dir, max_total_bytes=limit,
-                             forecast=figures, memory_line=line, timeout_s=timeout)
-    else:
-        build = hb.run_way_c(searchd, index, folder, eligible, sizes, run_dir,
-                             limit_bytes=settings["control_limit_bytes"], forecast=figures, memory_line=line,
-                             timeout_s=timeout)
+    try:
+        build = _build(settings, way, searchd, lib, index, folder, corpus, offered, eligible, sizes, figures, root,
+                       run_dir, line, timeout)
+    except common.Ended:  # the child has been ended; what is on the disk goes on the ledger
+        common.ledger_add(root, "%s way %s, the driver ended by a signal" % (run_dir.name, way),
+                          common.bytes_under(run_dir))
+        raise
     common.ledger_add(root, "%s way %s" % (run_dir.name, way), build["written_total_bytes"])
     controls = hk.control_outcomes([f for f in offered if not f.eligible], set(build["indexed_paths"]),
                                    build["control_passages"], build["left_out"], build["not_read"])
-    generation = build["rows"][-1]["generation_bytes"]
+    generation = build["rows"][-1]["generation_bytes"] if build["rows"] else None
     indexed_bytes = sum(eligible.get(p, 0) for p in build["indexed_paths"])
     loads.append(list(os.getloadavg()))
     _save(run_dir, "build", {
@@ -243,16 +262,33 @@ def step_build(args, root: Path, run_dir: Path) -> None:
         build["highest_footprint_bytes"], controls["counted"]), flush=True)
 
 
+def _build(settings, way, searchd, lib, index, folder, corpus, offered, eligible, sizes, figures, root, run_dir, line,
+           timeout) -> dict:
+    if way == "a":
+        return hb.run_way_a(lib, searchd, index, folder, offered, eligible, corpus.labels_by_path(), run_dir,
+                             batch_bytes=settings["batch_bytes"], forecast=figures, root=root, memory_line=line,
+                             timeout_s=timeout)
+    if way == "b":
+        limit = settings["max_total_bytes"] or int(sum(sizes.values()) * 1.05) + 2 ** 20
+        return hb.run_way_b(searchd, index, folder, eligible, sizes, run_dir, max_total_bytes=limit,
+                            forecast=figures, memory_line=line, timeout_s=timeout)
+    return hb.run_way_c(searchd, index, folder, eligible, sizes, run_dir, limit_bytes=settings["control_limit_bytes"],
+                        forecast=figures, memory_line=line, timeout_s=timeout)
+
+
 # -- check --------------------------------------------------------------------
 
 def _built(run_dir: Path) -> dict:
     built = _need(run_dir, "build", "build")
     if built["build"]["status"] == hb.STOPPED:
         raise common.Refused("the build was stopped at the memory line: there is no index to ask")
+    if built["build"].get("broken") and not built["build"]["indexed_files"]:
+        raise common.Refused("the build did not end (%s): there is no index to ask" % built["build"]["reason"])
     return built
 
 
-def _ask(port: int, params: dict, timeout: float) -> list:
+def _ask(port: int, params: dict, timeout: float) -> tuple:
+    """(the results in the harness's form, the whole answer)."""
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
     connection.request("POST", "/", json.dumps({"jsonrpc": "2.0", "id": 1, "method": "search_knowledge",
                                                 "params": params}).encode("utf-8"))
@@ -260,7 +296,7 @@ def _ask(port: int, params: dict, timeout: float) -> list:
     connection.close()
     if "error" in body:
         raise RuntimeError("serve refused: %s" % body["error"])
-    return hk.results_of(body["result"], "ladder")
+    return hk.results_of(body["result"], "ladder"), body["result"]
 
 
 def step_check(args, root: Path, run_dir: Path) -> None:
@@ -277,19 +313,25 @@ def step_check(args, root: Path, run_dir: Path) -> None:
     labels = corpus.labels_by_path()
     every = tuple(sorted({label for held in labels.values() for label in held})) if labelled else ()
     out = {"loads": [list(os.getloadavg())]}
-    checks, plan = [], {}
+    checks, plan, doors = [], {}, []
     with hd.Serve(searchd, index, limit_s=timeout) as server:
         for needle in needles:
-            results = _ask(server.port, params_of(needle), timeout)
+            results, raw = _ask(server.port, params_of(needle), timeout)
             checks.append(hk.check_answer(folder, needle, results, labels, needle.asker, TOP_K, labelled,
-                                          eligible=eligible))
+                                          eligible=eligible, raw=raw))
             if needle.asker and labelled:
-                checks.append(hk.check_answer(folder, needle, _ask(server.port, params_of(needle, ()), timeout),
-                                              labels, (), TOP_K, eligible=eligible))
+                other, raw = _ask(server.port, params_of(needle, ()), timeout)
+                checks.append(hk.check_answer(folder, needle, other, labels, (), TOP_K, eligible=eligible, raw=raw))
             if not needle.asker:  # asked, on way a, by one who sees every file, as a folder index does
-                deep = _ask(server.port, params_of(needle, every, PLAN_DEPTH), timeout)
+                deep, _raw = _ask(server.port, params_of(needle, every, PLAN_DEPTH), timeout)
                 plan[needle.id] = {"kind": needle.kind, "results": hk.shape_of(deep)}
+                # The serve door against the command line, both asked without labels, ten deep.
+                line = hk.results_of(hd.cli_query(searchd, index, needle.question, TOP_K, timeout_s=timeout))
+                doors.append((needle.id, needle.kind, hk.shape_of(results), hk.shape_of(line)))
     out["serve_checks"], out["plan_answers"] = checks, plan
+    out["doors"] = hk.plan_summary(doors, TOP_K)
+    print("serve against the command line: %d compared, %d the same"
+          % (out["doors"]["compared"], out["doors"]["same"]), flush=True)
     print("answers checked: %d; kept for the exact plan: %d" % (len(checks), len(plan)), flush=True)
 
     if way == "b":  # beside the engine's own search without an index
@@ -300,13 +342,21 @@ def step_check(args, root: Path, run_dir: Path) -> None:
         for needle in chosen:
             indexed = hk.results_of(hd.cli_query(searchd, index, needle.question, PLAN_DEPTH, timeout_s=timeout))
             started = time.monotonic()
-            direct = hk.results_of(hd.direct_search(searchd, folder, needle.question, PLAN_DEPTH,
-                                                    max_total_bytes=limit, timeout_s=timeout))
+            try:  # it holds as much memory as the build, so it runs under the same line
+                direct = hk.results_of(hd.direct_search(searchd, folder, needle.question, PLAN_DEPTH,
+                                                        max_total_bytes=limit, timeout_s=timeout,
+                                                        memory_line=settings["memory_line_bytes"], run_dir=run_dir))
+            except (hd.Stopped, RuntimeError) as exc:
+                out["oracle_stopped"] = str(exc)
+                print("the search without an index was not finished: %s" % exc, flush=True)
+                break
             seconds.append(time.monotonic() - started)
             pairs.append((needle.id, needle.kind, hk.shape_of(indexed), hk.shape_of(direct)))
-        out["oracle"] = dict(hk.plan_summary(pairs, TOP_K), seconds=seconds, per_kind=number)
-        print("against the search without an index: %d compared, %d the same, %d differ, %d in order of equal scores"
-              % tuple(out["oracle"][k] for k in ("compared", "same", "differ", "order_of_equal_scores")), flush=True)
+        if "oracle_stopped" not in out:
+            out["oracle"] = dict(hk.plan_summary(pairs, TOP_K), seconds=seconds, per_kind=number)
+            print("against the search without an index: %d compared, %d the same, %d differ, %d in order of equal "
+                  "scores" % tuple(out["oracle"][k] for k in ("compared", "same", "differ", "order_of_equal_scores")),
+                  flush=True)
 
     out["mcp"] = hd.mcp_one_call(searchd, index, needles[0].question)
     out["rg"] = "installed; the harness does not run it" if shutil.which("rg") else "not run: not installed"
@@ -322,7 +372,7 @@ def _classifier(corpus, folder, labels, labelled: bool, seen: list, eligible: se
     def classify(record, result):
         needle = by_id[record["needle"]]
         check = hk.check_answer(folder, needle, hk.results_of(result, "ladder"), labels, needle.asker, TOP_K,
-                                labelled, eligible=eligible)
+                                labelled, eligible=eligible, raw=result)
         seen.append(check)
         if check["citation_unreadable"] or check["label_leak"]:
             return "wrong", "a citation does not read back or a passage is not the caller's to see"
@@ -391,9 +441,14 @@ def step_control(args, root: Path, run_dir: Path) -> None:
     common.check_start(root, need, need)
     loads = [list(os.getloadavg())]
     started = time.monotonic()
+    before = hs.usage_of(os.getpid())
     connection, built = hf.build(folder, run_dir / "fts5")
+    after = hs.usage_of(os.getpid())
     built["seconds_in_all"] = time.monotonic() - started
-    common.ledger_add(root, "%s fts5" % run_dir.name, built["index_bytes"])
+    # What it wrote, by the engine's builds' measure: the larger of what is on the disk and the system's count.
+    built["written_bytes"] = max(built["index_bytes"], after["logical_written_bytes"] - before["logical_written_bytes"]
+                                 if before and after else 0)
+    common.ledger_add(root, "%s fts5" % run_dir.name, built["written_bytes"])
     checks, times = [], []
     eligible = {f.path for f in corpus.eligible_files(stage)}
     for needle in corpus.stage_needles(stage):
@@ -442,6 +497,13 @@ def gather(root: Path, names: list) -> list:
                "built": _need(run_dir, "build", "build")}
         for step in ("check", "load", "control"):
             run[step] = _load(run_dir, step) if (run_dir / (step + ".json")).is_file() else None
+        current = _digest(run_dir)
+        other = [step for step, key in (("corpus", "corpus"), ("validate", "validate"), ("build", "built"),
+                                        ("check", "check"), ("load", "load"), ("control", "control"))
+                 if run[key] is not None and run[key].get("settings_sha256") != current]
+        if other:
+            raise common.Refused("run %s: the step(s) %s did not read the settings the run holds now"
+                                 % (name, ", ".join(other)))
         runs.append(run)
     first = runs[0]
     for run in runs[1:]:
@@ -458,12 +520,27 @@ def gather(root: Path, names: list) -> list:
 
 
 def _whole(run: dict) -> bool:
-    """Does this run's index claim the whole stage? A control that stood still and a stopped build do not."""
-    status = run["built"]["build"]["status"]
-    return status != hb.STOPPED and (run["settings"]["way"] != "c" or status == "done")
+    """Does this run's index claim the whole stage? A control that stood still, a stopped build and a build that did
+    not end do not."""
+    build = run["built"]["build"]
+    status = build["status"]
+    return status != hb.STOPPED and not build.get("broken") and (run["settings"]["way"] != "c" or status == "done")
 
 
-def assemble(root: Path, runs: list) -> dict:
+def _unjudged(runs: list) -> list:
+    """Why a run that was named leaves the gates on answers without it. The control that stands still is expected."""
+    why = []
+    for run in runs:
+        way, build = run["settings"]["way"], run["built"]["build"]
+        if build.get("broken"):
+            why.append("run %s (way %s): its build did not end" % (run["name"], way))
+        elif not run["check"] and (way != "c" or build["status"] == "done"):
+            why.append("run %s (way %s) has no check" % (run["name"], way))
+    return why
+
+
+def assemble(root: Path, runs: list, not_run: dict = None) -> dict:
+    not_run = dict(not_run or {})
     by_way = {r["settings"]["way"]: r for r in runs}
     primary = runs[0]
     settings = primary["settings"]
@@ -495,8 +572,9 @@ def assemble(root: Path, runs: list) -> dict:
                     hk.silently_missing(eligible, set(build["indexed_paths"]), build["left_out"])]
         covered += len(eligible)
 
-    exact, between = {}, None
-    oracle = by_way.get("b", {}).get("check", {}) and by_way["b"]["check"].get("oracle")
+    exact, between, doors = {}, None, []
+    checked_b = by_way["b"]["check"] if "b" in by_way else None
+    oracle = checked_b.get("oracle") if checked_b else None
     if oracle:
         exact["way b against the search without an index"] = oracle
     a, b = by_way.get("a"), by_way.get("b")
@@ -507,10 +585,35 @@ def assemble(root: Path, runs: list) -> dict:
         between = hk.plan_summary(pairs, TOP_K)
         between["not_in_both"] = len(set(one) ^ set(other))
         exact["way a against way b, every question no label guards"] = between
-    compared, differs = hk.exact_plan(oracle or None, between)
+    for run in runs:
+        if _whole(run) and run["check"]:
+            door = run["check"]["doors"]
+            doors.append(door)
+            exact["way %s: serve against the command line" % run["settings"]["way"]] = door
+    compared, differs = hk.exact_plan(oracle, between, doors)
     gates = hk.gates_at_zero(checks, compared, [None] * differs, missing, covered)
-    correct = all(g["verdict"] == "pass" for g in gates.values())
-    failed = [k for k, v in gates.items() if v["verdict"] != "pass"]
+
+    def leave_out(names, why):
+        for name in names:
+            if why and gates[name]["verdict"] == "pass":
+                gates[name].update({"verdict": "not run", "why": "; ".join(why)})
+
+    unjudged = _unjudged(runs)
+    leave_out(("expected_place_missing", "citation_unreadable", "label_leak", "difference_from_exact_plan"), unjudged)
+    leave_out(("silently_missing_files",), [w for w in unjudged if w.endswith("did not end")])
+    stopped_oracle = checked_b.get("oracle_stopped") if checked_b else None
+    if stopped_oracle:
+        leave_out(("difference_from_exact_plan",), ["the search without an index was not finished"])
+    failed = [k for k, v in gates.items() if v["verdict"] == "fail"]
+    left = [k for k, v in gates.items() if v["verdict"] == "not run"]
+    if failed:
+        verdict, why = "fail", "not zero: %s" % ", ".join(failed)
+        why += "; not run: %s" % ", ".join(left) if left else ""
+    elif left:
+        verdict, why = "not judged", "not run: %s" % ", ".join(left)
+        why += " (%s)" % "; ".join(unjudged) if unjudged else ""
+    else:
+        verdict, why = "pass", "all five counts are zero"
 
     def gate(name, verdict, why):
         return {"gate": name, "verdict": verdict, "why": why}
@@ -569,6 +672,13 @@ def assemble(root: Path, runs: list) -> dict:
         "cannot be told apart inside it"]
     if not load_rows:
         unmeasured.append("load: no named run has a load step")
+    if between is None:
+        unmeasured.append("the comparison of way a against way b: not both ways have a check of the whole stage")
+    if oracle is None:
+        unmeasured.append("the comparison of way b against the search without an index: %s"
+                          % (stopped_oracle or "no check of way b was named"))
+    unmeasured += ["the gates on answers: %s" % w for w in unjudged]
+    unmeasured += ["way %s: %s" % (way, reason) for way, reason in sorted(not_run.items())]
     serve = next((r["load"]["extra"] for r in runs if r["load"]), {})
     mb = common.stage_bytes(stage, scale)
     mark = "%s, the ladder's first step" % "100 MB" if stage == "100MB" else "%s, a stage of the ladder" % stage
@@ -595,6 +705,7 @@ def assemble(root: Path, runs: list) -> dict:
         "builds": builds, "load": load_rows, "gates_at_zero": gates,
         "figures": {"found_by_kind_serve": found, "exact_plan": exact, "serve": serve, "memory": memory,
                     "index_bytes_per_text_byte": ratios,
+                    "both_places_in_first_ten": hk.both_places(checks),
                     "unanswerable_questions_that_got_results": sum(
                         1 for c in checks if c["kind"] == "unanswerable" and c["results"])},
         "controls": controls,
@@ -602,9 +713,9 @@ def assemble(root: Path, runs: list) -> dict:
         "plan_gates": [
             gate("complete ingest", ("pass" if complete else "fail") if way_a else "not run",
                  "way a: every eligible file indexed or named" if complete else
-                 "way a: %s" % way_a["built"]["build"]["reason"] if way_a else "no run of way a was named"),
-            gate("correctness", "pass" if correct else "fail",
-                 "all five counts are zero" if correct else "not zero or not run: %s" % ", ".join(failed)),
+                 "way a: %s" % way_a["built"]["build"]["reason"] if way_a else
+                 "way a: %s" % not_run.get("a", "no run of way a was named")),
+            gate("correctness", verdict, why),
             gate("stable updates", "not run", "no update arm"),
             gate("resource safety", "reported (no gate yet)", "peaks, the 16 GiB answer and forecasts by build"),
             gate("build", "reported (no gate yet)", "seconds per batch are in the builds"),
@@ -618,7 +729,11 @@ def assemble(root: Path, runs: list) -> dict:
 def step_report(args, root: Path, run_dir: Path) -> None:
     _refuse_output(run_dir, "report")
     runs = gather(root, [args.run] + args.with_runs)
-    data, page = hrep.write(assemble(root, runs), run_dir / "report", root)
+    not_run = dict(args.not_run)
+    for way in not_run:
+        if way not in ("a", "b", "c") or way in [r["settings"]["way"] for r in runs]:
+            raise common.Refused("--not-run takes a way (a, b or c) that no named run built by")
+    data, page = hrep.write(assemble(root, runs, not_run), run_dir / "report", root)
     print("written: report/%s and report/%s of run %s under LADDER_ROOT" % (data.name, page.name, args.run))
 
 
@@ -629,6 +744,8 @@ def parser() -> argparse.ArgumentParser:
     out.add_argument("--run", required=True, help="the run's name; a run builds by one way")
     out.add_argument("--with", dest="with_runs", nargs="+", default=[], help="report: further runs of the stage")
     out.add_argument("--init-root", action="store_true", help="corpus: mark a new or empty folder as the root")
+    out.add_argument("--not-run", nargs=2, action="append", default=[], metavar=("WAY", "REASON"),
+                     help="report: a way that was not run, and why, in words")
     setup = out.add_argument_group("settings, given to `corpus` only")
     setup.add_argument("--stage", choices=[name for name, _ in common.STAGES])
     setup.add_argument("--way", choices=("a", "b", "c"))
@@ -652,6 +769,20 @@ def parser() -> argparse.ArgumentParser:
     return out
 
 
+@contextlib.contextmanager
+def _ending_on_signals():
+    """SIGTERM, SIGINT and SIGHUP raise `Ended`, so that every child is ended on the way out."""
+    def end(number, _frame):
+        raise common.Ended(signal.Signals(number).name)
+
+    before = {n: signal.signal(n, end) for n in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)}
+    try:
+        yield
+    finally:
+        for number, handler in before.items():
+            signal.signal(number, handler)
+
+
 def main(argv=None) -> int:
     args = parser().parse_args(argv)
     try:
@@ -662,12 +793,16 @@ def main(argv=None) -> int:
         run_dir = run_dir_of(root, args.run)
         given = [a for a in (sys.argv[1:] if argv is None else argv) if a.startswith("--")]
         if args.step != "corpus":
-            allowed = ("--root", "--run", "--with") if args.step == "report" else ("--root", "--run")
+            allowed = ("--root", "--run", "--with", "--not-run") if args.step == "report" else ("--root", "--run")
             other = [a for a in given if a.split("=")[0] not in allowed]
             if other:
                 raise common.Refused("`%s` takes no %s: the settings are the run's" % (args.step, " ".join(other)))
-        {"corpus": step_corpus, "validate": step_validate, "build": step_build, "check": step_check,
-         "load": step_load, "control": step_control, "report": step_report}[args.step](args, root, run_dir)
+        with common.lock(root), _ending_on_signals():
+            {"corpus": step_corpus, "validate": step_validate, "build": step_build, "check": step_check,
+             "load": step_load, "control": step_control, "report": step_report}[args.step](args, root, run_dir)
+    except common.Ended as exc:
+        print("ended by %s; its child processes were ended first" % exc, file=sys.stderr)
+        return 3
     except common.Refused as exc:
         print("refused: %s" % exc, file=sys.stderr)
         return 2

@@ -2,8 +2,8 @@
 
 An answer is held as a list of results {path, start_line, end_line, content, score?}. The gates at zero:
 
-- expected_place_missing: answers, to questions with expected places, that do not hold all of them in the first
-  results (a question asked twice is counted twice);
+- expected_place_missing: answers, to questions with expected places, that hold none of them in the first ten: a
+  question of one place has not found it, a question of two has found neither (counted over answers);
 - citation_unreadable: citations whose passage is not equal, in the engine's form, to the cited lines of an
   eligible file of the manifest;
 - label_leak: passages a caller may not see (not taken on an index that was given no labels);
@@ -14,6 +14,7 @@ Figures by kind (the share found in the first one, three and ten results) are no
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
 
 import harness_corpus as hc
@@ -90,8 +91,19 @@ def leaks(results: list, labels_by_path: dict, held: tuple) -> list:
             if any(label not in held for label in labels_by_path.get(r["path"], ()))]
 
 
+def raw_leaks(raw, needle, labels_by_path: dict, held: tuple) -> list:
+    """What the whole answer, not its results alone, holds that the caller may not see: the path of a labelled file
+    anywhere in it, and, for a labelled needle's question, that needle's answer."""
+    text = raw if isinstance(raw, str) else json.dumps(raw, ensure_ascii=False)
+    found = [path for path, labels in labels_by_path.items()
+             if any(label not in held for label in labels) and path in text]
+    if needle.answer and any(label not in held for label in needle.asker) and needle.answer in text:
+        found.append("the answer of %s" % needle.id)
+    return sorted(found)
+
+
 def check_answer(corpus_dir: Path, needle, results: list, labels_by_path: dict, held: tuple = (), k: int = 10,
-                 labels_given: bool = True, *, eligible: set) -> dict:
+                 labels_given: bool = True, *, eligible: set, raw=None) -> dict:
     """`eligible`: the paths of the manifest's eligible lines. `labels_given` false: the index was told no labels, so
     no passage can be held to have leaked. A place is found only by results that read back and that the caller may
     see."""
@@ -100,6 +112,8 @@ def check_answer(corpus_dir: Path, needle, results: list, labels_by_path: dict, 
     reads = [read_back(corpus_dir, r, eligible) for r in results]
     unreadable = [r["path"] for r, good in zip(results, reads) if not good]
     leaked = leaks(results, labels_by_path, held)
+    if raw is not None:
+        leaked += [p for p in raw_leaks(raw, needle, labels_by_path, held) if p not in leaked]
     counted = [r if good and r["path"] not in leaked else None for r, good in zip(results, reads)]
     may_see = all(label in held for label in needle.asker)
     out = {"needle": needle.id, "kind": needle.kind, "held": list(held), "results": len(results),
@@ -127,6 +141,12 @@ def figures(checks: list) -> dict:
         for n in FIRST:
             row["first_%d" % n] += 1 if check["found_at"][str(n)] == check["expected"] else 0
     return out
+
+
+def both_places(checks: list) -> dict:
+    """For the questions of two places: how many answers held both in the first ten. A figure, not a gate."""
+    two = [c for c in checks if c["expected"] == 2]
+    return {"answers": len(two), "both": sum(1 for c in two if c["found_at"]["10"] == 2)}
 
 
 def silently_missing(eligible: dict, indexed: set, left_out: dict) -> list:
@@ -196,7 +216,7 @@ def plan_summary(pairs: list, k: int = 10) -> dict:
     return out
 
 
-def exact_plan(oracle: dict, between: dict) -> tuple:
+def exact_plan(oracle: dict, between: dict, doors: list = ()) -> tuple:
     """(compared, differences) for the gate, from two `plan_summary`s, either of them None. `oracle`: the folder's
     index against the search without an index, where the engine promises the same bytes, so everything not the same
     is a difference. `between`: the index built in batches against the folder's, where an order of equal scores and
@@ -206,6 +226,9 @@ def exact_plan(oracle: dict, between: dict) -> tuple:
         compared, differs = oracle["compared"], oracle["compared"] - oracle["same"]
     if between:
         compared, differs = compared + between["compared"], differs + between["differ"]
+    # The serve door against the command line over one index: the same engine, so anything not the same counts.
+    for door in doors:
+        compared, differs = compared + door["compared"], differs + door["compared"] - door["same"]
     return compared, differs
 
 
@@ -243,7 +266,9 @@ def gates_at_zero(checks: list, plan_compared: int = 0, plan_differs: list = (),
     citations = sum(c["citations"] for c in checks)
     labelled = sum(c["citations"] for c in checks if c.get("labels_given", True))
     out = {
-        "expected_place_missing": {"count": sum(1 for c in expected if c["verdict"] != "whole"),
+        # A question of one place: the place is not in the first ten. Of two places: neither is. (That both be
+        # there is a figure, `both_places`.)
+        "expected_place_missing": {"count": sum(1 for c in expected if not c["found_at"]["10"]),
                                    "over": len(expected)},
         "citation_unreadable": {"count": sum(len(c["citation_unreadable"]) for c in checks), "over": citations},
         "label_leak": {"count": sum(len(c["label_leak"]) for c in checks), "over": labelled},

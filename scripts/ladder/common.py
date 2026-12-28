@@ -7,6 +7,7 @@ root, its marker, the ledger of bytes written and the refusal of rule L4: the
 corpus tools and the harness both use it. Nothing here deletes anything.
 Standard library only.
 """
+import contextlib
 import json
 import os
 import shutil
@@ -23,12 +24,20 @@ MAX_FILE_BYTES = 10 * 1024 * 1024
 
 MARKER = ".ladder-root"
 LEDGER = "ledger.jsonl"
+LOCK = ".ladder-lock"
+# The lock's file descriptor while this process holds it; every child is given it, so that an engine process left
+# behind by a killed driver keeps the root locked for as long as it lives.
+held_lock = []
 
 # Rule L4 of docs/tasks/S9-T26.md.
 FREE_RESERVE = 80 * GB
 ROOT_LIMIT = 100 * GB
 WRITE_LIMIT = 1000 * GB
 FIFTH = 1.2
+
+
+class Ended(BaseException):
+    """The driver was sent a signal that ends it. Not an `Exception`: nothing on the way may swallow it."""
 
 
 class Refused(Exception):
@@ -51,10 +60,13 @@ def stage_of(end: int, scale: int = 1) -> str:
 
 
 def require_outside_repository(root: Path) -> None:
+    """Held by what the file system says a folder is, so that another spelling of the repository's name (another
+    letter case, a link) is the repository too."""
     repository = Path(__file__).resolve().parents[2]
     root = Path(root).resolve()
-    if root == repository or repository in root.parents:
-        raise Refused("the scratch root must lie outside the repository")
+    for folder in (root, *root.parents):
+        if folder.exists() and os.path.samefile(folder, repository):
+            raise Refused("the scratch root must lie outside the repository")
 
 
 def resolve_root(argument) -> Path:
@@ -69,10 +81,12 @@ def resolve_root(argument) -> Path:
 def require_marker(root: Path) -> None:
     if not (root / MARKER).is_file():
         raise Refused(f"the root holds no {MARKER} file; make a new root with --init-root")
+    if (root / "runs").is_symlink():
+        raise Refused("runs under the root is a link: a linked folder under the root is refused")
 
 
 def init_root(root: Path) -> None:
-    """Mark a root. Only a folder that is new or empty can be marked."""
+    """Mark a root and start its ledger. Only a folder that is new or empty can be marked."""
     require_outside_repository(root)
     if (root / MARKER).is_file():
         return
@@ -80,23 +94,54 @@ def init_root(root: Path) -> None:
         raise Refused("only a new or empty folder can become a ladder root")
     root.mkdir(parents=True, exist_ok=True)
     (root / MARKER).write_text("A scratch root of the ladder (docs/ladder/README.md).\n", encoding="utf-8")
+    (root / LEDGER).write_text("", encoding="utf-8")
+
+
+@contextlib.contextmanager
+def lock(root: Path):
+    """One run at a time under a root. The lock is the system's own (`flock`): it is gone when the last process that
+    holds it has ended, so there is never a stale one to remove, and nothing is deleted."""
+    import fcntl
+    require_marker(root)
+    handle = open(root / LOCK, "a+", encoding="utf-8")
+    try:
+        try:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            handle.seek(0)
+            raise Refused("another run holds the lock of this root (process %s). The lock is held only while a "
+                          "process lives, so there is no stale one to remove: if that process is gone, an engine "
+                          "process it started is still running" % (handle.read().strip() or "unknown"))
+        handle.truncate(0)
+        handle.write("%d\n" % os.getpid())
+        handle.flush()
+        held_lock.append(handle.fileno())
+        try:
+            yield
+        finally:
+            held_lock.remove(handle.fileno())
+    finally:
+        handle.close()
 
 
 def ledger_total(root: Path) -> int:
-    """Bytes written by every run so far. A line that cannot be read is an error,
-    not a zero."""
+    """Bytes written by every run so far. A ledger that is not there, and a line that cannot be read or counts
+    less than nothing, are errors, not noughts."""
     path = root / LEDGER
     if not path.is_file():
-        return 0
+        raise Refused("the root has its marker and no ledger: what has been written under it is not known")
     total = 0
     with open(path, "r", encoding="utf-8") as handle:
         for number, line in enumerate(handle, 1):
             if not line.strip():
                 continue
             try:
-                total += int(json.loads(line)["bytes_written"])
+                value = json.loads(line)["bytes_written"]
+                if type(value) is not int or value < 0:
+                    raise ValueError("bytes_written is not a count")
             except (ValueError, KeyError, TypeError) as error:
                 raise Refused(f"line {number} of the ledger cannot be read: {error}")
+            total += value
     return total
 
 
@@ -117,6 +162,8 @@ def bytes_under(root: Path) -> int:
         except (FileNotFoundError, PermissionError):
             continue
         for entry in entries:
+            if entry.is_symlink() and entry.is_dir():
+                raise Refused(f"{entry.name} under the root is a link to a folder: what lies there is not counted")
             if entry.is_dir(follow_symlinks=False):
                 pending.append(entry.path)
             else:

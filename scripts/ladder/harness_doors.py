@@ -10,6 +10,7 @@ import threading
 import time
 from pathlib import Path
 
+import common
 import harness_sampler as hs
 
 
@@ -27,7 +28,8 @@ class Serve:
         self.started = time.monotonic()
         self.process = subprocess.Popen(
             [str(searchd), "serve", str(index), "--http", "127.0.0.1:%d" % self.port],
-            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=hs.mb.clean_env())
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=hs.mb.clean_env(),
+            pass_fds=tuple(common.held_lock))
         self.timer = threading.Timer(limit_s, self.process.kill)
         self.timer.daemon = True
         self.timer.start()
@@ -57,13 +59,28 @@ def cli_query(searchd: Path, index: Path, text: str, top_k: int = 10, field: str
     return _json([searchd, "query", index, text, "--json", "--top-k", top_k, "--search-field", field], timeout_s)
 
 
+class Stopped(RuntimeError):
+    """A search passed the memory line."""
+
+
 def direct_search(searchd: Path, folder: Path, text: str, top_k: int = 10, field: str = "both",
-                  max_total_bytes: int = None, timeout_s: float = 300) -> dict:
+                  max_total_bytes: int = None, timeout_s: float = 300, memory_line: int = None,
+                  run_dir: Path = None) -> dict:
     """The engine's own search without an index: the exact plan's oracle. It reads and builds the whole folder for
-    each question; `max_total_bytes` is raised for a folder over the default 512 MiB."""
+    each question; `max_total_bytes` is raised for a folder over the default 512 MiB. It holds as much memory as a
+    build, so with `memory_line` it runs under the sampler as a build does, its output in new files of `run_dir`."""
     limit = ["--max-total-bytes", max_total_bytes] if max_total_bytes else []
-    return _json([searchd, "search", folder, text, "--json", "--top-k", top_k, "--search-field", field] + limit,
-                 timeout_s)
+    argv = [searchd, "search", folder, text, "--json", "--top-k", top_k, "--search-field", field] + limit
+    if memory_line is None:
+        return _json(argv, timeout_s)
+    costs = hs.run_sampled(argv, run_dir, timeout_s=timeout_s, memory_line=memory_line)
+    if costs["stopped_at_memory_line"]:
+        raise Stopped("passed the memory line (highest footprint %s bytes, line %d)"
+                      % (costs["peak_footprint_bytes"], memory_line))
+    if costs["returncode"] != 0:
+        raise RuntimeError("searchd search failed: %s" % costs["stderr"].strip()[:300])
+    body = json.loads(costs["stdout"])
+    return body if isinstance(body, dict) else {"results": body}
 
 
 def _json(argv, timeout_s: float) -> dict:

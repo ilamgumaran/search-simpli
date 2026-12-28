@@ -319,10 +319,10 @@ class Preflight(unittest.TestCase):
 
     def test_the_forecast_grows_with_the_stage(self):
         small, large = preflight.forecast("1GB"), preflight.forecast("10GB")
-        self.assertEqual((small["batches"], large["batches"]), (2, 19))
+        self.assertEqual((small["batches"], large["batches"]), (8, 73))  # 10,000 changes a batch at most
         self.assertGreater(large["disk"], 5 * small["disk"])
         natural = preflight.forecast("10GB", 1.82)
-        self.assertTrue(240 * common.GB < natural["written"] < 290 * common.GB)  # the answer's table
+        self.assertTrue(900 * common.GB < natural["written"] < 1000 * common.GB)  # over the limit with a fifth
 
 
 class Command(unittest.TestCase):

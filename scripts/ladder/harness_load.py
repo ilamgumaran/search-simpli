@@ -79,6 +79,9 @@ class VirtualClock:
         self.value += seconds
 
 
+LAST_WAIT_S = 30.0  # the longest the doors wait for one answer
+
+
 def drive(items: list, transport, questions: dict, clock, clients: int = CLIENTS, backlog: int = BACKLOG,
           deadline: float = DEADLINE_S, grace: float = 5.0, classify=None, hold=None) -> list:
     """Offer `items`; return one record a question: id, needle, repeat, due, sent, answered, outcome, reason.
@@ -114,6 +117,15 @@ def drive(items: list, transport, questions: dict, clock, clients: int = CLIENTS
             break
         next_due = records[position]["due"] if position < len(records) else end
         transport.wait(max(0.0, min(next_due, end) - now), inflight)
+    # An answer still out when the run ends is waited for, so that it is judged too (as too late).
+    last = clock.now() + LAST_WAIT_S
+    while inflight and clock.now() < last:
+        for number, handle in list(inflight.items()):
+            if handle.done():
+                _finish(records[number], handle, deadline, classify)
+                del inflight[number]
+        if inflight:
+            transport.wait(min(0.05, max(0.0, last - clock.now())), inflight)
     for record in records:
         if record["outcome"] is None:
             handle = inflight.get(record["id"])
@@ -132,11 +144,14 @@ def _finish(record: dict, handle, deadline: float, classify) -> None:
         record["outcome"], record["reason"] = "error", result
     elif kind == "refused":
         record["outcome"], record["reason"] = "refused", result
-    elif late:
-        record["outcome"], record["reason"] = "too_late", "answered %.3f s after it was due" % (
-            handle.answered - record["due"])
     else:
-        record["outcome"], record["reason"] = classify(record, result) if classify else ("whole", "")
+        # Every answer that arrives is judged; that it was late is a matter of its time only.
+        judged = classify(record, result) if classify else ("whole", "")
+        if late:
+            record["outcome"], record["reason"] = "too_late", "answered %.3f s after it was due" % (
+                handle.answered - record["due"])
+        else:
+            record["outcome"], record["reason"] = judged
 
 
 def percentile(values: list, fraction: float):

@@ -101,7 +101,13 @@
         "silently_missing_files": {"type": "object", "required": ["count", "over", "verdict"]}
       }
     },
-    "figures": {"type": "object"},
+    "figures": {
+      "type": "object",
+      "required": ["both_places_in_first_ten"],
+      "properties": {
+        "both_places_in_first_ten": {"type": "object", "required": ["answers", "both"]}
+      }
+    },
     "controls": {"type": "object"},
     "unmeasured": {"type": "array", "items": {"type": "string"}},
     "plan_gates": {
@@ -111,7 +117,7 @@
         "required": ["gate", "verdict", "why"],
         "properties": {
           "gate": {"type": "string"},
-          "verdict": {"type": "string", "enum": ["pass", "fail", "inconclusive", "not run", "reported (no gate yet)"]},
+          "verdict": {"type": "string", "enum": ["pass", "fail", "inconclusive", "not run", "not judged", "reported (no gate yet)"]},
           "why": {"type": "string"}
         }
       }

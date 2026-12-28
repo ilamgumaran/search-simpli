@@ -14,6 +14,18 @@ SCRATCH_FACTOR = 1.42  # bytes written for one generation, with scratch (the gen
 FIXED_PER_GENERATION = 2 * 1024 * 1024  # what a generation costs beyond its text, so that a tiny run is forecast
 
 
+# The ladder's corpus: 7,287 eligible files in 100,000,000 bytes (measured, S9-T26). Used where no files are there
+# to count, as before a stage's corpus is made.
+MEAN_FILE_BYTES = 13723
+CHANGES_CAP = 10_000  # the engine's, for one request
+
+
+def estimated_batch_ends(text_bytes: int, batch_bytes: int) -> list:
+    """The eligible bytes indexed by the end of each batch of way a, from the two caps and the mean file."""
+    step = min(batch_bytes, CHANGES_CAP * MEAN_FILE_BYTES)
+    return [min(i * step, text_bytes) for i in range(1, max(1, -(-text_bytes // step)) + 1)]
+
+
 def forecast(text_bytes: int, way: str, batch_bytes: int, ratio: float = INDEX_RATIO, runs: int = 3,
              batch_ends: list = None, measured_at: str = None) -> dict:
     """A forecast, named as one. `way` is a, b or c. `batch_ends` are the eligible bytes indexed by the end of each
@@ -31,7 +43,7 @@ def forecast(text_bytes: int, way: str, batch_bytes: int, ratio: float = INDEX_R
         written = sum(ratio * min(end, text_bytes) * SCRATCH_FACTOR + FIXED_PER_GENERATION for end in ends)
         peak = 3 * (ratio * text_bytes + FIXED_PER_GENERATION)  # two kept generations and the one being written
     batches_note = "" if way != "a" else "; %d batch(es) counted from the files" % len(batch_ends) if batch_ends \
-        else "; batches counted by bytes alone"
+        else "; batches counted as bytes only"
     ratio_note = ("measured at %s" % measured_at) if measured_at else "the larger of the forecast's ratios"
     return {"rule": "index = %.3f x text (%s); a generation is written %.2f times with scratch and costs %d bytes "
                     "beyond its text; way %s; peak is %s%s" % (
