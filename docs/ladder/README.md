@@ -8,6 +8,7 @@ This page says how a stage is run from nothing and what text the stages
 search. [`harness.md`](harness.md) says what each figure means, what the gates
 are and what is not measured. The tools are under
 [`scripts/ladder/`](../../scripts/ladder).
+The report of the 1 GB stage is in [`benchmarks/ladder/1gb/`](../../benchmarks/ladder/1gb/README.md).
 
 ## The maintainer's limits (27 December 2026)
 

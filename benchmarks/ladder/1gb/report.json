@@ -1,0 +1,1075 @@
+{
+ "binaries": {
+  "library_sha256": "651a04de8ec85676b0865bc1bacc29513290a2bdd23a5e1f49052cc14646401b",
+  "searchd_sha256": "4018148fabe2c6d60f9f06a5f1e8a4f15b9c66f9a83c4eb4522dac0a7f582e04"
+ },
+ "builds": [
+  {
+   "batch_bytes": 536870912,
+   "batches_planned": 8,
+   "broken": false,
+   "forecast": {
+    "peak_disk_bytes": 5664291456,
+    "rule": "index = 1.886 x text (measured at 100MB); a generation is written 1.42 times with scratch and costs 2097152 bytes beyond its text; way a; peak is three generations; 8 batch(es) counted from the files",
+    "written_bytes": 12758062332
+   },
+   "forecast_too_small": [],
+   "highest_footprint_bytes": 2774503144,
+   "indexed_files": 73773,
+   "labelled_by_name": 67,
+   "left_out": {
+    "controls/cannot-be-read.txt": "left_out_by_host",
+    "controls/made-up.pdf": "invalid_utf8",
+    "controls/not-utf8.txt": "invalid_utf8",
+    "controls/over-the-limit.txt": "too_large",
+    "controls/scan-0001": "invalid_utf8"
+   },
+   "name": "batches named by a host (ss_apply_changes, keep_generations 2)",
+   "not_read": null,
+   "options": {
+    "filename_index": true,
+    "keep_generations": 2
+   },
+   "owed_bytes_left": 0,
+   "peak_folder_bytes": 5119940019,
+   "reason": "",
+   "root_id": "ladder",
+   "rows": [
+    {
+     "batch": 1,
+     "cpu_seconds": 4.141729833333333,
+     "files": 9995,
+     "folder_peak_bytes": 246992841,
+     "generation": 1,
+     "generation_bytes": 246991755,
+     "new_indexed_bytes": 131211991,
+     "offered_bytes": 141704479,
+     "passages": 133545,
+     "peak_footprint_bytes": 1347995256,
+     "pruned_bytes": 0,
+     "pruned_files": 0,
+     "request_bytes": 190146957,
+     "scratch_peak_bytes": 0,
+     "seconds": 4.385015666,
+     "written_counted_bytes": 247259136,
+     "written_listing_bytes": 246992841,
+     "written_system_device_bytes": 247017472,
+     "written_system_logical_bytes": 247259136
+    },
+    {
+     "batch": 2,
+     "cpu_seconds": 4.9539265,
+     "files": 10000,
+     "folder_peak_bytes": 738412007,
+     "generation": 2,
+     "generation_bytes": 491419166,
+     "new_indexed_bytes": 130591319,
+     "offered_bytes": 130591319,
+     "passages": 268897,
+     "peak_footprint_bytes": 2156792088,
+     "pruned_bytes": 0,
+     "pruned_files": 0,
+     "request_bytes": 175330498,
+     "scratch_peak_bytes": 480444694,
+     "seconds": 5.0638655,
+     "written_counted_bytes": 621035536,
+     "written_listing_bytes": 491420252,
+     "written_system_device_bytes": 620392448,
+     "written_system_logical_bytes": 621035536
+    },
+    {
+     "batch": 3,
+     "cpu_seconds": 5.67423125,
+     "files": 10000,
+     "folder_peak_bytes": 1472473377,
+     "generation": 3,
+     "generation_bytes": 750544240,
+     "new_indexed_bytes": 137046593,
+     "offered_bytes": 137046593,
+     "passages": 409668,
+     "peak_footprint_bytes": 2396359440,
+     "pruned_bytes": 246991755,
+     "pruned_files": 7,
+     "request_bytes": 183938833,
+     "scratch_peak_bytes": 734061370,
+     "seconds": 5.775424666000001,
+     "written_counted_bytes": 946748330,
+     "written_listing_bytes": 750545326,
+     "written_system_device_bytes": 946176000,
+     "written_system_logical_bytes": 946748330
+    },
+    {
+     "batch": 4,
+     "cpu_seconds": 6.1341505,
+     "files": 10000,
+     "folder_peak_bytes": 2218658011,
+     "generation": 4,
+     "generation_bytes": 998721316,
+     "new_indexed_bytes": 133189086,
+     "offered_bytes": 133189086,
+     "passages": 547244,
+     "peak_footprint_bytes": 2305575744,
+     "pruned_bytes": 491419166,
+     "pruned_files": 7,
+     "request_bytes": 178794875,
+     "scratch_peak_bytes": 976693519,
+     "seconds": 6.290526165999999,
+     "written_counted_bytes": 1259294736,
+     "written_listing_bytes": 998722402,
+     "written_system_device_bytes": 1258627072,
+     "written_system_logical_bytes": 1259294736
+    },
+    {
+     "batch": 5,
+     "cpu_seconds": 6.847916291666666,
+     "files": 10000,
+     "folder_peak_bytes": 2982435893,
+     "generation": 5,
+     "generation_bytes": 1260942040,
+     "new_indexed_bytes": 142301914,
+     "offered_bytes": 142301914,
+     "passages": 695538,
+     "peak_footprint_bytes": 2487520376,
+     "pruned_bytes": 750544240,
+     "pruned_files": 7,
+     "request_bytes": 190945947,
+     "scratch_peak_bytes": 1233169251,
+     "seconds": 6.918119041000001,
+     "written_counted_bytes": 1589080080,
+     "written_listing_bytes": 1260943126,
+     "written_system_device_bytes": 1587748864,
+     "written_system_logical_bytes": 1589080080
+    },
+    {
+     "batch": 6,
+     "cpu_seconds": 7.129469458333333,
+     "files": 10000,
+     "folder_peak_bytes": 3732533641,
+     "generation": 6,
+     "generation_bytes": 1506135862,
+     "new_indexed_bytes": 132265132,
+     "offered_bytes": 132265132,
+     "passages": 834952,
+     "peak_footprint_bytes": 2451508464,
+     "pruned_bytes": 998721316,
+     "pruned_files": 7,
+     "request_bytes": 177564760,
+     "scratch_peak_bytes": 1472869199,
+     "seconds": 7.249617791999999,
+     "written_counted_bytes": 1897418768,
+     "written_listing_bytes": 1506136948,
+     "written_system_device_bytes": 1890709504,
+     "written_system_logical_bytes": 1897418768
+    },
+    {
+     "batch": 7,
+     "cpu_seconds": 8.037733583333333,
+     "files": 10000,
+     "folder_peak_bytes": 4511597957,
+     "generation": 7,
+     "generation_bytes": 1783363732,
+     "new_indexed_bytes": 146091083,
+     "offered_bytes": 146091083,
+     "passages": 985889,
+     "peak_footprint_bytes": 2774503144,
+     "pruned_bytes": 1260942040,
+     "pruned_files": 7,
+     "request_bytes": 195996471,
+     "scratch_peak_bytes": 1744518969,
+     "seconds": 8.1303755,
+     "written_counted_bytes": 2245402640,
+     "written_listing_bytes": 1783364818,
+     "written_system_device_bytes": 2243649536,
+     "written_system_logical_bytes": 2245402640
+    },
+    {
+     "batch": 8,
+     "cpu_seconds": 5.317469166666666,
+     "files": 3778,
+     "folder_peak_bytes": 5119940019,
+     "generation": 8,
+     "generation_bytes": 1871304347,
+     "new_indexed_bytes": 47302882,
+     "offered_bytes": 47302882,
+     "passages": 1036061,
+     "peak_footprint_bytes": 1401162536,
+     "pruned_bytes": 1506135862,
+     "pruned_files": 7,
+     "request_bytes": 63527324,
+     "scratch_peak_bytes": 1830439339,
+     "seconds": 5.418795709000001,
+     "written_counted_bytes": 2355925008,
+     "written_listing_bytes": 1871305433,
+     "written_system_device_bytes": 2354061312,
+     "written_system_logical_bytes": 2355925008
+    }
+   ],
+   "run": "g1a",
+   "status": "done",
+   "stopped": null,
+   "under_16_gib": true,
+   "way": "a",
+   "written_total_bytes": 11162164234
+  },
+  {
+   "arguments": [
+    "--max-total-bytes",
+    "1062065688",
+    "--keep-generations",
+    "2",
+    "--filename-index"
+   ],
+   "broken": false,
+   "forecast": {
+    "peak_disk_bytes": 2680217152,
+    "rule": "index = 1.886 x text (measured at 100MB); a generation is written 1.42 times with scratch and costs 2097152 bytes beyond its text; way b; peak is one generation with scratch",
+    "written_bytes": 2680217152
+   },
+   "forecast_too_small": [],
+   "highest_footprint_bytes": 6069801952,
+   "indexed_files": 73773,
+   "left_out": {
+    "controls/cannot-be-read.txt": "unreadable",
+    "controls/not-utf8.txt": "unreadable",
+    "controls/over-the-limit.txt": "too_large"
+   },
+   "max_total_bytes": 1062065688,
+   "name": "one bulk build (searchd index, --max-total-bytes raised)",
+   "not_read": {
+    "binary": 1,
+    "document": 1
+   },
+   "owed_bytes_left": 0,
+   "peak_folder_bytes": 1871226012,
+   "reason": "",
+   "reasons_call": {
+    "batch": 0,
+    "cpu_seconds": 2.054022625,
+    "files": 73773,
+    "folder_peak_bytes": 1871226012,
+    "generation": 1,
+    "generation_bytes": 1871224616,
+    "new_indexed_bytes": 0,
+    "offered_bytes": 1010492488,
+    "passages": 1036061,
+    "peak_footprint_bytes": 274139008,
+    "pruned_bytes": 0,
+    "pruned_files": 0,
+    "published": false,
+    "request_bytes": null,
+    "scratch_peak_bytes": 0,
+    "seconds": 2.0609173339999955,
+    "written_counted_bytes": 40960,
+    "written_listing_bytes": 0,
+    "written_system_device_bytes": 0,
+    "written_system_logical_bytes": 40960
+   },
+   "report_line": "indexed LADDER_ROOT/1GB-seed20261227/corpus: analyzer=analyzer-v2 generation=1 files_indexed=73773 too_large=1 unreadable=2 budget_exhausted=0 documents=1036061 terms=6288189 postings=132195047 not_read=2 pruned_files=0 prune_failures=0",
+   "rows": [
+    {
+     "batch": 1,
+     "cpu_seconds": 24.741173458333332,
+     "files": 73773,
+     "folder_peak_bytes": 1871226012,
+     "generation": 1,
+     "generation_bytes": 1871224616,
+     "new_indexed_bytes": 1000000000,
+     "offered_bytes": 1010492488,
+     "passages": 1036061,
+     "peak_footprint_bytes": 6069801952,
+     "pruned_bytes": 0,
+     "pruned_files": 0,
+     "request_bytes": null,
+     "scratch_peak_bytes": 0,
+     "seconds": 24.888916917,
+     "written_counted_bytes": 1871949824,
+     "written_listing_bytes": 1871226012,
+     "written_system_device_bytes": 1871245312,
+     "written_system_logical_bytes": 1871949824
+    }
+   ],
+   "run": "g1b",
+   "status": "done",
+   "stopped": null,
+   "under_16_gib": true,
+   "way": "b",
+   "written_total_bytes": 1871990784
+  },
+  {
+   "arguments": [
+    "--keep-generations",
+    "2",
+    "--filename-index"
+   ],
+   "broken": false,
+   "forecast": {
+    "peak_disk_bytes": 5664291456,
+    "rule": "index = 1.886 x text (measured at 100MB); a generation is written 1.42 times with scratch and costs 2097152 bytes beyond its text; way c; peak is three generations",
+    "written_bytes": 6800336182
+   },
+   "forecast_too_small": [],
+   "highest_footprint_bytes": 3164113536,
+   "indexed_files": 40376,
+   "left_out": {
+    "controls/cannot-be-read.txt": "unreadable",
+    "controls/not-utf8.txt": "unreadable",
+    "controls/over-the-limit.txt": "too_large"
+   },
+   "limit_bytes": null,
+   "name": "the folder command at a limit, run again and again (control)",
+   "not_read": {
+    "binary": 1,
+    "document": 1
+   },
+   "owed_bytes_left": 463136569,
+   "peak_folder_bytes": 988345783,
+   "reason": "no progress: run 2 indexed no new byte with 33397 files owed",
+   "reasons_call": null,
+   "rows": [
+    {
+     "batch": 1,
+     "cpu_seconds": 12.726637333333333,
+     "files": 40376,
+     "folder_peak_bytes": 988345783,
+     "generation": 1,
+     "generation_bytes": 983554219,
+     "new_indexed_bytes": 536863431,
+     "offered_bytes": 1010492488,
+     "passages": 580045,
+     "peak_footprint_bytes": 3164113536,
+     "pruned_bytes": 0,
+     "pruned_files": 0,
+     "request_bytes": null,
+     "scratch_peak_bytes": 0,
+     "seconds": 12.827033792,
+     "written_counted_bytes": 988905472,
+     "written_listing_bytes": 988345783,
+     "written_system_device_bytes": 988368896,
+     "written_system_logical_bytes": 988905472
+    },
+    {
+     "batch": 2,
+     "cpu_seconds": 1.3473215416666664,
+     "files": 40376,
+     "folder_peak_bytes": 988345783,
+     "generation": 1,
+     "generation_bytes": 983554219,
+     "new_indexed_bytes": 0,
+     "offered_bytes": 1010492488,
+     "passages": 580045,
+     "peak_footprint_bytes": 188122288,
+     "pruned_bytes": 0,
+     "pruned_files": 0,
+     "request_bytes": null,
+     "scratch_peak_bytes": 0,
+     "seconds": 1.3529251670000022,
+     "written_counted_bytes": 16384,
+     "written_listing_bytes": 0,
+     "written_system_device_bytes": 0,
+     "written_system_logical_bytes": 16384
+    }
+   ],
+   "run": "g1c",
+   "status": "failed",
+   "stopped": null,
+   "under_16_gib": true,
+   "way": "c",
+   "written_total_bytes": 988921856
+  }
+ ],
+ "commands": [
+  "python3 scripts/ladder/harness_stage.py corpus --root LADDER_ROOT --run RUN --stage 1GB --way WAY --searchd SEARCHD --lib LIBRARY",
+  "python3 scripts/ladder/harness_stage.py validate --root LADDER_ROOT --run RUN",
+  "python3 scripts/ladder/harness_stage.py build --root LADDER_ROOT --run RUN",
+  "python3 scripts/ladder/harness_stage.py check --root LADDER_ROOT --run RUN",
+  "python3 scripts/ladder/harness_stage.py load --root LADDER_ROOT --run RUN",
+  "python3 scripts/ladder/harness_stage.py control --root LADDER_ROOT --run RUN",
+  "python3 scripts/ladder/harness_stage.py report --root LADDER_ROOT --run g1a --with g1b g1c",
+  "way b: searchd index CORPUS --out INDEX --max-total-bytes 1062065688 --keep-generations 2 --filename-index",
+  "way c: searchd index CORPUS --out INDEX --keep-generations 2 --filename-index (then the same with --update)"
+ ],
+ "commit": "f352e04fb0ce9f39f2121f489fd5ae694e113df8",
+ "controls": {
+  "corpus_controls_by_way": {
+   "way a": {
+    "controls": [
+     {
+      "agrees": true,
+      "engine": "too_large",
+      "manifest": "over_limit",
+      "path": "controls/over-the-limit.txt"
+     },
+     {
+      "agrees": true,
+      "engine": "invalid_utf8",
+      "manifest": "not_utf8",
+      "path": "controls/not-utf8.txt"
+     },
+     {
+      "agrees": false,
+      "engine": "invalid_utf8",
+      "manifest": "unsupported_pdf",
+      "path": "controls/made-up.pdf"
+     },
+     {
+      "agrees": false,
+      "engine": "invalid_utf8",
+      "manifest": "binary_image",
+      "path": "controls/scan-0001"
+     },
+     {
+      "agrees": false,
+      "engine": "indexed, 0 passage(s)",
+      "manifest": "empty",
+      "path": "controls/empty.txt"
+     },
+     {
+      "agrees": true,
+      "engine": "left_out_by_host",
+      "manifest": "unreadable",
+      "path": "controls/cannot-be-read.txt"
+     }
+    ],
+    "counted": 3
+   },
+   "way b": {
+    "controls": [
+     {
+      "agrees": true,
+      "engine": "too_large",
+      "manifest": "over_limit",
+      "path": "controls/over-the-limit.txt"
+     },
+     {
+      "agrees": true,
+      "engine": "unreadable",
+      "manifest": "not_utf8",
+      "path": "controls/not-utf8.txt"
+     },
+     {
+      "agrees": true,
+      "engine": "not read (the engine counts 1 document)",
+      "manifest": "unsupported_pdf",
+      "path": "controls/made-up.pdf"
+     },
+     {
+      "agrees": true,
+      "engine": "not read (the engine counts 1 binary)",
+      "manifest": "binary_image",
+      "path": "controls/scan-0001"
+     },
+     {
+      "agrees": false,
+      "engine": "indexed, 0 passage(s)",
+      "manifest": "empty",
+      "path": "controls/empty.txt"
+     },
+     {
+      "agrees": true,
+      "engine": "unreadable",
+      "manifest": "unreadable",
+      "path": "controls/cannot-be-read.txt"
+     }
+    ],
+    "counted": 1
+   },
+   "way c": {
+    "controls": [
+     {
+      "agrees": true,
+      "engine": "too_large",
+      "manifest": "over_limit",
+      "path": "controls/over-the-limit.txt"
+     },
+     {
+      "agrees": true,
+      "engine": "unreadable",
+      "manifest": "not_utf8",
+      "path": "controls/not-utf8.txt"
+     },
+     {
+      "agrees": true,
+      "engine": "not read (the engine counts 1 document)",
+      "manifest": "unsupported_pdf",
+      "path": "controls/made-up.pdf"
+     },
+     {
+      "agrees": true,
+      "engine": "not read (the engine counts 1 binary)",
+      "manifest": "binary_image",
+      "path": "controls/scan-0001"
+     },
+     {
+      "agrees": false,
+      "engine": "indexed, 0 passage(s)",
+      "manifest": "empty",
+      "path": "controls/empty.txt"
+     },
+     {
+      "agrees": true,
+      "engine": "unreadable",
+      "manifest": "unreadable",
+      "path": "controls/cannot-be-read.txt"
+     }
+    ],
+    "counted": 1
+   }
+  },
+  "direct_search_no_index": {
+   "differ": 0,
+   "questions": 21,
+   "seconds_max": 20.068621874999963,
+   "seconds_p50": 19.949858833000008
+  },
+  "fts5": {
+   "build": {
+    "files": 73776,
+    "files_with_passages": 73772,
+    "index_bytes": 2095259648,
+    "passages": 1036061,
+    "seconds": 41.529183916,
+    "seconds_in_all": 41.530340875,
+    "sqlite_version": "3.51.0",
+    "written_bytes": 7532079404
+   },
+   "citations_unreadable": 0,
+   "found_by_kind": {
+    "changed": {
+     "first_1": 57,
+     "first_10": 67,
+     "first_3": 67,
+     "needles": 67
+    },
+    "filename_only (file found)": {
+     "first_1": 0,
+     "first_10": 0,
+     "first_3": 0,
+     "needles": 67
+    },
+    "identifier": {
+     "first_1": 55,
+     "first_10": 67,
+     "first_3": 67,
+     "needles": 67
+    },
+    "labelled": {
+     "first_1": 30,
+     "first_10": 67,
+     "first_3": 59,
+     "needles": 67
+    },
+    "name": {
+     "first_1": 30,
+     "first_10": 67,
+     "first_3": 66,
+     "needles": 67
+    },
+    "two_files": {
+     "first_1": 0,
+     "first_10": 19,
+     "first_3": 8,
+     "needles": 67
+    }
+   },
+   "query_seconds_p50": 0.7677562920000014,
+   "query_seconds_p95": 1.0812997910000064,
+   "run": "g1a",
+   "settings": {
+    "checkpoint": "wal_checkpoint(TRUNCATE) at the end of the build, counted in the build time",
+    "content": "the table keeps its own copy of the text (content= not set)",
+    "detail": "full (default)",
+    "fullfsync": "off",
+    "journal_mode": "WAL",
+    "merge": "automerge 4, crisismerge 16 (defaults; no optimize run)",
+    "scope": "none: this arm knows no labels and does not index paths, so it cannot answer by file name",
+    "synchronous": "FULL",
+    "tokenizer": "unicode61"
+   }
+  },
+  "mcp_one_call": {
+   "exit_status": 0,
+   "initialized": true,
+   "seconds": 0.409,
+   "tool_call_answered": true
+  },
+  "rg": "not run: not installed"
+ },
+ "corpus": {
+  "generator_version": "ladder-corpus-1",
+  "made_by_commit": "f352e04fb0ce9f39f2121f489fd5ae694e113df8",
+  "manifest_sha256": "c2e14dbdaac70fc92dcc883efb40fa3afc90cdfc052c50dfba278e6ea7c69b89",
+  "needles_sha256": "f15f09ef6794977590180c38fbd116d471361691ff20c861a8bc05659f3749ec",
+  "python_version": "3.9.6",
+  "seed": 20261227,
+  "track_shares": {
+   "natural": 0.9,
+   "rare": 0.1
+  },
+  "validator_peak_footprint_bytes": 211747296,
+  "validator_seconds": 2.91447375
+ },
+ "counts": {
+  "bytes_indexed": 1000000000,
+  "bytes_offered": 1010492488,
+  "bytes_waiting": 0,
+  "files_indexed": 73773,
+  "files_left_out": 5,
+  "files_offered": 73778,
+  "files_waiting": 0,
+  "left_out_by_reason": {
+   "invalid_utf8": 3,
+   "left_out_by_host": 1,
+   "too_large": 1
+  }
+ },
+ "figures": {
+  "both_places_in_first_ten": {
+   "answers": 729,
+   "both": 202
+  },
+  "exact_plan": {
+   "way a against way b, every question no label guards": {
+    "compared": 402,
+    "differ": 0,
+    "differ_by_kind": {},
+    "fields": "path, lines, score, text",
+    "first_of_each_kind": {},
+    "not_in_both": 0,
+    "order_by_kind": {},
+    "order_of_equal_scores": 0,
+    "other_passage_by_kind": {},
+    "other_passage_same_file_same_score": 0,
+    "same": 402
+   },
+   "way a: serve against the command line": {
+    "compared": 402,
+    "differ": 0,
+    "differ_by_kind": {},
+    "fields": "path, lines, score, text",
+    "first_of_each_kind": {},
+    "order_by_kind": {},
+    "order_of_equal_scores": 0,
+    "other_passage_by_kind": {},
+    "other_passage_same_file_same_score": 0,
+    "same": 402
+   },
+   "way b against the search without an index": {
+    "compared": 21,
+    "differ": 0,
+    "differ_by_kind": {},
+    "fields": "path, lines, score, text",
+    "first_of_each_kind": {},
+    "order_by_kind": {},
+    "order_of_equal_scores": 0,
+    "other_passage_by_kind": {},
+    "other_passage_same_file_same_score": 0,
+    "per_kind": 3,
+    "same": 21,
+    "seconds": [
+     19.89336420899997,
+     19.87440724999999,
+     19.87444775,
+     19.879805041999987,
+     19.903389582999978,
+     19.90490495900002,
+     19.898598125000035,
+     20.000152125,
+     20.00505595800007,
+     20.068621874999963,
+     19.99817225000004,
+     20.026390083000024,
+     19.98381925000001,
+     19.9817962919999,
+     19.949858833000008,
+     19.945468125000048,
+     19.89883729099995,
+     19.960878084,
+     20.060493542000017,
+     19.987977790999935,
+     19.931037167
+    ]
+   },
+   "way b: serve against the command line": {
+    "compared": 402,
+    "differ": 0,
+    "differ_by_kind": {},
+    "fields": "path, lines, score, text",
+    "first_of_each_kind": {},
+    "order_by_kind": {},
+    "order_of_equal_scores": 0,
+    "other_passage_by_kind": {},
+    "other_passage_same_file_same_score": 0,
+    "same": 402
+   }
+  },
+  "found_by_kind_serve": {
+   "way a": {
+    "changed": {
+     "first_1": 60,
+     "first_10": 67,
+     "first_3": 67,
+     "needles": 67
+    },
+    "filename_only (file found)": {
+     "first_1": 67,
+     "first_10": 67,
+     "first_3": 67,
+     "needles": 67
+    },
+    "identifier": {
+     "first_1": 55,
+     "first_10": 67,
+     "first_3": 67,
+     "needles": 67
+    },
+    "labelled": {
+     "first_1": 32,
+     "first_10": 67,
+     "first_3": 63,
+     "needles": 67
+    },
+    "name": {
+     "first_1": 32,
+     "first_10": 67,
+     "first_3": 66,
+     "needles": 67
+    },
+    "two_files": {
+     "first_1": 0,
+     "first_10": 19,
+     "first_3": 8,
+     "needles": 67
+    }
+   },
+   "way b": {
+    "changed": {
+     "first_1": 60,
+     "first_10": 67,
+     "first_3": 67,
+     "needles": 67
+    },
+    "filename_only (file found)": {
+     "first_1": 67,
+     "first_10": 67,
+     "first_3": 67,
+     "needles": 67
+    },
+    "identifier": {
+     "first_1": 55,
+     "first_10": 67,
+     "first_3": 67,
+     "needles": 67
+    },
+    "labelled": {
+     "first_1": 32,
+     "first_10": 67,
+     "first_3": 63,
+     "needles": 67
+    },
+    "name": {
+     "first_1": 32,
+     "first_10": 67,
+     "first_3": 66,
+     "needles": 67
+    },
+    "two_files": {
+     "first_1": 0,
+     "first_10": 19,
+     "first_3": 8,
+     "needles": 67
+    }
+   },
+   "way c": {
+    "changed": {
+     "first_1": 32,
+     "first_10": 39,
+     "first_3": 39,
+     "needles": 67
+    },
+    "filename_only (file found)": {
+     "first_1": 0,
+     "first_10": 0,
+     "first_3": 0,
+     "needles": 67
+    },
+    "identifier": {
+     "first_1": 42,
+     "first_10": 48,
+     "first_3": 48,
+     "needles": 67
+    },
+    "labelled": {
+     "first_1": 0,
+     "first_10": 0,
+     "first_3": 0,
+     "needles": 67
+    },
+    "name": {
+     "first_1": 27,
+     "first_10": 49,
+     "first_3": 42,
+     "needles": 67
+    },
+    "two_files": {
+     "first_1": 0,
+     "first_10": 11,
+     "first_3": 6,
+     "needles": 67
+    }
+   }
+  },
+  "index_bytes_per_text_byte": {
+   "way a": 1.871304347,
+   "way b": 1.871224616,
+   "way c": 1.8320380234652265
+  },
+  "memory": {
+   "way a": {
+    "highest_footprint_bytes": 2774503144,
+    "under_16_gib": "yes"
+   },
+   "way b": {
+    "highest_footprint_bytes": 6069801952,
+    "under_16_gib": "yes"
+   },
+   "way c": {
+    "highest_footprint_bytes": 3164113536,
+    "under_16_gib": "yes"
+   }
+  },
+  "serve": {
+   "first_query_seconds": 0.2925503749999998,
+   "open_seconds": 0.6086212500000001,
+   "serve_costs": {
+    "cpu_seconds": 93.714125375,
+    "peak_footprint_bytes": 380029016,
+    "peak_resident_bytes": 2211397632,
+    "read_bytes": 0,
+    "written_bytes_logical": 0
+   }
+  },
+  "unanswerable_questions_that_got_results": 729
+ },
+ "form": "ladder-report-v1",
+ "gates_at_zero": {
+  "citation_unreadable": {
+   "count": 0,
+   "over": 52320,
+   "verdict": "pass"
+  },
+  "difference_from_exact_plan": {
+   "count": 0,
+   "over": 1227,
+   "verdict": "pass"
+  },
+  "expected_place_missing": {
+   "count": 0,
+   "over": 4436,
+   "verdict": "pass"
+  },
+  "label_leak": {
+   "count": 0,
+   "over": 47630,
+   "verdict": "pass",
+   "ways": [
+    "a"
+   ]
+  },
+  "silently_missing_files": {
+   "count": 0,
+   "over": 147544,
+   "verdict": "pass"
+  }
+ },
+ "load": [
+  {
+   "answered": 600,
+   "answered_in_time": 600,
+   "arm": "searchd serve over loopback HTTP (one connection at a time)",
+   "clients": 4,
+   "deadline_s": 0.25,
+   "distinct_questions": 469,
+   "latency_s": {
+    "p50": 0.047744957999999116,
+    "p95": 0.05971704099999897,
+    "p99": 0.060893000000000086
+   },
+   "offered": 600,
+   "offered_with_an_answer": 515,
+   "outcomes": {
+    "error": 0,
+    "never_sent": 0,
+    "part": 64,
+    "refused": 0,
+    "too_late": 0,
+    "unjudged": 85,
+    "whole": 451,
+    "wrong": 0
+   },
+   "problems": [],
+   "queue_wait_s": {
+    "p95": 0.0004991659999973308
+   },
+   "rate_per_second": 10.0,
+   "repeats": 131,
+   "seconds": 60.0,
+   "share_in_time_by_due": 1.0,
+   "share_in_time_by_sent_not_used": 1.0,
+   "share_whole_by_deadline": 0.7516666666666667,
+   "way": "a"
+  },
+  {
+   "answered": 1648,
+   "answered_in_time": 8,
+   "arm": "searchd serve over loopback HTTP (one connection at a time)",
+   "clients": 4,
+   "deadline_s": 0.25,
+   "distinct_questions": 469,
+   "latency_s": {
+    "p50": 10.209306666000007,
+    "p95": 10.371313000000002,
+    "p99": 10.418872749999998
+   },
+   "offered": 6000,
+   "offered_with_an_answer": 5141,
+   "outcomes": {
+    "error": 0,
+    "never_sent": 4352,
+    "part": 2,
+    "refused": 0,
+    "too_late": 1640,
+    "unjudged": 1,
+    "whole": 5,
+    "wrong": 0
+   },
+   "problems": [],
+   "queue_wait_s": {
+    "p95": 10.218506500000004
+   },
+   "rate_per_second": 100.0,
+   "repeats": 5531,
+   "seconds": 60.0,
+   "share_in_time_by_due": 0.0013333333333333333,
+   "share_in_time_by_sent_not_used": 0.27466666666666667,
+   "share_whole_by_deadline": 0.0008333333333333334,
+   "way": "a"
+  },
+  {
+   "answered": 1979,
+   "answered_in_time": 0,
+   "arm": "library ss_query on one handle from 4 threads",
+   "clients": 4,
+   "deadline_s": 0.25,
+   "distinct_questions": 469,
+   "latency_s": {
+    "p50": 1.9961343340000113,
+    "p95": 2.8828438340000098,
+    "p99": 2.9170172090000257
+   },
+   "offered": 2000,
+   "offered_with_an_answer": 1708,
+   "outcomes": {
+    "error": 0,
+    "never_sent": 21,
+    "part": 0,
+    "refused": 0,
+    "too_late": 1979,
+    "unjudged": 0,
+    "whole": 0,
+    "wrong": 0
+   },
+   "problems": [],
+   "queue_wait_s": {
+    "p95": 2.838430042000013
+   },
+   "rate_per_second": 100.0,
+   "repeats": 1531,
+   "seconds": 20.0,
+   "share_in_time_by_due": 0.0,
+   "share_in_time_by_sent_not_used": 0.9875,
+   "share_whole_by_deadline": 0.0,
+   "way": "a"
+  }
+ ],
+ "machine": {
+  "chip_class": "Apple M5 Pro",
+  "compiler": "zig 0.16.0",
+  "load_average_end": [
+   3.58,
+   3.56,
+   3.49
+  ],
+  "load_average_start": [
+   17.4,
+   7.31,
+   3.94
+  ],
+  "memory_bytes": 51539607552,
+  "os_version": "macOS 26.6.2"
+ },
+ "mark": "1GB, a stage of the ladder",
+ "plan_gates": [
+  {
+   "gate": "complete ingest",
+   "verdict": "pass",
+   "why": "way a: every eligible file indexed or named"
+  },
+  {
+   "gate": "correctness",
+   "verdict": "pass",
+   "why": "all five counts are zero"
+  },
+  {
+   "gate": "stable updates",
+   "verdict": "not run",
+   "why": "no update arm"
+  },
+  {
+   "gate": "resource safety",
+   "verdict": "reported (no gate yet)",
+   "why": "peaks, the 16 GiB answer and forecasts by build"
+  },
+  {
+   "gate": "build",
+   "verdict": "reported (no gate yet)",
+   "why": "seconds per batch are in the builds"
+  },
+  {
+   "gate": "search",
+   "verdict": "reported (no gate yet)",
+   "why": "the load table"
+  },
+  {
+   "gate": "relevance",
+   "verdict": "reported (no gate yet)",
+   "why": "FTS5 beside it; no margin is fixed"
+  },
+  {
+   "gate": "llm utility",
+   "verdict": "not run",
+   "why": "no model before the report on 1 GB"
+  },
+  {
+   "gate": "efficiency",
+   "verdict": "not run",
+   "why": "no cost per grounded answer without a model"
+  },
+  {
+   "gate": "durability",
+   "verdict": "not run",
+   "why": "the engine's conformance suites are not run by the harness"
+  }
+ ],
+ "stage": "1GB",
+ "unmeasured": [
+  "scratch files the engine unlinks at once: the folder walk cannot see them; only the system's write count does",
+  "a child that starts and ends between two samples",
+  "bytes read that the file cache served (the system counts bytes from the device)",
+  "memory pressure, temperature and unified memory used by a graphics processor",
+  "swap growth",
+  "power mode",
+  "energy",
+  "the free space before and after readers close (no reader was held open across a batch)",
+  "the engine's own part of way a's footprint: one process holds the host's request and the engine, and they cannot be told apart inside it"
+ ]
+}
