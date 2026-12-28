@@ -49,6 +49,18 @@ class Prompts(unittest.TestCase):
         planted = page.replace(row, row.replace(page_mod.MODEL_SHA256, "0" * 64)) + page_mod.MODEL_SHA256
         self.assertEqual(page_mod.check_constants(planted), [page_mod.MODEL_SHA256])
 
+    def test_a_row_with_a_second_digest_an_old_name_or_an_old_byte_count_is_seen(self):
+        page = page_mod.read_page()
+        row, = [line for line in page_mod._section(page, "## The reader").splitlines() if line.startswith("| Model |")]
+        digest = page_mod.MODEL_SHA256
+        for planted, missing in (
+                (row.replace("; Apache-2.0", "; SHA-256 `%s`; Apache-2.0" % ("0" * 64)), digest),
+                (row.replace(page_mod.MODEL_FILE, "Qwen3-8B-Q4_K_M.gguf"), "`%s`" % page_mod.MODEL_FILE),
+                (row.replace("2,497,280,256 bytes", "5,027,783,488 bytes"), "2,497,280,256 bytes")):
+            with self.subTest(missing):
+                self.assertNotEqual(planted, row)
+                self.assertEqual(page_mod.check_constants(page.replace(row, planted)), [missing])
+
     def test_an_empty_hand_over_is_the_fixed_line(self):
         self.assertIn("Passages:\n\n(No passage was found.)\n\nQuestion: q", arms.prompt("today", "q", []))
 

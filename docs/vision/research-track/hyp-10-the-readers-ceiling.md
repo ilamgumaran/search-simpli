@@ -312,7 +312,7 @@ For the author of [C0's part 1](../tasks/C0-held-out-evidence-set.md#the-next-ta
 
 *(The agenda says 960. It counted the arm* right *for the 16 cases where nothing answers.)*
 
-**Hours.** The only speed known is about 54 tokens a second, from a smoke of two questions ([the task](../../tasks/S8-T54.md#why)). If every one of the 928 answers ran to its limit of 512 tokens, writing them would take about 2.4 hours. *That is a forecast: calls × 512 ÷ 54.* Answers should be far shorter. **The time to read the prompts was not measured and is not in it.** After the first try the forecast is made again by this rule: for each arm, calls × the mean seconds of a call in the try. It is written into the Report before the counted run.
+**Hours.** The speed used here is about 54 tokens a second, from a smoke of two questions with the earlier, 8-billion model ([the task](../../tasks/S8-T54.md#why)). If every one of the 928 answers ran to its limit of 512 tokens, writing them would take about 2.4 hours. *That is a forecast: calls × 512 ÷ 54.* Answers should be far shorter. **The time to read the prompts was not measured and is not in it.** After the first try the forecast is made again by this rule: for each arm, calls × the mean seconds of a call in the try. It is written into the Report before the counted run.
 
 **A person's time:** 100 answers, and at most 28 unclear ones. At two to three minutes each that is 3 to 6½ hours *(a guess, not a measurement)*.
 
@@ -585,9 +585,13 @@ Added before any counted case exists; none has been asked of any model. It chang
 
 **Named now:** the row under [The reader](#the-reader).
 
-**What the earlier model had answered:** two invented smoke questions before this page; then, through the harness, the tries on the 37 used cases, which [prove nothing](#the-harnesss-first-try-37-used-cases-which-prove-nothing), with the harness's own invented questions. No counted case. **What on this page was seen on that model:** the replies of the tries, one of which showed [mend (a)](#six-mends-27-december-2026) of the judge, and the speed under [Runs, order and cost](#runs-order-and-cost). The harness tried the new model on the same 37 on 28 December, and that try proves nothing either: 6 of its 212 replies were unreadable, and no rule, prompt or setting was changed after it.
+**What the earlier model had answered:** two invented smoke questions before this page; then, through the harness, the tries on the 37 used cases, which [prove nothing](#the-harnesss-first-try-37-used-cases-which-prove-nothing), with the harness's own invented questions. No counted case. **What on this page was seen on that model:** the replies of the tries, one of which showed [mend (a)](#six-mends-27-december-2026) of the judge; points 11 to 13 of [What C0 must hold](#what-c0-must-hold); the sentence added on 27 December under [The person who reads](#the-person-who-reads); and the speed under [Runs, order and cost](#runs-order-and-cost). The harness tried the new model on the same 37 on 28 December. That try proves nothing either; what it showed is in [the task's Report](../../tasks/S8-T60.md#report).
 
-Nothing else moves: the sentence, the margin, the marks, the arms, the prompts, the budget of 6,000 bytes, the judge's rules, the runtime, the start line and the call.
+[What the author expects](#what-the-author-expects) was written on 27 December for the earlier, 8-billion reader, and is left as written. It is not a forecast for the new reader, and none is made in its place. The one preprint that [the agenda](../../../research/agenda.md#4-where-present-research-does-not-serve-the-statement) names against small readers speaks of 7 billion parameters or fewer, so the new reader is inside its range and the earlier one was not.
+
+Nothing else moves: the sentence's words, the margin, the marks, the arms, the prompts, the budget of 6,000 bytes, the judge's rules, the runtime, the start line and the call.
+
+The outcomes of three tries with the earlier model were known when the reader was changed: tries of the harness, on used cases, which prove nothing. **The reader now stands:** it is not changed again but by the maintainer's word, and never after a first counted answer.
 
 ## Shown, and never judged
 
