@@ -1,5 +1,5 @@
 """The judge: rules, not a model (the registration's "The judge"). Each rule of the page is one function or one
-numbered step here, in the page's order."""
+numbered step here, in the page's order, as mended by its "Six mends, 27 December 2026" (the letters a to f)."""
 
 from __future__ import annotations
 
@@ -49,15 +49,18 @@ for _n, _name in enumerate(_MONTHS, 1):
 _MONTH_NUMBER["sept"] = 9
 _MONTH = "(?:%s)" % "|".join(sorted(_MONTH_NUMBER, key=len, reverse=True))
 _DAY = r"(3[01]|[12]\d|0?[1-9])(?:st|nd|rd|th)?"
-_YEAR = r"(\d{4})"
+# (c): after a day and month, or after a month, a year is 1900 to 2099 with no digit directly after it
+_YEAR = r"((?:19|20)\d\d)(?!\d)"
 _ISO = re.compile(r"(?<![\d-])(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?![\d])")
-_DAY_MONTH = re.compile(r"(?<![\w.,:/-])%s(?: of)? (%s)(?![^\W\d_])(?:,? %s(?![\d]))?" % (_DAY, _MONTH, _YEAR))
-_MONTH_DAY = re.compile(r"(?<![^\W\d_])(%s) %s(?![\w])(?:,? %s(?![\d]))?" % (_MONTH, _DAY, _YEAR))
-_MONTH_YEAR = re.compile(r"(?<![^\W\d_])(%s),? %s(?![\d])" % (_MONTH, _YEAR))
+_DAY_MONTH = re.compile(r"(?<![\w.,:/-])%s(?: of)? (%s)(?![^\W\d_])(?: %s)?" % (_DAY, _MONTH, _YEAR))
+_MONTH_DAY = re.compile(r"(?<![^\W\d_])(%s) %s(?![\w])(?:,? %s)?" % (_MONTH, _DAY, _YEAR))  # a comma only here
+_MONTH_YEAR = re.compile(r"(?<![^\W\d_])(%s) %s" % (_MONTH, _YEAR))
 
 # 9:30, 9:30 pm, 9 pm, noon, midnight. The time of a time stamp has a letter (t) before it and is not touched.
-_CLOCK = re.compile(r"(?<![\w.:])([01]?\d|2[0-3]):([0-5]\d)(?![\d:])(?: ?([ap]m)(?![^\W_]))?")
-_HOUR = re.compile(r"(?<![\w.:])(1[0-2]|0?[1-9]) ?([ap]m)(?![^\W_])")
+# (d): "am", "pm", "a.m.", "p.m." and the two last without their last stop; a last stop goes with the word
+_HALF = r"([ap](?:m(?![^\W_])|\.m(?:\.(?![^\W_])|(?![^\W_]|\.))))"
+_CLOCK = re.compile(r"(?<![\w.:])([01]?\d|2[0-3]):([0-5]\d)(?![\d:])(?: ?%s)?" % _HALF)
+_HOUR = re.compile(r"(?<![\w.:])(1[0-2]|0?[1-9]) ?%s" % _HALF)
 _NOON = re.compile(r"\b(noon|midnight)\b")
 
 
@@ -74,7 +77,7 @@ def _date(year: str | None, month: int, day: str) -> str:
 
 def _clock(hour: int, minute: str, half: str | None) -> str:
     if half:
-        hour = hour % 12 + (12 if half == "pm" else 0)
+        hour = hour % 12 + (12 if half[0] == "p" else 0)
     return "time:%02d:%s" % (hour, minute)
 
 
@@ -117,28 +120,65 @@ def _tamil(c: str) -> bool:
     return "\u0b80" <= c <= "\u0bff" and unicodedata.category(c)[0] in "LM"
 
 
-def file_forms(form: str) -> list[str]:
-    """`f:` before a form means a file's name, held with or without its folder and ending."""
+def file_forms(form: str) -> list:
+    """(text, ending) for each way to write a form. `ending` is None for a form that is no file. (f): after `f:`
+    the file's name, alone or with folders of its own path before it, each with and without its ending; `ending`
+    says which. A name with nothing before its last `.` has no ending."""
     if not form.startswith("f:"):
-        return [form]
-    path = form[2:]
-    names = [path, path.rsplit("/", 1)[-1]]
+        return [(form, None)]
+    parts = form[2:].split("/")
     out = []
-    for name in names:
-        base = name.rsplit("/", 1)[-1]
-        out.append(name)
-        if "." in base:
-            out.append(name[:len(name) - len(base) + base.rindex(".")])
+    for first in range(len(parts) - 1, -1, -1):
+        name = "/".join(parts[first:])
+        dot = parts[-1].rfind(".")
+        if dot > 0:
+            out.append((name, True))
+            out.append((name[:len(name) - len(parts[-1]) + dot], False))
+        else:
+            out.append((name, False))
     return out
 
 
-def _held_one(form: str, answer: str) -> bool:
+def _wordish_at(text: str, i: int) -> bool:
+    return 0 <= i < len(text) and _wordish(text[i])
+
+
+# (f): a number beside "hundred" or "thousand", looked at after row 7
+_LARGER_AFTER = re.compile(r"[ -](?:hundred|thousand)")
+_LARGER_BEFORE = re.compile(r"(?:hundred|thousand)[ -](?:and[ -])?$")
+# (a): a form that ends in a date, and the head of a time stamp's time
+_ENDS_IN_DATE = re.compile(r"date:(?:-|\d{4})-\d\d-\d\d$")
+_STAMP_TIME = re.compile(r"t\d\d:\d\d")
+
+
+def _part_of_a_larger_number(form: str, answer: str, start: int, end: int) -> bool:
+    after = _LARGER_AFTER.match(answer, end)
+    if form[-1].isdecimal() and after and not _wordish_at(answer, after.end()):
+        return True
+    before = _LARGER_BEFORE.search(answer[:start])
+    return bool(form[0].isdecimal() and before and not _wordish_at(answer, before.start() - 1))
+
+
+def _part_of_a_longer_name(ending: bool, answer: str, start: int, end: int) -> bool:
+    """(f), a file's name: the conditions beside the general rule."""
+    before = answer[start - 1] if start else ""
+    if before in ("-", "_") or (before in ("/", ".") and _wordish_at(answer, start - 2)):
+        return True
+    after = answer[end] if end < len(answer) else ""
+    if after == "." and _wordish_at(answer, end + 1):
+        return True
+    return not ending and after in ("-", "_", "/")
+
+
+def _held_one(form: str, answer: str, ending: bool | None = None) -> bool:
     if not form:
         return False
     # a day and month without a year is held by that day in any year
     pieces = re.split(r"(date:--\d\d-\d\d)", form)
     pattern = "".join(r"date:(?:-|\d{4})" + re.escape(p[len("date:-"):]) if p.startswith("date:--") else re.escape(p)
                       for p in pieces)
+    # (f): after a name written with its ending, a digit joined by ":" or "," is no hindrance
+    joins = "." if ending else ".,:"
     for m in re.finditer("(?=(%s))" % pattern, answer):
         start, end = m.start(1), m.end(1)
         if _wordish(form[0]):
@@ -147,10 +187,15 @@ def _held_one(form: str, answer: str) -> bool:
             if start >= 2 and answer[start - 1] in ".,:" and answer[start - 2].isdigit():
                 continue
         if _wordish(form[-1]) and not _tamil(form[-1]):
-            if end < len(answer) and _wordish(answer[end]):
+            stamp = _ENDS_IN_DATE.search(form) and _STAMP_TIME.match(answer, end)  # (a)
+            if _wordish_at(answer, end) and not stamp:
                 continue
-            if end + 1 < len(answer) and answer[end] in ".,:" and answer[end + 1].isdigit():
+            if end + 1 < len(answer) and answer[end] in joins and answer[end + 1].isdigit():
                 continue
+        if _part_of_a_larger_number(form, answer, start, end):
+            continue
+        if ending is not None and _part_of_a_longer_name(ending, answer, start, end):
+            continue
         return True
     return False
 
@@ -158,7 +203,7 @@ def _held_one(form: str, answer: str) -> bool:
 def holds(answer: str, form: str) -> bool:
     """Whether the answer (as read) holds a form (as written, `f:` included)."""
     text = comparable(answer)
-    return any(_held_one(comparable(f), text) for f in file_forms(form))
+    return any(_held_one(comparable(f), text, ending) for f, ending in file_forms(form))
 
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -184,7 +229,8 @@ def read_reply(text: str, handed: int, at_limit: bool) -> Reply | None:
             break
         answer.append(line)
     joined = " ".join(a for a in answer if a)
-    citations = [int(n) for n in re.findall(r"\d+", sources)]
+    # (e): if the line has an [n], only those count; else every whole number on it
+    citations = [int(n) for n in re.findall(r"\[(\d+)\]", sources) or re.findall(r"\d+", sources)]
 
     def take(m: re.Match) -> str:
         n = int(m.group(1))

@@ -1,17 +1,23 @@
-"""The arms, the prompts, the driver and the ledger of the reader harness (scripts/reader/), with a stub server in
-this process. No model, no engine, nothing written to disk."""
+"""The arms, the prompts, the driver, the ledger and the command of the reader harness (scripts/reader/), with a stub
+server in this process, and for the whole command a stub runtime and a stub `searchd` as programs in a temporary
+folder. No model and no engine. Every process a test starts ends with its test."""
 
 from __future__ import annotations
 
+import contextlib
 import io
 import json
 import os
+import signal
 import socket
+import subprocess
 import sys
+import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "reader"))
@@ -172,6 +178,14 @@ class Calls(unittest.TestCase):
             record, _ = one_call(stub)
         self.assertEqual(record["outcome"], judge.UNREADABLE)
 
+    def test_the_call_has_the_pages_words(self):
+        words = ("`POST /completion` with the prompt as plain text and `temperature` 0, `seed` 10, `repeat_penalty` "
+                 '1.0, `n_predict` 512, `cache_prompt` false, `stream` false, `stop` `["<|im_end|>"]`')
+        self.assertIn(words, page_mod.read_page())
+        self.assertEqual(runtime.completion_body("p"), {
+            "prompt": "p", "temperature": 0, "seed": 10, "repeat_penalty": 1.0, "n_predict": 512,
+            "cache_prompt": False, "stream": False, "stop": ["<|im_end|>"]})
+
     def test_the_time_limit_is_the_pages(self):
         self.assertEqual(runtime.CALL_TIMEOUT_S, 120)
 
@@ -216,6 +230,12 @@ class Passes(unittest.TestCase):
                     self.passes(stub, passages)
             self.assertEqual(stub.completions, [], mark)
 
+    def test_a_forbidden_mark_in_the_question_stops_too(self):
+        for mark in ("<|im_start|>", "<think>", "</think>"):
+            case = dict(CASE, question="When " + mark)
+            with self.assertRaises(run.Stop):
+                run.prepare([case], {("c", "alone"): []})
+
     def test_a_prompt_too_long_stops_before_the_first_call(self):
         with Stub(tokens=16384 - 511) as stub:
             with self.assertRaises(run.Stop):
@@ -231,7 +251,17 @@ class Passes(unittest.TestCase):
         self.assertEqual(len(stub.completions), 1)
 
 
-FAKE_SERVER = """
+# a stub program ends by itself when the process that started it is gone, and after two minutes at the latest
+DIES_WITH_ITS_STARTER = """
+import os, threading, time
+def watch(starter=os.getppid(), born=time.monotonic()):
+    while os.getppid() == starter and time.monotonic() - born < 120:
+        time.sleep(0.1)
+    os._exit(9)
+threading.Thread(target=watch, daemon=True).start()
+"""
+
+FAKE_SERVER = DIES_WITH_ITS_STARTER + """
 import json, sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 class H(BaseHTTPRequestHandler):
@@ -244,6 +274,13 @@ HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
 """
 
 
+def end(server):
+    """The test ends what it started, without the harness's `stop`."""
+    if server.process is not None and server.process.poll() is None:
+        server.process.kill()
+        server.process.wait(timeout=20)
+
+
 def free_port():
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -252,7 +289,9 @@ def free_port():
 
 class Driver(unittest.TestCase):
     def make(self, port):
-        return runtime.Runtime([sys.executable, "-c", FAKE_SERVER, str(port)], port, os.devnull, ready_timeout=30)
+        server = runtime.Runtime([sys.executable, "-c", FAKE_SERVER, str(port)], port, os.devnull, ready_timeout=30)
+        self.addCleanup(end, server)  # whatever `stop` does
+        return server
 
     def test_the_runtime_is_stopped_after_a_run_and_after_a_failed_run(self):
         for fail in (False, True):
@@ -304,10 +343,237 @@ class TheTry(unittest.TestCase):
             if case["parts"]:
                 judge.fact_places(case["parts"], len(table[case["id"]][0]))
 
+    def test_the_pages_wrong_values_are_read(self):
+        table = page_mod.accepted_answers(page_mod.read_page())
+        self.assertEqual(table["one-file-01"], ([["18 April"]], ["12 April"]))
+        self.assertEqual(table["path-prefix-01"][1], ["Garrick Tolliver", "01632 960177"])
+        self.assertEqual(table["multi-source-01"][1], ["12 April", "6350"])
+        self.assertEqual(sum(1 for _, wrong in table.values() if wrong), 10)
+
     def test_a_root_inside_a_repository_is_refused(self):
         self.assertTrue(reader_try.inside_a_repository(ROOT / "docs"))
         self.assertTrue(reader_try.inside_a_repository(ROOT))
         self.assertFalse(reader_try.inside_a_repository(Path(ROOT.anchor) / "nowhere-at-all"))
+
+STUB_SEARCHD = DIES_WITH_ITS_STARTER + """
+import json, sys
+command, index = sys.argv[1], sys.argv[2]
+if command == "apply":
+    request = json.load(open(sys.argv[sys.argv.index("--changes") + 1], encoding="utf-8"))
+    os.mkdir(index)
+    with open(index + "/files.json", "x", encoding="utf-8") as out:
+        json.dump([[c["path"], c["file"]] for c in request["changes"]], out)
+    sys.exit(0)
+files = json.load(open(index + "/files.json", encoding="utf-8"))
+root = "r-club/"
+def first(prefix):
+    for path, file in files:
+        if path.startswith(prefix) and path.endswith((".md", ".txt", ".csv", ".log")):
+            try:
+                lines = [line.rstrip("\\r") for line in open(file, "rb").read().decode("utf-8").split("\\n")]
+            except (OSError, UnicodeDecodeError):
+                continue
+            if lines[0].strip():
+                return path, lines
+    return None
+for line in sys.stdin:
+    call = json.loads(line)
+    scan = call["method"] == "scan"
+    prefix = call["params"].get("path_prefix", "")
+    found = first(prefix if scan or not prefix.startswith(root) else prefix[len(root):])
+    result = {"hits": []} if scan else {"results": []}
+    if found and scan:
+        result["hits"].append({"path": found[0], "line": 1, "text": found[1][0]})
+    elif found:
+        result["results"].append({"citation": {"path": root + found[0], "start_line": 1, "end_line": 1},
+                                  "content": found[1][0]})
+    print(json.dumps({"jsonrpc": "2.0", "id": call["id"], "result": result}))
+"""
+
+# MODE is "answer", "die" (it ends itself at its eleventh completion) or "no start"
+STUB_RUNTIME = DIES_WITH_ITS_STARTER + """
+import json, sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
+if MODE == "no start":
+    sys.exit(3)
+asked = [0]
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def send(self, value):
+        data = json.dumps(value).encode()
+        self.send_response(200); self.send_header("Content-Length", str(len(data))); self.end_headers()
+        self.wfile.write(data)
+    def do_GET(self):
+        if self.path == "/props":
+            self.send({"total_slots": 1, "default_generation_settings": {"n_ctx": 16384}})
+        elif self.path == "/slots":
+            self.send([{"n_ctx": 16384}])
+        else:
+            self.send({"status": "ok"})
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.path == "/apply-template":
+            self.send({"prompt": ""})
+        elif self.path == "/tokenize":
+            self.send({"tokens": [1]})
+        else:
+            asked[0] += 1
+            with open(LOG, "a", encoding="utf-8") as log:
+                log.write("asked\\n")
+            if MODE == "die" and asked[0] == 11:
+                os._exit(7)
+            self.send({"content": "ANSWER: 6 May\\nSOURCES: [1]", "tokens_evaluated": 10, "tokens_predicted": 5,
+                       "stop_type": "eos", "generation_settings": {"temperature": 0},
+                       "timings": {"cache_n": 0, "predicted_per_second": 50.0}})
+HTTPServer(("127.0.0.1", int(sys.argv[sys.argv.index("--port") + 1])), H).serve_forever()
+"""
+
+
+def stub_scorer(searchd, cases_path, work, top_k, label, case_filter):
+    """In place of the 58-case scorer: of the first lines the stub `searchd` hands over, one completes a case."""
+    cases = json.loads(Path(cases_path).read_text(encoding="utf-8"))["cases"]
+    rows = [{"id": c["id"], "has_parts": bool(c["parts"]), "answered_6000": c["id"] == "large-file-01"}
+            for c in cases if case_filter(c)]
+    return {"configs": {"index/nearest": {"rows": rows}}}
+
+
+class TheWholeCommand(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.tmp = Path(temporary.name).resolve()
+        for number in (signal.SIGTERM, signal.SIGHUP):
+            self.addCleanup(signal.signal, number, signal.getsignal(number))
+        self.log = self.tmp / "asked"
+        self.log.touch()
+        (self.tmp / "model").write_bytes(b"not a model")
+        self.port = free_port()
+
+    def program(self, name, text):
+        path = self.tmp / name
+        path.write_text("#!%s\n%s" % (sys.executable, text), encoding="utf-8")
+        path.chmod(0o755)
+        return str(path)
+
+    def command(self, mode="answer", model="model", digest_of_the_page=True):
+        """(exit status, standard output, standard error, the run's folder, completions the runtime was asked)."""
+        server = self.program("llama-server", "MODE, LOG = %r, %r\n%s" % (mode, str(self.log), STUB_RUNTIME))
+        searchd = self.program("searchd", STUB_SEARCHD)
+        scorer = reader_try.scorer
+        real = scorer.sha256_file
+
+        def digest(path):
+            if digest_of_the_page and Path(path).name == "model":
+                Path(path).stat()
+                return page_mod.MODEL_SHA256
+            return real(path)
+
+        environment = {"READER_MODEL": str(self.tmp / model), "READER_SERVER": server,
+                       "READER_ROOT": str(self.tmp / "root")}
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, environment), mock.patch.object(scorer, "sha256_file", digest), \
+                mock.patch.object(scorer, "score", stub_scorer), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            os.environ.pop("READER_SERVER_ARCHIVE", None)
+            status = reader_try.main(["--searchd", searchd, "--engine-commit", page_mod.ENGINE_COMMIT,
+                                      "--port", str(self.port)])
+        work, = (self.tmp / "root").iterdir()
+        self.assertFalse(runtime.listening(self.port), "a runtime is left running")
+        return status, out.getvalue(), err.getvalue(), work, len(self.log.read_text().split())
+
+    def checks_of(self, work):
+        return json.loads((work / "checks.json").read_text(encoding="utf-8"))
+
+    def test_a_try_runs_to_its_end(self):
+        status, out, err, work, asked = self.command()
+        self.assertEqual((status, err), (0, ""), out)
+        records = [json.loads(line) for line in (work / "ledger.jsonl").read_text(encoding="utf-8").splitlines()]
+        calls = [r for r in records if r["record"] == "call"]
+        self.assertEqual((len(calls), asked), (212, 214))  # and one thrown-away question a pass
+        self.assertEqual({r["pass"] for r in calls}, {1, 2})
+        self.assertIn("1 digests: model: yes; archive: not checked\n", out)
+        self.assertTrue((work / "summary.md").is_file())
+        self.assertFalse(any(self.checks_of(work).values()))
+
+    def test_a_wrong_digest_stops_the_run(self):
+        status, out, _, work, asked = self.command(digest_of_the_page=False)
+        self.assertEqual((status, asked), (1, 0), out)
+        self.assertIn("1 digests: no: the model's digest is not the page's; archive: not checked\n", out)
+        self.assertEqual(self.checks_of(work)["1 digests"], ["the model's digest is not the page's"])
+
+    def assert_no_call(self, check):
+        status, out, _, work, asked = self.command()
+        self.assertEqual((status, asked), (1, 0), out)
+        self.assertTrue(self.checks_of(work)[check], out)
+        self.assertFalse((work / "summary.md").exists())
+
+    def test_a_failed_check_stops_the_run(self):
+        with mock.patch.object(reader_try.checks, "made_replies", lambda *a: ["planted"]):
+            self.assert_no_call("5 made replies correct and supported")
+
+    def test_right_handing_over_the_line_after_each_marked_line_is_seen(self):
+        real = arms.right_passages
+
+        def shifted(parts, read_lines):
+            return [arms.Passage(p.path, p.start_line, p.end_line,
+                                 "\n".join(read_lines(p.path)[p.start_line:p.end_line + 1]))
+                    for p in real(parts, read_lines)]
+
+        with mock.patch.object(reader_try.arms, "right_passages", shifted):
+            self.assert_no_call("4 marked lines read back")
+
+    def test_today_handing_over_a_cut_passage_is_seen(self):
+        real = arms.today_passages
+
+        def cut(units):
+            return [p._replace(text=p.text[:5]) for p in real(units)]
+
+        with mock.patch.object(reader_try.arms, "today_passages", cut):
+            self.assert_no_call("7 citations true and visible")
+
+    def test_a_runtime_that_ends_mid_run_stops_the_run(self):
+        status, out, _, work, asked = self.command(mode="die")
+        self.assertEqual((status, asked), (1, 11), out)
+        self.assertFalse((work / "summary.md").exists())
+        self.assertNotIn("|", out)  # no table, no figure
+        self.assertTrue(self.checks_of(work)["the runtime is still there, pass 1"])
+
+    def assert_one_line(self, status, out, err, work, asked, kind):
+        self.assertEqual((status, asked), (1, 0), out)
+        self.assertEqual(err.count("\n"), 1, err)
+        self.assertTrue(err.startswith("reader try stopped: %s: " % kind), err)
+        self.assertIn(kind, self.checks_of(work)["the try ran to its end"][0])
+
+    def test_a_runtime_that_does_not_start_ends_in_one_line(self):
+        self.assert_one_line(*self.command(mode="no start"), "CallError")
+
+    def test_a_file_that_is_not_there_ends_in_one_line(self):
+        self.assert_one_line(*self.command(model="no-model"), "FileNotFoundError")
+
+
+# a try reduced to its signals and its runtime, in a process of its own that sends itself the signal
+SIGNALLED = """
+import os, signal, sys, time
+sys.path[:0] = [sys.argv[1], sys.argv[2]]
+import reader_runtime, reader_try
+reader_try.handle_signals()
+port = int(sys.argv[3])
+with reader_runtime.Runtime([sys.executable, "-c", sys.argv[5], str(port)], port, os.devnull, ready_timeout=30):
+    os.kill(os.getpid(), getattr(signal, sys.argv[4]))
+    time.sleep(30)
+"""
+
+
+class Signals(unittest.TestCase):
+    def test_sigterm_and_sighup_stop_the_runtime(self):
+        for name in ("SIGTERM", "SIGHUP"):
+            with self.subTest(name):
+                port = free_port()
+                done = subprocess.run([sys.executable, "-B", "-c", SIGNALLED, str(ROOT / "scripts" / "reader"),
+                                       str(ROOT / "scripts"), str(port), name, FAKE_SERVER],
+                                      capture_output=True, text=True, timeout=60)
+                self.assertEqual(done.returncode, 128 + getattr(signal, name), done.stderr)
+                self.assertFalse(runtime.listening(port))
 
 
 if __name__ == "__main__":

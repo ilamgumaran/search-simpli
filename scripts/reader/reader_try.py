@@ -6,8 +6,9 @@ docs/reader-harness.md.
 
 READER_MODEL, READER_SERVER and READER_ROOT name the model file, the runtime's llama-server and the folder that gets
 everything the run writes; READER_SERVER_ARCHIVE (optional) the runtime's archive, whose digest is then checked. The
-cases marked `held_out` are not asked and nothing of them is printed. Exit 0: the try ran; 1: a check before anything
-counts failed and no counted call was made after it."""
+cases marked `held_out` are not asked and nothing of them is printed. Exit 0: the try ran; 1: it did not run to its end
+(a check before anything counts failed, the runtime is gone, or something it needs is not there), and no figure is
+printed."""
 
 from __future__ import annotations
 
@@ -104,13 +105,19 @@ def reader_of(folder: Path):
     return lines
 
 
+def handle_signals() -> None:
+    """`SIGTERM` and `SIGHUP` end the run by way of the `finally` that stops the runtime."""
+    for number in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(number, lambda n, _: sys.exit(128 + n))
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="The first try of the reader harness.")
     parser.add_argument("--searchd", required=True, type=Path)
     parser.add_argument("--engine-commit", required=True, help="the commit searchd was built from")
     parser.add_argument("--port", type=int, default=18471)
     args = parser.parse_args(argv)
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))  # so that the runtime is stopped on the way out
+    handle_signals()
 
     model, server, root = (environment(n) for n in ("READER_MODEL", "READER_SERVER", "READER_ROOT"))
     archive = os.environ.get("READER_SERVER_ARCHIVE")
@@ -118,8 +125,21 @@ def main(argv=None) -> int:
         raise SystemExit("READER_ROOT must lie outside every repository")
     work = Path(root).resolve() / time.strftime("try-%Y%m%dT%H%M%SZ", time.gmtime())
     work.mkdir(parents=True)
-    searchd = args.searchd.resolve()
     results: dict = {}
+    try:
+        return the_try(args, work, results, model, server, archive)
+    except (OSError, subprocess.SubprocessError, runtime.CallError, SystemExit) as error:
+        if isinstance(error, SystemExit) and not isinstance(error.code, str):
+            raise  # a signal's exit status; a message is the scorer's way of saying that the engine failed
+        line = "%s: %s" % (type(error).__name__, " ".join(str(error).split()))
+        results["the try ran to its end"] = [line]
+        write_checks(work, results)
+        print("reader try stopped: %s" % line, file=sys.stderr)
+        return 1
+
+
+def the_try(args, work: Path, results: dict, model: str, server: str, archive) -> int:
+    searchd = args.searchd.resolve()
     started = time.monotonic()
 
     page = page_mod.read_page()
@@ -131,6 +151,7 @@ def main(argv=None) -> int:
     if args.engine_commit != page_mod.ENGINE_COMMIT:
         digests.append("the engine commit is not the page's")
     results["1 digests"] = digests
+    notes = {} if archive else {"1 digests": "model: yes; archive: not checked"}
     facts_of_page = page_mod.accepted_answers(page)
 
     cases = tuning_cases(json.loads(cases_mod.CASES_PATH.read_text(encoding="utf-8")))
@@ -139,7 +160,7 @@ def main(argv=None) -> int:
     if set(facts_of_page) != {c["id"] for c in with_parts}:
         results["3 prompts and examples"].append("the table of accepted answers does not name the cases with an answer")
     if results["1 digests"] or results["3 prompts and examples"]:
-        return finish(work, results, None)
+        return finish(work, results, None, notes)
 
     plan = gen.build_plan()
     units_of, folder = today_answers(searchd, cases, work, plan)
@@ -163,7 +184,7 @@ def main(argv=None) -> int:
     right_of = {cid: p for (cid, arm), p in passages_of.items() if arm == "right"}
 
     results["4 marked lines read back"] = checks.marked_lines(
-        with_parts, read_lines, lambda path, a, b: cases_mod.read_range(path, a, b, plan.files))
+        with_parts, read_lines, lambda path, a, b: cases_mod.read_range(path, a, b, plan.files), right_of)
     # the scorer itself, on the tuning cases only, with the same searchd
     ids = {c["id"] for c in cases}
     scored = scorer.score(searchd, cases_mod.CASES_PATH, work / "scorer", TOP_K, "reader try",
@@ -177,16 +198,15 @@ def main(argv=None) -> int:
     results["5 made replies correct and supported"] = checks.made_replies(
         with_parts, {i: t[0] for i, t in truth.items()}, {i: t[1] for i, t in truth.items()},
         {i: t[2] for i, t in truth.items()}, right_of)
-    cut_units = {c["id"]: units_of[c["id"]][:len(passages_of[(c["id"], "today")])] for c in cases}
     results["7 citations true and visible"] = checks.citations(
-        cases, cut_units, scorer.FolderReader(folder, plan.mtimes), plan, scorer)
+        cases, passages_of, scorer.FolderReader(folder, plan.mtimes), plan, scorer)
 
     ledger = None
     try:
         prompts = run.prepare(cases, passages_of)
         results["6 no forbidden mark"] = []
         if any(results.values()):
-            return finish(work, results, None)
+            return finish(work, results, None, notes)
         with open(work / "ledger.jsonl", "x", encoding="utf-8") as stream:
             ledger = run.Ledger(stream)
             ledger.write({"record": "try", "searchd_sha256": scorer.sha256_file(searchd),
@@ -201,10 +221,11 @@ def main(argv=None) -> int:
                                                  env)
                 with server_process as client:
                     print("pass %d: ready after %.1f s" % (number, server_process.ready_seconds), flush=True)
-                    run.run_pass(client, number, cases, prompts, passages_of, truth, ledger, results)
+                    run.run_pass(client, number, cases, prompts, passages_of, truth, ledger, results,
+                                 alive=server_process.alive)
     except run.Stop as stop:
         results.setdefault(stop.check, stop.failures)
-        return finish(work, results, None)
+        return finish(work, results, None, notes)
 
     text = report.summary(ledger.records, info)
     with open(work / "summary.md", "x", encoding="utf-8") as out:
@@ -213,15 +234,25 @@ def main(argv=None) -> int:
     print("searchd sha256 %s" % scorer.sha256_file(searchd))
     print("ledger sha256 %s" % scorer.sha256_file(work / "ledger.jsonl"))
     print("page commit %s; whole try %.0f s; run folder %s" % (page_commit(), time.monotonic() - started, work.name))
-    return finish(work, results, text)
+    return finish(work, results, text, notes)
 
 
-def finish(work: Path, results: dict, text) -> int:
-    print("\nchecks before anything counts:")
-    for name in sorted(results):
-        print("  %s: %s" % (name, "yes" if not results[name] else "no: " + "; ".join(map(str, results[name]))))
+def write_checks(work: Path, results: dict) -> None:
     with open(work / "checks.json", "x", encoding="utf-8") as out:
         json.dump(results, out, ensure_ascii=False, indent=1)
+
+
+def finish(work: Path, results: dict, text, notes: dict) -> int:
+    """`notes`: check name -> what its line says in place of a bare "yes"."""
+    print("\nchecks before anything counts:")
+    for name in sorted(results):
+        if results[name]:
+            said = "; ".join(["no: " + "; ".join(map(str, results[name]))] + (["archive: not checked"]
+                                                                          if name in notes else []))
+        else:
+            said = notes.get(name, "yes")
+        print("  %s: %s" % (name, said))
+    write_checks(work, results)
     return 0 if text is not None and not any(results.values()) else 1
 
 

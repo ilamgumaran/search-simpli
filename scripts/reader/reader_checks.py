@@ -75,12 +75,22 @@ def judge_examples(page: str) -> list:
     return bad
 
 
-def marked_lines(cases: list, read_lines, generator_lines) -> list:
-    """Check 4, first half: the places of *right*, read back from the folder, are the marked lines. `generator_lines`
-    (path, first, last) gives the lines the cases were made from; each part's words must be in its first place."""
+def marked_lines(cases: list, read_lines, generator_lines, right_of: dict) -> list:
+    """Check 4, first half: the places of *right*, read back from the folder, are the marked lines, and the passages
+    handed over (`right_of`, case id -> passages) are those places with the file's text. `generator_lines` (path,
+    first, last) gives the lines the cases were made from; each part's words must be in its first place."""
     bad = []
     for case in cases:
-        for place in arms.right_places(case["parts"]):
+        places = arms.right_places(case["parts"])
+        handed = right_of[case["id"]]
+        if [(p.path, p.start_line, p.end_line) for p in handed] != [tuple(p) for p in places]:
+            bad.append("%s: the passages handed over are not at the marked places" % case["id"])
+        for passage in handed:
+            lines = read_lines(passage.path)[passage.start_line - 1:passage.end_line]
+            if passage.text != "\n".join(lines):
+                bad.append("%s: the text handed over is not that of %s, lines %d-%d" % (
+                    case["id"], passage.path, passage.start_line, passage.end_line))
+        for place in places:
             got = read_lines(place.path)[place.start_line - 1:place.end_line]
             if got != generator_lines(place.path, place.start_line, place.end_line):
                 bad.append("%s: %s" % (case["id"], place.path))
@@ -131,21 +141,23 @@ def no_marks(cases: list, passages_of: dict) -> list:
     return bad
 
 
-def citations(cases: list, units_of: dict, reader, plan, scorer) -> list:
-    """Check 7: the cited lines, read back, are the passage; and no passage is outside what the asker may see (a file
-    of the folder that the engine can read, inside the case's scope)."""
+def citations(cases: list, passages_of: dict, reader, plan, scorer) -> list:
+    """Check 7: in what *today* hands over (`passages_of`, (id, arm) -> passages) the cited lines, read back, are the
+    passage's text; and no passage is outside what the asker may see (a file of the folder that the engine can read,
+    inside the case's scope)."""
     bad = []
     nfc = scorer.nfc
     known = {nfc(p) for p in plan.mtimes} - {nfc(p) for p in plan.unreadable}
     for case in cases:
         scope = case["request"]["scope"]
         prefix = scope.get("file") or scope.get("path_prefix")
-        for unit in units_of[case["id"]]:
-            problem = scorer.citation_problem(unit, reader.lines(unit["path"]))
+        for p in passages_of[(case["id"], "today")]:
+            unit = {"path": p.path, "start_line": p.start_line, "end_line": p.end_line, "line": None, "text": p.text}
+            problem = scorer.citation_problem(unit, reader.lines(p.path))
             if problem:
-                bad.append("%s: %s: %s" % (case["id"], unit["path"], problem))
-            if nfc(unit["path"]) not in known or (prefix and not nfc(unit["path"]).startswith(nfc(prefix))):
-                bad.append("%s: %s is outside what the asker may see" % (case["id"], unit["path"]))
+                bad.append("%s: %s: %s" % (case["id"], p.path, problem))
+            if nfc(p.path) not in known or (prefix and not nfc(p.path).startswith(nfc(prefix))):
+                bad.append("%s: %s is outside what the asker may see" % (case["id"], p.path))
     return bad
 
 

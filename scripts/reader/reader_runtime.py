@@ -125,6 +125,15 @@ class Runtime:
     def __exit__(self, *exc) -> None:
         self.stop()
 
+    def alive(self) -> bool:
+        """The process still runs and answers `/health`."""
+        if self.process is None or self.process.poll() is not None:
+            return False
+        try:
+            return Client(self.port).request("GET", "/health", timeout=5).get("status") == "ok"
+        except CallError:
+            return False
+
     def stop(self) -> None:
         if self.process is None or self.process.poll() is not None:
             return
